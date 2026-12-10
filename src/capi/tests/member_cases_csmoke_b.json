@@ -2140,6 +2140,74 @@
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, -2, 10, 0.5, 1, 14, 1, -1, 10, 1.5, 2, 14, 2, 0, 10, 2.5, -2, 14, 3, 1, 10, 3.5, -1, 14, 4, 2, 10, 4.5, 0, 14, 5, -2, 10, 5.5, 1, 14]}]},
        {"training_digest": true, "refusal": {"text": "AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so a fast model has no digest"}}
+     ]},
+    {"name": "cases2_p3boost_bag_cls_batched",
+     "fixture": "capi/tests/smoke_p3boost.h:134-166 (7346f9a9e9) bst_bag_cls_case: BaggingClassifier(n_estimators=5, bootstrap=False, random_state=3) fitted on BST_X / BST_Y (codes, classes 2): THE BATCHED ROUTE's estimators_ refused in words; fit_loop_ is (5 trees, milliseconds >= 0) (lane cases2, version 2 result, at)",
+     "estimator": "BaggingClassifier",
+     "construct": [{"param": "n_estimators", "kind": "int", "value": 5}, {"param": "bootstrap", "kind": "bool", "value": false}, {"param": "random_state", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}, {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"result": "estimators_", "refusal": {"contains": "THE BATCHED ROUTE"}},
+       {"attribute": "fit_loop_", "expect": [{"count": 2}, {"at": [0], "values": [5]}, {"at": [1], "range": [0, "inf"]}]}
+     ]},
+    {"name": "cases2_p3boost_bag_nested_oob",
+     "fixture": "capi/tests/smoke_p3boost.h:168-200 (7346f9a9e9) bst_bag_nested_case: BaggingClassifier(estimator = a DecisionTreeClassifier(max_depth=2) state, n_estimators=8, oob_score=True, random_state=11) fitted on the codes: oob_score_ an accuracy in [0, 1]; oob_decision_function_ 16 x 2, every row summing to 1 within 1e-9 (bindings/mojolearn/_trees_bagging.py:120-123); fit_loop_ counts the 8 members (lane cases2, version 2 construct ref; the estimators_ handles' walk after the meta-estimator's free stays C)",
+     "calls": [
+       {"make": {"estimator": "DecisionTreeClassifier", "construct": [{"param": "max_depth", "kind": "int", "value": 2}]}, "as": "$tree"},
+       {"make": {"estimator": "BaggingClassifier", "construct": [{"param": "estimator", "ref": "$tree"}, {"param": "n_estimators", "kind": "int", "value": 8}, {"param": "oob_score", "kind": "bool", "value": true}, {"param": "random_state", "kind": "int", "value": 11}]}, "as": "$bag"},
+       {"method": "fit", "on": "$bag", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}, {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"attribute": "oob_score_", "on": "$bag", "expect": [{"range": [0, 1]}]},
+       {"attribute": "oob_decision_function_", "on": "$bag", "expect": [{"count": 32}, {"apply": "sum_rows", "count": 16, "in_set": [1], "tolerance": 1e-9}]},
+       {"attribute": "fit_loop_", "on": "$bag", "expect": [{"at": [0], "values": [8]}]}
+     ]},
+    {"name": "cases2_p3boost_scaler_base",
+     "fixture": "capi/tests/smoke_p3boost.h:229-248 (7346f9a9e9) bst_refusal_cases: BaggingClassifier(estimator = a StandardScaler state) is made, and its fit refuses the base in meta_require_tree's words (bindings/trees_meta_validate_unpack.mojo:272-278) (lane cases2, version 2 construct ref)",
+     "calls": [
+       {"make": {"estimator": "StandardScaler"}, "as": "$scaler"},
+       {"make": {"estimator": "BaggingClassifier", "construct": [{"param": "estimator", "ref": "$scaler"}]}, "as": "$bag"},
+       {"method": "fit", "on": "$bag", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}, {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"contains": "is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator"}}
+     ]},
+    {"name": "cases2_p3boost_unserved_and_poisson",
+     "fixture": "capi/tests/smoke_p3boost.h:253-303 (7346f9a9e9) bst_bag_unserved_cases: a DecisionTreeRegressor under BaggingClassifier is refused at construction in the C library's words (core/meta_admit_boost.mojo C_PENDING); a DecisionTreeRegressor(criterion='poisson') under BaggingRegressor fits y = 1 + codes, and a negative target is refused by the members' target check in the forest door's words (core/forest_config_run.mojo forest_target_check) (lane cases2, version 2 construct ref)",
+     "calls": [
+       {"make": {"estimator": "DecisionTreeRegressor"}, "as": "$tree"},
+       {"make": {"estimator": "BaggingClassifier", "construct": [{"param": "estimator", "ref": "$tree"}]}, "as": "$bad", "refusal": {"contains": "is not served by the C path yet"}},
+       {"make": {"estimator": "DecisionTreeRegressor", "construct": [{"param": "criterion", "kind": "str", "value": "poisson"}]}, "as": "$ptree"},
+       {"make": {"estimator": "BaggingRegressor", "construct": [{"param": "estimator", "ref": "$ptree"}]}, "as": "$breg"},
+       {"method": "fit", "on": "$breg", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}, {"key": "y", "dtype": "F32", "rows": 16, "cols": 0, "data": [1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2]}]},
+       {"method": "fit", "on": "$breg", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}, {"key": "y", "dtype": "F32", "rows": 16, "cols": 0, "data": [1, 1, 1, -1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2]}],
+        "refusal": {"contains": "criterion='poisson' requires y >= 0 with a positive sum"}}
+     ]},
+    {"name": "cases2_p3boost_bag_reg_r2",
+     "fixture": "capi/tests/smoke_p3boost.h:104-130, :306-318 (7346f9a9e9) bst_bag_reg_case: BaggingRegressor() fitted on y = x0: score equals the R^2 of its own (float64) predict within four float32 ulps (the score is the float32 R^2 program, bindings/trees_public_meta_door.mojo:5058); the R^2 is metrics.r2_score of y and the predict (the C summed it in float64 by the definition) (lane cases2, version 2 function call + same_as)",
+     "estimator": "BaggingRegressor",
+     "calls": [
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}, {"key": "y", "dtype": "F32", "rows": 16, "cols": 0, "data": [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 10, 10.25, 10.5, 10.75, 11, 11.25, 11.5, 11.75]}]},
+       {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}]},
+       {"function": "metrics.r2_score", "as": "$r2", "arrays": [{"key": "y_true", "dtype": "F64", "rows": 16, "cols": 0, "data": [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 10, 10.25, 10.5, 10.75, 11, 11.25, 11.5, 11.75]}, {"key": "y_pred", "ref": "$p"}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}, {"key": "y", "dtype": "F32", "rows": 16, "cols": 0, "data": [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 10, 10.25, 10.5, 10.75, 11, 11.25, 11.5, 11.75]}],
+        "expect": [{"same_as": "$r2.score", "tolerance": 4.76837158203125e-07, "rtol": 4.76837158203125e-07}]}
+     ]},
+    {"name": "cases2_p3boost_ada_reg_r2",
+     "fixture": "capi/tests/smoke_p3boost.h:104-130, :341-357 (7346f9a9e9) bst_ada_reg_case: AdaBoostRegressor(random_state=5) fitted on y = x0: score equals the R^2 of its own (float32) predict within four float32 ulps (the run answered 0.99979865550994873 = 16773838 / 2^24 beside the double R^2 0.99979864979421074) (lane cases2, version 2 function call + same_as)",
+     "estimator": "AdaBoostRegressor", "construct": [{"param": "random_state", "kind": "int", "value": 5}],
+     "calls": [
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}, {"key": "y", "dtype": "F32", "rows": 16, "cols": 0, "data": [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 10, 10.25, 10.5, 10.75, 11, 11.25, 11.5, 11.75]}]},
+       {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}]},
+       {"function": "metrics.r2_score", "as": "$r2", "arrays": [{"key": "y_true", "dtype": "F64", "rows": 16, "cols": 0, "data": [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 10, 10.25, 10.5, 10.75, 11, 11.25, 11.5, 11.75]}, {"key": "y_pred", "ref": "$p"}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}, {"key": "y", "dtype": "F32", "rows": 16, "cols": 0, "data": [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 10, 10.25, 10.5, 10.75, 11, 11.25, 11.5, 11.75]}],
+        "expect": [{"same_as": "$r2.score", "tolerance": 4.76837158203125e-07, "rtol": 4.76837158203125e-07}]}
+     ]},
+    {"name": "cases2_p3boost_ada_cls_argmax",
+     "fixture": "capi/tests/smoke_p3boost.h:320-339 (7346f9a9e9) bst_ada_cls_case: AdaBoostClassifier() fitted on the codes: per row the argmax of predict_proba is predict (a tie goes to class 0, as the C's strict > did) (lane cases2, version 2 ref_apply argmax_rows)",
+     "estimator": "AdaBoostClassifier",
+     "calls": [
+       {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}, {"key": "y", "dtype": "I32", "rows": 16, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict_proba", "as": "$proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}],
+        "expect": [{"shape": [16, 2]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 3, "data": [0, 1, 2, 0.25, 1.5, 2.5, 0.5, 0, 1, 0.75, 2, 0.5, 1, 0.5, 1.5, 1.25, 2.5, 0, 1.5, 1, 2.5, 1.75, 0, 0.5, 10, 11, 12, 10.25, 11.5, 12.5, 10.5, 10, 11, 10.75, 12, 10.5, 11, 10.5, 11.5, 11.25, 12.5, 10, 11.5, 11, 12.5, 11.75, 10, 10.5]}],
+        "expect": [{"count": 16, "same_as": "$proba", "ref_apply": "argmax_rows"}]}
      ]}
   ]
 }
