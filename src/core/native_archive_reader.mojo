@@ -36,6 +36,7 @@ from std.math import isfinite, trunc
 from core.host_finite_scan import host_finite_status
 from core.host_archive_native_run import _umap_whole, _umap_real
 from core.host_archive_impl import host_archive_unique_i32, host_archive_mean_f64
+from core.host_parallel import host_parallelize  # lane core-audit2: the IVF lists' check across the cores
 
 
 # ---- refusal marks (the adapter's `host_archive_refusal` replaces them) ----
@@ -2305,29 +2306,92 @@ def _ivf_lists_ordered(offsets: NativeArchiveDecoded, indices: NativeArchiveDeco
     going back, each list's row ids ascend (the build visits rows in ascending order, ivf/checks/sabotage_layout.mojo;
     the search's merge emits ascending ids from it), and every row id in [0, n_rows) is stored once. A file whose
     list_indices were swapped or repeated loaded and searched before (the old host search refused it). Once per load:
-    one pass over the ids (int32 words, the count of rows the load reads anyway) and a byte per row. Serial by nature:
-    a repeat across lists is a shared-table test."""
-    var at = archive_i32(offsets, 0)
-    if at != 0 or archive_i32(offsets, lists) != n:
+    one pass over the ids (int32 words, the count of rows the load reads anyway) and a byte per row.
+    Lane core-audit2: the lists are checked across the host's cores (they are independent: each list's ids in range
+    and ascending), and a row stored twice ACROSS lists is found without a shared test: every list ascends, every id is
+    in [0, n) and the lists hold n ids in all, so a repeated row leaves another row in no list (a parallel scan of the
+    marks). Was one serial pass through the raising word reader, tagged as a driver loop."""
+    var starts = List[Int](capacity=lists + 1)
+    for l in range(lists + 1):  # small-loop(the saved lists' offsets: the index's structure, sqrt-sized, once per load)
+        starts.append(archive_i32(offsets, l))
+    if starts[0] != 0 or starts[lists] != n:
         raise Error("ValueError: model list_offsets does not run from 0 to the saved rows")
-    var seen = List[UInt8](length=max(n, 1), fill=UInt8(0))
-    for l in range(lists):  # driver-loop: over the saved lists, once per load
-        var end = archive_i32(offsets, l + 1)
-        if end < at or end > n:
+    for l in range(lists):  # small-loop(the saved lists' offsets, once per load)
+        if starts[l + 1] < starts[l] or starts[l + 1] > n:
             raise Error("ValueError: model list_offsets goes back at IVF list " + String(l))
-        var last = -1
-        for s in range(at, end):  # driver-loop: over one list's saved row ids, once per load
-            var row = archive_i32(indices, s)
-            if row < 0 or row >= n:
-                raise Error("ValueError: model list_indices holds row " + String(row) + " outside the saved "
+    if n <= 0:
+        return
+    var raw = indices.layout.payload
+    if indices.layout.fortran and len(indices.layout.shape) >= 2:
+        raise Error("ValueError: model list_indices is not one vector of row ids")
+    if raw.size < 4 * n:
+        raise Error("ValueError: model list_indices holds fewer than the saved " + String(n) + " rows")
+    var seen = List[UInt8](length=n, fill=UInt8(0))
+    var units = (lists + _IVF_LIST_CHUNK - 1) // _IVF_LIST_CHUNK
+    var bad = List[Int](length=3 * max(units, 1), fill=-1)  # per task: the list, why (0 outside, 1 order), the row
+    var at_src = raw.address
+    var at_starts = Int(starts.unsafe_ptr())
+    var at_seen = Int(seen.unsafe_ptr())
+    var at_bad = Int(bad.unsafe_ptr())
+
+    def task(unit: Int) {imm at_src, imm at_starts, imm at_seen, imm at_bad, imm n, imm lists}:
+        var s = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_starts)
+        var b = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at_src)
+        var mark = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at_seen)
+        var refused = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_bad)
+        for l in range(unit * _IVF_LIST_CHUNK, min(lists, (unit + 1) * _IVF_LIST_CHUNK)):  # native data loop (this task's lists)
+            var last = -1
+            for k in range(s[l], s[l + 1]):  # native data loop (one list's row ids)
+                var p = 4 * k
+                # "<i4": little-endian int32, read byte by byte (any host byte order, any alignment)
+                var word = Int(b[p]) | (Int(b[p + 1]) << 8) | (Int(b[p + 2]) << 16) | (Int(b[p + 3]) << 24)
+                var row = word - 4294967296 if word >= 2147483648 else word
+                var why = -1
+                if row < 0 or row >= n:
+                    why = 0
+                elif row <= last:
+                    why = 1
+                if why >= 0:
+                    refused[3 * unit] = l
+                    refused[3 * unit + 1] = why
+                    refused[3 * unit + 2] = row
+                    return
+                mark[row] = 1  # (a row in two lists: both write 1; found below by the row left unmarked)
+                last = row
+
+    host_parallelize(task, units, n)
+    _ = len(starts)  # read through its address by every task above
+    for u in range(units):  # small-loop(the check's tasks: the first refusal in list order)
+        if bad[3 * u] >= 0:
+            if bad[3 * u + 1] == 0:
+                raise Error("ValueError: model list_indices holds row " + String(bad[3 * u + 2]) + " outside the saved "
                     + String(n) + " rows")
-            if row <= last:
-                raise Error("ValueError: model list_indices is not ascending within IVF list " + String(l))
-            if seen[row] != 0:
-                raise Error("ValueError: model list_indices stores row " + String(row) + " twice")
-            seen[row] = 1
-            last = row
-        at = end
+            raise Error("ValueError: model list_indices is not ascending within IVF list " + String(bad[3 * u]))
+    _ = len(bad)
+    var scans = (n + _IVF_ROW_CHUNK - 1) // _IVF_ROW_CHUNK
+    var unmarked = List[Int](length=scans, fill=-1)  # per task: its first row in no list
+    var at_unmarked = Int(unmarked.unsafe_ptr())
+
+    def scan(unit: Int) {imm at_seen, imm at_unmarked, imm n}:
+        var mark = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at_seen)
+        var first = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_unmarked)
+        for r in range(unit * _IVF_ROW_CHUNK, min(n, (unit + 1) * _IVF_ROW_CHUNK)):  # native data loop (this task's rows)
+            if mark[r] == 0:
+                first[unit] = r
+                return
+
+    host_parallelize(scan, scans, n)
+    _ = len(seen)  # read and written through its address by the tasks above
+    for u in range(scans):  # small-loop(the scan's tasks: the first row in no list)
+        if unmarked[u] >= 0:
+            raise Error("ValueError: model list_indices stores a row twice (row " + String(unmarked[u]) + " of the saved "
+                + String(n) + " rows is in no IVF list)")
+    _ = len(unmarked)
+
+
+#: lane core-audit2: the IVF lists one task of `_ivf_lists_ordered` checks, and the rows one task of its scan reads
+comptime _IVF_LIST_CHUNK = 16
+comptime _IVF_ROW_CHUNK = 65536
 
 
 # The x_ann indexes' load (IVFPQIndex, CagraIndex, IVFSQIndex, IVFRaBitQIndex: the context's
