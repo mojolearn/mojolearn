@@ -12573,7 +12573,7 @@ func ResampleResampleIndicesDeviceNone() Option { return With("device", None()) 
 var fnResampleResample = &function{path: "resample.resample", forms: []outputForm{{name: "resampled", nested: true}}}
 
 // ResampleResample is resample.resample: Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
-// Its arrays: arrays (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL).
+// Its arrays: arrays (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/text).
 // Its options: ResampleResampleReplace, ResampleResampleNSamples, ResampleResampleRandomState, ResampleResampleStratify, ResampleResampleSampleWeight, ResampleResampleNumericMode, ResampleResampleDevice.
 // It returns the function's outputs by name: resampled (data; one unnamed array given: the array itself). A list output's items are Items(name).
 func ResampleResample(arrays []NamedArray, opts ...Option) (Outputs, error) {

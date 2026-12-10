@@ -51,7 +51,7 @@ structure Params where
   logicalShards : Arg := .unset
   /-- The absolute step the run ends at (it starts at the workers' completed step). Required. -/
   steps : Arg := .unset
-  /-- The address to listen on; '' any. An ASCII name or address (a non-ASCII name is given as its IDNA form). Default: `"0.0.0.0"`. -/
+  /-- The address to listen on; '' any. A name or address; a non-ASCII name is encoded to its IDNA ASCII form, as Python's socket does. Default: `"0.0.0.0"`. -/
   host : Arg := .unset
   /-- Not accepted (the core calls no language): read drain_events or log_path. Default: `none`. -/
   onStep : Arg := .unset

@@ -530,7 +530,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 552292862289069239
+const schemaHash int64 = 621647290213308482
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -3138,7 +3138,7 @@ func NewCoordinator(port int, workers int, logicalShards int, steps int, params 
 
 var RestoreCoordinator = restoreOf[Coordinator](coordinatorInfo)
 
-var CoordinatorParams = ParamTable{{"host", ParamStr, "'0.0.0.0'", "The address to listen on; '' any. An ASCII name or address (a non-ASCII name is given as its IDNA form)."}, {"on_step", ParamValue, "None", "Not accepted (the core calls no language): read drain_events or log_path."}, {"timeout", ParamValue, "3600.0", "Seconds each worker frame may take."}, {"accept_timeout", ParamValue, "3600.0", "Seconds the listening socket waits."}, {"max_gradient_bytes", ParamInt, "2147483648", "The bound of one worker's gradient payload, in bytes."}, {"chained", ParamBool, "False", "Fold along the chain of workers (each folds its block onto the prefix) instead of gathering every gradient."}, {"log_path", ParamStr, "None", "A file each agreed step is appended to, one JSON line each; None: no log."}}
+var CoordinatorParams = ParamTable{{"host", ParamStr, "'0.0.0.0'", "The address to listen on; '' any. A name or address; a non-ASCII name is encoded to its IDNA ASCII form, as Python's socket does."}, {"on_step", ParamValue, "None", "Not accepted (the core calls no language): read drain_events or log_path."}, {"timeout", ParamValue, "3600.0", "Seconds each worker frame may take."}, {"accept_timeout", ParamValue, "3600.0", "Seconds the listening socket waits."}, {"max_gradient_bytes", ParamInt, "2147483648", "The bound of one worker's gradient payload, in bytes."}, {"chained", ParamBool, "False", "Fold along the chain of workers (each folds its block onto the prefix) instead of gathering every gradient."}, {"log_path", ParamStr, "None", "A file each agreed step is appended to, one JSON line each; None: no log."}}
 
 var coordinatorRunMethod = &methodInfo{name: "run", op: opTransform, fitOutput: 0, query: 0, takesY: false, noX: true, result: true}
 

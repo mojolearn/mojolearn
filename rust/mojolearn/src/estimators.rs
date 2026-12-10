@@ -207,7 +207,7 @@ use crate::runtime::{count_of, dict_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 552292862289069239;
+pub const SCHEMA_HASH: i64 = 621647290213308482;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -2171,7 +2171,7 @@ impl CoordinatorBuilder {
         #[doc = " The number of worker connections to accept. Python default: `None`; required."] workers(i64) c"workers" => |value| Value::Int(value);
         #[doc = " The logical shards of one step (the workers own them between them, each exactly once). Python default: `None`; required."] logical_shards(i64) c"logical_shards" => |value| Value::Int(value);
         #[doc = " The absolute step the run ends at (it starts at the workers' completed step). Python default: `None`; required."] steps(i64) c"steps" => |value| Value::Int(value);
-        #[doc = " The address to listen on; '' any. An ASCII name or address (a non-ASCII name is given as its IDNA form). Python default: `'0.0.0.0'`."] host(&str) c"host" => |value| Value::Text(value.to_owned());
+        #[doc = " The address to listen on; '' any. A name or address; a non-ASCII name is encoded to its IDNA ASCII form, as Python's socket does. Python default: `'0.0.0.0'`."] host(&str) c"host" => |value| Value::Text(value.to_owned());
         #[doc = " Seconds each worker frame may take. Python default: `3600.0`."] timeout(impl Into<Value>) c"timeout" => |value| value.into();
         #[doc = " Seconds the listening socket waits. Python default: `3600.0`."] accept_timeout(impl Into<Value>) c"accept_timeout" => |value| value.into();
         #[doc = " The bound of one worker's gradient payload, in bytes. Python default: `2147483648`."] max_gradient_bytes(i64) c"max_gradient_bytes" => |value| Value::Int(value);

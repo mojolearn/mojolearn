@@ -9,7 +9,7 @@ classdef Coordinator < mojolearn.Model
 %     workers: The number of worker connections to accept (int, required).
 %     logical_shards: The logical shards of one step (the workers own them between them, each exactly once) (int, required).
 %     steps: The absolute step the run ends at (it starts at the workers' completed step) (int, required).
-%     host: The address to listen on; '' any. An ASCII name or address (a non-ASCII name is given as its IDNA form) (str, default "0.0.0.0").
+%     host: The address to listen on; '' any. A name or address; a non-ASCII name is encoded to its IDNA ASCII form, as Python's socket does (str, default "0.0.0.0").
 %     on_step: Not accepted (the core calls no language): read drain_events or log_path (None, default null).
 %     timeout: Seconds each worker frame may take (int|float, default 3600.0).
 %     accept_timeout: Seconds the listening socket waits (int|float, default 3600.0).

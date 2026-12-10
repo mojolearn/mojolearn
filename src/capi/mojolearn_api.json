@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 552292862289069239,
+  "schema_hash": 621647290213308482,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -11564,7 +11564,7 @@
           "default": "0.0.0.0",
           "keyword_only": true,
           "stage": "construct",
-          "doc": "The address to listen on; '' any. An ASCII name or address (a non-ASCII name is given as its IDNA form)."
+          "doc": "The address to listen on; '' any. A name or address; a non-ASCII name is encoded to its IDNA ASCII form, as Python's socket does."
         },
         {
           "name": "on_step",
@@ -248948,7 +248948,9 @@
             "BF16",
             "C64",
             "C128",
-            "BOOL"
+            "BOOL",
+            "DATETIME_NS",
+            "text"
           ],
           "cast": null,
           "cast_from": [],

@@ -213,7 +213,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 552292862289069239LL;
+inline constexpr std::int64_t schema_hash = 621647290213308482LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -1639,7 +1639,7 @@ public:
         std::optional<Value> workers;  ///< int, required: The number of worker connections to accept.
         std::optional<Value> logical_shards;  ///< int, required: The logical shards of one step (the workers own them between them, each exactly once).
         std::optional<Value> steps;  ///< int, required: The absolute step the run ends at (it starts at the workers' completed step).
-        std::optional<Value> host;  ///< str, default '0.0.0.0': The address to listen on; '' any. An ASCII name or address (a non-ASCII name is given as its IDNA form).
+        std::optional<Value> host;  ///< str, default '0.0.0.0': The address to listen on; '' any. A name or address; a non-ASCII name is encoded to its IDNA ASCII form, as Python's socket does.
         std::optional<Value> on_step;  ///< None, default None: Not accepted (the core calls no language): read drain_events or log_path.
         std::optional<Value> timeout;  ///< int or float, default 3600.0: Seconds each worker frame may take.
         std::optional<Value> accept_timeout;  ///< int or float, default 3600.0: Seconds the listening socket waits.

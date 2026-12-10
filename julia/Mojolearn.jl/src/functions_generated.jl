@@ -9400,7 +9400,7 @@ resample_indices(; n, n_samples = Mojolearn._UNSET, replace = Mojolearn._UNSET, 
 
 Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
 
-- `arrays`: a list of arrays (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL), optional.
+- `arrays`: a list of arrays (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/text), optional.
 - `replace` (default `true`): Draw with replacement (Python's truthiness).
 - `n_samples` (default `nothing`): Number of rows to draw; None means the array's length.
 - `random_state` (default `0`): Seed.

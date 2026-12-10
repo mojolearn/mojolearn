@@ -2,7 +2,7 @@ function varargout = resample(varargin)
 %RESAMPLE  Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
 %   [resampled] = mojolearn.resample.resample(arrays, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     arrays: an array (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL), optional, or a cell of them.
+%     arrays: an array (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/text), optional, or a cell of them.
 %     replace: Draw with replacement (Python's truthiness) (bool, default true).
 %     n_samples: Number of rows to draw; None means the array's length (int|None, default null).
 %     random_state: Seed (int, default 0).

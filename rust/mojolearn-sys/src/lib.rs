@@ -218,14 +218,22 @@ pub const MOJOLEARN_SPARSE_DENSIFY: i64 = 4;
 /// are one category; None, pandas.NA, NaN and an Arrow null are the one missing category). Only GradientBoosting
 /// (MOJOLEARN_FAMILY_GBDT) reads such columns: its cat_features columns take their keys (the category map is fitted
 /// from them, stored with the model, saved and loaded with it; a value a predict meets that the fit did not see takes
-/// the unseen code), and a text column outside cat_features is refused in words naming the cell (X[i][j]). Any other
-/// family is refused in words when the table holds a column that is not NUMBERS. No adapter encodes, sorts or hashes:
-/// it lays its cells out once (CELLS) or hands its buffers by pointer (NUMBERS, FIXED_TEXT, ARROW, CODES). A table
-/// is taken as the call's x and as a fit's eval_set X (the first eval_set entry of the array block, its array_dtypes
-/// word MOJOLEARN_X_TABLE, rank 2, shape the table's rows and cols; named "eval_set X" in refusals); any other array
-/// (a method's or a function's) given as a table is refused in words. A meta-estimator's X (a family other than GBDT)
-/// with a non-numeric column is refused in words. Given column names that reorder X (R's by-name convention) reorder
-/// the table's columns and their keys together.
+/// the unseen code), and a text column outside cat_features is refused in words naming the cell (X[i][j]). Every
+/// family reads a column whose values are all numbers as those numbers, whatever piece carried them (a Categorical of
+/// numbers, cells of numbers and pandas.NA, fixed-width text that spells numbers, an Arrow number column); any other
+/// family is refused in words when the table holds a column with a value that is not a number (text, None, Arrow text,
+/// a Categorical of text). No adapter encodes, sorts or hashes: it lays its cells out once (CELLS) or hands its buffers
+/// by pointer (NUMBERS, FIXED_TEXT, ARROW, CODES). A table is taken as the call's x and as a fit's eval_set X (the
+/// first eval_set entry of the array block, its array_dtypes word MOJOLEARN_X_TABLE, rank 2, shape the table's rows and
+/// cols; named "eval_set X" in refusals). A TABLE OF ARROW NUMBER COLUMNS (only ARROW pieces of boolean, integer or
+/// floating format, one piece per chunk) is also taken, with MOJOLEARN_X_TABLE in its dtype word, as a y (y_dtype; one
+/// column a vector, several a y matrix), as sample_weight (weights_dtype; one column), as a function's array, as a
+/// method's declared array and as a fit's keyword array: the core writes it once as one C-order array (float64,
+/// float32 or int64 as its columns promote, or the dtype the reader takes), a null in a floating column NaN and in an
+/// integer or boolean column refused; rows / cols / weights_len are not read for it. A classifier answers in the
+/// columns' own label dtype. Any other piece kind in such a table is refused in words. A meta-estimator's X (a family
+/// other than GBDT) with a column that is not numbers is refused in words. Given column names that reorder X (R's
+/// by-name convention) reorder the table's columns and their keys together.
 pub const MOJOLEARN_X_TABLE: i64 = 8192;
 /// `#define MOJOLEARN_TABLE_WORDS` of the header.
 pub const MOJOLEARN_TABLE_WORDS: i64 = 6;
@@ -1104,7 +1112,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 552292862289069239;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 621647290213308482;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -6733,7 +6741,21 @@ extern "C" {
     pub fn mojolearn_member_output_form(family: i64, state: i64, op: i64, flags: i64, rows: i64, features: i64, targets: i64, y_dtype: i64, form: *mut i64) -> i64;
     /// `mojolearn_member_output_form_x` of the header.
     pub fn mojolearn_member_output_form_x(family: i64, state: i64, op: i64, flags: i64, x: *const c_void, x_dtype: i64, targets: i64, y_dtype: i64, form: *mut i64) -> i64;
-    /// `mojolearn_member_list_counts` of the header.
+    /// ABI 15 (lane caps2-core, same bump): THE y DTYPE WORD OF A TABLE y. A fit-output form (MOJOLEARN_SIZE_FIT_OUTPUT)
+    /// reads the coming y's dtype word for the labels' dtype; a y given as a table of Arrow number columns
+    /// (MOJOLEARN_X_TABLE in y_dtype) holds no dtype in its word. Ask this first with the same y and y_dtype: *word is the
+    /// y dtype word the fit will keep (the columns' own label dtype where a classifier keeps it, bool / int8 / int16 /
+    /// uint8 .. uint64 / float16, else float64, float32 or int64 as the core writes the table; MOJOLEARN_LAYOUT_Y_MATRIX
+    /// for several columns), read from the table's piece words and Arrow formats only. Any other y_dtype is answered as
+    /// given. The two form entries refuse a fit-output ask whose y_dtype still carries MOJOLEARN_X_TABLE.
+    pub fn mojolearn_member_y_word(y: *const c_void, y_dtype: i64, word: *mut i64) -> i64;
+    /// ABI 15 (lane caps2-core, same bump): THE y DTYPE WORD OF A TABLE y. A fit-output form (MOJOLEARN_SIZE_FIT_OUTPUT)
+    /// reads the coming y's dtype word for the labels' dtype; a y given as a table of Arrow number columns
+    /// (MOJOLEARN_X_TABLE in y_dtype) holds no dtype in its word. Ask this first with the same y and y_dtype: *word is the
+    /// y dtype word the fit will keep (the columns' own label dtype where a classifier keeps it, bool / int8 / int16 /
+    /// uint8 .. uint64 / float16, else float64, float32 or int64 as the core writes the table; MOJOLEARN_LAYOUT_Y_MATRIX
+    /// for several columns), read from the table's piece words and Arrow formats only. Any other y_dtype is answered as
+    /// given. The two form entries refuse a fit-output ask whose y_dtype still carries MOJOLEARN_X_TABLE.
     pub fn mojolearn_member_list_counts(family: i64, state: i64, op: i64, flags: i64, counts: *mut i64, cap: i64, t: *mut i64) -> i64;
     /// A fitted block (MOJOLEARN_BLOCK_*, e.g. KMeans centers MOJOLEARN_BLOCK_FAMILY, linear coefficients
     /// MOJOLEARN_BLOCK_COEF): *rows, *cols, *dtype receive its shape; with dst != NULL the block is COPIED

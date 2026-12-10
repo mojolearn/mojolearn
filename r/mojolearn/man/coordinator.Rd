@@ -11,7 +11,7 @@ coordinator(..., port, workers, logical_shards, steps, host = "0.0.0.0", on_step
 \item{workers}{The number of worker connections to accept (required).}
 \item{logical_shards}{The logical shards of one step (the workers own them between them, each exactly once) (required).}
 \item{steps}{The absolute step the run ends at (it starts at the workers' completed step) (required).}
-\item{host}{The address to listen on; '' any. An ASCII name or address (a non-ASCII name is given as its IDNA form) (default "0.0.0.0").}
+\item{host}{The address to listen on; '' any. A name or address; a non-ASCII name is encoded to its IDNA ASCII form, as Python's socket does (default "0.0.0.0").}
 \item{on_step}{Not accepted (the core calls no language): read drain_events or log_path (default NULL).}
 \item{timeout}{Seconds each worker frame may take (default 3600.0).}
 \item{accept_timeout}{Seconds the listening socket waits (default 3600.0).}
