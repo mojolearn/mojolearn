@@ -680,211 +680,37 @@ static void nncnn_block_case(void) {
 
 /* ---- refusals, in the doors' words */
 
+/* lane csmoke2-b: groups not dividing the channels, a 2-channel and a float64 input, and a pool backward before a
+   forward are the member cases csmoke_b.p3nncnn_refusal_case_*; what stays: set_weights / pin_weights on a pool, a
+   method the layer does not have, called by its query with an array (the case form takes a method by name and refuses
+   an array the manifest does not list: FORM NEEDED UNKNOWN-METHOD) */
 static void nncnn_refusal_case(void) {
     nncnn_args a;
     int64_t fam, st;
-    memset(&a, 0, sizeof a);
-    nncnn_int(&a, "in_channels", 3);
-    nncnn_int(&a, "out_channels", 4);
-    nncnn_int(&a, "kernel_size", 3);
-    nncnn_int(&a, "groups", 2);
-    CHECK(nncnn_new("Conv2d", &a, &fam, &st) != 0, "Conv2d(3, 4, 3, groups=2) was not refused");
-    EXPECT_TEXT("ValueError: mojolearn: positive in_channels and out_channels must be divisible by groups");
-    memset(&a, 0, sizeof a);
-    nncnn_int(&a, "in_channels", 3);
-    nncnn_int(&a, "out_channels", 4);
-    nncnn_int(&a, "kernel_size", 3);
-    OK(nncnn_new("Conv2d", &a, &fam, &st));
-    if (st) {
-        static float x[2 * 2 * 5 * 5], y[2 * 4 * 3 * 3];
-        int64_t xs[4] = {2, 2, 5, 5}, ys[4] = {2, 4, 3, 3};
-        CHECK(nncnn_unary(fam, st, NNCNN_Q_FORWARD, x, 4, xs, y, 4, ys) != 0, "a 2-channel input was not refused");
-        EXPECT_TEXT("ValueError: mojolearn: input has 2 channels, the layer 3");
-        static double x64[2 * 3 * 5 * 5];
-        int64_t xs3[4] = {2, 3, 5, 5};
-        const void *arrays[1] = {x64};
-        int64_t ranks[1] = {4};
-        const int64_t *shapes[1] = {xs3};
-        int64_t dtypes[1] = {MOJOLEARN_DTYPE_F64};
-        void *dsts[1] = {y};
-        int64_t dst_ranks[1] = {4};
-        const int64_t *dst_shapes[1] = {ys};
-        int64_t dst_dtypes[1] = {MOJOLEARN_DTYPE_F32};
-        CHECK(nncnn_call(fam, st, NNCNN_Q_FORWARD, 0, NULL, NULL, NULL, 1, NULL, arrays, ranks, shapes, dtypes, 1, dsts,
-                         dst_ranks, dst_shapes, dst_dtypes, NULL) != 0, "a float64 input was not refused");
-        EXPECT_TEXT("TypeError: mojolearn: x must be native float32; convert it yourself so the bits that ran are bits "
-                    "you made");
-        mojolearn_member_free(fam, st);
-    }
     memset(&a, 0, sizeof a);
     nncnn_int(&a, "kernel_size", 2);
     OK(nncnn_new("MaxPool2d", &a, &fam, &st));
     if (st) {
         static float g[8], dx[32];
         int64_t gs[4] = {1, 2, 2, 2}, xs[4] = {1, 2, 4, 4};
-        CHECK(nncnn_unary(fam, st, NNCNN_Q_BACKWARD, g, 4, gs, dx, 4, xs) != 0, "a backward before forward ran");
-        EXPECT_TEXT("RuntimeError: pool backward requires forward first");
         CHECK(nncnn_unary(fam, st, NNCNN_Q_SET_WEIGHTS, g, 4, gs, dx, 4, xs) != 0, "MaxPool2d.set_weights ran");
         EXPECT_TEXT("AttributeError: 'MaxPool2d' object has no attribute 'set_weights'");
-        mojolearn_member_free(fam, st);
-    }
-}
-
-/* ---- lane nn-cnn2: pin_weights / unpin_weights served; a weight change after a pin reaches the next forward (the
-   GPU column re-pins); input_shape read at the row input (as the doors read it); the device checked before the layer's
-   arguments; the digest hashes the weights and running statistics, never the gradients, winners, mask or counter */
-
-static int nncnn_digest(int64_t fam, int64_t st, char *text) {
-    int64_t length = 0;
-    return mojolearn_member_digest(fam, st, text, 65, &length) == 0;
-}
-
-static void nncnn_care_case(void) {
-    nncnn_args a;
-    int64_t fam, st;
-    enum { N = 2, C = 2, H = 4, W = 4, OC = 3, XC = N * C * H * W, YC = N * OC * H * W, WC = OC * C * 9 };
-    static float x[XC], y1[YC], y2[YC], g[YC], dx[XC], w0[WC], b0[OC];
-    for (int i = 0; i < XC; i++) x[i] = (float)((i * 29 % 13) - 6) / 3.0f;
-    for (int i = 0; i < YC; i++) g[i] = 0.25f * (float)(1 + i % 4);
-    int64_t xs[4] = {N, C, H, W}, ys[4] = {N, OC, H, W};
-    memset(&a, 0, sizeof a);
-    nncnn_int(&a, "in_channels", C);
-    nncnn_int(&a, "out_channels", OC);
-    nncnn_int(&a, "kernel_size", 3);
-    nncnn_int(&a, "padding", 1);
-    OK(nncnn_new("Conv2d", &a, &fam, &st));
-    if (st) {
-        char d0[65] = {0}, d1[65] = {0};
-        int has_digest = nncnn_digest(fam, st, d0);
-        OK(nncnn_unary(fam, st, NNCNN_Q_FORWARD, x, 4, xs, y1, 4, ys));
-        OK(nncnn_noargs(fam, st, NNCNN_Q_PIN));
-        OK(nncnn_unary(fam, st, NNCNN_Q_FORWARD, x, 4, xs, y2, 4, ys));
-        CHECK(memcmp(y1, y2, sizeof y1) == 0, "Conv2d: a forward after pin_weights differs from the one before");
-        OK(nncnn_unary(fam, st, NNCNN_Q_BACKWARD, g, 4, ys, dx, 4, xs));
-        if (has_digest) {
-            /* the gradients and the kept input are not hashed (core/member_digest.mojo run records) */
-            CHECK(nncnn_digest(fam, st, d1) && strcmp(d0, d1) == 0, "Conv2d: digest_ moved across a forward and backward");
-        }
-        OK(nncnn_noargs(fam, st, NNCNN_Q_UNPIN));
-        /* set_weights(zeros, zeros) after the pin: the next forward runs the new weights (re-pinned on a GPU column) */
-        int64_t ws[4] = {OC, C, 3, 3}, bs[1] = {OC};
-        const void *arrays[2] = {w0, b0};
-        int64_t ranks[2] = {4, 1};
-        const int64_t *shapes[2] = {ws, bs};
-        int64_t dtypes[2] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_F32};
-        OK(nncnn_noargs(fam, st, NNCNN_Q_PIN));
-        OK(nncnn_call(fam, st, NNCNN_Q_SET_WEIGHTS, 0, NULL, NULL, NULL, 2, NULL, arrays, ranks, shapes, dtypes, 0,
-                      NULL, NULL, NULL, NULL, NULL));
-        OK(nncnn_unary(fam, st, NNCNN_Q_FORWARD, x, 4, xs, y2, 4, ys));
-        for (int i = 0; i < YC; i++)
-            if (y2[i] != 0.0f) {
-                CHECK(0, "Conv2d: after set_weights(0, 0) on pinned weights word %d is %g, not 0", i, y2[i]);
-                break;
-            }
-        if (has_digest) CHECK(nncnn_digest(fam, st, d1) && strcmp(d0, d1) != 0, "Conv2d: digest_ ignores the weights");
-        mojolearn_member_free(fam, st);
-    }
-    /* pin_weights of a layer without weights: Python's AttributeError */
-    memset(&a, 0, sizeof a);
-    nncnn_int(&a, "kernel_size", 2);
-    OK(nncnn_new("MaxPool2d", &a, &fam, &st));
-    if (st) {
-        static float py[N * C * 2 * 2];
-        int64_t ps[4] = {N, C, 2, 2};
-        char d0[65] = {0}, d1[65] = {0};
-        int has_digest = nncnn_digest(fam, st, d0);
         CHECK(nncnn_noargs(fam, st, NNCNN_Q_PIN) != 0, "MaxPool2d.pin_weights ran");
         EXPECT_TEXT("AttributeError: 'MaxPool2d' object has no attribute 'pin_weights'");
-        OK(nncnn_unary(fam, st, NNCNN_Q_FORWARD, x, 4, xs, py, 4, ps));
-        /* the winners are a record of the last call, not hashed (WIRING: indices_ a run record) */
-        if (has_digest) CHECK(nncnn_digest(fam, st, d1) && strcmp(d0, d1) == 0, "MaxPool2d: digest_ hashed indices_");
         mojolearn_member_free(fam, st);
-    }
-    /* Dropout2d: two training forwards move calls_ and the mask, never digest_ (calls_ is training_digest_'s) */
-    memset(&a, 0, sizeof a);
-    nncnn_float(&a, "p", 0.5);
-    nncnn_int(&a, "random_state", 7);
-    OK(nncnn_new("Dropout2d", &a, &fam, &st));
-    if (st) {
-        static float dy[XC];
-        char d0[65] = {0}, d1[65] = {0};
-        int has_digest = nncnn_digest(fam, st, d0);
-        OK(nncnn_unary(fam, st, NNCNN_Q_FORWARD, x, 4, xs, dy, 4, xs));
-        OK(nncnn_unary(fam, st, NNCNN_Q_FORWARD, x, 4, xs, dy, 4, xs));
-        if (has_digest)
-            CHECK(nncnn_digest(fam, st, d1) && strcmp(d0, d1) == 0, "Dropout2d: digest_ hashed the mask or calls_");
-        mojolearn_member_free(fam, st);
-    }
-    /* BasicBlock: two blocks of other seeds have other digests (the sublayers' weights are hashed) */
-    {
-        int64_t f1, s1, f2, s2;
-        memset(&a, 0, sizeof a);
-        nncnn_int(&a, "inplanes", C);
-        nncnn_int(&a, "planes", C);
-        nncnn_int(&a, "random_state", 1);
-        OK(nncnn_new("BasicBlock", &a, &f1, &s1));
-        memset(&a, 0, sizeof a);
-        nncnn_int(&a, "inplanes", C);
-        nncnn_int(&a, "planes", C);
-        nncnn_int(&a, "random_state", 2);
-        OK(nncnn_new("BasicBlock", &a, &f2, &s2));
-        char d1[65] = {0}, d2[65] = {0};
-        if (s1 && s2 && nncnn_digest(f1, s1, d1) && nncnn_digest(f2, s2, d2))
-            CHECK(strcmp(d1, d2) != 0, "BasicBlock: digest_ of two seeds is one (the sublayers' weights are not hashed)");
-        if (s1) mojolearn_member_free(f1, s1);
-        if (s2) mojolearn_member_free(f2, s2);
-    }
-    /* input_shape is read at the row input's reshape, as the doors read it (conv door `_rows`, bn door `_bn_rows`) */
-    memset(&a, 0, sizeof a);
-    nncnn_int(&a, "in_channels", C);
-    nncnn_int(&a, "out_channels", OC);
-    nncnn_int(&a, "kernel_size", 3);
-    nncnn_int(&a, "input_shape", 5);
-    OK(nncnn_new("Conv2d", &a, &fam, &st));
-    if (st) {
-        static float rows[N * C * H * W], out[YC];
-        int64_t rs[2] = {N, C * H * W}, os[2] = {N, OC * 2 * 2};
-        CHECK(nncnn_unary(fam, st, NNCNN_Q_TRANSFORM, rows, 2, rs, out, 2, os) != 0,
-              "Conv2d(input_shape=5).transform of rows ran");
-        EXPECT_TEXT("TypeError: object of type 'int' has no len()");
-        mojolearn_member_free(fam, st);
-    }
-    memset(&a, 0, sizeof a);
-    nncnn_int(&a, "num_features", C);
-    nncnn_int(&a, "input_shape", 5);
-    OK(nncnn_new("BatchNorm2d", &a, &fam, &st));
-    if (st) {
-        static float rows[N * C * H * W], out[N * C * H * W];
-        int64_t rs[2] = {N, C * H * W};
-        CHECK(nncnn_unary(fam, st, NNCNN_Q_TRANSFORM, rows, 2, rs, out, 2, rs) != 0,
-              "BatchNorm2d(input_shape=5).transform of rows ran");
-        EXPECT_TEXT("TypeError: 'int' object is not iterable");
-        mojolearn_member_free(fam, st);
-    }
-    /* the device is checked before the layer's arguments (the doors' `xcnn_device_word` first): the other column's
-       device on a layer whose groups are also wrong is refused as a device */
-    {
-        int64_t device = -1;
-        OK(mojolearn_core_column(&device, NULL, NULL));
-        memset(&a, 0, sizeof a);
-        nncnn_int(&a, "in_channels", 3);
-        nncnn_int(&a, "out_channels", 4);
-        nncnn_int(&a, "kernel_size", 3);
-        nncnn_int(&a, "groups", 2);
-        nncnn_text(&a, "device", device == MOJOLEARN_DEVICE_CPU ? "gpu" : "cpu");
-        CHECK(nncnn_new("Conv2d", &a, &fam, &st) != 0, "Conv2d(groups=2, device=<the other column>) was not refused");
-        CHECK(strstr(last_error(), "device") != NULL && strstr(last_error(), "divisible by groups") == NULL,
-              "Conv2d: the device was not checked first: %s", last_error());
-        if (st) mojolearn_member_free(fam, st);
     }
 }
+
+/* lane csmoke2-b: nncnn_care_case (lane nn-cnn2: a forward after pin_weights, the digest across a forward and
+   backward, set_weights(0, 0) after a pin reaching the next forward and moving the digest, MaxPool2d's and
+   Dropout2d's digests across forwards, BasicBlock's seeds, input_shape read at the row input, the device checked
+   first) is the member cases csmoke_b.p3nncnn_care_case_*; MaxPool2d.pin_weights' refusal is in nncnn_refusal_case */
 
 static void smoke_p3nncnn(void) {
     nncnn_oracle_case();
     nncnn_dropout_case();
     nncnn_block_case();
     nncnn_refusal_case();
-    nncnn_care_case();
 }
 
 #endif
