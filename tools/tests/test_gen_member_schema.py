@@ -24,6 +24,20 @@ _spec = importlib.util.spec_from_file_location("gen_member_schema", OPS / "gen_m
 gen = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gen)
 
+
+class NamedTexts(gen.Texts):
+    """The text pool, but each emitted reference written as the text's logical name (`const_name`) instead of its
+    pool entry `_T<n>`, so an assertion reads WHICH text a field holds (lane schema-compact). The pool itself, its
+    slots and its proof are `gen.Texts`' (test_text_pool_* below test the real references)."""
+
+    def add(self, name, text):
+        super().add(name, text)
+        return "String(%s)" % name
+
+    def kind(self, name, text, param, owner):
+        super().kind(name, text, param, owner)
+        return name
+
 # (adapters4: offer.py's shim is deleted; its rules are plan.py's, read here under the old module name)
 from adapter_templates import mojo_template, r_template  # noqa: E402
 from adapter_templates import plan as offer  # noqa: E402
@@ -54,7 +68,7 @@ def problems(e):
 
 def emitted(e, j=0, hooks=()):
     lines = []
-    gen.mojo_param(lines, e["params"][j], "p%d" % j, e, j, gen.Texts(), "e.params", list(hooks))
+    gen.mojo_param(lines, e["params"][j], "p%d" % j, e, j, NamedTexts(), "e.params", list(hooks))
     return "\n".join(lines)
 
 
@@ -225,7 +239,9 @@ EMISSION = [
      ["    p0.refuse_conds.append(0)", "    p0.refuse_cond_texts.append(String(SCHEMA_TEXT_T_A_REFUSE0))"]),
     ("text_read (C2)", param(text_read="float", kind_texts=["", "", "", gen.TEXT_READ_TEXTS["float"], ""]),
      ["    p0.text_read = 2"]),
-    ("stage call (C22)", param(stage="call"), ["    p0.stage = SCHEMA_STAGE_CALL", "    p0.value_stage = SCHEMA_STAGE_CALL"]),
+    # (lane schema-compact: the stages come with the constructor)
+    ("stage call (C22)", param(stage="call"),
+     ['    var p0 = SchemaParam("a", SCHEMA_NUMBER, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CALL)']),
     ("mode folds strip_lower (C28)", param(name="numeric_mode", type="mode", default=None, value="str|None"),
      ["    p0.fold = 2"]),
 ]
@@ -331,7 +347,7 @@ def test_estimator_fields_after_22():
               enum_text="no {repr}", pack={"word": 1})
     e = full_est([param(), s], y_by_param={"score_func": {"f_classif": "labels", "f_regression": "F32"}},
                  classes_option=0, unlabeled=True)
-    lines = gen.estimator_lines(0, e, gen.Texts(), [], [])
+    lines = gen.estimator_lines(0, e, NamedTexts(), [], [])
     assert "    e.y_by_param = 1" in lines
     assert '    e.y_labels_spellings.append("f_classif")' in lines
     assert '    e.y_labels_spellings.append("f_regression")' not in lines
@@ -343,7 +359,7 @@ def test_alias_fixed_params_are_no_keywords():
     dev = param("device", type="device", default=None, value="str|None", stage="construct")
     del dev["kind_texts"]
     e = full_est([param(), dev], _alias={"of": "P", "fixed": {"device": "cpu"}})
-    text = "\n".join(gen.estimator_lines(0, e, gen.Texts(), [], []))
+    text = "\n".join(gen.estimator_lines(0, e, NamedTexts(), [], []))
     assert "    p1.alias_fixed = True" in text and "    p0.alias_fixed = True" not in text
 
 
@@ -762,7 +778,7 @@ def test_digest_key_is_gone():
     # writes no digest line and imports no SchemaDigest* type
     assert "digest" not in gen.ESTIMATOR_KEYS
     assert not hasattr(gen, "check_digest") and not hasattr(gen, "digest_lines")
-    text = "\n".join(gen.estimator_lines(0, full_est([param()]), gen.Texts(), [], []))
+    text = "\n".join(gen.estimator_lines(0, full_est([param()]), NamedTexts(), [], []))
     assert "digest" not in text and "SchemaDigest" not in gen.HEAD
     assert not any(name.startswith("SCHEMA_DIGEST_") for name in gen.core_words())
 
@@ -908,7 +924,10 @@ def test_pass3_kind_texts_of_the_handle_kinds():
     # C48 (lane R1 D6): a param_grid given by name is refused by the reader: no kind text
     assert gen.kind_texts({"name": "param_grid", "type": "param_grid", "value": "dict"}) == [""] * 10
     lines = emitted(est([param()])).split("\n")
-    assert not any(x.startswith("    p0.kind_texts[8]") or x.startswith("    p0.kind_texts[9]") for x in lines)
+    # (lane schema-compact: one schema_kind_texts row per param, its last two slots kinds 8 / 9)
+    rows = [x for x in lines if x.startswith("    schema_kind_texts(p0, e.name, ")]
+    assert len(rows) == 1 and rows[0].endswith(', "", "")'), lines
+    assert not any(".kind_texts[" in x for x in lines)
 
 
 def test_pass3_reading_emission():
@@ -927,7 +946,9 @@ def test_pass3_reading_emission():
     assert '    p0.est_default_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))' in lines
     assert '    p0.est_default_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("l2")))' in lines
     assert "    p0.est_prefit_when = 0" in lines and e["_conds"][0]["param"] == 1
-    assert not any(x.startswith("    p0.kind_texts[8]") or x.startswith("    p0.kind_texts[9]") for x in lines)
+    # (lane schema-compact: kinds 8 / 9 are the row's last two slots)
+    assert all(x.endswith(', "", "")') for x in lines if x.startswith("    schema_kind_texts(p0, "))
+    assert not any(".kind_texts[" in x for x in lines)
     quiet = est([est_param(need_texts={"predict_proba": ""})])
     assert '    p0.est_need_texts.append(String(""))' in emitted(quiet).split("\n")
     lst = param("estimators", type="estimator_list", value="estimator_list", default=None, stage="construct",
@@ -1040,7 +1061,7 @@ def test_pass3_outputs_emission_and_manifest():
     e = full_est([param()], methods=[KNEIGHBORS])
     e["_methods"] = [gen.method_words(KNEIGHBORS, ABI)]
     e["_outputs"] = {"kneighbors": gen.output_words(KNEIGHBORS, ABI)}
-    lines = gen.estimator_lines(0, e, gen.Texts(), [], [])
+    lines = gen.estimator_lines(0, e, NamedTexts(), [], [])
     for want in ('    m0.out_names.append("distances")', '    m0.out_names.append("indices")',
                  "    m0.out_dtypes.append(3)", "    m0.out_ranks.append(2)", "    m0.out_blocks.append(-1)"):
         assert want in lines, want
@@ -1072,14 +1093,14 @@ def test_pass3_available_when():
     assert any("available_when reads the parameters only" in x for x in method_problems(lof, data))
     e = full_est(lof["params"], role="outlier_detector", methods=[m])
     e["_methods"] = [gen.method_words(m, ABI)]
-    lines = gen.estimator_lines(0, e, gen.Texts(), [], [])
+    lines = gen.estimator_lines(0, e, NamedTexts(), [], [])
     assert "    m0.available_when = 0" in lines
     assert "    m0.available_text = String(SCHEMA_TEXT_T_METHOD_PREDICT_UNAVAILABLE)" in lines
     assert "    var c0 = SchemaCond(SCHEMA_COND_TRUTHY, 0)" in lines
     assert gen.manifest_method(m)["conditional"] is True
     e = full_est(lof["params"], role="outlier_detector", methods=[no_text])
     e["_methods"] = [gen.method_words(no_text, ABI)]
-    assert not any("available_text" in x for x in gen.estimator_lines(0, e, gen.Texts(), [], []))
+    assert not any("available_text" in x for x in gen.estimator_lines(0, e, NamedTexts(), [], []))
 
 
 def test_pass3_x_less_calls():
@@ -1122,7 +1143,7 @@ def test_pass3_aux_lent():
         del gen._PROBLEMS[:]
         gen.check_estimator(bad, {"devices": ["cpu"]})
         assert any(want in x for x in gen._PROBLEMS), gen._PROBLEMS
-    assert "    e.aux_lent = True" in gen.estimator_lines(0, full_est([seeds], aux_lent=True), gen.Texts(), [], [])
+    assert "    e.aux_lent = True" in gen.estimator_lines(0, full_est([seeds], aux_lent=True), NamedTexts(), [], [])
 
 
 def test_pass3_list_and_text_attributes():
@@ -1152,7 +1173,7 @@ def test_pass3_list_and_text_attributes():
         gen.attribute_words(dict(coefs, text_codes=["a"]), abi)
     e = full_est([param()], attributes=[model, coefs])
     e["_attributes"] = [gen.attribute_words(model, abi), gen.attribute_words(coefs, abi)]
-    lines = gen.estimator_lines(0, e, gen.Texts(), [], [])
+    lines = gen.estimator_lines(0, e, NamedTexts(), [], [])
     for want in ('    a0.texts.append("STM")', "    a1.list_count = 0", "    a1.list_count_at = 2",
                  "    a1.list_step = 2", "    a1.list_dtypes.append(1)"):
         assert want in lines, want
@@ -1393,7 +1414,7 @@ def test_w1_attribute_sources():
     e = full_est([param()], attributes=[{"name": "c_", "block": "SCALARS", "shape": "[k,d,d]", "dtype": "F32",
                                           "doc": "C.", "shape_by_word": {"at": 6, "shapes": ["[k,d,d]", "[k]"]}}])
     e["_attributes"] = [gen.attribute_words(a, W1_ABI) for a in e["attributes"]]
-    text = "\n".join(gen.estimator_lines(0, e, gen.Texts(), [], []))
+    text = "\n".join(gen.estimator_lines(0, e, NamedTexts(), [], []))
     assert "a0.rank_at = 6" in text and "a0.rank_by.append(3)" in text and "a0.rank_by.append(1)" in text
 
 
@@ -1432,7 +1453,7 @@ def test_w1_names_method():
                                                      gen.OUTPUT_FORMS["result"], 5, 0)
     full = full_est([], attributes=[comp], methods=[dict(NAMES_METHOD, names={"attribute": "components_", "axis": 1})])
     full["_methods"] = [gen.method_words(m, ABI) for m in full["methods"]]
-    text = "\n".join(gen.estimator_lines(0, full, gen.Texts(), [], []))
+    text = "\n".join(gen.estimator_lines(0, full, NamedTexts(), [], []))
     assert "m0.names_attribute = 0" in text and "m0.names_axis = 1" in text and "out_names" not in text
     entry = gen.manifest_method(NAMES_METHOD)
     assert entry["output"]["dtype"] == "text" and entry["outputs"][0]["name"] == "names"
@@ -1468,7 +1489,7 @@ def test_w1_missing_y_per_fit_method():
     e = full_est([param()], methods=[fit, ft],
                  fit_missing_y="TypeError: Harmony.fit() missing 1 required positional argument: 'batch'")
     e["_methods"] = [gen.method_words(m, ABI) for m in e["methods"]]
-    texts = gen.Texts()
+    texts = NamedTexts()
     text = "\n".join(gen.estimator_lines(0, e, texts, [], []))
     assert "m0.missing_y = String(SCHEMA_TEXT_T_FIT_MISSING_Y)" in text
     assert "m1.missing_y = String(SCHEMA_TEXT_T_FIT_TRANSFORM_MISSING_Y)" in text
@@ -1509,7 +1530,8 @@ def test_w2_param_keys():
     e = est([param("psill", stage="unfitted_call"), param("model", also_stage="unfitted_call")])
     assert problems(e) == []
     assert "p1.also_stage = SCHEMA_STAGE_UNFITTED_CALL" in emitted(e, 1)
-    assert "p0.stage = SCHEMA_STAGE_UNFITTED_CALL" in emitted(e, 0)
+    assert ('SchemaParam("psill", SCHEMA_NUMBER, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_STAGE_UNFITTED_CALL)'
+            in emitted(e, 0))  # (lane schema-compact: the stages with the constructor)
     lst = param("groups", type="number_list", value="list|None", default=None, pack={"count_tail": 2}, cols_word=3,
                 datetime_word=4)
     e = est([lst])
@@ -1568,7 +1590,7 @@ def test_w2_attributes():
         gen.check_attribute(e, a, "T")
     assert gen._PROBLEMS == [], gen._PROBLEMS
     e["_attributes"] = [gen.attribute_words(a, ABI) for a in e["attributes"]]
-    lines = "\n".join(gen.estimator_lines(0, e, gen.Texts(), [], []))
+    lines = "\n".join(gen.estimator_lines(0, e, NamedTexts(), [], []))
     for want in ("var a0 = SchemaAttribute(\"theta_\", 22, 0, 0, 0, 1)", "a2.list_cycle = True",
                  "a3.state_family = 44", "a3.state_fitted = 18", "a4.dtype_from_block = True"):
         assert want in lines, want
@@ -1875,6 +1897,69 @@ def test_wave1_positional_names_inputs_and_unused():
     assert out["positional"] == ["start", "X"] and out["unused"] == ["Z"]
     fit = {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "python_no_y": True}
     assert gen.manifest_method(fit)["positional"] == ["X"]
+
+
+# ---- lane schema-compact: THE TEXT POOL (one entry per distinct text; kind texts with the param / owner slots)
+
+def test_text_pool_shares_one_template_across_estimators():
+    t = gen.Texts()
+    a = t.kind("SCHEMA_TEXT_FOO_X_KIND5", "TypeError: mojolearn Foo: x takes int, not a tuple; got {repr}", "x", "Foo")
+    b = t.kind("SCHEMA_TEXT_BAR_Y_KIND5", "TypeError: mojolearn Bar: y takes int, not a tuple; got {repr}", "y", "Bar")
+    assert a == b == "_T0"
+    assert t.entries() == ["TypeError: mojolearn {@E}: {@P} takes int, not a tuple; got {repr}"]
+    assert t.add("SCHEMA_TEXT_FOO_X_ENUM", "no {repr}") == "String(_T1)"
+    assert t.add("SCHEMA_TEXT_BAR_Y_ENUM", "no {repr}") == "String(_T1)" == t.expr("SCHEMA_TEXT_BAR_Y_ENUM")
+    t.prove()
+    assert t.lines() == ['comptime _T0: StaticString = "TypeError: mojolearn {@E}: {@P} takes int, not a tuple; got '
+                         '{repr}"', 'comptime _T1: StaticString = "no {repr}"']
+
+
+def test_text_pool_slots_whole_words_only():
+    # a placeholder ({estimator}) and a longer word holding the name (n_lists, an) are never a slot; the fill is
+    # exact whatever is slotted (core/member_schema_types.mojo `_schema_kind_text` replaces the owner, then the param)
+    text = "TypeError: {estimator}: n must be an int, not n_lists; n=3"
+    assert gen.slot_template(text, "n", "estimator") == "TypeError: {estimator}: {@P} must be an int, not n_lists; {@P}=3"
+    assert gen.slot_fill(gen.slot_template(text, "n", "estimator"), "n", "estimator") == text
+    same = "TypeError: refine: refine must be an int"  # owner and param one word: the param slot takes it
+    assert gen.slot_fill(gen.slot_template(same, "refine", "refine"), "refine", "refine") == same
+    assert gen.slot_fill("no slot", "a", "B") == "no slot"
+
+
+def test_text_pool_proof_and_refusals():
+    t = gen.Texts()
+    t.kind("SCHEMA_TEXT_T_A_KIND1", "TypeError: a takes float", "a", "T")
+    t.pool = {"TypeError: {@P} takes int": 0}  # a pool that no longer gives the text back
+    with pytest.raises(gen.SchemaError):
+        t.prove()
+    with pytest.raises(gen.SchemaError):
+        gen.Texts().add("SCHEMA_TEXT_T_A_REFUSE", "a {@P} in a text")  # the slot mark can not be told from it
+    with pytest.raises(gen.SchemaError):
+        gen.Texts().kind("SCHEMA_TEXT_T_A_KIND1", "x", "a{@P}", "T")
+    two = gen.Texts()
+    two.add("SCHEMA_TEXT_T_A_ENUM", "one")
+    with pytest.raises(gen.SchemaError):
+        two.add("SCHEMA_TEXT_T_A_ENUM", "two")
+
+
+def test_text_pool_real_references_in_a_param():
+    texts = gen.Texts()
+    lines = []
+    e = est([param("alpha", kind_texts=["", "", "TypeError: alpha takes float", "", ""])])
+    gen.mojo_param(lines, e["params"][0], "p0", e, 0, texts, "e.params", [])
+    row = [x for x in lines if x.startswith("    schema_kind_texts(p0, e.name, ")]
+    assert len(row) == 1 and row[0].count(", ") == 11 and "_T0" in row[0], lines
+    assert "TypeError: {@P} takes float" in texts.entries()
+    assert lines[0] == '    var p0 = SchemaParam("alpha", SCHEMA_NUMBER, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)'
+    assert not any(x.startswith("    p0.stage") or x.startswith("    p0.value_stage") for x in lines)
+    texts.prove()
+
+
+def test_text_pool_proves_the_repository_table():
+    # the deciding one for the pool: the whole table, every old constant's text given back by its pool entry
+    estimators, digest = gen.load()
+    text = gen.mojo_text(estimators, digest)
+    assert "SCHEMA_TEXT_" not in text and "    schema_kind_texts(p0, e.name, " in text
+    assert not any(x.startswith("    p") and ".kind_texts[" in x for x in text.split("\n"))
 
 
 # ---- the repository's own schema (the deciding test: every file obeys rule zero and the generator's checks)
