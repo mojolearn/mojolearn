@@ -621,7 +621,9 @@ def function_of(path):
 
 
 _NP_DTYPES = {"F32": np.float32, "F64": np.float64, "I32": np.int32, "I64": np.int64, "U8": np.uint8,
-              "U32": np.uint32, "I8": np.int8}
+              "U32": np.uint32, "I8": np.int8,
+              # lane arrow-y: the manifest's DATETIME_NS (resample's datetime array): int64 nanoseconds, 8 bytes
+              "DATETIME_NS": np.dtype("datetime64[ns]")}
 # ABI 11: a complex array's data are its (re, im) parts interleaved (rows / cols / shape count ELEMENTS)
 _COMPLEX = {"C64": (np.float32, np.complex64), "C128": (np.float64, np.complex128)}
 try:  # a BF16 array's data are its bit patterns; numpy has no bfloat16, ml_dtypes does (the runtime takes its dtype)
@@ -759,6 +761,8 @@ def same(got, want, tolerance):
     if np.iscomplexobj(got):
         # a complex output against its expectation's (re, im) parts, interleaved
         got = np.stack([got.real, got.imag], axis=-1)
+    if got.dtype.kind == "M":
+        got = got.view(np.int64)  # (lane arrow-y: a DATETIME_NS output against its expectation's nanoseconds)
     got = np.ravel(np.asarray(got, dtype=np.float64)).tolist()
     want = [float(x) for x in want]
     if len(got) != len(want):
@@ -938,7 +942,8 @@ CASE_DIR = os.environ.get("MOJOLEARN_CASE_DIR") or str(REPO / "build" / "capi")
 _MEMBER_COLUMNS = ("any", "cpu", "gpu", "identical", "fast", "gpu_identical", "gpu_fast", "gpu_fast_cuda_hip")
 #: the numpy dtype of an output -> its dtype word (conformance_cases.py DTYPES; mc_dtype_code)
 _DTYPE_WORDS = {"float32": "F32", "float64": "F64", "int32": "I32", "int64": "I64", "uint8": "U8", "uint32": "U32",
-                "int8": "I8", "bool": "BOOL", "complex64": "C64", "complex128": "C128", "bfloat16": "BF16"}
+                "int8": "I8", "bool": "BOOL", "complex64": "C64", "complex128": "C128", "bfloat16": "BF16",
+                "datetime64[ns]": "DATETIME_NS"}
 _ARRAY_DTYPES = dict(_NP_DTYPES, BOOL=np.bool_)
 #: the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS: every one; mc_word_known)
 _KNOWN_WORDS = frozenset((
@@ -950,7 +955,7 @@ _KNOWN_WORDS = frozenset((
 #: the bytes of one stored element (a complex dtype: one part, its words are its parts) (conformance_cases.py
 #: DTYPE_BYTES; mc_element_bytes); ESTIMATOR: a state handle, int64
 _DTYPE_BYTES = {"F32": 4, "F64": 8, "I32": 4, "I64": 8, "U8": 1, "BF16": 2, "U32": 4, "I8": 1, "C64": 4, "C128": 8,
-                "BOOL": 1, "ESTIMATOR": 8}
+                "BOOL": 1, "ESTIMATOR": 8, "DATETIME_NS": 8}
 #: MINSTD's modulus and multiplier (the `lcg` fill rule)
 _LCG_M, _LCG_A = 2147483647, 48271
 
