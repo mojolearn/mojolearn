@@ -73,7 +73,7 @@ from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_release, meta_admit_plan, meta_admit_handle, meta_admit_release,
 )
 from core.member_plan_own import member_plan_own_words  # lane nested-meta P3 a4: the owner's copy of its estimator
-from x_prep.x_prep_native_owner_run import xprep_r3
+from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_prep_native_owner_run.mojo
 from core.prep_kinds import PREP_KIND_IMPUTER  # lane layer-ens: the kind word's home, not the Prep member
 from x_prep.prep_route_words import PREP_ROUTE_OUT  # lane layer-ens: the words leaf, not the prep record's run
 from x_prep.prep_encode_imputer_run import IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT

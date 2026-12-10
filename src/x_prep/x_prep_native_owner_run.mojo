@@ -10,22 +10,8 @@ from core.entry_table import EntryRef
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS
 from core.arena_prog_run import _merge_pairs
-from core.env_switches import xprep_r3_off_text
-
-
-def xprep_r3(name: String) -> Bool:
-    # These three existing R3 choices default on; OFF wins over ON.
-    # Read once per process (core/env_switches.mojo, lane loop-calls; the
-    # transport tests and A/B jobs set it in the process they start); the
-    # usual unset case returns before any parsing.
-    var raw = xprep_r3_off_text()
-    if raw.byte_length() == 0:
-        return True
-    var names = raw.replace("+",",").split(",")
-    for i in range(len(names)):  # driver-loop: configured transport-switch names
-        if String(names[i]).strip() == name or String(names[i]).strip() == "all":
-            return False
-    return True
+# audit layer-ens (2026-12-10): `xprep_r3` (the R3 switch read) moved word for word to core/env_switches.mojo; its
+# importers name it there
 
 
 # ---------------------------------------------------------------- typed run (lane encprog-typed, 2026-11-12)

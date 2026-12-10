@@ -12,7 +12,7 @@ entry table. The same allocations and stages in the same order as the door's
 former builders, so the bits do not move. No Python import
 (tools/python_free_dirs.sh)."""
 from x_prep.prep_encode_prog_run import EncProgram, enc_input, enc_col_stats, enc_mark_missing, enc_floats_of
-from x_prep.x_prep_native_owner_run import xprep_r3
+from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_prep_native_owner_run.mojo
 from x_prep.preprocessing_program import prep_program_stage
 
 comptime IMP_NONE = -1

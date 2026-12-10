@@ -36,7 +36,7 @@ THE ROUTE WORDS (schema `route_words`, spec C20): the NEW words the Python door 
 the same compile-time switches the image's probe returns, for this library's column and mode, so a C fit packs what
 a Python fit on the same column packs (the same bits). Per word, its Python source:
 
-  R3        xprep_r3("work")                         every door (core/x_prep_native_owner_run.mojo:16; env, once)
+  R3        xprep_r3("work")                         every door (core/env_switches.mojo `xprep_r3`; env, once)
   IDN_FAM   x_prep_idn_fam on an identical image      bindings/prep_stateless_words_unpack.mojo:61 `_fam`;
             (0 on fast)                              the bits of bindings/_mojolearn_x_prep{,_host}.mojo
                                                      `idn_fam_binding` (checks/native_tests/py2mojo_host_members.mojo
@@ -92,7 +92,7 @@ from x_prep.prep_member import (
     PREP_KIND_LABEL,
 )
 from x_prep.select_member import select_member_v2, SELECT_KIND_VARIANCE, SELECT_KIND_KBEST
-from x_prep.x_prep_native_owner_run import xprep_r3
+from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_prep_native_owner_run.mojo
 from x_prep.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
 from x_prep.prep_encode_imputer_run import IMP_MEDIAN
 # the transport and the Scrublet table (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a

@@ -76,7 +76,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray, result_mint, FunctionResultPtr
 from core.member_abi import MEMBER_F64
 from x_prep.prep_encode_prog_run import EncProgram
-from x_prep.x_prep_native_owner_run import xprep_r3
+from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_prep_native_owner_run.mojo
 from core.padjust64 import harmonic
 from core.padjust_words import ADJ_BH, ADJ_BY
 from model_selection.split_member import split_resample_of_handle
