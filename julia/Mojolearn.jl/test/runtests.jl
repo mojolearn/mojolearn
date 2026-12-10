@@ -1336,7 +1336,7 @@ Mojolearn._codes_of(c::_TableTestCat) = (c.refs, c.levels)
     city = Union{Missing,String}["Oslo", missing, "Kraków"]
     cat = _TableTestCat(UInt32[2, 0, 1], ["blue", "red"])
     X = (age = age, city = city, color = cat)
-    s = Mojolearn._Method("Probe", "fit", :none, Dict{String,String}(); x_table = true)
+    s = Mojolearn._Method("Probe", "fit", :none, Dict{String,String}())
     a = Mojolearn._x_arg(X, s)
     @test a.dtype == Mojolearn._X_TABLE && a.rows == 3 && a.cols == 3 && Mojolearn._steps_word(a) == 0 && !a.copied
     h = a.data
@@ -1385,10 +1385,9 @@ Mojolearn._codes_of(c::_TableTestCat) = (c.refs, c.levels)
         @test w[1] == 7 && reinterpret(Float64, w[2]) == 2.5 && reinterpret(Float64, w[4]) == Float64(typemax(UInt64))
         @test w[5] == 1 && words(pm[8], 7) == zeros(Int64, 7)
     end
-    # a method whose plan takes no table refuses one in words; a matrix X never reaches the table code
-    s.x_table = false
-    @test_throws ArgumentError Mojolearn._x_arg(X, s)
-    m = Mojolearn._x_arg(rand(Float32, 3, 2), s)
+    # a matrix X never reaches the table code (lane del-g2: a method that takes no table refuses one in the core's
+    # words, core12 `_x_table_refuse`; the adapter's refusal is deleted)
+    m =Mojolearn._x_arg(rand(Float32, 3, 2), s)
     @test m.dtype != Mojolearn._X_TABLE
     # a fit's eval_set X through the array block: rank 2, rows x cols, MOJOLEARN_X_TABLE
     data, rank, shape, dtype = Mojolearn._rich_array(X, String[], "eval_set")

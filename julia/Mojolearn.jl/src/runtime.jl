@@ -1705,11 +1705,9 @@ end
 # permuting copy, `_given_x_arg`'s copies.)
 function _x_arg(X, s)
     X === nothing && return _NO_ARR
-    if X isa NamedTuple
-        # lane forms-c: THE TABLE X, for a method whose plan takes one (x_table); one type test for every other X
-        s.x_table || throw(ArgumentError("$(s.name) takes X as an array, not a table (a NamedTuple of columns)"))
-        return _table_arg(X)
-    end
+    # lane forms-c: THE TABLE X (a NamedTuple of columns), sent for every method; the core refuses it in its words for a
+    # method that takes X as an array (core12 SchemaMethod.x_table; lane del-g2 deleted the `s.x_table` test here)
+    X isa NamedTuple && return _table_arg(X)
     hold = _sparse_descriptor(X)
     if hold !== nothing
         d = hold.ref[]
@@ -1842,20 +1840,17 @@ mutable struct _Method
     # `array_kw` is given (`_fit!`), every other fit keeps its path
     rich_kw::Any
     array_kw::Vector{String}
-    # lane forms-c (plan method key x_table): X may be a table (`_table_arg`: a NamedTuple of column vectors)
-    x_table::Bool
+    # (lane del-g2, core12: `x_table` deleted: the core refuses a table X for a method that takes an array)
     # lane thin5-g2 (thin4-core D1 a, plan X_FORM_KEYS): the method states an x form (x_vector_row / _column,
     # x_lead_rows, x_any_rank): a described X's dst is sized by mojolearn_member_output_form_x, the answer in X's terms
     xform::Bool
 end
 _Method(estimator, name, shape, types; call::Symbol = :core,
         position_params = String[], result_object = String[],
-        rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], x_table::Bool = false,
-        xform::Bool = false) =
+        rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], xform::Bool = false) =
     _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
             String[p for p in position_params],
-            String[a for a in result_object], rich, sparse_out, rich_kw, String[a for a in array_kw],
-            x_table, xform)
+            String[a for a in result_object], rich, sparse_out, rich_kw, String[a for a in array_kw], xform)
 
 # lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X's answer from the RESULT's fields (data; indices / indptr /
 # shape when the core gives them, 0-based CSR of the logical matrix; absent: X's own structure). The SparseArrays
