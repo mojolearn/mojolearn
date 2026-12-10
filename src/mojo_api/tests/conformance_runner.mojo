@@ -189,6 +189,22 @@ struct CaseRecord(Movable):
             return _number_word(self.texts[node])
         return self.nums[node]
 
+    def exact_int(self, node: Int) raises -> Int:
+        """An int node's value, exact. An int beyond Int64 (its digits kept in `texts`) has no exact Int: refused in
+        words, never 0 or its rounded Float64."""
+        if self.texts[node].byte_length() > 0:
+            raise Error(
+                "the stated integer " + self.texts[node] + " is beyond Int64; this reader has no exact Int64 form of it"
+            )
+        return Int(self.ints[node])
+
+    def integer(self, node: Int) raises -> Int:
+        """A count, extent, index or integer element: an int exactly (exact_int: beyond Int64 refused, never rounded
+        through Float64); any other node as before, its number truncated."""
+        if node >= 0 and self.tags[node] == ord("i"):
+            return self.exact_int(node)
+        return Int(self.number(node))
+
     def is_number(self, node: Int) -> Bool:
         var t = self.tag(node)
         return t == ord("i") or t == ord("d")
@@ -341,7 +357,7 @@ def _value(r: CaseRecord, v: Int, root: String) raises -> SchemaValue:
         var items = List[Int64]()
         var node = r.get(v, "integers")
         for i in range(r.size(node)):  # small-loop(the value's integers)
-            items.append(Int64(Int(r.number(r.at(node, i)))))
+            items.append(Int64(r.integer(r.at(node, i))))
         return named_integers(items, 0)
     if kind == "None":
         return named_none()
@@ -388,7 +404,7 @@ def _stated(r: CaseRecord, param: String, kind: String, v: Int) raises -> Schema
     if kind == "int":
         if t == ord("s"):
             return named_int(atol(String(r.text(v).strip())))
-        return named_int(Int(r.number(v)))
+        return named_int(r.integer(v))
     if kind == "float":
         return named_float(r.number(v))
     if kind == "bool":
@@ -439,11 +455,11 @@ def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -
         var extents = List[Int]()
         if r.size(shape) > 2:
             for e in range(r.size(shape)):  # small-loop(the array's axes)
-                extents.append(Int(r.number(r.at(shape, e))))
+                extents.append(r.integer(r.at(shape, e)))
         var dtype = r.text(r.get(a, "dtype"))
         var data = r.get(a, "data")
-        var rows = Int(r.number(r.get(a, "rows"))) if len(extents) == 0 else r.size(data)
-        var cols = Int(r.number(r.get(a, "cols"))) if len(extents) == 0 else 0
+        var rows = r.integer(r.get(a, "rows")) if len(extents) == 0 else r.size(data)
+        var cols = r.integer(r.get(a, "cols")) if len(extents) == 0 else 0
         call.akeys.append(r.text(r.get(a, "key")))
         if dtype == "TEXT" or dtype == "text":
             var texts = List[String]()
@@ -466,34 +482,34 @@ def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -
         elif dtype == "I32":
             var xs = List[Int32](capacity=n)
             for k in range(n):  # small-loop(the array's elements)
-                xs.append(Int32(Int(r.number(r.at(data, k)))))
+                xs.append(Int32(r.integer(r.at(data, k))))
             made = FunctionArray.i32(xs^, rows, cols)
         elif dtype == "I64":
             var xs = List[Int64](capacity=n)
             for k in range(n):  # small-loop(the array's elements)
-                xs.append(Int64(Int(r.number(r.at(data, k)))))
+                xs.append(Int64(r.integer(r.at(data, k))))
             made = FunctionArray.i64(xs^, rows, cols)
         elif dtype == "U8":
             # (lane thin9-g3: the element types FunctionArray holds beside the four; were LEFT)
             var xs = List[UInt8](capacity=n)
             for k in range(n):  # small-loop(the array's elements)
-                xs.append(UInt8(Int(r.number(r.at(data, k)))))
+                xs.append(UInt8(r.integer(r.at(data, k))))
             made = FunctionArray.u8(xs^, rows, cols)
         elif dtype == "I8":
             var xs = List[Int8](capacity=n)
             for k in range(n):  # small-loop(the array's elements)
-                xs.append(Int8(Int(r.number(r.at(data, k)))))
+                xs.append(Int8(r.integer(r.at(data, k))))
             made = FunctionArray.i8(xs^, rows, cols)
         elif dtype == "U32":
             var xs = List[UInt32](capacity=n)
             for k in range(n):  # small-loop(the array's elements)
-                xs.append(UInt32(Int(r.number(r.at(data, k)))))
+                xs.append(UInt32(r.integer(r.at(data, k))))
             made = FunctionArray.u32(xs^, rows, cols)
         elif dtype == "DATETIME_NS":
             # lane arrow-y: int64 nanoseconds since 1970, passed as datetimes (FunctionArray.datetime_ns)
             var xs = List[Int64](capacity=n)
             for k in range(n):  # small-loop(the array's elements)
-                xs.append(Int64(Int(r.number(r.at(data, k)))))
+                xs.append(Int64(r.integer(r.at(data, k))))
             made = FunctionArray.datetime_ns(xs^, rows, cols)
         else:
             raise Error("array of dtype " + dtype + ": FunctionArray has no such element type")
@@ -569,8 +585,8 @@ def _expect(r: CaseRecord, outs: FunctionOutputs, x: Int, what: String) raises:
         return
     var shape = r.get(x, "shape")
     if r.size(shape) == 1 or r.size(shape) == 2:
-        var rows = Int(r.number(r.at(shape, 0)))
-        var cols = Int(r.number(r.at(shape, 1))) if r.size(shape) == 2 else 0
+        var rows = r.integer(r.at(shape, 0))
+        var cols = r.integer(r.at(shape, 1)) if r.size(shape) == 2 else 0
         var k = outs.index(name)
         if k < 0 or not outs.present[k]:
             raise Error("function conformance: " + what + ": no output " + name)
@@ -716,9 +732,9 @@ def replay_split(r: CaseRecord) raises -> Int:
     if method != "predict_proba":
         print("split conformance: LEFT: " + est + "." + method + ": only predict_proba has a list form")
         return 0
-    var rows = Int(r.number(r.get(0, "rows")))
-    var cols = Int(r.number(r.get(0, "cols")))
-    var t = Int(r.number(r.get(0, "outputs")))
+    var rows = r.integer(r.get(0, "rows"))
+    var cols = r.integer(r.get(0, "cols"))
+    var t = r.integer(r.get(0, "outputs"))
     var xs = r.get(0, "x")
     var ys = r.get(0, "y")
     var x = List[Float32](capacity=rows * cols)
@@ -752,7 +768,7 @@ def replay_split(r: CaseRecord) raises -> Int:
     if len(parts) != r.size(counts):
         raise Error(what + ": " + String(len(parts)) + " parts, want " + String(r.size(counts)))
     for j in range(len(parts)):  # small-loop(the fit's outputs)
-        if parts[j] != rows * Int(r.number(r.at(counts, j))):
+        if parts[j] != rows * r.integer(r.at(counts, j)):
             raise Error(what + ": part " + String(j) + " holds " + String(parts[j]) + " values")
     if r.flag(r.get(0, "whole"), True):
         var first = List[Float64](capacity=rows)
@@ -762,7 +778,7 @@ def replay_split(r: CaseRecord) raises -> Int:
         one.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(first, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
         _ = len(first)  # (thin-g3 audit: read through labels_matrix's view during the fit: named again, AGENTS.md part 6)
         var whole = _list_sizes(one, x, rows, cols)
-        if len(whole) != 1 or whole[0] != rows * Int(r.number(r.at(counts, 0))):
+        if len(whole) != 1 or whole[0] != rows * r.integer(r.at(counts, 0)):
             raise Error(what + ": one output gives " + String(len(whole)) + " parts")
     _ = len(x)  # (thin-g3 audit: read through the f32_matrix views during the calls above: named again)
     _ = base.handle  # the nested base lives as long as the META that names it
@@ -853,7 +869,7 @@ def _case_value(r: CaseRecord, param: String, kind: String, v: Int) raises -> Sc
             items.append(_mc_hex_bytes(r.text(r.at(hexes, i))))
         return named_bytes(items)
     if kind == "int" and r.tag(v) == ord("i"):
-        return named_int(Int(r.ints[v]))  # (exact: an int64 above 2**53 stays whole)
+        return named_int(r.exact_int(v))  # (exact: an int64 above 2**53 stays whole; beyond Int64 refused)
     return _stated(r, param, kind, v)
 
 
@@ -1181,7 +1197,7 @@ def replay_estimator(r: CaseRecord, fixtures: CaseRecord, cpu_column: Bool, fast
         if classes.dtype != MEMBER_F64 or len(values) != 2 or values[0] != 0.0 or values[1] != 10.0:
             raise Error(name + ": classes_ of numeric labels is not [0, 10] float64")
     # a target axis: two targets (y and 2 y), predicted as two columns
-    var targets = Int(r.number(r.get(0, "targets")))
+    var targets = r.integer(r.get(0, "targets"))
     if targets > 0:
         var y2 = List[Float32](capacity=2 * f.rows)
         for i in range(f.rows):  # small-loop(the fixture's rows)
@@ -1383,11 +1399,11 @@ def _mc_name(mut c: MCase, name: String, kind: Int, at: Int):
         c.slot_at.append(at)
 
 
-def _mc_int(r: CaseRecord, node: Int) -> Int:
-    """cr_integer"""
+def _mc_int(r: CaseRecord, node: Int) raises -> Int:
+    """cr_integer (an int beyond Int64 refused in words, as cr_integer does)"""
     var t = r.tag(node)
     if t == ord("i"):
-        return Int(r.ints[node])
+        return r.exact_int(node)
     if t == ord("t"):
         return 1
     if t == ord("f") or t == ord("n"):
@@ -1987,7 +2003,7 @@ def _mc_construct(c: MCase, r: CaseRecord, node: Int, mut keys: List[String], mu
             raise Error("a construct value of kind " + kind + " this runner does not know")
 
 
-def _mc_bytes(r: CaseRecord, data: Int, dtype: Int) -> List[UInt8]:
+def _mc_bytes(r: CaseRecord, data: Int, dtype: Int) raises -> List[UInt8]:
     """mc_arrays' literal data in `dtype` (BF16 data are its bits; C64 / C128 data are (re, im) parts)."""
     var n = r.size(data)
     var part = 1
@@ -2379,7 +2395,7 @@ def _mc_framework(r: CaseRecord, fw: Int, keys: List[String], values: List[Schem
                             keys, values)
 
 
-def _mc_take_states(mut c: MCase, r: CaseRecord, o: MOut, node: Int):
+def _mc_take_states(mut c: MCase, r: CaseRecord, o: MOut, node: Int) raises:
     """Version 2 `states` (mc_take_states): each {of, at, as} of a served call's answer taken as a state of the case,
     owned by a Member (freed at the case's end). A RESULT with a "family" field: handle = of[at], family = family[at];
     an ESTIMATOR-dtype field without one: handle = of[at]; else of's int64 pairs: family = of[2 at], handle =
