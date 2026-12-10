@@ -46879,7 +46879,7 @@
   },
   {
    "name": "py163_arima_fit_and_after_fit_refusals",
-   "fixture": "test_parity_arima.py:262-292 (archive) test_surface_fit_and_after_fit_refusals on six series of 64 (the old planted series: lcg series here; every refusal reads shapes, orders or one non-finite word): predict / forecast before fit ValueError 'call fit()'; exog of 65 rows 'dimensions mismatch'; a NaN exog word at series 0, row 3 'non-finite value at series 0, row 3, regressor 0'; order (9, 0, 0) 'p, q, P, Q <= 8'; (1, 3, 0) 'd + D <= 2'; (0, 0, 0) trend 'n' 'at least one of p, q, P, Q'; seasonal (1, 0, 0, 1) 'invalid period for seasonal'; (0, 0, 0) x (0, 1, 0, 8) trend 'c' 'block-per-series'; (6, 0, 0) trend 'n' 'Lyapunov'; a NaN in y 'non-finite value at index'; one observation 'n_obs must be at least 2'; fitted (1, 0, 0) trend 'n': predict(5, 5) 'start < end', forecast(0) 'steps must be >= 1', mu_ 'no intercept'. The rank-3 y row (ValueError with no words) is a y the case form lays out as X only; method 'css' / 'css-ml' may refuse at the make or the fit: FORM NEEDED in the lane RESULT (checks-a missing-python 163)",
+   "fixture": "test_parity_arima.py:262-292 (archive) test_surface_fit_and_after_fit_refusals on six series of 64 (the old planted series: lcg series here; every refusal reads shapes, orders or one non-finite word): predict / forecast before fit ValueError 'call fit()' (lane fix-convc: predict as the old package's door raised it, e8b04101e1^ bindings/tsa_public_native_door.mojo TSA_OPN_ARIMA_PREDICT `classical_require_fitted`: NotFittedError '... before using predict.', the ValueError subclass the core keeps, tsa/forecast_member.mojo; forecast's 'call fit() before forecast'; the regressors are the named ARRAY value exog, the C form core/member_call_forms.mojo `member_call_exog` reads, rows its leading axis); exog of 65 rows 'dimensions mismatch'; a NaN exog word at series 0, row 3 'non-finite value at series 0, row 3, regressor 0'; order (9, 0, 0) 'p, q, P, Q <= 8'; (1, 3, 0) 'd + D <= 2'; (0, 0, 0) trend 'n' 'at least one of p, q, P, Q'; seasonal (1, 0, 0, 1) 'invalid period for seasonal'; (0, 0, 0) x (0, 1, 0, 8) trend 'c' 'block-per-series'; (6, 0, 0) trend 'n' 'Lyapunov'; a NaN in y 'non-finite value at index'; one observation 'n_obs must be at least 2'; fitted (1, 0, 0) trend 'n': predict(5, 5) 'start < end', forecast(0) 'steps must be >= 1', mu_ 'no intercept'. The rank-3 y row (ValueError with no words) is a y the case form lays out as X only; method 'css' / 'css-ml' may refuse at the make or the fit: FORM NEEDED in the lane RESULT (checks-a missing-python 163)",
    "calls": [
     {
      "make": {
@@ -46915,8 +46915,8 @@
      ],
      "refusal": {
       "contains": [
-       "ValueError",
-       "call fit()"
+       "NotFittedError",
+       "before using predict"
       ]
      }
     },
@@ -46954,22 +46954,16 @@
         "lo": -2,
         "hi": 2
        }
-      },
-      {
-       "key": "exog",
-       "dtype": "F32",
-       "shape": [
-        6,
-        65,
-        1
-       ],
-       "fill": {
-        "rule": "tile",
-        "values": [
-         1.0
-        ]
-       }
       }
+     ],
+     "values": [
+      {"key": "exog", "kind": "array", "cols": 65, "tuple": [
+       1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+       1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+       1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+       1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+       1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+       1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]}
      ],
      "refusal": {
       "contains": [
@@ -46995,25 +46989,16 @@
         "lo": -2,
         "hi": 2
        }
-      },
-      {
-       "key": "exog",
-       "dtype": "F32",
-       "shape": [
-        6,
-        64,
-        1
-       ],
-       "fill": {
-        "rule": "tile",
-        "values": [
-         1.0,
-         1.0,
-         1.0,
-         "nan"
-        ]
-       }
       }
+     ],
+     "values": [
+      {"key": "exog", "kind": "array", "cols": 64, "tuple": [
+       1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",
+       1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",
+       1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",
+       1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",
+       1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",
+       1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan",1,1,1,"nan"]}
      ],
      "refusal": {
       "contains": "non-finite value at series 0, row 3, regressor 0"
