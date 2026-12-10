@@ -4476,6 +4476,28 @@ class _Unavailable:
                                                    self.reason))
 
 
+#: lane fix-py: a state's mask bit (capi/mojolearn_core.h MOJOLEARN_STATE_NO_SET_PARAMS): its class has no set_params
+STATE_NO_SET_PARAMS = _W.get("STATE_NO_SET_PARAMS", 1 << 59)
+
+
+class _NoSetParams:
+    """`_Estimator.set_params` as an attribute the instance has only when its state takes set_params: a state whose
+    mask (read once after its construction, `_read_mask`) carries STATE_NO_SET_PARAMS raises AttributeError in
+    Python's words, so hasattr() answers False, as the old package's specification classes had no set_params. On the
+    class it is the function itself (help(), signatures)."""
+
+    def __init__(self, function):
+        self.function = function
+        self.__doc__ = function.__doc__
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self.function
+        if obj.__dict__.get("_mask", 0) & STATE_NO_SET_PARAMS:
+            raise AttributeError("'%s' object has no attribute 'set_params'" % _TYPE_NAME(type(obj)))
+        return self.function.__get__(obj, cls)
+
+
 # ---- set_output (lane old-python-core r2 F3; the old package's bindings/mojolearn/_frame_output.py:86 and
 # bindings/frame_output_pack.mojo). A Python container is presentation for Python alone: the core returns the same
 # array, this wraps it. The choice is kept in the instance dictionary (scikit-learn's `_sklearn_output_config`) and as
@@ -4934,6 +4956,12 @@ class _Estimator:
         # the state's kind may change with a setting (its notice words with it): read once per set_params
         self._read_mask()
         return self
+
+    # lane fix-py (round5 test_boundary_device test_a_refused_set_params_leaves_the_estimator, 10: GaussianCopula,
+    # Session, RandomStream, GradScaler, ...): a class the core gives no set_params (its mask's
+    # MOJOLEARN_STATE_NO_SET_PARAMS, read once after the construction with the mask) has no set_params attribute, as
+    # in the old package (hasattr() answers False; scikit-learn's available_if form). One mask test per lookup.
+    set_params = _NoSetParams(set_params)
 
     def _mirror_nested(self, key, value):
         """`a__b` the core set: the Python attribute b of the nested estimator this estimator holds as a, kept as the

@@ -479,6 +479,12 @@ extern "C" {
  * (MOJOLEARN_INPUT_Y_VECTOR) raises a DataConversionWarning (MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION), answered by
  * mojolearn_estimator_notice before the family's own fit warnings, which follow it. */
 #define MOJOLEARN_CALL_NOTICES 2305843009213693952
+/* Lane fix-py: answered in mojolearn_member_capabilities' *mask for a STATE (state != 0; never a capability, never a
+ * call flag) whose class has no set_params (a specification class: a GP kernel, a copula, a random stream, a session,
+ * ...; core/member_host_door.mojo `member_host_set_params_refusal`, the one rule): mojolearn_estimator_set_params
+ * refuses it in Python's words ("'<Class>' object has no attribute 'set_params'"). A language whose objects answer
+ * whether a method exists (Python's hasattr) reads the bit from the mask it asks once after a construction. Bit 59. */
+#define MOJOLEARN_STATE_NO_SET_PARAMS 576460752303423488
 /* Lane core12: or-ed into mojolearn_member_call's flags by a caller that hands a dst it did NOT size with
  * mojolearn_member_output_form: the core sizes the answer inside the call (the form entry's own sizing; one C call
  * fewer) and refuses a dst whose rows x cols are not the answer's ("ValueError: mojolearn core C API:

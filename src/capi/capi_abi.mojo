@@ -181,6 +181,9 @@ comptime CAPI_ARGUMENTS = 2
 #: before (its warnings are still readable). Bit 61: above the step count's bits 16-47 and MOJOLEARN_SIZE_FIT_OUTPUT;
 #: the sizing entries ignore it.
 comptime CAPI_CALL_NOTICES = 2305843009213693952
+#: lane fix-py: in mojolearn_member_capabilities' mask of a STATE whose class has no set_params (capi/mojolearn_core.h
+#: MOJOLEARN_STATE_NO_SET_PARAMS; core/member_host_door.mojo `member_host_set_params_refusal`). Bit 59.
+comptime CAPI_STATE_NO_SET_PARAMS = 576460752303423488
 #: lane core12 (last-g1 (c)): or-ed into mojolearn_member_call's `flags` by a caller that hands a dst it did NOT size
 #: with mojolearn_member_output_form (C++ call_into, Go out=): the core sizes the answer itself (the same sizing the
 #: form entry does, inside the call: one C crossing fewer) and refuses a dst whose rows x cols are not the answer's, in

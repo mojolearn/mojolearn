@@ -321,6 +321,8 @@ from core.verify_commands_entry import verify_commands_fn_entry_v1
 # the single library; the evidence unit's entry in a split build)
 from core.seam_verify_evidence import seam_multi_gpu_evidence, seam_multi_gpu_evidence_role
 from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED
+from capi.capi_abi import CAPI_STATE_NO_SET_PARAMS  # lane fix-py
+from core.member_host_door import member_host_set_params_refusal  # lane fix-py: the mask's no-set_params bit
 from capi.capi_abi import CAPI_CALL_CHECK_DST  # lane core12 (last-g1 (c))
 from core.member_schema_types import schema_closed_text  # lane core12 (last-g1 (a)): a closed model's words
 from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane core12 (last-py N2)
@@ -1296,6 +1298,11 @@ def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: I
         # after a construction reads them only then. One length test
         if len(entry[].record.call_notice_texts) > 0:
             answered |= CAPI_CALL_NOTICES
+        # lane fix-py: a state whose class has no set_params (the one rule, `member_host_set_params_refusal`: one role
+        # compare for every class that is not a specification) answers CAPI_STATE_NO_SET_PARAMS, so a language whose
+        # objects answer whether the method exists reads it once, with the mask it asks after a construction
+        if member_host_set_params_refusal(entry[].record).byte_length() > 0:
+            answered |= CAPI_STATE_NO_SET_PARAMS
         _put(mask, answered)
         return CAPI_OK
     except error:
