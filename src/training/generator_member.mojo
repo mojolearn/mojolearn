@@ -63,6 +63,7 @@ from training.native_primitive_dispatch import native_primitive_v1
 # layers (sequence/nn_layer_member.mojo `_ln_forward_tensor`)
 from max.gpu.host import DeviceBuffer
 from core.member_abi import MEMBER_OP_PREDICT, MEMBER_CAN_PREDICT
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE
 from core.device_scan import device_first_nonfinite
 from core.philox_neural import (
@@ -124,7 +125,12 @@ comptime GEN_BLOCK_COUNT = 9                             # 8 family blocks and M
 # or load_state_dict's), core/schema/nn_generator.json seed_, hashed by digest_ with counter_
 comptime GEN_BLOCK_SEED_NOW = MEMBER_BLOCK_FAMILY + 8
 
-comptime _CAPABILITIES = MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_PREDICT
+# lane core10 (wave 6 item 5, TWO-STATE CALLS): GIL_FREE | STATE_LOCKED. A Generator's draws touch its own slot only; its
+# `_tensor` forms (dropout of a device x) read and write the Session named at the call (an ESTIMATOR value: capi
+# `_call_locks` then takes the process lock, which the Session's own calls take); no other state keeps a Generator's
+# handle and it keeps none. So its host draws on two generators run at once
+comptime _CAPABILITIES = (MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_PREDICT | MEMBER_GIL_FREE
+                          | MEMBER_STATE_LOCKED)
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]

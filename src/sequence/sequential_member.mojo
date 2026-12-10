@@ -92,6 +92,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
     MEMBER_VALUES_GIVEN, MEMBER_HOME_HOST, member_call_from_spans, member_unsupported, member_dtype_bytes,
 )
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core10 (item 5)
 from core.device_route import DeviceRoute, DEVICE_GPU, DEVICE_CPU
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
 from core.member_state_table import member_state_find
@@ -3762,8 +3763,15 @@ def _outputs(slot: _SlotP, call: _CallP) raises:
 
 
 def _capabilities() -> Int:
+    # lane core10 (wave 6 item 5, TWO-STATE CALLS): GIL_FREE | STATE_LOCKED. A Sequential's calls touch its own slot (the
+    # store's lock covers mint / free / lookup) and, only when the call NAMES them, another Sequential's layers (the
+    # container methods, `member_state_find` of a handle given at the call: BORROWED, nothing held) or a BatchSource
+    # (fit(source=)); it keeps no other state's handle (compile's param groups are copied words) and no other state
+    # keeps a Sequential's. So a call naming no other state runs under this state's own core lock, and two independent
+    # models train at once; a call naming one takes the process lock and both states' locks (capi `_call_locks`)
     return (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_EXPORT | MEMBER_CAN_TRANSFORM
-            | MEMBER_CAN_STEPS | MEMBER_CAN_MULTI_OUTPUT | MEMBER_X_AS_GIVEN | MEMBER_Y_AS_GIVEN)
+            | MEMBER_CAN_STEPS | MEMBER_CAN_MULTI_OUTPUT | MEMBER_X_AS_GIVEN | MEMBER_Y_AS_GIVEN | MEMBER_GIL_FREE
+            | MEMBER_STATE_LOCKED)
 
 
 def _new(call: _CallP) raises:

@@ -154,6 +154,25 @@ from core.shared_slot import SharedSlot
 #: calls may run on several threads at once takes nothing here. Mirrored, not imported, so this module stays a leaf
 #: (core/member_state_table.mojo and core/function_call.mojo import it); the native check asserts the two agree.
 comptime PROCESS_LOCK_GIL_FREE = 268435456
+#: MEMBER_STATE_LOCKED (core/member_abi.mojo, 2^37; lane core10, wave 6 item 5): a kind whose calls run OFF the process
+#: lock under its STATE'S OWN core lock (`MemberStateEntry.state_lock`), with MEMBER_GIL_FREE: a kind whose calls may
+#: read or write another state NAMED in the call (two-state calls: a Sequential container given another Sequential, a
+#: fit given a BatchSource, a Generator given a Session's tensors). Module note "TWO-STATE CALLS". Mirrored, not imported
+comptime PROCESS_LOCK_STATE_LOCKED = 137438953472
+#: the words of one STATE lock (`state_lock_init`): the same record as the process lock (owner, depth, mutex)
+comptime STATE_LOCK_WORDS = 24
+
+# TWO-STATE CALLS (lane core10, wave 6 item 5; the design is in ~/mojolearn-evidence/briefs-20261209/core10-RESULT.md
+# "Item 5"). A kind with MEMBER_GIL_FREE | MEMBER_STATE_LOCKED takes, at its public C entry:
+#   * a call that names NO other state: its own state's lock only (`ProcessLockHold(at, mask, state_at)`); two such
+#     calls on two states run at once, two on one state are serialised (the adapter's per-state lock already does it);
+#   * a call that names other states (ESTIMATOR / ESTIMATOR_LIST / TENSORS / TREE values): the PROCESS lock first,
+#     then every named state's own lock (its receiver's included) in ascending handle order (`StateLocksHold`).
+# DEADLOCK-FREE: a one-state call holds exactly one state lock and waits for nothing after it but the device-work lock
+# (level 3, below every state lock); every multi-lock holder holds the process lock first, so at most one thread holds
+# more than one state lock at a time, and it takes them in one order. A state reached INDIRECTLY (a handle kept inside
+# another state: a LayerNorm's session, an optimizer's schedule) is never locked by its reader, so a kind that is read
+# that way, or reads that way, keeps the process lock (no STATE_LOCKED bit): the design's list.
 
 #: The record's words: the owner (pthread_self of the holder, 0 free) and the owner's nested levels, a cache line
 #: apart from the mutex, which takes the next 16 words (128 bytes: pthread_mutex_t is 40 bytes on Linux x86_64, 48 on
@@ -227,6 +246,25 @@ def process_lock_state(at: Int, mask: Int) -> Int:
     return _take(at)
 
 
+@always_inline
+def process_lock_state_own(at: Int, mask: Int, state_at: Int) -> Int:
+    """`process_lock_state` for a state that has its own core lock `state_at` (lane core10, item 5): the process lock for
+    a kind without MOJOLEARN_GIL_FREE; the STATE's lock for a GIL_FREE kind with MEMBER_STATE_LOCKED (a call naming no
+    other state); nothing for any other GIL_FREE kind. One more AND for a GIL_FREE kind, inlined."""
+    if at != 0 and (mask & PROCESS_LOCK_GIL_FREE) == 0:
+        return _take(at)
+    if state_at != 0 and (mask & PROCESS_LOCK_STATE_LOCKED) != 0:
+        return _take(state_at)
+    return 0
+
+
+def state_lock_init(words: List[Int64]):
+    """One state's own lock (lane core10, item 5): `words` STATE_LOCK_WORDS zeroed words whose buffer never moves
+    (the state table slot keeps it for the slot's life); its mutex initialised here. Once per table slot."""
+    comptime assert STATE_LOCK_WORDS == _WORDS, "a state lock is the process lock's record"
+    _ = external_call["pthread_mutex_init", c_int](Int(words.unsafe_ptr()) + _MUTEX_AT * 8, 0)
+
+
 def _take(at: Int) -> Int:
     var words = _Words(unsafe_from_address=at)
     var me = _me()
@@ -289,25 +327,48 @@ struct ProcessLockHold(Movable):
     given back at once (AGENTS.md part 6)."""
 
     var token: Int
+    #: lane core10 (item 5, TWO-STATE CALLS): the state locks a call naming several states took after the process lock,
+    #: in ascending handle order (`add_state`); empty (no heap) for every other call
+    var extra: List[Int]
 
     @always_inline
     def __init__(out self, at: Int):
         """Take the lock at `at` (0: nothing): a load, a function call, the verify."""
         self.token = process_lock_take(at)
+        self.extra = List[Int]()
 
     @always_inline
     def __init__(out self, at: Int, mask: Int):
         """Take the lock at `at` for a call that names a state whose live capability mask is `mask` (nothing for a
         MOJOLEARN_GIL_FREE kind)."""
         self.token = process_lock_state(at, mask)
+        self.extra = List[Int]()
+
+    @always_inline
+    def __init__(out self, at: Int, mask: Int, state_at: Int):
+        """Take the lock a call naming ONE state needs (lane core10, item 5: `process_lock_state_own`): the process lock,
+        or that state's own lock (`state_at`) for a MEMBER_STATE_LOCKED kind, or nothing."""
+        self.token = process_lock_state_own(at, mask, state_at)
+        self.extra = List[Int]()
+
+    def add_state(mut self, state_at: Int):
+        """One more state's own lock (lane core10, item 5), taken AFTER the process lock this hold took and after the
+        states of lower handles (the caller's order). 0: nothing. Re-entrant for a state named twice."""
+        if state_at != 0:
+            self.extra.append(_take(state_at))
 
     @always_inline
     def give(mut self):
+        for k in range(len(self.extra) - 1, -1, -1):  # small-loop(the state locks of a two-state call: a few)
+            process_lock_give(self.extra[k])
+        self.extra = List[Int]()
         process_lock_give(self.token)
         self.token = 0
 
     @always_inline
     def __del__(deinit self):
+        for k in range(len(self.extra) - 1, -1, -1):  # small-loop(the state locks of a two-state call: a few)
+            process_lock_give(self.extra[k])
         process_lock_give(self.token)
 
 
@@ -323,6 +384,8 @@ struct ProcessLockScope(Movable):
     var mask: Int
     #: what the take answered (0: nothing taken, or not entered yet / already left)
     var token: Int
+    #: lane core10 (item 5): the state's own core lock (0 none)
+    var state_at: Int
 
     @always_inline
     def __init__(out self, at: Int):
@@ -330,6 +393,7 @@ struct ProcessLockScope(Movable):
         self.at = at
         self.mask = 0
         self.token = 0
+        self.state_at = 0
 
     @always_inline
     def __init__(out self, at: Int, mask: Int):
@@ -337,10 +401,19 @@ struct ProcessLockScope(Movable):
         self.at = at
         self.mask = mask
         self.token = 0
+        self.state_at = 0
+
+    @always_inline
+    def __init__(out self, at: Int, mask: Int, state_at: Int):
+        """A scope for a call that names ONE state with its own core lock `state_at` (lane core10, item 5)."""
+        self.at = at
+        self.mask = mask
+        self.token = 0
+        self.state_at = state_at
 
     @always_inline
     def __enter__(mut self):
-        self.token = process_lock_state(self.at, self.mask)
+        self.token = process_lock_state_own(self.at, self.mask, self.state_at)
 
     @always_inline
     def _leave(mut self):

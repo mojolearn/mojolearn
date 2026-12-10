@@ -260,6 +260,7 @@ from core.array_contiguous import array_contiguous_bytes
 from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
 from core.member_abi import MEMBER_X_FP_WORDS  # lane doors-data D5
+from core.member_abi import MEMBER_STATE_LOCKED  # lane core10 (item 5): two-state calls off the process lock
 from capi.capi_abi import CAPI_ARRAY_INOUT  # audit doors-data F: a writable X of a call (copy=False's write-back)
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
@@ -1155,7 +1156,7 @@ def _member_digest_locked(family: Int, state: Int, buf: Int, cap: Int, length: I
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call5(_fwd(_FW_DIGEST, "mojolearn_member_digest", entry[].library), family, state, buf, cap, length)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var digest = member_digest_hex(entry[].plan, entry[].record, entry[].state)
         # *length first (the text buffer protocol, as every ABI 9+ text entry: lane AUDIT-W2-CAPI), then the copy (a
         # short buffer: refused, nothing written into it)
@@ -1187,7 +1188,7 @@ def _member_training_digest_locked(family: Int, state: Int, buf: Int, cap: Int, 
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call5(_fwd(_FW_TRAINING_DIGEST, "mojolearn_member_training_digest", entry[].library), family, state, buf,
                                 cap, length)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var digest = member_training_digest_hex(entry[].plan, entry[].record, entry[].state)
         if length != 0:
             _put(length, digest.byte_length())  # first: the text buffer protocol (lane AUDIT-W2-CAPI)
@@ -1289,7 +1290,7 @@ def _member_fit_locked(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_
                                  y_rows, y_cols, y_dtype, weights, weights_len, weights_dtype, classes, flags,
                                  fit_output, dst, dst_rows, dst_cols, dst_dtype, n_keywords, keywords, kinds, numbers,
                                  integers, texts, tuples)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         if y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and y_cols != 1 and not entry[].record.y_raw:
             # lane SFIX-CORE (sfix-misc 2): n x c TEXT columns only for a fit whose y is taken as given (Harmony's
             # batch, SCHEMA_INPUT_Y_RAW); every other TEXT y is one label column. One compare per TEXT-y fit
@@ -1440,7 +1441,7 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
             return column_call20(_fwd(_FW_CALL, "mojolearn_member_call", entry[].library), family, state, op, x, rows, cols, x_dtype, y,
                                  y_rows, y_cols, y_dtype, weights, weights_len, weights_dtype, dst, dst_rows, dst_cols,
                                  dst_dtype, flags, value)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         # lane wire6: a call with no names on a state fitted with them warns as the old Python package did (two length
         # tests for every other call; core/admission_feature_names.mojo `feature_names_call_notice`)
         var noticed = _call_notices(entry, x != 0, List[String](), FEATURE_NAMES_EXACT, op,
@@ -1660,6 +1661,109 @@ def _fit_arrays_views(n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int, d
         var c = Int(shape[1]) if rank == 2 else 1
         views.append(_view(data_words[i], r, c, word))
     return views^
+
+
+def _call_locks(entry: MemberStatePtr, handle: Int, n: Int, kinds: Int, integers: Int, handles: Int,
+                mut lock: ProcessLockHold):
+    """THE LOCKS OF A CALL THAT MAY NAME OTHER STATES (lane core10, wave 6 item 5; core/process_lock.mojo "TWO-STATE
+    CALLS"). A kind without MEMBER_STATE_LOCKED: the one-state rule (`ProcessLockHold(at, mask, state_lock)`: the
+    process lock, or nothing for a GIL_FREE kind), as before. A MEMBER_STATE_LOCKED kind: given no ESTIMATOR /
+    ESTIMATOR_LIST / TENSORS / TREE value, its own state lock only; given one, the PROCESS lock first, then the own
+    locks of the receiver `handle` and of every named state of a STATE_LOCKED kind, in ascending handle order (a state
+    of another kind is guarded by the process lock its own calls take). Once per such call, before any value is
+    decoded: one bit test for every other kind; a scan of the few values for a STATE_LOCKED kind."""
+    var mask = entry[].record.mask
+    var named = List[Int]()
+    var cross = _named_states(n, kinds, integers, handles, named)
+    if (mask & MEMBER_STATE_LOCKED) != 0 and cross:
+        named.append(handle)  # the receiver among the named states: one ascending order
+    elif not _names_state_locked(named):
+        # no state of a STATE_LOCKED kind named (one length test when the call names none): the one-state rule
+        lock = ProcessLockHold(entry[].process_lock, mask, entry[].state_lock)
+        return
+    if (mask & MEMBER_STATE_LOCKED) != 0 and not cross:
+        lock = ProcessLockHold(entry[].process_lock, mask, entry[].state_lock)
+        return
+    if (mask & MEMBER_STATE_LOCKED) == 0:
+        named.append(handle)  # (a process-lock receiver naming a STATE_LOCKED state: its own word is 0 below)
+    lock = ProcessLockHold(entry[].process_lock, 0)  # the process lock first (mask 0: taken)
+    _add_state_locks(named^, lock)
+
+
+def _named_states(n: Int, kinds: Int, integers: Int, handles: Int, mut named: List[Int]) -> Bool:
+    """Lane core10 (item 5): the state handles a call's values name (ESTIMATOR: integers[i]; ESTIMATOR_LIST: the
+    handles[i] list of integers[i]) appended to `named`; True when a value names or may hold another state (those, a
+    TENSORS value, a TREE). Read from the caller's words before any value is decoded. One kind compare per value."""
+    if n <= 0 or kinds == 0:
+        return False
+    var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
+    var integer_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
+    var cross = False
+    for i in range(n):  # small-loop(the call's values)
+        var kind = Int(kind_words[i]) & 63  # the base kind (the LENT / STRIDED / BOOLS / BASE1 / UNTYPED bits off)
+        if kind == SCHEMA_VALUE_ESTIMATOR:
+            cross = True
+            if integers != 0:
+                named.append(Int(integer_words[i]))
+        elif kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+            cross = True
+            if handles != 0 and integers != 0:
+                var count = Int(integer_words[i])
+                var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=handles)[i]
+                if at != 0 and count > 0 and count <= 4096:
+                    var src = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
+                    for k in range(count):  # small-loop(the handles of one list value)
+                        named.append(Int(src[k]))
+        elif kind == CAPI_VALUE_TENSORS or kind == CAPI_VALUE_TREE:
+            cross = True  # (a session's tensors, a nested value that may carry handles: the process lock)
+    return cross
+
+
+def _names_state_locked(named: List[Int]) -> Bool:
+    """Lane core10 (item 5): some handle of `named` is a live state of a MEMBER_STATE_LOCKED kind. A lookup per named
+    handle (a few), only for a call that names states."""
+    for i in range(len(named)):  # small-loop(the named handles)
+        if named[i] <= 0:
+            continue
+        try:
+            if (member_state_find(named[i])[].record.mask & MEMBER_STATE_LOCKED) != 0:
+                return True
+        except:
+            pass  # (a stale or made-up handle: the values' decode refuses it in its words)
+    return False
+
+
+def _add_state_locks(var named: List[Int], mut lock: ProcessLockHold):
+    """Lane core10 (item 5): after `lock` took the process lock, the own lock of every named state of a
+    MEMBER_STATE_LOCKED kind, in ascending handle order (one order for every caller: no deadlock), each once."""
+    for i in range(1, len(named)):  # small-loop(the named handles: ascending, insertion order of a few)
+        var v = named[i]
+        var j = i - 1
+        while j >= 0 and named[j] > v:
+            named[j + 1] = named[j]
+            j -= 1
+        named[j + 1] = v
+    for i in range(len(named)):  # small-loop(the named states, ascending)
+        if named[i] <= 0 or (i > 0 and named[i] == named[i - 1]):
+            continue
+        try:
+            var other = member_state_find(named[i])
+            if (other[].record.mask & MEMBER_STATE_LOCKED) != 0:
+                lock.add_state(other[].state_lock)
+        except:
+            pass  # (a stale or made-up handle: the values' decode refuses it in its words)
+
+
+def _named_state_locks(n: Int, kinds: Int, integers: Int, handles: Int, mut lock: ProcessLockHold) raises:
+    """Lane core10 (item 5): a FUNCTION call or a CONSTRUCTION whose values name a state of a MEMBER_STATE_LOCKED kind
+    (cross_val_score(Sequential), a Pipeline given a Generator) holds the process lock (re-entrant: the call's own
+    take below is one more level) and those states' own locks, before their records are read; nothing for every other
+    call (one kind compare per value)."""
+    var named = List[Int]()
+    if not _named_states(n, kinds, integers, handles, named) or not _names_state_locked(named):
+        return
+    lock = ProcessLockHold(process_lock_at())
+    _add_state_locks(named^, lock)
 
 
 def _array_one_refusal(entry: MemberStatePtr, keys: List[String]) raises:
@@ -1990,7 +2094,9 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                                  keywords, kinds, numbers, integers, texts, tuples, handles, n_arrays, array_keys,
                                  arrays, ranks, shapes, array_dtypes, n_dst, dsts, dst_ranks, dst_shapes, dst_dtypes,
                                  flags, value, result)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)  # the caller gives it back
+        # the caller gives it back; lane core10 (item 5): a STATE_LOCKED kind's call takes its state's lock, or the
+        # process lock and every named state's lock when its values name other states (`_call_locks`)
+        _call_locks(entry, state, n_keywords, kinds, integers, handles, lock)
         if family == MEMBER_FAMILY_LM_CAUSAL and op == MEMBER_OP_PREDICT and query == CAUSAL_CHECK_QUERY + 1:
             # lane thin7-core item 3 (wired by lane capi-root2): CausalLM.check is the core check of this state
             # (`_causal_check_call`, the check function's route row). One compare for every other state
@@ -2455,7 +2561,7 @@ def _member_outputs_locked(family: Int, state: Int, op: Int, flags: Int, rows: I
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's sizing (one compare)
             return column_call10(_fwd(_FW_OUTPUTS, "mojolearn_member_outputs", entry[].library), family, state, op, flags, rows,
                                  features, targets, out_rows, out_cols, out_dtype)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         if fit_ask:
             # a fit output is sized from the constructor settings and THIS input, fitted or not (a refit on wider X
             # never answers from the last fit): core/member_host_door.mojo `member_host_fit_outputs_sized`
@@ -2514,7 +2620,7 @@ def _member_output_form_locked(family: Int, state: Int, op: Int, flags: Int, row
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's form (one compare)
             return column_call9(_fwd(_FW_OUTPUT_FORM, "mojolearn_member_output_form", entry[].library), family, state, op, flags, rows,
                                 features, targets, y_dtype, form)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var x_rows = rows
         var x_features = features
         if features == _CAPI_FEATURES_VECTOR:
@@ -2586,7 +2692,7 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's form (one compare)
             return column_call9(_fwd(_FW_OUTPUT_FORM_X, "mojolearn_member_output_form_x", entry[].library), family, state, op, flags, x,
                                 x_dtype, targets, y_dtype, form)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var query = (fields & CAPI_QUERY_MASK)
         var x_vector = _x_vector(entry, MEMBER_OP_FIT if fit_ask else op,
                                  query if fit_ask else (query - 1 if query > 0 else -1), x, x_dtype)
@@ -2648,7 +2754,7 @@ def _member_list_counts_locked(family: Int, state: Int, op: Int, flags: Int, cou
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's counts (one compare)
             return column_call7(_fwd(_FW_LIST_COUNTS, "mojolearn_member_list_counts", entry[].library), family, state, op, flags, counts,
                                 cap, t)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var query = (flags & ~CAPI_CALL_NOTICES) & CAPI_QUERY_MASK
         var attribute = member_host_list_attribute(entry[].record, op, query - 1 if query > 0 else -1)
         var sizes = List[Int]()
@@ -2745,7 +2851,7 @@ def _member_export_locked(family: Int, state: Int, block: Int, flags: Int, dst: 
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's export (one compare)
             return column_call11(_fwd(_FW_EXPORT, "mojolearn_member_export", entry[].library), family, state, block, flags, dst,
                                  dst_bytes, rows, cols, dtype, name, count)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         # lane SFIX-CORE: THE FITTED SHAPE travels with the blocks (core/member_abi.mojo MEMBER_BLOCK_FITTED_SHAPE): a
         # state whose family keeps the shape its last fit saw answers it as index 0 of the walk by index (or by its
         # name); the member's own blocks follow at 1 .. count-1. Every other state: one compare and one length test.
@@ -2805,7 +2911,7 @@ def _member_import_locked(family: Int, state: Int, block: Int, flags: Int, src: 
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's import (one compare)
             return column_call9(_fwd(_FW_IMPORT, "mojolearn_member_import", entry[].library), family, state, block, flags, src, rows,
                                 cols, dtype, classes)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         if block == MEMBER_BLOCK_FITTED_SHAPE:
             # lane SFIX-CORE: the fitted shape a SAVE carried (index 0 of its walk), the core's, never the member's
             _import_shape(entry, flags, src, rows, cols, dtype)
@@ -2864,7 +2970,7 @@ def _member_labels_restore_locked(family: Int, state: Int, labels: Int, count: I
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's labels (one compare)
             return column_call5(_fwd(_FW_LABELS_RESTORE, "mojolearn_member_labels_restore", entry[].library), family, state, labels,
                                 count, dtype)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         # the classes_ a save read (float64 or int64 words), given back to the imported classifier (lane AUDIT-ADMIT),
         # checked by the core and kept in the entry's record
         var restored = member_host_labels_restore(entry[].plan, entry[].record, entry[].state, dtype, labels, count)
@@ -2898,7 +3004,7 @@ def _model_save_locked(family: Int, state: Int, buf: Int, cap: Int, length: Int,
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's model file (one compare)
             return column_call5(_fwd(_FW_MODEL_SAVE, "mojolearn_model_save", entry[].library), family, state, buf, cap, length)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var n = meta_model_save_into(entry[].plan, entry[].record, entry[].state, buf, cap)
         if length != 0:
             _put(length, n)
@@ -2996,7 +3102,7 @@ def _state_save_locked(family: Int, state: Int, buf: Int, cap: Int, length: Int,
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's blob (one compare)
             return column_call5(_fwd(_FW_STATE_SAVE, "mojolearn_state_save", entry[].library), family, state, buf, cap, length)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var n = meta_state_save_into(entry[].plan, entry[].record, entry[].state, buf, cap, CAPI_ABI_VERSION)
         if length != 0:
             _put(length, n)
@@ -3137,7 +3243,7 @@ def _member_shape_locked(family: Int, state: Int, features: Int, outputs: Int, c
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's shape (one compare)
             return column_call5(_fwd(_FW_SHAPE, "mojolearn_member_shape", entry[].library), family, state, features, outputs, classes)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         ref plan = entry[].plan
         var made = entry[].state
         # the kind-exact mask kept in the record (was one CAPABILITIES call per shape read) and the fitted shape it
@@ -4564,7 +4670,7 @@ def _estimator_attribute_locked(estimator: Int, state: Int, attribute: Int, dst:
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's attribute (one compare)
             return column_call9(_fwd(_FW_ATTRIBUTE, "mojolearn_estimator_attribute", entry[].library), estimator, state, attribute, dst,
                                 dst_bytes, dst_dtype, rows, cols, dtype)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         # `attr`, never `read` (AGENTS.md part 6, 2026-12-06: the parser still claims the word). Interface version 14
         # (lane core-admission W-ADM8): "feature_names_in_" of a class whose schema has none is the kept names;
         # (audit deleted-api-audit P2) "model_sha256" the SHA-256 of the state's model file bytes (core/model_sha256.mojo)
@@ -4791,7 +4897,7 @@ def _estimator_attribute_items_locked(estimator: Int, state: Int, attribute: Int
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call4(_fwd(_FW_ATTRIBUTE_ITEMS, "mojolearn_estimator_attribute_items", entry[].library), estimator, state,
                                 attribute, items)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         _put(items, schema_attribute_items(entry[].plan, entry[].record, entry[].state, e, which))
         return CAPI_OK
     except error:
@@ -4824,7 +4930,7 @@ def _estimator_attribute_form_locked(estimator: Int, state: Int, attribute: Int,
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call4(_fwd(_FW_ATTRIBUTE_FORM, "mojolearn_estimator_attribute_form", entry[].library), estimator, state,
                                 attribute, form)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var answer: List[Int]
         if which < 0 and wanted == SCHEMA_FEATURE_NAMES_ATTRIBUTE:
             var names = schema_feature_names_read(entry[].record)  # Python's AttributeError when none were kept
@@ -4887,7 +4993,7 @@ def _estimator_attribute_item_locked(estimator: Int, state: Int, attribute: Int,
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call10(_fwd(_FW_ATTRIBUTE_ITEM, "mojolearn_estimator_attribute_item", entry[].library), estimator, state,
                                  attribute, item, dst, dst_bytes, dst_dtype, rows, cols, dtype)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var attr = schema_attribute_item(entry[].plan, entry[].record, entry[].state, e, which, item)
         _put(rows, attr.rows)
         _put(cols, attr.cols)
@@ -4929,7 +5035,7 @@ def _estimator_attribute_shape_locked(estimator: Int, state: Int, attribute: Int
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call5(_fwd(_FW_ATTRIBUTE_SHAPE, "mojolearn_estimator_attribute_shape", entry[].library), estimator, state,
                                 attribute, rank, extents)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var shape = schema_attribute_shape(entry[].plan, entry[].record, entry[].state, e, which)
         _put(rank, shape[0])
         var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
@@ -4967,7 +5073,7 @@ def _estimator_attribute_shape_n_locked(estimator: Int, state: Int, attribute: I
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call6(_fwd(_FW_ATTRIBUTE_SHAPE_N, "mojolearn_estimator_attribute_shape_n", entry[].library), estimator, state,
                                 attribute, rank, extents, capacity)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var shape = schema_attribute_shape(entry[].plan, entry[].record, entry[].state, e, which)
         _put(rank, shape[0])
         if capacity < shape[0]:
@@ -5052,7 +5158,7 @@ def _estimator_result_locked(state: Int, name: Int, result: Int, mut lock: Proce
         var entry = _entry_here(state, "mojolearn_estimator_result")
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call3(_fwd(_FW_RESULT, "mojolearn_estimator_result", entry[].library), state, name, result)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         if not entry[].record.named():
             raise Error("ValueError: mojolearn core C API: mojolearn_estimator_result reads the schema: the state was "
                 + "made by mojolearn_member_new, not by name")
@@ -5171,7 +5277,7 @@ def _estimator_clone_locked(state: Int, family: Int, clone: Int, mut lock: Proce
         var entry = _entry_here(state, "mojolearn_estimator_clone")
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's clone is a CPU state (one compare)
             return column_call3(_fwd(_FW_CLONE, "mojolearn_estimator_clone", entry[].library), state, family, clone)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         # lane thin4-core: the body is core/member_state_ops.mojo `member_state_clone` (moved; the Mojo API's
         # Member.clone calls it too, META and causal / parallel / conformal / explainer states included)
         var made_family = 0
@@ -5204,7 +5310,7 @@ def _estimator_class_locked(state: Int, buf: Int, cap: Int, length: Int, mut loc
         var entry = _entry_here(state, "mojolearn_estimator_class")
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call4(_fwd(_FW_CLASS, "mojolearn_estimator_class", entry[].library), state, buf, cap, length)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var name = member_host_class(entry[].record)
         if length != 0:
             _put(length, name.byte_length())  # first: a refused buffer still answers the length
@@ -5309,8 +5415,12 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
             return column_call9(address, state, n, keys, kinds, numbers, integers, texts, tuples, handles)
         # the process lock: the state's rule, and always for a META state (its admission is made again: the nested
         # kinds' NEW runs whatever its mask said before)
-        lock = ProcessLockHold(entry[].process_lock,
-                               0 if entry[].family == MEMBER_FAMILY_ENSEMBLE else entry[].record.mask)
+        if entry[].family == MEMBER_FAMILY_ENSEMBLE:
+            lock = ProcessLockHold(entry[].process_lock, 0)
+        else:
+            # lane core10 (item 5): a STATE_LOCKED kind's set_params as its calls (`_call_locks`); the process lock
+            # rule for every other kind, as before
+            _call_locks(entry, state, n, kinds, integers, handles, lock)
         if entry[].index_base != 0 and entry[].record.named():
             # lane core9 (thin8-g2 FOR core9 1): a 1-based state's set_params takes its position params in that base,
             # as its construction did ("__index_base__"): no adapter marks a position param MOJOLEARN_VALUE_BASE1.
@@ -5507,7 +5617,7 @@ def _estimator_param_names_locked(state: Int, deep: Int, buf: Int, cap: Int, len
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call6(_fwd(_FW_PARAM_NAMES, "mojolearn_estimator_param_names", entry[].library), state, deep, buf, cap, length,
                                 count)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var listed = member_host_param_names(entry[].record, deep != 0)
         # lane capi-root2 (thin6-g3 T6, thin7-core FOR 5): only the keys get_param answers for THIS state (a key whose
         # read is refused, a nested state's key the core keeps no value for, is not listed), so no adapter catches a
@@ -5624,7 +5734,7 @@ def _estimator_method_for_locked(state: Int, method: Int, n: Int, keys: Int, kin
             _free_made_all(given)  # this library's decoding's folds splitters (none for most calls)
             return column_call11(address, state, method, n, keys, kinds, numbers, integers, texts, tuples, handles,
                                  chosen)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         if not entry[].record.named():
             raise Error("ValueError: mojolearn core C API: mojolearn_estimator_method_for reads the schema: the state "
                 + "was made by mojolearn_member_new, not by name")
@@ -5669,7 +5779,7 @@ def _estimator_get_param_locked(state: Int, key: Int, kind: Int, number: Int, in
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call9(_fwd(_FW_GET_PARAM, "mojolearn_estimator_get_param", entry[].library), state, key, kind, number,
                                 integer, text_buf, text_cap, text_length, handle)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var value = _param_value(entry, key)
         _put_or_skip(text_length, value.text.byte_length() if value.kind == SCHEMA_VALUE_TEXT else 0)
         if value.kind == SCHEMA_VALUE_TEXT:
@@ -5778,7 +5888,7 @@ def _estimator_get_param_items_locked(state: Int, key: Int, numbers: Int, number
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call10(_fwd(_FW_GET_PARAM_ITEMS, "mojolearn_estimator_get_param_items", entry[].library), state, key, numbers,
                                  numbers_cap, integers, integers_cap, texts_buf, texts_cap, count, texts_length)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var value = _param_value(entry, key)
         if value.lent_data != 0 and value.lent_dtype == MEMBER_F32:
             value = lent_owned(value)  # (PW-4) a float32 view's elements as float64, copied once for this read
@@ -5853,7 +5963,7 @@ def _estimator_get_param_times_locked(state: Int, key: Int, unit: Int, unit_coun
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call8(_fwd(_FW_GET_PARAM_TIMES, "mojolearn_estimator_get_param_times", entry[].library), state, key, unit,
                                 unit_count, flags, ticks, ticks_cap, count)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         var value = _param_value(entry, key)
         if value.kind != SCHEMA_VALUE_DATETIMES:
             return _arguments("mojolearn_estimator_get_param_times: " + _c_text(key) + " does not hold date-times")
@@ -5919,7 +6029,7 @@ def _estimator_grid_locked(state: Int, grid: Int, key: Int, n: Int, kinds: Int, 
                 var address = _fwd(_FW_GRID, "mojolearn_estimator_grid", entry[].library)  # first: a refusal frees them once
                 _free_made_all(given)  # this library's decoding's folds splitters (the CPU library makes its own)
                 return column_call10(address, state, grid, key, n, kinds, numbers, integers, texts, tuples, handles)
-            lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+            lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
             member_host_grid(entry[].record, grid, wanted, given.values)
         except error:
             _free_made_all(given)  # (lane wiring-core) a refused entry: nothing names its folds splitters
@@ -5951,7 +6061,7 @@ def _estimator_folds_locked(state: Int, fold: Int, train: Int, n_train: Int, tes
         var entry = _entry_here(state, "mojolearn_estimator_folds")
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call6(_fwd(_FW_FOLDS, "mojolearn_estimator_folds", entry[].library), state, fold, train, n_train, test, n_test)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         member_host_folds(entry[].record, fold, train, n_train, test, n_test)
         return CAPI_OK
     except error:
@@ -5978,7 +6088,7 @@ def _estimator_notice_locked(family: Int, state: Int, index: Int, buf: Int, cap:
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's notices (one compare)
             return column_call8(_fwd(_FW_NOTICE, "mojolearn_estimator_notice", entry[].library), family, state, index, buf, cap, length,
                                 category, count)
-        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
         if len(entry[].record.call_notice_texts) > 0:
             # lane wire6 (the per-call notice channel): the warnings the LAST call raised (it answered CAPI_NOTICED),
             # read before any fit's; one length test for every state without them
@@ -6378,6 +6488,26 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
                             tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
                             shapes: Int, dtypes: Int, n_dst: Int, dsts: Int, dst_ranks: Int, dst_shapes: Int,
                             dst_dtypes: Int, values: Int, n_values: Int, result: Int) abi("C") -> Int:
+    # lane core10 (wave 6 item 5): a function given a state of a MEMBER_STATE_LOCKED kind (cross_val_score(Sequential))
+    # holds the process lock and that state's own lock across the whole call (`_named_state_locks`, before any value is
+    # decoded); nothing for every other call (one kind compare per value)
+    var state_locks = ProcessLockHold(0)
+    try:
+        _named_state_locks(n, kinds, integers, handles, state_locks)
+    except error:
+        return _refused(String(error))
+    var rc = _function_call_body(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
+                                 array_keys, arrays, ranks, shapes, dtypes, n_dst, dsts, dst_ranks, dst_shapes,
+                                 dst_dtypes, values, n_values, result)
+    state_locks.give()
+    return rc
+
+
+def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
+                        tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, arrays: Int, ranks: Int,
+                        shapes: Int, dtypes: Int, n_dst: Int, dsts: Int, dst_ranks: Int, dst_shapes: Int,
+                        dst_dtypes: Int, values: Int, n_values: Int, result: Int) -> Int:
+    """mojolearn_function_call's body (lane core10: split out so the named states' locks span it)."""
     if result != 0:
         _put(result, 0)
     if n_arrays > 0 and (array_keys == 0 or arrays == 0):
@@ -6776,7 +6906,7 @@ def mojolearn_estimator_set_attribute(estimator: Int, state: Int, attribute: Int
         if column_forward_owned(entry[].library):  # a CPU state's (one compare), as every attribute entry
             return column_call7(_fwd(_FW_SET_ATTRIBUTE, "mojolearn_estimator_set_attribute"), estimator, state,
                                 attribute, src, rows, cols, dtype)
-        with ProcessLockScope(entry[].process_lock, entry[].record.mask):
+        with ProcessLockScope(entry[].process_lock, entry[].record.mask, entry[].state_lock):
             if (dtype & ADMIT_LAYOUT_STRIDED) != 0:
                 # a strided descriptor (any layout, any real dtype, as every array argument): admitted once by the core
                 # (core/admission_array.mojo), then assigned from its dense view; rows / cols come from the descriptor
@@ -6833,7 +6963,7 @@ def mojolearn_estimator_attribute_item_shaped(estimator: Int, state: Int, attrib
             return _thin7_column_call12(_fwd(_FW_ATTRIBUTE_ITEM_SHAPED, "mojolearn_estimator_attribute_item_shaped"),
                                  estimator, state, attribute, item, dst, dst_bytes, dst_dtype, rows, cols, dtype, rank,
                                  extents)
-        with ProcessLockScope(entry[].process_lock, entry[].record.mask):
+        with ProcessLockScope(entry[].process_lock, entry[].record.mask, entry[].state_lock):
             var attr = schema_attribute_item(entry[].plan, entry[].record, entry[].state, e, which, item)
             var shape = schema_attribute_item_shape(entry[].plan, entry[].record, entry[].state, e, which, item, attr)
             _put(rows, attr.rows)
@@ -6871,7 +7001,7 @@ def mojolearn_estimator_get_param_shape(state: Int, key: Int, rank: Int, extents
         if column_forward_owned(entry[].library):  # a CPU state's (one compare), as get_param
             return column_call5(_fwd(_FW_GET_PARAM_SHAPE, "mojolearn_estimator_get_param_shape"), state, key, rank,
                                 extents, container)
-        with ProcessLockScope(entry[].process_lock, entry[].record.mask):
+        with ProcessLockScope(entry[].process_lock, entry[].record.mask, entry[].state_lock):
             var value = _param_value(entry, key)
             var n = lent_len(value)
             var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
@@ -6974,7 +7104,7 @@ def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words
         if column_forward_owned(entry[].library):  # a CPU state's (one compare), as get_param
             return column_call8(_fwd(_FW_GET_PARAM_TREE, "mojolearn_estimator_get_param_tree", entry[].library), state,
                                 key, n_nodes, words, doubles, texts_buf, texts_cap, texts_length)
-        with ProcessLockScope(entry[].process_lock, entry[].record.mask):
+        with ProcessLockScope(entry[].process_lock, entry[].record.mask, entry[].state_lock):
             var value = _param_value(entry, key)
             if value.kind == SCHEMA_VALUE_DICT:
                 value = _dict_as_tree(value)  # lane core9 (thin8-g3 FOR core9 2): its entries' kinds, no NaN guessing
