@@ -25,7 +25,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the vocabulary training and the encoding run: None on this library's device; every device gives the same vocabulary and ids."}
       ],
       "outputs": [
-        {"name": "corpus", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The TokenizedCorpus: a state handle of family 70 (LM_TOKENIZER) the caller frees with mojolearn_member_free."}
+        {"name": "corpus", "kind": "scalar", "dtype": "I64", "result": true, "handle_of": "LM_TOKENIZER", "doc":"The TokenizedCorpus: a state handle of family 70 (LM_TOKENIZER) the caller frees with mojolearn_member_free."}
       ],
       "conformance": {"refusal": {"param": "vocab_size", "kind": "int", "value": 0, "text": "ValueError: mojolearn: vocab_size must be a positive int"},
                       "verify": {"files": [{"name": "corpus-prepare.txt", "text": "the hearth and the heather: then the theme of the other thing.\n"}],
