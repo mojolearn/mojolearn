@@ -279,6 +279,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import MEMBER_DST_NONZEROS
 from core.member_abi import MEMBER_X_FROM_SPARSE  # lane parity-large-c (G15): AdditiveChi2Sampler's CSR answer
 from core.sparse_result import sparse_csr_result  # lane parity-large-c (G15)
@@ -4546,6 +4547,14 @@ def xneighbors_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
     """The member entry of the XNeighbors family (schema `MEMBER_ABI`)."""
     try:
         var word = _xneighbors_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if operation == MEMBER_OP_CAPABILITIES and word != 0:
+            # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+            # (lock word), the x_neighbors store (x_neighbors/xn_store.mojo: core DeviceStore), the kfeat stage
+            # (x_neighbors/kfeat_dev.mojo: lock word), the OneClassSVM resident fits (svm: core FittedResidentStore, as
+            # kernel_svm), the fitted-rows slots and arena cache (locked), the API tables and contexts (published once;
+            # used under the device-work lock); a state's resident handle word is the state's own. So its C calls take
+            # no process lock.
+            word |= MEMBER_GIL_FREE
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

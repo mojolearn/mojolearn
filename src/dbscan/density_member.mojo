@@ -115,6 +115,7 @@ from core.member_abi import (
 )
 from core.member_abi import MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_X_ROWS_TESTED, MEMBER_FAMILY_QUERY
 from core.member_abi import MEMBER_X_UNTESTED, MEMBER_WEIGHTS_TESTED
+from core.member_abi import MEMBER_GIL_FREE
 from neighbors.neighbors_kde_run import kde_query_finite_status
 from core.member_families import MEMBER_FAMILY_DENSITY
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1025,6 +1026,12 @@ def density_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
     """The member entry of the Density family (schema `MEMBER_ABI`)."""
     try:
         var word = _density_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        if operation == MEMBER_OP_CAPABILITIES and word != 0:
+            # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
+            # (lock word), the labeled-reference resident registry (dbscan/labeled_reference_resident.mojo: its lock
+            # word), the arena cache and the estimators / fold stores (locked), the API tables and contexts (published
+            # once; used under the device-work lock). So DBSCAN's and KernelDensity's C calls take no process lock.
+            word |= MEMBER_GIL_FREE
         if result:
             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

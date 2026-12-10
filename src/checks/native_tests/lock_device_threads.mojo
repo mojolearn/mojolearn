@@ -12,7 +12,9 @@ digest must equal its seed's reference bit for bit. The member calls go through 
 (core/member_state_ops.mojo `member_state_new_named` / `member_state_fit`, core/member_abi.mojo `member_call`), minus the
 C root's lock wrapper: the check proves the family's own shared state is safe with no process lock at all. A case of a
 kind that is not fitted (`fit = False`: an imported model, made from its text) asks without a fit and compares the
-answer only; `features` sets the input's columns for a kind that reads a fixed count.
+answer only; `features` sets the input's columns for a kind that reads a fixed count; an `operation` below 0
+(LOCK_DEVICE_FIT_ONLY) asks nothing after the fit and compares the fitted model's digest only (a kind whose labels
+or embedding are fitted attributes: DBSCAN, TSNE).
 
 Fault arm: give a family registry's step back early (core/registry_lock.mojo `RegistryHold.give` before the Dict
 insert in x_ann/resident.mojo or ivf/resident.mojo, or drop a store's `shared_slot_lock`), and units on one device race:
@@ -29,6 +31,8 @@ from core.model_sha256 import model_sha256_hex
 comptime LOCK_DEVICE_ROWS = 40
 comptime LOCK_DEVICE_FEATURES = 3
 comptime _UNITS = 8
+#: a case's `operation` when nothing is asked after the fit (the digest is the comparison)
+comptime LOCK_DEVICE_FIT_ONLY = -1
 
 #: what the case's y is: none (a clusterer, an embedding), a float target, or class codes 0..2 as floats
 comptime Y_NONE = 0
@@ -144,7 +148,8 @@ def _run_once(case: LockDeviceCase, seed: Int) raises -> _Answer:
             ask.dst = MemberMatrix(Int(dsti.unsafe_ptr()), rows, cols, MEMBER_I32)
         else:
             ask.dst = MemberMatrix(Int(dst32.unsafe_ptr()), rows, cols, MEMBER_F32)
-        _ = member_call(entry[].plan.member, case.operation, ask)
+        if case.operation >= 0:
+            _ = member_call(entry[].plan.member, case.operation, ask)
         if case.fit:
             # an imported model's bytes are its text (the same for every unit): only the answer is compared
             digest = model_sha256_hex(entry[].plan, entry[].record, entry[].state)
