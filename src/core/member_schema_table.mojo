@@ -7015,6 +7015,7 @@ comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOST_FROM_AVERAGE_KIND6: Static
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOST_FROM_AVERAGE_KIND7: StaticString = "TypeError: {estimator}: boost_from_average takes bool or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FIT_EVAL_SET_KIND6: StaticString = "TypeError: {estimator}: eval_set takes tuple or list or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FIT_EVAL_SET_KIND7: StaticString = "TypeError: {estimator}: eval_set takes tuple or list or None, not a dict"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FIT_EVAL_SET_LISTONE: StaticString = "ValueError: eval_set accepts one (X, y) pair"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -7250,6 +7251,7 @@ comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOST_FROM_AVERAGE_KIND6: StaticS
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOST_FROM_AVERAGE_KIND7: StaticString = "TypeError: {estimator}: boost_from_average takes bool or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FIT_EVAL_SET_KIND6: StaticString = "TypeError: {estimator}: eval_set takes tuple or list or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FIT_EVAL_SET_KIND7: StaticString = "TypeError: {estimator}: eval_set takes tuple or list or None, not a dict"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FIT_EVAL_SET_LISTONE: StaticString = "ValueError: eval_set accepts one (X, y) pair"
 comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_KIND1: StaticString = "ValueError: mojolearn: n_estimators must be an integer in 1..2147483647"
 comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_KIND2: StaticString = "ValueError: mojolearn: n_estimators must be an integer in 1..2147483647"
 comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_KIND3: StaticString = "ValueError: mojolearn: n_estimators must be an integer in 1..2147483647"
@@ -58829,6 +58831,8 @@ def _estimator_102() -> SchemaEstimator:
     m0_p0.numbers_tuple = True
     m0_p0.stage = SCHEMA_STAGE_FIT
     m0_p0.value_stage = SCHEMA_STAGE_FIT
+    m0_p0.tuple_items = 2
+    m0_p0.list_one_text = String(SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FIT_EVAL_SET_LISTONE)
     m0.params.append(m0_p0^)
     m0.sparse_rule = 0
     e.methods.append(m0^)
@@ -59587,6 +59591,8 @@ def _estimator_103() -> SchemaEstimator:
     m0_p0.numbers_tuple = True
     m0_p0.stage = SCHEMA_STAGE_FIT
     m0_p0.value_stage = SCHEMA_STAGE_FIT
+    m0_p0.tuple_items = 2
+    m0_p0.list_one_text = String(SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FIT_EVAL_SET_LISTONE)
     m0.params.append(m0_p0^)
     m0.sparse_rule = 0
     e.methods.append(m0^)
@@ -73908,6 +73914,7 @@ def _estimator_165() -> SchemaEstimator:
     m3.out_dtypes.append(4)
     m3.out_ranks.append(1)
     m3.out_blocks.append(66)
+    m3.x_ids = True
     m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
@@ -73936,6 +73943,7 @@ def _estimator_165() -> SchemaEstimator:
     m4.out_ranks.append(1)
     m4.out_blocks.append(66)
     m4.out_text_string = 1
+    m4.x_ids = True
     m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1
@@ -74142,6 +74150,7 @@ def _estimator_166() -> SchemaEstimator:
     m3.out_dtypes.append(4)
     m3.out_ranks.append(1)
     m3.out_blocks.append(66)
+    m3.x_ids = True
     m3.out_roles.append(0)
     m3.sparse_rule = 0
     m3.size_rule = -1
@@ -74170,6 +74179,7 @@ def _estimator_166() -> SchemaEstimator:
     m4.out_ranks.append(1)
     m4.out_blocks.append(66)
     m4.out_text_string = 1
+    m4.x_ids = True
     m4.out_roles.append(0)
     m4.sparse_rule = 0
     m4.size_rule = -1

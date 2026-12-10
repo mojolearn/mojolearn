@@ -4226,6 +4226,7 @@ comptime SCHEMA_TEXT_FNRIPLEY_WINDOW_KIND1: StaticString = "TypeError: ripley: w
 comptime SCHEMA_TEXT_FNRIPLEY_WINDOW_KIND2: StaticString = "TypeError: ripley: window must be 'convex_hull', 'bbox' or (xmin, xmax, ymin, ymax)"
 comptime SCHEMA_TEXT_FNRIPLEY_WINDOW_KIND7: StaticString = "TypeError: {estimator}: window takes str or tuple or list or array or None, not a dict"
 comptime SCHEMA_TEXT_FNRIPLEY_WINDOW_FORM1ENUM: StaticString = "ValueError: ripley: window must be 'convex_hull', 'bbox' or (xmin, xmax, ymin, ymax), got '{str}'"
+comptime SCHEMA_TEXT_FNRIPLEY_WINDOW_ITEMTEXT: StaticString = "TypeError: ripley: window's bounds must be numbers"
 comptime SCHEMA_TEXT_FNRIPLEY_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNRIPLEY_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_FNRIPLEY_NUMERIC_MODE_KIND2: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -30635,6 +30636,8 @@ def _layout_102() -> FunctionLayout:
     var o0 = FunctionOutputSpec(String("learning_rate"), 0, 1, 0, 0)
     o0.capacity_slot = 2
     o0.elements = 1
+    o0.none_when_word = True
+    o0.none_value = 0
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("has_rate"), 0, 3, 0, -1)
     o1.from_result = True
@@ -30642,6 +30645,7 @@ def _layout_102() -> FunctionLayout:
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("loss"), 1, 3))
+    lay.has_none_word = True
     return lay^
 
 
@@ -34896,6 +34900,7 @@ def _params_132() -> SchemaEstimator:
     p10_f2.word_what.append(4)
     p10_f2.word_const.append(2.0)
     p10.forms.append(p10_f2^)
+    p10.item_text = String(SCHEMA_TEXT_FNRIPLEY_WINDOW_ITEMTEXT)
     e.params.append(p10^)
     # numeric_mode
     var p11 = SchemaParam("numeric_mode", SCHEMA_MODE)
@@ -52696,6 +52701,7 @@ def _params_293() -> SchemaEstimator:
     p1.untyped_rule = 0
     p1.stage = SCHEMA_STAGE_FIT_DATA
     p1.value_stage = SCHEMA_STAGE_FIT_DATA
+    p1.undefined_any = True
     e.params.append(p1^)
     # numeric_mode
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE)
