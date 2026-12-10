@@ -83,6 +83,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_KINDS,
     SCHEMA_NONE_UNSET,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE,
+    SCHEMA_VALUE_OBJECT,
     SCHEMA_IGNORED, SCHEMA_TRUTHY, SCHEMA_NUMBER, SCHEMA_ENUM, SCHEMA_MODE, SCHEMA_DEVICE,
     SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_MAX_LEAVES, SCHEMA_MAX_FEATURES, SCHEMA_NUMBERS,
     SCHEMA_NUMBER_LIST, SCHEMA_INT_LIST, SCHEMA_ARRAY, SCHEMA_DICT, SCHEMA_UNION, SCHEMA_HOOK,
@@ -314,6 +315,11 @@ def _truthy(value: SchemaValue) -> Bool:
         return value.text.byte_length() > 0
     if value.kind == SCHEMA_VALUE_NONE:
         return False
+    if value.kind == SCHEMA_VALUE_ARRAY and len(value.numbers) == 1 and len(value.keys) == 0:
+        # lane fix-py (round5 test_kpca_false_containers_keep_their_truth): a one-element ARRAY's truth is its element's
+        # (NumPy's bool(np.array([0])) is False; the old package read these params by Python's truth). A LENT view is
+        # never one element (lent from MOJOLEARN_LENT_MIN_ELEMENTS up)
+        return value.numbers[0] != 0.0
     if value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_DICT:
         return lent_len(value) > 0 or len(value.keys) > 0  # a LENT view's count (lane LENT)
     if value.kind == SCHEMA_VALUE_ESTIMATOR:
@@ -886,6 +892,24 @@ def _param_takes_dict(p: SchemaParam) -> Bool:
     return len(p.kind_texts) > SCHEMA_VALUE_DICT and p.kind_texts[SCHEMA_VALUE_DICT].byte_length() == 0
 
 
+def _class_weight_real(value: SchemaValue) -> String:
+    """Lane fix-py (round5 Python test_a_class_weight_that_is_not_a_real_number_is_refused, 12; the old door's
+    ClassWeightInputs, core/class_weight_plan.mojo `class_weight_value`'s one text): a class_weight dict whose value
+    is a bool or a text is refused in the class-weight words, as scikit-learn's compute_class_weight and the old
+    package refused {7: True} and {7: '2'} (the generic DICT reading, `_tree_dict`, reads a bool as 1 / 0 for every
+    other dict parameter). "" otherwise. One pass over the dict's value nodes, only for a class_weight dict given."""
+    var n_nodes = len(value.exact) // 2
+    var count = Int(value.exact[0]) >> 8 if n_nodes > 0 else 0
+    for k in range(count):  # small-loop(the dict's entries, once per such value)
+        var vj = 2 + 2 * k
+        if vj >= n_nodes:
+            return String("")  # (the node count is refused by `_tree_dict` in its words)
+        var val_kind = Int(value.exact[2 * vj]) & 255
+        if val_kind == SCHEMA_VALUE_BOOL or val_kind == SCHEMA_VALUE_TEXT:
+            return String("ValueError: class weights must be finite nonnegative real numbers")
+    return String("")
+
+
 def _tree_dict(value: SchemaValue, name: String, mut dst: SchemaValue) -> String:
     """Lane core12 (last-g2 FOR core 7; was Julia `_pack_dict!`'s two refusals, R `.ml_values`' "named list of single
     numbers", MATLAB's "struct of single numbers"): a TREE whose root is ONE dict node of flat entries (a key node, then
@@ -1056,6 +1080,15 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             _ = _refuse(validate, schema_format_at(p.unread_text, value_in, e, finals, at))
             return _Read(False, True, value_in.copy())
         return _Read(True, True, p.default_value.copy())
+    if value_in.kind == SCHEMA_VALUE_OBJECT:
+        # lane fix-py (MOJOLEARN_VALUE_OBJECT): an object of the caller's language that is no value the core reads (a
+        # Python object of another class, an int / float / str subclass whose hooks are never run) is refused HERE, at
+        # the parameter's own stage and in order (an unknown name and an earlier stage's refusal first), as a TypeError
+        # naming the parameter and the object's type; before any truth or falsy reading (it has none). One compare for
+        # every other value
+        _ = _refuse(validate, "TypeError: " + e.name + ": " + p.name + " takes no " + value_in.text + " (a number, a "
+            + "str, a bool, None, a list, an array, a dict or an estimator; an object's own code is never run)")
+        return _Read(False, False, value_in.copy())
     var value = value_in.copy()
     if p.undefined_any and (value.kind != SCHEMA_VALUE_INT and value.kind != SCHEMA_VALUE_FLOAT):
         # lane core10 (core-audit mechanism 5; was python_capi `_number_or`): a function's "undefined_returns" param
@@ -1160,7 +1193,9 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         # reader takes, its mixed keys or non-number values refused in the core's words (was each adapter's dict
         # packer). One compare for every other value
         var as_dict = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-        var dict_refusal = _tree_dict(value, p.name, as_dict)
+        var dict_refusal = _class_weight_real(value) if p.name == "class_weight" else String("")
+        if dict_refusal.byte_length() == 0:
+            dict_refusal = _tree_dict(value, p.name, as_dict)
         if dict_refusal.byte_length() > 0:
             _ = _refuse(validate, dict_refusal)
             return _Read(False, False, value^)
@@ -2530,7 +2565,7 @@ def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) ra
         # from_config dict), a list param with element_type_text reads it element by element, any other param refuses
         # it in its tuple kind words (`_kind_phase`); it was refused here as no value kind at all
         if ((kind < 0 or kind >= SCHEMA_VALUE_KINDS) and kind != SCHEMA_VALUE_DATETIMES and kind != SCHEMA_VALUE_CALLABLE
-                and kind != SCHEMA_VALUE_BYTES and kind != _VALUE_TREE):
+                and kind != SCHEMA_VALUE_BYTES and kind != _VALUE_TREE and kind != SCHEMA_VALUE_OBJECT):
             raise Error("ValueError: mojolearn core: value kind " + String(values[k].kind) + " of " + keys[k]
                 + " is not one of MOJOLEARN_VALUE_*")
         given[at] = k

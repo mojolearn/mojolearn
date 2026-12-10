@@ -128,10 +128,15 @@ def test_preference_missing_or_nonfinite_refused_before_length(kind):
     assert "one value per sample" not in core_text(caught.value)
 
 
-@pytest.mark.parametrize("make", [lambda: np.float32(1), lambda: np.int64(1), lambda: np.array(1, dtype=np.float32)])
-def test_preference_numpy_scalar_refused(make):
-    with pytest.raises(TypeError):
-        _ap_fit(make())
+# fix-py audit (2026-12-10): a NumPy scalar or a 0-d array is a PLAIN VALUE (the exact-type admission admits NumPy's
+# own scalar types, whose conversion runs no caller's code; a 0-d array is the container of one value), so it is
+# served as the Python number it holds, never refused: this test asked for a TypeError (round5: DID NOT RAISE x3)
+@pytest.mark.parametrize("make,plain", [(lambda: np.float32(1), 1.0), (lambda: np.int64(1), 1),
+                                        (lambda: np.array(1, dtype=np.float32), 1.0)])
+def test_preference_numpy_scalar_is_its_plain_value(make, plain):
+    got = np.asarray(_ap_fit(make()).message_diag_)
+    want = np.asarray(_ap_fit(plain).message_diag_)
+    assert np.array_equal(got, want), (got, want)
 
 
 # ---- NumPy scalars, 0-d arrays and text scalars as parameters (checks-a 42, 43, 123, 140, 146)

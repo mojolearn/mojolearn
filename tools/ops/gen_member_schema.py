@@ -6876,6 +6876,8 @@ CORE_WORDS = {
     "NONE_NAN_BITS": 0x7FF800004E4F4E45,
     # wire6 / adapters3 W6-2: the per-call notice flag and the "a notice was raised" return code
     "CALL_NOTICES": 2305843009213693952, "NOTICED": 3,
+    # lane fix-py: a state's mask bit: its class has no set_params (capi/mojolearn_core.h MOJOLEARN_STATE_NO_SET_PARAMS)
+    "STATE_NO_SET_PARAMS": 576460752303423488,
     # lane old-python-core r2 F8: THE TABLE X (core/admission_table.mojo TABLE_*): the x_dtype flag, the piece kinds,
     # the fixed-width text flags and the cell tags every adapter lays a text / categorical X out with
     "X_TABLE": 8192, "TABLE_WORDS": 6, "COLUMN_WORDS": 12, "COLUMN_NUMBERS": 1, "COLUMN_CELLS": 2,
@@ -6971,7 +6973,10 @@ def manifest_estimators(estimators):
                            # pre-order as nodes (a grid, param groups, a JSON-text value, a state dict's non-array rest)
                            # (thin-core audit 2026-12-09: "fold_pairs" 17 deleted; explicit folds are a "tree", which
                            # the core reads as folds)
-                           "tree": 16},
+                           "tree": 16,
+                           # lane fix-py (MOJOLEARN_VALUE_OBJECT): an object that is no value the core reads, refused
+                           # by the core at the parameter's stage (never by an adapter); 17 stays retired
+                           "object": 18},
            # W2 decision (q) (W2-CAPI's MOJOLEARN_VALUE_LENT): a FLAG or-ed into an ARRAY / INTEGERS / DATETIMES kind:
            # the elements are lent for the state's life (the adapter keeps them alive). ABI 14 (core-admission
            # W-ADM3, lane wire5-gen): "strided", the value's tuples[i] is a mojolearn_strided descriptor

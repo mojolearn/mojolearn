@@ -305,6 +305,19 @@ def member_state_clone(entry: MemberStatePtr, mut family: Int) raises -> Int:
     if not entry[].record.named():
         raise Error("ValueError: mojolearn core C API: clone reads the schema: the state was made by "
             + "mojolearn_member_new, not by name")
+    if entry[].record.pending != 0:
+        # lane fix-py (round5 Python test_clone_is_the_cores: `m.n_clusters = 3` on a fitted KMeans, then clone, gave
+        # n_clusters 2): a set_params whose fit could not be carried made a state that WAITS for the next fit
+        # (core/member_host_params.mojo `_wait`); get_params answers its values, and so does scikit-learn's clone,
+        # which is made from get_params. The clone is made from the waiting state (its record holds the newest named
+        # values). One compare for every other clone
+        var waiting = member_state_find(entry[].record.pending)
+        return _clone_of(waiting, family)
+    return _clone_of(entry, family)
+
+
+def _clone_of(entry: MemberStatePtr, mut family: Int) raises -> Int:
+    """`member_state_clone`'s body for the state at `entry` (its own values, or the waiting state's). Once per clone."""
     var fam = entry[].plan.family
     if (fam == MEMBER_FAMILY_CAUSAL or fam == MEMBER_FAMILY_PARALLEL or fam == MEMBER_FAMILY_CONFORMAL
             or fam == MEMBER_FAMILY_EXPLAIN):

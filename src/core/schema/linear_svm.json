@@ -128,7 +128,7 @@
       "kind": 1,
       "role": "regressor",
       "doc": "Linear support vector regression.",
-      "signature": ["*", "epsilon", "penalty", "loss", "C", "fit_intercept", "penalized_intercept", "tol", "max_iter", "linesearch_max_iter", "lbfgs_memory", "verbose", "numeric_mode"],
+      "signature": ["*", "epsilon", "penalty", "loss", "C", "fit_intercept", "penalized_intercept", "tol", "max_iter", "linesearch_max_iter", "lbfgs_memory", "verbose", "random_state", "numeric_mode"],
       "words": 13,
       "finish": "core/seam_schema_finish.mojo seam_glm_linear_svm_schema_finish",
       "fixed": {"0": 1.0, "5": 1.0, "12": 1.0},
@@ -205,6 +205,13 @@
           "name": "verbose", "type": "ignored", "default": 0,
           "kind_texts": ["", "", "", "", ""],
           "stage": "fit", "value": "int|bool", "doc": "Accepted for scikit-learn compatibility; ignored."
+        },
+        {
+          "name": "random_state", "type": "ignored", "default": null,
+          "kind_texts": ["", "", "", "", ""],
+          "stage": "fit", "value": "int|None",
+          "note": "lane fix-py (AGENTS.md 'Parameters are what people expect'; round5 Python: LinearSVR(random_state=0) was a TypeError in 13 tests): scikit-learn's LinearSVR takes random_state for liblinear's coordinate shuffling; this solver (OWL-QN / L-BFGS) draws nothing, so the value is accepted by name and has no effect, as the doc says.",
+          "doc": "Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect."
         },
         {
           "name": "numeric_mode", "type": "mode", "default": null,

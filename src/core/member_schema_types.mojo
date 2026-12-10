@@ -50,6 +50,10 @@ comptime SCHEMA_VALUE_DATETIMES = 13
 #: reader refuses it in the parameter's own words for the kind the value would be in Python (a callable is no number,
 #: text or array: the param's first non-empty kind text of INT / FLOAT / TEXT, or Python's TypeError words naming it).
 comptime SCHEMA_VALUE_CALLABLE = 14
+#: lane fix-py: an object of the caller's language that is no value the core reads (capi/mojolearn_core.h
+#: MOJOLEARN_VALUE_OBJECT): `text` names its type. Refused by `_kind_phase` at the parameter's stage as a TypeError
+#: naming the parameter (so an unknown name and an earlier stage's refusal come first, as the old door's order had)
+comptime SCHEMA_VALUE_OBJECT = 18
 #: a list of BYTE STRINGS that may hold NUL bytes (lane wire-core, interface version 13: MOJOLEARN_VALUE_BYTES 15; lm1's
 #: token bytes): `texts` the items (each String holds the item's raw bytes, not necessarily UTF-8: read them with
 #: `as_bytes()`), `exact` their lengths, `integer` the count. Read only by a parameter with `takes_bytes`; any other

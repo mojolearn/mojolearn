@@ -129,14 +129,17 @@ def test_error_kinds_keep_the_core_text():
 
 
 def test_names_the_core_cannot_carry_are_refused():
-    # a dict's text keys and a list's names travel joined by the unit separator in one NUL-ended text
-    for bad in ("a\x1fb", "a\0b"):
-        with pytest.raises(ValueError, match="cannot carry"):
-            rt._pack(rt._Named(), b"class_weight", {bad: 1.0, "c": 2.0}, "")
+    # (lane fix-py: every dict is ONE TREE value since core-audit3 C3 / lane final-adapt, its keys NUL-ended texts of
+    # their own nodes: a unit separator in a key is carried, only a NUL cannot be; this test still said the deleted
+    # DICT form, keys joined by the unit separator)
+    with pytest.raises(ValueError, match="NUL"):
+        rt._pack(rt._Named(), b"class_weight", {"a\0b": 1.0, "c": 2.0}, "")
     with pytest.raises(ValueError, match="NUL"):
         rt._pack(rt._Named(), b"name", "a\0b", "")  # a plain text value: only a NUL cannot be carried
-    named = rt._pack(rt._Named(), b"class_weight", {"a": 1.0, "b": 2.0}, "")
-    assert named.texts == [b"a\x1fb"] and named.integers == [2]
+    named = rt._pack(rt._Named(), b"class_weight", {"a\x1fb": 1.0, "c": 2.0}, "")
+    assert named.kinds == [rt._TREE_KIND] and named.integers == [5]  # the root and two (key, value) entries
+    with pytest.raises(ValueError, match="cannot"):
+        rt._check_joined(b"estimators", ["a\x1fb"], "the name")  # a list's names ARE joined by the unit separator
 
 
 def test_core_refusals_raise_their_class():
@@ -400,15 +403,19 @@ class _FakeLibrary:
 
 
 def test_abi_version_is_read_first_and_a_missing_entry_is_named():
+    # (lane fix-py: the version is the runtime's own, RUNTIME_ABI, read from the module, not the ABI 10 literal this
+    # test was written at; round5: "assert 15 == 10")
     from mojolearn_capi import _generated_constants as K
-    assert rt._library_abi(rt._LIB) == K.ABI_VERSION == 10
+    abi = rt.RUNTIME_ABI
+    assert rt._library_abi(rt._LIB) == K.ABI_VERSION == abi
     with pytest.raises(rt.LibraryError) as info:
-        rt._library_abi(_FakeLibrary(9))
-    assert "version 9" in str(info.value) and "needs version 10" in str(info.value)
+        rt._library_abi(_FakeLibrary(abi - 1))
+    assert "version %d" % (abi - 1) in str(info.value) and "needs version %d" % abi in str(info.value)
     with pytest.raises(rt.LibraryError) as info:
-        rt._declare(_FakeLibrary(10), 10)  # reports 10, lacks every other entry: the first one is named
+        rt._declare(_FakeLibrary(abi), abi)  # reports the version, lacks every other entry: the first one is named
     text = str(info.value)
-    assert "reports C API version 10" in text and "mojolearn_core_schema_hash" in text
+    first = next(name for name in rt._SIGNATURES if not hasattr(_FakeLibrary(abi), name))
+    assert "reports C API version %d" % abi in text and ("has no %s," % first) in text  # the first one it lacks
 
 
 def test_core_version_numeric_mode_and_vendor_used():
@@ -474,7 +481,9 @@ def test_set_params_on_a_fitted_state_never_hides_a_bad_value():
     with pytest.raises(Exception) as info:
         m.set_params(device=other)
     assert "device" in rt.core_text(info.value) or other in rt.core_text(info.value)
-    assert m.get_params()["device"] is None and not m._pending and m._handle == handle
+    # (lane fix-py: `_pending` was deleted with ABI 14's pending set, core-params row 16; the core holds a waiting
+    # value)
+    assert m.get_params()["device"] is None and m._handle == handle
     assert np.array_equal(m.predict(X), want)
     m.fit(X)  # nothing pending: the next fit is an ordinary one
 
@@ -486,7 +495,7 @@ def test_an_attribute_change_goes_to_the_same_state():
     handle = s._handle
     s.copy = False
     s.fit(X)
-    assert s._handle == handle and s._core_param("copy") is False and not s._pending
+    assert s._handle == handle and s._core_param("copy") is False  # (`_pending` deleted with ABI 14's pending set)
 
 
 def test_named_members_of_a_list_parameter():
@@ -654,10 +663,17 @@ def test_sparse_x_is_one_descriptor_by_pointer():
     assert found.dtype == rt.LAYOUT_SPARSE and (found.rows, found.cols) == (2, 3) and not found.copied
     d = found.keep[0]
     assert (d.layout, d.rows, d.cols, d.nnz) == (rt.SPARSE_CSR, 2, 3, 3)
-    assert d.data == s.data.__array_interface__["data"][0] and d.data_dtype == rt.DTYPE_F64
-    assert d.indices == s.indices.__array_interface__["data"][0] and d.index_dtype == rt.DTYPE_I32
-    assert d.pointers == s.indptr.__array_interface__["data"][0] and d.pointer_dtype == rt.DTYPE_I32
-    assert d.flags == rt.SPARSE_CANONICAL and ctypes_sizeof(d) == 8 * 12
+    # (lane fix-py: since core12 (last-py N2) each part is its own rank-1 strided descriptor, MOJOLEARN_SPARSE_
+    # STRIDED_PARTS, its dtype word in the part; the sparse descriptor's three addresses are the parts' descriptors and
+    # its dtype words are unread (0). This test still said the counted dense parts)
+    import ctypes
+    for address, keep, part, code in ((d.data, found.keep[1], s.data, rt.DTYPE_F64),
+                                      (d.indices, found.keep[2], s.indices, rt.DTYPE_I32),
+                                      (d.pointers, found.keep[3], s.indptr, rt.DTYPE_I32)):
+        strided = keep[0]
+        assert address == ctypes.addressof(strided) and strided.rank == 1 and strided.dtype == code
+        assert strided.data == part.__array_interface__["data"][0]  # the caller's memory, by pointer
+    assert d.flags == rt.SPARSE_CANONICAL | rt.SPARSE_STRIDED_PARTS and ctypes_sizeof(d) == 8 * 12
     assert "scipy" not in rt.__dict__
 
 
@@ -684,7 +700,12 @@ def test_the_old_module_layout():
     for module, names in gen.MODULES.items():
         sub = getattr(ml, module)
         for name in names:
-            assert getattr(sub, name) is getattr(ml, name)
+            if name in gen.ESTIMATORS:
+                assert getattr(sub, name) is getattr(ml, name)  # every estimator is also top-level
+            else:
+                # (lane fix-py: a module function of a class's method, hdbscan.all_points_membership_vectors, lives in
+                # its module only, as in the old package, whose top level never had it)
+                assert callable(getattr(sub, name))
     if "Ridge" in gen.ESTIMATORS and "linear_model" in gen.MODULES:
         from mojolearn_capi.linear_model import Ridge
         assert Ridge is ml.Ridge
@@ -798,7 +819,9 @@ def test_the_digest_encoder_writes_the_cores_structure_text():
     # in pre-order, the bytes as hex text, an array an item by index
     tree, items, whole = rt._digest_tree([None, True, 3, "ab", b"\x00\x01", 1.0, {"k": np.asarray([1, 2], np.int32)}])
     kinds = [w & 255 for w in tree.words[0::2]]
-    assert whole is None and len(items) == 1 and tree.texts[5] == b"0001"
+    # (lane fix-py: since lane thin3-core the BYTES leaf holds the RAW bytes with word 2 = their count + 1, and the
+    # core writes their hex; this test still said the adapter's hex text)
+    assert whole is None and len(items) == 1 and tree.texts[5] == b"\x00\x01" and tree.words[2 * 5 + 1] == 3
     assert kinds == [20, 4, 2, 0, 3, rt._TREE_BYTES, 1, 22, 3, 23]
     assert rt._digest_tree(np.asarray([1.0, 2.0]))[2] is not None
     # ABI 14 (core-admission W-ADM4): an object is the record node with EVERY field; a bool array is an item as it is

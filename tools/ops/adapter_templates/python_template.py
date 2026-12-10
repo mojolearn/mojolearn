@@ -2423,9 +2423,10 @@ def _class_body(e):
     if e["model_file_stated"] is False and any(m["name"] == "state_dict" for m in e["offered_methods"]) and any(
             m["name"] == "load_state_dict" for m in e["offered_methods"]):
         # lane adapt2 (nn2b2): pickling of a class with no model file, Python's: its get_params(), then its
-        # state_dict() loaded back (_rebuild_from_state)
+        # state_dict() loaded back (_rebuild_from_state); lane fix-py: an unfitted model (whose state_dict the core
+        # refuses as not fitted: RNN / LSTM / GRU) travels as its parameters alone (`_reduce_from_state`)
         out += ["", "    def __reduce__(self):",
-                "        return (_rebuild_from_state, (type(self), self.get_params(deep=False), self.state_dict()))"]
+                "        return _reduce_from_state(self)"]
     # lane wire-gen2 (nn-graph W5): Python's property / attribute assignments that are a method of the C form
     # (`layer.cached = v` is set_cached(v); `block.router = w` is set_weights(router=w)); the adapter only forwards
     setters = {}
@@ -2659,7 +2660,7 @@ def _estimators_lines(plans):
             "                       _PropertySetter,",  # (lane thin7-core: `_DictAttribute` is the core's mapping)
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",
-            "                       _rebuild_from_state, _with_arrays, _nest_flat, _LiveAttribute,",
+            "                       _rebuild_from_state, _reduce_from_state, _with_arrays, _nest_flat, _LiveAttribute,",
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped

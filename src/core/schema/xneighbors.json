@@ -352,7 +352,8 @@
           "refuse_if": "truthy",
           "default": false,
           "refuse_text": "NotImplementedError: KernelPCA: fit_inverse_transform=True is not implemented (the learned pre-image map that inverse_transform needs); construct KernelPCA with fit_inverse_transform=False",
-          "kind_texts": ["", "", "", "", ""],
+          "kind_texts": ["", "", "", "", "", "", "", ""],
+          "note": "lane fix-py: eight empty kind texts (none derived from 'value'): the old package read this by Python's truth, so a false container ([], (), {}, an empty set, np.array([0])) is False, as test_kpca_false_containers_keep_their_truth says",
           "stage": "fit",
           "value": "bool",
           "doc": "Must be False."
@@ -363,7 +364,8 @@
           "refuse_if": "truthy",
           "default": null,
           "refuse_text": "NotImplementedError: KernelPCA: kernel_params is not implemented",
-          "kind_texts": ["", "", "", "", ""],
+          "kind_texts": ["", "", "", "", "", "", "", ""],
+          "note": "lane fix-py: eight empty kind texts: read by Python's truth (a false container is no kernel_params)",
           "stage": "fit",
           "value": "dict|None",
           "doc": "Must be None (or empty)."
@@ -428,7 +430,8 @@
           "type": "truthy",
           "default": false,
           "pack": {"word": 9},
-          "kind_texts": ["", "", "", "", ""],
+          "kind_texts": ["", "", "", "", "", "", "", ""],
+          "note": "lane fix-py: eight empty kind texts: read by Python's truth (a false container is False)",
           "stage": "fit_xy",
           "value": "bool",
           "doc": "Drop components with zero eigenvalue."

@@ -328,7 +328,12 @@ extern "C" {
  * int-or-float rule by the parameter's value type; also or-ed into a TREE's FLOAT node kind word, read by the nested
  * parameter that node becomes: a grid candidate, a param group's option); a construction's ARRAY may always carry MOJOLEARN_VALUE_LENT (the
  * core alone decides view or copy). Contract text: docs of each word below; the adapters' side in
- * tools/ops/adapter_templates/plan.py (THE CORE FORMS). */
+ * tools/ops/adapter_templates/plan.py (THE CORE FORMS).
+ * Lane fix-py (2026-12-10; same bump, signatures unchanged: ABI 15 has not shipped): MOJOLEARN_STATE_NO_SET_PARAMS
+ * (bit 59 of a STATE's mojolearn_member_capabilities mask: its class has no set_params); MOJOLEARN_VALUE_OBJECT 18 (an
+ * object that is no value the core reads, described by its type's name only, refused by the core at the parameter's
+ * stage); a TREE container node's child count is never read as MOJOLEARN_VALUE_UNTYPED (the node word's one layout,
+ * "A NESTED VALUE" below). */
 /* 14 (2026-12-07, lane wire5-core: THE MOVE LANES' LOGIC BEHIND THE C INTERFACE, ONE BUMP for every addition;
  * docs/plans/WIRE_MOVE_CONTRACT.md). Every ABI 13 signature is unchanged. New entries: mojolearn_estimator_new_with_block
  * (construction, array block and construct fit in one call), mojolearn_state_save / mojolearn_state_load (THE STATE
@@ -479,6 +484,12 @@ extern "C" {
  * (MOJOLEARN_INPUT_Y_VECTOR) raises a DataConversionWarning (MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION), answered by
  * mojolearn_estimator_notice before the family's own fit warnings, which follow it. */
 #define MOJOLEARN_CALL_NOTICES 2305843009213693952
+/* Lane fix-py: answered in mojolearn_member_capabilities' *mask for a STATE (state != 0; never a capability, never a
+ * call flag) whose class has no set_params (a specification class: a GP kernel, a copula, a random stream, a session,
+ * ...; core/member_host_door.mojo `member_host_set_params_refusal`, the one rule): mojolearn_estimator_set_params
+ * refuses it in Python's words ("'<Class>' object has no attribute 'set_params'"). A language whose objects answer
+ * whether a method exists (Python's hasattr) reads the bit from the mask it asks once after a construction. Bit 59. */
+#define MOJOLEARN_STATE_NO_SET_PARAMS 576460752303423488
 /* Lane core12: or-ed into mojolearn_member_call's flags by a caller that hands a dst it did NOT size with
  * mojolearn_member_output_form: the core sizes the answer inside the call (the form entry's own sizing; one C call
  * fewer) and refuses a dst whose rows x cols are not the answer's ("ValueError: mojolearn core C API:
@@ -1085,6 +1096,13 @@ typedef struct mojolearn_device_array {
  * passes a callable through instead of deciding the refusal itself. */
 #define MOJOLEARN_VALUE_DATETIMES 13
 #define MOJOLEARN_VALUE_CALLABLE 14
+/* Lane fix-py: AN OBJECT OF THE CALLER'S LANGUAGE that is no value the core reads (not a number, text, bool, none,
+ * list, array, dict, nested value, callable or estimator: a Python object of another class, a subclass of int / float
+ * / str whose hooks an adapter never runs). texts[i] a NUL-ended description naming its type ("<Seed object, a
+ * subclass of int>"), never its repr (a repr is the caller's code). The core refuses it AT THE PARAMETER'S STAGE, in
+ * order with every other refusal (an unknown name first, an earlier stage's refusal first), as a TypeError naming the
+ * parameter; an adapter never refuses it itself. */
+#define MOJOLEARN_VALUE_OBJECT 18
 /* ABI 14 (lane core-params, core/member_param_tree.mojo): A NESTED VALUE of the caller's language (a list / tuple /
  * dict of scalars, lists and dicts: a param_grid, a (host, port) pair, a list of commit dicts, a checkpoint dict, a
  * check's data, torch's param groups), laid out pre-order as n NODES: integers[i] n; handles[i] the address of 2n int64
@@ -1093,7 +1111,10 @@ typedef struct mojolearn_device_array {
  * texts[i] n NUL-ended UTF-8 texts back to back (a TEXT node's text, "" for any other). Node kinds:
  * MOJOLEARN_VALUE_INT 0, _FLOAT 1, _BOOL 2, _TEXT 3, _NONE 4, _ESTIMATOR 8, MOJOLEARN_TREE_LIST 20, MOJOLEARN_TREE_TUPLE
  * 21, MOJOLEARN_TREE_DICT 22 (its child count ENTRIES follow, each a key node then its value node), MOJOLEARN_TREE_ARRAY
- * 23. Borrowed for the call; it travels through the calls that take `handles` (mojolearn_estimator_new_with_handles /
+ * 23. THE NODE WORD, ONE LAYOUT (fix-py audit, 2026-12-10): bits 0-7 the kind, bits 8 and up the child count (0 for a
+ * leaf); MOJOLEARN_VALUE_UNTYPED (bit 10) is read on a LEAF's word only (it is or-ed into a FLOAT leaf, whose count is
+ * 0); on a container node (LIST, TUPLE, DICT, RECORD) bit 10 is bit 2 of its count and is never read as a flag.
+ * Borrowed for the call; it travels through the calls that take `handles` (mojolearn_estimator_new_with_handles /
  * _new_with_block / _new_framework, _set_params, mojolearn_member_call_named, mojolearn_function_call). The core reads
  * it: a "json_text" param gets its JSON text, a param_grid its candidates, a param-groups param its ParamGroup states.
  * An adapter only lays its value out. */

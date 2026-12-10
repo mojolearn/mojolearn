@@ -259,6 +259,7 @@ from capi.capi_abi import CAPI_VALUE_UNTYPED
 from core.member_param_tree import tree_fold_words
 from core.member_param_tree import TREE_BYTES  # lane thin3-core: a BYTES leaf with its length, hexed by the core
 from core.member_param_tree import TREE_DICT  # lane core9: a DICT get_param answered as a TREE
+from core.member_param_tree import TREE_LIST, TREE_TUPLE, TREE_RECORD  # lane fix-py: container nodes (UNTYPED test)
 from core.member_untyped import UNTYPED_MARK
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
@@ -320,6 +321,9 @@ from core.verify_commands_entry import verify_commands_fn_entry_v1
 # the single library; the evidence unit's entry in a split build)
 from core.seam_verify_evidence import seam_multi_gpu_evidence, seam_multi_gpu_evidence_role
 from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED
+from capi.capi_abi import CAPI_STATE_NO_SET_PARAMS, CAPI_VALUE_OBJECT  # lane fix-py
+from core.member_schema_types import SCHEMA_VALUE_OBJECT  # lane fix-py: an object that is no value
+from core.member_host_door import member_host_set_params_refusal  # lane fix-py: the mask's no-set_params bit
 from capi.capi_abi import CAPI_CALL_CHECK_DST  # lane core12 (last-g1 (c))
 from core.member_schema_types import schema_closed_text  # lane core12 (last-g1 (a)): a closed model's words
 from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane core12 (last-py N2)
@@ -1354,6 +1358,11 @@ def mojolearn_member_capabilities(family: Int, state: Int, mask: Int, devices: I
         # after a construction reads them only then. One length test
         if len(entry[].record.call_notice_texts) > 0:
             answered |= CAPI_CALL_NOTICES
+        # lane fix-py: a state whose class has no set_params (the one rule, `member_host_set_params_refusal`: one role
+        # compare for every class that is not a specification) answers CAPI_STATE_NO_SET_PARAMS, so a language whose
+        # objects answer whether the method exists reads it once, with the mask it asks after a construction
+        if member_host_set_params_refusal(entry[].record).byte_length() > 0:
+            answered |= CAPI_STATE_NO_SET_PARAMS
         _put(mask, answered)
         return CAPI_OK
     except error:
@@ -4305,7 +4314,13 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             for k in range(t_n):  # small-loop(the nodes of one caller's nested value, once per call)
                 node_doubles.append(d_src[k])
                 var node_kind = Int(node_words[2 * k]) & 255
-                if (Int(node_words[2 * k]) & CAPI_VALUE_UNTYPED) != 0:
+                # lane fix-py (round5 Python: "node 2 / 11 of the TREE carries MOJOLEARN_VALUE_UNTYPED on a kind other
+                # than FLOAT" for a param grid, folds, a state dict): a CONTAINER node's word is its kind | (its child
+                # count << 8), so a count with bit 2 set (4 .. 7, 12 .. 15, ...) has the UNTYPED bit (1024 = 4 << 8)
+                # set. The mark is a LEAF's (a leaf has no children: count 0); a container's word is never tested
+                var container = (node_kind == TREE_LIST or node_kind == TREE_TUPLE or node_kind == TREE_DICT
+                    or node_kind == TREE_RECORD)
+                if not container and (Int(node_words[2 * k]) & CAPI_VALUE_UNTYPED) != 0:
                     # lane core8 (thin6-g2 FOR 4, open decision 3): a FLOAT leaf of a language with no int literal (R,
                     # MATLAB) marked MOJOLEARN_VALUE_UNTYPED: the mark goes into the node's second word (unread for a
                     # FLOAT) and the leaf is read by the nested parameter's value type where it meets it
@@ -4401,6 +4416,14 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             if texts != 0 and MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] != 0:
                 shown = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
             values.append(SchemaValue(SCHEMA_VALUE_CALLABLE, 0.0, shown^))
+            continue
+        if kind == CAPI_VALUE_OBJECT:
+            # lane fix-py: an object of the caller's language that is no value the core reads: decoded as the core's
+            # OBJECT kind (its type's description in the text), refused by the reader at the parameter's stage
+            var described = String("<object>")
+            if texts != 0 and MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] != 0:
+                described = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
+            values.append(SchemaValue(SCHEMA_VALUE_OBJECT, 0.0, described^))
             continue
         if kind == _RETIRED_FOLD_PAIRS:
             # thin-core audit (2026-12-09): MOJOLEARN_VALUE_FOLD_PAIRS is deleted (no adapter sends it since lane

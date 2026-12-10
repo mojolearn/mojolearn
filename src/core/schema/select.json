@@ -18,7 +18,7 @@
           "name": "device", "type": "device", "default": null,
           "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
           "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-          "stage": "fit", "value": "str|None",
+          "stage": "construct", "value": "str|None",
           "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         },
         {
@@ -58,7 +58,7 @@
           "name": "device", "type": "device", "default": null,
           "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
           "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-          "stage": "fit", "value": "str|None",
+          "stage": "construct", "value": "str|None",
           "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         },
         {

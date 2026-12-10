@@ -85,16 +85,23 @@ def test_the_refusal_names_the_argument():
         ml.Ridge().fit(X, _Y4, sample_weight=_CupyLike())
 
 
+# (lane fix-py: `_vector_in` was deleted when every array argument became a strided descriptor (lane py-thin, core10
+# M3: `_array_in` -> `_strided_in`); the rule is unchanged: the descriptor's data word is the host buffer's own
+# address, nothing copied)
+def _data_address(found):
+    return rt._descriptor(found).data
+
+
 def test_a_host_buffer_is_read_by_its_address():
     store = array.array("f", [1.0, 2.0])
-    got = rt._vector_in(store, "X", (rt.DTYPE_F32,))
-    assert not got.copied and got.addr == store.buffer_info()[0]
+    got = rt._array_in(store, "X")
+    assert not got.copied and _data_address(got) == store.buffer_info()[0]
 
 
 def test_a_host_exporters_python_dlpack_is_never_called():
     host = _HostWithPythonDlpack()
-    got = rt._vector_in(host, "X", (rt.DTYPE_F32,))
-    assert not got.copied and got.addr == host.buffer_info()[0]
+    got = rt._array_in(host, "X")
+    assert not got.copied and _data_address(got) == host.buffer_info()[0]
     assert rt._device_array(host) is None
 
 
@@ -102,11 +109,19 @@ def test_a_host_exporters_python_dlpack_is_never_called():
 # checks-a 17-20, 58, 77-80, 83, 85, 127-130, 170-172, 175, 198-200, 215-217, 219, 228, 256-258; checks-c 551)
 
 
+# Classes whose constructor needs data its signature cannot name (every keyword defaults to None, yet one must be
+# given): the old test_device_parameter.py skipped them by name (`_ONE_OF_REQUIRED`, e8b04101e1^: ImportedTreeModel
+# "takes exactly one of model_file and model_str"); the tokenizers refuse a construction with no vocabulary in the old
+# package's words ("BpeTokenizer needs a vocabulary; mojolearn ships none", old test_tokenizer_surface.py:361). Their
+# device word is read by the same construction as every other class's (lane fix-py, round5: 12 failures were this).
+_NEEDS_DATA = frozenset(("ImportedTreeModel", "BpeTokenizer", "GPT2Tokenizer"))
+
+
 def _device_classes():
     rows = []
     for name in sorted(set(ml.estimator_names())):
         cls = getattr(ml, name, None)
-        if not isinstance(cls, type) or "device" not in getattr(cls, "_PARAMS", ()):
+        if not isinstance(cls, type) or "device" not in getattr(cls, "_PARAMS", ()) or name in _NEEDS_DATA:
             continue
         try:
             parameters = inspect.signature(cls.__init__).parameters

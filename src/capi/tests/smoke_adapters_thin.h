@@ -81,6 +81,40 @@ static void at_digest_same(const char *what, const char *structure, int64_t n, c
               by_text);
 }
 
+/* fix-py audit (capi/mojolearn_core.h "A NESTED VALUE": a container node's word is kind | (child count << 8), and
+ * MOJOLEARN_VALUE_UNTYPED 1024 is read on a LEAF's word only): a list and a dict of 3, 4, 7, 8, 12, 15 and 16 children
+ * are taken whole. Before the fix a count with bit 2 set (4 .. 7, 12 .. 15) carried bit 1024 and the C root refused the
+ * container node as "UNTYPED on a kind other than FLOAT". The list of n INTs digests as "l<n>;i0;...", the dict of n
+ * INT keys to INT values as "d<n>;i0;i0;...". */
+static void smoke_adapters_thin_child_counts(void) {
+    static const int sizes[7] = {3, 4, 7, 8, 12, 15, 16};
+    for (int s = 0; s < 7; s++) {
+        int n = sizes[s];
+        for (int dict = 0; dict < 2; dict++) {
+            int64_t nodes = 1 + (dict ? 2 * n : n);
+            int64_t words[2 * 33];
+            double doubles[33];
+            char texts[33];
+            char structure[256], what[32];
+            size_t at = 0;
+            memset(texts, 0, sizeof texts);
+            words[0] = (dict ? MOJOLEARN_TREE_DICT : MOJOLEARN_TREE_LIST) | ((int64_t)n << 8);
+            words[1] = 0;
+            doubles[0] = 0.0;
+            at += (size_t)snprintf(structure + at, sizeof structure - at, "%c%d;", dict ? 'd' : 'l', n);
+            for (int64_t j = 1; j < nodes; j++) {
+                int64_t v = dict ? (j - 1) / 2 : j - 1; /* a dict's key k then its value k */
+                words[2 * j] = MOJOLEARN_VALUE_INT;
+                words[2 * j + 1] = v;
+                doubles[j] = (double)v;
+                at += (size_t)snprintf(structure + at, sizeof structure - at, "i%lld;", (long long)v);
+            }
+            snprintf(what, sizeof what, "a %s of %d", dict ? "dict" : "list", n);
+            at_digest_same(what, structure, nodes, words, doubles, texts);
+        }
+    }
+}
+
 static void smoke_adapters_thin_digest(void) {
     /* [[[0], [1]]]: folds-shaped data, kept a TREE for digest (never read as explicit folds) */
     const int64_t fold_words[12] = {MOJOLEARN_TREE_LIST | (1 << 8), 0, MOJOLEARN_TREE_LIST | (2 << 8), 0,
@@ -96,6 +130,7 @@ static void smoke_adapters_thin_digest(void) {
     static const char mixed_texts[] = "\0" "a\0b\0" "\0" "";
     at_digest_same("['a\\0b', True, 0.5]", "l3;s610062;Tf3fe0000000000000", 4, mixed_words, mixed_doubles,
                    mixed_texts);
+    smoke_adapters_thin_child_counts();
 }
 
 static void smoke_adapters_thin(void) {

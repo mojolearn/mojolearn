@@ -418,7 +418,7 @@
             ""
           ],
           "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-          "stage": "fit",
+          "stage": "construct",
           "value": "str|None",
           "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."
         },
