@@ -2739,6 +2739,23 @@ def estimators_py(plans):
 # ---- the functions (_generated_functions.py)
 
 
+def number_default(a):
+    """An optional data array's default in the signature: its "default_python" when that is a NUMBER (mcrisk's
+    delta(..., q=0.0), pharmadev's pbpk_simulate(..., ka=1.0): the old package's signatures; a scalar is a rank-0 array
+    the core broadcasts), else None (absent). Lane api-fix (api-parity2-b row 14): the template wrote None for every
+    optional array. A tuple or None-holding default (linprog's bounds=(0, None)) stays None: the core's absent value
+    is the same and such a literal is no array."""
+    text = a.get("default_python")
+    if isinstance(text, str):
+        try:
+            v = ast.literal_eval(text)
+        except (ValueError, SyntaxError):
+            return "None"
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return repr(v)
+    return "None"
+
+
 def function_signature(f):
     """(the Python argument list, the arrays' (name, expression), the values' (name, expression, default
     expression)). Arrays: required ones positional, optional ones `=None` (absent: Python's None); values: their
@@ -2774,7 +2791,7 @@ def function_signature(f):
             # misc-b W5 (an optional array Python takes by position with no default: None passes no array) and lack-b W3
             # (python_required): no default in the signature
             required = not arrays[name]["optional"] or bool(arrays[name].get("none_positional")) or forced
-            text = name if required else "%s=None" % name
+            text = name if required else "%s=%s" % (name, number_default(arrays[name]))
             has_parts = any(a.get("part_of") == name for a in f["arrays"])
             # (parity-large-a W-b: a whole that may be given as its parts' record is None when it is one)
             expr = "_whole_of(%s)" % name if has_parts else name
