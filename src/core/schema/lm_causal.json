@@ -159,6 +159,7 @@
     {
       "name": "ParallelCausalLM", "kind": 9, "role": "spec", "python": "bindings/mojolearn/models/parallel_causal_lm.py",
       "unknown_text": "TypeError: ParallelCausalLM: unexpected constructor keyword {key}",
+      "closed_text": "RuntimeError: ParallelCausalLM is closed",
       "doc": "Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim).",
       "signature": ["plan", "weights", "*", "layer_devices"],
       "words": 2, "fixed": {"0": 9.0, "1": 0.0},
