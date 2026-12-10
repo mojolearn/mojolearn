@@ -601,16 +601,16 @@
          "outputs": [{"name": "len", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "rank": 0, "doc": "The number of candidates, one exact int64 (rank 0: one number in every language)."}]},
         {"name": "__iter__", "op": "TRANSFORM", "inputs": [],
          "outputs": [
-           {"name": "dict", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "doc": "The dict index of each candidate, in iteration order."},
-           {"name": "choices", "kind": "data", "dtype": "I64", "shape": "[c,e]", "block": "FAMILY+5", "doc": "Candidate i's value position in each grid entry's list (entries in the order mojolearn_estimator_grid gave them; -1 for an entry of another dict)."},
-           {"name": "order", "kind": "data", "dtype": "I64", "shape": "[e]", "block": "FAMILY+7", "doc": "The grid entries in the order a candidate's dict lists its keys (each dict in order, its keys sorted): indices into choices' columns."}
+           {"name": "dict", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "positions": true, "doc": "The dict index of each candidate, in iteration order."},
+           {"name": "choices", "kind": "data", "dtype": "I64", "shape": "[c,e]", "block": "FAMILY+5", "positions": true, "doc": "Candidate i's value position in each grid entry's list (entries in the order mojolearn_estimator_grid gave them; -1 for an entry of another dict)."},
+           {"name": "order", "kind": "data", "dtype": "I64", "shape": "[e]", "block": "FAMILY+7", "positions": true, "doc": "The grid entries in the order a candidate's dict lists its keys (each dict in order, its keys sorted): indices into choices' columns."}
          ]},
         {"name": "__getitem__", "op": "TRANSFORM", "query": 0, "inputs": [],
          "params": [{"name": "ind", "type": "number", "required": true, "default": null, "positions": true, "pack": {"option": 0}, "kind_texts": ["", "TypeError: ParameterGrid index must be an integer", "", "TypeError: ParameterGrid index requires native numeric scalar or single-element buffer storage", "TypeError: ParameterGrid index requires native numeric scalar or single-element buffer storage"], "stage": "call", "value": "int", "doc": "The candidate's index; a negative index counts from the end."}],
          "outputs": [
-           {"name": "dict", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "doc": "The candidate's dict index."},
-           {"name": "choices", "kind": "data", "dtype": "I64", "shape": "[c,e]", "block": "FAMILY+5", "doc": "The candidate's value position in each grid entry's list (-1 for an entry of another dict)."},
-           {"name": "order", "kind": "data", "dtype": "I64", "shape": "[e]", "block": "FAMILY+7", "doc": "The grid entries in the order a candidate's dict lists its keys (each dict in order, its keys sorted): indices into choices' columns."}
+           {"name": "dict", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "positions": true, "doc": "The candidate's dict index."},
+           {"name": "choices", "kind": "data", "dtype": "I64", "shape": "[c,e]", "block": "FAMILY+5", "positions": true, "doc": "The candidate's value position in each grid entry's list (-1 for an entry of another dict)."},
+           {"name": "order", "kind": "data", "dtype": "I64", "shape": "[e]", "block": "FAMILY+7", "positions": true, "doc": "The grid entries in the order a candidate's dict lists its keys (each dict in order, its keys sorted): indices into choices' columns."}
          ]}
       ],
       "attributes": []
@@ -636,9 +636,9 @@
          "outputs": [{"name": "len", "kind": "data", "dtype": "I64", "block": "FAMILY+6", "rank": 0, "doc": "The number of candidates, one exact int64 (rank 0: one number in every language)."}]},
         {"name": "__iter__", "op": "TRANSFORM", "inputs": [],
          "outputs": [
-           {"name": "dict", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "doc": "The dict index of each sampled candidate, in iteration order."},
-           {"name": "choices", "kind": "data", "dtype": "I64", "shape": "[c,e]", "block": "FAMILY+5", "doc": "Each sampled candidate's value position in each grid entry's list (-1 for an entry of another dict)."},
-           {"name": "order", "kind": "data", "dtype": "I64", "shape": "[e]", "block": "FAMILY+7", "doc": "The grid entries in the order a candidate's dict lists its keys (each dict in order, its keys sorted): indices into choices' columns."}
+           {"name": "dict", "kind": "data", "dtype": "I64", "block": "FAMILY+4", "positions": true, "doc": "The dict index of each sampled candidate, in iteration order."},
+           {"name": "choices", "kind": "data", "dtype": "I64", "shape": "[c,e]", "block": "FAMILY+5", "positions": true, "doc": "Each sampled candidate's value position in each grid entry's list (-1 for an entry of another dict)."},
+           {"name": "order", "kind": "data", "dtype": "I64", "shape": "[e]", "block": "FAMILY+7", "positions": true, "doc": "The grid entries in the order a candidate's dict lists its keys (each dict in order, its keys sorted): indices into choices' columns."}
          ]}
       ],
       "attributes": []
