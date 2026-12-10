@@ -30,8 +30,8 @@ import (
 
 // caseNode is one JSON value of a record.
 type caseNode struct {
-	kind  byte // 'n' 't' 'f' 'i' 'd' 's' 'a' 'o'
-	i     int64
+	kind byte // 'n' 't' 'f' 'i' 'd' 's' 'a' 'o'
+	i    int64
 	// wide: an int beyond int64 (the format's ints have any size: Python's int, tools/ops/conformance_cases.py
 	// read_cases), held whole as its decimal digits; d then holds its nearest float64 (Python's float(int)), which is
 	// what number() and every float comparison read. i is 0 for a wide int; no int64 reader takes it as an int64.

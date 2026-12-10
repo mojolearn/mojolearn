@@ -433,7 +433,9 @@ type BoolMatrix struct {
 }
 
 // BoolVector is a bool array of rank 1 (sharing data).
-func BoolVector(data []bool) *BoolMatrix { return &BoolMatrix{Rows: len(data), Cols: 1, Data: data, vector: true} }
+func BoolVector(data []bool) *BoolMatrix {
+	return &BoolMatrix{Rows: len(data), Cols: 1, Data: data, vector: true}
+}
 
 // DType returns Boolean.
 func (b *BoolMatrix) DType() DType { return Boolean }
@@ -1865,13 +1867,13 @@ func (e *estimatorInfo) method(name string) *methodInfo {
 }
 
 type methodInfo struct {
-	name       string
-	op         int64
-	fitOutput  int64
-	query      int64
-	takesY     bool
-	noX        bool
-	result     bool
+	name      string
+	op        int64
+	fitOutput int64
+	query     int64
+	takesY    bool
+	noX       bool
+	result    bool
 	// yLabels: the schema's labels input, as coreMethod reads it for the conformance tests' fixtures; the runtime routes
 	// nothing by it. (ABI 14, lane adapters2: the generated yLabels, outDType, outDefault and outVector are gone: the
 	// core routes y and presents every output's dtype, rank and extents, mojolearn_member_output_form)

@@ -93,8 +93,8 @@ type functionCase struct {
 	refusal        *conformanceRefusal
 	// once: the entry's "twice" is false (a process-state function: set_numeric_profile answers the default it
 	// replaces, activity_begin / _end start and read one record): its case is called once, never compared twice
-	once           bool
-	cases          []functionInlineCase
+	once  bool
+	cases []functionInlineCase
 }
 
 // functionInlineCase is one lane case of a function, inline in capi/tests/conformance.cases (lane P3-W1B):

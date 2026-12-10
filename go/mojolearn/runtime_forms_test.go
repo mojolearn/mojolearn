@@ -93,11 +93,11 @@ func TestAFloat32ValueIsDescribedAndLent(t *testing.T) {
 	}
 	defer p.free()
 	d := (*struct {
-		data                       unsafe.Pointer
-		dtype, rank, unit, flags   int64
-		count, extent0, extent1    int64
-		_                          [6]int64
-		stride0, stride1           int64
+		data                     unsafe.Pointer
+		dtype, rank, unit, flags int64
+		count, extent0, extent1  int64
+		_                        [6]int64
+		stride0, stride1         int64
 	})(unsafe.Pointer(p.tuples[0]))
 	if d.data != unsafe.Pointer(&state.Data[0]) || d.dtype != 0 || d.rank != 2 || d.extent0 != 8 || d.extent1 != 8 ||
 		d.stride0 != 32 || d.stride1 != 4 {
