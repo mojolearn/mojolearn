@@ -1263,6 +1263,154 @@ def _arrow_pieces(arr, feature, keep, pieces):
                               _CAPSULE_POINTER(schema, b"arrow_schema"), None, None, 0, 0, 0, 0))
 
 
+# ---- lane caps2-adapt (item 1): THE ARROW C STREAM. A Polars Series / DataFrame hands its columns through its own
+# `__arrow_c_stream__` (the Arrow C stream interface; library code, never a caller's hook): the stream's schema and
+# each batch it yields are read into the C structs below and passed BY POINTER as ARROW pieces (a DataFrame's batch is
+# a struct array: one piece per child column, the child schema beside it). Nothing is converted, copied or read from
+# the data here: the core admits the pieces (core/admission_table.mojo for X, core/arrow_table_plan.mojo
+# `table_numeric_array` for any other array). The structs this runtime received are released once each when the
+# call's keep goes (`_ArrowExports`); the stream's capsule releases the stream.
+
+
+class _ArrowSchemaC(ctypes.Structure):
+    _fields_ = [("format", c_void_p), ("name", c_void_p), ("metadata", c_void_p), ("flags", c_int64),
+                ("n_children", c_int64), ("children", c_void_p), ("dictionary", c_void_p), ("release", c_void_p),
+                ("private_data", c_void_p)]
+
+
+class _ArrowArrayC(ctypes.Structure):
+    _fields_ = [("length", c_int64), ("null_count", c_int64), ("offset", c_int64), ("n_buffers", c_int64),
+                ("n_children", c_int64), ("buffers", c_void_p), ("children", c_void_p), ("dictionary", c_void_p),
+                ("release", c_void_p), ("private_data", c_void_p)]
+
+
+class _ArrowStreamC(ctypes.Structure):
+    _fields_ = [("get_schema", c_void_p), ("get_next", c_void_p), ("get_last_error", c_void_p), ("release", c_void_p),
+                ("private_data", c_void_p)]
+
+
+_ARROW_GET = ctypes.CFUNCTYPE(ctypes.c_int, c_void_p, c_void_p)
+_ARROW_LAST_ERROR = ctypes.CFUNCTYPE(c_char_p, c_void_p)
+_ARROW_RELEASE = ctypes.CFUNCTYPE(None, c_void_p)
+_POINTER_BYTES = ctypes.sizeof(c_void_p)
+
+
+class _ArrowExports:
+    """The ArrowSchema / ArrowArray structs a stream gave this runtime: each released once (its producer's release
+    callback, which sets it to NULL) when the call's keep is dropped, on every path."""
+
+    __slots__ = ("structs",)
+
+    def __init__(self):
+        self.structs = []
+
+    def __del__(self):
+        structs, self.structs = self.structs, []
+        for s in structs:
+            if s.release:
+                _ARROW_RELEASE(s.release)(ctypes.addressof(s))
+
+
+def _arrow_stream_failed(stream, rc, arg, what):
+    message = None
+    if stream.get_last_error:
+        message = _ARROW_LAST_ERROR(stream.get_last_error)(ctypes.addressof(stream))
+    return ValueError("%s: its Arrow stream failed to give its %s (error %d)%s"
+                      % (arg, what, rc, (": " + message.decode("utf-8", "replace")) if message else ""))
+
+
+def _arrow_stream_pieces(obj, arg, keep, pieces):
+    """An object's Arrow C stream (`__arrow_c_stream__`) as ARROW pieces: one per batch, or one per child column of
+    each batch when the stream's schema is a struct (a frame). Answers (rows, cols). Driver loop over the stream's
+    batches (and a frame's columns): no value is read."""
+    capsule = obj.__arrow_c_stream__()
+    held = _ArrowExports()
+    keep.extend((capsule, held))
+    stream = _ArrowStreamC.from_address(_CAPSULE_POINTER(capsule, b"arrow_array_stream"))
+    schema = _ArrowSchemaC()
+    rc = _ARROW_GET(stream.get_schema)(ctypes.addressof(stream), ctypes.addressof(schema))
+    if rc:
+        raise _arrow_stream_failed(stream, rc, arg, "schema")
+    held.structs.append(schema)
+    nested = bool(schema.format) and ctypes.string_at(schema.format) == b"+s"
+    if nested:
+        cols = int(schema.n_children)
+        column_schemas = [c_void_p.from_address(schema.children + j * _POINTER_BYTES).value for j in range(cols)]
+    else:
+        cols = 1
+        column_schemas = [ctypes.addressof(schema)]
+    rows = 0
+    while True:  # driver-loop: over the stream's batches
+        batch = _ArrowArrayC()
+        rc = _ARROW_GET(stream.get_next)(ctypes.addressof(stream), ctypes.addressof(batch))
+        if rc:
+            raise _arrow_stream_failed(stream, rc, arg, "next batch")
+        if not batch.release:
+            break  # the end of the stream
+        held.structs.append(batch)
+        if nested:
+            if batch.offset:
+                # a struct batch's offset shifts every child; a piece carries its child's own offset only
+                raise ValueError("%s: an Arrow stream batch with offset %d; give the frame rechunked (offset 0)"
+                                 % (arg, batch.offset))
+            for j in range(cols):  # driver-loop: over a frame's columns
+                child = c_void_p.from_address(batch.children + j * _POINTER_BYTES).value
+                pieces.append(_Column(_COLUMN_ARROW, j, int(batch.length), 0, child, column_schemas[j], None, None,
+                                      0, 0, 0, 0))
+        else:
+            pieces.append(_Column(_COLUMN_ARROW, 0, int(batch.length), 0, ctypes.addressof(batch), column_schemas[0],
+                                  None, None, 0, 0, 0, 0))
+        rows += int(batch.length)
+    return rows, cols
+
+
+def _arrow_table_pieces(obj, arg, keep, pieces):
+    """A pyarrow Table / RecordBatch / Array / ChunkedArray or a Polars Series / DataFrame as ARROW pieces (pyarrow:
+    each chunk's own `__arrow_c_array__`; Polars: its `__arrow_c_stream__`): (rows, cols), or None for any other object
+    (one module test). Only these libraries' own methods are called (exact-library admission: no caller's hook)."""
+    module = type(obj).__module__
+    if module.startswith("pyarrow"):
+        if hasattr(obj, "num_columns") and hasattr(obj, "column"):
+            rows, cols = int(obj.num_rows), int(obj.num_columns)
+            for j in range(cols):  # driver-loop: over the table's columns
+                _arrow_pieces(obj.column(j), j, keep, pieces)
+            return rows, cols
+        if hasattr(obj, "chunks") or hasattr(obj, "__arrow_c_array__"):
+            _arrow_pieces(obj, 0, keep, pieces)
+            return len(obj), 1
+        return None
+    if module.startswith("polars") and hasattr(obj, "__arrow_c_stream__"):
+        return _arrow_stream_pieces(obj, arg, keep, pieces)
+    return None
+
+
+def _table_of(rows, cols, pieces, keep):
+    """The mojolearn_table over `pieces` (MOJOLEARN_X_TABLE in the dtype word), kept alive with the call."""
+    block = (_Column * max(len(pieces), 1))(*pieces)
+    table = _Table(rows, cols, len(pieces), ctypes.addressof(block), 0, 0)
+    return _In(ctypes.addressof(table), rows, cols, X_TABLE, (table, block, keep), True, 2 if cols > 1 else 1)
+
+
+def _arrow_in(obj, arg):
+    """lane caps2-adapt (item 1): a y, a sample_weight or a function's / method's array given as a pyarrow Array /
+    ChunkedArray / Table / RecordBatch or a Polars Series / DataFrame: ONE mojolearn_table of its ARROW pieces with
+    MOJOLEARN_X_TABLE in the dtype word (the core admits it by pointer: core/arrow_table_plan.mojo
+    `table_numeric_array`; no to_numpy, no copy here). None for any other object: one module test per array."""
+    module = type(obj).__module__
+    if not (module.startswith("pyarrow") or module.startswith("polars")):
+        return None
+    keep = [obj]
+    pieces = []
+    shape = _arrow_table_pieces(obj, arg, keep, pieces)
+    if shape is None:
+        return None
+    # inside `with resident():` the object is pinned for the block as every array argument is (`_array_in`)
+    pins = getattr(_RESIDENT_LOCAL, "pins", None)
+    if pins is not None:
+        pins.append(obj)
+    return _table_of(shape[0], shape[1], pieces, keep)
+
+
 def _array_pieces(arr, feature, keep, pieces):
     """A 1-D numpy column by its kind: numbers, fixed-width text, or Python cells (an object column)."""
     kind = arr.dtype.kind
@@ -1308,20 +1456,21 @@ def _pandas_pieces(column, feature, keep, pieces):
 
 
 def _pandas_numeric(dtype):
-    """Whether a pandas column keeps the matrix path (numpy lays the frame out, as before): every dtype but text.
-    Arrow-backed, string, object and text-category columns are the table's."""
+    """Whether a pandas column keeps the matrix path (numpy lays the frame out, as before): a plain numeric dtype.
+    Arrow-backed, string, object and category columns are the table's (lane caps2-adapt, item 2: a Categorical of
+    numbers too, as its codes and categories: the core reads a category column whose categories are numbers as those
+    numbers for every family, core/admission_table.mojo; was laid out here through numpy's asarray of the frame)."""
     if getattr(dtype, "pyarrow_dtype", None) is not None or getattr(dtype, "storage", None) is not None:
         return False
-    categories = getattr(dtype, "categories", None)
-    if categories is not None:
-        return (getattr(categories.dtype, "kind", "O") not in "OUS"
-                and getattr(categories.dtype, "storage", None) is None)
+    if getattr(dtype, "categories", None) is not None:
+        return False
     return getattr(dtype, "kind", "O") not in "OUS"
 
 
 def _table_in(X, arg="X"):
     """THE TABLE X of a fit or a call, or None for an X of numbers (the matrix path): a pandas DataFrame with a text,
-    category or Arrow-backed column, a pyarrow Table / RecordBatch, a 2-D numpy object / unicode / bytes array, or a
+    category or Arrow-backed column, a pyarrow Table / RecordBatch / Array / ChunkedArray or a Polars DataFrame /
+    Series (numeric or not: ARROW pieces by pointer), a 2-D numpy object / unicode / bytes array, or a
     list of rows that numpy lays out as anything but numbers (a row of a str, bytes or None cell). A list of number
     rows is answered by the matrix path from the one numpy layout made here."""
     module = type(X).__module__
@@ -1334,16 +1483,15 @@ def _table_in(X, arg="X"):
         rows, cols = (int(s) for s in X.shape)
         for j in range(cols):
             _pandas_pieces(X.iloc[:, j], j, keep, pieces)
-    elif module.startswith("pyarrow") and hasattr(X, "num_columns") and hasattr(X, "column"):
-        rows, cols = int(X.num_rows), int(X.num_columns)
-        for j in range(cols):
-            column = X.column(j)
-            name = str(column.type)
-            if name in ("string", "large_string", "utf8", "large_utf8") or name.startswith("dictionary<"):
-                _arrow_pieces(column, j, keep, pieces)
-            else:
-                for chunk in (column.chunks if hasattr(column, "chunks") else [column]):
-                    pieces.append(_numbers_piece(chunk.to_numpy(zero_copy_only=False), j, keep))
+    elif module.startswith("pyarrow") or module.startswith("polars"):
+        # lane caps2-adapt (item 1): every column of a pyarrow Table / RecordBatch / Array / ChunkedArray or a Polars
+        # DataFrame / Series is an ARROW piece by pointer (the core reads numeric Arrow X columns for every family,
+        # core/admission_table.mojo `_arrow_numbers`; was `chunk.to_numpy()` per numeric chunk here, and a Polars
+        # frame was laid out by numpy)
+        shape = _arrow_table_pieces(X, arg, keep, pieces)
+        if shape is None:
+            return None
+        rows, cols = shape
     elif _np is not None and type(X) is _np.ndarray:
         if X.ndim != 2 or X.dtype.kind not in "OUS":
             return None
@@ -1364,9 +1512,9 @@ def _table_in(X, arg="X"):
             pieces.append(_cells_piece([row[j] for row in X], rows, j, keep))
     else:
         return None
-    block = (_Column * max(len(pieces), 1))(*pieces)
-    table = _Table(rows, cols, len(pieces), ctypes.addressof(block), 0, 0)
-    return _In(ctypes.addressof(table), rows, cols, X_TABLE, (table, block, keep), True, 2)
+    found = _table_of(rows, cols, pieces, keep)
+    found.ndim = 2  # an X table is rank 2 (a one-column frame is n x 1)
+    return found
 
 
 def _int64_buffer(values, arg="classes"):
@@ -1381,8 +1529,11 @@ def _int64_buffer(values, arg="classes"):
 
 
 def _w_in(w):
-    """sample_weight as its descriptor (rank 0 a weight for every row, the core's), or no weights."""
-    return _NO_IN if w is None else _array_in(w, "sample_weight")
+    """sample_weight as its descriptor (rank 0 a weight for every row, the core's), a pyarrow / Polars column as the
+    table of its ARROW pieces (`_arrow_in`), or no weights."""
+    if w is None:
+        return _NO_IN
+    return _arrow_in(w, "sample_weight") or _array_in(w, "sample_weight")
 
 
 # THE LABELS RULE (capi/mojolearn_core.h `classes`; ABI 14, core-labels-out rows 4-7: no adapter encodes, maps or
@@ -1446,7 +1597,8 @@ def _y_in(y):
         found = _array_in(packed, "y")
         found.copied = True
         return found
-    return _array_in(y, "y")
+    # lane caps2-adapt (item 1): a pyarrow / Polars y as the table of its ARROW pieces (the core admits it)
+    return _arrow_in(y, "y") or _array_in(y, "y")
 
 
 # ---- outputs
@@ -3273,8 +3425,9 @@ def _block_arrays(specs, given, named_keys=None):
                                                          ctypes.addressof(ext))
             continue
         # lane old-python-core r2 F8: an array of text or categories is THE TABLE X form; the core decides where a table
-        # is taken (eval_set's X) and refuses it anywhere else by name (`table_block_refusal`). (lane py-thin, core10
-        # M17: was the "eval_set" name test here.) A numeric array pays `_table_in`'s few type tests
+        # is taken (eval_set's X; lane caps-behind-c: any entry whose pieces are Arrow number columns, a pyarrow / Polars
+        # array or table, `_admit_table`) and refuses it anywhere else by name. (lane py-thin, core10 M17: was the
+        # "eval_set" name test here.) A numeric array pays `_table_in`'s few type tests
         found = _table_in(a, name)
         if found is not None and found.dtype == X_TABLE:  # (numbers keep the array path below)
             ext = (c_int64 * 2)(found.rows, found.cols)
@@ -5001,6 +5154,10 @@ class _Estimator:
                 # adapters3 (wire6 W6-7): the descriptor's element dtype in the low byte BESIDE
                 # MOJOLEARN_LAYOUT_STRIDED (the core reads `& 255`)
                 code = (_descriptor(ya).dtype & 0xFF) | LAYOUT_STRIDED
+            elif ya.dtype & X_TABLE:
+                # lane caps2-adapt (item 1): a pyarrow / Polars y is a table; the word says so and the core reads its
+                # columns' dtype (its low byte holds none)
+                code = X_TABLE
             y_dtype = code | (LAYOUT_Y_MATRIX if ya.ndim == 2 else 0)
         if x is not None and x.addr is not None and x.dtype & LAYOUT_STRIDED:
             # lane thin4-core (D1 a): a method with an x form given X as its descriptor (any rank): the core sizes the
@@ -6348,6 +6505,11 @@ def _function_array(a, key):
     if layout is not None:
         found = _sparse_in(a, layout, key)  # ABI 10: a sparse matrix as its descriptor (rank 2)
         return found, 2, (found.rows, found.cols)
+    # lane caps2-adapt (item 1): a pyarrow / Polars array or table as the table of its ARROW pieces (MOJOLEARN_X_TABLE;
+    # the core admits it, core/function_call.mojo `_table_views`, core/member_array_block.mojo `_admit_table`)
+    found = _arrow_in(a, key)
+    if found is not None:
+        return found, found.ndim, ((found.rows, found.cols) if found.ndim == 2 else (found.rows,))
     found = _array_in(a, key)
     d = _descriptor(found)
     return found, d.rank, tuple(d.extents[:d.rank])

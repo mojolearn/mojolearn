@@ -1558,7 +1558,8 @@ const _SPARSE_DENSIFY = Int64(4)
 #     descriptor (`_describe`: by pointer, never copied; the core converts once);
 #   - a CategoricalArray (the CategoricalArrays extension's `_codes_of`): one CODES piece, its refs by their strided
 #     descriptor (unsigned, from 1, 0 missing: MOJOLEARN_COLUMN_ONE_BASED; no code is shifted here) and its levels as
-#     one category piece (NUMBERS for number levels, else CELLS);
+#     one category piece (NUMBERS for number levels, else CELLS); an Arrow.jl DictEncoded column without missing (the
+#     Arrow extension's `_codes_of`) likewise, its indices counting from 0;
 #   - any other column (strings with `missing`, a Vector{Any}, numbers with `missing`): one CELLS piece, its cells laid
 #     out ONCE (`_cells_piece!`): a tag per row, an Int64 word per row, the texts' UTF-8 bytes back to back and rows + 1
 #     offsets. `missing` is MOJOLEARN_CELL_NA (the missing category; NaN as a number), `nothing` CELL_NONE.
@@ -1576,7 +1577,9 @@ _data_ptr(h::_TableHold) = Ptr{Cvoid}(pointer(h.words))
 
 # A CategoricalArray's (refs, levels), or nothing: ext/MojolearnCategoricalArraysExt.jl adds the method (a weak
 # dependency); without it no column is categorical here (its CategoricalValues are cells of another kind, refused in
-# words by the core)
+# words by the core). lane caps2-adapt (item 2): ext/MojolearnArrowExt.jl adds an Arrow.jl dictionary-encoded column
+# (refs, levels, flags) with its codes counting from 0 (flags 0, the header's default; a third element absent: from 1,
+# MOJOLEARN_COLUMN_ONE_BASED). A column of number levels is read as those numbers by every family (the core's rule).
 _codes_of(col) = nothing
 
 _word(p::Ptr) = reinterpret(Int64, UInt64(UInt(p)))
@@ -1640,15 +1643,15 @@ function _cells_piece!(block::Vector{Int64}, keep::Vector{Any}, col::AbstractVec
                    pointer(offsets), Int64(0))
 end
 
-# One CODES piece: the refs by their descriptor (from 1: MOJOLEARN_COLUMN_ONE_BASED), the levels as its one category
-# piece (its own block of 12 words, at `aux`)
+# One CODES piece: the refs by their descriptor (`flags`: MOJOLEARN_COLUMN_ONE_BASED for codes from 1, 0 for codes from
+# 0), the levels as its one category piece (its own block of 12 words, at `aux`)
 function _codes_piece!(block::Vector{Int64}, keep::Vector{Any}, refs::AbstractVector, levels::AbstractVector,
-                       feature::Int64)
+                       feature::Int64, flags::Int64 = _COLUMN_ONE_BASED)
     d = _describe(refs, "X column $(feature + 1) codes")
     cats = Int64[]
     _number_column(levels) ? _numbers_piece!(cats, keep, levels, feature) : _cells_piece!(cats, keep, levels, feature)
     push!(keep, d, cats)
-    return _piece!(block, _COLUMN_CODES, feature, Int64(length(refs)), _COLUMN_ONE_BASED, _data_ptr(d), pointer(cats),
+    return _piece!(block, _COLUMN_CODES, feature, Int64(length(refs)), flags, _data_ptr(d), pointer(cats),
                    C_NULL, C_NULL, Int64(1))
 end
 
@@ -1669,7 +1672,7 @@ function _table_arg(X::NamedTuple, arg::AbstractString = "X")
         j == 0 && (rows = Int64(length(col)))
         codes = _codes_of(col)
         if codes !== nothing
-            _codes_piece!(block, keep, codes[1], codes[2], j)
+            _codes_piece!(block, keep, codes[1], codes[2], j, length(codes) >= 3 ? Int64(codes[3]) : _COLUMN_ONE_BASED)
         elseif _number_column(col)
             _numbers_piece!(block, keep, col, j)
         else

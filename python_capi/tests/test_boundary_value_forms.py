@@ -484,3 +484,107 @@ def test_a_strided_or_fortran_input_answers_as_its_contiguous_copy(layout):
         x = base
     want = ml.Ridge(alpha=1.0).fit(base, y).predict(base)
     assert as_bytes(ml.Ridge(alpha=1.0).fit(x, y).predict(x)) == as_bytes(want)
+
+
+# ---- pyarrow and Polars containers (lane caps2-adapt, item 1; the old package's test_dataframe_boundary.py at
+# 216b2387dc): a table or column given as X, y, sample_weight or a function's array is handed to the core as its Arrow
+# pieces by pointer, and answers as the NumPy array of the same values does.
+
+def _arrow_x(rows=40, cols=4):
+    return np.array([[((7 * i + 3 * j) % 13) / 4.0 - 1.5 for j in range(cols)] for i in range(rows)], dtype=np.float32)
+
+
+def _arrow_y(rows=40):
+    return np.array([((5 * i) % 11) / 3.0 for i in range(rows)], dtype=np.float32)
+
+
+def _arrow_table(kind, x):
+    names = ["f%d" % j for j in range(x.shape[1])]
+    cols = np.ascontiguousarray(x.T)
+    if kind == "pa_table":
+        pa = pytest.importorskip("pyarrow")
+        return pa.table({n: cols[j] for j, n in enumerate(names)})
+    if kind == "pa_batch":
+        pa = pytest.importorskip("pyarrow")
+        return pa.record_batch([pa.array(cols[j]) for j in range(x.shape[1])], names=names)
+    pl = pytest.importorskip("polars")
+    return pl.DataFrame({n: cols[j] for j, n in enumerate(names)})
+
+
+def _arrow_column(kind, v):
+    if kind == "pa_chunked":
+        pa = pytest.importorskip("pyarrow")
+        return pa.chunked_array([v[:15], v[15:]])
+    if kind == "pa_array":
+        pa = pytest.importorskip("pyarrow")
+        return pa.array(v)
+    pl = pytest.importorskip("polars")
+    return pl.Series("v", v)
+
+
+@pytest.mark.parametrize("kind", ["pa_table", "pa_batch", "pl_frame"])
+def test_an_arrow_or_polars_table_x_answers_as_its_array(kind):
+    x, y = _arrow_x(), _arrow_y()
+    frame = _arrow_table(kind, x)
+    want = ml.Ridge(alpha=1.0).fit(x, y)
+    got = ml.Ridge(alpha=1.0).fit(frame, y)
+    assert as_bytes(got.coef_) == as_bytes(want.coef_)
+    assert as_bytes(got.predict(frame)) == as_bytes(want.predict(x))
+
+
+@pytest.mark.parametrize("kind", ["pa_chunked", "pa_array", "pl_series"])
+def test_an_arrow_or_polars_target_and_weight_answer_as_their_arrays(kind):
+    x, y = _arrow_x(), _arrow_y()
+    w = np.array([0.5 + (i % 4) / 2.0 for i in range(x.shape[0])], dtype=np.float32)
+    want = ml.Ridge(alpha=1.0).fit(x, y, sample_weight=w)
+    got = ml.Ridge(alpha=1.0).fit(x, _arrow_column(kind, y), sample_weight=_arrow_column(kind, w))
+    assert as_bytes(got.coef_) == as_bytes(want.coef_)
+
+
+@pytest.mark.parametrize("kind", ["pa_chunked", "pl_series"])
+def test_an_arrow_or_polars_column_of_class_labels_fits_a_classifier(kind):
+    x = _arrow_x()
+    labels = (np.arange(x.shape[0]) % 3).astype(np.int64)
+    model = ml.LogisticRegression(max_iter=50).fit(x, _arrow_column(kind, labels))
+    want = ml.LogisticRegression(max_iter=50).fit(x, labels)
+    assert list(model.classes_) == list(want.classes_)
+    assert as_bytes(model.predict_proba(x)) == as_bytes(want.predict_proba(x))
+
+
+@pytest.mark.parametrize("kind", ["pa_chunked", "pa_array", "pl_series"])
+def test_a_functions_arrow_or_polars_arrays_answer_as_their_arrays(kind):
+    y_true = np.array([0, 1, 1, 0, 1, 2] * 5, dtype=np.int64)
+    y_pred = np.array([0, 1, 0, 0, 1, 2] * 5, dtype=np.int64)
+    want = ml.metrics.accuracy_score(y_true, y_pred)
+    assert ml.metrics.accuracy_score(_arrow_column(kind, y_true), _arrow_column(kind, y_pred)) == want
+
+
+def test_an_arrow_integer_null_in_y_is_refused_and_a_float_null_is_a_nan():
+    pa = pytest.importorskip("pyarrow")
+    x = _arrow_x(rows=4, cols=2)
+    with pytest.raises((ValueError, TypeError)):
+        ml.Ridge().fit(x, pa.array([1, None, 3, 4], type=pa.int64()))
+    with pytest.raises(ValueError):
+        ml.Ridge().fit(x, pa.array([1.0, None, 3.0, 4.0], type=pa.float64()))  # NaN in y: the finiteness refusal
+
+
+def test_an_arrow_text_or_dictionary_y_is_refused_in_words():
+    pa = pytest.importorskip("pyarrow")
+    x = _arrow_x(rows=4, cols=2)
+    with pytest.raises(TypeError, match="Arrow"):
+        ml.Ridge().fit(x, pa.array([1, 2, 1, 2]).dictionary_encode())
+
+
+@pytest.mark.parametrize("form", ["category", "object"])
+def test_a_pandas_column_of_numbers_as_category_or_object_answers_as_its_numbers(form):
+    # lane caps2-adapt (item 2): such a column goes to the core as the table column it is (CODES / CELLS) and is read as
+    # its numbers by every family; the frame answers as its float32 array does
+    pd = pytest.importorskip("pandas")
+    x, y = _arrow_x(), _arrow_y()
+    codes = np.array([i % 4 for i in range(x.shape[0])], dtype=np.int64)
+    plain = x.copy()
+    plain[:, 0] = codes
+    frame = pd.DataFrame({"c": pd.Series(codes).astype(form), "f1": x[:, 1], "f2": x[:, 2], "f3": x[:, 3]})
+    want = ml.Ridge(alpha=1.0).fit(plain, y)
+    got = ml.Ridge(alpha=1.0).fit(frame, y)
+    assert as_bytes(got.coef_) == as_bytes(want.coef_)

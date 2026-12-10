@@ -1053,7 +1053,8 @@ private:
 /// codes stay the caller's buffers, texts the cells laid out once. LIFETIME: every piece is lent for the one call (the
 /// table and the buffers it borrows outlive it; a temporary Table given to a call lives until the call returns); the
 /// core copies what a fitted model keeps (the category map). Only GradientBoosting reads text and categorical columns
-/// (its cat_features); any other estimator refuses a column that is not numbers in words. Move-only (its pieces point
+/// as categories (its cat_features); every other estimator reads a column whose values are all numbers (a categorical
+/// of number categories, cells of numbers) as those numbers and refuses any other column in words. Move-only (its pieces point
 /// into its own storage). Nothing here encodes, sorts, hashes, parses or shifts a value or a code.
 class Table {
 public:
