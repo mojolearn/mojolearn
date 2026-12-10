@@ -71,9 +71,8 @@ LanguageModelTrainer.parameter_registry	covered-by:SmallByteLanguageModelTrainer
 model_selection.get_scorer	helper	Answers a make_scorer specification handle (a number that differs by run) for a scoring argument; the scorer's computation runs in the make_scorer and cross_val_score lanes.
 ops.BatchSource.seal	host-io	Writes the content digests of a shard directory's index on the host (SHA-256 of files): no device arithmetic; the batch-source lanes read sealed shards.
 adapters.h5ad.read_h5ad	host-io	Reads an AnnData .h5ad file (HDF5) into arrays on the host: a file parse, no device arithmetic.
-adapters.medimage.read_image	host-io	Reads an image volume or DICOM series into float32 slices on the host: a file parse and a slice cut, no device arithmetic.
 adapters.medimage.read_mask	host-io	Reads a label map volume or DICOM series into integer slices on the host: a file parse, no device arithmetic.
-adapters.medimage.read_pairs	host-io	Reads image and mask files into training arrays on the host (read_image, read_mask and one_hot, whose own lane covers the one-hot): a file parse, no device arithmetic.
+adapters.medimage.read_pairs	covered-by:identity.cover2.medimage.read-image	Reads image and mask files into training arrays through read_image's scaled read (formats/formats_nifti.mojo, digested by that lane), read_mask's integer read and one_hot (its own lane); its paths are a list, which a lane's scratch-path value cannot name.
 adapters.medimage.write_nifti	host-io	Writes a label map as a NIfTI / Analyze / MGH file on the host: no device arithmetic.
 adapters.medimage.write_dicom	host-io	Writes a label map as a DICOM series on the host: no device arithmetic.
 adapters.medimage.write_mask	host-io	Writes a label map in its image's format on the host (write_nifti or write_dicom): no device arithmetic.
