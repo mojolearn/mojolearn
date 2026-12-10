@@ -910,9 +910,13 @@ def python_offered(plans):
                 # "<Class>.<method>": a classmethod of the class (BpeTokenizer.from_ranks_file)
                 identifier(method, "the constructor")
                 if method in {def_name(m) for m in target["offered_methods"]} or (
-                        method in RUNTIME_METHODS and not (method in ("save", "load") and not target.get("model_file"))):
+                        method in RUNTIME_METHODS and method != "load"
+                        and not (method == "save" and not target.get("model_file"))):
                     # (parity-nn W-NN12 addendum: a class with no model file takes its own `load` constructor,
-                    # CausalLM.load(path), which shadows the runtime's)
+                    # CausalLM.load(path), which shadows the runtime's. Lane api-fix, api-parity2-a row 59: so does a
+                    # class WITH one whose schema states its own load (Sequential.load(path, numeric_mode, device),
+                    # the from_checkpoint body reading the same MLCKPT01 file the model file is); refused, the
+                    # runtime's load(path, *, device) took no numeric_mode)
                     raise Refused("its name %s is also a method of %s" % (method, cls_name))
                 target["named_ctors"].append(dict(c, ctor_name=method))
             else:
