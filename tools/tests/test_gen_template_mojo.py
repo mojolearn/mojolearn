@@ -490,6 +490,28 @@ def test_several_state_outputs_pass_their_names():
     assert "states_[2j + 1] (their member families)" in text
 
 
+def test_dict_arrays_params_are_offered_as_the_dict_keys_and_values():
+    # lane matlab-mojo (fix-cpp-args audit, owed): fit_conformalize's fit_params / predict_params (manifest
+    # "dict_arrays") are offered as `<name>_keys` / `<name>_values` and sent as the DICT naming the block's entries
+    arr = {"role": "input", "dtypes": ["F32", "F64"], "rank": [1, 2], "optional": False, "variadic": False}
+    dict_param = {"value": "dict|None", "default": None, "keyword_only": False, "stage": "call", "doc": "",
+                  "dict_arrays": True}
+    fc = method("fit_conformalize", "PREDICT", "result", inputs=[], call="admit", query=2, arrays_named=True,
+                positional=["X", "y", "fit_params", "predict_params", "params_arrays"],
+                output={"form": "result", "dtype": None, "shape": None, "role": "values"},
+                params=[dict(dict_param, name="fit_params"), dict(dict_param, name="predict_params")],
+                outputs=[{"name": "self", "kind": "self"}],
+                arrays=[dict(arr, name="X"), dict(arr, name="y"),
+                        dict(arr, name="params_arrays", optional=True, variadic=True,
+                             dict_of=["fit_params", "predict_params"])])
+    text = render(manifest([estimator(methods=[method(), fc])]))[OUT]
+    assert ("fit_params_keys: Optional[List[String]] = None, fit_params_values: Optional[List[Float64]] = None, "
+            "predict_params_keys: Optional[List[String]] = None") in text
+    assert '        if fit_params_keys:\n            keys.append(String("fit_params"))' in text
+    assert "values.append(named_dict(predict_params_keys.value(), predict_params_values.value()))" in text
+    assert "return self.member.call_admit_named(MEMBER_OP_PREDICT, 2, keys, values, arrays_, array_keys_," in text
+
+
 def test_label_sets_replace_the_counts_and_values_forms():
     # lane mojo-fix (core8 FOR THE LANGUAGE LANES): a method whose Python y is its samples' label sets (manifest
     # "python_ragged") takes one list of labels per sample, numbers or texts, through Member.call_label_sets; the

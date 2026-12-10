@@ -1432,6 +1432,29 @@ def admit_method_text(m):
         elif q["tuple_texts"]:
             # lane adapt2 (nn1b W4): a list of tuples, each its fields' texts (named_tuple_texts)
             ty, helper = "List[List[String]]", "named_tuple_texts"
+        elif q.get("dict_arrays"):
+            # lane matlab-mojo (fix-cpp-args audit, owed): a dict whose array entries travel in the method's named block
+            # (the conformal fit_params / predict_params, manifest "dict_arrays"; the block's variadic list "dict_of"
+            # it): the DICT naming its entries, as the C++ / Rust / Go keywords and Python's `_dict_of_value` send it.
+            # `<arg>_keys` the entries' names: an ARRAY entry is given in the block under its key (array_keys_ names
+            # it), a NUMBER entry is `<arg>_values[k]` (absent: every entry is an array entry). The core
+            # (conformal_member.mojo `_keywords`) takes each named key from the block, else the DICT's number; a method
+            # with two dicts (fit_conformalize) needs this to place an entry (the core refused it in words without it).
+            # Was: not offered (fit_keyword_form has no dict form), so a Mojo caller could not give it.
+            kk, kv = mojo_arg(q["name"] + "_keys", taken), mojo_arg(q["name"] + "_values", taken)
+            taken.update((kk, kv))
+            kw += ["%s: Optional[List[String]] = None" % kk, "%s: Optional[List[Float64]] = None" % kv]
+            body += ["        if %s:" % kk,
+                     "            keys.append(String(%s))" % key,
+                     "            if %s:" % kv,
+                     "                if len(%s.value()) != len(%s.value()):" % (kv, kk),
+                     "                    raise Error(\"ValueError: %s: \" + String(len(%s.value())) + \" values for \" "
+                     "+ String(len(%s.value())) + \" keys\")" % (kv, kv, kk),
+                     "                values.append(named_dict(%s.value(), %s.value()))" % (kk, kv),
+                     "            else:",
+                     "                values.append(named_dict(%s.value(), List[Float64](length=len(%s.value()), "
+                     "fill=0.0)))" % (kk, kk)]
+            continue
         else:
             # (adapters4, genfix4 G4-3 / driver-gaps W-DG1: an admit method's values in the fit keywords' one form,
             # `fit_keyword_form`: a plain scalar, an optional scalar of default None, a union of scalars or numbers as a
