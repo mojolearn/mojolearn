@@ -3051,7 +3051,13 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     # parity-api (2026-12-09): ZERO COLUMNS (MEMBER_COLS_ZERO_WIDTH: scikit-learn's (n, 0), LDA's rank-0 projection) is
     # a size, kept below as a rows x 0 field; 0 stays "not sized" and is refused. One compare for every other call
     var zero_width = ask.out_cols == MEMBER_COLS_ZERO_WIDTH and rows > 0 and method.size_rule != SCHEMA_SIZE_SQUARE
-    if (rows <= 0 or ask.out_cols <= 0) and not zero_width:
+    # lane fix-csmoke (round 1: csmoke_b.p3hdb_leaf_fit_and_queries call 14, HDBSCAN.approximate_predict of a (0, 3) X
+    # refused "its member does not size this call's output" before the member's own words "Found array with 0
+    # sample(s)"): an EMPTY X (0 rows, its columns given) is sized 0 x the member's width and reaches the call, whose
+    # admission refuses it in its words; a member that serves it answers an empty field. One compare for every other call
+    var empty_x = rows <= 0 and ask.out_cols > 0 and call.x.rows == 0 and call.x.cols > 0 and (
+        method.size_rule != SCHEMA_SIZE_SQUARE)
+    if (rows <= 0 or ask.out_cols <= 0) and not zero_width and not empty_x:
         raise Error("NotImplementedError: mojolearn core C API: " + e.name + "." + method.name + "'s member does not "
             + "size this call's output (its OUTPUTS answers no rows for it): pass its dsts")
     var dtype = ask.out_dtype
@@ -3077,6 +3083,17 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         _ = len(room)  # lent as call.dst above
         var name_z = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
         kept.append(result_zero_width(name_z^, dtype, rows))
+        return
+    if empty_x:
+        # lane fix-csmoke (above): the call runs on a 0-row dst (a few bytes, written by no row); an answer is the
+        # empty field of the method's output
+        var none = List[UInt8](length=8, fill=UInt8(0))
+        call.dst = MemberMatrix(Int(none.unsafe_ptr()), 0, ask.out_cols, dtype)
+        var dropped = List[ResultArray]()
+        member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), dropped)
+        _ = len(none)  # lent as call.dst above
+        var name_e = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
+        kept.append(ResultArray(name_e^, dtype, 2, 0, ask.out_cols, List[UInt8]()))
         return
     var cols = ask.out_cols
     var first = List[UInt8](length=max(rows * cols * member_dtype_bytes(dtype), 8), fill=UInt8(0))
