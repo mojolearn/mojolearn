@@ -6967,7 +6967,10 @@ def manifest_estimators(estimators):
                            # pre-order as nodes (a grid, param groups, a JSON-text value, a state dict's non-array rest)
                            # (thin-core audit 2026-12-09: "fold_pairs" 17 deleted; explicit folds are a "tree", which
                            # the core reads as folds)
-                           "tree": 16},
+                           "tree": 16,
+                           # lane fix-py (MOJOLEARN_VALUE_OBJECT): an object that is no value the core reads, refused
+                           # by the core at the parameter's stage (never by an adapter); 17 stays retired
+                           "object": 18},
            # W2 decision (q) (W2-CAPI's MOJOLEARN_VALUE_LENT): a FLAG or-ed into an ARRAY / INTEGERS / DATETIMES kind:
            # the elements are lent for the state's life (the adapter keeps them alive). ABI 14 (core-admission
            # W-ADM3, lane wire5-gen): "strided", the value's tuples[i] is a mojolearn_strided descriptor

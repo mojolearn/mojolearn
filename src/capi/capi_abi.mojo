@@ -78,6 +78,9 @@ comptime CAPI_DTYPE_NONE = 14
 comptime CAPI_DTYPE_DATETIME_NS = 15
 comptime CAPI_VALUE_DATETIMES = 13
 comptime CAPI_VALUE_CALLABLE = 14
+#: lane fix-py: an object of the caller's language that is no value the core reads (capi/mojolearn_core.h
+#: MOJOLEARN_VALUE_OBJECT): decoded as SCHEMA_VALUE_OBJECT, refused at the parameter's stage
+comptime CAPI_VALUE_OBJECT = 18
 comptime CAPI_VALUE_LENT = 256
 #: the header's MOJOLEARN_LENT_MIN_ELEMENTS (lane LENT): the C entry lends an ARRAY of at least this many elements; the
 #: core's own constant is core/member_lent.mojo LENT_MIN_ELEMENTS (the C entry reads that one; this mirrors it)

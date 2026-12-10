@@ -1091,6 +1091,13 @@ typedef struct mojolearn_device_array {
  * passes a callable through instead of deciding the refusal itself. */
 #define MOJOLEARN_VALUE_DATETIMES 13
 #define MOJOLEARN_VALUE_CALLABLE 14
+/* Lane fix-py: AN OBJECT OF THE CALLER'S LANGUAGE that is no value the core reads (not a number, text, bool, none,
+ * list, array, dict, nested value, callable or estimator: a Python object of another class, a subclass of int / float
+ * / str whose hooks an adapter never runs). texts[i] a NUL-ended description naming its type ("<Seed object, a
+ * subclass of int>"), never its repr (a repr is the caller's code). The core refuses it AT THE PARAMETER'S STAGE, in
+ * order with every other refusal (an unknown name first, an earlier stage's refusal first), as a TypeError naming the
+ * parameter; an adapter never refuses it itself. */
+#define MOJOLEARN_VALUE_OBJECT 18
 /* ABI 14 (lane core-params, core/member_param_tree.mojo): A NESTED VALUE of the caller's language (a list / tuple /
  * dict of scalars, lists and dicts: a param_grid, a (host, port) pair, a list of commit dicts, a checkpoint dict, a
  * check's data, torch's param groups), laid out pre-order as n NODES: integers[i] n; handles[i] the address of 2n int64

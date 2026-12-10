@@ -2260,8 +2260,32 @@ def _plain_seq(x):
     return list(list.__iter__(x)) if issubclass(t, list) else tuple(tuple.__iter__(x))
 
 
+#: lane fix-py (capi/mojolearn_core.h MOJOLEARN_VALUE_OBJECT): an object that is no value the core reads
+_OBJECT_KIND = _K.VALUE_KINDS.get("object", 18)
+
+
+def _type_words(t):
+    """The description of an object's type for MOJOLEARN_VALUE_OBJECT ("<Seed object, a subclass of int>"): its name
+    read through type's own slot, never the object's repr or a metaclass property."""
+    for base in (bool, int, float, str, bytes):
+        if t is not base and issubclass(t, base):
+            return "<%s object, a subclass of %s>" % (_TYPE_NAME(t), _TYPE_NAME(base))
+    return "<%s object>" % _TYPE_NAME(t)
+
+
+def _push_object(named, key, t):
+    """An object of no type the core reads, sent as MOJOLEARN_VALUE_OBJECT with its type's description: the core
+    refuses it at the parameter's own stage, in order with every other refusal (an unknown name first, an earlier
+    stage's refusal first), as a TypeError naming the parameter. None of its Python code runs. Lane fix-py (round5
+    test_kmeans_an_earlier_refusal_precedes_a_later_hooked_parameter 9, test_parameters' unknown name first)."""
+    text = _type_words(t).replace("\0", "").encode("utf-8", "replace")
+    named.keep.append(text)
+    named.push(key, _OBJECT_KIND, text=text)
+
+
 def _refuse_type(key, t):
-    """The refusal of a value whose type is a subclass of a type the core takes (its Python hooks never run)."""
+    """The refusal of a value whose type is a subclass of a type the core takes (its Python hooks never run), where no
+    named value can carry it (a node of a nested value)."""
     for base, plain in ((bool, "bool"), (int, "int"), (float, "float"), (str, "str"), (bytes, "bytes")):
         if t is not base and issubclass(t, base):
             raise TypeError("%s: a value of type %s (a subclass of %s) is not read: the core takes a plain %s, and a "
@@ -2415,7 +2439,7 @@ def _pack(named, key, x, vtype):
         named.keep.append((x, _lent_now(x)))
         named.push(key, _VALUE["estimator"], integer=x._live())  # the core clones its settings at once
     elif issubclass(t, (bool, int, float, str)):
-        _refuse_type(key.decode("utf-8", "replace"), t)  # a subclass of a scalar type: never read (its hooks)
+        _push_object(named, key, t)  # a subclass of a scalar type: never read (its hooks); the core refuses it
     elif issubclass(t, dict):
         # every dict is ONE TREE value (class_weight={0: 1.0, 1: 2.0}, text keys, mixed settings, nested values): the
         # core decodes a flat dict root of numbers as the DICT value and refuses what the parameter does not take, in
@@ -2492,7 +2516,7 @@ def _pack(named, key, x, vtype):
             named.keep.append(text)
             named.push(key, _CALLABLE_KIND, text=text.encode("utf-8", "replace"))
         else:
-            _refuse_type(key.decode("utf-8", "replace"), t)
+            _push_object(named, key, t)  # (was this adapter's TypeError: the core refuses it at its stage)
     return named
 
 

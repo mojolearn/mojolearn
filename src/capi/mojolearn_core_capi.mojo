@@ -321,7 +321,8 @@ from core.verify_commands_entry import verify_commands_fn_entry_v1
 # the single library; the evidence unit's entry in a split build)
 from core.seam_verify_evidence import seam_multi_gpu_evidence, seam_multi_gpu_evidence_role
 from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED
-from capi.capi_abi import CAPI_STATE_NO_SET_PARAMS  # lane fix-py
+from capi.capi_abi import CAPI_STATE_NO_SET_PARAMS, CAPI_VALUE_OBJECT  # lane fix-py
+from core.member_schema_types import SCHEMA_VALUE_OBJECT  # lane fix-py: an object that is no value
 from core.member_host_door import member_host_set_params_refusal  # lane fix-py: the mask's no-set_params bit
 from capi.capi_abi import CAPI_CALL_CHECK_DST  # lane core12 (last-g1 (c))
 from core.member_schema_types import schema_closed_text  # lane core12 (last-g1 (a)): a closed model's words
@@ -4347,6 +4348,14 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             if texts != 0 and MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] != 0:
                 shown = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
             values.append(SchemaValue(SCHEMA_VALUE_CALLABLE, 0.0, shown^))
+            continue
+        if kind == CAPI_VALUE_OBJECT:
+            # lane fix-py: an object of the caller's language that is no value the core reads: decoded as the core's
+            # OBJECT kind (its type's description in the text), refused by the reader at the parameter's stage
+            var described = String("<object>")
+            if texts != 0 and MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] != 0:
+                described = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
+            values.append(SchemaValue(SCHEMA_VALUE_OBJECT, 0.0, described^))
             continue
         if kind == _RETIRED_FOLD_PAIRS:
             # thin-core audit (2026-12-09): MOJOLEARN_VALUE_FOLD_PAIRS is deleted (no adapter sends it since lane
