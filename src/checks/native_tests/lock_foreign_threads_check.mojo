@@ -9,8 +9,9 @@ WHY A NEW CHECK. Every earlier thread check (process_lock_check, core10_lock_che
 runs its units through `check_cases`, i.e. as TASKS of one host split: each unit's thread carries the task mark, so
 every host split inside it runs inline on that thread (core/host_parallel.mojo NESTED REGIONS) and no unit ever opens
 its own split on the pool, waits on a join, or meets another caller's split. An adapter's threads are FOREIGN threads:
-each C call is a top-level caller, opens its own splits on the one process pool, claims from the split budget and
-blocks in the join, while other callers hold the process lock (a load) or wait for it. This check starts its units on
+each C call is a top-level caller, opens its own splits (on the one process pool when it takes the pool gate, else in
+its own thread: core/device_work_lock.mojo `device_work_split_claim`) and blocks in the join, while other callers hold
+the process lock (a load) or wait for it. `test_measured_shape` is the box's hang exactly (its note, below the units). This check starts its units on
 their own pthreads (`pthread_create`), as Rust / Go / Julia / Lean / C++ callers do, and runs the five operations of
 the hung tests through the same core bodies and the same lock takes as the C root (minus the C argument words).
 
@@ -135,11 +136,26 @@ def _int_value(v: Int) -> SchemaValue:
 
 
 def _kmeans() raises -> Int:
+    return _kmeans_with(3, 0)
+
+
+def _kmeans_with(clusters: Int, seed: Int) raises -> Int:
     var keys: List[String] = [String("n_clusters"), String("random_state")]
     var values = List[SchemaValue]()
-    values.append(_int_value(3))
-    values.append(_int_value(0))
+    values.append(_int_value(clusters))
+    values.append(_int_value(seed))
     return member_state_new_named(schema_find(String("KMeans")), keys, values)
+
+
+def _smoke_x() -> List[Float32]:
+    """rust/mojolearn/tests/abi10.rs `smoke_x`: 12 x 3, two groups of six rows, g * 10 + ((i + j) % 3 - 1) * 0.25
+    (exact in float32)."""
+    var x = List[Float32](length=36, fill=Float32(0.0))
+    for g in range(2):  # small-loop: the fixture's two groups
+        for i in range(6):  # small-loop: the group's rows
+            for j in range(3):  # small-loop: the columns
+                x[(g * 6 + i) * 3 + j] = Float32(Float64(g) * 10.0 + (Float64((i + j) % 3) - 1.0) * 0.25)
+    return x^
 
 
 def _scaler() raises -> Int:
@@ -223,8 +239,15 @@ struct _Refs(Movable):
     var sc_t3: List[Float32]
     var sc_t5: List[Float32]
     var split_sum: Int64
+    #: THE MEASURED SHAPE (abi10's threads test): smoke_x, KMeans(n_clusters=2, random_state=7) labels, scaler output
+    var sm_x: List[Float32]
+    var sm_labels: List[Int32]
+    var sm_t: List[Float32]
 
     def __init__(out self):
+        self.sm_x = List[Float32]()
+        self.sm_labels = List[Int32]()
+        self.sm_t = List[Float32]()
         self.km_x = List[Float32]()
         self.km_labels = List[Int32]()
         self.km_digest = String("")
@@ -271,6 +294,15 @@ def _make_refs() raises -> _Refs:
     r.sc_t5 = _transformed(s, r.sc_x5, _SC_ROWS, 5)
     _free(s)
     r.split_sum = _split_once()
+    r.sm_x = _smoke_x()
+    var sk = _kmeans_with(2, 7)
+    _fit(sk, r.sm_x, 12, 3)
+    r.sm_labels = _labels(sk, r.sm_x, 12, 3)
+    _free(sk)
+    var ss = _scaler()
+    _fit(ss, r.sm_x, 12, 3)
+    r.sm_t = _transformed(ss, r.sm_x, 12, 3)
+    _free(ss)
     require(r.km_digest.byte_length() > 0, "the single-thread KMeans fit gave a digest")
     var wrote = False
     for i in range(len(r.km_labels)):  # small-loop: the reference labels
@@ -530,7 +562,115 @@ def test_foreign_threads() raises:
     _ = refs.km_digest  # read by the threads until the joins
 
 
+# THE MEASURED SHAPE (lane fix-locks audit, 2026-12-10). The box hung on exactly this (split CPU library at 4ae9bdc9ee,
+# rust/mojolearn/tests/abi10.rs `the_one_process_lock_lets_every_family_run_from_many_threads`): FOUR outside threads,
+# each TEN times, even threads KMeans(n_clusters=2, random_state=7) fit + predict on abi10's 12 x 3 `smoke_x`, odd
+# threads StandardScaler fit + transform on it; 3 runs of 3 asleep on a futex at 0% CPU by default, 3 of 3 passing at
+# MOJOLEARN_CPU_THREADS=1. This test is that shape through the same core bodies (float32 X: the C root's float64 cast
+# is one host loop of 36 values, outside the splits), on its own pthreads, with the box run's 60 s as the deadline. It
+# FAILS (abort with each stuck thread's round and stage) on code where several outside threads enter the runtime's
+# pool at once (before the pool gate, core/device_work_lock.mojo `device_work_split_claim`), and must pass after it.
+comptime _M_THREADS = 4
+comptime _M_ROUNDS = 10
+comptime _M_DEADLINE_S = 60
+
+
+def _measured_unit(t: Int, refs_at: Int, w: _Words) raises:
+    var r = UnsafePointer[_Refs, MutAnyOrigin](unsafe_from_address=refs_at)
+    for rnd in range(_M_ROUNDS):  # driver-loop: the ten rounds of abi10's thread
+        Atomic.store[ordering=Ordering.RELEASE](w + _ROUND, Int64(rnd))
+        _stage(w, 1)
+        var h = _kmeans_with(2, 7) if t % 2 == 0 else _scaler()
+        try:
+            _stage(w, 2)
+            _fit(h, r[].sm_x, 12, 3)
+            _stage(w, 3)
+            if t % 2 == 0:
+                if not _same_i32(_labels(h, r[].sm_x, 12, 3), r[].sm_labels):
+                    raise Error("MEASURED KMeans: the labels differ from the single-thread run")
+            elif not _same_f32(_transformed(h, r[].sm_x, 12, 3), r[].sm_t):
+                raise Error("MEASURED StandardScaler: the transform differs from the single-thread run")
+        except problem:
+            _stage(w, 7)
+            _free(h)
+            raise problem^
+        _stage(w, 7)
+        _free(h)
+
+
+def _measured_main(arg: Int) abi("C") -> Int:
+    """One of the measured shape's outside threads."""
+    var job = UnsafePointer[_Job, MutAnyOrigin](unsafe_from_address=arg)
+    var w = _Words(unsafe_from_address=job[].words_at)
+    try:
+        _measured_unit(job[].unit, job[].refs_at, w)
+        Atomic.store[ordering=Ordering.RELEASE](w + _STATUS, Int64(1))
+    except problem:
+        print("lock_foreign_threads: measured thread", job[].unit, "failed:", String(problem))
+        Atomic.store[ordering=Ordering.RELEASE](w + _STATUS, Int64(2))
+    return 0
+
+
+def test_measured_shape() raises:
+    """abi10's threads test as measured on the box (above): four pthreads, ten rounds, KMeans / StandardScaler; every
+    answer equal to the single-thread run; a thread unfinished after 60 s aborts with its round and stage."""
+    var refs = _make_refs()
+    var refs_at = Int(UnsafePointer(to=refs))
+    var words = List[Int64](length=_M_THREADS * _UNIT_WORDS, fill=Int64(0))
+    var base = Int(words.unsafe_ptr())
+    var jobs = List[_Job]()
+    for t in range(_M_THREADS):  # driver-loop: the threads' jobs, made before any thread starts
+        jobs.append(_Job(t, base + t * _UNIT_WORDS * 8, refs_at))
+    var tids = List[Int64](length=_M_THREADS, fill=Int64(0))
+    var start: _ThreadMain = _measured_main
+    var code = UnsafePointer(to=start).bitcast[Int]()[]
+    _ = start
+    var started = 0
+    for t in range(_M_THREADS):  # driver-loop: one pthread per thread of the test
+        var rc = external_call["pthread_create", c_int](Int(tids.unsafe_ptr()) + t * 8, 0, code,
+                                                        Int(jobs.unsafe_ptr()) + t * size_of[_Job]())
+        if rc != 0:
+            Atomic.store[ordering=Ordering.RELEASE](_Words(unsafe_from_address=base + t * _UNIT_WORDS * 8) + _STATUS,
+                                                    Int64(2))
+        else:
+            started += 1
+    var waited_ms = 0
+    while True:  # driver-loop: the watchdog's looks, 50 ms apart
+        var done = 0
+        for t in range(_M_THREADS):  # small-loop: the threads' status words
+            if Atomic.load[ordering=Ordering.ACQUIRE](_Words(unsafe_from_address=base + t * _UNIT_WORDS * 8)
+                                                      + _STATUS) != 0:
+                done += 1
+        if done == _M_THREADS:
+            break
+        if waited_ms >= _M_DEADLINE_S * 1000:
+            var text = String("lock_foreign_threads: MEASURED SHAPE HANG after ") + String(_M_DEADLINE_S) + " s:"
+            for t in range(_M_THREADS):  # small-loop: the threads
+                if words[t * _UNIT_WORDS + _STATUS] == 0:
+                    text += "\n  thread " + String(t) + (" KMeans" if t % 2 == 0 else " StandardScaler") + " round "
+                    text += String(words[t * _UNIT_WORDS + _ROUND]) + " stage "
+                    text += _stage_name(Int(words[t * _UNIT_WORDS + _STAGE]))
+            text += "\n  pool gate held by a split of " + String(host_split_busy()) + " threads"
+            abort(text)
+        _nap()
+        waited_ms += 50
+    for t in range(_M_THREADS):  # driver-loop: join the started threads
+        if tids[t] != 0:
+            _ = external_call["pthread_join", c_int](Int(tids[t]), 0)
+    var failed = 0
+    for t in range(_M_THREADS):  # small-loop: the threads' status words
+        if words[t * _UNIT_WORDS + _STATUS] != 1:
+            failed += 1
+    require(started == _M_THREADS, "every measured thread started")
+    require(failed == 0, String(failed) + " of 4 measured threads failed (printed above)")
+    require(host_split_busy() == 0, "the pool gate is free after every thread")
+    _ = len(jobs)  # read by the threads until the joins
+    _ = len(words)
+    _ = refs.km_digest  # read by the threads until the joins
+
+
 def main() raises:
     var suite = TestSuite()
+    suite.test[test_measured_shape]()
     suite.test[test_foreign_threads]()
     suite^.run()
