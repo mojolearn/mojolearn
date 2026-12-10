@@ -890,6 +890,13 @@ comptime META_PLAN_OTHER_LIBRARY = (
     "RuntimeError: mojolearn core: a meta-estimator's plan entry was made by another Mojolearn library in this process"
     " and is copied only by that library (its mojolearn_estimator_clone); library word "
 )
+#: The words of a META member state another Mojolearn library minted, reached by this library's code (lane meta-cross,
+#: `_lookup`): its member runs in its own library (a nested META of that library is called through that library's
+#: member entry), so a caller that meets this walked into another library's state.
+comptime META_STATE_OTHER_LIBRARY = (
+    "RuntimeError: mojolearn core: this meta-estimator member state was made by another Mojolearn library in this"
+    " process and is read only through that library's member entry; library word "
+)
 
 
 def _plan_foreign_clone(mut entry: MetaPlanSlot) raises:
@@ -1649,10 +1656,16 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var ii_member: Bool
     var ii_gil: Int
     var ii_words: List[Int]
+    # Lane meta-cross (wave 6): the word of the library whose code minted this state (core/member_state_table.mojo
+    # MEMBER_STATE_LIBRARY). The store is one process-wide slot shared by name, and a META of one library runs a nested
+    # META of the other through THAT library's member (ensemble/meta_admit.mojo THE NESTED META OF THE OTHER LIBRARY):
+    # `_lookup` refuses a state another library minted, so this library's code never reads or frees it in place.
+    var library: Int
 
     def __init__(out self):
         self.generation = 0
         self.live = False
+        self.library = -1
         self.kind = 0
         self.flag = False
         self.folds = 0
@@ -1787,7 +1800,8 @@ struct EnsembleMemberStore(Defaultable, Movable):
 # attributes' views). (audit-p3-e0b: no layout change after V5; its decode guard reads the existing `flag`.)
 # V6 (lane lack-a2): EnsembleMemberSlot gained `rfe_mask`, `rfe_indices` (RFE get_support).
 # V7 (rt4r2-walk): EnsembleMemberSlot gained `vote_form` (META_BLOCK_VOTE_FORM).
-comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV9", 9]  # V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+# V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
+comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV10", 10]  # V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -1815,6 +1829,7 @@ def _mint() raises -> Int:
         slot[].generation += 1
         slot[].live = True
         slot[].fitted = False
+        slot[].library = MEMBER_STATE_LIBRARY  # lane meta-cross: the minting library (one word)
         return slot[].generation * _INDEX_SPAN + index + 1
     finally:
         shared_slot_unlock(lock)
@@ -1835,6 +1850,10 @@ def _lookup(handle: Int, release: Bool) raises -> Int:
         var slot = _SlotPtr(unsafe_from_address=address)
         if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
             raise Error("NotFittedError: this member state was released or never created")
+        if slot[].library != MEMBER_STATE_LIBRARY:
+            # lane meta-cross: a state another Mojolearn library minted (a nested META of that library, run through its
+            # own member) is never read or freed by this library's code. One compare per lookup
+            raise Error(String(META_STATE_OTHER_LIBRARY) + String(slot[].library) + ")")
         if release:
             slot[] = EnsembleMemberSlot()
             slot[].generation = handle // _INDEX_SPAN
