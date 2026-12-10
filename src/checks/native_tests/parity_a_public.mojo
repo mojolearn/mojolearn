@@ -14,24 +14,20 @@ Fixtures are small fixed inputs built here (no generator): `blobs` two separated
 `pseudo` a fixed linear-congruential draw in [-1, 1) (the same values on every column: integer arithmetic only).
 
 THE META FORMS (run 3): a nested estimator is its ESTIMATOR value (`Member.estimator_value`); a list of named
-estimators (VotingRegressor's `estimators`) is an ESTIMATOR_LIST value whose nested descriptions are resolved here as
-the C library resolves its handles (`est_list`: core/member_state_ops.mojo `member_state_nested_of`, as
-checks/native_tests/conformal_member_check.mojo does for one); a search's param_grid is a TREE value
+estimators (VotingRegressor's `estimators`) is an ESTIMATOR_LIST value of their handles, which the C entry resolves
+(`est_list`); a search's param_grid is a TREE value
 (mojo_api/member.mojo `TreeValue`: one dict of one key, `grid_reals` / `grid_ints` / `grid_texts`), read by the core at
 construction (core/member_host_params.mojo `_take_grids`); explicit folds are `FoldPairs` (`every_fold`: train = test =
 every row, the old tests' one-split "member" search); a meta-estimator's handle-valued RESULT attributes (estimators_,
-estimator_, best_estimator_) are read by the core's one body (core/seam_meta.mojo `seam_meta_admit_result`, the C
-mojolearn_estimator_result's) as NEW states owned here (`meta_state`, `meta_count`).
+estimator_, best_estimator_) are read through the C entry mojolearn_estimator_result (Member.attribute_state /
+attribute_result) as NEW states owned here (`meta_state`, `meta_count`). Lane mojo-fix: every call here goes through
+the Mojo API (no core member code run in place); an admit call's array block is the API's one packer.
 """
 from mojo_api.member import Member, TreeValue, FoldPairs, NamedOutputs, f32_matrix, apply_float64
-from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
+from mojo_api.functions import FunctionArray, FunctionOutputs, AnsweredState, function_id, function_call
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_ESTIMATOR_LIST
-from core.member_state_ops import member_state_nested_of
-from core.member_abi import MemberMatrix, MemberCall, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY
+from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_OP_PREDICT
 from core.member_labels import MEMBER_CLASSES_GIVEN
-from core.member_host_door import member_host_call
-from core.seam_meta import seam_meta_admit_result
-from core.result_store import ResultArray, result_copy
 
 
 def has(text: String, word: String) -> Bool:
@@ -283,14 +279,12 @@ def predict64(mut m: Member, x: List[Float32], rows: Int, cols: Int) raises -> L
 
 def est_list(handles: List[Int], names: List[String]) -> SchemaValue:
     """An ESTIMATOR_LIST value of the states `handles` (scikit-learn's [(name, estimator), ...]; `names` empty: an
-    unnamed list), each nested description resolved as the C library resolves a caller's handle (module note)."""
+    unnamed list): the handles and names as the Mojo API sends them; the C entry resolves each handle's nested
+    description itself (capi `_nested_of`; lane mojo-fix: was resolved here by a core read)."""
     var hs = List[Int64](capacity=len(handles))
     for i in range(len(handles)):  # small-loop(the listed estimators)
         hs.append(Int64(handles[i]))
-    var v = SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, hs^, names.copy())
-    for i in range(len(handles)):  # small-loop(the listed estimators)
-        v.nested.append(member_state_nested_of(Int64(handles[i])))
-    return v^
+    return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, hs^, names.copy())
 
 
 def grid_reals(key: String, candidates: List[Float64]) -> SchemaValue:
@@ -370,41 +364,39 @@ def complement(n: Int, rows: List[Int]) -> List[Int]:
     return out^
 
 
-def _meta_handles(m: Member, name: String) raises -> List[Int]:
-    """The NEW states of a meta-estimator's handle-valued RESULT attribute `name`, as minted handles (each must be
-    owned by a Member at once: `meta_state` / `meta_count`)."""
-    var arrays = seam_meta_admit_result(m.entry, name)
-    var out = List[Int]()
-    for k in range(len(arrays)):  # small-loop(the RESULT's fields)
-        if arrays[k].name == name and arrays[k].dtype == MEMBER_I64:
-            var words = List[Int64](length=arrays[k].count(), fill=0)
-            if len(words) > 0:
-                result_copy(arrays[k], Int(words.unsafe_ptr()), len(words) * 8, MEMBER_I64)
-            for j in range(len(words)):  # small-loop(the members)
-                out.append(Int(words[j]))
-    return out^
-
-
 def meta_state(m: Member, name: String, item: Int) raises -> Member:
     """Item `item` of `name` (estimators_[item]; 0 for the one estimator_ / best_estimator_) as a fitted Member this
-    caller owns; the other minted states are freed here."""
-    var hs = _meta_handles(m, name)
-    for j in range(len(hs)):  # small-loop(the members)
-        if j != item:
-            var drop = Member(minted=hs[j])
-            _ = drop.handle
-    if item < 0 or item >= len(hs):
-        raise Error(name + " has " + String(len(hs)) + " items, asked item " + String(item))
-    return Member(minted=hs[item])
+    caller owns; the other handed-out states are freed (Member.attribute_state: mojolearn_estimator_result)."""
+    return m.attribute_state(name, item)
 
 
 def meta_count(m: Member, name: String) raises -> Int:
-    """The item count of `name` (each minted state freed again)."""
-    var hs = _meta_handles(m, name)
-    for j in range(len(hs)):  # small-loop(the members)
-        var drop = Member(minted=hs[j])
+    """The item count of `name`: the handed-out states of its RESULT (mojolearn_estimator_result, field `name` the
+    handles, "family" their families), each freed again by the Member that owns it here."""
+    var r = m.attribute_result(name)
+    var hs = r.ints(name)
+    var fs = r.ints(String("family"))
+    for j in range(min(len(hs), len(fs))):  # small-loop(the members)
+        var drop = Member(family=fs[j], minted=hs[j])
         _ = drop.handle
     return len(hs)
+
+
+def adopt_output(mut out: FunctionOutputs, name: String) raises -> Member:
+    """A function's NEW state output `name` (a STATE field, int64 [family, handle]: import_model's program, an
+    importer's graph) taken once (FunctionOutputs.take_state) and owned by a Member from here (freed once by it)."""
+    var answered = out.take_state(name, 0)
+    return adopt_answered(answered^)
+
+
+def adopt_answered(var answered: AnsweredState) raises -> Member:
+    """A state a function answered (take_handle / take_state), owned by a Member from here: the AnsweredState gives it
+    up (its handle 0: freed once, by the Member)."""
+    if answered.handle == 0:
+        raise Error("the function answered no state (None)")
+    var made = Member(family=answered.family, minted=answered.handle)
+    answered.handle = 0
+    return made^
 
 
 def bools_of(m: Member, name: String) raises -> List[Bool]:
@@ -469,8 +461,8 @@ def eliminate(estimator: String, keys: List[String], values: List[SchemaValue], 
 
 struct NdArg(Copyable, Movable):
     """One array of an admit method's ARRAY BLOCK: its first element's address, its shape (any rank) and its dtype
-    word. `data` 0 with shape [0, 0]: an absent optional array (as mojo_api/member.mojo `_admit` passes
-    `MemberMatrix()`). The caller keeps the elements alive past the call (names them again, AGENTS.md part 6)."""
+    word. `data` 0 with shape [0, 0]: an absent optional array (as mojo_api/member.mojo `call_admit_arrays` takes
+    one). The caller keeps the elements alive past the call (names them again, AGENTS.md part 6)."""
 
     var data: Int
     var shape: List[Int]
@@ -504,110 +496,49 @@ def admit_nd(mut m: Member, operation: Int, query: Int, keys: List[String], valu
 
 def admit_flags(mut m: Member, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
                 args: List[NdArg], word_flags: List[Bool], mut words: List[Int64]) raises -> NamedOutputs:
-    """An ADMIT call (mojo_api/member.mojo `Member._admit`, the C entry's array block, capi `_block_into`) whose arrays
-    may be of any rank (`_admit` lays out ranks 1 and 2 only: a Conv2d's (n, c, h, w), a Mamba block's (b, l, d)):
-    pointers, int64 ranks, int64 dtype words and the addresses of int64 row-major shapes, each list built once and
-    named again after the call; output k is one int64 word (a tensor id, an int) written into `words[k]` when
-    `word_flags[k]` (every other output's dst is NULL, as `_admit`); the RESULT's fields and the call's value returned,
-    through the core's one body (core/member_host_door.mojo `member_host_call`). A call that makes NEW states:
-    `admit_core` (its `made`)."""
+    """An ADMIT call whose arrays may be of any rank (a Conv2d's (n, c, h, w), a Mamba block's (b, l, d)), through the
+    Mojo API's one admit call (mojo_api/member.mojo `Member.call_admit_arrays`: one mojolearn_member_call_named, its
+    array block laid out by mojo_api/capi_pack.mojo `CArrays`, the one layout); output k is one int64 word (a tensor
+    id, an int) written into `words[k]` when `word_flags[k]` (every other output kept in the RESULT); the RESULT and
+    the call's value returned. A call that makes NEW states: `admit_core` (its `made`)."""
     var made = List[Int]()
-    return admit_core(m, operation, query, keys, values, args, word_flags, words, made)
+    return admit_impl(m, operation, query, keys, values, args, List[String](), word_flags, words, made,
+                      List[String]())
 
 
 def admit_core(mut m: Member, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
-               args: List[NdArg], word_flags: List[Bool], mut words: List[Int64],
-               mut made: List[Int]) raises -> NamedOutputs:
-    """`admit_flags` that also answers the NEW states the call made, as `Member._admit` does: `made[2 k]` the k-th
-    state's member handle (0: none), `made[2 k + 1]` its kind (adopt with `Member.adopt_made`)."""
-    return admit_impl(m, operation, query, keys, values, args, List[String](), word_flags, words, made)
+               args: List[NdArg], word_flags: List[Bool], mut words: List[Int64], mut made: List[Int],
+               state_names: List[String]) raises -> NamedOutputs:
+    """`admit_flags` that also answers the NEW states of the outputs `state_names` (their schema names), as
+    `Member.call_admit_states` does: `made[2 k]` the k-th state's table handle (0: not made), `made[2 k + 1]` its
+    member family (adopt with `Member.adopt_made`)."""
+    return admit_impl(m, operation, query, keys, values, args, List[String](), word_flags, words, made, state_names)
 
 
 def admit_named(mut m: Member, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
                 args: List[NdArg], array_keys: List[String], word_flags: List[Bool],
                 mut words: List[Int64]) raises -> NamedOutputs:
-    """`admit_flags` with the caller's NAMES for its array block (C54 "named": an imported program's inputs by name),
-    passed as call.array_keys (NUL-ended, as `Member._admit`)."""
+    """`admit_flags` with the caller's NAMES for its array block (C54 "named": an imported program's inputs by name)."""
     var made = List[Int]()
-    return admit_impl(m, operation, query, keys, values, args, array_keys, word_flags, words, made)
+    return admit_impl(m, operation, query, keys, values, args, array_keys, word_flags, words, made, List[String]())
 
 
 def admit_impl(mut m: Member, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
                args: List[NdArg], array_keys: List[String], word_flags: List[Bool], mut words: List[Int64],
-               mut made: List[Int]) raises -> NamedOutputs:
-    """The one body of `admit_flags` / `admit_core` / `admit_named`."""
-    var word_outputs = len(word_flags)
-    var call = MemberCall(m.entry[].plan.route, m.entry[].state)
-    call.flags = 0
-    if query >= 0:
-        call.flags = MEMBER_FAMILY_QUERY
-        call.block = query
-    var n = len(args)
-    var ptrs = List[Int](length=n + 1, fill=0)
-    var ranks = List[Int64](length=n + 1, fill=0)
-    var dtypes = List[Int64](length=n + 1, fill=0)
-    var extents = List[Int64]()
-    var starts = List[Int](length=n + 1, fill=0)
-    for k in range(n):  # small-loop(the method's arrays: a few)
-        ptrs[k] = args[k].data
-        ranks[k] = Int64(len(args[k].shape))
-        dtypes[k] = Int64(args[k].dtype)
-        starts[k] = len(extents)
-        for j in range(len(args[k].shape)):  # small-loop(the array's rank)
-            extents.append(Int64(args[k].shape[j]))
-    var one_at = len(extents)
-    extents.append(1)  # the one-element shape of a word output
-    # every address below is taken after `extents` is full (no growth afterwards)
-    var shapes = List[Int](length=n + 1, fill=0)
-    for k in range(n):  # small-loop(the method's arrays)
-        shapes[k] = Int(extents.unsafe_ptr()) + 8 * starts[k]
-    words = List[Int64](length=word_outputs + 1, fill=0)
-    var dsts = List[Int](length=word_outputs + 1, fill=0)
-    var dst_ranks = List[Int64](length=word_outputs + 1, fill=1)
-    var dst_dtypes = List[Int64](length=word_outputs + 1, fill=Int64(MEMBER_I64))
-    var dst_shapes = List[Int](length=word_outputs + 1, fill=0)
-    for k in range(word_outputs):  # small-loop(the method's outputs)
-        if word_flags[k]:
-            dsts[k] = Int(words.unsafe_ptr()) + 8 * k
-            dst_shapes[k] = Int(extents.unsafe_ptr()) + 8 * one_at
-    if n > 0:
-        call.arrays = Int(ptrs.unsafe_ptr())
-        call.array_count = n
-        call.array_ranks = Int(ranks.unsafe_ptr())
-        call.array_shapes = Int(shapes.unsafe_ptr())
-        call.array_dtypes = Int(dtypes.unsafe_ptr())
-    if word_outputs > 0:
-        call.dsts = Int(dsts.unsafe_ptr())
-        call.dst_count = word_outputs
-        call.dst_ranks = Int(dst_ranks.unsafe_ptr())
-        call.dst_shapes = Int(dst_shapes.unsafe_ptr())
-        call.dst_dtypes = Int(dst_dtypes.unsafe_ptr())
-    var key_bytes = List[UInt8]()
-    var key_offsets = List[Int](capacity=len(array_keys))
-    for k in range(len(array_keys)):  # small-loop(the caller's array names)
-        key_offsets.append(len(key_bytes))
-        var raw = array_keys[k].as_bytes()
-        for b in range(len(raw)):  # small-loop(a name's bytes)
-            key_bytes.append(raw[b])
-        key_bytes.append(0)
-    var key_ptrs = List[Int](capacity=len(array_keys))
-    for k in range(len(array_keys)):  # small-loop(the addresses, after `key_bytes` is full)
-        key_ptrs.append(Int(key_bytes.unsafe_ptr()) + key_offsets[k])
-    if len(array_keys) > 0:
-        call.array_keys = Int(key_ptrs.unsafe_ptr())
-    var kept = List[ResultArray]()
-    member_host_call(m.entry[].plan, m.entry[].record, operation, call, keys, values, MemberMatrix(), kept)
-    # (read through their addresses during the call: named again, AGENTS.md part 6)
-    _ = len(key_bytes) + len(key_offsets) + len(key_ptrs)
-    _ = len(ptrs) + len(ranks) + len(dtypes) + len(extents) + len(starts) + len(shapes)
-    _ = len(dsts) + len(dst_ranks) + len(dst_dtypes) + len(dst_shapes) + len(words) + len(args)
-    made = [call.out_state, call.out_state_kind]
-    if call.out_states != 0:
-        var pairs = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.out_states)
-        for k in range(call.out_state_count):  # small-loop(the call's later new states: a few)
-            made.append(Int(pairs[2 * k + 1]))
-            made.append(Int(pairs[2 * k]))
-    return NamedOutputs(call.value, kept^)
+               mut made: List[Int], state_names: List[String]) raises -> NamedOutputs:
+    """The one body of `admit_flags` / `admit_core` / `admit_named` (lane mojo-fix: was the C array block laid out
+    by hand here and the core's member_host_call run in place; now the Mojo API's own call and packer, ONE layout)."""
+    var datas = List[Int](capacity=len(args))
+    var shapes = List[List[Int]](capacity=len(args))
+    var dtypes = List[Int](capacity=len(args))
+    for k in range(len(args)):  # small-loop(the method's arrays: a few)
+        datas.append(args[k].data)
+        shapes.append(args[k].shape.copy())
+        dtypes.append(args[k].dtype)
+    var answer = m.call_admit_arrays(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values,
+                                     datas, shapes, dtypes, array_keys, word_flags, state_names, words, made)
+    _ = len(args)  # (the elements are the caller's, read during the call: AGENTS.md part 6)
+    return answer^
 
 
 def admit_simple(mut m: Member, query: Int, args: List[NdArg]) raises -> NamedOutputs:
@@ -620,17 +551,18 @@ def admit_refusal(mut m: Member, query: Int, args: List[NdArg]) -> String:
     """The refusal of `admit_simple`, "" when it answers."""
     try:
         var r = admit_simple(m, query, args)
-        _ = len(r.fields)
+        _ = r.result
     except problem:
         return String(problem)
     return String("")
 
 
-def fields_bytes(r: NamedOutputs) -> List[List[UInt8]]:
-    """Every RESULT field's bytes, in order (a repeat compare: same names, same bytes)."""
+def fields_bytes(r: NamedOutputs) raises -> List[List[UInt8]]:
+    """Every public RESULT field's bytes as stored, in order (a repeat compare: same names, same bytes)."""
     var out = List[List[UInt8]]()
-    for k in range(len(r.fields)):  # small-loop(the result's fields)
-        out.append(r.fields[k].data.copy())
+    var names = r.names()
+    for k in range(len(names)):  # small-loop(the result's fields)
+        out.append(r.bytes_of(names[k]))
     return out^
 
 
@@ -643,20 +575,11 @@ def same_byte_lists(a: List[List[UInt8]], b: List[List[UInt8]]) -> Bool:
     return True
 
 
-def field_shape(r: NamedOutputs, name: String) -> List[Int]:
-    """The shape of field `name` ([] when absent): `shape` when the core wrote it, else (rows, cols) by rank."""
-    var k = r.index(name)
-    if k < 0:
+def field_shape(r: NamedOutputs, name: String) raises -> List[Int]:
+    """The extents of field `name`, axis 0 first ([] when absent or of rank 0: mojolearn_result_shape)."""
+    if r.index(name) < 0:
         return List[Int]()
-    if len(r.fields[k].shape) > 0:
-        return r.fields[k].shape.copy()
-    if r.fields[k].rank == 0:
-        return List[Int]()
-    if r.fields[k].rank == 1:
-        var one: List[Int] = [r.fields[k].rows]
-        return one^
-    var two: List[Int] = [r.fields[k].rows, r.fields[k].cols]
-    return two^
+    return r.shape_of(name)
 
 
 def shape_is(got: List[Int], want: List[Int]) -> Bool:
