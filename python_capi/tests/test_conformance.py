@@ -885,6 +885,42 @@ def same(got, want, tolerance):
     return True
 
 
+def same_twice(a, b):
+    """Two answers of the same call are the same value (a process-state-free function answers the same bits twice):
+    arrays of one dtype and shape with the same bytes; a TEXT, a number (the same float64 bits; NaN its own),
+    None, a dict / list / tuple / object item for item; a state (a new handle each call) of the same class."""
+    if a is None or b is None:
+        return a is b
+    if isinstance(a, rt._Estimator) or isinstance(b, rt._Estimator):
+        return type(a) is type(b)
+    if isinstance(a, (str, bytes)) or isinstance(b, (str, bytes)):
+        return a == b
+    if isinstance(a, dict):
+        return isinstance(b, dict) and list(a) == list(b) and all(same_twice(a[k], b[k]) for k in a)
+    if isinstance(a, (list, tuple)):
+        return (isinstance(b, (list, tuple)) and len(a) == len(b) and all(same_twice(x, y) for x, y in zip(a, b))
+                and same_twice(getattr(a, "__dict__", None) or None, getattr(b, "__dict__", None) or None))
+    if isinstance(a, (np.ndarray, np.generic)):
+        x, y = np.asarray(a), np.asarray(b)
+        if x.dtype != y.dtype or x.shape != y.shape:
+            return False
+        if x.dtype.kind in "USO":
+            return same_twice(x.tolist(), y.tolist())
+        return np.ascontiguousarray(x).tobytes() == np.ascontiguousarray(y).tobytes()
+    if isinstance(a, (bool, int)):
+        return type(a) is type(b) and a == b
+    if isinstance(a, (float, complex)):
+        if not isinstance(b, (float, complex)):
+            return False
+        return struct.pack("<2d", complex(a).real, complex(a).imag) == struct.pack("<2d", complex(b).real,
+                                                                                     complex(b).imag)
+    if isinstance(a, rt._ResultObject):
+        return type(a) is type(b) and same_twice(_result_object_fields(a), _result_object_fields(b))
+    if hasattr(a, "__dict__"):
+        return type(a) is type(b) and same_twice(dict(vars(a)), dict(vars(b)))
+    return a == b
+
+
 def slot_of(path):
     """The function's slot (its outputs' names, its JSON outputs)."""
     from mojolearn_capi import _generated_functions as gf
@@ -902,11 +938,32 @@ def by_name(path, out):
         per = [n for n in names if n in slot.list_outputs]
         flat = out if isinstance(out, list) else [out]
         return {n: flat[j::len(per)] for j, n in enumerate(per)}
-    if hasattr(out, "_fields"):
-        return {n: getattr(out, f) for n, f in zip(names, out._fields)}
+    # lane fix-py-conf: a result object, a namespace, a record (a dict) or a tuple-bunch is read by its fields' names
+    # (was: every result that is no tuple went under the FIRST output's name, so the others were "no output" and the
+    # first was compared as the whole object: "float() argument must be ... not 'CSIResult'", optimize.linprog's x of
+    # shape ())
+    if isinstance(out, rt._ResultObject):
+        return _result_object_fields(out)
+    if isinstance(out, types.SimpleNamespace):
+        return dict(vars(out))
+    if isinstance(out, tuple) and hasattr(out, "_fields"):
+        # a named tuple (a tuple-bunch's other outputs are its attributes too: scipy's KstestResult)
+        d = {f: getattr(out, f) for f in out._fields}
+        d.update((k, v) for k, v in getattr(out, "__dict__", {}).items() if not k.startswith("_"))
+        for n, v in zip(names, out):
+            d.setdefault(n, v)
+        return d
     if isinstance(out, tuple):
         return dict(zip(names, out))
-    return out if len(names) == 1 else {names[0]: out}
+    if len(names) == 1:
+        return out
+    if isinstance(out, dict):
+        return out
+    if not isinstance(out, (str, bytes, list, int, float, complex, np.ndarray, np.generic)) and out is not None \
+            and any(hasattr(out, n) for n in names):
+        # a record class's object (lowbit.BF16Weight): its outputs as its attributes
+        return {n: getattr(out, n) for n in names if hasattr(out, n)}
+    return {names[0]: out}
 
 
 FUNCTION_CASES = [f for f in C.FUNCTION_CASES if not f.get("skip")]
@@ -973,15 +1030,11 @@ def test_function_cases(entry):
             if expect.get("shape") is not None:
                 assert tuple(np.shape(got)) == tuple(expect["shape"]), (path, expect["name"], np.shape(got))
             assert same(got, expect["values"], expect.get("tolerance", 0)), (path, expect["name"])
-        if entry.get("twice") and json_outputs:
-            assert again == out  # a JSON output's decoded value: the same value twice
-        elif entry.get("twice"):
-            if isinstance(out, dict):
-                for k in out:
-                    if out[k] is not None:
-                        assert same(again[k], np.ravel(np.asarray(out[k], dtype=np.float64)).tolist(), 0)
-            elif out is not None and not (isinstance(out, float) and math.isnan(out)):
-                assert same(again, np.ravel(np.asarray(out, dtype=np.float64)).tolist(), 0)
+        if entry.get("twice"):
+            # the same answer twice, value for value (lane fix-py-conf: `same_twice`, every form the function answers:
+            # a TEXT, a nested list, a result object, a state; was a float64 view of each output, which a text output
+            # ("could not convert string to float: 'red'"), a ragged one or an object refused)
+            assert same_twice(again, out), (path, "a second call answered differently")
     passable = [c for c in entry["cases"] if not case_left(c)]
     if passable:
         first = passable[0]
