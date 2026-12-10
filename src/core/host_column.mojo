@@ -27,6 +27,7 @@ bindings/build_host_family.sh), the same test `mamba/impl/modules/
 afn_defines.mojo` and `ssd_minimal.mojo` already gate their device arms on.
 """
 from std.sys.compile import is_defined
+from std.memory import unsafe_memcpy
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_grain_cap, host_predict_task_count
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
@@ -102,3 +103,29 @@ def host_items[F: def(Int) -> None](ref f: F, count: Int, work: Int = 0):
             f(t)
 
     host_parallelize(_task, tasks)
+
+
+comptime _HostColF32P = MutPointer[Float32, MutUntrackedOrigin]
+
+
+def host_transpose_f32(src: Int, dst: Int, rows: Int, cols: Int):
+    """`dst` (cols x rows) = the transpose of `src` (rows x cols), float32,
+    split over the destination's rows across the host workers. One row
+    (or one column) is the same bytes: one copy. The one body of the `_transpose` copies tsa/forecast_member.mojo
+    and sequence/forecast_seq_member.mojo carried byte-identical until lane dedup-core (2026-12-10); both import it
+    as `_transpose`. Once per call; the element loops are inside it, as before."""
+    if rows == 1 or cols == 1:
+        unsafe_memcpy(dest=_HostColF32P(unsafe_from_address=dst), src=_HostColF32P(unsafe_from_address=src),
+                      count=rows * cols)
+        return
+    var tasks = host_predict_task_count_work(cols, rows * cols)
+    var chunk = host_predict_chunk(cols, tasks)
+    var source = _HostColF32P(unsafe_from_address=src)
+    var target = _HostColF32P(unsafe_from_address=dst)
+
+    def task(unit: Int) {imm source, imm target, imm chunk, imm rows, imm cols}:
+        for j in range(unit * chunk, min((unit + 1) * chunk, cols)):  # native data loop (one host task's rows)
+            for i in range(rows):  # native data loop (one destination row)
+                target[j * rows + i] = source[i * cols + j]
+
+    host_parallelize(task, tasks)
