@@ -2843,7 +2843,7 @@ def conformance_text(gen, functions, digest, cases=(), estimator_cases=()):
     return gen.record_lines_json(out)
 
 
-# ---- THE LANES' CASES (capi/tests/function_conformance_<lane>.json -> the function conformance in memory -> conformance.cases)
+# ---- THE LANES' CASES (function_conformance_<lane>.json -> function conformance in memory -> conformance.cases)
 
 
 def load_cases(gen, functions):

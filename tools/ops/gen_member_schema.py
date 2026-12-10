@@ -8808,8 +8808,8 @@ VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "
 def check_verify_lanes(estimators, functions=()):
     """Rule zero of core/schema/verify_lanes.json (VERIFY_LANES_FILE note): [{"name": lane, "verify": the resolved
     conformance_verify form with "same_as", "expect_values", "expect_atol"}] in the file's order, for
-    `conformance_text` ("verify_lanes", capi/tests/conformance.cases' V records, which tools/ops/gen_verify_table.py emits as
-    estimator lanes after the schema's)."""
+    `conformance_text` ("verify_lanes", capi/tests/conformance.cases' V records, which tools/ops/gen_verify_table.py
+    emits as estimator lanes after the schema's)."""
     # lane verify-in-core (2026-12-08): the file and every fragment of core/schema/verify_lanes.d/ (one per family of
     # the old Python verify's lanes, so lanes are added without touching one shared file), in that order
     paths = [SCHEMA_DIR / VERIFY_LANES_FILE] if (SCHEMA_DIR / VERIFY_LANES_FILE).exists() else []
