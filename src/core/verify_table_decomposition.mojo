@@ -2081,13 +2081,13 @@ def _lane_138() raises -> VerifyLane:
 
 def _lane_139() raises -> VerifyLane:
     var lane = VerifyLane(String("tanimoto_similarity"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.arrays.append(VerifyArray(String("X"), 2, _shape([Int64(2), Int64(1)]), verify_hex_bytes(String("0300000001000000"))))
+    lane.arrays.append(VerifyArray(String("X"), 16, _shape([Int64(2), Int64(4)]), verify_hex_bytes(String("0101000001000100"))))
     return lane^
 
 
 def _lane_140() raises -> VerifyLane:
     var lane = VerifyLane(String("minmax_similarity"), VERIFY_KIND_FUNCTION, String(""), False)
-    lane.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803f00000040000000400000803f"))))
+    lane.arrays.append(VerifyArray(String("X"), 16, _shape([Int64(2), Int64(4)]), verify_hex_bytes(String("0101000001000100"))))
     return lane^
 
 

@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 640546803926509016
+comptime SCHEMA_HASH = 794486931754551823
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -10576,6 +10576,32 @@ comptime SCHEMA_TEXT_CAUSALLMSTATE_OWNER_KIND3: StaticString = "TypeError: owner
 comptime SCHEMA_TEXT_CAUSALLMSTATE_OWNER_KIND5: StaticString = "TypeError: owner must be a CausalLM"
 comptime SCHEMA_TEXT_CAUSALLMSTATE_OWNER_KIND6: StaticString = "TypeError: owner must be a CausalLM"
 comptime SCHEMA_TEXT_CAUSALLMSTATE_OWNER_KIND7: StaticString = "TypeError: owner must be a CausalLM"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_LAYER_STATE_INDEX_KIND1: StaticString = "TypeError: CausalLMState.layer_state: index must be an integer"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_LAYER_STATE_INDEX_KIND2: StaticString = "TypeError: CausalLMState.layer_state: index must be an integer"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_LAYER_STATE_INDEX_KIND3: StaticString = "TypeError: CausalLMState.layer_state: index must be an integer"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_LAYER_STATE_INDEX_KIND4: StaticString = "TypeError: CausalLMState.layer_state: index must be an integer"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_LAYER_STATE_INDEX_KIND5: StaticString = "TypeError: CausalLMState.layer_state: index must be an integer"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_LAYER_STATE_INDEX_KIND6: StaticString = "TypeError: {estimator}: index takes int, not an array"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_LAYER_STATE_INDEX_KIND7: StaticString = "TypeError: {estimator}: index takes int, not a dict"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_INDEX_KIND1: StaticString = "TypeError: CausalLMState.set_layer_state: index must be an integer"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_INDEX_KIND2: StaticString = "TypeError: CausalLMState.set_layer_state: index must be an integer"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_INDEX_KIND3: StaticString = "TypeError: CausalLMState.set_layer_state: index must be an integer"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_INDEX_KIND4: StaticString = "TypeError: CausalLMState.set_layer_state: index must be an integer"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_INDEX_KIND5: StaticString = "TypeError: CausalLMState.set_layer_state: index must be an integer"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_INDEX_KIND6: StaticString = "TypeError: {estimator}: index takes int, not an array"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_INDEX_KIND7: StaticString = "TypeError: {estimator}: index takes int, not a dict"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_CACHED_TOKENS_KIND1: StaticString = "TypeError: CausalLMState: cached_tokens must be an integer"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_CACHED_TOKENS_KIND2: StaticString = "TypeError: CausalLMState: cached_tokens must be an integer"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_CACHED_TOKENS_KIND3: StaticString = "TypeError: CausalLMState: cached_tokens must be an integer"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_CACHED_TOKENS_KIND5: StaticString = "TypeError: CausalLMState: cached_tokens must be an integer"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_CACHED_TOKENS_KIND6: StaticString = "TypeError: {estimator}: cached_tokens takes int or None, not an array"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_CACHED_TOKENS_KIND7: StaticString = "TypeError: {estimator}: cached_tokens takes int or None, not a dict"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_ARITHMETIC_PROFILE_KIND0: StaticString = "TypeError: CausalLMState: arithmetic_profile must be a str"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_ARITHMETIC_PROFILE_KIND1: StaticString = "TypeError: CausalLMState: arithmetic_profile must be a str"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_ARITHMETIC_PROFILE_KIND2: StaticString = "TypeError: CausalLMState: arithmetic_profile must be a str"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_ARITHMETIC_PROFILE_KIND5: StaticString = "TypeError: {estimator}: arithmetic_profile takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_ARITHMETIC_PROFILE_KIND6: StaticString = "TypeError: {estimator}: arithmetic_profile takes str or None, not an array"
+comptime SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_ARITHMETIC_PROFILE_KIND7: StaticString = "TypeError: {estimator}: arithmetic_profile takes str or None, not a dict"
 comptime SCHEMA_TEXT_GENERATIONSTREAM_READ_MAX_TOKENS_KIND2: StaticString = "TypeError: generation: max_tokens must be an integer"
 comptime SCHEMA_TEXT_GENERATIONSTREAM_READ_MAX_TOKENS_KIND3: StaticString = "TypeError: generation: max_tokens must be an integer"
 comptime SCHEMA_TEXT_GENERATIONSTREAM_READ_MAX_TOKENS_KIND4: StaticString = "TypeError: generation: max_tokens must be an integer"
@@ -13119,6 +13145,12 @@ comptime SCHEMA_TEXT_MAMBA1BLOCK_TO_DTYPE_KIND5: StaticString = "TypeError: {est
 comptime SCHEMA_TEXT_MAMBA1BLOCK_TO_DTYPE_KIND6: StaticString = "TypeError: {estimator}: dtype takes str or None, not an array"
 comptime SCHEMA_TEXT_MAMBA1BLOCK_TO_DTYPE_KIND7: StaticString = "TypeError: {estimator}: dtype takes str or None, not a dict"
 comptime SCHEMA_TEXT_MAMBA1BLOCK_TO_DTYPE_ENUM: StaticString = "ValueError: neural block: runs float32 only (identical mode defines its bits in float32), got dtype {repr}"
+comptime SCHEMA_TEXT_MAMBA1BLOCK_TO_NON_BLOCKING_KIND5: StaticString = "TypeError: {estimator}: non_blocking takes bool, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_MAMBA1BLOCK_TO_NON_BLOCKING_KIND6: StaticString = "TypeError: {estimator}: non_blocking takes bool, not an array"
+comptime SCHEMA_TEXT_MAMBA1BLOCK_TO_NON_BLOCKING_KIND7: StaticString = "TypeError: {estimator}: non_blocking takes bool, not a dict"
+comptime SCHEMA_TEXT_MAMBA1BLOCK_TO_COPY_KIND5: StaticString = "TypeError: {estimator}: copy takes bool, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_MAMBA1BLOCK_TO_COPY_KIND6: StaticString = "TypeError: {estimator}: copy takes bool, not an array"
+comptime SCHEMA_TEXT_MAMBA1BLOCK_TO_COPY_KIND7: StaticString = "TypeError: {estimator}: copy takes bool, not a dict"
 comptime SCHEMA_TEXT_MAMBA1BLOCK_ATTR_WEIGHT_FORMAT_CONSTANT: StaticString = "float32"
 comptime SCHEMA_TEXT_MAMBA2BLOCK_DT_LIMIT_KIND0: StaticString = "TypeError: 'int' object is not subscriptable"
 comptime SCHEMA_TEXT_MAMBA2BLOCK_DT_LIMIT_KIND1: StaticString = "TypeError: 'float' object is not subscriptable"
@@ -13191,6 +13223,12 @@ comptime SCHEMA_TEXT_MAMBA2BLOCK_TO_DTYPE_KIND5: StaticString = "TypeError: {est
 comptime SCHEMA_TEXT_MAMBA2BLOCK_TO_DTYPE_KIND6: StaticString = "TypeError: {estimator}: dtype takes str or None, not an array"
 comptime SCHEMA_TEXT_MAMBA2BLOCK_TO_DTYPE_KIND7: StaticString = "TypeError: {estimator}: dtype takes str or None, not a dict"
 comptime SCHEMA_TEXT_MAMBA2BLOCK_TO_DTYPE_ENUM: StaticString = "ValueError: neural block: runs float32 only (identical mode defines its bits in float32), got dtype {repr}"
+comptime SCHEMA_TEXT_MAMBA2BLOCK_TO_NON_BLOCKING_KIND5: StaticString = "TypeError: {estimator}: non_blocking takes bool, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_MAMBA2BLOCK_TO_NON_BLOCKING_KIND6: StaticString = "TypeError: {estimator}: non_blocking takes bool, not an array"
+comptime SCHEMA_TEXT_MAMBA2BLOCK_TO_NON_BLOCKING_KIND7: StaticString = "TypeError: {estimator}: non_blocking takes bool, not a dict"
+comptime SCHEMA_TEXT_MAMBA2BLOCK_TO_COPY_KIND5: StaticString = "TypeError: {estimator}: copy takes bool, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_MAMBA2BLOCK_TO_COPY_KIND6: StaticString = "TypeError: {estimator}: copy takes bool, not an array"
+comptime SCHEMA_TEXT_MAMBA2BLOCK_TO_COPY_KIND7: StaticString = "TypeError: {estimator}: copy takes bool, not a dict"
 comptime SCHEMA_TEXT_MAMBA2BLOCK_ATTR_WEIGHT_FORMAT_CONSTANT: StaticString = "float32"
 comptime SCHEMA_TEXT_MAMBA3BLOCK_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_MAMBA3BLOCK_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -13256,6 +13294,12 @@ comptime SCHEMA_TEXT_MAMBA3BLOCK_TO_DTYPE_KIND5: StaticString = "TypeError: {est
 comptime SCHEMA_TEXT_MAMBA3BLOCK_TO_DTYPE_KIND6: StaticString = "TypeError: {estimator}: dtype takes str or None, not an array"
 comptime SCHEMA_TEXT_MAMBA3BLOCK_TO_DTYPE_KIND7: StaticString = "TypeError: {estimator}: dtype takes str or None, not a dict"
 comptime SCHEMA_TEXT_MAMBA3BLOCK_TO_DTYPE_ENUM: StaticString = "ValueError: neural block: runs float32 only (identical mode defines its bits in float32), got dtype {repr}"
+comptime SCHEMA_TEXT_MAMBA3BLOCK_TO_NON_BLOCKING_KIND5: StaticString = "TypeError: {estimator}: non_blocking takes bool, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_MAMBA3BLOCK_TO_NON_BLOCKING_KIND6: StaticString = "TypeError: {estimator}: non_blocking takes bool, not an array"
+comptime SCHEMA_TEXT_MAMBA3BLOCK_TO_NON_BLOCKING_KIND7: StaticString = "TypeError: {estimator}: non_blocking takes bool, not a dict"
+comptime SCHEMA_TEXT_MAMBA3BLOCK_TO_COPY_KIND5: StaticString = "TypeError: {estimator}: copy takes bool, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_MAMBA3BLOCK_TO_COPY_KIND6: StaticString = "TypeError: {estimator}: copy takes bool, not an array"
+comptime SCHEMA_TEXT_MAMBA3BLOCK_TO_COPY_KIND7: StaticString = "TypeError: {estimator}: copy takes bool, not a dict"
 comptime SCHEMA_TEXT_MAMBA3BLOCK_ATTR_WEIGHT_FORMAT_CONSTANT: StaticString = "float32"
 comptime SCHEMA_TEXT_TRANSFORMERBLOCK_N_HEADS_KIND1: StaticString = "TypeError: TransformerBlock: n_heads must be an integer"
 comptime SCHEMA_TEXT_TRANSFORMERBLOCK_N_HEADS_KIND2: StaticString = "TypeError: TransformerBlock: n_heads must be an integer"
@@ -13405,6 +13449,12 @@ comptime SCHEMA_TEXT_TRANSFORMERBLOCK_TO_DTYPE_KIND5: StaticString = "TypeError:
 comptime SCHEMA_TEXT_TRANSFORMERBLOCK_TO_DTYPE_KIND6: StaticString = "TypeError: {estimator}: dtype takes str or None, not an array"
 comptime SCHEMA_TEXT_TRANSFORMERBLOCK_TO_DTYPE_KIND7: StaticString = "TypeError: {estimator}: dtype takes str or None, not a dict"
 comptime SCHEMA_TEXT_TRANSFORMERBLOCK_TO_DTYPE_ENUM: StaticString = "ValueError: neural block: runs float32 only (identical mode defines its bits in float32), got dtype {repr}"
+comptime SCHEMA_TEXT_TRANSFORMERBLOCK_TO_NON_BLOCKING_KIND5: StaticString = "TypeError: {estimator}: non_blocking takes bool, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_TRANSFORMERBLOCK_TO_NON_BLOCKING_KIND6: StaticString = "TypeError: {estimator}: non_blocking takes bool, not an array"
+comptime SCHEMA_TEXT_TRANSFORMERBLOCK_TO_NON_BLOCKING_KIND7: StaticString = "TypeError: {estimator}: non_blocking takes bool, not a dict"
+comptime SCHEMA_TEXT_TRANSFORMERBLOCK_TO_COPY_KIND5: StaticString = "TypeError: {estimator}: copy takes bool, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_TRANSFORMERBLOCK_TO_COPY_KIND6: StaticString = "TypeError: {estimator}: copy takes bool, not an array"
+comptime SCHEMA_TEXT_TRANSFORMERBLOCK_TO_COPY_KIND7: StaticString = "TypeError: {estimator}: copy takes bool, not a dict"
 comptime SCHEMA_TEXT_MAMBA1DECODESESSION_BLOCK_KIND0: StaticString = "TypeError: a Mamba decode session takes a Mamba1Block, Mamba2Block or Mamba3Block"
 comptime SCHEMA_TEXT_MAMBA1DECODESESSION_BLOCK_KIND1: StaticString = "TypeError: a Mamba decode session takes a Mamba1Block, Mamba2Block or Mamba3Block"
 comptime SCHEMA_TEXT_MAMBA1DECODESESSION_BLOCK_KIND2: StaticString = "TypeError: a Mamba decode session takes a Mamba1Block, Mamba2Block or Mamba3Block"
@@ -14356,19 +14406,39 @@ comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND4: StaticString = 
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND5: StaticString = "TypeError: dy must be an integer"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND6: StaticString = "TypeError: dy must be an integer"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_DY_KIND7: StaticString = "TypeError: dy must be an integer"
-comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND5: StaticString = "TypeError: {estimator}: seed takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND1: StaticString = "TypeError: Generator.dropout_backward: key['seed'] must be an int"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND2: StaticString = "TypeError: Generator.dropout_backward: key['seed'] must be an int"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND3: StaticString = "TypeError: Generator.dropout_backward: key['seed'] must be an int"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND4: StaticString = "ValueError: Generator.dropout_backward: key is missing 'seed'; pass the key dropout returned"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND5: StaticString = "TypeError: Generator.dropout_backward: key['seed'] must be an int"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND6: StaticString = "TypeError: {estimator}: seed takes int, not an array"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND7: StaticString = "TypeError: {estimator}: seed takes int, not a dict"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND1: StaticString = "TypeError: Generator.dropout_backward: key['stream'] must be an int"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND2: StaticString = "TypeError: Generator.dropout_backward: key['stream'] must be an int"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND3: StaticString = "TypeError: Generator.dropout_backward: key['stream'] must be an int"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND4: StaticString = "ValueError: Generator.dropout_backward: key is missing 'stream'; pass the key dropout returned"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND5: StaticString = "TypeError: {estimator}: stream takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND6: StaticString = "TypeError: {estimator}: stream takes int, not an array"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND7: StaticString = "TypeError: {estimator}: stream takes int, not a dict"
-comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND5: StaticString = "TypeError: {estimator}: offset takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND1: StaticString = "TypeError: Generator.dropout_backward: key['offset'] must be an int"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND2: StaticString = "TypeError: Generator.dropout_backward: key['offset'] must be an int"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND3: StaticString = "TypeError: Generator.dropout_backward: key['offset'] must be an int"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND4: StaticString = "ValueError: Generator.dropout_backward: key is missing 'offset'; pass the key dropout returned"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND5: StaticString = "TypeError: Generator.dropout_backward: key['offset'] must be an int"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND6: StaticString = "TypeError: {estimator}: offset takes int, not an array"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND7: StaticString = "TypeError: {estimator}: offset takes int, not a dict"
-comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND5: StaticString = "TypeError: {estimator}: p takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND0: StaticString = "TypeError: Generator.dropout_backward: key['p'] must be a float"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND2: StaticString = "TypeError: Generator.dropout_backward: key['p'] must be a float"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND3: StaticString = "TypeError: Generator.dropout_backward: key['p'] must be a float"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND4: StaticString = "ValueError: Generator.dropout_backward: key is missing 'p'; pass the key dropout returned"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND5: StaticString = "TypeError: Generator.dropout_backward: key['p'] must be a float"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND6: StaticString = "TypeError: {estimator}: p takes float, not an array"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND7: StaticString = "TypeError: {estimator}: p takes float, not a dict"
-comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND5: StaticString = "TypeError: {estimator}: scale takes float, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND0: StaticString = "TypeError: Generator.dropout_backward: key['scale'] must be a float"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND2: StaticString = "TypeError: Generator.dropout_backward: key['scale'] must be a float"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND3: StaticString = "TypeError: Generator.dropout_backward: key['scale'] must be a float"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND4: StaticString = "ValueError: Generator.dropout_backward: key is missing 'scale'; pass the key dropout returned"
+comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND5: StaticString = "TypeError: Generator.dropout_backward: key['scale'] must be a float"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND6: StaticString = "TypeError: {estimator}: scale takes float, not an array"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND7: StaticString = "TypeError: {estimator}: scale takes float, not a dict"
 comptime SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SESSION_KIND0: StaticString = "TypeError: session must be a mojolearn.ops.Session"
@@ -14843,6 +14913,11 @@ comptime SCHEMA_TEXT_SGD_DIFFERENTIABLE_REFUSE: StaticString = "TypeError: mojol
 comptime SCHEMA_TEXT_SGD_AMSGRAD_REFUSE: StaticString = "TypeError: mojolearn.SGD: amsgrad= is REFUSED BY NAME -- the profile EXCLUDES amsgrad and the exclusion is load bearing: `max(v_max, v)` would create the profile's first -0.0 vs +0.0 selection hazard, where the order of a compare decides which of two equal-comparing values survives (optimizer contract 8c, and clip_coefficient's docstring in training/checks/optimizer_oracle.mojo) (python/mojolearn/_training_impl.py)"
 comptime SCHEMA_TEXT_SGD_DTYPE_REFUSE: StaticString = "TypeError: mojolearn.SGD: dtype= is REFUSED BY NAME -- float32 only. MIXED PRECISION IS NOT COVERED and a non-float32 array is refused by name rather than cast (python/mojolearn/_training_impl.py)"
 comptime SCHEMA_TEXT_SGD_PARAM_GROUPS_REFUSE: StaticString = "TypeError: mojolearn.SGD: param_groups= is not a keyword: pass the parameter groups as `params`, a list of dicts with 'params' and per-group options, as torch.optim takes them"
+comptime SCHEMA_TEXT_SGD_PARAMS_GROUPS_REFUSE: StaticString = "TypeError: mojolearn.SGD: params_groups= is not a keyword: pass the parameter groups as `params`, a list of dicts with 'params' and per-group options, as torch.optim takes them"
+comptime SCHEMA_TEXT_SGD_DROPOUT_REFUSE: StaticString = "NotImplementedError: mojolearn.SGD: dropout is not an OPTIMIZER option. It is an op on this surface: `Generator(seed).dropout(x, p)` draws its mask from the position-keyed Philox stream in core/philox_neural.mojo (a pure function of seed, stream id and element index, never of the launch geometry) and `Generator.dropout_backward(dy, key)` replays it. Stochastic depth and any other sampling stay uncovered."
+comptime SCHEMA_TEXT_SGD_DISTRIBUTED_REFUSE: StaticString = "NotImplementedError: mojolearn.SGD: DISTRIBUTED TRAINING IS NOT COVERED. Nothing here is aware of a second process or a second device: there is no all-reduce, no gradient bucket and no rank. A cross-device gradient sum is another reduction and would need its own contract clause, its own fixture and its own sabotage before it could carry the identity claim the single-device path carries."
+comptime SCHEMA_TEXT_SGD_WORLD_SIZE_REFUSE: StaticString = "NotImplementedError: mojolearn.SGD: DISTRIBUTED TRAINING IS NOT COVERED. Nothing here is aware of a second process or a second device: there is no all-reduce, no gradient bucket and no rank. A cross-device gradient sum is another reduction and would need its own contract clause, its own fixture and its own sabotage before it could carry the identity claim the single-device path carries."
+comptime SCHEMA_TEXT_SGD_RANK_REFUSE: StaticString = "NotImplementedError: mojolearn.SGD: DISTRIBUTED TRAINING IS NOT COVERED. Nothing here is aware of a second process or a second device: there is no all-reduce, no gradient bucket and no rank. A cross-device gradient sum is another reduction and would need its own contract clause, its own fixture and its own sabotage before it could carry the identity claim the single-device path carries."
 comptime SCHEMA_TEXT_SGD_BIND_PARAMS_GROUPS_KIND5: StaticString = "TypeError: {estimator}: groups takes estimator_list or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_SGD_BIND_PARAMS_GROUPS_KIND6: StaticString = "TypeError: {estimator}: groups takes estimator_list or None, not an array"
 comptime SCHEMA_TEXT_SGD_BIND_PARAMS_GROUPS_KIND7: StaticString = "TypeError: {estimator}: groups takes estimator_list or None, not a dict"
@@ -14989,6 +15064,13 @@ comptime SCHEMA_TEXT_ADAM_FOREACH_REFUSE: StaticString = "TypeError: mojolearn.A
 comptime SCHEMA_TEXT_ADAM_FUSED_REFUSE: StaticString = "TypeError: mojolearn.Adam: fused= is REFUSED BY NAME -- an EXECUTION knob, and in torch it is a different arithmetic as well (python/mojolearn/_training_impl.py)"
 comptime SCHEMA_TEXT_ADAM_CAPTURABLE_REFUSE: StaticString = "TypeError: mojolearn.Adam: capturable= is REFUSED BY NAME -- CUDA-graph capture; nothing on this surface captures, and the step synchronizes before it returns (training/checks/optimizer.mojo::identical_optimizer_step) (python/mojolearn/_training_impl.py)"
 comptime SCHEMA_TEXT_ADAM_DIFFERENTIABLE_REFUSE: StaticString = "TypeError: mojolearn.Adam: differentiable= is REFUSED BY NAME -- there is no autograd in this library, which is also why `step` takes the gradients as an argument (python/mojolearn/_training_impl.py)"
+comptime SCHEMA_TEXT_ADAM_DTYPE_REFUSE: StaticString = "TypeError: mojolearn.Adam: dtype= is REFUSED BY NAME -- float32 only. MIXED PRECISION IS NOT COVERED and a non-float32 array is refused by name rather than cast (python/mojolearn/_training_impl.py)"
+comptime SCHEMA_TEXT_ADAM_PARAM_GROUPS_REFUSE: StaticString = "TypeError: mojolearn.Adam: param_groups= is not a keyword: pass the parameter groups as `params`, a list of dicts with 'params' and per-group options, as torch.optim takes them"
+comptime SCHEMA_TEXT_ADAM_PARAMS_GROUPS_REFUSE: StaticString = "TypeError: mojolearn.Adam: params_groups= is not a keyword: pass the parameter groups as `params`, a list of dicts with 'params' and per-group options, as torch.optim takes them"
+comptime SCHEMA_TEXT_ADAM_DROPOUT_REFUSE: StaticString = "NotImplementedError: mojolearn.Adam: dropout is not an OPTIMIZER option. It is an op on this surface: `Generator(seed).dropout(x, p)` draws its mask from the position-keyed Philox stream in core/philox_neural.mojo (a pure function of seed, stream id and element index, never of the launch geometry) and `Generator.dropout_backward(dy, key)` replays it. Stochastic depth and any other sampling stay uncovered."
+comptime SCHEMA_TEXT_ADAM_DISTRIBUTED_REFUSE: StaticString = "NotImplementedError: mojolearn.Adam: DISTRIBUTED TRAINING IS NOT COVERED. Nothing here is aware of a second process or a second device: there is no all-reduce, no gradient bucket and no rank. A cross-device gradient sum is another reduction and would need its own contract clause, its own fixture and its own sabotage before it could carry the identity claim the single-device path carries."
+comptime SCHEMA_TEXT_ADAM_WORLD_SIZE_REFUSE: StaticString = "NotImplementedError: mojolearn.Adam: DISTRIBUTED TRAINING IS NOT COVERED. Nothing here is aware of a second process or a second device: there is no all-reduce, no gradient bucket and no rank. A cross-device gradient sum is another reduction and would need its own contract clause, its own fixture and its own sabotage before it could carry the identity claim the single-device path carries."
+comptime SCHEMA_TEXT_ADAM_RANK_REFUSE: StaticString = "NotImplementedError: mojolearn.Adam: DISTRIBUTED TRAINING IS NOT COVERED. Nothing here is aware of a second process or a second device: there is no all-reduce, no gradient bucket and no rank. A cross-device gradient sum is another reduction and would need its own contract clause, its own fixture and its own sabotage before it could carry the identity claim the single-device path carries."
 comptime SCHEMA_TEXT_ADAM_BIND_PARAMS_GROUPS_KIND5: StaticString = "TypeError: {estimator}: groups takes estimator_list or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_ADAM_BIND_PARAMS_GROUPS_KIND6: StaticString = "TypeError: {estimator}: groups takes estimator_list or None, not an array"
 comptime SCHEMA_TEXT_ADAM_BIND_PARAMS_GROUPS_KIND7: StaticString = "TypeError: {estimator}: groups takes estimator_list or None, not a dict"
@@ -15134,6 +15216,13 @@ comptime SCHEMA_TEXT_ADAMW_FOREACH_REFUSE: StaticString = "TypeError: mojolearn.
 comptime SCHEMA_TEXT_ADAMW_FUSED_REFUSE: StaticString = "TypeError: mojolearn.Adam: fused= is REFUSED BY NAME -- an EXECUTION knob, and in torch it is a different arithmetic as well (python/mojolearn/_training_impl.py)"
 comptime SCHEMA_TEXT_ADAMW_CAPTURABLE_REFUSE: StaticString = "TypeError: mojolearn.Adam: capturable= is REFUSED BY NAME -- CUDA-graph capture; nothing on this surface captures, and the step synchronizes before it returns (training/checks/optimizer.mojo::identical_optimizer_step) (python/mojolearn/_training_impl.py)"
 comptime SCHEMA_TEXT_ADAMW_DIFFERENTIABLE_REFUSE: StaticString = "TypeError: mojolearn.Adam: differentiable= is REFUSED BY NAME -- there is no autograd in this library, which is also why `step` takes the gradients as an argument (python/mojolearn/_training_impl.py)"
+comptime SCHEMA_TEXT_ADAMW_DTYPE_REFUSE: StaticString = "TypeError: mojolearn.Adam: dtype= is REFUSED BY NAME -- float32 only. MIXED PRECISION IS NOT COVERED and a non-float32 array is refused by name rather than cast (python/mojolearn/_training_impl.py)"
+comptime SCHEMA_TEXT_ADAMW_PARAM_GROUPS_REFUSE: StaticString = "TypeError: mojolearn.Adam: param_groups= is not a keyword: pass the parameter groups as `params`, a list of dicts with 'params' and per-group options, as torch.optim takes them"
+comptime SCHEMA_TEXT_ADAMW_PARAMS_GROUPS_REFUSE: StaticString = "TypeError: mojolearn.Adam: params_groups= is not a keyword: pass the parameter groups as `params`, a list of dicts with 'params' and per-group options, as torch.optim takes them"
+comptime SCHEMA_TEXT_ADAMW_DROPOUT_REFUSE: StaticString = "NotImplementedError: mojolearn.Adam: dropout is not an OPTIMIZER option. It is an op on this surface: `Generator(seed).dropout(x, p)` draws its mask from the position-keyed Philox stream in core/philox_neural.mojo (a pure function of seed, stream id and element index, never of the launch geometry) and `Generator.dropout_backward(dy, key)` replays it. Stochastic depth and any other sampling stay uncovered."
+comptime SCHEMA_TEXT_ADAMW_DISTRIBUTED_REFUSE: StaticString = "NotImplementedError: mojolearn.Adam: DISTRIBUTED TRAINING IS NOT COVERED. Nothing here is aware of a second process or a second device: there is no all-reduce, no gradient bucket and no rank. A cross-device gradient sum is another reduction and would need its own contract clause, its own fixture and its own sabotage before it could carry the identity claim the single-device path carries."
+comptime SCHEMA_TEXT_ADAMW_WORLD_SIZE_REFUSE: StaticString = "NotImplementedError: mojolearn.Adam: DISTRIBUTED TRAINING IS NOT COVERED. Nothing here is aware of a second process or a second device: there is no all-reduce, no gradient bucket and no rank. A cross-device gradient sum is another reduction and would need its own contract clause, its own fixture and its own sabotage before it could carry the identity claim the single-device path carries."
+comptime SCHEMA_TEXT_ADAMW_RANK_REFUSE: StaticString = "NotImplementedError: mojolearn.Adam: DISTRIBUTED TRAINING IS NOT COVERED. Nothing here is aware of a second process or a second device: there is no all-reduce, no gradient bucket and no rank. A cross-device gradient sum is another reduction and would need its own contract clause, its own fixture and its own sabotage before it could carry the identity claim the single-device path carries."
 comptime SCHEMA_TEXT_ADAMW_BIND_PARAMS_GROUPS_KIND5: StaticString = "TypeError: {estimator}: groups takes estimator_list or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_ADAMW_BIND_PARAMS_GROUPS_KIND6: StaticString = "TypeError: {estimator}: groups takes estimator_list or None, not an array"
 comptime SCHEMA_TEXT_ADAMW_BIND_PARAMS_GROUPS_KIND7: StaticString = "TypeError: {estimator}: groups takes estimator_list or None, not a dict"
@@ -16721,6 +16810,12 @@ comptime SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND2: StaticString = "ValueError: dev
 comptime SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND5: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND6: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND7: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_SEQUENTIAL_TO_NON_BLOCKING_KIND5: StaticString = "TypeError: {estimator}: non_blocking takes bool, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_SEQUENTIAL_TO_NON_BLOCKING_KIND6: StaticString = "TypeError: {estimator}: non_blocking takes bool, not an array"
+comptime SCHEMA_TEXT_SEQUENTIAL_TO_NON_BLOCKING_KIND7: StaticString = "TypeError: {estimator}: non_blocking takes bool, not a dict"
+comptime SCHEMA_TEXT_SEQUENTIAL_TO_COPY_KIND5: StaticString = "TypeError: {estimator}: copy takes bool, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_SEQUENTIAL_TO_COPY_KIND6: StaticString = "TypeError: {estimator}: copy takes bool, not an array"
+comptime SCHEMA_TEXT_SEQUENTIAL_TO_COPY_KIND7: StaticString = "TypeError: {estimator}: copy takes bool, not a dict"
 comptime SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND0: StaticString = "TypeError: expected str, bytes or os.PathLike object, not int"
 comptime SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND1: StaticString = "TypeError: expected str, bytes or os.PathLike object, not float"
 comptime SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND2: StaticString = "TypeError: expected str, bytes or os.PathLike object, not bool"
@@ -72179,6 +72274,93 @@ def _estimator_154() -> SchemaEstimator:
     m0.out_when.append(-1)
     m0.size_rule = -1
     e.methods.append(m0^)
+    var m1 = SchemaMethod("layer_state", 4, 0, 256, 3, 0, 0)
+    m1.query = 1
+    m1.options = 0
+    # layer_state.index
+    var m1_p0 = SchemaParam("index", SCHEMA_IGNORED)
+    m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m1_p0.kind_texts[1] = String(SCHEMA_TEXT_CAUSALLMSTATE_LAYER_STATE_INDEX_KIND1)
+    m1_p0.kind_texts[2] = String(SCHEMA_TEXT_CAUSALLMSTATE_LAYER_STATE_INDEX_KIND2)
+    m1_p0.kind_texts[3] = String(SCHEMA_TEXT_CAUSALLMSTATE_LAYER_STATE_INDEX_KIND3)
+    m1_p0.kind_texts[4] = String(SCHEMA_TEXT_CAUSALLMSTATE_LAYER_STATE_INDEX_KIND4)
+    m1_p0.kind_texts[5] = String(SCHEMA_TEXT_CAUSALLMSTATE_LAYER_STATE_INDEX_KIND5)
+    m1_p0.kind_texts[6] = String(SCHEMA_TEXT_CAUSALLMSTATE_LAYER_STATE_INDEX_KIND6)
+    m1_p0.kind_texts[7] = String(SCHEMA_TEXT_CAUSALLMSTATE_LAYER_STATE_INDEX_KIND7)
+    m1_p0.required = True
+    m1_p0.stage = SCHEMA_STAGE_CALL
+    m1_p0.value_stage = SCHEMA_STAGE_CALL
+    m1.params.append(m1_p0^)
+    m1.out_names.append("value")
+    m1.out_dtypes.append(4)
+    m1.out_ranks.append(1)
+    m1.out_blocks.append(-1)
+    m1.out_text_string = 1
+    m1.out_roles.append(0)
+    m1.admit = True
+    m1.out_kinds.append(4)
+    m1.out_state_index.append(-1)
+    m1.out_state_family.append(-1)
+    m1.out_holds.append(0)
+    m1.out_hold_params.append("")
+    m1.out_when.append(-1)
+    m1.size_rule = -1
+    e.methods.append(m1^)
+    var m2 = SchemaMethod("set_layer_state", 4, 0, 256, 3, 0, 0)
+    m2.query = 2
+    m2.options = 0
+    # set_layer_state.index
+    var m2_p0 = SchemaParam("index", SCHEMA_IGNORED)
+    m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p0.kind_texts[1] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_INDEX_KIND1)
+    m2_p0.kind_texts[2] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_INDEX_KIND2)
+    m2_p0.kind_texts[3] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_INDEX_KIND3)
+    m2_p0.kind_texts[4] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_INDEX_KIND4)
+    m2_p0.kind_texts[5] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_INDEX_KIND5)
+    m2_p0.kind_texts[6] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_INDEX_KIND6)
+    m2_p0.kind_texts[7] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_INDEX_KIND7)
+    m2_p0.required = True
+    m2_p0.stage = SCHEMA_STAGE_CALL
+    m2_p0.value_stage = SCHEMA_STAGE_CALL
+    m2.params.append(m2_p0^)
+    # set_layer_state.cached_tokens
+    var m2_p1 = SchemaParam("cached_tokens", SCHEMA_IGNORED)
+    m2_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p1.kind_texts[1] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_CACHED_TOKENS_KIND1)
+    m2_p1.kind_texts[2] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_CACHED_TOKENS_KIND2)
+    m2_p1.kind_texts[3] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_CACHED_TOKENS_KIND3)
+    m2_p1.kind_texts[5] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_CACHED_TOKENS_KIND5)
+    m2_p1.kind_texts[6] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_CACHED_TOKENS_KIND6)
+    m2_p1.kind_texts[7] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_CACHED_TOKENS_KIND7)
+    m2_p1.stage = SCHEMA_STAGE_CALL
+    m2_p1.value_stage = SCHEMA_STAGE_CALL
+    m2.params.append(m2_p1^)
+    # set_layer_state.arithmetic_profile
+    var m2_p2 = SchemaParam("arithmetic_profile", SCHEMA_IGNORED)
+    m2_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p2.kind_texts[0] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_ARITHMETIC_PROFILE_KIND0)
+    m2_p2.kind_texts[1] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_ARITHMETIC_PROFILE_KIND1)
+    m2_p2.kind_texts[2] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_ARITHMETIC_PROFILE_KIND2)
+    m2_p2.kind_texts[5] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_ARITHMETIC_PROFILE_KIND5)
+    m2_p2.kind_texts[6] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_ARITHMETIC_PROFILE_KIND6)
+    m2_p2.kind_texts[7] = String(SCHEMA_TEXT_CAUSALLMSTATE_SET_LAYER_STATE_ARITHMETIC_PROFILE_KIND7)
+    m2_p2.stage = SCHEMA_STAGE_CALL
+    m2_p2.value_stage = SCHEMA_STAGE_CALL
+    m2.params.append(m2_p2^)
+    m2.out_names.append("none")
+    m2.out_dtypes.append(-1)
+    m2.out_ranks.append(0)
+    m2.out_blocks.append(-1)
+    m2.out_roles.append(0)
+    m2.admit = True
+    m2.out_kinds.append(8)
+    m2.out_state_index.append(-1)
+    m2.out_state_family.append(-1)
+    m2.out_holds.append(0)
+    m2.out_hold_params.append("")
+    m2.out_when.append(-1)
+    m2.size_rule = -1
+    e.methods.append(m2^)
     var a0 = SchemaAttribute("batch_size", 0, 64, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("max_tokens", 0, 65, 0, 0, 3)
@@ -83869,6 +84051,26 @@ def _estimator_203() -> SchemaEstimator:
     m9_p1.stage = SCHEMA_STAGE_CALL
     m9_p1.value_stage = SCHEMA_STAGE_CALL
     m9.params.append(m9_p1^)
+    # to.non_blocking
+    var m9_p2 = SchemaParam("non_blocking", SCHEMA_IGNORED)
+    m9_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m9_p2.kind_texts[5] = String(SCHEMA_TEXT_MAMBA1BLOCK_TO_NON_BLOCKING_KIND5)
+    m9_p2.kind_texts[6] = String(SCHEMA_TEXT_MAMBA1BLOCK_TO_NON_BLOCKING_KIND6)
+    m9_p2.kind_texts[7] = String(SCHEMA_TEXT_MAMBA1BLOCK_TO_NON_BLOCKING_KIND7)
+    m9_p2.untyped_rule = 0
+    m9_p2.stage = SCHEMA_STAGE_CALL
+    m9_p2.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p2^)
+    # to.copy
+    var m9_p3 = SchemaParam("copy", SCHEMA_IGNORED)
+    m9_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m9_p3.kind_texts[5] = String(SCHEMA_TEXT_MAMBA1BLOCK_TO_COPY_KIND5)
+    m9_p3.kind_texts[6] = String(SCHEMA_TEXT_MAMBA1BLOCK_TO_COPY_KIND6)
+    m9_p3.kind_texts[7] = String(SCHEMA_TEXT_MAMBA1BLOCK_TO_COPY_KIND7)
+    m9_p3.untyped_rule = 0
+    m9_p3.stage = SCHEMA_STAGE_CALL
+    m9_p3.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p3^)
     m9.size_rule = 1
     e.methods.append(m9^)
     var a0 = SchemaAttribute("d_model", 2, 4, 0, 0, 1)
@@ -84281,6 +84483,26 @@ def _estimator_204() -> SchemaEstimator:
     m9_p1.stage = SCHEMA_STAGE_CALL
     m9_p1.value_stage = SCHEMA_STAGE_CALL
     m9.params.append(m9_p1^)
+    # to.non_blocking
+    var m9_p2 = SchemaParam("non_blocking", SCHEMA_IGNORED)
+    m9_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m9_p2.kind_texts[5] = String(SCHEMA_TEXT_MAMBA2BLOCK_TO_NON_BLOCKING_KIND5)
+    m9_p2.kind_texts[6] = String(SCHEMA_TEXT_MAMBA2BLOCK_TO_NON_BLOCKING_KIND6)
+    m9_p2.kind_texts[7] = String(SCHEMA_TEXT_MAMBA2BLOCK_TO_NON_BLOCKING_KIND7)
+    m9_p2.untyped_rule = 0
+    m9_p2.stage = SCHEMA_STAGE_CALL
+    m9_p2.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p2^)
+    # to.copy
+    var m9_p3 = SchemaParam("copy", SCHEMA_IGNORED)
+    m9_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m9_p3.kind_texts[5] = String(SCHEMA_TEXT_MAMBA2BLOCK_TO_COPY_KIND5)
+    m9_p3.kind_texts[6] = String(SCHEMA_TEXT_MAMBA2BLOCK_TO_COPY_KIND6)
+    m9_p3.kind_texts[7] = String(SCHEMA_TEXT_MAMBA2BLOCK_TO_COPY_KIND7)
+    m9_p3.untyped_rule = 0
+    m9_p3.stage = SCHEMA_STAGE_CALL
+    m9_p3.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p3^)
     m9.size_rule = 1
     e.methods.append(m9^)
     var a0 = SchemaAttribute("d_model", 2, 4, 0, 0, 1)
@@ -84672,6 +84894,26 @@ def _estimator_205() -> SchemaEstimator:
     m9_p1.stage = SCHEMA_STAGE_CALL
     m9_p1.value_stage = SCHEMA_STAGE_CALL
     m9.params.append(m9_p1^)
+    # to.non_blocking
+    var m9_p2 = SchemaParam("non_blocking", SCHEMA_IGNORED)
+    m9_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m9_p2.kind_texts[5] = String(SCHEMA_TEXT_MAMBA3BLOCK_TO_NON_BLOCKING_KIND5)
+    m9_p2.kind_texts[6] = String(SCHEMA_TEXT_MAMBA3BLOCK_TO_NON_BLOCKING_KIND6)
+    m9_p2.kind_texts[7] = String(SCHEMA_TEXT_MAMBA3BLOCK_TO_NON_BLOCKING_KIND7)
+    m9_p2.untyped_rule = 0
+    m9_p2.stage = SCHEMA_STAGE_CALL
+    m9_p2.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p2^)
+    # to.copy
+    var m9_p3 = SchemaParam("copy", SCHEMA_IGNORED)
+    m9_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m9_p3.kind_texts[5] = String(SCHEMA_TEXT_MAMBA3BLOCK_TO_COPY_KIND5)
+    m9_p3.kind_texts[6] = String(SCHEMA_TEXT_MAMBA3BLOCK_TO_COPY_KIND6)
+    m9_p3.kind_texts[7] = String(SCHEMA_TEXT_MAMBA3BLOCK_TO_COPY_KIND7)
+    m9_p3.untyped_rule = 0
+    m9_p3.stage = SCHEMA_STAGE_CALL
+    m9_p3.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p3^)
     m9.size_rule = 1
     e.methods.append(m9^)
     var m10 = SchemaMethod("session_info", 9, 0, 256, 3, 3, 0)
@@ -85454,6 +85696,26 @@ def _estimator_206() -> SchemaEstimator:
     m9_p1.stage = SCHEMA_STAGE_CALL
     m9_p1.value_stage = SCHEMA_STAGE_CALL
     m9.params.append(m9_p1^)
+    # to.non_blocking
+    var m9_p2 = SchemaParam("non_blocking", SCHEMA_IGNORED)
+    m9_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m9_p2.kind_texts[5] = String(SCHEMA_TEXT_TRANSFORMERBLOCK_TO_NON_BLOCKING_KIND5)
+    m9_p2.kind_texts[6] = String(SCHEMA_TEXT_TRANSFORMERBLOCK_TO_NON_BLOCKING_KIND6)
+    m9_p2.kind_texts[7] = String(SCHEMA_TEXT_TRANSFORMERBLOCK_TO_NON_BLOCKING_KIND7)
+    m9_p2.untyped_rule = 0
+    m9_p2.stage = SCHEMA_STAGE_CALL
+    m9_p2.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p2^)
+    # to.copy
+    var m9_p3 = SchemaParam("copy", SCHEMA_IGNORED)
+    m9_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m9_p3.kind_texts[5] = String(SCHEMA_TEXT_TRANSFORMERBLOCK_TO_COPY_KIND5)
+    m9_p3.kind_texts[6] = String(SCHEMA_TEXT_TRANSFORMERBLOCK_TO_COPY_KIND6)
+    m9_p3.kind_texts[7] = String(SCHEMA_TEXT_TRANSFORMERBLOCK_TO_COPY_KIND7)
+    m9_p3.untyped_rule = 0
+    m9_p3.stage = SCHEMA_STAGE_CALL
+    m9_p3.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p3^)
     m9.size_rule = 1
     e.methods.append(m9^)
     var a0 = SchemaAttribute("d_model", 2, 4, 0, 0, 1)
@@ -91122,10 +91384,13 @@ def _estimator_227() -> SchemaEstimator:
     # dropout_backward_tensor.seed
     var m9_p1 = SchemaParam("seed", SCHEMA_IGNORED)
     m9_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p1.kind_texts[1] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND1)
+    m9_p1.kind_texts[2] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND2)
+    m9_p1.kind_texts[3] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND3)
+    m9_p1.kind_texts[4] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND4)
     m9_p1.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND5)
     m9_p1.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND6)
     m9_p1.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SEED_KIND7)
-    m9_p1.untyped_rule = 1
     m9_p1.required = True
     m9_p1.stage = SCHEMA_STAGE_CALL
     m9_p1.value_stage = SCHEMA_STAGE_CALL
@@ -91133,10 +91398,13 @@ def _estimator_227() -> SchemaEstimator:
     # dropout_backward_tensor.stream
     var m9_p2 = SchemaParam("stream", SCHEMA_IGNORED)
     m9_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p2.kind_texts[1] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND1)
+    m9_p2.kind_texts[2] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND2)
+    m9_p2.kind_texts[3] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND3)
+    m9_p2.kind_texts[4] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND4)
     m9_p2.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND5)
     m9_p2.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND6)
     m9_p2.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_STREAM_KIND7)
-    m9_p2.untyped_rule = 1
     m9_p2.required = True
     m9_p2.stage = SCHEMA_STAGE_CALL
     m9_p2.value_stage = SCHEMA_STAGE_CALL
@@ -91144,20 +91412,26 @@ def _estimator_227() -> SchemaEstimator:
     # dropout_backward_tensor.offset
     var m9_p3 = SchemaParam("offset", SCHEMA_IGNORED)
     m9_p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
+    m9_p3.kind_texts[1] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND1)
+    m9_p3.kind_texts[2] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND2)
+    m9_p3.kind_texts[3] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND3)
+    m9_p3.kind_texts[4] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND4)
     m9_p3.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND5)
     m9_p3.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND6)
     m9_p3.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_OFFSET_KIND7)
-    m9_p3.untyped_rule = 1
     m9_p3.stage = SCHEMA_STAGE_CALL
     m9_p3.value_stage = SCHEMA_STAGE_CALL
     m9.params.append(m9_p3^)
     # dropout_backward_tensor.p
     var m9_p4 = SchemaParam("p", SCHEMA_IGNORED)
     m9_p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p4.kind_texts[0] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND0)
+    m9_p4.kind_texts[2] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND2)
+    m9_p4.kind_texts[3] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND3)
+    m9_p4.kind_texts[4] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND4)
     m9_p4.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND5)
     m9_p4.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND6)
     m9_p4.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_P_KIND7)
-    m9_p4.untyped_rule = 0
     m9_p4.required = True
     m9_p4.stage = SCHEMA_STAGE_CALL
     m9_p4.value_stage = SCHEMA_STAGE_CALL
@@ -91165,10 +91439,13 @@ def _estimator_227() -> SchemaEstimator:
     # dropout_backward_tensor.scale
     var m9_p5 = SchemaParam("scale", SCHEMA_IGNORED)
     m9_p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p5.kind_texts[0] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND0)
+    m9_p5.kind_texts[2] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND2)
+    m9_p5.kind_texts[3] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND3)
+    m9_p5.kind_texts[4] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND4)
     m9_p5.kind_texts[5] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND5)
     m9_p5.kind_texts[6] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND6)
     m9_p5.kind_texts[7] = String(SCHEMA_TEXT_GENERATOR_DROPOUT_BACKWARD_TENSOR_SCALE_KIND7)
-    m9_p5.untyped_rule = 0
     m9_p5.required = True
     m9_p5.stage = SCHEMA_STAGE_CALL
     m9_p5.value_stage = SCHEMA_STAGE_CALL
@@ -93555,6 +93832,41 @@ def _estimator_239() -> SchemaEstimator:
     p18.stage = SCHEMA_STAGE_CONSTRUCT
     p18.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p18^)
+    # params_groups
+    var p19 = SchemaParam("params_groups", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p19.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p19.refuse_text = String(SCHEMA_TEXT_SGD_PARAMS_GROUPS_REFUSE)
+    p19.stage = SCHEMA_STAGE_CONSTRUCT
+    p19.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p19^)
+    # dropout
+    var p20 = SchemaParam("dropout", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p20.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p20.refuse_text = String(SCHEMA_TEXT_SGD_DROPOUT_REFUSE)
+    p20.stage = SCHEMA_STAGE_CONSTRUCT
+    p20.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p20^)
+    # distributed
+    var p21 = SchemaParam("distributed", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p21.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p21.refuse_text = String(SCHEMA_TEXT_SGD_DISTRIBUTED_REFUSE)
+    p21.stage = SCHEMA_STAGE_CONSTRUCT
+    p21.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p21^)
+    # world_size
+    var p22 = SchemaParam("world_size", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p22.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p22.refuse_text = String(SCHEMA_TEXT_SGD_WORLD_SIZE_REFUSE)
+    p22.stage = SCHEMA_STAGE_CONSTRUCT
+    p22.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p22^)
+    # rank
+    var p23 = SchemaParam("rank", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p23.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p23.refuse_text = String(SCHEMA_TEXT_SGD_RANK_REFUSE)
+    p23.stage = SCHEMA_STAGE_CONSTRUCT
+    p23.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p23^)
     var m0 = SchemaMethod("bind_params", 4, 0, 256, 3, 0, 0)
     m0.query = 0
     m0.options = 0
@@ -94421,6 +94733,55 @@ def _estimator_240() -> SchemaEstimator:
     p15.stage = SCHEMA_STAGE_CONSTRUCT
     p15.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p15^)
+    # dtype
+    var p16 = SchemaParam("dtype", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p16.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p16.refuse_text = String(SCHEMA_TEXT_ADAM_DTYPE_REFUSE)
+    p16.stage = SCHEMA_STAGE_CONSTRUCT
+    p16.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p16^)
+    # param_groups
+    var p17 = SchemaParam("param_groups", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p17.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p17.refuse_text = String(SCHEMA_TEXT_ADAM_PARAM_GROUPS_REFUSE)
+    p17.stage = SCHEMA_STAGE_CONSTRUCT
+    p17.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p17^)
+    # params_groups
+    var p18 = SchemaParam("params_groups", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p18.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p18.refuse_text = String(SCHEMA_TEXT_ADAM_PARAMS_GROUPS_REFUSE)
+    p18.stage = SCHEMA_STAGE_CONSTRUCT
+    p18.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p18^)
+    # dropout
+    var p19 = SchemaParam("dropout", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p19.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p19.refuse_text = String(SCHEMA_TEXT_ADAM_DROPOUT_REFUSE)
+    p19.stage = SCHEMA_STAGE_CONSTRUCT
+    p19.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p19^)
+    # distributed
+    var p20 = SchemaParam("distributed", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p20.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p20.refuse_text = String(SCHEMA_TEXT_ADAM_DISTRIBUTED_REFUSE)
+    p20.stage = SCHEMA_STAGE_CONSTRUCT
+    p20.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p20^)
+    # world_size
+    var p21 = SchemaParam("world_size", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p21.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p21.refuse_text = String(SCHEMA_TEXT_ADAM_WORLD_SIZE_REFUSE)
+    p21.stage = SCHEMA_STAGE_CONSTRUCT
+    p21.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p21^)
+    # rank
+    var p22 = SchemaParam("rank", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p22.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p22.refuse_text = String(SCHEMA_TEXT_ADAM_RANK_REFUSE)
+    p22.stage = SCHEMA_STAGE_CONSTRUCT
+    p22.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p22^)
     var m0 = SchemaMethod("bind_params", 4, 0, 256, 3, 0, 0)
     m0.query = 0
     m0.options = 0
@@ -95284,6 +95645,55 @@ def _estimator_241() -> SchemaEstimator:
     p15.stage = SCHEMA_STAGE_CONSTRUCT
     p15.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p15^)
+    # dtype
+    var p16 = SchemaParam("dtype", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p16.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p16.refuse_text = String(SCHEMA_TEXT_ADAMW_DTYPE_REFUSE)
+    p16.stage = SCHEMA_STAGE_CONSTRUCT
+    p16.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p16^)
+    # param_groups
+    var p17 = SchemaParam("param_groups", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p17.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p17.refuse_text = String(SCHEMA_TEXT_ADAMW_PARAM_GROUPS_REFUSE)
+    p17.stage = SCHEMA_STAGE_CONSTRUCT
+    p17.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p17^)
+    # params_groups
+    var p18 = SchemaParam("params_groups", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p18.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p18.refuse_text = String(SCHEMA_TEXT_ADAMW_PARAMS_GROUPS_REFUSE)
+    p18.stage = SCHEMA_STAGE_CONSTRUCT
+    p18.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p18^)
+    # dropout
+    var p19 = SchemaParam("dropout", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p19.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p19.refuse_text = String(SCHEMA_TEXT_ADAMW_DROPOUT_REFUSE)
+    p19.stage = SCHEMA_STAGE_CONSTRUCT
+    p19.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p19^)
+    # distributed
+    var p20 = SchemaParam("distributed", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p20.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p20.refuse_text = String(SCHEMA_TEXT_ADAMW_DISTRIBUTED_REFUSE)
+    p20.stage = SCHEMA_STAGE_CONSTRUCT
+    p20.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p20^)
+    # world_size
+    var p21 = SchemaParam("world_size", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p21.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p21.refuse_text = String(SCHEMA_TEXT_ADAMW_WORLD_SIZE_REFUSE)
+    p21.stage = SCHEMA_STAGE_CONSTRUCT
+    p21.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p21^)
+    # rank
+    var p22 = SchemaParam("rank", SCHEMA_REFUSE_UNLESS_DEFAULT)
+    p22.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p22.refuse_text = String(SCHEMA_TEXT_ADAMW_RANK_REFUSE)
+    p22.stage = SCHEMA_STAGE_CONSTRUCT
+    p22.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p22^)
     var m0 = SchemaMethod("bind_params", 4, 0, 256, 3, 0, 0)
     m0.query = 0
     m0.options = 0
@@ -99818,6 +100228,7 @@ def _estimator_250() -> SchemaEstimator:
     e.fixed_value.append(10.0)
     e.drops_values = False
     e.tree_params = False
+    e.unknown_kept = True
     # params
     var p0 = SchemaParam("params", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -106302,6 +106713,26 @@ def _estimator_262() -> SchemaEstimator:
     m127_p1.stage = SCHEMA_STAGE_CALL
     m127_p1.value_stage = SCHEMA_STAGE_CALL
     m127.params.append(m127_p1^)
+    # to.non_blocking
+    var m127_p2 = SchemaParam("non_blocking", SCHEMA_IGNORED)
+    m127_p2.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m127_p2.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_TO_NON_BLOCKING_KIND5)
+    m127_p2.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_TO_NON_BLOCKING_KIND6)
+    m127_p2.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_TO_NON_BLOCKING_KIND7)
+    m127_p2.untyped_rule = 0
+    m127_p2.stage = SCHEMA_STAGE_CALL
+    m127_p2.value_stage = SCHEMA_STAGE_CALL
+    m127.params.append(m127_p2^)
+    # to.copy
+    var m127_p3 = SchemaParam("copy", SCHEMA_IGNORED)
+    m127_p3.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m127_p3.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_TO_COPY_KIND5)
+    m127_p3.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_TO_COPY_KIND6)
+    m127_p3.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_TO_COPY_KIND7)
+    m127_p3.untyped_rule = 0
+    m127_p3.stage = SCHEMA_STAGE_CALL
+    m127_p3.value_stage = SCHEMA_STAGE_CALL
+    m127.params.append(m127_p3^)
     m127.out_names.append("self")
     m127.out_dtypes.append(-1)
     m127.out_ranks.append(0)

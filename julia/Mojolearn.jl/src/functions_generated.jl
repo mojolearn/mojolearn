@@ -1104,8 +1104,8 @@ export shared_neighbors_graph
 
 Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity).
 
-- `X`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).
-- `Y`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional.
+- `X`: an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).
+- `Y`: an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), optional.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -1120,8 +1120,8 @@ export tanimoto_similarity
 
 MinMax (generalised Tanimoto) similarity of count fingerprints: sum(min) / sum(max).
 
-- `X`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).
-- `Y`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional.
+- `X`: an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).
+- `Y`: an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), optional.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -1136,8 +1136,8 @@ export minmax_similarity
 
 Pairwise fingerprint distances: one minus the Tanimoto or MinMax index.
 
-- `X`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).
-- `Y`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional.
+- `X`: an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).
+- `Y`: an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), optional.
 - `metric` (default `"tanimoto"`): 'tanimoto' (or its name 'jaccard') or 'minmax', case-insensitive.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
@@ -1153,8 +1153,8 @@ export fingerprint_distances
 
 Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics).
 
-- `X`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).
-- `Y`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional.
+- `X`: an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).
+- `Y`: an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), optional.
 - `n_neighbors` (default `5`): Neighbors per query, in [1, the rows searched] (one fewer without Y).
 - `metric` (default `"tanimoto"`): 'tanimoto' (or 'jaccard') or 'minmax', case-insensitive.
 - `return_distance` (default `true`): Return the distances as well as the indices.
@@ -1172,8 +1172,8 @@ export fingerprint_kneighbors
 
 Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics).
 
-- `X`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).
-- `Y`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional.
+- `X`: an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).
+- `Y`: an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), optional.
 - `radius` (default `0.3`): Largest distance kept (float() of the value); negative or NaN refused.
 - `metric` (default `"tanimoto"`): 'tanimoto' (or 'jaccard') or 'minmax', case-insensitive.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -1452,7 +1452,7 @@ import_model(; source, shapes = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSE
 export import_model
 
 """
-    clip_grad_norm_(grads; max_norm, norm_type, error_if_nonfinite, numeric_mode, device, kwargs...)
+    clip_grad_norm_(grads; max_norm, norm_type, error_if_nonfinite, numeric_mode, device, foreach, kwargs...)
 
 Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
 
@@ -1462,15 +1462,16 @@ Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the g
 - `error_if_nonfinite` (default `true`): Only True is supported: a non-finite total norm always raises.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `foreach` (default `nothing`): Must be None: the clip is one fixed launch plan.
 
 Returns its output, or a NamedTuple of its outputs by name (total_norm).
 """
-clip_grad_norm_(grads; max_norm, norm_type = Mojolearn._UNSET, error_if_nonfinite = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_clip_grad_norm_, (grads = grads,), (max_norm = max_norm, norm_type = norm_type, error_if_nonfinite = error_if_nonfinite, numeric_mode = numeric_mode, device = device), kwargs)
+clip_grad_norm_(grads; max_norm, norm_type = Mojolearn._UNSET, error_if_nonfinite = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, foreach = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_clip_grad_norm_, (grads = grads,), (max_norm = max_norm, norm_type = norm_type, error_if_nonfinite = error_if_nonfinite, numeric_mode = numeric_mode, device = device, foreach = foreach), kwargs)
 
 export clip_grad_norm_
 
 """
-    cross_entropy(logits, targets; ignore_index, reduction, label_smoothing, num_items, return_grad, numeric_mode, device, weight, kwargs...)
+    cross_entropy(logits, targets; ignore_index, reduction, label_smoothing, num_items, return_grad, numeric_mode, device, weight, size_average, reduce, kwargs...)
 
 Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
 
@@ -1484,10 +1485,12 @@ Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, opt
 - `return_grad` (default `false`): Also return the gradient with respect to logits.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
+- `size_average` (default `nothing`): Must be None: torch's deprecated alias for reduction; give reduction.
+- `reduce` (default `nothing`): Must be None: torch's deprecated alias for reduction; give reduction.
 
 Returns its output, or a NamedTuple of its outputs by name (loss, dlogits).
 """
-cross_entropy(logits, targets; ignore_index = Mojolearn._UNSET, reduction = Mojolearn._UNSET, label_smoothing = Mojolearn._UNSET, num_items = Mojolearn._UNSET, return_grad = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, weight = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_cross_entropy, (logits = logits, targets = targets, weight = weight), (ignore_index = ignore_index, reduction = reduction, label_smoothing = label_smoothing, num_items = num_items, return_grad = return_grad, numeric_mode = numeric_mode, device = device), kwargs)
+cross_entropy(logits, targets; ignore_index = Mojolearn._UNSET, reduction = Mojolearn._UNSET, label_smoothing = Mojolearn._UNSET, num_items = Mojolearn._UNSET, return_grad = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, weight = nothing, size_average = Mojolearn._UNSET, reduce = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_cross_entropy, (logits = logits, targets = targets, weight = weight), (ignore_index = ignore_index, reduction = reduction, label_smoothing = label_smoothing, num_items = num_items, return_grad = return_grad, numeric_mode = numeric_mode, device = device, size_average = size_average, reduce = reduce), kwargs)
 
 export cross_entropy
 

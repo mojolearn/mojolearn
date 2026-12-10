@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(640546803926509016LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(794486931754551823LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -8670,11 +8670,13 @@ struct cross_entropy_params {
     std::optional<Value> return_grad;  ///< bool, default False: Also return the gradient with respect to logits.
     std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode of this call: None or this library's own. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's column. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
-    detail::Pack pack() const { return detail::pack_fields<cross_entropy_params>(*this, false, {{"ignore_index", &cross_entropy_params::ignore_index}, {"reduction", &cross_entropy_params::reduction}, {"label_smoothing", &cross_entropy_params::label_smoothing}, {"num_items", &cross_entropy_params::num_items}, {"return_grad", &cross_entropy_params::return_grad}, {"numeric_mode", &cross_entropy_params::numeric_mode}, {"device", &cross_entropy_params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    std::optional<Value> size_average;  ///< None or bool or int or float or str, default None: Must be None: torch's deprecated alias for reduction; give reduction.
+    std::optional<Value> reduce;  ///< None or bool or int or float or str, default None: Must be None: torch's deprecated alias for reduction; give reduction.
+    detail::Pack pack() const { return detail::pack_fields<cross_entropy_params>(*this, false, {{"ignore_index", &cross_entropy_params::ignore_index}, {"reduction", &cross_entropy_params::reduction}, {"label_smoothing", &cross_entropy_params::label_smoothing}, {"num_items", &cross_entropy_params::num_items}, {"return_grad", &cross_entropy_params::return_grad}, {"numeric_mode", &cross_entropy_params::numeric_mode}, {"device", &cross_entropy_params::device}, {"size_average", &cross_entropy_params::size_average}, {"reduce", &cross_entropy_params::reduce}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
 
 /// Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
-/// Python: cross_entropy(logits, targets, ignore_index=-100, reduction='mean', label_smoothing=0.0, num_items=None, return_grad=False, numeric_mode=None, *, device=None, weight=None). Returns the outputs by name: loss (data), dlogits (data).
+/// Python: cross_entropy(logits, targets, ignore_index=-100, reduction='mean', label_smoothing=0.0, num_items=None, return_grad=False, numeric_mode=None, *, device=None, weight=None, size_average=None, reduce=None). Returns the outputs by name: loss (data), dlogits (data).
 inline Outputs cross_entropy(const Input &logits, const Input &targets, const Input &weight = Input(), const cross_entropy_params &params = cross_entropy_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cross_entropy");  // found once per process
     static const char *const names[] = {"logits", "targets", "weight"};

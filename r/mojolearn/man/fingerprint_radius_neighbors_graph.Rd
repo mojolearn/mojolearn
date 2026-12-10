@@ -7,8 +7,8 @@
 fingerprint_radius_neighbors_graph(X, Y = NULL, radius = 0.3, ..., metric = "tanimoto", numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{X}{an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).}
-\item{Y}{an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).}
+\item{X}{an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).}
+\item{Y}{an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).}
 \item{radius}{Largest distance kept (float() of the value); negative or NaN refused (default 0.3).}
 \item{metric}{'tanimoto' (or 'jaccard') or 'minmax', case-insensitive (default "tanimoto").}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}

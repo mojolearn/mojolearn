@@ -2,8 +2,8 @@ function varargout = tanimoto_similarity(varargin)
 %TANIMOTO_SIMILARITY  Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity).
 %   [similarity] = mojolearn.tanimoto_similarity(X, Y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).
-%     Y: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional.
+%     X: an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).
+%     Y: an array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), optional.
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).
 %   Outputs, in this order: similarity

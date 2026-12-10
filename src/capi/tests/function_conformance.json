@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 640546803926509016,
+  "schema_hash": 794486931754551823,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -75,7 +75,7 @@
         "param": "metric",
         "kind": "str",
         "value": "inner_product",
-        "text": "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"
+        "text": "ValueError: mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"
       },
       "unknown_keyword": "TypeError: refine() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -11441,7 +11441,7 @@
         "param": "trans",
         "kind": "str",
         "value": "0",
-        "text": "trans must be 0, 1 or 2"
+        "text": "ValueError: trans must be 0, 1 or 2"
       },
       "unknown_keyword": "TypeError: lu_solve() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -11758,7 +11758,7 @@
         "param": "power_iteration_normalizer",
         "kind": "str",
         "value": "qr",
-        "text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"
+        "text": "ValueError: power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"
       },
       "unknown_keyword": "TypeError: randomized_svd() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -11883,7 +11883,7 @@
         "param": "algorithm",
         "kind": "str",
         "value": "lasso",
-        "text": "algorithm='lasso' is not carried; one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')"
+        "text": "ValueError: algorithm='lasso' is not carried; one of ('lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold')"
       },
       "unknown_keyword": "TypeError: sparse_encode() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -13163,6 +13163,364 @@
             }
           ],
           "refusal": null
+        },
+        {
+          "source": "old test_n_dimensional fftn(z, axes=()): no axis named, no pass (x_fft/fft_door_plan.mojo:199-238 with k = 0), the real input returned as complex (x, 0) pairs (x_fft/host/fft_host.mojo:353-359)",
+          "values": [
+            {
+              "key": "axes",
+              "kind": "numbers",
+              "tuple": []
+            }
+          ],
+          "arrays": [
+            {
+              "key": "a",
+              "dtype": "F32",
+              "rows": 3,
+              "cols": 0,
+              "data": [
+                1.0,
+                2.0,
+                3.0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "result",
+              "values": [
+                1.0,
+                0.0,
+                2.0,
+                0.0,
+                3.0,
+                0.0
+              ],
+              "tolerance": 0
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "fftn(a, s=()) with no axes: numpy's `_cook_nd_args` takes the last len(s) = 0 axes (x_fft/fft_door_plan.mojo:208-215); no pass",
+          "values": [
+            {
+              "key": "s",
+              "kind": "numbers",
+              "tuple": []
+            }
+          ],
+          "arrays": [
+            {
+              "key": "a",
+              "dtype": "F32",
+              "rows": 3,
+              "cols": 0,
+              "data": [
+                1.0,
+                2.0,
+                3.0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "result",
+              "values": [
+                1.0,
+                0.0,
+                2.0,
+                0.0,
+                3.0,
+                0.0
+              ],
+              "tolerance": 0
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "fftn(a, axes=(0, 0)): an axis named twice is transformed twice (numpy, x_fft/fft_door_plan.mojo:237-238): fft(fft(x))[k] = N x[-k mod N] = 4 [1, 4, 3, 2]",
+          "values": [
+            {
+              "key": "axes",
+              "kind": "numbers",
+              "tuple": [
+                0,
+                0
+              ]
+            }
+          ],
+          "arrays": [
+            {
+              "key": "a",
+              "dtype": "F32",
+              "rows": 4,
+              "cols": 0,
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "result",
+              "values": [
+                4.0,
+                0.0,
+                16.0,
+                0.0,
+                12.0,
+                0.0,
+                8.0,
+                0.0
+              ],
+              "tolerance": 0.0001
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "fftn(a, axes=(-1,)): a negative axis counts from the end (x_fft/fft_door_plan.mojo:114-119): each row of [[1, 2], [3, 4]] transformed, [[3, -1], [7, -1]]",
+          "values": [
+            {
+              "key": "axes",
+              "kind": "numbers",
+              "tuple": [
+                -1
+              ]
+            }
+          ],
+          "arrays": [
+            {
+              "key": "a",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 2,
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "result",
+              "values": [
+                3.0,
+                0.0,
+                -1.0,
+                0.0,
+                7.0,
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "tolerance": 1e-05
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "fftn(a, s=(4,)) with no axes: the last axis zero-padded to 4 (x_fft/fft_door_plan.mojo:208-215): fft([1, 2, 0, 0]) = [3, 1-2j, -1, 1+2j], fft([3, 4, 0, 0]) = [7, 3-4j, -1, 3+4j]",
+          "values": [
+            {
+              "key": "s",
+              "kind": "numbers",
+              "tuple": [
+                4
+              ]
+            }
+          ],
+          "arrays": [
+            {
+              "key": "a",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 2,
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "result",
+              "values": [
+                3.0,
+                0.0,
+                1.0,
+                -2.0,
+                -1.0,
+                0.0,
+                1.0,
+                2.0,
+                7.0,
+                0.0,
+                3.0,
+                -4.0,
+                -1.0,
+                0.0,
+                3.0,
+                4.0
+              ],
+              "tolerance": 1e-05
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "fftn(a, s=(-1,), axes=(0,)): an s entry of -1 keeps the input's length (x_fft/fft_door_plan.mojo:224-225): fft([1, 2, 3, 4]) = [10, -2+2j, -2, -2-2j]",
+          "values": [
+            {
+              "key": "s",
+              "kind": "numbers",
+              "tuple": [
+                -1
+              ]
+            },
+            {
+              "key": "axes",
+              "kind": "numbers",
+              "tuple": [
+                0
+              ]
+            }
+          ],
+          "arrays": [
+            {
+              "key": "a",
+              "dtype": "F32",
+              "rows": 4,
+              "cols": 0,
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "result",
+              "values": [
+                10.0,
+                0.0,
+                -2.0,
+                2.0,
+                -2.0,
+                0.0,
+                -2.0,
+                -2.0
+              ],
+              "tolerance": 1e-05
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "fftn(a, axes=(2,)) on a 2-D array: numpy's axis words (x_fft/fft_door_plan.mojo:114-119)",
+          "values": [
+            {
+              "key": "axes",
+              "kind": "numbers",
+              "tuple": [
+                2
+              ]
+            }
+          ],
+          "arrays": [
+            {
+              "key": "a",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 2,
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "ValueError: axis 2 is out of bounds for array of dimension 2"
+        },
+        {
+          "source": "fftn(a, s=(2, 2, 2)) with no axes on a 2-D array: more lengths than axes (x_fft/fft_door_plan.mojo:211-213)",
+          "values": [
+            {
+              "key": "s",
+              "kind": "numbers",
+              "tuple": [
+                2,
+                2,
+                2
+              ]
+            }
+          ],
+          "arrays": [
+            {
+              "key": "a",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 2,
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "ValueError: mojolearn.fft.fftn: s has 3 entries for an array of dimension 2"
+        },
+        {
+          "source": "fftn(a, s=(2,), axes=(0, 1)): numpy's `_cook_nd_args` words (x_fft/fft_door_plan.mojo:216-217)",
+          "values": [
+            {
+              "key": "s",
+              "kind": "numbers",
+              "tuple": [
+                2
+              ]
+            },
+            {
+              "key": "axes",
+              "kind": "numbers",
+              "tuple": [
+                0,
+                1
+              ]
+            }
+          ],
+          "arrays": [
+            {
+              "key": "a",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 2,
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "ValueError: Shape and axes have different lengths."
         }
       ],
       "owes_case": false,
@@ -13213,6 +13571,47 @@
                 0.0
               ],
               "tolerance": 1e-05
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "ifftn(a, axes=()) on a 2 x 2 array: no pass and no scaling (numpy returns the input), the real input as (x, 0) pairs",
+          "values": [
+            {
+              "key": "axes",
+              "kind": "numbers",
+              "tuple": []
+            }
+          ],
+          "arrays": [
+            {
+              "key": "a",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 2,
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "result",
+              "values": [
+                1.0,
+                0.0,
+                2.0,
+                0.0,
+                3.0,
+                0.0,
+                4.0,
+                0.0
+              ],
+              "tolerance": 0
             }
           ],
           "refusal": null
@@ -13269,6 +13668,32 @@
             }
           ],
           "refusal": null
+        },
+        {
+          "source": "rfftn(a, axes=()): a real-input transform needs a last axis (x_fft/fft_door_plan.mojo:219-220; the old door's same words)",
+          "values": [
+            {
+              "key": "axes",
+              "kind": "numbers",
+              "tuple": []
+            }
+          ],
+          "arrays": [
+            {
+              "key": "a",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 2,
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "ValueError: mojolearn.fft.rfftn: axes must name at least one axis"
         },
         {
           "source": "old test_refusals rfftn(complex) 'real input': x_fft/fn_entry.mojo:194-197",
@@ -13397,6 +13822,47 @@
                 0.0
               ],
               "tolerance": 1e-05
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "fft2(a, axes=()): the given empty axes replaces the default (-2, -1); no pass",
+          "values": [
+            {
+              "key": "axes",
+              "kind": "numbers",
+              "tuple": []
+            }
+          ],
+          "arrays": [
+            {
+              "key": "a",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 2,
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "result",
+              "values": [
+                1.0,
+                0.0,
+                2.0,
+                0.0,
+                3.0,
+                0.0,
+                4.0,
+                0.0
+              ],
+              "tolerance": 0
             }
           ],
           "refusal": null
@@ -13564,6 +14030,32 @@
             }
           ],
           "refusal": null
+        },
+        {
+          "source": "irfft2(a, axes=()): a real-output transform needs a last axis (x_fft/fft_door_plan.mojo:219-220)",
+          "values": [
+            {
+              "key": "axes",
+              "kind": "numbers",
+              "tuple": []
+            }
+          ],
+          "arrays": [
+            {
+              "key": "a",
+              "dtype": "F32",
+              "rows": 2,
+              "cols": 2,
+              "data": [
+                1.0,
+                2.0,
+                3.0,
+                4.0
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "ValueError: mojolearn.fft.irfft2: axes must name at least one axis"
         }
       ],
       "owes_case": false,
@@ -13735,6 +14227,45 @@
                 0.0,
                 1.0,
                 2.0
+              ],
+              "tolerance": 0
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "fftshift(x, axes=()): no axis named, no roll (x_fft/fft_door_plan.mojo:273-284): the input as it is",
+          "values": [
+            {
+              "key": "axes",
+              "kind": "numbers",
+              "tuple": []
+            }
+          ],
+          "arrays": [
+            {
+              "key": "x",
+              "dtype": "F32",
+              "rows": 5,
+              "cols": 0,
+              "data": [
+                0.0,
+                1.0,
+                2.0,
+                3.0,
+                4.0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "result",
+              "values": [
+                0.0,
+                1.0,
+                2.0,
+                3.0,
+                4.0
               ],
               "tolerance": 0
             }
@@ -14161,7 +14692,7 @@
         "param": "connection",
         "kind": "str",
         "value": "medium",
-        "text": "connection must be 'weak' or 'strong'"
+        "text": "ValueError: connection must be 'weak' or 'strong'"
       },
       "unknown_keyword": "TypeError: connected_components() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -14240,6 +14771,70 @@
       "source": null,
       "cases": [
         {
+          "source": "old test (checks-fn oR194): boolean rows, one column per bit, equal the packed bits (the old door took a numpy bool array as '<u1' rows, bindings/fingerprint_input_unpack.mojo:56-66 at 216b2387dc; core: BOOL in graph.json's X dtypes, x_neighbors/graph_fn_entry.mojo `_fp_input` one byte a column): [1, 1, 0, 0] and [1, 0, 1, 0] share 1 of 3 set bits",
+          "values": [],
+          "arrays": [
+            {
+              "key": "X",
+              "dtype": "BOOL",
+              "rows": 2,
+              "cols": 4,
+              "data": [
+                1,
+                1,
+                0,
+                0,
+                1,
+                0,
+                1,
+                0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "similarity",
+              "values": [
+                1.0,
+                0.33333334,
+                0.33333334,
+                1.0
+              ],
+              "tolerance": 1e-06
+            }
+          ],
+          "refusal": null
+        },
+        {
+          "source": "the same two fingerprints packed (numpy.packbits of the rows above: 0b11000000 = 192, 0b10100000 = 160): the same 1 / 3",
+          "values": [],
+          "arrays": [
+            {
+              "key": "X",
+              "dtype": "U8",
+              "rows": 2,
+              "cols": 1,
+              "data": [
+                192,
+                160
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "similarity",
+              "values": [
+                1.0,
+                0.33333334,
+                0.33333334,
+                1.0
+              ],
+              "tolerance": 1e-06
+            }
+          ],
+          "refusal": null
+        },
+        {
           "source": "the definition (bindings/mojolearn/_neighbors_fingerprint.py:21 docstring: bits in both / bits in either): rows of one int32 word, 3 (bits 0, 1) and 1 (bit 0): 1 / 2",
           "values": [],
           "arrays": [
@@ -14286,6 +14881,41 @@
       "function": "minmax_similarity",
       "source": null,
       "cases": [
+        {
+          "source": "boolean rows read as 0 / 1 counts (the old door's admit_typed(X, '<f4') converted any numeric array; core: member_convert of MEMBER_BOOL): sum(min) / sum(max) = 1 / 3",
+          "values": [],
+          "arrays": [
+            {
+              "key": "X",
+              "dtype": "BOOL",
+              "rows": 2,
+              "cols": 4,
+              "data": [
+                1,
+                1,
+                0,
+                0,
+                1,
+                0,
+                1,
+                0
+              ]
+            }
+          ],
+          "expect": [
+            {
+              "name": "similarity",
+              "values": [
+                1.0,
+                0.33333334,
+                0.33333334,
+                1.0
+              ],
+              "tolerance": 1e-06
+            }
+          ],
+          "refusal": null
+        },
         {
           "source": "the definition (bindings/mojolearn/_neighbors_fingerprint.py:72 docstring: sum(min) / sum(max)): [1, 2] and [2, 1]: (1 + 1) / (2 + 2)",
           "values": [],
@@ -20441,7 +21071,7 @@
         "param": "activation",
         "kind": "str",
         "value": "relu",
-        "text": "mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got 'relu'"
+        "text": "ValueError: mojolearn.linalg_fast.matmul_fused: activation must be None, 'silu' or 'gelu', got 'relu'"
       },
       "unknown_keyword": "TypeError: matmul_fused() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -22561,7 +23191,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn.lowbit: unknown format 'float16'; one of ('float32', 'bfloat16', 'int8')"
+          "refusal": "ValueError: mojolearn.lowbit: unknown format 'float16'; one of ('float32', 'bfloat16', 'int8')"
         }
       ],
       "owes_case": false,
@@ -22569,7 +23199,7 @@
         "param": "fmt",
         "kind": "str",
         "value": "float16",
-        "text": "mojolearn.lowbit: unknown format 'float16'; one of ('float32', 'bfloat16', 'int8')"
+        "text": "ValueError: mojolearn.lowbit: unknown format 'float16'; one of ('float32', 'bfloat16', 'int8')"
       },
       "unknown_keyword": "TypeError: pack_one() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -28878,7 +29508,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn r2_score: y_true contains NaN or infinity"
+          "refusal": "ValueError: mojolearn r2_score: y_true contains NaN or infinity"
         },
         {
           "source": "the default call's route (bindings/mcls_cluster_door.mojo:663 `_r2` -> mc_f32_1d, bindings/metrics_vector_input_pyapi_unpack.mojo:69-72; core/metrics_fn_regression.mojo `_table_side`): the 1-D loader's words (lane fnfix)",
@@ -28910,7 +29540,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn metrics: y_true contains NaN or infinity; refused here (metrics/README.md HAND-OFF ask 3) rather than letting it reach a kernel whose answer for it is a washed sentinel"
+          "refusal": "ValueError: mojolearn metrics: y_true contains NaN or infinity; refused here (metrics/README.md HAND-OFF ask 3) rather than letting it reach a kernel whose answer for it is a washed sentinel"
         },
         {
           "source": "bindings/metrics_reg_door.mojo:219-222 (_reg_new's shape words; (n,) prints as (n, 1)) on the program route multioutput='raw_values' takes (lane fnfix: the default call takes the table route, below)",
@@ -28947,7 +29577,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn r2_score: y_true and y_pred have different shapes (4, 1) and (3, 1)"
+          "refusal": "ValueError: mojolearn r2_score: y_true and y_pred have different shapes (4, 1) and (3, 1)"
         },
         {
           "source": "the default call's route: mc_pair_check (bindings/mcls_common_unpack.mojo:747-753; core/metrics_fn_regression.mojo after `_table_side`) (lane fnfix)",
@@ -28978,7 +29608,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn metrics: y_true has 4 entries and y_pred has 3; they must be the same length"
+          "refusal": "ValueError: mojolearn metrics: y_true has 4 entries and y_pred has 3; they must be the same length"
         }
       ],
       "owes_case": false,
@@ -28986,7 +29616,7 @@
         "param": "multioutput",
         "kind": "str",
         "value": "bogus",
-        "text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average', 'variance_weighted'). You provided multioutput='bogus'"
+        "text": "ValueError: Allowed 'multioutput' string values are ('raw_values', 'uniform_average', 'variance_weighted'). You provided multioutput='bogus'"
       },
       "unknown_keyword": "TypeError: r2_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -29125,7 +29755,7 @@
             }
           ],
           "expect": [],
-          "refusal": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='variance_weighted'"
+          "refusal": "ValueError: Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='variance_weighted'"
         }
       ],
       "owes_case": false,
@@ -29133,7 +29763,7 @@
         "param": "multioutput",
         "kind": "str",
         "value": "bogus",
-        "text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
+        "text": "ValueError: Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
       },
       "unknown_keyword": "TypeError: mean_squared_error() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -29286,7 +29916,7 @@
         "param": "multioutput",
         "kind": "str",
         "value": "bogus",
-        "text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
+        "text": "ValueError: Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
       },
       "unknown_keyword": "TypeError: mean_absolute_error() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -29344,7 +29974,7 @@
         "param": "multioutput",
         "kind": "str",
         "value": "bogus",
-        "text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
+        "text": "ValueError: Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
       },
       "unknown_keyword": "TypeError: root_mean_squared_error() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -29402,7 +30032,7 @@
         "param": "multioutput",
         "kind": "str",
         "value": "bogus",
-        "text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
+        "text": "ValueError: Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
       },
       "unknown_keyword": "TypeError: mean_squared_log_error() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -29458,7 +30088,7 @@
         "param": "multioutput",
         "kind": "str",
         "value": "bogus",
-        "text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
+        "text": "ValueError: Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
       },
       "unknown_keyword": "TypeError: root_mean_squared_log_error() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -29514,7 +30144,7 @@
         "param": "multioutput",
         "kind": "str",
         "value": "bogus",
-        "text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
+        "text": "ValueError: Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
       },
       "unknown_keyword": "TypeError: mean_absolute_percentage_error() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -29570,7 +30200,7 @@
         "param": "multioutput",
         "kind": "str",
         "value": "bogus",
-        "text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
+        "text": "ValueError: Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
       },
       "unknown_keyword": "TypeError: median_absolute_error() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -29626,7 +30256,7 @@
         "param": "multioutput",
         "kind": "str",
         "value": "bogus",
-        "text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average', 'variance_weighted'). You provided multioutput='bogus'"
+        "text": "ValueError: Allowed 'multioutput' string values are ('raw_values', 'uniform_average', 'variance_weighted'). You provided multioutput='bogus'"
       },
       "unknown_keyword": "TypeError: explained_variance_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -29725,7 +30355,7 @@
             }
           ],
           "expect": [],
-          "refusal": "Multioutput not supported in max_error"
+          "refusal": "ValueError: Multioutput not supported in max_error"
         }
       ],
       "owes_case": false,
@@ -29809,7 +30439,7 @@
             }
           ],
           "expect": [],
-          "refusal": "Mean Tweedie deviance error with power=1 can only be used on non-negative y and strictly positive y_pred."
+          "refusal": "ValueError: Mean Tweedie deviance error with power=1 can only be used on non-negative y and strictly positive y_pred."
         }
       ],
       "owes_case": false,
@@ -29934,7 +30564,7 @@
         "param": "multioutput",
         "kind": "str",
         "value": "bogus",
-        "text": "Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
+        "text": "ValueError: Allowed 'multioutput' string values are ('raw_values', 'uniform_average'). You provided multioutput='bogus'"
       },
       "unknown_keyword": "TypeError: d2_absolute_error_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -30022,7 +30652,7 @@
             }
           ],
           "expect": [],
-          "refusal": "alpha must be a real number in [0, 1]"
+          "refusal": "ValueError: alpha must be a real number in [0, 1]"
         }
       ],
       "owes_case": false,
@@ -30030,7 +30660,7 @@
         "param": "alpha",
         "kind": "float",
         "value": 2.0,
-        "text": "alpha must be a real number in [0, 1]"
+        "text": "ValueError: alpha must be a real number in [0, 1]"
       },
       "unknown_keyword": "TypeError: mean_pinball_loss() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -30122,7 +30752,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn mean_tweedie_deviance: power in (0, 1) is not a Tweedie distribution"
+          "refusal": "ValueError: mojolearn mean_tweedie_deviance: power in (0, 1) is not a Tweedie distribution"
         }
       ],
       "owes_case": false,
@@ -30130,7 +30760,7 @@
         "param": "power",
         "kind": "str",
         "value": "one",
-        "text": "power must be a real number"
+        "text": "ValueError: power must be a real number"
       },
       "unknown_keyword": "TypeError: mean_tweedie_deviance() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -30192,7 +30822,7 @@
         "param": "power",
         "kind": "str",
         "value": "one",
-        "text": "power must be a real number"
+        "text": "ValueError: power must be a real number"
       },
       "unknown_keyword": "TypeError: d2_tweedie_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -30280,7 +30910,7 @@
         "param": "alpha",
         "kind": "float",
         "value": -0.5,
-        "text": "alpha must be a real number in [0, 1]"
+        "text": "ValueError: alpha must be a real number in [0, 1]"
       },
       "unknown_keyword": "TypeError: d2_pinball_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -30456,7 +31086,7 @@
             }
           ],
           "expect": [],
-          "refusal": "Computing NDCG is only meaningful when there is more than 1 document. Got 1 instead."
+          "refusal": "ValueError: Computing NDCG is only meaningful when there is more than 1 document. Got 1 instead."
         }
       ],
       "owes_case": false,
@@ -30666,7 +31296,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn label_ranking_loss: y_true must be finite"
+          "refusal": "ValueError: mojolearn label_ranking_loss: y_true must be finite"
         }
       ],
       "owes_case": false,
@@ -30750,7 +31380,7 @@
             }
           ],
           "expect": [],
-          "refusal": "At least 2 points are needed to compute area under curve, but x.shape = (1,)"
+          "refusal": "ValueError: At least 2 points are needed to compute area under curve, but x.shape = (1,)"
         }
       ],
       "owes_case": false,
@@ -31008,7 +31638,7 @@
             }
           ],
           "expect": [],
-          "refusal": "y_true takes value in [0, 2] and pos_label is not specified: either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly."
+          "refusal": "ValueError: y_true takes value in [0, 2] and pos_label is not specified: either make y_true take value in {0, 1} or {-1, 1} or pass pos_label explicitly."
         }
       ],
       "owes_case": false,
@@ -31060,7 +31690,7 @@
             }
           ],
           "expect": [],
-          "refusal": "Only one class is present in y_true. Detection error tradeoff curve is not defined in that case."
+          "refusal": "ValueError: Only one class is present in y_true. Detection error tradeoff curve is not defined in that case."
         },
         {
           "source": "lane P3-F1B, F1's DOUBT 12 resolved by the definition (scikit-learn 1.9 det_curve on its docstring data, drop_intermediate=False): _binary_clf_curve sorts the scores down (0.8 y1, 0.4 y0, 0.35 y1, 0.1 y0): thresholds [0.8, 0.4, 0.35, 0.1], tps [1, 1, 2, 2], fps [0, 1, 1, 2]; first_ind = fps.searchsorted(0, 'right') - 1 = 0, last_ind = tps.searchsorted(2) + 1 = 3; the slice [0:3] reversed: fpr [1, 1, 0] / 2, fnr (2 - tps)[0:3] reversed [0, 1, 1] / 2, thresholds [0.35, 0.4, 0.8] (float32 scores widened). Three points, as scikit-learn's docstring shows",
@@ -31128,7 +31758,7 @@
         "param": "pos_label",
         "kind": "str",
         "value": "spam",
-        "text": "pos_label must use the same type as y_true"
+        "text": "ValueError: pos_label must use the same type as y_true"
       },
       "unknown_keyword": "TypeError: det_curve() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -31236,7 +31866,7 @@
             }
           ],
           "expect": [],
-          "refusal": "log_loss requires at least two labels; pass labels for one observed class"
+          "refusal": "ValueError: log_loss requires at least two labels; pass labels for one observed class"
         },
         {
           "source": "bindings/mcls_classify_door.mojo:874-875 _log_loss (normalize must be a bool)",
@@ -31274,7 +31904,7 @@
             }
           ],
           "expect": [],
-          "refusal": "normalize must be a bool"
+          "refusal": "ValueError: normalize must be a bool"
         }
       ],
       "owes_case": false,
@@ -31282,7 +31912,7 @@
         "param": "normalize",
         "kind": "int",
         "value": 1,
-        "text": "normalize must be a bool"
+        "text": "ValueError: normalize must be a bool"
       },
       "unknown_keyword": "TypeError: log_loss() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -31414,7 +32044,7 @@
             }
           ],
           "expect": [],
-          "refusal": "normalize must be a bool"
+          "refusal": "ValueError: normalize must be a bool"
         }
       ],
       "owes_case": false,
@@ -31422,7 +32052,7 @@
         "param": "normalize",
         "kind": "int",
         "value": 1,
-        "text": "normalize must be a bool"
+        "text": "ValueError: normalize must be a bool"
       },
       "unknown_keyword": "TypeError: accuracy_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -31529,7 +32159,7 @@
             }
           ],
           "expect": [],
-          "refusal": "At least one label specified must be in y_true"
+          "refusal": "ValueError: At least one label specified must be in y_true"
         }
       ],
       "owes_case": false,
@@ -31537,7 +32167,7 @@
         "param": "normalize",
         "kind": "str",
         "value": "rows",
-        "text": "normalize must be None, 'true', 'pred' or 'all'"
+        "text": "ValueError: normalize must be None, 'true', 'pred' or 'all'"
       },
       "unknown_keyword": "TypeError: confusion_matrix() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -31684,7 +32314,7 @@
             }
           ],
           "expect": [],
-          "refusal": "average='binary' requires at most two observed classes"
+          "refusal": "ValueError: average='binary' requires at most two observed classes"
         }
       ],
       "owes_case": false,
@@ -31692,7 +32322,7 @@
         "param": "average",
         "kind": "str",
         "value": "mean",
-        "text": "average must be 'binary', 'micro', 'macro', 'weighted' or None"
+        "text": "ValueError: average must be 'binary', 'micro', 'macro', 'weighted' or None"
       },
       "unknown_keyword": "TypeError: precision_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -31760,7 +32390,7 @@
         "param": "zero_division",
         "kind": "str",
         "value": "never",
-        "text": "zero_division must be 'warn', 0 or 1"
+        "text": "ValueError: zero_division must be 'warn', 0 or 1"
       },
       "unknown_keyword": "TypeError: recall_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -31982,7 +32612,7 @@
         "param": "average",
         "kind": "str",
         "value": "binary",
-        "text": "average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')"
+        "text": "ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')"
       },
       "unknown_keyword": "TypeError: roc_auc_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -32065,7 +32695,7 @@
         "param": "drop_intermediate",
         "kind": "int",
         "value": 1,
-        "text": "drop_intermediate must be a bool"
+        "text": "ValueError: drop_intermediate must be a bool"
       },
       "unknown_keyword": "TypeError: precision_recall_curve() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -32542,7 +33172,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn kl_divergence: P has a negative entry; refused here (metrics/README.md HAND-OFF ask 3) rather than letting log of a negative reach the fold"
+          "refusal": "ValueError: mojolearn kl_divergence: P has a negative entry; refused here (metrics/README.md HAND-OFF ask 3) rather than letting log of a negative reach the fold"
         }
       ],
       "owes_case": false,
@@ -33021,7 +33651,7 @@
         "param": "replace_undefined_by",
         "kind": "str",
         "value": "nan",
-        "text": "replace_undefined_by must be np.nan, 1.0 or a dict"
+        "text": "ValueError: replace_undefined_by must be np.nan, 1.0 or a dict"
       },
       "unknown_keyword": "TypeError: class_likelihood_ratios() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -33188,7 +33818,7 @@
         "param": "zero_division",
         "kind": "str",
         "value": "never",
-        "text": "zero_division must be 'warn', 0.0, 1.0 or np.nan"
+        "text": "ValueError: zero_division must be 'warn', 0.0, 1.0 or np.nan"
       },
       "unknown_keyword": "TypeError: classification_report() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -33290,7 +33920,7 @@
             }
           ],
           "expect": [],
-          "refusal": "weights must be None, 'linear' or 'quadratic'"
+          "refusal": "ValueError: weights must be None, 'linear' or 'quadratic'"
         }
       ],
       "owes_case": false,
@@ -33298,7 +33928,7 @@
         "param": "weights",
         "kind": "str",
         "value": "cubic",
-        "text": "weights must be None, 'linear' or 'quadratic'"
+        "text": "ValueError: weights must be None, 'linear' or 'quadratic'"
       },
       "unknown_keyword": "TypeError: cohen_kappa_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -33371,7 +34001,7 @@
         "param": "beta",
         "kind": "bool",
         "value": true,
-        "text": "beta should be >=0 in the F-beta score"
+        "text": "ValueError: beta should be >=0 in the F-beta score"
       },
       "unknown_keyword": "TypeError: fbeta_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -33483,7 +34113,7 @@
         "param": "average",
         "kind": "str",
         "value": "mean",
-        "text": "average has to be one of (None, 'micro', 'macro', 'weighted', 'samples', 'binary')"
+        "text": "ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples', 'binary')"
       },
       "unknown_keyword": "TypeError: jaccard_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -33694,7 +34324,7 @@
         "param": "beta",
         "kind": "str",
         "value": "1",
-        "text": "beta should be >=0 in the F-beta score"
+        "text": "ValueError: beta should be >=0 in the F-beta score"
       },
       "unknown_keyword": "TypeError: precision_recall_fscore_support() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -33801,7 +34431,7 @@
         "param": "normalize",
         "kind": "str",
         "value": "yes",
-        "text": "normalize must be a bool"
+        "text": "ValueError: normalize must be a bool"
       },
       "unknown_keyword": "TypeError: zero_one_loss() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -33905,7 +34535,7 @@
         "param": "average",
         "kind": "str",
         "value": "binary",
-        "text": "average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')"
+        "text": "ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')"
       },
       "unknown_keyword": "TypeError: average_precision_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -33971,7 +34601,7 @@
         "param": "k",
         "kind": "float",
         "value": 1.5,
-        "text": "k must be a positive integer"
+        "text": "ValueError: k must be a positive integer"
       },
       "unknown_keyword": "TypeError: top_k_accuracy_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -34255,7 +34885,7 @@
         "param": "average_method",
         "kind": "str",
         "value": "mean",
-        "text": "'average_method' must be 'min', 'geometric', 'arithmetic', or 'max'"
+        "text": "ValueError: 'average_method' must be 'min', 'geometric', 'arithmetic', or 'max'"
       },
       "unknown_keyword": "TypeError: adjusted_mutual_info_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -34484,7 +35114,7 @@
         "param": "average_method",
         "kind": "str",
         "value": "mean",
-        "text": "'average_method' must be 'min', 'geometric', 'arithmetic', or 'max'"
+        "text": "ValueError: 'average_method' must be 'min', 'geometric', 'arithmetic', or 'max'"
       },
       "unknown_keyword": "TypeError: normalized_mutual_info_score() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -35311,7 +35941,7 @@
           ],
           "arrays": [],
           "expect": [],
-          "refusal": "At least one array required as input"
+          "refusal": "ValueError: At least one array required as input"
         },
         {
           "source": "bindings/msel_split_door.mojo:1474-1483 (the arrays' rows differ: Python's list of every array's rows; audit-p3-f8 R2-F8e' {lengths})",
@@ -35351,7 +35981,7 @@
             }
           ],
           "expect": [],
-          "refusal": "Found input variables with inconsistent numbers of samples: [3, 2, 3]"
+          "refusal": "ValueError: Found input variables with inconsistent numbers of samples: [3, 2, 3]"
         }
       ],
       "owes_case": false,
@@ -61355,7 +61985,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn: Invalid string value for discrete_features."
+          "refusal": "ValueError: mojolearn: Invalid string value for discrete_features."
         }
       ],
       "owes_case": false,
@@ -61363,7 +61993,7 @@
         "param": "discrete_features",
         "kind": "str",
         "value": "some",
-        "text": "mojolearn: Invalid string value for discrete_features."
+        "text": "ValueError: mojolearn: Invalid string value for discrete_features."
       },
       "unknown_keyword": "TypeError: mutual_info_regression() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -61978,6 +62608,60 @@
           ],
           "expect": [],
           "refusal": "ValueError: rank_genes_groups: groupby must hold at least two different labels"
+        },
+        {
+          "source": "checks-fn oR369: n_genes=0 is a GIVEN 0, refused as the old door refused it (bindings/prep_markers_native_door.mojo:126 at 216b2387dc, 'got ' + the value); core: prep.json n_genes 'min' {1, inclusive} runs on the given value before its pack, so the None sentinel word 0 ('none': 0, with its flag word 4) never reads a given 0 as None",
+          "values": [
+            {
+              "key": "n_genes",
+              "kind": "int",
+              "integer": 0
+            }
+          ],
+          "arrays": [
+            {
+              "key": "X",
+              "dtype": "F32",
+              "rows": 8,
+              "cols": 2,
+              "data": [
+                0.0,
+                1.0,
+                0.5,
+                1.5,
+                1.0,
+                0.0,
+                2.0,
+                1.0,
+                2.5,
+                0.5,
+                1.0,
+                3.0,
+                0.0,
+                2.5,
+                0.5,
+                3.5
+              ]
+            },
+            {
+              "key": "groupby",
+              "dtype": "I64",
+              "rows": 8,
+              "cols": 0,
+              "data": [
+                0,
+                0,
+                0,
+                1,
+                1,
+                2,
+                2,
+                2
+              ]
+            }
+          ],
+          "expect": [],
+          "refusal": "ValueError: rank_genes_groups: n_genes must be None or a positive integer, got 0"
         },
         {
           "source": "origin/main bindings/prep_rank_logreg_door.mojo:262-313 (two groups: one row, coef_[0], genes by score descending); X rows (0, 1), (0.2, 0.9), (1, 0), (0.9, 0.1) with groups 0, 0, 1, 1",
@@ -63012,7 +63696,7 @@
         "param": "statistic",
         "kind": "str",
         "value": "median",
-        "text": "mojolearn bootstrap: statistic must be one of ['diff_means', 'mean', 'pearson', 'quantile', 'std', 'trimmed_mean'], got 'median'"
+        "text": "ValueError: mojolearn bootstrap: statistic must be one of ['diff_means', 'mean', 'pearson', 'quantile', 'std', 'trimmed_mean'], got 'median'"
       },
       "unknown_keyword": "TypeError: bootstrap() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -63110,7 +63794,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn permutation_test: permutation_type='pairings' is refused by name: its null permutes every sample's observation order, which for the implemented statistics (mean, std, diff_means) leaves the statistic unchanged -- the null is the observed value R times; pearson, the statistic it exists for, has no permutation arm (resample/NOT_IMPLEMENTED.tsv)"
+          "refusal": "ValueError: mojolearn permutation_test: permutation_type='pairings' is refused by name: its null permutes every sample's observation order, which for the implemented statistics (mean, std, diff_means) leaves the statistic unchanged -- the null is the observed value R times; pearson, the statistic it exists for, has no permutation arm (resample/NOT_IMPLEMENTED.tsv)"
         }
       ],
       "owes_case": false,
@@ -63118,7 +63802,7 @@
         "param": "permutation_type",
         "kind": "str",
         "value": "pairings",
-        "text": "mojolearn permutation_test: permutation_type='pairings' is refused by name: its null permutes every sample's observation order, which for the implemented statistics (mean, std, diff_means) leaves the statistic unchanged -- the null is the observed value R times; pearson, the statistic it exists for, has no permutation arm (resample/NOT_IMPLEMENTED.tsv)"
+        "text": "ValueError: mojolearn permutation_test: permutation_type='pairings' is refused by name: its null permutes every sample's observation order, which for the implemented statistics (mean, std, diff_means) leaves the statistic unchanged -- the null is the observed value R times; pearson, the statistic it exists for, has no permutation arm (resample/NOT_IMPLEMENTED.tsv)"
       },
       "unknown_keyword": "TypeError: permutation_test() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -63183,7 +63867,7 @@
         "param": "integrand",
         "kind": "str",
         "value": "cube",
-        "text": "mojolearn monte_carlo_integrate: integrand must be one of ['const', 'product', 'sum'], got 'cube'"
+        "text": "ValueError: mojolearn monte_carlo_integrate: integrand must be one of ['const', 'product', 'sum'], got 'cube'"
       },
       "unknown_keyword": "TypeError: monte_carlo_integrate() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],
@@ -63264,7 +63948,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn resample: stratify= is refused by name (resample/NOT_IMPLEMENTED.tsv): scikit-learn's per-class allocation (_approximate_mode) breaks ties with its RNG stream"
+          "refusal": "ValueError: mojolearn resample: stratify= is refused by name (resample/NOT_IMPLEMENTED.tsv): scikit-learn's per-class allocation (_approximate_mode) breaks ties with its RNG stream"
         },
         {
           "source": "audit p3-f6a (the array list, N6'): bindings/resample_rows_operation_pyapi_pack.mojo:58-77 with n = 1, replace=False, n_samples None: the one row drawn is row 0 of every array, its bytes as given in its own dtype (an int32 array comes back int32, a float64 one float64; the lane cast every array to float64)",
@@ -63340,7 +64024,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn resample: Found input variables with inconsistent numbers of samples: [3, 2]"
+          "refusal": "ValueError: mojolearn resample: Found input variables with inconsistent numbers of samples: [3, 2]"
         }
       ],
       "owes_case": false,

@@ -4,7 +4,7 @@
 \title{Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits}
 \description{Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.}
 \usage{
-cross_entropy(logits, targets, ignore_index = -100, reduction = "mean", label_smoothing = 0.0, num_items = NULL, return_grad = FALSE, numeric_mode = NULL, ..., device = NULL, weight = NULL)
+cross_entropy(logits, targets, ignore_index = -100, reduction = "mean", label_smoothing = 0.0, num_items = NULL, return_grad = FALSE, numeric_mode = NULL, ..., device = NULL, weight = NULL, size_average = NULL, reduce = NULL)
 }
 \arguments{
 \item{logits}{an array (F32).}
@@ -17,6 +17,8 @@ cross_entropy(logits, targets, ignore_index = -100, reduction = "mean", label_sm
 \item{return_grad}{Also return the gradient with respect to logits (default FALSE).}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
 \item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{size_average}{Must be None: torch's deprecated alias for reduction; give reduction (default NULL).}
+\item{reduce}{Must be None: torch's deprecated alias for reduction; give reduction (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}

@@ -3443,7 +3443,7 @@ def shared_neighbors_graph(knn, prune_snn=_FD_F_shared_neighbors_graph[0], numer
     """
     return _function_call(_F_shared_neighbors_graph, (('knn', knn),), (('prune_snn', prune_snn, _FD_F_shared_neighbors_graph[0]), ('numeric_mode', numeric_mode, _FD_F_shared_neighbors_graph[1]), ('device', device, _FD_F_shared_neighbors_graph[2])))
 
-_F_tanimoto_similarity = _Function('tanimoto_similarity', {}, dtypes={'X': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32'), 'Y': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32')})
+_F_tanimoto_similarity = _Function('tanimoto_similarity', {}, dtypes={'X': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'BOOL', 'F32'), 'Y': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'BOOL', 'F32')})
 _FD_F_tanimoto_similarity = (None, None)
 
 
@@ -3452,8 +3452,8 @@ def tanimoto_similarity(X, Y=None, *, numeric_mode=_FD_F_tanimoto_similarity[0],
 
     Parameters
     ----------
-    X : array (U8/I8/I16/U16/I32/U32/I64/U64/F32)
-    Y : array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional
+    X : array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32)
+    Y : array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), optional
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -3465,7 +3465,7 @@ def tanimoto_similarity(X, Y=None, *, numeric_mode=_FD_F_tanimoto_similarity[0],
     """
     return _function_call(_F_tanimoto_similarity, (('X', X), ('Y', Y)), (('numeric_mode', numeric_mode, _FD_F_tanimoto_similarity[0]), ('device', device, _FD_F_tanimoto_similarity[1])))
 
-_F_minmax_similarity = _Function('minmax_similarity', {}, dtypes={'X': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32'), 'Y': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32')})
+_F_minmax_similarity = _Function('minmax_similarity', {}, dtypes={'X': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'BOOL', 'F32'), 'Y': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'BOOL', 'F32')})
 _FD_F_minmax_similarity = (None, None)
 
 
@@ -3474,8 +3474,8 @@ def minmax_similarity(X, Y=None, *, numeric_mode=_FD_F_minmax_similarity[0], dev
 
     Parameters
     ----------
-    X : array (U8/I8/I16/U16/I32/U32/I64/U64/F32)
-    Y : array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional
+    X : array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32)
+    Y : array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), optional
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -3487,7 +3487,7 @@ def minmax_similarity(X, Y=None, *, numeric_mode=_FD_F_minmax_similarity[0], dev
     """
     return _function_call(_F_minmax_similarity, (('X', X), ('Y', Y)), (('numeric_mode', numeric_mode, _FD_F_minmax_similarity[0]), ('device', device, _FD_F_minmax_similarity[1])))
 
-_F_fingerprint_distances = _Function('fingerprint_distances', {}, dtypes={'X': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32'), 'Y': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32')})
+_F_fingerprint_distances = _Function('fingerprint_distances', {}, dtypes={'X': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'BOOL', 'F32'), 'Y': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'BOOL', 'F32')})
 _FD_F_fingerprint_distances = ('tanimoto', None, None)
 
 
@@ -3496,8 +3496,8 @@ def fingerprint_distances(X, Y=None, *, metric=_FD_F_fingerprint_distances[0], n
 
     Parameters
     ----------
-    X : array (U8/I8/I16/U16/I32/U32/I64/U64/F32)
-    Y : array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional
+    X : array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32)
+    Y : array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), optional
     metric : str, default='tanimoto'
         'tanimoto' (or its name 'jaccard') or 'minmax', case-insensitive.
     numeric_mode : str or None, default=None
@@ -3511,7 +3511,7 @@ def fingerprint_distances(X, Y=None, *, metric=_FD_F_fingerprint_distances[0], n
     """
     return _function_call(_F_fingerprint_distances, (('X', X), ('Y', Y)), (('metric', metric, _FD_F_fingerprint_distances[0]), ('numeric_mode', numeric_mode, _FD_F_fingerprint_distances[1]), ('device', device, _FD_F_fingerprint_distances[2])))
 
-_F_fingerprint_kneighbors = _Function('fingerprint_kneighbors', {}, dtypes={'X': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32'), 'Y': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32')})
+_F_fingerprint_kneighbors = _Function('fingerprint_kneighbors', {}, dtypes={'X': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'BOOL', 'F32'), 'Y': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'BOOL', 'F32')})
 _FD_F_fingerprint_kneighbors = (5, 'tanimoto', True, None, None)
 
 
@@ -3520,8 +3520,8 @@ def fingerprint_kneighbors(X, Y=None, n_neighbors=_FD_F_fingerprint_kneighbors[0
 
     Parameters
     ----------
-    X : array (U8/I8/I16/U16/I32/U32/I64/U64/F32)
-    Y : array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional
+    X : array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32)
+    Y : array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), optional
     n_neighbors : int, default=5
         Neighbors per query, in [1, the rows searched] (one fewer without Y).
     metric : str, default='tanimoto'
@@ -3539,7 +3539,7 @@ def fingerprint_kneighbors(X, Y=None, n_neighbors=_FD_F_fingerprint_kneighbors[0
     """
     return _function_call(_F_fingerprint_kneighbors, (('X', X), ('Y', Y)), (('n_neighbors', n_neighbors, _FD_F_fingerprint_kneighbors[0]), ('metric', metric, _FD_F_fingerprint_kneighbors[1]), ('return_distance', return_distance, _FD_F_fingerprint_kneighbors[2]), ('numeric_mode', numeric_mode, _FD_F_fingerprint_kneighbors[3]), ('device', device, _FD_F_fingerprint_kneighbors[4])))
 
-_F_fingerprint_radius_neighbors_graph = _Function('fingerprint_radius_neighbors_graph', {}, dtypes={'X': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32'), 'Y': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32')}, sparse_outputs=('graph',))
+_F_fingerprint_radius_neighbors_graph = _Function('fingerprint_radius_neighbors_graph', {}, dtypes={'X': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'BOOL', 'F32'), 'Y': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'BOOL', 'F32')}, sparse_outputs=('graph',))
 _FD_F_fingerprint_radius_neighbors_graph = (0.3, 'tanimoto', None, None)
 
 
@@ -3548,8 +3548,8 @@ def fingerprint_radius_neighbors_graph(X, Y=None, radius=_FD_F_fingerprint_radiu
 
     Parameters
     ----------
-    X : array (U8/I8/I16/U16/I32/U32/I64/U64/F32)
-    Y : array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional
+    X : array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32)
+    Y : array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), optional
     radius : float or int or bool or str, default=0.3
         Largest distance kept (float() of the value); negative or NaN refused.
     metric : str, default='tanimoto'
@@ -9743,10 +9743,10 @@ def vendor_used(numeric_mode=_FD_F_training_vendor_used[0]):
     return _function_call(_F_training_vendor_used, (), (('numeric_mode', numeric_mode, _FD_F_training_vendor_used[0]),))
 
 _F_clip_grad_norm_ = _Function('clip_grad_norm_', {}, dtypes={'grads': ('F32', 'F64', 'I32', 'I64')}, lists={'grads': 'list'})
-_FD_F_clip_grad_norm_ = (2.0, True, None, None)
+_FD_F_clip_grad_norm_ = (2.0, True, None, None, None)
 
 
-def clip_grad_norm_(grads, max_norm, norm_type=_FD_F_clip_grad_norm_[0], error_if_nonfinite=_FD_F_clip_grad_norm_[1], numeric_mode=_FD_F_clip_grad_norm_[2], *, device=_FD_F_clip_grad_norm_[3]):
+def clip_grad_norm_(grads, max_norm, norm_type=_FD_F_clip_grad_norm_[0], error_if_nonfinite=_FD_F_clip_grad_norm_[1], numeric_mode=_FD_F_clip_grad_norm_[2], *, device=_FD_F_clip_grad_norm_[3], foreach=_FD_F_clip_grad_norm_[4]):
     """Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place;
     the pre-clip total norm is returned.
 
@@ -9763,18 +9763,20 @@ def clip_grad_norm_(grads, max_norm, norm_type=_FD_F_clip_grad_norm_[0], error_i
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
+    foreach : None or bool or int or float or str, default=None
+        Must be None: the clip is one fixed launch plan.
 
     Returns
     -------
     its output
     """
-    return _function_call(_F_clip_grad_norm_, (('grads', grads),), (('max_norm', max_norm, _REQUIRED), ('norm_type', norm_type, _FD_F_clip_grad_norm_[0]), ('error_if_nonfinite', error_if_nonfinite, _FD_F_clip_grad_norm_[1]), ('numeric_mode', numeric_mode, _FD_F_clip_grad_norm_[2]), ('device', device, _FD_F_clip_grad_norm_[3])))
+    return _function_call(_F_clip_grad_norm_, (('grads', grads),), (('max_norm', max_norm, _REQUIRED), ('norm_type', norm_type, _FD_F_clip_grad_norm_[0]), ('error_if_nonfinite', error_if_nonfinite, _FD_F_clip_grad_norm_[1]), ('numeric_mode', numeric_mode, _FD_F_clip_grad_norm_[2]), ('device', device, _FD_F_clip_grad_norm_[3]), ('foreach', foreach, _FD_F_clip_grad_norm_[4])))
 
 _F_cross_entropy = _Function('cross_entropy', {}, dtypes={'logits': ('F32',), 'targets': ('I32',), 'weight': ('F32',)})
-_FD_F_cross_entropy = (-100, 'mean', 0.0, None, False, None, None)
+_FD_F_cross_entropy = (-100, 'mean', 0.0, None, False, None, None, None, None)
 
 
-def cross_entropy(logits, targets, ignore_index=_FD_F_cross_entropy[0], reduction=_FD_F_cross_entropy[1], label_smoothing=_FD_F_cross_entropy[2], num_items=_FD_F_cross_entropy[3], return_grad=_FD_F_cross_entropy[4], numeric_mode=_FD_F_cross_entropy[5], *, device=_FD_F_cross_entropy[6], weight=None):
+def cross_entropy(logits, targets, ignore_index=_FD_F_cross_entropy[0], reduction=_FD_F_cross_entropy[1], label_smoothing=_FD_F_cross_entropy[2], num_items=_FD_F_cross_entropy[3], return_grad=_FD_F_cross_entropy[4], numeric_mode=_FD_F_cross_entropy[5], *, device=_FD_F_cross_entropy[6], weight=None, size_average=_FD_F_cross_entropy[7], reduce=_FD_F_cross_entropy[8]):
     """Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with
     respect to the logits.
 
@@ -9797,12 +9799,16 @@ def cross_entropy(logits, targets, ignore_index=_FD_F_cross_entropy[0], reductio
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
         Where the computation runs: None uses this library's column.
+    size_average : None or bool or int or float or str, default=None
+        Must be None: torch's deprecated alias for reduction; give reduction.
+    reduce : None or bool or int or float or str, default=None
+        Must be None: torch's deprecated alias for reduction; give reduction.
 
     Returns
     -------
     a tuple of its outputs (loss, dlogits); an output given only for some arguments is left out otherwise
     """
-    return _function_call(_F_cross_entropy, (('logits', logits), ('targets', targets), ('weight', weight)), (('ignore_index', ignore_index, _FD_F_cross_entropy[0]), ('reduction', reduction, _FD_F_cross_entropy[1]), ('label_smoothing', label_smoothing, _FD_F_cross_entropy[2]), ('num_items', num_items, _FD_F_cross_entropy[3]), ('return_grad', return_grad, _FD_F_cross_entropy[4]), ('numeric_mode', numeric_mode, _FD_F_cross_entropy[5]), ('device', device, _FD_F_cross_entropy[6])))
+    return _function_call(_F_cross_entropy, (('logits', logits), ('targets', targets), ('weight', weight)), (('ignore_index', ignore_index, _FD_F_cross_entropy[0]), ('reduction', reduction, _FD_F_cross_entropy[1]), ('label_smoothing', label_smoothing, _FD_F_cross_entropy[2]), ('num_items', num_items, _FD_F_cross_entropy[3]), ('return_grad', return_grad, _FD_F_cross_entropy[4]), ('numeric_mode', numeric_mode, _FD_F_cross_entropy[5]), ('device', device, _FD_F_cross_entropy[6]), ('size_average', size_average, _FD_F_cross_entropy[7]), ('reduce', reduce, _FD_F_cross_entropy[8])))
 
 _F_layer_norm_forward = _Function('layer_norm_forward', {'normalized_shape': 'int|tuple|list|None'}, dtypes={'x': ('F32',), 'weight': ('F32',), 'bias': ('F32',)})
 _FD_F_layer_norm_forward = (None, 1e-05, None, None)

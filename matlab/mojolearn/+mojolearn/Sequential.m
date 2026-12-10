@@ -738,7 +738,7 @@ classdef Sequential < mojolearn.Model
         end
 
         function varargout = to(obj, varargin)
-            %TO  The Python method to (keywords: device, dtype).
+            %TO  The Python method to (keywords: device, dtype, non_blocking, copy).
             [varargout{1:max(nargout, 1)}] = obj.apply('to', varargin{:});
         end
 

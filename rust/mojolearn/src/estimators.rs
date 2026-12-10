@@ -210,7 +210,7 @@ use crate::runtime::{count_of, dict_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 640546803926509016;
+pub const SCHEMA_HASH: i64 = 794486931754551823;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -8273,6 +8273,8 @@ impl CausalLMStateBuilder {
 }
 
 static M_CAUSALLMSTATE__LOAD_LAYERS: MethodCell = MethodCell::new(c"CausalLMState", c"load_layers");
+static M_CAUSALLMSTATE__LAYER_STATE: MethodCell = MethodCell::new(c"CausalLMState", c"layer_state");
+static M_CAUSALLMSTATE__SET_LAYER_STATE: MethodCell = MethodCell::new(c"CausalLMState", c"set_layer_state");
 
 impl CausalLMState {
     /// `load_layers` of the Python class: a typed core admission (its values checked by the core, in Python's
@@ -8282,6 +8284,23 @@ impl CausalLMState {
         let keys_: Vec<&str> = layers.iter().map(|(k, _)| *k).collect();
         let arrays_: Vec<Option<ArrayRef<'_>>> = layers.iter().map(|(_, a)| Some(*a)).collect();
         self.inner.call_admit(M_CAUSALLMSTATE__LOAD_LAYERS.get()?, &arrays_, Some(&keys_), &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// `layer_state` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn layer_state(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_CAUSALLMSTATE__LAYER_STATE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// `set_layer_state` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_layer_state(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CAUSALLMSTATE__SET_LAYER_STATE.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -15571,6 +15590,8 @@ crate::runtime::estimator_type! {
     /// One parameter group's settings, as a torch.optim param_groups dict: which parameters ('params': arrays for an optimizer, tensor ids for a Session, names for Sequential; or 'layers' for Sequential) and the options it overrides.
     ParamGroup,
     /// The builder of [`ParamGroup`]: one setter per parameter of the Python class `ParamGroup`.
+    ///
+    /// [`ParamGroupBuilder::set`] also takes its **kwargs alias names: they pass through to the core.
     ParamGroupBuilder, c"ParamGroup", plain
 }
 

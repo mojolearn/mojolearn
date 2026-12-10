@@ -328,6 +328,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    TransformerDecodeSession.discard: a method without X: Mojo's method forms take X (List[Float32])
    Mamba3State.set_input_states: a method without X: Mojo's method forms take X (List[Float32])
    Generator.dropout_backward: its keywords key have no Mojo form here (the core's defaults hold)
+   ParamGroup: the aliases its Python **kwargs take: Mojo offers the named parameters only
    Sequential.linear: a method without X: Mojo's method forms take X (List[Float32])
    Sequential.relu: a method without X: Mojo's method forms take X (List[Float32])
    Sequential.sigmoid: a method without X: Mojo's method forms take X (List[Float32])
@@ -926,7 +927,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 640546803926509016
+comptime MOJO_API_SCHEMA_HASH = 794486931754551823
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -18476,6 +18477,38 @@ struct CausalLMState(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit_named(MEMBER_OP_PREDICT, 0, keys, values, arrays_, array_keys_, flags_, words_)
 
+    def layer_state(mut self, *, index: Optional[Int] = None) raises -> NamedOutputs:
+        """`layer_state` (the Python method layer_state): a typed core admission. Outputs: value (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if index:
+            keys.append(String("index"))
+            values.append(named_int(index.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
+
+    def set_layer_state(mut self, *, index: Optional[Int] = None, cached_tokens: Optional[Int] = None, arithmetic_profile: Optional[String] = None) raises -> NamedOutputs:
+        """`set_layer_state` (the Python method set_layer_state): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if index:
+            keys.append(String("index"))
+            values.append(named_int(index.value()))
+        if cached_tokens:
+            keys.append(String("cached_tokens"))
+            values.append(named_int(cached_tokens.value()))
+        if arithmetic_profile:
+            keys.append(String("arithmetic_profile"))
+            values.append(named_text(arithmetic_profile.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 2, keys, values, arrays_, flags_, words_)
+
     def batch_size(self) raises -> Int:
         """Sequences (shape scalar, I64)."""
         return self.member.attribute_int(String("batch_size"))
@@ -33660,7 +33693,7 @@ struct Sequential(Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_TRANSFORM, 117, keys, values, arrays_, flags_, words_)
 
-    def to(mut self, *, device: Optional[String] = None, dtype: Optional[String] = None) raises -> NamedOutputs:
+    def to(mut self, *, device: Optional[String] = None, dtype: Optional[String] = None, non_blocking: Optional[Bool] = None, copy: Optional[Bool] = None) raises -> NamedOutputs:
         """`to` (the Python method to): a typed core admission. Outputs: self (self)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -33671,6 +33704,12 @@ struct Sequential(Movable):
         if dtype:
             keys.append(String("dtype"))
             values.append(named_text(dtype.value()))
+        if non_blocking:
+            keys.append(String("non_blocking"))
+            values.append(named_bool(non_blocking.value()))
+        if copy:
+            keys.append(String("copy"))
+            values.append(named_bool(copy.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
         var words_ = List[Int64]()

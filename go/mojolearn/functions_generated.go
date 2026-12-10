@@ -3414,7 +3414,7 @@ func SharedNeighborsGraphDeviceNone() Option { return With("device", None()) }
 var fnTanimotoSimilarity = &function{path: "tanimoto_similarity"}
 
 // TanimotoSimilarity is tanimoto_similarity: Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity).
-// Its arrays: x (U8/I8/I16/U16/I32/U32/I64/U64/F32); y (U8/I8/I16/U16/I32/U32/I64/U64/F32, nil: not given).
+// Its arrays: x (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32); y (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, nil: not given).
 // Its options: TanimotoSimilarityNumericMode, TanimotoSimilarityDevice.
 // It returns the function's outputs by name: similarity (data).
 func TanimotoSimilarity(x Array, y Array, opts ...Option) (Outputs, error) {
@@ -3436,7 +3436,7 @@ func TanimotoSimilarityDeviceNone() Option { return With("device", None()) }
 var fnMinmaxSimilarity = &function{path: "minmax_similarity"}
 
 // MinmaxSimilarity is minmax_similarity: MinMax (generalised Tanimoto) similarity of count fingerprints: sum(min) / sum(max).
-// Its arrays: x (U8/I8/I16/U16/I32/U32/I64/U64/F32); y (U8/I8/I16/U16/I32/U32/I64/U64/F32, nil: not given).
+// Its arrays: x (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32); y (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, nil: not given).
 // Its options: MinmaxSimilarityNumericMode, MinmaxSimilarityDevice.
 // It returns the function's outputs by name: similarity (data).
 func MinmaxSimilarity(x Array, y Array, opts ...Option) (Outputs, error) {
@@ -3458,7 +3458,7 @@ func MinmaxSimilarityDeviceNone() Option { return With("device", None()) }
 var fnFingerprintDistances = &function{path: "fingerprint_distances"}
 
 // FingerprintDistances is fingerprint_distances: Pairwise fingerprint distances: one minus the Tanimoto or MinMax index.
-// Its arrays: x (U8/I8/I16/U16/I32/U32/I64/U64/F32); y (U8/I8/I16/U16/I32/U32/I64/U64/F32, nil: not given).
+// Its arrays: x (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32); y (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, nil: not given).
 // Its options: FingerprintDistancesMetric, FingerprintDistancesNumericMode, FingerprintDistancesDevice.
 // It returns the function's outputs by name: distances (data).
 func FingerprintDistances(x Array, y Array, opts ...Option) (Outputs, error) {
@@ -3483,7 +3483,7 @@ func FingerprintDistancesDeviceNone() Option { return With("device", None()) }
 var fnFingerprintKneighbors = &function{path: "fingerprint_kneighbors"}
 
 // FingerprintKneighbors is fingerprint_kneighbors: Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics).
-// Its arrays: x (U8/I8/I16/U16/I32/U32/I64/U64/F32); y (U8/I8/I16/U16/I32/U32/I64/U64/F32, nil: not given).
+// Its arrays: x (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32); y (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, nil: not given).
 // Its options: FingerprintKneighborsNNeighbors, FingerprintKneighborsMetric, FingerprintKneighborsReturnDistance, FingerprintKneighborsNumericMode, FingerprintKneighborsDevice.
 // It returns the function's outputs by name: distances (array), indices (array).
 func FingerprintKneighbors(x Array, y Array, opts ...Option) (Outputs, error) {
@@ -3514,7 +3514,7 @@ func FingerprintKneighborsDeviceNone() Option { return With("device", None()) }
 var fnFingerprintRadiusNeighborsGraph = &function{path: "fingerprint_radius_neighbors_graph"}
 
 // FingerprintRadiusNeighborsGraph is fingerprint_radius_neighbors_graph: Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics).
-// Its arrays: x (U8/I8/I16/U16/I32/U32/I64/U64/F32); y (U8/I8/I16/U16/I32/U32/I64/U64/F32, nil: not given).
+// Its arrays: x (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32); y (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, nil: not given).
 // Its options: FingerprintRadiusNeighborsGraphRadius, FingerprintRadiusNeighborsGraphMetric, FingerprintRadiusNeighborsGraphNumericMode, FingerprintRadiusNeighborsGraphDevice.
 // It returns the function's outputs by name: graph (data).
 func FingerprintRadiusNeighborsGraph(x Array, y Array, opts ...Option) (Outputs, error) {
@@ -9971,7 +9971,7 @@ var fnClipGradNorm = &function{path: "clip_grad_norm_"}
 
 // ClipGradNorm is clip_grad_norm_: Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
 // Its arrays: grads (a list of arrays, F32/F64/I32/I64).
-// Its options: ClipGradNormMaxNorm, ClipGradNormNormType, ClipGradNormErrorIfNonfinite, ClipGradNormNumericMode, ClipGradNormDevice.
+// Its options: ClipGradNormMaxNorm, ClipGradNormNormType, ClipGradNormErrorIfNonfinite, ClipGradNormNumericMode, ClipGradNormDevice, ClipGradNormForeach.
 // It returns the function's outputs by name: total_norm (data).
 func ClipGradNorm(grads []Array, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 1)
@@ -10000,11 +10000,14 @@ func ClipGradNormDevice(v string) Option { return With("device", Str(v)) }
 // ClipGradNormDeviceNone sets device to None.
 func ClipGradNormDeviceNone() Option { return With("device", None()) }
 
+// ClipGradNormForeach sets foreach (None|bool|int|float|str: give a Value, such as Int, Float, Str, Dict or None): Must be None: the clip is one fixed launch plan. Default: None.
+func ClipGradNormForeach(v Value) Option { return With("foreach", v) }
+
 var fnCrossEntropy = &function{path: "cross_entropy"}
 
 // CrossEntropy is cross_entropy: Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
 // Its arrays: logits (F32); targets (I32); weight (F32, nil: not given).
-// Its options: CrossEntropyIgnoreIndex, CrossEntropyReduction, CrossEntropyLabelSmoothing, CrossEntropyNumItems, CrossEntropyReturnGrad, CrossEntropyNumericMode, CrossEntropyDevice.
+// Its options: CrossEntropyIgnoreIndex, CrossEntropyReduction, CrossEntropyLabelSmoothing, CrossEntropyNumItems, CrossEntropyReturnGrad, CrossEntropyNumericMode, CrossEntropyDevice, CrossEntropySizeAverage, CrossEntropyReduce.
 // It returns the function's outputs by name: loss (data), dlogits (data).
 func CrossEntropy(logits Array, targets Array, weight Array, opts ...Option) (Outputs, error) {
 	return fnCrossEntropy.call([]fnArray{{"logits", logits, rankAsGiven}, {"targets", targets, rankAsGiven}, {"weight", weight, rankAsGiven}}, opts)
@@ -10039,6 +10042,12 @@ func CrossEntropyDevice(v string) Option { return With("device", Str(v)) }
 
 // CrossEntropyDeviceNone sets device to None.
 func CrossEntropyDeviceNone() Option { return With("device", None()) }
+
+// CrossEntropySizeAverage sets size_average (None|bool|int|float|str: give a Value, such as Int, Float, Str, Dict or None): Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
+func CrossEntropySizeAverage(v Value) Option { return With("size_average", v) }
+
+// CrossEntropyReduce sets reduce (None|bool|int|float|str: give a Value, such as Int, Float, Str, Dict or None): Must be None: torch's deprecated alias for reduction; give reduction. Default: None.
+func CrossEntropyReduce(v Value) Option { return With("reduce", v) }
 
 var fnLayerNormForward = &function{path: "layer_norm_forward"}
 

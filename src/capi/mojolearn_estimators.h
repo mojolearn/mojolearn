@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 640546803926509016LL
+#define MOJOLEARN_SCHEMA_HASH 794486931754551823LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -4640,6 +4640,8 @@
  *   owner                      estimator              construct default null
  * CausalLMState methods:
  *   load_layers        MOJOLEARN_OP_PREDICT query 0 admit (layers[]) -> (none none)
+ *   layer_state        MOJOLEARN_OP_PREDICT query 1 admit (, *, index=null) -> (value U8)
+ *   set_layer_state    MOJOLEARN_OP_PREDICT query 2 admit (, *, index=null, *, cached_tokens=null, *, arithmetic_profile=null) -> (none none)
  * CausalLMState attributes:
  *   batch_size             MOJOLEARN_BLOCK_FAMILY+0 scalar I64
  *   max_tokens             MOJOLEARN_BLOCK_FAMILY+1 scalar I64
@@ -6108,7 +6110,7 @@
  *   load_state_dict    MOJOLEARN_OP_TRANSFORM query 4 (norm.weight[], in_proj.weight[], conv1d.weight[], conv1d.bias[], x_proj.weight[], dt_proj.weight[], dt_proj.bias[], A_log[], D[], out_proj.weight[], *, strict=true) -> self
  *   allocate_state     MOJOLEARN_OP_TRANSFORM query 5 (, *, batch_size=null) -> (state state)
  *   decode_session     MOJOLEARN_OP_TRANSFORM query 6 (, *, state=null) -> (session state)
- *   to                 MOJOLEARN_OP_TRANSFORM query 7 (, *, device=null, *, dtype=null) -> self
+ *   to                 MOJOLEARN_OP_TRANSFORM query 7 (, *, device=null, *, dtype=null, *, non_blocking=false, *, copy=false) -> self
  * Mamba1Block attributes:
  *   d_model                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   d_inner                MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -6138,7 +6140,7 @@
  *   load_state_dict    MOJOLEARN_OP_TRANSFORM query 4 (block_norm.weight[], in_proj.weight[], conv1d.weight[], conv1d.bias[], dt_bias[], A_log[], D[], norm.weight[], out_proj.weight[], *, strict=true) -> self
  *   allocate_state     MOJOLEARN_OP_TRANSFORM query 5 (, *, batch_size=null) -> (state state)
  *   decode_session     MOJOLEARN_OP_TRANSFORM query 6 (, *, state=null) -> (session state)
- *   to                 MOJOLEARN_OP_TRANSFORM query 7 (, *, device=null, *, dtype=null) -> self
+ *   to                 MOJOLEARN_OP_TRANSFORM query 7 (, *, device=null, *, dtype=null, *, non_blocking=false, *, copy=false) -> self
  * Mamba2Block attributes:
  *   d_model                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   weights_               MOJOLEARN_BLOCK_FAMILY [r,c] F32
@@ -6166,7 +6168,7 @@
  *   load_state_dict    MOJOLEARN_OP_TRANSFORM query 4 (block_norm.weight[], in_proj.weight[], dt_bias[], B_norm.weight[], C_norm.weight[], B_bias[], C_bias[], D[], out_proj.weight[], *, strict=true) -> self
  *   allocate_state     MOJOLEARN_OP_TRANSFORM query 5 (, *, batch_size=null) -> (state state)
  *   decode_session     MOJOLEARN_OP_TRANSFORM query 6 (, *, state=null) -> (session state)
- *   to                 MOJOLEARN_OP_TRANSFORM query 7 (, *, device=null, *, dtype=null) -> self
+ *   to                 MOJOLEARN_OP_TRANSFORM query 7 (, *, device=null, *, dtype=null, *, non_blocking=false, *, copy=false) -> self
  *   session_info       MOJOLEARN_OP_TRANSFORM query 8 () -> (weight_uploads I64, weight_recopies I64, weight_reuses I64, backward_reuses I64, backward_recomputes I64, stages_held I64)
  * Mamba3Block attributes:
  *   d_model                MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -6216,7 +6218,7 @@
  *   load_state_dict    MOJOLEARN_OP_TRANSFORM query 4 (input_layernorm.weight[], post_attention_layernorm.weight[], q_proj.weight[], k_proj.weight[], v_proj.weight[], o_proj.weight[], gate_proj.weight[], up_proj.weight[], down_proj.weight[], q_proj.bias[], k_proj.bias[], v_proj.bias[], o_proj.bias[], input_layernorm.bias[], post_attention_layernorm.bias[], up_proj.bias[], down_proj.bias[], gate_proj.bias[], q_norm.weight[], k_norm.weight[], *, strict=true) -> self
  *   allocate_state     MOJOLEARN_OP_TRANSFORM query 5 (, *, batch_size=null, *, max_tokens=null) -> (state state)
  *   decode_session     MOJOLEARN_OP_TRANSFORM query 6 (, *, state=null) -> (session state)
- *   to                 MOJOLEARN_OP_TRANSFORM query 7 (, *, device=null, *, dtype=null) -> self
+ *   to                 MOJOLEARN_OP_TRANSFORM query 7 (, *, device=null, *, dtype=null, *, non_blocking=false, *, copy=false) -> self
  * TransformerBlock attributes:
  *   d_model                MOJOLEARN_BLOCK_SCALARS scalar F64
  *   n_kv_heads_            MOJOLEARN_BLOCK_SCALARS scalar F64
@@ -7162,7 +7164,7 @@
 #define MOJOLEARN_EST_SGD "SGD"
 #define MOJOLEARN_EST_SGD_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
 #define MOJOLEARN_EST_SGD_KIND 0
-#define MOJOLEARN_EST_SGD_PARAMS 19
+#define MOJOLEARN_EST_SGD_PARAMS 24
 #define MOJOLEARN_EST_SGD_DEVICES 3
 #define MOJOLEARN_EST_SGD_MODES 3
 /* SGD parameters:
@@ -7185,6 +7187,11 @@
  *   amsgrad                    refuse_unless_default  construct default null
  *   dtype                      refuse_unless_default  construct default null
  *   param_groups               refuse_unless_default  construct default null
+ *   params_groups              refuse_unless_default  construct default null
+ *   dropout                    refuse_unless_default  construct default null
+ *   distributed                refuse_unless_default  construct default null
+ *   world_size                 refuse_unless_default  construct default null
+ *   rank                       refuse_unless_default  construct default null
  * SGD methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, max_norm=null) -> (total_norm F64)
@@ -7234,7 +7241,7 @@
 #define MOJOLEARN_EST_ADAM "Adam"
 #define MOJOLEARN_EST_ADAM_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
 #define MOJOLEARN_EST_ADAM_KIND 1
-#define MOJOLEARN_EST_ADAM_PARAMS 16
+#define MOJOLEARN_EST_ADAM_PARAMS 23
 #define MOJOLEARN_EST_ADAM_DEVICES 3
 #define MOJOLEARN_EST_ADAM_MODES 3
 /* Adam parameters:
@@ -7254,6 +7261,13 @@
  *   fused                      refuse_unless_default  construct default null
  *   capturable                 refuse_unless_default  construct default null
  *   differentiable             refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
+ *   param_groups               refuse_unless_default  construct default null
+ *   params_groups              refuse_unless_default  construct default null
+ *   dropout                    refuse_unless_default  construct default null
+ *   distributed                refuse_unless_default  construct default null
+ *   world_size                 refuse_unless_default  construct default null
+ *   rank                       refuse_unless_default  construct default null
  * Adam methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, max_norm=null) -> (total_norm F64)
@@ -7302,7 +7316,7 @@
 #define MOJOLEARN_EST_ADAMW "AdamW"
 #define MOJOLEARN_EST_ADAMW_FAMILY MOJOLEARN_FAMILY_NN_OPTIM
 #define MOJOLEARN_EST_ADAMW_KIND 2
-#define MOJOLEARN_EST_ADAMW_PARAMS 16
+#define MOJOLEARN_EST_ADAMW_PARAMS 23
 #define MOJOLEARN_EST_ADAMW_DEVICES 3
 #define MOJOLEARN_EST_ADAMW_MODES 3
 /* AdamW parameters:
@@ -7322,6 +7336,13 @@
  *   fused                      refuse_unless_default  construct default null
  *   capturable                 refuse_unless_default  construct default null
  *   differentiable             refuse_unless_default  construct default null
+ *   dtype                      refuse_unless_default  construct default null
+ *   param_groups               refuse_unless_default  construct default null
+ *   params_groups              refuse_unless_default  construct default null
+ *   dropout                    refuse_unless_default  construct default null
+ *   distributed                refuse_unless_default  construct default null
+ *   world_size                 refuse_unless_default  construct default null
+ *   rank                       refuse_unless_default  construct default null
  * AdamW methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, max_norm=null) -> (total_norm F64)
@@ -8095,7 +8116,7 @@
  *   load_registry      MOJOLEARN_OP_TRANSFORM query 125 admit (parameters[]) -> (self self)
  *   parameters         MOJOLEARN_OP_TRANSFORM query 116 admit () -> (state entry)
  *   named_parameters   MOJOLEARN_OP_TRANSFORM query 117 admit () -> (state entry)
- *   to                 MOJOLEARN_OP_TRANSFORM query 118 admit (, *, device=null, *, dtype=null) -> (self self)
+ *   to                 MOJOLEARN_OP_TRANSFORM query 118 admit (, *, device=null, *, dtype=null, *, non_blocking=false, *, copy=false) -> (self self)
  *   save_checkpoint    MOJOLEARN_OP_TRANSFORM query 119 admit (, *, path=null) -> (result none)
  *   export             MOJOLEARN_OP_TRANSFORM query 120 admit (, *, path=null) -> (result none)
  *   sliding_window_inference MOJOLEARN_OP_TRANSFORM query 121 admit (X[], roi_weight_map[], *, roi_size=null, *, sw_batch_size=4, *, overlap=0.25, *, mode="constant", *, sigma_scale=0.125, *, padding_mode="constant", *, cval=0.0, *, mirror_axes=null, *, dtype="float32", *, progress=false, *, process_fn=null, *, buffer_steps=null, *, with_coord=false, *, sw_device=null, *, device=null, *, buffer_dim=-1) -> (output F32)

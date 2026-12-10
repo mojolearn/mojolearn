@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 640546803926509016,
+  "schema_hash": 794486931754551823,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -48899,6 +48899,107 @@
             }
           ],
           "arrays_named": true
+        },
+        {
+          "name": "layer_state",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "index"
+          ],
+          "query": 1,
+          "params": [
+            {
+              "name": "index",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The layer, 0 .. n_layers - 1.",
+              "required": true
+            }
+          ],
+          "outputs": [
+            {
+              "name": "value",
+              "kind": "data",
+              "dtype": "U8",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                1,
+                1
+              ],
+              "text": "json"
+            }
+          ],
+          "python_positional": [
+            "index"
+          ]
+        },
+        {
+          "name": "set_layer_state",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "index"
+          ],
+          "query": 2,
+          "params": [
+            {
+              "name": "index",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The layer, 0 .. n_layers - 1.",
+              "required": true
+            },
+            {
+              "name": "cached_tokens",
+              "value": "int|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "The transformer layer's cached token count, 0 .. max_tokens; None leaves it."
+            },
+            {
+              "name": "arithmetic_profile",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "The transformer layer's arithmetic profile; '' sets it back to None; None leaves it. A forward refuses a layer whose profile is not the model's ('state arithmetic profile differs')."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "none",
+              "kind": "none",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "python_positional": [
+            "index"
+          ]
         }
       ],
       "attributes": [
@@ -64651,6 +64752,22 @@
               "choices": [
                 "float32"
               ]
+            },
+            {
+              "name": "non_blocking",
+              "value": "bool",
+              "default": false,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Accepted as torch takes it; the move is synchronous."
+            },
+            {
+              "name": "copy",
+              "value": "bool",
+              "default": false,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Accepted as torch takes it; the block itself is returned."
             }
           ]
         }
@@ -65411,6 +65528,22 @@
               "choices": [
                 "float32"
               ]
+            },
+            {
+              "name": "non_blocking",
+              "value": "bool",
+              "default": false,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Accepted as torch takes it; the move is synchronous."
+            },
+            {
+              "name": "copy",
+              "value": "bool",
+              "default": false,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Accepted as torch takes it; the block itself is returned."
             }
           ]
         }
@@ -66153,6 +66286,22 @@
               "choices": [
                 "float32"
               ]
+            },
+            {
+              "name": "non_blocking",
+              "value": "bool",
+              "default": false,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Accepted as torch takes it; the move is synchronous."
+            },
+            {
+              "name": "copy",
+              "value": "bool",
+              "default": false,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Accepted as torch takes it; the block itself is returned."
             }
           ]
         },
@@ -67416,6 +67565,22 @@
               "choices": [
                 "float32"
               ]
+            },
+            {
+              "name": "non_blocking",
+              "value": "bool",
+              "default": false,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Accepted as torch takes it; the move is synchronous."
+            },
+            {
+              "name": "copy",
+              "value": "bool",
+              "default": false,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Accepted as torch takes it; the block itself is returned."
             }
           ]
         }
@@ -90308,6 +90473,7 @@
       ],
       "methods": [],
       "attributes": [],
+      "kwargs": true,
       "modules": [
         "nn"
       ],
@@ -101226,6 +101392,22 @@
               "keyword_only": false,
               "stage": "call",
               "doc": "None or 'float32' keeps the model; 'float64' (torch.float64, double; refused on the Apple GPU column, which has no float64) or 'float16' (torch.float16, half) converts the parameters once, as Module.to(dtype), and later fits and predicts run in that dtype."
+            },
+            {
+              "name": "non_blocking",
+              "value": "bool",
+              "default": false,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Accepted as torch takes it; the move is synchronous."
+            },
+            {
+              "name": "copy",
+              "value": "bool",
+              "default": false,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "Accepted as torch takes it; the model itself is returned."
             }
           ],
           "outputs": [
@@ -195846,6 +196028,7 @@
             "U32",
             "I64",
             "U64",
+            "BOOL",
             "F32"
           ],
           "cast": "F32",
@@ -195870,6 +196053,7 @@
             "U32",
             "I64",
             "U64",
+            "BOOL",
             "F32"
           ],
           "cast": "F32",
@@ -195974,6 +196158,7 @@
             "U32",
             "I64",
             "U64",
+            "BOOL",
             "F32"
           ],
           "cast": "F32",
@@ -195998,6 +196183,7 @@
             "U32",
             "I64",
             "U64",
+            "BOOL",
             "F32"
           ],
           "cast": "F32",
@@ -196120,6 +196306,7 @@
             "U32",
             "I64",
             "U64",
+            "BOOL",
             "F32"
           ],
           "cast": "F32",
@@ -196144,6 +196331,7 @@
             "U32",
             "I64",
             "U64",
+            "BOOL",
             "F32"
           ],
           "cast": "F32",
@@ -196292,6 +196480,7 @@
             "U32",
             "I64",
             "U64",
+            "BOOL",
             "F32"
           ],
           "cast": "F32",
@@ -196316,6 +196505,7 @@
             "U32",
             "I64",
             "U64",
+            "BOOL",
             "F32"
           ],
           "cast": "F32",
@@ -196459,6 +196649,7 @@
             "U32",
             "I64",
             "U64",
+            "BOOL",
             "F32"
           ],
           "cast": "F32",
@@ -196483,6 +196674,7 @@
             "U32",
             "I64",
             "U64",
+            "BOOL",
             "F32"
           ],
           "cast": "F32",
@@ -232058,6 +232250,11 @@
           "name": "device",
           "array": false,
           "keyword_only": true
+        },
+        {
+          "name": "foreach",
+          "array": false,
+          "keyword_only": true
         }
       ],
       "params": [
@@ -232109,6 +232306,14 @@
             "gpu",
             "cpu"
           ]
+        },
+        {
+          "name": "foreach",
+          "value": "None|bool|int|float|str",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Must be None: the clip is one fixed launch plan."
         }
       ],
       "arrays": [
@@ -232218,6 +232423,16 @@
           "name": "weight",
           "array": true,
           "keyword_only": true
+        },
+        {
+          "name": "size_average",
+          "array": false,
+          "keyword_only": true
+        },
+        {
+          "name": "reduce",
+          "array": false,
+          "keyword_only": true
         }
       ],
       "params": [
@@ -232289,6 +232504,22 @@
             "gpu",
             "cpu"
           ]
+        },
+        {
+          "name": "size_average",
+          "value": "None|bool|int|float|str",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Must be None: torch's deprecated alias for reduction; give reduction."
+        },
+        {
+          "name": "reduce",
+          "value": "None|bool|int|float|str",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Must be None: torch's deprecated alias for reduction; give reduction."
         }
       ],
       "arrays": [

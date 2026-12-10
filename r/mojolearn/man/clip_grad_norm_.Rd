@@ -4,7 +4,7 @@
 \title{Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned}
 \description{Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.}
 \usage{
-clip_grad_norm_(grads, max_norm, norm_type = 2.0, error_if_nonfinite = TRUE, numeric_mode = NULL, ..., device = NULL)
+clip_grad_norm_(grads, max_norm, norm_type = 2.0, error_if_nonfinite = TRUE, numeric_mode = NULL, ..., device = NULL, foreach = NULL)
 }
 \arguments{
 \item{grads}{an array (F32/F64/I32/I64), or a list of them.}
@@ -13,6 +13,7 @@ clip_grad_norm_(grads, max_norm, norm_type = 2.0, error_if_nonfinite = TRUE, num
 \item{error_if_nonfinite}{Only True is supported: a non-finite total norm always raises (default TRUE).}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
 \item{device}{Where the computation runs: None uses this library's column (default NULL).}
+\item{foreach}{Must be None: the clip is one fixed launch plan (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{its outputs, by name.}

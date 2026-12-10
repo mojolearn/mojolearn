@@ -533,7 +533,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 640546803926509016
+const schemaHash int64 = 794486931754551823
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -14037,6 +14037,42 @@ func (e *CausalLMState) LoadLayers(layers map[string]Array, opts ...CallOption) 
 	return err
 }
 
+var causalLMStateLayerStateMethod = &methodInfo{name: "layer_state", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: false, keywords: CausalLMStateLayerStateKeywords}
+
+// LayerState runs the Python method layer_state (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of CausalLMStateLayerStateKeywords; it returns value (data).
+func (e *CausalLMState) LayerState(index int, opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(causalLMStateLayerStateMethod, arrs_, keys_, []admitOut{{kind: "data"}}, append([]CallOption{Keyword("index", Int(int64(index)))}, opts...))
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("value"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+// CausalLMStateLayerStateKeywords is the keyword table of CausalLMState method layer_state: one row per keyword (its Python name, the Go type it takes, its default as Python writes it, its doc). Give one with Arg(name, v) (nil for Python's None); only those given are sent, the core's default applies to the rest, and the core checks the values in Python's words.
+var CausalLMStateLayerStateKeywords = ParamTable{
+	{"index", ParamInt, "", "The layer, 0 .. n_layers - 1. Required."},
+}
+
+var causalLMStateSetLayerStateMethod = &methodInfo{name: "set_layer_state", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false, keywords: CausalLMStateSetLayerStateKeywords}
+
+// SetLayerState runs the Python method set_layer_state (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of CausalLMStateSetLayerStateKeywords.
+func (e *CausalLMState) SetLayerState(index int, opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(causalLMStateSetLayerStateMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("index", Int(int64(index)))}, opts...))
+	return err
+}
+
+// CausalLMStateSetLayerStateKeywords is the keyword table of CausalLMState method set_layer_state: one row per keyword (its Python name, the Go type it takes, its default as Python writes it, its doc). Give one with Arg(name, v) (nil for Python's None); only those given are sent, the core's default applies to the rest, and the core checks the values in Python's words.
+var CausalLMStateSetLayerStateKeywords = ParamTable{
+	{"index", ParamInt, "", "The layer, 0 .. n_layers - 1. Required."},
+	{"cached_tokens", ParamInt, "None", "The transformer layer's cached token count, 0 .. max_tokens; None leaves it."},
+	{"arithmetic_profile", ParamStr, "None", "The transformer layer's arithmetic profile; '' sets it back to None; None leaves it. A forward refuses a layer whose profile is not the model's ('state arithmetic profile differs')."},
+}
+
 // BatchSize returns the fitted attribute batch_size: Sequences.
 func (e *CausalLMState) BatchSize() (int64, error) {
 	return attributeScalar[int64](e.base(), "batch_size")
@@ -14057,7 +14093,7 @@ func (e *CausalLMState) NLayers() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_layers")
 }
 
-var causalLMStateInfo = &estimatorInfo{name: "CausalLMState", params: CausalLMStateParams, wrap: wrapAs[CausalLMState], fit: nil, methods: []*methodInfo{causalLMStateLoadLayersMethod}, attributes: []string{"batch_size", "max_tokens", "positions", "n_layers"}}
+var causalLMStateInfo = &estimatorInfo{name: "CausalLMState", params: CausalLMStateParams, wrap: wrapAs[CausalLMState], fit: nil, methods: []*methodInfo{causalLMStateLoadLayersMethod, causalLMStateLayerStateMethod, causalLMStateSetLayerStateMethod}, attributes: []string{"batch_size", "max_tokens", "positions", "n_layers"}}
 
 // GenerationStream is A bounded, resumable continuation of a CausalLM: read(max_tokens), info(), state_dict(). Made by CausalLM.stream, stream_text and resume_generation.
 //
@@ -25439,7 +25475,7 @@ func (e *ParamGroup) bind(m *Model) {
 	*e = ParamGroup{m, cloner[ParamGroup]{m}}
 }
 
-// NewParamGroup makes a ParamGroup from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+// NewParamGroup makes a ParamGroup from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with Set or With too.
 func NewParamGroup(params ...Option) (*ParamGroup, error) {
 	return newFrom[ParamGroup](paramGroupInfo, nil, params)
 }
@@ -26709,6 +26745,8 @@ func (e *Sequential) To(opts ...CallOption) (*Sequential, error) {
 var SequentialToKeywords = ParamTable{
 	{"device", ParamStr, "None", "The library's own device (or None) keeps the model; another column's is refused naming the library that serves it."},
 	{"dtype", ParamStr, "None", "None or 'float32' keeps the model; 'float64' (torch.float64, double; refused on the Apple GPU column, which has no float64) or 'float16' (torch.float16, half) converts the parameters once, as Module.to(dtype), and later fits and predicts run in that dtype."},
+	{"non_blocking", ParamBool, "False", "Accepted as torch takes it; the move is synchronous."},
+	{"copy", ParamBool, "False", "Accepted as torch takes it; the model itself is returned."},
 }
 
 var sequentialSaveCheckpointMethod = &methodInfo{name: "save_checkpoint", op: opTransform, fitOutput: 0, query: 119, takesY: false, noX: true, result: false, keywords: SequentialSaveCheckpointKeywords}

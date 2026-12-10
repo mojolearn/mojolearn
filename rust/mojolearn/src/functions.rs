@@ -1790,7 +1790,7 @@ pub struct TanimotoSimilarity<'a> {
 }
 
 impl<'a> TanimotoSimilarity<'a> {
-    /// the array `Y` (U8/I8/I16/U16/I32/U32/I64/U64/F32).
+    /// the array `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).
     pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
         call.array(c"Y", y.into());
@@ -1841,7 +1841,7 @@ pub struct MinmaxSimilarity<'a> {
 }
 
 impl<'a> MinmaxSimilarity<'a> {
-    /// the array `Y` (U8/I8/I16/U16/I32/U32/I64/U64/F32).
+    /// the array `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).
     pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
         call.array(c"Y", y.into());
@@ -1892,7 +1892,7 @@ pub struct FingerprintDistances<'a> {
 }
 
 impl<'a> FingerprintDistances<'a> {
-    /// the array `Y` (U8/I8/I16/U16/I32/U32/I64/U64/F32).
+    /// the array `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).
     pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
         call.array(c"Y", y.into());
@@ -1950,7 +1950,7 @@ pub struct FingerprintKneighbors<'a> {
 }
 
 impl<'a> FingerprintKneighbors<'a> {
-    /// the array `Y` (U8/I8/I16/U16/I32/U32/I64/U64/F32).
+    /// the array `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).
     pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
         call.array(c"Y", y.into());
@@ -2022,7 +2022,7 @@ pub struct FingerprintRadiusNeighborsGraph<'a> {
 }
 
 impl<'a> FingerprintRadiusNeighborsGraph<'a> {
-    /// the array `Y` (U8/I8/I16/U16/I32/U32/I64/U64/F32).
+    /// the array `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32).
     pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
         call.array(c"Y", y.into());
@@ -3085,6 +3085,13 @@ impl<'a> ClipGradNorm<'a> {
         self
     }
 
+    /// Must be None: the clip is one fixed launch plan (default `None`).
+    pub fn foreach(mut self, foreach: impl Into<Value>) -> Self {
+        let call = &mut self.call;
+        call.value(c"foreach", foreach.into());
+        self
+    }
+
     /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
     pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
         self.call.keyword(name, value.into());
@@ -3169,6 +3176,20 @@ impl<'a> CrossEntropy<'a> {
     pub fn weight(mut self, weight: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
         call.array(c"weight", weight.into());
+        self
+    }
+
+    /// Must be None: torch's deprecated alias for reduction; give reduction (default `None`).
+    pub fn size_average(mut self, size_average: impl Into<Value>) -> Self {
+        let call = &mut self.call;
+        call.value(c"size_average", size_average.into());
+        self
+    }
+
+    /// Must be None: torch's deprecated alias for reduction; give reduction (default `None`).
+    pub fn reduce(mut self, reduce: impl Into<Value>) -> Self {
+        let call = &mut self.call;
+        call.value(c"reduce", reduce.into());
         self
     }
 

@@ -216,7 +216,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 640546803926509016LL;
+inline constexpr std::int64_t schema_hash = 794486931754551823LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -5966,6 +5966,14 @@ public:
         call_admit(method_, arrays_, keys_, {"none"}, keywords);
         return *this;
     }
+    Outputs layer_state(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "layer_state"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< layer_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: value (data).
+    /// set_layer_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    CausalLMState &set_layer_state(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_layer_state");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
     std::int64_t batch_size() { return integer_attribute("batch_size"); }  ///< batch_size: Sequences.
     std::int64_t max_tokens() { return integer_attribute("max_tokens"); }  ///< max_tokens: The capacity the caches were allocated for.
     std::int64_t positions() { return integer_attribute("positions"); }  ///< positions: Tokens consumed per row.
@@ -10824,7 +10832,8 @@ public:
         std::optional<Value> centered;  ///< bool or None, default None: rmsprop: the group's centered flag.
         std::optional<Value> lr_decay;  ///< float or None, default None: adagrad: the group's lr_decay.
         std::optional<Value> initial_accumulator_value;  ///< float or None, default None: adagrad: the group's initial accumulator.
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"params", &Params::params}, {"layers", &Params::layers}, {"lr", &Params::lr}, {"weight_decay", &Params::weight_decay}, {"momentum", &Params::momentum}, {"dampening", &Params::dampening}, {"nesterov", &Params::nesterov}, {"betas", &Params::betas}, {"beta1", &Params::beta1}, {"beta2", &Params::beta2}, {"eps", &Params::eps}, {"alpha", &Params::alpha}, {"centered", &Params::centered}, {"lr_decay", &Params::lr_decay}, {"initial_accumulator_value", &Params::initial_accumulator_value}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        Keywords kwargs;  ///< Any other keyword by its name (Python's **kwargs: alias names pass through to the core, which refuses an unknown one in its words).
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"params", &Params::params}, {"layers", &Params::layers}, {"lr", &Params::lr}, {"weight_decay", &Params::weight_decay}, {"momentum", &Params::momentum}, {"dampening", &Params::dampening}, {"nesterov", &Params::nesterov}, {"betas", &Params::betas}, {"beta1", &Params::beta1}, {"beta2", &Params::beta2}, {"eps", &Params::eps}, {"alpha", &Params::alpha}, {"centered", &Params::centered}, {"lr_decay", &Params::lr_decay}, {"initial_accumulator_value", &Params::initial_accumulator_value}}, &kwargs); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit ParamGroup(const Params &params = Params()) : Model("ParamGroup", params.pack()) {}
     static constexpr const char *python_class = "ParamGroup"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;

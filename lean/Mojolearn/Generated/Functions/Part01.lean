@@ -210,23 +210,23 @@ def connectedComponents (A : NDArray) (directed : Arg := .unset) (connection : A
 def sharedNeighborsGraph (knn : NDArray) (pruneSnn : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 124 "shared_neighbors_graph" (#[("knn", (Option.some knn))]) (Runtime.given #[("prune_snn", pruneSnn), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/F32, optional). Python's `tanimoto_similarity`; returns its output. -/
+/-- Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, optional). Python's `tanimoto_similarity`; returns its output. -/
 def tanimotoSimilarity (X : NDArray) (Y : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 125 "tanimoto_similarity" (#[("X", (Option.some X)), ("Y", Y)]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- MinMax (generalised Tanimoto) similarity of count fingerprints: sum(min) / sum(max). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/F32, optional). Python's `minmax_similarity`; returns its output. -/
+/-- MinMax (generalised Tanimoto) similarity of count fingerprints: sum(min) / sum(max). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, optional). Python's `minmax_similarity`; returns its output. -/
 def minmaxSimilarity (X : NDArray) (Y : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 126 "minmax_similarity" (#[("X", (Option.some X)), ("Y", Y)]) (Runtime.given #[("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- Pairwise fingerprint distances: one minus the Tanimoto or MinMax index. Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/F32, optional). Python's `fingerprint_distances`; returns its output. -/
+/-- Pairwise fingerprint distances: one minus the Tanimoto or MinMax index. Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, optional). Python's `fingerprint_distances`; returns its output. -/
 def fingerprintDistances (X : NDArray) (Y : Option NDArray := Option.none) (metric : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 127 "fingerprint_distances" (#[("X", (Option.some X)), ("Y", Y)]) (Runtime.given #[("metric", metric), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/F32, optional). Python's `fingerprint_kneighbors`; returns its output (several: `Value.fields` by name: distances, indices). -/
+/-- Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, optional). Python's `fingerprint_kneighbors`; returns its output (several: `Value.fields` by name: distances, indices). -/
 def fingerprintKneighbors (X : NDArray) (Y : Option NDArray := Option.none) (nNeighbors : Arg := .unset) (metric : Arg := .unset) (returnDistance : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 128 "fingerprint_kneighbors" (#[("X", (Option.some X)), ("Y", Y)]) (Runtime.given #[("n_neighbors", nNeighbors), ("metric", metric), ("return_distance", returnDistance), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/F32, optional). Python's `fingerprint_radius_neighbors_graph`; returns its output. -/
+/-- Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics). Arrays: `X` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32), `Y` (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32, optional). Python's `fingerprint_radius_neighbors_graph`; returns its output. -/
 def fingerprintRadiusNeighborsGraph (X : NDArray) (Y : Option NDArray := Option.none) (radius : Arg := .unset) (metric : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 129 "fingerprint_radius_neighbors_graph" (#[("X", (Option.some X)), ("Y", Y)]) (Runtime.given #[("radius", radius), ("metric", metric), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
