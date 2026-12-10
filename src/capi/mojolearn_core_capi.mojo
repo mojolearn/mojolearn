@@ -1936,7 +1936,10 @@ def _array_one_refusal(entry: MemberStatePtr, keys: List[String]) raises:
         return
     var m = -1
     try:
-        m = _method_index(entry[].record, MEMBER_OP_FIT, -1)
+        # lane fix-csmoke (round 1: core10.eval_set_two_pairs answered the member's "eval_set must be (X_eval, y_eval) or
+        # a one-pair list"): the plain fit is the FIT method of fit_output 0 (`_method_index` matches a FIT by its
+        # fit_output); asked with -1 it found none and this refusal never ran
+        m = _method_index(entry[].record, MEMBER_OP_FIT, 0)
     except:
         return  # (no fit method in the schema: the block's own refusal stands)
     if m < 0:
