@@ -700,7 +700,7 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
                       "gpu_only": bool(entry.get("gpu_only")), "fixture": fixture_codes[fixture],
                       "fit_form": fit_forms[entry.get("fit_form", "xy")], "before_fit": bool(entry.get("before_fit")),
                       "lines": lines, "estimator": name})
-    # genfix3 (lane core-verify-commands W-VC2): core/schema/verify_lanes.json's lanes (conformance.json "verify_lanes",
+    # genfix3 (lane core-verify-commands W-VC2): core/schema/verify_lanes.json's lanes (the V records, "verify_lanes",
     # tools/ops/gen_member_schema.py `check_verify_lanes`), ESTIMATOR lanes after the schema's (before every function
     # lane: VERIFY_ESTIMATOR_LANES counts them), reference key "estimator:<lane>". They have no manifest row, so the
     # coverage listing is unchanged. Their extra keys: same_as (checked against the whole table in `table_text`),
@@ -893,7 +893,7 @@ def array_bytes(a, where):
 
 # ---- lane wire-gen (wave 1): makes with a fit, makes made by a call, the multi-call form, array fills, states first
 
-#: the conformance fixtures by name (conformance.json "fixtures"; set by `table_text`): a call array {"key", "from":
+#: the conformance fixtures by name (the F record, "fixtures"; set by `table_text`): a call array {"key", "from":
 #: "x" | "y" | "codes"} is the lane fixture's column of that name
 _FIXTURES = {}
 #: core/verify_types.mojo VERIFY_FILL_* (WIRE_WAVE1_CONTRACT.md G4): how the core fills a method's declared arrays
@@ -1413,7 +1413,7 @@ def function_lanes(function_conformance, manifest, references):
 
 def verify_function_lanes(conformance, manifest, references):
     """lane verify-in-core (2026-12-08): the FUNCTION lanes of core/schema/verify_lanes.json and verify_lanes.d/
-    (conformance.json "verify_lanes" entries with "function"; tools/ops/gen_member_schema.py `check_verify_lanes`): the
+    (the "verify_lanes" entries (V records) with "function"; tools/ops/gen_member_schema.py `check_verify_lanes`): the
     old Python verify's function cases, each a lane of its own name calling the public function `function`
     (VerifyLane.function_path) with the lane's values and arrays, reference key "function:<lane>". After every function
     lane of the conformance cases; no manifest row (the coverage listing is unchanged)."""
@@ -1441,7 +1441,7 @@ def verify_function_lanes(conformance, manifest, references):
             lines.append("    lane.resident = True")
         if entry.get("verify"):
             # the multi-call form of a function's conformance.verify (makes fitted first, refs, calls, digest), as
-            # capi/tests/function_conformance.json writes it: a function lane that needs an estimator state
+            # capi/tests/conformance.cases' X records hold it: a function lane that needs an estimator state
             lines += function_verify_lines(entry["verify"], name)
         for v in entry.get("values", []):
             lines += function_value_lines(v, name)

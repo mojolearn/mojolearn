@@ -7159,7 +7159,7 @@ def manifest_estimators(estimators):
     return out
 
 
-# ---- THE CONFORMANCE CASES (capi/tests/conformance.json; every runner reads them as capi/tests/conformance.cases)
+# ---- THE CONFORMANCE CASES (built in memory; every runner and tool reads them as capi/tests/conformance.cases)
 
 KIND_NAMES = ["int", "float", "bool", "str", "None"]
 CASE_VALUES = [7, 0.5, True, "bogus", None]  # one value per kind; displays Python and Mojo print alike
@@ -7724,7 +7724,7 @@ def fit_form_of(e, fit):
 # `conformance_verify` of an estimator (rule zero below) describes the core verify's lane for an estimator whose generic
 # conformance case is a whole skip (a specification, a meta-estimator made from nested handles, a fit the fixture alone
 # cannot give), so that every served estimator has a lane (core/core_verify.mojo; tools/ops/gen_verify_table.py reads
-# the resolved form from capi/tests/conformance.json "verify"):
+# the resolved form from capi/tests/conformance.cases' E records' "verify"):
 #
 #   "make":      [{"estimator": Name (default: this one), "construct": {param: value} (default: its
 #                conformance_construct), "refs": {param: REF}}]: states made first, in order (a nested estimator, a
@@ -8788,10 +8788,10 @@ VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "pro
 #: verify; a lane name is unique across the file and every fragment. Besides the estimator lanes above, a fragment (or
 #: the file) holds FUNCTION lanes: {"lane": its own name (reference key "function:<lane>"), "function": the public
 #: function's path, "values": [case values], "arrays": [case arrays] (the forms of a function's conformance case in
-#: capi/tests/function_conformance.json), "note", "old_case", "profile", "cost_allow"}: one public function verified
+#: capi/tests/conformance.cases' X records), "note", "old_case", "profile", "cost_allow"}: one public function verified
 #: under as many lanes as the old verify had cases (core VerifyLane.function_path). A lane that needs an estimator
 #: state gives "verify" instead of values and arrays: the multi-call form of a function's conformance.verify as
-#: capi/tests/function_conformance.json writes it ({"makes": [{"estimator", "construct", "fit", "fit_arrays"}],
+#: capi/tests/conformance.cases' X records hold it ({"makes": [{"estimator", "construct", "fit", "fit_arrays"}],
 #: "calls", "values" (a {"key", "ref"} names a make or a call's output), "arrays", "digest", "skip_fields"}).
 VERIFY_LANES_DIR = "verify_lanes.d"
 VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "note", "old_case", "profile",
@@ -8808,7 +8808,7 @@ VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "
 def check_verify_lanes(estimators, functions=()):
     """Rule zero of core/schema/verify_lanes.json (VERIFY_LANES_FILE note): [{"name": lane, "verify": the resolved
     conformance_verify form with "same_as", "expect_values", "expect_atol"}] in the file's order, for
-    `conformance_text` (capi/tests/conformance.json "verify_lanes", which tools/ops/gen_verify_table.py emits as
+    `conformance_text` ("verify_lanes", capi/tests/conformance.cases' V records, which tools/ops/gen_verify_table.py emits as
     estimator lanes after the schema's)."""
     # lane verify-in-core (2026-12-08): the file and every fragment of core/schema/verify_lanes.d/ (one per family of
     # the old Python verify's lanes, so lanes are added without touching one shared file), in that order

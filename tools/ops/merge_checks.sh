@@ -39,7 +39,7 @@
 #             publication unless it is on the check's explicit reasoned list)
 #   schema    tools/ops/gen_member_schema.py --check            count = generated files that differ from
 #             core/schema/*.json (core/member_schema_table.mojo, capi/mojolearn_estimators.h, the manifest
-#             capi/mojolearn_api.json, capi/tests/conformance.json / .h), an invalid JSON, or a Python signature
+#             capi/mojolearn_api.json, capi/tests/conformance.cases), an invalid JSON, or a Python signature
 #             that differs from the schema's; then tools/ops/gen_adapters.py --check (every language's wrappers
 #             generated from the manifest: C++, Go, Julia, MATLAB, Mojo, Python, R, Rust; lane ADAPTER-GEN)
 #   formats   tools/ops/gen_import_formats.py --check           count = generated files that differ from
