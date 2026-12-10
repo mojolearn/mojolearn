@@ -1467,10 +1467,15 @@ def method_lines(e, m):
     # (lane parity29: an array laid out from a tuple argument, python_tuple_keyword's items (Sequential's
     # graph=(edge_index, edge_weight)), is no argument of its own)
     fit_arrays_kw = [a for a in fit_keyword_arrays(m) if a not in order and a not in tuple_items]
-    if kwonly or late_inputs or fit_arrays_kw:
+    # lane api-fix (api-parity2-a row 58): a tuple argument the positional order does not list is keyword-only
+    # (Sequential.fit(..., graph=None): graph=(edge_index, edge_weight)); it was no argument at all, its items being
+    # left out above as tuple items
+    tuple_late = [p for p in tuple_kw if p not in order]
+    if kwonly or late_inputs or fit_arrays_kw or tuple_late:
         args.append("*")
         # (lane adapt2: a fit's keyword arrays, None not given)
         args += ["%s=None" % a for a in fit_arrays_kw]
+        args += ["%s=None" % p for p in tuple_late]
         for n in late_inputs:
             # (a required data input left out of the positional order is a required keyword: _MetaLearner.fit's X)
             need = n in names and not names[n].get("optional") and n not in keyword_inputs(m)
