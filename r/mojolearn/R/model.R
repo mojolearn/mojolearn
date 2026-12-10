@@ -90,7 +90,8 @@ centers <- function(model, ...) UseMethod("centers")
     # MOJOLEARN_FEATURES_VECTOR); the core reads it in the method's vector form (one row or one column) and refuses
     # it, in its words, for a method that takes none, as Python's 1-D X. (Deleted: R's own refusal of every vector X,
     # a difference from Python the inventory found.)
-    if ((is.double(X) || is.integer(X) || is.logical(X)) && is.null(dim(X)) && !inherits(X, "integer64") &&
+    if ((is.double(X) || is.integer(X) || is.logical(X) || is.complex(X)) && is.null(dim(X)) &&
+        !inherits(X, "integer64") &&
         !is.factor(X)) {
       return(X)
     }
@@ -100,8 +101,10 @@ centers <- function(model, ...) UseMethod("centers")
   if (inherits(X, "integer64")) {
     stop(sprintf("%s is a bit64::integer64 matrix: convert it with as.double() first", arg), call. = FALSE)
   }
-  if (!(is.double(X) || is.integer(X) || is.logical(X))) {
-    stop(sprintf("%s must be numeric (double, integer or logical); got storage mode '%s'%s",
+  # (lane last-g2: a complex X goes too, R's Rcomplex pairs described as C128 by the glue; the core takes it for a
+  # method of complex X and refuses it for any other in its words. Was refused here for every estimator)
+  if (!(is.double(X) || is.integer(X) || is.logical(X) || is.complex(X))) {
+    stop(sprintf("%s must be numeric (double, integer, logical or complex); got storage mode '%s'%s",
                  arg, storage.mode(X), if (is.character(X)) ": encode text as numbers first" else ""), call. = FALSE)
   }
   # the core takes R's column-major doubles as they are (one cast in the core, ABI 5), and an integer or logical
@@ -117,7 +120,9 @@ centers <- function(model, ...) UseMethod("centers")
 .ml_x3 <- function(X) {
   if (is.null(X) || isS4(X) || length(dim(X)) < 3L) return(list(X = X, steps = 0))
   d <- dim(X)
-  if (!is.numeric(X) && !is.logical(X)) stop(sprintf("X of rank %d must be numeric", length(d)), call. = FALSE)
+  if (!is.numeric(X) && !is.logical(X) && !is.complex(X)) {
+    stop(sprintf("X of rank %d must be numeric", length(d)), call. = FALSE)
+  }
   if (length(d) > 3L) return(list(X = X, steps = 0))  # (thin5-g2: no steps word: the core reads the descriptor)
   # lane adapters-cost: the array AS R HOLDS IT (the glue's ml_x describes it to the core, which converts it once; the
   # aperm copy into the X3 columns is gone). An integer or logical array goes as R's int32 too (lane old-python-core r3

@@ -456,10 +456,20 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
     if (TYPEOF(X) == VECSXP) return ml_table(X, rows, cols, dtype);
     if (Rf_isS4(X)) return ml_sparse(X, sp, rows, cols, dtype);
     SEXP dim = Rf_getAttrib(X, R_DimSymbol);
-    /* lane old-python-core r3 NA: an integer or logical X (matrix or rank 3) is R's own int32, lent as it is with
-     * MOJOLEARN_STRIDED_INT_NA (the core reads NA as NaN and converts once; R/model.R made a double copy before) */
+    /* THE ELEMENTS, AS R HOLDS THEM (one choice for every rank below): R's doubles (F64); an integer or logical X, R's
+     * own int32 with MOJOLEARN_STRIDED_INT_NA (lane old-python-core r3 NA: the core reads NA as NaN and converts once;
+     * R/model.R made a double copy before); a complex X, R's Rcomplex (re, im) pairs as C128 (lane last-g2: no copy;
+     * the core takes it for a method of complex X and refuses it for any other in its words, R/model.R `.check_x` no
+     * longer refusing it) */
     int ints = TYPEOF(X) == INTSXP || TYPEOF(X) == LGLSXP;
-    if ((TYPEOF(X) == REALSXP || ints) && TYPEOF(dim) == INTSXP && XLENGTH(dim) >= 3) {
+    int cplx = TYPEOF(X) == CPLXSXP;
+    if (!ints && !cplx && TYPEOF(X) != REALSXP) Rf_error("mojolearn: X must be numeric (R/model.R checks it)");
+    const void *xd = ints ? (const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X))
+                          : cplx ? (const void *)COMPLEX(X) : (const void *)REAL(X);
+    int64_t xcode = ints ? MOJOLEARN_DTYPE_I32 : cplx ? MOJOLEARN_DTYPE_C128 : MOJOLEARN_DTYPE_F64;
+    int64_t xflags = ints ? MOJOLEARN_STRIDED_INT_NA : 0;
+    int64_t xitem = ints ? (int64_t)sizeof(int) : cplx ? (int64_t)sizeof(Rcomplex) : (int64_t)sizeof(double);
+    if (TYPEOF(dim) == INTSXP && XLENGTH(dim) >= 3) {
         /* AN ARRAY X OF RANK 3 .. 8 (R's column-major array; rank 3 a sequence model's rows x steps x features): ONE
          * strided descriptor of R's own doubles or int32 (ABI 14, capi/mojolearn_core.h "A STRIDED ARRAY"); the core
          * converts it once and takes it in the method's form (a steps method's n x t x f; thin5-g2: an x form's
@@ -474,43 +484,33 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
             if (a > 0) rest *= ext[a];
         }
         /* (a rank above 8 keeps its rank word: the core refuses it in its words) */
-        mojolearn_strided *d = ml_strided(ints ? (const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X))
-                                               : (const void *)REAL(X),
-                                          ints ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64,
-                                          ints ? MOJOLEARN_STRIDED_INT_NA : 0, r < 8 ? r : 8, ext,
-                                          ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
+        mojolearn_strided *d = ml_strided(xd, xcode, xflags, r < 8 ? r : 8, ext, xitem, 1);
         d->rank = r;
         *rows = ext[0];
         *cols = rest;
         *dtype = MOJOLEARN_LAYOUT_STRIDED;
         return (const void *)d;
     }
-    if ((TYPEOF(X) == REALSXP || ints) && Rf_isNull(dim)) {
+    if (Rf_isNull(dim)) {
         /* thin4-g2 (thin3-core rows 23, D2): A VECTOR X (R/model.R `.check_x` passes it as R holds it): ONE rank-1
          * strided descriptor of R's own doubles or int32 (MOJOLEARN_STRIDED_INT_NA), no copy; *rows its length and
          * *cols MOJOLEARN_FEATURES_VECTOR, so mojolearn_member_output_form sizes it by the method's vector form and
          * the core refuses it, in its words, for a method that takes none (the call reads the descriptor's shape, not
          * the words). R_alloc'd for this .Call. */
         int64_t n = (int64_t)XLENGTH(X);
-        const void *d = ints ? (const void *)ml_strided1_na(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X), n)
-                             : (const void *)ml_strided1((const void *)REAL(X), MOJOLEARN_DTYPE_F64, n,
-                                                         (int64_t)sizeof(double));
+        const void *d = (const void *)ml_strided(xd, xcode, xflags, 1, &n, xitem, 1);
         *rows = n;
         *cols = MOJOLEARN_FEATURES_VECTOR;
         *dtype = MOJOLEARN_LAYOUT_STRIDED;
         return d;
     }
     ml_matrix_shape(X, rows, cols);
-    /* A MATRIX X: one rank-2 strided descriptor of R's column-major doubles, or of its int32 (an integer or logical
-     * matrix, MOJOLEARN_STRIDED_INT_NA); the core takes the doubles by pointer with their column-major bit, as the
-     * dense pointer went, and casts once. (Deleted, lane last-g2: the dense REAL(X) pointer beside the describer.) */
+    /* A MATRIX X: one rank-2 strided descriptor of its elements, column-major; the core takes doubles by pointer with
+     * their column-major bit, as the dense pointer went, and casts once. (Deleted, lane last-g2: the dense REAL(X)
+     * pointer beside the describer.) */
     int64_t ext[2] = {*rows, *cols};
     *dtype = MOJOLEARN_LAYOUT_STRIDED;
-    if (ints) {
-        return (const void *)ml_strided((const void *)(TYPEOF(X) == LGLSXP ? LOGICAL(X) : INTEGER(X)),
-                                        MOJOLEARN_DTYPE_I32, MOJOLEARN_STRIDED_INT_NA, 2, ext, (int64_t)sizeof(int), 1);
-    }
-    return (const void *)ml_strided((const void *)REAL(X), MOJOLEARN_DTYPE_F64, 0, 2, ext, (int64_t)sizeof(double), 1);
+    return (const void *)ml_strided(xd, xcode, xflags, 2, ext, xitem, 1);
 }
 
 static void *ml_alloc(int64_t count, size_t elem) {
