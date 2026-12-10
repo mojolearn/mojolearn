@@ -1,7 +1,7 @@
 # Language packages
 
 Mojolearn's estimators and functions live in one core library written in Mojo, `libmojolearn_core`, behind a
-plain C interface (`src/capi/mojolearn_core.h`). The library serves 433 estimators and 540 functions, and describes
+plain C interface (`src/capi/mojolearn_core.h`). The library serves 435 estimators and 562 functions, and describes
 them itself (`src/capi/mojolearn_api.json`): names, parameters, defaults, methods, fitted attributes and error
 messages. The C++, R, Rust, Go, Julia, Mojo, MATLAB and Python-over-C packages are generated from that
 description, so a name means the same thing in each of them. The core does every computation; a package only

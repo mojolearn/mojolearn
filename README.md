@@ -13,7 +13,7 @@ Mojolearn does this for over 100 machine-learning algorithms in over a dozen
 families, from decision trees to transformers, for training and for inference,
 on Apple M-series, NVIDIA and AMD GPUs and on Arm and x86-64 CPUs.
 
-One core library serves 433 estimators and 540 functions, with packages for
+One core library serves 435 estimators and 562 functions, with packages for
 Python, C, C++, R, Rust, Go, Julia, Mojo, MATLAB and GNU Octave.
 
 **The proof.** Two instances of a 162-million-parameter GPT-3 Small-shaped model
