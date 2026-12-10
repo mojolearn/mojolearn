@@ -355,6 +355,13 @@ def accessor_name(a):
 GO_RULES = dict(plan.OFFER_RULES, check_is_function=False)
 
 
+def label_sets(m):
+    """lane thin8-g1 (core8, THE LABEL SETS): a method whose y is the samples' label sets (manifest "python_ragged"
+    {"y": {"counts": "X", "values": "y"}}: MultiLabelBinarizer's fit / transform / fit_transform), sent as the call's
+    array block of entries named "y" (core/member_call_forms.mojo `member_call_label_sets`)."""
+    return m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}
+
+
 def go_offer_reason(m):
     """Why Go does not offer the method, or None. offer.py's rules (method_reason) less what this runtime serves: a
     method without X; partial_fit's classes, exog and lengths (KEYWORD_INPUTS, call options); a rank-3 X (a Tensor);
@@ -944,6 +951,26 @@ def method_go(t, m, var, call_options, record=None):
                  "\treturn e.%s()" % builder,
                  "}", ""]
         return lines
+    if label_sets(m):
+        # lane thin8-g1 (core8, THE LABEL SETS): y the samples' label sets, one Array each, sent as the call's array
+        # block named "y" (Model.callLabelSets; deleted: the caller's flatten into one y and their counts X)
+        fit = m["op"] == "FIT" and not m.get("fit_output")
+        lines = ["// %s runs the Python method %s on y, the samples' label sets (one Array per sample: a Vector of "
+                 "numbers or Labels; the core joins them) and %s.%s" % (
+                     go, m["public"], "fits the model in place" if fit else
+                     "returns its outputs by name, each read once from the core's RESULT", opts)]
+        if fit:
+            lines += ["func (e *%s) %s(y []Array, opts ...CallOption) (*%s, error) {" % (t, go, t),
+                      "\tif _, err := e.base().callLabelSets(%s, y, opts); err != nil {" % var,
+                      "\t\treturn nil, err",
+                      "\t}",
+                      "\treturn e, nil",
+                      "}", ""]
+        else:
+            lines += ["func (e *%s) %s(y []Array, opts ...CallOption) (Outputs, error) {" % (t, go),
+                      "\treturn e.base().callLabelSets(%s, y, opts)" % var,
+                      "}", ""]
+        return lines
     parts = tuple_outputs(m)
     if parts is not None:
         return tuple_method_go(t, m, var, go, parts, formals, x_arg, y_arg, on, opts)
@@ -1473,6 +1500,8 @@ def method_mixin(m):
     method_go would write."""
     if m.get("protocol") or m.get("result_object") or m.get("hidden") or tuple_outputs(m) is not None:
         return None
+    if label_sets(m):
+        return None  # lane thin8-g1: y the samples' label sets, a form of its own (method_go)
     if m.get("x_rank4") or m.get("fit_keywords_of"):
         return None  # a doc of its own (method_forms_doc), kept on its method
     if m.get("python_name") and m["python_name"] != m["name"]:
