@@ -64,6 +64,7 @@ comptime MEMBER_SPARSE_DENSIFY = 4  # core/sparse_admit.mojo SPARSE_DENSIFY (lan
 #: the caller appends its arrays' counts after the twelve words (core/sparse_counts.mojo SPARSE_COUNTED; lane
 #: old-python-core r2 F11)
 comptime MEMBER_SPARSE_COUNTED = 8
+comptime MEMBER_SPARSE_STRIDED_PARTS = 16  # core/sparse_strided_parts.mojo SPARSE_STRIDED_PARTS (lane core12): the parts may be strided descriptors
 #: The descriptor's twelve int64 words and the admitted form's four Int words (`MemberCsr.words`: indptr int64,
 #: indices int32, data float32 addresses, nnz).
 comptime MEMBER_SPARSE_WORDS = 12
