@@ -2834,7 +2834,8 @@ def _held_block(value, name, lift):
         for g in items:  # driver-loop: over the groups (a few, once at construction)
             arrays = g.get("params", [])
             held += list(arrays) if isinstance(arrays, (list, tuple)) else [arrays]
-        return held, None, {name: items}
+        # (lane fix-py: the caller's own list is the TREE value when it is one: no copy of it is laid out)
+        return held, None, {name: value if type(value) is list else items}
     return items, [(None, a) for a in items], None
 
 

@@ -818,7 +818,9 @@ def test_the_digest_encoder_writes_the_cores_structure_text():
     # in pre-order, the bytes as hex text, an array an item by index
     tree, items, whole = rt._digest_tree([None, True, 3, "ab", b"\x00\x01", 1.0, {"k": np.asarray([1, 2], np.int32)}])
     kinds = [w & 255 for w in tree.words[0::2]]
-    assert whole is None and len(items) == 1 and tree.texts[5] == b"0001"
+    # (lane fix-py: since lane thin3-core the BYTES leaf holds the RAW bytes with word 2 = their count + 1, and the
+    # core writes their hex; this test still said the adapter's hex text)
+    assert whole is None and len(items) == 1 and tree.texts[5] == b"\x00\x01" and tree.words[2 * 5 + 1] == 3
     assert kinds == [20, 4, 2, 0, 3, rt._TREE_BYTES, 1, 22, 3, 23]
     assert rt._digest_tree(np.asarray([1.0, 2.0]))[2] is not None
     # ABI 14 (core-admission W-ADM4): an object is the record node with EVERY field; a bool array is an item as it is
