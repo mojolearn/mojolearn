@@ -943,9 +943,12 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     # interface version 14 (lane core-params W8, applied by lane wire5-core): a function param marked "json_text" takes
     # a structured value whose JSON text the core writes (`function_call_body`). Decided here once per plan from the
     # params (no generator line needed): a function with none pays one Bool test per call
+    # lane fix-hand: a "tree_structure" param (digest's value, lane adapters-thin) sets it too: both readers of the
+    # flag (`function_call_body`'s TREE-to-structure-text step, capi `_function_keeps_tree`) test it first, so with
+    # json_text alone a TREE given to digest was never written as its structure text and every TREE hashed alike
     var json_params = False
     for j in range(len(params.params)):  # small-loop(the function's parameters, once per plan)
-        if params.params[j].json_text:
+        if params.params[j].json_text or params.params[j].tree_structure:
             json_params = True
     params.tree_params = json_params
     var what = "RuntimeError: mojolearn core: the call layout of " + layout.path + " "
