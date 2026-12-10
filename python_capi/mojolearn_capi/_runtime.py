@@ -2227,8 +2227,9 @@ _STR_IDS = _type_ids(str, *_np_types("str_"))
 #: lane fix-py: the builtin containers / iterators a parameter that takes an array reads as the list of their items
 #: (`_pack`): a range, a list / tuple / range iterator, reversed(list), a dict (its keys) and its two collections
 #: subclasses, bytes / bytearray (their byte values). Exact types: their iteration runs no caller's Python code
-_LISTED_IDS = _type_ids(range, dict, __import__("collections").OrderedDict, __import__("collections").defaultdict, bytes,
-                        bytearray, type(iter([])), type(iter(())), type(iter(range(0))), type(reversed([])))
+_COLLECTIONS = __import__("collections")
+_LISTED_IDS = _type_ids(range, dict, _COLLECTIONS.OrderedDict, _COLLECTIONS.defaultdict, bytes, bytearray,
+                        type(iter([])), type(iter(())), type(iter(range(0))), type(reversed([])))
 _NDARRAY = _np.ndarray if _np is not None else None
 #: the type's own name, read through type's slot (a metaclass property `__name__` is a Python hook: never run)
 _TYPE_NAME = type.__dict__["__name__"].__get__
@@ -3555,8 +3556,8 @@ def _ragged_items(items, form):
     if _is_seq(items):
         items = _plain_seq(items)
     elif type(items) is not _NDARRAY:
-        raise TypeError("the items must be a list or tuple (of texts, byte strings or id sequences); got a %s (its Python hooks "
-                        "are never run)" % _TYPE_NAME(type(items)))
+        raise TypeError("the items must be a list or tuple (of texts, byte strings or id sequences); got a %s (its "
+                        "Python hooks are never run)" % _TYPE_NAME(type(items)))
     for it in items:  # driver-loop: over the call's items (one container conversion each; the join is the core's)
         if form == "U8":
             t = type(it)

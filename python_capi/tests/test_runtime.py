@@ -481,7 +481,8 @@ def test_set_params_on_a_fitted_state_never_hides_a_bad_value():
     with pytest.raises(Exception) as info:
         m.set_params(device=other)
     assert "device" in rt.core_text(info.value) or other in rt.core_text(info.value)
-    # (lane fix-py: `_pending` was deleted with ABI 14's pending set, core-params row 16: the core holds a waiting value)
+    # (lane fix-py: `_pending` was deleted with ABI 14's pending set, core-params row 16; the core holds a waiting
+    # value)
     assert m.get_params()["device"] is None and m._handle == handle
     assert np.array_equal(m.predict(X), want)
     m.fit(X)  # nothing pending: the next fit is an ordinary one
