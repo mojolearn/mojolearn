@@ -2276,7 +2276,7 @@ call layout (core/function_call.mojo FunctionLayout). Pure data: no state; it im
 from std.math import inf, nan
 from std.memory import bitcast
 from core.member_schema_types import (
-    SchemaValue, SchemaParam, SchemaEstimator, SchemaCond, SchemaForm, SchemaGate,
+    SchemaValue, SchemaParam, SchemaEstimator, SchemaCond, SchemaForm, SchemaGate, schema_kind_texts,
 %s
 )
 from core.function_call import (
@@ -2330,6 +2330,9 @@ def bits_value(gen, value):
 def params_lines(gen, i, f, texts):
     req = f["_request"]
     e = dict(as_estimator(f), name="FN_%s" % path_name(gen, f))
+    # lane schema-compact: the owner word of the kind-text slots is the name the SchemaEstimator below is built with
+    # (its e.name), never the constant-name prefix above (gen_member_schema.py `mojo_param`, `Texts.kind`)
+    e["_mojo_name"] = f["name"]
     e["_conds"] = []
     out = ["", "", "def _params_%d() -> SchemaEstimator:" % i,
            '    """%s: its params (core/schema/functions/%s)."""' % (f["_path"], f["_file"]),
@@ -2747,7 +2750,7 @@ def path_names(gen, functions):
 
 
 def mojo_text(gen, functions, abi, digest):
-    texts = gen.Texts()
+    texts = gen.Texts("_T")  # its own pool (lane schema-compact): the entries are this module's
     bodies = []
     for i, f in enumerate(functions):
         bodies += params_lines(gen, i, f, texts)
@@ -2759,9 +2762,10 @@ def mojo_text(gen, functions, abi, digest):
            "# The table index of each function (by its public path)."]
     for i, name in enumerate(path_names(gen, functions)):
         out.append("comptime FUNCTION_INDEX_%s = %d" % (name, i))
-    out.append("# Every refusal text, once.")
-    for name, text in texts.items.items():
-        out.append("comptime %s: StaticString = %s" % (name, gen.mojo_str(text)))
+    out.append("# THE TEXT POOL (lane schema-compact): every distinct refusal text once; a kind text's {@P} / {@E} are its")
+    out.append("# param's and function's names (core/member_schema_types.mojo `schema_kind_texts`). Proved by the")
+    out.append("# generator to give every text users saw before byte for byte (tools/ops/gen_member_schema.py `Texts.prove`).")
+    out += texts.lines()
     out += ["", "", "def function_schema_path(index: Int) -> String:",
             '    """The public path of function `index` ("metrics.r2_score"; a top-level function its name; "" past the'
             ' end)."""']
