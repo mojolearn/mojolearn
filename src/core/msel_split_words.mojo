@@ -300,3 +300,20 @@ struct MselSides(Movable):
 
     def splits(self) -> Int:
         return len(self.test)
+
+
+# ---------------------------------------------------------------- the resampling methods' words (audit layer-ens)
+# Moved unchanged from x_prep/stats_tests_run.mojo (audit layer-ens, 2026-12-10): the SPLIT member
+# (model_selection/split_member.mojo `split_resample_of_state`) reads PermutationMethod / MonteCarloMethod into it and
+# the stats tests' program (x_prep/stats_tests_run.mojo, x_prep/stats_entry.mojo) reads it; each names it here, so
+# neither group imports the other's module for the type. A type only: no code.
+
+
+@fieldwise_init
+struct StResample(Copyable, Movable):
+    """A resampling method's words, the door's UNPACK of `PermutationMethod` / `MonteCarloMethod`: `monte_carlo`;
+    `n_resamples` (-1: every arrangement, `PermutationMethod(n_resamples=inf)`); `seed` (rng / random_state, an
+    integer seed of the resample family's stream)."""
+    var monte_carlo: Bool
+    var n_resamples: Int
+    var seed: Int

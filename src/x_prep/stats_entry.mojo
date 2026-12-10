@@ -77,13 +77,14 @@ from core.result_store import ResultArray, result_mint, FunctionResultPtr
 from core.member_abi import MEMBER_F64
 from x_prep.prep_encode_prog_run import EncProgram
 from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_prep_native_owner_run.mojo
+from core.msel_split_words import StResample  # audit layer-ens: moved from x_prep/stats_tests_run.mojo
 from core.padjust64 import harmonic
 from core.padjust_words import ADJ_BH, ADJ_BY
 from model_selection.split_member import split_resample_of_handle
 from x_prep.scorecard_table import SC_OP_PADJUST, SC_OP_MULTITEST, sc_call
 from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
 from x_prep.stats_tests_run import (
-    StOperand, StPlan, StResample, ttest_one_stage, st_rank_tails, st_t_tails, st_mwu_words, st_signed_rank_hw,
+    StOperand, StPlan, ttest_one_stage, st_rank_tails, st_t_tails, st_mwu_words, st_signed_rank_hw,
     st_trim_sizes, st_check_sets, st_multitest_levels, st_rank_sum_program, st_signed_rank_program,
     st_ttest_ind_program, st_t_ci,
 )
