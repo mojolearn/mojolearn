@@ -56,9 +56,9 @@ centers <- function(model, ...) UseMethod("centers")
 # lane forms-c, lent to the core column by column); any other column (Date, date-time, list, bit64::integer64, a
 # matrix column) is refused naming the column. Row names, when the table has its own, stay on the matrix (or the
 # table) and so on every output (.ml_output).
-# `table`: whether the method takes a table X (lane forms-c: the generated method data's `x_table = FALSE` says it does
-# not: an admission of typed arrays, an X of a stated dtype; any other method does).
-.check_x <- function(X, arg = "X", table = TRUE) {
+# (lane del-g2, core12: the `table` argument is deleted: a table X goes for every method and the core refuses it in its
+# words for a method that takes X as an array, SchemaMethod.x_table)
+.check_x <- function(X, arg = "X") {
   # ABI 10 (decision (g)): a sparse matrix of the Matrix package (dgCMatrix, dgRMatrix, dgTMatrix and their pattern
   # forms) goes to the core AS IT IS, its slots read in place by the glue (src/mojolearn_glue.c `ml_sparse`: no copy);
   # the glue names any other S4 class in its refusal, and the core refuses sparse X where the method takes none
@@ -73,13 +73,12 @@ centers <- function(model, ...) UseMethod("centers")
     # whose text and factor columns gradient boosting reads as categories (cat_features); any other estimator's core
     # refuses such a column in words
     cells <- kinds %in% .ml_table_kinds
-    bad <- nzchar(kinds) & (!cells | !table)
+    bad <- nzchar(kinds) & !cells
     if (any(bad)) {
-      stop(sprintf(paste0("%s: every column must be numeric, logical%s; %s. Convert %s first (for example ",
-                          "as.numeric()%s)"),
-                   arg, if (table) ", character or a factor" else " (this method takes numbers)",
-                   paste(sprintf("column '%s' is %s", names(X)[bad], kinds[bad]), collapse = "; "),
-                   if (sum(bad) == 1L) "it" else "them", if (table) " or as.character()" else ""), call. = FALSE)
+      stop(sprintf(paste0("%s: every column must be numeric, logical, character or a factor; %s. Convert %s first ",
+                          "(for example as.numeric() or as.character())"),
+                   arg, paste(sprintf("column '%s' is %s", names(X)[bad], kinds[bad]), collapse = "; "),
+                   if (sum(bad) == 1L) "it" else "them"), call. = FALSE)
     }
     if (any(cells)) return(.ml_table(X))
     X <- as.matrix(X)
@@ -871,7 +870,7 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
     # once. A tensor or a list of tensors gives its ids. Deleted: the as.double copy)
     X <- structure(if (is.numeric(X) && !is.list(X)) as.vector(X) else .ml_tensor_ids(X), mojolearn_dtype = "I64")
   } else if (!is.null(X)) {
-    x3 <- .ml_x3(.check_x(X, table = !identical(meth$x_table, FALSE)))
+    x3 <- .ml_x3(.check_x(X))
     X <- x3$X
     steps <- x3$steps
   }
@@ -1181,7 +1180,7 @@ is_live <- function(model) {
   if (.ml_bit(inputs, .ml_inputs[["no_x"]]) && is.null(X)) {
     x3 <- list(X = NULL, steps = 0)
   } else {
-    x3 <- .ml_x3(.check_x(X, table = !identical(.ml_spec(model$estimator)$methods[[method]]$x_table, FALSE)))
+    x3 <- .ml_x3(.check_x(X))
   }
   X <- x3$X
   # ABI 14 (core-labels-out row 4; lane adapters2): y AS R HOLDS IT (`.ml_y`: R's types only), with classes
@@ -1375,7 +1374,7 @@ is_live <- function(model) {
   state <- .ml_live_state(model)
   m <- .ml_method(model, method)
   x3 <- list(X = NULL, steps = 0)
-  if (!is.null(X)) x3 <- .ml_x3(.check_x(X, "newdata", table = !identical(spec$x_table, FALSE)))
+  if (!is.null(X)) x3 <- .ml_x3(.check_x(X, "newdata"))
   X <- x3$X
   # thin5-g2 (thin4-core D1 a): a method stating an x form takes a vector or an array in that form (the glue asks
   # mojolearn_member_output_form_x): no steps word, the answer in X's terms as the core lays it out

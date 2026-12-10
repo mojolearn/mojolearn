@@ -449,11 +449,8 @@ def method_data(m):
         text += ", call = %s" % json.dumps(form)
     # (lane adapters-thin K6: no `nested`: a nested_result RESULT arrives with dotted names, read nested by
     # R/model.R `.ml_result_read`)
-    if not m.get("x_table") and any(i["name"] == "X" for i in m.get("inputs") or []):
-        # lane forms-c (plan TABLE_FORM, method key x_table): a method whose X is no table (a typed admission, an X of a
-        # stated dtype) refuses a data frame of character or factor columns in R's words (R/model.R `.check_x`); every
-        # other method's X may be one (THE TABLE X), so the common case writes nothing
-        text += ", x_table = FALSE"
+    # (lane del-g2, core12: no `x_table = FALSE`: a table X goes for every method and the core refuses it in its words
+    # for a method that takes X as an array; R/model.R `.check_x` lost its `table` argument)
     if any(i["name"] == "X" for i in m.get("inputs") or []) and any(m.get(k) for k in plan.X_FORM_KEYS):
         # lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): the method states an x form: a vector or array X is sized
         # by mojolearn_member_output_form_x (the glue's ml_call), the answer in X's terms (no steps word)

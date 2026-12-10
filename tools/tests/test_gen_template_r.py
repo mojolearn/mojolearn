@@ -201,13 +201,12 @@ def test_x_form_data():
 
 
 def test_x_table_data_and_man_page():
-    """lane forms-c (plan TABLE_FORM): a method whose X is no table (a stated X dtype, plan x_table false) is written
-    `x_table = FALSE` (R/model.R `.check_x` then refuses a data frame of text columns in R's words); a method whose X
-    may be a table writes nothing (the common case); a method without X writes nothing. The man page of an estimator
-    whose family reads text columns (text_x: GBDT) names the table; another estimator's does not."""
+    """lane forms-c (plan TABLE_FORM): the man page of an estimator whose family reads text columns (text_x: GBDT)
+    names the table; another estimator's does not. Lane del-g2 (core12): no method data carries `x_table` (the core
+    refuses a table X for a method that takes an array)."""
     assert "x_table" not in r_template.method_data(method("predict"))
     assert "x_table" not in r_template.method_data(method("sample", inputs=()))
-    assert ", x_table = FALSE" in r_template.method_data(method("embed", x_dtype="given"))
+    assert "x_table" not in r_template.method_data(method("embed", x_dtype="given"))
     pages = render(manifest([estimator(name="Gb", family="GBDT"), estimator(name="Lin")]))
     man = {k: v for k, v in pages.items() if "/man/" in k}
     assert any("cat_features" in v and "estimator Gb " in v for v in man.values())
