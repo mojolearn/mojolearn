@@ -1,0 +1,76 @@
+{
+  "source": "lane conv-a (2026-12-09): the member checks still in the hand-written C smoke headers of the first half of lane cases2's REMAINDER (smoke_fam2b.h .. smoke_p3nn1.h; inventories ~/mojolearn-evidence/briefs-20261209/csmoke2-{a,b}-RESULT.md), each moved here as data in the version-2 case form (docs/plans/CONFORMANCE_MEMBER_CASES.md section 8) with the C's inputs and expectations copied literally (its header file:line and C function in `fixture`, at 5962180d95); the C copy is deleted in the same commit (recoverable at 5962180d95). Case names are <header>_<C function>_<what>.",
+  "cases": [
+    {"name": "fam2b_discrete_score_multinomialnb", "fixture": "capi/tests/smoke_fam2b.h:154-165, :268 (5962180d95) f2b_discrete_score: MultinomialNB(alpha 0.5) fitted on the counts fixture (codes, 2 classes): score equals the accuracy of its own predict within 1e-12 (Python: _Classifier.score -> the predicted codes; version 2 function metrics.accuracy_score + same_as)",
+     "estimator": "MultinomialNB", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}],
+     "calls": [
+       {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"function": "metrics.accuracy_score", "as": "$acc", "arrays": [{"key": "y_true", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}, {"key": "y_pred", "ref": "$p"}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
+        "expect": [{"same_as": "$acc.score", "tolerance": 1e-12}]}
+     ]},
+    {"name": "fam2b_discrete_score_complementnb", "fixture": "capi/tests/smoke_fam2b.h:154-165, :269 (5962180d95) f2b_discrete_score: ComplementNB(norm True) fitted on the counts fixture (codes, 2 classes): score equals the accuracy of its own predict within 1e-12 (version 2 function metrics.accuracy_score + same_as)",
+     "estimator": "ComplementNB", "construct": [{"param": "norm", "kind": "bool", "value": true}],
+     "calls": [
+       {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}]},
+       {"function": "metrics.accuracy_score", "as": "$acc", "arrays": [{"key": "y_true", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}, {"key": "y_pred", "ref": "$p"}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
+        "expect": [{"same_as": "$acc.score", "tolerance": 1e-12}]}
+     ]},
+    {"name": "fam2b_gaussian_log_proba_rows", "fixture": "capi/tests/smoke_fam2b.h:167-188 (5962180d95) f2b_gaussian_log_proba: GaussianNB(var_smoothing 1e-6) fitted on the shared fixture (codes): predict_log_proba is 12 x 2 and each row's exp sums to 1 within 1e-4 (version 2 apply exp + rows_sum)",
+     "estimator": "GaussianNB", "construct": [{"param": "var_smoothing", "kind": "float", "value": 1e-6}],
+     "calls": [
+       {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict_log_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"shape": [12, 2]}, {"apply": "exp", "rows_sum": 1, "tolerance": 1e-4}]}
+     ]},
+    {"name": "fam2b_kernel_svm_decision_sign", "fixture": "capi/tests/smoke_fam2b.h:190-213 (5962180d95) f2b_kernel_svm: SVC(kernel 'linear', C 10) fitted on the shared fixture (codes): its own predict gives the codes, and decision_function > 0 exactly on the rows predicted 1 (rows 0..5 <= 0, rows 6..11 > 0); coef_ is 1 x 3 with coef_[0] > 0 (class 1 is +10 in every feature) (version 2 at + range)",
+     "estimator": "SVC", "construct": [{"param": "kernel", "kind": "str", "value": "linear"}, {"param": "C", "kind": "float", "value": 10.0}],
+     "calls": [
+       {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"values": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "decision_function", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"count": 12}, {"at": [0, 1, 2, 3, 4, 5], "range": ["-inf", 0]}, {"at": [6, 7, 8, 9, 10, 11], "range": [5e-324, "inf"]}]},
+       {"attribute": "coef_", "expect": [{"shape": [1, 3]}, {"at": [0], "range": [5e-324, "inf"]}]}
+     ]},
+    {"name": "fam2b_regressor_scores_svr", "fixture": "capi/tests/smoke_fam2b.h:79-104, :230-242 (5962180d95) f2b_regressor_scores / f2b_score_is_r2: SVR(kernel 'linear', epsilon 0.01) fitted on the shared fixture (float y): score equals the R^2 of its own predict within 16 float32 epsilons (16 x 1.1920929e-07 = 1.90734864e-06) x (1 + |R^2|) (the C summed float32 residuals in float64; here metrics.r2_score of the float32 y and the predict) (version 2 function + same_as)",
+     "estimator": "SVR", "construct": [{"param": "kernel", "kind": "str", "value": "linear"}, {"param": "epsilon", "kind": "float", "value": 0.01}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+       {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"function": "metrics.r2_score", "as": "$r2", "arrays": [{"key": "y_true", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}, {"key": "y_pred", "ref": "$p"}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "expect": [{"same_as": "$r2.score", "tolerance": 1.90734864e-06, "rtol": 1.90734864e-06}]}
+     ]},
+    {"name": "fam2b_regressor_scores_kernelridge", "fixture": "capi/tests/smoke_fam2b.h:79-104, :243-250 (5962180d95) f2b_regressor_scores: KernelRidge(alpha 0.5, kernel 'rbf') on the shared fixture: score equals the R^2 of its own predict within 1.90734864e-06 (1 + |R^2|) (one target, no weights: r2_weighted is R^2) (version 2 function + same_as)",
+     "estimator": "KernelRidge", "construct": [{"param": "alpha", "kind": "float", "value": 0.5}, {"param": "kernel", "kind": "str", "value": "rbf"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+       {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"function": "metrics.r2_score", "as": "$r2", "arrays": [{"key": "y_true", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}, {"key": "y_pred", "ref": "$p"}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "expect": [{"same_as": "$r2.score", "tolerance": 1.90734864e-06, "rtol": 1.90734864e-06}]}
+     ]},
+    {"name": "fam2b_regressor_scores_gpr_pinned_alpha", "fixture": "capi/tests/smoke_fam2b.h:79-104, :251-257 (5962180d95) f2b_regressor_scores: GaussianProcessRegressor(alpha 9.5367431640625e-07, the pinned 2**-20 given explicitly) on the shared fixture: score equals the R^2 of its own predict within 1.90734864e-06 (1 + |R^2|) (version 2 function + same_as)",
+     "estimator": "GaussianProcessRegressor", "construct": [{"param": "alpha", "kind": "float", "value": 9.5367431640625e-07}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+       {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"function": "metrics.r2_score", "as": "$r2", "arrays": [{"key": "y_true", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}, {"key": "y_pred", "ref": "$p"}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "expect": [{"same_as": "$r2.score", "tolerance": 1.90734864e-06, "rtol": 1.90734864e-06}]}
+     ]},
+    {"name": "fam2b_regressor_scores_gpr_normalize_y", "fixture": "capi/tests/smoke_fam2b.h:79-104, :258-261 (5962180d95) f2b_regressor_scores: GaussianProcessRegressor(normalize_y True) on the shared fixture: score equals the R^2 of its own predict within 1.90734864e-06 (1 + |R^2|) (version 2 function + same_as)",
+     "estimator": "GaussianProcessRegressor", "construct": [{"param": "normalize_y", "kind": "bool", "value": true}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+       {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"function": "metrics.r2_score", "as": "$r2", "arrays": [{"key": "y_true", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}, {"key": "y_pred", "ref": "$p"}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "expect": [{"same_as": "$r2.score", "tolerance": 1.90734864e-06, "rtol": 1.90734864e-06}]}
+     ]}
+  ]
+}
