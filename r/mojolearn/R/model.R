@@ -56,9 +56,9 @@ centers <- function(model, ...) UseMethod("centers")
 # lane forms-c, lent to the core column by column); any other column (Date, date-time, list, bit64::integer64, a
 # matrix column) is refused naming the column. Row names, when the table has its own, stay on the matrix (or the
 # table) and so on every output (.ml_output).
-# `table`: whether the method takes a table X (lane forms-c: the generated method data's `x_table = FALSE` says it does
-# not: an admission of typed arrays, an X of a stated dtype; any other method does).
-.check_x <- function(X, arg = "X", table = TRUE) {
+# (lane del-g2, core12: the `table` argument is deleted: a table X goes for every method and the core refuses it in its
+# words for a method that takes X as an array, SchemaMethod.x_table)
+.check_x <- function(X, arg = "X") {
   # ABI 10 (decision (g)): a sparse matrix of the Matrix package (dgCMatrix, dgRMatrix, dgTMatrix and their pattern
   # forms) goes to the core AS IT IS, its slots read in place by the glue (src/mojolearn_glue.c `ml_sparse`: no copy);
   # the glue names any other S4 class in its refusal, and the core refuses sparse X where the method takes none
@@ -73,13 +73,12 @@ centers <- function(model, ...) UseMethod("centers")
     # whose text and factor columns gradient boosting reads as categories (cat_features); any other estimator's core
     # refuses such a column in words
     cells <- kinds %in% .ml_table_kinds
-    bad <- nzchar(kinds) & (!cells | !table)
+    bad <- nzchar(kinds) & !cells
     if (any(bad)) {
-      stop(sprintf(paste0("%s: every column must be numeric, logical%s; %s. Convert %s first (for example ",
-                          "as.numeric()%s)"),
-                   arg, if (table) ", character or a factor" else " (this method takes numbers)",
-                   paste(sprintf("column '%s' is %s", names(X)[bad], kinds[bad]), collapse = "; "),
-                   if (sum(bad) == 1L) "it" else "them", if (table) " or as.character()" else ""), call. = FALSE)
+      stop(sprintf(paste0("%s: every column must be numeric, logical, character or a factor; %s. Convert %s first ",
+                          "(for example as.numeric() or as.character())"),
+                   arg, paste(sprintf("column '%s' is %s", names(X)[bad], kinds[bad]), collapse = "; "),
+                   if (sum(bad) == 1L) "it" else "them"), call. = FALSE)
     }
     if (any(cells)) return(.ml_table(X))
     X <- as.matrix(X)
@@ -186,23 +185,14 @@ centers <- function(model, ...) UseMethod("centers")
   # POSITIONS GIVEN IN (orchestrator decision, audit-a3-r; lane wiring-core: no adapter shifts an index): a parameter
   # whose integers are positions (the manifest's "positions": a GBDT's categorical_features column indices) is sent AS
   # GIVEN, from 1, and the core takes it from the base: a construction's by "__index_base__", set_params' and a method's
-  # keywords by the state's base (lane last-g2, core11 `_call_named_body`), a function's by "__index_base__". Only a
-  # value carrying attr "ml_base1" (`x[[i]]`'s index: no param the schema marks positions) gets MOJOLEARN_VALUE_BASE1
-  # or-ed into its kind below; the core takes 1 off once. "No position" is the core's -1 in every base (decided item 4):
-  # given as -1; R's NA is not mapped (thin6-g2: the NA -> 0 map is deleted). (Deleted, lane last-g2: `pos_params`, the
-  # per-value BASE1 mark of a method keyword of positions, which core11 would shift twice.)
+  # keywords by the state's base (lane last-g2, core11 `_call_named_body`), a function's by "__index_base__"; `x[[i]]`'s
+  # index too (core12: ParameterGrid's `ind` is a positions keyword). "No position" is the core's -1 in every base
+  # (decided item 4): given as -1; R's NA is not mapped (thin6-g2: the NA -> 0 map is deleted). (Deleted, lane last-g2:
+  # `pos_params`, the per-value BASE1 mark of a method keyword of positions; lane del-g2: the attr "ml_base1" scan and
+  # its MOJOLEARN_VALUE_BASE1 mark, which core12 would shift twice.)
   # (lane adapters-thin K7 row 35: a delivered value sent as the named block only, `.ml_delivered_value`)
   if (length(params) > 0L) params <- params[!vapply(params, inherits, logical(1), "mojolearn_unsent")]
-  base1 <- character(0)
-  for (key in names(params)) {
-    p <- params[[key]]
-    if (isTRUE(attr(p, "ml_base1")) && !is.logical(p) && (is.numeric(p) || inherits(p, "integer64"))) {
-      attr(p, "ml_base1") <- NULL
-      params[[key]] <- p
-      base1 <- c(base1, key)
-    }
-  }
-  n <- length(params)
+  n <-length(params)
   # names() of an empty list is NULL; the glue takes a character vector for every n, zero included
   keys <- if (n == 0L) character(0) else names(params)
   kinds <- integer(n)
@@ -312,11 +302,12 @@ centers <- function(model, ...) UseMethod("centers")
       numbers[i] <- 0
       next
     }
-    if (is.numeric(v) && !is.integer(v) && is.null(dim(v)) && "bools_mask" %in% parts &&
-        all(is.finite(v) & v == round(v))) {
-      # (lane wiring-rows) R's whole doubles c(1, 3) are column positions: INTEGERS, as an integer vector
-      kinds[i] <- .ml_value_kinds[["integers"]]
-      tuples[[i]] <- as.integer(v)
+    if (is.double(v) && !inherits(v, "integer64") && is.null(dim(v)) && "bools_mask" %in% parts) {
+      # (lane wiring-rows) R's doubles c(1, 3) are column positions: INTEGERS, DESCRIBED as R holds them (the glue's
+      # rank-1 mojolearn_strided, MOJOLEARN_VALUE_STRIDED 64); the core reads each as its whole number and refuses a
+      # fraction in its words (lane core12; lane del-g2 deleted the whole-double test and the as.integer copy here)
+      kinds[i] <- bitwOr(as.integer(.ml_value_kinds[["integers"]]), 64L)
+      tuples[[i]] <- v
       numbers[i] <- 0
       next
     }
@@ -327,9 +318,9 @@ centers <- function(model, ...) UseMethod("centers")
       if (!is.null(dim(v)) && length(dim(v)) != 2L) {
         stop(sprintf("%s: an integer parameter is a vector or a matrix", key), call. = FALSE)
       }
-      # (lane thin8-g2: a matrix as R holds it, DESCRIBED by the glue: MOJOLEARN_VALUE_STRIDED; no t() copy)
-      kinds[i] <- if (is.null(dim(v))) .ml_value_kinds[["integers"]] else
-        bitwOr(as.integer(.ml_value_kinds[["integers"]]), 64L)
+      # (lane thin8-g2: a matrix as R holds it, DESCRIBED by the glue: MOJOLEARN_VALUE_STRIDED; no t() copy. Lane
+      # del-g2, core12: a vector too, rank 1, the core converting it once: the glue no longer widens it)
+      kinds[i] <- bitwOr(as.integer(.ml_value_kinds[["integers"]]), 64L)
       tuples[[i]] <- if (is.null(dim(v))) as.vector(v) else v
       numbers[i] <- if (is.null(dim(v))) 0 else ncol(v)
       next
@@ -358,16 +349,17 @@ centers <- function(model, ...) UseMethod("centers")
       next
     }
     if ("dict" %in% parts && (is.list(v) || (is.numeric(v) && !is.null(names(v))))) {
-      # ABI 8: a DICT from a named list or a named numeric vector: its keys joined by the unit separator, its values
-      nm <- names(v)
-      vals <- unlist(v, use.names = FALSE)
-      if (length(v) > 0L && (is.null(nm) || any(nm == "") || !is.numeric(vals) || length(vals) != length(v))) {
-        stop(sprintf("%s: a dict parameter is a named list (or named vector) of single numbers", key), call. = FALSE)
-      }
-      kinds[i] <- .ml_value_kinds[["dict"]]
-      texts[i] <- paste(nm, collapse = "\x1f")
-      tuples[[i]] <- as.double(vals)
-      integers[i] <- length(vals)
+      # a named list or a named numeric vector given to a dict parameter is ONE TREE whose root is a dict node
+      # (`.ml_tree`: each name a key node, then its value node); the core reads it as the DICT value and refuses an
+      # unnamed entry's or a non-number value in its words (lane core12; lane del-g2 deleted the "named list of single
+      # numbers" refusal and the joined-keys packing here). (An empty one keeps its dict root: names character(0).)
+      x <- if (is.list(v)) v else as.list(v)
+      if (length(x) == 0L) names(x) <- character(0)
+      t <- .ml_tree(key, x)
+      kinds[i] <- .ml_kind("tree", 16L)
+      tuples[[i]] <- list(t$words, t$numbers, t$texts)
+      integers[i] <- length(t$numbers)
+      if (length(t$states) > 0L) handles[[i]] <- t$states
       next
     }
     if (("tuple" %in% parts || "list" %in% parts) && is.numeric(v) && is.null(dim(v)) && length(v) != 1L) {
@@ -378,11 +370,13 @@ centers <- function(model, ...) UseMethod("centers")
     }
     if (is.list(v) && !is.data.frame(v)) {
       # ABI 14 / 15 (lane adapters-thin, K7 rows 7, 8): any other nested value (a list of lists, a named list of mixed
-      # values, explicit folds list(list(train, test), ...)) is ONE TREE value (`.ml_tree`), marked
-      # MOJOLEARN_VALUE_BASE1 (R's rows count from 1); the core recognises explicit folds and shifts their rows once.
-      # (Deleted: `.ml_is_side`, `.ml_is_fold_pairs`, `.ml_fold_words`: the folds detection and THE FOLDS WORDS.)
+      # values, explicit folds list(list(train, test), ...)) is ONE TREE value (`.ml_tree`), sent as given (R's rows
+      # count from 1); the core recognises explicit folds and shifts their rows once by the CALL's base (lane core12:
+      # the state's base, or the construction's / function's "__index_base__" 1). (Deleted: `.ml_is_side`,
+      # `.ml_is_fold_pairs`, `.ml_fold_words`: the folds detection and THE FOLDS WORDS; lane del-g2: the
+      # MOJOLEARN_VALUE_BASE1 mark on the TREE.)
       t <- .ml_tree(key, v)
-      kinds[i] <- bitwOr(as.integer(.ml_kind("tree", 16L)), 512L)
+      kinds[i] <- .ml_kind("tree", 16L)
       tuples[[i]] <- list(t$words, t$numbers, t$texts)
       integers[i] <- length(t$numbers)
       if (length(t$states) > 0L) handles[[i]] <- t$states
@@ -414,11 +408,6 @@ centers <- function(model, ...) UseMethod("centers")
       kinds[i] <- bitwOr(as.integer(.ml_value_kinds[["float"]]), 1024L)
       numbers[i] <- v
     }
-  }
-  # (lane wiring-core: the 1-based positions marked once, MOJOLEARN_VALUE_BASE1; the core shifts them)
-  if (length(base1) > 0L) {
-    at <- keys %in% base1
-    kinds[at] <- bitwOr(as.integer(kinds[at]), 512L)
   }
   list(keys = keys, kinds = kinds, numbers = numbers, integers = integers, bits = bits, texts = texts, tuples = tuples,
        handles = handles)
@@ -871,7 +860,7 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
     # once. A tensor or a list of tensors gives its ids. Deleted: the as.double copy)
     X <- structure(if (is.numeric(X) && !is.list(X)) as.vector(X) else .ml_tensor_ids(X), mojolearn_dtype = "I64")
   } else if (!is.null(X)) {
-    x3 <- .ml_x3(.check_x(X, table = !identical(meth$x_table, FALSE)))
+    x3 <- .ml_x3(.check_x(X))
     X <- x3$X
     steps <- x3$steps
   }
@@ -1181,7 +1170,7 @@ is_live <- function(model) {
   if (.ml_bit(inputs, .ml_inputs[["no_x"]]) && is.null(X)) {
     x3 <- list(X = NULL, steps = 0)
   } else {
-    x3 <- .ml_x3(.check_x(X, table = !identical(.ml_spec(model$estimator)$methods[[method]]$x_table, FALSE)))
+    x3 <- .ml_x3(.check_x(X))
   }
   X <- x3$X
   # ABI 14 (core-labels-out row 4; lane adapters2): y AS R HOLDS IT (`.ml_y`: R's types only), with classes
@@ -1224,9 +1213,12 @@ is_live <- function(model) {
     .ml_warn_result(r$fields)
     out <- .ml_result_value(r$fields, meth)
   } else if (!is.null(names_in) ||
-             (m[[2L]] == 0L && !is.null(keywords) && !all(vapply(keywords[[8L]], is.null, logical(1))))) {
+             (m[[2L]] == 0L && !is.null(keywords) && (!all(vapply(keywords[[8L]], is.null, logical(1))) ||
+                                                      "__classes__" %in% keywords[[1L]]))) {
     # (the fit that keeps X's names, or (lane thin8-g2, capi-root2 thin7 FOR 8, core8 item 1) a fit / partial_fit
-    # given models as keywords: mojolearn_member_call_named, op FIT or PARTIAL_FIT, no output; the handles carried)
+    # given models as keywords: mojolearn_member_call_named, op FIT or PARTIAL_FIT, no output; the handles carried.
+    # Lane del-g2 (core12 `_take_classes`): a fit given the reserved "__classes__" class count goes there too, the
+    # one entry that reads it)
     .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, keywords,
                        x3$steps * 65536, 0L, integer(0), integer(0), FALSE),
                  X = X, y = y, sample_weight = sample_weight)
@@ -1375,7 +1367,7 @@ is_live <- function(model) {
   state <- .ml_live_state(model)
   m <- .ml_method(model, method)
   x3 <- list(X = NULL, steps = 0)
-  if (!is.null(X)) x3 <- .ml_x3(.check_x(X, "newdata", table = !identical(spec$x_table, FALSE)))
+  if (!is.null(X)) x3 <- .ml_x3(.check_x(X, "newdata"))
   X <- x3$X
   # thin5-g2 (thin4-core D1 a): a method stating an x form takes a vector or an array in that form (the glue asks
   # mojolearn_member_output_form_x): no steps word, the answer in X's terms as the core lays it out
@@ -1539,14 +1531,15 @@ is_live <- function(model) {
 .ml_has <- function(model, method) method %in% names(.ml_spec(model$estimator)$methods)
 
 # `x[[i]]` of a class whose Python class has __getitem__ (the generated `[[.<class>`; R_PROTOCOL): a name reads the
-# model's own field (R's list access, which the runtime uses); a position counts from 1, as R does, and reaches
-# Python's index as i - 1 (R's convention, as R's cluster numbers from 1).
+# model's own field (R's list access, which the runtime uses); a position counts from 1, as R's [[ does, and is sent as
+# given: the core takes it from the state's base (lane core12: the getitem keyword is a positions keyword; lane del-g2
+# deleted its attr "ml_base1", the MOJOLEARN_VALUE_BASE1 mark that now shifted it twice).
 .ml_getitem <- function(x, method, keyword, i) {
   if (is.character(i)) return(.subset2(x, i))
   if (!is.numeric(i) || length(i) != 1L || is.na(i) || i < 1 || i != round(i)) {
     stop(sprintf("[[ of a %s takes one position from 1", x$estimator), call. = FALSE)
   }
-  .ml_apply(x, method, NULL, keywords = stats::setNames(list(structure(as.integer(i), ml_base1 = TRUE)), keyword))
+  .ml_apply(x, method, NULL, keywords = stats::setNames(list(as.integer(i)), keyword))
 }
 
 # `...`: the fit method's keywords by name (RandomForest's feature_importances = TRUE), checked by the core. X NULL:
@@ -2056,11 +2049,12 @@ print.mojolearn_model <- function(x, ...) {
 # integers), its shape and whether it is column-major. R is column-major: a vector is rank 1, a matrix rank 2 passed
 # as R holds it (MOJOLEARN_LAYOUT_COLUMN_MAJOR: the core reads it once, no copy here); an array of rank above 2 as R
 # holds it too (the glue's one strided descriptor; lane thin8-g2).
-# An ARRAY LIST's NULL item (`.ml_array_lists`): the glue's form "none", an entry with no data (rank 1, 0 elements)
+# An ARRAY LIST's NULL item (`.ml_array_lists`): the glue's form "none", an entry with no data and RANK 0 (lane core12:
+# the ONE None form; an empty array, rank 1 of 0 elements, is an array; lane del-g2: was rank 1)
 .ml_none_item <- structure(list(), class = "mojolearn_none_item")
 
 .ml_function_array <- function(a) {
-  if (inherits(a, "mojolearn_none_item")) return(list(NULL, 0L, FALSE, "none"))
+  if (inherits(a, "mojolearn_none_item")) return(list(NULL, integer(0), FALSE, "none"))
   # lane forms-c (ABI 15): a data frame given as an array (a fit's eval_set X) is THE TABLE X (`.ml_table`; the glue's
   # form "table": rank 2, rows x cols, MOJOLEARN_X_TABLE); the core refuses a table given as any other array in words
   if (is.data.frame(a)) return(list(.ml_table(a, "an array argument"), as.integer(dim(a)), FALSE, "table"))

@@ -667,6 +667,11 @@ static void ml_release(SEXP ptr) {
     if (h == NULL) return;
     R_ClearExternalPtr(ptr);
     R_SetExternalPtrTag(ptr, ml_tag_freed());
+    /* lane del-g2 (core12): the class name stays on the pointer, so a later call raises the core's closed words for
+     * that class (ml_live, mojolearn_estimator_closed_text); once per release */
+    SEXP cls = PROTECT(Rf_mkString(h->estimator));
+    Rf_setAttrib(ptr, Rf_install("mojolearn_class"), cls);
+    UNPROTECT(1);
     /* a nonzero return is a handle the store no longer knows: nothing to do about it in a finalizer */
     (void)mojolearn_member_free(h->family, h->state);
     /* (ABI 11: the protected slot, the LENT buffers ml_keep_lent hung there, stays with the pointer until R collects it:
@@ -683,7 +688,19 @@ static ml_handle *ml_live(SEXP ptr) {
     if (tag != ml_tag_state() && tag != ml_tag_freed()) Rf_error("mojolearn: this is not a model state");
     ml_handle *h = (ml_handle *)R_ExternalPtrAddr(ptr);
     if (h == NULL) {
-        if (tag == ml_tag_freed()) Rf_error("mojolearn: this model's native state was freed; refit the model");
+        if (tag == ml_tag_freed()) {
+            /* lane del-g2 (core12 mojolearn_estimator_closed_text): the core's words for a closed model of its class
+             * (the refusal path only, the text buffer protocol: its length, then its bytes). Deleted: the glue's own
+             * "native state was freed; refit the model" */
+            SEXP cls = Rf_getAttrib(ptr, Rf_install("mojolearn_class"));
+            const char *name = (Rf_isString(cls) && XLENGTH(cls) == 1) ? CHAR(STRING_ELT(cls, 0)) : "";
+            int64_t len = 0;
+            ML_CHECK("estimator_closed_text", mojolearn_estimator_closed_text(name, NULL, 0, &len));
+            char *text = (char *)R_alloc((size_t)(len > 0 ? len : 0) + 1, 1);
+            ML_CHECK("estimator_closed_text", mojolearn_estimator_closed_text(name, text, len + 1, &len));
+            text[len] = '\0';
+            Rf_error("%s", text);
+        }
         Rf_error("mojolearn: this model's native state does not survive saveRDS / readRDS, save / load or "
                  "a new R session (the core's state lives in the process that fitted it): save it with "
                  "mojolearn_save_state() and bring it back with mojolearn_restore_state(), or refit the model");
@@ -774,15 +791,19 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
              * LENT (R/model.R `.ml_lend` flags a plain ARRAY only), so the descriptor lives for this .Call. */
             SEXP tv = VECTOR_ELT(tuples, i);
             SEXP dim = Rf_getAttrib(tv, R_DimSymbol);
-            if ((TYPEOF(tv) != REALSXP && TYPEOF(tv) != INTSXP) || TYPEOF(dim) != INTSXP || XLENGTH(dim) != 2) {
-                Rf_error("mojolearn: %s: a described value is a double or integer matrix", out->keys[i]);
+            /* lane del-g2 (core12: an INTEGERS value given float64 is read element by element as whole numbers): a
+             * VECTOR (no dim) is described too, rank 1 (R/model.R's bools_mask positions, R's doubles as they are) */
+            int vector = Rf_isNull(dim);
+            if ((TYPEOF(tv) != REALSXP && TYPEOF(tv) != INTSXP) ||
+                (!vector && (TYPEOF(dim) != INTSXP || XLENGTH(dim) != 2))) {
+                Rf_error("mojolearn: %s: a described value is a double or integer vector or matrix", out->keys[i]);
             }
             int ints = TYPEOF(tv) == INTSXP;
-            int64_t ext[2] = {INTEGER(dim)[0], INTEGER(dim)[1]};
+            int64_t ext[2] = {vector ? (int64_t)XLENGTH(tv) : INTEGER(dim)[0], vector ? 1 : INTEGER(dim)[1]};
             mojolearn_strided *d = ml_strided(ints ? (const void *)INTEGER(tv) : (const void *)REAL(tv),
                                               ints ? MOJOLEARN_DTYPE_I32
                                                    : (LOGICAL(bits)[i] == TRUE ? MOJOLEARN_DTYPE_I64 : MOJOLEARN_DTYPE_F64),
-                                              ints ? MOJOLEARN_STRIDED_INT_NA : 0, 2, ext,
+                                              ints ? MOJOLEARN_STRIDED_INT_NA : 0, vector ? 1 : 2, ext,
                                               ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
             out->tuples[i] = (const double *)(const void *)d;
             out->integers[i] = (int64_t)XLENGTH(tv);
@@ -1297,8 +1318,9 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
         ashapes[i] = extents;
         int64_t layout = (Rf_asLogical(VECTOR_ELT(a, 2)) == TRUE && aranks[i] == 2) ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0;
         if (!strcmp(form, "none")) {
-            /* lane last-g2 (core11 R7): an ARRAY LIST's NULL item, an entry with no data (rank 1, 0 elements: nothing
-             * is read); the core refuses it in the list's words ("none_item_text") or reads it as its spec says */
+            /* lane last-g2 (core11 R7): an ARRAY LIST's NULL item, an entry with no data and RANK 0 (core12: the one
+             * None form; R/model.R sends shape integer(0)); the core refuses it in the list's words
+             * ("none_item_text") or reads it as its spec says */
             adata[i] = NULL;
             adtypes[i] = MOJOLEARN_DTYPE_F64;
         } else if (!strcmp(form, "table")) {

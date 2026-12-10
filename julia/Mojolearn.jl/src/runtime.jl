@@ -105,9 +105,8 @@ const _TREE_BYTES = Int64(24)
 const _TREE_BIGINT = Int64(25)
 const _TREE_RECORD = Int64(26)
 const _TREE_OTHER = Int64(27)
-# (MOJOLEARN_VALUE_BASE1: or-ed into a TREE (explicit folds: their rows count from 1) or model[i]'s index (`_From1`);
-# the core shifts them once. ABI 15, lane adapters-thin K7: the core recognises explicit folds in a TREE; no folds words here)
-const _VALUE_BASE1 = Int64(512)
+# (lane del-g2: MOJOLEARN_VALUE_BASE1 is no longer sent: explicit folds and model[i]'s index are shifted by the call's
+# base in the core, core12; `_VALUE_BASE1` deleted)
 # (MOJOLEARN_VALUE_BOOLS, lane wiring-rows: or-ed into INTEGERS, a boolean mask's 0 / 1; never shifted by BASE1)
 const _VALUE_BOOLS = Int64(128)
 # ABI 11 value kinds (capi/mojolearn_core.h MOJOLEARN_VALUE_DATETIMES / _CALLABLE): read here by their header words, so a
@@ -133,6 +132,9 @@ const _SPARSE_ONE_BASED = Int64(1)
 # ABI 15 (MOJOLEARN_SPARSE_COUNTED): the descriptor carries its arrays' element counts in three words after the twelve
 # (`_Sparse`'s last three fields); the core refuses a short array in words before reading it
 const _SPARSE_COUNTED = Int64(8)
+# lane core12 (MOJOLEARN_SPARSE_STRIDED_PARTS): the three parts given as rank-1 strided descriptors (any dtype or
+# layout; the core admits each once). Used by the SparseArrays extension for parts of another eltype (lane del-g2)
+const _SPARSE_STRIDED_PARTS = Int64(16)
 const _VENDORS = (:cpu, :metal, :cuda, :hip)
 # the Python warning class of each MOJOLEARN_NOTICE_CATEGORY_* word (capi/mojolearn_estimators.h, 1 .. 8)
 const _NOTICE_CATEGORIES = (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning, :DataConversionWarning,
@@ -219,6 +221,8 @@ const _fp_estimator_set_attribute = Ref{Ptr{Cvoid}}(C_NULL)  # lane thin9-g2: as
 const _fp_estimator_new_framework = Ref{Ptr{Cvoid}}(C_NULL)  # lane thin9-g2: a model from a framework's description
 # ABI 11 (decision (m)): the class of a state the core made (by name, loaded, cloned, minted by a fit)
 const _fp_estimator_class = Ref{Ptr{Cvoid}}(C_NULL)
+# lane core12 (lane del-g2): the words of a call on a closed model of a class (read on the refusal path only)
+const _fp_estimator_closed_text = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 11 (THE ONE LIST row 2): the warnings a function's or a method's RESULT carries
 const _fp_result_notice = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 12 (lane CORE-VERIFY): the verify inside the core (its report and coverage are RESULT handles)
@@ -280,6 +284,7 @@ const _ENTRIES = (
     :mojolearn_estimator_set_attribute => _fp_estimator_set_attribute,
     :mojolearn_estimator_new_framework => _fp_estimator_new_framework,
     :mojolearn_estimator_class => _fp_estimator_class,
+    :mojolearn_estimator_closed_text => _fp_estimator_closed_text,
     :mojolearn_result_notice => _fp_result_notice,
     :mojolearn_verify_run => _fp_verify_run,
     :mojolearn_verify_coverage => _fp_verify_coverage,
@@ -673,8 +678,12 @@ end
 function _live(m::Estimator)
     h = m.handle
     if h == 0
-        throw(MojolearnError(:ValueError, "ValueError: this $(_estimator_name(m)) was closed (close(model)): make it " *
-                                          "again"))
+        # lane del-g2 (core12): the core's words for a closed model of this class (its schema's, else "RuntimeError:
+        # this <Class> has been closed"), read on this refusal path only; deleted: the adapter's own ValueError words
+        name = _estimator_name(m)
+        throw(MojolearnError(_text_answer("estimator_closed_text") do buf, cap, len
+            ccall(_fp_estimator_closed_text[], Int64, (Cstring, Ptr{UInt8}, Int64, Ptr{Int64}), name, buf, cap, len)
+        end))
     elseif m.session != _SESSION[]
         throw(MojolearnError(:ValueError, "ValueError: this $(_estimator_name(m)) was made in another process: its " *
                                           "native state lives in the process that made it; use save_state / " *
@@ -841,26 +850,27 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
             else
                 _push_described!(v, key, _VALUE.array, x)
             end
+        elseif x isa Vector{Float64}
+            _push!(v, key, _VALUE.list; number = 0.0, integer = Int64(length(x)), tuple = x)
         else
-            t = x isa Vector{Float64} ? x : Float64[e for e in x]
-            _push!(v, key, _VALUE.list; number = 0.0, integer = Int64(length(t)), tuple = t)
+            # lane del-g2 (core12: a NUMBERS value may carry MOJOLEARN_VALUE_STRIDED, its elements in order): any other
+            # eltype or view DESCRIBED, the core converts once (deleted: the Float64 copy loop here)
+            _push_described!(v, key, _VALUE.list, x)
         end
     elseif (x isa AbstractVector || x isa Tuple) && !isempty(x) && all(e -> e isa _TextLike, x)
         # ABI 10 (decision (c)): a list of texts, TEXTS (Harmony's reference values, a categories list, partial_fit's
         # text classes): the values back to back, each NUL-ended, in one buffer
         _push!(v, key, _VALUE.texts; integer = Int64(length(x)), text = _texts_buffer(key, x))
-    elseif (x isa AbstractDict || x isa NamedTuple) && all(e -> e isa Real, values(x)) &&
-           (all(k -> k isa _TextLike, keys(x)) || all(k -> k isa Real, keys(x)))
-        _pack_dict!(v, key, x)
     elseif x isa AbstractDict || x isa NamedTuple || x isa AbstractVector || x isa Tuple
-        # ABI 14 (core-params W9): any other nested value (a Dict of mixed values, a Vector of Dicts, nested lists) is
-        # ONE TREE value; the core reads it (its JSON text, a grid's candidates, param groups). ABI 15 (lane
-        # adapters-thin, K7 rows 7, 8): explicit folds ([(train, test), ...]) are such a value too, laid out as any other
-        # (each side a LIST of INT nodes) and marked MOJOLEARN_VALUE_BASE1 (Julia's rows count from 1); the core
-        # recognises the folds and shifts their rows once. (Deleted: `_is_side`, `_is_fold`, `_is_fold_pairs`,
-        # `_fold_pairs!`: the folds detection and THE FOLDS WORDS.)
+        # ABI 14 (core-params W9): any nested value (a Dict, a Vector of Dicts, nested lists) is ONE TREE value; a Dict
+        # given to a dict parameter (class_weight) is that TREE too: the core reads its one dict node as the DICT value
+        # and refuses mixed keys or non-number values in its words (lane core12; lane del-g2 deleted `_pack_dict!`); the
+        # core reads every TREE (its JSON text, a grid's candidates, param groups). ABI 15 (lane adapters-thin, K7 rows 7, 8): explicit folds ([(train, test), ...]) are such a value too, laid out as any other
+        # (each side a LIST of INT nodes), sent as given (Julia's rows count from 1); the core recognises the folds and
+        # shifts their rows once by the CALL's base (lane core12: the state's base, or the construction's / function's
+        # "__index_base__" 1). (Deleted: `_is_side`, `_is_fold`, `_is_fold_pairs`, `_fold_pairs!`: the folds detection
+        # and THE FOLDS WORDS; lane del-g2: the MOJOLEARN_VALUE_BASE1 mark on the TREE.)
         _pack_tree!(v, key, x)
-        v.kinds[end] |= _VALUE_BASE1
     else
         throw(ArgumentError("$key: a $(typeof(x)) is not a value the core takes (a number, a string or Symbol, " *
                             "true / false, `nothing` for None, a Tuple, Vector or Dict of such values, a numeric " *
@@ -993,24 +1003,6 @@ function _texts_buffer(key::String, items)
     return take!(io)
 end
 
-# A DICT (class_weight = Dict(0 => 1.0, 1 => 2.0), or text keys): text keys joined by the unit separator with their
-# values; numeric keys: the keys then the values.
-function _pack_dict!(v::_Named, key::String, x)
-    ks = collect(keys(x))
-    vals = collect(values(x))
-    all(e -> e isa Real, vals) || throw(ArgumentError("$key: a dict parameter maps keys to numbers"))
-    if all(k -> k isa _TextLike, ks)
-        _push!(v, key, _VALUE.dict; integer = Int64(length(ks)), text = join((String(k) for k in ks), '\x1f'),
-               tuple = Float64[Float64(e) for e in vals])
-    elseif all(k -> k isa Real, ks)
-        _push!(v, key, _VALUE.dict; integer = Int64(length(ks)),
-               tuple = vcat(Float64[Float64(k) for k in ks], Float64[Float64(e) for e in vals]))
-    else
-        throw(ArgumentError("$key: a dict parameter's keys are all strings or all numbers"))
-    end
-    return v
-end
-
 # Calls f(n, keys, kinds, numbers, integers, texts, tuples, handles) with the C arrays of `v`, every buffer they
 # point into kept alive for the call.
 function _with_named(f, v::_Named)
@@ -1037,19 +1029,14 @@ end
 
 # The named values of keywords: a value not given (`_UNSET`) is not sent; `nothing` is sent as None. A keyword of
 # positions goes as given, from 1: the core takes a 1-based state's method positions from its base (lane last-g2, core11
-# `_call_named_body`; deleted: the `positions` argument and its per-value MOJOLEARN_VALUE_BASE1 mark, `_base1!`).
-# `_From1`: `model[i]`'s index (below).
+# `_call_named_body`; deleted: the `positions` argument and its per-value MOJOLEARN_VALUE_BASE1 mark, `_base1!`; lane
+# del-g2: `_From1`, model[i]'s marked index, now a positions keyword of the core, core12).
 function _keywords(kwargs, types::Dict{String,String})
     v = _Named()
     for (k, x) in pairs(kwargs)
         x isa _Unset && continue
         key = String(k)
-        if x isa _From1
-            _pack!(v, key, x.i, get(types, key, ""))
-            v.kinds[end] |= _VALUE_BASE1
-        else
-            _pack!(v, key, x, get(types, key, ""))
-        end
+        _pack!(v, key, x, get(types, key, ""))
     end
     return v
 end
@@ -1090,14 +1077,8 @@ end
 # read as written (thin6-g2: `_from0`, its map of the none to `nothing`, is deleted). In: a value of positions is sent
 # as given, from 1 (-1: the core's none); the core takes the positions of a construction, set_params!, a method's
 # keywords and a function's values from the base (lane last-g2: the per-value MOJOLEARN_VALUE_BASE1 mark of a method
-# keyword, `_base1!`, deleted). A Bool (a mask) is not a position and is passed as it is.
-
-# `model[i]`'s index i, given from 1 and sent with MOJOLEARN_VALUE_BASE1 (the core takes 1 off once; 0 and below are
-# refused in its words): the getitem keyword (ParameterGrid's `ind`) is not a param the schema marks positions, so the
-# core's base does not reach it (lane last-g2: was `i - 1` here, an index shifted in the adapter)
-struct _From1
-    i::Int64
-end
+# keyword, `_base1!`, deleted). A Bool (a mask) is not a position and is passed as it is. `model[i]`'s index is such a
+# keyword too (core12: ParameterGrid `ind` "positions"; lane del-g2 deleted `_From1`, its MOJOLEARN_VALUE_BASE1 mark).
 
 # ---- construction
 
@@ -1717,11 +1698,9 @@ end
 # permuting copy, `_given_x_arg`'s copies.)
 function _x_arg(X, s)
     X === nothing && return _NO_ARR
-    if X isa NamedTuple
-        # lane forms-c: THE TABLE X, for a method whose plan takes one (x_table); one type test for every other X
-        s.x_table || throw(ArgumentError("$(s.name) takes X as an array, not a table (a NamedTuple of columns)"))
-        return _table_arg(X)
-    end
+    # lane forms-c: THE TABLE X (a NamedTuple of columns), sent for every method; the core refuses it in its words for a
+    # method that takes X as an array (core12 SchemaMethod.x_table; lane del-g2 deleted the `s.x_table` test here)
+    X isa NamedTuple && return _table_arg(X)
     hold = _sparse_descriptor(X)
     if hold !== nothing
         d = hold.ref[]
@@ -1854,20 +1833,17 @@ mutable struct _Method
     # `array_kw` is given (`_fit!`), every other fit keeps its path
     rich_kw::Any
     array_kw::Vector{String}
-    # lane forms-c (plan method key x_table): X may be a table (`_table_arg`: a NamedTuple of column vectors)
-    x_table::Bool
+    # (lane del-g2, core12: `x_table` deleted: the core refuses a table X for a method that takes an array)
     # lane thin5-g2 (thin4-core D1 a, plan X_FORM_KEYS): the method states an x form (x_vector_row / _column,
     # x_lead_rows, x_any_rank): a described X's dst is sized by mojolearn_member_output_form_x, the answer in X's terms
     xform::Bool
 end
 _Method(estimator, name, shape, types; call::Symbol = :core,
         position_params = String[], result_object = String[],
-        rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], x_table::Bool = false,
-        xform::Bool = false) =
+        rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], xform::Bool = false) =
     _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
             String[p for p in position_params],
-            String[a for a in result_object], rich, sparse_out, rich_kw, String[a for a in array_kw],
-            x_table, xform)
+            String[a for a in result_object], rich, sparse_out, rich_kw, String[a for a in array_kw], xform)
 
 # lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X's answer from the RESULT's fields (data; indices / indptr /
 # shape when the core gives them, 0-based CSR of the logical matrix; absent: X's own structure). The SparseArrays
@@ -2227,10 +2203,12 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     kw = _keywords(kwargs, s.types)
     # (adapters3, wire6 W6-2: a partial step asks for its warnings; ABI 15, lane old-python-core r2: a WHOLE fit too,
     # so an (n, 1) matrix y for a vector-y method raises its DataConversionWarning; `noticed` set when it left some)
-    if s.fit_output == 0 && any(e -> e !== nothing, kw.handles)
+    if s.fit_output == 0 && (any(e -> e !== nothing, kw.handles) || "__classes__" in kw.keys)
         # lane thin8-g2 (capi-root2 thin7 FOR 8, core8 item 1): a fit / partial_fit given models (or tensors, byte
         # lists) as keywords goes through mojolearn_member_call_named, the entry that carries their handles
         # (mojolearn_member_fit takes none); the core routes y as given and fits. One scan of the call's few keywords.
+        # Lane del-g2 (core12 `_take_classes`): the reserved "__classes__" keyword (a class count: y the int32 codes
+        # 0 .. count - 1) is read by that entry only, so a fit given it goes there too.
         _call!(m, h, s.op, Int64(0), xa, ya, wa, kw, nothing, 0, 0, nothing, false)
         _after_fit!(m)
         return m
@@ -2474,13 +2452,14 @@ _result_object(m::Estimator, s::_Method, _) =
 
 # THE PROTOCOL METHODS (the manifest's "protocol": Python's __len__, __iter__, __getitem__) in Julia's own protocol:
 # Base.length, Base.iterate and Base.getindex (generated per estimator). Julia counts from 1: model[i] sends i as given
-# with MOJOLEARN_VALUE_BASE1 (`_From1`) and the core takes 1 off. A ParameterGrid / ParameterSampler answers a candidate
+# and the core takes it from the state's base (lane core12: the getitem `ind` is a positions keyword; lane del-g2
+# deleted `_From1`, its MOJOLEARN_VALUE_BASE1 mark, which now shifted twice). A ParameterGrid / ParameterSampler answers a candidate
 # as the positions of its values in each grid entry's list (`choices`), turned back into a Dict of the caller's values
 # (`_grid_candidate`).
 _protocol_length(m::Estimator, s::_Method) = Int(_apply(m, s, nothing, nothing, nothing, NamedTuple()))
 
 function _protocol_getindex(m::Estimator, s::_Method, i::Integer)
-    r = _apply(m, s, nothing, nothing, nothing, (ind = _From1(Int64(i)),))
+    r = _apply(m, s, nothing, nothing, nothing, (ind = Int64(i),))
     grid = _grid_of(m)
     return grid === nothing ? r : _grid_candidate(grid, vec(r.choices))
 end
@@ -3633,9 +3612,9 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             for item in items
                 if item === nothing
                     # lane last-g2 (core11 R7, schema "none_item_text"): a `nothing` item goes as an entry with no data
-                    # (rank 1 of 0 elements, nothing read); the core refuses it in the list's words (waverec's
-                    # coefficients) or reads it as its spec says. (Was: refused here as no array, an adapter's words)
-                    push!(akeys, key); push!(adata, nothing); push!(aranks, 1); push!(ashapes, Int64[0])
+                    # and RANK 0 (core12: the ONE None form; an empty array, rank 1 of 0 elements, is an array); the
+                    # core refuses it in the list's words (waverec's coefficients) or reads it as its spec says
+                    push!(akeys, key); push!(adata, nothing); push!(aranks, 0); push!(ashapes, Int64[])
                     push!(adtypes, _DTYPE_F64)
                 elseif item isa Pair
                     push_array!(key in f.named ? "$key.$(first(item))" : key, last(item))

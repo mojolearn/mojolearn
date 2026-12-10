@@ -18,7 +18,8 @@ test_that("an explicitly freed state is refused, never dereferenced; a second fr
   m <- fit(standard_scaler(), smoke_scaler_x())
   mojolearn:::.free_state(m)
   expect_false(is_live(m))
-  expect_error(transform(m, smoke_scaler_x()), "native state was freed")
+  # (lane del-g2, core12: the core's closed words for the class, mojolearn_estimator_closed_text)
+  expect_error(transform(m, smoke_scaler_x()), "RuntimeError: this StandardScaler has been closed", fixed = TRUE)
   expect_silent(mojolearn:::.free_state(m))
   invisible(gc())  # the finalizer runs on a cleared pointer: nothing happens
 })

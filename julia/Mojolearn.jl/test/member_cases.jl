@@ -512,8 +512,10 @@ function mc_method(c::McCase, on::McState, method::String, call)
     f === nothing && throw(McSkip("$(on.cls).$method: Julia offers no function of that name for the model " *
                                   "(a call by an unknown name cannot be written)"))
     classes = call["classes"]
-    classes in (0, -1) || throw(McSkip("a fit's classes word $classes: Julia's fit! sends the class word itself"))
     kw = mc_values(c, call["values"], slot === nothing ? String[] : slot.position_params)
+    # lane del-g2 (core12): a class COUNT goes as the reserved "__classes__" keyword of the named call (was SKIPPED:
+    # Julia's fit! sends the class word itself); 0, -1 (labels) and -2 (given) are the words fit! sends by itself
+    classes > 0 && push!(kw, :__classes__ => Int64(classes))
     X, y, w = nothing, nothing, nothing
     for a in call["arrays"]
         v = mc_array(c, a)

@@ -12,8 +12,8 @@
 #
 # Indices and pointers count from 1 (MOJOLEARN_SPARSE_ONE_BASED). ABI 15: the descriptor carries the three arrays'
 # lengths (MOJOLEARN_SPARSE_COUNTED), so the core refuses a hand-built matrix whose arrays are short in words. Values of Float32 / Float64 / Int32 / Int64 and
-# indices of Int32 / Int64 are passed by pointer, never copied; a value or index of another type is refused in words
-# (the descriptor takes no strided form). Canonical form is not promised (the core makes its ascending scan): a SparseMatrixCSC built by hand
+# indices of Int32 / Int64 are passed by pointer, never copied; a matrix with a value or index of another type gives its
+# parts described (MOJOLEARN_SPARSE_STRIDED_PARTS) and the core converts them once. Canonical form is not promised (the core makes its ascending scan): a SparseMatrixCSC built by hand
 # need not be sorted.
 module MojolearnSparseArraysExt
 
@@ -24,19 +24,20 @@ using LinearAlgebra: Transpose, Adjoint
 const M = Mojolearn
 const _Accepted = Union{Float32,Float64,Int32,Int64}
 
-# ABI 14 (lane adapters2; NOT_IN_CORE row 2): the sparse descriptor takes its parts by pointer and no strided form, so a
-# value or index of another type is refused in words, never converted here
-_values(v::Vector{T}) where {T<:_Accepted} = v
-_values(v::AbstractVector) = throw(ArgumentError("a sparse matrix's values are Float32, Float64, Int32 or Int64 (got " *
-                                                 "$(eltype(v))): the core's sparse descriptor takes them as they are"))
-_indices(v::Vector{T}) where {T<:Union{Int32,Int64}} = v
-_indices(v::AbstractVector) = throw(ArgumentError("a sparse matrix's indices are Int32 or Int64 (got $(eltype(v))): " *
-                                                  "the core's sparse descriptor takes them as they are"))
-
+# Parts of the types above go by pointer as they are. Lane del-g2 (core12, MOJOLEARN_SPARSE_STRIDED_PARTS): a matrix
+# with a value or index of another type gives its three parts as rank-1 strided descriptors (`M._describe`) and the
+# core admits each once (deleted: the two refusals here, `_values` / `_indices`).
 function _hold(A::SparseMatrixCSC, layout::Int64, rows::Int, cols::Int)
-    data = _values(A.nzval)
-    rowval = _indices(A.rowval)
-    colptr = _indices(A.colptr)
+    data, rowval, colptr = A.nzval, A.rowval, A.colptr
+    if !(data isa Vector{<:_Accepted} && rowval isa Vector{<:Union{Int32,Int64}} &&
+         colptr isa Vector{<:Union{Int32,Int64}})
+        dd, di, dp = M._describe(data, "X"), M._describe(rowval, "X"), M._describe(colptr, "X")
+        d = M._Sparse(layout, rows, cols, nnz(A), M._data_ptr(dd), Int64(0), M._data_ptr(di), Int64(0),
+                      M._data_ptr(dp), Int64(0), M._SPARSE_ONE_BASED | M._SPARSE_COUNTED | M._SPARSE_STRIDED_PARTS,
+                      0, length(colptr), length(rowval), length(data))
+        # the descriptors and the arrays they point into travel with it
+        return M._SparseHold(Ref(d), (A, dd, di, dp))
+    end
     d = M._Sparse(layout, rows, cols, nnz(A), Ptr{Cvoid}(pointer(data)), M._code(eltype(data)),
                   Ptr{Cvoid}(pointer(rowval)), M._code(eltype(rowval)), Ptr{Cvoid}(pointer(colptr)),
                   M._code(eltype(colptr)), M._SPARSE_ONE_BASED | M._SPARSE_COUNTED, 0, length(colptr),

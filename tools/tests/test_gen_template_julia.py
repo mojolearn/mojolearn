@@ -95,7 +95,7 @@ def test_plain_estimators_are_one_table_defined_by_one_loop():
     assert "const _KW_DOCS = String[" in text and '\\n# Keywords\\n", (1,), "\\n\\n# Methods\\n' in text
     assert '((Symbol("alpha"), "alpha", false),), (Symbol("coef_"),), ("fit", "predict"), (' in text
     assert '(Symbol("fit!"), Symbol("_M_Est_fit"), 1, true, ' in text
-    assert 'const _M_Est_predict = _Method("Est", "predict", :one, _NO_TYPES; x_table = true)' in text
+    assert 'const _M_Est_predict = _Method("Est", "predict", :one, _NO_TYPES)' in text
     assert "const Est = " not in text and "export Est\n" not in text and "_param_names(::Type{" not in text
     assert text.index("_define_estimators(_ESTIMATOR_ROWS, _KW_DOCS)") < text.index("const _M_Est_fit")
     runtime = (ROOT / PKG / "src" / "runtime.jl").read_text(encoding="utf-8")
@@ -109,8 +109,7 @@ def test_result_form_outputs_positions():
                                        {"name": "indices", "kind": "rows", "positions": True}])
     text = estimators_text(manifest([estimator(methods=[fit(), kn])]))
     # (lane thin8-g2: no `outputs` order: the core keeps a RESULT's fields in the output order)
-    assert ('const _M_Est_kneighbors = _Method("Est", "kneighbors", :one, _NO_TYPES; call = :result, '
-            'x_table = true)') in text
+    assert 'const _M_Est_kneighbors = _Method("Est", "kneighbors", :one, _NO_TYPES; call = :result)' in text
     assert "outputs = String" not in text
     # thin6-g2 (decided item 4): no positions list on a method (the core writes them in Julia's base, "none" -1)
     assert "positions = String" not in text
@@ -274,16 +273,15 @@ def test_no_generated_conformance_file():
 
 
 def test_x_table_slot_and_doc():
-    """lane forms-c (plan TABLE_FORM): a method whose plan has x_table carries `x_table = true` in its slot (the
-    runtime's `_x_arg` takes a NamedTuple table only then); an admit method and a method of a stated X dtype do not; an
-    estimator whose family reads text columns (text_x: GBDT) says so in its docstring, another one names a table of
-    numbers."""
+    """lane forms-c (plan TABLE_FORM): an estimator whose family reads text columns (text_x: GBDT) says so in its
+    docstring, another one names a table of numbers. Lane del-g2 (core12): no slot carries `x_table` (a table X is
+    always sent; the core refuses it for a method that takes X as an array)."""
     given = method("embed", x_dtype="given")
     text = estimators_text(manifest([estimator(methods=[fit(), method("predict"), given])]))
-    assert 'const _M_Est_fit = _Method("Est", "fit", :none, _NO_TYPES; x_table = true)' in text
-    assert 'const _M_Est_predict = _Method("Est", "predict", :one, _NO_TYPES; x_table = true)' in text
+    assert 'const _M_Est_fit = _Method("Est", "fit", :none, _NO_TYPES)' in text
+    assert 'const _M_Est_predict = _Method("Est", "predict", :one, _NO_TYPES)' in text
+    assert "x_table" not in text
     embed = next(line for line in text.splitlines() if line.startswith("const _M_Est_embed"))
-    assert "x_table" not in embed
     # lane last-g2: no slot carries the X dtype (every X is described; the core reads the method's dtypes)
     assert "x_dtype" not in embed
     assert "table of number columns" in text and "cat_features" not in text

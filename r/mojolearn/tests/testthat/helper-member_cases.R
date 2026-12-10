@@ -487,10 +487,11 @@ mc_method <- function(c, on, method, call) {
   fn <- mc_function(on$cls, method)
   if (is.null(fn)) mc_skip(sprintf("%s.%s: R offers no function of that name for the model (a call by an unknown name cannot be written)",
                                    on$cls, method))
-  if (!(call$classes %in% c(0L, -1L))) mc_skip(sprintf("a fit's classes word %s: R's fit sends the class word itself",
-                                                      call$classes))
   meth <- mojolearn:::.ml_spec(on$cls)$methods[[method]]
   kw <- mc_values(c, call$values, if (is.null(meth$position_params)) character(0) else meth$position_params)
+  # lane del-g2 (core12): a class COUNT goes as the reserved "__classes__" keyword of the named call (was SKIPPED: R's
+  # fit sends the class word itself); 0, -1 (labels) and -2 (given) are the words R's fit sends by itself
+  if (call$classes > 0L) kw[["__classes__"]] <- as.integer(call$classes)
   X <- NULL
   y <- NULL
   w <- NULL

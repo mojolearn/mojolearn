@@ -1197,9 +1197,9 @@ classdef Model < handle
             end
             if isa(X, 'datetime')
                 X = struct('ml_datetime_ns', mojolearn.Model.nanoseconds(X));
-            elseif isa(X, 'table') && isfield(mi, 'x_table')
-                % lane forms-c: THE TABLE X, for a method whose X may be a table (the plan's x_table); any other
-                % method's X refuses a table in the gateway's words
+            elseif isa(X, 'table')
+                % lane forms-c: THE TABLE X, for every method; the core refuses it in its words for a method that takes
+                % X as an array (lane core12; lane del-g2 deleted the `x_table` test here)
                 X = mojolearn.Model.table_in(X);
             end
             % (lane thin8-g2, capi-root2 M1 X4: an n x c x h x w X goes as MATLAB holds it, one descriptor; the core
@@ -1759,11 +1759,14 @@ classdef Model < handle
                 fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);  % (states first)
                 mojolearn.Model.warn(nt, nc);
                 out = mojolearn.Model.result_value(fn, fv, mi, max(nargout, 1), meta);
-            elseif core(2) == 0 && any(cellfun(@(v) isstruct(v) && isscalar(v) && (isfield(v, 'ml_estimator') || ...
-                    isfield(v, 'ml_estimators') || isfield(v, 'ml_tensors') || isfield(v, 'ml_bytes')), kv))
+            elseif core(2) == 0 && (any(strcmp(kk, '__classes__')) || ...
+                    any(cellfun(@(v) isstruct(v) && isscalar(v) && (isfield(v, 'ml_estimator') || ...
+                    isfield(v, 'ml_estimators') || isfield(v, 'ml_tensors') || isfield(v, 'ml_bytes')), kv)))
                 % lane thin8-g2 (capi-root2 thin7 FOR 8, core8 item 1): a fit / partial_fit given models (tensors, byte
                 % lists) as keywords goes through mojolearn_member_call_named, the entry that carries their handles
                 % (mojolearn_member_fit takes none); the core routes y as given and fits. One scan of the few keywords.
+                % Lane del-g2 (core12 `_take_classes`): a fit given the reserved "__classes__" class count goes there too,
+                % the one entry that reads it.
                 [~, ~, ~, ~, nt, nc] = mojolearn.internal.mojolearn_mex('call_named', h, obj.Family, core(1), 0, X, ...
                                                                         y, w, kk, kv, kt, 0, [], [], 0);
                 mojolearn.Model.warn(nt, nc);
@@ -1931,8 +1934,9 @@ classdef Model < handle
                 % (lane thin9-g2, core10 item 4: ids as MATLAB holds them, a double / int32 / int64 row; the core casts
                 % them to int64 once and refuses a non-whole id in words. Deleted: the int64() copy here)
                 X = X(:).';
-            elseif isa(X, 'table') && isfield(mi, 'x_table')
-                X = mojolearn.Model.table_in(X);  % (lane forms-c: a fit given eval_set keeps a table X)
+            elseif isa(X, 'table')
+                % (lane forms-c: a fit given eval_set keeps a table X; lane del-g2: for every method, the core refuses)
+                X = mojolearn.Model.table_in(X);
             end
             held_owner = [];   % adapters4 (genfix4 G4-2): the model whose held arrays a "held_by" array passes
             owner_flag = [];   % per held_idx entry: true for the owner's array, false for this model's
