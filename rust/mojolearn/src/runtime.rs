@@ -3272,13 +3272,12 @@ impl Estimator {
     }
 
     fn make(name: Key, params: Params) -> Result<Estimator> {
-        // a named constructor's entry ("SCVI.load": the header's "<Class>.<method>") names no class: the state is of
-        // the class the core answers for it (one read, at that construction only)
-        // (the name's bytes do not move when the Key moves: a CString's heap buffer, or a static)
+        // lane del-g1 (core12): the state is of the class the core answers for it (mojolearn_estimator_class, one read
+        // per construction, off every loop), a class name and a named constructor's entry ("SCVI.load") alike: no
+        // test of the name's form here
         let entry = name.as_ptr();
-        let (class, _entry) = if name.to_bytes().contains(&b'.') { (None, Some(name)) } else { (Some(name), None) };
-        Estimator::made(class, params, |p, family, state| {
-            // SAFETY: entry is NUL-terminated and alive (held by `class` or `_entry` past the call); p holds n keys,
+        let made = Estimator::made(params, |p, family, state| {
+            // SAFETY: entry is NUL-terminated and alive (`name` is held to the end of this function); p holds n keys,
             // kinds, numbers, integers, texts, tuples and handles, each array n long (NULL only when n is 0), every
             // pointer into storage `p` or `params` owns, alive for the call; "every array is borrowed for the call";
             // family and state are live locals.
@@ -3288,7 +3287,9 @@ impl Estimator {
                     family, state,
                 )
             }
-        })
+        });
+        drop(name);
+        made
     }
 
     /// A model made from ANOTHER FRAMEWORK's model description (mojolearn_estimator_new_framework, ABI 14): framework
@@ -3299,7 +3300,7 @@ impl Estimator {
         let f = c_string(framework, "a framework name")?;
         let m = c_string(model, "a model name")?;
         let d = c_string(mode, "a mode")?;
-        Estimator::made(None, params.clone(), |p, family, state| {
+        Estimator::made(params.clone(), |p, family, state| {
             // SAFETY: as `make`; framework, model and mode NUL-terminated.
             unsafe {
                 sys::mojolearn_estimator_new_framework(
@@ -3314,8 +3315,8 @@ impl Estimator {
     /// `call` makes the state from the packed values, under the nested states' use locks ("A nested handle given to a
     /// construction is read ... during the call"; no family lock: "CONSTRUCTION and FREE ... may run on any thread at
     /// once"). ABI 11: ARRAY / INTEGERS values LENT (no copy): `params` moves into the estimator and keeps them until the
-    /// state is freed. `class` the class it is (None: the class the core answers for the state).
-    fn made(class: Option<Key>, params: Params, call: impl FnOnce(&Packed<'_>, &mut i64, &mut i64) -> i64) -> Result<Estimator> {
+    /// state is freed. The class is the one the core answers for the state (mojolearn_estimator_class).
+    fn made(params: Params, call: impl FnOnce(&Packed<'_>, &mut i64, &mut i64) -> i64) -> Result<Estimator> {
         ensure_loaded()?;
         let packed = Packed::lent_params(&params)?;
         let (mut family, mut state) = (0i64, 0i64);
@@ -3324,10 +3325,7 @@ impl Estimator {
         drop(nested);
         check("estimator_new", rc)?;
         drop(packed); // its pointers into `params` end here; the values move into the estimator
-        match class {
-            Some(name) => Estimator::adopt(name, family, state, params, true),
-            None => Estimator::adopt_minted(family, state, params, true),
-        }
+        Estimator::adopt_minted(family, state, params, true)
     }
 
     /// A state the core minted for this caller, owned now (Drop frees it, also when the class read refuses), of the
