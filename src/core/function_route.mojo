@@ -87,6 +87,8 @@ from core.function_call import (
     function_list_none_items,  # lane core11 (py-thin R7)
     # interface version 14 (lane wire5-core): a strided descriptor's shape for the sizing question
     function_has_strided, function_strided_shapes,
+    # lane fix-convc: a rank-1 TEXT array of a "[m,t]" spec in its [values, bytes] form, for the sizes as for the call
+    function_text_vectors, function_text_matrices,
     # lane thin6-core (item 1): a scalar flag output answered as MOJOLEARN_DTYPE_BOOL
     FUNCTION_OUTPUT_SCALAR, FUNCTION_TEXT_BOOL,
 )
@@ -264,6 +266,9 @@ def function_sizes(id: Int, keys: List[String], values: List[SchemaValue], array
     if function_has_strided(arrays):
         # interface version 14 (lane core-admission W-ADM3): a strided descriptor answers its shape (nothing read)
         return function_sizes(id, keys, values, array_keys, function_strided_shapes(arrays))
+    if function_text_vectors(plan[], array_keys, arrays):
+        # lane fix-convc: a rank-1 TEXT array of a "[m,t]" spec sized as the call binds it ([values, bytes])
+        return function_sizes(id, keys, values, array_keys, function_text_matrices(plan[], array_keys, arrays))
     if function_text_labels(plan[], keys, values):  # one Bool test for a function without a labels array
         var rest_keys = List[String]()
         var rest_values = List[SchemaValue]()

@@ -2390,12 +2390,58 @@ def _json_given(e: SchemaEstimator, keys: List[String]) -> Bool:
     return False
 
 
+def _text_spec_of(plan: FunctionPlan, key: String) -> Int:
+    """The index of the function's rank-2 TEXT array spec ("[m,t]": m NUL-ended values in t bytes) named `key`, -1 for
+    any other key (a list, a labels array, another rank). Read only for a TEXT array given rank 1."""
+    for s in range(len(plan.layout.arrays)):  # small-loop(the function's array specs)
+        ref spec = plan.layout.arrays[s]
+        if spec.name == key:
+            if not spec.list and spec.rank == 2 and (spec.dtypes & FUNCTION_DTYPE_TEXT) != 0:
+                return s
+            return -1
+    return -1
+
+
+def function_text_vectors(plan: FunctionPlan, array_keys: List[String], arrays: List[FunctionView]) -> Bool:
+    """Some TEXT array is given in the ABI's rank-1 form [values] (capi header: "rank 1 [values] or rank 2 [values,
+    bytes]"; every adapter's list of str, the member cases' TEXT arrays) for a "[m,t]" TEXT spec. One dtype compare per
+    array for every call; the spec scan only for such an array."""
+    for i in range(len(arrays)):  # small-loop(the call's arrays: one compare each)
+        if (arrays[i].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) == _FUNCTION_DTYPE_TEXT and arrays[i].rank == 1:
+            if i < len(array_keys) and _text_spec_of(plan, array_keys[i]) >= 0:
+                return True
+    return False
+
+
+def function_text_matrices(plan: FunctionPlan, array_keys: List[String], arrays: List[FunctionView]) -> List[FunctionView]:
+    """The call's arrays with each rank-1 TEXT array of a "[m,t]" spec given its canonical [values, bytes] form: t its
+    bytes up to its values-th NUL (core/text_values.mojo `text_extent`, the read every rank-1 TEXT array takes; 0 for a
+    sizing call's absent data). Fix-convc (2026-12-10): chem.read_smiles / morgan_fingerprint refused a list of SMILES
+    as "smiles must be 2-dimensional, got 1 dimensions" (the Python adapter, `_function_array`, and the member cases
+    give rank 1; the old package took a list of str). Once per call that gives such an array; no element copied."""
+    var out = arrays.copy()
+    for i in range(len(arrays)):  # small-loop(the call's arrays)
+        if (arrays[i].dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)) != _FUNCTION_DTYPE_TEXT or arrays[i].rank != 1:
+            continue
+        if i >= len(array_keys) or _text_spec_of(plan, array_keys[i]) < 0:
+            continue
+        var view = FunctionView(arrays[i].data, arrays[i].rows, text_extent(arrays[i].data, arrays[i].rows),
+                                arrays[i].dtype)
+        view.rank = 2
+        out[i] = view
+    return out^
+
+
 def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                           arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int,
                           n_values: Int, present: Int) raises -> Int:
-    """`function_call_body` after the JSON texts: an array given as a table of Arrow number columns admitted once
+    """`function_call_body` after the JSON texts: a rank-1 TEXT array of a "[m,t]" spec given its [values, bytes] form
+    (`function_text_matrices`), an array given as a table of Arrow number columns admitted once
     (lane caps-behind-c: core/arrow_table_plan.mojo `table_numeric_array`, the old door's pyarrow / Polars array read;
     was refused here), then the strided arrays, then the dense body. One bit test per array for every other call."""
+    if function_text_vectors(plan, array_keys, arrays):
+        var widened = function_text_matrices(plan, array_keys, arrays)
+        return _function_call_arrays(plan, keys, values, array_keys, widened, dsts, values_out, n_values, present)
     for i in range(len(arrays)):  # small-loop(the call's arrays: one bit test each)
         if (arrays[i].dtype & TABLE_X) != 0:
             var table_held = List[List[UInt64]]()
