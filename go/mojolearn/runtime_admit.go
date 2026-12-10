@@ -236,6 +236,36 @@ func namedArrays(m map[string]Array) ([]Array, []string) {
 	return arrays, keys
 }
 
+// appendNamedArray adds one declared array of a named block under its core name (lane fix-cpp-args: the conformal
+// X_train / y_train, MoEBlock's router); a nil one (an optional array not given) adds nothing, as Python's block holds
+// only what it was given.
+func appendNamedArray(arrays []Array, keys []string, key string, a Array) ([]Array, []string) {
+	if a == nil {
+		return arrays, keys
+	}
+	return append(arrays, a), append(keys, key)
+}
+
+// appendArrayEntries adds a caller-named map's entries to a named block after its declared arrays, in the keys'
+// sorted order; a key the block already holds is skipped (one array per key, the first given: Python's
+// _dict_of_block). A linear look over the block's few keys, once per entry of the call.
+func appendArrayEntries(arrays []Array, keys []string, m map[string]Array) ([]Array, []string) {
+	more, extra := namedArrays(m)
+	for i, k := range extra {
+		held := false
+		for _, have := range keys {
+			if have == k {
+				held = true
+				break
+			}
+		}
+		if !held {
+			arrays, keys = append(arrays, more[i]), append(keys, k)
+		}
+	}
+	return arrays, keys
+}
+
 // JSON is a JSON document the core answers (manifest "text": "json"): Go's raw JSON value, for encoding/json.
 type JSON = json.RawMessage
 

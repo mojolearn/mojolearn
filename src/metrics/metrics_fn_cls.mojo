@@ -39,6 +39,7 @@ from metrics.metrics_fn_labels import (
     fn_pair_codes, fn_pos_label, fn_list_text, fn_given_labels, fn_text_values, fn_refuse_multilabel, fn_label_cols,
     fn_refuse_rank2, fn_i32_labels, FN_INT32_MAX, FN_FLOAT_LABELS,
 )
+from metrics.metrics_fn_labels import fn_lab_number  # lane fix-round2: accuracy_score's float labels
 from metrics.metrics_fn_request import (
     FnWords, FnFloats, fn_route, fn_companion, fn_scalar, fn_zero_division, fn_zd_warns,
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_LABELS, FA_CLUSTER, FA_POS_TEXT, FA_NAMES, FA_R2, FA_WARN_FOR, FI_CAP1,
@@ -808,28 +809,13 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
     (`accuracy_count`, `mc_pair`'s words): Python's int unweighted (an I64 field), the weighted sum otherwise."""
     var n = q[FI_N]
     var res = FnOut()
+    var td = q[FI_TRUE_DTYPE]
+    var pd = q[FI_PRED_DTYPE]
+    if td == MEMBER_F32 or td == MEMBER_F64 or pd == MEMBER_F32 or pd == MEMBER_F64:
+        return _accuracy_float(a, q)  # two compares for every other call (lane fix-round2)
     if q[FI_FORM] == 0:
         var pair = _pair(a, q, "accuracy_score")
-        var t = List[Int32]()
-        var p = List[Int32]()
-        _present_codes(pair, t, p)
-        var labels = pair.present.count()
-        var weighted = pair.w != 0
-        var plan = MetricProgramPlan()
-        var s = mc_sums_stages(plan, n, labels, weighted)
-        var tail = mc_count_tail(plan, s, labels)
-        var addresses: List[Int] = [Int(t.unsafe_ptr()), Int(p.unsafe_ptr())]
-        var sizes: List[Int] = [n, n]
-        if weighted:
-            addresses.append(pair.w)
-            sizes.append(n)
-        var arena = metric_inputs_run(fn_route(a, q), plan, addresses, sizes)
-        _ = len(t)  # copied into the program's arena above
-        _ = len(p)
-        if weighted:
-            res.f64("score", arena.f64(tail + 2))
-        else:
-            res.i64("score", arena.i32(tail + 1))
+        _accuracy_count(a, q, pair, True, res)
         return res.mint()
     var held_t = List[Int32]()
     var held_p = List[Int32]()
@@ -851,6 +837,89 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
     var value = metrics_accuracy_run(entry, weighted, ta, pa, a[FA_WEIGHTS], n)
     _ = len(held_t)  # read through its address above
     _ = len(held_p)
+    res.f64("score", value)
+    return res.mint()
+
+
+def _accuracy_count(a: FnWords, q: FnWords, pair: FnPair, int_count: Bool, mut res: FnOut) raises:
+    """normalize=False: the COUNT program over the pair's present labels (`accuracy_count`): the matches, Python's int
+    unweighted (`int_count`: an I64 field) or a float64 (float labels: scikit-learn's float), the weighted sum
+    otherwise. (lane fix-round2: the body moved here unchanged from `_accuracy` so the float labels run the same
+    program; one call more per accuracy_score call, nothing per row.)"""
+    var n = q[FI_N]
+    var t = List[Int32]()
+    var p = List[Int32]()
+    _present_codes(pair, t, p)
+    var labels = pair.present.count()
+    var weighted = pair.w != 0
+    var plan = MetricProgramPlan()
+    var s = mc_sums_stages(plan, n, labels, weighted)
+    var tail = mc_count_tail(plan, s, labels)
+    var addresses: List[Int] = [Int(t.unsafe_ptr()), Int(p.unsafe_ptr())]
+    var sizes: List[Int] = [n, n]
+    if weighted:
+        addresses.append(pair.w)
+        sizes.append(n)
+    var arena = metric_inputs_run(fn_route(a, q), plan, addresses, sizes)
+    _ = len(t)  # copied into the program's arena above
+    _ = len(p)
+    if weighted:
+        res.f64("score", arena.f64(tail + 2))
+    elif int_count:
+        res.i64("score", arena.i32(tail + 1))
+    else:
+        res.f64("score", Float64(arena.i32(tail + 1)))
+
+
+def _accuracy_float(a: FnWords, q: FnWords) raises -> Int:
+    """accuracy_score of FLOAT labels on either side (lane fix-round2; scikit-learn serves them and answers a float64,
+    the doors refused them): each side encoded by THE core encoder as numbers (core/metrics_fn_labels.mojo
+    `fn_lab_number`: float order keys, an int side compared as its float values, NumPy's `y_true == y_pred`), the
+    pair's union codes (`_present_codes`, one parallel row pass per side), then the SAME programs as integer labels:
+    normalize=False the COUNT program (`_accuracy_count`, a float64 count), normalize=True the R^2 table's MR_ACCURACY /
+    MR_ACCURACY_WEIGHTED over the int32 union codes (equal codes exactly where the labels are equal), on the call's
+    column. Each form's refusals in the integer path's words and order (rank / columns, then the lengths). Once per
+    call: two encoder passes, a merge of the class lists, two parallel row passes."""
+    var n = q[FI_N]
+    var res = FnOut()
+    if q[FI_FORM] == 0:
+        # `_pair`'s order: both multilabel refusals, then each side's rank rule and encoding, then the pair
+        fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", "accuracy_score")
+        fn_refuse_multilabel(fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE]), "y_pred", "accuracy_score")
+        fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
+        var true = fn_lab_number(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+        fn_refuse_rank2(q[FI_PRED_RANK], q[FI_PRED_DTYPE], "y_pred")
+        var pred = fn_lab_number(a[FA_PRED], q[FI_PRED_DTYPE], q[FI_PRED_ROWS], "y_pred")
+        var pair = fn_pair_of(true^, pred^, a[FA_WEIGHTS], "accuracy_score")
+        _accuracy_count(a, q, pair, False, res)
+        return res.mint()
+    # normalize=True: `fn_i32_labels`' shape words for each side (a vector or an (n, 1) column, not empty), then the
+    # lengths in `mc_pair_check`'s words, then the weights (in `fn_pair_of`)
+    var tc = fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE])
+    if tc > 1:
+        raise Error("ValueError: mojolearn metrics: y_true must be 1-D, got shape (" + String(n) + ", " + String(tc) + ")")
+    if n == 0:
+        raise Error("ValueError: mojolearn metrics: y_true is empty")
+    var true = fn_lab_number(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+    var m = q[FI_PRED_ROWS]
+    var pc = fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE])
+    if pc > 1:
+        raise Error("ValueError: mojolearn metrics: y_pred must be 1-D, got shape (" + String(m) + ", " + String(pc) + ")")
+    if m == 0:
+        raise Error("ValueError: mojolearn metrics: y_pred is empty")
+    var pred = fn_lab_number(a[FA_PRED], q[FI_PRED_DTYPE], m, "y_pred")
+    if m != n:
+        raise Error("ValueError: mojolearn metrics: y_true has " + String(n) + " entries and y_pred has " + String(m)
+                    + "; they must be the same length")
+    var pair = fn_pair_of(true^, pred^, a[FA_WEIGHTS], "accuracy_score")
+    var t = List[Int32]()
+    var p = List[Int32]()
+    _present_codes(pair, t, p)
+    var weighted = a[FA_WEIGHTS] != 0
+    var entry = fn_companion(a, FA_R2, "regression default table")
+    var value = metrics_accuracy_run(entry, weighted, Int(t.unsafe_ptr()), Int(p.unsafe_ptr()), a[FA_WEIGHTS], n)
+    _ = len(t)  # read through its address above
+    _ = len(p)
     res.f64("score", value)
     return res.mint()
 
