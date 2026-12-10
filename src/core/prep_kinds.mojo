@@ -31,3 +31,11 @@ comptime PREP_KIND_SCRUBLET = 19
 
 comptime SELECT_KIND_VARIANCE = 0
 comptime SELECT_KIND_KBEST = 1
+
+# SimpleImputer's strategy words (`ImputerFit.strategy`), moved unchanged from x_prep/prep_encode_imputer_run.mojo (audit
+# layer-ens, 2026-12-10) so model_selection/meta_admit_select.mojo (the IterativeImputer admission) names them without
+# importing the imputer's run; every importer names them here
+comptime IMP_MEAN = 0
+comptime IMP_MEDIAN = 1
+comptime IMP_MOST_FREQUENT = 2
+comptime IMP_CONSTANT = 3

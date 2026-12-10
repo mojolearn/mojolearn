@@ -13,6 +13,7 @@ from core.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run_words
 from std.memory import bitcast
 from metrics.metrics_exp_common_run import MX_NONE
+from metrics.mcls_common_run import BRIER_MARK_ZERO, BRIER_MARK_ONE, BRIER_MARK_MINUS_ONE  # audit layer-ens: moved there
 
 # row_metric kinds (`_ROW`)
 comptime _ROW_BRIER = 1
@@ -124,12 +125,10 @@ def brier_stages(mut plan: MetricProgramPlan, shape: ProbaShape, weighted: Bool,
     return (put[1], res)
 
 
-#: `brier_run`'s label marks (two bits per class code, `marks >> 2c & 3`): a
-#: class whose label is the integer 0, 1 or -1 (other labels: 0). The UNPACK
-#: writes them once from the fit's labels; `_pos_label(None, ...)` reads them.
-comptime BRIER_MARK_ZERO = 1
-comptime BRIER_MARK_ONE = 2
-comptime BRIER_MARK_MINUS_ONE = 3
+#: `brier_run`'s label marks BRIER_MARK_ZERO / _ONE / _MINUS_ONE live in the words
+#: leaf metrics/mcls_common_run.mojo (audit layer-ens, 2026-12-10: moved unchanged,
+#: so a search's admission names them without importing this run; imported at the
+#: top of this file)
 
 
 def brier_marks_positive(marks: Int, rank: List[Int32], k: Int) -> Int:

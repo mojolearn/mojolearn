@@ -196,6 +196,9 @@
  "families": [
   {"family": "prep", "units": ["prep", "prepsel", "metricsfn"], "dirs": ["x_prep", "metrics", "x_metrics", "metricsfn"],
    "leaves": [
+    {"module": "metrics/mcls_common_run.mojo", "reason": "words: the classification metrics' item kinds of an array typestr and brier_run's label marks BRIER_MARK_* (model_selection/meta_admit_search.mojo names them; audit layer-ens moved them here unchanged from metrics_exp_rank_run.mojo); no imports, no state (lane layer-ens, 2026-12-10)"},
+    {"module": "metrics/slot_ops.mojo", "reason": "words: the operation words of the device-input metric slots; no imports (lane layer-ens, 2026-12-10)"},
+    {"module": "metrics/metrics_loads_run.mojo", "reason": "the typed address casts and loads of the metrics entries; imports only the floor, no state (lane layer-ens, 2026-12-10)"},
     {"module": "x_prep/arena_io.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "x_prep/blocked.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
     {"module": "x_prep/classify_xprep_admit.mojo", "reason": "a typed RUN / admission / plan piece the importing family calls once per operation on buffers it holds (its loops stay inside it); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},
@@ -714,6 +717,7 @@
   {"family": "trees", "units": ["trees", "meta"], "dirs": ["gbdt", "xtrees", "ensemble", "extratrees", "isolation_forest", "conformal", "resample", "parallel", "model_selection"],
    "root_serves": {"reason": "the meta unit's CrossVendor route and function rows (capi_units.json gives them to it) and the CrossVendor member it answers its port seam with, which sit in training/; every other importer is an exempt single form or neural code (lane untangle3, 2026-12-09, untangle-nn-AUDIT H2 unit_serves)", "units": {"meta": ["training/cross_vendor_member.mojo"]}},
    "leaves": [
+    {"module": "model_selection/msel_parameter_grid_run.mojo", "reason": "the parameter grid's RUN (its product order: a shape type and one pure advance step); no imports, no state (lane layer-ens, 2026-12-10)"},
     {"module": "xtrees/glue_calls.mojo", "reason": "the typed calls through the x_trees glue EntryRef the caller holds (xt_device_folds, xt_gather_f32, ...: one indirect call each into whichever unit compiled the glue), no state; imports only the floor, trees_entry_table.mojo and glue_abi.mojo (lane untangle2-meta, 2026-12-09)"},
     {"module": "xtrees/trees_entry_table.mojo", "reason": "the trees tables' key and publish / read words over core/entry_table.mojo; no state of its own; imports only the floor (lane untangle2-meta, 2026-12-09)"},
     {"module": "xtrees/glue_abi.mojo", "reason": "the x_trees glue entry's ABI words (operation codes, XT_OP_COUNT): the META store entries name the glue's layout word by it; imports nothing (lane untangle2-meta, 2026-12-09)"},

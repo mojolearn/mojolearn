@@ -12,7 +12,7 @@ entry table. The same allocations and stages in the same order as the door's
 former builders, so the bits do not move. No Python import
 (tools/python_free_dirs.sh)."""
 from x_prep.prep_encode_prog_run import EncProgram, enc_input, enc_col_stats, enc_mark_missing, enc_floats_of
-from x_prep.x_prep_native_owner_run import xprep_r3
+from core.env_switches import xprep_r3  # audit layer-ens: moved from x_prep/x_prep_native_owner_run.mojo
 from x_prep.preprocessing_program import prep_program_stage
 
 comptime IMP_NONE = -1
@@ -24,11 +24,10 @@ comptime IMP_OP_FILL = 24
 comptime IMP_OP_NAN_MASK = 60
 comptime IMP_OP_HCAT = 140
 comptime IMP_OP_IMP_STATS = 252
-# `ImputerFit.strategy`
-comptime IMP_MEAN = 0
-comptime IMP_MEDIAN = 1
-comptime IMP_MOST_FREQUENT = 2
-comptime IMP_CONSTANT = 3
+# `ImputerFit.strategy`: IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT live in core/prep_kinds.mojo (audit
+# layer-ens, 2026-12-10: moved unchanged, so another group's admission names them without importing this run; every
+# importer names them there)
+from core.prep_kinds import IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT
 
 
 @fieldwise_init
