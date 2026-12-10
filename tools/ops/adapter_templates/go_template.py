@@ -113,6 +113,8 @@ RUNTIME_NAMES = {
     # lane wire-gen (runtime_admit.go: the admit call form, the wave-1 values)
     "TensorIDs", "ByteStrings", "callRagged", "splitPairs", "listConverted", "AdmitResult", "JSON", "admitOut", "callAdmit", "valueBytes",
     "namedArrays", "jsonText", "utf8Text", "errAdmitShape",
+    # lane fix-cpp-args (runtime_admit.go: a named block's declared arrays and its maps' entries)
+    "appendNamedArray", "appendArrayEntries",
     # lane wire-gen2 (runtime.go: fit keyword arrays, the sparse answer)
     "KeywordArrays", "fitArrays", "sparseCall", "float64sOf", "int64sOf",
     # lane adapt2 (runtime.go / runtime_admit.go: the second wave's forms)
@@ -1270,6 +1272,7 @@ def admit_method_go(names, t, m, var, made, call_options):
     formals, arrays, variadic, keys = [], [], None, "nil"
     fixed = {"opts", "e"}
     order = []  # lane adapt2: the array block in the DECLARED order ((form, arg)), several variadic lists included
+    named = []  # lane fix-cpp-args: a named block's sources ((form, argument, core name, optional)), declared order
     for a in m.get("arrays") or []:
         if a["held"] and not m.get("arrays_named"):
             # lane adapt2 (nn2b2 W1): the construction's held arrays, no argument
@@ -1283,7 +1286,12 @@ def admit_method_go(names, t, m, var, made, call_options):
         arg = go_arg(a["name"], names, fixed)
         fixed.add(arg)
         if m.get("arrays_named"):
-            formals.append("%s map[string]Array" % arg)
+            # lane fix-cpp-args (2026-12-10): a named block's sources in the declared order: a variadic array is a
+            # caller-named map, a declared one ONE Array sent under its core name (the conformal X_train / y_train,
+            # MoEBlock's router; an optional one nil when not given), as Python's block holds them (_dict_of_block).
+            # Each was a map argument the body never read: only the LAST array's map was sent (`keys = arg`).
+            formals.append("%s %s" % (arg, "map[string]Array" if a.get("variadic") else "Array"))
+            named.append(("list" if a.get("variadic") else "one", arg, a["name"], bool(a.get("optional"))))
             variadic, keys = "named", arg
             continue
         if a.get("variadic"):
@@ -1304,8 +1312,18 @@ def admit_method_go(names, t, m, var, made, call_options):
         formals.append(formal)
         sends.append(send)
         param_args[p["name"]] = formal.split(" ")[0]
-    if variadic == "named":
+    if variadic == "named" and len(named) == 1 and named[0][0] == "list":
         block = "arrs_, keys_ := namedArrays(%s)" % keys
+    elif variadic == "named":
+        # (lane fix-cpp-args: the declared arrays under their names, an optional nil one left out, then each map's
+        # entries in sorted key order, a key the block already holds skipped: Python's _dict_of_block)
+        steps = ["arrs_, keys_ := []Array(nil), []string(nil)"]
+        for form, arg, core, _optional in named:
+            if form == "list":
+                steps.append("arrs_, keys_ = appendArrayEntries(arrs_, keys_, %s)" % arg)
+            else:
+                steps.append("arrs_, keys_ = appendNamedArray(arrs_, keys_, %s, %s)" % (go_str(core), arg))
+        block = "\n\t".join(steps)
     elif len([f for f, _ in order if f != "one"]) > 1 or any(f in ("held", "held_by") for f, _ in order):
         # (lane adapt2: the held arrays and the caller's lists, appended in the declared order; adapters4: another
         # estimator's held arrays through heldOf, an estimator param given only as an option passing none)

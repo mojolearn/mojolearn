@@ -1281,6 +1281,7 @@ def admit_rs(e, m, cell, names):
     fixed = []
     variadic = None
     order = []  # lane adapt2: the array block in the DECLARED order ((form, expr)), held arrays and several lists
+    named = []  # lane fix-cpp-args: a named block's sources ((form, argument, core name, optional)), declared order
     extra = []  # adapters4 (genfix4 G4-2): (param, arg) of an estimator param whose held arrays the block passes
     for a in m.get("arrays") or []:
         if a["held"] and not m.get("arrays_named"):
@@ -1305,7 +1306,19 @@ def admit_rs(e, m, cell, names):
         fixed.append(arg)
         record("%s.%s" % (e["name"], name), "argument %s" % a["name"], a["name"], arg)
         if m.get("arrays_named"):
-            args.append("%s: &[(&str, ArrayRef<'_>)]" % arg)
+            # lane fix-cpp-args (2026-12-10): a named block's sources in the declared order: a variadic array is a
+            # caller-named list, a declared one ONE array sent under its core name (the conformal X_train / y_train,
+            # MoEBlock's router), as Python's block holds them (_dict_of_block). Each was a list argument the body never
+            # read: only the LAST array's list was sent (`variadic = ("named", arg)` overwrote it).
+            if a.get("variadic"):
+                args.append("%s: &[(&str, ArrayRef<'_>)]" % arg)
+                named.append(("list", arg, a["name"], False))
+            elif a.get("optional"):
+                args.append("%s: Option<ArrayRef<'_>>" % arg)
+                named.append(("one", arg, a["name"], True))
+            else:
+                args.append("%s: ArrayRef<'_>" % arg)
+                named.append(("one", arg, a["name"], False))
             variadic = ("named", arg)
             continue
         if a.get("variadic"):
@@ -1324,9 +1337,26 @@ def admit_rs(e, m, cell, names):
     lines = ["    /// `%s` of the Python class: a typed core admission (its values checked by the core, in Python's" % public,
              "    /// order and words; every keyword through [`Options::keyword`], a list of tensors as",
              "    /// [`Value::Tensors`])."] + fallback_doc(public, wanted, name)
-    if variadic and variadic[0] == "named":
+    if variadic and variadic[0] == "named" and len(named) == 1 and named[0][0] == "list":
         body = ["        let keys_: Vec<&str> = %s.iter().map(|(k, _)| *k).collect();" % variadic[1],
                 "        let arrays_: Vec<Option<ArrayRef<'_>>> = %s.iter().map(|(_, a)| Some(*a)).collect();" % variadic[1]]
+        keys = "Some(&keys_)"
+    elif variadic and variadic[0] == "named":
+        # (lane fix-cpp-args: the declared arrays under their names, then each list's entries, a key the block
+        # already holds skipped: one array per key, the first given, as Python's _dict_of_block)
+        body = ["        let mut keys_: Vec<&str> = Vec::new();",
+                "        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();"]
+        for k, (form, arg, core, optional) in enumerate(named):
+            if form == "one" and optional:
+                body += ["        if let Some(a) = %s {" % arg, "            keys_.push(%s);" % rust_str(core),
+                         "            arrays_.push(Some(a));", "        }"]
+            elif form == "one":
+                body += ["        keys_.push(%s);" % rust_str(core), "        arrays_.push(Some(%s));" % arg]
+            else:
+                body.append("        for (k, a) in %s.iter() {" % arg)
+                if k:
+                    body.append("            if keys_.contains(k) { continue; }")
+                body += ["            keys_.push(*k);", "            arrays_.push(Some(*a));", "        }"]
         keys = "Some(&keys_)"
     elif len([f for f, _ in order if f == "list"]) > 1 or any(x == "self.held" for _, x in order) or extra:
         # (lane adapt2: the held arrays and the caller's lists, in the declared order)

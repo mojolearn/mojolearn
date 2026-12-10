@@ -379,6 +379,29 @@ CHECK_METHOD = {"name": "check", "op": "TRANSFORM", "call": "admit", "inputs": [
                              "rank": [1, 1], "text": "json"}], "fit_output": None}
 
 
+def test_a_named_block_sends_every_declared_array():
+    """lane fix-cpp-args (2026-12-10): SplitConformalRegressor::fit(x_train, y_train, fit_params_arrays) sent only the
+    fit_params_arrays pairs; the declared arrays are now one ArrayRef each under their core names (an optional one an
+    Option sent when Some), the pairs after, a key already given skipped."""
+    arrays = [{"name": "X_train", "dtypes": ["F32"], "optional": False, "variadic": False},
+              {"name": "router", "dtypes": ["F32"], "optional": True, "variadic": False},
+              {"name": "fit_params_arrays", "dtypes": ["F32"], "optional": True, "variadic": True,
+               "dict_of": "fit_params"}]
+    raw = {"name": "fit", "op": "PREDICT", "call": "admit", "inputs": [], "positional": [], "params": [], "query": 1,
+           "arrays": arrays, "arrays_named": True, "output": {"form": "result", "dtype": None, "shape": None,
+                                                              "role": "values"},
+           "outputs": [{"name": "self", "kind": "self"}], "fit_output": None}
+    text = "\n".join(rs.admit_rs({"name": "Toy", "methods": [raw]}, rs.plan.method_plan(raw), "M_TOY__FIT",
+                                 rs.Names("Toy")))
+    assert ("x_train: ArrayRef<'_>, router: Option<ArrayRef<'_>>, fit_params_arrays: &[(&str, ArrayRef<'_>)], "
+            "options: &Options<'_>") in text
+    assert '        keys_.push("X_train");\n        arrays_.push(Some(x_train));' in text
+    assert '        if let Some(a) = router {\n            keys_.push("router");' in text
+    assert ("        for (k, a) in fit_params_arrays.iter() {\n            if keys_.contains(k) { continue; }"
+            in text)
+    assert "fit_params_arrays.iter().map(|(k, _)| *k)" not in text
+
+
 def test_an_estimators_check_is_its_own_admit_method():
     mp = rs.plan.method_plan(CHECK_METHOD)
     assert rs.plan.method_left_reason(mp) is not None

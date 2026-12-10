@@ -439,6 +439,23 @@ def admit(name, arrays):
             "outputs": [{"name": "out", "kind": "tensor"}]}
 
 
+def test_a_named_block_sends_every_declared_array():
+    """lane fix-cpp-args (2026-12-10): SplitConformalRegressor.Fit(xTrain, yTrain, fitParamsArrays) sent only the
+    fitParamsArrays map; the declared arrays are now one Array each under their core names, the map's entries after."""
+    fit_ = admit("conformalize", [])  # (beside the estimator's own fit)
+    fit_["arrays"] = [{"name": "X_train", "dtypes": ["F32"]}, {"name": "y_train", "dtypes": ["F32"]},
+                      {"name": "fit_params_arrays", "dtypes": ["F32"], "variadic": True, "optional": True,
+                       "dict_of": "fit_params"}]
+    fit_["arrays_named"] = True
+    text = render(manifest([estimator("Conf", methods=[method(), fit_])]))[ESTIMATORS]
+    assert "xTrain Array, yTrain Array, fitParamsArrays map[string]Array" in text
+    assert "\tarrs_, keys_ := []Array(nil), []string(nil)\n" in text
+    assert '\tarrs_, keys_ = appendNamedArray(arrs_, keys_, "X_train", xTrain)\n' in text
+    assert '\tarrs_, keys_ = appendNamedArray(arrs_, keys_, "y_train", yTrain)\n' in text
+    assert "\tarrs_, keys_ = appendArrayEntries(arrs_, keys_, fitParamsArrays)\n" in text
+    assert "namedArrays(fitParamsArrays)" not in text
+
+
 def test_arguments_are_scoped_per_wrapper_not_per_type():
     """The orchestrator's check run (2026-12-09, Conv2d / Session): a method taking `X` and another taking `x` are two
     Go functions; each argument is `x` in its own scope, no collision. One method taking both gives x and xArg."""
