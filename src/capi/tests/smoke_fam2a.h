@@ -206,10 +206,15 @@ static void fam2a_attributes(const fam2a_case *k, int64_t state, int cols, int l
             continue;
         }
         if (labelled && strcmp(name, "classes_") == 0) {
-            /* a fit on class CODES: the labels are the adapter's own (core/member_schema_run.mojo SCHEMA_ATTR_LABELS) */
-            REFUSED(mojolearn_estimator_attribute(k->est, state, name, NULL, 0, -1, &r, &c, &t), "classes_ of a codes fit");
-            CHECK(strstr(last_error(), "was fitted on class codes") != NULL, "%s.classes_ refusal: %s", k->est,
-                  last_error());
+            /* a fit on class CODES: its classes are the codes themselves, 0 .. k-1 as int64 (core/member_schema_run.mojo
+             * SCHEMA_ATTR_LABELS; lane fix-round2, DECIDED in wave 6: class labels are the core's; it was refused) */
+            int64_t want = MOJOLEARN_CONFORMANCE_CLASSES;
+            int64_t codes[64] = {0};
+            int64_t rc = mojolearn_estimator_attribute(k->est, state, name, codes, (int64_t)sizeof codes, -1, &r, &c, &t);
+            CHECK(rc == 0 && t == MOJOLEARN_DTYPE_I64 && r * (c > 0 ? c : 1) == want, "%s.classes_ of a codes fit: %s",
+                  k->est, rc == 0 ? "the wrong size or dtype" : last_error());
+            for (int64_t i = 0; rc == 0 && i < want && i < 64; i++)
+                CHECK(codes[i] == i, "%s.classes_[%lld] = %lld", k->est, (long long)i, (long long)codes[i]);
             continue;
         }
         int64_t rc = mojolearn_estimator_attribute(k->est, state, name, NULL, 0, -1, &r, &c, &t);

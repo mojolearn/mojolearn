@@ -240,6 +240,41 @@ def fn_lab(address: Int, dtype: Int, n: Int, name: String) raises -> FnLab:
     return FnLab(fn_classes_of(labels), codes^, n)
 
 
+@always_inline
+def fn_float_key(v: Float64) -> Int64:
+    """THE ORDER KEY OF A NUMBER LABEL compared as NumPy compares a float array (lane fix-round2): Int64 keys whose
+    signed order is the float order (the float64 bits; a negative value's magnitude bits flipped, so a larger magnitude
+    sorts lower), -0.0 the key of 0.0 (equal labels, as `y_true == y_pred` finds them). Distinct floats, distinct keys."""
+    var x = 0.0 if v == 0.0 else v
+    var b = bitcast[DType.int64](x)
+    return b if b >= 0 else b ^ Int64(0x7FFFFFFFFFFFFFFF)
+
+
+def fn_lab_number(address: Int, dtype: Int, n: Int, name: String) raises -> FnLab:
+    """A label vector of NUMBERS for a metric that serves float labels (accuracy_score; lane fix-round2: scikit-learn
+    takes float labels there, the doors' `mx_list_labels` refused them): `n` labels of MEMBER dtype float32, float64,
+    int32 or int64 encoded by THE core encoder (core/member_labels.mojo `member_labels_encode`, the classifiers' rule:
+    NaN / infinity, then a non-integral label refused in its words, as scikit-learn's `type_of_target` refuses a
+    continuous target), the classes as their float order keys (`fn_float_key`: an int label is its float64 value, as
+    NumPy compares an int array with a float one), so the two sides' union is the float union. TEXT goes to `fn_lab`.
+    Once per vector per call: the encoder pass (the doors' own cost) and one key per class."""
+    if n < 1:
+        raise Error("ValueError: " + name + " must contain at least one label")
+    if dtype == MEMBER_LABELS_TEXT:
+        return fn_lab(address, dtype, n, name)
+    if dtype != MEMBER_F32 and dtype != MEMBER_F64 and dtype != MEMBER_I32 and dtype != MEMBER_I64:
+        raise Error("TypeError: " + name + " of dtype code " + String(dtype) + " is not accepted (float32, float64, "
+            + "int32, int64 and TEXT labels are)")
+    var codes = List[Int32]()
+    var labels = member_labels_encode(MemberMatrix(address, n, 1, dtype), name, codes)
+    var c = FnClasses(False)
+    var floats = labels.dtype == MEMBER_F64
+    for i in range(labels.count()):  # small-loop(the distinct classes)
+        var v = bitcast[DType.float64](labels.words[i]) if floats else Float64(bitcast[DType.int64](labels.words[i]))
+        c.append_int(fn_float_key(v))
+    return FnLab(c^, codes^, n)
+
+
 def fn_refuse_multilabel(cols: Int, name: String, caller: String) raises:
     """`mx_refuse_multilabel` (metrics_exp_common_unpack.mojo:210-215): a 2-D label array of more than one
     column (`cols`: the array's second extent, 1 for a vector or a column). A TEXT array's second extent is its
