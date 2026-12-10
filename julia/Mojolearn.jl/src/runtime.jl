@@ -1889,8 +1889,11 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
         bytes = X isa AbstractVector{UInt8} ? Vector{UInt8}(X) : Vector{UInt8}(codeunits(String(X)))
         xa = _Arr(bytes, Int64(1), Int64(length(bytes)), _DTYPE_U8, true)
     elseif r.x_dtype === :I64 && X !== nothing
-        ids = Vector{Int64}(X)
-        xa = _Arr(ids, Int64(1), Int64(length(ids)), _DTYPE_I64, true)
+        # (lane thin9-g2, core10 item 4: ids as the caller holds them, a dense Vector of Int64 / Int32 / Float64 /
+        # Float32 by pointer; the core casts them to int64 once and refuses a non-whole id in words. Any other form is
+        # copied once by THE COPY RULE. Deleted: the Vector{Int64} copy of every ids X)
+        ids = X isa Union{Vector{Int64},Vector{Int32},Vector{Float64},Vector{Float32}} ? X : Vector{Int64}(X)
+        xa = _Arr(ids, Int64(1), Int64(length(ids)), _dword(eltype(ids)), ids !== X)
     elseif X !== nothing
         xa = _x_arg(X, s)
     end

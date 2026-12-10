@@ -1903,7 +1903,9 @@ classdef Model < handle
             elseif strcmp(r.x_dtype, 'U8') && ~isempty(X) && (ischar(X) || mojolearn.Model.is_string(X))
                 X = unicode2native(char(X), 'UTF-8');
             elseif strcmp(r.x_dtype, 'I64') && ~isempty(X)
-                X = int64(X(:).');
+                % (lane thin9-g2, core10 item 4: ids as MATLAB holds them, a double / int32 / int64 row; the core casts
+                % them to int64 once and refuses a non-whole id in words. Deleted: the int64() copy here)
+                X = X(:).';
             elseif isa(X, 'table') && isfield(mi, 'x_table')
                 X = mojolearn.Model.table_in(X);  % (lane forms-c: a fit given eval_set keeps a table X)
             end

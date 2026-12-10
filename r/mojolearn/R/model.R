@@ -860,7 +860,9 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
   } else if (identical(rich$x_dtype, "U8") && !is.null(X)) {
     X <- if (is.raw(X)) X else charToRaw(enc2utf8(as.character(X)))
   } else if (identical(rich$x_dtype, "I64") && !is.null(X)) {
-    X <- structure(as.double(.ml_tensor_ids(X)), mojolearn_dtype = "I64")
+    # (lane thin9-g2, core10 item 4: ids as R holds them, a double or an integer vector; the core casts them to int64
+    # once. A tensor or a list of tensors gives its ids. Deleted: the as.double copy)
+    X <- structure(if (is.numeric(X) && !is.list(X)) as.vector(X) else .ml_tensor_ids(X), mojolearn_dtype = "I64")
   } else if (!is.null(X)) {
     x3 <- .ml_x3(.check_x(X, table = !identical(meth$x_table, FALSE)))
     X <- x3$X

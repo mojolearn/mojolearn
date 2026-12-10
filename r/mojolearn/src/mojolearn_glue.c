@@ -2195,17 +2195,21 @@ static SEXP ml_result_raw(int64_t result, const char *name) {
     return rv;
 }
 
-/* An X the caller tagged with an exact integer dtype (R/model.R: attr "mojolearn_dtype" "I64": token ids): its values
- * as int64 words, R_alloc'd once. NULL when not tagged so. */
-static const int64_t *ml_int64_tagged(SEXP v) {
+/* An X the caller tagged as ids (R/model.R: attr "mojolearn_dtype" "I64": token ids of a method whose x_dtype is I64):
+ * the vector as R holds it, by pointer, with its own dtype (double: F64, integer: I32); NULL when not tagged so. Lane
+ * thin9-g2 (core10 item 4): the core casts float64 / int32 ids to int64 once (core/member_call_forms.mojo
+ * `member_call_ids_x`, refusing a non-whole id or R's NA in words). (Deleted: the int64 copy loop here, and R's
+ * as.double copy of an integer vector.) */
+static const void *ml_ids_tagged(SEXP v, int64_t *dtype) {
     SEXP tag = Rf_getAttrib(v, Rf_install("mojolearn_dtype"));
     if (!Rf_isString(tag) || XLENGTH(tag) != 1 || strcmp(CHAR(STRING_ELT(tag, 0)), "I64") != 0) return NULL;
-    R_xlen_t m = XLENGTH(v);
-    int64_t *words = (int64_t *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(int64_t));
-    const double *rv = TYPEOF(v) == REALSXP ? REAL(v) : NULL;
-    const int *iv = rv == NULL ? INTEGER(v) : NULL;
-    for (R_xlen_t k = 0; k < m; k++) words[k] = rv != NULL ? (int64_t)rv[k] : (int64_t)iv[k];  /* one conversion */
-    return words;
+    if (TYPEOF(v) == REALSXP) {
+        *dtype = MOJOLEARN_DTYPE_F64;
+        return (const void *)REAL(v);
+    }
+    if (TYPEOF(v) != INTSXP) Rf_error("mojolearn: ids are a numeric vector");
+    *dtype = MOJOLEARN_DTYPE_I32;
+    return (const void *)INTEGER(v);
 }
 
 /* One method through mojolearn_member_call_named with every ABI 13 block (R/model.R `.ml_call_rich`):
@@ -2231,12 +2235,13 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
     int64_t rows = 0, cols = 0, x_dtype = MOJOLEARN_DTYPE_F32, ny = 0, ycols = 0, y_dtype = MOJOLEARN_DTYPE_F32, nw = 0;
     ml_sparse_counted sp;
     const void *xv = NULL;
-    const int64_t *xi = Rf_isNull(X) ? NULL : ml_int64_tagged(X);
+    int64_t ids_dtype = 0;
+    const void *xi = Rf_isNull(X) ? NULL : ml_ids_tagged(X, &ids_dtype);
     if (xi != NULL) {
         xv = xi;
         rows = 1;
         cols = (int64_t)XLENGTH(X);
-        x_dtype = MOJOLEARN_DTYPE_I64;
+        x_dtype = ids_dtype;
     } else if (!Rf_isNull(X) && TYPEOF(X) == RAWSXP) {
         xv = (const void *)RAW(X);  /* R's raw bytes are uint8 as given: no copy */
         rows = 1;
