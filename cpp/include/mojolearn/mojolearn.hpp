@@ -3951,11 +3951,12 @@ protected:
     /// The same with the method's sample_weight `w` (lane AUDIT-W2-GEN: mojolearn_member_call_named takes weights as
     /// mojolearn_member_call does; absent: NULL).
     Outputs call_result(const detail::Method &m, const Input &X, const Input &y, const Input &w,
-                        const Keywords &keywords, std::initializer_list<detail::Named> extra = {}) {
+                        const Keywords &keywords, std::initializer_list<detail::Named> extra = {},
+                        double *value_out = nullptr) {
         require();
         Outputs out;
         {
-            out = named_result(m, X, y, w, keywords, extra);
+            out = named_result(m, X, y, w, keywords, extra, value_out);
         }
         if (m.op == MOJOLEARN_OP_FIT) report_warnings();
         detail::report(out.warnings());  // ABI 11: the RESULT's own warnings (mojolearn_result_notice), after the lock
@@ -4281,7 +4282,8 @@ private:
 
     /// One mojolearn_member_call_named whose outputs are a RESULT (call_result), under the caller's lock.
     Outputs named_result(const detail::Method &m, const Input &X, const Input &y, const Input &w,
-                         const Keywords &keywords, std::initializer_list<detail::Named> extra = {}) {
+                         const Keywords &keywords, std::initializer_list<detail::Named> extra = {},
+                         double *value_out = nullptr) {
         const detail::Pack kw = detail::pack(keywords, extra);
         const bool fit = m.op == MOJOLEARN_OP_FIT;
         // a FIT through this call: the flags' query field is the method's *fit_output (capi/mojolearn_core.h ABI 10);
@@ -4289,15 +4291,33 @@ private:
         const std::int64_t flags = fit ? m.fit_output | MOJOLEARN_CALL_NOTICES : detail::query_flags(m);
         double value = std::numeric_limits<double>::quiet_NaN();
         const detail::XView x(X);
+        // lane mrun-g1: the keyword arrays (Keywords::array) in the call's ARRAY BLOCK, each with its own rank, extents
+        // and dtype as the Input holds them (was: dropped, only a plain fit sent them); none: no block, as before
+        const auto &given = keywords.arrays();
+        const std::size_t n = given.size();
+        std::vector<const char *> akeys(n);
+        std::vector<const void *> aptrs(n);
+        std::vector<std::int64_t> aranks(n), adtypes(n);
+        std::vector<const std::int64_t *> ashapes(n);
+        for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the caller's keyword arrays (a few)
+            akeys[k] = given[k].first.c_str();
+            aptrs[k] = given[k].second.data();
+            aranks[k] = given[k].second.rank();
+            adtypes[k] = given[k].second.dtype();
+            ashapes[k] = given[k].second.shape();
+        }
         detail::ResultGuard kept;
         detail::check(noticed(mojolearn_member_call_named(
                           family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(), y.cols(),
                           fit ? y_fit_word(y) : y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(),
                           kw.kinds(), kw.numbers(),
-                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr, nullptr,
-                          nullptr, 0, nullptr, nullptr, nullptr, nullptr, flags, &value, &kept.handle), flags),
+                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), static_cast<std::int64_t>(n),
+                          n ? akeys.data() : nullptr, n ? aptrs.data() : nullptr, n ? aranks.data() : nullptr,
+                          n ? ashapes.data() : nullptr, n ? adtypes.data() : nullptr, 0, nullptr, nullptr, nullptr,
+                          nullptr, flags, &value, &kept.handle), flags),
                       "call");
         if (fit) read_notices();  // reached only after the fit succeeded
+        if (value_out != nullptr) *value_out = value;
         return detail::read_result(kept.handle);
     }
 
@@ -4658,6 +4678,23 @@ public:
     Outputs call_outputs(const char *method_name, const Input &X = Input(), const Input &y = Input(),
                          const Keywords &keywords = Keywords()) {
         return call_result(method(method_name), X, y, keywords);
+    }
+
+    /// THE DYNAMIC CALL (lane mrun-g1: the conformance runner's member cases replay through it): method `method_name`
+    /// by its Python name with X, y and sample_weight as the method takes them (absent: not given) and its keywords
+    /// (Keywords::array: the arrays the method takes by name, in the call's array block). A plain fit (no keyword
+    /// arrays, no fit output) or a partial fit is fit_with and answers no outputs; every other call asks the core for a
+    /// RESULT and answers its outputs by name, `value` the call's number (a score; NaN when it gives none).
+    Outputs call_member(const char *method_name, const Input &X, const Input &y, const Input &sample_weight,
+                        const Keywords &keywords, double &value) {
+        const detail::Method m = method(method_name);
+        value = std::numeric_limits<double>::quiet_NaN();
+        if (m.op == MOJOLEARN_OP_PARTIAL_FIT ||
+            (m.op == MOJOLEARN_OP_FIT && m.fit_output == 0 && keywords.arrays().empty())) {
+            fit_with(m, X, y, sample_weight, keywords, m.op == MOJOLEARN_OP_PARTIAL_FIT ? MOJOLEARN_OP_PARTIAL_FIT : 0);
+            return Outputs();
+        }
+        return call_result(m, X, y, sample_weight, keywords, {}, &value);
     }
 
     /// A model of a state the core minted for the caller (a clone, a model file, a handle-valued attribute's item), as

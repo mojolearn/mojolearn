@@ -447,6 +447,8 @@ struct Cases {
     /// (function, why) of every function case or stated refusal the runner cannot carry.
     function_left: Vec<(String, String)>,
     splits: Vec<Node>,
+    /// The member cases (M records), replayed by the member_cases module.
+    member_cases: Vec<Node>,
     /// The file's records by kind, and the header's counts.
     records: Vec<(char, usize, usize)>,
 }
@@ -492,6 +494,10 @@ fn load() -> Result<Cases, String> {
         }
         let toks: Vec<&str> = line.split('\t').collect();
         let kind = toks[0].chars().next().unwrap_or(' ');
+        // (lane mrun-g1: a record of a kind outside the file's six is a malformed file, never kept unread)
+        if toks[0].len() != 1 || !"FESVXM".contains(kind) {
+            return Err(format!("line {}: a record of kind {:?}", n + 1, toks[0]));
+        }
         let mut at = 1;
         let v = parse(&toks, &mut at).map_err(|e| format!("line {}: {e}", n + 1))?;
         if at != toks.len() {
@@ -499,7 +505,7 @@ fn load() -> Result<Cases, String> {
         }
         by_kind.entry(kind).or_default().push(v);
     }
-    for kind in ['F', 'E', 'S', 'V', 'X'] {
+    for kind in ['F', 'E', 'S', 'V', 'X', 'M'] {
         let got = by_kind.get(&kind).map_or(0, Vec::len);
         let want = header.get(&kind).copied().unwrap_or(0);
         out.records.push((kind, got, want));
@@ -544,8 +550,13 @@ fn load() -> Result<Cases, String> {
         function_record(&f, &mut out)?;
     }
     out.splits = by_kind.remove(&'S').unwrap_or_default();
+    out.member_cases = by_kind.remove(&'M').unwrap_or_default();
     Ok(out)
 }
+
+// the member cases (M records): the interpreter of src/capi/tests/member_cases_run.h through the public API
+#[path = "conformance/member_cases.rs"]
+mod member_cases;
 
 /// E record `e`: a whole skip (spec: construct only; c_pending, unrouted: refused by name; nested, own_smoke), a case
 /// the Rust replay leaves (with its reason), or the case. Err: a word outside the runner's words (the load fails).

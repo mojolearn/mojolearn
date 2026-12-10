@@ -2716,44 +2716,11 @@ func (m *Model) fitArrays(md *methodInfo, x, y Array, opts []CallOption) error {
 	var pin runtime.Pinner
 	defer pin.Unpin()
 	pinViews(&pin, xv, yv, wv)
-	var akeys []*C.char // interned names (keyCString): nothing to free
-	var aptrs []unsafe.Pointer
-	var aranks, adtypes []C.int64_t
-	var ashapes []*C.int64_t
-	// driver-loop: over the keyword arrays the caller gave (a few)
-	for _, o := range opts {
-		if !o.isA {
-			continue
-		}
-		for _, a := range o.arrays {
-			v, err := viewOf(a)
-			if err != nil {
-				return err
-			}
-			if v.absent {
-				continue
-			}
-			pinViews(&pin, v)
-			ext := v.extents
-			if len(ext) == 0 {
-				ext = []C.int64_t{C.int64_t(v.rows), C.int64_t(v.cols)}
-				// (lane forms-c: a *Table, eval_set's X, is rank 2 rows x cols whatever its width, its dtype word
-				// MOJOLEARN_X_TABLE: capi/mojolearn_core.h "A TABLE X")
-				if v.cols <= 1 && v.dtype != C.MOJOLEARN_X_TABLE {
-					ext = ext[:1]
-				}
-			}
-			if v.ptr != nil {
-				pin.Pin(v.ptr)
-			}
-			pin.Pin(&ext[0])
-			akeys = append(akeys, keyCString(o.key))
-			aptrs = append(aptrs, v.ptr)
-			aranks = append(aranks, C.int64_t(len(ext)))
-			adtypes = append(adtypes, C.int64_t(v.dtype))
-			ashapes = append(ashapes, &ext[0])
-		}
+	b, err := blockOf(opts, &pin)
+	if err != nil {
+		return err
 	}
+	akeys, aptrs, aranks, adtypes, ashapes := b.keys, b.ptrs, b.ranks, b.dtypes, b.shapes
 	family := C.int64_t(m.family)
 	state := C.int64_t(m.state.Load())
 	// ABI 15: the fit asks for its warnings (MOJOLEARN_CALL_NOTICES; MOJOLEARN_NOTICED read by readWarnings) and marks

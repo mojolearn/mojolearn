@@ -2397,6 +2397,9 @@ pub struct Options<'a> {
     keywords: Params,
     /// lane wire-gen2 (lack-a2 W10): a fit's keyword ARRAYS (`keyword_array`), sent in the call's array block.
     arrays: Vec<(String, View<'a>)>,
+    /// lane mrun-g1: a method's NAMED arrays of any rank and dtype (`array`), sent in the call's array block with their
+    /// own rank, extents and dtype by [`Estimator::call_member`].
+    refs: Vec<(String, ArrayRef<'a>)>,
 }
 
 impl<'a> Options<'a> {
@@ -2422,6 +2425,14 @@ impl<'a> Options<'a> {
     /// sent in the call's array block under that name, borrowed for the call (the core casts once).
     pub fn keyword_array(mut self, name: &str, array: impl Into<View<'a>>) -> Self {
         self.arrays.push((name.to_owned(), array.into()));
+        self
+    }
+
+    /// lane mrun-g1: one array the method takes BY NAME (Embedding.forward's `ids`, a layer's `grad_out`), of any rank
+    /// and element type ([`ArrayRef`]), borrowed for the call: sent in the call's array block under that name by
+    /// [`Estimator::call_member`] (the core checks it against the method's arrays in its words).
+    pub fn array(mut self, name: &str, array: ArrayRef<'a>) -> Self {
+        self.refs.push((name.to_owned(), array));
         self
     }
 
@@ -4442,12 +4453,26 @@ impl Estimator {
         let (family, state) = (self.family, self.state);
         // (lane adapters-thin, row 21: a fit's y carries the one y word, MOJOLEARN_LAYOUT_Y_MATRIX for a matrix)
         let y_dtype = if flags & sys::MOJOLEARN_CALL_NOTICES != 0 { y.fit_dtype() } else { y.dtype };
+        // lane mrun-g1: the options' named arrays (Options::array) in the call's ARRAY BLOCK, each with its own rank,
+        // extents and dtype; none (every call but the dynamic one's): an empty block, as before
+        let refs: &[(String, ArrayRef<'_>)] = match options {
+            Some(o) => o.refs.as_slice(),
+            None => &[],
+        };
+        let ref_keys = refs.iter().map(|(k, _)| c_string(k, "an array's name")).collect::<Result<Vec<CString>>>()?;
+        let ref_key_ptrs: Vec<*const c_char> = ref_keys.iter().map(|k| k.as_ptr()).collect();
+        let ref_ptrs: Vec<*const c_void> = refs.iter().map(|(_, a)| a.data).collect();
+        let ref_ranks: Vec<i64> = refs.iter().map(|(_, a)| a.rank).collect();
+        let ref_shapes: Vec<*const i64> = refs.iter().map(|(_, a)| a.shape.as_ptr()).collect();
+        let ref_dtypes: Vec<i64> = refs.iter().map(|(_, a)| a.dtype).collect();
+        let n_refs = ref_ptrs.len() as i64; // (a handful of arrays: exact)
         let mut result = 0i64;
         let rc = self.locked(&packed.nested, || {
             // SAFETY: as mojolearn_member_call (x NULL / 0 rows for a method without X: "takes x NULL"; y and weights
-            // by their counts); the keywords are `packed`'s n arrays; no array block; n_dst 0 (dsts, ranks, shapes,
-            // dtypes NULL: "may NOT be NULL with n_dst > 0"); value NULL or a live f64 (SCORE needs one); result a live
-            // local.
+            // by their counts); the keywords are `packed`'s n arrays; the array block the options' borrowed arrays
+            // (keys, pointers, ranks, extents and dtypes live locals, NULL when there are none); n_dst 0 (dsts, ranks,
+            // shapes, dtypes NULL: "may NOT be NULL with n_dst > 0"); value NULL or a live f64 (SCORE needs one); result
+            // a live local.
             unsafe {
                 sys::mojolearn_member_call_named(
                     family,
@@ -4472,12 +4497,12 @@ impl Estimator {
                     packed.texts(),
                     packed.tuples(),
                     packed.handles(),
-                    0,
-                    ptr::null(),
-                    ptr::null(),
-                    ptr::null(),
-                    ptr::null(),
-                    ptr::null(),
+                    n_refs,
+                    or_null(&ref_key_ptrs),
+                    or_null(&ref_ptrs),
+                    or_null(&ref_ranks),
+                    or_null(&ref_shapes),
+                    or_null(&ref_dtypes),
                     0,
                     ptr::null(),
                     ptr::null(),
@@ -4489,6 +4514,7 @@ impl Estimator {
                 )
             }
         });
+        drop((ref_keys, ref_key_ptrs, ref_ptrs, ref_ranks, ref_shapes, ref_dtypes));
         let result = ResultHandle(result); // freed at the end, after the error text is read below
         if flags & sys::MOJOLEARN_CALL_NOTICES != 0 {
             // a fit's call (ABI 15): MOJOLEARN_NOTICED is success with warnings to read (collect_warnings)
@@ -4578,6 +4604,34 @@ impl Estimator {
     pub fn fit_outputs<'a>(&mut self, method: &str, x: impl Into<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
         let info = self.method_info(method)?;
         self.fit_result(info, x.into(), y, Some(options))
+    }
+
+    /// THE DYNAMIC CALL (lane mrun-g1; the conformance runner's member cases replay through it): method `method` by its
+    /// Python name, with X (None: a method without X), y and the options (keywords, sample weight, [`Options::array`] for
+    /// the arrays it takes by name). A plain fit (no named arrays, no fit output) or a partial fit fits in place and
+    /// answers no outputs; every other call asks the core for a RESULT and answers its outputs by name and the call's
+    /// number (a score; NaN when it gives none).
+    pub fn call_member<'a>(&mut self, method: &str, x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<(Outputs, f64)> {
+        let x = x.unwrap_or_else(View::none);
+        let info = self.method_info(method)?;
+        if info.op == sys::MOJOLEARN_OP_PARTIAL_FIT || (info.op == sys::MOJOLEARN_OP_FIT && info.fit_output == 0 && options.refs.is_empty()) {
+            self.fit_spec(info, x, y, Some(options))?;
+            return Ok((Outputs::default(), f64::NAN));
+        }
+        let mut value = f64::NAN;
+        let outputs = if info.op == sys::MOJOLEARN_OP_FIT {
+            // a FIT answering outputs: the flags' query field its fit output, its warnings asked (as fit_result)
+            let yarg = Estimator::y_arg(&info, y)?;
+            let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
+            self.noticed.set(false);
+            let out = self.named_raw(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, Some(options), &mut value)?;
+            self.collect_warnings()?;
+            out
+        } else {
+            let yarg = Estimator::call_y(y)?;
+            self.named_raw(info.op, info.flags(), &x, &yarg, Some(options), &mut value)?
+        };
+        Ok((outputs, value))
     }
 
     /// Calls method `method` IN PLACE: the core reads `x` and writes the result back into the same buffer (an
