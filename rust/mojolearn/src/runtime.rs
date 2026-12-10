@@ -2572,6 +2572,16 @@ impl<'v> Packed<'v> {
         }
     }
 
+    /// lane del-g1 (core12): a NAMED fit's class count ([`Target::codes`]: y int32 codes 0 .. count-1), the reserved INT
+    /// keyword "__classes__" mojolearn_member_call_named takes as mojolearn_member_fit takes its `classes`; nothing for
+    /// any other y (its word MOJOLEARN_CLASSES_GIVEN, not a count). Once per call.
+    fn classes(&mut self, classes: i64) {
+        if classes > 0 {
+            self.keys.push(c"__classes__".as_ptr());
+            self.row(sys::MOJOLEARN_VALUE_INT, classes as f64, classes, ptr::null(), ptr::null(), ptr::null());
+        }
+    }
+
     fn params(params: &'v Params) -> Result<Self> {
         params.ready()?;
         let mut p = Packed::empty();
@@ -3814,7 +3824,8 @@ impl Estimator {
     /// mojolearn_member_call_named with op FIT: the arrays in the array block under their keyword (a tuple's items in
     /// order), the keywords as named values, no RESULT (the plain fit). lane thin8-g1: also a fit or a partial step
     /// whose keywords hold handle values (fit_raw); a partial step's flags carry no query (the op says it).
-    fn fit_arrays(&mut self, info: MethodInfo, x: View<'_>, yarg: YArg, options: &Options<'_>, packed: Packed<'_>) -> Result<()> {
+    fn fit_arrays(&mut self, info: MethodInfo, x: View<'_>, yarg: YArg, options: &Options<'_>, mut packed: Packed<'_>) -> Result<()> {
+        packed.classes(yarg.classes); // lane del-g1 (core12): Target::codes' count, as member_fit's `classes`
         let (w, w_len, w_dtype) = options.weights();
         let keys: Vec<CString> = options
             .arrays
@@ -4586,10 +4597,13 @@ impl Estimator {
     fn named_handle(&self, op: i64, flags: i64, x: &View<'_>, y: &YArg, options: Option<&Options<'_>>, value: *mut f64) -> Result<ResultHandle> {
         let (w, w_len, w_dtype) = weights_of(options);
         let xp = x.pass();
-        let packed = match options {
+        let mut packed = match options {
             Some(o) => Packed::params(&o.keywords)?,
             None => Packed::empty(),
         };
+        if op == sys::MOJOLEARN_OP_FIT {
+            packed.classes(y.classes); // lane del-g1 (core12): a fit output's Target::codes count, as member_fit's
+        }
         let (family, state) = (self.family, self.state);
         // (lane adapters-thin, row 21: a fit's y carries the one y word, MOJOLEARN_LAYOUT_Y_MATRIX for a matrix)
         let y_dtype = if flags & sys::MOJOLEARN_CALL_NOTICES != 0 { y.fit_dtype() } else { y.dtype };

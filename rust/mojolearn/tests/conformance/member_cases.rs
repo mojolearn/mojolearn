@@ -17,8 +17,9 @@
 // `Described`: u8, u32, i8, bf16, complex, bool; was SKIPPED). Lane thin9-g1 (were SKIPPED): a `framework` make is
 // Estimator::from_framework; a `ctor` make ("SCVI.load") is Estimator::new, of the class the core answers; `states`
 // read from (family, handle) words are adopted by Estimator::from_raw; a dict value with text values is Dict::Mixed; a
-// TEXT X is View::from(&PackedText). SKIPPED by name with the reason, never passed: a fit stating a classes COUNT
-// above 0 (class codes, the C form: the crate's fit passes MOJOLEARN_CLASSES_GIVEN, -2). What Rust reads differently: the
+// TEXT X is View::from(&PackedText). Lane del-g1 (core12; was SKIPPED): a fit stating a classes COUNT above 0 (class
+// codes, the C form) passes its int32 y as Target::codes (member_fit's `classes`, a named fit's "__classes__"). What
+// Rust reads differently: the
 // `result` call answers the models of attribute_estimators: its field `<name>` holds one element per model (a state
 // handle is not public: the elements read NaN; `count` and the states are exact) and "family" their families; a
 // get_param answers its kind and its number / integer / text by the ParamValue's form (handle 0).
@@ -1200,6 +1201,11 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str) -> Opt
         "method" => {
             let values = values_of(c, call)?;
             let inputs = inputs_of(c, call)?;
+            let classes = call.get("classes").int().unwrap_or(0);
+            if classes > 0 && !inputs.iter().any(|i| i.to == "y" && matches!(i.owned, Owned::I32(_))) {
+                c.fail(format!("a fit stating the classes count {classes} without an int32 y (class codes)"));
+                return None;
+            }
             let answer = {
                 // an X / y / weights of an element type View does not hold goes DESCRIBED (lane thin8-g1)
                 let mut described: Vec<(usize, Described<'_>)> = Vec::new();
@@ -1232,6 +1238,12 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str) -> Opt
                         continue;
                     }
                     match (&i.owned, i.to.as_str()) {
+                        // lane del-g1 (core12): a fit stating its classes COUNT (class codes, the C form) passes y as
+                        // Target::codes (member_fit's `classes`, a named fit's "__classes__"; was SKIPPED)
+                        (Owned::I32(codes), "y") if classes > 0 => {
+                            y = Some(Target::codes(codes, classes as usize));
+                            continue;
+                        }
                         (Owned::Text(p), "y") => {
                             y = Some(Target::from(p));
                             continue;
@@ -1601,18 +1613,12 @@ fn run_case(r: &Node, col: &mojolearn::Column, failures: &mut Vec<String>) -> Re
                 return Ok(());
             }
         }
-        for call in r.get("calls").items() {
-            if let Some(k) = call.get("classes").int().filter(|&k| k > 0) {
-                return skipped(&c, format!("its fit states the classes count {k} (class codes, the C form); the crate's fit passes MOJOLEARN_CLASSES_GIVEN"));
-            }
-        }
         if !write_files(&mut c, r.get("files")) {
             return Ok(());
         }
         if let Some(est) = r.get("estimator").text() {
-            if est.contains('.') {
-                return skipped(&c, format!("a ctor make ({est}): the crate keeps the constructor's name as its class"));
-            }
+            // (lane del-g1, core12: a ctor make ("SCVI.load") is of the class the core answers, as every make: the skip
+            // of a dotted name is deleted)
             let Some(p) = construct(&mut c, r.get("construct")) else {
                 return c.skip.take().map_or(Ok(()), |why| skipped(&c, why));
             };
