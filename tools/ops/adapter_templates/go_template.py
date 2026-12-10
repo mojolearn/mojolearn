@@ -1077,6 +1077,10 @@ def method_info(var, m, keywords=None):
         outputs += ", sparseSame: true"
     if keywords:
         outputs += ", args: argsOf[%s]" % keywords
+    if self_answer(m):
+        # audit go-api: a method that answers the estimator itself asks for its warnings (MOJOLEARN_CALL_NOTICES) and
+        # keeps them as the model's (runtime.go methodInfo.self; they were dropped)
+        outputs += ", self: true"
     # no width, dtype or rank here (ABI 14, lane adapters2): every output is presented by the core
     # (mojolearn_member_output_form; a fit output with MOJOLEARN_SIZE_FIT_OUTPUT), the runtime allocates what it answers;
     # y goes as given (MOJOLEARN_CLASSES_GIVEN), so no labels flag either

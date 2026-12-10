@@ -1893,6 +1893,16 @@ type methodInfo struct {
 	// splitCall reads for Args (the struct's type checked) and Arg (the field's kind); nil for a method of no keywords
 	// (lane go-api; was lane thin6-g1's keyword table <Type><Method>Keywords)
 	args func() *paramSet
+
+	// self: a method that answers the estimator itself (callSelf): its call asks for its warnings
+	// (MOJOLEARN_CALL_NOTICES) as a fit's does, and keeps them as the model's (audit go-api: they were dropped)
+	self bool
+}
+
+// readsNotices reports whether the method's call asks for its warnings (MOJOLEARN_CALL_NOTICES) and reads them into
+// the model's (callNamedBlock): a fit, a partial step, a method that answers the estimator itself.
+func (md *methodInfo) readsNotices() bool {
+	return md.op == opFit || md.op == opPartialFit || md.self
 }
 
 // argSet is the packed form of the method's keyword struct, or nil (a method of no keywords, a dynamic call's md).
@@ -3040,7 +3050,7 @@ func (m *Model) callResult(md *methodInfo, x, y Array, opts []CallOption) (Outpu
 	if err != nil {
 		return nil, err
 	}
-	return withNotices(out, result, m)
+	return withNotices(out, result, m, md.op == opFit) // (callKeep read a fit's own warnings)
 }
 
 // callRagged runs a method of a RAGGED X (thin4-g1, after thin3-core row 31: the manifest's "ragged", a tokenizer's
@@ -3104,12 +3114,14 @@ func callRagged[T uint8 | int64](m *Model, md *methodInfo, items [][]T, opts []C
 	if err != nil {
 		return nil, err
 	}
-	return withNotices(out, result, m)
+	return withNotices(out, result, m, md.readsNotices())
 }
 
 // withNotices appends the RESULT's warnings to out (one entry, Outputs.Warnings reads it) and, for a method's RESULT
-// (m not nil), keeps them as the model's last warnings (Model.Warnings), as Python raises them at that call.
-func withNotices(out Outputs, result C.int64_t, m *Model) (Outputs, error) {
+// (m not nil), keeps them as the model's last warnings (Model.Warnings), as Python raises them at that call. after: the
+// call already read its own warnings into the model's (a fit, a partial step, a method of form self: readWarnings),
+// so the RESULT's follow them (audit go-api: they replaced them).
+func withNotices(out Outputs, result C.int64_t, m *Model, after bool) (Outputs, error) {
 	ws, err := resultNotices(result)
 	if err != nil {
 		return nil, err
@@ -3117,7 +3129,9 @@ func withNotices(out Outputs, result C.int64_t, m *Model) (Outputs, error) {
 	if len(ws) == 0 {
 		return out, nil
 	}
-	if m != nil {
+	if m != nil && after {
+		m.warnings = append(m.warnings, ws...)
+	} else if m != nil {
 		m.warnings = ws
 	}
 	return append(out, Output{Absent: true, Warnings: ws}), nil
@@ -5447,7 +5461,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	}
 	if result != 0 {
 		// the function's warnings (ABI 11, THE ONE LIST row 2: on its RESULT)
-		return withNotices(out, result, nil)
+		return withNotices(out, result, nil, false)
 	}
 	return out, nil
 }

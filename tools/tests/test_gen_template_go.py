@@ -8,6 +8,7 @@ pure functions of their inputs.
 The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
 """
 import copy
+import re
 import sys
 from pathlib import Path
 
@@ -699,6 +700,10 @@ def test_a_method_answering_the_model_and_a_number_of_another_operation():
     assert "NOT OFFERED" not in text
     assert ("func (e *T) Relu(opts ...CallOption) (*T, error) {\n"
             "\treturn selfOr(e, e.base().callSelf(tReluMethod, nil, nil, opts))\n}") in text
+    # audit go-api: its call asks for its warnings and keeps them as the model's (methodInfo.self); a number's does not
+    assert 'var tReluMethod = &methodInfo{name: "relu", op: opTransform' in text
+    assert re.search(r'var tReluMethod = &methodInfo\{[^\n]*, self: true\}', text)
+    assert not re.search(r'var tGetDepthMethod = &methodInfo\{[^\n]*self: true', text)
     # a required keyword is positional (sent with Keyword), the others the method's Args struct
     assert "func (e *T) Linear(units Value, opts ...CallOption) (*T, error) {" in text
     assert 'callSelf(tLinearMethod, nil, nil, append([]CallOption{Keyword("units", units)}, opts...))' in text

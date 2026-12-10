@@ -167,7 +167,7 @@ func (m *Model) callDynamic(md *methodInfo, x, y Array, opts []CallOption) (Outp
 	if err != nil {
 		return nil, math.NaN(), err
 	}
-	out, err = withNotices(out, result, m)
+	out, err = withNotices(out, result, m, md.readsNotices())
 	return out, value, err
 }
 
@@ -208,7 +208,7 @@ func (m *Model) callLabelSets(md *methodInfo, y []Array, opts []CallOption) (Out
 	if err != nil {
 		return nil, err
 	}
-	return withNotices(out, result, m)
+	return withNotices(out, result, m, md.readsNotices())
 }
 
 // callNamed is THE ONE mojolearn_member_call_named of a fit or a method given its packed values and its array block
@@ -222,14 +222,21 @@ func (m *Model) callNamedBlock(md *methodInfo, xv, yv, wv arrayView, p *packed, 
 	do := m.do
 	yword := C.int64_t(yv.dtype)
 	fit := md.op == opFit || md.op == opPartialFit
+	noticed := md.readsNotices()
 	if fit {
 		flags = C.MOJOLEARN_CALL_NOTICES
 		if md.op == opFit {
 			flags |= C.int64_t(md.fitOutput)
 		}
+		yword = yFitWord(yv)
+	} else if noticed {
+		// audit go-api: a method that answers the estimator itself asks for its warnings too (its query kept; y as
+		// given, never a fit's Y_MATRIX word), as the Rust adapter's call_self does
+		flags |= C.MOJOLEARN_CALL_NOTICES
+	}
+	if noticed {
 		m.noticed = false
 		do = m.doNoticed
-		yword = yFitWord(yv)
 	}
 	family := C.int64_t(m.family)
 	state := C.int64_t(m.state.Load())
@@ -257,6 +264,8 @@ func (m *Model) callNamedBlock(md *methodInfo, xv, yv, wv arrayView, p *packed, 
 	})
 	if err == nil && fit {
 		m.fitted = true
+	}
+	if err == nil && noticed {
 		err = m.readWarnings(state)
 	}
 	if err != nil {
