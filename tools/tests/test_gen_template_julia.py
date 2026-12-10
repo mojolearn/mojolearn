@@ -284,6 +284,8 @@ def test_x_table_slot_and_doc():
     assert 'const _M_Est_predict = _Method("Est", "predict", :one, _NO_TYPES; x_table = true)' in text
     embed = next(line for line in text.splitlines() if line.startswith("const _M_Est_embed"))
     assert "x_table" not in embed
+    # lane last-g2: no slot carries the X dtype (every X is described; the core reads the method's dtypes)
+    assert "x_dtype" not in embed
     assert "table of number columns" in text and "cat_features" not in text
     assert "x_table" not in ", ".join(jt.slot_keywords({"name": "Est"}, method("sample", inputs=())))
     gbdt = estimators_text(manifest([estimator(name="Gb", family="GBDT")]))

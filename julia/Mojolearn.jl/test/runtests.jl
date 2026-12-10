@@ -729,23 +729,26 @@ end
     @test err.kind === :TypeError && occursin("bogus_name", err.text)
 end
 
-@testset "arrays: passed as they are, or described (ABI 14: never copied)" begin
+@testset "arrays: described as they are (ABI 14: never copied)" begin
     X = XS
     m = fit!(KMeans(n_clusters = 2, random_state = 7), X)
     p = predict(m, X)
     # the core presents predict's output (mojolearn_member_output_form): a vector of int32 labels
     @test p isa Vector{Int32} && length(p) == size(X, 1)
-    xarg(A) = Mojolearn._array_arg(A, "X"; ranks = (2,))
+    # (lane last-g2: every array is described, the dense pointer beside the describer is deleted; the core takes a
+    # dense one by pointer from its descriptor)
+    xarg(A) = Mojolearn._array_arg(A, "X")
     arg = xarg(X)
-    @test !arg.copied && (arg.dtype & Mojolearn._LAYOUT_COLUMN_MAJOR) != 0
-    # row-major memory (the transpose of a Matrix): passed as it is, without the column-major flag
+    @test !arg.copied && arg.dtype == Mojolearn._LAYOUT_STRIDED && arg.data.keep === X
+    @test arg.data.words[15:16] == [8, 8 * size(X, 1)]              # column-major byte strides, as Julia holds it
+    # row-major memory (the transpose of a Matrix): described as it is, its row-major strides
     rowmajor = PermutedDimsArray(permutedims(X), (2, 1))
     arg = xarg(rowmajor)
-    @test !arg.copied && (arg.dtype & Mojolearn._LAYOUT_COLUMN_MAJOR) == 0
+    @test !arg.copied && arg.data.words[15:16] == [8 * size(X, 2), 8]
     @test predict(m, rowmajor) == p
-    # whole columns of a wider matrix: dense, passed as they are
+    # whole columns of a wider matrix: dense, described as they are
     cols = view(hcat(X, X), :, 1:3)
-    @test xarg(cols).dtype != Mojolearn._LAYOUT_STRIDED
+    @test !xarg(cols).copied
     @test predict(m, cols) == p
     # every other row of a taller matrix: strided with gaps, DESCRIBED (the core converts once)
     tall = zeros(2 * size(X, 1), size(X, 2))
@@ -756,11 +759,12 @@ end
     @test d.data.words[2] == Mojolearn._DTYPE_F64 && d.data.words[3] == 2
     @test d.data.words[7:8] == [size(X, 1), size(X, 2)] && d.data.words[15:16] == [16, 8 * size(tall, 1)]
     @test predict(m, gappy) == p
-    # float32 and integer matrices: passed as they are (the core casts once); Float16 / Bool: described, their own words
+    # float32 and integer matrices: described in their own words (the core casts once); Float16 / Bool too
     @test predict(m, Float32.(X)) == p
-    @test xarg(round.(Int64, 4 .* X)).dtype != Mojolearn._LAYOUT_STRIDED
+    @test xarg(round.(Int64, 4 .* X)).data.words[2] == Mojolearn._DTYPE_I64
     @test xarg(Float16.(X)).data.words[2] == Mojolearn._DTYPE_F16
     @test xarg(X .> 0).data.words[2] == Mojolearn._DTYPE_BOOL      # (a BitMatrix laid out once as Bool bytes)
+    @test xarg(X .> 0).copied                                       # (laid out here: never marked writable)
     # a vector X: described as rank 1, and the core refuses the rank in its words (row 1)
     @test xarg(X[:, 1]).data.words[3] == 1
     @test_throws MojolearnError predict(m, X[:, 1])
