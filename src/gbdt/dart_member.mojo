@@ -103,6 +103,7 @@ from core.member_families import MEMBER_FAMILY_DART
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from std.atomic import Atomic, Ordering
 from xtrees.trees_resident_counts import trees_resident_built, trees_resident_released
 from xtrees.trees_resident_lru import (
@@ -112,7 +113,9 @@ from xtrees.trees_resident_lru import (
 
 # V3 (wave 5 lane L3c): DartMemberSlot gained `snapshot_bytes`. V4 (wave 7b TREE-D D2): it gained `lent` (THE LENT
 # TREES). V5 (wave 7b TREE-D D5): `lru_kept` / `lru_pins` / `lru_transient` (THE TREE RESIDENT BOUND).
-comptime _STORE_NAME: StaticString = "MojolearnDartMemberStoreV5"
+# V6 (lane dedup-core, 2026-12-10): the store became core/member_store.mojo MemberStoreTable[DartMemberSlot]
+# (generation / live moved from the slot to the store's cell); name and version (6, `_STORE`) moved together.
+comptime _STORE_NAME: StaticString = "MojolearnDartMemberStoreV6"
 comptime _ESTIMATOR = "DART"
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -147,8 +150,7 @@ def _int_word(words: _F64P, index: Int) -> Int:
 
 
 struct DartMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane dedup-core 2026-12-10)
     var classifier: Bool
     var words: DartWords
     var criterion: Int
@@ -210,8 +212,6 @@ struct DartMemberSlot(Copyable, Movable, Defaultable):
     var lru_transient: Int64
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.classifier = False
         self.words = DartWords(0, 0, 0, 0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, False, 0, 1.0, 0, 1.0, 0, String(""),
             0, 0)
@@ -259,27 +259,11 @@ struct DartMemberSlot(Copyable, Movable, Defaultable):
         self.lru_transient = 0
 
 
-struct DartMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[DartMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[DartMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane dedup-core, 2026-12-10, the tree pilot of the one member state store): core/member_store.mojo, the
+# process this file carried as DartMemberStore / _slot_address and the store half of _mint / _lookup (same lock,
+# same handle words, same refusals; FREE's cleared lists now freed after the unlock).
+comptime _STORE = MemberStore[DartMemberSlot, _STORE_NAME, 6, "DART", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[DartMemberSlot, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never grows.
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 5].get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[DartMemberSlot]()
 
 
 def _clear(slot: _SlotPtr):
@@ -314,79 +298,30 @@ def _mint(words: _F64P, count: Int) raises -> Int:
         raise Error("member ABI: a DART member takes " + String(_HEAD) + " words and three per member slot")
     if words[0] != 0.0 and words[0] != 1.0:
         raise Error("member ABI: unknown DART member kind")
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 5].get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live DART member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[DartMemberSlot](length=_CHUNK, fill=DartMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].classifier = words[0] == 0.0
-        slot[].words = DartWords(
-            n_iters=Int(words[1]), node_cap=Int(words[2]), skip_thr=_int_word(words, 3), uniform=Int(words[4]),
-            xgb=Int(words[5]), max_drop=Int(words[6]), drop_rate=words[7], lr=words[8], lam=words[9],
-            l1=words[10], mds=words[11], bag=words[12] != 0.0, bag_freq=Int(words[13]), bag_frac=words[14],
-            bag_seed=_int_word(words, 15), col_frac=words[16], col_seed=_int_word(words, 17),
-            col_seed_refusal=String(_SEED_REFUSAL) if words[18] != 0.0 else String(""),
-            seed=_int_word(words, 19), drop_seed=_int_word(words, 20))
-        slot[].criterion = Int(words[21])
-        slot[].form = Int(words[22])
-        slot[].count = Int(words[23])
-        slot[].fraction = words[24]
-        slot[].bins_image = words[25] != 0.0
-        slot[].ints = List[Int](length=slots, fill=0)
-        slot[].floats = List[Float64](length=slots, fill=0.0)
-        slot[].bad = List[UInt8](length=slots, fill=0)
-        for k in range(slots):  # small-loop(slots): about twenty parameter slots, once per state
-            slot[].ints[k] = _int_word(words, _HEAD + 3 * k)
-            slot[].floats[k] = words[_HEAD + 3 * k + 1]
-            slot[].bad[k] = UInt8(1) if words[_HEAD + 3 * k + 2] != 0.0 else UInt8(0)
-        _clear(slot)
-        slot[].snapshot = 0
-        slot[].snapshot_bytes = 0
-        slot[].prepared = 0
-        slot[].lru_kept = False
-        slot[].lru_pins = 0
-        slot[].lru_transient = 0
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up
-    handle is refused."""
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 5].get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            _clear(slot)
-            slot[].ints = List[Int]()
-            slot[].floats = List[Float64]()
-            slot[].bad = List[UInt8]()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    # the state is built here, outside the store's lock (a default state is cleared: no fitted arrays, no kept
+    # forest, not listed in the resident bound), then minted (core/member_store.mojo)
+    var state = DartMemberSlot()
+    state.classifier = words[0] == 0.0
+    state.words = DartWords(
+        n_iters=Int(words[1]), node_cap=Int(words[2]), skip_thr=_int_word(words, 3), uniform=Int(words[4]),
+        xgb=Int(words[5]), max_drop=Int(words[6]), drop_rate=words[7], lr=words[8], lam=words[9],
+        l1=words[10], mds=words[11], bag=words[12] != 0.0, bag_freq=Int(words[13]), bag_frac=words[14],
+        bag_seed=_int_word(words, 15), col_frac=words[16], col_seed=_int_word(words, 17),
+        col_seed_refusal=String(_SEED_REFUSAL) if words[18] != 0.0 else String(""),
+        seed=_int_word(words, 19), drop_seed=_int_word(words, 20))
+    state.criterion = Int(words[21])
+    state.form = Int(words[22])
+    state.count = Int(words[23])
+    state.fraction = words[24]
+    state.bins_image = words[25] != 0.0
+    state.ints = List[Int](length=slots, fill=0)
+    state.floats = List[Float64](length=slots, fill=0.0)
+    state.bad = List[UInt8](length=slots, fill=0)
+    for k in range(slots):  # small-loop(slots): about twenty parameter slots, once per state
+        state.ints[k] = _int_word(words, _HEAD + 3 * k)
+        state.floats[k] = words[_HEAD + 3 * k + 1]
+        state.bad[k] = UInt8(1) if words[_HEAD + 3 * k + 2] != 0.0 else UInt8(0)
+    return _STORE.mint(state^)
 
 
 def _release_snapshot(slot: _SlotPtr):
@@ -1149,16 +1084,16 @@ def _member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         if call[].state == 0:
             return _capabilities(True) | _fold_caps(call)
-        return _capabilities(_SlotPtr(unsafe_from_address=_lookup(call[].state, False))[].classifier) | _fold_caps(call)
+        return _capabilities(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].classifier) | _fold_caps(call)
     if operation == MEMBER_OP_NEW:
         if not call[].params:
             raise Error("member ABI: a DART member needs its parameter words")
         call[].state = _mint(_F64P(unsafe_from_address=call[].params), call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:
-        var held = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         _release_snapshot(held)
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -1167,7 +1102,7 @@ def _member(operation: Int, address: Int) raises -> Int:
         var classes = call[].classes
         var classifier: Bool
         if call[].state != 0:
-            var known = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+            var known = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
             classifier = known[].classifier
             if known[].fitted or known[].classes > 0:
                 classes = known[].classes
@@ -1191,7 +1126,7 @@ def _member(operation: Int, address: Int) raises -> Int:
             if call[].flags == MEMBER_OP_PREDICT:
                 call[].out_dtype = MEMBER_I32 if classifier else MEMBER_F32
         return 0
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if call[].row_index.rows > 0 and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
             or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION
             or operation == MEMBER_OP_SCORE):
@@ -1240,5 +1175,4 @@ def dart_member_publish_image(vendor_word: Int) raises:
     entry)."""
     if vendor_word < 0:
         return
-    var store = SharedSlot[DartMemberStore, _STORE_NAME, 5].get_or_create_ptr()
-    dart_member_publish(Int(GLOBAL_NUMERIC_MODE), vendor_word, Int(store))
+    dart_member_publish(Int(GLOBAL_NUMERIC_MODE), vendor_word, _STORE.store_address())

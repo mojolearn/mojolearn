@@ -929,6 +929,8 @@ def _pow(value: int) -> str:
 
 # --- shared slots -----------------------------------------------------------------------------
 SLOT_TSV = os.path.join("tools", "ops", "hand_numbers_slots.tsv")
+#: generic slot tables recorded per instantiation site (collect_slots, PER-SITE GENERIC STORES)
+PER_SITE_SLOT_TABLES = {"MemberStoreTable"}
 
 
 def struct_layout(name: str, structs: dict[str, list[tuple[str, list[str]]]], depth: int = 0,
@@ -1100,12 +1102,70 @@ def collect_slots(root: str, scans: list[FileScan], by_name: dict[str, list[Cons
                 values.append(got)
         return values
 
+    def per_site_slots(line, type_expr, name_expr, version_expr, owner, scan):
+        """PER-SITE GENERIC STORES (lane dedup-core, 2026-12-10). A slot whose table type takes a parameter of its
+        generic owner (`SharedSlot[MemberStoreTable[Self.S], Self.name, Self.version]` in core/member_store.mojo)
+        is one process slot per instantiation, each with its own state type, name and version. One row per site:
+        keyed by the site's file and `Table[State]`, its layout the table's AND the state's (a change of either
+        must move that site's name and version), its name and version the site's own. Limited to the tables in
+        PER_SITE_SLOT_TABLES: the older generic registries (StateRegistryStorage, DartHandleTable,
+        ForestExportRegistry, ...) keep their one merged row until they are recorded this way on purpose."""
+        te = type_expr.strip()
+        base = re.split(r"[\[ ,]", te)[0]
+        if base not in PER_SITE_SLOT_TABLES or "[" not in te:
+            return None
+        got_t = bracket_args(te, te.index("["))
+        params = [a.strip() for a in (got_t[0] if got_t else [])]
+        generic = [p for p in params if p in owner]
+        if not generic:
+            return None
+        _kind, oname, pidx = owner[generic[0]]
+
+        def site_arg(expr, args):
+            e = expr.strip()
+            if e in owner and owner[e][1] == oname:
+                i = owner[e][2]
+                if i < len(args) and "=" not in args[i].split("[", 1)[0]:
+                    return args[i].strip()
+                return ""
+            return None
+
+        out = []
+        for path, args, _fwd in find_sites(oname):
+            if pidx >= len(args) or path not in by_path:
+                continue
+            site_scan = by_path[path]
+            arg_base = re.split(r"[\[ ,]", args[pidx].strip())[0]
+            nexpr = site_arg(name_expr, args)
+            vexpr = site_arg(version_expr, args)
+            names = sorted(set(strings_of(nexpr, site_scan))) if nexpr else strings_of(name_expr, scan)
+            version = int_of(vexpr, site_scan) if vexpr else int_of(version_expr, scan)
+            layout = struct_layout(base, structs) + "||" + struct_layout(arg_base, structs)
+            digest = hashlib.sha256(layout.encode()).hexdigest()[:16]
+            row = {"path": rel(root, path), "line": line, "type": f"{base}[{arg_base}]", "names": names,
+                   "version": version, "hash": digest, "known": base in structs and arg_base in structs}
+            # (audit of lane dedup-core) a site whose name or version is not read (a keyword argument, a constant
+            # the scan cannot resolve) or whose state is not one of our structs would pass THE RULE silently (an
+            # empty name set and a None version never "fail to move"): it is a problem, never a silent row
+            unread = [w for w, bad in (("name", not names), ("version", version is None),
+                                       (f"state struct {arg_base}", arg_base not in structs)) if bad]
+            if unread:
+                row["problem"] = (f"SLOT {rel(root, path)}: {oname}[{', '.join(args)}]: the {', '.join(unread)} "
+                                  f"of this per-site store cannot be read (pass the state, the name and the version "
+                                  f"positionally, as literals or constants of the site's file)")
+            out.append(row)
+        return out
+
     slots = []
     for scan in scans:
         consts = {c.name: c for c in scan.consts}
         for line, type_expr, name_expr, version_expr, owner in scan.slots:
             if type_expr.strip() in ("T", "Self.T"):
                 continue  # the generic SharedSlot itself (core/shared_slot.mojo)
+            per_site = per_site_slots(line, type_expr, name_expr, version_expr, owner, scan)
+            if per_site is not None:
+                slots.extend(per_site)
+                continue
             if name_expr.strip() in owner:
                 names = sorted(set(at_sites(owner[name_expr.strip()], strings_of)))
             else:
@@ -1149,6 +1209,7 @@ def check_slots(root: str, slots: list[dict], problems: list[str], record: bool)
         if key in seen_keys:
             continue  # one struct declared in several slots of one file: one row (the names are joined)
         seen_keys.add(key)
+        problems.extend(s["problem"] for s in slots if (s["path"], s["type"]) == key and s.get("problem"))
         names = sorted({n for s in slots if (s["path"], s["type"]) == key for n in s["names"]})
         versions = {s["version"] for s in slots if (s["path"], s["type"]) == key}
         version = versions.pop() if len(versions) == 1 else None

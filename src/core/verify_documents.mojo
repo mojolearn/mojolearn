@@ -75,7 +75,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, 
 from core.member_used import member_used_mode_name, member_used_vendor_name
 from core.member_schema_hash import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION  # generated; the table's words (split-verify W6)
 from core.sha256 import Sha256, sha256_hex_text
-from core.native_string import unsafe_string_from_utf8_cstr
+from core.native_string import unsafe_string_from_utf8_cstr, library_last_error
 from core.native_json_value import (
     JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, JSON_TRUE, json_parse, json_member, json_kind, json_count,
     json_item, json_string, json_add_object, json_add_array, json_add_string, json_add_bool, json_add_int, json_put,
@@ -614,18 +614,7 @@ def _c_text(text: String) -> List[UInt8]:
     return out^
 
 
-def _other_error(library: OwnedDLHandle) -> String:
-    try:
-        var n = library.get_function[Int]("mojolearn_core_last_error")(0, 0)
-        if n <= 0:
-            return String("(no refusal text)")
-        var buf = List[UInt8](length=n + 1, fill=0)
-        _ = library.get_function[Int]("mojolearn_core_last_error")(Int(buf.unsafe_ptr()), n + 1)
-        var text = unsafe_string_from_utf8_cstr(buf.unsafe_ptr())
-        _ = buf
-        return text^
-    except:
-        return String("(no refusal text)")
+# _other_error: deleted by lane dedup-core (2026-12-10); the one body is core/native_string.mojo `library_last_error`.
 
 
 def _cpu_column_document(path: String, lanes_text: String) raises -> String:
@@ -651,7 +640,7 @@ def _cpu_column_document(path: String, lanes_text: String) raises -> String:
     var name = _c_text(String("verify_lanes"))
     var fid = List[Int](length=1, fill=0)
     if library.get_function[Int]("mojolearn_function_find")(Int(name.unsafe_ptr()), Int(fid.unsafe_ptr())) != 0:
-        raise Error("RuntimeError: " + _WORDS + path + " has no verify_lanes: " + _other_error(library))
+        raise Error("RuntimeError: " + _WORDS + path + " has no verify_lanes: " + library_last_error(library))
     var k_lanes = _c_text(String("lanes"))
     var t_lanes = _c_text(lanes_text)
     var keys: List[Int] = [Int(k_lanes.unsafe_ptr())]
@@ -685,7 +674,7 @@ def _cpu_column_document(path: String, lanes_text: String) raises -> String:
     _ = ddtypes
     _ = name
     if rc != 0:
-        raise Error("RuntimeError: " + _WORDS + "the CPU column's library refused: " + _other_error(library))
+        raise Error("RuntimeError: " + _WORDS + "the CPU column's library refused: " + library_last_error(library))
     var n = Int(length[0])
     _ = length
     var raw = List[UInt8](length=max(n, 0), fill=0)

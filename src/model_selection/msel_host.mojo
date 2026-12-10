@@ -14,6 +14,7 @@ from core.shared_slot import shared_slot_lock, shared_slot_unlock
 from model_selection.msel_convert import (
     MSEL_ID_SLOT_BITS,
     MSEL_ID_SLOT_MASK,
+    MselIdTable,
     msel_load_f32,
 )
 
@@ -24,36 +25,9 @@ comptime _I64 = MutPointer[Int64, MutAnyOrigin]
 comptime _F32 = MutPointer[Float32, MutAnyOrigin]
 
 
-struct _MselHostTable(Movable):
-    """The host store's shared state, in heap storage of its own (the
-    `MselHostStore` note, THE TABLE IS BEHIND A POINTER)."""
-    var bufs: List[List[UInt8]]
-    #: bytes held by each id; -1 for a freed id
-    var nbytes: List[Int]
-    var released: List[Int]
-    #: generation of each slot, raised on every reuse (MSEL_ID_SLOT_BITS)
-    var gens: List[Int]
-    var live: Int
-
-    def __init__(out self):
-        self.bufs = List[List[UInt8]]()
-        self.nbytes = List[Int]()
-        self.released = List[Int]()
-        self.gens = List[Int]()
-        self.live = 0
-
-    def check_held(self, id: Int, need: Int) raises -> Int:
-        """`MselHostStore.check` with the store's lock held by the caller."""
-        # Returns the id's slot. An id whose slot was freed and handed out
-        # again carries the old generation and is refused, never read as the
-        # new holder's bytes (MSEL_ID_SLOT_BITS).
-        var slot = id & MSEL_ID_SLOT_MASK
-        if (id < 0 or slot >= len(self.nbytes) or self.nbytes[slot] < 0
-                or self.gens[slot] != (id >> MSEL_ID_SLOT_BITS)):
-            raise Error(String("msel store: id ", id, " is not live"))
-        if self.nbytes[slot] < need:
-            raise Error(String("msel store: id ", id, " holds ", self.nbytes[slot], " bytes, ", need, " read"))
-        return slot
+# The host store's shared state: the fold stores' one id table (model_selection/msel_convert.mojo `MselIdTable`,
+# lane dedup-core 2026-12-10: this file's `_MselHostTable` was the device store's `_MselTable` over host bytes).
+comptime _MselHostTable = MselIdTable[List[UInt8]]
 
 
 struct MselHostStore(Defaultable, Movable):
@@ -114,19 +88,7 @@ struct MselHostStore(Defaultable, Movable):
         var table = self._table()
         var word = self._word()
         shared_slot_lock(word)
-        var slot: Int
-        if len(table[].released) > 0:
-            slot = table[].released.pop()
-            table[].bufs[slot] = buf^
-            table[].nbytes[slot] = n
-            table[].gens[slot] += 1
-        else:
-            table[].bufs.append(buf^)
-            table[].nbytes.append(n)
-            table[].gens.append(1)
-            slot = len(table[].nbytes) - 1
-        var id = (table[].gens[slot] << MSEL_ID_SLOT_BITS) | slot
-        table[].live += 1
+        var id = table[].insert(buf^, n)
         shared_slot_unlock(word)
         return id
 

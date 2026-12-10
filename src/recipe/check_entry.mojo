@@ -48,7 +48,7 @@ from std.memory import unsafe_memcpy
 from std.time import perf_counter_ns
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.native_string import unsafe_string_from_utf8_cstr
+from core.native_string import unsafe_string_from_utf8_cstr, library_last_error
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
     MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES,
@@ -219,20 +219,7 @@ def _view_of(address: Int, dtype: Int, rows: Int, cols: Int, rank: Int) -> Runti
     return view^
 
 
-def _other_error(library: OwnedDLHandle) -> String:
-    """The other library's last refusal text (mojolearn_core_last_error: size, then copy)."""
-    # never raises: it words a refusal already being raised (a lookup that fails answers the no-text words)
-    try:
-        var n = library.get_function[Int]("mojolearn_core_last_error")(0, 0)
-        if n <= 0:
-            return String("(no refusal text)")
-        var buf = List[UInt8](length=n + 1, fill=0)
-        _ = library.get_function[Int]("mojolearn_core_last_error")(Int(buf.unsafe_ptr()), n + 1)
-        var text = unsafe_string_from_utf8_cstr(buf.unsafe_ptr())
-        _ = buf
-        return text^
-    except:
-        return String("(no refusal text)")
+# _other_error: deleted by lane dedup-core (2026-12-10); the one body is core/native_string.mojo `library_last_error`.
 
 
 def _fit_both_twin(handle: Int) raises -> Int:
@@ -538,7 +525,7 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
     var handles = List[Int](length=2, fill=0)  # the other library's (family, state)
     var hp = Int(handles.unsafe_ptr())
     if library.get_function[Int]("mojolearn_model_load")(Int(model.unsafe_ptr()), n, device, hp, hp + 8) != 0:
-        var why = _other_error(library)
+        var why = library_last_error(library)
         _ = model
         return head + ", \"reason\": " + np_json_text("the " + other_side + " library could not "
             + ("build " + name + " from its settings: " if fit_both else "load this model: ") + why) + "}"
@@ -562,12 +549,12 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
                 fy_cols, fy_dtype, 0, 0, 0, classes if fy_address != 0 else 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
             there_fit = _seconds(f0, perf_counter_ns())
             if rc_fit != 0:
-                refused = _other_error(library)
+                refused = library_last_error(library)
         if refused.byte_length() > 0:
             pass
         elif library.get_function[Int]("mojolearn_member_outputs")(family, state, m.op, flags, rows, cols, 0, sp,
                                                                    sp + 8, sp + 16) != 0:
-            refused = _other_error(library)
+            refused = library_last_error(library)
         else:
             var o_dtype = shape[2] if shape[2] >= 0 else MEMBER_F32
             # parity-api audit: the other library's MOJOLEARN_COLS_ZERO_WIDTH (-2) is rows x 0, as this side's (above):
@@ -583,7 +570,7 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
             var u1 = perf_counter_ns()
             var there_activity = runtime_activity_json(activity_end())
             if rc != 0:
-                refused = _other_error(library)
+                refused = library_last_error(library)
             else:
                 there_view = _view_of(Int(there.unsafe_ptr()), o_dtype, shape[0], shape[1], rank0)
                 there_json = _side_json(other_side, _seconds(u0, u1), there_view, there_activity, other_version,
@@ -833,7 +820,7 @@ def _check_fitted(a: _IntP, q: _IntP, handle: Int, head0: String) raises -> Stri
     var hp = Int(handles.unsafe_ptr())
     if library.get_function[Int]("mojolearn_model_load")(Int(settings.unsafe_ptr()), len(settings), device, hp,
                                                          hp + 8) != 0:
-        var why = _other_error(library)
+        var why = library_last_error(library)
         _ = settings
         return head + ", \"reason\": " + np_json_text("the " + other_side + " library could not build " + name
             + " from its settings: " + why) + "}"
@@ -885,7 +872,7 @@ def _check_fitted(a: _IntP, q: _IntP, handle: Int, head0: String) raises -> Stri
                 0, 0, 0, 0, 0, (m.query + 1) if m.query >= 0 else 0, 0, Int(result.unsafe_ptr()))
         var u1 = perf_counter_ns()
         if rc != 0:
-            refused = _other_error(library)
+            refused = library_last_error(library)
         else:
             var dims = List[Int](length=3, fill=0)  # rows, cols, dtype of one field
             var dp = Int(dims.unsafe_ptr())
@@ -896,7 +883,7 @@ def _check_fitted(a: _IntP, q: _IntP, handle: Int, head0: String) raises -> Stri
                 if library.get_function[Int]("mojolearn_estimator_attribute")(
                         Int(class_name.unsafe_ptr()), state, Int(field.unsafe_ptr()), 0, 0, -1, dp, dp + 8,
                         dp + 16) != 0:
-                    refused = _other_error(library)
+                    refused = library_last_error(library)
                     break
                 var none = dims[2] == _DTYPE_NONE
                 var size = 0 if none else dims[0] * dims[1] * member_dtype_bytes(dims[2])
@@ -905,7 +892,7 @@ def _check_fitted(a: _IntP, q: _IntP, handle: Int, head0: String) raises -> Stri
                     if library.get_function[Int]("mojolearn_estimator_attribute")(
                             Int(class_name.unsafe_ptr()), state, Int(field.unsafe_ptr()), Int(bytes.unsafe_ptr()),
                             len(bytes), -1, dp, dp + 8, dp + 16) != 0:
-                        refused = _other_error(library)
+                        refused = library_last_error(library)
                         break
                 _ = field
                 there_held.append(bytes^)
@@ -1089,7 +1076,7 @@ def _check_admit(a: _IntP, q: _IntP, handle: Int, op: Int, query: Int, array_nam
     # the device of the other side's column (a device named for this column is the other side's there)
     var device = _DEVICE_CPU if other_side == "cpu" else _DEVICE_GPU
     if library.get_function[Int]("mojolearn_model_load")(Int(model.unsafe_ptr()), n, device, hp, hp + 8) != 0:
-        var why = _other_error(library)
+        var why = library_last_error(library)
         _ = model
         return head + ", \"reason\": " + np_json_text("the " + other_side + " library could not load this model: "
             + why) + "}"
@@ -1114,7 +1101,7 @@ def _check_admit(a: _IntP, q: _IntP, handle: Int, op: Int, query: Int, array_nam
         var u1 = perf_counter_ns()
         var there_activity = runtime_activity_json(activity_end())
         if rc != 0:
-            refused = _other_error(library)
+            refused = library_last_error(library)
         elif result[0] == 0:
             refused = String("it answered no RESULT")
         else:
@@ -1122,7 +1109,7 @@ def _check_admit(a: _IntP, q: _IntP, handle: Int, op: Int, query: Int, array_nam
             if library.get_function[Int]("mojolearn_result_shape")(result[0], Int(out_key.unsafe_ptr()),
                                                                   Int(extents.unsafe_ptr()) + 64,
                                                                   Int(extents.unsafe_ptr())) != 0:
-                refused = _other_error(library)
+                refused = library_last_error(library)
             else:
                 var out_rank = Int(extents[8])
                 var dims_there = List[Int]()
@@ -1137,7 +1124,7 @@ def _check_admit(a: _IntP, q: _IntP, handle: Int, op: Int, query: Int, array_nam
                 if library.get_function[Int]("mojolearn_result_get")(result[0], Int(out_key.unsafe_ptr()),
                                                                     Int(there.unsafe_ptr()), len(there), o_dtype,
                                                                     gp, gp + 8, gp + 16) != 0:
-                    refused = _other_error(library)
+                    refused = library_last_error(library)
                 else:
                     there_view.address.append(Int(there.unsafe_ptr()))
                     there_view.dtype.append(o_dtype)

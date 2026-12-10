@@ -12,6 +12,7 @@ from cholesky.host.chol_oracle import (
     chol_host_potrf,
     chol_host_solve,
 )
+from cholesky.host.chol_oracle import chol_host_factor_run as cholesky_factor_host_run  # lane dedup-core: the one body
 from gemm.host.identical_gemm import gemm_oracle
 from x_decomp.linalg_public import (
     host_qr_r,
@@ -218,22 +219,5 @@ def dequantize_int15_host_run(yp: MutPointer[Float32, MutUntrackedOrigin], h_add
     return rows * cols
 
 
-def cholesky_factor_host_run(
-    a: List[Float32],
-    n: Int,
-    jitter: Float32,
-    lp: MutPointer[Float32, MutUntrackedOrigin],
-    sp: MutPointer[Float64, MutUntrackedOrigin],
-) raises -> Int:
-    """The GIL-free half of `cholesky_factor_binding`."""
-    var f = chol_host_potrf(a, n, jitter)
-    for i in range(n * n):
-        lp.unsafe_store(i, f.l[i])
-    # info, nb, logdet, jitter -- the GPU binding's order.
-    sp.unsafe_store(0, Float64(f.info))
-    sp.unsafe_store(1, Float64(f.nb))
-    sp.unsafe_store(2, Float64(f.logdet))
-    sp.unsafe_store(3, Float64(f.jitter))
-    var info = f.info
-    _ = f^
-    return info
+# cholesky_factor_host_run: deleted by lane dedup-core (2026-12-10); the one body is cholesky/host/chol_oracle.mojo
+# `chol_host_factor_run`, imported above under this name (gemm/host/linalg_dispatch.mojo imports it from here).

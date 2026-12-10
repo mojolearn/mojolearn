@@ -130,3 +130,25 @@ def pool_params(raw: List[Int]) raises -> List[Int32]:
     out[PP_OH] = Int32(oh)
     out[PP_OW] = Int32(ow)
     return out^
+
+
+def pad_params(p: List[Int]) raises -> List[Int32]:
+    """The nine pad words [N, C, H, W, top, bottom, left, right, mode], validated. The one body of the `_pad_prm`
+    copies the device entries (x_cnn/entry_runs.mojo) and the CPU column's (x_cnn/host/entry_runs_host.mojo)
+    carried byte-identical until lane dedup-core (2026-12-10); both import it under that name. Once per call."""
+    if len(p) < 9:  # each file's `_need(p, 9, "pad")`, same words
+        raise Error("x_cnn pad: " + String(9) + " parameter words required")
+    var out = List[Int32]()
+    for k in range(9):  # small-loop(the nine pad parameter words)
+        var v = p[k]
+        if v < 0:
+            raise Error("x_cnn pad: negative parameter")
+        out.append(Int32(v))
+    var N = Int(out[0]); var C = Int(out[1]); var H = Int(out[2]); var W = Int(out[3])
+    if N <= 0 or C <= 0 or H <= 0 or W <= 0 or Int(out[8]) > 3:
+        raise Error("x_cnn pad: positive N, C, H, W and a mode in 0..3 required")
+    if Int(out[8]) == 1 and (Int(out[4]) >= H or Int(out[5]) >= H or Int(out[6]) >= W or Int(out[7]) >= W):
+        raise Error("x_cnn pad: reflect padding must be smaller than the input dimension")
+    if Int(out[8]) == 3 and (Int(out[4]) > H or Int(out[5]) > H or Int(out[6]) > W or Int(out[7]) > W):
+        raise Error("x_cnn pad: circular padding can wrap around at most once")
+    return out^

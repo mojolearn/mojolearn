@@ -58,7 +58,7 @@ from std.sys.info import CompilationTarget
 from std.memory import unsafe_memcpy, bitcast
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.native_string import unsafe_string_from_utf8_cstr
+from core.native_string import unsafe_string_from_utf8_cstr, library_last_error
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_SCORE,
     MEMBER_OP_FIT, MEMBER_FAMILY_QUERY, member_dtype_bytes,
@@ -1728,18 +1728,7 @@ def _library_path(given: String) -> String:
         return root + "/libmojolearn_core.so"
 
 
-def _other_error(library: OwnedDLHandle) -> String:
-    try:
-        var n = library.get_function[Int]("mojolearn_core_last_error")(0, 0)
-        if n <= 0:
-            return String("(no refusal text)")
-        var buf = List[UInt8](length=n + 1, fill=0)
-        _ = library.get_function[Int]("mojolearn_core_last_error")(Int(buf.unsafe_ptr()), n + 1)
-        var text = unsafe_string_from_utf8_cstr(buf.unsafe_ptr())
-        _ = buf
-        return text^
-    except:
-        return String("(no refusal text)")
+# _other_error: deleted by lane dedup-core (2026-12-10); the one body is core/native_string.mojo `library_last_error`.
 
 
 def _cpu_column_result(path: String, recipe_arg: String) -> RecipeResult:
@@ -1766,7 +1755,7 @@ def _cpu_column_result(path: String, recipe_arg: String) -> RecipeResult:
         var name = _c_text(String("verify_recipe"))
         var fid = List[Int](length=1, fill=0)
         if library.get_function[Int]("mojolearn_function_find")(Int(name.unsafe_ptr()), Int(fid.unsafe_ptr())) != 0:
-            raise _cannot(path + " has no verify_recipe: " + _other_error(library))
+            raise _cannot(path + " has no verify_recipe: " + library_last_error(library))
         var k_recipe = _c_text(String("recipe"))
         var k_only = _c_text(String("result_only"))
         var t_recipe = _c_text(recipe_arg)
@@ -1802,7 +1791,7 @@ def _cpu_column_result(path: String, recipe_arg: String) -> RecipeResult:
         _ = ddtypes
         _ = name
         if rc != 0:
-            raise _cannot("the CPU column's library refused the recipe: " + _other_error(library))
+            raise _cannot("the CPU column's library refused the recipe: " + library_last_error(library))
         var n = Int(length[0])
         _ = length
         var raw = List[UInt8](length=max(n, 0), fill=0)

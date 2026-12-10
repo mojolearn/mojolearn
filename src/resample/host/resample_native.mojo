@@ -29,7 +29,7 @@ kernels are untouched. This file reads no experiment define.
                                                                     here) and its store slot (always -1)
 """
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
+from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
 from core.shared_slot import SharedSlot
 from core.hostptr import i32_ptr, read_f32
 from checks.numerics import GLOBAL_NUMERIC_MODE
@@ -303,23 +303,9 @@ def resample_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
 
 def resample_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                        result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    try:
-        if result == 0:
-            raise Error("resample native ABI: null result")
-        if nf < 0 or nf > 2 or (nf > 0 and ff == 0):
-            raise Error("resample native ABI: null or invalid scalar span")
-        var a = native_descriptor_words(aa, na)
-        var p = native_descriptor_words(pp, np)
-        var f = List[Float64]()
-        if nf > 0:
-            var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-            for i in range(nf):  # small-loop(at most two validated scalar words of one call)
-                f.append(fp[i])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = resample_native_operation(op, a, p, f)
-        return 0
-    except problem:
-        native_descriptor_report(problem, context, sink)
-        return 1
+    # the one entry body (core/native_descriptor_call.mojo native_descriptor_entry; lane dedup-core, 2026-12-10)
+    return native_descriptor_entry(resample_native_operation, "resample", 2, op, aa, na, pp, np, ff, nf, result,
+                                   context, sink)
 
 
 struct ResampleNativeTable(Defaultable, Movable):

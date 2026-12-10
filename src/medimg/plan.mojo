@@ -189,6 +189,40 @@ def mi_check_dims(rank: Int, d0: Int, d1: Int, d2: Int) raises:
     if rank < 2 and d1 != 1:
         raise Error("ValueError: medimg: a padding axis must have length 1")
 
+
+struct MedimgRegion(Movable):
+    """The region words of one call (ops 3, 6, 7, 8 above), the offsets as a host list. The one admission of the
+    CPU column (medimg/host/region_host.mojo `_HostRegion`) and the device column (medimg/region_device.mojo
+    `_Region`), which carried byte-identical `__init__` bodies until lane dedup-core (2026-12-10); both keep their
+    old names as comptime names of this struct. Once per call."""
+    var rank: Int
+    var d0: Int
+    var d1: Int
+    var d2: Int
+    var n: Int
+    var n_off: Int
+    var offs: List[Int32]
+
+    def __init__(out self, p: List[Int]) raises:
+        self.rank = p[RW_RANK]
+        self.d0 = p[RW_DIMS]
+        self.d1 = p[RW_DIMS + 1]
+        self.d2 = p[RW_DIMS + 2]
+        mi_check_dims(self.rank, self.d0, self.d1, self.d2)
+        self.n = self.d0 * self.d1 * self.d2
+        self.n_off = p[RW_NOFF]
+        if self.n_off < 0 or self.n_off > 27:
+            raise Error("medimg native ABI: invalid neighbourhood size " + String(self.n_off))
+        self.offs = List[Int32](length=max(self.n_off, 1), fill=Int32(13))
+        for k in range(self.n_off):  # small-loop(at most MI_MAX_OFFSETS codes)
+            var code = p[RW_OFFS + k]
+            if code < 0 or code > 26:
+                raise Error("medimg native ABI: invalid offset code " + String(code))
+            self.offs[k] = Int32(code)
+
+    def offs_addr(self) -> Int:
+        return Int(self.offs.unsafe_ptr())
+
 # op 14, rates (compute_confusion_matrix_metric; lane cov-nf-d, 2026-12-01)
 comptime KW_ROWS = 0
 comptime KW_CODE = 1

@@ -141,6 +141,7 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_try_lock
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from core.host_column import host_transpose_f32 as _transpose  # lane dedup-core: the one body
 from core.family_cast_impl import family_min_f32
 from core.host_finite_scan import host_all_finite_f32
 from sequence.xseq_forecast_run import (
@@ -410,24 +411,8 @@ def _no_exog(call: _CallP, estimator: String) raises:
         raise Error("NotImplementedError: " + estimator + ": exogenous regressors are not implemented")
 
 
-def _transpose(src: Int, dst: Int, rows: Int, cols: Int):
-    """`dst` (cols x rows) = the transpose of `src` (rows x cols), float32,
-    split over the destination's rows across the host workers. One row
-    (or one column) is the same bytes: one copy."""
-    if rows == 1 or cols == 1:
-        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=_F32P(unsafe_from_address=src), count=rows * cols)
-        return
-    var tasks = host_predict_task_count_work(cols, rows * cols)
-    var chunk = host_predict_chunk(cols, tasks)
-    var source = _F32P(unsafe_from_address=src)
-    var target = _F32P(unsafe_from_address=dst)
-
-    def task(unit: Int) {imm source, imm target, imm chunk, imm rows, imm cols}:
-        for j in range(unit * chunk, min((unit + 1) * chunk, cols)):  # native data loop (one host task's rows)
-            for i in range(rows):  # native data loop (one destination row)
-                target[j * rows + i] = source[i * cols + j]
-
-    host_parallelize(task, tasks)
+# _transpose: deleted by lane dedup-core (2026-12-10); the one body is core/host_column.mojo `host_transpose_f32`,
+# imported as `_transpose`.
 
 
 def _copy_rows(src: Int, dst: Int, rows: Int, cols: Int):

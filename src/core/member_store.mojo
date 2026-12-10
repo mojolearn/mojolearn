@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE MEMBER STATE STORE, written once (lane dedup-core, 2026-12-10).
+
+Every `*_member.mojo` carried its own copy of one process: a process-wide store (a `SharedSlot`) of chunked slots,
+a free list, a lock word, `_mint` (a new handle), `_lookup` (the live slot of a handle, or its release) and
+`_slot_address`. The copies differed in the state type, the slot's name and version and the refusal words' family
+name only (design: ~/mojolearn-evidence/briefs-20261210/dedup-core-STORE-DESIGN.md). This is that process once,
+generic over the state:
+
+    comptime _STORE = <this struct> of (the state type, "Mojolearn<Family>MemberStoreV<n>", n, "<family word>")
+    call[].state = _STORE.mint(state^)          # NEW: the state is built by the family, outside the lock
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
+    _ = _STORE.release(call[].state)            # FREE: the state comes back and is dropped after the unlock
+
+THE CELL. A slot is `MemberStoreCell[S]`: the store's own words (`generation`, `live`) and the family's state. The
+family's state struct carries no store words; `lookup` hands out the address of the cell's `state`. A chunk is a
+List of `chunk` cells allocated once and never grown, so an address stays valid after the lock is released (as
+before).
+
+THE HANDLE. `generation * span + index + 1` (as before): a released handle, a handle of another store or a
+made-up integer is refused with the NotFittedError words every member used; a reused index carries a raised
+generation, so a stale handle never reads its successor.
+
+THE LOCK. `synchronization` word 0, `shared_slot_lock` (as before). `mint` and `release` take it for the
+bookkeeping only. `release` swaps the state out under the lock and returns it, so its lists, heap records and
+leases are freed by the caller AFTER the unlock (core lane concurrency's rule for the LM store, now every store's).
+
+COST. `lookup` is what each member's `_lookup` was: one `get_or_create_ptr`, the lock, three compares, the
+address arithmetic; once per member call, never per row, step, tree or token. The struct is generic (monomorphized
+per family): no indirection, no table, no new seam.
+
+THE SLOT RULE. The `SharedSlot` is declared here, but its name and version are the family's parameters: a change
+of the family's state type (or of the cell / table below) bumps that family's name `V<n>` and version together.
+tools/ops/check_hand_numbers.py hashes such a slot per instantiation site (the family's file, the table's layout
+and the state's), so each family keeps its own row.
+
+TWO BINARIES. A family compiled into a host and a device image instantiates this per image; the stores are
+distinct process slots only if the names differ (each family's name says its column where it did before).
+"""
+from std.sys.info import size_of
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+
+#: the cells per chunk and the handle's index span most stores used (a family that used others passes its own)
+comptime MEMBER_STORE_CHUNK = 256
+comptime MEMBER_STORE_INDEX_SPAN = 16777216
+comptime _GONE = "NotFittedError: this member state was released or never created"
+
+
+struct MemberStoreCell[S: Copyable & Movable & Defaultable & Deinitable](Copyable, Movable, Defaultable):
+    """One slot: the store's words and the family's state."""
+
+    var generation: Int
+    var live: Bool
+    var state: Self.S
+
+    def __init__(out self):
+        self.generation = 0
+        self.live = False
+        self.state = Self.S()
+
+
+struct MemberStoreTable[S: Copyable & Movable & Defaultable & Deinitable](Defaultable, Movable):
+    """The process slot's value: the lock words, the chunks, the free list and the cells handed out."""
+
+    var synchronization: List[Int64]
+    var chunks: List[List[MemberStoreCell[Self.S]]]
+    var free: List[Int]
+    var count: Int
+
+    def __init__(out self):
+        # Side-effect-free even when the process slot's initializers race.
+        self.synchronization = List[Int64](length=2, fill=0)
+        self.chunks = List[List[MemberStoreCell[Self.S]]]()
+        self.free = List[Int]()
+        self.count = 0
+
+
+struct MemberStore[S: Copyable & Movable & Defaultable & Deinitable, name: StaticString, version: Int,
+                   what: StaticString, chunk: Int = MEMBER_STORE_CHUNK, span: Int = MEMBER_STORE_INDEX_SPAN]:
+    """A family's member state store: `S` its state, `name` / `version` its process slot (THE SLOT RULE), `what`
+    the family word of the too-many refusal, `chunk` / `span` the chunk size and handle span."""
+
+    comptime SLOT = SharedSlot[MemberStoreTable[Self.S], Self.name, Self.version]
+    comptime _CellPtr = MutPointer[MemberStoreCell[Self.S], MutUntrackedOrigin]
+
+    @staticmethod
+    @always_inline
+    def _cell_address(chunk_address: Int, index: Int) -> Int:
+        return chunk_address + (index % Self.chunk) * size_of[MemberStoreCell[Self.S]]()
+
+    @staticmethod
+    def mint(var state: Self.S) raises -> Int:
+        """A new handle holding `state` (built by the caller, outside the lock)."""
+        var store = Self.SLOT.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+        shared_slot_lock(lock)
+        try:
+            var index = -1
+            if len(store[].free) > 0:
+                index = store[].free.pop()
+            else:
+                if store[].count >= Self.span - 1:
+                    raise Error(String("RuntimeError: mojolearn: too many live ") + String(Self.what)
+                                + String(" member states"))
+                if store[].count == len(store[].chunks) * Self.chunk:
+                    store[].chunks.append(
+                        List[MemberStoreCell[Self.S]](length=Self.chunk, fill=MemberStoreCell[Self.S]()))
+                index = store[].count
+                store[].count += 1
+            var cell = Self._CellPtr(unsafe_from_address=Self._cell_address(
+                Int(store[].chunks[index // Self.chunk].unsafe_ptr()), index))
+            cell[].generation += 1
+            cell[].live = True
+            cell[].state = state^
+            return cell[].generation * Self.span + index + 1
+        finally:
+            shared_slot_unlock(lock)
+
+    @staticmethod
+    def lookup(handle: Int) raises -> Int:
+        """The address of a live handle's state. A released handle, a handle of another store or a made-up integer
+        is refused: never a stale read. Once per member call."""
+        var store = Self.SLOT.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+        shared_slot_lock(lock)
+        try:
+            var index = handle % Self.span - 1
+            if handle <= 0 or index < 0 or index >= store[].count:
+                raise Error(_GONE)
+            var cell = Self._CellPtr(unsafe_from_address=Self._cell_address(
+                Int(store[].chunks[index // Self.chunk].unsafe_ptr()), index))
+            if not cell[].live or cell[].generation != handle // Self.span:
+                raise Error(_GONE)
+            return Int(UnsafePointer(to=cell[].state))
+        finally:
+            shared_slot_unlock(lock)
+
+    @staticmethod
+    def release(handle: Int) raises -> Self.S:
+        """Release a live handle (refused as `lookup` refuses): its state is swapped out under the lock and returned,
+        so the caller frees it (lists, heap records, leases) after the unlock. The cell keeps its generation."""
+        var dropped = Self.S()
+        var store = Self.SLOT.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+        shared_slot_lock(lock)
+        try:
+            var index = handle % Self.span - 1
+            if handle <= 0 or index < 0 or index >= store[].count:
+                raise Error(_GONE)
+            var cell = Self._CellPtr(unsafe_from_address=Self._cell_address(
+                Int(store[].chunks[index // Self.chunk].unsafe_ptr()), index))
+            if not cell[].live or cell[].generation != handle // Self.span:
+                raise Error(_GONE)
+            cell[].live = False
+            swap(cell[].state, dropped)
+            store[].free.append(index)
+        finally:
+            shared_slot_unlock(lock)
+        return dropped^
+
+    @staticmethod
+    def lock_word() raises -> MutPointer[Int64, MutUntrackedOrigin]:
+        """The store's lock word, for a family step that must hold the store's lock (a first-transform race)."""
+        var store = Self.SLOT.get_or_create_ptr()
+        return rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+
+    @staticmethod
+    def store_address() raises -> Int:
+        """A stable nonzero address of the store (a publisher word)."""
+        return Int(Self.SLOT.get_or_create_ptr())
+
+    @staticmethod
+    def held_count() raises -> Int:
+        """The cells handed out so far (live or free), read under the caller's `lock_word()` lock."""
+        return Self.SLOT.get_or_create_ptr()[].count
+
+    @staticmethod
+    def live_state_at(index: Int) raises -> Int:
+        """The state address of cell `index` when it is live, else 0; under the caller's `lock_word()` lock, for a
+        walk over the store's states (index below `held_count()`)."""
+        var store = Self.SLOT.get_or_create_ptr()
+        var cell = Self._CellPtr(unsafe_from_address=Self._cell_address(
+            Int(store[].chunks[index // Self.chunk].unsafe_ptr()), index))
+        if not cell[].live:
+            return 0
+        return Int(UnsafePointer(to=cell[].state))

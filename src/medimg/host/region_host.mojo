@@ -23,6 +23,7 @@ from medimg.plan import (
     RW_RANK, RW_DIMS, RW_NOFF, RW_OFFS, RW_BACKGROUND_SET, LF_BACKGROUND, RW_NUM_COMPONENTS, RW_KIND,
     RW_ITERATIONS, RW_BORDER, BW_N, BW_K, MI_MORPH_ERODE, MI_MORPH_DILATE, MI_MORPH_OPEN, MI_MORPH_CLOSE,
     mi_check_dims,
+    MedimgRegion,
 )
 
 comptime MiU64Ptr = MutPointer[UInt64, MutAnyOrigin]
@@ -52,35 +53,8 @@ def _tasks(n: Int, cost: Int) -> Int:
     return host_predict_task_count_work(n, n * max(cost, 1))
 
 
-struct _HostRegion(Movable):
-    """The region words of one call (medimg/plan.mojo), the offsets as a host list."""
-    var rank: Int
-    var d0: Int
-    var d1: Int
-    var d2: Int
-    var n: Int
-    var n_off: Int
-    var offs: List[Int32]
-
-    def __init__(out self, p: List[Int]) raises:
-        self.rank = p[RW_RANK]
-        self.d0 = p[RW_DIMS]
-        self.d1 = p[RW_DIMS + 1]
-        self.d2 = p[RW_DIMS + 2]
-        mi_check_dims(self.rank, self.d0, self.d1, self.d2)
-        self.n = self.d0 * self.d1 * self.d2
-        self.n_off = p[RW_NOFF]
-        if self.n_off < 0 or self.n_off > 27:
-            raise Error("medimg native ABI: invalid neighbourhood size " + String(self.n_off))
-        self.offs = List[Int32](length=max(self.n_off, 1), fill=Int32(13))
-        for k in range(self.n_off):  # small-loop(at most MI_MAX_OFFSETS codes)
-            var code = p[RW_OFFS + k]
-            if code < 0 or code > 26:
-                raise Error("medimg native ABI: invalid offset code " + String(code))
-            self.offs[k] = Int32(code)
-
-    def offs_addr(self) -> Int:
-        return Int(self.offs.unsafe_ptr())
+# The region words of one call: the one struct medimg/plan.mojo `MedimgRegion` (lane dedup-core, 2026-12-10).
+comptime _HostRegion = MedimgRegion
 
 
 def _propagate_host(img: Int, la: Int, lb: Int, r: _HostRegion, same: Bool) -> Bool:

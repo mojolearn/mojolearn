@@ -332,3 +332,39 @@ def ug_min_stored(pos_bits: Int32, neg_bits: Int32) -> Float32:
     if neg_bits != UG_NO_NEG:
         return bitcast[DType.float32](neg_bits)
     return bitcast[DType.float32](pos_bits)
+
+
+def _ug_finite(v: Float32) -> Bool:
+    # `_finite` of umap/optimizer.mojo and umap/host/umap_oracle.mojo (the same bits test).
+    var bits = bitcast[DType.uint32](v)
+    return ((bits >> UInt32(23)) & UInt32(0xFF)) != UInt32(0xFF)
+
+
+def validate_sparse_weights(graph: SparseFuzzySimplicialGraph) raises -> Float32:
+    """The CSR graph's admission and its largest weight: the one body of the device optimizer
+    (umap/sparse_optimizer.mojo) and the CPU column (umap/host/umap_oracle.mojo), which carried
+    byte-identical copies until lane dedup-core (2026-12-10). One pass over the edges, once per
+    optimize; CPU-safe (no device import)."""
+    var n = graph.n_samples
+    if n < 2 or len(graph.offsets) != n + 1 or len(graph.indices) != len(graph.values):
+        raise Error("UMAP sparse graph shape mismatch")
+    if graph.offsets[0] != 0 or graph.offsets[n] != len(graph.values):
+        raise Error("UMAP sparse graph terminal offset mismatch")
+    var max_weight = Float32(0.0)
+    for row in range(n):
+        var begin = graph.offsets[row]
+        var end = graph.offsets[row + 1]
+        if begin < 0 or end < begin or end > len(graph.values):
+            raise Error("UMAP sparse graph offset out of range")
+        var previous = -1
+        for edge in range(begin, end):
+            var col = Int(graph.indices[edge])
+            var weight = graph.values[edge]
+            if col <= previous or col >= n or col == row:
+                raise Error("UMAP sparse graph needs unique sorted nonself columns")
+            previous = col
+            if not _ug_finite(weight) or weight < Float32(0.0):
+                raise Error("UMAP sparse graph weight is invalid")
+            if weight > max_weight:
+                max_weight = weight
+    return max_weight

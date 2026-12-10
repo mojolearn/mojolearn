@@ -1,6 +1,6 @@
 --- a/x_decomp/linalg_host_impl.mojo
 +++ b/x_decomp/linalg_host_impl.mojo
-@@ -213,9 +213,9 @@
+@@ -214,9 +214,9 @@
      var q = join_int15(read_i8(h_address, rows * cols), read_i8(l_address, rows * cols))
      var e = read_i32(e_address, rows)
      var y = dequantize_rows_int15(Int15Rows(q^, e^, rows, cols))
@@ -10,4 +10,4 @@
      return rows * cols
 
 
- def cholesky_factor_host_run(
+ # cholesky_factor_host_run: deleted by lane dedup-core (2026-12-10); the one body is cholesky/host/chol_oracle.mojo

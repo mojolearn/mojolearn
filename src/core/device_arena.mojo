@@ -48,7 +48,8 @@ from checks.kernel_matrix import COLUMN_APPLE, TARGET_COLUMN
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.ctx_key import ctx_cache_key
 from core.shared_slot import SharedSlot, shared_slot_unlock, shared_slot_wait_lock
-from core.step_phase import step_count_device_alloc
+from core.step_phase import step_count_device_alloc, step_count_host_alloc, step_count_sync, step_count_h2d, step_count_launch
+from std.memory import unsafe_memcpy
 
 #: Layout version of `_ChunkPool` (core/shared_slot.mojo rule). V4: the
 #: chunk pool alone (no active session, owner ids or view count) plus its
@@ -275,3 +276,50 @@ def arena_buffer(ctx: DeviceContext, n: Int, arena: Optional[ArenaPtr]) raises -
         return p[].take(ctx, n)
     step_count_device_alloc()
     return ctx.enqueue_create_buffer[DType.float32](n)
+
+
+# The device I/O plumbing the transformer forward (transformer/impl/llama/modeling_llama.mojo) and its
+# backward (autograd/kernels/transformer.mojo) each carried as a byte-identical `_upload` / `_zeros` (their
+# DEVIATION 1427 notes asked for this core home); lane dedup-core, 2026-12-10. Both import these under their old
+# local names, so no call site changed. Same statements, same counters, same order: no cost moved.
+
+
+def arena_upload_f32(
+    ctx: DeviceContext, values: List[Float32], arena: Optional[ArenaPtr] = None
+) raises -> DeviceBuffer[DType.float32]:
+    """One host list onto the device, contiguous, in index order."""
+    var n = len(values)
+    var n_buf = n
+    if n_buf < 1:
+        n_buf = 1
+    var dev = arena_buffer(ctx, n_buf, arena)
+    step_count_host_alloc()
+    var host = ctx.enqueue_create_host_buffer[DType.float32](n_buf)
+    step_count_sync()
+    ctx.synchronize()
+    if n > 0:
+        unsafe_memcpy(dest=host.unsafe_ptr(), src=values.unsafe_ptr(), count=n)
+    for i in range(n, n_buf):
+        host.unsafe_ptr().unsafe_store(i, Float32(0.0))
+    step_count_h2d()
+    ctx.enqueue_copy(dst_buf=dev, src_ptr=host.unsafe_ptr())
+    step_count_sync()
+    ctx.synchronize()
+    _ = host^
+    return dev^
+
+
+def arena_zeros_f32[wait: Bool = True](
+    ctx: DeviceContext, n: Int, arena: Optional[ArenaPtr] = None
+) raises -> DeviceBuffer[DType.float32]:
+    """Zero fill; wait=False requires the returned owner to survive a later fence."""
+    var n_buf = n
+    if n_buf < 1:
+        n_buf = 1
+    var dev = arena_buffer(ctx, n_buf, arena)
+    step_count_launch()
+    dev.enqueue_fill(Float32(0.0))
+    comptime if wait:
+        step_count_sync()
+        ctx.synchronize()
+    return dev^

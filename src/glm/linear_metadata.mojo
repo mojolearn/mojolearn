@@ -3,6 +3,7 @@
 
 
 from core.mode_answer import MODE_FAMILY_LINEAR, answer_mode_word
+from core.device_route import descriptor_vendor_answer as linear_vendor_code  # lane dedup-core: the one body
 
 
 def _linear_mode_space(point: Int) -> Bool:
@@ -36,18 +37,8 @@ def linear_mode_name(source: String) raises -> String:
     return word^
 
 
-def linear_vendor_code(name: String) -> Int:
-    if name == "cpu":
-        return 0
-    if name == "metal":
-        return 1
-    if name == "cuda":
-        return 2
-    if name == "hip":
-        return 3
-    if name == "none":
-        return 4
-    return -1
+# linear_vendor_code: deleted by lane dedup-core (2026-12-10); the one body is core/device_route.mojo
+# `descriptor_vendor_answer`, imported above under this name.
 
 
 def linear_vendor_name(code: Int) raises -> String:

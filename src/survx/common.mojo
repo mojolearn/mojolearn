@@ -14,9 +14,30 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from survival.common import F64P, WP, tasks_for, sort_ids, segments
 from survival.scan import I8P, seg_scan
+from survival.w64 import ip
 
 #: the largest event code the doors admit (codes are small non-negative integers held as float64 words)
 comptime SURVX_MAX_CODE = 2147483647.0
+
+
+def as_i32(src: List[Int]) -> List[Int32]:
+    """The Int indices as the Int32 words both columns' bodies read, one task per chunk. The one body of the
+    `_as_i32` copies survx/aj.mojo and survx/finegray.mojo carried byte-identical until lane dedup-core
+    (2026-12-10); both import it as `_as_i32`. Integer narrowing, exact in any order."""
+    var n = len(src)
+    var out = List[Int32](length=max(n, 1), fill=Int32(0))
+    var sp = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(src.unsafe_ptr())).unsafe_origin_cast[
+        MutAnyOrigin]()
+    var op = ip(Int(out.unsafe_ptr()))
+    var units = tasks_for(n, n)
+    var chunk = host_predict_chunk(n, units)
+
+    def body(unit: Int) {imm chunk, imm n, imm sp, imm op}:
+        for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's words
+            op[i] = Int32(sp[i])
+
+    host_parallelize(body, units)
+    return out^
 
 
 def codes_admissible(p: F64P, n: Int) -> Bool:

@@ -5,7 +5,7 @@ medimg/native.mojo's operations, words and checks (`medimg_native_words`, shared
 HOST ONLY: no GPU import. Its slot name differs from the device table's, so a process holding both images
 (device="cpu" beside a GPU set) keeps one table per image."""
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
+from core.native_descriptor_call import native_descriptor_words, native_descriptor_report, native_descriptor_entry
 from core.shared_slot import SharedSlot
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from medimg.plan import (
@@ -63,23 +63,9 @@ def medimg_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64
 
 def medimg_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                      result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    try:
-        if result == 0:
-            raise Error("medimg native ABI: null result")
-        if nf < 0 or nf > MEDIMG_NATIVE_MAX_FLOATS or (nf > 0 and ff == 0):
-            raise Error("medimg native ABI: null or invalid scalar span")
-        var a = native_descriptor_words(aa, na)
-        var p = native_descriptor_words(pp, np)
-        var f = List[Float64]()
-        if nf > 0:
-            var fp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=ff)
-            for i in range(nf):  # small-loop(at most MEDIMG_NATIVE_MAX_FLOATS validated scalar words of one call)
-                f.append(fp[i])
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[0] = medimg_native_operation(op, a, p, f)
-        return 0
-    except problem:
-        native_descriptor_report(problem, context, sink)
-        return 1
+    # the one entry body (core/native_descriptor_call.mojo native_descriptor_entry; lane dedup-core, 2026-12-10)
+    return native_descriptor_entry(medimg_native_operation, "medimg", MEDIMG_NATIVE_MAX_FLOATS, op, aa, na, pp, np,
+                                   ff, nf, result, context, sink)
 
 
 struct MedimgNativeTable(Defaultable, Movable):
