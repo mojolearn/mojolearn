@@ -56,6 +56,7 @@ from core.member_families import (
     MEMBER_FAMILY_SELECT, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_TSNE,
     MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_COPULA, MEMBER_FAMILY_GRAPH, MEMBER_FAMILY_ENSEMBLE,
 )
+from core.member_families import MEMBER_FAMILY_CAUSAL  # lane fix-convc: a causal fit's X not given
 from core.admitted_f32_plan import admitted_empty_refuse
 # THE ADMISSION BY FAMILY AND KIND (lane SCHEMA-READER, docs/plans/SCHEMA_READER_SPEC.md C30): each family's own
 # admission functions, written by its lane (fam1-*) and called here in the order the spec's dispatch table gives.
@@ -277,6 +278,12 @@ def member_host_admit_shape(family: Int, kind: Int, operation: Int, x: MemberMat
     part: the host door decides it (core/member_host_door.mojo `_admits_x`), so no family list grows here."""
     if family < 0 or family >= 64 or ((_SHAPE_OWN >> family) & 1) == 0:
         if x.rows <= 0 or x.cols <= 0:
+            if family == MEMBER_FAMILY_CAUSAL and not x.supplied():
+                # lane fix-convc: a causal learner's X NOT GIVEN (Python's X=None) is its member's to refuse in the old
+                # door's words ("TLearner: X is required", causal/causal_member.mojo; IPWEstimator takes none when p
+                # is given), never the empty-array words of a given X (archived test_parity_causal.py
+                # test_learner_refusals_after_fit). Refusal path only: one compare inside the empty-X branch
+                return
             admitted_rows_shape(x.rows if x.rows > 0 else 0, x.cols if x.cols > 0 else 0, est)
         return
     if (family == MEMBER_FAMILY_FORECAST or family == MEMBER_FAMILY_FORECAST_SEQ or family == MEMBER_FAMILY_SPLIT
