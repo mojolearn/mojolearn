@@ -50,7 +50,7 @@
  * (ml_lean_call_rich: an array block, tensor / int / state dsts, data / tensors RESULT fields, ragged / byte / id X),
  * the whole one-call construction (a block, kept arrays, param groups as one nested value whose arrays are the block's,
  * "lent" params, named constructors by their entry's name), sparse NDArrays (a mojolearn_sparse descriptor pointing into
- * the parts; MOJOLEARN_SPARSE_DENSIFY for a method of dense X), tensors as values (INT / TENSORS), get_param of a nested
+ * the parts; MOJOLEARN_SPARSE_DENSIFY asked on every member X, the core applies it), tensors as values (INT / TENSORS), get_param of a nested
  * estimator (the value given, kept by the object), and the structure encoder of the digest-of-any-value functions
  * (ml_lean_function_filled). (Lane thin4-g3: the copies this note listed are gone: a ragged X's items go as block
  * entries the core joins, and the core writes a digest value's structure text.)
@@ -1134,6 +1134,47 @@ static void ml_pack_fresh_done(ml_pack *pk, ml_est *e) {
         lean_dec(pk->fresh[i]);
     }
     pk->nfresh = 0;
+}
+
+/* lane del-g3 (core12 last-g3 4, capi/mojolearn_core.h: mojolearn_member_call_named's reserved INT keyword
+ * "__classes__"): a fit with handles or of a RESULT form given y as class CODES 0 .. count-1 passes their count as that
+ * keyword, appended once to the pack (its arrays laid out again with one more slot; once per such fit, n pointers).
+ * (Deleted: this file's refusal of a classes count on mojolearn_member_call_named.) NULL, or the refusal text. */
+static const char *ml_pack_classes(ml_pack *pk, int64_t count, ml_scratch *sc) {
+    size_t n = (size_t)pk->n, m = n + 1;
+    const char **keys = (const char **)ml_salloc(sc, m * sizeof(char *));
+    int64_t *kinds = (int64_t *)ml_salloc(sc, m * sizeof(int64_t));
+    double *numbers = (double *)ml_salloc(sc, m * sizeof(double));
+    int64_t *integers = (int64_t *)ml_salloc(sc, m * sizeof(int64_t));
+    const char **texts = (const char **)ml_salloc(sc, m * sizeof(char *));
+    const double **tuples = (const double **)ml_salloc(sc, m * sizeof(double *));
+    const int64_t **handles = (const int64_t **)ml_salloc(sc, m * sizeof(int64_t *));
+    if (!keys || !kinds || !numbers || !integers || !texts || !tuples || !handles) return ml_fail("out of memory");
+    if (n > 0) {
+        memcpy(keys, pk->keys, n * sizeof(char *));
+        memcpy(kinds, pk->kinds, n * sizeof(int64_t));
+        memcpy(numbers, pk->numbers, n * sizeof(double));
+        memcpy(integers, pk->integers, n * sizeof(int64_t));
+        memcpy(texts, pk->texts, n * sizeof(char *));
+        memcpy(tuples, pk->tuples, n * sizeof(double *));
+        memcpy(handles, pk->handles, n * sizeof(int64_t *));
+    }
+    keys[n] = "__classes__";
+    kinds[n] = MOJOLEARN_VALUE_INT;
+    integers[n] = count;
+    numbers[n] = (double)count;
+    texts[n] = NULL;
+    tuples[n] = NULL;
+    handles[n] = NULL;
+    pk->keys = keys;
+    pk->kinds = kinds;
+    pk->numbers = numbers;
+    pk->integers = integers;
+    pk->texts = texts;
+    pk->tuples = tuples;
+    pk->handles = handles;
+    pk->n = (int64_t)m;
+    return NULL;
 }
 
 static int ml_text_ok(b_lean_obj_arg s) { return strlen(lean_string_cstr(s)) + 1 == lean_string_size(s); }
@@ -2512,13 +2553,13 @@ static const char *ml_input_table(ml_input *in, ml_scratch *sc) {
     return NULL;
 }
 
-/* A sparse X given to a method whose X is dense only: the core makes it dense (ABI 14, MOJOLEARN_SPARSE_DENSIFY; the
- * descriptor's last word 0: the core's limit). A sparse y or sample weight is refused. NULL, or the refusal text. */
-static const char *ml_inputs_sparse(ml_input *x, ml_input *y, ml_input *w, int64_t inputs) {
-    if ((y->given && y->a.sparse) || (w->given && w->a.sparse)) {
-        return ml_fail("y and sample_weight are dense arrays (a sparse matrix is taken as X)");
-    }
-    if (x->given && x->a.sparse && !(inputs & MOJOLEARN_INPUT_SPARSE)) {
+/* A sparse X of a member call asks MOJOLEARN_SPARSE_DENSIFY (ABI 14; the descriptor's last word 0: the core's limit):
+ * the core makes it dense for a method whose X is dense only and ignores the request where the method reads the
+ * descriptor (core/member_csr_input.mojo), as R's opt-in does. (Deleted, lane del-g3, core12 last-g3 2: this file's
+ * refusal of a sparse y / sample_weight, the core's `_sparse_yw` refuses it in the same words, and its test of the
+ * method's inputs mask for MOJOLEARN_INPUT_SPARSE.) */
+static void ml_x_densify(ml_input *x) {
+    if (x->given && x->a.sparse) {
         x->a.sp.flags |= MOJOLEARN_SPARSE_DENSIFY;
         x->a.sp.reserved = 0;
     }
@@ -2526,7 +2567,6 @@ static const char *ml_inputs_sparse(ml_input *x, ml_input *y, ml_input *w, int64
      * into its n x (c * h * w) matrix. Every rank-4 X goes as its rank-4 strided descriptor; the core admits it for a
      * METHOD_X_IMAGES method as n rows of c * h * w C-order columns (capi `_strided_in`) and sizes it the same way
      * (mojolearn_member_output_form_x), and refuses it in its words for any other method.) */
-    return NULL;
 }
 
 /* ONE METHOD CALL of a generated slot (or, slot ML_NO_SLOT, the dynamic Estimator.call): x / y / w as given (none:
@@ -2564,7 +2604,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     if ((why = ml_input_table(&x, &sc)) != NULL) goto done;  /* lane forms-c: THE TABLE X */
     if ((why = ml_pack_values(&pk, kw, 0, 0, NULL, NULL, &sc)) != NULL) goto done;
     if ((why = ml_slot_of(slot, e->cls, mname, &s)) != NULL) goto done;
-    if ((why = ml_inputs_sparse(&x, &y, &w, s.inputs)) != NULL) goto done;
+    ml_x_densify(&x);
     ml_enter(e);
     entered = 1;
     /* (lane adapters-thin, row 22: a rank-3 X is its one rank-3 strided descriptor to the fit and the call; lane
@@ -2591,12 +2631,11 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
                 to_result = form[7] != MOJOLEARN_CALL_FORM_DST;
             }
         }
-        if (ncls > 0 && (to_result || pk.needs_handles)) {
-            /* (lane thin8-g3: mojolearn_member_call_named takes no `classes` word: it routes a given y itself) */
-            why = ml_fail("%s: a classes count is taken by a fit of mojolearn_member_fit; give y as its labels here",
-                          mname);
+        /* (lane del-g3, core12 last-g3 4: class codes with their count on mojolearn_member_call_named go as its reserved
+           "__classes__" keyword; mojolearn_member_fit below keeps its `classes` word. Deleted: the refusal here.) */
+        if (ncls > 0 && y.given && (to_result || pk.needs_handles) &&
+            (why = ml_pack_classes(&pk, (int64_t)ncls, &sc)) != NULL)
             goto done;
-        }
         if (to_result) {
             /* a fit whose output only a RESULT holds (the header: call_named op FIT, the query field its fit_output) */
             /* (lane forms-c: the whole fit asks for its warnings too, MOJOLEARN_CALL_NOTICES: a column y's
@@ -2808,8 +2847,8 @@ enum { RK_DATA = 0, RK_TENSOR, RK_TENSORS, RK_STATE, RK_INT, RK_SCALAR, RK_SELF,
  * value (thin3-core NEEDS 2: core/member_result.mojo `member_result_text_join`, member_host_door `_method_text_forms`),
  * read as `Value.text` as any TEXT field.) */
 
-/* ONE RICH CALL of a generated slot: X (xform 0: as any method's; 1: bytes as given, a u8 NDArray; 2: int64 ids as
- * given; 3: RAGGED, the items `xitems` as the array block's entries named "X", the core joins them), y,
+/* ONE RICH CALL of a generated slot: X (xform 0: as any method's, bytes and token ids included; 3: RAGGED, the items
+ * `xitems` as the array block's entries named "X", the core joins them), y,
  * sample_weight, the keywords by name, the ARRAY BLOCK (key, NDArray) in the declared order (the
  * generated wrapper puts the model's kept arrays where a "held" array is declared), and the outputs `outs` (name, kind
  * word): a dst of one int64 for a tensor / int, of two (family, handle) for a state, a RESULT field for data /
@@ -2848,24 +2887,11 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
         }
         ml_input_set(&x);
         if ((why = ml_input_table(&x, &sc)) != NULL) goto done;  /* lane forms-c: THE TABLE X */
-    } else if (xform == 1 || xform == 2) {
-        int64_t want = xform == 1 ? MOJOLEARN_DTYPE_U8 : MOJOLEARN_DTYPE_I64;
-        if ((x.given = ml_opt_nd(xo, &x.a, "X")) < 0) {
-            why = t_err;
-            goto done;
-        }
-        if (x.given) {
-            if (x.a.sparse || x.a.dtype != want) {
-                why = ml_fail("%s: X is %s here (NDArray.ofBytes / ofUTF8 for bytes, an i64 NDArray for ids)", mname,
-                              xform == 1 ? "bytes (a u8 NDArray)" : "token ids (an i64 NDArray)");
-                goto done;
-            }
-            x.ptr = x.a.data;
-            x.rows = 1;
-            x.cols = x.a.count;
-            x.dtype = want;
-        }
     }
+    /* (Deleted, lane del-g3, core12 last-g3 3: xform 1 / 2, this file's dtype check of a bytes / token-ids X and its
+     * 1 x n layout. Such an X goes as any method's, its strided descriptor; the core reads a rank-1 U8 / I64 X of an
+     * "x_dtype" method as one row (x_vector) and refuses another dtype in its words: tokenizer_member.mojo, and
+     * member_call_ids_x for ids.) */
     /* xform 3, RAGGED (lane thin4-g3; thin3-core row 31, capi/mojolearn_core.h THE RAGGED X): each item of `xitems`
      * goes as it is, one entry of the array block named "X", no X and no y; the core checks each item's dtype and
      * rank in its words and joins them once (core/member_call_forms.mojo `member_call_ragged`). (Deleted: this file's
@@ -2877,7 +2903,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
     if ((why = ml_block_pairs(&blk, &sc, block)) != NULL) goto done;
     ml_block_seal(&blk);
     if ((why = ml_slot_of(slot, e->cls, mname, &s)) != NULL) goto done;
-    if (xform == 0 && (why = ml_inputs_sparse(&x, &y, &w, s.inputs)) != NULL) goto done;
+    ml_x_densify(&x);  /* (x not given for a ragged X: no-op) */
     size_t no = lean_array_size(outs);
     int64_t *words = (int64_t *)ml_salloc(&sc, (no ? no : 1) * 2 * sizeof(int64_t));
     void **dsts = (void **)ml_salloc(&sc, (no ? no : 1) * sizeof(void *));

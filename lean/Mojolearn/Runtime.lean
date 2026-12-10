@@ -442,8 +442,8 @@ opaque callClasses (e : @& Estimator) (slot : UInt32) (method : @& String) (X y 
     IO Value :=
   callClasses e slot method X y w kwargs 0
 
-/-- THE RICH CALL (the neural surface's typed admissions): X in its form (`xForm` 0 as any method's, 1 bytes, 2 token
-ids, 3 ragged: the items `xItems`, each as it is, the core joins them), y, sample weights, the keywords, the array
+/-- THE RICH CALL (the neural surface's typed admissions): X in its form (`xForm` 0 as any method's, bytes and token
+ids included: the core reads them; 3 ragged: the items `xItems`, each as it is, the core joins them), y, sample weights, the keywords, the array
 `block` in the declared order, and the outputs `(name, word)`: word = kind (0 data, 1 tensor, 2 tensors, 3 state, 4 int,
 5 scalar, 6 self, 7 none) + 16 when it may be absent. No outputs (`#[]`, a call by name that does not know its outputs:
 lane mrun-g3, the conformance runner's member cases): every output, the RESULT read whole as `call` reads it (one output

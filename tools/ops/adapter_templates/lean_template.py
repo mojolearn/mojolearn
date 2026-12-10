@@ -108,9 +108,11 @@ LEAN_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: as ONE TEXT value: thin3-core NEEDS 2, `member_result_text_join`.)
 RICH_KIND_CODES = {"data": 0, "array": 0, "tensor": 1, "tensors": 2, "state": 3, "int": 4, "scalar": 5, "self": 6,
                    "none": 7}
-#: X's form in a rich call (Runtime.callRich xForm): as any method's, bytes as given, token ids as given; ragged: 3 (the
-#: items as the array block's "X" entries, joined by the core: lane thin4-g3)
-X_FORMS = {None: 0, "core": 0, "U8": 1, "I64": 2}
+#: X's form in a rich call (Runtime.callRich xForm): 0, as any method's (bytes and token ids too: lane del-g3, core12
+#: last-g3 3, the core reads a rank-1 U8 / I64 X of an "x_dtype" method as one row and refuses another dtype in its
+#: words; deleted: forms 1 / 2, this file's dtype check and 1 x n layout); ragged: 3 (the items as the array block's
+#: "X" entries, joined by the core: lane thin4-g3)
+X_FORM_ANY = 0
 X_FORM_RAGGED = 3
 #: Python's protocol methods in Lean (the manifest's "protocol"): the method's Lean name
 PROTOCOL_NAMES = {"len": "size", "iter": "items", "getitem": "get", "contains": "contains", "call": "call",
@@ -861,7 +863,7 @@ def rich_method_text(e, m, slot):
     names = {i["name"]: i for i in m["inputs"]}
     args = ["(m : %s)" % e["name"]]
     # (lane thin4-g3: a ragged X is form 3 whatever its items' dtype; the core checks each item's in its words)
-    x_form = X_FORM_RAGGED if m["ragged"] else X_FORMS.get(m["x_dtype"], 0)
+    x_form = X_FORM_RAGGED if m["ragged"] else X_FORM_ANY
     x_arg, x_items, y_arg, w_arg = "Option.none", "#[]", "Option.none", "Option.none"
     if "X" in names or m["x_dtype"] or m["ragged"]:
         if m["ragged"]:
