@@ -246,7 +246,7 @@ centers <- function(model, ...) UseMethod("centers")
       # ABI 14 (core-params row 22; lane adapters2): a param_grid is ONE TREE value (`.ml_tree`): the core checks every
       # candidate against the nested estimator's parameter in its words (no entry-by-entry grid calls)
       # (lane thin8-g2: a candidate's double goes UNTYPED; the nested estimator's value types are no longer read here)
-      t <- .ml_tree(key, v)
+      t <- .ml_tree(key, v, untyped = TRUE)
       kinds[i] <- .ml_kind("tree", 16L)
       tuples[[i]] <- list(t$words, t$numbers, t$texts)
       integers[i] <- length(t$numbers)
@@ -419,8 +419,9 @@ centers <- function(model, ...) UseMethod("centers")
 
 # A NESTED VALUE as ONE TREE (ABI 14, capi/mojolearn_core.h MOJOLEARN_VALUE_TREE; lane adapters2): its nodes in
 # pre-order, each two structure words (kind | count << 8, and the exact int or the position of a nested model in
-# `states`), a number and a text: NULL None, TRUE / FALSE a bool, a string a str, an R integer an int, an R double a
-# FLOAT marked MOJOLEARN_VALUE_UNTYPED (the core's int-or-float rule, lane thin8-g2), a named list a dict (each key node then its value node), an unnamed list or a vector of other
+# `states`), a number and a text: NULL None, TRUE / FALSE a bool, a string a str, an R integer an int, an R double in a
+# grid (`untyped`) a FLOAT marked MOJOLEARN_VALUE_UNTYPED (the core's int-or-float rule, lane thin8-g2), elsewhere a
+# whole double an int and any other a float, a named list a dict (each key node then its value node), an unnamed list or a vector of other
 # than one element a list, a model a nested estimator (its state in `states`; the glue lays its handle in). Structure
 # only, never data: the walk is over the value's nodes.
 # ABI 15 (lane adapters-thin, K5 row 6): `leaves` (digest(value) only, `.ml_digest_tree`) takes ANY R value: a raw
@@ -432,7 +433,7 @@ centers <- function(model, ...) UseMethod("centers")
 # every value is kept in the `leaves` branch, in its order: thin-g2 audit.)
 # A TEXT node's word 2 (its UTF-8 byte length + 1, capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH") is written by
 # the glue from the bytes it packs (src/mojolearn_glue.c, the TREE branch), so it is 0 here; an R string holds no NUL.
-.ml_tree <- function(key, x, leaves = FALSE) {
+.ml_tree <- function(key, x, leaves = FALSE, untyped = FALSE) {
   words <- double(0)
   numbers <- double(0)
   texts <- character(0)
@@ -522,15 +523,19 @@ centers <- function(model, ...) UseMethod("centers")
       kind <- vk[["str"]]
       texts[j] <<- x
     } else if (is.numeric(x)) {
-      # lane thin8-g2 (core8 g2 #4): an R integer is an INT; an R double is a FLOAT marked MOJOLEARN_VALUE_UNTYPED
-      # (1024, or-ed into the node's kind word), and the core applies the int-or-float rule by the nested parameter's
-      # value type (core/member_param_tree.mojo `tree_node_value`). (Deleted: that rule here, with the nested estimator's
-      # value types it read.)
-      if (is.integer(x)) {
+      # lane thin8-g2 (core8 g2 #4): an R integer is an INT. In a grid (`untyped`) an R double is a FLOAT marked
+      # MOJOLEARN_VALUE_UNTYPED (1024, or-ed into the node's kind word) and the core applies the int-or-float rule by
+      # the nested parameter's value type (core/member_param_tree.mojo `tree_node_value`; deleted: that rule here, with
+      # the nested estimator's value types it read). Elsewhere (explicit folds' rows, a JSON value) a whole double is
+      # still an INT until the core reads an untyped whole FLOAT there (thin8-g2-RESULT "FOR core9" 5).
+      whole <- is.finite(x) && x == round(x) && abs(x) < 2^53
+      if (is.integer(x) || (!untyped && whole)) {
         kind <- vk[["int"]]
         exact <- x
-      } else {
+      } else if (untyped) {
         kind <- bitwOr(as.integer(vk[["float"]]), 1024L)
+      } else {
+        kind <- vk[["float"]]
       }
       numbers[j] <<- as.double(x)
     } else {
