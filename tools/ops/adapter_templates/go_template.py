@@ -622,7 +622,7 @@ def option_funcs(names, prefix, owner, params, kind, ctor, text_lists=False):
             # ABI 11 (S-DST-OF): Python's out= of a function: the caller's array is output dst_of's dst (Dst), never a
             # named value; the call returns it as that output
             out.append("// %s is %s (Python's out=): the function writes its output %s into a, which it returns as "
-                       "that output (a's dtype and element count are the output's). %s" % (
+                       "that output (a's element count is the output's; it is written in a's dtype). %s" % (
                            name, p["name"], p["dst_of"], param_doc(p)))
             out.append("func %s(a Array) %s { return Dst(%s, a) }" % (name, kind, go_str(p["dst_of"])))
             out.append("")
