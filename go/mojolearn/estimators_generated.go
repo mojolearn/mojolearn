@@ -5174,7 +5174,7 @@ func (e *ImportedTreeModel) Classes() ([]int64, error) {
 
 var importedTreeModelPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, keywords: ImportedTreeModelPredictKeywords}
 
-var importedTreeModelInfo = &estimatorInfo{name: "ImportedTreeModel", params: ImportedTreeModelParams, wrap: wrapAs[ImportedTreeModel], fit: nil, methods: []*methodInfo{importedTreeModelPredictMethod}, attributes: []string{"n_features_in_", "n_outputs_", "n_trees_", "n_iterations_", "n_classes_", "objective_", "format_", "feature_names", "classes_"}, closed: "RuntimeError: this ImportedTreeModel has been closed"}
+var importedTreeModelInfo = &estimatorInfo{name: "ImportedTreeModel", params: ImportedTreeModelParams, wrap: wrapAs[ImportedTreeModel], fit: nil, methods: []*methodInfo{importedTreeModelPredictMethod}, attributes: []string{"n_features_in_", "n_outputs_", "n_trees_", "n_iterations_", "n_classes_", "objective_", "format_", "feature_names", "classes_"}}
 
 // ExtraTreesClassifier is Extra-trees classifier with scikit-learn's defaults.
 //
@@ -10373,7 +10373,7 @@ func (e *ParallelCausalLM) NormEps() (float64, error) {
 	return attributeScalar[float64](e.base(), "norm_eps")
 }
 
-var parallelCausalLMInfo = &estimatorInfo{name: "ParallelCausalLM", params: ParallelCausalLMParams, wrap: wrapAs[ParallelCausalLM], fit: nil, methods: []*methodInfo{parallelCausalLMForwardMethod, parallelCausalLMStepMethod, parallelCausalLMAllocateStateMethod, parallelCausalLMResetStateMethod, parallelCausalLMGenerateMethod, parallelCausalLMStreamMethod, parallelCausalLMGenerateTextMethod, parallelCausalLMStreamTextMethod, parallelCausalLMResumeGenerationMethod, parallelCausalLMStateDictMethod, parallelCausalLMParametersMethod, parallelCausalLMNamedParametersMethod, parallelCausalLMLoadStateDictMethod, parallelCausalLMCheckMethod, parallelCausalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}, closed: "RuntimeError: ParallelCausalLM is closed"}
+var parallelCausalLMInfo = &estimatorInfo{name: "ParallelCausalLM", params: ParallelCausalLMParams, wrap: wrapAs[ParallelCausalLM], fit: nil, methods: []*methodInfo{parallelCausalLMForwardMethod, parallelCausalLMStepMethod, parallelCausalLMAllocateStateMethod, parallelCausalLMResetStateMethod, parallelCausalLMGenerateMethod, parallelCausalLMStreamMethod, parallelCausalLMGenerateTextMethod, parallelCausalLMStreamTextMethod, parallelCausalLMResumeGenerationMethod, parallelCausalLMStateDictMethod, parallelCausalLMParametersMethod, parallelCausalLMNamedParametersMethod, parallelCausalLMLoadStateDictMethod, parallelCausalLMCheckMethod, parallelCausalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
 
 // CausalLMState is The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.
 //

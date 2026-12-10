@@ -1823,8 +1823,6 @@ type estimatorInfo struct {
 	fit        *methodInfo
 	methods    []*methodInfo
 	attributes []string
-	// closed: the class's refusal after Close in Python's words (manifest "closed_text"; lane thin8-g1, core9), "" none
-	closed string
 }
 
 var (
@@ -1982,11 +1980,18 @@ func nilModel() error {
 // live is the refusal of a closed model (the caller holds m.mu).
 func (m *Model) live() error {
 	if m.state.Load() == 0 {
-		if m.info != nil && m.info.closed != "" {
-			// lane thin8-g1 (core9): the class's own words after close (manifest "closed_text", as Python raises them)
-			return &Error{Kind: kindOf(m.info.closed), Text: m.info.closed}
+		// lane del-g1 (core12): the core's words for a closed model of this class (its schema's own, else "this
+		// <Class> has been closed"), asked on the refusal path only; no words of the adapter's own. m.cname is freed
+		// by release, so the class name is made here (once per refusal, off every loop).
+		cname := C.CString(m.name)
+		defer C.free(unsafe.Pointer(cname))
+		text, err := textOut("estimator_closed_text", 64, func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
+			return C.mojolearn_estimator_closed_text(cname, buf, capacity, length)
+		})
+		if err != nil {
+			return err
 		}
-		return newError("ValueError", fmt.Sprintf("mojolearn: this %s was closed: make a new one", m.name))
+		return &Error{Kind: kindOf(text), Text: text}
 	}
 	return nil
 }

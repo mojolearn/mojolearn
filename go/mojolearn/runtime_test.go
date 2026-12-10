@@ -78,13 +78,14 @@ func TestCloseTwiceAndAClosedModel(t *testing.T) {
 	if err := s.Close(); err != nil {
 		t.Fatalf("a second Close: %v", err)
 	}
-	expectOwnRefusal(t, s.Fit(x), "ValueError", "this StandardScaler was closed")
+	// the core's words (mojolearn_estimator_closed_text, lane core12)
+	expectOwnRefusal(t, s.Fit(x), "RuntimeError", "this StandardScaler has been closed")
 	_, err = s.Transform(x)
-	expectOwnRefusal(t, err, "ValueError", "was closed")
+	expectOwnRefusal(t, err, "RuntimeError", "has been closed")
 	_, err = s.Digest()
-	expectOwnRefusal(t, err, "ValueError", "was closed")
+	expectOwnRefusal(t, err, "RuntimeError", "has been closed")
 	_, err = s.Attribute("mean_")
-	expectOwnRefusal(t, err, "ValueError", "was closed")
+	expectOwnRefusal(t, err, "RuntimeError", "has been closed")
 }
 
 func TestNilModel(t *testing.T) {
