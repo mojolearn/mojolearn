@@ -1195,6 +1195,10 @@ struct FunctionExpect {
     std::int64_t dtype = -1;  // -1: not checked
     bool has_shape = false;
     std::vector<std::int64_t> shape;
+    // lane mrun2-g1 (cases2: function_smoke.c's econtains): a substring the TEXT field must hold (its values' NULs read
+    // as newlines); the expectation is then that alone
+    bool has_contains = false;
+    std::string contains;
 };
 
 struct FunctionCase {
@@ -1244,6 +1248,8 @@ bool function_case(const Node &c, FunctionCase &out, std::string &why) {
         }
         e.has_shape = x.get("shape").kind() == 'a';
         for (const Node &s : x.get("shape").items()) e.shape.push_back(s.integer());
+        e.has_contains = x.get("contains").kind() == 's';
+        e.contains = x.get("contains").text();
         out.expect.push_back(std::move(e));
     }
     out.refused = c.get("refusal").kind() == 's' && !c.get("refusal").text().empty();
@@ -1301,6 +1307,23 @@ void expect_output(const mojolearn::Outputs &out, const FunctionExpect &x, const
     const mojolearn::Outputs::Entry &e = out.at(x.name);
     if (!e.present) {
         check::fail(__LINE__, what + ": output " + x.name + " is absent");
+        return;
+    }
+    if (x.has_contains) {
+        // lane mrun2-g1 (function_smoke.c, lane cases2): a TEXT field holding this substring, its values' NULs read as
+        // newlines (every value, each followed by one)
+        std::string joined;
+        if (e.is_text) {
+            joined = e.text + "\n";
+        } else {
+            for (const std::string &t : e.texts) joined += t + "\n";
+        }
+        if ((e.is_text || !e.texts.empty() || e.array.dtype() < 0) && joined.find(x.contains) != std::string::npos) {
+            check::pass();
+        } else {
+            check::fail(__LINE__, what + ": output " + x.name + ": the text lacks \"" + x.contains + "\": " +
+                                      joined.substr(0, 600));
+        }
         return;
     }
     // the field's dtype, a TEXT field's exact text (up to its first NUL: its first value, as
