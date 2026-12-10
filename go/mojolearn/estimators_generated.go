@@ -9,22 +9,18 @@
 //   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   CoxTimeVaryingFitter.converged_: no typed accessor for dtype BOOL: read it with Attribute
 //   ComBat.mean_only_: no typed accessor for dtype BOOL: read it with Attribute
-//   IPWEstimator.conf_int_: no accessor: its Go name ConfInt meets the method conf_int; read it with Attribute
-//   DRLearner.ate_: no accessor: its Go name Ate meets the method ate; read it with Attribute
 //   Cholesky.profile_jitter: Go runtime: a number output of PREDICT (the C call answers one for SCORE)
 //   SplitConformalRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   SplitConformalClassifier.estimator_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   CrossConformalRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   CrossConformalRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   ConformalizedQuantileRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
-//   ParallelByteLanguageModelTrainer.close: Go name Close meets the embedded *Model
 //   ParallelByteLanguageModelTrainer.pool_optimizer: no typed accessor for dtype BOOL: read it with Attribute
 //   ParallelByteLanguageModelTrainer.has_device_fold: no typed accessor for dtype BOOL: read it with Attribute
 //   Worker.name: no typed accessor for dtype text: read it with Attribute
 //   Worker.chained: no typed accessor for dtype BOOL: read it with Attribute
 //   Worker.retain_gradients: no typed accessor for dtype BOOL: read it with Attribute
 //   LinearDiscriminantAnalysis.numeric_mode_: no typed accessor for dtype text: read it with Attribute
-//   LinearDiscriminantAnalysis._coef: no accessor: its Go name Coef meets the attribute coef_; read it with Attribute
 //   QuadraticDiscriminantAnalysis.numeric_mode_: no typed accessor for dtype text: read it with Attribute
 //   BaggingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   BaggingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
@@ -68,7 +64,6 @@
 //   MultiOutputRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   MultiOutputClassifier.classes_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
 //   MultiOutputClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet
-//   TreeExplainer.close: Go name Close meets the embedded *Model
 //   ImportedTreeModel.objective_: no typed accessor for dtype text: read it with Attribute
 //   ImportedTreeModel.format_: no typed accessor for dtype text: read it with Attribute
 //   ImportedTreeModel.feature_names: no typed accessor for dtype text: read it with Attribute
@@ -91,7 +86,6 @@
 //   OptimizedTheta.model_: no typed accessor for dtype text: read it with Attribute
 //   DynamicTheta.model_: no typed accessor for dtype text: read it with Attribute
 //   DynamicOptimizedTheta.model_: no typed accessor for dtype text: read it with Attribute
-//   GARCH.forecast_: no accessor: its Go name Forecast meets the method forecast; read it with Attribute
 //   ProphetForecaster.add_seasonality: Go runtime: an output of form self has no call form in this runtime
 //   RandomForestClassifier.inference_engine_: no typed accessor for dtype text: read it with Attribute
 //   RandomForestRegressor.inference_engine_: no typed accessor for dtype text: read it with Attribute
@@ -116,7 +110,6 @@
 //   OrdinaryKriging.converged_: no typed accessor for dtype BOOL: read it with Attribute
 //   UniversalKriging.converged_: no typed accessor for dtype BOOL: read it with Attribute
 //   OrdinaryKriging3D.converged_: no typed accessor for dtype BOOL: read it with Attribute
-//   GaussianProcessClassifier.estimators_: no accessor: its Go name Estimators meets the embedded *Model; read it with Attribute
 //   Ridge.solver_: no typed accessor for dtype text: read it with Attribute
 //   ByteLanguageModelConfig.profile: no typed accessor for dtype text: read it with Attribute
 //   ByteLanguageModelConfig.parameter_names: no typed accessor for dtype text: read it with Attribute
@@ -128,8 +121,6 @@
 //   LanguageModelTrainer.data_schedule: no typed accessor for dtype text: read it with Attribute
 //   LanguageModelInference.profile: no typed accessor for dtype text: read it with Attribute
 //   LanguageModelInference.weight_format: no typed accessor for dtype text: read it with Attribute
-//   CausalLM.vendor_used: Go name VendorUsed meets the embedded *Model
-//   CausalLM.numeric_mode_used: Go name NumericModeUsed meets the embedded *Model
 //   CausalLM.kind: no typed accessor for dtype text: read it with Attribute
 //   CausalLM.model_type: no typed accessor for dtype text: read it with Attribute
 //   CausalLM.numeric_profile: no typed accessor for dtype text: read it with Attribute
@@ -139,8 +130,6 @@
 //   CausalLM.plan: no typed accessor for dtype text: read it with Attribute
 //   CausalLM.unused_names: no typed accessor for dtype text: read it with Attribute
 //   CausalLM.config: no typed accessor for dtype text: read it with Attribute
-//   ParallelCausalLM.vendor_used: Go name VendorUsed meets the embedded *Model
-//   ParallelCausalLM.numeric_mode_used: Go name NumericModeUsed meets the embedded *Model
 //   ParallelCausalLM.kind: no typed accessor for dtype text: read it with Attribute
 //   ParallelCausalLM.model_type: no typed accessor for dtype text: read it with Attribute
 //   ParallelCausalLM.numeric_profile: no typed accessor for dtype text: read it with Attribute
@@ -150,10 +139,8 @@
 //   ParallelCausalLM.plan: no typed accessor for dtype text: read it with Attribute
 //   ParallelCausalLM.unused_names: no typed accessor for dtype text: read it with Attribute
 //   ParallelCausalLM.config: no typed accessor for dtype text: read it with Attribute
-//   Checkpoint.close: Go name Close meets the embedded *Model
 //   Checkpoint.root: no typed accessor for dtype text: read it with Attribute
 //   Checkpoint._content_sha256: no typed accessor for dtype text: read it with Attribute
-//   SafetensorsFile.close: Go name Close meets the embedded *Model
 //   SafetensorsFile.path: no typed accessor for dtype text: read it with Attribute
 //   SafetensorsFile._content_sha256: no typed accessor for dtype text: read it with Attribute
 //   Tokenizer.pattern: no typed accessor for dtype text: read it with Attribute
@@ -201,14 +188,11 @@
 //   TokenBatches.manifest: no typed accessor for dtype text: read it with Attribute
 //   GEE.cov_type: no typed accessor for dtype text: read it with Attribute
 //   GEE.converged: no typed accessor for dtype BOOL: read it with Attribute
-//   GEE.model: no accessor: its Go name Model meets the embedded *Model; read it with Attribute
 //   MixedLM.method: no typed accessor for dtype text: read it with Attribute
 //   MixedLM.reml: no typed accessor for dtype BOOL: read it with Attribute
 //   MixedLM.converged: no typed accessor for dtype BOOL: read it with Attribute
-//   MixedLM.model: no accessor: its Go name Model meets the embedded *Model; read it with Attribute
 //   MixedGLM.approximation: no typed accessor for dtype text: read it with Attribute
 //   MixedGLM.converged: no typed accessor for dtype BOOL: read it with Attribute
-//   MixedGLM.model: no accessor: its Go name Model meets the embedded *Model; read it with Attribute
 //   GaussianMixture.converged_: no typed accessor for dtype BOOL: read it with Attribute
 //   MLPRegressor.out_activation_: no typed accessor for dtype text: read it with Attribute
 //   MLPClassifier.out_activation_: no typed accessor for dtype text: read it with Attribute
@@ -264,47 +248,16 @@
 //   TransformerDecodeSession.is_open: no typed accessor for dtype BOOL: read it with Attribute
 //   Mamba3State.set_input_states: Go runtime: an output of form self has no call form in this runtime
 //   Mamba3State.pending: no typed accessor for dtype BOOL: read it with Attribute
-//   Conv2d.forward_tensor: Go name Forward meets the method forward
-//   Conv2d.backward_tensor: Go name Backward meets the method backward
 //   Conv2d.bias: no typed accessor for dtype BOOL: read it with Attribute
-//   Conv1d.forward_tensor: Go name Forward meets the method forward
-//   Conv1d.backward_tensor: Go name Backward meets the method backward
 //   Conv1d.bias: no typed accessor for dtype BOOL: read it with Attribute
-//   MaxPool2d.forward_tensor: Go name Forward meets the method forward
-//   MaxPool2d.backward_tensor: Go name Backward meets the method backward
-//   AvgPool2d.forward_tensor: Go name Forward meets the method forward
-//   AvgPool2d.backward_tensor: Go name Backward meets the method backward
-//   MaxPool1d.forward_tensor: Go name Forward meets the method forward
-//   MaxPool1d.backward_tensor: Go name Backward meets the method backward
-//   AvgPool1d.forward_tensor: Go name Forward meets the method forward
-//   AvgPool1d.backward_tensor: Go name Backward meets the method backward
-//   BatchNorm2d.forward_tensor: Go name Forward meets the method forward
-//   BatchNorm2d.backward_tensor: Go name Backward meets the method backward
-//   BatchNorm1d.forward_tensor: Go name Forward meets the method forward
-//   BatchNorm1d.backward_tensor: Go name Backward meets the method backward
-//   Dropout2d.forward_tensor: Go name Forward meets the method forward
-//   Dropout2d.backward_tensor: Go name Backward meets the method backward
-//   AdaptiveAvgPool2d.forward_tensor: Go name Forward meets the method forward
-//   AdaptiveAvgPool2d.backward_tensor: Go name Backward meets the method backward
-//   AdaptiveMaxPool2d.forward_tensor: Go name Forward meets the method forward
-//   AdaptiveMaxPool2d.backward_tensor: Go name Backward meets the method backward
-//   BasicBlock.forward_tensor: Go name Forward meets the method forward
-//   BasicBlock.backward_tensor: Go name Backward meets the method backward
 //   GCNConv.cached: no typed accessor for dtype BOOL: read it with Attribute
 //   SAGEConv.cached: no typed accessor for dtype BOOL: read it with Attribute
-//   MoEBlock.forward_tensor: Go name Forward meets the method forward
-//   MoEBlock.backward_tensor: Go name Backward meets the method backward
-//   LayerNorm.forward_tensor: Go name Forward meets the method forward
-//   LayerNorm.backward_tensor: Go name Backward meets the method backward
-//   SGD.lr_: no accessor: its Go name Lr meets the attribute lr; read it with Attribute
 //   SGD.packed_: no typed accessor for dtype BOOL: read it with Attribute
 //   SGD.resident_: no typed accessor for dtype BOOL: read it with Attribute
 //   SGD.lr_schedule: no typed accessor for dtype ESTIMATOR: read it with Attribute
-//   Adam.lr_: no accessor: its Go name Lr meets the attribute lr; read it with Attribute
 //   Adam.packed_: no typed accessor for dtype BOOL: read it with Attribute
 //   Adam.resident_: no typed accessor for dtype BOOL: read it with Attribute
 //   Adam.lr_schedule: no typed accessor for dtype ESTIMATOR: read it with Attribute
-//   AdamW.lr_: no accessor: its Go name Lr meets the attribute lr; read it with Attribute
 //   AdamW.packed_: no typed accessor for dtype BOOL: read it with Attribute
 //   AdamW.resident_: no typed accessor for dtype BOOL: read it with Attribute
 //   AdamW.lr_schedule: no typed accessor for dtype ESTIMATOR: read it with Attribute
@@ -322,11 +275,9 @@
 //   Adamax.lr_schedule: no typed accessor for dtype ESTIMATOR: read it with Attribute
 //   NAdam.resident_: no typed accessor for dtype BOOL: read it with Attribute
 //   NAdam.lr_schedule: no typed accessor for dtype ESTIMATOR: read it with Attribute
-//   GradScaler._scale: no accessor: its Go name Scale meets the method scale; read it with Attribute
 //   GradScaler._enabled: no typed accessor for dtype BOOL: read it with Attribute
 //   OneCycleLR.anneal_strategy: no typed accessor for dtype text: read it with Attribute
 //   OneCycleLR.three_phase: no typed accessor for dtype BOOL: read it with Attribute
-//   SCVI.save: Go name Save meets the embedded *Model
 //   Sequential.linear: Go runtime: an output of form self has no call form in this runtime
 //   Sequential.relu: Go runtime: an output of form self has no call form in this runtime
 //   Sequential.sigmoid: Go runtime: an output of form self has no call form in this runtime
@@ -431,19 +382,11 @@
 //   Sequential.pixel_unshuffle: Go runtime: an output of form self has no call form in this runtime
 //   Sequential.compile: Go runtime: an output of form self has no call form in this runtime
 //   Sequential.add: Go runtime: an output of form self has no call form in this runtime
-//   Sequential.layers_: no accessor: its Go name Layers meets the method layers; read it with Attribute
-//   Session.close: Go name Close meets the embedded *Model
-//   Program.save: Go name Save meets the embedded *Model
-//   ImportedProgram.save: Go name Save meets the embedded *Model
 //   GraphIR.inputs: no typed accessor for dtype text: read it with Attribute
 //   GraphIR.outputs: no typed accessor for dtype text: read it with Attribute
 //   GraphIR.nodes: no typed accessor for dtype text: read it with Attribute
 //   GraphIR.initializers: no typed accessor for dtype text: read it with Attribute
 //   GraphIR.source: no typed accessor for dtype text: read it with Attribute
-//   DistributedProgram.save: Go name Save meets the embedded *Model
-//   DistributedProgram.close: Go name Close meets the embedded *Model
-//   PartitionedProgram.save: Go name Save meets the embedded *Model
-//   PartitionedProgram.close: Go name Close meets the embedded *Model
 //   BatchSource.sealed: no typed accessor for dtype BOOL: read it with Attribute
 //   DistributedIVFIndex._index_sha256: no typed accessor for dtype text: read it with Attribute
 //   RobustScaler.numeric_mode_: no typed accessor for dtype text: read it with Attribute
@@ -485,14 +428,9 @@
 //   RNNRegressor.load_state_dict: Go runtime: an output of form self has no call form in this runtime
 //   RNNClassifier.load_state_dict: Go runtime: an output of form self has no call form in this runtime
 //   UnobservedComponents.param_names: no typed accessor for dtype text: read it with Attribute
-//   UnobservedComponents.model: no accessor: its Go name Model meets the embedded *Model; read it with Attribute
-//   KaplanMeierFitter.timeline: no accessor: its Go name Timeline meets the attribute timeline_; read it with Attribute
-//   KaplanMeierFitter.event_table: no accessor: its Go name EventTable meets the attribute event_table_; read it with Attribute
 //   KaplanMeierFitter.label_: no typed accessor for dtype text: read it with Attribute
 //   CoxPHFitter.converged_: no typed accessor for dtype BOOL: read it with Attribute
 //   CoxPHFitter.robust_: no typed accessor for dtype BOOL: read it with Attribute
-//   AalenJohansenFitter.timeline: no accessor: its Go name Timeline meets the attribute timeline_; read it with Attribute
-//   AalenJohansenFitter.event_table: no accessor: its Go name EventTable meets the attribute event_table_; read it with Attribute
 //   AalenJohansenFitter.label_: no typed accessor for dtype text: read it with Attribute
 //   AalenJohansenFitter.ci_labels_: no typed accessor for dtype text: read it with Attribute
 //   FineGrayFitter.converged_: no typed accessor for dtype BOOL: read it with Attribute
@@ -518,11 +456,15 @@
 //   MinCovDet.support_: no typed accessor for dtype BOOL: read it with Attribute
 //   EllipticEnvelope.raw_support_: no typed accessor for dtype BOOL: read it with Attribute
 //   EllipticEnvelope.support_: no typed accessor for dtype BOOL: read it with Attribute
-//   AlternatingLeastSquares.user_factors_: no accessor: its Go name UserFactors meets the attribute user_factors; read it with Attribute
-//   AlternatingLeastSquares.item_factors_: no accessor: its Go name ItemFactors meets the attribute item_factors; read it with Attribute
 //   HuberRegressor.outliers_: no typed accessor for dtype BOOL: read it with Attribute
 //   IsotonicRegression.increasing_: no typed accessor for dtype BOOL: read it with Attribute
 //   SVGP.precision_: no typed accessor for dtype text: read it with Attribute
+//
+// NAMES: a generated method or accessor keeps the core's name (Pascal of Python's). The model's own methods
+// (Release, ToSavedState, Digest, RuntimeVendor, RuntimeNumericMode, AttributeModels, ...) are named so
+// that no core name meets them. Two core names of one type that give one Go name are told apart by the core
+// name (Conv2d's forward_tensor, Python's second forward, is ForwardTensor), else the later one takes the suffix
+// Method or Attr, as does an attribute named model or model_ (the embedded field Model): ModelAttr.
 
 package mojolearn
 
@@ -1606,6 +1548,11 @@ func (e *IPWEstimator) Weights() ([]float64, error) {
 // Kept returns the fitted attribute kept_: 1 for rows kept by the trimming rule.
 func (e *IPWEstimator) Kept() ([]uint8, error) { return attributeVector[uint8](e.base(), "kept_") }
 
+// ConfIntAttr returns the fitted attribute conf_int_: Normal confidence interval at level 1 - alpha. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *IPWEstimator) ConfIntAttr() (Output, error) {
+	return attributeNested(e.base(), "conf_int_")
+}
+
 // TrimBounds returns the fitted attribute trim_bounds_: The trimming band applied ((0, 1) without trimming). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *IPWEstimator) TrimBounds() (Output, error) {
 	return attributeNested(e.base(), "trim_bounds_")
@@ -1617,26 +1564,33 @@ var iPWEstimatorInfo = &estimatorInfo{name: "IPWEstimator", params: IPWEstimator
 
 // DRLearner is Doubly robust (AIPW) learner with cross-fitting for a binary treatment; its final CATE model is the least-squares regression of the pseudo-outcome on X (econml's DRLearner).
 //
-// Make it with NewDRLearner; its parameters are the rows of DRLearnerParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDRLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDRLearner makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DRLearner (no LoadDRLearner): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Arg(name, v): Fit's by the rows of DRLearnerFitKeywords.
+// Make it with NewDRLearner; its parameters are the rows of DRLearnerParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewDRLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreDRLearner makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve DRLearner (no LoadDRLearner): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Fit, Effect, Ate, AteInterval may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type DRLearner struct {
 	*Model
 	cloner[DRLearner]
-	fitY
 	interceptScalar[float64]
 	nFeaturesInScalar[int64]
 	coefVector[float32]
 }
 
 func (e *DRLearner) bind(m *Model) {
-	*e = DRLearner{m, cloner[DRLearner]{m}, fitY{m, dRLearnerFitMethod}, interceptScalar[float64]{m}, nFeaturesInScalar[int64]{m}, coefVector[float32]{m}}
+	*e = DRLearner{m, cloner[DRLearner]{m}, interceptScalar[float64]{m}, nFeaturesInScalar[int64]{m}, coefVector[float32]{m}}
 }
 
 var NewDRLearner = newOf[DRLearner](dRLearnerInfo)
 var RestoreDRLearner = restoreOf[DRLearner](dRLearnerInfo)
 
 var DRLearnerParams = ParamTable{{"model_propensity", ParamValue, "'auto'", "A LogisticRegression or LogisticRegressionPropensityModel whose parameters fit the propensity; 'auto' and None are LogisticRegression()."}, {"model_regression", ParamValue, "'auto'", "A LinearRegression or Ridge whose parameters fit each arm's outcome; 'auto' and None are LinearRegression()."}, {"model_final", ParamEstimator, "None", "Must be None: the final model is the least-squares regression."}, {"featurizer", ParamEstimator, "None", "Must be None."}, {"min_propensity", ParamFloat, "1e-06", "Propensities are clipped to [min_propensity, 1 - min_propensity]."}, {"categories", ParamStr, "'auto'", "The treatment is 0 or 1."}, {"cv", ParamInt, "2", "Number of cross-fitting folds."}, {"mc_iters", ParamValue, "None", "Must be None (one cross-fitting split)."}, {"random_state", ParamInt, "None", "Seed of the fold assignment; None uses 0, so a fit is reproducible."}, {"device", ParamStr, "None", "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of 'gpu', 'cpu'."}}
+
+var dRLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, keywords: DRLearnerFitKeywords}
+
+// Fit fits the model (a second call refits it) on y and X (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Arg(name, v) by the rows of DRLearnerFitKeywords. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DRLearner) Fit(y, x Array, opts ...CallOption) error {
+	_, err := e.base().fit(dRLearnerFitMethod, x, y, opts)
+	return err
+}
 
 var DRLearnerFitKeywords = ParamTable{{"T", ParamValue, "", "Treatment indicator of each row (0 or 1). Required."}, {"W", ParamValue, "None", "Further controls of shape (n_samples, n_controls), used by the nuisance models only."}, {"groups", ParamValue, "None", "Must be None."}, {"inference", ParamStr, "None", "None or 'auto': the normal-theory inference of the ATE and the ATT is always computed."}}
 
@@ -1675,6 +1629,9 @@ func (e *DRLearner) AttInterval(opts ...CallOption) (Outputs, error) {
 }
 
 var DRLearnerAttIntervalKeywords = ParamTable{{"alpha", ParamFloat, "0.05", "The interval has level 1 - alpha, 0 < alpha < 1."}}
+
+// AteAttr returns the fitted attribute ate_: The cross-fitted AIPW average treatment effect.
+func (e *DRLearner) AteAttr() (float64, error) { return attributeScalar[float64](e.base(), "ate_") }
 
 // AteStderr returns the fitted attribute ate_stderr_: Its standard error.
 func (e *DRLearner) AteStderr() (float64, error) {
@@ -1718,32 +1675,118 @@ func (e *DRLearner) PseudoOutcome() ([]float64, error) {
 // Folds returns the fitted attribute folds_: Fold of each row.
 func (e *DRLearner) Folds() ([]int64, error) { return attributeVector[int64](e.base(), "folds_") }
 
-var dRLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, keywords: DRLearnerFitKeywords}
-
 var dRLearnerInfo = &estimatorInfo{name: "DRLearner", params: DRLearnerParams, wrap: wrapAs[DRLearner], fit: dRLearnerFitMethod, methods: []*methodInfo{dRLearnerFitMethod, dRLearnerEffectMethod, dRLearnerAteMethod, dRLearnerAteIntervalMethod, dRLearnerAttIntervalMethod}, attributes: []string{"ate_", "ate_stderr_", "ate_pvalue_", "att_", "att_stderr_", "att_pvalue_", "intercept_", "n_features_in_", "propensity_", "mu0_", "mu1_", "pseudo_outcome_", "folds_", "coef_"}}
 
-// LEFT: NearestNeighborMatch: go_template: method estimate_att has the positional order ['y', 'X', 'treatment']: the Go form passes X then y; add a rule
+// NearestNeighborMatch is Nearest-neighbour matching of treated rows to control rows on one score, with a caliper in standard deviations of the score (causalml's NearestNeighborMatch).
+//
+// Make it with NewNearestNeighborMatch; its parameters are the rows of NearestNeighborMatchParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNearestNeighborMatch checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNearestNeighborMatch makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve NearestNeighborMatch (no LoadNearestNeighborMatch): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Match, EstimateAtt may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type NearestNeighborMatch struct {
+	*Model
+	cloner[NearestNeighborMatch]
+}
+
+func (e *NearestNeighborMatch) bind(m *Model) {
+	*e = NearestNeighborMatch{m, cloner[NearestNeighborMatch]{m}}
+}
+
+var NewNearestNeighborMatch = newOf[NearestNeighborMatch](nearestNeighborMatchInfo)
+var RestoreNearestNeighborMatch = restoreOf[NearestNeighborMatch](nearestNeighborMatchInfo)
+
+var NearestNeighborMatchParams = ParamTable{{"caliper", ParamFloat, "0.2", "Maximum distance in standard deviations of the score; None is no caliper."}, {"replace", ParamBool, "False", "Whether a control may be matched to several treated rows."}, {"ratio", ParamInt, "1", "Controls per treated row."}, {"shuffle", ParamBool, "True", "Order the treated rows by a shuffle (it decides ties between rows without replacement)."}, {"random_state", ParamInt, "None", "Seed of the shuffled order; None uses 0, so a match is reproducible."}, {"n_jobs", ParamInt, "-1", "The host's cores are always used; must be -1."}, {"device", ParamStr, "None", "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of 'gpu', 'cpu'."}}
+
+var nearestNeighborMatchMatchMethod = &methodInfo{name: "match", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, keywords: NearestNeighborMatchMatchKeywords}
+
+// Match returns the Python method match on X: its outputs by name (treated_index, control_index), each read once from the core's RESULT. Its keyword options: Arg(name, v) by the rows of NearestNeighborMatchMatchKeywords. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *NearestNeighborMatch) Match(x Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(nearestNeighborMatchMatchMethod, x, nil, opts)
+}
+
+var NearestNeighborMatchMatchKeywords = ParamTable{{"treatment", ParamValue, "", "Treatment indicator of each row (0 or 1). Required."}}
+
+var nearestNeighborMatchEstimateAttMethod = &methodInfo{name: "estimate_att", op: opPredict, fitOutput: 0, query: 2, takesY: true, noX: false, result: true, keywords: NearestNeighborMatchEstimateAttKeywords}
+
+// EstimateAtt returns the Python method estimate_att on y and X: its outputs by name (att, stderr), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Arg(name, v) by the rows of NearestNeighborMatchEstimateAttKeywords. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *NearestNeighborMatch) EstimateAtt(y, x Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(nearestNeighborMatchEstimateAttMethod, x, y, opts)
+}
+
+var NearestNeighborMatchEstimateAttKeywords = ParamTable{{"treatment", ParamValue, "", "Treatment indicator of each row (0 or 1). Required."}}
+
+var nearestNeighborMatchAttIntervalMethod = &methodInfo{name: "att_interval", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: true, result: true, keywords: NearestNeighborMatchAttIntervalKeywords}
+
+// AttInterval returns the Python method att_interval: its outputs by name (lower, upper), each read once from the core's RESULT. Its keyword options: Arg(name, v) by the rows of NearestNeighborMatchAttIntervalKeywords.
+func (e *NearestNeighborMatch) AttInterval(opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(nearestNeighborMatchAttIntervalMethod, nil, nil, opts)
+}
+
+var NearestNeighborMatchAttIntervalKeywords = ParamTable{{"alpha", ParamFloat, "0.05", "The interval has level 1 - alpha, 0 < alpha < 1."}}
+
+// NMatched returns the fitted attribute n_matched_: Treated rows with at least one match.
+func (e *NearestNeighborMatch) NMatched() (int64, error) {
+	return attributeScalar[int64](e.base(), "n_matched_")
+}
+
+// Caliper returns the fitted attribute caliper_: The absolute caliper applied (inf without a caliper).
+func (e *NearestNeighborMatch) Caliper() (float64, error) {
+	return attributeScalar[float64](e.base(), "caliper_")
+}
+
+// TreatedIndex returns the fitted attribute treated_index_: Row of the treated row of each matched pair. Positions are 0-based; a negative one is none.
+func (e *NearestNeighborMatch) TreatedIndex() ([]int64, error) {
+	return attributeVector[int64](e.base(), "treated_index_")
+}
+
+// ControlIndex returns the fitted attribute control_index_: Row of the control row of each matched pair. Positions are 0-based; a negative one is none.
+func (e *NearestNeighborMatch) ControlIndex() ([]int64, error) {
+	return attributeVector[int64](e.base(), "control_index_")
+}
+
+// Att returns the fitted attribute att_: With an outcome: the effect on the treated.
+func (e *NearestNeighborMatch) Att() (float64, error) {
+	return attributeScalar[float64](e.base(), "att_")
+}
+
+// AttStderr returns the fitted attribute att_stderr_: Its standard error.
+func (e *NearestNeighborMatch) AttStderr() (float64, error) {
+	return attributeScalar[float64](e.base(), "att_stderr_")
+}
+
+// AttPvalue returns the fitted attribute att_pvalue_: Its two-sided p-value.
+func (e *NearestNeighborMatch) AttPvalue() (float64, error) {
+	return attributeScalar[float64](e.base(), "att_pvalue_")
+}
+
+var nearestNeighborMatchInfo = &estimatorInfo{name: "NearestNeighborMatch", params: NearestNeighborMatchParams, wrap: wrapAs[NearestNeighborMatch], fit: nil, methods: []*methodInfo{nearestNeighborMatchMatchMethod, nearestNeighborMatchEstimateAttMethod, nearestNeighborMatchAttIntervalMethod}, attributes: []string{"n_matched_", "caliper_", "treated_index_", "control_index_", "att_", "att_stderr_", "att_pvalue_"}}
 
 // SLearner is S-learner: one outcome model with the treatment as a feature; the effect is f(x, 1) - f(x, 0) (econml's SLearner).
 //
-// Make it with NewSLearner; its parameters are the rows of SLearnerParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSLearner makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SLearner (no LoadSLearner): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Arg(name, v): Fit's by the rows of SLearnerFitKeywords.
+// Make it with NewSLearner; its parameters are the rows of SLearnerParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSLearner makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SLearner (no LoadSLearner): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Fit, Effect, Ate, Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SLearner struct {
 	*Model
 	cloner[SLearner]
-	fitY
 	nFeaturesInScalar[int64]
 }
 
 func (e *SLearner) bind(m *Model) {
-	*e = SLearner{m, cloner[SLearner]{m}, fitY{m, sLearnerFitMethod}, nFeaturesInScalar[int64]{m}}
+	*e = SLearner{m, cloner[SLearner]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSLearner = newOf[SLearner](sLearnerInfo)
 var RestoreSLearner = restoreOf[SLearner](sLearnerInfo)
 
 var SLearnerParams = ParamTable{{"overall_model", ParamValue, "None", "A LinearRegression or Ridge whose parameters fit the outcome model; None is LinearRegression()."}, {"categories", ParamStr, "'auto'", "The treatment is 0 or 1."}, {"allow_missing", ParamBool, "False", "Must be False."}, {"device", ParamStr, "None", "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of 'gpu', 'cpu'."}}
+
+var sLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, keywords: SLearnerFitKeywords}
+
+// Fit fits the model (a second call refits it) on y and X (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Arg(name, v) by the rows of SLearnerFitKeywords. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SLearner) Fit(y, x Array, opts ...CallOption) error {
+	_, err := e.base().fit(sLearnerFitMethod, x, y, opts)
+	return err
+}
 
 var SLearnerFitKeywords = ParamTable{{"T", ParamValue, "", "Treatment indicator of each row (0 or 1); each arm needs at least two rows. Required."}, {"inference", ParamValue, "None", "Must be None."}}
 
@@ -1777,30 +1820,35 @@ func (e *SLearner) ModelsCoef() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "models_coef_")
 }
 
-var sLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, keywords: SLearnerFitKeywords}
-
 var sLearnerInfo = &estimatorInfo{name: "SLearner", params: SLearnerParams, wrap: wrapAs[SLearner], fit: sLearnerFitMethod, methods: []*methodInfo{sLearnerFitMethod, sLearnerEffectMethod, sLearnerAteMethod, sLearnerPredictMethod}, attributes: []string{"models_coef_", "n_features_in_"}}
 
 // TLearner is T-learner: one outcome model per arm; the effect is mu1(x) - mu0(x) (econml's TLearner).
 //
-// Make it with NewTLearner; its parameters are the rows of TLearnerParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTLearner makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TLearner (no LoadTLearner): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Arg(name, v): Fit's by the rows of TLearnerFitKeywords.
+// Make it with NewTLearner; its parameters are the rows of TLearnerParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewTLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreTLearner makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve TLearner (no LoadTLearner): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Fit, Effect, Ate, Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type TLearner struct {
 	*Model
 	cloner[TLearner]
-	fitY
 	nFeaturesInScalar[int64]
 }
 
 func (e *TLearner) bind(m *Model) {
-	*e = TLearner{m, cloner[TLearner]{m}, fitY{m, tLearnerFitMethod}, nFeaturesInScalar[int64]{m}}
+	*e = TLearner{m, cloner[TLearner]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewTLearner = newOf[TLearner](tLearnerInfo)
 var RestoreTLearner = restoreOf[TLearner](tLearnerInfo)
 
 var TLearnerParams = ParamTable{{"models", ParamValue, "None", "A LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression()."}, {"categories", ParamStr, "'auto'", "The treatment is 0 or 1."}, {"allow_missing", ParamBool, "False", "Must be False."}, {"device", ParamStr, "None", "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of 'gpu', 'cpu'."}}
+
+var tLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, keywords: TLearnerFitKeywords}
+
+// Fit fits the model (a second call refits it) on y and X (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Arg(name, v) by the rows of TLearnerFitKeywords. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *TLearner) Fit(y, x Array, opts ...CallOption) error {
+	_, err := e.base().fit(tLearnerFitMethod, x, y, opts)
+	return err
+}
 
 var TLearnerFitKeywords = ParamTable{{"T", ParamValue, "", "Treatment indicator of each row (0 or 1); each arm needs at least two rows. Required."}, {"inference", ParamValue, "None", "Must be None."}}
 
@@ -1834,30 +1882,35 @@ func (e *TLearner) ModelsCoef() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "models_coef_")
 }
 
-var tLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, keywords: TLearnerFitKeywords}
-
 var tLearnerInfo = &estimatorInfo{name: "TLearner", params: TLearnerParams, wrap: wrapAs[TLearner], fit: tLearnerFitMethod, methods: []*methodInfo{tLearnerFitMethod, tLearnerEffectMethod, tLearnerAteMethod, tLearnerPredictMethod}, attributes: []string{"models_coef_", "n_features_in_"}}
 
 // XLearner is X-learner of Kunzel, Sekhon, Bickel and Yu (2019): T-learner outcome models, imputed effects fitted per arm, blended by a propensity model (econml's XLearner).
 //
-// Make it with NewXLearner; its parameters are the rows of XLearnerParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewXLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreXLearner makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve XLearner (no LoadXLearner): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Arg(name, v): Fit's by the rows of XLearnerFitKeywords.
+// Make it with NewXLearner; its parameters are the rows of XLearnerParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewXLearner checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreXLearner makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve XLearner (no LoadXLearner): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Fit, Effect, Ate, Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type XLearner struct {
 	*Model
 	cloner[XLearner]
-	fitY
 	nFeaturesInScalar[int64]
 }
 
 func (e *XLearner) bind(m *Model) {
-	*e = XLearner{m, cloner[XLearner]{m}, fitY{m, xLearnerFitMethod}, nFeaturesInScalar[int64]{m}}
+	*e = XLearner{m, cloner[XLearner]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewXLearner = newOf[XLearner](xLearnerInfo)
 var RestoreXLearner = restoreOf[XLearner](xLearnerInfo)
 
 var XLearnerParams = ParamTable{{"models", ParamValue, "None", "Outcome models: a LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression()."}, {"cate_models", ParamValue, "None", "Models of the imputed effects, as models; None uses models."}, {"propensity_model", ParamValue, "None", "A LogisticRegression or LogisticRegressionPropensityModel; None is LogisticRegression()."}, {"categories", ParamStr, "'auto'", "The treatment is 0 or 1."}, {"allow_missing", ParamBool, "False", "Must be False."}, {"device", ParamStr, "None", "Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. One of 'gpu', 'cpu'."}}
+
+var xLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, keywords: XLearnerFitKeywords}
+
+// Fit fits the model (a second call refits it) on y and X (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Arg(name, v) by the rows of XLearnerFitKeywords. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *XLearner) Fit(y, x Array, opts ...CallOption) error {
+	_, err := e.base().fit(xLearnerFitMethod, x, y, opts)
+	return err
+}
 
 var XLearnerFitKeywords = ParamTable{{"T", ParamValue, "", "Treatment indicator of each row (0 or 1); each arm needs at least two rows. Required."}, {"inference", ParamValue, "None", "Must be None."}}
 
@@ -1890,8 +1943,6 @@ func (e *XLearner) Predict(x Array, opts ...CallOption) (Outputs, error) {
 func (e *XLearner) ModelsCoef() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "models_coef_")
 }
-
-var xLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, keywords: XLearnerFitKeywords}
 
 var xLearnerInfo = &estimatorInfo{name: "XLearner", params: XLearnerParams, wrap: wrapAs[XLearner], fit: xLearnerFitMethod, methods: []*methodInfo{xLearnerFitMethod, xLearnerEffectMethod, xLearnerAteMethod, xLearnerPredictMethod}, attributes: []string{"models_coef_", "n_features_in_"}}
 
@@ -3360,6 +3411,15 @@ func (e *ParallelByteLanguageModelTrainer) Checkpoint(opts ...CallOption) (Array
 
 var ParallelByteLanguageModelTrainerCheckpointKeywords = ParamTable{{"path", ParamStr, "None", "The file the checkpoint is written to (atomically); None (Python's form): the checkpoint is returned instead."}}
 
+var parallelByteLanguageModelTrainerCloseMethod = &methodInfo{name: "close", op: opPredict, fitOutput: 0, query: 55, takesY: false, noX: true, result: false}
+
+// Close runs the Python method close (a typed core admission: the values in Python's order, checked by the core).
+func (e *ParallelByteLanguageModelTrainer) Close(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(parallelByteLanguageModelTrainerCloseMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
 // Step returns the fitted attribute step_: The committed step.
 func (e *ParallelByteLanguageModelTrainer) Step() (int64, error) {
 	return attributeScalar[int64](e.base(), "step_")
@@ -3400,7 +3460,7 @@ func (e *ParallelByteLanguageModelTrainer) Lr() (float64, error) {
 	return attributeScalar[float64](e.base(), "_lr")
 }
 
-var parallelByteLanguageModelTrainerInfo = &estimatorInfo{name: "ParallelByteLanguageModelTrainer", params: ParallelByteLanguageModelTrainerParams, wrap: wrapAs[ParallelByteLanguageModelTrainer], fit: nil, methods: []*methodInfo{parallelByteLanguageModelTrainerTrainStepMethod, parallelByteLanguageModelTrainerTrainStepFromMethod, parallelByteLanguageModelTrainerStateDictMethod, parallelByteLanguageModelTrainerExportRawMethod, parallelByteLanguageModelTrainerSetLrMethod, parallelByteLanguageModelTrainerExportGradientsMethod, parallelByteLanguageModelTrainerShardGradientMethod, parallelByteLanguageModelTrainerApplyGradientMethod, parallelByteLanguageModelTrainerFoldResetMethod, parallelByteLanguageModelTrainerShardGradientFoldMethod, parallelByteLanguageModelTrainerFoldAddMethod, parallelByteLanguageModelTrainerFoldExportMethod, parallelByteLanguageModelTrainerOptimizerOwnershipMethod, parallelByteLanguageModelTrainerModelOwnershipMethod, parallelByteLanguageModelTrainerCheckpointMethod}, attributes: []string{"step_", "logical_shards", "pool_optimizer", "devices", "has_device_fold", "_parameters", "_m", "_v", "_flags", "_lr"}}
+var parallelByteLanguageModelTrainerInfo = &estimatorInfo{name: "ParallelByteLanguageModelTrainer", params: ParallelByteLanguageModelTrainerParams, wrap: wrapAs[ParallelByteLanguageModelTrainer], fit: nil, methods: []*methodInfo{parallelByteLanguageModelTrainerTrainStepMethod, parallelByteLanguageModelTrainerTrainStepFromMethod, parallelByteLanguageModelTrainerStateDictMethod, parallelByteLanguageModelTrainerExportRawMethod, parallelByteLanguageModelTrainerSetLrMethod, parallelByteLanguageModelTrainerExportGradientsMethod, parallelByteLanguageModelTrainerShardGradientMethod, parallelByteLanguageModelTrainerApplyGradientMethod, parallelByteLanguageModelTrainerFoldResetMethod, parallelByteLanguageModelTrainerShardGradientFoldMethod, parallelByteLanguageModelTrainerFoldAddMethod, parallelByteLanguageModelTrainerFoldExportMethod, parallelByteLanguageModelTrainerOptimizerOwnershipMethod, parallelByteLanguageModelTrainerModelOwnershipMethod, parallelByteLanguageModelTrainerCheckpointMethod, parallelByteLanguageModelTrainerCloseMethod}, attributes: []string{"step_", "logical_shards", "pool_optimizer", "devices", "has_device_fold", "_parameters", "_m", "_v", "_flags", "_lr"}}
 
 // Worker is One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes).
 //
@@ -4076,6 +4136,11 @@ func (e *LinearDiscriminantAnalysis) Covariance() (*Matrix[float32], error) {
 // MaxComponents returns the fitted attribute _max_components: Number of output columns of transform (scikit-learn's private _max_components).
 func (e *LinearDiscriminantAnalysis) MaxComponents() (int64, error) {
 	return attributeScalar[int64](e.base(), "_max_components")
+}
+
+// CoefAttr returns the fitted attribute _coef: The per-class decision weights predict uses (scikit-learn's private form).
+func (e *LinearDiscriminantAnalysis) CoefAttr() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "_coef")
 }
 
 // Inter returns the fitted attribute _inter: The per-class decision intercepts predict uses.
@@ -5027,12 +5092,21 @@ func (e *TreeExplainer) ShapInteractionValues(x Array, opts ...CallOption) (Arra
 
 var TreeExplainerShapInteractionValuesKeywords = ParamTable{{"y", ParamValue, "None", "Must be None."}, {"tree_limit", ParamInt, "None", "None or -1: every tree is explained."}}
 
+var treeExplainerCloseMethod = &methodInfo{name: "close", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: true, result: false}
+
+// Close runs the Python method close (a typed core admission: the values in Python's order, checked by the core).
+func (e *TreeExplainer) Close(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(treeExplainerCloseMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
 // ExpectedValue returns the fitted attribute expected_value: The base value the SHAP values add up from, one per output.
 func (e *TreeExplainer) ExpectedValue() ([]float32, error) {
 	return attributeVector[float32](e.base(), "expected_value")
 }
 
-var treeExplainerInfo = &estimatorInfo{name: "TreeExplainer", params: TreeExplainerParams, wrap: wrapAs[TreeExplainer], fit: nil, methods: []*methodInfo{treeExplainerShapValuesMethod, treeExplainerShapInteractionValuesMethod}, attributes: []string{"expected_value", "n_outputs_", "n_features_in_"}}
+var treeExplainerInfo = &estimatorInfo{name: "TreeExplainer", params: TreeExplainerParams, wrap: wrapAs[TreeExplainer], fit: nil, methods: []*methodInfo{treeExplainerShapValuesMethod, treeExplainerShapInteractionValuesMethod, treeExplainerCloseMethod}, attributes: []string{"expected_value", "n_outputs_", "n_features_in_"}}
 
 // KernelExplainer is Model-agnostic Kernel SHAP values.
 //
@@ -6216,6 +6290,11 @@ func (e *GARCH) Loglikelihood() ([]float32, error) {
 
 // Y returns the fitted attribute y_: The fitted series, one row per series.
 func (e *GARCH) Y() (*Matrix[float32], error) { return attributeAs[float32](e.base(), "y_") }
+
+// ForecastAttr returns the fitted attribute forecast_: The variance forecast the fit stored, series by horizon.
+func (e *GARCH) ForecastAttr() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "forecast_")
+}
 
 var gARCHFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false, keywords: GARCHFitKeywords}
 
@@ -7966,6 +8045,11 @@ func (e *GaussianProcessClassifier) WSr() ([]float32, error) {
 // Kernel returns the fitted attribute kernel_: The fitted kernel (the kernel passed, as used). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
 func (e *GaussianProcessClassifier) Kernel() ([]Estimator, error) {
 	return e.base().TypedEstimators("kernel_")
+}
+
+// Estimators returns the fitted attribute estimators_: The binary Laplace models: one, or one per class past two. Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *GaussianProcessClassifier) Estimators() ([]Estimator, error) {
+	return e.base().TypedEstimators("estimators_")
 }
 
 // InputCopied returns the fitted attribute input_copied_: Whether fit had to copy X to reach float32 C order.
@@ -10044,6 +10128,36 @@ func (e *CausalLM) LoadStateDict(opts ...CallOption) error {
 	return err
 }
 
+var causalLMVendorUsedMethod = &methodInfo{name: "vendor_used", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false}
+
+// VendorUsed runs the Python method vendor_used (a typed core admission: the values in Python's order, checked by the core); it returns value (data).
+func (e *CausalLM) VendorUsed(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(causalLMVendorUsedMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("value"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var causalLMNumericModeUsedMethod = &methodInfo{name: "numeric_mode_used", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false}
+
+// NumericModeUsed runs the Python method numeric_mode_used (a typed core admission: the values in Python's order, checked by the core); it returns value (data).
+func (e *CausalLM) NumericModeUsed(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(causalLMNumericModeUsedMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("value"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 var causalLMCheckMethod = &methodInfo{name: "check", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false, keywords: CausalLMCheckKeywords}
 
 // Check runs the Python method check (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of CausalLMCheckKeywords; it returns value (data).
@@ -10096,7 +10210,7 @@ func (e *CausalLM) NormEps() (float64, error) {
 	return attributeScalar[float64](e.base(), "norm_eps")
 }
 
-var causalLMInfo = &estimatorInfo{name: "CausalLM", params: CausalLMParams, wrap: wrapAs[CausalLM], fit: nil, methods: []*methodInfo{causalLMForwardMethod, causalLMStepMethod, causalLMAllocateStateMethod, causalLMResetStateMethod, causalLMGenerateMethod, causalLMStreamMethod, causalLMGenerateTextMethod, causalLMStreamTextMethod, causalLMResumeGenerationMethod, causalLMStateDictMethod, causalLMParametersMethod, causalLMNamedParametersMethod, causalLMLoadStateDictMethod, causalLMCheckMethod, causalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
+var causalLMInfo = &estimatorInfo{name: "CausalLM", params: CausalLMParams, wrap: wrapAs[CausalLM], fit: nil, methods: []*methodInfo{causalLMForwardMethod, causalLMStepMethod, causalLMAllocateStateMethod, causalLMResetStateMethod, causalLMGenerateMethod, causalLMStreamMethod, causalLMGenerateTextMethod, causalLMStreamTextMethod, causalLMResumeGenerationMethod, causalLMStateDictMethod, causalLMParametersMethod, causalLMNamedParametersMethod, causalLMLoadStateDictMethod, causalLMVendorUsedMethod, causalLMNumericModeUsedMethod, causalLMCheckMethod, causalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
 
 // ParallelCausalLM is Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim).
 //
@@ -10317,6 +10431,36 @@ func (e *ParallelCausalLM) LoadStateDict(opts ...CallOption) error {
 	return err
 }
 
+var parallelCausalLMVendorUsedMethod = &methodInfo{name: "vendor_used", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false}
+
+// VendorUsed runs the Python method vendor_used (a typed core admission: the values in Python's order, checked by the core); it returns value (data).
+func (e *ParallelCausalLM) VendorUsed(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(parallelCausalLMVendorUsedMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("value"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
+var parallelCausalLMNumericModeUsedMethod = &methodInfo{name: "numeric_mode_used", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false}
+
+// NumericModeUsed runs the Python method numeric_mode_used (a typed core admission: the values in Python's order, checked by the core); it returns value (data).
+func (e *ParallelCausalLM) NumericModeUsed(opts ...CallOption) (Array, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(parallelCausalLMNumericModeUsedMethod, arrs_, keys_, []admitOut{{kind: "data"}}, opts)
+	if err != nil {
+		return nil, err
+	}
+	if o, ok := r.Outputs.Get("value"); ok {
+		return o.Array, nil
+	}
+	return nil, nil
+}
+
 var parallelCausalLMCheckMethod = &methodInfo{name: "check", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false, keywords: ParallelCausalLMCheckKeywords}
 
 // Check runs the Python method check (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of ParallelCausalLMCheckKeywords; it returns value (data).
@@ -10373,7 +10517,7 @@ func (e *ParallelCausalLM) NormEps() (float64, error) {
 	return attributeScalar[float64](e.base(), "norm_eps")
 }
 
-var parallelCausalLMInfo = &estimatorInfo{name: "ParallelCausalLM", params: ParallelCausalLMParams, wrap: wrapAs[ParallelCausalLM], fit: nil, methods: []*methodInfo{parallelCausalLMForwardMethod, parallelCausalLMStepMethod, parallelCausalLMAllocateStateMethod, parallelCausalLMResetStateMethod, parallelCausalLMGenerateMethod, parallelCausalLMStreamMethod, parallelCausalLMGenerateTextMethod, parallelCausalLMStreamTextMethod, parallelCausalLMResumeGenerationMethod, parallelCausalLMStateDictMethod, parallelCausalLMParametersMethod, parallelCausalLMNamedParametersMethod, parallelCausalLMLoadStateDictMethod, parallelCausalLMCheckMethod, parallelCausalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
+var parallelCausalLMInfo = &estimatorInfo{name: "ParallelCausalLM", params: ParallelCausalLMParams, wrap: wrapAs[ParallelCausalLM], fit: nil, methods: []*methodInfo{parallelCausalLMForwardMethod, parallelCausalLMStepMethod, parallelCausalLMAllocateStateMethod, parallelCausalLMResetStateMethod, parallelCausalLMGenerateMethod, parallelCausalLMStreamMethod, parallelCausalLMGenerateTextMethod, parallelCausalLMStreamTextMethod, parallelCausalLMResumeGenerationMethod, parallelCausalLMStateDictMethod, parallelCausalLMParametersMethod, parallelCausalLMNamedParametersMethod, parallelCausalLMLoadStateDictMethod, parallelCausalLMVendorUsedMethod, parallelCausalLMNumericModeUsedMethod, parallelCausalLMCheckMethod, parallelCausalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
 
 // CausalLMState is The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.
 //
@@ -10611,7 +10755,16 @@ func (e *Checkpoint) Read(name string, opts ...CallOption) (Array, error) {
 
 var CheckpointReadKeywords = ParamTable{{"name", ParamStr, "", "The tensor's name. Required."}, {"bf16", ParamStr, "'widen'", "'widen' (float32) or 'bits' (bfloat16's uint16 bits, dtype BF16); refused otherwise in the reader's words ('safetensors: bf16 must be widen or bits')."}}
 
-var checkpointInfo = &estimatorInfo{name: "Checkpoint", params: CheckpointParams, wrap: wrapAs[Checkpoint], fit: nil, methods: []*methodInfo{checkpointNamesMethod, checkpointInfoMethod, checkpointContainsMethod, checkpointReadMethod}, attributes: []string{"root", "_content_sha256"}}
+var checkpointCloseMethod = &methodInfo{name: "close", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: true, result: false}
+
+// Close runs the Python method close (a typed core admission: the values in Python's order, checked by the core).
+func (e *Checkpoint) Close(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(checkpointCloseMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
+var checkpointInfo = &estimatorInfo{name: "Checkpoint", params: CheckpointParams, wrap: wrapAs[Checkpoint], fit: nil, methods: []*methodInfo{checkpointNamesMethod, checkpointInfoMethod, checkpointContainsMethod, checkpointReadMethod, checkpointCloseMethod}, attributes: []string{"root", "_content_sha256"}}
 
 // SafetensorsFile is One .safetensors file: names(), info(name), read(name); its header is read and checked when it is opened.
 //
@@ -10694,7 +10847,16 @@ func (e *SafetensorsFile) Read(name string, opts ...CallOption) (Array, error) {
 
 var SafetensorsFileReadKeywords = ParamTable{{"name", ParamStr, "", "The tensor's name. Required."}, {"bf16", ParamStr, "'widen'", "'widen' (float32) or 'bits' (bfloat16's uint16 bits, dtype BF16)."}}
 
-var safetensorsFileInfo = &estimatorInfo{name: "SafetensorsFile", params: SafetensorsFileParams, wrap: wrapAs[SafetensorsFile], fit: nil, methods: []*methodInfo{safetensorsFileNamesMethod, safetensorsFileInfoMethod, safetensorsFileContainsMethod, safetensorsFileReadMethod}, attributes: []string{"path", "_content_sha256"}}
+var safetensorsFileCloseMethod = &methodInfo{name: "close", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: true, result: false}
+
+// Close runs the Python method close (a typed core admission: the values in Python's order, checked by the core).
+func (e *SafetensorsFile) Close(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(safetensorsFileCloseMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
+var safetensorsFileInfo = &estimatorInfo{name: "SafetensorsFile", params: SafetensorsFileParams, wrap: wrapAs[SafetensorsFile], fit: nil, methods: []*methodInfo{safetensorsFileNamesMethod, safetensorsFileInfoMethod, safetensorsFileContainsMethod, safetensorsFileReadMethod, safetensorsFileCloseMethod}, attributes: []string{"path", "_content_sha256"}}
 
 // Tokenizer is A Hugging Face byte-level BPE tokenizer (GPT-2, Llama 3 and Qwen 2 pre-tokenization, added special tokens, optional NFC normalization, BOS/EOS templates): encode, decode, pretokenize.
 //
@@ -11753,6 +11915,9 @@ func (e *GEE) FamilyCode() (int64, error) {
 	return attributeScalar[int64](e.base(), "family_code_")
 }
 
+// ModelAttr returns the fitted attribute model: The model that was fitted (an unfitted model with the same data and settings). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *GEE) ModelAttr() ([]Estimator, error) { return e.base().TypedEstimators("model") }
+
 var gEEInfo = &estimatorInfo{name: "GEE", params: GEEParams, wrap: wrapAs[GEE], fit: gEEFitMethod, methods: []*methodInfo{gEEFitMethod, gEEConfIntMethod, gEECovParamsMethod, gEEPredictMethod}, attributes: []string{"params", "bse", "tvalues", "pvalues", "cov_params_default", "cov_robust", "cov_naive", "cov_type", "scale", "dep_params", "fittedvalues", "resid", "converged", "n_iter", "score_norm", "nobs", "n_groups", "groups_", "family_code_", "model"}}
 
 // MixedLM is Linear mixed model for grouped data: random intercepts and slopes per group (statsmodels' MixedLM with design matrices).
@@ -11900,6 +12065,9 @@ func (e *MixedLM) NGroups() (int64, error) { return attributeScalar[int64](e.bas
 func (e *MixedLM) FamilyCode() (int64, error) {
 	return attributeScalar[int64](e.base(), "family_code_")
 }
+
+// ModelAttr returns the fitted attribute model: The model that was fitted (an unfitted model with the same data and settings). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *MixedLM) ModelAttr() ([]Estimator, error) { return e.base().TypedEstimators("model") }
 
 var mixedLMInfo = &estimatorInfo{name: "MixedLM", params: MixedLMParams, wrap: wrapAs[MixedLM], fit: mixedLMFitMethod, methods: []*methodInfo{mixedLMFitMethod, mixedLMConfIntMethod, mixedLMCovParamsMethod, mixedLMPredictMethod}, attributes: []string{"fe_params", "params", "bse_fe", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "scale", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "method", "reml", "converged", "n_iter", "n_eval", "theta_", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"}}
 
@@ -12054,6 +12222,9 @@ func (e *MixedGLM) NGroups() (int64, error) { return attributeScalar[int64](e.ba
 func (e *MixedGLM) FamilyCode() (int64, error) {
 	return attributeScalar[int64](e.base(), "family_code_")
 }
+
+// ModelAttr returns the fitted attribute model: The model that was fitted (an unfitted model with the same data and settings). Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.
+func (e *MixedGLM) ModelAttr() ([]Estimator, error) { return e.base().TypedEstimators("model") }
 
 var mixedGLMInfo = &estimatorInfo{name: "MixedGLM", params: MixedGLMParams, wrap: wrapAs[MixedGLM], fit: mixedGLMFitMethod, methods: []*methodInfo{mixedGLMFitMethod, mixedGLMConfIntMethod, mixedGLMCovParamsMethod, mixedGLMPredictMethod}, attributes: []string{"fe_params", "params", "bse_fe", "bse", "tvalues", "pvalues", "cov_params_default", "cov_re", "random_effects", "groups_", "fittedvalues", "resid", "llf", "aic", "bic", "deviance", "approximation", "converged", "n_iter", "n_eval", "theta_", "k_fe", "k_re", "nobs", "n_groups", "family_code_", "model"}}
 
@@ -14663,6 +14834,34 @@ func (e *Conv2d) UnpinWeights(opts ...CallOption) (*Conv2d, error) {
 	return e, nil
 }
 
+var conv2dForwardTensorMethod = &methodInfo{name: "forward_tensor", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false, keywords: Conv2dForwardTensorKeywords}
+
+// ForwardTensor runs the Python method forward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of Conv2dForwardTensorKeywords; it returns y (tensor).
+func (e *Conv2d) ForwardTensor(x int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(conv2dForwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var Conv2dForwardTensorKeywords = ParamTable{{"x", ParamTensor, "", "A tensor id of `session`, (N, C, H, W). Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds x (through C a device tensor is a tensor id of a session)."}}
+
+var conv2dBackwardTensorMethod = &methodInfo{name: "backward_tensor", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false, keywords: Conv2dBackwardTensorKeywords}
+
+// BackwardTensor runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of Conv2dBackwardTensorKeywords; it returns dx (tensor).
+func (e *Conv2d) BackwardTensor(gradOut int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(conv2dBackwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("grad_out", Int(gradOut))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var Conv2dBackwardTensorKeywords = ParamTable{{"grad_out", ParamTensor, "", "A tensor id of `session`, the forward output's shape. Required."}, {"x", ParamTensor, "None", "The forward input to differentiate at (None: the last forward's)."}, {"session", ParamEstimator, "None", "The ops.Session that holds grad_out."}}
+
 // Weight returns the fitted attribute weight_: The weights (out, in / groups, kh, kw), row-major.
 func (e *Conv2d) Weight() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "weight_")
@@ -14706,7 +14905,7 @@ func (e *Conv2d) Dilation() (Output, error) { return attributeNested(e.base(), "
 // Padding returns the fitted attribute padding: The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *Conv2d) Padding() (Output, error) { return attributeNested(e.base(), "padding") }
 
-var conv2dInfo = &estimatorInfo{name: "Conv2d", params: Conv2dParams, wrap: wrapAs[Conv2d], fit: conv2dFitMethod, methods: []*methodInfo{conv2dForwardMethod, conv2dBackwardMethod, conv2dTransformMethod, conv2dFitMethod, conv2dSetWeightsMethod, conv2dStateDictMethod, conv2dParametersMethod, conv2dNamedParametersMethod, conv2dLoadStateDictMethod, conv2dPinWeightsMethod, conv2dUnpinWeightsMethod}, attributes: []string{"weight_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "kernel_size", "stride", "dilation", "padding", "bias", "n_features_in_"}}
+var conv2dInfo = &estimatorInfo{name: "Conv2d", params: Conv2dParams, wrap: wrapAs[Conv2d], fit: conv2dFitMethod, methods: []*methodInfo{conv2dForwardMethod, conv2dBackwardMethod, conv2dTransformMethod, conv2dFitMethod, conv2dSetWeightsMethod, conv2dStateDictMethod, conv2dParametersMethod, conv2dNamedParametersMethod, conv2dLoadStateDictMethod, conv2dPinWeightsMethod, conv2dUnpinWeightsMethod, conv2dForwardTensorMethod, conv2dBackwardTensorMethod}, attributes: []string{"weight_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "kernel_size", "stride", "dilation", "padding", "bias", "n_features_in_"}}
 
 // Conv1d is 1-D convolution layer, as PyTorch's nn.Conv1d.
 //
@@ -14875,6 +15074,34 @@ func (e *Conv1d) UnpinWeights(opts ...CallOption) (*Conv1d, error) {
 	return e, nil
 }
 
+var conv1dForwardTensorMethod = &methodInfo{name: "forward_tensor", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false, keywords: Conv1dForwardTensorKeywords}
+
+// ForwardTensor runs the Python method forward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of Conv1dForwardTensorKeywords; it returns y (tensor).
+func (e *Conv1d) ForwardTensor(x int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(conv1dForwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var Conv1dForwardTensorKeywords = ParamTable{{"x", ParamTensor, "", "A tensor id of `session`, (N, C, L). Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds x (through C a device tensor is a tensor id of a session)."}}
+
+var conv1dBackwardTensorMethod = &methodInfo{name: "backward_tensor", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false, keywords: Conv1dBackwardTensorKeywords}
+
+// BackwardTensor runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of Conv1dBackwardTensorKeywords; it returns dx (tensor).
+func (e *Conv1d) BackwardTensor(gradOut int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(conv1dBackwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("grad_out", Int(gradOut))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var Conv1dBackwardTensorKeywords = ParamTable{{"grad_out", ParamTensor, "", "A tensor id of `session`, (N, out_channels, L_out). Required."}, {"x", ParamTensor, "None", "The forward input to differentiate at (None: the last forward's)."}, {"session", ParamEstimator, "None", "The ops.Session that holds grad_out."}}
+
 // Weight returns the fitted attribute weight_: The weights (out, in / groups, 1, k), row-major.
 func (e *Conv1d) Weight() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "weight_")
@@ -14923,7 +15150,7 @@ func (e *Conv1d) Dilation() (Output, error) { return attributeNested(e.base(), "
 // Padding returns the fitted attribute padding: The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *Conv1d) Padding() (Output, error) { return attributeNested(e.base(), "padding") }
 
-var conv1dInfo = &estimatorInfo{name: "Conv1d", params: Conv1dParams, wrap: wrapAs[Conv1d], fit: conv1dFitMethod, methods: []*methodInfo{conv1dForwardMethod, conv1dBackwardMethod, conv1dTransformMethod, conv1dFitMethod, conv1dSetWeightsMethod, conv1dStateDictMethod, conv1dParametersMethod, conv1dNamedParametersMethod, conv1dLoadStateDictMethod, conv1dPinWeightsMethod, conv1dUnpinWeightsMethod}, attributes: []string{"weight_", "weight1d_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "kernel_size", "stride", "dilation", "padding", "bias", "n_features_in_"}}
+var conv1dInfo = &estimatorInfo{name: "Conv1d", params: Conv1dParams, wrap: wrapAs[Conv1d], fit: conv1dFitMethod, methods: []*methodInfo{conv1dForwardMethod, conv1dBackwardMethod, conv1dTransformMethod, conv1dFitMethod, conv1dSetWeightsMethod, conv1dStateDictMethod, conv1dParametersMethod, conv1dNamedParametersMethod, conv1dLoadStateDictMethod, conv1dPinWeightsMethod, conv1dUnpinWeightsMethod, conv1dForwardTensorMethod, conv1dBackwardTensorMethod}, attributes: []string{"weight_", "weight1d_", "bias_", "grad_weight_", "grad_bias_", "in_channels", "out_channels", "groups", "kernel_size", "stride", "dilation", "padding", "bias", "n_features_in_"}}
 
 // MaxPool2d is 2-D max pooling layer, as PyTorch's nn.MaxPool2d.
 //
@@ -14975,6 +15202,34 @@ func (e *MaxPool2d) Backward(gradOut Array, opts ...CallOption) (Array, error) {
 	}
 	return nil, nil
 }
+
+var maxPool2dForwardTensorMethod = &methodInfo{name: "forward_tensor", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false, keywords: MaxPool2dForwardTensorKeywords}
+
+// ForwardTensor runs the Python method forward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of MaxPool2dForwardTensorKeywords; it returns y (tensor).
+func (e *MaxPool2d) ForwardTensor(x int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(maxPool2dForwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var MaxPool2dForwardTensorKeywords = ParamTable{{"x", ParamTensor, "", "A tensor id of `session`, (N, C, H, W). Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds x (through C a device tensor is a tensor id of a session)."}}
+
+var maxPool2dBackwardTensorMethod = &methodInfo{name: "backward_tensor", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false, keywords: MaxPool2dBackwardTensorKeywords}
+
+// BackwardTensor runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of MaxPool2dBackwardTensorKeywords; it returns dx (tensor).
+func (e *MaxPool2d) BackwardTensor(gradOut int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(maxPool2dBackwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("grad_out", Int(gradOut))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var MaxPool2dBackwardTensorKeywords = ParamTable{{"grad_out", ParamTensor, "", "A tensor id of `session`, the forward output's shape. Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds grad_out."}}
 
 var maxPool2dTransformMethod = &methodInfo{name: "transform", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false}
 
@@ -15028,7 +15283,7 @@ func (e *MaxPool2d) Padding() (Output, error) { return attributeNested(e.base(),
 // Dilation returns the fitted attribute dilation: The spacing between window taps as a pair. Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *MaxPool2d) Dilation() (Output, error) { return attributeNested(e.base(), "dilation") }
 
-var maxPool2dInfo = &estimatorInfo{name: "MaxPool2d", params: MaxPool2dParams, wrap: wrapAs[MaxPool2d], fit: maxPool2dFitMethod, methods: []*methodInfo{maxPool2dForwardMethod, maxPool2dBackwardMethod, maxPool2dTransformMethod, maxPool2dFitMethod, maxPool2dSetIndicesMethod}, attributes: []string{"indices_", "kernel_size", "stride", "padding", "dilation"}}
+var maxPool2dInfo = &estimatorInfo{name: "MaxPool2d", params: MaxPool2dParams, wrap: wrapAs[MaxPool2d], fit: maxPool2dFitMethod, methods: []*methodInfo{maxPool2dForwardMethod, maxPool2dBackwardMethod, maxPool2dForwardTensorMethod, maxPool2dBackwardTensorMethod, maxPool2dTransformMethod, maxPool2dFitMethod, maxPool2dSetIndicesMethod}, attributes: []string{"indices_", "kernel_size", "stride", "padding", "dilation"}}
 
 // AvgPool2d is 2-D average pooling layer, as PyTorch's nn.AvgPool2d.
 //
@@ -15081,6 +15336,34 @@ func (e *AvgPool2d) Backward(gradOut Array, opts ...CallOption) (Array, error) {
 	return nil, nil
 }
 
+var avgPool2dForwardTensorMethod = &methodInfo{name: "forward_tensor", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false, keywords: AvgPool2dForwardTensorKeywords}
+
+// ForwardTensor runs the Python method forward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of AvgPool2dForwardTensorKeywords; it returns y (tensor).
+func (e *AvgPool2d) ForwardTensor(x int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(avgPool2dForwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var AvgPool2dForwardTensorKeywords = ParamTable{{"x", ParamTensor, "", "A tensor id of `session`, (N, C, H, W). Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds x (through C a device tensor is a tensor id of a session)."}}
+
+var avgPool2dBackwardTensorMethod = &methodInfo{name: "backward_tensor", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false, keywords: AvgPool2dBackwardTensorKeywords}
+
+// BackwardTensor runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of AvgPool2dBackwardTensorKeywords; it returns dx (tensor).
+func (e *AvgPool2d) BackwardTensor(gradOut int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(avgPool2dBackwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("grad_out", Int(gradOut))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var AvgPool2dBackwardTensorKeywords = ParamTable{{"grad_out", ParamTensor, "", "A tensor id of `session`, the forward output's shape. Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds grad_out."}}
+
 var avgPool2dTransformMethod = &methodInfo{name: "transform", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false}
 
 // Transform runs the Python method transform (a typed core admission: the values in Python's order, checked by the core); it returns result (data).
@@ -15119,7 +15402,7 @@ func (e *AvgPool2d) Padding() (Output, error) { return attributeNested(e.base(),
 // Dilation returns the fitted attribute dilation: The spacing between window taps as a pair (1, 1). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *AvgPool2d) Dilation() (Output, error) { return attributeNested(e.base(), "dilation") }
 
-var avgPool2dInfo = &estimatorInfo{name: "AvgPool2d", params: AvgPool2dParams, wrap: wrapAs[AvgPool2d], fit: avgPool2dFitMethod, methods: []*methodInfo{avgPool2dForwardMethod, avgPool2dBackwardMethod, avgPool2dTransformMethod, avgPool2dFitMethod}, attributes: []string{"kernel_size", "stride", "padding", "dilation"}}
+var avgPool2dInfo = &estimatorInfo{name: "AvgPool2d", params: AvgPool2dParams, wrap: wrapAs[AvgPool2d], fit: avgPool2dFitMethod, methods: []*methodInfo{avgPool2dForwardMethod, avgPool2dBackwardMethod, avgPool2dForwardTensorMethod, avgPool2dBackwardTensorMethod, avgPool2dTransformMethod, avgPool2dFitMethod}, attributes: []string{"kernel_size", "stride", "padding", "dilation"}}
 
 // MaxPool1d is 1-D max pooling layer, as PyTorch's nn.MaxPool1d.
 //
@@ -15171,6 +15454,34 @@ func (e *MaxPool1d) Backward(gradOut Array, opts ...CallOption) (Array, error) {
 	}
 	return nil, nil
 }
+
+var maxPool1dForwardTensorMethod = &methodInfo{name: "forward_tensor", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false, keywords: MaxPool1dForwardTensorKeywords}
+
+// ForwardTensor runs the Python method forward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of MaxPool1dForwardTensorKeywords; it returns y (tensor).
+func (e *MaxPool1d) ForwardTensor(x int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(maxPool1dForwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var MaxPool1dForwardTensorKeywords = ParamTable{{"x", ParamTensor, "", "A tensor id of `session`, (N, C, L). Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds x (through C a device tensor is a tensor id of a session)."}}
+
+var maxPool1dBackwardTensorMethod = &methodInfo{name: "backward_tensor", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false, keywords: MaxPool1dBackwardTensorKeywords}
+
+// BackwardTensor runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of MaxPool1dBackwardTensorKeywords; it returns dx (tensor).
+func (e *MaxPool1d) BackwardTensor(gradOut int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(maxPool1dBackwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("grad_out", Int(gradOut))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var MaxPool1dBackwardTensorKeywords = ParamTable{{"grad_out", ParamTensor, "", "A tensor id of `session`, the forward output's shape. Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds grad_out."}}
 
 var maxPool1dTransformMethod = &methodInfo{name: "transform", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false}
 
@@ -15224,7 +15535,7 @@ func (e *MaxPool1d) Padding() (Output, error) { return attributeNested(e.base(),
 // Dilation returns the fitted attribute dilation: The spacing between window taps as the pair (1, spacing). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *MaxPool1d) Dilation() (Output, error) { return attributeNested(e.base(), "dilation") }
 
-var maxPool1dInfo = &estimatorInfo{name: "MaxPool1d", params: MaxPool1dParams, wrap: wrapAs[MaxPool1d], fit: maxPool1dFitMethod, methods: []*methodInfo{maxPool1dForwardMethod, maxPool1dBackwardMethod, maxPool1dTransformMethod, maxPool1dFitMethod, maxPool1dSetIndicesMethod}, attributes: []string{"indices_", "kernel_size", "stride", "padding", "dilation"}}
+var maxPool1dInfo = &estimatorInfo{name: "MaxPool1d", params: MaxPool1dParams, wrap: wrapAs[MaxPool1d], fit: maxPool1dFitMethod, methods: []*methodInfo{maxPool1dForwardMethod, maxPool1dBackwardMethod, maxPool1dForwardTensorMethod, maxPool1dBackwardTensorMethod, maxPool1dTransformMethod, maxPool1dFitMethod, maxPool1dSetIndicesMethod}, attributes: []string{"indices_", "kernel_size", "stride", "padding", "dilation"}}
 
 // AvgPool1d is 1-D average pooling layer, as PyTorch's nn.AvgPool1d.
 //
@@ -15277,6 +15588,34 @@ func (e *AvgPool1d) Backward(gradOut Array, opts ...CallOption) (Array, error) {
 	return nil, nil
 }
 
+var avgPool1dForwardTensorMethod = &methodInfo{name: "forward_tensor", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false, keywords: AvgPool1dForwardTensorKeywords}
+
+// ForwardTensor runs the Python method forward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of AvgPool1dForwardTensorKeywords; it returns y (tensor).
+func (e *AvgPool1d) ForwardTensor(x int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(avgPool1dForwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var AvgPool1dForwardTensorKeywords = ParamTable{{"x", ParamTensor, "", "A tensor id of `session`, (N, C, L). Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds x (through C a device tensor is a tensor id of a session)."}}
+
+var avgPool1dBackwardTensorMethod = &methodInfo{name: "backward_tensor", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false, keywords: AvgPool1dBackwardTensorKeywords}
+
+// BackwardTensor runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of AvgPool1dBackwardTensorKeywords; it returns dx (tensor).
+func (e *AvgPool1d) BackwardTensor(gradOut int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(avgPool1dBackwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("grad_out", Int(gradOut))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var AvgPool1dBackwardTensorKeywords = ParamTable{{"grad_out", ParamTensor, "", "A tensor id of `session`, the forward output's shape. Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds grad_out."}}
+
 var avgPool1dTransformMethod = &methodInfo{name: "transform", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false}
 
 // Transform runs the Python method transform (a typed core admission: the values in Python's order, checked by the core); it returns result (data).
@@ -15315,7 +15654,7 @@ func (e *AvgPool1d) Padding() (Output, error) { return attributeNested(e.base(),
 // Dilation returns the fitted attribute dilation: The spacing between window taps as a pair (1, 1). Python's tuple as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *AvgPool1d) Dilation() (Output, error) { return attributeNested(e.base(), "dilation") }
 
-var avgPool1dInfo = &estimatorInfo{name: "AvgPool1d", params: AvgPool1dParams, wrap: wrapAs[AvgPool1d], fit: avgPool1dFitMethod, methods: []*methodInfo{avgPool1dForwardMethod, avgPool1dBackwardMethod, avgPool1dTransformMethod, avgPool1dFitMethod}, attributes: []string{"kernel_size", "stride", "padding", "dilation"}}
+var avgPool1dInfo = &estimatorInfo{name: "AvgPool1d", params: AvgPool1dParams, wrap: wrapAs[AvgPool1d], fit: avgPool1dFitMethod, methods: []*methodInfo{avgPool1dForwardMethod, avgPool1dBackwardMethod, avgPool1dForwardTensorMethod, avgPool1dBackwardTensorMethod, avgPool1dTransformMethod, avgPool1dFitMethod}, attributes: []string{"kernel_size", "stride", "padding", "dilation"}}
 
 // BatchNorm2d is Batch normalization layer, as PyTorch's nn.BatchNorm2d.
 //
@@ -15391,6 +15730,34 @@ func (e *BatchNorm2d) Backward(gradOut Array, opts ...CallOption) (Array, error)
 	}
 	return nil, nil
 }
+
+var batchNorm2dForwardTensorMethod = &methodInfo{name: "forward_tensor", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false, keywords: BatchNorm2dForwardTensorKeywords}
+
+// ForwardTensor runs the Python method forward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of BatchNorm2dForwardTensorKeywords; it returns y (tensor).
+func (e *BatchNorm2d) ForwardTensor(x int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(batchNorm2dForwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var BatchNorm2dForwardTensorKeywords = ParamTable{{"x", ParamTensor, "", "A tensor id of `session`. Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds x (through C a device tensor is a tensor id of a session)."}}
+
+var batchNorm2dBackwardTensorMethod = &methodInfo{name: "backward_tensor", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false, keywords: BatchNorm2dBackwardTensorKeywords}
+
+// BackwardTensor runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of BatchNorm2dBackwardTensorKeywords; it returns dx (tensor).
+func (e *BatchNorm2d) BackwardTensor(gradOut int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(batchNorm2dBackwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("grad_out", Int(gradOut))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var BatchNorm2dBackwardTensorKeywords = ParamTable{{"grad_out", ParamTensor, "", "A tensor id of `session`, the forward input's shape. Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds grad_out."}}
 
 var batchNorm2dTransformMethod = &methodInfo{name: "transform", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false}
 
@@ -15519,7 +15886,7 @@ func (e *BatchNorm2d) Training() (float64, error) {
 	return attributeScalar[float64](e.base(), "training")
 }
 
-var batchNorm2dInfo = &estimatorInfo{name: "BatchNorm2d", params: BatchNorm2dParams, wrap: wrapAs[BatchNorm2d], fit: batchNorm2dFitMethod, methods: []*methodInfo{batchNorm2dTrainMethod, batchNorm2dEvalMethod, batchNorm2dForwardMethod, batchNorm2dBackwardMethod, batchNorm2dTransformMethod, batchNorm2dFitMethod, batchNorm2dStateDictMethod, batchNorm2dParametersMethod, batchNorm2dNamedParametersMethod, batchNorm2dLoadStateDictMethod}, attributes: []string{"weight_", "bias_", "running_mean_", "running_var_", "grad_weight_", "grad_bias_", "num_features", "num_batches_tracked_", "training"}}
+var batchNorm2dInfo = &estimatorInfo{name: "BatchNorm2d", params: BatchNorm2dParams, wrap: wrapAs[BatchNorm2d], fit: batchNorm2dFitMethod, methods: []*methodInfo{batchNorm2dTrainMethod, batchNorm2dEvalMethod, batchNorm2dForwardMethod, batchNorm2dBackwardMethod, batchNorm2dForwardTensorMethod, batchNorm2dBackwardTensorMethod, batchNorm2dTransformMethod, batchNorm2dFitMethod, batchNorm2dStateDictMethod, batchNorm2dParametersMethod, batchNorm2dNamedParametersMethod, batchNorm2dLoadStateDictMethod}, attributes: []string{"weight_", "bias_", "running_mean_", "running_var_", "grad_weight_", "grad_bias_", "num_features", "num_batches_tracked_", "training"}}
 
 // BatchNorm1d is Batch normalization layer, as PyTorch's nn.BatchNorm1d.
 //
@@ -15595,6 +15962,34 @@ func (e *BatchNorm1d) Backward(gradOut Array, opts ...CallOption) (Array, error)
 	}
 	return nil, nil
 }
+
+var batchNorm1dForwardTensorMethod = &methodInfo{name: "forward_tensor", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false, keywords: BatchNorm1dForwardTensorKeywords}
+
+// ForwardTensor runs the Python method forward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of BatchNorm1dForwardTensorKeywords; it returns y (tensor).
+func (e *BatchNorm1d) ForwardTensor(x int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(batchNorm1dForwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var BatchNorm1dForwardTensorKeywords = ParamTable{{"x", ParamTensor, "", "A tensor id of `session`. Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds x (through C a device tensor is a tensor id of a session)."}}
+
+var batchNorm1dBackwardTensorMethod = &methodInfo{name: "backward_tensor", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false, keywords: BatchNorm1dBackwardTensorKeywords}
+
+// BackwardTensor runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of BatchNorm1dBackwardTensorKeywords; it returns dx (tensor).
+func (e *BatchNorm1d) BackwardTensor(gradOut int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(batchNorm1dBackwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("grad_out", Int(gradOut))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var BatchNorm1dBackwardTensorKeywords = ParamTable{{"grad_out", ParamTensor, "", "A tensor id of `session`, the forward input's shape. Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds grad_out."}}
 
 var batchNorm1dTransformMethod = &methodInfo{name: "transform", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false}
 
@@ -15723,7 +16118,7 @@ func (e *BatchNorm1d) Training() (float64, error) {
 	return attributeScalar[float64](e.base(), "training")
 }
 
-var batchNorm1dInfo = &estimatorInfo{name: "BatchNorm1d", params: BatchNorm1dParams, wrap: wrapAs[BatchNorm1d], fit: batchNorm1dFitMethod, methods: []*methodInfo{batchNorm1dTrainMethod, batchNorm1dEvalMethod, batchNorm1dForwardMethod, batchNorm1dBackwardMethod, batchNorm1dTransformMethod, batchNorm1dFitMethod, batchNorm1dStateDictMethod, batchNorm1dParametersMethod, batchNorm1dNamedParametersMethod, batchNorm1dLoadStateDictMethod}, attributes: []string{"weight_", "bias_", "running_mean_", "running_var_", "grad_weight_", "grad_bias_", "num_features", "num_batches_tracked_", "training"}}
+var batchNorm1dInfo = &estimatorInfo{name: "BatchNorm1d", params: BatchNorm1dParams, wrap: wrapAs[BatchNorm1d], fit: batchNorm1dFitMethod, methods: []*methodInfo{batchNorm1dTrainMethod, batchNorm1dEvalMethod, batchNorm1dForwardMethod, batchNorm1dBackwardMethod, batchNorm1dForwardTensorMethod, batchNorm1dBackwardTensorMethod, batchNorm1dTransformMethod, batchNorm1dFitMethod, batchNorm1dStateDictMethod, batchNorm1dParametersMethod, batchNorm1dNamedParametersMethod, batchNorm1dLoadStateDictMethod}, attributes: []string{"weight_", "bias_", "running_mean_", "running_var_", "grad_weight_", "grad_bias_", "num_features", "num_batches_tracked_", "training"}}
 
 // Dropout2d is Channel dropout layer, as PyTorch's nn.Dropout2d.
 //
@@ -15796,6 +16191,34 @@ func (e *Dropout2d) Backward(gradOut Array, opts ...CallOption) (Array, error) {
 	return nil, nil
 }
 
+var dropout2dForwardTensorMethod = &methodInfo{name: "forward_tensor", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false, keywords: Dropout2dForwardTensorKeywords}
+
+// ForwardTensor runs the Python method forward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of Dropout2dForwardTensorKeywords; it returns y (tensor).
+func (e *Dropout2d) ForwardTensor(x int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(dropout2dForwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var Dropout2dForwardTensorKeywords = ParamTable{{"x", ParamTensor, "", "A tensor id of `session`. Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds x (through C a device tensor is a tensor id of a session)."}}
+
+var dropout2dBackwardTensorMethod = &methodInfo{name: "backward_tensor", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false, keywords: Dropout2dBackwardTensorKeywords}
+
+// BackwardTensor runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of Dropout2dBackwardTensorKeywords; it returns dx (tensor).
+func (e *Dropout2d) BackwardTensor(gradOut int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(dropout2dBackwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("grad_out", Int(gradOut))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var Dropout2dBackwardTensorKeywords = ParamTable{{"grad_out", ParamTensor, "", "A tensor id of `session`. Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds grad_out."}}
+
 var dropout2dTransformMethod = &methodInfo{name: "transform", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false}
 
 // Transform runs the Python method transform (a typed core admission: the values in Python's order, checked by the core); it returns result (data).
@@ -15838,7 +16261,7 @@ func (e *Dropout2d) Training() (float64, error) {
 	return attributeScalar[float64](e.base(), "training")
 }
 
-var dropout2dInfo = &estimatorInfo{name: "Dropout2d", params: Dropout2dParams, wrap: wrapAs[Dropout2d], fit: dropout2dFitMethod, methods: []*methodInfo{dropout2dTrainMethod, dropout2dEvalMethod, dropout2dForwardMethod, dropout2dBackwardMethod, dropout2dTransformMethod, dropout2dFitMethod}, attributes: []string{"mask_", "p", "calls_", "training"}}
+var dropout2dInfo = &estimatorInfo{name: "Dropout2d", params: Dropout2dParams, wrap: wrapAs[Dropout2d], fit: dropout2dFitMethod, methods: []*methodInfo{dropout2dTrainMethod, dropout2dEvalMethod, dropout2dForwardMethod, dropout2dBackwardMethod, dropout2dForwardTensorMethod, dropout2dBackwardTensorMethod, dropout2dTransformMethod, dropout2dFitMethod}, attributes: []string{"mask_", "p", "calls_", "training"}}
 
 // AdaptiveAvgPool2d is Adaptive average pooling layer, as PyTorch's nn.AdaptiveAvgPool2d.
 //
@@ -15887,6 +16310,34 @@ func (e *AdaptiveAvgPool2d) Backward(gradOut Array, opts ...CallOption) (Array, 
 	return nil, nil
 }
 
+var adaptiveAvgPool2dForwardTensorMethod = &methodInfo{name: "forward_tensor", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false, keywords: AdaptiveAvgPool2dForwardTensorKeywords}
+
+// ForwardTensor runs the Python method forward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of AdaptiveAvgPool2dForwardTensorKeywords; it returns y (tensor).
+func (e *AdaptiveAvgPool2d) ForwardTensor(x int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(adaptiveAvgPool2dForwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var AdaptiveAvgPool2dForwardTensorKeywords = ParamTable{{"x", ParamTensor, "", "A tensor id of `session`, (N, C, H, W). Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds x (through C a device tensor is a tensor id of a session)."}}
+
+var adaptiveAvgPool2dBackwardTensorMethod = &methodInfo{name: "backward_tensor", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false, keywords: AdaptiveAvgPool2dBackwardTensorKeywords}
+
+// BackwardTensor runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of AdaptiveAvgPool2dBackwardTensorKeywords; it returns dx (tensor).
+func (e *AdaptiveAvgPool2d) BackwardTensor(gradOut int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(adaptiveAvgPool2dBackwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("grad_out", Int(gradOut))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var AdaptiveAvgPool2dBackwardTensorKeywords = ParamTable{{"grad_out", ParamTensor, "", "A tensor id of `session`, the forward output's shape. Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds grad_out."}}
+
 var adaptiveAvgPool2dTransformMethod = &methodInfo{name: "transform", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false}
 
 // Transform runs the Python method transform (a typed core admission: the values in Python's order, checked by the core); it returns result (data).
@@ -15916,7 +16367,7 @@ func (e *AdaptiveAvgPool2d) Fit(x Array, y Array, opts ...CallOption) (*Adaptive
 // Indices returns the fitted attribute indices_: None: an average pool keeps no winners. Always Python's None: nil.
 func (e *AdaptiveAvgPool2d) Indices() (Array, error) { return nil, nil }
 
-var adaptiveAvgPool2dInfo = &estimatorInfo{name: "AdaptiveAvgPool2d", params: AdaptiveAvgPool2dParams, wrap: wrapAs[AdaptiveAvgPool2d], fit: adaptiveAvgPool2dFitMethod, methods: []*methodInfo{adaptiveAvgPool2dForwardMethod, adaptiveAvgPool2dBackwardMethod, adaptiveAvgPool2dTransformMethod, adaptiveAvgPool2dFitMethod}, attributes: []string{"indices_"}}
+var adaptiveAvgPool2dInfo = &estimatorInfo{name: "AdaptiveAvgPool2d", params: AdaptiveAvgPool2dParams, wrap: wrapAs[AdaptiveAvgPool2d], fit: adaptiveAvgPool2dFitMethod, methods: []*methodInfo{adaptiveAvgPool2dForwardMethod, adaptiveAvgPool2dBackwardMethod, adaptiveAvgPool2dForwardTensorMethod, adaptiveAvgPool2dBackwardTensorMethod, adaptiveAvgPool2dTransformMethod, adaptiveAvgPool2dFitMethod}, attributes: []string{"indices_"}}
 
 // AdaptiveMaxPool2d is Adaptive max pooling layer, as PyTorch's nn.AdaptiveMaxPool2d.
 //
@@ -15965,6 +16416,34 @@ func (e *AdaptiveMaxPool2d) Backward(gradOut Array, opts ...CallOption) (Array, 
 	return nil, nil
 }
 
+var adaptiveMaxPool2dForwardTensorMethod = &methodInfo{name: "forward_tensor", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false, keywords: AdaptiveMaxPool2dForwardTensorKeywords}
+
+// ForwardTensor runs the Python method forward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of AdaptiveMaxPool2dForwardTensorKeywords; it returns y (tensor).
+func (e *AdaptiveMaxPool2d) ForwardTensor(x int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(adaptiveMaxPool2dForwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var AdaptiveMaxPool2dForwardTensorKeywords = ParamTable{{"x", ParamTensor, "", "A tensor id of `session`, (N, C, H, W). Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds x (through C a device tensor is a tensor id of a session)."}}
+
+var adaptiveMaxPool2dBackwardTensorMethod = &methodInfo{name: "backward_tensor", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false, keywords: AdaptiveMaxPool2dBackwardTensorKeywords}
+
+// BackwardTensor runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of AdaptiveMaxPool2dBackwardTensorKeywords; it returns dx (tensor).
+func (e *AdaptiveMaxPool2d) BackwardTensor(gradOut int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(adaptiveMaxPool2dBackwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("grad_out", Int(gradOut))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var AdaptiveMaxPool2dBackwardTensorKeywords = ParamTable{{"grad_out", ParamTensor, "", "A tensor id of `session`, the forward output's shape. Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds grad_out."}}
+
 var adaptiveMaxPool2dTransformMethod = &methodInfo{name: "transform", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false}
 
 // Transform runs the Python method transform (a typed core admission: the values in Python's order, checked by the core); it returns result (data).
@@ -16005,7 +16484,7 @@ func (e *AdaptiveMaxPool2d) Indices() (*Matrix[int32], error) {
 	return attributeAs[int32](e.base(), "indices_")
 }
 
-var adaptiveMaxPool2dInfo = &estimatorInfo{name: "AdaptiveMaxPool2d", params: AdaptiveMaxPool2dParams, wrap: wrapAs[AdaptiveMaxPool2d], fit: adaptiveMaxPool2dFitMethod, methods: []*methodInfo{adaptiveMaxPool2dForwardMethod, adaptiveMaxPool2dBackwardMethod, adaptiveMaxPool2dTransformMethod, adaptiveMaxPool2dFitMethod, adaptiveMaxPool2dSetIndicesMethod}, attributes: []string{"indices_"}}
+var adaptiveMaxPool2dInfo = &estimatorInfo{name: "AdaptiveMaxPool2d", params: AdaptiveMaxPool2dParams, wrap: wrapAs[AdaptiveMaxPool2d], fit: adaptiveMaxPool2dFitMethod, methods: []*methodInfo{adaptiveMaxPool2dForwardMethod, adaptiveMaxPool2dBackwardMethod, adaptiveMaxPool2dForwardTensorMethod, adaptiveMaxPool2dBackwardTensorMethod, adaptiveMaxPool2dTransformMethod, adaptiveMaxPool2dFitMethod, adaptiveMaxPool2dSetIndicesMethod}, attributes: []string{"indices_"}}
 
 // BasicBlock is ResNet basic block, as torchvision's models.resnet.BasicBlock.
 //
@@ -16081,6 +16560,34 @@ func (e *BasicBlock) Backward(gradOut Array, opts ...CallOption) (Array, error) 
 	}
 	return nil, nil
 }
+
+var basicBlockForwardTensorMethod = &methodInfo{name: "forward_tensor", op: opPredict, fitOutput: 0, query: 13, takesY: false, noX: true, result: false, keywords: BasicBlockForwardTensorKeywords}
+
+// ForwardTensor runs the Python method forward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of BasicBlockForwardTensorKeywords; it returns y (tensor).
+func (e *BasicBlock) ForwardTensor(x int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(basicBlockForwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var BasicBlockForwardTensorKeywords = ParamTable{{"x", ParamTensor, "", "A tensor id of `session`, (N, C, H, W). Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds x (through C a device tensor is a tensor id of a session)."}}
+
+var basicBlockBackwardTensorMethod = &methodInfo{name: "backward_tensor", op: opPredict, fitOutput: 0, query: 14, takesY: false, noX: true, result: false, keywords: BasicBlockBackwardTensorKeywords}
+
+// BackwardTensor runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of BasicBlockBackwardTensorKeywords; it returns dx (tensor).
+func (e *BasicBlock) BackwardTensor(gradOut int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(basicBlockBackwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("grad_out", Int(gradOut))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var BasicBlockBackwardTensorKeywords = ParamTable{{"grad_out", ParamTensor, "", "A tensor id of `session`, the forward output's shape. Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds grad_out."}}
 
 var basicBlockParametersMethod = &methodInfo{name: "parameters", op: opPredict, fitOutput: 0, query: 6, takesY: false, noX: true, result: false}
 
@@ -16254,7 +16761,7 @@ func (e *BasicBlock) Downsample1RunningVar() ([]float32, error) {
 	return attributeVector[float32](e.base(), "downsample.1.running_var_")
 }
 
-var basicBlockInfo = &estimatorInfo{name: "BasicBlock", params: BasicBlockParams, wrap: wrapAs[BasicBlock], fit: basicBlockFitMethod, methods: []*methodInfo{basicBlockTrainMethod, basicBlockEvalMethod, basicBlockForwardMethod, basicBlockBackwardMethod, basicBlockParametersMethod, basicBlockNamedParametersMethod, basicBlockStateDictMethod, basicBlockLoadStateDictMethod, basicBlockTransformMethod, basicBlockFitMethod}, attributes: []string{"inplanes", "planes", "training", "conv1.weight_", "bn1.weight_", "bn1.bias_", "bn1.running_mean_", "bn1.running_var_", "conv2.weight_", "bn2.weight_", "bn2.bias_", "bn2.running_mean_", "bn2.running_var_", "downsample.0.weight_", "downsample.1.weight_", "downsample.1.bias_", "downsample.1.running_mean_", "downsample.1.running_var_"}}
+var basicBlockInfo = &estimatorInfo{name: "BasicBlock", params: BasicBlockParams, wrap: wrapAs[BasicBlock], fit: basicBlockFitMethod, methods: []*methodInfo{basicBlockTrainMethod, basicBlockEvalMethod, basicBlockForwardMethod, basicBlockBackwardMethod, basicBlockForwardTensorMethod, basicBlockBackwardTensorMethod, basicBlockParametersMethod, basicBlockNamedParametersMethod, basicBlockStateDictMethod, basicBlockLoadStateDictMethod, basicBlockTransformMethod, basicBlockFitMethod}, attributes: []string{"inplanes", "planes", "training", "conv1.weight_", "bn1.weight_", "bn1.bias_", "bn1.running_mean_", "bn1.running_var_", "conv2.weight_", "bn2.weight_", "bn2.bias_", "bn2.running_mean_", "bn2.running_var_", "downsample.0.weight_", "downsample.1.weight_", "downsample.1.bias_", "downsample.1.running_mean_", "downsample.1.running_var_"}}
 
 // Generator is Seeded random stream for neural-network initialization and dropout: every value is a function of (seed, stream id, element index) only, so the same call at the same counter gives the same bits on every device.
 //
@@ -16815,6 +17322,34 @@ func (e *MoEBlock) ToDevice(a Array, opts ...CallOption) (int64, error) {
 
 var MoEBlockToDeviceKeywords = ParamTable{{"session", ParamEstimator, "None", "The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session)."}}
 
+var moEBlockForwardTensorMethod = &methodInfo{name: "forward_tensor", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: true, result: false, keywords: MoEBlockForwardTensorKeywords}
+
+// ForwardTensor runs the Python method forward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of MoEBlockForwardTensorKeywords; it returns y (tensor).
+func (e *MoEBlock) ForwardTensor(x int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(moEBlockForwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var MoEBlockForwardTensorKeywords = ParamTable{{"x", ParamTensor, "", "A tensor id of `session`, (..., hidden_size). Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds x."}}
+
+var moEBlockBackwardTensorMethod = &methodInfo{name: "backward_tensor", op: opPredict, fitOutput: 0, query: 6, takesY: false, noX: true, result: false, keywords: MoEBlockBackwardTensorKeywords}
+
+// BackwardTensor runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of MoEBlockBackwardTensorKeywords; it returns dx (tensor).
+func (e *MoEBlock) BackwardTensor(dy Array, x int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{dy}, []string(nil)
+	r, err := e.base().callAdmit(moEBlockBackwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var MoEBlockBackwardTensorKeywords = ParamTable{{"x", ParamTensor, "", "A tensor id of `session`. Required."}, {"dy_tensor", ParamTensor, "None", "dy as a device tensor: a tensor id of `session`."}, {"session", ParamEstimator, "None", "The ops.Session that holds x and dy."}}
+
 // Router returns the fitted attribute router: Router weights (E, D).
 func (e *MoEBlock) Router() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "router")
@@ -16872,7 +17407,7 @@ func (e *MoEBlock) E() (int64, error) { return attributeScalar[int64](e.base(), 
 // K returns the fitted attribute k: top_k.
 func (e *MoEBlock) K() (int64, error) { return attributeScalar[int64](e.base(), "k") }
 
-var moEBlockInfo = &estimatorInfo{name: "MoEBlock", params: MoEBlockParams, wrap: wrapAs[MoEBlock], fit: nil, methods: []*methodInfo{moEBlockForwardMethod, moEBlockBackwardMethod, moEBlockLoadStateDictMethod, moEBlockSetWeightsMethod, moEBlockToDeviceMethod}, attributes: []string{"router", "gate_up_proj", "down_proj", "router_logits_", "selected_experts_", "routing_weights_", "router_grad_", "gate_up_proj_grad_", "down_proj_grad_", "D", "F", "E", "k"}}
+var moEBlockInfo = &estimatorInfo{name: "MoEBlock", params: MoEBlockParams, wrap: wrapAs[MoEBlock], fit: nil, methods: []*methodInfo{moEBlockForwardMethod, moEBlockBackwardMethod, moEBlockLoadStateDictMethod, moEBlockSetWeightsMethod, moEBlockToDeviceMethod, moEBlockForwardTensorMethod, moEBlockBackwardTensorMethod}, attributes: []string{"router", "gate_up_proj", "down_proj", "router_logits_", "selected_experts_", "routing_weights_", "router_grad_", "gate_up_proj_grad_", "down_proj_grad_", "D", "F", "E", "k"}}
 
 // Embedding is Embedding table with a reproducible gather and dense gradient, as torch.nn.Embedding.
 //
@@ -17133,6 +17668,34 @@ func (e *LayerNorm) ToDevice(a Array, opts ...CallOption) (int64, error) {
 
 var LayerNormToDeviceKeywords = ParamTable{{"session", ParamEstimator, "None", "The ops.Session that holds the tensor (through C a device tensor is a tensor id of a session)."}}
 
+var layerNormForwardTensorMethod = &methodInfo{name: "forward_tensor", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: true, result: false, keywords: LayerNormForwardTensorKeywords}
+
+// ForwardTensor runs the Python method forward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of LayerNormForwardTensorKeywords; it returns y (tensor).
+func (e *LayerNorm) ForwardTensor(x int64, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(layerNormForwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, append([]CallOption{Keyword("x", Int(x))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var LayerNormForwardTensorKeywords = ParamTable{{"x", ParamTensor, "", "A tensor id of `session`, (..., *normalized_shape). Required."}, {"session", ParamEstimator, "None", "The ops.Session that holds x."}}
+
+var layerNormBackwardTensorMethod = &methodInfo{name: "backward_tensor", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: true, result: false, keywords: LayerNormBackwardTensorKeywords}
+
+// BackwardTensor runs the Python method backward (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of LayerNormBackwardTensorKeywords; it returns dx (tensor).
+func (e *LayerNorm) BackwardTensor(dy Array, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{dy}, []string(nil)
+	r, err := e.base().callAdmit(layerNormBackwardTensorMethod, arrs_, keys_, []admitOut{{kind: "tensor"}}, opts)
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var LayerNormBackwardTensorKeywords = ParamTable{{"dy_tensor", ParamTensor, "None", "dy as a device tensor: a tensor id of the forward's session."}, {"session", ParamEstimator, "None", "The ops.Session of dy_tensor; None: the forward's (another session is refused)."}}
+
 // Weight returns the fitted attribute weight: Elementwise scale; None without elementwise_affine.
 func (e *LayerNorm) Weight() ([]float32, error) {
 	return attributeVector[float32](e.base(), "weight")
@@ -17154,7 +17717,7 @@ func (e *LayerNorm) BiasGrad() ([]float32, error) {
 // Eps returns the fitted attribute eps: Added to the variance inside the square root.
 func (e *LayerNorm) Eps() (float64, error) { return attributeScalar[float64](e.base(), "eps") }
 
-var layerNormInfo = &estimatorInfo{name: "LayerNorm", params: LayerNormParams, wrap: wrapAs[LayerNorm], fit: nil, methods: []*methodInfo{layerNormForwardMethod, layerNormCallMethod, layerNormBackwardMethod, layerNormToDeviceMethod}, attributes: []string{"weight", "bias", "weight_grad", "bias_grad", "eps"}}
+var layerNormInfo = &estimatorInfo{name: "LayerNorm", params: LayerNormParams, wrap: wrapAs[LayerNorm], fit: nil, methods: []*methodInfo{layerNormForwardMethod, layerNormCallMethod, layerNormBackwardMethod, layerNormToDeviceMethod, layerNormForwardTensorMethod, layerNormBackwardTensorMethod}, attributes: []string{"weight", "bias", "weight_grad", "bias_grad", "eps"}}
 
 // SGD is Stochastic gradient descent, as torch.optim.SGD, over float32 arrays updated in place; momentum, dampening, Nesterov momentum and coupled weight decay.
 //
@@ -17457,6 +18020,9 @@ func (e *SGD) T() (int64, error) { return attributeScalar[int64](e.base(), "t") 
 
 // Lr returns the fitted attribute lr: The learning rate read at every step.
 func (e *SGD) Lr() (float64, error) { return attributeScalar[float64](e.base(), "lr") }
+
+// LrAttr returns the fitted attribute lr_: The learning rate the last step used; None before a step.
+func (e *SGD) LrAttr() (float64, error) { return attributeScalar[float64](e.base(), "lr_") }
 
 // TotalNorm returns the fitted attribute total_norm_: The pre-clip total norm of the last step; None without a clip.
 func (e *SGD) TotalNorm() (float64, error) {
@@ -17817,6 +18383,9 @@ func (e *Adam) T() (int64, error) { return attributeScalar[int64](e.base(), "t")
 // Lr returns the fitted attribute lr: The learning rate read at every step.
 func (e *Adam) Lr() (float64, error) { return attributeScalar[float64](e.base(), "lr") }
 
+// LrAttr returns the fitted attribute lr_: The learning rate the last step used.
+func (e *Adam) LrAttr() (float64, error) { return attributeScalar[float64](e.base(), "lr_") }
+
 // TotalNorm returns the fitted attribute total_norm_: The pre-clip total norm of the last step.
 func (e *Adam) TotalNorm() (float64, error) {
 	return attributeScalar[float64](e.base(), "total_norm_")
@@ -18172,6 +18741,9 @@ func (e *AdamW) T() (int64, error) { return attributeScalar[int64](e.base(), "t"
 
 // Lr returns the fitted attribute lr: The learning rate read at every step.
 func (e *AdamW) Lr() (float64, error) { return attributeScalar[float64](e.base(), "lr") }
+
+// LrAttr returns the fitted attribute lr_: The learning rate the last step used.
+func (e *AdamW) LrAttr() (float64, error) { return attributeScalar[float64](e.base(), "lr_") }
 
 // TotalNorm returns the fitted attribute total_norm_: The pre-clip total norm of the last step.
 func (e *AdamW) TotalNorm() (float64, error) {
@@ -19719,6 +20291,11 @@ func (e *GradScaler) LoadStateDict(state Value, opts ...CallOption) error {
 
 var GradScalerLoadStateDictKeywords = ParamTable{{"state", ParamValue, "", "Required."}}
 
+// ScaleAttr returns the fitted attribute _scale: The current scale (get_scale()).
+func (e *GradScaler) ScaleAttr() (float64, error) {
+	return attributeScalar[float64](e.base(), "_scale")
+}
+
 // GrowthFactor returns the fitted attribute _growth_factor: The current growth factor.
 func (e *GradScaler) GrowthFactor() (float64, error) {
 	return attributeScalar[float64](e.base(), "_growth_factor")
@@ -20363,6 +20940,17 @@ func (e *SCVI) SetState(params Array, lossCurve Array, validationCurve Array, nG
 
 var SCVISetStateKeywords = ParamTable{{"n_genes", ParamValue, "", "Genes of the model. Required."}, {"n_batch", ParamValue, "", "Batches of the model. Required."}, {"n_labels", ParamValue, "", "Labels of the model. Required."}, {"n_epochs", ParamValue, "", "Epochs the fit ran. Required."}, {"init_params", ParamValue, "None", "The constructor settings the saved state was made with (get_state's init_params): set on the model before the state is restored, as the old set_state merged them. None or {}: the model's own settings."}}
 
+var sCVISaveMethod = &methodInfo{name: "save", op: opTransform, fitOutput: 0, query: 10, takesY: false, noX: true, result: false, keywords: SCVISaveKeywords}
+
+// Save runs the Python method save (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of SCVISaveKeywords.
+func (e *SCVI) Save(dirPath string, opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(sCVISaveMethod, arrs_, keys_, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("dir_path", Str(dirPath))}, opts...))
+	return err
+}
+
+var SCVISaveKeywords = ParamTable{{"dir_path", ParamStr, "", "The directory to save into. Required."}, {"prefix", ParamValue, "None", "Prefix of the file name."}, {"overwrite", ParamValue, "False", "Replace an existing file."}, {"save_anndata", ParamValue, "False", "Must be False."}}
+
 // Params returns the fitted attribute params_: Every fitted parameter and running statistic, in one float32 vector.
 func (e *SCVI) Params() ([]float32, error) { return attributeVector[float32](e.base(), "params_") }
 
@@ -20391,7 +20979,7 @@ func (e *SCVI) ValidationCurve() ([]float32, error) {
 var sCVIFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sCVIFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
-var sCVIInfo = &estimatorInfo{name: "SCVI", params: SCVIParams, wrap: wrapAs[SCVI], fit: sCVIFitMethod, methods: []*methodInfo{sCVIFitMethod, sCVIFitTransformMethod, sCVIGetLatentRepresentationMethod, sCVIGetNormalizedExpressionMethod, sCVIPosteriorPredictiveSampleMethod, sCVIGetElboMethod, sCVIGetReconstructionErrorMethod, sCVIGetMarginalLlMethod, sCVIGetStateMethod, sCVISetStateMethod}, attributes: []string{"params_", "n_genes_", "n_batch_", "n_labels_", "n_epochs_", "n_features_in_", "loss_curve_", "validation_curve_"}}
+var sCVIInfo = &estimatorInfo{name: "SCVI", params: SCVIParams, wrap: wrapAs[SCVI], fit: sCVIFitMethod, methods: []*methodInfo{sCVIFitMethod, sCVIFitTransformMethod, sCVIGetLatentRepresentationMethod, sCVIGetNormalizedExpressionMethod, sCVIPosteriorPredictiveSampleMethod, sCVIGetElboMethod, sCVIGetReconstructionErrorMethod, sCVIGetMarginalLlMethod, sCVIGetStateMethod, sCVISetStateMethod, sCVISaveMethod}, attributes: []string{"params_", "n_genes_", "n_batch_", "n_labels_", "n_epochs_", "n_features_in_", "loss_curve_", "validation_curve_"}}
 
 // Sequential is A feed-forward model built layer by layer: add layers with the layer methods, choose the loss and optimizer with compile, then fit.
 //
@@ -20786,6 +21374,11 @@ func (e *Sequential) GradScalerState() ([]float64, error) {
 	return attributeVector[float64](e.base(), "grad_scaler_state_")
 }
 
+// LayersAttr returns the fitted attribute layers_: The layers in order, ten float64 words each: the kind code, two integer arguments, the float argument and six argument words.
+func (e *Sequential) LayersAttr() (*Matrix[float64], error) {
+	return attributeAs[float64](e.base(), "layers_")
+}
+
 // FitForm returns the fitted attribute fit_form_: The fitted form: the loss code the model was fitted with, 1 when X is ranked (else 0), the per-sample rank, then the per-sample dimensions.
 func (e *Sequential) FitForm() ([]float64, error) {
 	return attributeVector[float64](e.base(), "fit_form_")
@@ -20813,6 +21406,15 @@ var NewSession = newOf[Session](sessionInfo)
 var RestoreSession = restoreOf[Session](sessionInfo)
 
 var SessionParams = ParamTable{{"record", ParamBool, "False", "Record each operation so backward can differentiate the composition."}, {"numeric_mode", ParamStr, "None", "Numeric mode: None uses the library's. One of 'fast', 'identical'."}, {"device", ParamStr, "None", "Where the session runs: None on this library's column. One of 'gpu', 'cpu'."}}
+
+var sessionCloseMethod = &methodInfo{name: "close", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: true, result: false}
+
+// Close runs the Python method close (a typed core admission: the values in Python's order, checked by the core).
+func (e *Session) Close(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(sessionCloseMethod, arrs_, keys_, []admitOut{}, opts)
+	return err
+}
 
 var sessionResetMethod = &methodInfo{name: "reset", op: opPredict, fitOutput: 0, query: 31, takesY: false, noX: true, result: false}
 
@@ -24165,7 +24767,7 @@ func (e *Session) MeshBlock(gridNodes int64, meshNodes int64, grid2mesh []float6
 
 var SessionMeshBlockKeywords = ParamTable{{"grid_nodes", ParamTensor, "", "GraphCast's encoder-processor-decoder over a grid and a mesh. Required."}, {"mesh_nodes", ParamTensor, "", "GraphCast's encoder-processor-decoder over a grid and a mesh. Required."}, {"grid2mesh", ParamVector, "", "Three edge sets connect the two node sets: ``grid2mesh`` (grid to mesh), ``mesh`` (mesh to mesh) and ``mesh2grid`` (mesh to grid), each a ``(features, src, dst)`` triple of an edge feature tensor and two ids tensors. Required."}, {"mesh", ParamVector, "", "Three edge sets connect the two node sets: ``grid2mesh`` (grid to mesh), ``mesh`` (mesh to mesh) and ``mesh2grid`` (mesh to grid), each a ``(features, src, dst)`` triple of an edge feature tensor and two ids tensors. Required."}, {"mesh2grid", ParamVector, "", "Three edge sets connect the two node sets: ``grid2mesh`` (grid to mesh), ``mesh`` (mesh to mesh) and ``mesh2grid`` (mesh to grid), each a ``(features, src, dst)`` triple of an edge feature tensor and two ids tensors. Required."}, {"weights", ParamTensors, "", "GraphCast's encoder-processor-decoder over a grid and a mesh. Required."}, {"activation", ParamStr, "'swish'", "GraphCast's encoder-processor-decoder over a grid and a mesh."}, {"eps", ParamFloat, "1e-05", "GraphCast's encoder-processor-decoder over a grid and a mesh."}, {"gnn_msg_steps", ParamInt, "None", "GraphCast's encoder-processor-decoder over a grid and a mesh."}}
 
-var sessionInfo = &estimatorInfo{name: "Session", params: SessionParams, wrap: wrapAs[Session], fit: nil, methods: []*methodInfo{sessionResetMethod, sessionFreeMethod, sessionGradientReportMethod, sessionExecutionProfileBeginMethod, sessionExecutionProfileEndMethod, sessionProfileResetMethod, sessionProfileReportMethod, sessionTensorMethod, sessionUploadMethod, sessionIdsMethod, sessionStateMethod, sessionShapeMethod, sessionNumpyMethod, sessionScalarMethod, sessionFullMethod, sessionCopyMethod, sessionDetachMethod, sessionMatmulMethod, sessionAddMethod, sessionSubMethod, sessionMulMethod, sessionDivMethod, sessionReluMethod, sessionSigmoidMethod, sessionTanhMethod, sessionExpMethod, sessionLogMethod, sessionSqrtMethod, sessionScaleMethod, sessionTransposeMethod, sessionPermuteMethod, sessionReshapeMethod, sessionFlattenMethod, sessionSqueezeMethod, sessionUnsqueezeMethod, sessionSumMethod, sessionMeanMethod, sessionMaxMethod, sessionSoftmaxMethod, sessionLogSoftmaxMethod, sessionConcatMethod, sessionSplitMethod, sessionTakeMethod, sessionConv2dMethod, sessionMaxPool2dMethod, sessionAvgPool2dMethod, sessionErfMethod, sessionGeluMethod, sessionSoftplusMethod, sessionSiluMethod, sessionLeakyReluMethod, sessionEluMethod, sessionHardSigmoidMethod, sessionHardSwishMethod, sessionClipMethod, sessionAbsMethod, sessionFloorMethod, sessionCeilMethod, sessionRoundMethod, sessionSinMethod, sessionCosMethod, sessionSignMethod, sessionReciprocalMethod, sessionPowMethod, sessionPowScalarMethod, sessionMinimumMethod, sessionMaximumMethod, sessionWhereMethod, sessionEqualMethod, sessionNotEqualMethod, sessionGreaterMethod, sessionGreaterEqualMethod, sessionLessMethod, sessionLessEqualMethod, sessionLogicalNotMethod, sessionLogicalAndMethod, sessionLogicalOrMethod, sessionExpandMethod, sessionArgmaxMethod, sessionPadMethod, sessionAnyMethod, sessionAllMethod, sessionCumsumMethod, sessionIndexMethod, sessionLinearMethod, sessionLayerNormMethod, sessionDropoutMethod, sessionRmsNormMethod, sessionRotaryMethod, sessionMambaBlockMethod, sessionMambaStepMethod, sessionAttentionBlockMethod, sessionAttentionStepMethod, sessionSmallMlpMethod, sessionLmHeadLossMethod, sessionLstmMethod, sessionGruMethod, sessionRnnMethod, sessionConvBlockMethod, sessionConvLinearMethod, sessionLmEmbeddingMethod, sessionLmRowsMethod, sessionLmPickMethod, sessionLmAliveMethod, sessionPermutationMethod, sessionGatherRowsMethod, sessionEmbeddingMethod, sessionMseMethod, sessionMaeMethod, sessionHuberMethod, sessionBceWithLogitsMethod, sessionCrossEntropyMethod, sessionAccuracyMethod, sessionLogLossMethod, sessionRocAucMethod, sessionBackwardMethod, sessionGradMethod, sessionGradTensorMethod, sessionVjpMethod, sessionJvpMethod, sessionHvpMethod, sessionCaptureMethod, sessionRunMethod, sessionScanMethod, sessionCheckpointMethod, sessionLoadControlMethod, sessionLoadTrainingMethod, sessionLoadProgramMethod, sessionLoadPartitionedMethod, sessionLoadDistributedMethod, sessionSaveStateMethod, sessionLoadStateMethod, sessionLoadWeightsMethod, sessionZeroGradMethod, sessionOptimizerMethod, sessionStepMethod, sessionSchedulerStepMethod, sessionLearningRateMethod, sessionOptimizerStateMethod, sessionLoadOptimizerStateMethod, sessionAttentionMethod, sessionParamGroupOptimizerMethod, sessionLearningRatesMethod, sessionOptimizerStateDictMethod, sessionLoadOptimizerStateDictMethod, sessionScatterAddMethod, sessionSegmentSumMethod, sessionSegmentMeanMethod, sessionSegmentMaxMethod, sessionCustomOpMethod, sessionCustomMethod, sessionInterpolateMethod, sessionPixelShuffleMethod, sessionPixelUnshuffleMethod, sessionConv1dMethod, sessionConv3dMethod, sessionConvTranspose1dMethod, sessionConvTranspose2dMethod, sessionConvTranspose3dMethod, sessionMaxPool1dMethod, sessionAvgPool1dMethod, sessionMaxPool3dMethod, sessionAvgPool3dMethod, sessionAdaptiveAvgPool1dMethod, sessionAdaptiveAvgPool2dMethod, sessionAdaptiveAvgPool3dMethod, sessionAdaptiveMaxPool1dMethod, sessionAdaptiveMaxPool2dMethod, sessionSequenceMaskMethod, sessionTopkMethod, sessionGatherMethod, sessionLogsumexpMethod, sessionFlipMethod, sessionEinsumMethod, sessionStackMethod, sessionSliceMethod, sessionIndexSelectMethod, sessionRollMethod, sessionTileMethod, sessionRepeatMethod, sessionRepeatInterleaveMethod, sessionTrilMethod, sessionTriuMethod, sessionMaskedFillMethod, sessionClampMethod, sessionLogicalXorMethod, sessionOneHotMethod, sessionMinMethod, sessionArgminMethod, sessionVarMethod, sessionStdMethod, sessionSortMethod, sessionArgsortMethod, sessionCumprodMethod, sessionCummaxMethod, sessionCumminMethod, sessionScatterMethod, sessionScatterReduceMethod, sessionNegMethod, sessionSquareMethod, sessionRsqrtMethod, sessionOuterMethod, sessionArangeMethod, sessionEyeMethod, sessionScatterNdMethod, sessionNonMaxSuppressionMethod, sessionLgammaMethod, sessionDigammaMethod, sessionRandnLikeMethod, sessionNbLogProbMethod, sessionZinbLogProbMethod, sessionPoissonLogProbMethod, sessionGammaSampleMethod, sessionPoissonSampleMethod, sessionFftMethod, sessionIfftMethod, sessionRfftMethod, sessionIrfftMethod, sessionFftnMethod, sessionIfftnMethod, sessionRfftnMethod, sessionIrfftnMethod, sessionFft2Method, sessionIfft2Method, sessionRfft2Method, sessionIrfft2Method, sessionAfno2dMethod, sessionBatchNormMethod, sessionGroupNormMethod, sessionInstanceNormMethod, sessionPreluMethod, sessionMishMethod, sessionMultiHeadAttentionMethod, sessionPositionalEncodingMethod, sessionSmoothL1LossMethod, sessionNllLossMethod, sessionKlDivMethod, sessionBinaryCrossEntropyWithLogitsMethod, sessionCtcLossMethod, sessionSelectiveScanMethod, sessionSsdScanMethod, sessionTrapezoidScanMethod, sessionNnConvMethod, sessionDmpnnMethod, sessionMeshBlockMethod}, attributes: []string{}}
+var sessionInfo = &estimatorInfo{name: "Session", params: SessionParams, wrap: wrapAs[Session], fit: nil, methods: []*methodInfo{sessionCloseMethod, sessionResetMethod, sessionFreeMethod, sessionGradientReportMethod, sessionExecutionProfileBeginMethod, sessionExecutionProfileEndMethod, sessionProfileResetMethod, sessionProfileReportMethod, sessionTensorMethod, sessionUploadMethod, sessionIdsMethod, sessionStateMethod, sessionShapeMethod, sessionNumpyMethod, sessionScalarMethod, sessionFullMethod, sessionCopyMethod, sessionDetachMethod, sessionMatmulMethod, sessionAddMethod, sessionSubMethod, sessionMulMethod, sessionDivMethod, sessionReluMethod, sessionSigmoidMethod, sessionTanhMethod, sessionExpMethod, sessionLogMethod, sessionSqrtMethod, sessionScaleMethod, sessionTransposeMethod, sessionPermuteMethod, sessionReshapeMethod, sessionFlattenMethod, sessionSqueezeMethod, sessionUnsqueezeMethod, sessionSumMethod, sessionMeanMethod, sessionMaxMethod, sessionSoftmaxMethod, sessionLogSoftmaxMethod, sessionConcatMethod, sessionSplitMethod, sessionTakeMethod, sessionConv2dMethod, sessionMaxPool2dMethod, sessionAvgPool2dMethod, sessionErfMethod, sessionGeluMethod, sessionSoftplusMethod, sessionSiluMethod, sessionLeakyReluMethod, sessionEluMethod, sessionHardSigmoidMethod, sessionHardSwishMethod, sessionClipMethod, sessionAbsMethod, sessionFloorMethod, sessionCeilMethod, sessionRoundMethod, sessionSinMethod, sessionCosMethod, sessionSignMethod, sessionReciprocalMethod, sessionPowMethod, sessionPowScalarMethod, sessionMinimumMethod, sessionMaximumMethod, sessionWhereMethod, sessionEqualMethod, sessionNotEqualMethod, sessionGreaterMethod, sessionGreaterEqualMethod, sessionLessMethod, sessionLessEqualMethod, sessionLogicalNotMethod, sessionLogicalAndMethod, sessionLogicalOrMethod, sessionExpandMethod, sessionArgmaxMethod, sessionPadMethod, sessionAnyMethod, sessionAllMethod, sessionCumsumMethod, sessionIndexMethod, sessionLinearMethod, sessionLayerNormMethod, sessionDropoutMethod, sessionRmsNormMethod, sessionRotaryMethod, sessionMambaBlockMethod, sessionMambaStepMethod, sessionAttentionBlockMethod, sessionAttentionStepMethod, sessionSmallMlpMethod, sessionLmHeadLossMethod, sessionLstmMethod, sessionGruMethod, sessionRnnMethod, sessionConvBlockMethod, sessionConvLinearMethod, sessionLmEmbeddingMethod, sessionLmRowsMethod, sessionLmPickMethod, sessionLmAliveMethod, sessionPermutationMethod, sessionGatherRowsMethod, sessionEmbeddingMethod, sessionMseMethod, sessionMaeMethod, sessionHuberMethod, sessionBceWithLogitsMethod, sessionCrossEntropyMethod, sessionAccuracyMethod, sessionLogLossMethod, sessionRocAucMethod, sessionBackwardMethod, sessionGradMethod, sessionGradTensorMethod, sessionVjpMethod, sessionJvpMethod, sessionHvpMethod, sessionCaptureMethod, sessionRunMethod, sessionScanMethod, sessionCheckpointMethod, sessionLoadControlMethod, sessionLoadTrainingMethod, sessionLoadProgramMethod, sessionLoadPartitionedMethod, sessionLoadDistributedMethod, sessionSaveStateMethod, sessionLoadStateMethod, sessionLoadWeightsMethod, sessionZeroGradMethod, sessionOptimizerMethod, sessionStepMethod, sessionSchedulerStepMethod, sessionLearningRateMethod, sessionOptimizerStateMethod, sessionLoadOptimizerStateMethod, sessionAttentionMethod, sessionParamGroupOptimizerMethod, sessionLearningRatesMethod, sessionOptimizerStateDictMethod, sessionLoadOptimizerStateDictMethod, sessionScatterAddMethod, sessionSegmentSumMethod, sessionSegmentMeanMethod, sessionSegmentMaxMethod, sessionCustomOpMethod, sessionCustomMethod, sessionInterpolateMethod, sessionPixelShuffleMethod, sessionPixelUnshuffleMethod, sessionConv1dMethod, sessionConv3dMethod, sessionConvTranspose1dMethod, sessionConvTranspose2dMethod, sessionConvTranspose3dMethod, sessionMaxPool1dMethod, sessionAvgPool1dMethod, sessionMaxPool3dMethod, sessionAvgPool3dMethod, sessionAdaptiveAvgPool1dMethod, sessionAdaptiveAvgPool2dMethod, sessionAdaptiveAvgPool3dMethod, sessionAdaptiveMaxPool1dMethod, sessionAdaptiveMaxPool2dMethod, sessionSequenceMaskMethod, sessionTopkMethod, sessionGatherMethod, sessionLogsumexpMethod, sessionFlipMethod, sessionEinsumMethod, sessionStackMethod, sessionSliceMethod, sessionIndexSelectMethod, sessionRollMethod, sessionTileMethod, sessionRepeatMethod, sessionRepeatInterleaveMethod, sessionTrilMethod, sessionTriuMethod, sessionMaskedFillMethod, sessionClampMethod, sessionLogicalXorMethod, sessionOneHotMethod, sessionMinMethod, sessionArgminMethod, sessionVarMethod, sessionStdMethod, sessionSortMethod, sessionArgsortMethod, sessionCumprodMethod, sessionCummaxMethod, sessionCumminMethod, sessionScatterMethod, sessionScatterReduceMethod, sessionNegMethod, sessionSquareMethod, sessionRsqrtMethod, sessionOuterMethod, sessionArangeMethod, sessionEyeMethod, sessionScatterNdMethod, sessionNonMaxSuppressionMethod, sessionLgammaMethod, sessionDigammaMethod, sessionRandnLikeMethod, sessionNbLogProbMethod, sessionZinbLogProbMethod, sessionPoissonLogProbMethod, sessionGammaSampleMethod, sessionPoissonSampleMethod, sessionFftMethod, sessionIfftMethod, sessionRfftMethod, sessionIrfftMethod, sessionFftnMethod, sessionIfftnMethod, sessionRfftnMethod, sessionIrfftnMethod, sessionFft2Method, sessionIfft2Method, sessionRfft2Method, sessionIrfft2Method, sessionAfno2dMethod, sessionBatchNormMethod, sessionGroupNormMethod, sessionInstanceNormMethod, sessionPreluMethod, sessionMishMethod, sessionMultiHeadAttentionMethod, sessionPositionalEncodingMethod, sessionSmoothL1LossMethod, sessionNllLossMethod, sessionKlDivMethod, sessionBinaryCrossEntropyWithLogitsMethod, sessionCtcLossMethod, sessionSelectiveScanMethod, sessionSsdScanMethod, sessionTrapezoidScanMethod, sessionNnConvMethod, sessionDmpnnMethod, sessionMeshBlockMethod}, attributes: []string{}}
 
 // Program is A captured graph of a Session's operations: run it on new inputs in one call with the same output bits as the operations called one by one, train it in one call, save it.
 //
@@ -24372,6 +24974,17 @@ func (e *Program) SaveTraining(path string, optimizer int, opts ...CallOption) (
 
 var ProgramSaveTrainingKeywords = ParamTable{{"path", ParamStr, "", "Write everything training needs to continue to ``path``, in one file. Required."}, {"optimizer", ParamInt, "", "Write everything training needs to continue to ``path``, in one file. Required."}, {"source", ParamEstimator, "None", "The file holds the graph, every parameter, the optimizer with its parameter groups, its schedule and every state (step counts and moments, which also key the dropout and scan masks of later steps), and, with ``source``, the source's position: the last batch that was trained, never a batch read ahead."}}
 
+var programSaveMethod = &methodInfo{name: "save", op: opPredict, fitOutput: 0, query: 2013, takesY: false, noX: true, result: false, keywords: ProgramSaveKeywords}
+
+// Save runs the Python method save (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of ProgramSaveKeywords.
+func (e *Program) Save(path string, opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(programSaveMethod, arrs_, keys_, []admitOut{}, append([]CallOption{Keyword("path", Str(path))}, opts...))
+	return err
+}
+
+var ProgramSaveKeywords = ParamTable{{"path", ParamStr, "", "Where the program file is written. Required."}, {"verify", ParamBool, "True", "Also write the verification report <path>.verify.json beside it, for verify_model on another machine."}}
+
 var programFreeMethod = &methodInfo{name: "free", op: opPredict, fitOutput: 0, query: 2014, takesY: false, noX: true, result: false}
 
 // Free runs the Python method free (a typed core admission: the values in Python's order, checked by the core).
@@ -24449,7 +25062,7 @@ func (e *Program) GraphSignature() ([]int64, error) {
 // Parameters returns the fitted attribute _parameters: The values of the program's parameters, in parameter order. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *Program) Parameters() (Output, error) { return attributeNested(e.base(), "_parameters") }
 
-var programInfo = &estimatorInfo{name: "Program", params: ProgramParams, wrap: wrapAs[Program], fit: programFitMethod, methods: []*methodInfo{programRunMethod, programInspectMethod, programProfileMethod, programRunIfMethod, programRunDynamicMethod, programVjpIfMethod, programVjpWhileMethod, programWhileLoopMethod, programDecodeMethod, programFitMethod, programFitIfMethod, programPartitionMethod, programDistributeMethod, programSaveControlMethod, programSaveTrainingMethod, programFreeMethod, programDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
+var programInfo = &estimatorInfo{name: "Program", params: ProgramParams, wrap: wrapAs[Program], fit: programFitMethod, methods: []*methodInfo{programRunMethod, programInspectMethod, programProfileMethod, programRunIfMethod, programRunDynamicMethod, programVjpIfMethod, programVjpWhileMethod, programWhileLoopMethod, programDecodeMethod, programFitMethod, programFitIfMethod, programPartitionMethod, programDistributeMethod, programSaveControlMethod, programSaveTrainingMethod, programSaveMethod, programFreeMethod, programDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
 
 // ImportedProgram is A Program read from another framework's model (mojolearn.import_model): run it on named or positional inputs.
 //
@@ -24498,6 +25111,17 @@ func (e *ImportedProgram) RunTorch(tensors []Array, opts ...CallOption) (Array, 
 	}
 	return nil, nil
 }
+
+var importedProgramSaveMethod = &methodInfo{name: "save", op: opPredict, fitOutput: 0, query: 2013, takesY: false, noX: true, result: false, keywords: ImportedProgramSaveKeywords}
+
+// Save runs the Python method save (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of ImportedProgramSaveKeywords.
+func (e *ImportedProgram) Save(path string, opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(importedProgramSaveMethod, arrs_, keys_, []admitOut{}, append([]CallOption{Keyword("path", Str(path))}, opts...))
+	return err
+}
+
+var ImportedProgramSaveKeywords = ParamTable{{"path", ParamStr, "", "Where the program file is written. Required."}, {"verify", ParamBool, "True", "Also write the verification report <path>.verify.json beside it, for verify_model on another machine."}}
 
 var importedProgramFreeMethod = &methodInfo{name: "free", op: opPredict, fitOutput: 0, query: 2014, takesY: false, noX: true, result: false}
 
@@ -24763,7 +25387,7 @@ func (e *ImportedProgram) Parameters() (Output, error) {
 	return attributeNested(e.base(), "_parameters")
 }
 
-var importedProgramInfo = &estimatorInfo{name: "ImportedProgram", params: ImportedProgramParams, wrap: wrapAs[ImportedProgram], fit: importedProgramFitMethod, methods: []*methodInfo{importedProgramRunMethod, importedProgramRunTorchMethod, importedProgramFreeMethod, importedProgramIoMethod, importedProgramInspectMethod, importedProgramProfileMethod, importedProgramRunIfMethod, importedProgramRunDynamicMethod, importedProgramVjpIfMethod, importedProgramVjpWhileMethod, importedProgramWhileLoopMethod, importedProgramDecodeMethod, importedProgramFitMethod, importedProgramFitIfMethod, importedProgramPartitionMethod, importedProgramDistributeMethod, importedProgramSaveControlMethod, importedProgramSaveTrainingMethod, importedProgramDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
+var importedProgramInfo = &estimatorInfo{name: "ImportedProgram", params: ImportedProgramParams, wrap: wrapAs[ImportedProgram], fit: importedProgramFitMethod, methods: []*methodInfo{importedProgramRunMethod, importedProgramRunTorchMethod, importedProgramSaveMethod, importedProgramFreeMethod, importedProgramIoMethod, importedProgramInspectMethod, importedProgramProfileMethod, importedProgramRunIfMethod, importedProgramRunDynamicMethod, importedProgramVjpIfMethod, importedProgramVjpWhileMethod, importedProgramWhileLoopMethod, importedProgramDecodeMethod, importedProgramFitMethod, importedProgramFitIfMethod, importedProgramPartitionMethod, importedProgramDistributeMethod, importedProgramSaveControlMethod, importedProgramSaveTrainingMethod, importedProgramDescribeMethod}, attributes: []string{"loss_curve_", "n_iter_", "_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_parameters"}}
 
 // GraphIR is The graph of a model file read by mojolearn.importers.onnx.read: its opset, inputs, outputs, nodes and initializers.
 //
@@ -24892,6 +25516,29 @@ func (e *DistributedProgram) Residency(opts ...CallOption) (*AdmitResult, error)
 	return e.base().callAdmit(distributedProgramResidencyMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "int"}, {kind: "data"}, {kind: "data"}, {kind: "int"}, {kind: "data"}}, opts)
 }
 
+var distributedProgramSaveMethod = &methodInfo{name: "save", op: opPredict, fitOutput: 0, query: 2204, takesY: false, noX: true, result: false, keywords: DistributedProgramSaveKeywords}
+
+// Save runs the Python method save (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of DistributedProgramSaveKeywords; it returns bytes (int).
+func (e *DistributedProgram) Save(path string, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(distributedProgramSaveMethod, arrs_, keys_, []admitOut{{kind: "int"}}, append([]CallOption{Keyword("path", Str(path))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var DistributedProgramSaveKeywords = ParamTable{{"path", ParamStr, "", "Save graph, weights, optimizer, schedule and random counters. Required."}}
+
+var distributedProgramCloseMethod = &methodInfo{name: "close", op: opPredict, fitOutput: 0, query: 2205, takesY: false, noX: true, result: false}
+
+// Close runs the Python method close (a typed core admission: the values in Python's order, checked by the core).
+func (e *DistributedProgram) Close(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(distributedProgramCloseMethod, arrs_, keys_, []admitOut{}, opts)
+	return err
+}
+
 // GraphCode returns the fitted attribute _graph_code: The operation code of each node of the captured graph.
 func (e *DistributedProgram) GraphCode() ([]int64, error) {
 	return attributeVector[int64](e.base(), "_graph_code")
@@ -24967,7 +25614,7 @@ func (e *DistributedProgram) SecondMoments() (Output, error) {
 	return attributeNested(e.base(), "_second_moments")
 }
 
-var distributedProgramInfo = &estimatorInfo{name: "DistributedProgram", params: DistributedProgramParams, wrap: wrapAs[DistributedProgram], fit: distributedProgramFitMethod, methods: []*methodInfo{distributedProgramFitMethod, distributedProgramRunMethod, distributedProgramStateMethod, distributedProgramJoinMethod, distributedProgramLeaveMethod, distributedProgramResidencyMethod}, attributes: []string{"_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_optimizer_ints", "_optimizer_floats", "_train_counters", "_parameters", "_first_moments", "_second_moments"}}
+var distributedProgramInfo = &estimatorInfo{name: "DistributedProgram", params: DistributedProgramParams, wrap: wrapAs[DistributedProgram], fit: distributedProgramFitMethod, methods: []*methodInfo{distributedProgramFitMethod, distributedProgramRunMethod, distributedProgramStateMethod, distributedProgramJoinMethod, distributedProgramLeaveMethod, distributedProgramResidencyMethod, distributedProgramSaveMethod, distributedProgramCloseMethod}, attributes: []string{"_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_optimizer_ints", "_optimizer_floats", "_train_counters", "_parameters", "_first_moments", "_second_moments"}}
 
 // PartitionedProgram is A captured graph partitioned across native workers by stages and tensor shards, trained with fixed microbatches. Made by Program.partition or Session.load_partitioned.
 //
@@ -25032,6 +25679,29 @@ var partitionedProgramResidencyMethod = &methodInfo{name: "residency", op: opPre
 func (e *PartitionedProgram) Residency(opts ...CallOption) (*AdmitResult, error) {
 	arrs_, keys_ := []Array{}, []string(nil)
 	return e.base().callAdmit(partitionedProgramResidencyMethod, arrs_, keys_, []admitOut{{kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "data"}, {kind: "int"}, {kind: "int"}, {kind: "int"}, {kind: "int"}}, opts)
+}
+
+var partitionedProgramSaveMethod = &methodInfo{name: "save", op: opPredict, fitOutput: 0, query: 2204, takesY: false, noX: true, result: false, keywords: PartitionedProgramSaveKeywords}
+
+// Save runs the Python method save (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of PartitionedProgramSaveKeywords; it returns bytes (int).
+func (e *PartitionedProgram) Save(path string, opts ...CallOption) (int64, error) {
+	arrs_, keys_ := []Array{}, []string(nil)
+	r, err := e.base().callAdmit(partitionedProgramSaveMethod, arrs_, keys_, []admitOut{{kind: "int"}}, append([]CallOption{Keyword("path", Str(path))}, opts...))
+	if err != nil {
+		return 0, err
+	}
+	return r.Words[0], nil
+}
+
+var PartitionedProgramSaveKeywords = ParamTable{{"path", ParamStr, "", "Save graph, weights, optimizer, schedule and random counters. Required."}}
+
+var partitionedProgramCloseMethod = &methodInfo{name: "close", op: opPredict, fitOutput: 0, query: 2205, takesY: false, noX: true, result: false}
+
+// Close runs the Python method close (a typed core admission: the values in Python's order, checked by the core).
+func (e *PartitionedProgram) Close(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(partitionedProgramCloseMethod, arrs_, keys_, []admitOut{}, opts)
+	return err
 }
 
 var partitionedProgramProfileMethod = &methodInfo{name: "profile", op: opPredict, fitOutput: 0, query: 2206, takesY: false, noX: true, result: false}
@@ -25124,7 +25794,7 @@ func (e *PartitionedProgram) SecondMoments() (Output, error) {
 	return attributeNested(e.base(), "_second_moments")
 }
 
-var partitionedProgramInfo = &estimatorInfo{name: "PartitionedProgram", params: PartitionedProgramParams, wrap: wrapAs[PartitionedProgram], fit: partitionedProgramFitMethod, methods: []*methodInfo{partitionedProgramFitMethod, partitionedProgramRunMethod, partitionedProgramStateMethod, partitionedProgramResidencyMethod, partitionedProgramProfileMethod}, attributes: []string{"_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_optimizer_ints", "_optimizer_floats", "_train_counters", "_parameters", "_first_moments", "_second_moments"}}
+var partitionedProgramInfo = &estimatorInfo{name: "PartitionedProgram", params: PartitionedProgramParams, wrap: wrapAs[PartitionedProgram], fit: partitionedProgramFitMethod, methods: []*methodInfo{partitionedProgramFitMethod, partitionedProgramRunMethod, partitionedProgramStateMethod, partitionedProgramResidencyMethod, partitionedProgramSaveMethod, partitionedProgramCloseMethod, partitionedProgramProfileMethod}, attributes: []string{"_graph_code", "_graph_arg_offsets", "_graph_args", "_graph_int_offsets", "_graph_ints", "_graph_float_offsets", "_graph_floats", "_graph_outputs", "_graph_signature", "_optimizer_ints", "_optimizer_floats", "_train_counters", "_parameters", "_first_moments", "_second_moments"}}
 
 // BatchSource is Batches streamed from a directory of batch shards, for Program.fit(source=): the batch size, order and padding are the source's, and its position moves with each fit.
 //
@@ -27350,7 +28020,32 @@ var minMaxScalerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_
 
 var minMaxScalerInfo = &estimatorInfo{name: "MinMaxScaler", params: MinMaxScalerParams, wrap: wrapAs[MinMaxScaler], fit: minMaxScalerFitMethod, methods: []*methodInfo{minMaxScalerFitMethod, minMaxScalerTransformMethod, minMaxScalerFitTransformMethod, minMaxScalerInverseTransformMethod, minMaxScalerPartialFitMethod, minMaxScalerGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_samples_seen_", "data_min_", "data_max_", "data_range_", "scale_", "min_", "clip_", "feature_range_", "numeric_mode_"}}
 
-// LEFT: make_scorer: go_template: estimator make_scorer and estimator MakeScorer (its Python function make_scorer) both give the Go name MakeScorer: add a naming rule
+// MakeScorer is Make a scorer from a supported Mojolearn metric function (scikit-learn's make_scorer).
+//
+// Its core name is `make_scorer`.
+//
+// Make it with NewMakeScorer; its parameters are the rows of MakeScorerParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreMakeScorer makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MakeScorer (no LoadMakeScorer): its MarshalBinary and WriteFile are refused in the core's words.
+type MakeScorer struct {
+	*Model
+	cloner[MakeScorer]
+}
+
+func (e *MakeScorer) bind(m *Model) {
+	*e = MakeScorer{m, cloner[MakeScorer]{m}}
+}
+
+// NewMakeScorer makes a MakeScorer from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with Set or With too.
+func NewMakeScorer(scoreFunc string, params ...Option) (*MakeScorer, error) {
+	return newFrom[MakeScorer](makeScorerInfo, []Option{With("score_func", Str(scoreFunc))}, params)
+}
+
+// MakeScorer is Python's make_scorer(...): NewMakeScorer.
+
+var RestoreMakeScorer = restoreOf[MakeScorer](makeScorerInfo)
+
+var MakeScorerParams = ParamTable{{"response_method", ParamValue, "'predict'", "The estimator method that produces the predictions; several names joined by chr(31) are a tuple, tried in order."}, {"greater_is_better", ParamBool, "True", "False for a loss: the scorer returns the negated value."}, {"average", ParamStr, "None", "Passed to score_func (its averaging rule)."}, {"multi_class", ParamStr, "None", "Passed to score_func (roc_auc_score's multiclass rule)."}, {"normalize", ParamBool, "None", "Passed to score_func."}, {"k", ParamInt, "None", "Passed to score_func (top_k_accuracy_score's k)."}, {"zero_division", ParamValue, "None", "Passed to score_func."}, {"beta", ParamFloat, "None", "Passed to score_func (fbeta_score's beta)."}, {"pos_label", ParamValue, "None", "Passed to score_func."}, {"numeric_mode", ParamStr, "None", "Passed to score_func."}, {"sample_weight", ParamMatrix, "None", "Passed to score_func."}, {"labels", ParamValue, "None", "Passed to score_func."}, {"multioutput", ParamValue, "None", "Passed to score_func."}, {"alpha", ParamFloat, "None", "Passed to score_func."}, {"power", ParamFloat, "None", "Passed to score_func."}, {"force_finite", ParamBool, "None", "Passed to score_func."}, {"scale_by_half", ParamValue, "None", "Passed to score_func."}, {"adjusted", ParamBool, "None", "Passed to score_func."}, {"weights", ParamStr, "None", "Passed to score_func."}, {"replace_undefined_by", ParamFloat, "None", "Passed to score_func."}}
+
+var makeScorerInfo = &estimatorInfo{name: "make_scorer", params: MakeScorerParams, wrap: wrapAs[MakeScorer], fit: nil, methods: []*methodInfo{}, attributes: []string{}}
 
 // VarianceThreshold is Feature selector that removes low-variance features.
 //
@@ -29418,7 +30113,50 @@ var PredefinedSplitGetNSplitsKeywords = ParamTable{{"groups", ParamValue, "None"
 
 var predefinedSplitInfo = &estimatorInfo{name: "PredefinedSplit", params: PredefinedSplitParams, wrap: wrapAs[PredefinedSplit], fit: nil, methods: []*methodInfo{predefinedSplitSplitMethod, predefinedSplitGetNSplitsMethod}, attributes: []string{}}
 
-// LEFT: _IterableCV: go_template: estimator _IterableCV gives '_IterableCV', which is not a Go identifier: add a naming rule
+// IterableCV is Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs.
+//
+// Its core name is `_IterableCV`.
+//
+// Make it with NewIterableCV; its parameters are the rows of IterableCVParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreIterableCV makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve IterableCV (no LoadIterableCV): its MarshalBinary and WriteFile are refused in the core's words.
+//
+// The X of Split, GetNSplits may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+type IterableCV struct {
+	*Model
+	cloner[IterableCV]
+}
+
+func (e *IterableCV) bind(m *Model) {
+	*e = IterableCV{m, cloner[IterableCV]{m}}
+}
+
+// NewIterableCV makes a IterableCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewIterableCV(cv Value, params ...Option) (*IterableCV, error) {
+	return newFrom[IterableCV](iterableCVInfo, []Option{With("cv", cv)}, params)
+}
+
+var RestoreIterableCV = restoreOf[IterableCV](iterableCVInfo)
+
+var IterableCVParams = ParamTable{{"device", ParamStr, "None", "Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'."}}
+
+var iterableCVSplitMethod = &methodInfo{name: "split", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true, keywords: IterableCVSplitKeywords}
+
+// Split returns the Python method split on X and y: its (train, test) splits in Python's order, each [2]Array{train, test} of int64 row indices. y holds the targets (one column per target where the estimator takes several). Its keyword options: Arg(name, v) by the rows of IterableCVSplitKeywords. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *IterableCV) Split(x, y Array, opts ...CallOption) ([][2]Array, error) {
+	return splitPairs(e.base().callResult(iterableCVSplitMethod, x, y, opts))
+}
+
+var IterableCVSplitKeywords = ParamTable{{"groups", ParamValue, "None", "Ignored; accepted for scikit-learn compatibility."}}
+
+var iterableCVGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true, keywords: IterableCVGetNSplitsKeywords}
+
+// GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: Arg(name, v) by the rows of IterableCVGetNSplitsKeywords. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *IterableCV) GetNSplits(x, y Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(iterableCVGetNSplitsMethod, x, y, opts)
+}
+
+var IterableCVGetNSplitsKeywords = ParamTable{{"groups", ParamValue, "None", "Ignored; accepted for scikit-learn compatibility."}}
+
+var iterableCVInfo = &estimatorInfo{name: "_IterableCV", params: IterableCVParams, wrap: wrapAs[IterableCV], fit: nil, methods: []*methodInfo{iterableCVSplitMethod, iterableCVGetNSplitsMethod}, attributes: []string{}}
 
 // ShuffleSplit is Random permutation cross-validator.
 //
@@ -29931,6 +30669,9 @@ func (e *UnobservedComponents) SmoothedStateCov() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "smoothed_state_cov")
 }
 
+// ModelAttr returns the fitted attribute model: The model that was fitted. The model itself.
+func (e *UnobservedComponents) ModelAttr() (Estimator, error) { return e, nil }
+
 var unobservedComponentsInfo = &estimatorInfo{name: "UnobservedComponents", params: UnobservedComponentsParams, wrap: wrapAs[UnobservedComponents], fit: unobservedComponentsFitMethod, methods: []*methodInfo{unobservedComponentsFitMethod}, attributes: []string{"params", "param_names", "llf", "aic", "bic", "nobs_effective", "mle_retvals", "nobs", "smoothed_state", "smoothed_state_cov", "model"}}
 
 // KaplanMeierFitter is Kaplan-Meier estimate of a survival function, with Greenwood's variance and a pointwise band (lifelines' KaplanMeierFitter).
@@ -30013,6 +30754,11 @@ func (e *KaplanMeierFitter) Timeline() ([]float64, error) {
 	return attributeVector[float64](e.base(), "timeline_")
 }
 
+// TimelineAttr returns the fitted attribute timeline: lifelines' name for timeline_.
+func (e *KaplanMeierFitter) TimelineAttr() ([]float64, error) {
+	return attributeVector[float64](e.base(), "timeline")
+}
+
 // SurvivalFunction returns the fitted attribute survival_function_: Estimated probability of surviving past each time.
 func (e *KaplanMeierFitter) SurvivalFunction() ([]float64, error) {
 	return attributeVector[float64](e.base(), "survival_function_")
@@ -30046,6 +30792,11 @@ func (e *KaplanMeierFitter) ConfidenceIntervalCumulativeDensity() (*Matrix[float
 // EventTable returns the fitted attribute event_table_: One row per unique time: time, removed, observed, censored, entering, at risk (weighted).
 func (e *KaplanMeierFitter) EventTable() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "event_table_")
+}
+
+// EventTableAttr returns the fitted attribute event_table: lifelines' name for event_table_.
+func (e *KaplanMeierFitter) EventTableAttr() (*Matrix[float64], error) {
+	return attributeAs[float64](e.base(), "event_table")
 }
 
 // MedianConfidenceInterval returns the fitted attribute median_confidence_interval_: The median read on the lower and on the upper band.
@@ -30319,6 +31070,11 @@ func (e *AalenJohansenFitter) Timeline() ([]float64, error) {
 	return attributeVector[float64](e.base(), "timeline_")
 }
 
+// TimelineAttr returns the fitted attribute timeline: lifelines' name for timeline_.
+func (e *AalenJohansenFitter) TimelineAttr() ([]float64, error) {
+	return attributeVector[float64](e.base(), "timeline")
+}
+
 // CumulativeDensity returns the fitted attribute cumulative_density_: Estimated cumulative incidence of the cause of interest.
 func (e *AalenJohansenFitter) CumulativeDensity() ([]float64, error) {
 	return attributeVector[float64](e.base(), "cumulative_density_")
@@ -30337,6 +31093,11 @@ func (e *AalenJohansenFitter) ConfidenceInterval() (*Matrix[float64], error) {
 // EventTable returns the fitted attribute event_table_: One row per unique time: time, removed, events of any cause, events of the cause, censored, entering, at risk.
 func (e *AalenJohansenFitter) EventTable() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "event_table_")
+}
+
+// EventTableAttr returns the fitted attribute event_table: lifelines' name for event_table_.
+func (e *AalenJohansenFitter) EventTableAttr() (*Matrix[float64], error) {
+	return attributeAs[float64](e.base(), "event_table")
 }
 
 // EventOfInterest returns the fitted attribute event_of_interest_: The cause the estimate is for.
@@ -33193,9 +33954,19 @@ func (e *AlternatingLeastSquares) UserFactors() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "user_factors")
 }
 
+// UserFactorsAttr returns the fitted attribute user_factors_: The user factors (scikit-learn style name).
+func (e *AlternatingLeastSquares) UserFactorsAttr() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "user_factors_")
+}
+
 // ItemFactors returns the fitted attribute item_factors: The item factors.
 func (e *AlternatingLeastSquares) ItemFactors() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "item_factors")
+}
+
+// ItemFactorsAttr returns the fitted attribute item_factors_: The item factors (scikit-learn style name).
+func (e *AlternatingLeastSquares) ItemFactorsAttr() (*Matrix[float32], error) {
+	return attributeAs[float32](e.base(), "item_factors_")
 }
 
 // TrainingLoss returns the fitted attribute training_loss_: The training loss after each sweep (with `calculate_training_loss`).
@@ -34855,6 +35626,7 @@ var estimatorInfos = []*estimatorInfo{
 	logisticRegressionPropensityModelInfo,
 	iPWEstimatorInfo,
 	dRLearnerInfo,
+	nearestNeighborMatchInfo,
 	sLearnerInfo,
 	tLearnerInfo,
 	xLearnerInfo,
@@ -35122,6 +35894,7 @@ var estimatorInfos = []*estimatorInfo{
 	haltonInfo,
 	standardScalerInfo,
 	minMaxScalerInfo,
+	makeScorerInfo,
 	varianceThresholdInfo,
 	selectKBestInfo,
 	categoricalHMMInfo,
@@ -35159,6 +35932,7 @@ var estimatorInfos = []*estimatorInfo{
 	leaveOneGroupOutInfo,
 	leavePGroupsOutInfo,
 	predefinedSplitInfo,
+	iterableCVInfo,
 	shuffleSplitInfo,
 	groupShuffleSplitInfo,
 	stratifiedShuffleSplitInfo,

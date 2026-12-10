@@ -5,6 +5,13 @@
 //! (read by name: the core knows where each is stored). Regenerate with
 //! `python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang rust`.
 //!
+//! NAMES: a generated member keeps the core's name (Python's method, attribute or constructor name, in lower
+//! case). The runtime's own members (`release`, `runtime_vendor`, `runtime_numeric_mode`, `to_saved_state`,
+//! `restore_state`, `kernel_devices`, `kernel_modes`, `save_bytes`, `load_bytes`, ...) are named so that no core
+//! name meets them. Two core names of one class that give one Rust name are told apart by the core name (Conv2d's
+//! `forward_tensor`, Python's second `forward`), else the later one takes a trailing `_`, as does a core name that
+//! is Rust's own `clone`; its doc says so.
+//!
 //! NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
 //!   SplitConformalRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
 //!   SplitConformalClassifier.estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
@@ -182,14 +189,12 @@
 //!   Sequential.add: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //!   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-//!   make_scorer: Rust: estimator make_scorer: 'make_scorer' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
 //!   LSTMRegressor.load_state_dict: Rust: returns the estimator from operation PREDICT: the header has no such call
 //!   LSTMClassifier.load_state_dict: Rust: returns the estimator from operation PREDICT: the header has no such call
 //!   GRURegressor.load_state_dict: Rust: returns the estimator from operation PREDICT: the header has no such call
 //!   GRUClassifier.load_state_dict: Rust: returns the estimator from operation PREDICT: the header has no such call
 //!   RNNRegressor.load_state_dict: Rust: returns the estimator from operation PREDICT: the header has no such call
 //!   RNNClassifier.load_state_dict: Rust: returns the estimator from operation PREDICT: the header has no such call
-//!   _IterableCV: Rust: estimator _IterableCV: '_IterableCV' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
 #![forbid(unsafe_code)]
 // the naming rule keeps a Python class name as it is (PCA, TSNE)
 #![allow(clippy::upper_case_acronyms)]
@@ -919,9 +924,9 @@ static M_DRLEARNER__ATE_INTERVAL: MethodCell = MethodCell::new(c"DRLearner", c"a
 static M_DRLEARNER__ATT_INTERVAL: MethodCell = MethodCell::new(c"DRLearner", c"att_interval");
 
 impl DRLearner {
-    // LEFT: DRLearner.fit: DRLearner.fit: positional ['y', 'T'] does not name every argument the Rust method takes (X, y)
-
     crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. `y`, `T` by name in [`Options`]."] rw fit['a](y: Option<Target<'a>>, x: Option<View<'a>>) -> () = fit_spec(M_DRLEARNER__FIT.get()?, x.unwrap_or_else(View::none), y, None);
+        #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords, `y` by name, `T` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T` (array|list, default `None`): Treatment indicator of each row (0 or 1).\n - `W` (array|list|None, default `None`): Further controls of shape (n_samples, n_controls), used by the nuisance models only.\n - `groups` (None, default `None`): Must be None.\n - `inference` (str|None, default `None`): None or 'auto': the normal-theory inference of the ATE and the ATT is always computed."] rw fit_with['a](y: Option<Target<'a>>, x: Option<View<'a>>, options: &Options<'a>) -> () = fit_spec(M_DRLEARNER__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
         #[doc = " `effect` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `effect`)."] ro effect['a](x: Option<View<'a>>) -> Outputs = call_result(M_DRLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, None);
         #[doc = " [`Self::effect`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T0` (int|float, default `0`): The control treatment: must be 0.\n - `T1` (int|float, default `1`): The treated treatment: must be 1."] ro effect_with['a](x: Option<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_DRLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, Some(options));
         #[doc = " `ate` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `ate`)."] ro ate['a](x: Option<View<'a>>) -> Outputs = call_result(M_DRLEARNER__ATE.get()?, x.unwrap_or_else(View::none), None, None);
@@ -1024,9 +1029,9 @@ static M_SLEARNER__ATE: MethodCell = MethodCell::new(c"SLearner", c"ate");
 static M_SLEARNER__PREDICT: MethodCell = MethodCell::new(c"SLearner", c"predict");
 
 impl SLearner {
-    // LEFT: SLearner.fit: SLearner.fit: positional ['y', 'T'] does not name every argument the Rust method takes (X, y)
-
     crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. `y`, `T` by name in [`Options`]."] rw fit['a](y: impl Into<Target<'a>>, x: impl Into<View<'a>>) -> () = fit_spec(M_SLEARNER__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the method's keywords, `y` by name, `T` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T` (array|list, default `None`): Treatment indicator of each row (0 or 1); each arm needs at least two rows.\n - `inference` (None, default `None`): Must be None."] rw fit_with['a](y: impl Into<Target<'a>>, x: impl Into<View<'a>>, options: &Options<'a>) -> () = fit_spec(M_SLEARNER__FIT.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `effect` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `effect`)."] ro effect['a](x: Option<View<'a>>) -> Outputs = call_result(M_SLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, None);
         #[doc = " [`Self::effect`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T0` (int|float, default `0`): The control treatment: must be 0.\n - `T1` (int|float, default `1`): The treated treatment: must be 1."] ro effect_with['a](x: Option<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_SLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, Some(options));
         #[doc = " `ate` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `ate`)."] ro ate['a](x: Option<View<'a>>) -> Outputs = call_result(M_SLEARNER__ATE.get()?, x.unwrap_or_else(View::none), None, None);
@@ -1066,9 +1071,9 @@ static M_TLEARNER__ATE: MethodCell = MethodCell::new(c"TLearner", c"ate");
 static M_TLEARNER__PREDICT: MethodCell = MethodCell::new(c"TLearner", c"predict");
 
 impl TLearner {
-    // LEFT: TLearner.fit: TLearner.fit: positional ['y', 'T'] does not name every argument the Rust method takes (X, y)
-
     crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. `y`, `T` by name in [`Options`]."] rw fit['a](y: impl Into<Target<'a>>, x: impl Into<View<'a>>) -> () = fit_spec(M_TLEARNER__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the method's keywords, `y` by name, `T` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T` (array|list, default `None`): Treatment indicator of each row (0 or 1); each arm needs at least two rows.\n - `inference` (None, default `None`): Must be None."] rw fit_with['a](y: impl Into<Target<'a>>, x: impl Into<View<'a>>, options: &Options<'a>) -> () = fit_spec(M_TLEARNER__FIT.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `effect` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `effect`)."] ro effect['a](x: Option<View<'a>>) -> Outputs = call_result(M_TLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, None);
         #[doc = " [`Self::effect`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T0` (int|float, default `0`): The control treatment: must be 0.\n - `T1` (int|float, default `1`): The treated treatment: must be 1."] ro effect_with['a](x: Option<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_TLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, Some(options));
         #[doc = " `ate` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `ate`)."] ro ate['a](x: Option<View<'a>>) -> Outputs = call_result(M_TLEARNER__ATE.get()?, x.unwrap_or_else(View::none), None, None);
@@ -1110,9 +1115,9 @@ static M_XLEARNER__ATE: MethodCell = MethodCell::new(c"XLearner", c"ate");
 static M_XLEARNER__PREDICT: MethodCell = MethodCell::new(c"XLearner", c"predict");
 
 impl XLearner {
-    // LEFT: XLearner.fit: XLearner.fit: positional ['y', 'T'] does not name every argument the Rust method takes (X, y)
-
     crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. `y`, `T` by name in [`Options`]."] rw fit['a](y: impl Into<Target<'a>>, x: impl Into<View<'a>>) -> () = fit_spec(M_XLEARNER__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the method's keywords, `y` by name, `T` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T` (array|list, default `None`): Treatment indicator of each row (0 or 1); each arm needs at least two rows.\n - `inference` (None, default `None`): Must be None."] rw fit_with['a](y: impl Into<Target<'a>>, x: impl Into<View<'a>>, options: &Options<'a>) -> () = fit_spec(M_XLEARNER__FIT.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `effect` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `effect`)."] ro effect['a](x: Option<View<'a>>) -> Outputs = call_result(M_XLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, None);
         #[doc = " [`Self::effect`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `T0` (int|float, default `0`): The control treatment: must be 0.\n - `T1` (int|float, default `1`): The treated treatment: must be 1."] ro effect_with['a](x: Option<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_XLEARNER__EFFECT.get()?, x.unwrap_or_else(View::none), None, Some(options));
         #[doc = " `ate` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `ate`)."] ro ate['a](x: Option<View<'a>>) -> Outputs = call_result(M_XLEARNER__ATE.get()?, x.unwrap_or_else(View::none), None, None);
@@ -2354,17 +2359,20 @@ impl ParallelByteLanguageModelTrainer {
         Ok(self.inner.call_admit(M_PARALLELBYTELANGUAGEMODELTRAINER__CHECKPOINT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: ParallelByteLanguageModelTrainer.close: ParallelByteLanguageModelTrainer: method close gives the Rust name close, which is taken (the naming rule refuses a collision)
+    /// `close` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn close(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_PARALLELBYTELANGUAGEMODELTRAINER__CLOSE.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
 
     crate::runtime::members! {
         #[doc = " The committed step (`scalar`, I64)."] ro step_() -> i64 = attribute_i64(c"step_");
         #[doc = " Number of logical shards of every step (`scalar`, I64)."] ro logical_shards() -> i64 = attribute_i64(c"logical_shards");
         #[doc = " Whether the optimizer state is pooled (pool_optimizer as resolved at construction) (`scalar`, BOOL)."] ro pool_optimizer() -> bool = attribute_bool(c"pool_optimizer");
-    }
-
-    // LEFT: ParallelByteLanguageModelTrainer.devices: ParallelByteLanguageModelTrainer: attribute devices gives the Rust name devices, which is taken (the naming rule refuses a collision)
-
-    crate::runtime::members! {
+        #[doc = " The device indices (`[k]`, I64)."] ro devices() -> Matrix<i64> = attribute_matrix(c"devices");
         #[doc = " True when the trainer folds on the device (opens the session, as Python's property) (`scalar`, BOOL)."] ro has_device_fold() -> bool = attribute_bool(c"has_device_fold");
         #[doc = " The flat model parameters, float32 (state_dict's parameters at rank 0) (`[n]`, F32)."] ro _parameters() -> Matrix<f32> = attribute_matrix(c"_parameters");
         #[doc = " The optimizer's first moment, float32 (state_dict's m at rank 0) (`[n]`, F32)."] ro _m() -> Matrix<f32> = attribute_matrix(c"_m");
@@ -3978,7 +3986,14 @@ impl TreeExplainer {
         Ok(self.inner.call_admit(M_TREEEXPLAINER__SHAP_INTERACTION_VALUES.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: TreeExplainer.close: TreeExplainer: method close gives the Rust name close, which is taken (the naming rule refuses a collision)
+    /// `close` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn close(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_TREEEXPLAINER__CLOSE.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
 
     crate::runtime::members! {
         #[doc = " The base value the SHAP values add up from, one per output (`[k]`, F32)."] ro expected_value() -> Matrix<f32> = attribute_matrix(c"expected_value");
@@ -7996,9 +8011,21 @@ impl CausalLM {
         Ok(())
     }
 
-    // LEFT: CausalLM.vendor_used: CausalLM: method vendor_used gives the Rust name vendor_used, which is taken (the naming rule refuses a collision)
+    /// `vendor_used` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn vendor_used(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_CAUSALLM__VENDOR_USED.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
 
-    // LEFT: CausalLM.numeric_mode_used: CausalLM: method numeric_mode_used gives the Rust name numeric_mode_used, which is taken (the naming rule refuses a collision)
+    /// `numeric_mode_used` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn numeric_mode_used(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_CAUSALLM__NUMERIC_MODE_USED.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
 
     /// `check` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -8214,9 +8241,21 @@ impl ParallelCausalLM {
         Ok(())
     }
 
-    // LEFT: ParallelCausalLM.vendor_used: ParallelCausalLM: method vendor_used gives the Rust name vendor_used, which is taken (the naming rule refuses a collision)
+    /// `vendor_used` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn vendor_used(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_PARALLELCAUSALLM__VENDOR_USED.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
 
-    // LEFT: ParallelCausalLM.numeric_mode_used: ParallelCausalLM: method numeric_mode_used gives the Rust name numeric_mode_used, which is taken (the naming rule refuses a collision)
+    /// `numeric_mode_used` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn numeric_mode_used(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_PARALLELCAUSALLM__NUMERIC_MODE_USED.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
 
     /// `check` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -8450,7 +8489,14 @@ impl Checkpoint {
         Ok(self.inner.call_admit(M_CHECKPOINT__READ.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: Checkpoint.close: Checkpoint: method close gives the Rust name close, which is taken (the naming rule refuses a collision)
+    /// `close` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn close(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CHECKPOINT__CLOSE.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
 
     crate::runtime::members! {
         #[doc = " The directory the checkpoint's files are in (`scalar`, text)."] ro root() -> Vec<String> = attribute_text(c"root");
@@ -8515,7 +8561,14 @@ impl SafetensorsFile {
         Ok(self.inner.call_admit(M_SAFETENSORSFILE__READ.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: SafetensorsFile.close: SafetensorsFile: method close gives the Rust name close, which is taken (the naming rule refuses a collision)
+    /// `close` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn close(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SAFETENSORSFILE__CLOSE.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
 
     crate::runtime::members! {
         #[doc = " The file's path (`scalar`, text)."] ro path() -> Vec<String> = attribute_text(c"path");
@@ -8658,7 +8711,15 @@ impl HFConfig {
         Ok(self.inner.call_admit(M_HFCONFIG__GET.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: HFConfig.getitem: HFConfig: method getitem gives the Rust name get, which is taken (the naming rule refuses a collision)
+    /// `__getitem__` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    ///
+    /// Python's `__getitem__`: the Rust name `get` is another member's of this type (the crate's names rule), so this is `getitem`.
+    pub fn getitem(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_HFCONFIG__GETITEM.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
 
     /// `__contains__` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -10438,11 +10499,8 @@ impl RadiusNeighborsClassifier {
     crate::runtime::members! {
         #[doc = " `fit` of the Python class: `X`, `y` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_RADIUSNEIGHBORSCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " `predict` of the Python class: `X` (optional) -> the class labels, in the form the fit took them ([`Labels`])."] ro predict['a](x: Option<View<'a>>) -> Labels = call_labels(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT.get()?, x.unwrap_or_else(View::none), None);
-    }
-
-    // LEFT: RadiusNeighborsClassifier.predict_proba: RadiusNeighborsClassifier.predict_proba answers a list of outputs (list_form) but has no Rust companion form
-
-    crate::runtime::members! {
+        #[doc = " `predict_proba` of the Python class: `X` (optional) -> `F32[n,c]`.\n\n When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."] ro predict_proba['a](x: Option<View<'a>>) -> Matrix<f32> = call_rows(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.unwrap_or_else(View::none), None);
+        #[doc = " `predict_proba` of the Python class: `X` (optional) -> `F32[n,c]`.\n\n One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."] ro predict_proba_outputs['a](x: Option<View<'a>>) -> Vec<Matrix<f32>> = call_list(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.unwrap_or_else(View::none), None);
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_RADIUSNEIGHBORSCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_RADIUSNEIGHBORSCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `radius_neighbors` of the Python class: `X` (optional) -> its named outputs ([`Outputs`]: `indptr`, `indices`, `distances`). `radius`, `return_distance`, `sort_results` by name in [`Options`]."] ro radius_neighbors['a](x: Option<View<'a>>) -> Outputs = call_result(M_RADIUSNEIGHBORSCLASSIFIER__RADIUS_NEIGHBORS.get()?, x.unwrap_or_else(View::none), None, None);
@@ -10713,13 +10771,275 @@ impl NonlinearMixedEffects {
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
 
-// LEFT: Mamba1Block: Mamba1Block is made with load_state_dict(...) (construct_with), which Rust does not offer
+crate::runtime::estimator_type! {
+    /// One Mamba-1 block: RMSNorm, selective-scan mixer and residual, on (B, L, d_model) float32 with an explicit state.
+    ///
+    /// The X of `forward`, `step`, `backward` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    Mamba1Block,
+    /// The builder of [`Mamba1Block`]: one setter per parameter of the Python class `Mamba1Block`.
+    ///
+    /// Parameters whose only value is their default (None) have no setter: `weights`.
+    Mamba1BlockBuilder, c"Mamba1Block", custom
+}
 
-// LEFT: Mamba2Block: Mamba2Block is made with load_state_dict(...) (construct_with), which Rust does not offer
+impl Mamba1BlockBuilder {
+    crate::runtime::setters! {
+        #[doc = " 'identical' or 'fast'; None uses the library's mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the block runs: None on this library's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
 
-// LEFT: Mamba3Block: Mamba3Block is made with load_state_dict(...) (construct_with), which Rust does not offer
+    /// Makes the estimator, then hands it `weights` (Python's dict of arrays by name) through
+    /// `load_state_dict`; the core checks both, in Python's words (a refusal of the second frees the state).
+    pub fn build(self, weights: &[(&str, ArrayRef<'_>)]) -> Result<Mamba1Block> {
+        let inner = Estimator::make_block_static(c"Mamba1Block", self.params, weights, None)?;
+        Ok(Mamba1Block { inner })
+    }
+}
 
-// LEFT: TransformerBlock: TransformerBlock is made with load_state_dict(...) (construct_with), which Rust does not offer
+static M_MAMBA1BLOCK__FORWARD: MethodCell = MethodCell::new(c"Mamba1Block", c"forward");
+static M_MAMBA1BLOCK__STEP: MethodCell = MethodCell::new(c"Mamba1Block", c"step");
+static M_MAMBA1BLOCK__BACKWARD: MethodCell = MethodCell::new(c"Mamba1Block", c"backward");
+static M_MAMBA1BLOCK__STATE_DICT: MethodCell = MethodCell::new(c"Mamba1Block", c"state_dict");
+static M_MAMBA1BLOCK__PARAMETERS: MethodCell = MethodCell::new(c"Mamba1Block", c"parameters");
+static M_MAMBA1BLOCK__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"Mamba1Block", c"named_parameters");
+static M_MAMBA1BLOCK__ALLOCATE_STATE: MethodCell = MethodCell::new(c"Mamba1Block", c"allocate_state");
+static M_MAMBA1BLOCK__DECODE_SESSION: MethodCell = MethodCell::new(c"Mamba1Block", c"decode_session");
+
+impl Mamba1Block {
+    crate::runtime::members! {
+        #[doc = " `forward` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `state` by name in [`Options`]."] ro forward['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MAMBA1BLOCK__FORWARD.get()?, x.into(), None);
+        #[doc = " [`Self::forward`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator|None, default `None`): None runs a self-contained prefill from a zero state; a Mamba1State is read and updated in place.\n - `lengths` (list|tuple|None, default `None`): B lengths in [1, L] for a ragged, right-padded batch; padding outputs are exactly +0.0. Not with state."] ro forward_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_MAMBA1BLOCK__FORWARD.get()?, x.into(), Some(options));
+        #[doc = " [`Self::forward`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro forward_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MAMBA1BLOCK__FORWARD.get()?, x.into(), dst, None);
+        #[doc = " `step` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `state` by name in [`Options`]."] ro step['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MAMBA1BLOCK__STEP.get()?, x.into(), None);
+        #[doc = " [`Self::step`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator, default `None`): The state, updated in place."] ro step_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_MAMBA1BLOCK__STEP.get()?, x.into(), Some(options));
+        #[doc = " [`Self::step`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro step_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MAMBA1BLOCK__STEP.get()?, x.into(), dst, None);
+        #[doc = " `backward` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `x`, `norm.weight`, `in_proj.weight`, `conv1d.weight`, `conv1d.bias`, `x_proj.weight`, `dt_proj.weight`, `dt_proj.bias`, `A_log`, `D`, `out_proj.weight`). X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro backward['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Outputs = call_result(M_MAMBA1BLOCK__BACKWARD.get()?, x.into(), Some(y.into()), None);
+        #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `norm.weight`, `in_proj.weight`, `conv1d.weight`, `conv1d.bias`, `x_proj.weight`, `dt_proj.weight`, `dt_proj.bias`, `A_log`, `D`, `out_proj.weight`)."] ro state_dict() -> Outputs = call_result(M_MAMBA1BLOCK__STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " `parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `norm.weight`)."] ro parameters() -> Outputs = call_result(M_MAMBA1BLOCK__PARAMETERS.get()?, View::none(), None, None);
+        #[doc = " `named_parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `norm.weight`)."] ro named_parameters() -> Outputs = call_result(M_MAMBA1BLOCK__NAMED_PARAMETERS.get()?, View::none(), None, None);
+        #[doc = " `allocate_state` of the Python class: no input -> its named outputs ([`Outputs`]: `state`). `batch_size` by name in [`Options`]."] ro allocate_state() -> Outputs = call_result(M_MAMBA1BLOCK__ALLOCATE_STATE.get()?, View::none(), None, None);
+        #[doc = " [`Self::allocate_state`] with [`Options`]: the method's keywords, `batch_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `batch_size` (int, default `None`): Number of sequences B."] ro allocate_state_with['a](options: &Options<'a>) -> Outputs = call_result(M_MAMBA1BLOCK__ALLOCATE_STATE.get()?, View::none(), None, Some(options));
+        #[doc = " `decode_session` of the Python class: no input -> its named outputs ([`Outputs`]: `session`). `state` by name in [`Options`]."] ro decode_session() -> Outputs = call_result(M_MAMBA1BLOCK__DECODE_SESSION.get()?, View::none(), None, None);
+        #[doc = " [`Self::decode_session`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator, default `None`): The state to decode from; held by the session until it closes."] ro decode_session_with['a](options: &Options<'a>) -> Outputs = call_result(M_MAMBA1BLOCK__DECODE_SESSION.get()?, View::none(), None, Some(options));
+        #[doc = " Model dimension, read from norm.weight (`scalar`, I64)."] ro d_model() -> i64 = attribute_i64(c"d_model");
+        #[doc = " 2 * d_model (`scalar`, I64)."] ro d_inner() -> i64 = attribute_i64(c"d_inner");
+        #[doc = " The block's weights in state_dict order, one array per item (`[r,c]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro weights_() -> FunctionOutput = attribute_nested(c"weights_");
+        #[doc = " ceil(d_model / 16) (`scalar`, I64)."] ro dt_rank() -> i64 = attribute_i64(c"dt_rank");
+        #[doc = " The weights' format, given as float32 arrays (`scalar`, text)."] ro weight_format() -> Vec<String> = attribute_text(c"weight_format");
+    }
+
+    crate::runtime::estimator_members!("Mamba1Block", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// One Mamba-2 (SSD) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state.
+    ///
+    /// The X of `forward`, `step`, `backward` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    Mamba2Block,
+    /// The builder of [`Mamba2Block`]: one setter per parameter of the Python class `Mamba2Block`.
+    ///
+    /// Parameters whose only value is their default (None) have no setter: `weights`.
+    Mamba2BlockBuilder, c"Mamba2Block", custom
+}
+
+impl Mamba2BlockBuilder {
+    crate::runtime::setters! {
+        #[doc = " Clamp (lo, hi) applied to dt; None is (0.0, inf). Python default: `None`."] dt_limit(impl Into<Value>) c"dt_limit" => |value| value.into();
+        #[doc = " 'identical' or 'fast'; None uses the library's mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the block runs: None on this library's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+    /// Makes the estimator, then hands it `weights` (Python's dict of arrays by name) through
+    /// `load_state_dict`; the core checks both, in Python's words (a refusal of the second frees the state).
+    pub fn build(self, weights: &[(&str, ArrayRef<'_>)]) -> Result<Mamba2Block> {
+        let inner = Estimator::make_block_static(c"Mamba2Block", self.params, weights, None)?;
+        Ok(Mamba2Block { inner })
+    }
+}
+
+static M_MAMBA2BLOCK__FORWARD: MethodCell = MethodCell::new(c"Mamba2Block", c"forward");
+static M_MAMBA2BLOCK__STEP: MethodCell = MethodCell::new(c"Mamba2Block", c"step");
+static M_MAMBA2BLOCK__BACKWARD: MethodCell = MethodCell::new(c"Mamba2Block", c"backward");
+static M_MAMBA2BLOCK__STATE_DICT: MethodCell = MethodCell::new(c"Mamba2Block", c"state_dict");
+static M_MAMBA2BLOCK__PARAMETERS: MethodCell = MethodCell::new(c"Mamba2Block", c"parameters");
+static M_MAMBA2BLOCK__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"Mamba2Block", c"named_parameters");
+static M_MAMBA2BLOCK__ALLOCATE_STATE: MethodCell = MethodCell::new(c"Mamba2Block", c"allocate_state");
+static M_MAMBA2BLOCK__DECODE_SESSION: MethodCell = MethodCell::new(c"Mamba2Block", c"decode_session");
+
+impl Mamba2Block {
+    crate::runtime::members! {
+        #[doc = " `forward` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `state` by name in [`Options`]."] ro forward['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MAMBA2BLOCK__FORWARD.get()?, x.into(), None);
+        #[doc = " [`Self::forward`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator|None, default `None`): None: a self-contained prefill; a Mamba2State is read and updated in place.\n - `lengths` (list|tuple|None, default `None`): B lengths in [1, L] for a ragged batch. Not with state."] ro forward_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_MAMBA2BLOCK__FORWARD.get()?, x.into(), Some(options));
+        #[doc = " [`Self::forward`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro forward_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MAMBA2BLOCK__FORWARD.get()?, x.into(), dst, None);
+        #[doc = " `step` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `state` by name in [`Options`]."] ro step['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MAMBA2BLOCK__STEP.get()?, x.into(), None);
+        #[doc = " [`Self::step`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator, default `None`): The state, updated in place."] ro step_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_MAMBA2BLOCK__STEP.get()?, x.into(), Some(options));
+        #[doc = " [`Self::step`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro step_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MAMBA2BLOCK__STEP.get()?, x.into(), dst, None);
+        #[doc = " `backward` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `x`, `block_norm.weight`, `in_proj.weight`, `conv1d.weight`, `conv1d.bias`, `dt_bias`, `A_log`, `D`, `norm.weight`, `out_proj.weight`). X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro backward['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Outputs = call_result(M_MAMBA2BLOCK__BACKWARD.get()?, x.into(), Some(y.into()), None);
+        #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `block_norm.weight`, `in_proj.weight`, `conv1d.weight`, `conv1d.bias`, `dt_bias`, `A_log`, `D`, `norm.weight`, `out_proj.weight`)."] ro state_dict() -> Outputs = call_result(M_MAMBA2BLOCK__STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " `parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `block_norm.weight`)."] ro parameters() -> Outputs = call_result(M_MAMBA2BLOCK__PARAMETERS.get()?, View::none(), None, None);
+        #[doc = " `named_parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `block_norm.weight`)."] ro named_parameters() -> Outputs = call_result(M_MAMBA2BLOCK__NAMED_PARAMETERS.get()?, View::none(), None, None);
+        #[doc = " `allocate_state` of the Python class: no input -> its named outputs ([`Outputs`]: `state`). `batch_size` by name in [`Options`]."] ro allocate_state() -> Outputs = call_result(M_MAMBA2BLOCK__ALLOCATE_STATE.get()?, View::none(), None, None);
+        #[doc = " [`Self::allocate_state`] with [`Options`]: the method's keywords, `batch_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `batch_size` (int, default `None`): Number of sequences B."] ro allocate_state_with['a](options: &Options<'a>) -> Outputs = call_result(M_MAMBA2BLOCK__ALLOCATE_STATE.get()?, View::none(), None, Some(options));
+        #[doc = " `decode_session` of the Python class: no input -> its named outputs ([`Outputs`]: `session`). `state` by name in [`Options`]."] ro decode_session() -> Outputs = call_result(M_MAMBA2BLOCK__DECODE_SESSION.get()?, View::none(), None, None);
+        #[doc = " [`Self::decode_session`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator, default `None`): The state to decode from."] ro decode_session_with['a](options: &Options<'a>) -> Outputs = call_result(M_MAMBA2BLOCK__DECODE_SESSION.get()?, View::none(), None, Some(options));
+        #[doc = " Model dimension, read from block_norm.weight (`scalar`, I64)."] ro d_model() -> i64 = attribute_i64(c"d_model");
+        #[doc = " The block's weights in state_dict order, one array per item (`[r,c]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro weights_() -> FunctionOutput = attribute_nested(c"weights_");
+        #[doc = " The SSM state after the final padded chunk of the last call, (B, H, 64, 128): a report, not the resumption state (`[n]`, F32)."] ro h_last_() -> Matrix<f32> = attribute_matrix(c"h_last_");
+        #[doc = " The weights' format (`scalar`, text)."] ro weight_format() -> Vec<String> = attribute_text(c"weight_format");
+    }
+
+    crate::runtime::estimator_members!("Mamba2Block", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// One Mamba-3 (SISO) block: RMSNorm, mixer and residual, on (B, L, d_model) float32 with an explicit state.
+    ///
+    /// The X of `forward`, `step`, `backward` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    Mamba3Block,
+    /// The builder of [`Mamba3Block`]: one setter per parameter of the Python class `Mamba3Block`.
+    ///
+    /// Parameters whose only value is their default (None) have no setter: `weights`.
+    Mamba3BlockBuilder, c"Mamba3Block", custom
+}
+
+impl Mamba3BlockBuilder {
+    crate::runtime::setters! {
+        #[doc = " 'identical' or 'fast'; None uses the library's mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the block runs: None on this library's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+    /// Makes the estimator, then hands it `weights` (Python's dict of arrays by name) through
+    /// `load_state_dict`; the core checks both, in Python's words (a refusal of the second frees the state).
+    pub fn build(self, weights: &[(&str, ArrayRef<'_>)]) -> Result<Mamba3Block> {
+        let inner = Estimator::make_block_static(c"Mamba3Block", self.params, weights, None)?;
+        Ok(Mamba3Block { inner })
+    }
+}
+
+static M_MAMBA3BLOCK__FORWARD: MethodCell = MethodCell::new(c"Mamba3Block", c"forward");
+static M_MAMBA3BLOCK__STEP: MethodCell = MethodCell::new(c"Mamba3Block", c"step");
+static M_MAMBA3BLOCK__BACKWARD: MethodCell = MethodCell::new(c"Mamba3Block", c"backward");
+static M_MAMBA3BLOCK__STATE_DICT: MethodCell = MethodCell::new(c"Mamba3Block", c"state_dict");
+static M_MAMBA3BLOCK__PARAMETERS: MethodCell = MethodCell::new(c"Mamba3Block", c"parameters");
+static M_MAMBA3BLOCK__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"Mamba3Block", c"named_parameters");
+static M_MAMBA3BLOCK__ALLOCATE_STATE: MethodCell = MethodCell::new(c"Mamba3Block", c"allocate_state");
+static M_MAMBA3BLOCK__DECODE_SESSION: MethodCell = MethodCell::new(c"Mamba3Block", c"decode_session");
+static M_MAMBA3BLOCK__SESSION_INFO: MethodCell = MethodCell::new(c"Mamba3Block", c"session_info");
+
+impl Mamba3Block {
+    crate::runtime::members! {
+        #[doc = " `forward` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `state` by name in [`Options`]."] ro forward['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MAMBA3BLOCK__FORWARD.get()?, x.into(), None);
+        #[doc = " [`Self::forward`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator|None, default `None`): None: a self-contained prefill; a Mamba3State is read and updated in place.\n - `lengths` (list|tuple|None, default `None`): B lengths in [1, L] for a ragged batch. Not with state."] ro forward_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_MAMBA3BLOCK__FORWARD.get()?, x.into(), Some(options));
+        #[doc = " [`Self::forward`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro forward_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MAMBA3BLOCK__FORWARD.get()?, x.into(), dst, None);
+        #[doc = " `step` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `state` by name in [`Options`]."] ro step['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MAMBA3BLOCK__STEP.get()?, x.into(), None);
+        #[doc = " [`Self::step`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator, default `None`): The state, updated in place."] ro step_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_MAMBA3BLOCK__STEP.get()?, x.into(), Some(options));
+        #[doc = " [`Self::step`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro step_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MAMBA3BLOCK__STEP.get()?, x.into(), dst, None);
+        #[doc = " `backward` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `x`, `block_norm.weight`, `in_proj.weight`, `dt_bias`, `B_norm.weight`, `C_norm.weight`, `B_bias`, `C_bias`, `D`, `out_proj.weight`). X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro backward['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Outputs = call_result(M_MAMBA3BLOCK__BACKWARD.get()?, x.into(), Some(y.into()), None);
+        #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `block_norm.weight`, `in_proj.weight`, `dt_bias`, `B_norm.weight`, `C_norm.weight`, `B_bias`, `C_bias`, `D`, `out_proj.weight`)."] ro state_dict() -> Outputs = call_result(M_MAMBA3BLOCK__STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " `parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `block_norm.weight`)."] ro parameters() -> Outputs = call_result(M_MAMBA3BLOCK__PARAMETERS.get()?, View::none(), None, None);
+        #[doc = " `named_parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `block_norm.weight`)."] ro named_parameters() -> Outputs = call_result(M_MAMBA3BLOCK__NAMED_PARAMETERS.get()?, View::none(), None, None);
+        #[doc = " `allocate_state` of the Python class: no input -> its named outputs ([`Outputs`]: `state`). `batch_size` by name in [`Options`]."] ro allocate_state() -> Outputs = call_result(M_MAMBA3BLOCK__ALLOCATE_STATE.get()?, View::none(), None, None);
+        #[doc = " [`Self::allocate_state`] with [`Options`]: the method's keywords, `batch_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `batch_size` (int, default `None`): Number of sequences B."] ro allocate_state_with['a](options: &Options<'a>) -> Outputs = call_result(M_MAMBA3BLOCK__ALLOCATE_STATE.get()?, View::none(), None, Some(options));
+        #[doc = " `decode_session` of the Python class: no input -> its named outputs ([`Outputs`]: `session`). `state` by name in [`Options`]."] ro decode_session() -> Outputs = call_result(M_MAMBA3BLOCK__DECODE_SESSION.get()?, View::none(), None, None);
+        #[doc = " [`Self::decode_session`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator, default `None`): The state to decode from."] ro decode_session_with['a](options: &Options<'a>) -> Outputs = call_result(M_MAMBA3BLOCK__DECODE_SESSION.get()?, View::none(), None, Some(options));
+        #[doc = " `session_info` of the Python class: no input -> its named outputs ([`Outputs`]: `weight_uploads`, `weight_recopies`, `weight_reuses`, `backward_reuses`, `backward_recomputes`, `stages_held`)."] ro session_info() -> Outputs = call_result(M_MAMBA3BLOCK__SESSION_INFO.get()?, View::none(), None, None);
+        #[doc = " Model dimension, read from block_norm.weight (`scalar`, I64)."] ro d_model() -> i64 = attribute_i64(c"d_model");
+        #[doc = " The block's weights in state_dict order, one array per item (`[r,c]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro weights_() -> FunctionOutput = attribute_nested(c"weights_");
+        #[doc = " Report: (B, H, 64, 128) (`[n]`, F32)."] ro h_last_() -> Matrix<f32> = attribute_matrix(c"h_last_");
+        #[doc = " Report: (B, H, 128) (`[n]`, F32)."] ro k_last_() -> Matrix<f32> = attribute_matrix(c"k_last_");
+        #[doc = " Report: (B, H, 64) (`[n]`, F32)."] ro v_last_() -> Matrix<f32> = attribute_matrix(c"v_last_");
+        #[doc = " Report: (B, H, 32) (`[n]`, F32)."] ro theta_last_() -> Matrix<f32> = attribute_matrix(c"theta_last_");
+        #[doc = " The weights' format (`scalar`, text)."] ro weight_format() -> Vec<String> = attribute_text(c"weight_format");
+    }
+
+    crate::runtime::estimator_members!("Mamba3Block", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// One Llama-shaped transformer decoder block, float32, with an explicit KV cache.
+    ///
+    /// The X of `forward`, `step`, `backward` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    TransformerBlock,
+    /// The builder of [`TransformerBlock`]: one setter per parameter of the Python class `TransformerBlock`.
+    ///
+    /// Parameters whose only value is their default (None) have no setter: `weights`.
+    TransformerBlockBuilder, c"TransformerBlock", custom
+}
+
+impl TransformerBlockBuilder {
+    crate::runtime::setters! {
+        #[doc = " Number of attention heads. Required, keyword-only. Python default: `None`; required."] n_heads(i64) c"n_heads" => |value| Value::Int(value);
+        #[doc = " Key/value heads (grouped-query attention); None means n_heads. Python default: `None`."] n_kv_heads(Option<i64>) c"n_kv_heads" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Head dimension; None means d_model // n_heads. Python default: `None`."] head_dim(Option<i64>) c"head_dim" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " 0 is full causal attention; W > 0 is sliding-window attention over a ring of W slots. Python default: `0`."] window(i64) c"window" => |value| Value::Int(value);
+        #[doc = " RoPE base. Python default: `10000.0`."] rope_theta(f64) c"rope_theta" => |value| Value::Float(value);
+        #[doc = " None, {'type': 'linear', 'factor': f} or {'type': 'llama3', 'factor': f, 'low_freq_factor': a, 'high_freq_factor': b, 'original_max_position_embeddings': n}. Python default: `None`."] rope_scaling(impl Into<Value>) c"rope_scaling" => |value| value.into();
+        #[doc = " Rotary dimensions (partial rotary); None means head_dim. Python default: `None`."] rope_dim(Option<i64>) c"rope_dim" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " Ceiling on absolute positions. Python default: `8192`."] max_positions(i64) c"max_positions" => |value| Value::Int(value);
+        #[doc = " q/k/v projection biases (Qwen2). Python default: `False`."] qkv_bias(bool) c"qkv_bias" => |value| Value::Bool(value);
+        #[doc = " An output projection bias. Python default: `False`."] o_bias(bool) c"o_bias" => |value| Value::Bool(value);
+        #[doc = " 'rmsnorm', 'layernorm' or 'rmsnorm_offset' (Gemma's 1 + w). Python default: `'rmsnorm'`."] norm(&str) c"norm" => |value| Value::Text(value.to_owned());
+        #[doc = " Normalization epsilon. Python default: `1e-06`."] norm_eps(f64) c"norm_eps" => |value| Value::Float(value);
+        #[doc = " LayerNorm biases (with norm='layernorm'). Python default: `False`."] norm_bias(bool) c"norm_bias" => |value| Value::Bool(value);
+        #[doc = " MLP type. Python default: `'swiglu'`."] mlp(&str) c"mlp" => |value| Value::Text(value.to_owned());
+        #[doc = " MLP biases. Python default: `False`."] mlp_bias(bool) c"mlp_bias" => |value| Value::Bool(value);
+        #[doc = " RMS-normalize queries and keys over head_dim before RoPE (Qwen3). Python default: `False`."] qk_norm(bool) c"qk_norm" => |value| Value::Bool(value);
+        #[doc = " Tanh softcap of the attention scores (Gemma2). Python default: `None`."] attn_softcap(Option<f64>) c"attn_softcap" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
+        #[doc = " Arithmetic profile. None and 'fp32_v1' are float32. 'fixed15_v1' quantizes the projection weights once to 15-bit fixed point and is inference only. A dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'attn_scores': 'fp32_v1'}. Python default: `None`."] numeric_profile(impl Into<Value>) c"numeric_profile" => |value| value.into();
+        #[doc = " 'identical' or 'fast'; None uses the library's mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the block runs: None on this library's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+    /// Makes the estimator, then hands it `weights` (Python's dict of arrays by name) through
+    /// `load_state_dict`; the core checks both, in Python's words (a refusal of the second frees the state).
+    pub fn build(self, weights: &[(&str, ArrayRef<'_>)]) -> Result<TransformerBlock> {
+        let inner = Estimator::make_block_static(c"TransformerBlock", self.params, weights, None)?;
+        Ok(TransformerBlock { inner })
+    }
+}
+
+static M_TRANSFORMERBLOCK__FORWARD: MethodCell = MethodCell::new(c"TransformerBlock", c"forward");
+static M_TRANSFORMERBLOCK__STEP: MethodCell = MethodCell::new(c"TransformerBlock", c"step");
+static M_TRANSFORMERBLOCK__BACKWARD: MethodCell = MethodCell::new(c"TransformerBlock", c"backward");
+static M_TRANSFORMERBLOCK__STATE_DICT: MethodCell = MethodCell::new(c"TransformerBlock", c"state_dict");
+static M_TRANSFORMERBLOCK__PARAMETERS: MethodCell = MethodCell::new(c"TransformerBlock", c"parameters");
+static M_TRANSFORMERBLOCK__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"TransformerBlock", c"named_parameters");
+static M_TRANSFORMERBLOCK__ALLOCATE_STATE: MethodCell = MethodCell::new(c"TransformerBlock", c"allocate_state");
+static M_TRANSFORMERBLOCK__DECODE_SESSION: MethodCell = MethodCell::new(c"TransformerBlock", c"decode_session");
+
+impl TransformerBlock {
+    crate::runtime::members! {
+        #[doc = " `forward` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `state` by name in [`Options`]."] ro forward['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_TRANSFORMERBLOCK__FORWARD.get()?, x.into(), None);
+        #[doc = " [`Self::forward`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator|None, default `None`): None: a fresh prefill; a TransformerState's cache is read and updated.\n - `lengths` (list|tuple|None, default `None`): B lengths in [1, L] for a ragged batch. Not with state."] ro forward_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_TRANSFORMERBLOCK__FORWARD.get()?, x.into(), Some(options));
+        #[doc = " [`Self::forward`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro forward_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_TRANSFORMERBLOCK__FORWARD.get()?, x.into(), dst, None);
+        #[doc = " `step` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `state` by name in [`Options`]."] ro step['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_TRANSFORMERBLOCK__STEP.get()?, x.into(), None);
+        #[doc = " [`Self::step`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator, default `None`): The state, updated in place."] ro step_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_TRANSFORMERBLOCK__STEP.get()?, x.into(), Some(options));
+        #[doc = " [`Self::step`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro step_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_TRANSFORMERBLOCK__STEP.get()?, x.into(), dst, None);
+        #[doc = " `backward` of the Python class: `X`, `y` -> its named outputs ([`Outputs`]: `x`, `input_layernorm.weight`, `post_attention_layernorm.weight`, `q_proj.weight`, `k_proj.weight`, `v_proj.weight`, `o_proj.weight`, `gate_proj.weight`, `up_proj.weight`, `down_proj.weight`). X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro backward['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Outputs = call_result(M_TRANSFORMERBLOCK__BACKWARD.get()?, x.into(), Some(y.into()), None);
+        #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `input_layernorm.weight`, `post_attention_layernorm.weight`, `q_proj.weight`, `k_proj.weight`, `v_proj.weight`, `o_proj.weight`, `gate_proj.weight`, `up_proj.weight`, `down_proj.weight`, `q_proj.bias`, `k_proj.bias`, `v_proj.bias`, `o_proj.bias`, `input_layernorm.bias`, `post_attention_layernorm.bias`, `up_proj.bias`, `down_proj.bias`, `gate_proj.bias`, `q_norm.weight`, `k_norm.weight`)."] ro state_dict() -> Outputs = call_result(M_TRANSFORMERBLOCK__STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " `parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `input_layernorm.weight`)."] ro parameters() -> Outputs = call_result(M_TRANSFORMERBLOCK__PARAMETERS.get()?, View::none(), None, None);
+        #[doc = " `named_parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `input_layernorm.weight`)."] ro named_parameters() -> Outputs = call_result(M_TRANSFORMERBLOCK__NAMED_PARAMETERS.get()?, View::none(), None, None);
+        #[doc = " `allocate_state` of the Python class: no input -> its named outputs ([`Outputs`]: `state`). `batch_size`, `max_tokens` by name in [`Options`]."] ro allocate_state() -> Outputs = call_result(M_TRANSFORMERBLOCK__ALLOCATE_STATE.get()?, View::none(), None, None);
+        #[doc = " [`Self::allocate_state`] with [`Options`]: the method's keywords, `batch_size` by name, `max_tokens` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `batch_size` (int, default `None`): Number of sequences.\n - `max_tokens` (int, default `None`): Maximum total positions per sequence."] ro allocate_state_with['a](options: &Options<'a>) -> Outputs = call_result(M_TRANSFORMERBLOCK__ALLOCATE_STATE.get()?, View::none(), None, Some(options));
+        #[doc = " `decode_session` of the Python class: no input -> its named outputs ([`Outputs`]: `session`). `state` by name in [`Options`]."] ro decode_session() -> Outputs = call_result(M_TRANSFORMERBLOCK__DECODE_SESSION.get()?, View::none(), None, None);
+        #[doc = " [`Self::decode_session`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator, default `None`): The state to decode."] ro decode_session_with['a](options: &Options<'a>) -> Outputs = call_result(M_TRANSFORMERBLOCK__DECODE_SESSION.get()?, View::none(), None, Some(options));
+        #[doc = " Model dimension (`scalar`, I64)."] ro d_model() -> i64 = attribute_i64(c"d_model");
+        #[doc = " Key/value heads in use (`scalar`, I64)."] ro n_kv_heads_() -> i64 = attribute_i64(c"n_kv_heads_");
+        #[doc = " Head dimension in use (`scalar`, I64)."] ro head_dim_() -> i64 = attribute_i64(c"head_dim_");
+        #[doc = " The block's weights in state_dict order, one array per item (empty for an unused optional weight) (`[r,c]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro weights_() -> FunctionOutput = attribute_nested(c"weights_");
+        #[doc = " MLP intermediate size, read from gate_proj.weight (up_proj.weight when ungated) (`scalar`, I64)."] ro intermediate() -> i64 = attribute_i64(c"intermediate");
+    }
+
+    crate::runtime::estimator_members!("TransformerBlock", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
 
 crate::runtime::estimator_type! {
     /// Token-by-token decoding on one Mamba1Block and one Mamba1State.
@@ -11153,9 +11473,21 @@ impl Conv2d {
         Ok(())
     }
 
-    // LEFT: Conv2d.forward_tensor: Conv2d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+    /// `forward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn forward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CONV2D__FORWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
-    // LEFT: Conv2d.backward_tensor: Conv2d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CONV2D__BACKWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
     crate::runtime::members! {
         #[doc = " The weights (out, in / groups, kh, kw), row-major (`[out_channels,in_per_group*kh*kw]`, F32)."] ro weight_() -> Matrix<f32> = attribute_matrix(c"weight_");
@@ -11312,9 +11644,21 @@ impl Conv1d {
         Ok(())
     }
 
-    // LEFT: Conv1d.forward_tensor: Conv1d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+    /// `forward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn forward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CONV1D__FORWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
-    // LEFT: Conv1d.backward_tensor: Conv1d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_CONV1D__BACKWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
     crate::runtime::members! {
         #[doc = " The weights (out, in / groups, 1, k), row-major (`[out_channels,in_per_group*k]`, F32)."] ro weight_() -> Matrix<f32> = attribute_matrix(c"weight_");
@@ -11385,9 +11729,21 @@ impl MaxPool2d {
         Ok(self.inner.call_admit(M_MAXPOOL2D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: MaxPool2d.forward_tensor: MaxPool2d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+    /// `forward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn forward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_MAXPOOL2D__FORWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
-    // LEFT: MaxPool2d.backward_tensor: MaxPool2d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_MAXPOOL2D__BACKWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -11474,9 +11830,21 @@ impl AvgPool2d {
         Ok(self.inner.call_admit(M_AVGPOOL2D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: AvgPool2d.forward_tensor: AvgPool2d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+    /// `forward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn forward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_AVGPOOL2D__FORWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
-    // LEFT: AvgPool2d.backward_tensor: AvgPool2d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_AVGPOOL2D__BACKWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -11553,9 +11921,21 @@ impl MaxPool1d {
         Ok(self.inner.call_admit(M_MAXPOOL1D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: MaxPool1d.forward_tensor: MaxPool1d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+    /// `forward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn forward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_MAXPOOL1D__FORWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
-    // LEFT: MaxPool1d.backward_tensor: MaxPool1d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_MAXPOOL1D__BACKWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -11641,9 +12021,21 @@ impl AvgPool1d {
         Ok(self.inner.call_admit(M_AVGPOOL1D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: AvgPool1d.forward_tensor: AvgPool1d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+    /// `forward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn forward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_AVGPOOL1D__FORWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
-    // LEFT: AvgPool1d.backward_tensor: AvgPool1d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_AVGPOOL1D__BACKWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -11743,9 +12135,21 @@ impl BatchNorm2d {
         Ok(self.inner.call_admit(M_BATCHNORM2D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: BatchNorm2d.forward_tensor: BatchNorm2d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+    /// `forward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn forward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_BATCHNORM2D__FORWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
-    // LEFT: BatchNorm2d.backward_tensor: BatchNorm2d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_BATCHNORM2D__BACKWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -11883,9 +12287,21 @@ impl BatchNorm1d {
         Ok(self.inner.call_admit(M_BATCHNORM1D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: BatchNorm1d.forward_tensor: BatchNorm1d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+    /// `forward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn forward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_BATCHNORM1D__FORWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
-    // LEFT: BatchNorm1d.backward_tensor: BatchNorm1d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_BATCHNORM1D__BACKWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -12016,9 +12432,21 @@ impl Dropout2d {
         Ok(self.inner.call_admit(M_DROPOUT2D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: Dropout2d.forward_tensor: Dropout2d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+    /// `forward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn forward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_DROPOUT2D__FORWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
-    // LEFT: Dropout2d.backward_tensor: Dropout2d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_DROPOUT2D__BACKWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -12090,9 +12518,21 @@ impl AdaptiveAvgPool2d {
         Ok(self.inner.call_admit(M_ADAPTIVEAVGPOOL2D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: AdaptiveAvgPool2d.forward_tensor: AdaptiveAvgPool2d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+    /// `forward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn forward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADAPTIVEAVGPOOL2D__FORWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
-    // LEFT: AdaptiveAvgPool2d.backward_tensor: AdaptiveAvgPool2d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADAPTIVEAVGPOOL2D__BACKWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -12165,9 +12605,21 @@ impl AdaptiveMaxPool2d {
         Ok(self.inner.call_admit(M_ADAPTIVEMAXPOOL2D__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: AdaptiveMaxPool2d.forward_tensor: AdaptiveMaxPool2d: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+    /// `forward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn forward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADAPTIVEMAXPOOL2D__FORWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
-    // LEFT: AdaptiveMaxPool2d.backward_tensor: AdaptiveMaxPool2d: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADAPTIVEMAXPOOL2D__BACKWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
     /// `transform` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -12273,9 +12725,21 @@ impl BasicBlock {
         Ok(self.inner.call_admit(M_BASICBLOCK__BACKWARD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: BasicBlock.forward_tensor: BasicBlock: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+    /// `forward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn forward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_BASICBLOCK__FORWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
-    // LEFT: BasicBlock.backward_tensor: BasicBlock: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_BASICBLOCK__BACKWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
     /// `parameters` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -12725,9 +13189,21 @@ impl MoEBlock {
         self.inner.call_admit(M_MOEBLOCK__TO_DEVICE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    // LEFT: MoEBlock.forward_tensor: MoEBlock: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+    /// `forward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn forward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_MOEBLOCK__FORWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
-    // LEFT: MoEBlock.backward_tensor: MoEBlock: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward_tensor(&self, dy: Option<ArrayRef<'_>>, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [dy];
+        self.inner.call_admit(M_MOEBLOCK__BACKWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
     crate::runtime::members! {
         #[doc = " Router weights (E, D) (`[e,d]`, F32)."] ro router() -> Matrix<f32> = attribute_matrix(c"router");
@@ -13007,9 +13483,21 @@ impl LayerNorm {
         self.inner.call_admit(M_LAYERNORM__TO_DEVICE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
-    // LEFT: LayerNorm.forward_tensor: LayerNorm: method forward gives the Rust name forward, which is taken (the naming rule refuses a collision)
+    /// `forward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn forward_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_LAYERNORM__FORWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
-    // LEFT: LayerNorm.backward_tensor: LayerNorm: method backward gives the Rust name backward, which is taken (the naming rule refuses a collision)
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward_tensor(&self, dy: Option<ArrayRef<'_>>, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [dy];
+        self.inner.call_admit(M_LAYERNORM__BACKWARD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
 
     crate::runtime::members! {
         #[doc = " Elementwise scale; None without elementwise_affine (`[d]`, F32)."] ro weight() -> Matrix<f32> = attribute_matrix(c"weight");
@@ -16092,7 +16580,14 @@ impl SCVI {
         Ok(())
     }
 
-    // LEFT: SCVI.save: SCVI: method save gives the Rust name save, which is taken (the naming rule refuses a collision)
+    /// `save` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn save(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SCVI__SAVE.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
 
     crate::runtime::members! {
         #[doc = " Every fitted parameter and running statistic, in one float32 vector (`[n_params]`, F32)."] ro params_() -> Matrix<f32> = attribute_matrix(c"params_");
@@ -16655,7 +17150,14 @@ static M_SESSION__DMPNN: MethodCell = MethodCell::new(c"Session", c"dmpnn");
 static M_SESSION__MESH_BLOCK: MethodCell = MethodCell::new(c"Session", c"mesh_block");
 
 impl Session {
-    // LEFT: Session.close: Session: method close gives the Rust name close, which is taken (the naming rule refuses a collision)
+    /// `close` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn close(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CLOSE.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
 
     /// `reset` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -17708,7 +18210,14 @@ impl Session {
         Ok(DistributedProgram { inner: self.inner.call_admit(M_SESSION__LOAD_DISTRIBUTED.get()?, &arrays_, None, &["state"], Some(options))?.take_state(0)? })
     }
 
-    // LEFT: Session.save_state: Session: method save_state gives the Rust name save_state, which is taken (the naming rule refuses a collision)
+    /// `save_state` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn save_state(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SAVE_STATE.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
 
     /// `load_state` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -18796,7 +19305,14 @@ impl Program {
         self.inner.call_admit(M_PROGRAM__SAVE_TRAINING.get()?, &arrays_, None, &["int"], Some(options))?.word(0)
     }
 
-    // LEFT: Program.save: Program: method save gives the Rust name save, which is taken (the naming rule refuses a collision)
+    /// `save` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn save(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_PROGRAM__SAVE.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
 
     /// `free` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -18889,7 +19405,14 @@ impl ImportedProgram {
         Ok(self.inner.call_admit(M_IMPORTEDPROGRAM__RUN_TORCH.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
     }
 
-    // LEFT: ImportedProgram.save: ImportedProgram: method save gives the Rust name save, which is taken (the naming rule refuses a collision)
+    /// `save` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn save(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_IMPORTEDPROGRAM__SAVE.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
 
     /// `free` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -19202,9 +19725,22 @@ impl DistributedProgram {
         self.inner.call_admit(M_DISTRIBUTEDPROGRAM__RESIDENCY.get()?, &arrays_, None, &["data", "data", "data", "int", "data", "data", "int", "data"], Some(options))
     }
 
-    // LEFT: DistributedProgram.save: DistributedProgram: method save gives the Rust name save, which is taken (the naming rule refuses a collision)
+    /// `save` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn save(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_DISTRIBUTEDPROGRAM__SAVE.get()?, &arrays_, None, &["int"], Some(options))?.word(0)
+    }
 
-    // LEFT: DistributedProgram.close: DistributedProgram: method close gives the Rust name close, which is taken (the naming rule refuses a collision)
+    /// `close` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn close(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_DISTRIBUTEDPROGRAM__CLOSE.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
 
     crate::runtime::members! {
         #[doc = " The operation code of each node of the captured graph (`[n]`, I64)."] ro _graph_code() -> Matrix<i64> = attribute_matrix(c"_graph_code");
@@ -19285,9 +19821,22 @@ impl PartitionedProgram {
         self.inner.call_admit(M_PARTITIONEDPROGRAM__RESIDENCY.get()?, &arrays_, None, &["data", "data", "data", "data", "data", "data", "data", "int", "int", "int", "int"], Some(options))
     }
 
-    // LEFT: PartitionedProgram.save: PartitionedProgram: method save gives the Rust name save, which is taken (the naming rule refuses a collision)
+    /// `save` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn save(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_PARTITIONEDPROGRAM__SAVE.get()?, &arrays_, None, &["int"], Some(options))?.word(0)
+    }
 
-    // LEFT: PartitionedProgram.close: PartitionedProgram: method close gives the Rust name close, which is taken (the naming rule refuses a collision)
+    /// `close` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn close(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_PARTITIONEDPROGRAM__CLOSE.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
 
     /// `profile` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
@@ -19540,11 +20089,7 @@ impl DistributedIVFIndex {
         #[doc = " Number of features of the index (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Neighbors returned per query row (the index's n_neighbors) (`scalar`, I64)."] ro n_neighbors() -> i64 = attribute_i64(c"n_neighbors");
         #[doc = " The metric the index was built under: 0 for 'sqeuclidean', 1 for 'euclidean' (`scalar`, I64)."] ro metric_code_() -> i64 = attribute_i64(c"metric_code_");
-    }
-
-    // LEFT: DistributedIVFIndex.devices: DistributedIVFIndex: attribute devices gives the Rust name devices, which is taken (the naming rule refuses a collision)
-
-    crate::runtime::members! {
+        #[doc = " The device indices the stored rows are split over (`[d]`, I64)."] ro devices() -> Matrix<i64> = attribute_matrix(c"devices");
         #[doc = " SHA-256 hex digest of the source index's arrays (centers, list offsets, stored ids, norms, list data): identifies the index the searches answer from (`scalar`, text)."] ro _index_sha256() -> Vec<String> = attribute_text(c"_index_sha256");
     }
 
@@ -21014,6 +21559,52 @@ impl MinMaxScaler {
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-scaler-1");
     crate::runtime::model_file_members!("MinMaxScaler", c"MinMaxScaler");
+}
+
+crate::runtime::estimator_type! {
+    /// Make a scorer from a supported Mojolearn metric function (scikit-learn's make_scorer).
+    ///
+    /// Its core name is `make_scorer`.
+    ///
+    /// Python makes it with `make_scorer(...)`; here its builder.
+    MakeScorer,
+    /// The builder of [`MakeScorer`]: one setter per parameter of the Python class `make_scorer`.
+    ///
+    /// [`MakeScorerBuilder::set`] also takes its **kwargs alias names: they pass through to the core.
+    MakeScorerBuilder, c"make_scorer", plain
+}
+
+impl MakeScorerBuilder {
+    crate::runtime::setters! {
+        #[doc = " The Mojolearn metric the scorer computes, by its public name in mojolearn.metrics (for example 'mean_absolute_error'); called as score_func(y, predictions, **kwargs). Python default: `None`; required."] score_func(&str) c"score_func" => |value| Value::Text(value.to_owned());
+        #[doc = " The estimator method that produces the predictions; several names joined by chr(31) are a tuple, tried in order. Python default: `'predict'`."] response_method(impl Into<Value>) c"response_method" => |value| value.into();
+        #[doc = " False for a loss: the scorer returns the negated value. Python default: `True`."] greater_is_better(bool) c"greater_is_better" => |value| Value::Bool(value);
+        #[doc = " Passed to score_func (its averaging rule). Python default: `None`."] average(Option<&str>) c"average" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Passed to score_func (roc_auc_score's multiclass rule). Python default: `None`."] multi_class(&str) c"multi_class" => |value| Value::Text(value.to_owned());
+        #[doc = " Passed to score_func. Python default: `None`."] normalize(bool) c"normalize" => |value| Value::Bool(value);
+        #[doc = " Passed to score_func (top_k_accuracy_score's k). Python default: `None`."] k(i64) c"k" => |value| Value::Int(value);
+        #[doc = " Passed to score_func. Python default: `None`."] zero_division(impl Into<Value>) c"zero_division" => |value| value.into();
+        #[doc = " Passed to score_func (fbeta_score's beta). Python default: `None`."] beta(f64) c"beta" => |value| Value::Float(value);
+        #[doc = " Passed to score_func. Python default: `None`."] pos_label(impl Into<Value>) c"pos_label" => |value| value.into();
+        #[doc = " Passed to score_func. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Passed to score_func. Python default: `None`."] sample_weight(impl Into<Value>) c"sample_weight" => |value| value.into();
+        #[doc = " Passed to score_func. Python default: `None`."] labels(impl Into<Value>) c"labels" => |value| value.into();
+        #[doc = " Passed to score_func. Python default: `None`."] multioutput(impl Into<Value>) c"multioutput" => |value| value.into();
+        #[doc = " Passed to score_func. Python default: `None`."] alpha(f64) c"alpha" => |value| Value::Float(value);
+        #[doc = " Passed to score_func. Python default: `None`."] power(f64) c"power" => |value| Value::Float(value);
+        #[doc = " Passed to score_func. Python default: `None`."] force_finite(bool) c"force_finite" => |value| Value::Bool(value);
+        #[doc = " Passed to score_func. Python default: `None`."] scale_by_half(impl Into<Value>) c"scale_by_half" => |value| value.into();
+        #[doc = " Passed to score_func. Python default: `None`."] adjusted(bool) c"adjusted" => |value| Value::Bool(value);
+        #[doc = " Passed to score_func. Python default: `None`."] weights(Option<&str>) c"weights" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Passed to score_func. Python default: `None`."] replace_undefined_by(f64) c"replace_undefined_by" => |value| Value::Float(value);
+    }
+
+}
+
+impl MakeScorer {
+    crate::runtime::estimator_members!("make_scorer", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
 
 crate::runtime::estimator_type! {
@@ -23008,6 +23599,52 @@ impl PredefinedSplit {
     }
 
     crate::runtime::estimator_members!("PredefinedSplit", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Cross-validator over precomputed (train, test) index pairs, as check_cv wraps a list or tuple of pairs.
+    ///
+    /// Its core name is `_IterableCV`.
+    ///
+    /// The X of `split`, `get_n_splits` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    IterableCV,
+    /// The builder of [`IterableCV`]: one setter per parameter of the Python class `_IterableCV`.
+    IterableCVBuilder, c"_IterableCV", plain
+}
+
+impl IterableCVBuilder {
+    crate::runtime::setters! {
+        #[doc = " The (train, test) index pairs, as THE FOLDS WORDS (the estimator's note). Python default: `None`; required."] cv(impl Into<Value>) c"cv" => |value| value.into();
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_ITERABLECV__SPLIT: MethodCell = MethodCell::new(c"_IterableCV", c"split");
+static M_ITERABLECV__GET_N_SPLITS: MethodCell = MethodCell::new(c"_IterableCV", c"get_n_splits");
+
+impl IterableCV {
+    /// `split` of the Python class: `X` (optional), `y` (optional) -> its (train, test) splits, each a pair of int64 row-index arrays, in Python's order. `groups` by name in [`Options`].
+    pub fn split<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>) -> Result<Vec<(NdArray, NdArray)>> {
+        split_pairs(self.inner.call_result(M_ITERABLECV__SPLIT.get()?, x.unwrap_or_else(View::none), y, None)?)
+    }
+
+    /// [`Self::split`] with [`Options`]: the method's keywords, `groups` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `groups` (array|list|str|None, default `None`): Ignored; accepted for scikit-learn compatibility.
+    pub fn split_with<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<Vec<(NdArray, NdArray)>> {
+        split_pairs(self.inner.call_result(M_ITERABLECV__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))?)
+    }
+
+    crate::runtime::members! {
+        #[doc = " `get_n_splits` of the Python class: `X` (optional), `y` (optional) -> its named outputs ([`Outputs`]: `n_splits`). `groups` by name in [`Options`]."] ro get_n_splits['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> Outputs = call_result(M_ITERABLECV__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, None);
+        #[doc = " [`Self::get_n_splits`] with [`Options`]: the method's keywords, `groups` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `groups` (array|list|str|None, default `None`): Ignored; accepted for scikit-learn compatibility."] ro get_n_splits_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Outputs = call_result(M_ITERABLECV__GET_N_SPLITS.get()?, x.unwrap_or_else(View::none), y, Some(options));
+    }
+
+    crate::runtime::estimator_members!("_IterableCV", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
@@ -27457,12 +28094,18 @@ impl LanguageModelInference {
 }
 
 impl CausalLM {
-    // LEFT: CausalLM.load: CausalLM (constructors): constructor CausalLM.load gives the Rust name load, which is taken (the naming rule refuses a collision)
+    /// Python's `CausalLM.load(...)`: Load a CausalLM from a checkpoint directory (config.json plus model.safetensors, or model.safetensors.index.json and its shards). Its parameters (by their Python names, the core checks them): `path`, `weight_format`, `max_positions`, `device`, `numeric_profile`.
+    pub fn load(params: Params) -> Result<CausalLM> {
+        Ok(CausalLM { inner: Estimator::make_static(c"CausalLM.load", params)? })
+    }
 
 }
 
 impl ParallelCausalLM {
-    // LEFT: ParallelCausalLM.load: ParallelCausalLM (constructors): constructor ParallelCausalLM.load gives the Rust name load, which is taken (the naming rule refuses a collision)
+    /// Python's `ParallelCausalLM.load(...)`: Load a checkpoint directory with one device index per layer. Its parameters (by their Python names, the core checks them): `path`, `layer_devices`, `weight_format`, `max_positions`, `numeric_profile`.
+    pub fn load(params: Params) -> Result<ParallelCausalLM> {
+        Ok(ParallelCausalLM { inner: Estimator::make_static(c"ParallelCausalLM.load", params)? })
+    }
 
 }
 
@@ -27549,7 +28192,10 @@ impl WarmupCosineLR {
 }
 
 impl SCVI {
-    // LEFT: SCVI.load: SCVI (constructors): constructor SCVI.load gives the Rust name load, which is taken (the naming rule refuses a collision)
+    /// Python's `SCVI.load(...)`: Load a model written by SCVI.save, as scvi-tools' SCVI.load. Its parameters (by their Python names, the core checks them): `dir_path`, `adata`, `prefix`, `device`.
+    pub fn load(params: Params) -> Result<SCVI> {
+        Ok(SCVI { inner: Estimator::make_static(c"SCVI.load", params)? })
+    }
 
 }
 
@@ -27559,7 +28205,10 @@ impl Sequential {
         Ok(Sequential { inner: Estimator::make_static(c"Sequential.from_checkpoint", params)? })
     }
 
-    // LEFT: Sequential.load: Sequential (constructors): constructor Sequential.load gives the Rust name load, which is taken (the naming rule refuses a collision)
+    /// Python's `Sequential.load(...)`: Load a model saved with export (or save_checkpoint); the same as from_checkpoint. Its parameters (by their Python names, the core checks them): `path`, `numeric_mode`, `device`.
+    pub fn load(params: Params) -> Result<Sequential> {
+        Ok(Sequential { inner: Estimator::make_static(c"Sequential.load", params)? })
+    }
 
     /// Python's `Sequential.UNet(...)`: Build a U-Net segmentation model (Ronneberger, Fischer and Brox, 2015) as a Sequential. Its parameters (by their Python names, the core checks them): `in_channels`, `out_channels`, `size`, `depth`, `base_channels`, `upsampling`, `norm`, `num_groups`, `numeric_mode`, `device`.
     pub fn unet(params: Params) -> Result<Sequential> {
@@ -27618,7 +28267,8 @@ pub mod registry {
         SplitCall { estimator: "MultiOutputClassifier", method: "predict_proba", call: split_0 },
         SplitCall { estimator: "RandomForestClassifier", method: "predict_proba", call: split_12 },
         SplitCall { estimator: "KNeighborsClassifier", method: "predict_proba", call: split_24 },
-        SplitCall { estimator: "DecisionTreeClassifier", method: "predict_proba", call: split_36 },
+        SplitCall { estimator: "RadiusNeighborsClassifier", method: "predict_proba", call: split_36 },
+        SplitCall { estimator: "DecisionTreeClassifier", method: "predict_proba", call: split_48 },
     ];
 
     fn split_0(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)> {
@@ -27658,6 +28308,18 @@ pub mod registry {
     }
 
     fn split_36(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)> {
+        let mut builder = super::RadiusNeighborsClassifier::builder();
+        for (key, value) in params {
+            builder = builder.set(key, value.clone());
+        }
+        let mut m = builder.build()?;
+        m.fit(x, y)?;
+        let parts = m.predict_proba_outputs(Some(x.into()))?;
+        let refused = m.predict_proba(Some(x.into())).is_err();
+        Ok((parts.iter().map(|p| (p.rows(), p.cols())).collect(), refused))
+    }
+
+    fn split_48(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)> {
         let mut builder = super::DecisionTreeClassifier::builder();
         for (key, value) in params {
             builder = builder.set(key, value.clone());
