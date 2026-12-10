@@ -5583,6 +5583,12 @@ def method_pass3_lines(e, m, k, texts):
         # lane core12 (last-g2 FOR core 3): no TABLE X here (the adapter plan's `x_table` rule, plan.py), refused by the
         # core in words (capi `_x_table_refuse`); was each adapter's own test
         out.append("    m%d.x_table = False" % k)
+    for o in m.get("outputs") or []:
+        if isinstance(o, dict) and o.get("per_output"):
+            # lane core12 (last-py N1): the PER-OUTPUT output's fields ("output<k>", one per program output) answered
+            # by the core as the LIST "<name>" of "<name>.<k>" (core/member_result.mojo `member_result_per_output_list`)
+            out.append("    m%d.per_output = String(%s)" % (k, mojo_str(o["name"])))
+            break
     elif m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}:
         # lane core8 (capi-root2 NOT DONE, MultiLabelBinarizer): the samples' label sets as an ARRAY LIST of y entries,
         # joined by the core into y with X their counts (core/member_call_forms.mojo RAGGED_LABEL_SETS = 1 << 20)

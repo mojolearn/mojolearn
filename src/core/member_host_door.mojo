@@ -124,6 +124,7 @@ from core.member_result import member_result_text_value  # lane thin2-core (row 
 from core.member_result import member_result_text_join  # lane thin3-core: a TEXT output's values joined
 from core.member_result import member_result_pair_dict  # lane thin4-core (D1 f): the pair answer (first, {dict})
 from core.member_result import member_result_cut_by  # lane thin4-core (D1 d / g): a values field cut by its counts
+from core.member_result import member_result_per_output_list  # lane core12 (last-py N1): a per-output output's list
 from core.member_abi import MEMBER_BOOL  # lane thin2-core (row 32): a "bool" U8 output's dtype
 from core.member_schema_types import SCHEMA_VALUE_FLOAT  # lane thin4-core (D1 f): a given float parameter's field
 from core.result_store import ResultNesting  # audit runtime-decisions: the list form's "@nesting" fields
@@ -2431,6 +2432,13 @@ def member_host_call(plan: MemberPlan, record: MemberSchemaRecord, operation: In
         # an ADMIT method (C59; interface version 13, lane wire-core): one compare (`admit_all`) or one length test for
         # every other state
         member_host_admit_call(plan, record, operation, call, keys, values, result)
+        if len(record.per_output_ops) > 0:
+            # lane core12 (last-py N1; was python_capi `_list_fields(result, "output")` and every adapter's own read
+            # of "output<k>"): a PER-OUTPUT output answered as the LIST "<name>" of "<name>.<k>", read by each
+            # language's one nested reader. One length test for every other state
+            var per_output = record.per_output_name(operation, query)
+            if per_output.byte_length() > 0:
+                member_result_per_output_list(result, per_output)
         return
     if plan.family == MEMBER_FAMILY_SEQUENCE and operation == MEMBER_OP_PREDICT and (query == 3 or query == 4):
         # lane lack-b2 W6 (lane wire-core2): the recurrent estimators' state_dict (query 3: the named arrays of params_
@@ -4409,6 +4417,11 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             # lane core10 (item 4): int64 ids as X, cast once by the core from float64 / float32 / int32 (capi calls)
             record.ids_ops.append(method.op)
             record.ids_queries.append(q)
+        if method.per_output.byte_length() > 0:
+            # lane core12 (last-py N1): a per-output output, answered as the LIST of its fields (capi admit calls)
+            record.per_output_ops.append(method.op)
+            record.per_output_queries.append(q)
+            record.per_output_names.append(method.per_output.copy())
         if (method.role == SCHEMA_ROLE_CLASS_CODES or method.shape_form != 0 or method.list_attribute >= 0) and (
                 record.present_word(method.op, q) < 0):
             # lane audit-move-a (audit-move-c item 5): the presented form of this method's output (role class codes,

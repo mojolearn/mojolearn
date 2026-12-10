@@ -1095,7 +1095,7 @@ def check_onnx_import() raises:
         want_y[6] += u[4]
         want_y[7] += u[5]
         require(same_bytes(prog_out(r1, 0), bytes_of_f32(want_y)), "imported ScatterND (add) is not x + u at (1, 1, 3)")
-        var at = field_at(r1, String("output1"))
+        var at = field_at(r1, String("outputs.1"))  # lane core12: the per-output LIST (was "output1")
         require(at >= 0 and r1[at].dtype == MEMBER_I32, "the imported NonMaxSuppression output is not int32")
         require(r1[at].rows == 3 and r1[at].cols == 3, "the imported NonMaxSuppression output is not (3, 3)")
         var sel = _i32_words(r1[at].data)

@@ -1380,6 +1380,9 @@ struct SchemaMethod(Copyable, Movable):
     # ("x_dtype") or an admit method (the adapter plan's `x_table` rule, tools/ops/adapter_templates/plan.py): the core
     # refuses a table X there in words (capi `_x_table_refuse`). Read only for a call given a table X
     var x_table: Bool
+    # lane core12 (last-py N1): the name of the method's PER-OUTPUT output (schema "per_output": one RESULT field per
+    # program output, written by the member as "output<k>"), "" none: answered as the LIST "<name>" of "<name>.<k>"
+    var per_output: String
     # lane thin4-core (D1 f; was python_capi `_ordered_answer`, the schedules' config()): the RESULT outputs the core
     # answers from what it was GIVEN, not from an export block (an output's "given": {"text": <the class's constant>}
     # or {"param": <a construction parameter's value as given, None when not given>}), at their place among the
@@ -1513,6 +1516,7 @@ struct SchemaMethod(Copyable, Movable):
         self.ragged_x = 0
         self.x_ids = False
         self.x_table = True
+        self.per_output = String("")
         self.out_given_at = List[Int]()
         self.out_given_param = List[String]()
         self.out_given_text = List[String]()

@@ -571,6 +571,38 @@ def member_result_list_sizes(view: MemberMatrix) raises -> List[Int]:
     return out^
 
 
+def member_result_per_output_list(mut result: List[ResultArray], name: String) raises:
+    """Lane core12 (last-py N1; was python_capi `_list_fields(result, "output")`, the index sort and list choice every
+    adapter made of a METHOD's per-output fields): an admit method's PER-OUTPUT output (schema "per_output": the member
+    writes one RESULT field "output<k>" per program output, k = 0, 1, ...) answered as the LIST `name` of the fields
+    "<name>.<k>" in k's order, "@nesting" listing `name` as a LIST of their count, so each language's one nested
+    reader gives the list. A RESULT that already carries "@nesting" (another nested answer) is left as it is (the
+    member's own nesting wins); no "output<k>" fields: nothing. Once per such call over the RESULT's fields (a
+    handful); no array is copied (names only)."""
+    for f in range(len(result)):  # small-loop(the fields of one result)
+        if result[f].name.startswith("@nesting"):
+            return
+    var count = 0
+    while True:  # small-loop(the program's outputs, k = 0, 1, ... until a field is missing)
+        var want = "output" + String(count)
+        var at = -1
+        for f in range(len(result)):  # small-loop(the fields of one result)
+            if result[f].name == want:
+                at = f
+                break
+        if at < 0:
+            break
+        result[at].name = name + "." + String(count)
+        count += 1
+    if count == 0:
+        return
+    var nesting = ResultNesting()
+    nesting.as_list(name, count)
+    var declared = nesting.fields()
+    for d in range(len(declared)):  # small-loop(the three nesting fields)
+        result.append(declared[d].copy())
+
+
 def member_result_list_by(mut result: List[ResultArray], at: Int, sizes: List[Int], by_cols: Bool,
                           mut nesting: ResultNesting) raises:
     """Field `at` of `result` (rank 1 or 2) replaced by the list of its parts "<name>.<j>": by columns (`by_cols`: part j
