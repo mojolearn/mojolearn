@@ -8278,19 +8278,10 @@ def _iterimp(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     meta_iterimp_transform(call, apply, slot[].ii_steps, slot[].ii_member)
 
 
-def meta_iterimp_keep_result(state: Int, mut words: MetaIterImpOut) raises:
-    """A RESULT STATE (lane ENS2): the run words of one handed result (`words`' arena and store) kept by the
-    META_ITERIMP `state` until its FREE, so a caller's view of them lives as long as its owner; `words` is empty
-    after (the state frees them). A direct write of this process-wide store (as `meta_state_plans` reads it):
-    the ABI has no word for handing words over. (Audit lane AIMP: the parameter was named `out`, a reserved
-    word, AGENTS.md part 6.)"""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
-    if slot[].kind != META_ITERIMP:
-        raise Error("member ABI: a result state is an IterativeImputer member state")
-    slot[].ii_words.append(words.arena)
-    slot[].ii_words.append(words.store)
-    words.arena = 0
-    words.store = 0
+# (lane seams, 2026-12-10: `meta_iterimp_keep_result`, a RESULT STATE's keep of one handed MetaIterImpOut, is deleted:
+# no caller anywhere (grep of src/ and tools/: its definition and a docstring mention only; the IterativeImputer owner,
+# x_prep/meta_iterimp_owner.mojo, writes or keeps its results itself). It was the META member's only use of the x_prep
+# run's MetaIterImpOut type. Recoverable at this commit's parent.)
 
 
 def meta_iterimp_adopt(state: Int, var steps: List[IterImpHeldStep], gil: Int) raises:
