@@ -714,7 +714,7 @@ def test_a_method_whose_python_answer_is_an_attribute_returns_it():
     state = {"name": "state", "dtype": "ESTIMATOR", "rank": 0, "shape": "scalar", "doc": "The state."}
     close = method("close", "TRANSFORM", "self", inputs=[], positional=[], query=5,
                    python_answer={"form": "attribute", "values": "state"})
-    text = render(manifest([estimator("Session", methods=[close], attributes=[state])]))[ESTIMATORS]
+    text = render(manifest([estimator("Session", methods=[close], attributes=[state], role="spec")]))[ESTIMATORS]
     assert ("func (e *Session) Close(opts ...CallOption) (Estimator, error) {\n"
             "\tif err := e.base().callSelf(sessionCloseMethod, nil, nil, opts); err != nil {\n"
             "\t\tvar zero Estimator\n\t\treturn zero, err\n\t}\n"
