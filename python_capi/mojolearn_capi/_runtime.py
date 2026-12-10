@@ -3586,6 +3586,36 @@ def _record_class(name, doc=""):
     return cls
 
 
+def _record_type(name, make, constants, repr_field, doc=""):
+    """lane api-fix (api-parity2-b rows 1-2; the manifest's function key "python_record_class"): the Python CLASS a
+    function is spelled as (the old lowbit.BF16Weight / Int8Weight): constructing it is ONE call of the function
+    `make` (the core's checks and fields), each output an attribute of the instance; `constants` are class
+    attributes (BF16Weight.format), `repr_field` the output that is its repr. Layout only: nothing computed."""
+
+    def __init__(self, *args, **kwargs):
+        made = make(*args, **kwargs)
+        fields = made._asdict() if hasattr(made, "_asdict") else dict(made)
+        for key, value in fields.items():  # driver-loop: over the result's few named outputs (once per construction)
+            object.__setattr__(self, key, value)
+
+    def __repr__(self):
+        value = self.__dict__.get(repr_field) if repr_field else None
+        if value is None:
+            return object.__repr__(self)
+        return value.decode("utf-8") if isinstance(value, (bytes, bytearray)) else str(value)
+
+    body = {"__init__": __init__, "__repr__": __repr__, "__doc__": doc or "The %s object." % name,
+            "__module__": __name__}
+    body.update(constants or {})
+    cls = type(name, (), body)
+    try:
+        import inspect
+        cls.__signature__ = inspect.signature(make)  # help() and introspection show the function's arguments
+    except (TypeError, ValueError):
+        pass
+    return cls
+
+
 def _function_named(name):
     """The generated public function `name` (any module's), for a result method that is another call of the core."""
     from ._generated_functions import FUNCTIONS  # the generated functions (imported once, here)

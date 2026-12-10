@@ -3184,6 +3184,18 @@ def function_lines(f, def_name=None):
         ", ".join("(%r, %s, %s)" % v for v in values), "," if len(values) == 1 else "",
         (", (%s,)" % ", ".join("(%r, %s)" % o for o in outs)) if outs else "")
     name = def_name or f["name"]
+    rc = f.get("python_record_class") if isinstance(f.get("python_record_class"), dict) else None
+    if rc is not None:
+        # lane api-fix (api-parity2-b rows 1-2; the manifest's "python_record_class": {"constants": {...}, "repr":
+        # <output>}): Python's CLASS of this name (lowbit.BF16Weight(bits), isinstance, the class attribute `format`,
+        # repr): constructing it is this function's one call, its outputs the instance's attributes (runtime
+        # `_record_type`); the def is the class's private maker. Python only
+        maker = "_%s_make" % name
+        lines += ["", "", "def %s(%s):" % (maker, ", ".join(args))]
+        lines += ['    """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['    """', body]
+        lines += ["", "", "%s = _record_type(%r, %s, %s, %r, %s.__doc__)" % (
+            name, f["name"], maker, py_value(dict(rc.get("constants") or {})), rc.get("repr"), maker)]
+        return lines
     lines += ["", "", "def %s(%s):" % (name, ", ".join(args))]
     lines += ['    """' + doc_text(doc[0].strip())] + [doc_text(x) for x in doc[1:]] + ['    """', body]
     if name != f["name"]:
@@ -3227,6 +3239,8 @@ def functions_py(plans):
             "from ._runtime import _class_for  # noqa: F401",
             # lane leftovers-b (python_class): a JSON answer as the named estimator class
             "from ._runtime import _as_class  # noqa: F401",
+            # lane api-fix (python_record_class): a function Python spells as a class (lowbit.BF16Weight)
+            "from ._runtime import _record_type  # noqa: F401",
             # lane parity-wiring round 2 (parity-large-a W-b): a record argument's fields as its C-only parts
             "from ._runtime import _part_of, _whole_of  # noqa: F401",
             "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401",
