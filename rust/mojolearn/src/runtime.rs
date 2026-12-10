@@ -1639,6 +1639,60 @@ pub enum Attribute {
     Labels(Labels),
 }
 
+/// A RESULT ATTRIBUTE in the form the core gives it ([`Estimator::attribute_result`]; lane rust-offered: a search's
+/// `cv_results_` / `best_params_` / `best_estimator_`, a meta-estimator's `estimators_` / `named_estimators_`): a value,
+/// or the NEW fitted states it hands out, each an [`Estimator`] of its class that the caller owns (dropping it frees
+/// it).
+#[derive(Debug)]
+pub enum AttributeResult {
+    /// A value (MOJOLEARN_RESULT_FORM_VALUE: a number, a text, an array; _FIELDS: the fields by name as a
+    /// [`FunctionOutput::Map`], or the list / tuple the core nested; _CSR: a sparse matrix), as the one nested reader
+    /// reads it.
+    Value(FunctionOutput),
+    /// One state (MOJOLEARN_RESULT_FORM_STATE: `best_estimator_`, `final_estimator_`).
+    State(Estimator),
+    /// States in order (MOJOLEARN_RESULT_FORM_STATES: `estimators_`).
+    States(Vec<Estimator>),
+    /// States by name, in order (MOJOLEARN_RESULT_FORM_NAMED_STATES: `named_estimators_`).
+    NamedStates(Vec<(String, Estimator)>),
+}
+
+impl AttributeResult {
+    /// The value, or None when the attribute hands out states.
+    pub fn into_value(self) -> Option<FunctionOutput> {
+        match self {
+            AttributeResult::Value(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    /// The one state, or None for another form.
+    pub fn into_estimator(self) -> Option<Estimator> {
+        match self {
+            AttributeResult::State(e) => Some(e),
+            _ => None,
+        }
+    }
+
+    /// Every state in order (one for a single state, the names dropped for named states); empty for a value.
+    pub fn into_estimators(self) -> Vec<Estimator> {
+        match self {
+            AttributeResult::Value(_) => Vec::new(),
+            AttributeResult::State(e) => vec![e],
+            AttributeResult::States(v) => v,
+            AttributeResult::NamedStates(v) => v.into_iter().map(|(_, e)| e).collect(),
+        }
+    }
+
+    /// The states by name, or None for another form.
+    pub fn into_named(self) -> Option<Vec<(String, Estimator)>> {
+        match self {
+            AttributeResult::NamedStates(v) => Some(v),
+            _ => None,
+        }
+    }
+}
+
 // ---- values (named parameters) -------------------------------------------------------------------------------------
 
 /// A state handle given as a parameter value: a nested estimator. The core CLONES its settings when the estimator
@@ -4422,6 +4476,20 @@ impl Estimator {
         Ok(outputs)
     }
 
+    /// A METHOD THAT IS NOT A FIT AND ANSWERS THE ESTIMATOR ITSELF (lane rust-offered: Sequential's layer verbs and
+    /// `compile`, a module's `load_state_dict` / `to`, a decode session's `sync_state`, a forecaster's
+    /// `add_seasonality`; Python returns `self`): ONE mojolearn_member_call_named with no dst and a RESULT (op, flags,
+    /// X, y and keywords as every other call of the method; the header's "A method without X ... takes x NULL"), the
+    /// state changed in place by the core; the RESULT, if one came back, freed unread. Nothing is computed here. (Was:
+    /// left out, "returns the estimator from operation TRANSFORM / PREDICT: the header has no such call"; the call is
+    /// the same one Julia's `:self` form makes.)
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn call_self(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<()> {
+        let yarg = Estimator::call_y(y)?;
+        let _result = self.named_handle(info.op, info.flags(), &x, &yarg, options, ptr::null_mut())?;
+        Ok(())
+    }
+
     /// A RAGGED X of byte strings (thin4-g1, after thin3-core row 31: the manifest's "ragged" with a U8 X, a tokenizer's
     /// encode_batch / train): each item one entry of the call's array list named "X" (a view of the caller's bytes: no
     /// copy, no join), no X and no y; the core joins them and answers a RESULT. (Deleted: `ragged_bytes`, the join into
@@ -5065,6 +5133,44 @@ impl Estimator {
 
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn attribute_list(&self, attribute: &CStr) -> Result<Vec<Matrix<f64>>> {
+        let items = self.attr_items(attribute)?;
+        let mut out = Vec::with_capacity(whole(items, "a list attribute's items")?);
+        for item in 0..items {
+            // driver-loop: over the list attribute's items (one sizing and one copy call each)
+            let (r, c) = self.attr_item_size(attribute, item)?;
+            let mut data = zeroed::<f64>(product(r, c)?, "a list attribute's item")?;
+            if !data.is_empty() {
+                let bytes = byte_word(data.len(), size_of::<f64>(), "an item's bytes")?;
+                self.attr_item_copy(attribute, item, data.as_mut_ptr().cast::<c_void>(), bytes, sys::MOJOLEARN_DTYPE_F64)?;
+            }
+            out.push(Matrix { data, rows: r, cols: c });
+        }
+        Ok(out)
+    }
+
+    /// A LIST OF BYTE STRINGS (lane rust-offered; the manifest's "ragged_lengths", lm1 G5: TrainedBpeVocabulary's
+    /// `tokens`): one `Vec<u8>` per item, each read as stored by mojolearn_estimator_attribute_item (the core splits the
+    /// block by its lengths block; nothing is split here), as the Mojo API's `attribute_item_bytes` reads it.
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such an attribute
+    pub(crate) fn attribute_byte_items(&self, attribute: &CStr) -> Result<Vec<Vec<u8>>> {
+        let items = self.attr_items(attribute)?;
+        let mut out = Vec::with_capacity(whole(items, "a list attribute's items")?);
+        for item in 0..items {
+            // driver-loop: over the list attribute's items (one sizing and one copy call each)
+            let (r, c) = self.attr_item_size(attribute, item)?;
+            // (cols 0 is a vector of `rows` bytes, as attr_stored reads a field)
+            let mut data = zeroed::<u8>(product(r, c.max(1))?, "a byte string item")?;
+            if !data.is_empty() {
+                let bytes = word(data.len(), "an item's bytes")?;
+                self.attr_item_copy(attribute, item, data.as_mut_ptr().cast::<c_void>(), bytes, -1)?;
+            }
+            out.push(data);
+        }
+        Ok(out)
+    }
+
+    /// The item count of a LIST attribute (mojolearn_estimator_attribute_items); one that is not a list is refused.
+    fn attr_items(&self, attribute: &CStr) -> Result<i64> {
         let mut items = 0i64;
         let state = self.state;
         let rc = self.locked(&[], || {
@@ -5079,33 +5185,36 @@ impl Estimator {
                 format!("{}.{} is not a list attribute", self.name(), attribute.to_string_lossy()),
             ));
         }
-        let mut out = Vec::new();
-        for item in 0..items {
-            let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
-            let rc = self.locked(&[], || {
-                // SAFETY: dst NULL sizes item `item` (0 .. items-1: "Call with dst NULL to size", as
-                // mojolearn_estimator_attribute); rows, cols and dtype live locals.
-                unsafe {
-                    sys::mojolearn_estimator_attribute_item(self.name.as_ptr(), state, attribute.as_ptr(), item, ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype)
-                }
-            });
-            check("estimator_attribute_item", rc)?;
-            let (r, c) = (whole(rows, "an item's rows")?, whole(cols, "an item's columns")?);
-            let mut data = zeroed::<f64>(product(r, c)?, "a list attribute's item")?;
-            if !data.is_empty() {
-                let bytes = byte_word(data.len(), size_of::<f64>(), "an item's bytes")?;
-                let dst = data.as_mut_ptr().cast::<c_void>();
-                let rc = self.locked(&[], || {
-                    // SAFETY: dst is `bytes` writable bytes of r x c float64 and dst_bytes says so.
-                    unsafe {
-                        sys::mojolearn_estimator_attribute_item(self.name.as_ptr(), state, attribute.as_ptr(), item, dst, bytes, sys::MOJOLEARN_DTYPE_F64, &mut rows, &mut cols, &mut dtype)
-                    }
-                });
-                check("estimator_attribute_item", rc)?;
+        Ok(items)
+    }
+
+    /// Item `item`'s (rows, cols) (mojolearn_estimator_attribute_item with dst NULL).
+    fn attr_item_size(&self, attribute: &CStr, item: i64) -> Result<(usize, usize)> {
+        let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
+        let state = self.state;
+        let rc = self.locked(&[], || {
+            // SAFETY: dst NULL sizes item `item` (0 .. items-1: "Call with dst NULL to size", as
+            // mojolearn_estimator_attribute); rows, cols and dtype live locals.
+            unsafe {
+                sys::mojolearn_estimator_attribute_item(self.name.as_ptr(), state, attribute.as_ptr(), item, ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype)
             }
-            out.push(Matrix { data, rows: r, cols: c });
-        }
-        Ok(out)
+        });
+        check("estimator_attribute_item", rc)?;
+        Ok((whole(rows, "an item's rows")?, whole(cols, "an item's columns")?))
+    }
+
+    /// Item `item` copied into `dst` (`bytes` writable bytes) in `dst_dtype` (-1: as stored).
+    fn attr_item_copy(&self, attribute: &CStr, item: i64, dst: *mut c_void, bytes: i64, dst_dtype: i64) -> Result<()> {
+        let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
+        let state = self.state;
+        let rc = self.locked(&[], || {
+            // SAFETY: the caller's dst is `bytes` writable bytes of the item's size (attr_item_size) in dst_dtype, and
+            // dst_bytes says so; rows, cols and dtype live locals.
+            unsafe {
+                sys::mojolearn_estimator_attribute_item(self.name.as_ptr(), state, attribute.as_ptr(), item, dst, bytes, dst_dtype, &mut rows, &mut cols, &mut dtype)
+            }
+        });
+        check("estimator_attribute_item", rc)
     }
 
     /// ASSIGN A FITTED ATTRIBUTE (Python's `est.components_ = values`; mojolearn_estimator_set_attribute): `values`
@@ -5222,8 +5331,15 @@ impl Estimator {
         });
         let result = ResultHandle(result); // freed at the end; its states are this caller's (freeing it does not)
         check("estimator_result", rc)?;
-        let handles = read_result(result.0, attribute)?;
-        let families = read_result(result.0, c"family")?;
+        self.states_of(result.0, attribute)
+    }
+
+    /// The NEW states of a RESULT (its handle field `field` beside its "family" field), each owned by an [`Estimator`]
+    /// of ITS class (lane rust-offered: [`Estimator::attribute_estimators`]'s body, shared with
+    /// [`Estimator::attribute_result`]).
+    fn states_of(&self, result: i64, field: &CStr) -> Result<Vec<Estimator>> {
+        let handles = read_result(result, field)?;
+        let families = read_result(result, c"family")?;
         let (ArrayData::I64(handles), ArrayData::I64(families)) = (handles.data, families.data) else {
             return Err(Error::adapter("RuntimeError", "mojolearn core answered a handle-valued attribute not as int64"));
         };
@@ -5258,6 +5374,74 @@ impl Estimator {
             est.name = Cow::Owned(est.state_class()?);
         }
         Ok(out)
+    }
+
+    /// A RESULT ATTRIBUTE read in the form the core gives it (lane rust-offered; ABI 11 "audit-p3-e0b SHARED NEED B",
+    /// ABI 14 "@form": a search's `cv_results_`, `best_params_`, `best_score_`, `best_estimator_`; a meta-estimator's
+    /// `estimators_`, `named_estimators_`, `final_estimator_`; MultiOutputClassifier's `classes_`): ONE
+    /// mojolearn_estimator_result, its form asked once (mojolearn_result_form), then a value by the one nested reader
+    /// (a number, texts, an array; the fields as a [`FunctionOutput::Map`]; a list / tuple the core nested; a sparse
+    /// matrix), or the NEW states it hands out, each an [`Estimator`] of its class that this caller owns (one, a list,
+    /// or by name). Nothing is computed here: the form is the core's. Any attribute the core reads through
+    /// mojolearn_estimator_result is served (a handle-valued one too, as [`AttributeResult::States`] or
+    /// [`AttributeResult::State`]).
+    pub fn attribute_result(&self, attribute: &str) -> Result<AttributeResult> {
+        let key = c_string(attribute, "an attribute name")?;
+        self.attr_result(&key)
+    }
+
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn attr_result(&self, attribute: &CStr) -> Result<AttributeResult> {
+        let state = self.state;
+        let mut result = 0i64;
+        let rc = self.locked(&[], || {
+            // SAFETY: a live handle; a NUL-terminated name; result a live local ("name, result may NOT be NULL").
+            unsafe { sys::mojolearn_estimator_result(state, attribute.as_ptr(), &mut result) }
+        });
+        let result = ResultHandle(result); // freed at the end; its states are this caller's (freeing it does not)
+        check("estimator_result", rc)?;
+        let mut form = [sys::MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0];
+        // SAFETY: a live result handle; form is 4 writable words ("form[4]"); a result read takes no lock.
+        let rc = unsafe { sys::mojolearn_result_form(result.0, form.as_mut_ptr()) };
+        check("result_form", rc)?;
+        let states = form[0] == sys::MOJOLEARN_RESULT_FORM_STATE
+            || form[0] == sys::MOJOLEARN_RESULT_FORM_STATES
+            || form[0] == sys::MOJOLEARN_RESULT_FORM_NAMED_STATES;
+        if !states {
+            return read_nested(result.0).map(AttributeResult::Value);
+        }
+        // the handle field the core names in "@handles" (ABI 14), else the attribute's own name (ABI 10's rule)
+        let field = match form_word(result.0, c"@handles")? {
+            Some(name) => c_string(&name, "a handle field's name")?,
+            None => attribute.to_owned(),
+        };
+        let mut models = self.states_of(result.0, &field)?;
+        if form[0] == sys::MOJOLEARN_RESULT_FORM_STATES {
+            return Ok(AttributeResult::States(models));
+        }
+        if form[0] == sys::MOJOLEARN_RESULT_FORM_STATE {
+            if models.len() != 1 {
+                return Err(Error::adapter("RuntimeError", format!("mojolearn core answered {} states for one", models.len())));
+            }
+            return Ok(AttributeResult::State(models.remove(0)));
+        }
+        // NAMED_STATES: the field naming each state, as "@names" names it (every state already owned: a refusal frees
+        // them all)
+        let names = match form_word(result.0, c"@names")? {
+            Some(name) => match read_field(result.0, &c_string(&name, "a names field's name")?)? {
+                Some(FunctionOutput::Texts(t)) => t,
+                Some(FunctionOutput::Text(t)) => vec![t],
+                _ => Vec::new(),
+            },
+            None => Vec::new(),
+        };
+        if names.len() != models.len() {
+            return Err(Error::adapter(
+                "RuntimeError",
+                format!("mojolearn core answered {} states and {} names", models.len(), names.len()),
+            ));
+        }
+        Ok(AttributeResult::NamedStates(names.into_iter().zip(models).collect()))
     }
 
     /// THE CLASS OF THIS STATE (ABI 11, mojolearn_estimator_class): the Python class name the core keeps for a state
@@ -6757,6 +6941,23 @@ fn present_of(result: i64) -> Result<Vec<u8>> {
         check("result_get", rc)?;
     }
     Ok(bytes)
+}
+
+/// A TEXT form word of a RESULT ("@handles", "@names": the core's names of its handle field and of the field naming
+/// each state; lane rust-offered), or None when the RESULT holds no such field (asked by its size first, as
+/// [`present_of`] asks "@present").
+fn form_word(result: i64, name: &CStr) -> Result<Option<String>> {
+    let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
+    // SAFETY: dst NULL sizes the field; a RESULT without the field refuses (nothing written).
+    let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) };
+    if rc != 0 {
+        return Ok(None);
+    }
+    Ok(match read_field(result, name)? {
+        Some(FunctionOutput::Text(t)) => Some(t),
+        Some(FunctionOutput::Texts(t)) => t.into_iter().next(),
+        _ => None,
+    })
 }
 
 fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {
