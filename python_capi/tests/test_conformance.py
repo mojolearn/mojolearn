@@ -1137,8 +1137,9 @@ class _MemberCase:
         return out
 
     def values(self, items):
-        """mc_values: a call's values as Python keywords (kind int / float / bool / str / None / numbers / integers /
-        texts; "estimator": the state named by its ref, the Python estimator itself)."""
+        """mc_values / mc_values_h: a call's values as Python keywords (kind int / float / bool / str / None / numbers /
+        integers / texts; "estimator": the state named by its ref, the Python estimator itself; version 2: an
+        estimator list (refs), a dict, an array (array_value), a value read from an earlier output (from))."""
         out = {}
         for v in items:
             kind = v["kind"]
@@ -1688,10 +1689,24 @@ class _MemberCase:
 
     # ---- the calls
 
-    def make(self, cls_name, construct):
+    def make(self, cls_name, construct, framework=None):
         """mc_make: the estimator made by name, as the user makes it (its generated class), or through the core by
-        name when Python offers no class of that name (its refusal is then the core's)."""
+        name when Python offers no class of that name (its refusal is then the core's). Version 2: "Class.maker" is
+        the class's named constructor (`ctor`: SCVI.load); a framework make is SKIPPED (Python offers no framework
+        constructor: mojolearn_estimator_new_framework is the parsnip / tidymodels form, R's)."""
+        if framework:
+            raise _Skipped("a framework make (%s %s %s): Python offers no framework constructor "
+                           "(mojolearn_estimator_new_framework serves R's parsnip form)"
+                           % (framework.get("framework"), framework.get("model"), framework.get("mode")))
         params = self.construct_values(construct)
+        if cls_name and "." in cls_name:
+            owner, _dot, maker = cls_name.partition(".")
+            cls = getattr(gen, owner, None)
+            ctor = getattr(cls, maker, None) if isinstance(cls, type) and issubclass(cls, rt._Estimator) else None
+            if ctor is None:
+                raise _Skipped("%s: Python offers no class %s with the named constructor %s" % (cls_name, owner,
+                                                                                               maker))
+            return ctor(**params)
         cls = getattr(gen, cls_name, None) if cls_name else None
         if isinstance(cls, type) and issubclass(cls, rt._Estimator):
             return cls(**params)
@@ -1704,25 +1719,56 @@ class _MemberCase:
     def method(self, obj, call):
         """mc_method: the public method called with the call's arrays and values as keywords; the answer read by the
         method's output names."""
-        if call.get("classes") not in (0, -1, None):
-            raise _Skipped("the fit's classes word %d (the C count of class codes): Python passes labels, which the "
-                           "core encodes (MOJOLEARN_CLASSES_LABELS, Python's only form)" % call["classes"])
         kwargs = self.values(call.get("values") or ())
         for a in call.get("arrays") or ():
             kwargs[a["key"]] = self.array(a)
+        classes = call.get("classes")
+        if classes not in (0, -1, None):
+            # the C's count of class codes (y holds codes 0 .. classes-1). Python passes y as the caller holds it and
+            # the core encodes the labels (MOJOLEARN_CLASSES_GIVEN, Python's only form): the same fit exactly when y
+            # holds every code 0 .. classes-1 (lane mrun2-py: was a skip of every such case); else SKIPPED
+            y = kwargs.get("y")
+            try:
+                present = sorted({float(e) for e in np.ravel(np.asarray(y)).tolist()}) if y is not None else None
+            except (TypeError, ValueError):
+                present = None  # (y of text: no codes)
+            if present != [float(k) for k in range(int(classes))]:
+                raise _Skipped("the fit's classes word %d (the C count of class codes) with y holding codes %s: "
+                               "Python passes labels, which the core encodes (MOJOLEARN_CLASSES_GIVEN, Python's only "
+                               "form), so a class y does not hold has no Python form" % (classes, present))
         bound = getattr(obj, call["name"])  # an unknown method: Python's AttributeError, the call's refusal
         return _answer_fields(obj, call["name"], bound(**kwargs))
+
+    def function(self, call):
+        """mc_function (version 2 `function`): the public function by its path, called as the user calls it (every
+        array and value as a keyword; an ARRAY LIST's items in order, `case_arrays`' rule; *arrays positional,
+        `call_function`); its answer read by the function's output names (`_function_fields`). A path Python does
+        not offer is the call's refusal (AttributeError, as an unknown method)."""
+        path = call["name"]
+        fn = function_of(path)
+        if fn is None:
+            raise AttributeError("mojolearn_capi offers no function %s" % path)
+        kwargs = {}
+        lists = slot_of(path).lists
+        for a in call.get("arrays") or ():
+            key = a["key"]
+            head, dot, item = key.partition(".")
+            if dot and lists.get(head) == "named":
+                kwargs.setdefault(head, {})[item] = self.array(a)
+            elif lists.get(key) is not None:
+                kwargs.setdefault(key, []).append(self.array(a))
+            else:
+                kwargs[key] = self.array(a)
+        kwargs.update(self.values(call.get("values") or ()))
+        return _function_fields(path, call_function(fn, path, kwargs))
 
     def run_call(self, k, call):
         """mc_call: one call, then the refusal that applies here or else every expectation that applies."""
         self.call, self.op = k, call.get("op") or "?"
         op, as_name = call.get("op"), call.get("as") or None
         obj = None
-        if op not in ("make", "load"):
-            obj = self.states.get(call.get("on") or "$self")
-            if obj is None:
-                self.fail("on %s: no such state (refused, or never made)" % (call.get("on") or "$self"))
-                return
+        if op not in ("make", "load", "function"):
+            obj = self.state(call.get("on") or "$self")
         refusal = self.refusal_here(call.get("refusal"))
         error, fields, state, blob = None, None, None, None
         try:
@@ -1736,22 +1782,39 @@ class _MemberCase:
                 blob = obj.save_bytes()
                 fields = {"format": _model_format(blob), "length": len(blob)}
             elif op == "load":
+                if call.get("on") in self.skipped_names:
+                    raise _Skipped("it uses %s, which a skipped call makes" % call.get("on"))
                 data = self.blobs.get(call.get("on"))
                 if data is None:
                     raise _Broken("load %s: no saved bytes (the save refused, or never made)" % call.get("on"))
                 state = ml.load_model(data)
             elif op == "make":
-                state = self.make(call.get("name"), call.get("construct") or ())
+                state = self.make(call.get("name"), call.get("construct") or (), call.get("framework"))
             elif op == "clone":
                 state = obj.__sklearn_clone__()
             elif op == "set_params":
                 obj.set_params(**self.values(call.get("values") or ()))
+            elif op == "function":
+                fields = self.function(call)  # version 2
+            elif op == "result":
+                # version 2: a handle-valued attribute (mojolearn_estimator_result), its estimators and their family
+                value = getattr(obj, call["name"])
+                fields = _Fields({call["name"]: value})
+                held = _Field(value).states
+                if held is not None:
+                    fields["family"] = np.asarray([e.__dict__.get("_family", -1) for e in held], dtype=np.int64)
+            elif op == "training_digest":
+                fields = {"digest": obj.fitted_training_digest()}  # version 2 (mojolearn_member_training_digest)
+            elif op == "get_param":
+                fields = _core_get_param(obj, call["name"])  # version 2
             else:
                 raise _Broken("an op %r this runner does not know" % op)
         except (_Broken, _Skipped):
             raise
         except Exception as e:  # the library's refusal (the core's words, or Python's for an unknown name)
             error = e
+        if refusal is not None and error is None and refusal.get("or_served"):
+            refusal = None  # version 2 `or_served`: served, so its expectations are checked
         if refusal is not None:
             self.check_refusal(error, refusal)
             return
@@ -1760,6 +1823,8 @@ class _MemberCase:
             return
         for x in call.get("expect") or ():
             self.expect(fields or {}, x)
+        if call.get("states"):
+            self.take_states(fields or {}, call["states"])  # version 2
         if as_name is None:
             return
         if state is not None:
@@ -1769,15 +1834,42 @@ class _MemberCase:
             if blob is not None:
                 self.blobs[as_name] = blob
 
+    def take_states(self, fields, taken):
+        """mc_take_states (version 2 `states`): each {of, at, as} of the call's answer taken as a state of the case:
+        Python answers a state output as its estimator (a list of them), item `at` (the adapter wraps the core's
+        handle, or family / handle pairs, as an object of the state's class; it frees it when it is collected)."""
+        for s in taken:
+            try:
+                f = self.read(fields, s["of"])
+            except _Broken as why:
+                self.fail(str(why))
+                continue
+            at = int(s.get("at") or 0)
+            if f.states is None or not 0 <= at < len(f.states):
+                self.fail("states: %s holds no state at %d (Python answers %s)" % (s["of"], at, type(f.obj).__name__))
+                continue
+            self.states[s["as"]] = f.states[at]
+
     def run(self):
         """mc_run_case: the files, the make of $self (its refusal checked there), then every call in order. Returns
         False when the case is of another column."""
         r = self.r
         if not _member_column_matches(r.get("column")):
             return False
+        # version 2 (mc_word_known): every word the case uses must be one this runner implements, so a partly updated
+        # runner never passes a case by ignoring a key
+        unknown = [w for w in r.get("words") or () if w not in _KNOWN_WORDS]
+        if unknown:
+            self.fail("a word this runner does not implement: %s" % ", ".join(unknown))
+            return True
         os.makedirs(CASE_DIR, exist_ok=True)
         for f in r.get("files") or ():  # mc_files
-            with open(os.path.join(CASE_DIR, f["name"]), "w", encoding="utf-8", newline="") as fp:
+            path = os.path.join(CASE_DIR, f["name"])
+            if f.get("hex"):
+                with open(path, "wb") as fp:  # version 2 `hex`: the file's bytes
+                    fp.write(bytes.fromhex(f["hex"]))
+                continue
+            with open(path, "w", encoding="utf-8", newline="") as fp:
                 fp.write(f["text"])
         if r.get("estimator") is not None:
             refusal = self.refusal_here(r.get("refusal"))
@@ -1788,6 +1880,8 @@ class _MemberCase:
                 raise
             except Exception as e:
                 error = e
+            if refusal is not None and error is None and refusal.get("or_served"):
+                refusal = None  # version 2 `or_served`: made, so its calls run
             if refusal is not None:
                 self.check_refusal(error, refusal)
                 return True
@@ -1799,6 +1893,9 @@ class _MemberCase:
                 self.run_call(k, call)
             except _Skipped as why:
                 self.skip(str(why))
+                # what this call would have made: a later call using it is skipped with it, never failed
+                self.skipped_names.update(n for n in [call.get("as")] + [s.get("as") for s in call.get("states") or ()]
+                                          if n)
             except _Broken as why:
                 self.fail(str(why))
         return True
@@ -1806,9 +1903,68 @@ class _MemberCase:
 
 class _Fields(dict):
     """A call's outputs by name; `tensors` the names of its tensor-id outputs (no data: `of: ""` reads the one data
-    output, as the C RESULT of a call without a session holds no tensor field)."""
+    output, as the C RESULT of a call without a session holds no tensor field); `path` a function call's path (its
+    list outputs' items read by field name, version 2)."""
 
     tensors = ()
+    path = None
+
+
+def _function_fields(path, returned):
+    """mc_function's answer (version 2): a function's Python return as {output name: value}, by the function's output
+    names as the function cases read them (`by_name`): a result class (a dict of its fields) or a result object by
+    its fields, a named tuple / tuple by position, one output by its name (else "")."""
+    names = slot_of(path).out_names
+    if isinstance(returned, rt._Record):
+        fields = _Fields(returned)
+    elif isinstance(returned, rt._ResultObject):
+        fields = _Fields(_result_object_fields(returned))
+    else:
+        d = by_name(path, returned)
+        if isinstance(d, dict) and len(names) != 1 and (set(d) <= set(names) or slot_of(path).star is not None):
+            fields = _Fields(d)
+        else:
+            fields = _Fields({(names[0] if len(names) == 1 else ""): returned})
+    fields.path = path
+    return fields
+
+
+def _result_object_fields(returned):
+    """A result object's fields that it holds (an output the call did not answer is no field: `absent`)."""
+    missing = object()
+    out = {}
+    for n in type(returned).__slots__:  # driver-loop: over the result class's fields
+        value = getattr(returned, n, missing)
+        if value is not missing:
+            out[n] = value
+    return out
+
+
+def _core_get_param(obj, key):
+    """mc_call "get_param" (version 2): the core's answer for get_params()[key] through the adapter's binding of
+    mojolearn_estimator_get_param (the length first, then the text): kind (the MOJOLEARN_VALUE_* code), number,
+    integer, handle and text, the C fields the case reads. Python's public get_params answers Python values, and a
+    kind is the C interface's word, so the binding is read here as the C runner reads it (test tooling, under the
+    estimator's lock as the adapter's own `_core_param`)."""
+    kind, number, integer = rt.c_int64(-1), rt.ctypes.c_double(0.0), rt.c_int64(0)
+    length, handle = rt.c_int64(0), rt.c_int64(0)
+    kb = key.encode("utf-8")
+    with obj._lock:
+        h = obj._live()
+        rc = rt._get_param(h, kb, rt.byref(kind), rt.byref(number), rt.byref(integer), None, 0, rt.byref(length),
+                           rt.byref(handle))
+        if rc:
+            rt._raise("estimator_get_param", rc)
+        text = ""
+        if length.value > 0:
+            buf = rt.ctypes.create_string_buffer(length.value + 1)
+            rc = rt._get_param(h, kb, rt.byref(kind), rt.byref(number), rt.byref(integer), rt.ctypes.addressof(buf),
+                               length.value + 1, rt.byref(length), rt.byref(handle))
+            if rc:
+                rt._raise("estimator_get_param", rc)
+            text = buf.raw[:length.value].decode("utf-8")
+    return _Fields(kind=float(kind.value), number=number.value, integer=float(integer.value),
+                   handle=float(handle.value), text=text)
 
 
 def _slot_of_method(cls_name, method):
@@ -1840,7 +1996,7 @@ def _answer_fields(obj, method, returned):
     if isinstance(returned, tuple) and hasattr(returned, "_fields"):
         fields = _Fields(zip(names if len(names) == len(returned) else returned._fields, returned))
     elif isinstance(returned, rt._ResultObject):
-        fields = _Fields((n, getattr(returned, n)) for n in type(returned).__slots__)
+        fields = _Fields(_result_object_fields(returned))  # (a field the call did not answer is none: `absent`)
     elif isinstance(returned, tuple) and len(names) == len(returned) and len(names) > 1:
         fields = _Fields(zip(names, returned))
     elif isinstance(returned, dict) and names and set(returned) <= set(names):
