@@ -142,7 +142,7 @@ RUNTIME_NAMES = {
 # The methods every estimator type has from the embedded *Model (and Clone, which each type declares), and the
 # embedded field itself: a generated method or accessor of the same name would hide or clash with it.
 MODEL_MEMBERS = {"Model", "Close", "Digest", "TrainingDigest", "NumericModeUsed", "VendorUsed", "Warnings",
-                 "Attribute", "AttributeShape", "Estimators", "WithEstimatorName", "Param", "SetParams", "Save",
+                 "Attribute", "AttributeShape", "AttributeDType", "Estimators", "WithEstimatorName", "Param", "SetParams", "Save",
                  "MarshalBinary", "WriteFile", "Clone", "EstimatorName", "base", "bind",
                  "TypedEstimators", "CloneEstimator"}
 # The language's protocol of Python's container methods (manifest "protocol", W1C-GEN section 3 (5)): Go's

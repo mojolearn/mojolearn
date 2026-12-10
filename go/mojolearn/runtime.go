@@ -3307,6 +3307,28 @@ func (m *Model) Attribute(name string) (Array, error) {
 	return m.attribute(name)
 }
 
+// AttributeDType is the dtype the core STORES the fitted attribute name in (mojolearn_estimator_attribute's sizing
+// call: its dtype word, nothing copied), as the C interface reads it; Attribute answers the presented form, which may
+// differ (classes_ of a fit on numeric labels in the labels' dtype). lane thin8-g1 (mrun-g1: Go read only the
+// presented dtype). The core refuses an unknown name in Python's words.
+func (m *Model) AttributeDType(name string) (DType, error) {
+	if m == nil {
+		return 0, nilModel()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.live(); err != nil {
+		return 0, err
+	}
+	cn := keyCString(name)
+	state := C.int64_t(m.state.Load())
+	var rows, cols, dt C.int64_t
+	err := m.do("attribute", func() C.int64_t {
+		return C.mojolearn_estimator_attribute(m.cname, state, cn, nil, 0, -1, &rows, &cols, &dt)
+	})
+	return DType(dt), err
+}
+
 // attribute reads a fitted attribute in THE PRESENTED FORM the core answers (ABI 14, lane adapters2; core-labels-out
 // rows 8, 9: mojolearn_estimator_attribute_form: kind, rank, extents, dtype; classes_ of a fit on numeric labels in the
 // labels' dtype), copied once into the Go value of that form (the caller holds m.mu): None nil; texts Labels; bools
