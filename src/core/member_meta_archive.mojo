@@ -1169,12 +1169,12 @@ def _write_foreign(mut w: _Writer, library: Int, family: Int, kind: Int, bytes: 
     w.close(at)
 
 
-struct _ForeignNested(Movable):
-    """The foreign nested meta-estimators of one META node being walked (lane meta-rest): for each pair (u, H) of its
-    plan store entry, H (the other library's unfitted copy, whose record holds its settings) and the plan store entry
-    of that library H's plan names (`entries`): a nested plan whose NEW words name that entry was made from H's plan
-    (every per-fit nested state, every unit of a unit kind, a search's refitted best). Read once per META node of a
-    save, only when it walks nested states."""
+struct MetaForeignNested(Movable):
+    """The foreign nested meta-estimators of one META node (lane meta-rest): for each pair (u, H) of its plan store
+    entry, H (the other library's unfitted copy, whose record holds its settings) and the plan store entry of that
+    library H's plan names (`entries`): a nested plan whose NEW words name that entry was made from H's plan (every
+    per-fit nested state, every unit of a unit kind, a search's refitted best). Read once per META node of a save
+    that walks nested states, or of a nested attribute read (ensemble/meta_admit_result.mojo)."""
     var held: List[Int]
     var entries: List[Int]
 
@@ -1212,8 +1212,17 @@ def _save_foreign_member(mut w: _Writer, plan: MemberPlan, state: Int, held: Int
     a save."""
     var source = member_state_find(held)
     var library = source[].library
-    var kind = plan.kind
-    var record = source[].record.copy()
+    var bytes = _foreign_model_bytes(library, plan, state, source[].record.copy())
+    _write_foreign(w, library, MEMBER_FAMILY_ENSEMBLE, plan.kind, bytes)
+
+
+def _foreign_model_bytes(library: Int, plan: MemberPlan, state: Int,
+                         var record: MemberSchemaRecord) raises -> List[UInt8]:
+    """The model file of member state `state` on `plan` (a META state the other library's member made), written BY
+    THAT LIBRARY (`library`): a state table entry minted for it under that library's word with `record` (its settings,
+    marked fitted), that library's mojolearn_model_save through the forward (its code walks its own state), then the
+    entry released WITHOUT freeing `state` (its holder keeps it). On a refusal the entry is released the same way.
+    Once per foreign fitted nested state of a save or a read."""
     record.fitted = True
     record.save_bytes = List[UInt8]()
     var temp = member_state_mint(plan.copy(), state, record^)
@@ -1223,10 +1232,10 @@ def _save_foreign_member(mut w: _Writer, plan: MemberPlan, state: Int, held: Int
         entry[].library = library  # the library whose code made `state` (its own save then reads it)
         bytes = column_forward_bytes(library, COLUMN_FORWARD_MODEL_SAVE_ENTRY, MEMBER_FAMILY_ENSEMBLE, temp)
     except error:
-        member_state_release(temp)  # the entry only: `state` stays the outer's
+        member_state_release(temp)  # the entry only: `state` stays its holder's
         raise error^
     member_state_release(temp)
-    _write_foreign(w, library, MEMBER_FAMILY_ENSEMBLE, kind, bytes)
+    return bytes^
 
 
 def _class_of(family: Int, kind: Int) raises -> String:
@@ -1282,7 +1291,7 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int) raise
             w.word(len(view.states))
             # lane meta-rest (THE FOREIGN CHILD): a nested state made from a foreign pair's plan is written by its
             # library; the pairs are read once per META node (none: no lock beyond the seam's one read)
-            var foreign = _ForeignNested(plan)
+            var foreign = MetaForeignNested(plan)
             for u in range(len(view.states)):  # small-loop(the nested states of one META, in member order)
                 var held = foreign.of(view.plans[u]) if view.states[u] != 0 else 0
                 if held != 0:
@@ -1677,8 +1686,13 @@ def _load_foreign_value(mut r: _Reader) raises -> Int:
     node.reachable()
     if not node.own():
         return column_forward_load(node.library, COLUMN_FORWARD_STATE_LOAD_ENTRY, node.address, node.length)
-    var made = meta_state_load(node.address, node.length, ARCHIVE_DEVICE_DEFAULT, String(""),
-                               COLUMN_FORWARD_ABI_VERSION)
+    return _own_blob_state(node.address, node.length)
+
+
+def _own_blob_state(address: Int, length: Int) raises -> Int:
+    """A state blob of THIS library made back into a minted C state (`meta_state_load`, then the mint); its handle.
+    Once per such nested estimator."""
+    var made = meta_state_load(address, length, ARCHIVE_DEVICE_DEFAULT, String(""), COLUMN_FORWARD_ABI_VERSION)
     var record = MemberSchemaRecord()
     swap(record, made.record)
     try:
@@ -1686,6 +1700,47 @@ def _load_foreign_value(mut r: _Reader) raises -> Int:
     except error:
         _free_made(made)
         raise error^
+
+
+def meta_foreign_named(library: Int, record: MemberSchemaRecord) raises -> Int:
+    """A C state made BY LIBRARY `library` from the settings of `record` (its class, named values, grid and folds; its
+    nested estimators' live handles, or the construction copies its `nested_*` keep: the settings hand-over's one
+    body), unfitted: the record's settings written as a state blob here (the format is the same core code in every
+    library) and made back by that library (forwarded mojolearn_state_load; this library's own load for its own word).
+    Lane meta-rest: a search's candidate over a base the other library made, a nested `a__b` key on a nested estimator
+    that library made (ensemble / model_selection). Answers the handle: free it in that library
+    (core/column_forward.mojo `column_forward_free`; `_free_handles` frees either kind). Once per such candidate."""
+    var blob = meta_state_bytes(MemberPlan(), record, 0, COLUMN_FORWARD_ABI_VERSION)
+    var made = 0
+    if library == MEMBER_STATE_LIBRARY:
+        made = _own_blob_state(Int(blob.unsafe_ptr()), len(blob))
+    else:
+        made = column_forward_load(library, COLUMN_FORWARD_STATE_LOAD_ENTRY, Int(blob.unsafe_ptr()), len(blob))
+    _ = len(blob)  # read through its address above
+    return made
+
+
+def meta_foreign_fitted_handle(held: Int, src: MemberPlan, src_state: Int, keys: List[String],
+                               values: List[SchemaValue], labels: List[MemberLabels],
+                               fitted_shape: List[Int]) raises -> Int:
+    """A FITTED nested meta-estimator of the other library handed out as a NEW C state of THAT library (lane
+    meta-rest; the foreign form of `meta_fitted_meta_clone`: a search's best_estimator_ over a base that library made,
+    an outer META's nested attribute): the fitted member state `src_state` on `src` written by that library as its model
+    file (`_foreign_model_bytes`, under the settings `keys` / `values` with H's (`held`) construction copies of its own
+    nested estimators, `labels` and `fitted_shape`) and loaded back by it (forwarded mojolearn_model_load). The caller
+    OWNS the handle (mojolearn_member_free forwards its free to that library). Once per read."""
+    var source = member_state_find(held)
+    var library = source[].library
+    var record = source[].record.copy()
+    record.keys = keys.copy()
+    record.values = values.copy()
+    if len(labels) > 0:
+        record.keep_labels(labels[0].copy())
+    record.fitted_shape = fitted_shape.copy()
+    var bytes = _foreign_model_bytes(library, src, src_state, record^)
+    var made = column_forward_load(library, COLUMN_FORWARD_MODEL_LOAD_ENTRY, Int(bytes.unsafe_ptr()), len(bytes))
+    _ = len(bytes)  # read through its address above
+    return made
 
 
 def _load_foreign_nested(mut r: _Reader, state: Int, u: Int, mut plan: MemberPlan) raises -> Int:
