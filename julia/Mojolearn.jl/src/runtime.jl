@@ -847,9 +847,12 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
             else
                 _push_described!(v, key, _VALUE.array, x)
             end
+        elseif x isa Vector{Float64}
+            _push!(v, key, _VALUE.list; number = 0.0, integer = Int64(length(x)), tuple = x)
         else
-            t = x isa Vector{Float64} ? x : Float64[e for e in x]
-            _push!(v, key, _VALUE.list; number = 0.0, integer = Int64(length(t)), tuple = t)
+            # lane del-g2 (core12: a NUMBERS value may carry MOJOLEARN_VALUE_STRIDED, its elements in order): any other
+            # eltype or view DESCRIBED, the core converts once (deleted: the Float64 copy loop here)
+            _push_described!(v, key, _VALUE.list, x)
         end
     elseif (x isa AbstractVector || x isa Tuple) && !isempty(x) && all(e -> e isa _TextLike, x)
         # ABI 10 (decision (c)): a list of texts, TEXTS (Harmony's reference values, a categories list, partial_fit's
@@ -2197,10 +2200,12 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     kw = _keywords(kwargs, s.types)
     # (adapters3, wire6 W6-2: a partial step asks for its warnings; ABI 15, lane old-python-core r2: a WHOLE fit too,
     # so an (n, 1) matrix y for a vector-y method raises its DataConversionWarning; `noticed` set when it left some)
-    if s.fit_output == 0 && any(e -> e !== nothing, kw.handles)
+    if s.fit_output == 0 && (any(e -> e !== nothing, kw.handles) || "__classes__" in kw.keys)
         # lane thin8-g2 (capi-root2 thin7 FOR 8, core8 item 1): a fit / partial_fit given models (or tensors, byte
         # lists) as keywords goes through mojolearn_member_call_named, the entry that carries their handles
         # (mojolearn_member_fit takes none); the core routes y as given and fits. One scan of the call's few keywords.
+        # Lane del-g2 (core12 `_take_classes`): the reserved "__classes__" keyword (a class count: y the int32 codes
+        # 0 .. count - 1) is read by that entry only, so a fit given it goes there too.
         _call!(m, h, s.op, Int64(0), xa, ya, wa, kw, nothing, 0, 0, nothing, false)
         _after_fit!(m)
         return m
