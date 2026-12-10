@@ -368,16 +368,37 @@ def python_inputs(m, c_args):
     return out
 
 
-def absent_as_none(fn, given):
-    """The required parameters of `fn` the case does not give, as None: the C passes NULL / no value for what a case
-    does not give (a refusal case's column check, a fit whose X is optional in the core), and None is Python's form of
-    it."""
+def absent_as_none(fn, given, data=None):
+    """The required parameters of `fn` the case does not give, as the C leaves them: the C passes NULL / no value for
+    what a case does not give (a refusal case's column check, a fit whose X is optional in the core). An array
+    (`data`: the names of the method's / function's arrays; None: every parameter) is None, Python's form of an
+    absent array; any other value is the runtime's not-given default object (`rt._REQUIRED`), which the generated code
+    never sends, as the C sends no value for it (None would be sent as a NONE value)."""
     try:
         sig = inspect.signature(fn)
     except (TypeError, ValueError):
         return {}
-    return {p.name: None for p in sig.parameters.values()
+    return {p.name: (None if data is None or p.name in data else rt._REQUIRED) for p in sig.parameters.values()
             if p.default is p.empty and p.name not in given and p.kind in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY)}
+
+
+def method_data(m):
+    """The Python names of a method's arrays: its inputs (under their Python names) and its block arrays."""
+    names = set()
+    for i in m.get("inputs") or ():
+        names.update(input_python_names(m, i["name"] if isinstance(i, dict) else str(i)))
+    names.update(a["name"] for a in m.get("arrays") or ())
+    names.update((m.get("python_ragged") or {}).keys())
+    return names
+
+
+def function_data(path):
+    """The Python names of a function's arrays (its signature's "array" entries and its arrays)."""
+    f = _api()["functions"].get(path) or {}
+    names = {s["name"] for s in f.get("signature", ()) if s.get("array")}
+    names.update(a["name"] for a in f.get("arrays", ()))
+    names.update((f.get("python_pair") or {}).keys())
+    return names
 
 
 def call_with_star(fn, kwargs, star):
@@ -832,7 +853,7 @@ def function_kwargs(fn, path, case):
     if why:
         return why
     star = slot_of(path).star
-    kwargs.update({k: v for k, v in absent_as_none(fn, kwargs).items() if k != star})
+    kwargs.update({k: v for k, v in absent_as_none(fn, kwargs, function_data(path)).items() if k != star})
     return kwargs
 
 
@@ -2071,7 +2092,7 @@ class _MemberCase:
         name = call["name"] if hasattr(obj, call["name"]) else (m.get("python_name") or call["name"])
         bound = getattr(obj, name)
         # a required argument the case does not give is None (the C passes NULL: IPWEstimator.fit's optional X)
-        kwargs.update(absent_as_none(bound, kwargs))
+        kwargs.update(absent_as_none(bound, kwargs, method_data(m)))
         star = next((a["name"] for a in m.get("arrays") or () if a.get("variadic")), None)
         return _answer_fields(obj, call["name"], call_with_star(bound, kwargs, star))
 
@@ -2127,7 +2148,7 @@ class _MemberCase:
         if why:
             raise _Skipped(why)
         star = slot_of(path).star
-        kwargs.update({k: v for k, v in absent_as_none(fn, kwargs).items() if k != star})
+        kwargs.update({k: v for k, v in absent_as_none(fn, kwargs, function_data(path)).items() if k != star})
         return _function_fields(path, call_function(fn, path, kwargs))
 
     def run_call(self, k, call):
