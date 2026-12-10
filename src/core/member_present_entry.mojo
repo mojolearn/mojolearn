@@ -21,6 +21,7 @@ COST: once per sizing call, where every adapter made the same decisions after it
 from core.member_abi import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_I32, MEMBER_COLS_ZERO_WIDTH
 from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # fix-csmoke audit: a fit that holds its own output
 from core.member_host_door import member_host_outputs_sized, member_host_fit_outputs_sized
+from core.member_host_door import MEMBER_NOT_SIZED_BEFORE_CALL  # audit fix-py-conf: an output its call sizes
 from core.member_host_door import member_host_list_sizes  # lane adapters-thin (row 1, THE LIST FORM)
 from core.member_present import (
     member_present_rank_words, member_present_text_coded, member_present_label_dtype, MEMBER_Y_MATRIX,
@@ -123,7 +124,29 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
     else:
         # fix-csmoke audit: a rank-3 X's steps reach the member's sizing (Xdawn's csp_space transform), as they reach
         # its call and the RESULT path's sizing (core/member_host_door.mojo `member_host_call_result`)
-        sized = member_host_outputs_sized(plan, record, state, operation, query, rows, features, targets, steps)
+        try:
+            sized = member_host_outputs_sized(plan, record, state, operation, query, rows, features, targets, steps)
+        except error:
+            # audit fix-py-conf (lane fix-py-conf's core finding (a)): an output only its CALL sizes (a query method
+            # whose schema size rule the sizing cannot answer before the call: ExtraTrees / GradientBoosting
+            # staged_predict, apply, GaussianProcessRegressor.sample_y, CoxTimeVaryingFitter.predict_log_partial_hazard,
+            # GradientBoosting.predict_classes, MinCovDet.mahalanobis) is presented as a RESULT of unknown width
+            # (rank 0, cols 0, dtype -1), the fit-output ask's form above: the caller passes no dst and the call's
+            # RESULT path sizes it (`member_host_call_result`), as the C runner's named call does. Was refused "not
+            # sized before the call" by mojolearn_member_output_form, so no adapter could call these methods. Any
+            # other refusal stands; only a refused sizing pays the text test
+            if String(error).find(MEMBER_NOT_SIZED_BEFORE_CALL) < 0:
+                raise error^
+            var u = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+            u[0] = Int64(rows)
+            u[1] = 0
+            u[2] = -1
+            u[3] = 0
+            u[4] = 0
+            u[5] = 0
+            u[6] = 0
+            u[7] = Int64(PRESENT_CALL_RESULT)
+            return
     if sized[1] == MEMBER_COLS_ZERO_WIDTH:
         # parity-api (2026-12-09): a ZERO-WIDTH output (scikit-learn's (n, 0)) is presented as a matrix of rows x 0 in a
         # RESULT (a dst of cols 0 would read as a vector): rows, 0, its dtype, rank 2, extents (rows, 0), the RESULT
