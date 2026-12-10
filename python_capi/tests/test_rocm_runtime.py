@@ -1,88 +1,58 @@
 # SPDX-License-Identifier: Apache-2.0
-"""One ROCm runtime per process: the adapter's load step (mojolearn_capi/_runtime.py `_rocm_single_runtime`, run once
-at import before an AMD column's Mojo runtime and core library are opened).
+"""The selector's answer as Python's exception (mojolearn_capi/_runtime.py `_choose`).
 
-Ported (audit of lane lost-mechanisms, 2026-12-09, item P5) from the old bindings/linux/test_rocm_runtime.py
-(e8b04101e1^), whose subject (bindings/mojolearn/_rocm_runtime.py) moved into the adapter's _runtime.py. /proc/self/maps,
-the RTLD_NOLOAD answer and ctypes.CDLL are replaced, so this runs on any box and loads no ROCm library. The old probe
-tests (`_backend._probe_box`, `GpuPluginError`) went with the old loader: the library choice is
-adapters/select/mojolearn_select.c, whose probes read the kernel driver's topology files and load no HIP library.
+The x86-64-v3 host check and the ROCm single-runtime step are the selector's (adapters/select/mojolearn_select.c, lane
+core10 mechanism 1), run for every language before it answers; what is Python's is the exception class of its answer:
+rc 0 the library name, rc 2 RocmRuntimeConflict (the two-runtime refusal), any other nonzero rc LibraryError (an
+ImportError), each with the selector's text. The selector is replaced by a stub here, so nothing is loaded.
+(lane py-thin: the tests of the deleted Python ROCm helpers went with them; last at 5108d95848.)
 """
-import os
-from unittest import mock
-
 import pytest
 
 from mojolearn_capi import _runtime as rt  # noqa: E402
 
-TORCH_LIB = "/venv/lib/python3.12/site-packages/torch/lib"
-HIP = TORCH_LIB + "/libamdhip64.so"
-HSA = TORCH_LIB + "/libhsa-runtime64.so"
+
+class _Fn:
+    def __init__(self, rc, text):
+        self.rc, self.text = rc, text
+
+    def __call__(self, libdir, explicit, out, cap):
+        out.value = self.text.encode()
+        return self.rc
 
 
-def maps(*paths):
-    return "".join("7f0000000000-7f0000001000 r-xp 00000000 08:01 %d                %s\n" % (i + 1, p)
-                   for i, p in enumerate(paths))
+class _Sel:
+    def __init__(self, rc, text):
+        self.mojolearn_select_library = _Fn(rc, text)
 
 
-@pytest.fixture
-def loads(monkeypatch):
-    """Every ctypes.CDLL call of the step: (name, mode); nothing is loaded."""
-    seen = []
-    monkeypatch.setattr(rt.ctypes, "CDLL", lambda name, *a, **k: seen.append((name, k.get("mode"))))
-    monkeypatch.delenv(rt._ROCM_ENV_SWITCH, raising=False)
-    return seen
+def _stub(monkeypatch, rc, text):
+    monkeypatch.setattr(rt.os.path, "isfile", lambda p: True)
+    monkeypatch.setattr(rt, "_open", lambda p: _Sel(rc, text))
 
 
-def test_loaded_copies_reads_maps():
-    with mock.patch("builtins.open", mock.mock_open(read_data=maps(HIP, HSA, "/usr/lib/libc.so.6", HIP))), \
-            mock.patch.object(os.path, "realpath", side_effect=lambda p: p):
-        got = rt._rocm_loaded_copies()
-    assert got == {"libamdhip64": [HIP], "libhsa-runtime64": [HSA]}
+def test_rc0_answers_the_library_name(monkeypatch):
+    _stub(monkeypatch, 0, "mojolearn_core_gfx942_identical")
+    assert rt._choose("/lib", "") == "mojolearn_core_gfx942_identical"
 
 
-def test_hashed_wheel_names_count():
-    hashed = "/x/torch.libs/libamdhip64-1a2b3c4d.so.7"
-    with mock.patch("builtins.open", mock.mock_open(read_data=maps(hashed))), \
-            mock.patch.object(os.path, "realpath", side_effect=lambda p: p):
-        assert rt._rocm_loaded_copies()["libamdhip64"] == [hashed]
+def test_rc2_is_the_rocm_conflict(monkeypatch):
+    _stub(monkeypatch, 2, "mojolearn: this process already has a ROCm runtime loaded")
+    with pytest.raises(rt.RocmRuntimeConflict) as info:
+        rt._choose("/lib", "")
+    assert "ROCm runtime loaded" in str(info.value)
+    assert isinstance(info.value, ImportError)
 
 
-def test_nothing_loaded_preloads_the_names_the_runtime_opens(loads):
-    empty = {"libamdhip64": [], "libhsa-runtime64": []}
-    with mock.patch.object(rt, "_rocm_loaded_copies", return_value=empty):
-        rt._rocm_single_runtime()
-    assert [name for name, _mode in loads] == list(rt._ROCM_RUNTIME_NAMES)
+def test_rc1_is_a_library_error_not_the_rocm_class(monkeypatch):
+    _stub(monkeypatch, 1, "Mojolearn's Linux files are built for x86-64-v3 CPUs")
+    with pytest.raises(rt.LibraryError) as info:
+        rt._choose("/lib", "")
+    assert not isinstance(info.value, rt.RocmRuntimeConflict)
+    assert "x86-64-v3" in str(info.value)
 
 
-def test_a_loaded_copy_the_runtime_reuses_is_fine(loads):
-    have = {"libamdhip64": [HIP], "libhsa-runtime64": [HSA]}
-    with mock.patch.object(rt, "_rocm_loaded_copies", return_value=have):
-        rt._rocm_single_runtime()  # RTLD_NOLOAD answers (the stub returns): the bare name reaches the loaded copy
-    assert [name for name, _mode in loads] == list(rt._ROCM_RUNTIME_NAMES)
-    assert all(mode is not None and mode & os.RTLD_NOLOAD for _name, mode in loads)  # looked, never loaded
-
-
-def test_a_loaded_copy_the_runtime_would_duplicate_is_refused(monkeypatch):
-    def cdll(name, *a, **k):
-        if k.get("mode", 0) & os.RTLD_NOLOAD:
-            raise OSError("not loaded under that name")
-        raise AssertionError("loaded " + name)
-    monkeypatch.setattr(rt.ctypes, "CDLL", cdll)
-    monkeypatch.delenv(rt._ROCM_ENV_SWITCH, raising=False)
-    have = {"libamdhip64": [HIP], "libhsa-runtime64": [HSA]}
-    with mock.patch.object(rt, "_rocm_loaded_copies", return_value=have), \
-            mock.patch.object(rt, "_rocm_locate", return_value="/opt/rocm-7.2.3/lib/libamdhip64.so.7.2"):
-        with pytest.raises(rt.RocmRuntimeConflict) as info:
-            rt._rocm_single_runtime()
-    msg = str(info.value)
-    assert HIP in msg
-    assert "LD_LIBRARY_PATH=" + TORCH_LIB in msg
-    assert "import mojolearn before torch" in msg
-
-
-def test_switch_off_does_nothing(loads, monkeypatch):
-    monkeypatch.setenv(rt._ROCM_ENV_SWITCH, "0")
-    with mock.patch.object(rt, "_rocm_loaded_copies", side_effect=AssertionError("read")):
-        rt._rocm_single_runtime()
-    assert loads == []
+def test_no_selector_takes_the_explicit_name_or_the_cpu_library(monkeypatch):
+    monkeypatch.setattr(rt.os.path, "isfile", lambda p: False)
+    assert rt._choose("/lib", "") == "mojolearn_core"
+    assert rt._choose("/lib", "mojolearn_core_sm_89_fast") == "mojolearn_core_sm_89_fast"
