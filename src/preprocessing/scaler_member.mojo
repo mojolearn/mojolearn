@@ -103,7 +103,8 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_SCALER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from std.atomic import Atomic, Ordering
 from core.entry_table import entry_ref_call
 from preprocessing.scaler_core import scaler_transform_rows_valid
@@ -154,8 +155,7 @@ comptime _INDEX_SPAN = 16777216
 
 
 struct ScalerMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane dedup-core 2026-12-10)
     var words: List[Float64]
     var fitted: Bool
     var features: Int
@@ -173,8 +173,6 @@ struct ScalerMemberSlot(Copyable, Movable, Defaultable):
     var seen_shape: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.words = List[Float64]()
         self.fitted = False
         self.features = 0
@@ -201,82 +199,24 @@ struct ScalerMemberSlot(Copyable, Movable, Defaultable):
         self.rows_ready = 0
 
 
-struct ScalerMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[ScalerMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[ScalerMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane dedup-core, 2026-12-10, the pilot of the one member state store): core/member_store.mojo, the
+# process this file carried as ScalerMemberStore / _slot_address / _mint / _lookup (same lock, same handle words,
+# same refusals; the release now hands the state back so its lists are freed after the unlock).
 # V3 (audit XC, wave 6): ScalerMemberSlot gained `counts` this wave (THE RULE, core/shared_slot.mojo).
 # V4 (wave 7 round 3, lane R3-PREP): ScalerMemberSlot gained `rows_ready` (THE FIRST-TRANSFORM RACE).
-comptime _STORE = SharedSlot[ScalerMemberStore, "MojolearnScalerMemberStoreV5", 5]
+# V6 (lane dedup-core): the store became MemberStoreTable[ScalerMemberSlot] (the generation and live words moved from
+# the slot to the store's cell).
+comptime _STORE = MemberStore[ScalerMemberSlot, "MojolearnScalerMemberStoreV6", 6, "scaler", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[ScalerMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[ScalerMemberSlot]()
-
-
 def _mint(var words: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live scaler member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[ScalerMemberSlot](length=_CHUNK, fill=ScalerMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].words = words^
-        slot[].clear()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].clear()
-            slot[].words = List[Float64]()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words (built here, outside the store's lock)."""
+    var state = ScalerMemberSlot()
+    state.words = words^
+    return _STORE.mint(state^)
 
 
 def _name(slot: _Slot) -> String:
@@ -635,8 +575,7 @@ def _transform(slot: _Slot, call: _Call, inverse: Bool) raises:
 def _rows_keep(slot: _Slot, ready: MutPointer[Int64, MutUntrackedOrigin], var built: List[Float32]) raises:
     """THE FIRST-TRANSFORM RACE (module header): the slot keeps the first built rows; a later builder's rows are
     freed after the unlock. Only the build path takes the lock (once per fitted state per racing thread)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var lock = _STORE.lock_word()  # the store's lock word, as before (core/member_store.mojo)
     shared_slot_lock(lock)
     if slot[].rows_ready == 0:
         swap(slot[].rows, built)
@@ -874,7 +813,7 @@ def _scaler_member(operation: Int, address: Int) raises -> Int:
         mask |= MEMBER_GIL_FREE
         if call[].state == 0:
             return mask | MEMBER_CAN_SAMPLE_WEIGHT
-        var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         # PARTIAL_FIT (lane pyout-w4-L6): kind 1 (MinMaxScaler); wave 4c: kind 0 (StandardScaler).
         return mask | MEMBER_CAN_PARTIAL_FIT | (MEMBER_CAN_SAMPLE_WEIGHT if slot[].kind() == SCALER_KIND_STANDARD else 0)
     if operation == MEMBER_OP_NEW:
@@ -891,7 +830,7 @@ def _scaler_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words^)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -905,12 +844,12 @@ def _scaler_member(operation: Int, address: Int) raises -> Int:
             # will be fitted on (`x.cols`), as a fitted state answers.
             call[].out_cols = call[].x.cols
             return 0
-        var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         if not held[].fitted:
             raise Error("NotFittedError: this " + _name(held) + " member's output width is known after its fit")
         call[].out_cols = held[].features
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PARTIAL_FIT:
