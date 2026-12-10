@@ -2451,8 +2451,10 @@ def _class_body(e):
                 # the hidden method's named RESULT ("<i>.row_var", ...): layout only, read at each access
                 lo = a["list_of"]
                 target = next(mm for mm in e["offered_methods"] if mm["name"] == lo["method"])
-                # (ABI 14, lane wire5-gen, core-state row 30: the item count is the RESULT's own, "@nesting")
-                out.append("    %s = property(lambda self: _list_of_items(self.%s()), doc=%r)"
+                # (ABI 14, lane wire5-gen, core-state row 30: the item count is the RESULT's own, "@nesting"; lane
+                # py-thin, core10 M14: the core always answers it, so the one nested reader reads the list:
+                # `_list_of_items` and its count fallback deleted)
+                out.append("    %s = property(lambda self: _nest_flat(self.%s() or {}), doc=%r)"
                            % (a["name"], def_name(target), doc))
             elif a["answer"] == "class_value":
                 # lane integ2 (nn2b2 W2): the class's constant (a schedule's config kind), no C read
@@ -2645,7 +2647,7 @@ def _estimators_lines(plans):
             "                       _PropertySetter,",  # (lane thin7-core: `_DictAttribute` is the core's mapping)
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",
-            "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,",
+            "                       _rebuild_from_state, _with_arrays, _nest_flat, _LiveAttribute,",
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped

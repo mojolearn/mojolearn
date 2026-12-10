@@ -2635,22 +2635,9 @@ def _nest_flat(fields):
     return out
 
 
-def _list_of_items(fields, count=None):
-    """parity-nn W-NN8 (lane parity; manifest attribute "list_of" with a "method": Adafactor.state): the method's named
-    RESULT fields "<i>.<name>" as Python's list of dicts (item i's {name: array}; an item the core gave no field an
-    empty dict). ABI 14 (core-state row 30): the item count is the RESULT's own ("@nesting" "" with its count); `count`
-    only for a RESULT without it. Layout only."""
-    fields = fields or {}
-    if fields.get("@nesting") is not None:
-        made = _nest_flat(fields)
-        if isinstance(made, list):
-            return made
-    out = [{} for _ in range(int(count or 0))]
-    for key, v in fields.items():  # driver-loop: over the RESULT's fields (once per read)
-        head, _, leaf = key.partition(".")
-        if head.isdigit() and int(head) < len(out) and leaf:
-            out[int(head)][leaf] = v
-    return out
+# (Deleted, lane py-thin (core10 M14): `_list_of_items`, a "list_of" method's RESULT as a list of dicts with a count
+# fallback; the core answers "@nesting" "" LIST of len(ranks) for every such RESULT (training/optim_member.mojo
+# `_seq_state_items`), read by `_nest_flat`, which the generated property calls.)
 
 
 def _flatten_dict(value):
