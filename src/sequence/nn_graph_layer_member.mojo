@@ -42,7 +42,6 @@ door's process-wide one (`MojolearnEmbeddingLayerTokensV1`, the same one-Int lay
 in one process never share a token, so the shared resident-table pool (embedding/embedding_words_run.mojo) keys
 them apart. SERIAL BY NATURE: the store's bookkeeping and per-call admission; the numbers are the entries' kernels.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.seed_none import seed_of_none, SEED_NONE_MODEL
 from std.atomic import Atomic
@@ -58,7 +57,8 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import SharedSlot
+from core.member_store import MemberStore
 from core.entry_table import EntryRef
 from core.result_store import ResultArray
 from core.cast_in import CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
@@ -208,8 +208,7 @@ comptime _CSTR = MutPointer[UInt8, MutUntrackedOrigin]
 
 
 struct NnGraphSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     # ---- GCNConv / SAGEConv: configuration
     var d: Int
@@ -321,8 +320,6 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
     var f32_scratch: List[Float32]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = -1
         self.d = 0
         self.f = 0
@@ -421,20 +418,11 @@ struct NnGraphSlot(Copyable, Movable, Defaultable):
         self.f32_scratch = List[Float32]()
 
 
-struct NnGraphStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[NnGraphSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[NnGraphSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[NnGraphStore, "MojolearnNnGraphLayerMemberStoreV1", 1]
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as NnGraphStore /
+# _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's state is
+# freed after the unlock). V2: the store became MemberStoreTable[NnGraphSlot] (generation / live moved from the slot
+# to the store's cell); name and version moved together.
+comptime _STORE = MemberStore[NnGraphSlot, "MojolearnNnGraphLayerMemberStoreV2", 2, "layer", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[NnGraphSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -451,56 +439,9 @@ struct EmbeddingLayerTokens(Defaultable, Movable):
 comptime _EMBEDDING_TOKENS = SharedSlot[EmbeddingLayerTokens, "MojolearnEmbeddingLayerTokensV1"]
 
 
-def _slot_address(index: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[NnGraphSlot]()
-
-
 def _mint(var slot_value: NnGraphSlot) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live layer member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[NnGraphSlot](length=_CHUNK, fill=NnGraphSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        var generation = slot[].generation + 1
-        slot[] = slot_value^
-        slot[].generation = generation
-        slot[].live = True
-        return generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            var generation = slot[].generation
-            slot[] = NnGraphSlot()
-            slot[].generation = generation
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new handle holding the state the caller built (outside the store's lock)."""
+    return _STORE.mint(slot_value^)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -2623,10 +2564,10 @@ def _nn_graph_layer_member(operation: Int, address: Int) raises -> Int:
         else:
             raise Error("member ABI: unknown layer member kind " + String(kind))
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FREE:
         _free(slot, call)
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     var kind = slot[].kind
