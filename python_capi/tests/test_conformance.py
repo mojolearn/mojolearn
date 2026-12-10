@@ -2148,7 +2148,7 @@ class _MemberCase:
             elif op == "method":
                 fields = self.method(obj, call)
             elif op == "attribute":
-                fields = {call["name"]: getattr(obj, call["name"])}
+                fields = {call["name"]: _attribute_path(obj, call["name"])}
             elif op == "digest":
                 fields = {"digest": obj.fitted_digest()}
             elif op == "save":
@@ -2274,6 +2274,16 @@ class _MemberCase:
             except _Broken as why:
                 self.fail(str(why))
         return True
+
+
+def _attribute_path(obj, name):
+    """mc_attribute_field's attribute as Python reads it: getattr(obj, name), or for a dotted C name of a submodule's
+    attribute ("lin_l.grad_bias_" of SAGEConv) its parts in turn (obj.lin_l.grad_bias_). lane fix-py-conf."""
+    if "." in name and not hasattr(obj, name):
+        for part in name.split("."):  # driver-loop: over the dotted name's parts
+            obj = getattr(obj, part)
+        return obj
+    return getattr(obj, name)
 
 
 _NO_ITEM = object()
