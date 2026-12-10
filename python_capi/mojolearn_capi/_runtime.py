@@ -3743,7 +3743,11 @@ class _Attribute:
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
-        value = obj._read_attribute(self.key, self.rank, self.want)
+        return self._kept(obj, obj._read_attribute(self.key, self.rank, self.want))
+
+    def _kept(self, obj, value):
+        """The read kept in the instance dict (later reads a dict hit; a fit clears it). (lane py-thin: one copy of
+        the four subclasses' caching lines.)"""
         d = obj.__dict__
         d[self.name] = value
         d["_cached"].append(self.name)
@@ -4084,11 +4088,7 @@ class _ResultAttribute(_Attribute):
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
-        value = obj._read_result(self.key)
-        d = obj.__dict__
-        d[self.name] = value
-        d["_cached"].append(self.name)
-        return value
+        return self._kept(obj, obj._read_result(self.key))
 
 
 class _NoneAttribute:
@@ -4212,14 +4212,7 @@ class _TextAttribute(_Attribute):
         if obj is None:
             return self
         dtype, rows, cols, data = obj._attribute_bytes(self.key)
-        if dtype == DTYPE_TEXT:
-            value = _decode_text(_texts_of(data), self.form)
-        else:
-            value = _decode_text(data, self.form)
-        d = obj.__dict__
-        d[self.name] = value
-        d["_cached"].append(self.name)
-        return value
+        return self._kept(obj, _decode_text(_texts_of(data) if dtype == DTYPE_TEXT else data, self.form))
 
 
 class _RaggedAttribute(_Attribute):
@@ -4233,11 +4226,7 @@ class _RaggedAttribute(_Attribute):
         if obj is None:
             return self
         items = obj._read_attribute(self.key, -1, -1)
-        value = [bytes(it.tobytes() if hasattr(it, "tobytes") else it) for it in items]
-        d = obj.__dict__
-        d[self.name] = value
-        d["_cached"].append(self.name)
-        return value
+        return self._kept(obj, [bytes(it.tobytes() if hasattr(it, "tobytes") else it) for it in items])
 
 
 class _Compose:
@@ -4257,14 +4246,9 @@ class _Compose:
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
-        import types
         values = {py: obj._read_attribute(key, rank, want) for py, key, rank, want in self.fields}
         values.update((py, obj.__dict__.get(param)) for py, param in self.params)
-        value = self.cls(values) if self.cls is not None else types.SimpleNamespace(**values)
-        d = obj.__dict__
-        d[self.name] = value
-        d["_cached"].append(self.name)
-        return value
+        return _Attribute._kept(self, obj, self.cls(values) if self.cls is not None else types.SimpleNamespace(**values))
 
 
 class _Unavailable:
