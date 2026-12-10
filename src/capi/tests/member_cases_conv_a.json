@@ -255,6 +255,27 @@
        {"function": "linalg.matmul", "values": [{"key": "transpose_a", "kind": "bool", "integer": 1}, {"key": "identical", "kind": "bool", "integer": 0}],
         "arrays": [{"key": "a", "ref": "$out"}, {"key": "b", "dtype": "F32", "rows": 12, "cols": 1, "data": [-5.5, -4.5, -3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5, 4.5, 5.5]}],
         "expect": [{"of": "product", "values": [0, 0, 0], "tolerance": 1e-3}]}
+     ]},
+    {"name": "fam2g_mlp_regressor_case_relations", "fixture": "capi/tests/smoke_fam2g.h:79-134 (5962180d95) fam2g_mlp_regressor_case: MLPRegressor(hidden_layer_sizes 4, max_iter 5, random_state 0) fitted on the shared fixture (y the row number): loss_curve_ holds n_iter_ values; fit_loop_ is (n_iter_, the loop's milliseconds >= 0); the member's R^2 score equals the R^2 of its own predict within 1e-4 (1 + |R^2|) (version 2 apply count + same_as, at, function metrics.r2_score)",
+     "estimator": "MLPRegressor", "construct": [{"param": "hidden_layer_sizes", "kind": "int", "value": 4}, {"param": "max_iter", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+       {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"attribute": "n_iter_", "as": "$n", "expect": [{"count": 1}]},
+       {"attribute": "loss_curve_", "expect": [{"apply": "count", "same_as": "$n.n_iter_"}]},
+       {"attribute": "fit_loop_", "expect": [{"count": 2}, {"at": [0], "same_as": "$n.n_iter_"}, {"at": [1], "range": [0, "inf"]}]},
+       {"function": "metrics.r2_score", "as": "$r2", "arrays": [{"key": "y_true", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}, {"key": "y_pred", "ref": "$p"}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "expect": [{"same_as": "$r2.score", "tolerance": 1e-4, "rtol": 1e-4}]}
+     ]},
+    {"name": "fam2g_mlp_classifier_case_accuracy", "fixture": "capi/tests/smoke_fam2g.h:136-161 (5962180d95) fam2g_mlp_classifier_case: MLPClassifier(hidden_layer_sizes 4, max_iter 5, random_state 0) fitted on the codes (2 classes): score (accuracy composed through predict, core/schema/mlp.json, spec C25) equals the accuracy of its own predict within 1e-12 (version 2 function metrics.accuracy_score + same_as)",
+     "estimator": "MLPClassifier", "construct": [{"param": "hidden_layer_sizes", "kind": "int", "value": 4}, {"param": "max_iter", "kind": "int", "value": 5}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"function": "metrics.accuracy_score", "as": "$acc", "arrays": [{"key": "y_true", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}, {"key": "y_pred", "ref": "$p"}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "I32", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}],
+        "expect": [{"same_as": "$acc.score", "tolerance": 1e-12}]}
      ]}
   ]
 }
