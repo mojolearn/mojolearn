@@ -44,7 +44,7 @@ THE ATTRIBUTES (EXPORT blocks MEMBER_BLOCK_FAMILY + k, per kind: the module's `_
 ONE BODY: every decision is the core's (transformer/causal_lm_core.mojo, hf_tokenizer_core.mojo, safetensors_core.mojo,
 checkpoint_plan.mojo, hf_config_plan.mojo, core/native_json_value.mojo); this file is the member's store and dispatch.
 
-SECOND BINARY: compiled into the C library only. Its store is a process slot by name, `MojolearnLmCausalMemberStoreV1`
+SECOND BINARY: compiled into the C library only. Its store is a process slot by name, `MojolearnLmCausalMemberStoreV5`
 (a handle of another library's store is refused by its generation check). Its heap records (a model, a state, a
 stream, a tokenizer) belong to the library that made them: a model's GPU block sessions and a tokenizer's device tables
 are its column's, freed with the state. A stream or a state names its model by its store handle and HOLDS it (lane
@@ -88,7 +88,8 @@ from core.native_json_value import (
     json_add_int, json_add_bool, json_add_null, json_add_number, json_push, json_put, json_number_int,
 )
 from core.result_store import ResultArray
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from std.os.path import isdir, isfile, getsize
 from transformer.hf_config_plan import hf_plan_for, causal_layer_weights
 from core.py_str_repr import py_str_repr
@@ -245,9 +246,8 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
     """One state: its kind and whichever of the records it holds (empty for the others: an empty List or String
     allocates nothing). `heap` addresses a kind's heap record (a model, a decode state, a stream, a tokenizer: 0 for
     the others); `owner` the model's store handle a state or a stream belongs to (0: none). `view_*` hold an EXPORT
-    view's words (kept until the next call)."""
-    var live: Bool
-    var generation: Int
+    view's words (kept until the next call). The store's words (generation, live) are the cell's
+    (core/member_store.mojo, lane dedup-core 2026-12-10)."""
     var kind: Int
     var path: String
     var file: StFile
@@ -284,8 +284,6 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
     var content_sha: String
 
     def __init__(out self):
-        self.live = False
-        self.generation = 0
         self.kind = -1
         self.path = String()
         self.file = StFile()
@@ -315,51 +313,18 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
         self.content_sha = String()
 
 
-struct LmCausalStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[LmCausalSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[LmCausalSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[LmCausalStore, "MojolearnLmCausalMemberStoreV4", 4]  # name and version change together (lane concurrency, THE RULE); V4 rt4r2-rest: content_sha
+# THE STORE (lane dedup-core, 2026-12-10, the neural pilot of the one member state store): core/member_store.mojo, the
+# process this file carried as LmCausalStore / _slot_address / _mint / _lookup / _release_slot (same lock, same handle
+# words with this store's 64-cell chunks and 2^32 span, same refusals; the release already swapped the state out and
+# freed its heap record after the unlock, which is now the store's rule). name and version change together (lane
+# concurrency, THE RULE); V4 rt4r2-rest: content_sha; V5 (lane dedup-core): the store became
+# MemberStoreTable[LmCausalSlot] (generation / live moved from the slot to the store's cell).
+comptime _STORE = MemberStore[LmCausalSlot, "MojolearnLmCausalMemberStoreV5", 5, "LM_CAUSAL", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[LmCausalSlot, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never grows.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[LmCausalSlot]()
-
-
 def _mint(var slot_in: LmCausalSlot) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live LM_CAUSAL member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[LmCausalSlot](length=_CHUNK, fill=LmCausalSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot_in.generation = slot[].generation + 1
-        slot_in.live = True
-        slot[] = slot_in^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
+    return _STORE.mint(slot_in^)
 
 
 def _free_heap(mut slot: LmCausalSlot):
@@ -392,50 +357,15 @@ def _free_heap(mut slot: LmCausalSlot):
 
 
 def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
+    """The state address of a live handle; a released, foreign or made-up handle is refused (never a stale read).
+    `release`: the state is swapped out under the store's lock (core/member_store.mojo `release`) and its heap record
+    (GPU sessions, the decode program, a tokenizer's handles) freed AFTER the unlock (lane concurrency; was: `_free_heap`
+    inside the store's spin lock, so every other LM state's call spun through a device free); answers 0."""
     if release:
-        return _release_slot(handle)
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        return address
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _release_slot(handle: Int) raises -> Int:
-    """`_lookup`'s release (once per free): the slot's contents are swapped out under the lock and its heap record (GPU
-    sessions, the decode program, a tokenizer's handles) freed AFTER the unlock (lane concurrency; was: `_free_heap`
-    inside the store's spin lock, so every other LM state's call spun through a device free). Kept apart from the
-    per-call lookup, which builds no empty slot."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    var old = LmCausalSlot()
-    var address = 0
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        old.generation = slot[].generation
-        swap(slot[], old)  # the slot keeps an empty value of its generation (live False)
-        store[].free.append(index)
-    finally:
-        shared_slot_unlock(lock)
-    _free_heap(old)
-    return address
+        var old = _STORE.release(handle)
+        _free_heap(old)
+        return 0
+    return _STORE.lookup(handle)
 
 
 def _kind_slot(handle: Int, kind: Int, what: String) raises -> _SlotPtr:
@@ -1592,13 +1522,15 @@ def _generating(model_id: Int) raises -> Bool:
     """A live GenerationStream of model `model_id` that has not finished (the deleted door's lease word, old
     bindings/causal_operation_owner_door.mojo:309 `causal_model_generating`): one walk of the store's slots under its
     lock, once per load_state_dict (never on a decode path)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var lock = _STORE.lock_word()
     shared_slot_lock(lock)
     try:
-        for index in range(store[].count):  # driver-loop: over the store's states (once per load_state_dict)
-            var at = _SlotPtr(unsafe_from_address=_slot_address(index))
-            if at[].live and at[].kind == LM_CAUSAL_KIND_STREAM and at[].heap != 0:
+        for index in range(_STORE.held_count()):  # driver-loop: over the store's states (once per load_state_dict)
+            var address = _STORE.live_state_at(index)  # 0: a free cell (core/member_store.mojo, under this lock)
+            if address == 0:
+                continue
+            var at = _SlotPtr(unsafe_from_address=address)
+            if at[].kind == LM_CAUSAL_KIND_STREAM and at[].heap != 0:
                 var s = _StreamPtr(unsafe_from_address=at[].heap)
                 if s[].owner == model_id and not s[].done():
                     return True
