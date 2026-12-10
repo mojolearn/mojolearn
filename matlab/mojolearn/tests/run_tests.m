@@ -140,6 +140,36 @@ T = run_one(T, 'runtime: containers, explicit folds, record parts (lane forms-b)
 T = run_one(T, 'runtime: a table X laid out as the header says (lane forms-c)', @test_table_x);
 T = run_one(T, 'runtime: the warning classes of every notice category (lane forms-c)', @test_notice_words);
 T = run_one(T, 'runtime: a split method answers one matrix per output (lane adapter-split-key)', @test_split_outputs);
+T = run_one(T, 'runtime: every handle method is one of MATLAB''s own names (matlab_own_names.txt)', ...
+            @test_matlab_own_names);
+end
+
+% audit matlab-mojo: the generator suffixes a core name that is one of MATLAB's own (matlab_template.py MATLAB_OWN, read
+% from tools/ops/adapter_templates/matlab_own_names.txt). Its handle section is checked against the live list here: a
+% handle method the file lacks fails, naming itself (add it to the file and regenerate). Skipped outside a checkout.
+function test_matlab_own_names()
+here = fileparts(mfilename('fullpath'));
+file = fullfile(fileparts(fileparts(fileparts(here))), 'tools', 'ops', 'adapter_templates', 'matlab_own_names.txt');
+if exist(file, 'file') ~= 2
+    skip('no checkout beside the package: %s', file);
+end
+text = fileread(file);
+lines = regexp(text, '\r?\n', 'split');
+listed = {};
+for k = 1:numel(lines)  % (the file's few lines)
+    line = strtrim(regexprep(lines{k}, '#.*$', ''));
+    if ~isempty(line)
+        listed{end + 1} = line; %#ok<AGROW>
+    end
+end
+try
+    own = methods('handle');
+catch err
+    skip('methods(''handle'') is not answered here: %s', err.message);
+end
+own = own(~strcmp(own, 'handle'));  % (the constructor, where the list names it)
+missing = own(~ismember(own, listed));
+check(isempty(missing), 'handle methods missing from %s: %s', file, strjoin(missing(:)', ', '));
 end
 
 % lane adapter-split-key: a fit on rows x outputs labels answers a split method (the manifest's split_by_attribute) as
@@ -161,7 +191,7 @@ for i = 1:numel(c.split_cases)
     end
     m = mojolearn.Model.make(s.estimator, args);
     m.fit(X, Y);
-    parts = m.apply(s.method, X);
+    parts = m.apply_method(s.method, X);
     check(iscell(parts) && numel(parts) == s.outputs, '%s.%s: %d parts, want %d', s.estimator, s.method, ...
           numel(parts), s.outputs);
     for j = 1:numel(parts)
@@ -173,7 +203,7 @@ for i = 1:numel(c.split_cases)
     end
     one = mojolearn.Model.make(s.estimator, {});
     one.fit(X, Y(:, 1));
-    whole = one.apply(s.method, X);
+    whole = one.apply_method(s.method, X);
     check(~iscell(whole) && isequal(size(whole), [s.rows, s.counts(1)]), '%s.%s of one output is not one matrix', ...
           s.estimator, s.method);
 end
@@ -364,9 +394,13 @@ err = expect_error(@() mojolearn.Model.make('KMeans', {'bogus_parameter', 1}), .
                    'got an unexpected keyword argument ''bogus_parameter''');
 check(strcmp(err.identifier, 'mojolearn:TypeError'), 'identifier %s, not mojolearn:TypeError', err.identifier);
 check(strncmp(err.message, 'TypeError: ', 11), 'the message does not start with the class word: %s', err.message);
-% a refusal's field lines (core/refusal_fields.mojo) are raised as a mojolearn.Error's Fields (the gateway's builder)
-e = mojolearn.Error('mojolearn:UnsupportedModel', 'UnsupportedModel: no reader', struct('source', '/m/a.onnx'));
-check(isa(e, 'MException') && strcmp(e.Fields.source, '/m/a.onnx'), 'mojolearn.Error does not carry its fields');
+% a refusal's field lines (core/refusal_fields.mojo) are raised as a mojolearn.Error's Fields (the gateway's builder);
+% (lane matlab-mojo) MATLAB only: Octave has no MException class to extend, so its gateway keeps the field lines in the
+% message and never makes a mojolearn.Error
+if exist('OCTAVE_VERSION', 'builtin') == 0
+    e = mojolearn.Error('mojolearn:UnsupportedModel', 'UnsupportedModel: no reader', struct('source', '/m/a.onnx'));
+    check(isa(e, 'MException') && strcmp(e.Fields.source, '/m/a.onnx'), 'mojolearn.Error does not carry its fields');
+end
 end
 
 function test_free_once()
@@ -585,10 +619,10 @@ if ~isempty(c.before_fit)
     s = mojolearn.Model.schema_of(c.estimator);
     check(any(strcmp(s.method_names, c.before_fit)), ...
           sprintf('its case runs %s first, and MATLAB does not offer it', c.before_fit));
-    m.apply(c.before_fit);
+    m.apply_method(c.before_fit);
 end
 args = [{'X', X, 'y', y}, reshape(c.fit_keywords.', 1, []), extra];
-m.apply('fit', args{:});
+m.apply_method('fit', args{:});
 end
 
 function gpu_only_case(c, fx)
@@ -919,7 +953,7 @@ end
 %
 % Each M record is ONE CASE: make the case's estimator by name (mojolearn.Model.make: its generated class, else the
 % base class by name, as every estimator the library serves), then each call in order through the PUBLIC API:
-% m.apply(method, 'X', X, 'y', y, 'sample_weight', w, name, value, ...) (any method by its Python name, its outputs in
+% m.apply_method(method, 'X', X, 'y', y, 'sample_weight', w, name, value, ...) (any method by its Python name, its outputs in
 % Python's tuple order: the schema's names), m.attribute, m.save_model / Model.model_format / Model.load_model,
 % m.clone, m.set_params, m.fitted_digest, m.training_digest; version 2: a public function
 % (mojolearn.Model.call_function_all, what every generated function file calls), a handle attribute's states (the
@@ -1679,7 +1713,7 @@ n = max(numel(names), 1);
 end
 
 function out = mc_method(c, on, method, call)
-% [mc_method] a method call through m.apply: X, y and sample_weight by name, the declared arrays and the values by
+% [mc_method] a method call through m.apply_method: X, y and sample_weight by name, the declared arrays and the values by
 % name; its outputs by the schema's names
 classes = g(call, 'classes', 0);
 s = mojolearn.Model.schema_of(on.cls);
@@ -1711,7 +1745,7 @@ for k = 1:numel(arrays)
 end
 [names, n] = mc_out_names(on.cls, method);
 outs = cell(1, n);
-[outs{1:n}] = on.model.apply(method, args{:});
+[outs{1:n}] = on.model.apply_method(method, args{:});
 out = struct('kind', 'answer', 'names', {names}, 'values', {outs});
 end
 
@@ -1813,6 +1847,14 @@ for k = 1:numel(list)
 end
 end
 
+function t = mc_words_only(t)
+% A refusal text without its "\n@<name>: <value>" field lines (core/refusal_fields.mojo): the words before them.
+at = strfind(t, sprintf('\n@'));
+if ~isempty(at)
+    t = t(1:at(1) - 1);
+end
+end
+
 function mc_check_refusal(c, err, r)
 % [mc_check_refusal] the error against refusal `r` (match text / prefix / contains / not_contains / any). Only the
 % core's refusal (an error of identifier mojolearn:<class word>) counts; any other is the runner's or MATLAB's, a FAIL.
@@ -1827,15 +1869,13 @@ if ~strncmp(err.identifier, 'mojolearn:', 10)
     return;
 end
 got = err.message;
-% (a refusal's "\n@<name>: <value>" field lines are a mojolearn.Error's Fields: the message is compared)
-at = strfind(want, sprintf('\n@'));
-message = want;
-if ~isempty(at)
-    message = want(1:at(1) - 1);
-end
+% (a refusal's "\n@<name>: <value>" field lines are a mojolearn.Error's Fields under MATLAB, the message the words
+% before them; audit matlab-mojo: under GNU Octave, which has no MException to extend, the gateway keeps them in the
+% message. Both sides are compared as the words before their field lines, so one case text holds on both)
+message = mc_words_only(want);
 switch match
     case 'text'
-        good = strcmp(got, want) || (~isempty(at) && strcmp(got, message));
+        good = strcmp(got, want) || strcmp(mc_words_only(got), message);
     case 'prefix'
         good = strncmp(got, want, numel(want));
     case 'contains'
@@ -2529,6 +2569,22 @@ for k = 1:numel(list)
     elseif isempty(fam) && 2 * at + 1 < numel(words)
         family = words(2 * at + 1);
         state = words(2 * at + 2);
+    elseif isempty(fam) && at == 0 && numel(words) == 1
+        % lane matlab-mojo (the C runner's rule, audit fix-conv-ab): one scalar handle (a function's state output the
+        % adapter did not adopt) is taken only from an exact int64, never a number read through a double, and only when
+        % it is a live state (it answers its class); its family is that of its class
+        if ~isa(raw, 'int64')
+            mc_fail(c, 'states: %s is a %s scalar, not an exact int64 state handle', of, class(raw));
+            continue;
+        end
+        state = words(1);
+        [cls, err] = mc_try(@() mojolearn.internal.mojolearn_mex('class', state));
+        if ~isempty(err) || isempty(cls)
+            mc_fail(c, 'states: %s = %d is not a live state handle (no class)', of, state);
+            continue;
+        end
+        d = mojolearn.internal.mojolearn_mex('describe', cls);
+        family = int64(d(1));
     end
     if state == 0
         mc_fail(c, 'states: %s holds no state at %d', of, at);

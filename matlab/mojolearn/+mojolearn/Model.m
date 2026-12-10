@@ -205,7 +205,7 @@ classdef Model < handle
             % numeric or logical matrix (rows = samples), a sparse matrix, or rows x steps x features; y the targets or
             % a classifier's labels (numbers, logical, a cell of texts, a string or categorical array). The fit
             % method's keywords by name, checked by the core.
-            out = obj.apply('fit', varargin{:});
+            out = obj.apply_method('fit', varargin{:});
             if ~isa(out, 'mojolearn.Model')
                 obj = out;  % (a fit returning Python's result object: the manifest's "result_object")
             end
@@ -213,49 +213,51 @@ classdef Model < handle
 
         function obj = partial_fit(obj, varargin)
             % m.partial_fit(X, y, 'classes', labels, ...): one more batch over the model's state, in place.
-            obj.apply('partial_fit', varargin{:});
+            obj.apply_method('partial_fit', varargin{:});
         end
 
         function out = predict(obj, varargin)
             % m.predict(X, ...): the fitted model's predictions (a text classifier's: a column cell of its classes).
-            out = obj.apply('predict', varargin{:});
+            out = obj.apply_method('predict', varargin{:});
         end
 
         function out = transform(obj, varargin)
             % m.transform(X, ...); a label transformer: m.transform(labels).
-            out = obj.apply('transform', varargin{:});
+            out = obj.apply_method('transform', varargin{:});
         end
 
         function out = inverse_transform(obj, varargin)
             % m.inverse_transform(X, ...)
-            out = obj.apply('inverse_transform', varargin{:});
+            out = obj.apply_method('inverse_transform', varargin{:});
         end
 
         function out = predict_proba(obj, varargin)
             % m.predict_proba(X): one column per class, in classes_ order.
-            out = obj.apply('predict_proba', varargin{:});
+            out = obj.apply_method('predict_proba', varargin{:});
         end
 
         function out = score(obj, varargin)
             % m.score(X, y, 'sample_weight', w): the estimator's default score.
-            out = obj.apply('score', varargin{:});
+            out = obj.apply_method('score', varargin{:});
         end
 
         function out = fit_predict(obj, varargin)
             % m.fit_predict(X, y, ...): fits in place and returns the training rows' output.
-            out = obj.apply('fit_predict', varargin{:});
+            out = obj.apply_method('fit_predict', varargin{:});
         end
 
         function out = fit_transform(obj, varargin)
             % m.fit_transform(X, y, ...): fits in place and returns the transformed training rows.
-            out = obj.apply('fit_transform', varargin{:});
+            out = obj.apply_method('fit_transform', varargin{:});
         end
 
-        function varargout = apply(obj, method, varargin)
-            % [out1, out2, ...] = m.apply(method, X, y, 'keyword', value, ...): any method of the estimator by its
-            % Python name (the generated methods call this). Leading arguments that are not text are positional:
+        function varargout = apply_method(obj, method, varargin)
+            % [out1, out2, ...] = m.apply_method(method, X, y, 'keyword', value, ...): any method of the estimator by
+            % its Python name (the generated methods call this). Leading arguments that are not text are positional:
             % the method's positional inputs (X, y, ...) then Python's positional keywords, in Python's order; the
             % rest are name-value pairs. Several outputs come back in Python's tuple order.
+            % (lane matlab-mojo, the names rule: was `apply`, the name of the trees' own core method apply (the leaf
+            % indices), which the generated classes left out; the runtime's helper is renamed, the core's keeps its name)
             method = mojolearn.Model.text_of(method, 'method');
             s = obj.schema();
             mi = mojolearn.Model.method_schema(s, method);
@@ -358,9 +360,11 @@ classdef Model < handle
             end
         end
 
-        function saved = save_state(obj)
-            % saved = m.save_state(): the state as the core's ONE blob (ABI 14, core-state row 15: mojolearn_state_save,
-            % fitted or not) in a struct a MAT file holds, for mojolearn.Model.restore_state.
+        function saved = to_saved_state(obj)
+            % saved = m.to_saved_state(): the state as the core's ONE blob (ABI 14, core-state row 15:
+            % mojolearn_state_save, fitted or not) in a struct a MAT file holds, for mojolearn.Model.restore_state.
+            % (lane matlab-mojo, the names rule: was `save_state`, the name of Session's own core method; renamed as
+            % the Rust and Go runtimes' helper is)
             saved = struct();
             saved.estimator = obj.Estimator;
             saved.params = obj.Params;
@@ -379,14 +383,15 @@ classdef Model < handle
             d = mojolearn.internal.mojolearn_mex('digest', obj.live(), obj.Family, 1);
         end
 
-        function m = numeric_mode_used(obj)
-            % 'identical' or 'fast': the mode of the core library the model runs on.
+        function m = runtime_numeric_mode(obj)
+            % 'identical' or 'fast': the mode of the core library the model runs on. (lane matlab-mojo, the names rule:
+            % was `numeric_mode_used`, the name of CausalLM's own core method; renamed as the Rust and Go runtimes' is)
             u = mojolearn.internal.mojolearn_mex('used', obj.live(), obj.Family);
             m = u.numeric_mode;
         end
 
-        function v = vendor_used(obj)
-            % 'cpu', 'metal', 'cuda' or 'hip'.
+        function v = runtime_vendor(obj)
+            % 'cpu', 'metal', 'cuda' or 'hip'. (lane matlab-mojo: was `vendor_used`, CausalLM's own core method's name)
             u = mojolearn.internal.mojolearn_mex('used', obj.live(), obj.Family);
             v = u.vendor;
         end
@@ -493,7 +498,7 @@ classdef Model < handle
         end
 
         function m = restore_state(saved)
-            % The model mojolearn.Model.save_state's blob holds (mojolearn_state_load: another class or another library
+            % The model mojolearn.Model.to_saved_state's blob holds (mojolearn_state_load: another class or another library
             % build is refused in the core's words); its labels are the core's (ABI 14).
             mojolearn.Model.ready();
             [h, f] = mojolearn.internal.mojolearn_mex('state_load', saved.blob, saved.estimator);
@@ -1613,8 +1618,8 @@ classdef Model < handle
         end
 
         function varargout = apply_plain(obj, method, core, mi, args)
-            % One method call as `apply` routes it, its outputs as the core answers them (`apply` puts the one output
-            % of a method the plan gives a container into it).
+            % One method call as `apply_method` routes it, its outputs as the core answers them (`apply_method` puts the
+            % one output of a method the plan gives a container into it).
             if isfield(mi, 'rich') && ~isempty(mi.rich)
                 % lane wire-gen (ABI 13): a method of the rich form (C54 array block, C55 outputs, C59 admit)
                 [varargout{1:max(nargout, 1)}] = obj.call_rich(core, mi, args);
@@ -2008,6 +2013,16 @@ classdef Model < handle
                 elseif ~isempty(v)
                     keys{end + 1} = name; %#ok<AGROW>
                     arrays{end + 1} = mojolearn.Model.rich_array(v, r.array_dtypes{a}); %#ok<AGROW>
+                elseif ~r.array_optional(a) && ~any(strcmp(name, {'X', 'sample_weight'}))
+                    % lane matlab-mojo (fix-cpp-args audit finding, as C++ / Rust / Go / Julia / R): a REQUIRED
+                    % declared array not given keeps its slot as the one None form ([]: mojolearn_mex ml_farray_of, no
+                    % data, rank 0): the core reads some blocks by POSITION (conformal X_train, y_train,
+                    % X_conformalize, y_conformalize), so leaving it out put the next array in its slot, read as the
+                    % wrong argument; a None slot is the core's "missing required argument" in its words. (X and
+                    % sample_weight go as the call's X and weights, never in the block; an absent OPTIONAL one is still
+                    % not given.) Was: left out.
+                    keys{end + 1} = name; %#ok<AGROW>
+                    arrays{end + 1} = []; %#ok<AGROW>
                 end
             end
             % the call's y: what the declared arrays left (lane mlb-fix: moved here from before the block)

@@ -105,6 +105,15 @@ def mojo_api_error(text: String) -> Error:
     return Error(_ARGS + text)
 
 
+def _check_array_names(arrays: List[MemberMatrix], array_keys: List[String]) raises:
+    """A named array block's names: none (the declared order) or one per array (audit matlab-mojo: the C entry reads
+    one name per array of the block, so a shorter list was read past its end; once per call, before the block is laid
+    out)."""
+    if len(array_keys) != 0 and len(array_keys) != len(arrays):
+        raise mojo_api_error(String(len(array_keys)) + " array names for " + String(len(arrays))
+                             + " arrays: give one name per array, or none for the declared order")
+
+
 def host_matrix(data: Int, rows: Int, cols: Int, dtype: Int = MEMBER_F32) raises -> MemberMatrix:
     """A dense row-major host view of `rows` x `cols` elements of `dtype` at address `data` (no copy): the
     zero-copy door for a caller holding its own memory (a pointer from a MAX host buffer, an UnsafePointer). Rows
@@ -1177,6 +1186,7 @@ struct Member(Movable):
         array). Any refusal frees the state. Once per construction. (Replaces `construct_block`, which chose the
         delivering methods here from the core's construction steps.)"""
         _ = mojolearn_core_abi_version()  # the C handshake (see the named constructor)
+        _check_array_names(arrays, array_keys)  # (audit matlab-mojo: one name per array, or none)
         var c = c_named(keys, values)
         var block = CArrays(arrays, array_keys)
         var name = c_text(estimator)
@@ -1854,7 +1864,7 @@ struct Member(Movable):
     def used(self) -> List[Int]:
         """[device, vendor, mode] this state runs on (mojolearn_member_used: a state made with device='cpu' on a GPU
         build answers the CPU column's): Python's numeric_mode_used() is mode 1 'identical' / 0 'fast', vendor_used()
-        0 cpu / 1 metal / 2 cuda / 3 hip. Never raises (the generated numeric_mode_used() does not): the entry reads the
+        0 cpu / 1 metal / 2 cuda / 3 hip. Never raises (the generated runtime_numeric_mode() does not): the entry reads the
         state's route words and refuses only a handle that is not live, which a Member never holds; that answers
         [-1, -1, -1]."""
         var words = Array[Int64, 3](fill=Int64(-1))
@@ -2165,6 +2175,7 @@ struct Member(Movable):
                          mut words: List[Int64]) raises -> NamedOutputs:
         """The admit call with the caller's NAMES for its array block (`array_keys[k]` names `arrays[k]`: a
         state_dict's names)."""
+        _check_array_names(arrays, array_keys)
         var made = List[Int]()
         return self._admit(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values,
                            CArrays(arrays, array_keys), word_outputs, List[String](), False, words, made)
@@ -2175,6 +2186,7 @@ struct Member(Movable):
                          mut words: List[Int64]) raises -> NamedOutputs:
         """`call_admit_named` of a method that takes X (and y, sample_weight: `MemberMatrix()` none) BESIDE its declared
         arrays, as the C entry does (lane mojo-fix: the admit call took no X). X may be a rank-3 view (`x.steps`)."""
+        _check_array_names(arrays, array_keys)
         var made = List[Int]()
         return self._admit(operation, query, x, y, weights, keys, values, CArrays(arrays, array_keys), word_outputs,
                            List[String](), False, words, made)

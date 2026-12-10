@@ -732,7 +732,7 @@ def _cholesky_solve() raises:
         b0.append(b[i * 3])
     var x1 = c.solve(b0, n, 1)
     require(len(x1) == n, "solve of one column is not 24 values")
-    if c.numeric_mode_used() == "identical":
+    if c.runtime_numeric_mode() == "identical":
         for i in range(n):  # small-loop(rows)
             require(bitcast[DType.uint32](x1[i]) == bitcast[DType.uint32](x[i * 3]),
                     "the column alone differs from the batch's column 0 at row " + String(i))
@@ -919,7 +919,7 @@ def _fit_gram() raises:
         _ = call(String("parallel_classical.fit_gram_estimator"), _keys(String("estimator"), String("devices")),
                  _vals(member.estimator_value(), Value.integers([Int64(0)]).named()), _keys(String("X"), String("y")),
                  arrays)
-        if own.numeric_mode_used() == "identical":
+        if own.runtime_numeric_mode() == "identical":
             require(same_f32(member.attribute_f32(String("coef_")), own.coef_()),
                     "fit_gram_estimator's coef_ differs from Ridge.fit's bits")
         var device = member.get_param(String("device"))

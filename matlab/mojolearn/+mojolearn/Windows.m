@@ -37,7 +37,7 @@ classdef Windows < handle
             obj.Model = model;
             obj.Window = window;
             obj.Chunk = chunk;
-            n = model.apply(total, args{:});
+            n = model.apply_method(total, args{:});
             if iscell(n)
                 n = n{1};
             end
@@ -65,7 +65,7 @@ classdef Windows < handle
                 if obj.Start >= obj.Count
                     error('mojolearn:Windows:done', 'no split is left: all %d were read', obj.Count);
                 end
-                w = obj.Model.apply(obj.Window, obj.X, 'start', obj.Start, 'count', obj.Chunk);
+                w = obj.Model.apply_method(obj.Window, obj.X, 'start', obj.Start, 'count', obj.Chunk);
                 obj.Start = obj.Start + obj.Chunk;
                 if ~iscell(w) || isempty(w)
                     error('mojolearn:Windows:done', 'the library answered no split at position %d of %d', ...

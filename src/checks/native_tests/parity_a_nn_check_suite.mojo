@@ -38,7 +38,7 @@ comptime _CPU_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
 
 
 def _column_device() -> String:
-    """This binary's column: 'cpu' with -D MOJOLEARN_COLUMN_CPU, else 'gpu' (mojo_api `devices()` note)."""
+    """This binary's column: 'cpu' with -D MOJOLEARN_COLUMN_CPU, else 'gpu' (mojo_api `kernel_devices()` note)."""
     return String("cpu") if _CPU_COLUMN else String("gpu")
 
 

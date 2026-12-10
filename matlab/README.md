@@ -66,9 +66,13 @@ s = mojolearn.metrics.r2_score([1 2 3], [1 2 2.5]);         % a public function:
   the parameter's words (the core calls no MATLAB function).
 - **Methods.** Every model has `fit`, `partial_fit`, `predict`, `transform`, `inverse_transform`, `predict_proba`,
   `score`, `fit_predict`, `fit_transform`; each class adds its estimator's other methods (`m.kneighbors(X,
-  'n_neighbors', 3)`), and `m.apply('name', ...)` reaches any method by its Python name. Leading arguments that are
-  not text are positional, in Python's order (X, y, ...); the rest are name-value pairs (`'sample_weight', w`, the
-  method's keywords). Several outputs come back in Python's order: `[d, i] = m.kneighbors(X)`.
+  'n_neighbors', 3)`), and `m.apply_method('name', ...)` reaches any method by its Python name. Leading arguments
+  that are not text are positional, in Python's order (X, y, ...); the rest are name-value pairs (`'sample_weight', w`,
+  the method's keywords). Several outputs come back in Python's order: `[d, i] = m.kneighbors(X)`.
+- **Names.** A method or attribute keeps the library's name. One that is also a name MATLAB gives every object
+  (`size`, `length`, `reshape`, `sort`, `transpose`, `copy`, `get`, ...) takes a trailing underscore (`m.size_`,
+  `m.reshape_(...)`), and its help says the library's name. Python's one name for two methods (Conv2d's `forward` on
+  arrays and on a tape tensor) is two MATLAB methods by their library names (`forward`, `forward_tensor`).
 - **Arrays.** X is a numeric or logical matrix (rows are samples), a sparse matrix (passed in place), or a
   rows x steps x features array; `double`, `single`, `int32` and `int64` go to the core as they are (it converts them
   once), other classes are widened to double once. MATLAB is column-major: the gateway passes MATLAB's layout to the
@@ -105,9 +109,10 @@ s = mojolearn.metrics.r2_score([1 2 3], [1 2 2.5]);         % a public function:
 - **Lifetime.** A model is a handle object that owns the core's state and frees it once (`delete(m)`, or when its
   last reference goes). A model saved to a MAT file loads without its native state; save a fitted model with
   `bytes = m.save_model()` (or `m.save_model(file)`), the same file the Python package writes, and load it with
-  `mojolearn.Model.load_model(bytes_or_file, 'KMeans')`. `m.save_state()` / `mojolearn.Model.restore_state(s)` carry
-  the fitted blocks as plain MATLAB data. `m.clone()`, `m.get_params()`, `m.set_params(name, value)`,
-  `m.fitted_digest()`, `m.training_digest()`, `m.numeric_mode_used()`, `m.vendor_used()` as in Python.
+  `mojolearn.Model.load_model(bytes_or_file, 'KMeans')`. `m.to_saved_state()` / `mojolearn.Model.restore_state(s)`
+  carry the fitted blocks as plain MATLAB data. `m.clone()`, `m.get_params()`, `m.set_params(name, value)`,
+  `m.fitted_digest()`, `m.training_digest()` as in Python; `m.runtime_numeric_mode()` and `m.runtime_vendor()` the
+  mode and vendor of the library the model runs on.
 
 ## Device and numeric mode
 
@@ -129,7 +134,9 @@ session loads one library; `mojolearn.Model.column()` says which (device, vendor
 The gateway uses the C Matrix API only and builds with `mkoctfile --mex` (GNU Octave 7 or later: classdef, `jsondecode`
 for the identity runner). Differences from MATLAB: Octave has no `string`, `categorical` or `datetime` types (use char
 and cell arrays), cannot save classdef objects to MAT files, and has no `name=value` call syntax (use
-`'name', value`). Text is UTF-8 in both.
+`'name', value`). Text is UTF-8 in both. Octave has no `MException` class to extend, so a refusal that carries named
+values (an import refusal's `source`) is not a `mojolearn.Error` there: its message keeps them as `@<name>: <value>`
+lines after the library's words, with the same identifier.
 
 ## Tests
 
