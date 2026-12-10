@@ -28,7 +28,7 @@
 # package does not offer (no constructor / no function of that name: a call by an unknown name cannot be written), a
 # public function the package does not offer, an array of dtype BF16 (no BFloat16 element type in Base), a fit's
 # `classes` word other than "none" / "labels" (Julia's fit! takes the caller's labels and sends the class word
-# itself), a framework make (MC_WORDS_CANNOT).
+# itself). (Lane thin9-g2: a framework make is run, through `from_framework`; MC_WORDS_CANNOT is empty.)
 #
 # Positions: a Julia state counts from 1 (mojolearn_estimator_index_base 1). A value of a keyword the method, the
 # function or the constructor marks a position is sent from 1 (+1 to each value >= 0; -1, the core's none, as it is),
@@ -90,10 +90,9 @@ const MC_WORDS = Set(["ref", "refs", "dict", "array_value", "vector", "construct
                       "at", "row", "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in",
                       "less_than", "at_most", "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply",
                       "ref_scale", "ref_shift", "ref_plus", "ref_minus", "case_dir_expect", "or_served",
-                      "contains_all", "hex"])
-const MC_WORDS_CANNOT = Dict(
-    "framework" => "a framework make (mojolearn_estimator_new_framework: parsnip's model and mode) has no Julia entry: " *
-                   "the framework is R's tidymodels; Julia's package offers no constructor by a framework's names")
+                      "contains_all", "hex", "framework"])
+# (lane thin9-g2: "framework" left this table: the package's `from_framework` makes it)
+const MC_WORDS_CANNOT = Dict{String,String}()
 
 # [mc_fail]
 function mc_fail(c::McCase, msg::AbstractString)
@@ -637,6 +636,13 @@ function mc_make(c::McCase, cls::AbstractString, construct)
     return McState(T(; params...), String(cls))
 end
 
+# version 2 `framework` [mc_make]: the package's `from_framework` (mojolearn_estimator_new_framework: the framework's
+# model and mode, the construct values as keywords), its class the core's answer (lane thin9-g2: was SKIPPED, no entry)
+function mc_make_framework(c::McCase, fw, construct)
+    m = Mojolearn.from_framework(String(fw["framework"]), String(fw["model"]), String(fw["mode"]); mc_construct(c, construct)...)
+    return McState(m, String(Mojolearn._state_class_name(getfield(m, :handle))))
+end
+
 # f() and its error: (answer, nothing) or (nothing, err); a McSkip or a McBroken passes through
 function mc_try(f)
     try
@@ -1056,9 +1062,9 @@ function mc_call(c::McCase, call)
         _served(blob.cls) || throw(McSkip("estimator $(blob.cls) is not offered in Julia (load_model takes its type)"))
         answer, err = mc_try(() -> McState(load_model(Estimator{Symbol(blob.cls)}, blob.bytes), blob.cls))
     elseif op == "make"
-        get(call, "framework", nothing) === nothing ||
-            throw(McSkip("word framework: $(MC_WORDS_CANNOT["framework"])"))
-        answer, err = mc_try(() -> mc_make(c, name, call["construct"]))
+        fw = get(call, "framework", nothing)
+        answer, err = mc_try(() -> fw === nothing ? mc_make(c, name, call["construct"]) :
+                                   mc_make_framework(c, fw, call["construct"]))
     elseif op == "clone"
         answer, err = mc_try(() -> McState(clone_model(on.model), on.cls))
     elseif op == "set_params"

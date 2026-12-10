@@ -130,7 +130,7 @@
     X(result_name)                                                                                                      \
     X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                                \
     X(estimator_attribute_shape_n) X(estimator_get_param_times) X(estimator_index_base)                              \
-    X(estimator_get_param_tree) X(estimator_set_attribute)
+    X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -2553,6 +2553,29 @@ static void cmd_new(ML_ARGS) {
     plhs[1] = ml_scalar((double)family);
 }
 
+/* 'new_framework', framework, model, mode, keys, values, types -> handle, family, class: a state made from another
+ * framework's model description (mojolearn_estimator_new_framework: "parsnip" with tidymodels' model and mode; lane
+ * thin9-g2, mrun2-g2: MATLAB had no command for it). The core chooses the estimator and converts the arguments; the
+ * class it made is answered for +mojolearn/Model.m from_framework to adopt. Nothing is lent (cmd_new's reason). */
+static void cmd_new_framework(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(7);
+    ml_load();
+    char *framework = ml_text(prhs[1], "framework"), *model = ml_text(prhs[2], "model"), *mode = ml_text(prhs[3], "mode");
+    ml_named v;
+    ml_named_with(prhs[4], prhs[5], prhs[6], &v, 0);
+    int64_t family = -1, state = 0, length = 0;
+    ML_CHECK("estimator_new_framework", ml_estimator_new_framework(framework, model, mode, v.n, v.keys, v.kinds,
+                                                                   v.numbers, v.integers, v.texts, v.tuples, v.handles,
+                                                                   &family, &state));
+    ml_hold_state(family, state);  /* (freed by a later error of this command: the class read below) */
+    char *cls = NULL;
+    ML_CHECK("estimator_class", ml_class_text(state, &cls, &length));
+    plhs[0] = ml_scalar_i64(state);
+    plhs[1] = ml_scalar((double)family);
+    plhs[2] = ml_str(cls, (size_t)length);
+}
+
 /* 'free', handle, family: never raises (a destructor's call); a handle the core no longer knows is nothing to do. */
 static void cmd_free(ML_ARGS) {
     (void)nlhs; (void)plhs;
@@ -3580,7 +3603,8 @@ static mxArray *ml_tree_out(const int64_t *w, const double *d, const char *tb, c
     return NULL;
 }
 
-/* 'get_param', handle, key -> the value as MATLAB holds it (get_params()[key]): None []; int a double (an int64 beyond
+/* 'get_param', handle, key -> the value as MATLAB holds it, and the core's kind word (MOJOLEARN_VALUE_*; lane
+ * thin9-g2) (get_params()[key]): None []; int a double (an int64 beyond
  * 2^53); float a double; bool a logical; str a char row; a tuple a row of doubles; an array a column (a vector) or a
  * matrix; INTEGERS int64 the same way; TEXTS a column cell; a dict a struct {ml_dict_keys, values} (Model.m makes the
  * MATLAB struct); a nested estimator {ml_estimator: its handle as given}; a list of them {ml_estimators, ml_names}. */
@@ -3596,6 +3620,9 @@ static void cmd_get_param(ML_ARGS) {
     ML_TEXT_READ(rc, text, length, ML_NAME_CAP,
                  ml_estimator_get_param(state, key, &kind, &number, &integer, ML_TB, ML_TC, &length, &handle));
     if (rc != 0) ml_raise_core("estimator_get_param", rc);
+    /* lane thin9-g2 (mrun2-g2: a whole double answers an int and a float alike in MATLAB's form): the core's kind word
+     * (MOJOLEARN_VALUE_*) as the second output, so a caller that needs the kind reads the core's, never a guess */
+    plhs[1] = ml_scalar((double)kind);
     switch (kind) {
         case MOJOLEARN_VALUE_NONE: plhs[0] = mxCreateDoubleMatrix(0, 0, mxREAL); return;
         case MOJOLEARN_VALUE_INT:
@@ -4322,6 +4349,7 @@ typedef struct {
 static const ml_entry ml_commands[] = {
     {"use", cmd_use, 0}, {"load", cmd_load, 0}, {"column", cmd_column, 1}, {"version", cmd_version, 1},
     {"loaded", cmd_loaded, 1}, {"check_abi", cmd_check_abi, 0}, {"new", cmd_new, 2}, {"new_block", cmd_new_block, 3},
+    {"new_framework", cmd_new_framework, 3},
     {"free", cmd_free, 0}, {"describe", cmd_describe, 1}, {"method", cmd_method, 1},
     {"method_outputs", cmd_method_outputs, 3}, {"fit", cmd_fit, 1}, {"call", cmd_call, 1},
     /* (thin6-g2b: the room of each command is the most outputs it can set: call_named's 7th (the RESULT's form),
@@ -4332,7 +4360,7 @@ static const ml_entry ml_commands[] = {
     {"set_attribute", cmd_set_attribute, 0},
     {"attribute_states", cmd_attribute_states, 6}, {"class", cmd_class, 1}, {"clone", cmd_clone, 2},
     {"index_base", cmd_index_base, 0},
-    {"set_params", cmd_set_params, 0}, {"get_param", cmd_get_param, 1}, {"model_save", cmd_model_save, 1},
+    {"set_params", cmd_set_params, 0}, {"get_param", cmd_get_param, 2}, {"model_save", cmd_model_save, 1},
     {"model_load", cmd_model_load, 2}, {"model_format", cmd_model_format, 1},
     {"digest", cmd_digest, 1}, {"used", cmd_used, 1},
     {"state_save", cmd_state_save, 1}, {"state_load", cmd_state_load, 2},

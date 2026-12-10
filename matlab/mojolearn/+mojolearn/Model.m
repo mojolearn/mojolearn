@@ -764,6 +764,21 @@ classdef Model < handle
             a = struct('ml_adopt', true, 'handle', h, 'family', f, 'params', {[names; values]}, 'fitted', false);
         end
 
+        function m = from_framework(framework, model, mode, varargin)
+            % mojolearn.Model.from_framework(framework, model, mode, Name, Value, ...): a model made from another
+            % framework's model description: framework 'parsnip' (tidymodels' model, such as 'logistic_reg', and
+            % mode, such as 'classification'), its main arguments by that framework's names and its engine arguments
+            % by the estimator's. The core chooses the estimator and converts the arguments; the model is of the
+            % class the core names.
+            % (lane thin9-g2, mrun2-g2: one gateway call, mojolearn_estimator_new_framework)
+            mojolearn.Model.ready();
+            [names, values] = mojolearn.Model.pairs(varargin, 'from_framework()');
+            [h, f, cls] = mojolearn.internal.mojolearn_mex('new_framework', ...
+                mojolearn.Model.text_of(framework, 'framework'), mojolearn.Model.text_of(model, 'model'), ...
+                mojolearn.Model.text_of(mode, 'mode'), names, values, []);
+            m = mojolearn.Model.adopt(h, f, cls, false, [names; values]);
+        end
+
         function s = empty_schema(estimator)
             s = struct();
             s.name = estimator;

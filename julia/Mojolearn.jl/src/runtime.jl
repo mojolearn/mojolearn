@@ -216,6 +216,7 @@ const _fp_estimator_get_param_shape = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_get_param_tree = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_index_base = Ref{Ptr{Cvoid}}(C_NULL)  # lane wiring-core (ABI 15): a state's index base
 const _fp_estimator_set_attribute = Ref{Ptr{Cvoid}}(C_NULL)  # lane thin9-g2: assign a fitted attribute
+const _fp_estimator_new_framework = Ref{Ptr{Cvoid}}(C_NULL)  # lane thin9-g2: a model from a framework's description
 # ABI 11 (decision (m)): the class of a state the core made (by name, loaded, cloned, minted by a fit)
 const _fp_estimator_class = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 11 (THE ONE LIST row 2): the warnings a function's or a method's RESULT carries
@@ -277,6 +278,7 @@ const _ENTRIES = (
     :mojolearn_estimator_get_param_tree => _fp_estimator_get_param_tree,
     :mojolearn_estimator_index_base => _fp_estimator_index_base,
     :mojolearn_estimator_set_attribute => _fp_estimator_set_attribute,
+    :mojolearn_estimator_new_framework => _fp_estimator_new_framework,
     :mojolearn_estimator_class => _fp_estimator_class,
     :mojolearn_result_notice => _fp_result_notice,
     :mojolearn_verify_run => _fp_verify_run,
@@ -1248,6 +1250,38 @@ function _construct(::Type{Estimator{N}}, given::NamedTuple, extra; entry::Union
     isempty(keep) || setfield!(m, :held, keep)
     # (a class that fits on its data at construction is fitted: the core ran that fit in the same call)
     m.fitted = fits
+    return m
+end
+
+"""
+    from_framework(framework, model, mode; kwargs...)
+
+A model made from another framework's model description: `framework` "parsnip" (tidymodels' `model`, such as
+"logistic_reg", and `mode`, such as "classification"), its main arguments by that framework's names and its engine
+arguments by the estimator's, as keywords. The core chooses the estimator and converts the arguments; the model is of
+the class the core names.
+"""
+function from_framework(framework::AbstractString, model::AbstractString, mode::AbstractString; kwargs...)
+    # lane thin9-g2 (mrun2-g2: the `framework` word had no Julia entry): ONE mojolearn_estimator_new_framework, the
+    # values packed as every construction's; the class read from the state the core made
+    v = _Named()
+    params = Pair{Symbol,Any}[]
+    for (k, x) in pairs(kwargs)
+        x isa _Unset && continue
+        push!(params, Symbol(k) => x)
+        _pack!(v, String(k), x, "")
+    end
+    lent = _lend!(v)
+    family, state = Ref{Int64}(-1), Ref{Int64}(0)
+    _with_named(v) do n, keys, kinds, numbers, integers, texts, tuples, handles
+        _check("estimator_new_framework",
+               ccall(_fp_estimator_new_framework[], Int64,
+                     (Cstring, Cstring, Cstring, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64}, Ptr{Int64},
+                      Ptr{Ptr{UInt8}}, Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Ptr{Int64}, Ptr{Int64}),
+                     framework, model, mode, n, keys, kinds, numbers, integers, texts, tuples, handles, family, state))
+    end
+    m = _model(Estimator{_state_class_name(state[])}, state[], family[], params)
+    merge!(m.lent, lent)
     return m
 end
 
