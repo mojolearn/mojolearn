@@ -26,6 +26,14 @@ enum { NN2A_N = MOJOLEARN_CONFORMANCE_ROWS, NN2A_D = MOJOLEARN_CONFORMANCE_COLS 
    for every other. Each layer's name, its first argument (arg0, or arguments[0]) and its float_arg into the arrays;
    the layer count answered (the records were read as one "records" float64 matrix before the old tuples moved into
    the core). */
+/* (restored at the 2026-12-10 compile round: lane conv-b removed these two as unused in this header, but
+ * smoke_dist_train.h, included after it, calls both) */
+/* a digest of a fitted state, as text */
+static void nn2a_digest(int64_t family, int64_t state, char *buf, int64_t cap) {
+    buf[0] = '\0';
+    OK(mojolearn_member_digest(family, state, buf, cap, NULL));
+}
+
 static int64_t nn2a_layers(int64_t result, char (*names)[32], int64_t *first, double *floats, int64_t max) {
     int64_t n = 0;
     for (; n < max; n++) {
@@ -82,6 +90,17 @@ static int64_t nn2a_compile(int64_t family, int64_t state, const char *loss) {
     int64_t ii[3] = {0, 0, 0};
     const char *tx[3] = {loss, "adam", NULL};
     return nn2a_method(family, state, NN2A_Q_COMPILE, 3, k, kk, nn, ii, tx);
+}
+
+/* Sequential().linear(8).relu().linear(outputs).compile(loss=loss, optimizer="adam", lr=0.01) */
+static int64_t nn2a_mlp(int64_t outputs, const char *loss, int64_t *family) {
+    int64_t state = 0;
+    OK(mojolearn_estimator_new_named("Sequential", 0, NULL, NULL, NULL, NULL, NULL, NULL, family, &state));
+    OK(nn2a_linear(*family, state, 8));
+    OK(nn2a_method(*family, state, NN2A_Q_RELU, 0, NULL, NULL, NULL, NULL, NULL));
+    OK(nn2a_linear(*family, state, outputs));
+    OK(nn2a_compile(*family, state, loss));
+    return state;
 }
 
 /* fit(X, y, epochs=5, batch_size=12, seed=0): the conformance X (12 x 3) and the given y */
