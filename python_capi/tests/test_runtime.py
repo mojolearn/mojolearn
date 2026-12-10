@@ -817,7 +817,8 @@ def test_held_groups_names_dict_tensor_ids_and_fit_arrays():
     given = rt._with_arrays([(b"k", 1, "")], (("graph", a),))
     assert given[0] == (b"k", 1, "") and given[1][0] == b"graph" and given[1][1] is a and given[1][2] == "array"
     assert rt._given_value(given, "graph") is a and rt._given_value(given, "other") is None
-    assert rt._dict_given(None, {"w": a}) == [(b"w", a, "array")]
+    assert rt._kw_given(None, {"w": a}, "array") == [(b"w", a, "array")]  # (lane py-thin: was `_dict_given`)
+    assert rt._kw_given(None, {"w": a}) == [(b"w", a, "")]
     assert rt._tuple_items(None, (1, 2)) == (1, 2) and rt._tuple_items(a, (1, 2))[0] is a
 
 

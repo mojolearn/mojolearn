@@ -2675,16 +2675,6 @@ def _tuple_items(value, defaults):
     return tuple(items[k] if k < len(items) else d for k, d in enumerate(defaults))
 
 
-def _dict_given(given, mapping):
-    """genfix (round 8, manifest "dict_keywords" + "python_dict_keyword"): Python's ONE dict argument whose entries
-    ARE the call's keywords (a state dict: one array per name), beside the method's own given keywords; the core
-    checks every name and shape in its own words. Layout only."""
-    out = list(given or [])
-    for k, v in dict(mapping).items():
-        out.append((str(k).encode("utf-8"), v, "array"))
-    return out
-
-
 def _keyed(result, output, keys):
     """Lane wiring-core (parity-main G02 W9): `result[output]` (one item per key, in order) as {key: item} over the
     call's own `keys` items (vjp's parameter_gradients by the parameters given). Layout only."""
@@ -3021,13 +3011,16 @@ def _structured_y(y):
 # tsa/forecast_member.mojo `forecast_exog_rows`, for every adapter.)
 
 
-def _kw_given(given, mapping):
-    """Lane wiring-core (parity-main G01 W1, the manifest's "fit_keywords_of"): Python's **fit_params beside the
-    method's own given keywords, each sent by its name with no type of its own (the core reads it by the nested
-    estimator's fit view, which refuses an unknown name in that estimator's words). Layout only."""
+def _kw_given(given, mapping, vtype=""):
+    """A mapping's entries as more keywords of the call, by name, beside the method's own given keywords: Python's
+    **fit_params (the manifest's "fit_keywords_of": no type of their own; the core reads them by the nested
+    estimator's fit view, which refuses an unknown name in that estimator's words), or Python's ONE dict argument
+    whose entries ARE the call's keywords (genfix round 8, "dict_keywords" + "python_dict_keyword": a state dict, one
+    array per name, `vtype` "array"; the core checks every name and shape in its own words). Layout only. (lane
+    py-thin: `_dict_given` merged into this.)"""
     out = list(given or [])
-    for k, v in mapping.items():
-        out.append((str(k).encode("utf-8"), v, ""))
+    for k, v in dict(mapping).items():
+        out.append((str(k).encode("utf-8"), v, vtype))
     return out
 
 

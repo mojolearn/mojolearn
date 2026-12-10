@@ -606,7 +606,7 @@ def python_method_reason(m):
             # (lane parity29: genfix round 8 let a tuple argument of keywords (the recurrent step's `state`) and a dict
             # argument whose entries are keywords (the recurrent load_state_dict's `state`) through the
             # python_positional check above but not this one, so both methods were still refused for LSTM / GRU / RNN
-            # x6 although method_lines lays them out: `_tuple_items` / `_dict_given`)
+            # x6 although method_lines lays them out: `_tuple_items` / `_kw_given`)
             return "takes the positional argument %s, which the runtime does not pass" % name
     for name, _method, _returns in m["flags"]:
         try:
@@ -1524,7 +1524,7 @@ def method_lines(e, m):
         given = "_with_arrays(%s, (%s,))" % (given, ", ".join("(%r, %s)" % (a, a) for a in fit_keyword_arrays(m)))
     if dict_kw:
         # (genfix round 8: the dict's entries as the call's keywords, by name; the core checks every name and shape)
-        given = "_dict_given(%s, %s)" % (given, dict_kw)
+        given = "_kw_given(%s, %s, \"array\")" % (given, dict_kw)
     if m.get("fit_keywords_of"):
         # lane wiring-core (parity-main G01 W1): RFE.fit(**fit_params): the nested estimator's fit keywords, sent by
         # name; the core reads them by that estimator's fit view (an unknown one refused in its words)
@@ -2648,7 +2648,7 @@ def _estimators_lines(plans):
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",
             "                       _rebuild_from_state, _with_arrays, _nest_flat, _LiveAttribute,",
-            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
+            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
             "                       _held_of, _Contained,",  # (lane thin6-core: `_contain` deleted, the core's)
