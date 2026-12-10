@@ -561,6 +561,13 @@ def go_offered(plans):
                 continue
             why = go_offer_reason(m)
             go = go_method_name(m)
+            if (why is None and not m["hidden"] and not m.get("protocol") and m["public"] != m["name"]
+                    and any(x["name"] == m["public"] for x in e["methods"])):
+                # lane left-rust: its Python name is ANOTHER method's core name (Conv2d's forward_tensor is Python's
+                # `forward`, beside the method forward): its core name, whatever the manifest's order (as plan.py's
+                # `public_taken` of lane left-cpp)
+                m = dict(m, go_name=go_name(pascal(m["name"]), "method"))
+                go = m["go_name"]
             if why is None and go in taken:
                 # lane left-rust: the naming rule's step 2 (step2_name) serves it beside the name it meets (an
                 # unexported adapter call keeps the refusal: no exported form of it is written)
@@ -1817,7 +1824,7 @@ def estimator_go(names, e):
         var = names.take(lc + pascal(m["name"]) + "Method", "estimator %s method %s (its data)" % (t, m["name"]))
         method_vars.append((m, var))
         # (lane left-rust: a method the naming rule's step 2 named keys its tables by that name: Conv2dForwardTensor)
-        prefix = t + (go_method_name(m) if m.get("go_taken") else pascal(m["public"]))
+        prefix = t + (go_method_name(m) if m.get("go_name") else pascal(m["public"]))
         owner = "estimator %s method %s" % (t, m["name"])
         # lane thin6-g1 (THE PARAMETER TABLE, decided item 7): the method's keywords are ONE table <T><Method>Keywords,
         # given with Arg and read by the runtime's splitCall through methodInfo.keywords. (Deleted: option_funcs'

@@ -1145,6 +1145,17 @@ class Names:
         return name
 
 
+def method_wanted(e, m, where):
+    """The Rust name a method asks for: its public name's, except when that public name is ANOTHER method's core name
+    in the class (Conv2d's forward_tensor is Python's `forward`, beside the method `forward`): then its core name, in
+    whatever order the manifest lists them (lane left-rust; the same rule as plan.py's `public_taken` of lane
+    left-cpp, read here from the class's methods so this template needs no plan key)."""
+    public = str(m["public"])
+    if public != m["name"] and any(x.get("name") == public for x in e.get("methods") or []):
+        return rust_ident(m["name"], where)
+    return rust_ident(public, where)
+
+
 def fallback_doc(public, wanted, name, pad="    "):
     """The doc lines of a definition the naming rule's step 2 named (Names.take with `core`): `wanted` (the Rust name
     of Python's `public`) was taken, so it is `name`. [] when it kept its name."""
@@ -1222,7 +1233,7 @@ def admit_rs(e, m, cell, names):
         wanted = PROTOCOL[m["protocol"]]
         name = names.take(wanted, "method %s" % m["name"], core=m["name"])
     else:
-        wanted = rust_ident(public, where)
+        wanted = method_wanted(e, m, where)
         name = names.take(wanted, "method %s" % public, public, core=m["name"])
     args, build, keys = [], [], "None"
     fixed = []
@@ -1444,7 +1455,7 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
         name = names.take(wanted, "method %s (protocol %s)" % (m["name"], protocol), core=m["name"])
     else:
         # W2-GEN T-CR: its public name (offer.public_name: MCMC's fit is Python's `run`)
-        wanted = rust_ident(public, where)
+        wanted = method_wanted(e, m, where)
         name = names.take(wanted, "method %s" % public, public, core=m["name"])
     renamed[:] = fallback_doc(public, wanted, name)
     if kind == "names":
