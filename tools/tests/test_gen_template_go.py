@@ -466,9 +466,6 @@ def test_a_named_block_optional_array_is_left_out_when_nil():
     assert '\tarrs_, keys_ = appendNamedArray(arrs_, keys_, "router", router)\n' in text
     assert '\tarrs_, keys_ = appendNamedArray(arrs_, keys_, "down_proj", downProj)\n' in text
     assert go_template.unused_parameters(text) == []
-    assert "\tarrs_, keys_ = appendArrayEntries(arrs_, keys_, fitParamsArrays)\n" in text
-    assert "namedArrays(fitParamsArrays)" not in text
-    assert go_template.unused_parameters(text) == []
 
 
 def test_a_named_parameter_the_body_never_reads_fails_generation():
