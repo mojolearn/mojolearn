@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+"""The decomposition and XDecomp kinds run on several threads at once with no process lock (lane lock-device,
+2026-12-09: MEMBER_GIL_FREE, were without a GIL bit): PCA, TruncatedSVD, NMF, FactorAnalysis and GaussianRandomProjection
+fit + transform (2 columns), 8 units on two seeds across the host cores, each on its own state and equal to the
+single-thread run (checks/native_tests/lock_device_threads.mojo). The rows are in [0, 4): NMF's non-negative input."""
+from std.testing import TestSuite
+from core.member_abi import MEMBER_OP_TRANSFORM, MEMBER_F32
+from checks.native_tests.lock_device_threads import LockDeviceCase, lock_device_family_case, Y_NONE
+
+
+def _case(name: String) -> LockDeviceCase:
+    var case = LockDeviceCase(name, MEMBER_OP_TRANSFORM, 2, MEMBER_F32, Y_NONE)
+    case.int_param(String("n_components"), 2)
+    return case^
+
+
+def test_pca_threads() raises:
+    lock_device_family_case(_case(String("PCA")))
+
+
+def test_truncated_svd_threads() raises:
+    var case = _case(String("TruncatedSVD"))
+    case.int_param(String("random_state"), 0)
+    lock_device_family_case(case)
+
+
+def test_nmf_threads() raises:
+    var case = _case(String("NMF"))
+    case.int_param(String("random_state"), 0)
+    lock_device_family_case(case)
+
+
+def test_factor_analysis_threads() raises:
+    lock_device_family_case(_case(String("FactorAnalysis")))
+
+
+def test_gaussian_random_projection_threads() raises:
+    var case = _case(String("GaussianRandomProjection"))
+    case.int_param(String("random_state"), 0)
+    lock_device_family_case(case)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
