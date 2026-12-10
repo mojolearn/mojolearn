@@ -477,7 +477,8 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # lane core9 (nn-gaps2 FOR orchestrator 2): the class's own refusal of an unknown constructor keyword,
                   # "{key}" the keyword (SchemaEstimator.unknown_text; core/member_schema.mojo `_given`)
                   "unknown_text",
-                  "name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes",
+                  # (lane legacy-py, 2026-12-10: "python", the old package's defining file, is retired: provenance only)
+                  "name", "kind", "role", "doc", "signature", "words", "params", "methods", "attributes",
                   "fixed", "slots", "fixed_slots", "mode_word", "init_from", "added_at_import", "alias_of",
                   "fixed_params", "derived_words", "y_by_param", "finish", "fit_flag", "route_words", "c_pending",
                   "devices", "fixture", "note",
@@ -556,8 +557,8 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # p1c2's cross_vendor trainer whose operations run on a GPU column only (manifest)
                   "same_methods_as", "same_params_as", "same_attributes_as", "methods_of", "param_defaults",
                   "gpu_only_operations"}
-ESTIMATOR_REQUIRED = ("name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes")
-ALIAS_KEYS = {"name", "alias_of", "python", "doc", "fixed_params", "note",
+ESTIMATOR_REQUIRED = ("name", "kind", "role", "doc", "signature", "words", "params", "methods", "attributes")
+ALIAS_KEYS = {"name", "alias_of", "doc", "fixed_params", "note",
               # parity-nn W-NN15 (lane parity): a PUBLIC alias (the same class under a second public name: Python's
               # `LanguageModelTrainer = SmallByteLanguageModelTrainer`), its public submodules, and the words of the
               # DeprecationWarning a deprecated one gives (GPT2Tokenizer)
@@ -2640,23 +2641,23 @@ def check_estimator(e, file_doc):
 
 
 #: the keys of a result class (functions and estimators alike; WIRE_WAVE1_CONTRACT.md G0, misc-a W-OPT-1)
-RESULT_CLASS_KEYS = {"name", "python", "doc", "fields", "parts", "note",
+RESULT_CLASS_KEYS = {"name", "doc", "fields", "parts", "note",
                      # parity-classic W7 (lane parity): on an estimator's result class, the attributes Python's class
                      # does NOT have though its docstring names them (MixedGLMResults: scale, method, reml)
                      "absent"}
 
 
 def check_result_class(rc, where, estimator_level):
-    """ONE result-class form (lane wire-gen G0): {"name": <Class> (required), "python", "doc", "fields", "parts"
+    """ONE result-class form (lane wire-gen G0): {"name": <Class> (required), "doc", "fields", "parts"
     [{"attribute", "class", "doc", "fields"}], "note"}. On an estimator it is Python's results class whose instance is
-    the fitted estimator itself (GEEResults: fit returns self): "name" (and "doc", "python", "note") only."""
+    the fitted estimator itself (GEEResults: fit returns self): "name" (and "doc", "note") only."""
     if not isinstance(rc, dict) or not _keys(rc, RESULT_CLASS_KEYS, where + " result_class"):
         problem(where, "result_class is {\"name\": <Class>, ...} (one form: functions and estimators)")
         return
     if not (isinstance(rc.get("name"), str) and re.match(r"^[A-Z][A-Za-z0-9_]*$", rc["name"])):
         problem(where, "result_class.name is a Python class name")
-    if estimator_level and set(rc) - {"name", "doc", "python", "note", "absent"}:
-        problem(where, "an estimator's result_class is the fitted estimator itself: name / doc / python / absent only")
+    if estimator_level and set(rc) - {"name", "doc", "note", "absent"}:
+        problem(where, "an estimator's result_class is the fitted estimator itself: name / doc / absent only")
     if "absent" in rc and not (estimator_level and isinstance(rc["absent"], list) and all(
             isinstance(x, str) and x.isidentifier() for x in rc["absent"])):
         problem(where, "result_class.absent lists the attribute names Python's results class does not have "
@@ -3787,7 +3788,7 @@ def check_file(doc, path, families):
 
 
 def resolve_aliases(estimators):
-    """C9: an estimator {"alias_of": Parent, "name", "python", "doc", "fixed_params"} is the parent's params, methods,
+    """C9: an estimator {"alias_of": Parent, "name", "doc", "fixed_params"} is the parent's params, methods,
     attributes and words, with the fixed params out of its signature and their values as defaults (packed as if
     given on the staged path)."""
     by_name = {e.get("name"): e for e in estimators if "alias_of" not in e}
@@ -3813,7 +3814,7 @@ def resolve_aliases(estimators):
             continue
         alias = copy.deepcopy({k: v for k, v in parent.items() if not k.startswith("_") or k in (
             "_family", "_family_name", "_devices", "_modes")})
-        alias.update({"name": e["name"], "python": e["python"], "doc": e["doc"], "_file": e["_file"],
+        alias.update({"name": e["name"], "doc": e["doc"], "_file": e["_file"],
                       "_alias": {"of": e["alias_of"], "fixed": dict(fixed)}})
         # (parity-nn W-NN15: a public alias, its modules and deprecation words; true only beside alias_of)
         if "public_alias" in e:
@@ -3866,7 +3867,7 @@ def parse_json(path):
 
 CONSTANTS_DIR = SCHEMA_DIR / "constants"
 CONSTANT_FILE_KEYS = {"source", "constants"}
-CONSTANT_KEYS = {"module", "name", "python", "doc", "value", "form", "omitted", "note", "rows"}
+CONSTANT_KEYS = {"module", "name", "doc", "value", "form", "omitted", "note", "rows"}
 #: "value" (the default): the JSON value as Python has it (a tuple a list); "pairs": a dict whose keys JSON cannot
 #: hold (None), as a list of [key, value]
 CONSTANT_FORMS = ("value", "pairs",
@@ -3882,7 +3883,7 @@ CONSTANT_ROWS_KEYS = {"file", "list", "key", "fields"}
 
 def load_constants():
     """Every constant of core/schema/constants/*.json, rule zero applied (problems collected): [{module, name,
-    python, doc, value, form, ...}] in file order, each (module, name) once."""
+    doc, value, form, ...}] in file order, each (module, name) once."""
     out = []
     for path in sorted(CONSTANTS_DIR.glob("*.json")) if CONSTANTS_DIR.exists() else []:
         doc = parse_json(path)
@@ -3922,24 +3923,8 @@ def check_constant(c, w):
     if not isinstance(c.get("name"), str) or not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", c["name"]):
         problem(w, "name is the public name")
         ok = False
-    if isinstance(c.get("python"), str) and isinstance(c.get("module"), str) and isinstance(c.get("name"), str) \
-            and not c["python"].endswith(".py"):
-        # genfix6 (W-DG4, lane driver-gaps PROTOCOL_V2): a CORE-FIRST constant has no Python definition, as a
-        # CORE-FIRST estimator: "python" is then exactly its public path "mojolearn[.<module>].<name>" and its
-        # reference is the core (the "note" names the Mojo constant). Any other text is refused. (lane old-python-core
-        # r3 G: a constant the old package defined keeps its .py path as provenance text; its value is the schema's,
-        # no longer compared with that file, which is deleted)
-        public = ".".join(p for p in ("mojolearn", c["module"], c["name"]) if p)
-        if c["python"] != public:
-            problem(w, "a CORE-FIRST constant's python is its public path %s" % public)
-            ok = False
-        elif not isinstance(c.get("note"), str) or not c["note"]:
-            problem(w, "a CORE-FIRST constant's note names the core constant it mirrors")
-            ok = False
-    elif not isinstance(c.get("python"), str) or not c["python"].startswith("bindings/mojolearn/") \
-            or not c["python"].endswith(".py"):
-        problem(w, "python is the defining file, bindings/mojolearn/<path>.py (or a CORE-FIRST constant's public path)")
-        ok = False
+    # (lane legacy-py, 2026-12-10: the "python" key, the old package's defining file or a CORE-FIRST constant's public
+    # path (genfix6 W-DG4), is retired: provenance only, the public path is module + name; the value is the schema's)
     if not isinstance(c.get("doc"), str) or not c["doc"]:
         problem(w, "a doc line is required")
     if "value" not in c and "rows" not in c:
@@ -8975,8 +8960,8 @@ SPLIT_NESTED_BASE = {"MultiOutputClassifier": ("estimator", "KNeighborsClassifie
 # ---- MADE_BY CANNOT DANGLE (genfix 2026-12-07)
 # (lane old-python-core r3 G, 2026-12-08: the comparison of every estimator's signature, defaults, method keywords,
 # aliases and names rules with the old package's Python classes (bindings/mojolearn/*.py read with ast, lane
-# ADAPTER-GEN item 6; C7, C8, C9) is gone with that package: the schema is the one source; "python" is provenance
-# text or the public path)
+# ADAPTER-GEN item 6; C7, C8, C9) is gone with that package: the schema is the one source; its provenance "python"
+# key is retired too, lane legacy-py 2026-12-10)
 
 
 def made_by_problems(estimators, function_paths=None):

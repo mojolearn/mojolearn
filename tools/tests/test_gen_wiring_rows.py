@@ -61,7 +61,7 @@ def _int_list(**kw):
 
 
 def _est(params):
-    return {"name": "T", "kind": 0, "role": "transformer", "words": 8, "doc": "T.", "python": "x.py",
+    return {"name": "T", "kind": 0, "role": "transformer", "words": 8, "doc": "T.",
             "signature": [p["name"] for p in params], "params": params, "methods": [], "attributes": [], "_conds": []}
 
 
