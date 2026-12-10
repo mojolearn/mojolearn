@@ -59,6 +59,10 @@ def test_common_block_is_the_callers_words() raises:
     require(len(block.ptrs) == 0, "no list is built for the common block")
     _ = len(ids)
     _ = len(shape)
+    _ = len(data)  # (lane core-audit2: the word lists read through their addresses, named after: AGENTS.md part 6)
+    _ = len(ranks)
+    _ = len(shapes)
+    _ = len(dtypes)
 
 
 def test_by_name_and_unknown_name() raises:
@@ -86,6 +90,12 @@ def test_by_name_and_unknown_name() raises:
     _ = len(shape)
     _ = len(name_bytes)
     _ = len(bogus)
+    _ = len(keys)  # (lane core-audit2: read through their addresses, named after)
+    _ = len(bad_keys)
+    _ = len(data)
+    _ = len(ranks)
+    _ = len(shapes)
+    _ = len(dtypes)
 
 
 def test_dtype_and_missing_refused() raises:
@@ -104,6 +114,11 @@ def test_dtype_and_missing_refused() raises:
     require("missing 1 required positional argument: 'ids'" in text, "a missing ids is refused: " + text)
     _ = len(ids)
     _ = len(shape)
+    _ = len(data)  # (lane core-audit2: read through their addresses, named after)
+    _ = len(none)
+    _ = len(ranks)
+    _ = len(shapes)
+    _ = len(dtypes)
 
 
 def test_device_method() raises:
