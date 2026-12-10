@@ -6982,19 +6982,24 @@ impl<'a> FunctionCall<'a> {
             // out= (ABI 11): this output into the caller's buffer, described by ITS OWN rank 1 and length; the core
             // refuses another element count in its words (lane core-audit3 C2; deleted, lane del2: this runtime's
             // element-count check). A scan of the one or two given outputs per call
+            // A given out= goes to the core as this output's dst WHATEVER the sizing answer says (data-sized, absent,
+            // by key, nested, a scalar): the core refuses one for an output it does not write into a dst, in its words
+            // (lane final-core `_check_dsts`; lane final-adapt: was taken only for a known-extent ARRAY output, any
+            // other given out= silently left unwritten)
             let mine = self.outs.iter().find(|(o, _, _, _)| *o == name.as_c_str());
-            if let (Some(shape), Some(&(_, p, _, given))) = (&known, mine) {
-                if *kind == sys::MOJOLEARN_OUTPUT_KIND_ARRAY && dtype >= 0 {
-                    let k = dsts.len(); // (this output's index: one dst is pushed per output)
-                    if let (Some(slot), Some(own)) = (dst_shapes.last_mut(), given_extents.get(k)) {
-                        *slot = own as *const i64;
-                    }
-                    dsts.push(p);
-                    buffers.push(None);
-                    shapes_out.push(shape.clone());
-                    given_dtypes.push(Some(given));
-                    continue;
+            if let Some(&(_, p, _, given)) = mine {
+                let k = dsts.len(); // (this output's index: one dst is pushed per output)
+                if let (Some(slot), Some(own)) = (dst_shapes.last_mut(), given_extents.get(k)) {
+                    *slot = own as *const i64;
                 }
+                if *kind == sys::MOJOLEARN_OUTPUT_KIND_SCALAR {
+                    n_scalars += 1; // (its slot in the scalar answers kept, as for an output given no out=)
+                }
+                dsts.push(p);
+                buffers.push(None);
+                shapes_out.push(known.unwrap_or_default());
+                given_dtypes.push(Some(given));
+                continue;
             }
             given_dtypes.push(None);
             // adapters4 (genfix4 G4-1): a fields-by-key output is read from the RESULT after the call; lane

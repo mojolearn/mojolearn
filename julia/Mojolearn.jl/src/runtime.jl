@@ -3684,6 +3684,11 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                             # (out=: its own dtype, rank and extents; the core checks them against the output)
                             dsts[k], ddtypes[k], dranks[k], oshapes[k] = _out_dst(given, f.out_names[k])
                         end
+                    elseif (given = get(given_dst, f.out_names[k], nothing)) !== nothing
+                        # lane final-adapt (final-core `_check_dsts`): a given out= of an output the core writes into
+                        # no dst (data-sized, entry-made, by key, nested, sizes, TEXT) goes to the core all the same,
+                        # which refuses it in its words (was silently left unwritten)
+                        dsts[k], ddtypes[k], dranks[k], oshapes[k] = _out_dst(given, f.out_names[k])
                     end
                 end
                 op = Ptr{Cvoid}[_data_ptr(d) for d in dsts]

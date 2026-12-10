@@ -5132,27 +5132,31 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	for k := 0; k < nOut; k++ {
 		out[k].Name = f.names[k]
 		s := sshapes[k*width : k*width+width]
-		if len(f.byKey) > 0 && f.isByKey(f.names[k]) {
+		// a given out= goes to the core as this output's dst WHATEVER the sizing answer says: the core refuses one
+		// for an output it does not write into a dst (by key, absent, data-sized, entry-made, TEXT, a result field),
+		// in its words (lane final-core `_check_dsts`; lane final-adapt deleted this runtime's own refusal). The skips
+		// below are taken only when no out= is given for the output.
+		dst, hasDst := given[f.names[k]]
+		hasDst = hasDst && dst != nil
+		if len(f.byKey) > 0 && f.isByKey(f.names[k]) && !hasDst {
 			continue // its fields are read from the RESULT after the call (adapters4, genfix4 G4-1)
 		}
 		if sdtypes[k] < 0 {
 			out[k].Absent = true
-			continue
+			if !hasDst {
+				continue
+			}
 		}
 		// a data-sized output, an ENTRY-MADE one (ABI 11: rank -1, its rank and extents only the RESULT knows; a dst
 		// allocated for it would be a 1 x 1 buffer handed over with rank -1), and a TEXT one (no Go matrix of it), are
 		// kept in the RESULT and read from it
-		if f.kinds[k] != C.MOJOLEARN_OUTPUT_KIND_ARRAY || sranks[k] < 0 || dataSized(s, sranks[k]) ||
-			sdtypes[k] == C.MOJOLEARN_DTYPE_TEXT || f.inResult(f.names[k]) {
-			if _, ok := given[f.names[k]]; ok {
-				return nil, newError("ValueError", fmt.Sprintf("mojolearn: %s's output %s is sized by its data: it "+
-					"takes no out= array", f.path, f.names[k]))
-			}
+		if !hasDst && (f.kinds[k] != C.MOJOLEARN_OUTPUT_KIND_ARRAY || sranks[k] < 0 || dataSized(s, sranks[k]) ||
+			sdtypes[k] == C.MOJOLEARN_DTYPE_TEXT || f.inResult(f.names[k])) {
 			continue
 		}
 		var a Array
 		var dv arrayView
-		if dst, ok := given[f.names[k]]; ok && dst != nil {
+		if hasDst {
 			// out= (ABI 11, "dst_of"): the caller's array is this output's dst, described by ITS OWN rank, extents and
 			// dtype; the core converts the dtype (float32 / float64 / int32 / int64) or refuses it, and refuses another
 			// element count, in its words (lane core-audit3 C2; deleted, lane del2: this runtime's dtype and count

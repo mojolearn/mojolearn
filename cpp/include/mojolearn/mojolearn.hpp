@@ -5234,9 +5234,16 @@ private:
             e.present = out_dtypes[k] >= 0;
             const std::int64_t *s = &out_shapes[k * MOJOLEARN_FUNCTION_RANK_MAX];
             dst_shapes[k] = s;
+            // a given out= goes to the core as this output's dst WHATEVER the sizing answer says: the core refuses one
+            // for an output it does not write into a dst, in its words (lane final-core `_check_dsts`); the skips
+            // below are taken only when no out= is given (lane final-adapt: a given one was silently left unwritten)
+            const Output *mine = nullptr;
+            for (const auto &g : given) {
+                if (g.second != nullptr && e.name == g.first) mine = g.second;
+            }
             if (!by_key_.empty() && std::find(by_key_.begin(), by_key_.end(), e.name) != by_key_.end()) {
                 by_key = k;  // read from the RESULT after the call: every field no output names
-                continue;
+                if (mine == nullptr) continue;
             }
             // kept in the RESULT (no dst): an output the entry shapes (rank -1) or one with an extent known only after
             // the call (-1 on its counted axis, which may be past the first: capi/mojolearn_core.h "THE SIZING CALL")
@@ -5245,11 +5252,7 @@ private:
             // lane adapters-thin (contract K3): a nested output and the sizes output it is cut by are RESULT fields
             // (in_result_, resolved once at construction)
             after_call = after_call || in_result_[k];
-            if (e.kind != MOJOLEARN_OUTPUT_KIND_ARRAY || !e.present || after_call) continue;
-            const Output *mine = nullptr;
-            for (const auto &g : given) {
-                if (g.second != nullptr && e.name == g.first) mine = g.second;
-            }
+            if (mine == nullptr && (e.kind != MOJOLEARN_OUTPUT_KIND_ARRAY || !e.present || after_call)) continue;
             if (mine != nullptr) {
                 // out=: the caller's buffer described by ITS OWN rank 2 and extents (rows, cols); the core refuses
                 // another element count in its words and takes a row-major buffer of the same count in another shape
