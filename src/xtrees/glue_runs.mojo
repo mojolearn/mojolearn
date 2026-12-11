@@ -1597,17 +1597,25 @@ def import_predict_run(c: XtCall) raises -> Int:
     """ImportedTreeModel.predict (the body of the former x_trees_import_predict, with its checks and words):
     addresses = [x Float32 n x d, dst (Float32, or Int32 leaf ids)]; params = [handle, n, d, kind, t0, t1,
     missing_set 0 or 1, missing (read as a float)]. Returns n."""
-    _addrs(c, 2, "x_trees_import_predict")
-    _need(c, 8, "x_trees_import_predict")
+    var has_keys = c.n_addrs == 4
+    _addrs(c, 4 if has_keys else 2, "x_trees_import_predict")
+    _need(c, 9 if has_keys else 8, "x_trees_import_predict")
+    var keys = _a(c, 2) if has_keys else 0
+    var info = _a(c, 3) if has_keys else 0
+    var keyed = _i(c, 8) if has_keys else 0
+    if has_keys and (keys == 0 or info == 0 or keyed <= 0 or keyed > _i(c, 2)):
+        raise Error("x_trees_import_predict: invalid category key buffers")
     var n = _i(c, 1)
     var d = _i(c, 2)
     var missing = Float32(_f(c, 7))
     if n < 0 or d < 1:
         raise Error("x_trees_import_predict: needs n >= 0 rows and d >= 1 columns")
     comptime if XTREES_DEVICE_OPS:
-        imp_dev_predict(_i(c, 0), _a(c, 0), _a(c, 1), n, d, _i(c, 3), _i(c, 4), _i(c, 5), missing, _i(c, 6) != 0)
+        imp_dev_predict(_i(c, 0), _a(c, 0), _a(c, 1), n, d, _i(c, 3), _i(c, 4), _i(c, 5), missing, _i(c, 6) != 0,
+                        keys, info, keyed)
     else:
-        imp_host_predict(_i(c, 0), _a(c, 0), _a(c, 1), n, d, _i(c, 3), _i(c, 4), _i(c, 5), missing, _i(c, 6) != 0)
+        imp_host_predict(_i(c, 0), _a(c, 0), _a(c, 1), n, d, _i(c, 3), _i(c, 4), _i(c, 5), missing, _i(c, 6) != 0,
+                        keys, info, keyed)
     return n
 
 

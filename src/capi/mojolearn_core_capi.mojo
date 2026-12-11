@@ -992,7 +992,7 @@ def _x_admit_ranks(x_vector: Int, given: Bool) -> Int:
 
 
 def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld, x_vector: Int = 0,
-                ids: Bool = False) raises:
+                ids: Bool = False, kind: Int = -1) raises:
     """THE STRIDED X, y AND WEIGHTS of a call (interface version 14, lane core-admission W-ADM2, applied by lane
     wire5-core at the C boundary so no core cast changes its signature): each view whose dtype word carries
     MOJOLEARN_LAYOUT_STRIDED is admitted by core/admission_array.mojo `admission_array` in Python's words and replaced by
@@ -1022,7 +1022,7 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         # descriptor every sparse reader takes (core/sparse_strided_parts.mojo); one AND for every other call
         call.x.data = sparse_strided_parts(call.x.data, "X", held.sparse)
     elif (call.x.dtype & TABLE_X) != 0 and call.x.data != 0:
-        table_call_in(call, family, held.x)  # lane forms-c: the one body the Mojo API's Member calls too
+        table_call_in(call, family, held.x, kind)  # lane forms-c: the one body the Mojo API's Member calls too
     elif (call.x.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.x.data != 0:
         var given = (mask & MEMBER_X_AS_GIVEN) != 0
         var accept = ADMIT_ACCEPT_GIVEN if given else ADMIT_ACCEPT_CORE_REALS
@@ -2748,7 +2748,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         _x_table_refuse(entry, op, method_query, x, x_dtype)  # lane core12: one bit test without a table X
         # lane core12: the ids method's test read once, before the admission (it takes an ids X exactly) and after
         var ids = len(entry[].record.ids_ops) > 0 and entry[].record.takes_ids(op, method_query)
-        _strided_in(call, entry[].record.mask, family, strided, x_form, ids)
+        _strided_in(call, entry[].record.mask, family, strided, x_form, ids, plan.kind)
         if len(strided.x) > 0:
             # lane core11 (py-thin FOR core 3): an X the core CONVERTED (a copy in `strided.x`) is never the caller's
             # words, so copy=False writes nothing back (numpy keeps a converted array a copy; the old dense path marked

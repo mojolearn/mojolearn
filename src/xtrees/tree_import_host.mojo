@@ -22,8 +22,10 @@ from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 from core.shared_slot import SharedSlot
 from core.registry_lock import RegistryLock, RegistryHold
-from std.memory import ArcPointer
-from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_ARGMAX, IMP_OBJ_IDENTITY, IMP_FORMAT_LIGHTGBM
+from std.memory import ArcPointer, bitcast
+from xtrees.catboost_features import cb_project_host
+from xtrees.catboost_predict import U64P, catboost_margin_unit, catboost_leaf_unit
+from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_ARGMAX, IMP_OBJ_IDENTITY, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_CATBOOST
 from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_margin_ff_unit, imp_margin_ff_linear_unit, imp_transform_unit, imp_leaf_unit
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, imp_check_range
 
@@ -114,20 +116,25 @@ def import_release(handle: Int) raises:
 
 
 def import_predict(handle: Int, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int,
-                   missing: Float32, missing_set: Bool) raises:
+                   missing: Float32, missing_set: Bool, keys_addr: Int = 0, info_addr: Int = 0, keyed: Int = 0) raises:
     """kind IMP_KIND_MARGIN: dst = n x k margins; IMP_KIND_OUTPUT: n x k
     transformed (n for ARGMAX); IMP_KIND_LEAF: Int32 n x (t1 - t0) leaf ids."""
     var lease = import_lease(handle)
-    _predict_on(lease[], x_addr, dst_addr, n, d, kind, t0, t1, missing, missing_set)
+    _predict_on(lease[], x_addr, dst_addr, n, d, kind, t0, t1, missing, missing_set, keys_addr, info_addr, keyed)
     _ = lease^  # the forest lives through the walk
 
 
-def _predict_on(mut f: ImportedForest, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int,
-                missing: Float32, missing_set: Bool) raises:
+def _predict_on(mut f: ImportedForest, x_addr: Int, dst_addr: Int, n: Int, var d: Int, kind: Int, t0: Int, t1: Int,
+                missing: Float32, missing_set: Bool, keys_addr: Int = 0, info_addr: Int = 0, keyed: Int = 0) raises:
     imp_check_range(f.n_trees(), f.per_iter, f.n_features, n, d, kind, t0, t1)
     if n == 0:
         return
     var x = F32P(unsafe_from_address=x_addr)
+    var projected = List[Float32]()
+    if f.format == IMP_FORMAT_CATBOOST and (f.prediction_width() != f.n_features or keyed):
+        projected = cb_project_host(f.catboost_features, x_addr, n, d, keys_addr, info_addr, keyed)
+        d = f.prediction_width()
+        x = projected.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var off = f.tree_off.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var feat = f.feat.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var thr = f.thr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -142,6 +149,15 @@ def _predict_on(mut f: ImportedForest, x_addr: Int, dst_addr: Int, n: Int, d: In
         var nt = t1 - t0
         var leaf_id = f.leaf_id.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var dst = I32P(unsafe_from_address=dst_addr)
+        if f.format == IMP_FORMAT_CATBOOST:
+            var groups = f.per_iter
+            var count = nt // groups
+            def _cb_leaf(u: Int) {imm d, imm count, imm t0, imm groups, imm x, imm off, imm feat, imm thr,
+                                  imm left, imm right, imm flags, imm leaf_id, imm dst}:
+                catboost_leaf_unit(u, d, count, t0, groups, x, off, feat, thr, left, right, flags, leaf_id, dst)
+            _tasks_over(_cb_leaf, n * count, nodes_per_tree)
+            _ = projected^
+            return
         def _leaf(u: Int) {imm d, imm nt, imm t0, imm x, imm missing, imm missing_set, imm off, imm feat, imm thr,
                            imm left, imm right, imm flags, imm leaf_id, imm cat_off, imm cat_len, imm cats, imm dst}:
             imp_leaf_unit(u, d, nt, t0, x, missing, missing_set, off, feat, thr, left, right, flags, leaf_id,
@@ -159,7 +175,15 @@ def _predict_on(mut f: ImportedForest, x_addr: Int, dst_addr: Int, n: Int, d: In
     var to_margin = kind == IMP_KIND_MARGIN or f.objective == IMP_OBJ_IDENTITY
     var scratch = List[Float32](length=1 if to_margin else n * k, fill=0.0)
     var margin = F32P(unsafe_from_address=dst_addr) if to_margin else scratch.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-    if f.format == IMP_FORMAT_LIGHTGBM and f.linear:
+    if f.format == IMP_FORMAT_CATBOOST:
+        var leaves = f.catboost_leaf_bits.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var bias = U64P(unsafe_from_address=Int(f.catboost_bias.unsafe_ptr()))
+        var scale_bits = bitcast[DType.uint64](f.catboost_scale)
+        def _cb_margin(u: Int) {imm d, imm k, imm t0, imm t1, imm x, imm off, imm feat, imm thr, imm left,
+                                imm right, imm flags, imm leaves, imm scale_bits, imm bias, imm margin}:
+            catboost_margin_unit(u, d, k, t0, t1, x, off, feat, thr, left, right, flags, leaves, scale_bits, bias, margin)
+        _tasks_over(_cb_margin, n * k, max((t1 - t0) // k, 1) * nodes_per_tree)
+    elif f.format == IMP_FORMAT_LIGHTGBM and f.linear:
         # LightGBM linear trees (lane gbdt-gaps-1): the leaf models, chosen
         # once per call (a model without linear trees takes the branch below)
         var value_lo = f.value_lo.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -193,6 +217,7 @@ def _predict_on(mut f: ImportedForest, x_addr: Int, dst_addr: Int, n: Int, d: In
             imp_margin_unit(u, d, k, t0, t1, avg, x, missing, missing_set, base, tgroup, tweight, off, feat, thr,
                             left, right, flags, value, cat_off, cat_len, cats, margin)
         _tasks_over(_margin, n * k, max((t1 - t0) // k, 1) * nodes_per_tree)
+    _ = projected^  # the workers finished reading its address
     if not to_margin:
         var objective = f.objective
         var scale = f.scale

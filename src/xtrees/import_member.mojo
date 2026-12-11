@@ -39,12 +39,13 @@ from core.member_abi import (
     MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_BLOCK_BY_INDEX, member_call_from_spans, member_unsupported,
 )
+from core.admission_table import TABLE_INFO_WORDS, TABLE_WHY_NONE, table_family_refusal
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_store import MemberStore
 from xtrees.tree_import import (
-    IMP_FORMAT_AUTO, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_XGBOOST, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES,
+    IMP_FORMAT_AUTO, IMP_FORMAT_CATBOOST, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_XGBOOST, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES,
     IMP_META_PER_ITER, IMP_META_OBJECTIVE, IMP_META_FORMAT, IMP_OBJ_ARGMAX, IMP_META_CLASSES,
 )
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF
@@ -241,7 +242,10 @@ def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
                     + " supported; the exact TreeSHAP contributions are approx_contribs=False")
     var k = slot[].groups()
     var strict = _flag(call, _O_STRICT, False)
+    var catboost = Int(slot[].meta[IMP_META_FORMAT]) == IMP_FORMAT_CATBOOST
     if out.contribs or out.interactions or out.lgb:
+        if catboost:
+            raise Error("NotImplementedError: TreeSHAP for imported CatBoost models is unavailable")
         if (Int(out.contribs) + Int(out.interactions) + Int(out.lgb) + Int(margin) + Int(leaf)) > 1:
             raise Error("ValueError: One type of prediction at a time.")
         if _flag(call, _O_TRAINING, False):
@@ -271,6 +275,8 @@ def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
     var mv = _missing(call)
     out.missing_set = mv == mv
     out.missing = mv
+    if out.missing_set and catboost:
+        raise Error("ValueError: an imported CatBoost model stores its own missing-value rules")
     if out.missing_set and lightgbm:
         raise Error("ValueError: " + _NAME + ".predict missing applies to XGBoost models only (a LightGBM model"
                     + " stores its own missing-value rule)")
@@ -285,7 +291,8 @@ def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
     out.leaf = leaf
     out.kind = IMP_KIND_LEAF if leaf else (IMP_KIND_MARGIN if margin else IMP_KIND_OUTPUT)
     var argmax = out.kind == IMP_KIND_OUTPUT and Int(slot[].meta[IMP_META_OBJECTIVE]) == IMP_OBJ_ARGMAX
-    out.width = (out.t1 - out.t0) if leaf else (1 if argmax else k)
+    var leaf_stride = slot[].per_iter() if catboost else 1
+    out.width = ((out.t1 - out.t0) // leaf_stride) if leaf else (1 if argmax else k)
     return out^
 
 
@@ -295,6 +302,18 @@ def _predict(slot: _Slot, call: _Call) raises:
     var n = call[].x.rows
     var d = call[].x.cols
     var a = _ask(slot, call, d)
+    var keyed = call[].x_text.rows
+    if keyed or call[].x_text_info.given():
+        if (not call[].x_text.dense_host(MEMBER_I64) or call[].x_text.cols != n
+                or not call[].x_text_info.dense_host(MEMBER_I64) or call[].x_text_info.rows != keyed
+                or keyed <= 0 or keyed > d or call[].x_text_info.cols != TABLE_INFO_WORDS):
+            raise Error("ValueError: ImportedTreeModel.predict received incompatible category key buffers")
+        if Int(slot[].meta[IMP_META_FORMAT]) != IMP_FORMAT_CATBOOST:
+            var info = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call[].x_text_info.data)
+            for i in range(keyed):
+                if Int(info[i * TABLE_INFO_WORDS + 1]) != TABLE_WHY_NONE:
+                    raise Error(table_family_refusal(Int(info[i * TABLE_INFO_WORDS])))
+            keyed = 0
     var want = MEMBER_I32 if a.leaf else MEMBER_F32
     if (not call[].dst.given() or call[].dst.rows != n or call[].dst.cols != a.width or call[].dst.dtype != want
             or call[].dst.home != 0):
@@ -324,7 +343,7 @@ def _predict(slot: _Slot, call: _Call) raises:
         _ = len(meta)
         return
     _ = xt_import_predict(glue, slot[].handle, call[].x.data, call[].dst.data, n, d, a.kind, a.t0, a.t1,
-                          a.missing_set, a.missing)
+                          a.missing_set, a.missing, call[].x_text.data, call[].x_text_info.data, keyed)
 
 
 def _outputs(call: _Call) raises:
@@ -388,6 +407,8 @@ def import_member_model(state: Int) raises -> Int:
     model, core/explain_member.mojo, prepares its SHAP over this handle as the door's `_construct_imported` does);
     "this ImportedTreeModel has been closed" for a freed state. Once per explainer construction."""
     var slot = _Slot(unsafe_from_address=_STORE.lookup(state))
+    if Int(slot[].meta[IMP_META_FORMAT]) == IMP_FORMAT_CATBOOST:
+        raise Error("NotImplementedError: TreeSHAP for imported CatBoost models is unavailable")
     return slot[].handle
 
 
@@ -408,15 +429,15 @@ def _new(call: _Call) raises:
     var meta = List[Int32](length=IMP_META_WORDS, fill=Int32(0))
     var handle = xt_import_load_utf8(glue, call[].params + 8 * IMPORT_HEAD, nbytes, is_path, code,
                                      Int(meta.unsafe_ptr()))
+    var resolved = Int(meta[IMP_META_FORMAT])
     var scalars = List[Float64](length=IMPORT_SCALARS, fill=0.0)
     var per_iter = max(Int(meta[IMP_META_PER_ITER]), 1)
     scalars[0] = Float64(Int(meta[IMP_META_FEATURES]))
     scalars[1] = Float64(Int(meta[IMP_META_GROUPS]))
-    scalars[2] = Float64(Int(meta[IMP_META_TREES]))
+    scalars[2] = Float64(Int(meta[IMP_META_TREES]) // per_iter if resolved == IMP_FORMAT_CATBOOST else Int(meta[IMP_META_TREES]))
     scalars[3] = Float64(Int(meta[IMP_META_TREES]) // per_iter)
     scalars[4] = Float64(Int(meta[IMP_META_CLASSES]))
     var n_classes = Int(meta[IMP_META_CLASSES])
-    var resolved = Int(meta[IMP_META_FORMAT])
     # (lane parity-classic2) the stored texts as the door reads them (`_construct` :140-149: XT_IMPORT_TEXTS, sizes
     # first, then the copies into exact buffers; once per load), kept as NUL-ended values for the by-name exports
     var sizes = List[Int](length=3, fill=0)
@@ -447,6 +468,8 @@ def _new(call: _Call) raises:
         xt_handle_release(glue, XT_IMPORT_RELEASE, handle)
         raise error^
     var format_text = String("xgboost") if resolved == IMP_FORMAT_XGBOOST else String("lightgbm")
+    if resolved == IMP_FORMAT_CATBOOST:
+        format_text = String("catboost")
     var format_bytes = format_text.as_bytes()
     var format_name = List[UInt8](capacity=len(format_bytes) + 1)
     for b in range(len(format_bytes)):  # small-loop(the format's name, once per load)

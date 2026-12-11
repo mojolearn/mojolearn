@@ -566,12 +566,17 @@ def xt_import_texts(glue: EntryRef, handle: Int, sizes: Int, objective: Int, obj
 
 
 def xt_import_predict(glue: EntryRef, handle: Int, x: Int, dst: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int,
-                      missing_set: Bool, missing: Float64) raises -> Int:
+                      missing_set: Bool, missing: Float64, keys: Int = 0, info: Int = 0, keyed: Int = 0) raises -> Int:
     """ImportedTreeModel.predict into `dst` (Float32 outputs, or Int32 leaf ids): returns n."""
     var addrs: List[Int] = [x, dst]
     var ints: List[Int] = [handle, n, d, kind, t0, t1, 1 if missing_set else 0, 0]
     var floats: List[Float64] = [Float64(handle), Float64(n), Float64(d), Float64(kind), Float64(t0), Float64(t1),
                                  Float64(1 if missing_set else 0), missing]
+    if keyed:
+        addrs.append(keys)
+        addrs.append(info)
+        ints.append(keyed)
+        floats.append(Float64(keyed))
     return xt_glue(glue, XT_IMPORT_PREDICT, addrs, ints, floats)
 
 
