@@ -136,8 +136,8 @@ SPARSE_STRIDED_PARTS = 16
 OP_FIT = 3
 OP_TRANSFORM = 9
 OP_PARTIAL_FIT = 11
-# ABI 10 (decision (e)): or-ed into mojolearn_member_output_form's flags for a fit output's ask
-SIZE_FIT_OUTPUT = 281474976710656
+# (Deleted, lane adopt-py (behind-c-a E2): SIZE_FIT_OUTPUT, the fit-output ask's flag this adapter or-ed in; the core's
+# mojolearn_member_call_form makes the ask from the fit's own op and flags)
 CAN_NOTICES = 134217728
 OUTPUT_KIND_SCALAR = 0
 OUTPUT_KIND_ARRAY = 1
