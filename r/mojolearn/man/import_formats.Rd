@@ -108,11 +108,11 @@ An ONNX file holding one of these ONNX-ML models loads as the estimator named (l
 \item{\code{TreeEnsemble}}{RandomForestRegressor (DecisionTreeRegressor for one tree); n_targets 1; aggregate_function AVERAGE (0) or SUM (1); post_transform NONE (0); nodes_modes 0 to 3; no membership_values}
 \item{\code{LinearRegressor}}{LinearRegression (Ridge when loaded as one); any number of targets; post_transform NONE}
 \item{\code{LinearClassifier}}{LogisticRegression; two classes as one row with post_transform LOGISTIC, as rows (-w, w) with LOGISTIC (a Normalizer L1 after it allowed), or as two rows with SOFTMAX; more classes as one row per class with SOFTMAX; class labels int64 or str, strictly increasing}
-\item{\code{Scaler}}{StandardScaler; offset and scale of one value or one per feature; exact when every 1 / scale is a float32 (a power of two, or a StandardScaler Mojolearn wrote); a scale of 0 refused}
+\item{\code{Scaler}}{StandardScaler; offset and scale of one value or one per feature; exact when every 1 / scale is a float32 (a power of two, or a StandardScaler Mojolearn wrote); a scale of 0 refused. A Scaler whose output is a tree ensemble's input (a Pipeline of a StandardScaler and a forest) is folded exactly into the ensemble's float32 tests and loads as the forest (finite float32 offset and scale, a nonzero scale)}
 \item{\code{Normalizer}}{Normalizer; norm L1 or L2 (MAX divides by the row's largest value, not its largest magnitude: refused); an input of static width}
 \item{\code{Imputer}}{SimpleImputer; imputed_value_floats (one, or one per feature) and replaced_value_float (NaN: missing_values None); a float32 input}
 \item{\code{OneHotEncoder}}{OneHotEncoder; cats_int64s strictly increasing and below 2**24 in magnitude, the same for every column; zeros 1 (handle_unknown 'ignore') or 0 ('error'); an int64 or int32 input [N] or [N, C]; output [N, C * K]}
-\item{\code{LabelEncoder}}{LabelEncoder; keys_int64s, keys_floats or keys_strings strictly increasing, to values_int64s 0 .. K-1; an unseen label is refused in LabelEncoder's words}
+\item{\code{LabelEncoder}}{LabelEncoder; keys_int64s, keys_floats or keys_strings strictly increasing, to values_int64s 0 .. K-1; a label outside the keys answers the file's default_int64 (-1 when absent), as ONNX does (an int32 value)}
 }
 }
 \section{Hugging Face models}{
