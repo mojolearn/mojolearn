@@ -52,6 +52,13 @@
 # the measured peaks: each unit runs under /usr/bin/time -v and its peak goes to $BASE/peaks.tsv for the next job).
 # Pack, audit and smoke are one short unit after the builds (seconds to minutes; serial by nature: one directory of
 # wheels), parallel inside (tools/ops/capi_wheel.py).
+# THE MOJO ADAPTER SMOKE (lane cxa-checks, 2026-12-11): one whole-core `mojo build`, serial by nature (one root, one
+# compiler thread, about 90 minutes and 56 GB), compiled by THIS job inside its build lock: beside the split libraries
+# under one budget when the memory holds it (its peak reserved in the ledger and in each library's --reserve-gib), else
+# right after them; the lock then passes to it alone while pack, audit, the CPU column and the adapters' tests (which run
+# its binary: AT_MOJO_SMOKE_BIN) go on beside it. Before, tools/ops/adapter_tests_job.sh compiled it after this job had
+# released the lock and took the lock again for the whole compile, so the next build job on the box waited 90 minutes
+# behind one busy core (job 0077: 1 of 32 cores busy for over 25 minutes). SUMMARY.md states which form ran.
 #
 # Results ($MOJOLEARN_RESULTS_DIR): SUMMARY.md (line 3: libraries: N built: N failed: N not run: N; line 4: result: green
 # | red: ...), libs/ (the libraries), dist/ (the wheels and SHA256SUMS), audit.json, smoke/ (smoke.json, logs),
@@ -122,6 +129,48 @@ export MOJOLEARN_HOST_MATH_PYTHON="$WT/.pixi/envs/pkg/bin/python3"
 { sh tools/tokenizer/gen_unicode_table.sh && python3 tools/ops/embed_model_catalog.py && python3 tools/ops/embed_framework_tables.py && python3 tools/gen_archive_unicode.py; } > "$RES/logs/generate.log" 2>&1 \
     || { say "generated sources failed: $(tail -n 5 "$RES/logs/generate.log")"; exit 2; }
 
+# ---- the Mojo adapter smoke's compile (tools/ops/mojo_smoke_lib.sh; lane cxa-checks, 2026-12-11) ----
+# The adapters' tests below run the Mojo adapter's smoke, one whole-core `mojo build` (about 90 minutes, one compiler
+# thread, about 56 GB). It ran AFTER this job released the build lock, taking the lock again for the whole compile, so
+# every later build job on the box waited behind one busy core (job 0077, 2026-12-11). It is now a compile OF THIS JOB,
+# inside its locked phase: BESIDE the libraries when the budget holds its measured peak plus two of the largest split
+# units (the libraries' ledger estimate and capi_split.py's --reserve-gib keep its peak out of their admission, the one
+# budget of compile_round_job.sh's COMPILE_ROUND_BESIDE), else right AFTER the libraries; either way the lock passes to
+# it when the libraries are done (its process keeps the lock's descriptor; the kernel drops the lock when it ends), and
+# pack, audit, the CPU column and the other adapters' tests run beside its tail. CAPI_MOJO_SMOKE_BESIDE=0 forces AFTER.
+. "$TOOLS/tools/ops/mojo_smoke_lib.sh"
+SMOKE=0; SMOKE_BESIDE=0; SMOKE_PID=""; SMOKE_NOTE="not compiled (no adapter tests, no host library or no mojo adapter)"
+SMOKE_BIN="$WT/build/mojo-smoke/mojo_api_smoke"
+SMOKE_KB=$(mojo_smoke_peak_kb)
+if [ "${CAPI_ADAPTER_TESTS:-1}" = 1 ] && [[ ",$TARGETS," == *,host,* ]] && [[ ",$MODES," == *,identical,* ]] \
+        && [[ ",${AT_ADAPTERS:-mojo}," == *,mojo,* ]]; then
+    SMOKE=1
+    # the largest split unit measured on this box (peaks.tsv column 3, GiB), else 16 GiB (14.5 at round 8)
+    unit_kb=$(awk -F'\t' 'FNR > 1 && $3 ~ /^[0-9.]+$/ && $3 > m {m = $3} END {printf "%d", (m > 0 ? m : 16) * 1048576}' \
+              "$BASE"/split-peaks/*.tsv 2> /dev/null)
+    [[ "$unit_kb" =~ ^[0-9]+$ ]] && [ "$unit_kb" -gt 0 ] || unit_kb=$(( 16 * GIB ))
+    # (and its peak under half the budget: each library's ledger estimate is then budget - smoke, more than half, so
+    # two libraries can never be admitted side by side once the smoke's entry is gone; step 2 says why they must not)
+    if [ "${CAPI_MOJO_SMOKE_BESIDE:-1}" = 1 ] && [ "$FORM" = split ] && [ $(( SMOKE_KB + 2 * unit_kb )) -le "$BUDGET_KB" ] \
+            && [ $(( 2 * SMOKE_KB )) -lt "$BUDGET_KB" ]; then
+        SMOKE_BESIDE=1
+        SMOKE_NOTE="beside the libraries (peak estimate $(( SMOKE_KB / GIB )) GiB + 2 x $(( unit_kb / GIB )) GiB units within $(( BUDGET_KB / GIB )) GiB)"
+    else
+        SMOKE_NOTE="after the libraries ($([ "${CAPI_MOJO_SMOKE_BESIDE:-1}" = 1 ] || echo 'CAPI_MOJO_SMOKE_BESIDE=0; ')peak estimate $(( SMOKE_KB / GIB )) GiB + 2 x $(( unit_kb / GIB )) GiB units against $(( BUDGET_KB / GIB )) GiB, form $FORM)"
+    fi
+fi
+smoke_start() {  # the compile in its own process group, holding the build lock's descriptor 7 (header above)
+    mkdir -p "$(dirname "$SMOKE_BIN")"
+    setsid bash -c 'cd "$2" && . "$1" && mojo_smoke_build "$3"; rc=$?; mojo_smoke_record_peak "$3"; rm -f "$4"; exit $rc' \
+        _ "$TOOLS/tools/ops/mojo_smoke_lib.sh" "$WT" "$SMOKE_BIN" "$BASE/ledger/$TAG-mojo-smoke" \
+        > "$RES/logs/mojo-smoke.log" 2>&1 < /dev/null 8>&- 9>&- &
+    SMOKE_PID=$!
+    # in the box's memory ledger (tools/ops/box_mem_sched.sh) while it runs: other jobs' units count its peak
+    echo "$SMOKE_PID $SMOKE_KB" > "$BASE/ledger/$TAG-mojo-smoke"
+    say "Mojo smoke compile started (pid $SMOKE_PID): $SMOKE_NOTE"
+}
+smoke_running() { [ -n "$SMOKE_PID" ] && [ ! -f "$SMOKE_BIN.done" ] && kill -0 "$SMOKE_PID" 2> /dev/null; }
+
 # ---- the units: capi-<target>-<mode>, estimate measured on this box (else 100 GiB: the 2026-12-08 peak was 93) ----
 peak_of() {
     local v; v=$(awk -F'\t' -v c="$1" '$1 == c && $2 ~ /^[0-9]+$/ {a = b; b = d; d = $2} END {m = a; if (b > m) m = b; if (d > m) m = d; if (m > 0) print m}' "$BASE/peaks.tsv" 2> /dev/null)
@@ -140,8 +189,9 @@ for t in "${TS[@]}"; do
         UNITS+=("$u")
         if [ "$FORM" = split ]; then
             # one split library at a time (header, step 2): its estimate is the whole budget, so the ledger admits it
-            # alone and its own units fill the box under capi_split.py's MemoryGate
-            QUEUE+=("$u	capi-split-$t	$BUDGET_KB")
+            # alone and its own units fill the box under capi_split.py's MemoryGate (the whole budget less the Mojo
+            # smoke's peak when that compile runs beside the libraries: its own ledger entry holds the rest)
+            QUEUE+=("$u	capi-split-$t	$(( BUDGET_KB - (SMOKE_BESIDE == 1 ? SMOKE_KB : 0) ))")
         else
             QUEUE+=("$u	capi-$t	$(peak_of "capi-$t" $(( 100 * GIB )))")
         fi
@@ -156,8 +206,13 @@ SPLIT_PEAKS="$BASE/split-peaks"
 mkdir -p "$SPLIT_PEAKS"
 split_flags() {  # <target> <mode>: capi_build.sh's split arguments for that library
     [ "$FORM" = split ] || return 0
+    local sargs=""
     printf '%s\n' --split
-    [ -s "$SPLIT_PEAKS/$1_$2.tsv" ] && printf '%s\n' --split-args "--peaks $SPLIT_PEAKS/$1_$2.tsv"
+    [ -s "$SPLIT_PEAKS/$1_$2.tsv" ] && sargs="--peaks $SPLIT_PEAKS/$1_$2.tsv"
+    # the Mojo smoke compiling beside: its measured peak (+2 GiB, capi_split.py's own default reserve) is kept out of
+    # the MemoryGate's admission, so the units never take the memory it will still grow into
+    smoke_running && sargs="$sargs --reserve-gib $(( SMOKE_KB / GIB + 2 ))"
+    [ -z "$sargs" ] || printf '%s\n' --split-args "${sargs# }"
 }
 unit_files() {  # <target> <mode>: the family units of that column's front in build/capi (CAPI_FORM=split)
     # libmojolearn_unit_<unit><suffix>, <suffix> the front's name after libmojolearn_core (".so" for the CPU column,
@@ -235,8 +290,27 @@ if ! build_lock_take 7 2>> "$RES/logs/build-lock.log"; then
     exit 75
 fi
 say "build lock taken after $(( $(date +%s) - LOCK_T ))s"
+[ "$SMOKE_BESIDE" = 1 ] && smoke_start
 sched_loop
-build_lock_release 7
+if [ "$SMOKE" = 1 ]; then
+    if [ "$(cat "$RES/rc/capi-host-identical" 2> /dev/null)" != 0 ]; then
+        # no CPU library, so no adapter tests to run the smoke: its compile is not worth the lock
+        if smoke_running; then kill -- "-$SMOKE_PID" 2> /dev/null; say "Mojo smoke compile stopped: capi-host-identical did not build"; fi
+        SMOKE_NOTE="stopped or not started: capi-host-identical did not build"
+    elif [ -z "$SMOKE_PID" ]; then
+        smoke_start
+    fi
+fi
+if smoke_running; then
+    # the lock passes to the Mojo smoke's compile: its process group keeps descriptor 7, so the kernel drops the lock
+    # when it ends (an `flock -u` here would unlock it for the compile too); this job closes its own copy and goes on
+    echo "pid $SMOKE_PID the Mojo smoke compile of capi_release_build_job $TAG since $(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        > "$BUILD_LOCK.holder"
+    exec 7>&-
+    say "build lock handed to the Mojo smoke compile (pid $SMOKE_PID); pack, audit and the adapters' tests run beside it"
+else
+    build_lock_release 7
+fi
 kill "$SAMPLER" 2> /dev/null
 
 for t in "$RES"/time/*.txt; do
@@ -356,8 +430,12 @@ fi
 ADAPTER_RESULT="not run (CAPI_ADAPTER_TESTS=0)"
 if [ "${CAPI_ADAPTER_TESTS:-1}" = 1 ]; then
     if [ "$(cat "$RES/rc/capi-host-identical" 2> /dev/null)" = 0 ]; then
-        MOJOLEARN_RESULTS_DIR="$RES/adapters" AT_LIB_DIR="$PWD/build/capi" AT_RUNTIME_LIB_DIR="$ENV_DIR/lib" \
-            AT_BLOCKING="${CAPI_ADAPTER_BLOCKING:-0}" bash tools/ops/adapter_tests_job.sh > "$RES/logs/adapter-tests.log" 2>&1
+        # the Mojo adapter's unit runs the smoke this job compiled (or is still compiling: it waits for its .done) and
+        # takes no lock (tools/ops/mojo_smoke_lib.sh); the other adapters start at once
+        smoke_env=(); [ -n "$SMOKE_PID" ] && smoke_env=(AT_MOJO_SMOKE_BIN="$SMOKE_BIN" AT_MOJO_SMOKE_LOG="$RES/logs/mojo-smoke.log")
+        env ${smoke_env[@]+"${smoke_env[@]}"} MOJOLEARN_RESULTS_DIR="$RES/adapters" AT_LIB_DIR="$PWD/build/capi" \
+            AT_RUNTIME_LIB_DIR="$ENV_DIR/lib" AT_BLOCKING="${CAPI_ADAPTER_BLOCKING:-0}" \
+            bash tools/ops/adapter_tests_job.sh > "$RES/logs/adapter-tests.log" 2>&1
         arc=$?
         ADAPTER_RESULT="$(sed -n 3p "$RES/adapters/SUMMARY.md" 2> /dev/null); $(sed -n 4p "$RES/adapters/SUMMARY.md" 2> /dev/null) (rc $arc; adapters/SUMMARY.md)"
         [ "${CAPI_ADAPTER_BLOCKING:-0}" = 1 ] && [ "$arc" != 0 ] && { FAILED=$(( FAILED + 1 )); LINES+=("- adapter tests: $ADAPTER_RESULT"); }
@@ -366,6 +444,12 @@ if [ "${CAPI_ADAPTER_TESTS:-1}" = 1 ]; then
     fi
 fi
 printf '%s\n' 'adapters/SUMMARY.md' 'adapters/logs/*' >> "$RES/persist-keep.txt"
+# the Mojo smoke's compile ends before this job does (it holds the build lock until then)
+if [ -n "$SMOKE_PID" ]; then
+    wait "$SMOKE_PID" 2> /dev/null
+    SMOKE_NOTE="$SMOKE_NOTE; $(cat "$SMOKE_BIN.done" 2> /dev/null || echo 'stopped before it finished') (logs/mojo-smoke.log)"
+    printf '%s\n' 'logs/mojo-smoke.log' >> "$RES/persist-keep.txt"
+fi
 WALL=$(( $(date +%s) - START ))
 BUSY=$(busy_of "$RES/busy_cores.txt")
 RESULT=green
@@ -386,6 +470,7 @@ case "$PACK_RESULT" in red:*) RESULT="red: $PACK_RESULT" ;; esac
     echo
     [ -f "$RES/dist/SHA256SUMS" ] && { echo "## SHA256SUMS"; cat "$RES/dist/SHA256SUMS"; echo; }
     echo "- library form: $FORM$([ "$FORM" = single ] && echo ' (CAPI_FORM=single: for comparison only, never released)')"
+    echo "- Mojo adapter smoke compile: $SMOKE_NOTE"
     if [ "$FORM" = split ]; then
         echo "- box $(hostname): $CORES cores, $(( TOTAL_KB / GIB )) GiB; busy cores of $CORES: $BUSY (split: each library's units side by side, the libraries one after another)"
     else
