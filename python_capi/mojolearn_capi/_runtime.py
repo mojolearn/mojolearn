@@ -392,6 +392,7 @@ _new_with_handles = _C["mojolearn_estimator_new_with_handles"]
 _set_params = _C["mojolearn_estimator_set_params"]
 _get_param = _C["mojolearn_estimator_get_param"]
 _get_param_tree = _C["mojolearn_estimator_get_param_tree"]
+_get_params_c = _C["mojolearn_estimator_get_params"]  # lane adopt-py (core-forms B4): get_params whole, one RESULT
 _notice = _C["mojolearn_estimator_notice"]
 _function_find = _C["mojolearn_function_find"]
 _function_describe = _C["mojolearn_function_describe"]
@@ -4563,9 +4564,16 @@ def _wrap_state(family, state, cls=None, fitted=True, lent=None):
         raise
     d["_extra"] = None
     # ABI 14 (core-params row 20): the core answers every parameter of every state made by name (its default where
-    # none was given): no Python default is substituted here
-    for name in cls._PARAMS:
-        d[name] = obj._core_param(name)
+    # none was given): no Python default is substituted here. Lane adopt-py (core-forms B4): ONE get_params RESULT for
+    # every parameter (was one get_param, and a tree or items read, per parameter); freed on every path
+    if cls._PARAMS:
+        try:
+            values = obj._core_params(False)
+        except BaseException:
+            obj.close()
+            raise
+        for name in cls._PARAMS:
+            d[name] = values.get(name)
     return obj
 
 
@@ -5542,12 +5550,16 @@ class _Estimator:
             out[name] = d[name] if name in self._PARAM_SET else getattr(self, name, None)
         if deep and d.get("_handle"):
             # ABI 14 (core-params rows 17 / 20): the deep KEYS are the core's (mojolearn_estimator_param_names, depth
-            # first), each value the Python object this estimator holds for it, else the core's (get_param takes
-            # name__key); a state handle is answered as the Python estimator it was given as. (Deleted: the walk of
-            # nested estimators and of list members.)
-            for k in self._param_keys(True):
-                if k not in out:
-                    out[k] = self._core_param(k)  # (lane core-audit: `_param_object`, an alias of it, deleted)
+            # first), each value the Python object this estimator holds for it, else the core's; a state handle is
+            # answered as the Python estimator it was given as. Lane adopt-py (core-forms B4): the keys this estimator
+            # holds no object for are read from ONE mojolearn_estimator_get_params RESULT (was one get_param, and a
+            # tree or items read, per key); an estimator with no nested key makes no second call
+            keys = self._param_keys(True)
+            if any(k not in out for k in keys):
+                values = self._core_params(True)
+                for k in keys:
+                    if k not in out:
+                        out[k] = values.get(k)
         return out
 
     def _param_keys(self, deep):
@@ -5633,46 +5645,31 @@ class _Estimator:
         self.__dict__["_mask"] = mask.value
         return mask.value
 
-    def _core_param(self, key):
-        """get_params()[key] as the core keeps it (mojolearn_estimator_get_param, and for a value with elements
-        mojolearn_estimator_get_param_items): an int, float, bool, str or None; a tuple of floats (NUMBERS); a list
-        (a vector ARRAY) or a list of rows (a matrix ARRAY); a dict (DICT); a tuple of ints (INTEGERS); a list of
-        str (TEXTS); a list of (name, handle) pairs or of handles (ESTIMATOR_LIST); an ESTIMATOR's handle. For tests
-        and diagnosis: get_params answers the Python values the estimator holds."""
-        kind, number, integer, length, handle = c_int64(), c_double(), c_int64(), c_int64(), c_int64()
-        kb = key.encode("utf-8")
+    def _core_params(self, deep):
+        """get_params(deep) as the core keeps it, {key: value}, in ONE call (lane adopt-py, core-forms B4:
+        mojolearn_estimator_get_params, read by the one nested reader): an int, float, bool, str or None; a tuple / list
+        of numbers; an array (a vector or a matrix); a dict (its keys by THE KEY SEGMENTS); a list of str; a list of
+        (name, estimator) pairs or of estimators; an estimator the Python object this estimator passed for its handle
+        (`_nested`), else the handle. The RESULT is freed on every path."""
+        result = c_int64(0)
         with self._lock:
-            h = self._live()
-            rc = _get_param(h, kb, byref(kind), byref(number), byref(integer), None, 0, byref(length), byref(handle))
+            rc = _get_params_c(self._live(), 1 if deep else 0, byref(result))
             if rc:
-                _raise("estimator_get_param", rc)
-            k = kind.value
-            if k == _STR_KIND:
-                buf = ctypes.create_string_buffer(length.value + 1)
-                rc = _get_param(h, kb, byref(kind), byref(number), byref(integer), ctypes.addressof(buf),
-                                length.value + 1, byref(length), byref(handle))
-                if rc:
-                    _raise("estimator_get_param", rc)
-                return buf.raw[:length.value].decode("utf-8")
-            if k == _TREE_KIND or k == _VALUE["dict"]:
-                # lane final-adapt (the common form of the other eight adapters): a nested value and a DICT read whole
-                # through mojolearn_estimator_get_param_tree, a dict's text values as texts (was: a DICT's items, a
-                # text value a NaN; a TREE value its integer word)
-                return self._core_param_tree(h, kb)
-            if k in _ITEM_KINDS:
-                return self._core_param_items(h, kb, k, number.value, integer.value)
-        if k == _VALUE["int"]:
-            return integer.value
-        if k == _VALUE["float"]:
-            return number.value
-        if k == _VALUE["bool"]:
-            return number.value != 0
-        if k == _VALUE["None"]:
-            return None
-        if k == _VALUE["estimator"]:
-            # (the Python estimator this one passed for that handle, when it did: `_nested`, layout)
-            return (self.__dict__.get("_nested") or {}).get(handle.value, handle.value)
-        return integer.value
+                _raise("estimator_get_params", rc)
+        try:
+            made = _result_value(result.value, None, self.__dict__.get("_nested"))
+        finally:
+            _result_free(result.value)
+        return made if isinstance(made, dict) else {}
+
+    def _core_param(self, key):
+        """get_params()[key] as the core keeps it (`_core_params`, deep: a `name__key` too). For tests and diagnosis:
+        get_params answers the Python values the estimator holds. (Lane adopt-py: was mojolearn_estimator_get_param and a
+        per-kind decode here.)"""
+        values = self._core_params(True)
+        if key not in values:
+            raise _CoreKeyError("%r is not a parameter of %s" % (key, self._NAME))
+        return values[key]
 
     def _core_param_tree(self, h, kb):
         """get_params()[key] of a nested or DICT value (mojolearn_estimator_get_param_tree: sized by a first call, then
