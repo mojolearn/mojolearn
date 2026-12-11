@@ -224,6 +224,10 @@ struct _DeviceForest(Movable):
     #: imported model); TreeExplainer's prepare uploads them once per explainer
     var nan_refuse: List[Int32]
     var catboost: Optional[_CatBoostDevice]
+    #: lane cxb-catboost: the stored class labels and their text flag, kept on the host (xtrees/tree_import.mojo
+    #: `ImportedForest.class_labels`)
+    var class_labels: List[Int64]
+    var class_labels_text: Bool
 
     def __init__(out self, ctx: DeviceContext, id: Int, f: ImportedForest) raises:
         """Uploads every array of `f` (enqueued; the caller synchronizes
@@ -266,6 +270,8 @@ struct _DeviceForest(Movable):
         self.lin_lo = _up_f32(ctx, f.lin_lo)
         self.feature_names = f.feature_names.copy()
         self.nan_refuse = f.nan_refuse.copy()
+        self.class_labels = f.class_labels.copy()
+        self.class_labels_text = f.class_labels_text
 
 
 struct _ImportDeviceRegistry(Defaultable, Movable):
@@ -279,8 +285,9 @@ struct _ImportDeviceRegistry(Defaultable, Movable):
         self.next_id = 1
 
 
-# V3 adds the CatBoost device tables (`_DeviceForest.catboost`) to each entry, as the host registry's V3 does;
-# name and version move together.
+# V3 adds the CatBoost device tables (`_DeviceForest.catboost`) and the stored class labels (lane cxb-catboost) to
+# each entry, as the host registry's V3 / V4 do; name and version move together. Recorded as V2 in
+# tools/ops/hand_numbers_slots.tsv until `check_hand_numbers.py --record-slots` rewrites the row from this layout.
 comptime _IMPORT_DEVICE = SharedSlot[_ImportDeviceRegistry, "MojolearnTreesImportDeviceV3", 3]
 
 
@@ -336,6 +343,15 @@ def import_feature_names(handle: Int) raises -> List[String]:
     var names = lease[].feature_names.copy()
     _ = lease^
     return names^
+
+
+def import_class_labels(handle: Int, mut text: Bool) raises -> List[Int64]:
+    """xtrees/tree_import_host.mojo `import_class_labels` (lane cxb-catboost)."""
+    var lease = import_device_lease(handle)
+    var labels = lease[].class_labels.copy()
+    text = lease[].class_labels_text
+    _ = lease^
+    return labels^
 
 
 def import_release(handle: Int) raises:
@@ -406,8 +422,14 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
         if cb.width != fo.n_features or keyed:
             var batch = cb.features.project(ctx, x_addr, n, d, keys_addr, info_addr, keyed)
             var width = cb.width
+            if batch.hashes:
+                # lane cxb-catboost: the hash kernel marks an invalid category on the device (one thread per value,
+                # an atomic min per column) and its words are copied back on the stream; one synchronize per call
+                # makes them readable, so a refusal is raised before any launch or copy writes the caller's output
+                # (was: checked after the scores had been copied into dst). Only a batch with category hashes pays it.
+                ctx.synchronize()
+                batch.check_categories(cb.features.categories, n)
             _catboost_predict_device(ctx, fo, batch.x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dst_addr, n, width, kind, t0, t1)
-            batch.check_categories(cb.features.categories, n)
             _ = batch^
         else:
             var raw = ctx.enqueue_create_buffer[DType.float32](n * d)

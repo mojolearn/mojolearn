@@ -83,6 +83,13 @@ comptime IMP_FORMAT_LIGHTGBM = 2
 #: by `format="auto"`, and ImportedTreeModel's door admits no such code)
 comptime IMP_FORMAT_GBDT = 3
 comptime IMP_FORMAT_CATBOOST = 4
+#: lane cxb-catboost: the one refusal of TreeSHAP over a CatBoost model with one-hot or CTR splits (its splits read
+#: projected category columns, and the explainer entries take no category keys); the host and device SHAP units and
+#: the member raise it. A CatBoost model whose splits are all numerical is explained.
+comptime IMP_CATBOOST_CATEGORICAL_SHAP = (
+    "NotImplementedError: TreeSHAP over an imported CatBoost model with categorical (one-hot or CTR) splits is not"
+    " supported; a CatBoost model whose splits are all on numerical features is explained"
+)
 
 #: output transforms (xtrees/tree_import_units.mojo `imp_transform_unit`)
 comptime IMP_OBJ_IDENTITY = 0
@@ -176,6 +183,12 @@ struct ImportedForest(Movable):
     #: `feature_names`, LightGBM `feature_names=`), empty when it stores none
     var n_classes: Int
     var feature_names: List[String]
+    #: lane cxb-catboost: the class labels a CatBoost classifier stores (class_params class_names, else
+    #: class_to_label), one per class in score order, when every one is an exact integer; empty means the labels
+    #: 0 .. n_classes - 1 (XGBoost and LightGBM store none). class_labels_text: the stored labels are strings or
+    #: non-integral numbers, which the int64 `classes_` cannot carry (the model still loads and predicts).
+    var class_labels: List[Int64]
+    var class_labels_text: Bool
     #: lane gbdt-gaps-1: LightGBM linear trees (`linear_tree=True`). Every
     #: leaf g of such a model holds entries lin_off[g] .. lin_off[g] +
     #: lin_len[g] of (lin_feat, lin_hi, lin_lo): first the constant (feature
@@ -228,6 +241,8 @@ struct ImportedForest(Movable):
         self.value_lo = List[Float32]()
         self.n_classes = 0
         self.feature_names = List[String]()
+        self.class_labels = List[Int64]()
+        self.class_labels_text = False
         self.linear = False
         self.lin_off = List[Int32]()
         self.lin_len = List[Int32]()
@@ -1044,7 +1059,10 @@ struct _CatBoostTree(Movable):
 def _cb_split(mut shape: _GbdtShape, features: CatBoostFeatures, doc: JsonDoc, split: Int) raises -> Int:
     var rule = features.split(doc, split)
     var flags = IMP_F_LGB | (IMP_MT_NAN << IMP_F_MT_SHIFT)
-    if not rule[2]:
+    # xtrees/catboost_split.mojo `catboost_gt`: a NaN goes right only for a nan_right split whose border is not
+    # +inf. Marking a +inf border default-left changes nothing for the scorers (they send that NaN left either
+    # way) and makes the LightGBM rule TreeSHAP walks (`imp_child`, NaN to the default child) take the same branch.
+    if not rule[2] or (isinf(rule[1]) and rule[1] > 0):
         flags |= IMP_F_DEFAULT_LEFT
     return shape.add_threshold(rule[0], rule[1], flags)
 
@@ -1133,41 +1151,59 @@ def _cb_asymmetric(doc: JsonDoc, root: Int, features: CatBoostFeatures) raises -
     return tree^
 
 
-def _cb_canonical_labels(doc: JsonDoc, arr: Int, count: Int) raises -> Bool:
+def _cb_labels(doc: JsonDoc, arr: Int, count: Int, mut f: ImportedForest) raises -> Bool:
+    """The stored labels at `arr` into f.class_labels (or f.class_labels_text); False when absent or empty."""
     if arr < 0 or Int(doc.kind[arr]) == J_NULL:
         return False
     if Int(doc.kind[arr]) != J_ARR or (doc.count[arr] != 0 and doc.count[arr] != count):
         raise Error("ValueError: CatBoost JSON model: invalid class label count")
-    var j = 0
+    if doc.count[arr] == 0:
+        return False
+    var labels = List[Int64](capacity=count)
+    var text = False
     var child = doc.first[arr]
     while child >= 0:  # driver-loop: over the exported classifier's labels, at import
-        if Int(doc.kind[child]) != J_NUM or doc.number(child) != Float64(j):
-            raise Error("NotImplementedError: CatBoost JSON model: ImportedTreeModel requires integer class labels 0..n_classes-1")
-        j += 1
+        var kind = Int(doc.kind[child])
+        if kind == J_NUM:
+            var v = doc.number(child)
+            # an exact integer in int64's range (2^63 is the first double past it)
+            if v == v and v >= -9223372036854775808.0 and v < 9223372036854775808.0 and Float64(Int64(v)) == v:
+                labels.append(Int64(v))
+            else:
+                text = True
+        elif kind == J_STR:
+            text = True
+        else:
+            raise Error("ValueError: CatBoost JSON model: a class label must be a number or a string")
         child = doc.next[child]
-    return j != 0
+    if text:
+        f.class_labels = List[Int64]()
+        f.class_labels_text = True
+    else:
+        f.class_labels = labels^
+    return True
 
 
-def _cb_class_labels(doc: JsonDoc, info: Int, count: Int) raises:
-    # ImportedTreeModel exposes classes_ as 0..n_classes_-1. Do not
-    # silently give that mapping for a model trained under different labels.
+def _cb_class_labels(doc: JsonDoc, info: Int, count: Int, mut f: ImportedForest) raises:
+    # The labels CatBoost's classifier stores, in score order, as CatBoostClassifier.classes_ gives them
+    # (class_names, else class_to_label); none stored: 0 .. n_classes - 1.
     var labels = doc.get(info, "class_params")
     if labels < 0:
         labels = doc.get(info, "multiclass_params")
     if labels >= 0:
         if Int(doc.kind[labels]) != J_OBJ:
             raise Error("ValueError: CatBoost JSON model: invalid class_params")
-        if _cb_canonical_labels(doc, doc.get(labels, "class_names"), count):
+        if _cb_labels(doc, doc.get(labels, "class_names"), count, f):
             return
         var declared = doc.get(labels, "classes_count")
         if declared >= 0 and doc.integer(declared) > 0:
             if doc.integer(declared) != count:
                 raise Error("ValueError: CatBoost JSON model: classes_count differs from the score dimensions")
             return
-        if _cb_canonical_labels(doc, doc.get(labels, "class_to_label"), count):
+        if _cb_labels(doc, doc.get(labels, "class_to_label"), count, f):
             return
     var processing = doc.get(doc.get(info, "params"), "data_processing_options")
-    _ = _cb_canonical_labels(doc, doc.get(processing, "class_names"), count)
+    _ = _cb_labels(doc, doc.get(processing, "class_names"), count, f)
 
 
 def _cb_objective(mut f: ImportedForest, doc: JsonDoc) raises:
@@ -1206,7 +1242,8 @@ def _cb_objective(mut f: ImportedForest, doc: JsonDoc) raises:
     else:
         raise Error("NotImplementedError: CatBoost JSON model: unsupported loss function " + name)
     if f.n_classes > 0:
-        _cb_class_labels(doc, info, f.n_classes)
+        var classes = f.n_classes  # a copy: f is passed mutably beside it
+        _cb_class_labels(doc, info, classes, f)
 
 
 def catboost_load(doc: JsonDoc) raises -> ImportedForest:
@@ -1281,7 +1318,17 @@ def catboost_load(doc: JsonDoc) raises -> ImportedForest:
     for bias in f.catboost_bias:  # small-loop: TModelTrees::SetScaleAndBias checks each output at load
         if isnan(bias) or isinf(bias):
             raise Error("ValueError: CatBoost JSON model: bias must be finite")
-    f.base = List[Float32](length=f.n_groups, fill=0.0)
+    # TreeSHAP's float32 form of the model (lane cxb-catboost): margin_j = scale * sum of tree leaves + bias_j, so
+    # every tree's weight is the scale and output j's base the bias, each rounded once to float32, and the SHAP
+    # units (xtrees/shap_imported.mojo) take them as they take a DART weight and an XGBoost base margin. The
+    # scorers never read tree_weight or base for CatBoost (xtrees/catboost_predict.mojo: the binary64 leaves,
+    # scale and biases above).
+    var scale32 = Float32(f.catboost_scale)
+    for t in range(f.n_trees()):  # driver-loop: over the trees, once per load
+        f.tree_weight[t] = scale32
+    f.base = List[Float32](capacity=f.n_groups)
+    for j in range(f.n_groups):  # small-loop: one base per output, once per load
+        f.base.append(Float32(f.catboost_bias[j]))
     return f^
 
 

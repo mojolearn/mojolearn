@@ -54,8 +54,9 @@ struct _ImportHostRegistry(Defaultable, Movable):
         self.next_id = 1
 
 
-# V3 includes the categorical projections in each imported forest held by the registry.
-comptime _IMPORT_HOST = SharedSlot[_ImportHostRegistry, "MojolearnTreesImportHostV3", 3]
+# V3 includes the categorical projections in each imported forest held by the registry; V4 (lane cxb-catboost) the
+# stored class labels (`ImportedForest.class_labels`, `class_labels_text`). Name and version move together.
+comptime _IMPORT_HOST = SharedSlot[_ImportHostRegistry, "MojolearnTreesImportHostV4", 4]
 
 
 def import_lease(handle: Int) raises -> ArcPointer[ImportedForest]:
@@ -101,6 +102,16 @@ def import_feature_names(handle: Int) raises -> List[String]:
     var names = lease[].feature_names.copy()
     _ = lease^
     return names^
+
+
+def import_class_labels(handle: Int, mut text: Bool) raises -> List[Int64]:
+    """The class labels the model file stores (lane cxb-catboost; CatBoost only), empty for the labels
+    0 .. n_classes - 1; `text` is set when they are strings or non-integral numbers (then the list is empty)."""
+    var lease = import_lease(handle)
+    var labels = lease[].class_labels.copy()
+    text = lease[].class_labels_text
+    _ = lease^
+    return labels^
 
 
 def import_release(handle: Int) raises:

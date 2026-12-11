@@ -49,6 +49,7 @@ from xtrees.shap_imported import (
 # lane shap-gbdt-1: the NaN refusal of a GradientBoosting forest, and the release of a forest the explainer loaded
 from xtrees.shap_imported import SHAP_IMP_NAN_NONE, shap_imp_nan_unit, shap_imp_nan_refusal
 from xtrees.tree_import_device import _up_i32, import_release
+from xtrees.tree_import import IMP_CATBOOST_CATEGORICAL_SHAP
 
 comptime TPB = 128
 
@@ -302,11 +303,11 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
     if d != fo.n_features:
         raise Error("ValueError: TreeExplainer: the data has " + String(d) + " features; the model reads "
                     + String(fo.n_features))
-    if fo.catboost:
-        # Its splits read projected category columns and its leaves are binary64 summed with a model scale and
-        # bias (xtrees/catboost_predict.mojo); the SHAP units walk the raw float32 node values. Refused here as
-        # well as at the member (xtrees/import_member.mojo) so no glue caller explains it wrongly.
-        raise Error("NotImplementedError: TreeSHAP for imported CatBoost models is unavailable")
+    if fo.catboost and fo.catboost.value().width != fo.n_features:
+        # lane cxb-catboost: xtrees/tree_import_shap_host.mojo `_prepare_on`, the same test and words: a model with
+        # only numerical splits is explained (scale and biases as float32 tree weights and bases, uploaded with the
+        # forest); one-hot and CTR splits read projected columns the explainer entries cannot build.
+        raise Error(IMP_CATBOOST_CATEGORICAL_SHAP)
     if fo.linear:
         # lane gbdt-gaps-1: a linear leaf is a function of the row, not one value: TreeSHAP does not apply
         raise Error("NotImplementedError: TreeExplainer: a LightGBM model with linear trees (linear_tree=True) is"
@@ -356,7 +357,7 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
     else:
         if len(fo.cover) != nn:
             raise Error("NotImplementedError: TreeExplainer: this model's file stores no node covers (XGBoost"
-                        " sum_hessian, LightGBM internal_count and leaf_count); pass background data")
+                        " sum_hessian, LightGBM internal_count and leaf_count, CatBoost leaf_weights); pass background data")
         ctx.enqueue_copy(dst_buf=e.cover, src_ptr=F32P(unsafe_from_address=Int(fo.cover.unsafe_ptr())))
     var avg = Float32(nt // fo.per_iter) if fo.average else Float32(0.0)
     ctx.enqueue_function[imp_scale_kernel](

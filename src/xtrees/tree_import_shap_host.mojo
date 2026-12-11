@@ -23,7 +23,7 @@ from core.host_parallel import host_parallelize
 from core.shared_slot import SharedSlot
 from core.registry_lock import RegistryLock, RegistryHold
 from std.memory import ArcPointer
-from xtrees.tree_import import ImportedForest, IMP_FORMAT_CATBOOST
+from xtrees.tree_import import ImportedForest, IMP_FORMAT_CATBOOST, IMP_CATBOOST_CATEGORICAL_SHAP
 from xtrees.tree_import_host import import_lease, _tasks_over
 from xtrees.tree_import_units import U32P
 from xtrees.shap import (
@@ -134,11 +134,13 @@ def _prepare_on(mut f: ImportedForest, model: Int, bg: Int, nb: Int, d: Int, ev_
     if d != f.n_features:
         raise Error("ValueError: TreeExplainer: the data has " + String(d) + " features; the model reads "
                     + String(f.n_features))
-    if f.format == IMP_FORMAT_CATBOOST:
-        # Its splits read projected category columns and its leaves are binary64 summed with a model scale and
-        # bias (xtrees/catboost_predict.mojo); the SHAP units walk the raw float32 node values. Refused here as
-        # well as at the member (xtrees/import_member.mojo) so no glue caller explains it wrongly.
-        raise Error("NotImplementedError: TreeSHAP for imported CatBoost models is unavailable")
+    if f.format == IMP_FORMAT_CATBOOST and f.prediction_width() != f.n_features:
+        # lane cxb-catboost: a CatBoost model whose splits are all on float features is explained by these units
+        # (its tree weights are the model scale and its bases the biases, rounded once to float32 at load:
+        # xtrees/tree_import.mojo `catboost_load`; a split is `x > border` right, the rule `imp_child` applies to
+        # its LightGBM flags). A split on a one-hot or CTR column reads a projected column, not a column of X, and
+        # the explainer entries take no category keys: refused by name here, on the device and at the member.
+        raise Error(IMP_CATBOOST_CATEGORICAL_SHAP)
     if f.linear:
         # lane gbdt-gaps-1: a linear leaf is a function of the row, not one value: TreeSHAP does not apply
         raise Error("NotImplementedError: TreeExplainer: a LightGBM model with linear trees (linear_tree=True) is"
@@ -195,7 +197,7 @@ def _prepare_on(mut f: ImportedForest, model: Int, bg: Int, nb: Int, d: Int, ev_
     else:
         if len(f.cover) != nn:
             raise Error("NotImplementedError: TreeExplainer: this model's file stores no node covers (XGBoost"
-                        " sum_hessian, LightGBM internal_count and leaf_count); pass background data")
+                        " sum_hessian, LightGBM internal_count and leaf_count, CatBoost leaf_weights); pass background data")
         e.cover = f.cover.copy()
     # taken after the branch: the copy above replaces the list
     var cover = e.cover.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()

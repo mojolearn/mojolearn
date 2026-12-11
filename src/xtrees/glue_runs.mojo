@@ -78,10 +78,12 @@ from xtrees.tree_import_shap_host import (
 from xtrees.tree_import_device import (
     import_load as imp_dev_load, import_release as imp_dev_release, import_objective as imp_dev_objective,
     import_feature_names as imp_dev_feature_names, import_predict as imp_dev_predict,
+    import_class_labels as imp_dev_class_labels,
 )
 from xtrees.tree_import_host import (
     import_load as imp_host_load, import_release as imp_host_release, import_objective as imp_host_objective,
     import_feature_names as imp_host_feature_names, import_predict as imp_host_predict,
+    import_class_labels as imp_host_class_labels,
 )
 from xtrees.glue_device import spread_leaves_device
 from xtrees.ops import spread_leaves
@@ -1557,17 +1559,28 @@ def import_texts_run(c: XtCall) raises -> Int:
     x_trees_import_feature_names): addresses = [sizes Int 3 (out: objective bytes, names count, names bytes),
     objective UTF-8 (out, or 0), names UTF-8 back to back (out, or 0), names' byte lengths Int (out, or 0)];
     params = [handle, objective capacity, names byte capacity, names count capacity]. The sizes are always written;
-    each text is copied only when its destination is given and holds it (a caller sizes from a first call)."""
-    _addrs(c, 4, "x_trees_import_texts")
-    var p = _agn_ints(c, 4, "x_trees_import_texts")
+    each text is copied only when its destination is given and holds it (a caller sizes from a first call).
+    Lane cxb-catboost: a fifth address, when given, is the stored class labels' Int64 buffer (out, or 0) and a fifth
+    param its capacity; then sizes is Int 4 and sizes[3] = the stored label count (0: the labels 0 .. n_classes - 1;
+    -1: strings or non-integral numbers, which int64 cannot carry), the labels copied when the buffer is given and
+    holds them."""
+    var with_labels = c.n_addrs == 5
+    _addrs(c, 5 if with_labels else 4, "x_trees_import_texts")
+    var p = _agn_ints(c, 5 if with_labels else 4, "x_trees_import_texts")
     var objective = String("")
     var names = List[String]()
+    var labels = List[Int64]()
+    var labels_text = False
     comptime if XTREES_DEVICE_OPS:
         objective = imp_dev_objective(p[0])
         names = imp_dev_feature_names(p[0])
+        if with_labels:
+            labels = imp_dev_class_labels(p[0], labels_text)
     else:
         objective = imp_host_objective(p[0])
         names = imp_host_feature_names(p[0])
+        if with_labels:
+            labels = imp_host_class_labels(p[0], labels_text)
     var total = 0
     for i in range(len(names)):  # small-loop(feature names: once per load)
         total += names[i].byte_length()
@@ -1590,6 +1603,12 @@ def import_texts_run(c: XtCall) raises -> Int:
             for j in range(len(src)):  # small-loop(one name's bytes)
                 dst[at + j] = src[j]
             at += len(src)
+    if with_labels:
+        sizes[3] = -1 if labels_text else len(labels)
+        if _a(c, 4) != 0 and len(labels) <= p[4]:
+            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=_a(c, 4))
+            for i in range(len(labels)):  # small-loop(the stored class labels: once per load)
+                dst[i] = labels[i]
     return 0
 
 
