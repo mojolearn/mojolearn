@@ -109,9 +109,10 @@ Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")
 ATTR_DTYPES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3}
 ESTIMATOR_TYPES = {"classifier": "classifier", "regressor": "regressor", "clusterer": "clusterer",
                    "outlier_detector": "outlier_detector", "density_estimator": "density_estimator"}
-SPECIAL_VALUES = ("array", "tuple", "list", "dict",
-                  # lane integ2 (lm2b GEN 4): one byte string sent as a BYTES value (the runtime's `_pack`)
-                  "bytes")
+# (lane core-asks item 2: "tuple", "list", "dict" and "bytes" deleted: the runtime's `_pack` reads none of them since a
+# byte string, a listed container, a dict and a tuple holding None go UNTYPED and the core reads the parameter's type;
+# "array" stays for an array library's column, read by `_pack`)
+SPECIAL_VALUES = ("array",)
 NUMBERS = {"inf": "_INF", "-inf": "-_INF", "nan": "_NAN"}
 
 # a method's docstring by its Python name (any other: GENERIC_DOC)
