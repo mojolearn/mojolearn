@@ -87,8 +87,13 @@ prior's (a single library: the whole library's), under the same harness and form
 version and mode; every other unit runs. The keys travel to the gates in the candidate's keys bundle
 (release_core_columns.KEYS_BUNDLE). The admission (admit) still compares every lane of every column, taken and new
 together. Each column's record (records/<column>.record.json.gz) goes into the evidence set for the next release.
-The version is compiled into every library, so against an earlier RELEASE every unit is CHANGED; reuse takes effect
-between runs of one version (a column recorded in advance, a refreeze after the references are recorded).
+ACROSS A RELEASE (lane reuse-probe, 2026-12-11): every library is the SPLIT form (Linux: tools/ops/capi_release_build_job.sh,
+CAPI_FORM=split; Apple: apple-release-build.yml), whose units do not compile the version (it is in the front only), and
+the CPU column runs THE VERSION PROBE (core_verify_column.sh --version-probe: the units again with only the version
+word changed); its fact, which lanes' digests cover the version, travels in the CPU column's record, and a unit is
+taken from the previous release's record only when that fact holds every lane of it version-free on the same bytes
+(tools/release_changed.py THE VERSION PROBE; the GPU columns read the CPU column's fact by the unit's source key, in
+`identical` only). A unit with no fact, or any lane that moved or could not be compared, is recorded.
 
 PARALLEL PLAN: build-linux (the CPU box), build-macos + audit + smoke-macos (this Mac) and the two gates (their boxes)
 are independent once their inputs exist: a run launches every box job that is owed at once and never waits on one

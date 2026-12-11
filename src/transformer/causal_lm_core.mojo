@@ -972,7 +972,6 @@ def causal_core_build(p: CausalPlanView, var tensors: Dict[String, CausalTensor]
     for i in range(m.n_layers):  # driver-loop: over the model's layers (once per build)
         var blk = NNBlockSlot()
         blk.kind = m.kind
-        blk.live = True
         blk.config = config.copy()
         blk.dt_lo = lo
         blk.dt_hi = hi

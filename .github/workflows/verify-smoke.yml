@@ -1,6 +1,7 @@
 # Verify smoke: does `python -m mojolearn verify` still run, and do the Python boundaries still work, from the
 # BUILT Linux CPU wheel of one measurement build (tools/ops/wheel_verify_smoke.sh: imports, THE CORE VERIFY on the
-# build's C library (core_lib_url; lane verify-in-core 2026-12-08), the Python tests; each step's rc in SUMMARY.txt).
+# installed wheel's C library (lane verify-in-core 2026-12-08; installed: lane reuse-probe 2026-12-11), the Python
+# tests; each step's rc in SUMMARY.txt).
 #
 # NOT the identity verification: it compares nothing across vendors, records nothing and never replaces the
 # release's one verification. It REPORTS and gates nothing: a red run and its SUMMARY artifact, no merge or
@@ -9,7 +10,7 @@
 # WHERE THE WHEEL COMES FROM. The measurement build (`tools/release.py candidate`, which runs
 # tools/release_capi.py candidate: build-linux on the CPU box) leaves its wheels under
 # ~/mojolearn-evidence/measurement-builds/<commit12>/; the wheel arrives here as a presigned R2 GET with its name and
-# sha256. tools/ops/verify_smoke_dispatch.py uploads the core wheel and its C library and dispatches this workflow,
+# sha256. tools/ops/verify_smoke_dispatch.py uploads the core wheel and dispatches this workflow,
 # and the Candidate's build-linux step calls it once (a failed dispatch fails that step by name), so every
 # measurement build starts one run automatically. (The old Linux build workflow, release-linux-build.yml, and the old
 # candidate driver, tools/release_candidate.py, went with the old release graph: lane leftovers-tools, 2026-12-09.)
@@ -40,18 +41,6 @@ on:
         default: "3.12"
       token:
         description: "a label the dispatcher finds its run by"
-        required: false
-        default: ""
-      # lane verify-in-core (2026-12-08): THE CORE VERIFY needs the build's C library (the verify runs in the core
-      # only; the old package's verify steps are gone). A presigned GET of a .tar.gz holding libmojolearn_core.so and
-      # its Mojo runtime libraries (the CPU column of tools/ops/capi_build.sh's build/capi, from the same commit).
-      # Empty: the core-verify step fails with "CORE_LIB_DIR is not set" (a red step, never a skipped one).
-      core_lib_url:
-        description: "a presigned GET of the CPU column's C library archive (.tar.gz of build/capi)"
-        required: false
-        default: ""
-      core_lib_sha256:
-        description: "the archive's sha256"
         required: false
         default: ""
 
@@ -92,20 +81,11 @@ jobs:
           REF: ${{ inputs.ref }}
         # the one fetch path, shared with fast-trial.yml
         run: bash tooling/tools/ops/fetch_built_wheel.sh "$RUNNER_TEMP/wheels"
-      - name: Fetch the build's C library (sha256 checked), for the core verify
-        if: ${{ inputs.core_lib_url != '' }}
-        env:
-          CORE_LIB_URL: ${{ inputs.core_lib_url }}
-          CORE_LIB_SHA256: ${{ inputs.core_lib_sha256 }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/core-lib"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/core-lib.tar.gz" "$CORE_LIB_URL"
-          echo "$CORE_LIB_SHA256  $RUNNER_TEMP/core-lib.tar.gz" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/core-lib.tar.gz" -C "$RUNNER_TEMP/core-lib"
-          dir=$(dirname "$(find "$RUNNER_TEMP/core-lib" -name 'libmojolearn_core.so' | head -n 1)")
-          [ -f "$dir/libmojolearn_core.so" ] || { echo "no libmojolearn_core.so in the archive"; exit 1; }
-          echo "CORE_LIB_DIR=$dir" >> "$GITHUB_ENV"
-          echo "MOJOLEARN_RUNTIME_LIB_DIR=$dir" >> "$GITHUB_ENV"
+      # (lane reuse-probe, 2026-12-11: the step that fetched the build's C library archive and set CORE_LIB_DIR and
+      # MOJOLEARN_RUNTIME_LIB_DIR is deleted with its inputs core_lib_url / core_lib_sha256: the smoke's core verify
+      # now runs on the INSTALLED wheel's library, the split front and its units as installed
+      # (tools/ops/wheel_verify_smoke.sh), which no longer reads CORE_LIB_DIR; the runtime directory it set pointed
+      # every later step's adapter at the archive's runtime instead of the installed one. Last at df38b1874c.)
       # gdb for crash traces: a unit that dies by a signal is rerun under gdb (bt + thread apply all bt 12) into
       # smoke-out/crashes/<unit>.txt. Fail soft: without gdb the smoke still runs and keeps the faulthandler trace.
       - name: Install gdb (crash traces)

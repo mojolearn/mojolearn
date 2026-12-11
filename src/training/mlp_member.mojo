@@ -144,7 +144,7 @@ from core.member_families import MEMBER_FAMILY_MLP
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.host_parallel import host_narrow_codes_i32
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from sequence.perf3_seq_resident_words import seq_resident_owner_died
 from sequence.xseq_native_common_run import xseq_stream_child_seed
 from sequence.xseq_neural_run import (
@@ -196,8 +196,6 @@ comptime _TOKEN_BASE = 1 << 40
 
 
 struct MlpMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
     var classifier: Bool
     var fitted: Bool
     # The NEW words (hyperparameters), kept whole.
@@ -212,9 +210,10 @@ struct MlpMemberSlot(Copyable, Movable, Defaultable):
     # The device-resident fitted block (sequence/perf3_seq_resident.mojo):
     # the owner word is this slot's address, `token` names the current
     # `params` (0: none yet). `stamp` counts every params change of this
-    # slot address across generations (never reset), so a refit, an import
-    # or a reuse of the slot names a new block. `named`: a predict named the
-    # block, so FREE posts the owner's death to drop its device copy.
+    # state from its seed (`_mint`: the handle's generation << 32), so a
+    # refit, an import or a later occupant of the slot names a new block.
+    # `named`: a predict named the block, so FREE posts the owner's death to
+    # drop its device copy.
     var stamp: Int
     var token: Int
     var named: Bool
@@ -243,8 +242,6 @@ struct MlpMemberSlot(Copyable, Movable, Defaultable):
     var prior_order_count: Int
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.classifier = False
         self.fitted = False
         self.words = List[Float64]()
@@ -271,100 +268,46 @@ struct MlpMemberSlot(Copyable, Movable, Defaultable):
         self.prior_order_count = 0
 
 
-struct MlpMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[MlpMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[MlpMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as MlpMemberStore /
+# _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals, same family
+# word). FREE posts a named owner's death BEFORE the release (sequence/sequential_member.mojo's order), then the
+# state is freed after the unlock. `stamp` no longer runs on across occupants of one cell (each state starts from a
+# default one): `_mint` seeds it from the handle's generation, so tokens stay unique per owner address. V6 / 6: the
+# slot moved (generation / live from the slot to the store's cell; the store became MemberStoreTable[MlpMemberSlot]).
 # V3 (audit XC, wave 6): MlpMemberSlot gained the checkpoint fields (`checkpoint`, `loop`, `moments`, `order`,
 # `prior_*`, `progress`, ...) this wave (THE RULE, core/shared_slot.mojo).
 # V4 (lane cfix-g, 2026-12-06): `loop_ms`, the exported `fit_loop_` pair.
 # V5 (lane P3 M-MLPSEQ, 2026-12-06): `history`, the C path's `loss_curve_`.
-comptime _STORE = SharedSlot[MlpMemberStore, "MojolearnMlpMemberStoreV5", 5]
+comptime _STORE = MemberStore[MlpMemberSlot, "MojolearnMlpMemberStoreV6", 6, "MLP", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[MlpMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[MlpMemberSlot]()
+#: a state's first resident-block stamp is its handle's generation shifted here (`_mint`): below 2^32 params changes
+#: per state, a later occupant of the same cell (a higher generation) never repeats an earlier occupant's token
+comptime _STAMP_SHIFT = 32
 
 
 def _mint(var words: List[Float64], var hidden: List[Int]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live MLP member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[MlpMemberSlot](length=_CHUNK, fill=MlpMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].classifier = words[0] == 1.0
-        slot[].fitted = False
-        slot[].words = words^
-        slot[].hidden = hidden^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
+    """A new state of these NEW words, built outside the store's lock, then minted; its resident-block stamp seeded
+    from the handle's generation (THE STORE note). Once per construction: one more lookup than before, at NEW only."""
+    var state = MlpMemberSlot()
+    state.classifier = words[0] == 1.0
+    state.words = words^
+    state.hidden = hidden^
+    var handle = _STORE.mint(state^)
+    var made = _SlotP(unsafe_from_address=_STORE.lookup(handle))
+    made[].stamp = (handle // _INDEX_SPAN) << _STAMP_SHIFT
+    return handle
 
 
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].fitted = False
-            slot[].words = List[Float64]()
-            slot[].hidden = List[Int]()
-            slot[].sizes = List[Int]()
-            slot[].params = List[Float32]()
-            slot[].curve = List[Float32]()
-            slot[].history = List[Float32]()
-            slot[].scalars = List[Float64]()
-            slot[].widths = List[Float64]()
-            _drop_checkpoint(slot)
-            slot[].token = 0
-            if slot[].named:
-                # The device store frees this owner's resident block at its
-                # next call, before any lookup (non-raising).
-                slot[].named = False
-                seq_resident_owner_died(address)
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+def _free(handle: Int) raises:
+    """FREE: a named owner's death posted first (the device store frees its resident block at its next call, before
+    any lookup; non-raising), then the state swapped out under the store's lock and freed after the unlock."""
+    var dying = _SlotP(unsafe_from_address=_STORE.lookup(handle))
+    if dying[].named:
+        dying[].named = False
+        seq_resident_owner_died(Int(dying))
+    _ = _STORE.release(handle)
 
 
 def _name(classifier: Bool) -> String:
@@ -936,7 +879,7 @@ def _outputs(call: _CallP) raises:
     var outputs = max(1, call[].y.cols)
     var classes = call[].classes
     if call[].state != 0:
-        var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+        var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
         classifier = slot[].classifier
         if slot[].fitted:
             outputs = Int(slot[].scalars[5])
@@ -1023,19 +966,19 @@ def _mlp_member(operation: Int, address: Int) raises -> Int:
             if call[].params and call[].param_count >= 1:
                 return _capabilities(_F64P(unsafe_from_address=call[].params)[0] == 1.0) | rows_bits
             return _capabilities(False) | _capabilities(True) | rows_bits
-        var probe = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+        var probe = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
         return _capabilities(probe[].classifier) | rows_bits
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _free(call[].state)
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         _outputs(call)
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         _train(slot, call, False)
     elif operation == MEMBER_OP_PARTIAL_FIT:
