@@ -2010,7 +2010,7 @@ type Model struct {
 	info *estimatorInfo
 
 	// scratch: the words of one call (invoke, presentedForm), used under mu only (callScratch)
-	scratch callScratch
+	scratch *callScratch
 
 	// forms: the presented forms this model's plain calls were answered (presentedForm's cache, under mu; formEntry)
 	forms    [formSlots]formEntry
@@ -2300,7 +2300,7 @@ func wrapState(name string, cname *C.char, family, state int64) *Model {
 	var mask C.int64_t
 	known := C.mojolearn_member_capabilities(C.int64_t(family), C.int64_t(state), &mask, nil, nil) == 0
 	m := &Model{name: name, cname: cname, family: family, notices: true,
-		scratch: callScratch{extents: new([2]C.int64_t)}}
+		scratch: new(callScratch)}
 	m.state.Store(state)
 	if known {
 		m.notices = mask&C.MOJOLEARN_CAN_NOTICES != 0
@@ -2856,9 +2856,10 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 // extents, pointer, rank, dtype and shape pointer, the presented form's words, the call's value and its RESULT
 // handle. Every call that uses them holds m.mu, so two goroutines never share them: calls on DIFFERENT models run
 // at once with their own words, calls on one model one at a time (the header's ONE STATE ONE THREAD rule). Nothing
-// here is allocated per call.
+// here is allocated per call. Keep the scratch in its own allocation: cgo checks pointers in the backing
+// object of the C pointer tables. Only the pinned destination and pinned extents belong in that object.
 type callScratch struct {
-	extents *[2]C.int64_t // pointed to by the C shape table: a separate allocation containing only integers
+	extents [2]C.int64_t
 	dst     [1]unsafe.Pointer
 	rank    [1]C.int64_t
 	dtype   [1]C.int64_t
@@ -2886,7 +2887,7 @@ func (m *Model) oneDst(dv arrayView, rank C.int64_t, pin *runtime.Pinner) dstBlo
 	if rank <= 0 || rank > 2 {
 		rank = 2
 	}
-	s := &m.scratch
+	s := m.scratch
 	s.extents[0], s.extents[1] = C.int64_t(dv.rows), C.int64_t(dv.cols)
 	if dv.ptr != nil {
 		pin.Pin(dv.ptr)
@@ -2950,7 +2951,7 @@ func (m *Model) invoke(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []s
 		m.noticed = false
 	}
 	xs := xStrided(xv, pin)
-	s := &m.scratch
+	s := m.scratch
 	s.value, s.result = C.double(math.NaN()), 0
 	var valuePtr *C.double
 	if wantValue {
