@@ -2206,8 +2206,8 @@ class _Named:
 _INT64_MIN, _INT64_MAX = -(2 ** 63), 2 ** 63 - 1
 _STR_KIND = _VALUE["str"]
 # (Deleted, lane adopt-py (core-forms B4): `_ITEM_KINDS`, the value kinds get_param answered by their elements; read
-# only by `_core_param`'s per-kind decode, which the get_params RESULT replaced)
-_NUMBER_ITEM_KINDS = frozenset((_VALUE["tuple"], _VALUE["array"]))
+# only by `_core_param`'s per-kind decode, which the get_params RESULT replaced), and `_NUMBER_ITEM_KINDS`, the kinds
+# whose elements were doubles (read only by `_core_param_items`, deleted)
 
 
 def _lent_now(est):
