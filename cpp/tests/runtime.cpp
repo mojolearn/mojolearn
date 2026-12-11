@@ -387,8 +387,14 @@ void text_labels() {
     std::int64_t hits = 0;
     for (std::size_t i = 0; i < p.size(); ++i) hits += p[i] == labels[i] ? 1 : 0;
     CHECK(hits == kRows);  // two groups ten apart: every row is classified
-    const Matrix<std::int32_t> index = lr.predict<std::int32_t>(x);
-    CHECK(index.size() == kRows && index[0] == 1 && index[kRows - 1] == 0);
+    // lane r8-cpp-rust (wave 6 DECIDED 2, the core's container): a text-label fit's predict is the core's text labels
+    // (its RESULT form); a typed numeric read of it is refused in the runtime's words (the old package answered the
+    // texts only; round 8 "FAIL line 1020" expected class indices from it)
+    check::expect_error(
+        __LINE__, [&] { (void)lr.predict<std::int32_t>(x); },
+        "TypeError: mojolearn: this LogisticRegression output is text labels: read it with the method's text form "
+        "(predict_text)",
+        "a typed read of text-label predictions");
     // score takes the texts (packed once and reused); a label the fit did not see is a miss
     const mojolearn::TextLabels packed(labels);
     CHECK(lr.score(x, packed) == 1.0);

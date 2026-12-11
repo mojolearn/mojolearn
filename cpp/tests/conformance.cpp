@@ -808,12 +808,13 @@ void one_case(const Case &c, const mojolearn::Column &col) {
                     hits += (i < labels.size() && p[i] == labels[i]) ? 1 : 0;
                 }
                 CHECK(only_labels);
-                const mojolearn::Matrix<std::int32_t> index = m.call<std::int32_t>("predict", X);
-                bool mapped = index.size() == static_cast<std::int64_t>(p.size());
-                for (std::int64_t i = 0; mapped && i < index.size(); ++i) {
-                    mapped = (index[i] == 0 ? "Alpha" : "beta") == p[static_cast<std::size_t>(i)];
-                }
-                CHECK(mapped);
+                // lane r8-cpp-rust (wave 6 DECIDED 2): the text-label predict is the core's text labels; a typed
+                // numeric read of it is refused in the runtime's words (it expected class indices: round 8, 28 lines)
+                check::expect_error(
+                    __LINE__, [&] { (void)m.call<std::int32_t>("predict", X); },
+                    "TypeError: mojolearn: this " + est +
+                        " output is text labels: read it with the method's text form (predict_text)",
+                    est + ": a typed read of text-label predictions");
                 if (c.score == Served::served) {
                     const double s = m.call_number("score", X, packed);
                     CHECK(std::fabs(s - static_cast<double>(hits) / static_cast<double>(p.size())) < 1e-9);
