@@ -1504,10 +1504,10 @@ is_live <- function(model) {
     return(.ml_sparse_answer(model, state, method, m, X, keywords, x3$steps))
   }
   if (length(keywords) > 0L || is.null(X) || form == .ml_outputs[["result"]] || outs$n > 1L || !is.null(meth$call)) {
-    out <- .ml_call_named(model, state, method, m, outs, X, y, sample_weight, keywords, x3$steps, xform = xform)
-    # lane W2-GEN (feature 6): a method returning Python's result object (the manifest's "result_object")
-    if (!is.null(meth$result_object)) return(.ml_result_object(model, meth))
-    return(out)
+    # (lane adopt-r-matlab, core-forms B2: a method returning Python's result object, the manifest's "result_object",
+    # is a FIT, answered by the core in its RESULT through `.ml_fit` / `.ml_fitted`; the schema states it for no other
+    # method (STL.fit only), so the branch here that read its attributes after the call is gone)
+    return(.ml_call_named(model, state, method, m, outs, X, y, sample_weight, keywords, x3$steps, xform = xform))
   }
   if (form == .ml_outputs[["scalar"]]) {
     return(.ml_noticed(.ml_na_words(.Call(C_ml_call, state, m[[1L]], X, y, m[[7L]], sample_weight, x3$steps, xform),
