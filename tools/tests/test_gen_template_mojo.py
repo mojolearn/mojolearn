@@ -147,7 +147,8 @@ def test_result_fit_of_class_codes_sends_the_count_and_text_labels_packed():
 
 
 def test_result_fit_with_an_unreadable_field_is_left():
-    # a field Mojo cannot read: the plain fit (returning nothing) with the object LEFT; X-less: no form at all
+    # a field Mojo cannot read: the plain fit (returning nothing) with the object LEFT; X-less too (audit
+    # mojo-fit-result: the plain X-less fit is written, as for an X-less fit with no result object)
     attrs = result_attrs()
     attrs[1] = dict(attrs[1], dtype="C64")
     text = render(manifest([estimator(methods=[method(result_object=RESULT_OBJECT)], attributes=attrs)]))[OUT]
@@ -155,7 +156,24 @@ def test_result_fit_with_an_unreadable_field_is_left():
     assert "    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:" in text
     xless = method(inputs=[], positional=[], result_object=RESULT_OBJECT)
     text = render(manifest([estimator(methods=[xless], attributes=attrs)]))[OUT]
-    assert "T.fit: its result object DecomposeResult:" in text and "    def fit(" not in text.split("struct T(")[1]
+    assert "T.fit: its result object DecomposeResult:" in text
+    assert "    def fit(mut self) raises:" in text
+    assert "        self.member.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0)" in text
+    assert "struct DecomposeResult(" not in text
+
+
+def test_xless_fit_without_a_result_object_is_written():
+    # audit mojo-fit-result: every X-less fit (VAR, ExponentialSmoothing, MixedLM, MCMC.run, ...) is the one Member fit
+    # with no data and its keywords; it was LEFT "a method without X" (the lane wrote the X-less form for STL only)
+    params = [{"name": "maxlags", "value": "int|None", "default": None, "keyword_only": False, "stage": "fit",
+               "doc": "maxlags."}]
+    fit = method(inputs=[], positional=[], params=params, python_positional=["maxlags"])
+    text = render(manifest([estimator("V", methods=[fit])]))[OUT]
+    assert "    def fit(mut self, maxlags: Optional[Int] = None) raises:" in text
+    assert '            fit_keys.append(String("maxlags"))' in text
+    assert "        self.member.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)" in text
+    assert "V.fit: a method without X" not in text
+    assert "self.member.fit_result(" not in text.split("struct V(")[1]
 
 
 def test_composed_object_reads_one_present():

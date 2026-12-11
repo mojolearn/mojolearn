@@ -684,14 +684,10 @@ def _method_blocks(m, fit_params):
     """The method's forms as separate blocks (`method_text`)."""
     if m.get("label_sets"):
         return label_sets_blocks(m)
-    if result_fit_xless(m):
-        # lane mojo-fit-result: an X-less result fit (STL.fit) is ONE form, its keywords only (no data, no table)
-        kw_pos, kw_args, kw_body = keyword_args(m, fit_params)
-        if not (kw_pos or kw_args):
-            kw_body = []
-        head = kw_pos + (["*"] + kw_args if kw_args else [])
-        return [result_fit_lines(m, head, result_fit_doc(m, []), kw_body, "MemberMatrix()", "MemberMatrix()",
-                                 "MemberMatrix()", "0", False)]
+    if xless_fit(m):
+        # lane mojo-fit-result: an X-less fit (STL.fit, VAR.fit, ...) is ONE form, its keywords only (no data, no
+        # table); a result fit returns its object (audit mojo-fit-result: every X-less fit, not only a result fit)
+        return [xless_fit_lines(m, fit_params)]
     takes_weights = any(i["name"] == "sample_weight" for i in m["inputs"])
     takes_labels = any(i["name"] == "y" and i.get("labels") for i in m["inputs"])
     # TEXT labels (lane A2-R, ABI 9 amended): a fit (no fit output) and a score take them; a partial fit takes class
@@ -995,11 +991,32 @@ def result_fit(m):
     return m["op"] == "FIT" and m.get("fit_output") is None and bool(m.get("result_object_given"))
 
 
-def result_fit_xless(m):
-    """A result fit (`result_fit`) that takes no X (STL.fit: the series is the constructor's): offered as ONE form
-    whose arguments are the fit's keywords (`result_fit_lines` with no data), its inputs only the keyword inputs
-    `keyword_args` sends (plan.KEYWORD_INPUTS)."""
-    return result_fit(m) and all(i["name"] in plan.KEYWORD_INPUTS for i in m["inputs"])
+def xless_fit(m):
+    """A fit (no fit output) that takes no data, only keywords (its inputs only the KEYWORD_INPUTS `keyword_args` sends:
+    the series is the constructor's): STL.fit, VAR.fit, ExponentialSmoothing.fit, MixedLM.fit, MCMC.run, ... Offered as
+    ONE form whose arguments are the fit's keywords (`xless_fit_lines`): the one fit call with no X, y or weights, which
+    returns the result object where the schema states one (`result_fit_lines`). Audit mojo-fit-result: the lane wrote
+    this form for a result fit only (STL); every other X-less fit stayed LEFT as "a method without X" though its call is
+    the same one Member call with no data."""
+    return (m["op"] == "FIT" and m.get("fit_output") is None
+            and all(i["name"] in plan.KEYWORD_INPUTS for i in m["inputs"]))
+
+
+def xless_fit_lines(m, fit_params):
+    """The one form of an X-less fit (`xless_fit`): its keywords (Python's positional ones first); the result object
+    returned from the fit's own RESULT when the plan carries its reads (`result_read`), else the plain fit
+    (`Member.fit`, the same one call as a data fit's, no data)."""
+    kw_pos, kw_args, kw_body = keyword_args(m, fit_params)
+    if not (kw_pos or kw_args):
+        kw_body = []
+    head = kw_pos + (["*"] + kw_args if kw_args else [])
+    if m.get("result_read"):
+        return result_fit_lines(m, head, result_fit_doc(m, []), kw_body, "MemberMatrix()", "MemberMatrix()",
+                                "MemberMatrix()", "0", False)
+    doc = '        """`%s`: its keywords -> self (the data is the constructor\'s).%s"""' % (m["name"], mojo_forms_doc(m))
+    call = ("        self.member.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0%s)"
+            % (", fit_keys, fit_values" if kw_body else ""))
+    return ["    def %s(mut self%s) raises:" % (m["name"], "".join(", " + a for a in head)), doc] + kw_body + [call]
 
 
 def result_fit_read(m, attrs, records):
@@ -1015,14 +1032,14 @@ def result_fit_read(m, attrs, records):
 def result_fit_plan(m, attrs, records):
     """(the method plan its text is written from, a LEFT reason or None) of an offered method (render, identifiers):
     a result fit (`result_fit`) carries its object's reads (`result_read`); one whose object has a field with no read
-    is written as the plain fit returning nothing, its object LEFT, or, X-less (no plain form), not written (None)."""
+    is written as the plain fit returning nothing (X-less too: `xless_fit_lines`), its object LEFT."""
     if not result_fit(m):
         return m, None
     try:
         return dict(m, result_read=result_fit_read(m, attrs, records)), None
     except ValueError as why:
         cls = mojo_name(m["result_object_class"] or "Result", "type")
-        return (None if result_fit_xless(m) else m), "its result object %s: %s" % (cls, why)
+        return m, "its result object %s: %s" % (cls, why)
 
 
 def result_fit_lines(m, head_args, doc, kw_body, x_view, y_view, w_view, classes, labels):
@@ -1768,9 +1785,11 @@ def mojo_offered(plans):
                 # Member.call_label_sets (label_sets_blocks), never the X-less named form below
                 keep.append(m)
                 continue
-            if result_fit_xless(m):
-                # lane mojo-fit-result (core-forms B2): an X-less fit that answers Python's result object (STL.fit's
-                # DecomposeResult) is a method form returning it (_method_blocks); was LEFT ("a method without X")
+            if xless_fit(m):
+                # lane mojo-fit-result (core-forms B2): an X-less fit is a method form of its keywords (_method_blocks,
+                # xless_fit_lines), returning Python's result object where the schema states one (STL.fit's
+                # DecomposeResult); was LEFT ("a method without X"). Audit mojo-fit-result: every X-less fit (VAR,
+                # ExponentialSmoothing, MixedLM, MCMC.run, ...), not only a result fit
                 left += method_left(e, m, fit_params)
                 keep.append(m)
                 continue
@@ -2164,8 +2183,6 @@ def render(manifest, conformance, function_conformance=None):
             m_text, why = result_fit_plan(dict(m, name=mname, estimator_name=e["name"]), attrs, records)
             if why:
                 left.append((e["name"], m["name"], why))
-                if m_text is None:
-                    continue
             out.append("")
             out += core_name_docs(method_text(m_text, fit_params, tables=bool(e.get("text_x"))), m["public"],
                                   mojo_name(m["public"], "method"))
@@ -2614,10 +2631,8 @@ def identifiers(plans):
         fit_params = next((m.get("params", []) for m in e["methods"] if m["name"] == "fit"), [])
         for m in e["offered_methods"]:
             mname = method_ident(m)
-            # (lane mojo-fit-result: a result fit's text as render writes it; an X-less one with no read not written)
+            # (lane mojo-fit-result: a result fit's text as render writes it)
             m_text, _ = result_fit_plan(dict(m, name=mname, estimator_name=e["name"]), attrs, records)
-            if m_text is None:
-                continue
             lines = method_text(m_text, fit_params, tables=bool(e.get("text_x")))
             # (audit matlab-mojo: each row under the method's CORE name, so two core methods of one Python name
             # (`forward` / `forward_tensor`) that would give one Mojo name are a collision the check reports; keyed by
