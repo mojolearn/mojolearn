@@ -279,7 +279,7 @@ if want units-load; then
     echo "units-load rc=1 no installed mojolearn/lib in $VENV (the install step did not leave the wheel's library)" >> "$OUT/SUMMARY.txt"
   else
     $HELPER step --out "$OUT" --name units-load -- env -u MOJOLEARN_LIB_DIR -u MOJOLEARN_LIB_NAME \
-      -u MOJOLEARN_RUNTIME_LIB_DIR -u PYTHONPATH "$VPY" -I "$SOURCE_ROOT/tools/ops/wheel_units_load.py" "$installed_lib"
+      -u MOJOLEARN_RUNTIME_LIB_DIR -u PYTHONPATH "$VPY" -I "$HERE/wheel_units_load.py" "$installed_lib"
   fi
 fi
 # THE CHECK-MODEL STEP (audit deleted-api-audit P1): `verify --check MODEL --sha256 HEX` (the core's
