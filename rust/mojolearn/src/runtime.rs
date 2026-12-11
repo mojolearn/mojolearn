@@ -7072,7 +7072,7 @@ fn read_fields_in(read: &ResultRead, skip: &[(CString, i64)], notices: bool) -> 
 }
 
 /// RESULT field `name` in T's dtype, CONVERTED BY THE CORE (mojolearn_result_get's dst dtype: one copy, no loop here),
-/// or None when the RESULT holds no such field or its value is None (asked by its size first, as [`present_of`]).
+/// or None when the RESULT holds no such field or its value is None (asked by its size first).
 fn field_as<T: Element>(result: i64, name: &CStr) -> Result<Option<Vec<T>>> {
     Ok(field_matrix::<T>(result, name)?.map(|m| m.data))
 }
@@ -7130,18 +7130,10 @@ fn sparse_in(read: &ResultRead, rows: usize, cols: usize) -> Result<SparseOutput
     })
 }
 
-/// The public field names of a RESULT, in its order (mojolearn_result_name: the core lists no '@' form field and no
-/// notices; lane adapters-thin, rows 13-15: no name filter here).
-fn result_names(result: i64, count: i64) -> Result<Vec<CString>> {
-    let mut names = Vec::with_capacity(whole(count, "a result's field count")?);
-    for index in 0..count {
-        // SAFETY: a live result; buf NULL with cap 0 asks the length, else cap writable bytes (answer_bytes).
-        names.push(answer_cstring("result_name", |buf, cap, len| unsafe { sys::mojolearn_result_name(result, index, buf, cap, len) })?);
-    }
-    Ok(names)
-}
+// (Deleted, lane fields-form: `result_names`, the public names by two mojolearn_result_name calls each; they are the
+// RESULT's one read's, ResultRead::name_at / public_names.)
 
-/// THE NESTING of one RESULT (its "@nesting" / "@nesting_forms" / "@nesting_counts" fields, read by name once): the
+/// THE NESTING of one RESULT (its "@nesting" / "@nesting_forms" / "@nesting_counts" form fields, from its one read): the
 /// paths whose form is not a mapping, each with its form (MOJOLEARN_NESTING_LIST / _TUPLE) and count.
 #[derive(Default)]
 struct Nesting {
