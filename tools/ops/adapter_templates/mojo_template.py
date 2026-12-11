@@ -1000,13 +1000,13 @@ def attribute_text(a):
                 '        """%s: the construction value (get_param)."""' % doc,
                 "        return self.member.get_param(String(%s))" % json.dumps(a["name"])]
     if answer == "dict_keys":
-        # lane adapt2 (lack-b3 W-DICT): the values of Python's dict, one per key of the manifest's, in order
-        keys = ", ".join(json.dumps(k) for k in a["dict_keys"])
-        return ["    def %s(self) raises -> List[Float64]:" % a["name"],
-                '        """%s: Python\'s dict over the keys %s, its values in that order."""' % (
+        # lane adapt2 (lack-b3 W-DICT); lane adopt-rust-mojo (B1): the core's mapping in ONE present, each key's value
+        # by name in its own type (`.f64(key)` / `.int_at(key)`); was List[Float64] paired here with the manifest's keys
+        # (Member.attribute_dict, deleted)
+        return ["    def %s(self) raises -> NamedOutputs:" % a["name"],
+                '        """%s: Python\'s dict over the keys %s, each value by its key (`.f64(key)`)."""' % (
                     doc, ", ".join(a["dict_keys"])),
-                "        var keys: List[String] = [%s]" % keys,
-                "        return self.member.attribute_dict(String(%s), keys)" % json.dumps(a["name"])]
+                "        return self.member.present(String(%s))" % json.dumps(a["name"])]
     if answer == "none_sentinel":
         # lane adapt2 (lack-b2 W9): an int read whose entries may be None; ABI 14 (lane adapters2): which entries are
         # None is the core's presented form (Member.attribute_optional), no sentinel written here

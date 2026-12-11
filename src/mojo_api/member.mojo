@@ -1793,6 +1793,41 @@ struct Member(Movable):
         _ = len(key)
         return NamedOutputs(0.0, Int(out[0]))
 
+    def present(self, name: String) raises -> NamedOutputs:
+        """EVERY ATTRIBUTE ANSWER, BY THE CORE (lane adopt-rust-mojo, B1: mojolearn_estimator_present): attribute `name`
+        as ONE RESULT read by name: a class constant one text; a construction value as `get_params` writes it; a composed
+        object (monitor_) one field per Python field name and "@result_class"; a dict over keys (dict_keys) one field per
+        key; a text form one text; a container its nested fields; any other attribute its presented value under its own
+        name. An attribute that hands out NEW states (a keyed state map, a handle-valued one) is read with
+        `attribute_state`: here its states are freed at once (each is a new state the caller owns) and the read is refused
+        in words. One call where a composed object took 1 + 2k."""
+        var key = c_text(name)
+        var out = Array[Int64, 1](fill=Int64(0))
+        capi_check(mojolearn_estimator_present(self.handle, Int(key.unsafe_ptr()), Int(out.unsafe_ptr())))
+        _ = len(key)
+        var answer = NamedOutputs(0.0, Int(out[0]))
+        var form = Array[Int64, 4](fill=Int64(0))
+        capi_check(mojolearn_result_form(answer.result, Int(form.unsafe_ptr())))
+        var kind = Int(form[0])
+        if kind == 2 or kind == 3 or kind == 4:  # MOJOLEARN_RESULT_FORM_STATE / _STATES / _NAMED_STATES
+            var field = answer.text(String("@handles")) if answer.has(String("@handles")) else name.copy()
+            var handles = result_i64(answer.result, field)
+            var families = result_i64(answer.result, String("family"))
+            for k in range(min(len(handles), len(families))):  # small-loop(the handed-out states): each freed once
+                if handles[k] != 0:
+                    _ = mojolearn_member_free(Int(families[k]), Int(handles[k]))
+            raise mojo_api_error(name + " hands out fitted states: read them with attribute_state")
+        return answer^
+
+    def get_params(self, deep: Bool) raises -> NamedOutputs:
+        """scikit-learn's get_params(deep) WHOLE (lane adopt-rust-mojo, B4: mojolearn_estimator_get_params): one field
+        per key in the core's order, read by name (`f64`, `ints`, `text`, `count`; a tuple / list of numbers one rank-1
+        field, a dict its "<key>.<entry>" fields, an estimator the handle given (int64; never a new state)). One call
+        where a reader of every key made 1 + N; a key whose read the core refuses refuses the call."""
+        var out = Array[Int64, 1](fill=Int64(0))
+        capi_check(mojolearn_estimator_get_params(self.handle, 1 if deep else 0, Int(out.unsafe_ptr())))
+        return NamedOutputs(0.0, Int(out[0]))
+
     def attribute_optional(self, name: String) raises -> List[Optional[Int]]:
         """An int attribute whose items may be Python's None, in the core's PRESENTED FORM
         (mojolearn_estimator_attribute_form): MOJOLEARN_PRESENT_NONE an empty list (Python's None); else read by item,
@@ -1814,14 +1849,8 @@ struct Member(Movable):
                 out.append(Optional[Int](Int(one[0])))
         return out^
 
-    def attribute_dict(self, name: String, keys: List[String]) raises -> List[Float64]:
-        """The float64 values read, one per key of `keys` in order (Python's dict over those keys; fewer values: the
-        first ones). Decoding only."""
-        var values = self.attribute_as_f64(name)
-        var out = List[Float64](capacity=len(keys))
-        for k in range(min(len(keys), len(values))):  # driver-loop: over the manifest's keys (a few)
-            out.append(values[k])
-        return out^
+    # (Deleted, lane adopt-rust-mojo B1: `attribute_dict`, a dict_keys attribute's float64 read cut to the manifest's
+    # keys: the generated accessor reads the core's mapping, Member.present.)
 
     # ---- the state (mojolearn_member_*)
 
