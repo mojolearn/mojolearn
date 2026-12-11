@@ -2162,14 +2162,37 @@ classdef Model < handle
             end
             % (want_result: 1 the RESULT kept; thin5-g2: 2 added for a method stating an x form, the method data's
             % 'xform': the gateway's form given X)
+            % (lane adopt-r-matlab, core-forms B3: 4 added for a grid candidate's values, the method data's 'grid': its
+            % nested estimators are the handles given)
+            grid = isfield(mi, 'grid');
             [outs, value, fn, fv, nt, nc, meta] = mojolearn.internal.mojolearn_mex('call_named', obj.live(), obj.Family, ...
                                                           op, flags, X, y, w, kk, kv, kt, n_dst, dtypes, ranks, ...
-                                                          double(result) + 2 * double(isfield(mi, 'xform')));
+                                                          double(result) + 2 * double(isfield(mi, 'xform')) + 4 * grid);
             % new states adopted FIRST, then the warnings (a warning the caller made an error must not leave states
             % nothing owns; audit-matlab)
             fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);
             mojolearn.Model.warn(nt, nc);
             n = max(nargout, 1);
+            if grid
+                % lane adopt-r-matlab (core-forms B3, A PUBLIC CHANGE: matlab/README.md): ParameterGrid /
+                % ParameterSampler's candidate is its VALUES, a struct of parameter -> value ("one", get_item), or a cell
+                % of them ("list"), as Python's ParameterGrid[i]; a nested estimator the model given (`answer_value`).
+                % Was the positions of each value in its candidate list, the core's "choices".
+                if strcmp(mi.grid, 'one')
+                    meta.ml_form(1) = 1;  % (a mapping by name, of one parameter too)
+                    v = mojolearn.Model.read_result(fn, fv, meta);
+                    f = fieldnames(v);
+                    for k = 1:numel(f), v.(f{k}) = obj.answer_value(v.(f{k})); end
+                else
+                    v = mojolearn.Model.read_result(fn, fv, meta);
+                    for j = 1:numel(v)
+                        f = fieldnames(v{j});
+                        for k = 1:numel(f), v{j}.(f{k}) = obj.answer_value(v{j}.(f{k})); end
+                    end
+                end
+                varargout = [{v}, cell(1, n - 1)];
+                return;
+            end
             if names_call
                 j = find(strcmp(fn, 'names'), 1);
                 v = {};

@@ -2840,9 +2840,11 @@ static void cmd_call_named(ML_ARGS) {
     int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family");
     int64_t op = ml_i64(prhs[3], "op");
     /* want_result: 1 keeps the call's RESULT; thin5-g2: 2 or-ed in, the method states an x form (Model.m call_named,
-       the method data's 'xform') */
+       the method data's 'xform'); lane adopt-r-matlab (core-forms B3): 4 or-ed in, a grid candidate's values (the
+       method data's 'grid'): its ESTIMATOR fields the handles the caller gave (g_ml_given), never held nor adopted */
     int64_t wr = ml_i64(prhs[14], "want_result");
     int want = (wr & 1) != 0;
+    g_ml_given = (wr & 4) != 0;
     ml_xarg x;
     ml_x_of(prhs[5], &x);
     int64_t flags = ml_i64(prhs[4], "flags");

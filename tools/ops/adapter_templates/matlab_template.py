@@ -842,6 +842,10 @@ def method_info(m):
         # by mojolearn_member_call_form (lane behind-c-b E2) and presented in X's terms (mojolearn_mex.c
         # `ml_x_terms_dst`); written only then
         extra += ", 'xform', true"
+    if m.get("grid_candidates"):
+        # lane adopt-r-matlab (core-forms B3): a grid candidate's VALUES in the call's RESULT ("one" or "list"), a nested
+        # estimator the handle the caller gave (Model.m call_named, the gateway's want_result 4)
+        extra += ", 'grid', %s" % m_str(m["grid_candidates"])
     # (lane adapters-thin K2: no 'split_by': THE LIST FORM is the core's (Model.apply_plain reads the list nested); K6:
     # no 'nested': a nested_result RESULT arrives with dotted names. "iterated" (LeavePOut.split over split_window): the
     # class's method answers a mojolearn.Windows (class_file, thin3-g2); the method's spec here is its whole answer,
