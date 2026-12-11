@@ -97,7 +97,19 @@ s = mojolearn.metrics.r2_score([1 2 3], [1 2 2.5]);         % a public function:
   output Python cuts into a list of arrays is a column cell of them. Explicit cross-validation folds are a cell of
   `{train, test}` index pairs, from 1 (`'cv', {{1:50, 51:100}, {51:100, 1:50}}`). A function argument that Python also
   takes as a record (`read_smiles`' result) may be a struct of its parts. A date-time parameter reads back as a
-  `datetime`.
+  `datetime`. An int item of a container read from an integer attribute keeps that integer class; read from any other
+  attribute it is a `double` (an `int64` only where its value is beyond 2^53, which no double holds exactly).
+- **Values you pass.** A number, a vector or a matrix of any numeric class, a logical array, a char row, a struct or a
+  `{key, value; ...}` cell of rows goes to the core as MATLAB holds it, and the core reads it by the parameter's type: a
+  tuple or list, an array, exact integers (an integer class), a boolean mask (a logical array), positions from 1, a
+  mapping (a struct, or rows of keys); one char row is a list of one where the parameter takes a list of texts.
+- **Parameters and answers.** `m.get_params()` is the core's whole answer, one call: a struct of every parameter (a
+  nested model is the model you gave). `m.attribute(name)` answers what Python's attribute answers, assembled by the
+  core where Python builds it (a composed object such as `monitor_` a struct of its fields, keyed models a
+  `containers.Map`, a byte text a char row). A `ParameterGrid` or `ParameterSampler` candidate (`grid.get_item(i)`, and
+  the list of all of them) is the candidate's VALUES, a struct of parameter to value, as Python's `ParameterGrid[i]`.
+  (Changed in this version: before, a candidate answered the position of each value in its parameter's list of
+  candidates.)
 - **In-place state.** A Mamba or Transformer state (`h`, `conv_window`) is copied once into the core's state, which
   updates it in place; read it back as the attribute (`s.h`). A MATLAB array is never lent: it is copy-on-write and may
   be shared with other variables.
@@ -107,7 +119,8 @@ s = mojolearn.metrics.r2_score([1 2 3], [1 2 2.5]);         % a public function:
   `mojolearn:UndefinedMetricWarning`, `mojolearn:DataConversionWarning`, `mojolearn:DeprecationWarning`,
   `mojolearn:ComplexWarning`, `mojolearn:NumericProfileSpeedWarning`, `mojolearn:FitFailedWarning`).
 - **Lifetime.** A model is a handle object that owns the core's state and frees it once (`delete(m)`, or when its
-  last reference goes). A model saved to a MAT file loads without its native state; save a fitted model with
+  last reference goes). A model with no native state (deleted, or loaded from a MAT file) is refused in the core's
+  words for a closed model (`mojolearn:RuntimeError`). A model saved to a MAT file loads without its native state; save a fitted model with
   `bytes = m.save_model()` (or `m.save_model(file)`), the same file the Python package writes, and load it with
   `mojolearn.Model.load_model(bytes_or_file, 'KMeans')`. `m.to_saved_state()` / `mojolearn.Model.restore_state(s)`
   carry the fitted blocks as plain MATLAB data. `m.clone()`, `m.get_params()`, `m.set_params(name, value)`,

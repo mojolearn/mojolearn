@@ -429,6 +429,30 @@ def meta_state_save_into(plan: MemberPlan, mut record: MemberSchemaRecord, state
     return n
 
 
+def meta_state_class(bytes: Int, length: Int) raises -> String:
+    """THE CLASS A STATE BLOB HOLDS (lane core-forms, R15; was Rust's SavedState framing and its Go / C++ twins: the class
+    name written before the blob so the reader knew what to restore into): read from the blob's own header (the class
+    `meta_state_load` reads), nothing made, nothing checked past the class. Refused in the same words as a load for
+    bytes that are no blob. Once per ask."""
+    if bytes == 0 or length < 80 or not _state_tagged(bytes, length):
+        raise Error("ValueError: mojolearn: the bytes are not a mojolearn state blob (they start with "
+            + "\"mojolearn-state1\" and hold at least 80 bytes; got " + String(length) + ")")
+    var r = _Reader(bytes, 16, length)
+    var version = r.word("the version")
+    if version != STATE_BLOB_VERSION:
+        # audit core-forms: the class is read where THIS version writes it, so another version is refused in the
+        # load's words (was: read past the four words whatever the version)
+        raise Error("ValueError: mojolearn: the state blob is version " + String(version) + "; this library reads "
+            + "version " + String(STATE_BLOB_VERSION))
+    var total = r.word("the blob length")
+    if total != length:
+        raise Error("ValueError: mojolearn: the state blob holds " + String(length) + " bytes; it says "
+            + String(total) + " (a truncated or damaged blob)")
+    _ = r.word("the C API version")
+    _ = r.word("the schema hash")
+    return r.text("the class")
+
+
 def meta_state_load(bytes: Int, length: Int, device: Int, expected: String, abi: Int) raises -> MemberNamed:
     """A state from a STATE BLOB (`meta_state_bytes`; borrowed for the call), made on `device` (MOJOLEARN_DEVICE_*;
     ARCHIVE_DEVICE_DEFAULT: the device the saved state's own `device` setting named, as Python's unpickle made it

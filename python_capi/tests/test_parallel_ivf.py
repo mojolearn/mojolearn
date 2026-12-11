@@ -22,6 +22,11 @@ np = pytest.importorskip("numpy")
 import mojolearn_capi as ml  # noqa: E402
 from mojolearn_capi.parallel_ivf import DistributedIVFIndex  # noqa: E402
 
+# audit adopt-py (round 8: three ImportError "building the index needs a GPU" on the CPU column): IVFIndex.fit is the
+# GPU library's (the CPU library refuses it by design, as the byte-LM session); these run on a GPU column only
+pytestmark = pytest.mark.skipif(ml.column()["device"] != "gpu",
+                                reason="IVFIndex builds its index on a GPU; the CPU library refuses it by design")
+
 
 def _devices():
     raw = os.environ.get("MOJOLEARN_PAR_DEVICES", "0")

@@ -118,15 +118,16 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(member_capabilities) X(member_digest) X(member_training_digest) X(member_used)                                \
     X(member_call_named) X(member_call_form) X(estimator_method)                                                     \
     X(estimator_method_output)                                                                                       \
-    X(estimator_attribute_form) X(estimator_attribute) X(estimator_attribute_items) X(estimator_attribute_item)      \
-    X(estimator_result) X(estimator_new_with_block) X(estimator_set_params) X(estimator_get_param)                  \
+    X(estimator_attribute_items) X(estimator_attribute) X(estimator_attribute_shape_n)                              \
+    X(estimator_new_with_block) X(estimator_set_params) X(estimator_get_param)                                       \
     X(estimator_get_param_items) X(estimator_get_param_sizes) X(estimator_param_names) X(estimator_clone)           \
     X(estimator_class) X(estimator_notice)                                                                           \
     X(state_save) X(state_load) X(model_save) X(model_load_as) X(model_format) X(function_find) X(function_describe) \
     X(function_output) X(function_call_form) X(function_call) X(result_get) X(result_shape) X(result_count)         \
     X(result_name) X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                   \
-    X(estimator_attribute_shape_n) X(estimator_get_param_times) X(member_list_counts)                                \
-    X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)
+    X(estimator_get_param_times) X(member_list_counts)                                                               \
+    X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)                               \
+    X(estimator_present) X(estimator_get_params) X(state_class) X(estimator_closed_text) X(core_last_error_result)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -324,9 +325,20 @@ static lean_object *ml_est_wrap(int64_t family, int64_t state, lean_object *cons
 static ml_est *ml_est_of(b_lean_obj_arg o) { return (ml_est *)lean_get_external_data(o); }
 
 /* the lock a call naming the state takes: its own mutex (one state, one thread); the core takes the process lock */
-static void ml_enter(ml_est *e) { pthread_mutex_lock(&e->lock); }
+/* lane adopt-jl-lean (core-forms B1 / B3 / B4): the model whose call is being read on this thread, so a RESULT field of
+ * MOJOLEARN_DTYPE_ESTIMATOR (a handle the caller GAVE: a grid candidate's model, a get_params model, a param answer)
+ * is answered as the caller's own Estimator (`ml_given_field`); set while the model's lock is held */
+static __thread ml_est *t_given_owner = NULL;
 
-static void ml_leave(ml_est *e) { pthread_mutex_unlock(&e->lock); }
+static void ml_enter(ml_est *e) {
+    pthread_mutex_lock(&e->lock);
+    t_given_owner = e;
+}
+
+static void ml_leave(ml_est *e) {
+    if (t_given_owner == e) t_given_owner = NULL;
+    pthread_mutex_unlock(&e->lock);
+}
 
 /* ---- 1. load and check ------------------------------------------------------------------------------------------ */
 
@@ -1808,10 +1820,45 @@ static int ml_result_has(int64_t result, const char *name) {
 }
 
 static lean_object *ml_wrap_states(int64_t result, const char *field, int as_list);
+static lean_object *ml_find_state(b_lean_obj_arg v, int64_t h);
+
+/* lane adopt-jl-lean (core-forms B1 / B3 / B4; audit ADDENDA "ESTIMATOR fields"): a MOJOLEARN_DTYPE_ESTIMATOR field
+ * holds handles the caller GAVE (never new states: the core writes NEW states as int64 beside "family", read by
+ * `ml_wrap_states`). Each is answered as the Estimator the model on this thread was given holding it
+ * (`t_given_owner`'s named values, `ml_find_state`), else as its handle, as get_param answered a model this model was
+ * not given; rank 0 one value, else a list. Was: wrapped as NEW states, a second owner of the caller's state. */
+static lean_object *ml_given_field(int64_t result, const char *name, int64_t rank, int64_t n) {
+    int64_t *h = (int64_t *)calloc((size_t)(n > 0 ? n : 1), sizeof(int64_t));
+    if (h == NULL) return (ml_fail("out of memory"), NULL);
+    int64_t rows = 0, cols = 0, dtype = -1;
+    int64_t rc = n > 0 ? ml_result_get(result, name, h, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype) : 0;
+    if (rc != 0) {
+        free(h);
+        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_get", rc));
+        return NULL;
+    }
+    lean_object *arr = ml_empty_array();
+    for (int64_t j = 0; j < n; j++) {  /* small-loop(a value's given handles: a few) */
+        lean_object *found = NULL;
+        ml_est *o = t_given_owner;
+        for (size_t g = 0; o != NULL && o->given != NULL && found == NULL && g < lean_array_size(o->given); g++) {
+            found = ml_find_state(lean_ctor_get(lean_array_get_core(o->given, g), 1), h[j]);
+        }
+        arr = lean_array_push(arr, found != NULL ? found : ml_v_int(h[j]));
+    }
+    free(h);
+    if (rank == 0 && lean_array_size(arr) == 1) {
+        lean_object *one = lean_array_get_core(arr, 0);
+        lean_inc(one);
+        lean_dec(arr);
+        return one;
+    }
+    return ml_v_obj(V_LIST, arr);
+}
 
 /* Field `name` of a RESULT as a Lean value: a TEXT field its texts (one text alone at rank 0), an ESTIMATOR field the
- * new states it holds (adopted as Estimator objects), a NONE field none, a rank-0 number its scalar, else an NDArray
- * the field is copied into once (the RESULT is the core's). NULL on a refusal (t_err). */
+ * caller's own models (`ml_given_field`), a NONE field none, a rank-0 number its scalar, else an NDArray the field is
+ * copied into once (the RESULT is the core's). NULL on a refusal (t_err). */
 static lean_object *ml_result_field(int64_t result, const char *name) {
     int64_t rank = 0, shape[8] = {0}, rows = 0, cols = 0, dtype = -1;
     int64_t rc = ml_result_shape(result, name, &rank, shape);
@@ -1840,7 +1887,11 @@ static lean_object *ml_result_field(int64_t result, const char *name) {
         }
         return ml_v_obj(V_TEXTS, texts);
     }
-    if (dtype == MOJOLEARN_DTYPE_ESTIMATOR) return ml_wrap_states(result, name, rank > 0);
+    if (dtype == MOJOLEARN_DTYPE_ESTIMATOR) {
+        int64_t n = 1;
+        for (int64_t a = 0; a < rank && a < 8; a++) n *= shape[a];
+        return ml_given_field(result, name, rank, n);
+    }
     if (rank < 0 || rank > 8) {
         rank = cols ? 2 : 1;
         shape[0] = rows;
@@ -1939,7 +1990,6 @@ typedef struct ml_nest {
     int64_t np;              /* the "@nesting" paths */
     char **paths;            /* (owned; NULL when the RESULT is not nested) */
     int64_t *forms, *counts; /* MOJOLEARN_NESTING_LIST / _TUPLE, and each path's item count (owned) */
-    int states;              /* an ESTIMATOR field is read with its "family" field (ml_wrap_states): no key of its own */
 } ml_nest;
 
 static char *ml_nest_join(const char *path, const char *seg, size_t slen);
@@ -1988,11 +2038,8 @@ static int ml_nest_open(ml_nest *t, int64_t result, int nested) {
     if (t->names == NULL) return (ml_fail("out of memory"), -1);
     for (int64_t k = 0; k < t->n; k++) {  /* driver-loop: over the RESULT's field names (a handful) */
         if ((t->names[k] = ml_result_name_dup(result, k)) == NULL) return (ml_nest_close(t), -1);
-        int64_t rows, cols, dtype = -1;
-        if (!t->states && ml_result_get(result, t->names[k], NULL, 0, -1, &rows, &cols, &dtype) == 0 &&
-            dtype == MOJOLEARN_DTYPE_ESTIMATOR) {
-            t->states = 1;
-        }
+        /* (lane adopt-jl-lean: no dtype probe per field: an ESTIMATOR field is a handle given, read alone by
+         * `ml_given_field`, never with a "family" field; was one mojolearn_result_get per name to find one) */
     }
     if (!nested) return 0;
     int64_t rows = 0, cols = 0, dtype = -1, nf = 0, nc = 0;
@@ -2079,6 +2126,55 @@ static lean_object *ml_nest_leaf_items(lean_object *v, int64_t form) {
     return ml_v_obj(form == MOJOLEARN_NESTING_TUPLE ? V_TUPLE : V_LIST, arr);
 }
 
+/* THE KEY SEGMENTS (audit core-forms; header beside MOJOLEARN_NESTING_MAPPING): a path segment the core wrote from a
+ * caller's key, decoded into a malloc'ed text (the key a Value.fields entry names): a whole-segment mark "%T" True,
+ * "%F" False, "%N" None; then the "%r" (a float key's repr), "%i" (a negative int key) or "%s" (a text that is empty
+ * or all digits) prefix taken off; then "%2E" -> '.' and "%25" -> '%'. A plain segment is itself. NULL: out of
+ * memory. Once per mapping key. */
+static char *ml_seg_decode(const char *seg, size_t slen, size_t *len) {
+    char *out = (char *)malloc(slen + 6);
+    if (out == NULL) return NULL;
+    const char *mark = slen == 2 && seg[0] == '%' ? (seg[1] == 'T' ? "True" : seg[1] == 'F' ? "False" :
+                                                     seg[1] == 'N' ? "None" : NULL) : NULL;
+    if (mark != NULL) {
+        *len = strlen(mark);
+        memcpy(out, mark, *len + 1);
+        return out;
+    }
+    size_t i = (slen >= 2 && seg[0] == '%' && (seg[1] == 'r' || seg[1] == 'i' || seg[1] == 's')) ? 2 : 0, o = 0;
+    while (i < slen) {  /* small-loop(one key's bytes) */
+        if (i + 2 < slen && seg[i] == '%' && seg[i + 1] == '2' && (seg[i + 2] == 'E' || seg[i + 2] == '5')) {
+            out[o++] = seg[i + 2] == 'E' ? '.' : '%';
+            i += 3;
+        } else {
+            out[o++] = seg[i++];
+        }
+    }
+    out[o] = '\0';
+    *len = o;
+    return out;
+}
+
+/* the key of a mapping entry, a Lean String of the decoded segment (`ml_seg_decode`) */
+static lean_object *ml_seg_key(const char *seg, size_t slen) {
+    size_t n = 0;
+    char *d = ml_seg_decode(seg, slen, &n);
+    lean_object *s = d != NULL ? lean_mk_string_from_bytes(d, n) : lean_mk_string_from_bytes(seg, slen);
+    free(d);
+    return s;
+}
+
+/* a (key, value) pair whose key is the decoded segment */
+static int ml_pair_key_is(lean_object *pair, const char *seg, size_t slen) {
+    size_t n = 0;
+    char *d = ml_seg_decode(seg, slen, &n);
+    lean_object *key = lean_ctor_get(pair, 0);
+    int same = d != NULL ? (lean_string_size(key) - 1 == n && !memcmp(lean_string_cstr(key), d, n))
+                         : (lean_string_size(key) - 1 == slen && !memcmp(lean_string_cstr(key), seg, slen));
+    free(d);
+    return same;
+}
+
 /* The value at `path` (pre-order, by the grammar). NULL on a refusal (t_err). */
 static lean_object *ml_nest_node(const ml_nest *t, const char *path) {
     size_t plen = strlen(path);
@@ -2092,6 +2188,8 @@ static lean_object *ml_nest_node(const ml_nest *t, const char *path) {
         if (v == NULL || li < 0) return v;
         return ml_nest_leaf_items(v, t->forms[li]);
     }
+    /* audit core-forms (EMPTY MAPPING): MOJOLEARN_NESTING_MAPPING (count 0) is an empty mapping at that path */
+    if (li >= 0 && t->forms[li] == MOJOLEARN_NESTING_MAPPING) return ml_v_obj(V_FIELDS, ml_empty_array());
     if (li >= 0) {
         lean_object *arr = ml_empty_array();
         for (int64_t i = 0; i < t->counts[li]; i++) {  /* driver-loop: over a nested list's items */
@@ -2111,14 +2209,12 @@ static lean_object *ml_nest_node(const ml_nest *t, const char *path) {
     for (int64_t k = 0; k < t->n; k++) {  /* driver-loop: over the RESULT's field names */
         const char *name = t->names[k];
         if (!ml_nest_under(name, path, plen) || !strcmp(name, path)) continue;
-        if (plen == 0 && t->states && !strcmp(name, "family")) continue;  /* read with its ESTIMATOR field */
         const char *seg = name + (plen ? plen + 1 : 0);
         const char *dot = strchr(seg, '.');
         size_t slen = dot ? (size_t)(dot - seg) : strlen(seg);
         int seen = 0;
         for (size_t j = 0; j < lean_array_size(fields) && !seen; j++) {
-            lean_object *key = lean_ctor_get(lean_array_get_core(fields, j), 0);
-            seen = lean_string_size(key) - 1 == slen && !memcmp(lean_string_cstr(key), seg, slen);
+            seen = ml_pair_key_is(lean_array_get_core(fields, j), seg, slen);
         }
         if (seen) continue;
         char *child = ml_nest_join(path, seg, slen);
@@ -2126,7 +2222,24 @@ static lean_object *ml_nest_node(const ml_nest *t, const char *path) {
         lean_object *v = ml_nest_node(t, child);
         free(child);
         if (v == NULL) return (lean_dec(fields), NULL);
-        fields = lean_array_push(fields, ml_pair(lean_mk_string_from_bytes(seg, slen), v));
+        fields = lean_array_push(fields, ml_pair(ml_seg_key(seg, slen), v));
+    }
+    /* audit core-forms: a listed path directly below with no field of its own (an empty mapping, an empty list) is
+     * this mapping's key too (was left out: no field names it) */
+    for (int64_t k = 0; k < t->np; k++) {  /* driver-loop: over the RESULT's nesting paths (a handful) */
+        const char *p = t->paths[k];
+        if (!ml_nest_under(p, path, plen) || !strcmp(p, path) || ml_nest_has(t, p)) continue;
+        const char *seg = p + (plen ? plen + 1 : 0);
+        if (strchr(seg, '.') != NULL) continue;  /* (deeper: its own parent lists it) */
+        size_t slen = strlen(seg);
+        int seen = 0;
+        for (size_t j = 0; j < lean_array_size(fields) && !seen; j++) {
+            seen = ml_pair_key_is(lean_array_get_core(fields, j), seg, slen);
+        }
+        if (seen) continue;
+        lean_object *v = ml_nest_node(t, p);
+        if (v == NULL) return (lean_dec(fields), NULL);
+        fields = lean_array_push(fields, ml_pair(ml_seg_key(seg, slen), v));
     }
     return ml_v_obj(V_FIELDS, fields);
 }
@@ -2461,6 +2574,49 @@ static int64_t ml_call_form(const ml_est *e, int64_t op, int64_t flags, const ml
                                y->cols, y->dtype, n_kw, form);
 }
 
+/* THE ONE MEMBER CALL (lane adopt-jl-lean; audit of behind-c-b (6): the Lean C file made its
+ * mojolearn_member_call_named in five places, each with the refusal and notice test): x / y / w as `ml_input_set`
+ * described them (`zero_absent`: an absent one's dtype word 0, as the rich form sends it), the named values `pk`, the
+ * array block (`na` entries), the dst block (`nd` outputs), `flags`, `value` (a SCORE's number) and `result` (a RESULT
+ * asked). Its warnings are written once when the call left some, or (`notices`) when the kind's mask says a fit leaves
+ * them. NULL, or the refusal text. One call; nothing allocated. */
+static const char *ml_member_call(ml_est *e, int64_t op, const ml_input *x, const ml_input *y, const ml_input *w,
+                                  int zero_absent, const ml_pack *pk, int64_t na, const char *const *akeys,
+                                  const void *const *adata, const int64_t *aranks, const int64_t *const *ashapes,
+                                  const int64_t *adtypes, int64_t nd, void *const *dsts, const int64_t *dranks,
+                                  const int64_t *const *dshapes, const int64_t *ddtypes, int64_t flags, double *value,
+                                  int64_t *result, int notices) {
+    int64_t rc = ml_member_call_named(e->family, e->state, op, x->ptr, x->rows, x->cols,
+                                      zero_absent && !x->given ? 0 : x->dtype, y->ptr, y->rows, y->cols,
+                                      zero_absent && !y->given ? 0 : y->dtype, w->ptr, w->rows,
+                                      zero_absent && !w->given ? 0 : w->dtype, pk->n, pk->keys, pk->kinds, pk->numbers,
+                                      pk->integers, pk->texts, pk->tuples, pk->handles, na, na ? akeys : NULL,
+                                      na ? adata : NULL, na ? aranks : NULL, na ? ashapes : NULL, na ? adtypes : NULL,
+                                      nd, nd ? dsts : NULL, nd ? dranks : NULL, nd ? dshapes : NULL,
+                                      nd ? ddtypes : NULL, flags, value, result);
+    if (rc != 0 && rc != MOJOLEARN_NOTICED) return ml_core_text("mojolearn_member_call_named", rc);
+    if (rc == MOJOLEARN_NOTICED || notices) ml_notices(e, 0);
+    return NULL;
+}
+
+/* audit adopt-jl-lean (core-forms B2): a fit's RESULT OBJECT (Python's DecomposeResult of STL.fit) as a Value.fields:
+ * its fields by Python name, read by the one nested reader, and "@result_class" (the Python class, a Value.text; the
+ * core keeps it beside the public fields). The RESULT stays the caller's to free. NULL on a refusal (t_err). Once per
+ * such fit. */
+static lean_object *ml_result_object(int64_t result) {
+    lean_object *v = ml_result_read(result, 0);
+    if (v == NULL || lean_is_scalar(v) || lean_obj_tag(v) != V_FIELDS || !ml_result_has(result, "@result_class")) {
+        return v;
+    }
+    lean_object *cls = ml_result_field(result, "@result_class");
+    if (cls == NULL) return (lean_dec(v), NULL);
+    lean_object *fields = lean_ctor_get(v, 0);
+    lean_inc(fields);
+    lean_dec(v);
+    fields = lean_array_push(fields, ml_pair(lean_mk_string("@result_class"), cls));
+    return ml_v_obj(V_FIELDS, fields);
+}
+
 /* lane thin5-g3: an answer of rank 0 in X's terms (one value of a vector X, form[8] 0) is the Lean scalar of its one
  * element; any other answer the NDArray as allocated (consumed either way). */
 static lean_object *ml_x_answer(lean_object *nd, int64_t rank, int64_t code, const void *dst) {
@@ -2567,15 +2723,9 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
         }
         if (to_result) {
             /* a fit whose output only a RESULT holds (the header: call_named op FIT, the query field its fit_output) */
-            rc = ml_member_call_named(e->family, e->state, MOJOLEARN_OP_FIT, x.ptr, x.rows, x.cols, x.dtype, y.ptr,
-                                      y.rows, y.cols, y.dtype, w.ptr, w.rows, w.dtype, pk.n, pk.keys, pk.kinds,
-                                      pk.numbers, pk.integers, pk.texts, pk.tuples, pk.handles, 0, NULL, NULL, NULL,
-                                      NULL, NULL, 0, NULL, NULL, NULL, NULL, fflags, NULL, &result);
-            if (rc != 0 && rc != MOJOLEARN_NOTICED) {
-                why = ml_core_text("mojolearn_member_call_named", rc);
-                goto done;
-            }
-            if (rc == MOJOLEARN_NOTICED || (e->mask & MOJOLEARN_CAN_NOTICES)) ml_notices(e, 0);
+            why = ml_member_call(e, MOJOLEARN_OP_FIT, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL,
+                                 NULL, NULL, NULL, fflags, NULL, &result, (e->mask & MOJOLEARN_CAN_NOTICES) != 0);
+            if (why != NULL) goto done;
             answer = result ? ml_result_read(result, 1) : ml_v_none();
             if (answer == NULL) why = t_err;
         } else {
@@ -2596,17 +2746,23 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
             int64_t fshape[3] = {form[3] < 1 ? form[0] : form[4], form[5], form[6]};
             void *fdsts[1] = {dst};
             const int64_t *fshapes[1] = {fshape};
-            rc = ml_member_call_named(e->family, e->state, s.op, x.ptr, x.rows, x.cols, x.dtype, y.ptr, y.rows,
-                                      y.cols, y.dtype, w.ptr, w.rows, w.dtype, pk.n, pk.keys, pk.kinds, pk.numbers,
-                                      pk.integers, pk.texts, pk.tuples, pk.handles, 0, NULL, NULL, NULL, NULL,
-                                      NULL, nd ? 1 : 0, nd ? fdsts : NULL, nd ? &frank : NULL,
-                                      nd ? fshapes : NULL, nd ? &fdtype : NULL, fflags, NULL, NULL);
-            if (rc != 0 && rc != MOJOLEARN_NOTICED) {
+            /* audit adopt-jl-lean (core-forms B2): a whole fit with no output is asked WITH a result, so a fit whose
+               schema states Python's result object (STL.fit's DecomposeResult) answers it (one field per attribute and
+               "@result_class"); every other such fit leaves *result 0 (the core's one method scan, once per fit; no
+               C call added). Was: no result asked, the result object unreachable from a Lean fit */
+            int ask_object = !partial && nd == NULL;
+            why = ml_member_call(e, s.op, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, nd ? 1 : 0, fdsts,
+                                 &frank, fshapes, &fdtype, fflags, NULL, ask_object ? &result : NULL,
+                                 !partial && (e->mask & MOJOLEARN_CAN_NOTICES) != 0);
+            if (why != NULL) {
                 if (nd) lean_dec(nd);
-                why = ml_core_text("mojolearn_member_call_named", rc);
                 goto done;
             }
-            if (rc == MOJOLEARN_NOTICED || (!partial && (e->mask & MOJOLEARN_CAN_NOTICES))) ml_notices(e, 0);
+            if (result != 0) {
+                answer = ml_result_object(result);
+                if (answer == NULL) why = t_err;
+                goto done;
+            }
             answer = nd ? ml_x_answer(nd, form[8], form[2], dst) : ml_v_none();
             if (answer == NULL) why = ml_fail("%s: a one-value answer of dtype %lld", mname, (long long)form[2]);
         }
@@ -2699,24 +2855,16 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
             }
         }
     }
-    if (nl > 0) {
-        rc = ml_member_call_named(e->family, e->state, s.op, x.ptr, x.rows, x.cols, x.dtype, y.ptr, y.rows, y.cols,
-                                  y.dtype, w.ptr, w.rows, w.dtype, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers,
-                                  pk.texts, pk.tuples, pk.handles, 0, NULL, NULL, NULL, NULL, NULL, nl, ldsts, lranks,
-                                  lshapes, ldtypes, flags, NULL, NULL);
-    } else {
-        rc = ml_member_call_named(e->family, e->state, s.op, x.ptr, x.rows, x.cols, x.dtype, y.ptr, y.rows, y.cols,
-                                  y.dtype, w.ptr, w.rows, w.dtype, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers,
-                                  pk.texts, pk.tuples, pk.handles, 0, NULL, NULL, NULL, NULL, NULL, nd ? 1 : 0,
-                                  nd ? dsts : NULL, nd ? &drank : NULL, nd ? dshapes : NULL, nd ? &ddtype : NULL,
-                                  flags, scalar ? &value : NULL, (scalar || to_result) ? &result : NULL);
-    }
-    if (rc != 0 && rc != MOJOLEARN_NOTICED) {
+    /* (lane adopt-jl-lean: THE LIST FORM's outputs or the one dst, through the one member call) */
+    why = nl > 0 ? ml_member_call(e, s.op, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, nl, ldsts, lranks,
+                                  lshapes, ldtypes, flags, NULL, NULL, 0)
+                 : ml_member_call(e, s.op, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, nd ? 1 : 0, dsts,
+                                  &drank, dshapes, &ddtype, flags, scalar ? &value : NULL,
+                                  (scalar || to_result) ? &result : NULL, 0);
+    if (why != NULL) {
         if (nd) lean_dec(nd);
-        why = ml_core_text("mojolearn_member_call_named", rc);
         goto done;
     }
-    if (rc == MOJOLEARN_NOTICED) ml_notices(e, 0);
     if (nl > 0) {
         lean_object *list = ml_empty_array();
         for (int64_t j = 0; j < nl; j++) {  /* small-loop(the fit's outputs) */
@@ -2848,18 +2996,11 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
     int64_t na = (int64_t)blk.n;
     ml_enter(e);
     entered = 1;
-    int64_t rc = ml_member_call_named(e->family, e->state, s.op, x.ptr, x.rows, x.cols, x.given ? x.dtype : 0, y.ptr,
-                                      y.rows, y.cols, y.given ? y.dtype : 0, w.ptr, w.rows, w.given ? w.dtype : 0, pk.n,
-                                      pk.keys, pk.kinds, pk.numbers, pk.integers, pk.texts, pk.tuples, pk.handles, na,
-                                      na ? blk.keys : NULL, na ? blk.ptrs : NULL, na ? blk.ranks : NULL,
-                                      na ? blk.shapes : NULL, na ? blk.dtypes : NULL, any_dst ? (int64_t)no : 0,
-                                      any_dst ? dsts : NULL, any_dst ? dranks : NULL, any_dst ? dshapes : NULL,
-                                      any_dst ? ddtypes : NULL, flags, &value, want ? &result : NULL);
-    if (rc != 0 && rc != MOJOLEARN_NOTICED) {
-        why = ml_core_text("mojolearn_member_call_named", rc);
-        goto done;
-    }
-    if (rc == MOJOLEARN_NOTICED) ml_notices(e, 0);
+    /* (lane adopt-jl-lean: through the one member call; an absent input's dtype word 0, as this form sent it) */
+    why = ml_member_call(e, s.op, &x, &y, &w, 1, &pk, na, blk.keys, blk.ptrs, blk.ranks, blk.shapes, blk.dtypes,
+                         any_dst ? (int64_t)no : 0, dsts, dranks, dshapes, ddtypes, flags, &value,
+                         want ? &result : NULL, 0);
+    if (why != NULL) goto done;
     if (no == 0) {
         /* (lane mrun-g3) NO OUTPUTS NAMED: a call by name that does not know its outputs (Runtime.callRich with #[]
          * outputs: the conformance runner's member cases, any dynamic caller of a method taking an array block)
@@ -2965,175 +3106,192 @@ done:
     return lean_io_result_mk_ok(answer);
 }
 
-/* An attribute: `result_attr` 1 for a RESULT attribute of the manifest (mojolearn_estimator_result), else read in the
- * form the core presents (mojolearn_estimator_attribute_form: an array, a scalar, texts, a bool, a list, none, states,
- * an optional list). */
-static lean_object *ml_attribute_value(ml_est *e, const char *name, int result_attr) {
-    int64_t rc, rows = 0, cols = 0, dtype = -1;
-    if (!result_attr) {
-        int64_t form[6] = {0};
-        rc = ml_estimator_attribute_form(e->cls, e->state, name, form);
-        if (rc != 0) {
-            snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_attribute_form", rc));
-            return NULL;
-        }
-        int64_t kind = form[0], rank = form[1], fdtype = form[5];
-        switch (kind) {
-            case MOJOLEARN_PRESENT_NONE: return ml_v_none();
-            case MOJOLEARN_PRESENT_STATE:
-            case MOJOLEARN_PRESENT_STATES:
-            /* lane adapters-thin (K4): a container attribute (tuple / list / csr) is the core's nested RESULT */
-            case MOJOLEARN_PRESENT_RESULT: result_attr = 1; break;
-            case MOJOLEARN_PRESENT_LIST:
-            case MOJOLEARN_PRESENT_OPTIONAL: {
-                int64_t items = 0;
-                rc = ml_estimator_attribute_items(e->cls, e->state, name, &items);
-                if (rc != 0) {
-                    snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_attribute_items", rc));
-                    return NULL;
-                }
-                lean_object *list = ml_empty_array();
-                for (int64_t i = 0; i < items; i++) {
-                    rc = ml_estimator_attribute_item(e->cls, e->state, name, i, NULL, 0, -1, &rows, &cols, &dtype);
-                    if (rc != 0) {
-                        lean_dec(list);
-                        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_attribute_item", rc));
-                        return NULL;
-                    }
-                    lean_object *item;
-                    if (dtype == MOJOLEARN_DTYPE_NONE) {
-                        item = ml_v_none();
-                    } else if (dtype == MOJOLEARN_DTYPE_TEXT) {
-                        char *buf = (char *)malloc((size_t)cols + 1);
-                        if (buf == NULL) return (lean_dec(list), ml_fail("out of memory"), NULL);
-                        rc = ml_estimator_attribute_item(e->cls, e->state, name, i, buf, cols, -1, &rows, &cols, &dtype);
-                        lean_object *texts = rc == 0 ? ml_texts_of(buf, cols) : NULL;
-                        free(buf);
-                        if (texts == NULL) {
-                            lean_dec(list);
-                            snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_attribute_item", rc));
-                            return NULL;
-                        }
-                        if (lean_array_size(texts) == 1) {
-                            lean_object *one = lean_array_get_core(texts, 0);
-                            lean_inc(one);
-                            lean_dec(texts);
-                            item = ml_v_obj(V_TEXT, one);
-                        } else {
-                            item = ml_v_obj(V_TEXTS, texts);
-                        }
-                    } else {
-                        int64_t ext[2] = {rows, cols};
-                        void *data = NULL;
-                        int64_t bytes = 0;
-                        lean_object *nd = ml_nd_alloc(dtype, rows <= 1 ? 1 : 2, rows <= 1 ? ext + 1 : ext, &data, &bytes);
-                        if (nd == NULL) return (lean_dec(list), NULL);
-                        rc = ml_estimator_attribute_item(e->cls, e->state, name, i, data, bytes, -1, &rows, &cols, &dtype);
-                        if (rc != 0) {
-                            lean_dec(nd);
-                            lean_dec(list);
-                            snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_attribute_item", rc));
-                            return NULL;
-                        }
-                        item = ml_v_obj(V_ARRAY, nd);
-                    }
-                    list = lean_array_push(list, item);
-                }
-                return ml_v_obj(V_LIST, list);
-            }
-            default: {
-                /* ARRAY, SCALAR, TEXTS, BOOL: one read in the presented dtype */
-                rc = ml_estimator_attribute(e->cls, e->state, name, NULL, 0, -1, &rows, &cols, &dtype);
-                if (rc != 0) {
-                    snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_attribute", rc));
-                    return NULL;
-                }
-                if (dtype == MOJOLEARN_DTYPE_NONE) return ml_v_none();
-                if (dtype == MOJOLEARN_DTYPE_TEXT || kind == MOJOLEARN_PRESENT_TEXTS) {
-                    char *buf = (char *)malloc((size_t)cols + 1);
-                    if (buf == NULL) return (ml_fail("out of memory"), NULL);
-                    rc = ml_estimator_attribute(e->cls, e->state, name, buf, cols, -1, &rows, &cols, &dtype);
-                    if (rc != 0) {
-                        free(buf);
-                        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_attribute", rc));
-                        return NULL;
-                    }
-                    lean_object *texts = ml_texts_of(buf, cols);
-                    free(buf);
-                    if (kind == MOJOLEARN_PRESENT_SCALAR && lean_array_size(texts) == 1) {
-                        lean_object *one = lean_array_get_core(texts, 0);
-                        lean_inc(one);
-                        lean_dec(texts);
-                        return ml_v_obj(V_TEXT, one);
-                    }
-                    return ml_v_obj(V_TEXTS, texts);
-                }
-                int64_t want = fdtype >= 0 ? fdtype : dtype;
-                int64_t ext[MOJOLEARN_SHAPE_MAX] = {form[2], form[3], form[4]};
-                int r = (int)rank;
-                if (kind == MOJOLEARN_PRESENT_SCALAR || kind == MOJOLEARN_PRESENT_BOOL) r = r < 0 ? 0 : r;
-                if (r > 3 && r <= MOJOLEARN_SHAPE_MAX && kind == MOJOLEARN_PRESENT_ARRAY) {
-                    /* ABI 15 (lane forms-b): the full shape of a rank-4+ attribute (Conv2d weight_ (out, in / groups,
-                     * kh, kw)): one more call, only for such an attribute */
-                    int64_t full = 0;
-                    rc = ml_estimator_attribute_shape_n(e->cls, e->state, name, &full, ext, MOJOLEARN_SHAPE_MAX);
-                    if (rc != 0) {
-                        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_attribute_shape_n", rc));
-                        return NULL;
-                    }
-                    r = (int)full;
-                } else if (r > 3) {
-                    r = -1;  /* (any other kind of a rank above 3: as rows x cols, as before) */
-                }
-                if (r < 0 || r > MOJOLEARN_SHAPE_MAX) {
-                    r = rows <= 1 ? 1 : 2;
-                    ext[0] = rows <= 1 ? cols : rows;
-                    ext[1] = cols;
-                }
-                void *data = NULL;
-                int64_t bytes = 0;
-                int64_t one = 1;
-                lean_object *nd = ml_nd_alloc(want, r == 0 ? 1 : r, r == 0 ? &one : ext, &data, &bytes);
-                if (nd == NULL) return NULL;
-                rc = ml_estimator_attribute(e->cls, e->state, name, data, bytes,
-                                            want == dtype ? -1 : want, &rows, &cols, &dtype);
-                if (rc != 0) {
-                    lean_dec(nd);
-                    snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_attribute", rc));
-                    return NULL;
-                }
-                if (r == 0) {
-                    lean_object *sv = ml_rank0_value(want, data);
-                    if (sv != NULL) {
-                        lean_dec(nd);
-                        return sv;
-                    }
-                }
-                return ml_v_obj(V_ARRAY, nd);
-            }
-        }
-    }
-    int64_t result = 0;
-    rc = ml_estimator_result(e->state, name, &result);
-    if (rc != 0) {
-        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_result", rc));
-        return NULL;
-    }
-    lean_object *v = ml_result_read(result, 0);
-    (void)ml_result_free(result);
-    return v;
-}
+/* (lane adopt-jl-lean, core-forms B1: `ml_attribute_value`, the attribute's presented form asked and then read per
+ * kind (a list item by item, a rank-4 shape by one more call) or as a manifest RESULT attribute, is deleted: one
+ * mojolearn_estimator_present call answers every form, `ml_lean_attribute`) */
 
-LEAN_EXPORT lean_obj_res ml_lean_attribute(b_lean_obj_arg est, b_lean_obj_arg name, uint8_t result_attr,
-                                           lean_obj_arg world) {
+static lean_object *ml_given_value(ml_est *e, const char *key, int64_t kind, int64_t integer, int64_t handle);
+
+/* ONE ATTRIBUTE ANSWER, ONE C CALL (lane adopt-jl-lean, core-forms B1: mojolearn_estimator_present; was
+ * `ml_attribute_value`'s form ask and its read per kind or per list item, the RESULT attribute flag the generated code
+ * passed, and Runtime.lean `containDict` / `typedItem` over a second read for a keyed one): the RESULT read by the one
+ * nested reader (`ml_result_read`: a value, a list, a mapping, the NEW states of a state attribute, NAMED_STATES as
+ * fields by name, a given model as the caller's own) and freed on every path. */
+LEAN_EXPORT lean_obj_res ml_lean_attribute(b_lean_obj_arg est, b_lean_obj_arg name, lean_obj_arg world) {
     (void)world;
     ML_ENSURE();
     ml_est *e = ml_est_of(est);
+    int64_t result = 0;
+    lean_object *v = NULL;
     ml_enter(e);
-    lean_object *v = ml_attribute_value(e, lean_string_cstr(name), result_attr);
+    int64_t rc = ml_estimator_present(e->state, lean_string_cstr(name), &result);
+    if (rc != 0) {
+        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_present", rc));
+    } else {
+        v = ml_result_read(result, 0);
+        (void)ml_result_free(result);
+    }
     ml_leave(e);
     if (v == NULL) return ml_io_error_text(t_err);
     return lean_io_result_mk_ok(v);
+}
+
+/* A DENSE array attribute in ONE copy (audit adopt-jl-lean, AGENTS.md "No refactor adds cost on a hot path": through
+ * mojolearn_estimator_present it was copied twice, into the RESULT and out; lean_template.py emits Runtime.attrDense
+ * for the attributes plan.py `dense_attribute` marks, chosen at generation): its rank and extents
+ * (mojolearn_estimator_attribute_shape_n, the state's own), then mojolearn_estimator_attribute writes it straight into
+ * the NDArray in `dtype` (row-major, as the Lean NDArray holds it). Two C calls, one copy; the NDArray freed on a
+ * refusal. */
+LEAN_EXPORT lean_obj_res ml_lean_attribute_dense(b_lean_obj_arg est, b_lean_obj_arg name, uint32_t dtype,
+                                                 lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    ml_est *e = ml_est_of(est);
+    const char *n = lean_string_cstr(name);
+    int64_t rank = 0, ext[MOJOLEARN_SHAPE_MAX] = {0}, rows = 0, cols = 0, got = -1, one = 1;
+    const char *why = NULL;
+    lean_object *v = NULL;
+    ml_enter(e);
+    int64_t rc = ml_estimator_attribute_shape_n(e->cls, e->state, n, &rank, ext, MOJOLEARN_SHAPE_MAX);
+    if (rc != 0) {
+        why = ml_core_text("mojolearn_estimator_attribute_shape_n", rc);
+    } else {
+        void *data = NULL;
+        int64_t bytes = 0;
+        lean_object *nd = ml_nd_alloc((int64_t)dtype, rank == 0 ? 1 : (int)rank, rank == 0 ? &one : ext, &data,
+                                      &bytes);
+        if (nd == NULL) {
+            why = t_err;
+        } else if (bytes > 0 &&
+                   (rc = ml_estimator_attribute(e->cls, e->state, n, data, bytes, (int64_t)dtype, &rows, &cols,
+                                                &got)) != 0) {
+            lean_dec(nd);
+            why = ml_core_text("mojolearn_estimator_attribute", rc);
+        } else if (rank == 0 && (v = ml_rank0_value((int64_t)dtype, data)) != NULL) {
+            lean_dec(nd);
+        } else {
+            v = ml_v_obj(V_ARRAY, nd);
+        }
+    }
+    ml_leave(e);
+    if (why != NULL) return ml_io_error_text(why);
+    return lean_io_result_mk_ok(v);
+}
+
+/* lane adopt-jl-lean (core-forms R15): the class a saved state's bytes hold (mojolearn_state_class, THE TEXT BUFFER
+ * PROTOCOL; nothing is made). Any thread. */
+LEAN_EXPORT lean_obj_res ml_lean_state_class(b_lean_obj_arg bytes, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    const uint8_t *p = lean_sarray_cptr(bytes);
+    int64_t n = (int64_t)lean_sarray_size(bytes), len = 0;
+    int64_t rc = ml_state_class(p, n, NULL, 0, &len);
+    char *buf = rc == 0 ? (char *)malloc((size_t)len + 1) : NULL;
+    if (buf != NULL) rc = ml_state_class(p, n, buf, len + 1, &len);
+    if (buf == NULL || rc != 0) {
+        free(buf);
+        return ml_io_error_text(rc != 0 ? ml_core_text("mojolearn_state_class", rc) : ml_fail("out of memory"));
+    }
+    lean_object *s = lean_mk_string_from_bytes(buf, (size_t)len);
+    free(buf);
+    return lean_io_result_mk_ok(s);
+}
+
+/* lane adopt-jl-lean (core-forms R13, the member case word items_refuse): the item count of a LIST attribute
+ * (mojolearn_estimator_attribute_items); `refuse`: *items given MOJOLEARN_ITEMS_REFUSE, so an attribute that is no list
+ * is refused in the core's words (else -1). */
+LEAN_EXPORT lean_obj_res ml_lean_attribute_items(b_lean_obj_arg est, b_lean_obj_arg name, uint8_t refuse,
+                                                 lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    ml_est *e = ml_est_of(est);
+    int64_t items = refuse ? MOJOLEARN_ITEMS_REFUSE : 0;
+    ml_enter(e);
+    int64_t rc = ml_estimator_attribute_items(e->cls, e->state, lean_string_cstr(name), &items);
+    const char *why = rc != 0 ? ml_core_text("mojolearn_estimator_attribute_items", rc) : NULL;
+    ml_leave(e);
+    if (why != NULL) return ml_io_error_text(why);
+    return lean_io_result_mk_ok(ml_v_int(items));
+}
+
+/* lane adopt-jl-lean (core-forms B8b, the member case word closed): the words a call on a CLOSED model of class `cls`
+ * is refused in, asked AS A REFUSAL (mojolearn_estimator_closed_text, buf NULL, cap -1) and read as the core parsed
+ * it (mojolearn_core_last_error_result: "kind", "message", "text", ...) by the one nested reader. A Lean model is
+ * freed by its finalizer only, so no Lean call meets them; this answers what another language's caller gets. */
+LEAN_EXPORT lean_obj_res ml_lean_closed_words(b_lean_obj_arg cls, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    int64_t len = 0, result = 0;
+    int64_t rc = ml_estimator_closed_text(lean_string_cstr(cls), NULL, -1, &len);
+    if (rc == 0) return ml_io_error_text(ml_fail("closed words of %s: the core answered no refusal",
+                                                 lean_string_cstr(cls)));
+    rc = ml_core_last_error_result(&result);
+    if (rc != 0 || result == 0) {
+        return ml_io_error_text(rc != 0 ? ml_core_text("mojolearn_core_last_error_result", rc)
+                                        : ml_fail("closed words: the thread holds no refusal"));
+    }
+    lean_object *v = ml_result_read(result, 0);
+    (void)ml_result_free(result);
+    if (v == NULL) return ml_io_error_text(t_err);
+    return lean_io_result_mk_ok(v);
+}
+
+/* scikit-learn's get_params(deep) WHOLE in ONE call (lane adopt-jl-lean, core-forms B4: mojolearn_estimator_get_params;
+ * was Runtime.lean `getParams`: param_names then one get_param per key, 1 + N to 1 + 3N calls): the RESULT's fields by
+ * key, read by the one nested reader (a model given the caller's own Estimator), as an Array (String x Value) in the
+ * core's order. A key whose value the model was GIVEN as a model, a list or a nested value answers that given value,
+ * as get_param does (`ml_given_value`). The RESULT freed on every path. */
+LEAN_EXPORT lean_obj_res ml_lean_get_params(b_lean_obj_arg est, uint8_t deep, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    ml_est *e = ml_est_of(est);
+    int64_t result = 0;
+    lean_object *v = NULL;
+    ml_enter(e);
+    int64_t rc = ml_estimator_get_params(e->state, deep ? 1 : 0, &result);
+    if (rc != 0) {
+        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_get_params", rc));
+    } else {
+        ml_nest t;
+        int64_t fw[4] = {MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0};
+        rc = ml_result_form(result, fw);
+        if (rc != 0) {
+            snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_form", rc));
+        } else if (ml_nest_open(&t, result, fw[2] != 0) == 0) {
+            /* (always the mapping of the keys: one key's RESULT is no VALUE here) */
+            v = ml_nest_node(&t, "");
+            ml_nest_close(&t);
+        }
+        (void)ml_result_free(result);
+    }
+    lean_object *pairs = NULL;
+    if (v != NULL && (lean_is_scalar(v) || lean_obj_tag(v) != V_FIELDS)) {
+        lean_dec(v);
+        v = NULL;
+        ml_fail("get_params: the core's RESULT is not a mapping of the keys");
+    }
+    if (v != NULL) {
+        pairs = lean_ctor_get(v, 0);  /* (V_FIELDS: its Array (String x Value)) */
+        lean_inc(pairs);
+        lean_dec(v);
+        for (size_t j = 0; j < lean_array_size(pairs); j++) {  /* small-loop(the model's keys) */
+            lean_object *p = lean_array_get_core(pairs, j);
+            lean_object *given = ml_given_value(e, lean_string_cstr(lean_ctor_get(p, 0)), -1, 0, 0);
+            if (given == NULL) continue;
+            int tag = lean_is_scalar(given) ? -1 : (int)lean_obj_tag(given);
+            if (tag == V_ESTIMATOR || tag == V_ESTIMATORS || tag == V_TREE || tag == V_LIST || tag == V_TUPLE ||
+                tag == V_MAP) {
+                lean_object *key = lean_ctor_get(p, 0);
+                lean_inc(key);
+                pairs = lean_array_set(pairs, lean_box(j), ml_pair(key, given));
+            } else {
+                lean_dec(given);
+            }
+        }
+    }
+    ml_leave(e);
+    if (pairs == NULL) return ml_io_error_text(t_err);
+    return lean_io_result_mk_ok(pairs);
 }
 
 /* (Deleted, lane adapters-thin K2: ml_lean_split, the per-output cut of a split method's answer by its counts

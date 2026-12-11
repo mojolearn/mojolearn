@@ -56,6 +56,15 @@ Fitted attributes are methods named as the Python attribute (`coef_()`, `cluster
 `digest()` gives the fitted digest: 64 hex digits, the same string as Python's `digest_` for the same fit, and the same
 on every device in `identical` mode. `warnings()` gives the warnings the last fit left, in Python's words.
 
+On the generic `Estimator` (`as_estimator()`), `present("name")` reads any attribute in the form the library gives it
+(a value, a composed object's fields by name, states), `get_params(deep)` gives scikit-learn's `get_params` whole (an
+estimator a parameter holds is the one you gave), `attribute_in(name, Layout::ColumnMajor)` reads an attribute as
+float64 at its full rank in column-major order, and `attribute_items(name)` counts a list attribute's items. A
+composed attribute (a `monitor_`) gives its fields and its parameter values as `Option<FunctionOutput>`, a state map
+keyed by another attribute gives `(key, Estimator)` pairs with the keys as text, a dict attribute gives the library's
+mapping (`FunctionOutput::Map`), and a fit that returns a result object (STL's `DecomposeResult`) fills it from the fit
+itself.
+
 ## Data
 
 Inputs are borrowed, never copied by this crate. `MatrixView::new(&data, rows, cols)` is a row-major matrix and
@@ -104,8 +113,10 @@ let accuracy = forest.score(x, &y)?;
 ## Saving a model
 
 `to_saved_state()` gives the fitted state as plain data (its blocks, the parameters it was made with and, for a
-classifier, its `classes_`); `restore_state(&saved)` makes the fitted model again. `to_bytes()` / `from_bytes()` carry
-it to another process, on a machine of the same byte order, with a library of the same version.
+classifier, its `classes_`); `restore_state(&saved)` makes the fitted model again. `to_bytes()` gives the library's
+state bytes themselves, which name their class: `from_bytes()` reads that class from them, so any process restores them
+without being told the class, on a machine of the same byte order, with a library of the same version. A type's own
+`restore_state` refuses the state of another class.
 
 ```rust,no_run
 # use mojolearn::{KMeans, MatrixView, SavedState};
@@ -121,7 +132,9 @@ let again = KMeans::restore_state(&SavedState::from_bytes(&bytes)?)?;
 ## Errors
 
 Every call returns `mojolearn::Result`. An error carries the core's whole text (`"ValueError: ..."`) and its class
-word as `ErrorKind` (`ValueError`, `TypeError`, `AttributeError`, ...). Nothing panics on a refused value.
+word as `ErrorKind` (`ValueError`, `TypeError`, `AttributeError`, ...; `Other("Error")` for a text that names no
+class), its named fields (`field("source")`) and, for a model import, the constructs it refused (`problems()`), each
+as the library parts the refusal. Nothing panics on a refused value.
 
 ## Threads
 

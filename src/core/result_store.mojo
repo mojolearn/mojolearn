@@ -56,7 +56,7 @@ from std.atomic import Atomic  # lane interchange: the result's holders word (`r
 from std.sys.info import size_of
 from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_C64, MEMBER_C128, MEMBER_DTYPE_MASK,
-    member_dtype_bytes,
+    member_dtype_bytes, MEMBER_ESTIMATOR,
 )
 from core.member_abi import MEMBER_BOOL  # lane thin3-core: a bool field read column-major
 from core.member_convert import member_convert
@@ -132,7 +132,8 @@ def result_notices_append(mut fields: List[ResultArray], texts: List[String], ca
 #:   "@nesting"        TEXT: the paths of every container or leaf whose form is not that default ("" the root)
 #:   "@nesting_forms"  int64, one per path: RESULT_FORM_LIST (a list: its items the segments 0 .. count-1, in order),
 #:                     RESULT_FORM_TUPLE (a tuple, the same items); for a LEAF (a rank-1 field) the field's elements as a
-#:                     list / tuple of numbers (torch's param_groups[g]['params'] list, its 'betas' pair)
+#:                     list / tuple of numbers (torch's param_groups[g]['params'] list, its 'betas' pair);
+#:                     RESULT_FORM_MAPPING (count 0) an EMPTY mapping, which has no field of its own (audit core-forms)
 #:   "@nesting_counts" int64, one per path: a container's item count (explicit: an item with no field is still
 #:                     counted, empty); a leaf's element count
 #: A RESULT without these fields is all mappings and arrays (every other dotted RESULT, unchanged). The fields are
@@ -145,6 +146,19 @@ comptime RESULT_NESTING_FORMS = "@nesting_forms"
 comptime RESULT_NESTING_COUNTS = "@nesting_counts"
 comptime RESULT_FORM_LIST = 1
 comptime RESULT_FORM_TUPLE = 2
+#: audit core-forms (an empty dict wrote no field, so a reader could not tell it from an absent value): a MAPPING listed
+#: explicitly, count 0: an EMPTY mapping at that path (a non-empty mapping stays the default and is never listed)
+comptime RESULT_FORM_MAPPING = 3
+#: THE KEY SEGMENTS (audit core-forms; a dict key that is a non-whole float wrote its repr, whose "." split the path,
+#: and a text key holding "." did the same): a segment the core writes from a CALLER'S KEY (a dict parameter's or a
+#: nested value's key: mojolearn_estimator_get_params, mojolearn_estimator_present, a grid candidate) is encoded so
+#: the dotted grammar above holds for every key: a TEXT key with each "%" written "%25" and each "." written "%2E"
+#: (and "%s" before it when it is empty or all decimal digits: a text, not an integer key); an INT key its decimal
+#: digits when 0 or more, else "%i" and its digits ("%i-1"); a FLOAT key "%r" and Python's repr with "." written "%2E"
+#: ("%r0%2E5"); True "%T", False "%F", None "%N". A reader decodes a segment in that order (a whole-segment mark first,
+#: then "%r" / "%i" / "%s", then "%2E" -> "." and "%25" -> "%"). Field names the core writes itself (outputs,
+#: attributes, parameters) never hold "." or "%" and are unchanged
+comptime RESULT_KEY_ESCAPE = "%"
 #: lane adapters-thin (capi mojolearn_result_form): the "@form" field's name and the answer forms a RESULT may hold
 #: without one (core/member_result.mojo RESULT_FORM_VALUE / _FIELDS, restated: that module imports this one), and
 #: MOJOLEARN_RESULT_FORM_CSR (a "csr" container attribute: data, indices, indptr, shape)
@@ -175,6 +189,12 @@ struct ResultNesting(Movable):
         self.paths.append(path.copy())
         self.forms.append(RESULT_FORM_TUPLE)
         self.counts.append(count)
+
+    def as_empty_mapping(mut self, path: String):
+        """An EMPTY mapping at `path` (RESULT_FORM_MAPPING, count 0): it has no field to show it (audit core-forms)."""
+        self.paths.append(path.copy())
+        self.forms.append(RESULT_FORM_MAPPING)
+        self.counts.append(0)
 
     def fields(self) -> List[ResultArray]:
         """The three reserved fields (none when every form is the default)."""
@@ -633,16 +653,30 @@ def _result_copy_column_major_nd(field: ResultArray, dst: Int, dst_bytes: Int, w
             + " bytes, the buffer holds " + String(dst_bytes))
     if count == 0:
         return
-    var src = Int(field.data.unsafe_ptr())
-    var src_dtype = field.dtype
-    var src_item = field.byte_count() // count
-    var convert = wanted != field.dtype
+    var extents = List[Int](capacity=field.rank)
+    for a in range(field.rank):  # small-loop(the field's axes: at most 8)
+        extents.append(field.extent(a))
+    column_major_nd_copy(Int(field.data.unsafe_ptr()), field.dtype, field.byte_count() // count, extents, dst, wanted,
+                         "result field '" + field.name + "'")
+    _ = len(field.data)
+
+
+def column_major_nd_copy(src: Int, src_dtype: Int, src_item: Int, extents: List[Int], dst: Int, wanted: Int,
+                         what: String) raises:
+    """Row-major (C order) elements at `src` of `src_dtype` (`src_item` bytes each), of the given extents, into `dst`
+    in COLUMN-MAJOR order (the first axis fastest) in dtype `wanted`: `_result_copy_column_major_nd`'s pass, shared by a
+    fitted attribute's column-major read at any rank (lane core-forms, B6: capi mojolearn_estimator_attribute; MATLAB's
+    `ml_reorder` second copy). The caller checked the dst's bytes. One pass over the host's cores by element chunks."""
+    var item = result_item_bytes(wanted)
+    var count = 1
+    for a in range(len(extents)):  # small-loop(the axes: at most 8)
+        count *= extents[a]
+    if count <= 0:
+        return
+    var convert = wanted != src_dtype
     var failed = List[Int](length=1, fill=0)  # a task's conversion refusal, raised after the pass
     var at_failed = Int(failed.unsafe_ptr())
-    var rank = field.rank
-    var extents = List[Int](capacity=rank)
-    for a in range(rank):  # small-loop(the field's axes: at most 8)
-        extents.append(field.extent(a))
+    var rank = len(extents)
     var strides = List[Int](length=rank, fill=1)  # the row-major stride of each axis, in elements
     for a in range(rank - 2, -1, -1):  # small-loop(the field's axes)
         strides[a] = strides[a + 1] * extents[a + 1]
@@ -685,10 +719,93 @@ def _result_copy_column_major_nd(field: ResultArray, dst: Int, dst_bytes: Int, w
         host_parallelize(_part, tasks)
     _ = len(extents)  # read through their addresses by the tasks
     _ = len(strides)
-    _ = len(field.data)
     if failed[0] != 0:
-        raise Error("TypeError: mojolearn core: result field '" + field.name + "' of dtype " + String(src_dtype)
+        raise Error("TypeError: mojolearn core: " + what + " of dtype " + String(src_dtype)
             + " cannot be read as dtype " + String(wanted))
+
+
+#: lane core-forms (B7; capi MOJOLEARN_LAYOUT_STRIDED in a result read's dst_dtype, MOJOLEARN_STRIDED_IMAG_PLANE in the
+#: descriptor's flags; core/admission_array.mojo ADMIT_LAYOUT_STRIDED / ADMIT_STRIDED_IMAG_PLANE, restated: this light
+#: file imports no admission)
+comptime RESULT_LAYOUT_STRIDED = 2048
+comptime RESULT_STRIDED_IMAG_PLANE = 8
+
+
+def result_copy_planes(field: ResultArray, desc: Int) raises:
+    """A COMPLEX field into the caller's TWO PLANES (lane core-forms, B7; was MATLAB's write-back of a complex output,
+    mojolearn_mex.c: its (re, im) pairs read, reordered and split once by the gateway): `desc` a `mojolearn_strided`
+    with MOJOLEARN_STRIDED_IMAG_PLANE in its flags, dtype C64 (float32 planes) or C128 (float64 planes), the field's
+    rank and extents, `data` the real plane, the word `count` the imaginary plane's address, the byte strides those of
+    ONE part (any order: MATLAB's column-major planes are its strides). The core writes both planes once, converting the
+    part precision where it differs. Refused in words before anything is written: another dtype, flag, rank or extent.
+    One pass across the host's cores by element chunks."""
+    if field.dtype != MEMBER_C64 and field.dtype != MEMBER_C128:
+        raise Error("TypeError: mojolearn core C API: result field '" + field.name + "' is not complex: a strided dst "
+            + "(MOJOLEARN_LAYOUT_STRIDED) is taken for a complex field written as two planes only")
+    if desc == 0:
+        raise Error("ValueError: mojolearn core C API: the two-plane dst descriptor is NULL")
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
+    var real = Int(w[0])
+    var part_dtype = Int(w[1])
+    var rank = Int(w[2])
+    var imag = Int(w[5])
+    if (Int(w[4]) & RESULT_STRIDED_IMAG_PLANE) == 0 or (part_dtype != MEMBER_C64 and part_dtype != MEMBER_C128):
+        raise Error("TypeError: mojolearn core C API: result field '" + field.name + "': a strided dst is a complex "
+            + "array given as two planes (dtype C64 / C128 with MOJOLEARN_STRIDED_IMAG_PLANE)")
+    if rank != field.rank:
+        raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' has rank " + String(field.rank)
+            + ", the dst descriptor " + String(rank))
+    var count = field.count()
+    for a in range(rank):  # small-loop(the field's axes: at most 8)
+        if Int(w[6 + a]) != field.extent(a):
+            raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' has extent "
+                + String(field.extent(a)) + " on axis " + String(a) + ", the dst descriptor " + String(Int(w[6 + a])))
+    if count == 0:
+        return
+    if real == 0 or imag == 0:
+        raise Error("ValueError: mojolearn core C API: the two-plane dst needs both planes (data and count words)")
+    var src = Int(field.data.unsafe_ptr())
+    var in_f32 = field.dtype == MEMBER_C64
+    var out_f32 = part_dtype == MEMBER_C64
+    var tasks = max(host_predict_task_count_work(count, count * 16), 1)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _planes(task: Int) {imm desc, imm src, imm real, imm imag, imm rank, imm in_f32, imm out_f32, imm count,
+                            imm chunk}:
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
+        var lo = task * chunk
+        var hi = min(count, lo + chunk)
+        for q in range(lo, hi):  # native data loop (this task's elements, row-major)
+            var rest = q
+            var off = 0
+            var axis = rank - 1
+            while axis >= 0:  # small-loop(the field's axes, last fastest: at most eight)
+                var extent = Int(words[6 + axis])
+                off += (rest % extent) * Int(words[14 + axis])
+                rest //= extent
+                axis -= 1
+            var re: Float64
+            var im: Float64
+            if in_f32:
+                var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src + q * 8)
+                re = Float64(p[0])
+                im = Float64(p[1])
+            else:
+                var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src + q * 16)
+                re = p[0]
+                im = p[1]
+            if out_f32:
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=real + off)[] = Float32(re)
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=imag + off)[] = Float32(im)
+            else:
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=real + off)[] = re
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=imag + off)[] = im
+
+    if tasks <= 1:
+        _planes(0)
+    else:
+        host_parallelize(_planes, tasks)
+    _ = len(field.data)  # read through `src` by the tasks
 
 
 def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) raises:
@@ -710,7 +827,14 @@ def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) ra
                           src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr())),
                           count=need)
         return
-    var wanted = field.dtype if dst_dtype < 0 else (dst_dtype & (RESULT_LAYOUT_COLUMN_MAJOR - 1))
+    # audit adopt-rust-mojo: an ESTIMATOR field (dtype 13: core/answer_fields.mojo `answer_i64` writes ONE int64 handle
+    # per element: get_params' / present's estimator a parameter holds, a function's state output) is copied as its
+    # int64 words, read as stored or asked as int64 / 13 (was refused: result_item_bytes answers 0 for 13, "a result
+    # field is read as float32, float64, int32 or int64, not dtype 13", so every adapter's as-stored read of it failed)
+    var stored = MEMBER_I64 if field.dtype == MEMBER_ESTIMATOR else field.dtype
+    var wanted = stored if dst_dtype < 0 else (dst_dtype & (RESULT_LAYOUT_COLUMN_MAJOR - 1))
+    if wanted == MEMBER_ESTIMATOR:
+        wanted = MEMBER_I64
     if (field.dtype == MEMBER_C64 or field.dtype == MEMBER_C128) and (wanted == MEMBER_F32 or wanted == MEMBER_F64
                                                                         or (field.dtype == MEMBER_C64 and wanted == MEMBER_C128)):
         # a complex field read as its PARTS (audit-p3-f3b SN4, audit-p3-f4 S-SIG-4): 2 x count float32 (C64) or float64
@@ -731,7 +855,12 @@ def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) ra
     # lane thin3-core (thin3-g2 NEEDS 3): a field of rank above 2 is read column-major whatever its first extent (a
     # (1, a, b) field was answered row-major by the rows > 1 gate), and a uint8 / bool field of any rank too (read in
     # its own dtype by the N-d pass: member_convert's column pass takes the four reals)
-    var bytes_field = wanted == field.dtype and (field.dtype == MEMBER_U8 or field.dtype == MEMBER_BOOL)
+    # audit adopt-r-matlab: every dtype read AS STORED that is not one of the four reals member_convert's column pass
+    # takes goes through the same N-d pass, by element size: uint8 and bool as before, and int8, int16, uint16, uint32,
+    # uint64, datetime ns (was MATLAB's gateway reorder of a narrow-integer matrix): one copy, no conversion
+    var four_reals = field.dtype == MEMBER_F32 or field.dtype == MEMBER_F64 or field.dtype == MEMBER_I32 or (
+        field.dtype == MEMBER_I64)
+    var bytes_field = wanted == field.dtype and not four_reals and result_item_bytes(wanted) > 0
     if column_asked and (field.rank > 2 or (bytes_field and column_major)):
         # lane thin2-core (row 37; was MATLAB's mex copy loop and Julia's PermutedDimsArray): a field of rank above 2
         # read COLUMN-MAJOR (Fortran order: the first axis fastest), written by the core in one pass
@@ -748,10 +877,10 @@ def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) ra
     if count == 0:
         return
     var src = Int(field.data.unsafe_ptr())
-    if wanted == field.dtype and not column_major:
+    if wanted == stored and not column_major:
         unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
                       src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src), count=count * item)
     else:
         var cols = field.cols if field.cols > 0 else 1
-        member_convert(src, field.dtype, cols, dst, wanted, field.rows, cols, column_major)
+        member_convert(src, stored, cols, dst, wanted, field.rows, cols, column_major)
     _ = len(field.data)  # read through `src` above

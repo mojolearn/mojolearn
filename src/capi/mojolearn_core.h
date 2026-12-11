@@ -239,7 +239,8 @@
  *   mojolearn_estimator_class           buf may be NULL (asks the length); length may be NULL with a buf
  *   mojolearn_estimator_model_format    estimator may NOT be NULL; buf may be NULL (asks the length); length may be NULL
  *                                       with a buf
- *   mojolearn_estimator_closed_text     as mojolearn_estimator_model_format (lane core12)
+ *   mojolearn_estimator_closed_text     as mojolearn_estimator_model_format (lane core12); buf NULL with cap -1: the
+ *                                       words as the thread's refusal (B8b)
  *   mojolearn_estimator_grid            key may NOT be NULL; kinds, numbers by n; the rest as new_with_handles
  *   mojolearn_estimator_folds           train, test by n_train, n_test
  *   mojolearn_estimator_notice          buf (asks the length) and every out may be NULL
@@ -382,7 +383,9 @@ extern "C" {
  *   normalize's output dst) borrow x until the next backward of the same state: keep it alive until then.
  * - mojolearn_member_call_named's ARRAY BLOCK (n_arrays .. array_dtypes) is read: (a) by a method whose manifest entry
  *   lists "arrays" (array_keys NULL: the declared order, a variadic list last; else the names, matched into that order,
- *   an unknown one refused in words); an array the method declares float32 only is cast once by the core when given in
+ *   an unknown one refused in words; ABI 15, lane core-forms: with array_keys given, an entry whose key is NULL or ""
+ *   is POSITIONAL, in the declared order, so the generated method's positional arrays go first and the caller's own
+ *   keyword arrays after them, named, in one block); an array the method declares float32 only is cast once by the core when given in
  *   another numeric dtype or column-major; an INOUT array (MOJOLEARN_ARRAY_INOUT) must be float32 row-major; an array
  *   whose dtypes include sparse takes a mojolearn_sparse descriptor (MOJOLEARN_LAYOUT_SPARSE); (b) by op FIT: the
  *   fit's keyword arrays by name (GradientBoosting's eval_set, one entry per tuple item, its key repeated; group_id,
@@ -687,6 +690,16 @@ typedef struct mojolearn_sparse {
  * refused in words. R lends an integer or logical matrix, rank-3 array or table column (a NUMBERS piece) as it is
  * with this flag; no adapter converts one to double. */
 #define MOJOLEARN_STRIDED_INT_NA 4
+/* flags (ABI 15, lane core-forms B7, same bump, signatures unchanged; core/admission_array.mojo
+ * ADMIT_STRIDED_IMAG_PLANE): a COMPLEX array (dtype MOJOLEARN_DTYPE_C64: float32 parts, _C128: float64 parts) given as
+ * TWO PLANES, MATLAB / Octave's split complex: `data` the real plane, the word `count` the imaginary plane's address
+ * (0: every imaginary part 0), the byte strides those of ONE part (4 or 8 bytes an element, in the planes' own order).
+ * The core reads the pairs from the two planes once (never by pointer), in the complex width the argument takes; no
+ * adapter interleaves. For an OUTPUT: the same descriptor passed as mojolearn_result_get's dst with
+ * MOJOLEARN_LAYOUT_STRIDED in dst_dtype (dst_bytes not read): the core writes a complex field's parts into the two
+ * planes at the descriptor's strides (its rank and extents must be the field's; dtype C64 / C128 the planes' part
+ * precision), refused in words before anything is written otherwise. */
+#define MOJOLEARN_STRIDED_IMAG_PLANE 8
 #define MOJOLEARN_DTYPE_BOOL 16          /* one byte, 0 false */
 #define MOJOLEARN_DTYPE_I16 17
 #define MOJOLEARN_DTYPE_U16 18
@@ -1226,7 +1239,17 @@ typedef struct mojolearn_device_array {
  * double), so the core decides int or float by the parameter's value type, the rule those adapters applied, verbatim:
  * a WHOLE finite double (|v| < 9.2e18, inside int64) given to a parameter whose value type takes an int is an INT when the type takes
  * no float or |v| > 1, else it stays a FLOAT (max_features = 1 is the fraction 1.0, max_features = 3 the count 3).
- * Typed languages never set it. */
+ * Typed languages never set it.
+ * ABI 15 (lane core-forms, B5; same bump, signatures unchanged): also or-ed into a STRIDED NUMBERS value
+ * (MOJOLEARN_VALUE_NUMBERS | MOJOLEARN_VALUE_STRIDED: tuples[i] a mojolearn_strided of rank 1 or 2, any real, integer
+ * or bool dtype, as the language holds it) and into a TEXT value: the core chooses the kind by the parameter's stated
+ * value type, the rule R's and MATLAB's adapters applied: a bool array is INTEGERS | BOOLS where the type takes
+ * "integers" / "bools_mask"; an integer array INTEGERS (exact) where it takes an array, list, tuple or integers; a real
+ * array INTEGERS (each a whole number, a fraction refused in words) for a "bools_mask" parameter or an "integers" /
+ * positions one with no array / list / tuple form, else ARRAY ("array", rank 1 a vector, rank 2 a matrix) or NUMBERS
+ * ("tuple" / "list"); any other type refuses it in the parameter's words. A TEXT is a TEXTS list of one where the type
+ * takes "texts" and not "str", else the TEXT. Construction, set_params, method keywords and function values. No
+ * adapter reads the manifest's value type to choose a kind. */
 #define MOJOLEARN_VALUE_UNTYPED 1024
 #define MOJOLEARN_HANDLE_DROP -1
 #define MOJOLEARN_HANDLE_PASSTHROUGH -2
@@ -1271,6 +1294,12 @@ typedef struct mojolearn_device_array {
  * (MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION; scikit-learn's column_or_1d). SCHEMA_INPUT_Y_VECTOR in
  * core/member_schema_types.mojo. */
 #define MOJOLEARN_INPUT_Y_VECTOR 32768
+/* ABI 15 (lane core-forms, T1; same bump): EACH OUTPUT ROW DEPENDS ON ITS OWN INPUT ROW AND THE FITTED STATE ALONE: the
+ * answer for two X stacked is the two answers stacked, bit for bit, so a serving front-end may join several requests'
+ * rows into one call. Set only where the schema states it for the algorithm (the manifest's method key
+ * "rows_independent"); a method without it (a signal filter along the rows, a forecast over a horizon, anything that
+ * reads other rows) is called once per request. A row-count output (MOJOLEARN_OUTPUT_ROWS) says nothing of it. */
+#define MOJOLEARN_INPUT_ROWS_INDEPENDENT 65536
 /* Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
  * double (mojolearn_member_call's *value: score). */
 #define MOJOLEARN_OUTPUT_SELF 0
@@ -1625,7 +1654,12 @@ int64_t mojolearn_member_y_word(const void *y, int64_t y_dtype, int64_t *word);
  * MOJOLEARN_CALL_FORM_KEYWORDS asked with n_keywords > 0 answers MOJOLEARN_CALL_FORM_RESULT. Then: allocate the dst at
  * words 8 .. 16 in dtype form[2] and call (MOJOLEARN_CALL_FORM_DST), or call with n_dst 0 and result
  * (MOJOLEARN_CALL_FORM_RESULT), or ask mojolearn_member_list_counts (MOJOLEARN_CALL_FORM_LIST). One call (it replaces
- * mojolearn_member_output_form / _output_form_x and, for a table y, mojolearn_member_y_word, which stay for C callers). */
+ * mojolearn_member_output_form / _output_form_x and, for a table y, mojolearn_member_y_word, which stay for C callers).
+ * Lane core-forms (B2, same bump): a FIT without a fit output whose schema states Python's RESULT OBJECT (STL.fit's
+ * DecomposeResult; the manifest's "result_object") answers MOJOLEARN_CALL_FORM_RESULT (every other word 0): call
+ * mojolearn_member_call_named with a result; its RESULT holds one field per result_object attribute (by its Python
+ * name, each as mojolearn_estimator_present writes it) and "@result_class" (TEXT rank 0, the Python class). Any other
+ * FIT without a fit output is refused as before. */
 int64_t mojolearn_member_call_form(int64_t family, int64_t state, int64_t op, int64_t flags, const void *x,
                                    int64_t rows, int64_t cols, int64_t x_dtype, const void *y, int64_t y_rows,
                                    int64_t y_cols, int64_t y_dtype, int64_t n_keywords, int64_t *form);
@@ -1700,6 +1734,12 @@ int64_t mojolearn_model_format(const void *bytes, int64_t length, char *buf, int
 int64_t mojolearn_state_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length);
 int64_t mojolearn_state_load(const void *bytes, int64_t length, int64_t device, const char *expected, int64_t *family,
                              int64_t *state);
+/* ABI 15 (lane core-forms, R15; same bump): THE CLASS A STATE BLOB HOLDS, read from the blob itself (its header), by the
+ * text buffer protocol (*length first; buf NULL asks it; a short buffer refused, nothing written); nothing is made.
+ * The blob carries its class: a saved state is the blob alone, restored with mojolearn_state_load(expected NULL) into
+ * the class it holds (mojolearn_estimator_class answers it after the load). No adapter frames a class name before the
+ * blob. Bytes that are no blob are refused in mojolearn_state_load's words. Any thread. */
+int64_t mojolearn_state_class(const void *bytes, int64_t length, char *buf, int64_t cap, int64_t *length_out);
 int64_t mojolearn_model_load_as(const void *bytes, int64_t length, int64_t device, const char *expected,
                                 int64_t *family, int64_t *state);
 /* ABI 14 (lane core-admission, row 22): `device` as text: device NULL is None (MOJOLEARN_DEVICE_DEFAULT); is_text 1: its
@@ -1806,7 +1846,11 @@ int64_t mojolearn_estimator_attribute_info(const char *estimator, const char *at
  * boolean (nonzero = true), a change of type, not a computation. A held scalar (n_features_in_, ...) is 1 x 1 of
  * int64. ABI 11 (audit-p3-n-rand N-1): an attribute whose value is Python's None (a copula's always-None theta_, ...)
  * answers *rows 0, *cols 0, *dtype MOJOLEARN_DTYPE_NONE, fitted or not, and copies nothing (dst may be NULL): the
- * adapter answers its language's null (None, NULL, nothing, nil, std::nullopt). */
+ * adapter answers its language's null (None, NULL, nothing, nil, std::nullopt).
+ * ABI 15 (lane core-forms, B6; same bump): MOJOLEARN_LAYOUT_COLUMN_MAJOR at ANY RANK: an attribute of rank above 2
+ * (mojolearn_estimator_attribute_shape_n's rank: a GaussianMixture's covariances_, a Conv2d weight_) read with the flag
+ * is written in the column-major order of ITS extents (the first axis fastest), once, by the core (no adapter reorders
+ * after the copy); a rank-2 read as before. */
 int64_t mojolearn_estimator_attribute(const char *estimator, int64_t state, const char *attribute, void *dst,
                                       int64_t dst_bytes, int64_t dst_dtype, int64_t *rows, int64_t *cols,
                                       int64_t *dtype);
@@ -1922,7 +1966,11 @@ int64_t mojolearn_estimator_method_output(const char *estimator, const char *met
 
 /* A LIST attribute of a fitted state (MLPClassifier's coefs_, CategoricalNB's category_count_): *items its item
  * count, -1 for an attribute that is not a list. The classes_ of a fit on TEXT labels is a list too (lane P3-W1B):
- * *items its class count, item i class i's text (MOJOLEARN_CLASSES_LABELS); on numeric labels it answers -1. */
+ * *items its class count, item i class i's text (MOJOLEARN_CLASSES_LABELS); on numeric labels it answers -1.
+ * ABI 15 (lane core-forms, R13; same bump, signature unchanged): *items GIVEN as MOJOLEARN_ITEMS_REFUSE asks the core
+ * to refuse an attribute that is not a list, in its one text ("TypeError: <Class>.<attribute> is not a list
+ * attribute"), instead of answering -1: no adapter words its own refusal of that misuse. */
+#define MOJOLEARN_ITEMS_REFUSE -2
 int64_t mojolearn_estimator_attribute_items(const char *estimator, int64_t state, const char *attribute,
                                             int64_t *items);
 /* ABI 14 (lane core-labels-out, rows 8, 9): THE PRESENTED FORM of a fitted attribute: form[6] = kind
@@ -2024,10 +2072,36 @@ int64_t mojolearn_estimator_index_base(int64_t state, int64_t base);
  * item count). Grammar: core/result_store.mojo. */
 #define MOJOLEARN_NESTING_LIST 1
 #define MOJOLEARN_NESTING_TUPLE 2
+/* ABI 15 (audit core-forms, same bump): MOJOLEARN_NESTING_MAPPING (count 0) an EMPTY mapping at that path (it has no
+ * field of its own; a non-empty mapping is the default and never listed). THE KEY SEGMENTS: a path segment the core
+ * writes from a CALLER'S KEY (a dict parameter's or a nested value's key in mojolearn_estimator_get_params /
+ * mojolearn_estimator_present, a grid candidate's) is encoded so the dotted grammar holds for every key: a text key
+ * with each '%' written "%25" and each '.' written "%2E" ("%s" before it when it is empty or all decimal digits: a
+ * text, not an integer key); an int key its decimal digits when 0 or more, else "%i" and its digits ("%i-1"); a float
+ * key "%r" and Python's repr with '.' written "%2E" ("%r0%2E5"); True "%T", False "%F", None "%N". Decode a segment
+ * in that order: a whole-segment mark, then "%r" / "%i" / "%s", then "%2E" -> '.' and "%25" -> '%'; a segment of
+ * decimal digits alone is an int key. Names the core writes itself (outputs, attributes, parameters) hold neither
+ * '.' nor '%'. */
+#define MOJOLEARN_NESTING_MAPPING 3
 /* ABI 15 (lane adapters-thin, rows 11-15): a RESULT of a sparse matrix (a "csr" container attribute): the fields
  * "data", "indices", "indptr" (each rank 1, as stored) and "shape" (int64 [2]). */
 #define MOJOLEARN_RESULT_FORM_CSR 5
 int64_t mojolearn_estimator_result(int64_t state, const char *name, int64_t *result);
+/* ABI 15 (lane core-forms, B1; same bump): EVERY ATTRIBUTE ANSWER, BY THE CORE, in ONE RESULT (*result; free it with
+ * mojolearn_result_free) the one nested reader reads, for any attribute the manifest marks with an answer and for every
+ * other one: a class constant one TEXT rank 0; the construction's value (the manifest's "param") get_params()[name] as
+ * mojolearn_estimator_get_params writes it; a composed object (the manifest's "compose": monitor_) FIELDS, one per
+ * Python field name (each attribute as presented, each parameter as get_params writes it) and "@result_class" (TEXT) its
+ * class; a state attribute keyed by another (the manifest's "dict" + "keys_from") the NEW states with their families
+ * in the NAMED_STATES form ("@handles", "@names": the names the keys' values, a text as given, a whole number its
+ * digits, any other Python's repr); a U8 text (the manifest's "text") utf8 / json ONE TEXT rank 0, trailing NULs cut
+ * (a JSON text is never parsed), bool a BOOL rank 1; a list of byte strings a LIST of uint8 rank-1 fields; a
+ * container, handle-valued or meta-estimator RESULT attribute what mojolearn_estimator_result answers (its NEW states
+ * the caller frees); any other attribute its PRESENTED value (mojolearn_estimator_attribute_form's form) as one field
+ * named `name`, a list a LIST at the root (an item None MOJOLEARN_DTYPE_NONE, an optional item int64, a scalar int64
+ * for an integer read else float64), positions in the state's index base. Refused in the core's words for an unknown
+ * name. One call where the adapter made two per read (and 1 + 2k for a composed object). */
+int64_t mojolearn_estimator_present(int64_t state, const char *name, int64_t *result);
 
 /* ABI 10 (decision (e)): scikit-learn's clone: a NEW UNFITTED state with the state's parameters (its named values;
  * nested estimators as the core cloned them at construction), *family its member family, *clone its handle (free it
@@ -2055,7 +2129,10 @@ int64_t mojolearn_estimator_model_format(const char *estimator, char *buf, int64
  * close / reset / move: it holds no state the core could name), by the text buffer protocol: the class's own words
  * where its schema states them ("RuntimeError: ParallelCausalLM is closed"), else the core's one default "RuntimeError:
  * this <Class> has been closed" (the old package's). The adapter raises them as any refusal (the class word first), so
- * no language keeps words of its own. A schema read: any time, any thread; read on the refusal path only. */
+ * no language keeps words of its own. A schema read: any time, any thread; read on the refusal path only.
+ * ABI 15 (lane core-forms, B8b; same bump, signature unchanged): buf NULL with cap -1 asks the words AS A REFUSAL: they
+ * become the calling thread's last refusal and the call returns 1, a refusal (*length answered when given), so
+ * mojolearn_core_last_error_result answers their kind and message and no adapter classes a text. */
 int64_t mojolearn_estimator_closed_text(const char *estimator, char *buf, int64_t cap, int64_t *length);
 
 /* scikit-learn's set_params on a state made by name: the n named values (as mojolearn_estimator_new_with_handles
@@ -2107,7 +2184,10 @@ int64_t mojolearn_estimator_param_names(int64_t state, int64_t deep, char *buf, 
  * "\x1f" with a NUL (texts_cap bytes); *count the item count (as get_param's *integer), *texts_length the text's bytes
  * without the NUL. The counts are written first; a buffer too short for its part is refused before anything is
  * written into any. Every pointer but key may be NULL (that part not written). ABI 11: a DATETIMES value answers as an
- * INTEGERS value does: its int64 nanoseconds in `integers` (exact) and their float64 views in `numbers`. */
+ * INTEGERS value does: its int64 nanoseconds in `integers` (exact) and their float64 views in `numbers`.
+ * ABI 15 (lane core-forms, B6; same bump, signature unchanged): numbers_cap or integers_cap passed NEGATED (-cap) asks
+ * that part of a MATRIX value (an ARRAY, a matrix INTEGERS or DATETIMES value) COLUMN-MAJOR: the same one copy in
+ * MATLAB's / R's / Julia's order (a vector, a list or a dict is the same either way). */
 int64_t mojolearn_estimator_get_param_items(int64_t state, const char *key, double *numbers, int64_t numbers_cap,
                                             int64_t *integers, int64_t integers_cap, char *texts_buf,
                                             int64_t texts_cap, int64_t *count, int64_t *texts_length);
@@ -2118,6 +2198,19 @@ int64_t mojolearn_estimator_get_param_items(int64_t state, const char *key, doub
  * table of the parts each kind has. Every pointer but key may be NULL. */
 int64_t mojolearn_estimator_get_param_sizes(int64_t state, const char *key, int64_t *n_numbers, int64_t *n_integers,
                                             int64_t *texts_length);
+/* ABI 15 (lane core-forms, B4; same bump): scikit-learn's get_params(deep) WHOLE, in ONE RESULT (*result; free it with
+ * mojolearn_result_free), read with the one nested reader: one field per key in mojolearn_estimator_param_names order
+ * (deep as there; a key whose read is refused refuses the call): an int an int64 rank 0, a float float64 rank 0, a bool BOOL
+ * rank 0, a text TEXT rank 0 (a list of texts TEXT rank 1), None MOJOLEARN_DTYPE_NONE, a tuple / list of numbers
+ * float64 rank 1 (exact integers int64) listed in "@nesting" as a TUPLE where the parameter's stated type is a tuple,
+ * else a LIST; an array float64 (int64) rank 1 / 2; date-times MOJOLEARN_DTYPE_DATETIME_NS; a dict a mapping of its
+ * entries (each key a segment encoded as MOJOLEARN_NESTING_MAPPING states: a whole numeric key its digits, an empty
+ * dict an empty mapping listed there), a nested value (MOJOLEARN_VALUE_TREE) its nested fields; an estimator
+ * the handle GIVEN (a MOJOLEARN_DTYPE_ESTIMATOR field: never a new state; the adapter answers its own model for it), an
+ * estimator list a LIST of them ((name, handle) TUPLEs when named; 'drop' / 'passthrough' their TEXT). A lent array's
+ * field holds its elements and "@lent.<key>" (int64) the address the caller lent (the adapter answers its own array).
+ * One call where the adapter made 1 + N (or 1 + 3N) reads. */
+int64_t mojolearn_estimator_get_params(int64_t state, int64_t deep, int64_t *result);
 
 /* ABI 15: THE ELEMENTS of a DATETIMES get_params()[key] in the CALLER'S tick: int64 ticks of `unit` x `unit_count`
  * (the mojolearn_strided unit words: D 4, h 5, m 6, s 7, ms 8, us 9, ns 10; floored as numpy's astype), counted from
@@ -2192,7 +2285,10 @@ int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index,
  *     a function's WARNINGS are on its RESULT (mojolearn_result_notice).
  *   - A function that returns an estimator in Python (pharmacometrics.from_nmtran, model_selection.check_cv /
  *     get_scorer) answers a NEW state handle (int64, dtype MOJOLEARN_DTYPE_ESTIMATOR) the caller owns and frees with
- *     mojolearn_member_free; its class by mojolearn_estimator_class.
+ *     mojolearn_member_free; its class by mojolearn_estimator_class. ABI 15 (lane core-forms, R17): where that output
+ *     is the very handle the caller GAVE (check_cv given a splitter, get_scorer given a scorer, a tokenizer passed
+ *     through), the RESULT also holds "@given.<output>" (TEXT rank 0, the parameter's name): the adapter answers the
+ *     caller's own object for it and owns nothing new (no adapter scans its values to tell).
  *   - check(X, method=, fit=) of the existing Python package (decision (s), audit-p3-f9 design): ONE driver, written once
  *     in the adapter templates until the core loads its sibling library: refuse unless both loaded libraries answer
  *     identical (mojolearn_core_column); mojolearn_model_save on the GPU library, mojolearn_model_load on the CPU one;
@@ -2332,13 +2428,34 @@ int64_t mojolearn_result_name(int64_t result, int64_t index, char *buf, int64_t 
  * the core wrote in "@form", else MOJOLEARN_RESULT_FORM_VALUE for exactly one public field of a RESULT that is not
  * nested (a nested RESULT of one field, a container of one item, is _FIELDS: its structure stands) and _FIELDS otherwise;
  * the public field count (mojolearn_result_count's); 1 when the RESULT is NESTED (it holds "@nesting": read the three
- * nesting fields by name and build the value by the grammar beside MOJOLEARN_NESTING_LIST), else 0; 0 reserved).
+ * nesting fields by name and build the value by the grammar beside MOJOLEARN_NESTING_LIST), else 0; the bytes of the
+ * public field names, each NUL-ended: the `names` buffer mojolearn_result_fields fills (audit adopt-py; was 0 reserved)).
  * VALUE: the answer is the one field itself (rank 0 a number, a rank-0 TEXT one string, MOJOLEARN_DTYPE_NONE the
  * language's none / absent, else an array); FIELDS: a mapping of the public fields by name (dotted names nested by the
  * grammar); STATE / STATES / NAMED_STATES: as mojolearn_estimator_result says; CSR: a sparse matrix. A dynamic
  * language answers the form; a typed wrapper whose return type is fixed reads its fields by name. Any thread; one read
  * of the RESULT's few names (no copy). */
 int64_t mojolearn_result_form(int64_t result, int64_t *form);
+
+/* ABI 15 (audit adopt-py, 2026-12-11; same bump, an addition: ABI 15 has not shipped): THE DIRECTORY OF A RESULT, ONE
+ * call for every public field (mojolearn_result_name's order), so a k-field answer is mojolearn_result_form and this,
+ * not a name, size, shape and copy call per field. words[MOJOLEARN_RESULT_FIELD_WORDS * i + j], field i:
+ *   j 0       the end of its name in `names` (the byte offset just past its NUL; field 0's name starts at 0)
+ *   j 1, 2    its dtype word and rank (mojolearn_result_get's *dtype, mojolearn_result_shape's *rank)
+ *   j 3 .. 10 its eight extents (mojolearn_result_shape's; the unused ones 0; a zero-width field (rows, 0))
+ *   j 11      the bytes a read AS STORED copies (mojolearn_result_get with dst_dtype -1: a TEXT field its NUL-ended
+ *             values, else the element count times the element size)
+ *   j 12      the ADDRESS of those bytes, row-major as stored (0 when there are none), readable until
+ *             mojolearn_result_free: a caller copies them itself (memcpy) where it reads the field as stored, and reads
+ *             any other form (another dtype, column-major, two planes) with mojolearn_result_get
+ *   j 13      1 for a zero-width field (MOJOLEARN_COLS_ZERO_WIDTH), else 0
+ * `names`: every public name NUL-ended back to back (mojolearn_result_form's word 3 bytes). *names_length (may be
+ * NULL) is answered first, always; words and names both NULL ask it alone. n_fields below the public field count or
+ * names_cap below the names' bytes is refused in words and nothing is written. The '@' form fields and the notices
+ * are not listed (read them by name). Any thread (RESULT HANDLES). */
+#define MOJOLEARN_RESULT_FIELD_WORDS 14
+int64_t mojolearn_result_fields(int64_t result, int64_t *words, int64_t n_fields, char *names, int64_t names_cap,
+                                int64_t *names_length);
 
 /* ABI 15 (thin-core audit of lane adapters-thin, its remainder 4; same bump, no signature changed): A C-ORDER COPY OF A
  * DESCRIBED ARRAY. The elements of the array `src` describes (data, dtype, rank 0 .. 8, extents, byte strides of any

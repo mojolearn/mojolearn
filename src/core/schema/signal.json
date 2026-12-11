@@ -194,7 +194,7 @@
           "python_answer": {"form": "nodes", "values": "data"}
         },
         {
-          "name": "__getitem__", "op": "PREDICT", "query": 81, "inputs": [],
+          "name": "__getitem__", "op": "PREDICT", "query": 81, "inputs": [], "python_positional": ["path"],
           "note": "signal/signal_member.mojo WP_NODE (MEMBER_BLOCK_FAMILY + 17): tree[path]; a path that is no node is refused as the door's `_wp_missing` refuses it, with the tree's maxlevel.",
           "params": [
             {

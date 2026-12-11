@@ -296,12 +296,21 @@ def test_parameters():
     # "construct"; another column's device is refused in words)
     fitted = kmeans().fit(X)
     want = fitted.predict(X)
-    fitted.device = "gpu" if COLUMN["device"] == "cpu" else "cpu"
-    with pytest.raises(Exception):
-        fitted.fit(X)
+    # (audit adopt-py, round 8 "device='gpu' needs a GPU build" raised at the assignment: set_params on a fitted state
+    # makes a scratch state from the values, so a value the core refuses is raised NOW, the parameters left as they
+    # were (the runtime's set_params rule); a value it only refuses at the fit is refused there. Either way the fitted
+    # estimator stays usable)
+    try:
+        fitted.device = "gpu" if COLUMN["device"] == "cpu" else "cpu"
+    except ValueError:
+        assert fitted.get_params()["device"] is None  # refused at the set: nothing changed
+    else:
+        with pytest.raises(Exception):
+            fitted.fit(X)
+        assert fitted._handle != 0 and np.array_equal(fitted.predict(X), want)
+        with pytest.raises(Exception):
+            fitted.fit(X)
     assert fitted._handle != 0 and np.array_equal(fitted.predict(X), want)
-    with pytest.raises(Exception):
-        fitted.fit(X)
     fitted.device = None
     assert fitted.fit(X).cluster_centers_.shape == (2, X.shape[1])
     assert repr(kmeans()) == "KMeans(n_clusters=2, random_state=7)"
@@ -537,7 +546,8 @@ def test_get_param_items():
 
 def test_a_dict_param_is_sent_and_read_as_one_tree():
     # lane final-adapt: every dict goes as ONE TREE (the core decodes a flat dict of numbers as its DICT) and a DICT or
-    # nested value is read back whole through mojolearn_estimator_get_param_tree, a whole numeric key as an int
+    # nested value is read back whole (lane adopt-py: from the one mojolearn_estimator_get_params RESULT, its keys by
+    # THE KEY SEGMENTS), a whole numeric key as an int
     named = rt._pack(rt._Named(), b"class_weight", {0: 1.0, 1: 2.0}, "dict")
     assert named.kinds[0] == rt._TREE_KIND
     m = need("LogisticRegression")(class_weight={0: 1.0, 1: 2.0})
@@ -626,7 +636,20 @@ def test_parameter_grid_is_a_sequence_of_dicts():
     assert every[0] == {"a": 1, "b": "x"} and every[1] == {"a": 1, "b": "y"}  # keys sorted, rightmost fastest
     assert every[-1] == {"a": 2, "b": "z"}
     assert g[0] == every[0] and g[-1] == every[-1]
-    assert all(v is orig for v, orig in ((every[0]["b"], g.param_grid["b"][0]),))  # the caller's own values
+    # lane adopt-py (core-forms B3): the core answers each candidate's VALUES (was: positions mapped onto the caller's
+    # lists here); a value keeps its Python type
+    assert type(every[0]["a"]) is int and type(every[0]["b"]) is str
+    assert [type(c) for c in every] == [dict] * 6
+
+
+def test_parameter_grid_answers_an_estimator_candidate_as_the_callers_object():
+    # core-forms B3 / AUDIT ADDENDA: an estimator candidate is the handle GIVEN (MOJOLEARN_DTYPE_ESTIMATOR), read back
+    # as the caller's own object (`_note_nested` walks the grid's candidate lists)
+    cls, ridge = need("ParameterGrid"), need("Ridge")
+    a, b = ridge(alpha=1.0), ridge(alpha=2.0)
+    g = cls({"estimator": [a, b]})
+    got = [c["estimator"] for c in g]
+    assert got[0] is a and got[1] is b and g[1]["estimator"] is b
 
 
 def test_partial_fit_takes_classes():
@@ -698,7 +721,12 @@ def test_out_is_the_callers_buffer():
 def test_the_old_module_layout():
     assert isinstance(gen.MODULES, dict)
     for module, names in gen.MODULES.items():
-        sub = getattr(ml, module)
+        # (lane adopt-py, round 8's failure "module 'mojolearn_capi' has no attribute 'mixedmodels.cov_struct'": a
+        # dotted module is reached part by part, as `import mojolearn_capi.mixedmodels.cov_struct` lays it out in
+        # __init__.py; getattr of the dotted name was never an attribute)
+        sub = ml
+        for part in module.split("."):  # driver-loop: over the module path's parts
+            sub = getattr(sub, part)
         for name in names:
             if name in gen.ESTIMATORS:
                 assert getattr(sub, name) is getattr(ml, name)  # every estimator is also top-level
@@ -879,3 +907,14 @@ def test_an_optimizer_steps_its_held_params_in_place():
     opt.step([np.asarray([0.25, 0.5, -0.5], np.float32)])
     assert p.tolist() == [0.375, -1.25, 0.5]
     assert opt.momentum == 0.0
+
+
+def test_the_nested_reader_decodes_the_key_segments_and_an_empty_mapping():
+    # lane adopt-py (core-forms AUDIT ADDENDA, capi/mojolearn_core.h THE KEY SEGMENTS): a caller's dict key holding
+    # '.', '%', digits as text, a negative int, a float, True / False / None reads back as that key; an empty dict is
+    # MOJOLEARN_NESTING_MAPPING (count 0), never a list
+    fields = {"d.a%2Eb": 1.0, "d.%s7": 2.0, "d.%i-1": 3.0, "d.%r0%2E5": 4.0, "d.%T": 5.0, "d.%N": 6.0, "d.3": 7.0,
+              "d.x%25y": 8.0, "@nesting": ["e", "f.g"], "@nesting_forms": [3, 3], "@nesting_counts": [0, 0]}
+    got = rt._nest_flat(fields)
+    assert got["d"] == {"a.b": 1.0, "7": 2.0, -1: 3.0, 0.5: 4.0, True: 5.0, None: 6.0, 3: 7.0, "x%y": 8.0}
+    assert got["e"] == {} and got["f"] == {"g": {}}

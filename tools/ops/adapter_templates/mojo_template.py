@@ -926,10 +926,12 @@ def _renamed_defs(lines, old, new):
             else line for line in lines]
 
 
-def record_fields(fields, attrs):
+def record_fields(fields, attrs, via=None):
     """The (field, read expression) of a struct of reads (ABI 11: "result_object", "compose"), or raise ValueError
     for a field Mojo cannot read into List[Float64] / SchemaValue (the caller LEFTs it). fields: [(name, ("attr" |
-    "param", source))]."""
+    "param", source))]. `via`: the variable holding the core's one answer of the whole object (lane adopt-rust-mojo B1:
+    a composed object's `Member.present`), whose field of the Python name each attribute field is read from (one call
+    for the object, was one attribute read per field)."""
     out = []
     for name, (kind, source) in fields:
         if kind == "param":
@@ -940,6 +942,9 @@ def record_fields(fields, attrs):
         if a is None or a.get("state") or a.get("none") or a["compose_given"] or a.get("list") or \
                 dt in ("text", "TEXT", "C64", "C128", "BF16") or a.get("dtype_from_block"):
             raise ValueError("its field %s (attribute %s) has no float64 read in Member" % (name, source))
+        if via is not None:
+            out.append((mojo_field(name), "List[Float64]", "%s.f64(String(%s))" % (via, json.dumps(name))))
+            continue
         out.append((mojo_field(name), "List[Float64]", "self.member.attribute_as_f64(String(%s))" % json.dumps(source)))
     return out
 
@@ -962,10 +967,11 @@ def record_struct_text(records, cls, read):
     records[cls] = (key, lines)
 
 
-def record_reader_text(method, cls, read, doc):
-    """The struct's reader on the estimator (`method`), each field read once."""
-    return ["    def %s(self) raises -> %s:" % (method, cls), '        """%s"""' % doc,
-            "        return %s(%s)" % (cls, ", ".join(expr for _, _, expr in read))]
+def record_reader_text(method, cls, read, doc, pre=()):
+    """The struct's reader on the estimator (`method`), each field read once; `pre` the lines before (the one answer
+    `record_fields`' `via` names)."""
+    return (["    def %s(self) raises -> %s:" % (method, cls), '        """%s"""' % doc] + list(pre)
+            + ["        return %s(%s)" % (cls, ", ".join(expr for _, _, expr in read))])
 
 
 def snake(name):
@@ -999,14 +1005,9 @@ def attribute_text(a):
         return ["    def %s(self) raises -> SchemaValue:" % a["name"],
                 '        """%s: the construction value (get_param)."""' % doc,
                 "        return self.member.get_param(String(%s))" % json.dumps(a["name"])]
-    if answer == "dict_keys":
-        # lane adapt2 (lack-b3 W-DICT): the values of Python's dict, one per key of the manifest's, in order
-        keys = ", ".join(json.dumps(k) for k in a["dict_keys"])
-        return ["    def %s(self) raises -> List[Float64]:" % a["name"],
-                '        """%s: Python\'s dict over the keys %s, its values in that order."""' % (
-                    doc, ", ".join(a["dict_keys"])),
-                "        var keys: List[String] = [%s]" % keys,
-                "        return self.member.attribute_dict(String(%s), keys)" % json.dumps(a["name"])]
+    # (Deleted, lane adopt-rust-mojo: the `answer == "dict_keys"` branch and with it Member.attribute_dict:
+    # plan.attribute_answer answers no "dict_keys" since lane thin7-core (the dict is the core's "mapping" container,
+    # read nested by the container accessor), so the branch was unreachable.)
     if answer == "none_sentinel":
         # lane adapt2 (lack-b2 W9): an int read whose entries may be None; ABI 14 (lane adapters2): which entries are
         # None is the core's presented form (Member.attribute_optional), no sentinel written here
@@ -1315,9 +1316,14 @@ def named_method_text(m):
     taken = named_method_names(m)
     if m.get("protocol") == "getitem":
         first = m["params"][0]["name"] if m.get("params") else "ind"
-        args.append("%s: Int" % mojo_arg(first, taken))
+        # audit adopt-py (the Python template's getitem bug, in this layout too): the key in ITS stated type: a text
+        # key (WaveletPacket[path]) a String sent as text; an index (a grid's ind) an Int. Was Int for every
+        # __getitem__, so a node path could not be given
+        value = str((m["params"][0].get("value") if m.get("params") else None) or "int")
+        texts = [t for t in value.split("|") if t != "None"] == ["str"]
+        args.append("%s: %s" % (mojo_arg(first, taken), "String" if texts else "Int"))
         body += ["        keys.append(String(%s))" % json.dumps(first),
-                 "        values.append(named_int(%s))" % mojo_arg(first, taken)]
+                 "        values.append(%s(%s))" % ("named_text" if texts else "named_int", mojo_arg(first, taken))]
     else:
         kw = []
         for q in m.get("params", []):
@@ -2119,17 +2125,22 @@ def render(manifest, conformance, function_conformance=None):
                 cls = mojo_name(c["class"] or a["name"], "type")
                 fields = ([(k, ("attr", v)) for k, v in c["fields"]] +
                           [(k, ("param", v)) for k, v in c["params"]])
+                # lane adopt-rust-mojo (B1): the fitted fields from ONE Member.present of the composed object, each by
+                # its Python name (was one attribute_as_f64 per field); a parameter still its typed get_param
+                via = "answer" if c["fields"] else None
                 try:
-                    read = record_fields(fields, attrs)
+                    read = record_fields(fields, attrs, via)
                     record_struct_text(records, cls, read)
                 except ValueError as why:
                     left.append((e["name"], a["name"], "Python's %s object: %s" % (cls, why)))
                     continue
                 out.append("")
                 aname = mojo_name(a["name"], "attribute")
+                pre = (["        var answer = self.member.present(String(%s))" % json.dumps(a["name"])]
+                       if via else [])
                 out += core_name_docs(record_reader_text(aname, cls, read,
-                                                         "%s: Python's %s object, each field read once." % (
-                                                             (a.get("doc") or a["name"]).rstrip("."), cls)),
+                                                         "%s: Python's %s object, its fields from one read." % (
+                                                             (a.get("doc") or a["name"]).rstrip("."), cls), pre),
                                       a["name"], aname)
                 continue
             out.append("")

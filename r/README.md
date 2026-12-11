@@ -74,9 +74,23 @@ is refused in Python's words). Ridge's `y` may be a matrix, one column per targe
 str, an R integer an int, a `bit64::integer64` an int (its exact 64 bits), a double an int when the parameter
 takes an int and the double is whole, and either the parameter takes no float or the double is above 1 in
 magnitude (`n_clusters = 8`; `max_features = 3` is a count, `max_features = 0.5` a fraction), else a float. An
-int reaches the core as an exact int64 (a whole double above 2**53 too); one outside int64 is refused. A numeric
-vector of other than one element is a tuple where the parameter takes one (`feature_range = c(2, 3)`). An NA, any
-other vector or a matrix is refused in R (it is not one value the core takes).
+int reaches the core as an exact int64 (a whole double above 2**53 too); one outside int64 is refused. A numeric,
+integer or logical vector of other than one element, or a matrix, goes to the core AS R HOLDS IT and the core reads
+it by the parameter's type: a tuple or list (`feature_range = c(2, 3)`), an array (a vector, or a matrix), exact
+integers (R integers, `bit64::integer64`), a boolean mask (a logical vector), positions from 1; one string is a list of
+one where the parameter takes a list of texts. A named numeric vector or a named list is a mapping (its names are the
+keys). An NA, or an array of more than two dimensions, is refused in R (it is not one value the core takes).
+
+`get_params(model)` is the core's whole answer, one call: a named list of every parameter (a nested model is the R
+model you gave). `attribute(model, name)` answers what Python's attribute answers, assembled by the core where Python
+builds it (a composed object such as `monitor_` a named list of its fields, keyed models a named list, a byte text a
+string). A `ParameterGrid` or `ParameterSampler` candidate (`grid[[i]]`, and the list of all of them) is the
+candidate's VALUES, a named list of parameter to value, as Python's `ParameterGrid[i]` answers. (Changed in this
+version: before, a candidate answered the position of each value in its parameter's list of candidates.)
+
+A refusal of the core is an R error of its Python class (`tryCatch(..., ValueError = )`), its message the core's
+text without its field lines; each field line is a field of the condition (`e$source`), an import's per-construct
+refusals `e$problems`. The core names these parts; R reads them, never the text.
 
 INPUT ADMISSION is the library's (src/capi/README.md "Admission", the Python doors' words). The R side checks R
 TYPES only (numeric or logical matrix, or a data frame / tibble of double, integer or logical columns; a Date,

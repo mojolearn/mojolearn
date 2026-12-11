@@ -209,10 +209,31 @@ def test_public_name_positional_keywords_and_result_object():
               result_object={"class": "DecomposeResult", "attributes": ["observed", "trend"]})
     text = estimators_text(manifest([estimator(methods=[run, method("predict")])]))
     assert "function run! end" in text
+    # (lane adopt-jl-lean, core-forms B2: the fit's RESULT is the result object, src/runtime.jl `_fit!`: no wrap)
     assert ("run!(model::Est, X, y = nothing, rng_key = _UNSET; kwargs...) = "
-            "_result_object(model, _M_Est_fit, _fit!(model, _M_Est_fit, X, y, nothing, "
-            "_with_positional(kwargs, (rng_key = rng_key,))))") in text
+            "_fit!(model, _M_Est_fit, X, y, nothing, _with_positional(kwargs, (rng_key = rng_key,)))") in text
+    assert "_result_object(" not in text
     assert 'result_object = String["observed", "trend"]' in text
+
+
+def test_dense_attribute_read_in_one_copy():
+    """audit adopt-jl-lean: a plain numeric array attribute is answered (:dense, its read dtype) at generation (src/
+    runtime.jl `_dense`: one copy into the Julia Array); a text or container attribute is not (the core's present)."""
+    attrs = [{"name": "coef_", "shape": "[d]", "rank": 1, "dtype": "F32"},
+             {"name": "labels_", "shape": "[n]", "rank": 1, "dtype": "I32", "as": "I64"},
+             {"name": "names_", "shape": "[k]", "rank": 1, "dtype": "text"},
+             {"name": "n_iter_", "shape": "scalar", "rank": 0, "dtype": "I64"}]
+    text = estimators_text(manifest([estimator(attributes=attrs)]))
+    assert '"coef_" => (:dense, _DTYPE_F32)' in text and '"labels_" => (:dense, _DTYPE_I64)' in text
+    assert '"names_" => (:dense' not in text and '"n_iter_" => (:dense' not in text
+
+
+def test_grid_candidates_mark_the_slot():
+    """lane adopt-jl-lean (core-forms B3): a method the manifest marks "grid_candidates" reads its RESULT as the
+    candidates' values (src/runtime.jl `_candidates`): its slot says grid = true; no other slot does."""
+    grid = method("__getitem__", op="TRANSFORM", grid_candidates="one")
+    assert "grid = true" in jt.slot_keywords({"name": "Est"}, grid)
+    assert "grid = true" not in jt.slot_keywords({"name": "Est"}, method("predict"))
 
 
 def test_positional_keywords_after_the_head_are_offered():

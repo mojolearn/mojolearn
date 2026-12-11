@@ -40,8 +40,9 @@ are Mojolearn's own arithmetic, the same bits on every device in `identical`):
                                     below 2**24 in magnitude) for every column, zeros 1 'ignore' / 0 'error'; output
                                     [N, C * K] (ONNX's [N, C, K] row-major); cats_strings and a float input refused
   LabelEncoder                      LabelEncoder: keys_int64s / keys_floats / keys_strings (increasing) to
-                                    values_int64s 0 .. K-1; an unseen label is refused in LabelEncoder's words where
-                                    ONNX answers default_int64; other value maps and the tensor forms refused
+                                    values_int64s 0 .. K-1; an unseen label answers the file's default_int64 (-1 when
+                                    absent), as ONNX does (the imported state's default code); other value maps and
+                                    the tensor forms refused
   around them: Cast, Identity, ZipMap (the probabilities stay a tensor), Normalizer L1 after a LOGISTIC binary
   LinearClassifier (the identity on its two probabilities), Div of a tree classifier's scores by the tree count
 
@@ -76,7 +77,9 @@ Apple, NVIDIA and AMD GPUs in `identical` (it IS the estimator's fitted state); 
 `identical` cannot honour (above) is refused in `identical` with the words naming `fast` as the alternative, never
 silently approximated. Not mapped in this version (refused in words naming the operator): SVMClassifier,
 SVMRegressor (design in onnx-port-RESULT.md), Binarizer, and every other ONNX-ML operator; a graph of several
-model nodes (a pipeline).
+model nodes (a pipeline), except a Scaler whose output is a tree ensemble's input (skl2onnx's Pipeline(StandardScaler,
+forest)), which is folded EXACTLY into the ensemble's float32 tests and loads as the forest (audit onnx-ext; section
+"a Scaler in front of a tree ensemble").
 
 VERSIONS READ: ai.onnx.ml TreeEnsembleRegressor / TreeEnsembleClassifier v1 and v3 (the `*_as_tensor` doubles),
 TreeEnsemble v5, LinearRegressor / LinearClassifier / Scaler / Normalizer / Imputer / OneHotEncoder v1, LabelEncoder
@@ -407,6 +410,156 @@ def _sum2(a: Float64, b: Float64, mut exact: Bool) -> Float64:
     return s
 
 
+# ---- a Scaler in front of a tree ensemble (audit onnx-ext, 2026-12-11)
+#
+# skl2onnx writes a scikit-learn Pipeline(StandardScaler, a forest) as one graph: an ai.onnx.ml Scaler (y = (x -
+# offset) * scale, float32 arithmetic) whose output is the tree ensemble's input. Mojolearn has no Pipeline estimator
+# (no schema class composes a transformer before an estimator), but a tree tests one feature against a threshold, and
+# y_f(x) = fl32(fl32(x - offset_f) * scale_f) is monotone in x (each rounded step is monotone; non-decreasing for
+# scale_f > 0, non-increasing for scale_f < 0; never NaN for finite x: an overflow is an infinity, times a finite
+# nonzero scale an infinity). So the set of finite float32 x with y_f(x) <= t is a down-set (scale_f > 0) or an
+# up-set (scale_f < 0) of the float32 line, and ONE float32 test on x itself decides it EXACTLY: x <= X* with X* the
+# largest x in the set, or, for an up-set starting at X_min, NOT (x <= the float32 just below X_min) (the children
+# swapped). The fold finds X* by a bisection over the float32 line (32 steps of two float32 operations per node,
+# once per import). The imported forest is then the pipeline's whole function, the same answer as the file for every
+# finite float32 x, on every column (the forest's own `identical` subnormal-band rule applies to the folded test).
+# A Scaler before any other model (a linear model: its folded weights are not exact) stays refused in words.
+
+
+struct _Fold(Movable):
+    """The Scaler folded into a tree ensemble's tests: per-feature float32 offset and scale (empty: no Scaler)."""
+    var offset: List[Float32]
+    var scale: List[Float32]
+
+    def __init__(out self):
+        self.offset = List[Float32]()
+        self.scale = List[Float32]()
+
+    def given(self) -> Bool:
+        return len(self.scale) > 0
+
+
+def _fold_key(f: Float32) -> Int:
+    """A finite float32's place on the ordered float32 line (-0 and +0 one place)."""
+    var bits = Int(bitcast[DType.uint32](f))
+    if bits >= 0x80000000:
+        return -(bits - 0x80000000)
+    return bits
+
+
+def _fold_value(key: Int) -> Float32:
+    """The float32 at place `key` of the ordered float32 line (`_fold_key`'s inverse; place 0 is +0)."""
+    if key < 0:
+        return bitcast[DType.float32](UInt32(0x80000000 + (-key)))
+    return bitcast[DType.float32](UInt32(key))
+
+
+def _fold_y(x: Float32, o: Float32, s: Float32) -> Float32:
+    """ONNX Scaler's float32 output for one feature: (x - offset) * scale, each step rounded to float32."""
+    var d = x - o
+    return d * s
+
+
+def _fold_scaler(buf: List[UInt8], n: RawNode, width: Int) raises -> _Fold:
+    """The Scaler node `n`'s offset and scale (one value, or one per feature of `width`), each a finite float32, every
+    scale nonzero (a zero scale makes the feature a constant, which a forest test has no form for): else refused."""
+    var offset = List[Float64]()
+    var scale = List[Float64]()
+    _ = _a_reals(buf, n, String("offset"), offset)
+    _ = _a_reals(buf, n, String("scale"), scale)
+    var d = width
+    if d < 1:
+        d = max(len(offset), len(scale))
+    if d < 1:
+        raise _refuse(n, "has no offset, no scale and no static input width")
+    if (len(offset) != 1 and len(offset) != d and len(offset) != 0) or (len(scale) != 1 and len(scale) != d
+            and len(scale) != 0):
+        raise _refuse(n, "offset and scale hold one value or one value per feature (" + String(d) + ")")
+    var out = _Fold()
+    for j in range(d):  # cpu-route: model file parsing (one value per feature, once per import)
+        var o = Float64(0.0)
+        if len(offset) == 1:
+            o = offset[0]
+        elif len(offset) > 0:
+            o = offset[j]
+        var s = Float64(1.0)
+        if len(scale) == 1:
+            s = scale[0]
+        elif len(scale) > 0:
+            s = scale[j]
+        if not _is_f32(o) or not _is_f32(s) or s == 0.0:
+            raise _refuse(n, "offset " + String(o) + " and scale " + String(s) + " of feature " + String(j)
+                + " before a tree ensemble: a forest folds a Scaler of finite float32 values and a nonzero scale")
+        out.offset.append(Float32(o))
+        out.scale.append(Float32(s))
+    return out^
+
+
+def _fold_test(n: RawNode, fold: _Fold, f: Int, t: Float32, mut swap: Bool) raises -> Float32:
+    """The float32 test on x itself equal to the Scaler's `y_f(x) <= t` for every finite float32 x (the section note):
+    `x <= X*`, or `NOT (x <= X)` with `swap` flipped (the children exchanged). A set holding every finite x is
+    `x <= F32_MAX`; an empty one is `NOT (x <= F32_MAX)`. Once per node, once per import."""
+    if f >= len(fold.scale):
+        raise _refuse(n, "a node reads feature " + String(f) + " of the Scaler's " + String(len(fold.scale)))
+    var o = fold.offset[f]
+    var s = fold.scale[f]
+    var top = Float32(_F32_MAX)
+    var lo = _fold_key(-top)
+    var hi = _fold_key(top)
+    var at_lo: Bool = Bool(_fold_y(-top, o, s) <= t)
+    var at_hi: Bool = Bool(_fold_y(top, o, s) <= t)
+    if at_lo and at_hi:
+        return top  # every finite x (the set is the whole line: y is monotone)
+    if not at_lo and not at_hi:
+        swap = not swap
+        return top  # no finite x: every row takes the other child
+    if at_lo:
+        # scale > 0: a down-set [-F32_MAX .. X*]; invariant y(lo) <= t < y(hi)
+        while hi - lo > 1:  # small-loop(a bisection of the float32 line: at most 32 steps)
+            var mid = lo + (hi - lo) // 2
+            if _fold_y(_fold_value(mid), o, s) <= t:
+                lo = mid
+            else:
+                hi = mid
+        return _fold_value(lo)
+    # scale < 0: an up-set [X_min .. F32_MAX]; invariant y(lo) > t >= y(hi); the test is NOT (x <= below X_min)
+    while hi - lo > 1:  # small-loop(a bisection of the float32 line: at most 32 steps)
+        var mid = lo + (hi - lo) // 2
+        if _fold_y(_fold_value(mid), o, s) <= t:
+            hi = mid
+        else:
+            lo = mid
+    swap = not swap
+    return _fold_value(lo)
+
+
+def _fold_source(g: RawGraph, ens: Int) -> Int:
+    """The Scaler node whose output feeds tree ensemble node `ens` (directly, or through Identity and Casts to float
+    or double, which keep the Scaler's float32 values exactly): its index, -1 when none."""
+    var name = g.nodes[ens].inputs[0].copy() if len(g.nodes[ens].inputs) > 0 else String("")
+    for _ in range(4):  # small-loop(a short chain of Identity / Cast nodes)
+        var producer = -1
+        for i in range(len(g.nodes)):  # small-loop(the graph's nodes: a few)
+            if len(g.nodes[i].outputs) > 0 and g.nodes[i].outputs[0] == name:
+                producer = i
+                break
+        if producer < 0:
+            return -1
+        ref p = g.nodes[producer]
+        if p.domain == ONNX_ML_DOMAIN and p.op == "Scaler":
+            return producer
+        if not _default_domain(p) or len(p.inputs) < 1:
+            return -1
+        if p.op == "Cast":
+            var to = _a_int(p, String("to"), 0)
+            if to != ONNX_FLOAT and to != 11:
+                return -1
+        elif p.op != "Identity":
+            return -1
+        name = p.inputs[0].copy()
+    return -1
+
+
 # ---- the graph around the model node
 
 
@@ -484,16 +637,19 @@ struct _Around(Movable):
         self.l1 = False
 
 
-def _around(buf: List[UInt8], g: RawGraph, model: Int) raises -> _Around:
-    """Every node but the model node must be a node that maps (module note), else refused naming it."""
+def _around(buf: List[UInt8], g: RawGraph, model: Int, folded: Int = -1) raises -> _Around:
+    """Every node but the model node must be a node that maps (module note), else refused naming it. `folded` (audit
+    onnx-ext): the Scaler folded into the tree ensemble's tests (-1: none), which is part of the model."""
     var out = _Around()
     ref m = g.nodes[model]
     for i in range(len(g.nodes)):  # small-loop(the graph's nodes: a few)
-        if i == model:
+        if i == model or i == folded:
             continue
         ref n = g.nodes[i]
         if _default_domain(n):
-            if n.op == "Cast" and len(m.inputs) > 0 and len(n.outputs) > 0 and n.outputs[0] == m.inputs[0]:
+            if n.op == "Cast" and len(n.outputs) > 0 and (
+                    (len(m.inputs) > 0 and n.outputs[0] == m.inputs[0])
+                    or (folded >= 0 and len(g.nodes[folded].inputs) > 0 and n.outputs[0] == g.nodes[folded].inputs[0])):
                 # audit onnx-port: a Cast feeding the model is part of what the model computes: to float or double
                 # maps (a double row is the input rule's case), a Cast to an integer type truncates X: refused
                 var to = _a_int(n, String("to"), 0)
@@ -542,7 +698,19 @@ def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String, mut
     when no other model node is there (after a LinearClassifier it is that classifier's post-processing)."""
     var model = -1
     var normalizer = -1
+    # audit onnx-ext: a Scaler whose output is a tree ensemble's input (skl2onnx's Pipeline(StandardScaler, forest)) is
+    # folded into the ensemble's tests (section note "a Scaler in front of a tree ensemble"), so it is not a second
+    # model node; any other pair of model nodes is still refused below
+    var folded = -1
     for i in range(len(g.nodes)):  # small-loop(the graph's nodes: a few)
+        ref e = g.nodes[i]
+        if e.domain == ONNX_ML_DOMAIN and (e.op == "TreeEnsembleRegressor" or e.op == "TreeEnsembleClassifier"
+                                           or e.op == "TreeEnsemble"):
+            folded = _fold_source(g, i)
+            break
+    for i in range(len(g.nodes)):  # small-loop(the graph's nodes: a few)
+        if i == folded:
+            continue
         if _model_op(g.nodes[i]):
             if g.nodes[i].op == "Normalizer":
                 if normalizer >= 0:
@@ -565,10 +733,24 @@ def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String, mut
                     + "models imported: " + String(_IMPORTED) + ")")
         raise Error("ValueError: mojolearn: the ONNX model holds no ai.onnx.ml model node Mojolearn imports ("
             + String(_IMPORTED) + "); a neural network graph imports with import_model")
-    var around = _around(buf, g, model)
+    var around = _around(buf, g, model, folded)
     ref n = g.nodes[model]
     if len(n.inputs) < 1:
         raise _refuse(n, "has no input")
+    var fold = _Fold()
+    if folded >= 0:
+        # audit onnx-ext: the model's X is the Scaler's input (its float32 rule and its width), the Scaler folded
+        ref sc = g.nodes[folded]
+        if len(sc.inputs) < 1:
+            raise _refuse(sc, "has no input")
+        if not _input_is_f32(g, sc.inputs[0]):
+            _inexact(sc, "its input X is not float32 (Mojolearn's estimators read float32 X, so a double row is "
+                + "rounded before the model reads it)")
+        var sc_width = _input_width(g, sc.inputs[0])
+        fold = _fold_scaler(buf, sc, sc_width)
+        var members = _forest_file(buf, n, meta, expected, max(sc_width, len(fold.scale)), around, fold)
+        file = archive_zip_bytes(members)
+        return ONNX_ML_FILE
     # audit onnx-port: the two encoders read labels / integer categories, not float32 X (their own input rules)
     if n.op == "LabelEncoder":
         load = _label_encoder_load(buf, n, expected)
@@ -591,7 +773,7 @@ def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String, mut
         return ONNX_ML_LOAD
     var members: List[NativeArchiveMember]
     if n.op == "TreeEnsembleRegressor" or n.op == "TreeEnsembleClassifier" or n.op == "TreeEnsemble":
-        members = _forest_file(buf, n, meta, expected, width, around)
+        members = _forest_file(buf, n, meta, expected, width, around, fold)
     elif n.op == "LinearRegressor":
         members = _linear_file(buf, n, meta, expected, width)
     else:
@@ -857,7 +1039,8 @@ struct _Layout(Movable):
         self.depth = 0
 
 
-def _layout(n: RawNode, trees: _Trees, scale: Int, base: List[Float64], features: Int, own: Bool) raises -> _Layout:
+def _layout(n: RawNode, trees: _Trees, scale: Int, base: List[Float64], features: Int, own: Bool,
+            fold: _Fold) raises -> _Layout:
     """Each tree laid out breadth-first as the forest holds it (a node's children side by side, the left one the
     `x <= t` branch), every threshold as its float32 test (module note), every leaf value `scale * w + base`
     (float32). A child named twice is laid out twice (a shared subtree), a loop refused by the node bound.
@@ -929,6 +1112,14 @@ def _layout(n: RawNode, trees: _Trees, scale: Int, base: List[Float64], features
                     if Float64(t32) < -_F32_MAX:
                         _inexact(n, "a threshold (" + String(trees.thr[node]) + ") has no float32 test")
                         t32 = Float32(-_F32_MAX)
+                if fold.given():
+                    # audit onnx-ext: the Scaler in front (section note "a Scaler in front of a tree ensemble"): the
+                    # test on the scaled y as one exact float32 test on x itself, its children swapped when the set is
+                    # an up-set. A threshold outside the float32 range is not folded (a scaled x may overflow to an
+                    # infinity, which such a threshold decides differently from F32_MAX)
+                    if v > _F32_MAX or v < -_F32_MAX:
+                        _inexact(n, "a threshold (" + String(v) + ") outside the float32 range behind a Scaler")
+                    t32 = _fold_test(n, fold, f, t32, swap)
                 # audit onnx-port: `identical` flushes a subnormal X to its signed zero before the compare
                 # (ensemble/forest_inference.mojo `reached_leaf`, RF_INPUT: `ftz(x) <= t`). For a test t in the band
                 # [-2**-126 .. 2**-126) other than the largest subnormal, some subnormal x and zero fall on opposite
@@ -1029,7 +1220,7 @@ def _classes_member(meta: _Meta, ints: List[Int], texts: List[String]) -> Native
 
 
 def _forest_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, width: Int,
-                 around: _Around) raises -> List[NativeArchiveMember]:
+                 around: _Around, fold: _Fold) raises -> List[NativeArchiveMember]:
     var classifier = n.op == "TreeEnsembleClassifier"
     var ints = List[Int]()
     var texts = List[String]()
@@ -1103,7 +1294,8 @@ def _forest_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, wi
         features = max(features, trees.feat[i] + 1)
     if features < 1:
         features = 1
-    var lay = _layout(n, trees, scale, base, features, meta.get(String(ONNX_META_ESTIMATOR)).byte_length() > 0)
+    var lay = _layout(n, trees, scale, base, features, meta.get(String(ONNX_META_ESTIMATOR)).byte_length() > 0,
+                      fold)
     var est = _forest_class(n, meta, expected, classifier, count)
     var extra = est.startswith("ExtraTrees")
     var meta_words: List[Int] = [features, count, k]
@@ -1603,8 +1795,9 @@ def _onehot_load(buf: List[UInt8], g: RawGraph, n: RawNode, expected: String) ra
 def _label_encoder_load(buf: List[UInt8], n: RawNode, expected: String) raises -> ArchiveLoad:
     """ONNX LabelEncoder from keys (keys_int64s, keys_floats or keys_strings, strictly increasing) to values_int64s
     0 .. K-1 in that order, as LabelEncoder with classes_ the keys: transform answers each known label's code, the
-    same integers. A label outside the keys, which ONNX maps to default_int64, is refused in LabelEncoder's words (its
-    transform refuses an unseen label): never another answer. Refused in words: values that are not the codes 0 ..
+    same integers, and a label outside the keys the file's default_int64 (ONNX's -1 when absent), as ONNX does (lane
+    onnx-ext: the imported state's default code word; a LabelEncoder fitted here still refuses an unseen label in
+    scikit-learn's words). A default outside int32 is refused. Refused in words: values that are not the codes 0 ..
     K-1 in key order (that map is no LabelEncoder transform), string or float values, the tensor forms
     (keys_tensor / values_tensor / default_tensor), keys out of order."""
     _expect(n, expected, String("LabelEncoder"))
@@ -1649,11 +1842,17 @@ def _label_encoder_load(buf: List[UInt8], n: RawNode, expected: String) raises -
                 raise _refuse(n, "its keys are not strictly increasing; LabelEncoder keeps classes_ sorted")
     if len(kreals) > 0 and kreals[0] != kreals[0]:
         raise _refuse(n, "a key is NaN")
+    # lane onnx-ext (Andrew, 2026-12-11: "an imported model must predict what the file says"): ONNX answers
+    # default_int64 (-1 when the attribute is absent) for a label outside the keys; the imported state carries it
+    # (x_prep/prep_member.mojo PREP_LABEL_C_DEFAULT_WORD) and its transform answers it. The codes are int32 words.
+    var default_code = _a_int(n, String("default_int64"), -1)
+    if default_code < -2147483648 or default_code > 2147483647:
+        raise _refuse(n, "default_int64 " + String(default_code) + " is outside int32, LabelEncoder's code words")
     var load = ArchiveLoad(String("LabelEncoder"))
     load.mode = -1  # the library's own (the file carries none)
-    # the C form's walk (x_prep/prep_member.mojo `_fit_label_c`): [K, PREP_LABEL_C_FORM, neg_label 0, pos_label 1];
-    # its classes are the record's (restored below), no class block
-    var scalars: List[Float64] = [Float64(k), Float64(_PREP_LABEL_C_FORM), 0.0, 1.0]
+    # the C form's walk (x_prep/prep_member.mojo `_fit_label_c`): [K, PREP_LABEL_C_FORM, neg_label 0, pos_label 1],
+    # then the imported default code (word 4); its classes are the record's (restored below), no class block
+    var scalars: List[Float64] = [Float64(k), Float64(_PREP_LABEL_C_FORM), 0.0, 1.0, Float64(default_code)]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
     if len(kints) > 0:
         load.labels_i64(kints)

@@ -452,6 +452,7 @@
         {
           "name": "predict",
           "op": "PREDICT",
+          "rows_independent": true,
           "inputs": [
             "X:F32[n,d]"
           ],
@@ -461,6 +462,7 @@
         {
           "name": "predict_proba",
           "op": "PREDICT_PROBA",
+          "rows_independent": true,
           "inputs": [
             "X:F32[n,d]"
           ],
@@ -952,6 +954,7 @@
         {
           "name": "predict",
           "op": "PREDICT",
+          "rows_independent": true,
           "inputs": [
             "X:F32[n,d]"
           ],

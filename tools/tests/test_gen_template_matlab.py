@@ -356,7 +356,7 @@ def test_runtime_names_cover_the_forms():
     # lane forms-b: Model.m's helpers are names no generated method or property may take; lane matlab-mojo: read from
     # Model.m itself (the hand list had gone stale), its renamed helpers among them and the old names gone
     names_ = mt.runtime_names()
-    for name in ("apply_plain", "attribute_plain", "keyed_map", "read_result", "formed_value",
+    for name in ("apply_plain", "attribute_plain", "present_value", "read_result", "formed_value",
                  "datetimes", "cell_items", "function_forms", "held_params", "call_rich", "apply_method",
                  "runtime_vendor", "runtime_numeric_mode", "to_saved_state", "Estimator", "Handle", "OP_FIT"):
         assert name in names_, name

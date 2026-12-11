@@ -303,14 +303,24 @@ def member_array_block(method: SchemaMethod, est: String, n: Int, keys: Int, arr
     var slot_of = List[Int](length=n, fill=-1)
     var given_at = List[Int](length=fixed, fill=-1)
     var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
+    var positional = 0  # lane core-forms: the entries given with no name so far (keys given, an entry's key NULL or "")
     for i in range(n):  # small-loop(the arrays of one call)
         var slot = -1
         var item = -1  # the block keyword naming this entry (-1: a declared array's entry)
-        if keys == 0:
-            slot = i if i < fixed else (fixed if variadic else -1)
+        # lane core-forms (FOR THE CORE LANE, call_admit's keyword arrays; was C++ `call_admit` / Rust
+        # `call_admit_with` sending the declared arrays only and dropping the caller's own keyword arrays): with keys
+        # given, an entry whose key is NULL or "" is POSITIONAL (the declared order, as with keys NULL), so an adapter
+        # sends its generated method's positional arrays first and the caller's named keyword arrays after them in
+        # one block. One empty-name test per entry of a named block
+        var unnamed = keys == 0 or key_words[i] == 0 or _key_text(key_words[i]).byte_length() == 0
+        if unnamed:
+            slot = positional if positional < fixed else (fixed if variadic else -1)
+            positional += 1
             if slot < 0:
-                raise Error("TypeError: " + what + "() takes " + String(fixed) + " arrays but " + String(n)
-                    + " were given")
+                raise Error("TypeError: " + what + "() takes " + String(fixed) + " arrays but "
+                    + (String(n) if keys == 0 else String(positional)) + " were given")
+            if slot < fixed and given_at[slot] >= 0:
+                raise Error("TypeError: " + what + "() got multiple values for array '" + declared[slot].name + "'")
         else:
             var name = _key_text(key_words[i])
             for j in range(len(declared)):  # small-loop(the method's declared arrays)

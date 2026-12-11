@@ -230,7 +230,10 @@ INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "cla
               "x4": 16384,
               # lane old-python-core r2 F1: a y of one axis ("y:F32[n]", "y:labels[n]"; never "y:batch[...]"):
               # core/member_state_ops.mojo ravels an (n, 1) matrix y with scikit-learn's DataConversionWarning
-              "y_vector": 32768}
+              "y_vector": 32768,
+              # lane core-forms (T1): no input of its own: the method's "rows_independent" (each output row a function
+              # of its own input row and the fitted state alone), or-ed into mojolearn_estimator_method's *inputs
+              "rows_independent": 65536}
 #: pass 3 (2.6 "several outputs"): a method's named outputs, each an array whose shape follows from the inputs (a dst:
 #: at most two, lane R1 D8: output 0 the call's dst, output 1 the member's call.y), one scalar, or data-sized (the
 #: member's export block `block` copied into a RESULT the core owns, D9). The kind words are also the function
@@ -737,6 +740,12 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # position (audit-p3-n-mixbayes R2-F, audit-a3-python SN3), a nested dict result built from fields
                # "a__b" (R2-J), the Python result object a method returns (STL's DecomposeResult: its attributes)
                "size_square", "python_name", "python_positional", "nested_result", "result_object",
+               # lane core-forms (T1): each output row is a function of its own input row and the fitted state alone
+               # (SchemaMethod.rows_independent; the manifest's "rows_independent"; a serving batch may join requests)
+               "rows_independent",
+               # lane core-forms (B3): a ParameterGrid / ParameterSampler candidate answered as its values ("one" /
+               # "list"; SchemaMethod.grid_candidates)
+               "grid_candidates",
                # parity-classic W2 (lane parity): Python's second name of an optional input ({"Y": "y"}:
                # _PLS.transform(X, y=None, Y=None), Y the deprecated alias of y; the input's own name wins when both
                # are given, as the old door chose); manifest only: Python takes it `Y=None` at its python_positional
@@ -1181,6 +1190,7 @@ def core_words():
                 "SCHEMA_INPUT_Y_OPTIONAL": INPUT_BITS["y_optional"], "SCHEMA_INPUT_SPARSE": INPUT_BITS["sparse"],
                 "SCHEMA_INPUT_Y_RAW": INPUT_BITS["y_raw"], "SCHEMA_INPUT_X4": INPUT_BITS["x4"],
                 "SCHEMA_INPUT_Y_VECTOR": INPUT_BITS["y_vector"],
+                "SCHEMA_INPUT_ROWS_INDEPENDENT": INPUT_BITS["rows_independent"],
                 "SCHEMA_SIZE_UNKNOWN": SIZE_UNKNOWN,
                 "SCHEMA_SIZE_BASE": SIZE_BASE, "SCHEMA_SIZE_SCALAR": SIZE_SCALAR, "SCHEMA_SIZE_SQUARE": SIZE_SQUARE,
                 "SCHEMA_HANDLE_DROP": -1, "SCHEMA_HANDLE_PASSTHROUGH": -2, "SCHEMA_DTYPE_TEXT": 5,
@@ -2866,6 +2876,13 @@ def check_method(e, m, where):
                 or not isinstance(ro.get("attributes"), list) or not ro["attributes"]
                 or not all(x in attrs for x in ro["attributes"])):
             problem(w, "result_object is {\"class\": <Python class>, \"attributes\": [attributes of %s]}" % e.get("name"))
+    if "grid_candidates" in m and m["grid_candidates"] not in GRID_CANDIDATES:
+        problem(w, "grid_candidates is \"one\" (a candidate's values) or \"list\" (every candidate's)")
+    if "rows_independent" in m and (m["rows_independent"] is not True or m.get("op") not in (
+            "PREDICT", "PREDICT_PROBA", "DECISION", "TRANSFORM", "INVERSE_TRANSFORM", "PREDICT_STD", "SCORE_SAMPLES")):
+        # lane core-forms (T1): stated true only, on a per-row call (a fit, a score or a names call has no row answers)
+        problem(w, "rows_independent is true, on a PREDICT / PREDICT_PROBA / DECISION / TRANSFORM / INVERSE_TRANSFORM / "
+                   "PREDICT_STD / SCORE_SAMPLES method")
     if "positions" in m and (m["positions"] is not True or not isinstance(m.get("output"), str)
                              or not OUTPUT_RE.match(m["output"]) or m["output"].startswith(("F32", "F64"))):
         problem(w, "positions takes true, on a method whose one integer \"output\" holds positions (an \"outputs\" "
@@ -4830,6 +4847,11 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
     want = untyped_rule_of(p)
     if want != untyped_rule_implied(p):
         lines.append("    %s.untyped_rule = %d" % (v, want))
+    parts = untyped_parts_of(p)
+    if parts:
+        # lane core-forms (B5): the container words an UNTYPED numeric array or text is read by (SchemaParam
+        # .untyped_parts; core/member_untyped.mojo `_untyped_container`), the manifest's value type as R and MATLAB read it
+        lines.append("    %s.untyped_parts = %d" % (v, parts))
     if p.get("positions"):
         lines.append("    %s.positions = True" % v)  # lane wiring-core: get_param answers it in the state's base
     if str(p.get("value", "")).split("|")[0].strip().startswith("tuple"):
@@ -5486,6 +5508,7 @@ def estimator_lines(i, e, texts, hooks, finishes):
             body.append("    a%d.rank3_kind = %d" % (k, RANK3_KINDS["middle_pow2_of"]))
             body.append("    a%d.rank3_at = %d" % (k, [x["name"] for x in e["attributes"]].index(r3["middle_pow2_of"])))
         body += container_lines(e, a, k)  # lane adapters-thin (rows 3-5): the core's container of the read
+        body += answer_lines(e, a, k)  # lane core-forms (B1): the answer mojolearn_estimator_present writes
         body.append("    e.attributes.append(a%d^)" % k)
     emit_cond_table(out, e)
     out += body
@@ -5540,6 +5563,49 @@ def container_lines(e, a, k):
                 raise SchemaError("%s.%s: csr_shape names %r, no attribute of the estimator" % (e["name"], a["name"],
                                                                                               src))
             out.append("    a%d.%s = %d" % (k, field, names.index(src)))
+    return out
+
+
+#: lane core-forms (B3): SchemaMethod.grid_candidates by the method's "grid_candidates" key (capi
+#: _GRID_CANDIDATES_ONE / _LIST)
+GRID_CANDIDATES = {"one": 1, "list": 2}
+#: lane core-forms (B1): SchemaAttribute.text_form by the attribute's "text" key (core/member_schema_types.mojo
+#: SCHEMA_TEXT_FORM_*)
+TEXT_FORMS = {"utf8": 1, "json": 2, "bool": 3, "uint8": 4}
+
+
+def answer_lines(e, a, k):
+    """An attribute's ANSWER fields (lane core-forms, B1; core/member_schema_types.mojo SchemaAttribute.compose_* /
+    text_form / keyed_from_at / answer_param / class_value): the facts every adapter read from the manifest to
+    assemble the answer, now in the core table so mojolearn_estimator_present writes it. Nothing for a plain read."""
+    out = []
+    names = [x["name"] for x in e["attributes"]]
+    cp = a.get("compose")
+    if isinstance(cp, dict):
+        # Python's composed object: its fields (attribute reads) then its params (construction values), in the
+        # manifest's order, as every adapter's compose read them
+        for field, attr in (cp.get("fields") or {}).items():
+            out.append("    a%d.compose_names.append(String(%s))" % (k, mojo_str(field)))
+            out.append("    a%d.compose_sources.append(String(%s))" % (k, mojo_str(attr)))
+            out.append("    a%d.compose_params.append(False)" % k)
+        for field, param in (cp.get("params") or {}).items():
+            out.append("    a%d.compose_names.append(String(%s))" % (k, mojo_str(field)))
+            out.append("    a%d.compose_sources.append(String(%s))" % (k, mojo_str(param)))
+            out.append("    a%d.compose_params.append(True)" % k)
+        if isinstance(cp.get("class"), str):
+            out.append("    a%d.compose_class = String(%s)" % (k, mojo_str(cp["class"])))
+    if a.get("text") in TEXT_FORMS:
+        out.append("    a%d.text_form = %d" % (k, TEXT_FORMS[a["text"]]))
+    if a.get("container") == "dict" and a.get("state") and isinstance(a.get("keys_from"), str):
+        if a["keys_from"] not in names:
+            raise SchemaError("%s.%s: keys_from names %r, no attribute of the estimator" % (e["name"], a["name"],
+                                                                                          a["keys_from"]))
+        out.append("    a%d.keyed_from_at = %d" % (k, names.index(a["keys_from"])))
+    if a.get("param"):
+        out.append("    a%d.answer_param = True" % k)
+    if "class_value" in a:
+        out.append("    a%d.class_value = String(%s)" % (k, mojo_str(str(a["class_value"]))))
+        out.append("    a%d.has_class_value = True" % k)
     return out
 
 
@@ -5793,6 +5859,20 @@ def method_pass3_lines(e, m, k, texts):
         name = "FIT" if m["name"] == "fit" else _what(m["name"])
         out.append("    m%d.missing_y = %s" % (k, texts.add("SCHEMA_TEXT_%s_%s_MISSING_Y" % (c_name(e["name"]), name),
                                                             text)))
+    if isinstance(m.get("result_object"), dict):
+        # lane core-forms (B2): Python's result object, read by the core after the call into its RESULT
+        # (SchemaMethod.result_object_class / _attributes); was each adapter's attribute reads after the call
+        ro = m["result_object"]
+        out.append("    m%d.result_object_class = String(%s)" % (k, mojo_str(ro.get("class", ""))))
+        for attr in ro.get("attributes") or []:
+            out.append("    m%d.result_object_attributes.append(String(%s))" % (k, mojo_str(attr)))
+    if m.get("grid_candidates") in GRID_CANDIDATES:
+        # lane core-forms (B3): a grid candidate answered as its values (SchemaMethod.grid_candidates)
+        out.append("    m%d.grid_candidates = %d" % (k, GRID_CANDIDATES[m["grid_candidates"]]))
+    if m.get("rows_independent") is True:
+        # lane core-forms (T1): each output row depends on its own input row and the fitted state alone
+        # (SchemaMethod.rows_independent; capi MOJOLEARN_METHOD_ROWS_INDEPENDENT)
+        out.append("    m%d.rows_independent = True" % k)
     return out
 
 
@@ -5804,6 +5884,20 @@ def untyped_rule_of(p):
     if "int" not in parts:
         return 0
     return 2 if "float" in parts else 1
+
+
+#: lane core-forms (B5): core/member_schema_types.mojo SCHEMA_UNTYPED_* by the value type's word
+UNTYPED_PARTS = {"array": 1, "list": 2, "tuple": 4, "integers": 8, "bools_mask": 16, "texts": 32, "str": 64}
+
+
+def untyped_parts_of(p):
+    """The container words of a param's stated value type (its "value" split on "|"), as R's `.ml_values` and MATLAB's
+    `ml_value_of` read them; a "bools_mask" param also takes "integers" and "bools_mask" (the words both templates add:
+    r_template.py `estimator_data`, matlab_template.py `value_type`)."""
+    words = set(str(p.get("value", "")).split("|"))
+    if p.get("bools_mask"):
+        words |= {"integers", "bools_mask"}
+    return sum(bit for word, bit in UNTYPED_PARTS.items() if word in words)
 
 
 def untyped_rule_implied(p):
@@ -6592,6 +6686,13 @@ def manifest_method(m):
         # W2-GEN: the Python result object the method returns (STL fit's DecomposeResult): its attributes' reads
         out["result_object"] = {"class": m["result_object"]["class"],
                                 "attributes": list(m["result_object"]["attributes"])}
+    # lane core-forms (T1): every method states its row independence (false unless the schema says true), so a
+    # serving front-end joins a batch's requests into one call only where the answer cannot change
+    out["rows_independent"] = m.get("rows_independent") is True
+    if m.get("grid_candidates"):
+        # lane core-forms (B3): the call's RESULT is the candidate(s) as VALUES (one: FIELDS by parameter name; list: a
+        # LIST of them), not the dict / choices / order outputs the method lists
+        out["grid_candidates"] = m["grid_candidates"]
     if "query" in m:
         out["query"] = m["query"]
     if m.get("score", "member") != "member":
@@ -7104,7 +7205,9 @@ def manifest_estimators(estimators):
                       "classes": INPUT_BITS["classes"], "exog": INPUT_BITS["exog"], "lengths": INPUT_BITS["lengths"],
                       "no_x": INPUT_BITS["no_x"], "x3": INPUT_BITS["x3"], "scalars": INPUT_BITS["scalars"],
                       "y_optional": INPUT_BITS["y_optional"], "sparse": INPUT_BITS["sparse"],
-                      "y_raw": INPUT_BITS["y_raw"], "x4": INPUT_BITS["x4"], "y_vector": INPUT_BITS["y_vector"]},
+                      "y_raw": INPUT_BITS["y_raw"], "x4": INPUT_BITS["x4"], "y_vector": INPUT_BITS["y_vector"],
+                      # lane core-forms (T1): MOJOLEARN_INPUT_ROWS_INDEPENDENT
+                      "rows_independent": INPUT_BITS["rows_independent"]},
            "outputs": OUTPUT_FORMS, "roles": ROLES, "scores": SCORES,
            "classes_labels": CLASSES_LABELS,
            "device_codes": {"gpu": 0, "cpu": 1, "default": 2},
@@ -7138,9 +7241,14 @@ def manifest_estimators(estimators):
         # THE ONE SOURCE an adapter's method descriptor reads. cpp_template rebuilt the mask from the inputs by a
         # second rule that missed MOJOLEARN_INPUT_Y_VECTOR (32768) and MOJOLEARN_INPUT_SPARSE (4096): round 8, 395 of
         # the C++ "generated words are not the core's" lines.
-        for mm, words in zip(entry["methods"], e.get("_methods") or ()):
+        # audit core-forms (T1): mojolearn_estimator_method ors MOJOLEARN_INPUT_ROWS_INDEPENDENT into the word it answers
+        # for a method the schema states row independent (SchemaMethod.rows_independent; the table's own word keeps no
+        # such bit: the core tests input roles by equality), so the manifest's word carries it too and the C++
+        # registry's comparison with the core's answer still holds
+        for mm, m, words in zip(entry["methods"], e["methods"], e.get("_methods") or ()):
             if words is not None:
-                mm["inputs_word"] = words[2]
+                mm["inputs_word"] = words[2] | (INPUT_BITS["rows_independent"] if m.get("rows_independent") is True
+                                                else 0)
         # lane wire-gen2: an admit method's keyword with no doc of its own takes the one core/schema/layout/
         # admit_param_docs.json holds (moved from the OLD package's docstring of that method: lane old-python-core r3 G)
         for mm, m in zip(entry["methods"], e["methods"]):
@@ -8001,7 +8109,11 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
                      # of another session, to Session.load_optimizer_state)
                      # a make call's "fit": the FIT method of its class run on the lane's fixture right after the
                      # construction (core VerifyCall.make_fit: an MCMC's run over a UserModel the calls saved)
-                     "fit"}
+                     "fit",
+                     # lane onnx-ext (2026-12-11): instead of "method", "load": a "{verify_dir}" file an earlier call
+                     # wrote, loaded by the C library's model load as schema class "class" (core VerifyCall.load_path /
+                     # load_as, core/verify_run.mojo `_load_call`); its "as" names the loaded state for later calls
+                     "load", "class"}
 # (lane wire5-gen, leftovers3 W-LO10: genfix2's "before_make" call key is GONE: core VerifyCall.before_make and
 # `_calls_before` were removed by leftovers3; the one mechanism is the lane's own "files", which a tamper changes)
 
@@ -8173,7 +8285,7 @@ def _verify_call_make(by_name, cm, n_made, where):
     return copy.deepcopy(cm)
 
 
-def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_class=None, fpaths=None):
+def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_class=None, fpaths=None, fschemas=None):
     """nn1 W9's multi-call form: [{"on": -1 (the lane's state) or a make, "method": a served method of the state's
     class, "values": [function-case values, or {"key", "ref": an earlier call's "as" or "make:<k>"}], "arrays": [case
     arrays or {"key", "from": "x" | "y" | "codes"}], "as": "$name", "digest": true}], exactly one call digested;
@@ -8181,7 +8293,11 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
     genfix2 (leftovers2 W-LO6): `make_classes[k]` is make k's schema class when known (an estimator make, a function
     make's "state"): a call on make k must name a served method of it, and a "$name" call's maker is read in the
     class its own call ran on (lane wire5-gen, leftovers3 W-LO10: a "$name" call runs on the class its maker's state
-    output names, "kind_name", so a later "$name" call's maker is read in THAT class)."""
+    output names, "kind_name", so a later "$name" call's maker is read in THAT class).
+    lane onnx-ext (2026-12-11): `fschemas` {function path: its schema}: a "$name" a FUNCTION call made (its "as") is a
+    state when that function's schema has a state output; a later call "on" it runs the class the output's
+    "kind_name" names (importers.onnx.read's GraphIR, import_model's ImportedProgram). Its state exists only after
+    that call, so it can read a file an earlier call wrote, which a "make" (run before every call) cannot."""
     if not isinstance(calls, list) or not calls:
         problem(where, "calls is a nonempty list of {on, method, values, arrays, as, digest}")
         return None
@@ -8203,7 +8319,20 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
         w = "%s calls[%d]" % (where, k)
         if not isinstance(c, dict) or not _keys(c, VERIFY_CALLS_KEYS, w):
             return None
-        if "function" in c or "make" in c:
+        if "load" in c or "class" in c:
+            # lane onnx-ext (2026-12-11): THE LOAD CALL {"load": "{verify_dir}/<file>", "class": a schema class, "as":
+            # "$name"}: the class is the state later calls "on" "$name" run on (as a make call's), checked here
+            lc = (by_class or {}).get(c.get("class"))
+            if set(c) - {"load", "class", "as", "note"} or not isinstance(c.get("load"), str) \
+                    or not c["load"].startswith("{verify_dir}/") or not isinstance(c.get("as"), str):
+                problem(w, "a load call is {\"load\": \"{verify_dir}/<file>\", \"class\": a schema class, \"as\": "
+                           "\"$name\"} (no method, values, arrays or digest: later calls run on \"$name\")")
+            elif lc is None or "c_pending" in lc or "params" not in lc:
+                problem(w, "class %r is no schema class the C path makes" % (c.get("class"),))
+            else:
+                made_by_call[c["as"]] = lc
+            ran_on.append(None)
+        elif "function" in c or "make" in c:
             # lane verify-in-core round 3 (sub-lane P3): a FUNCTION call or a MAKE call (VERIFY_CALLS_KEYS note): no
             # method, no "on"; a function call's path must be served, a make's class the schema's and its keyword
             # names its parameters
@@ -8250,7 +8379,7 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                 ran_on.append(mc)
             else:
                 _verify_call_target(c, k, w, t, on, cls, methods, served, make_classes, as_index, also_names, calls,
-                                    ran_on, by_class, n_made)
+                                    ran_on, by_class, n_made, fschemas)
         if isinstance(c.get("as"), str):
             as_index[c["as"]] = k
         for v in c.get("values", []) if isinstance(c.get("values", []), list) else [None]:
@@ -8332,9 +8461,10 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
 
 
 def _verify_call_target(c, k, w, t, on, cls, methods, served, make_classes, as_index, also_names, calls, ran_on,
-                        by_class, n_made):
+                        by_class, n_made, fschemas=None):
     """One METHOD call's target and method check of `_verify_calls` (the body it had before lane verify-in-core round 3
-    moved it here unchanged, so a function or make call can skip it); appends the class the call ran on to `ran_on`."""
+    moved it here unchanged, so a function or make call can skip it); appends the class the call ran on to `ran_on`.
+    `fschemas` (lane onnx-ext): {function path: schema}, for an "on" naming the state a FUNCTION call made."""
     if True:
         if on == -1 and c.get("method") not in methods:
             problem(w, "method %r is no served method of %s" % (c.get("method"), t.get("name")))
@@ -8354,6 +8484,11 @@ def _verify_call_target(c, k, w, t, on, cls, methods, served, make_classes, as_i
                                   {x.get("name") for x in owner_methods if isinstance(x, dict)}]
             by_method = {m.get("name"): m for m in owner_methods if isinstance(m, dict)}
             maker = by_method.get(calls[made_by].get("method")) if made_by is not None else None
+            if made_by is not None and isinstance(calls[made_by].get("function"), str):
+                # lane onnx-ext (2026-12-11): the state a FUNCTION call made (core/verify_run.mojo `_call_function`
+                # mints a state output as a made state, kept in `outs` for VerifyCall.on_call and freed with the
+                # lane's other made states): the maker is that function's schema, its state output names the class
+                maker = (fschemas or {}).get(calls[made_by]["function"])
             state_out = next((o for o in (maker.get("outputs") or []) if isinstance(o, dict)
                               and o.get("kind") == "state"), None) if maker is not None else None
             if made_by is None and c["on"] in also_names:
@@ -8695,7 +8830,7 @@ def check_conformance_verify(estimators, functions=(), classes=None):
         calls = None
         if "calls" in cv:
             calls = _verify_calls(t, cv["calls"], len(makes), where + " calls", first=cv.get("calls_first") is True,
-                                  make_classes=make_classes, by_class=by_name, fpaths=set(by_path))
+                                  make_classes=make_classes, by_class=by_name, fpaths=set(by_path), fschemas=by_path)
             if "call" in cv:
                 problem(where, "calls replaces call (nn1 W9: the digested call is the one with \"digest\")")
         if not fit and call is None and calls is None:

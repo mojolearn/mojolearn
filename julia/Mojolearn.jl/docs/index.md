@@ -15,7 +15,9 @@ model = RandomForestClassifier(n_estimators = 50, random_state = 1)
 A keyword you do not pass keeps the estimator's default; `nothing` is Python's `None` (`max_depth = nothing`). Each
 estimator's docstring (`?KMeans`) lists its keywords, defaults, methods and fitted
 attributes. An invalid value is refused with a `MojolearnError` whose text is the reference API's message, at the
-point the reference API refuses it: when the model is made, or at `fit!`.
+point the reference API refuses it: when the model is made, or at `fit!`. Its `kind` is the Python exception's name
+(`:ValueError`), `text` the message, and each named value of the refusal a property (`err.problems` lists an import's
+problems). To raise one yourself, give the kind and the text: `MojolearnError(:ValueError, "...")`.
 
 ## Fit, predict, transform
 
@@ -85,6 +87,7 @@ gmm.covariances_                     # its rank follows covariance_type: a 3-dim
 ```julia
 set_params!(model; n_clusters = 5)   # before or after fit!: a fitted model keeps its fit
 get_params(model, :n_clusters)
+get_params(model)                    # every parameter at once: a Dict of Symbol => value (a model you gave is yours)
 twin = clone_model(model)            # an unfitted model with the same parameters
 save_model("model.mojolearn", model) # the Python package's file format: loads there too
 model2 = load_model(KMeans, "model.mojolearn")
