@@ -1763,11 +1763,20 @@ classdef Model < handle
             end
             [kk, kv, kt] = mojolearn.Model.keywords(kw, mi);
             flags = partial * mojolearn.Model.OP_PARTIAL_FIT;
-            if (core(4) == c.outputs.result || strcmp(mi.call, 'result')) && core(1) == mojolearn.Model.OP_FIT
+            ro = [];
+            % (lane adopt-r-matlab, core-forms B2: a fit whose Python method returns a result object, the manifest's
+            % "result_object" (STL's DecomposeResult), answers it in the same call's RESULT: one call, its fields by their
+            % Python names; deleted: `result_object`, one attribute read per field after the fit)
+            takes_ro = ~isempty(mi.result_object) && core(1) == mojolearn.Model.OP_FIT;
+            if (core(4) == c.outputs.result || strcmp(mi.call, 'result') || takes_ro) && core(1) == mojolearn.Model.OP_FIT
                 [~, ~, fn, fv, nt, nc, meta] = mojolearn.internal.mojolearn_mex('call_named', h, obj.Family, core(1), ...
                                                        core(2), X, y, w, kk, kv, kt, 0, [], [], 1);
                 fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);  % (states first)
                 mojolearn.Model.warn(nt, nc);
+                if takes_ro
+                    ro = mojolearn.Model.fields_struct(fn, fv);
+                    ro.model = obj;
+                end
                 out = mojolearn.Model.result_value(fn, fv, mi, max(nargout, 1), meta);
             elseif core(2) == 0 && any(cellfun(@(v) isstruct(v) && isscalar(v) && (isfield(v, 'ml_estimator') || ...
                     isfield(v, 'ml_estimators') || isfield(v, 'ml_tensors') || isfield(v, 'ml_bytes')), kv))
@@ -1790,8 +1799,8 @@ classdef Model < handle
             s = obj.schema();
             % (the labels come back from the core themselves: TEXT labels as a cell of texts, logical labels logical)
             returns_model = core(4) == c.outputs.self || any(strcmp(method, {'fit', 'partial_fit'}));
-            if returns_model && ~isempty(mi.result_object)
-                varargout = {obj.result_object(mi)};
+            if returns_model && ~isempty(ro)
+                varargout = {ro};
             elseif returns_model
                 varargout = {obj};
             else
@@ -2280,15 +2289,8 @@ classdef Model < handle
             v = obj.param_value(v);
         end
 
-        function v = result_object(obj, mi)
-            % Python's result object of a method (the manifest's "result_object": STL's fit returns a
-            % DecomposeResult): a struct of those attribute reads, the fitted model as its field `model`.
-            v = struct();
-            for k = 1:numel(mi.result_object)
-                v.(mojolearn.Model.field_name(mi.result_object{k})) = obj.attribute(mi.result_object{k});
-            end
-            v.model = obj;
-        end
+        % (Deleted, lane adopt-r-matlab (core-forms B2): `result_object`, a fit's Python result object made of one
+        % attribute read per field after the fit: the core answers it in the fit's RESULT, `fit_method`.)
 
         function v = param_value(obj, v)
             % A parameter as the gateway read it, in MATLAB's form: a nested estimator as the model given at
