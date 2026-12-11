@@ -3309,13 +3309,33 @@ type resultRead struct {
 
 // readResultRaw is the read with no refusal read of its own (lastError uses it): the return code of the refused call.
 func readResultRaw(result C.int64_t) (*resultRead, C.int64_t) {
-	var form [8]C.int64_t
-	words := make([]C.int64_t, fieldWords*readFields)
-	names := make([]byte, readNames)
-	rc := C.mojolearn_result_read(result, &form[0], &words[0], readFields, (*C.char)(unsafe.Pointer(&names[0])), readNames)
+	b := newReadBuffers()
+	rc := C.mojolearn_result_read(result, &b.form[0], &b.words[0], readFields, b.namesPtr(), readNames)
 	if rc != 0 {
 		return nil, rc
 	}
+	return b.finish(result)
+}
+
+// readBuffers is the first read's buffers (lane fields-form): the form words, readFields fields' words, readNames
+// name bytes, filled by mojolearn_result_read or by the answer-and-read entries (mojolearn_estimator_present_read /
+// _get_params_read) with the call that answers.
+type readBuffers struct {
+	form  [8]C.int64_t
+	words []C.int64_t
+	names []byte
+}
+
+func newReadBuffers() *readBuffers {
+	return &readBuffers{words: make([]C.int64_t, fieldWords*readFields), names: make([]byte, readNames)}
+}
+
+func (b *readBuffers) namesPtr() *C.char { return (*C.char)(unsafe.Pointer(&b.names[0])) }
+
+// finish is the read from the first one already made into b: the second read only when the capacity was short (raw:
+// the return code of a refused read).
+func (b *readBuffers) finish(result C.int64_t) (*resultRead, C.int64_t) {
+	form, words, names := b.form, b.words, b.names
 	if form[6] == 0 {
 		// (the capacity was short: the sizes the core answered, then the whole read)
 		n := max(int(form[1]+form[4]), 1)
@@ -4803,12 +4823,35 @@ func (m *Model) Present(name string) (Outputs, error) {
 	cn := keyCString(name)
 	state := C.int64_t(m.state.Load())
 	var result C.int64_t
-	err := m.do("estimator_present", func() C.int64_t { return C.mojolearn_estimator_present(state, cn, &result) })
+	// (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_present_read; was present, then the
+	// read)
+	b := newReadBuffers()
+	err := m.do("estimator_present", func() C.int64_t {
+		return C.mojolearn_estimator_present_read(state, cn, &result, &b.form[0], &b.words[0], readFields, b.namesPtr(),
+			readNames)
+	})
+	if result != 0 {
+		defer C.mojolearn_result_free(result) // (also after a refused read)
+	}
 	if err != nil {
 		return nil, err
 	}
-	defer C.mojolearn_result_free(result)
-	return m.readAnswer(result, name)
+	read, err := finishRead(b, result)
+	if err != nil {
+		return nil, err
+	}
+	return m.readAnswerOf(read, name)
+}
+
+// finishRead is readBuffers.finish with a refused second read in the core's words.
+func finishRead(b *readBuffers, result C.int64_t) (*resultRead, error) {
+	var r *resultRead
+	err := ccall("result_read", func() C.int64_t {
+		var rc C.int64_t
+		r, rc = b.finish(result)
+		return rc
+	})
+	return r, err
 }
 
 // readAnswer is an attribute's RESULT read by its form (AttributeResult, Present; audit go-api: the form decides the
@@ -4821,6 +4864,11 @@ func (m *Model) readAnswer(result C.int64_t, name string) (Outputs, error) {
 	if err != nil {
 		return nil, err
 	}
+	return m.readAnswerOf(read, name)
+}
+
+// readAnswerOf is readAnswer over the RESULT's one read (made with the answer for Present).
+func (m *Model) readAnswerOf(read *resultRead, name string) (Outputs, error) {
 	form := read.form
 	switch form[0] {
 	case C.MOJOLEARN_RESULT_FORM_VALUE, C.MOJOLEARN_RESULT_FORM_FIELDS, C.MOJOLEARN_RESULT_FORM_CSR:
@@ -4977,14 +5025,23 @@ func (m *Model) GetParams(deep bool) (Outputs, error) {
 		word = 1
 	}
 	var result C.int64_t
+	// (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_get_params_read)
+	b := newReadBuffers()
 	err := m.do("estimator_get_params", func() C.int64_t {
-		return C.mojolearn_estimator_get_params(state, word, &result)
+		return C.mojolearn_estimator_get_params_read(state, word, &result, &b.form[0], &b.words[0], readFields,
+			b.namesPtr(), readNames)
 	})
+	if result != 0 {
+		defer C.mojolearn_result_free(result) // (also after a refused read)
+	}
 	if err != nil {
 		return nil, err
 	}
-	defer C.mojolearn_result_free(result)
-	return resultOutputs(result, nil)
+	read, err := finishRead(b, result)
+	if err != nil {
+		return nil, err
+	}
+	return read.outputs(nil)
 }
 
 // CoreVersion returns the package version the loaded core library was generated with (mojolearn_core_version).
