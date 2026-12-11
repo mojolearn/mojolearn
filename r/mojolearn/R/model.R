@@ -1883,47 +1883,8 @@ vendor_used <- function(model) .Call(C_ml_used, .ml_used_state(model))$vendor
   if (!is.null(model$state) && isTRUE(.Call(C_ml_is_live, model$state))) model$state else .ml_state_new(model)
 }
 
-# An R value of get_param's answer (`C_ml_get_param`): an int an R integer (a bit64::integer64 beyond R's integers
-# when bit64 is installed, else a double), a float a double, a bool a logical, a str a string, None NULL, a tuple /
-# array its doubles, a dict a named numeric vector, integers an integer vector (or integer64), texts a character
-# vector; a nested estimator the model the R model was given (`params`).
-.ml_param_value <- function(p, key, params) {
-  kinds <- .ml_value_kinds
-  k <- p$kind
-  big <- function(x, bits) {
-    if (all(abs(x) <= .Machine$integer.max)) return(as.integer(x))
-    if (requireNamespace("bit64", quietly = TRUE)) return(structure(bits, class = "integer64"))
-    x
-  }
-  if (k == kinds[["None"]]) return(NULL)
-  if (k == kinds[["int"]]) return(big(p$integer, p$bits))
-  if (k == kinds[["float"]]) return(p$number)
-  if (k == kinds[["bool"]]) return(p$number != 0)
-  if (k == kinds[["str"]]) return(p$text)
-  if (k == kinds[["tuple"]]) return(p$numbers)
-  # an ARRAY: a matrix when get_param answers its columns in *number (0: a vector; audit-a3-rust SHARED NEED 2 makes
-  # the core answer them), its elements row-major
-  if (k == kinds[["array"]]) {
-    return(if (isTRUE(p$number > 0)) matrix(p$numbers, ncol = as.integer(p$number), byrow = TRUE) else p$numbers)
-  }
-  # (lane thin8-g2, core9 item 4: a DICT is answered as a TREE_DICT, read by `.ml_tree_value` below: a named list.
-  # Deleted: the text / numeric key split of the items here)
-  if (k == kinds[["dict"]]) return(.ml_tree_value(p, key, params))
-  if (k == kinds[["integers"]]) {
-    v <- big(p$integers, p$integer_bits)
-    # (a matrix as ARRAY above, when the core answers its columns and R's integers hold it)
-    if (isTRUE(p$number > 0) && !inherits(v, "integer64")) v <- matrix(v, ncol = as.integer(p$number), byrow = TRUE)
-    return(v)
-  }
-  if (k == kinds[["texts"]]) return(if (is.null(p$texts)) character(0) else strsplit(p$texts, "\x1f", fixed = TRUE)[[1L]])
-  # ABI 15 (lane forms-c item 2f): a DATETIMES value, its whole seconds since 1970 as the core answers them
-  # (mojolearn_estimator_get_param_times in the glue), as R's date-time
-  if (k == kinds[["datetimes"]]) return(.POSIXct(p$numbers, tz = "UTC"))
-  if (k == kinds[["estimator"]] || k == kinds[["estimator_list"]]) return(params[[key]])
-  # lane thin8-g2 (core8 g2 #6): a NESTED value (a param_grid, param groups) whole, as the core holds it
-  if (k == 16L) return(.ml_tree_value(p, key, params))
-  stop(sprintf("%s: a parameter value of kind %d, which this package does not read", key, k), call. = FALSE)
-}
+# (Deleted, lane adopt-r-matlab (core-forms B4): `.ml_param_value`, get_param's answer decoded kind by kind into R's
+# value: the core answers every parameter whole, `.ml_get_params`.)
 
 # A TREE get_param answered (the glue's `ml_get_param`: `integers` the node words, `numbers` the node numbers, `texts`
 # the node texts; a TREE or a DICT value) as R's value, node by node in pre-order: a dict a named list (a number key by
