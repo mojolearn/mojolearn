@@ -7415,27 +7415,23 @@ impl Estimator {
             dshapes.push(shape);
             ddtypes.push(sys::MOJOLEARN_DTYPE_I64);
         }
-        let (family, state, op, flags) = (self.family, self.state, info.op, info.flags());
+        // (audit of lane behind-c-a: the one call, Estimator::invoke, the admit method's declared arrays as its block
+        // (positional when no keys: key_ptrs empty, NULL), one int64 dst per output; no X, no y, no weights (an admit
+        // method takes none). Deleted: this function's own unsafe call)
+        let block = ArrayBlock {
+            keys: ckeys,
+            key_ptrs,
+            ptrs,
+            ranks,
+            extents: Vec::new(),
+            shapes,
+            dtypes,
+            descs,
+        };
         let mut value = f64::NAN;
-        let mut result = 0i64;
-        let rc = self.locked(&packed.nested, || {
-            // SAFETY: a live handle; x / y / weights NULL with 0 counts (an admit method takes no X); the keywords
-            // `packed`'s n arrays; n array pointers with their ranks, shapes and dtypes, each borrowed from a live
-            // slice for the call (ABI 13 A3.1); keys NULL or n live C strings; one dst per output, each NULL or a live
-            // int64 pair `words[k]` of the rank-1 shape given; value and result live locals.
-            unsafe {
-                sys::mojolearn_member_call_named(
-                    family, state, op, ptr::null(), 0, 0, sys::MOJOLEARN_DTYPE_F32, ptr::null(), 0, 0,
-                    sys::MOJOLEARN_DTYPE_F32, ptr::null(), 0, sys::MOJOLEARN_DTYPE_F32, packed.n(), packed.keys(),
-                    packed.kinds(), packed.numbers(), packed.integers(), packed.texts(), packed.tuples(),
-                    packed.handles(), n as i64, or_null(&key_ptrs), or_null(&ptrs), or_null(&ranks), or_null(&shapes),
-                    or_null(&dtypes), kinds.len() as i64, dsts.as_ptr(), or_null(&dranks), or_null(&dshapes),
-                    or_null(&ddtypes), flags, &mut value, &mut result,
-                )
-            }
-        });
-        let result = ResultHandle(result);
-        check("member_call_named", rc)?;
+        let result = self.invoke(info.op, info.flags(), &View::none(), &YArg::none(), (ptr::null(), 0, 0), packed, &block,
+                                 DstBlock::of(&dsts, &dranks, &dshapes, &ddtypes), &mut value)?;
+        drop(block); // (alive past the call: its pointers are read during it)
         let mut items = Vec::with_capacity(kinds.len());
         for (k, kind) in kinds.iter().enumerate() {
             items.push(match *kind {
