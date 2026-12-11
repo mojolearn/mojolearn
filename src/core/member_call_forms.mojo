@@ -180,13 +180,6 @@ def member_call_exog(e: SchemaEstimator, operation: Int, query: Int, fit: Bool, 
 
 
 def member_column_index(key: String, input: String) -> Int:
-    """k of a keyword "<input>.<k>" (an input given as its columns), else -1: `_column_index`, public for the C
-    library's form of a call given columns (lane core-asks, item 1: capi mojolearn_member_call_form_named sizes the
-    stacked input by the same names `member_call_columns` stacks)."""
-    return _column_index(key, input)
-
-
-def _column_index(key: String, input: String) -> Int:
     """k of a keyword "<input>.<k>" (k a decimal of one to four digits), else -1. A few byte compares per keyword."""
     var kb = key.as_bytes()
     var pb = input.as_bytes()
@@ -234,7 +227,7 @@ def _take_columns(estimator: String, input: String, names: List[String], mut key
     var found = List[Int]()
     var at = List[Int]()
     for j in range(len(keys)):  # small-loop(the call's keywords)
-        var k = _column_index(keys[j], input)
+        var k = member_column_index(keys[j], input)
         if k >= 0:
             found.append(k)
             at.append(j)
@@ -244,32 +237,26 @@ def _take_columns(estimator: String, input: String, names: List[String], mut key
     for i in range(len(found)):  # small-loop(the columns given)
         count = max(count, found[i] + 1)
     var expected = max(count, len(names))
-    var words = String("")
-    for c in range(expected):  # small-loop(the columns' names, for the refusal words)
-        if c > 0:
-            words += ", "
-        if c < len(names):
-            words += names[c]
-        else:
-            words += input + "." + String(c)
     if len(found) != expected:
-        raise Error("TypeError: " + words + " are given together")
-    var addresses = List[Int](length=count, fill=0)
+        raise Error("TypeError: " + _column_names(input, names, expected) + " are given together")
+    var addresses = List[Int](length=count, fill=-1)
     var rows = -1
     for i in range(len(found)):  # small-loop(the columns given)
         ref v = values[at[i]]
-        var name = input + "." + String(found[i])
-        if found[i] < len(names):
-            name = names[found[i]].copy()
+        var k = found[i]
+        if addresses[k] != -1:
+            raise Error("TypeError: " + input + "." + String(k) + " is given more than once")
         if (v.kind != SCHEMA_VALUE_ARRAY and v.kind != SCHEMA_VALUE_NUMBERS) or v.cols > 1 or (
                 v.lent_data != 0 and v.lent_dtype != MEMBER_F64):
+            var name = names[k].copy() if k < len(names) else input + "." + String(k)
             raise Error("TypeError: " + estimator + ": " + name + " must be one column of numbers")
         var n = lent_len(v)
         if rows >= 0 and n != rows:
-            raise Error("ValueError: " + estimator + ": " + words + " differ in length (" + String(rows) + " and "
+            raise Error("ValueError: " + estimator + ": " + _column_names(input, names, expected)
+                        + " differ in length (" + String(rows) + " and "
                 + String(n) + ")")
         rows = n
-        addresses[found[i]] = Int(lent_f64_ptr(v))
+        addresses[k] = Int(lent_f64_ptr(v))
     _stack_columns(addresses, rows, held)
     # the keywords leave the call (they are no params): from the last index down, so the earlier indexes hold
     var i = len(at) - 1
@@ -278,6 +265,19 @@ def _take_columns(estimator: String, input: String, names: List[String], mut key
         _ = values.pop(at[i])
         i -= 1
     return rows
+
+
+def _column_names(input: String, names: List[String], count: Int) -> String:
+    """Column names used in admission errors, formatted only on refusal."""
+    var words = String("")
+    for k in range(count):  # small-loop(the input's column names, on refusal)
+        if k > 0:
+            words += ", "
+        if k < len(names):
+            words += names[k]
+        else:
+            words += input + "." + String(k)
+    return words^
 
 
 def member_call_columns(e: SchemaEstimator, operation: Int, query: Int, fit: Bool, mut call: MemberCall,

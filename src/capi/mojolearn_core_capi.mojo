@@ -3543,6 +3543,8 @@ def mojolearn_member_call_form_named(family: Int, state: Int, op: Int, flags: In
     column's), y a float64 matrix of its k columns (MOJOLEARN_LAYOUT_Y_MATRIX for a fit). The keyword count of the
     KEYWORDS rule is the call's own keywords: not the columns, not the reserved feature-names keywords. A call with no
     column is exactly mojolearn_member_call_form. One pass over the keyword names, no element read; one call."""
+    if n_keywords > _NAMED_MAX:
+        return _arguments("mojolearn_member_call_form_named: too many named values")
     if n_keywords < 0 or (n_keywords > 0 and (keywords == 0 or kinds == 0)):
         return _arguments("mojolearn_member_call_form_named: keywords and kinds must hold n_keywords = "
             + String(n_keywords) + " entries")
@@ -3553,10 +3555,12 @@ def mojolearn_member_call_form_named(family: Int, state: Int, op: Int, flags: In
     var y_columns = 0
     var y_rows_of = -1
     var own = 0
+    var x_prefix = String("X")
+    var y_prefix = String("y")
     for i in range(n_keywords):  # small-loop(the call's keywords: their names, and a column's row word)
         var key = _c_text(key_words[i])
-        var xk = member_column_index(key, String("X"))
-        var yk = member_column_index(key, String("y")) if xk < 0 else -1
+        var xk = member_column_index(key, x_prefix)
+        var yk = member_column_index(key, y_prefix) if xk < 0 else -1
         if xk < 0 and yk < 0:
             if key != _FEATURE_NAMES_KEYWORD and key != _FEATURE_NAMES_BY_NAME_KEYWORD:
                 own += 1
