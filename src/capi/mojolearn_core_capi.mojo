@@ -202,6 +202,8 @@ from core.member_schema_types import (
     # ABI 11 (W2-CORE): the datetimes and callable kinds, the None attribute
     SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE, SCHEMA_ATTR_NONE,
 )
+from core.member_schema_types import SCHEMA_ATTR_LABELS  # lane r8-core: a multi-output classes_ as one RESULT
+from core.member_present import member_present_label_list  # lane r8-core
 from core.member_schema_run import (
     schema_method_find, schema_attribute_find, schema_attribute_read, schema_attribute_copy, schema_attribute_items,
     schema_attribute_item, schema_attribute_shape,
@@ -6050,6 +6052,15 @@ def _estimator_result_locked(state: Int, name: Int, result: Int, mut lock: Proce
             except error:
                 _free_states(held_made)
                 raise error^
+            return CAPI_OK
+        if e.attributes[which].source == SCHEMA_ATTR_LABELS:
+            # lane r8-core (smoke round 8 owed_core.classes_per_output_*): a multi-output fit's classes_ as ONE RESULT of
+            # the items "<j>" (core/member_present.mojo `member_present_label_list`), the form MultiOutputClassifier's
+            # classes_ answers above; a one-output fit's is refused there in words (read it whole). One compare for
+            # every other attribute; no state is made, so nothing to free on a refusal
+            var label_arrays = member_present_label_list(entry[].plan, entry[].record, entry[].state, e, which)
+            member_result_form(label_arrays, wanted)
+            _put(result, result_mint(-1, label_arrays^))
             return CAPI_OK
         if e.attributes[which].source != SCHEMA_ATTR_STATE:
             raise Error("ValueError: mojolearn core C API: " + e.name + "." + wanted + " is not a handle-valued "
