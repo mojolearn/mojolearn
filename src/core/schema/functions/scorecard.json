@@ -102,7 +102,7 @@
       ],
       "outputs": [
         {"name": "transformed", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The float32 metric of every element (metric 'woe' or 'event_rate'), in X's shape: (n,) for a 1-D X, (n, n_features) for a 2-D one."},
-        {"name": "indices", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The int32 table row of every element (metric 'indices'), in X's shape."}
+        {"name": "indices", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The int32 table row of every element (metric 'indices'), in X's shape."}
       ],
       "conformance": {"refusal": {"param": "metric", "kind": "str", "value": "bins", "text": "NotImplementedError: woe_transform: metric 'bins' (the bins' text labels) is not supported; use 'indices'"}}
     },

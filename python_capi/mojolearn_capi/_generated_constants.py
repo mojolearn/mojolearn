@@ -11,7 +11,7 @@
 __version__ = '0.9.1'
 #: the hash of the estimator schema this package was generated from: the loaded library must have been
 #: built from the same (checked at import)
-SCHEMA_HASH = 627429629696485615
+SCHEMA_HASH = 797717098526421607
 ABI_VERSION = 15
 VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12, 'datetimes': 13, 'callable': 14, 'tensors': 10, 'bytes': 15, 'tree': 16, 'object': 18}
 #: flags or-ed into a value kind (ABI 11: MOJOLEARN_VALUE_LENT, an ARRAY / INTEGERS value lent for the
@@ -162,13 +162,19 @@ CONSTANTS = {
 #: pointer); every entry returns int64_t. The runtime declares each once (`_runtime._declare`).
 C_SIGNATURES = {
     'mojolearn_array_contiguous': ('V', 'V', 'I',),
+    'mojolearn_arrow_lend': ('V', 'V', 'V', 'V', 'V',),
+    'mojolearn_arrow_release': ('V', 'V',),
     'mojolearn_core_abi_version': (),
     'mojolearn_core_citation': ('V', 'I', 'PI',),
     'mojolearn_core_column': ('PI', 'PI', 'PI',),
     'mojolearn_core_last_error': ('V', 'I',),
+    'mojolearn_core_last_error_result': ('PI',),
     'mojolearn_core_schema_hash': (),
     'mojolearn_core_version': ('V', 'I', 'PI',),
     'mojolearn_device_word': ('S', 'I', 'PI',),
+    'mojolearn_dlpack_describe': ('V', 'I', 'PI', 'PI',),
+    'mojolearn_dlpack_free': ('V', 'I',),
+    'mojolearn_dlpack_lend': ('V', 'I', 'V', 'V', 'PI',),
     'mojolearn_estimator_attribute': ('S', 'I', 'S', 'V', 'I', 'I', 'PI', 'PI', 'PI',),
     'mojolearn_estimator_attribute_form': ('S', 'I', 'S', 'PI',),
     'mojolearn_estimator_attribute_info': ('S', 'S', 'I', 'V', 'I', 'PI', 'PI', 'PI',),
@@ -186,6 +192,7 @@ C_SIGNATURES = {
     'mojolearn_estimator_get_param': ('I', 'S', 'PI', 'PD', 'PI', 'V', 'I', 'PI', 'PI',),
     'mojolearn_estimator_get_param_items': ('I', 'S', 'PD', 'I', 'PI', 'I', 'V', 'I', 'PI', 'PI',),
     'mojolearn_estimator_get_param_shape': ('I', 'S', 'PI', 'PI', 'PI',),
+    'mojolearn_estimator_get_param_sizes': ('I', 'S', 'PI', 'PI', 'PI',),
     'mojolearn_estimator_get_param_times': ('I', 'S', 'I', 'I', 'I', 'PI', 'I', 'PI',),
     'mojolearn_estimator_get_param_tree': ('I', 'S', 'PI', 'PI', 'PD', 'V', 'I', 'PI',),
     'mojolearn_estimator_grid': ('I', 'I', 'S', 'I', 'PI', 'PD', 'PI', 'PS', 'V', 'V',),
@@ -207,6 +214,7 @@ C_SIGNATURES = {
     'mojolearn_estimator_set_params': ('I', 'I', 'PS', 'PI', 'PD', 'PI', 'PS', 'V', 'V',),
     'mojolearn_function_array': ('I', 'I', 'V', 'I', 'PI', 'PI', 'PI',),
     'mojolearn_function_call': ('I', 'I', 'PS', 'PI', 'PD', 'PI', 'PS', 'V', 'V', 'I', 'PS', 'V', 'PI', 'V', 'PI', 'I', 'V', 'PI', 'V', 'PI', 'PD', 'I', 'PI',),
+    'mojolearn_function_call_form': ('I', 'I', 'PS', 'PI', 'PD', 'PI', 'PS', 'V', 'V', 'I', 'PS', 'PI', 'V', 'PI', 'PI', 'PI', 'PI', 'PI',),
     'mojolearn_function_count': (),
     'mojolearn_function_describe': ('I', 'PI', 'PI', 'PI', 'PI', 'PI', 'PI',),
     'mojolearn_function_find': ('S', 'PI',),
@@ -216,6 +224,7 @@ C_SIGNATURES = {
     'mojolearn_function_outputs': ('I', 'I', 'PS', 'PI', 'PD', 'PI', 'PS', 'V', 'V', 'I', 'PS', 'PI', 'V', 'PI', 'PI', 'PI',),
     'mojolearn_function_param': ('I', 'I', 'V', 'I', 'PI', 'PI', 'PD', 'V', 'I',),
     'mojolearn_member_call': ('I', 'I', 'I', 'V', 'I', 'I', 'I', 'V', 'I', 'I', 'I', 'V', 'I', 'I', 'V', 'I', 'I', 'I', 'I', 'PD',),
+    'mojolearn_member_call_form': ('I', 'I', 'I', 'I', 'V', 'I', 'I', 'I', 'V', 'I', 'I', 'I', 'I', 'PI',),
     'mojolearn_member_call_named': ('I', 'I', 'I', 'V', 'I', 'I', 'I', 'V', 'I', 'I', 'I', 'V', 'I', 'I', 'I', 'PS', 'PI', 'PD', 'PI', 'PS', 'V', 'V', 'I', 'PS', 'V', 'PI', 'V', 'PI', 'I', 'V', 'PI', 'V', 'PI', 'I', 'PD', 'PI',),
     'mojolearn_member_capabilities': ('I', 'I', 'PI', 'PI', 'PI',),
     'mojolearn_member_defaults': ('I', 'I', 'PD', 'I', 'PI',),
@@ -240,8 +249,10 @@ C_SIGNATURES = {
     'mojolearn_model_load': ('V', 'I', 'I', 'PI', 'PI',),
     'mojolearn_model_load_as': ('V', 'I', 'I', 'S', 'PI', 'PI',),
     'mojolearn_model_save': ('I', 'I', 'V', 'I', 'PI',),
+    'mojolearn_result_arrow': ('I', 'S', 'V', 'V',),
     'mojolearn_result_count': ('I', 'PI',),
     'mojolearn_result_digest': ('I', 'S', 'V', 'I', 'PI',),
+    'mojolearn_result_dlpack': ('I', 'S', 'I', 'PI',),
     'mojolearn_result_form': ('I', 'PI',),
     'mojolearn_result_free': ('I',),
     'mojolearn_result_get': ('I', 'S', 'V', 'I', 'I', 'PI', 'PI', 'PI',),

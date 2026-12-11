@@ -1,0 +1,14 @@
+{"source": "audit lane onnx-port (2026-12-10): the verify lane of the public function exporters.onnx.write (tools/ops/check_verify_coverage.py fails on a public name no lane executes; its host-io exemption is removed). The written file is read back by the library's own ONNX reader and run, so a write that drops, misplaces or rounds a weight, a bias or a layer changes the digest. The classical direction (an .onnx file loaded by mojolearn_model_load as a forest, linear, logistic, scaler, normalizer, imputer or encoder) has no verify MAKE of its own (no named constructor loads a model file by its bytes); its round trips are the native check checks/native_tests/onnx_ml_roundtrip.mojo and its hand-written files the member cases src/capi/tests/member_cases_onnx_port.json.",
+ "lanes": [
+  {"lane": "identity.onnx-port.sequential-write-read", "old_case": "audit lane onnx-port: exporters.onnx.write (was exempt as host-io)", "profile": "identity",
+   "note": "Sequential linear(2), relu, linear(1), mse, sgd lr 0.125: loss_and_grads on two rows (seed 7) and apply_gradients of its grads (identity.cover2.sequential.trained-predict's model); exporters.onnx.write of the trained model into the scratch directory (MatMul, Add, Relu, opset 17), importers.onnx.read of that file, import_model of its GraphIR, the program's run on the two rows digested: the model's raw forward as another reader of the file computes it. The tamper moves the first X word of loss_and_grads, which moves every trained weight.",
+   "estimator": "Sequential", "fit": false,
+   "calls": [{"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 2}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]}, {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.125}]},
+             {"method": "loss_and_grads", "tamper": true, "as": "$lg", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [0.25, -0.5, 0.75, 0.125]}, {"key": "y", "dtype": "F32", "shape": [2], "data": [0.25, 0.5]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
+             {"method": "apply_gradients", "arrays": [{"key": "grads", "ref": "$lg", "field": "grads"}]},
+             {"function": "exporters.onnx.write", "values": [{"key": "estimator", "ref": "lane"}, {"key": "path", "kind": "str", "text": "{verify_dir}/onnx-port-sequential.onnx"}]},
+             {"function": "importers.onnx.read", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/onnx-port-sequential.onnx"}], "as": "$graph"},
+             {"function": "import_model", "values": [{"key": "source", "ref": "$graph"}], "as": "$program"},
+             {"on": "$program", "method": "run", "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 2], "data": [0.25, -0.5, 0.75, 0.125]}]}]}
+ ]
+}

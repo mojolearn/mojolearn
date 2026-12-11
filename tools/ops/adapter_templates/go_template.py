@@ -1065,7 +1065,12 @@ def positional(p, names, fixed, text_lists=False):
 def method_info(var, m, keywords=None):
     """The methodInfo variable of a method; keywords: its keyword struct <T><Method>Args (lane go-api; splitCall reads
     its packed form, argsOf, for Args and Arg; was lane thin6-g1's keyword table)."""
-    y = y_input(m)
+    # lane r8-go-py (round 8 TestGeneratedMethodsMatchTheCore: "MultiLabelBinarizer.fit: generated ... y false; the core
+    # answers ... y true"): y and X as the CORE's method word has them, the plan's `core_inputs` (a label-set method's
+    # plan inputs are empty: its y is the variadic array), as cpp_template.inputs_mask reads them. noX stays the Go
+    # call's form (the plan's inputs: a label-set method takes no X argument; the core is not asked it)
+    core_inputs = m.get("core_inputs", m.get("inputs")) or []
+    y = next((i for i in core_inputs if i["name"] == "y"), None)
     fit_output = "op" + pascal(m["fit_output"].lower()) if m.get("fit_output") else "0"
     query = m.get("query")
     # ABI 11: every operation has its header constant (NAMES: opNames, MOJOLEARN_OP_NAMES); nothing read of the core
@@ -2454,10 +2459,8 @@ def function_go(names, f):
     # output of one RESULT field per key ("fields_by_key", dtype "as_item") is read into its Fields (`byKey`)
     lists = bool(f["item_list_outputs"])
     by_key = ", byKey: []string{%s}" % ", ".join(go_str(n) for n in f["by_key_outputs"]) if f["by_key_outputs"] else ""
-    if f["follows"]:
-        # adapters4 (wire6 W6-6): an output whose dtype follows an input array's (matmul's product); lane thin3-g1
-        # (row 18): the core says which (mojolearn_function_output_dtypes), so only that the function has one
-        by_key += ", follows: true"
+    # (lane behind-c-a, E4: no `follows` word: mojolearn_function_call_form answers an output whose dtype follows an
+    # input array's in it, matmul's product)
     forms = function_forms(f)
     if forms:
         # nested and sizes outputs (the core's: no dst; Items / Map), handles, states, presented once per call

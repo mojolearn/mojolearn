@@ -1229,14 +1229,11 @@ def slot_keywords(e, m):
     if m["result_object_attributes"]:
         out.append("result_object = %s" % jl_strings(m["result_object_attributes"]))
     # (lane adapters-thin K6: no "nested" keyword: a nested_result RESULT arrives with dotted names, read nested)
-    x = next((i for i in m["inputs"] if i["name"] == "X"), None)
     # (lane last-g2: no `x_dtype`: the runtime describes every X and the core reads the method's dtypes)
     # (lane del-g2, core12: no `x_table`: a table X is always sent as one mojolearn_table (src/runtime.jl `_table_arg`)
     # and the core refuses it in its words for a method that takes X as an array, SchemaMethod.x_table)
-    if x is not None and any(m.get(k) for k in plan.X_FORM_KEYS):
-        # lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): the method states an x form: a described X's dst is sized
-        # by mojolearn_member_output_form_x (src/runtime.jl `_output_form_x`), the answer in X's terms
-        out.append("xform = true")
+    # (lane behind-c-b, E2: no `xform`: mojolearn_member_call_form answers every call's form in X's terms, src/runtime.jl
+    # `_call_form`; the runtime no longer chooses the ask by the method's x form)
     # (ABI 14, lane adapters2: a y goes as the caller holds it and the core routes it by the method's schema: the
     # "y_rows" form of a method without X is gone)
     return out
@@ -1608,19 +1605,12 @@ def function_slot(f):
     if f["by_key_outputs"]:
         # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements): a Dict
         kws.append("by_key = %s" % jl_strings(f["by_key_outputs"]))
-    nested = [o["name"] for o in f["outputs"] if o["nested"]]
-    if nested:
-        # lane adapters-thin (K3, plan output "nested"): the outputs the core answers nested in the RESULT (a cut, a
-        # list's items), read by name with the one nested reader (runtime `_result_by_name`); nothing is cut here
-        kws.append("nested = %s" % jl_strings(nested))
+    # (lane behind-c-b, E4: no `nested`: an output the core forms MOJOLEARN_CALL_FORM_RESULT with no field of its name is
+    # read nested by the runtime, `_function_call`; no `texts` below: mojolearn_function_call_form forms text outputs)
     if f["sizes_outputs"]:
         # the outputs the core cuts by and leaves out of the RESULT (plan "sizes_outputs"): never offered
         kws.append("sizes = %s" % jl_strings(f["sizes_outputs"]))
     # (thin6-g2: no "bools": a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL by the core, thin6-core M3)
-    if f["text_outputs"]:
-        # thin3-g2 (thin2-core row 32): the text outputs kept in the RESULT (no dst): the core answers each as one TEXT
-        # value ("utf8" / "json" / "json_tuple") or as BOOL ("bool")
-        kws.append("texts = %s" % jl_strings([n for n, _ in f["text_outputs"]]))
     if f["state_rows_outputs"]:
         # thin3-g2 (thin2-core rows 16-17, plan `state_rows_outputs`): an output of NEW state handles the core answers
         # as (family, handle) rows, as models (its families output is no longer in the RESULT)

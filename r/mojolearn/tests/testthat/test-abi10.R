@@ -43,7 +43,10 @@ test_that("model files: save to bytes and to a path, load back as the class, the
   expect_identical(model_format(path), "mojolearn-kmeans-1")
   expect_identical(predict(load_model(path, k_means), d$x), predict(m, d$x))
   # another family's class is refused in words, the loaded state freed
-  expect_error(load_model(bytes, "StandardScaler"), "load it with the class it was saved from", fixed = TRUE)
+  # (the core's words, src/core/member_meta_archive.mojo; lane r8-jrlo: was the older "load it with the class it was
+  # saved from")
+  expect_error(load_model(bytes, "StandardScaler"),
+               "TypeError: the model file holds a KMeans, not a StandardScaler: load it as a KMeans", fixed = TRUE)
   expect_error(save_model(k_means(n_clusters = 2L)), "not fitted", fixed = TRUE)
 })
 
@@ -67,7 +70,10 @@ test_that("set_params: a new model; a fitted copy keeps its fit; an unfitted one
   expect_identical(get_params(s2)$copy, FALSE)
   expect_identical(transform(s2, d$x), transform(s, d$x))  # the fit carried into the new settings
   expect_identical(s2$params$copy, FALSE)
-  expect_error(set_params(k_means(n_clusters = 2L), n_clusters = -1L), "n_clusters", fixed = TRUE)
+  # the new values are checked where Python checks them: KMeans's n_clusters at fit (the conformance cases' stage
+  # "fit"; lane r8-jrlo: the test expected set_params to refuse it, which the core no longer does, as scikit-learn)
+  bad <- set_params(k_means(n_clusters = 2L), n_clusters = -1L)
+  expect_error(fit(bad, d$x), "n_clusters", fixed = TRUE)
   expect_error(set_params(standard_scaler(), bogus = 1), "Invalid parameter", fixed = TRUE)
 })
 
@@ -78,7 +84,10 @@ test_that("get_params: every parameter as the core holds it, the given ones and 
   k <- get_params(k_means(n_clusters = 3L, random_state = 11L))
   expect_identical(k$n_clusters, 3L)
   expect_identical(k$random_state, 11L)
-  expect_null(get_params(k_means(n_clusters = 3L))$random_state)
+  # a default: Mojolearn's KMeans random_state is 0 (src/core/schema/kmeans.json); a None default reads as NULL
+  # (init_centroids). (lane r8-jrlo: the test expected random_state NULL, scikit-learn's default, not the core's)
+  expect_identical(get_params(k_means(n_clusters = 3L))$random_state, 0L)
+  expect_null(get_params(k_means(n_clusters = 3L))$init_centroids)
 })
 
 test_that("an attribute a setting shapes has the state's rank (mojolearn_estimator_attribute_shape)", {
@@ -108,11 +117,14 @@ test_that("a list attribute is an R list of its items (mojolearn_estimator_attri
 test_that("a method of RESULT outputs: a splitter's split and get_n_splits, with no fit (role splitter)", {
   x <- smoke_kmeans_x()
   folds <- split_model(k_fold(n_splits = 3L), x)
-  expect_named(folds, c("train", "train_ends", "test", "test_ends"), ignore.order = TRUE)
-  expect_length(folds$test, nrow(x))                   # every row is tested once
-  # ROW POSITIONS FROM 1, as R counts (orchestrator decision, audit-a3-r): x[folds$test, ] subscripts R's rows.
-  # Deciding: fails until the schema marks train / test "positions" (audit-a3-r SHARED NEED 3)
-  expect_setequal(folds$test, seq_len(nrow(x)))
+  # the core's container (decided 2026-12-09): one (train, test) pair per split, read by the one nested reader (lane
+  # r8-jrlo: was the flat train / train_ends / test / test_ends fields, which the core no longer answers)
+  expect_length(folds, 3L)
+  expect_true(all(vapply(folds, length, integer(1)) == 2L))
+  tests <- unlist(lapply(folds, function(f) f[[2L]]))
+  expect_length(tests, nrow(x))                        # every row is tested once
+  # ROW POSITIONS FROM 1, as R counts (orchestrator decision, audit-a3-r): x[tests, ] subscripts R's rows
+  expect_setequal(tests, seq_len(nrow(x)))
   expect_identical(as.numeric(get_n_splits(k_fold(n_splits = 3L))), 3)
 })
 
@@ -161,17 +173,20 @@ test_that("ABI 11: a core refusal is an R error of its Python class; a lent valu
   expect_identical(p$problems, list(list(name = "a", op = "Foo", why = "no lowering"),
                                     list(name = "w", op = NULL, why = "a dtype")))
   expect_identical(p$source, "m.onnx")
-  # decision (q); ABI 15 (lane adapters-thin K7 row 9): EVERY ARRAY is offered lent (a matrix as its row-major copy),
-  # whatever its size; the core decides view or copy. An integer list is not an ARRAY
+  # decision (q); ABI 15 (lane adapters-thin K7 row 9): every ARRAY vector is offered lent, whatever its size; the core
+  # decides view or copy. A MATRIX is DESCRIBED as R holds it (MOJOLEARN_VALUE_STRIDED 64, column-major, no row-major
+  # copy in R: lane del-g2, core12, as the integers below), which the core reads in one pass and copies (it keeps a view
+  # of a dense float32 value only; R has none). An integer list is not an ARRAY. (lane r8-jrlo: the test expected the
+  # matrix as a lent row-major copy, the form before the described matrix)
   flag <- 256L  # MOJOLEARN_VALUE_LENT
   big <- matrix(seq_len(80) / 2, nrow = 8L)
   v <- mojolearn:::.ml_lend(mojolearn:::.ml_values("KMeans", list(a = big, s = c(1.5, 2.5), b = 1:3),
                                                    types = c(a = "array", s = "array", b = "list"), readings = NULL))
   kinds <- mojolearn:::.ml_value_kinds
   # (lane del-g2, core12: an integer list DESCRIBED, MOJOLEARN_VALUE_STRIDED 64)
-  expect_identical(v$kinds, c(bitwOr(kinds[["array"]], flag), bitwOr(kinds[["array"]], flag),
+  expect_identical(v$kinds, c(bitwOr(kinds[["array"]], 64L), bitwOr(kinds[["array"]], flag),
                               bitwOr(kinds[["integers"]], 64L)))
-  expect_identical(v$tuples[[1L]], as.double(t(big)))  # contiguous row-major float64
+  expect_identical(v$tuples[[1L]], big)  # as R holds it (column-major), no copy
 })
 
 test_that("a method without X: a tree's get_depth (mojolearn_member_call_named, x NULL)", {
@@ -257,6 +272,12 @@ test_that("functions take TEXT labels and int64 arrays (ABI 10, decision (c))", 
   paths <- names(get0(".ml_functions", envir = asNamespace("mojolearn"), ifnotfound = list()))
   if (!("metrics.accuracy_score" %in% paths)) skip("the library's schema has no metrics.accuracy_score")
   f <- get("metrics", envir = asNamespace("mojolearn"))$accuracy_score
+  # TEXT labels reach the core in both forms, as scikit-learn serves them: the default fraction (src/metrics/
+  # metrics_fn_cls.mojo `_accuracy_text_fraction`, audit r8-jrlo: the int32 loader refused text before) and the
+  # COUNT form (`_accuracy_count`); a factor reaches the core as its labels (R/model.R `.ml_function_array`)
   expect_equal(f(c("a", "b", "b", "a"), c("a", "a", "b", "a")), 0.75)
   expect_equal(f(factor(c("x", "y")), c("x", "y")), 1)
+  expect_equal(f(c("a", "b", "b", "a"), c("a", "a", "b", "a"), normalize = FALSE), 3)
+  expect_equal(f(factor(c("x", "y")), c("x", "y"), normalize = FALSE), 2)
+  expect_equal(f(c(0L, 1L, 1L, 0L), c(0L, 0L, 1L, 0L)), 0.75)
 })

@@ -478,8 +478,9 @@ def method_data(m):
     # (lane del-g2, core12: no `x_table = FALSE`: a table X goes for every method and the core refuses it in its words
     # for a method that takes X as an array; R/model.R `.check_x` lost its `table` argument)
     if any(i["name"] == "X" for i in m.get("inputs") or []) and any(m.get(k) for k in plan.X_FORM_KEYS):
-        # lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): the method states an x form: a vector or array X is sized
-        # by mojolearn_member_output_form_x (the glue's ml_call), the answer in X's terms (no steps word)
+        # lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): the method states an x form: a vector or array X's answer is
+        # presented in X's terms (the glue's `ml_x_terms_dst`; every form is asked of mojolearn_member_call_form, lane
+        # behind-c-b E2), no steps word
         text += ", xform = TRUE"
     if m["result_object_attributes"]:
         # feature 6: the method returns an object of those attribute reads (STL fit's DecomposeResult)
@@ -882,6 +883,12 @@ def attribute_forms(e):
     out = ""
     if states:
         out += ",\n    states = c(%s)" % ", ".join(json.dumps(n) for n in states)
+    # lane r8-jrlo (as go_template.py's accessor of a "result" attribute): a meta-estimator's RESULT attribute that is
+    # no state (MultiOutputClassifier's classes_, a search's cv_results_), read by R/model.R `attribute()` through
+    # mojolearn_estimator_result (the glue's `ml_attribute_result`); the plain read refuses it in the core's words
+    results = [a["name"] for a in e["attributes"] if a.get("result") and not a.get("state")]
+    if results:
+        out += ",\n    results = c(%s)" % ", ".join(json.dumps(n) for n in results)
     # lane wire-gen (G2): the model itself ("self"), a byte attribute holding a text ("text"), a list of byte strings
     # ("ragged_lengths"); a "python_method" attribute is read as every attribute (R has no property / method split)
     selves = [a["name"] for a in e["attributes"] if a.get("self")]

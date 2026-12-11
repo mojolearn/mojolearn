@@ -511,6 +511,18 @@ def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -
             for k in range(n):  # small-loop(the array's elements)
                 xs.append(Int64(r.integer(r.at(data, k))))
             made = FunctionArray.datetime_ns(xs^, rows, cols)
+        elif dtype == "BF16":
+            # lane r8-cpp-rust: the case's integers are the raw bits (as the C stores them); every dtype of the format
+            var xs = List[UInt16](capacity=n)
+            for k in range(n):  # small-loop(the array's elements)
+                xs.append(UInt16(r.integer(r.at(data, k))))
+            made = FunctionArray.bf16(xs^, rows, cols)
+        elif dtype == "BOOL":
+            # lane r8-cpp-rust: one byte 0 / 1 each, MOJOLEARN_DTYPE_BOOL (the C runner's form)
+            var xs = List[UInt8](capacity=n)
+            for k in range(n):  # small-loop(the array's elements)
+                xs.append(UInt8(1) if r.integer(r.at(data, k)) != 0 else UInt8(0))
+            made = FunctionArray.bools(xs^, rows, cols)
         else:
             raise Error("array of dtype " + dtype + ": FunctionArray has no such element type")
         if len(extents) > 0:
@@ -2265,7 +2277,8 @@ def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) rai
             # fix-csmoke audit: in the form the core presents (as the C runner and the other adapters ask it): a RESULT
             # form (a width only the fit decides, a forecaster's forecast(y, h), TEXT labels) is the one fit through
             # call_named with no dst; `fit_outputs` alone refused it
-            if c.states[k].fit_output_form(fit_output, x, y, targets)[7] != 0:
+            # (lane behind-c-b, E2: the form asked with the fit's own X and y, mojolearn_member_call_form; no targets)
+            if c.states[k].fit_output_form(fit_output, x, y)[7] != 0:
                 _mc_take(o.answer, c.states[k].fit_result(x, y, w, fit_output, keys, values))
                 _ = len(c.keep)  # (the input buffers the views point at)
                 return o^

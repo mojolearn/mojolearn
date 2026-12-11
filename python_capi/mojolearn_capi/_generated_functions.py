@@ -3610,7 +3610,7 @@ def spatial_neighbors(coords, *, coord_type=_FD_F_spatial_neighbors[0], n_neighs
     """
     return _function_call(_F_spatial_neighbors, (('coords', coords),), (('coord_type', coord_type, _FD_F_spatial_neighbors[0]), ('n_neighs', n_neighs, _FD_F_spatial_neighbors[1]), ('radius', radius, _FD_F_spatial_neighbors[2]), ('delaunay', delaunay, _FD_F_spatial_neighbors[3]), ('n_rings', n_rings, _FD_F_spatial_neighbors[4]), ('percentile', percentile, _FD_F_spatial_neighbors[5]), ('transform', transform, _FD_F_spatial_neighbors[6]), ('set_diag', set_diag, _FD_F_spatial_neighbors[7]), ('numeric_mode', numeric_mode, _FD_F_spatial_neighbors[8]), ('device', device, _FD_F_spatial_neighbors[9])))
 
-_F_spatial_autocorr = _Function('spatial_autocorr', {}, python_result='dict')
+_F_spatial_autocorr = _Function('spatial_autocorr', {}, omits=('pval_z_sim_fdr_bh', 'pval_sim_fdr_bh'), python_result='dict')
 _FD_F_spatial_autocorr = ('moran', True, None, False, 'fdr_bh', None, None, None, 'loky', True, None, None)
 
 
@@ -4156,7 +4156,7 @@ def linalg__numeric_mode():
 
 linalg__numeric_mode.__name__ = linalg__numeric_mode.__qualname__ = 'numeric_mode'
 
-_F_linalg_profile = _Function('linalg.profile', {}, result_object=True)
+_F_linalg_profile = _Function('linalg.profile', {}, result_object=True, omits=('identity_required',))
 
 
 def profile():
@@ -5001,7 +5001,7 @@ def is_packed(value):
     """
     return _function_call(_F_lowbit_is_packed, (('value', value),), ())
 
-_F_lowbit_pack_one = _Function('lowbit.pack_one', {}, result_object=True)
+_F_lowbit_pack_one = _Function('lowbit.pack_one', {}, result_object=True, omits=('values', 'bits', 'codes', 'exponents'))
 _FD_F_lowbit_pack_one = ('weight', None)
 
 
@@ -7869,7 +7869,7 @@ def class_likelihood_ratios(y_true, y_pred, *, labels=None, sample_weight=None, 
     """
     return _function_call(_F_metrics_class_likelihood_ratios, (('y_true', y_true), ('y_pred', y_pred), ('labels', labels), ('sample_weight', sample_weight)), (('replace_undefined_by', replace_undefined_by, _FD_F_metrics_class_likelihood_ratios[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_class_likelihood_ratios[1]), ('device', device, _FD_F_metrics_class_likelihood_ratios[2])))
 
-_F_metrics_classification_report = _Function('metrics.classification_report', {})
+_F_metrics_classification_report = _Function('metrics.classification_report', {}, omits=('report', 'precision', 'recall', 'f1_score', 'support', 'row_names', 'accuracy', 'micro_avg', 'macro_avg', 'weighted_avg', 'support_total'))
 _FD_F_metrics_classification_report = (2, False, 'warn', None, None)
 
 
@@ -8065,7 +8065,7 @@ def multilabel_confusion_matrix(y_true, y_pred, *, sample_weight=None, labels=No
     """
     return _function_call(_F_metrics_multilabel_confusion_matrix, (('y_true', y_true), ('y_pred', y_pred), ('sample_weight', sample_weight), ('labels', labels)), (('samplewise', samplewise, _FD_F_metrics_multilabel_confusion_matrix[0]), ('numeric_mode', numeric_mode, _FD_F_metrics_multilabel_confusion_matrix[1]), ('device', device, _FD_F_metrics_multilabel_confusion_matrix[2])))
 
-_F_metrics_precision_recall_fscore_support = _Function('metrics.precision_recall_fscore_support', {'warn_for': 'str|tuple|list'})
+_F_metrics_precision_recall_fscore_support = _Function('metrics.precision_recall_fscore_support', {'warn_for': 'str|tuple|list'}, omits=('support',))
 _FD_F_metrics_precision_recall_fscore_support = (1.0, 1, None, ('precision', 'recall', 'f-score'), 'warn', None, None)
 
 
@@ -9589,7 +9589,7 @@ def accumulate_grads(microbatch_grads, tokens, numeric_mode=_FD_F_training_accum
     """
     return _function_call(_F_training_accumulate_grads, (('microbatch_grads', microbatch_grads),), (('tokens', tokens, _REQUIRED), ('numeric_mode', numeric_mode, _FD_F_training_accumulate_grads[0]), ('device', device, _FD_F_training_accumulate_grads[1])))
 
-_F_training_chunked_lm_head_loss = _Function('training.chunked_lm_head_loss', {})
+_F_training_chunked_lm_head_loss = _Function('training.chunked_lm_head_loss', {}, omits=('d_hidden',))
 _FD_F_training_chunked_lm_head_loss = (False, None, None)
 
 
@@ -9762,7 +9762,7 @@ def clip_grad_norm_(grads, max_norm, norm_type=_FD_F_clip_grad_norm_[0], error_i
     """
     return _function_call(_F_clip_grad_norm_, (('grads', grads),), (('max_norm', max_norm, _REQUIRED), ('norm_type', norm_type, _FD_F_clip_grad_norm_[0]), ('error_if_nonfinite', error_if_nonfinite, _FD_F_clip_grad_norm_[1]), ('numeric_mode', numeric_mode, _FD_F_clip_grad_norm_[2]), ('device', device, _FD_F_clip_grad_norm_[3]), ('foreach', foreach, _FD_F_clip_grad_norm_[4]), *_unknown_values(_unknown),))
 
-_F_cross_entropy = _Function('cross_entropy', {})
+_F_cross_entropy = _Function('cross_entropy', {}, omits=('dlogits',))
 _FD_F_cross_entropy = (-100, 'mean', 0.0, None, False, None, None, None, None)
 
 
@@ -12093,7 +12093,7 @@ def rankdata(a, method=_FD_F_rankdata[0], *, axis=_FD_F_rankdata[1], nan_policy=
     """
     return _function_call(_F_rankdata, (('a', a),), (('method', method, _FD_F_rankdata[0]), ('axis', axis, _FD_F_rankdata[1]), ('nan_policy', nan_policy, _FD_F_rankdata[2]), ('device', device, _FD_F_rankdata[3])))
 
-_F_rank_genes_groups = _Function('rank_genes_groups', {'groups': 'str|list|array'}, result_object=True, omits=('pts_rest',), python_result='dict')
+_F_rank_genes_groups = _Function('rank_genes_groups', {'groups': 'str|list|array'}, result_object=True, omits=('pvals', 'pvals_adj', 'logfoldchanges', 'pts_rest'), python_result='dict')
 _FD_F_rank_genes_groups = ('t-test', 'rest', False, 'benjamini-hochberg', None, None, False, False, 'all', None)
 
 
@@ -12866,7 +12866,7 @@ def woe_binning(X, y, *, dtype=_FD_F_woe_binning[0], prebinning_method=_FD_F_woe
     """
     return _function_call(_F_woe_binning, (('X', X), ('y', y), ('special_codes', special_codes)), (('dtype', dtype, _FD_F_woe_binning[0]), ('prebinning_method', prebinning_method, _FD_F_woe_binning[1]), ('max_n_prebins', max_n_prebins, _FD_F_woe_binning[2]), ('min_prebin_size', min_prebin_size, _FD_F_woe_binning[3]), ('min_n_bins', min_n_bins, _FD_F_woe_binning[4]), ('max_n_bins', max_n_bins, _FD_F_woe_binning[5]), ('min_bin_size', min_bin_size, _FD_F_woe_binning[6]), ('max_bin_size', max_bin_size, _FD_F_woe_binning[7]), ('min_bin_n_nonevent', min_bin_n_nonevent, _FD_F_woe_binning[8]), ('max_bin_n_nonevent', max_bin_n_nonevent, _FD_F_woe_binning[9]), ('min_bin_n_event', min_bin_n_event, _FD_F_woe_binning[10]), ('max_bin_n_event', max_bin_n_event, _FD_F_woe_binning[11]), ('monotonic_trend', monotonic_trend, _FD_F_woe_binning[12]), ('min_event_rate_diff', min_event_rate_diff, _FD_F_woe_binning[13]), ('cat_cutoff', cat_cutoff, _FD_F_woe_binning[14]), ('divergence', divergence, _FD_F_woe_binning[15]), ('solver', solver, _FD_F_woe_binning[16]), ('max_pvalue', max_pvalue, _FD_F_woe_binning[17]), ('gamma', gamma, _FD_F_woe_binning[18]), ('user_splits', user_splits, _FD_F_woe_binning[19]), ('cat_unknown', cat_unknown, _FD_F_woe_binning[20]), ('class_weight', class_weight, _FD_F_woe_binning[21]), ('outlier_detector', outlier_detector, _FD_F_woe_binning[22]), ('split_digits', split_digits, _FD_F_woe_binning[23]), ('outlier_params', outlier_params, _FD_F_woe_binning[24]), ('user_splits_fixed', user_splits_fixed, _FD_F_woe_binning[25]), ('max_pvalue_policy', max_pvalue_policy, _FD_F_woe_binning[26]), ('mip_solver', mip_solver, _FD_F_woe_binning[27]), ('time_limit', time_limit, _FD_F_woe_binning[28]), ('verbose', verbose, _FD_F_woe_binning[29]), ('device', device, _FD_F_woe_binning[30])))
 
-_F_woe_transform = _Function('woe_transform', {}, fn_forms={'from_result': {'binning': '_binning'}})
+_F_woe_transform = _Function('woe_transform', {}, omits=('indices',), fn_forms={'from_result': {'binning': '_binning'}})
 _FD_F_woe_transform = ('woe', 0, 0, 2, False, None)
 
 
@@ -14436,7 +14436,7 @@ def long_frame(values, bins):
     """
     return _function_call(_F_adapters_single_cell_long_frame, (('values', values), ('bins', bins)), ())
 
-_F_mannwhitneyu = _Function('mannwhitneyu', {}, result_object=True, fn_forms={'python_bunch': {'name': 'MannwhitneyuResult', 'tuple': ['statistic', 'pvalue']}})
+_F_mannwhitneyu = _Function('mannwhitneyu', {}, result_object=True, omits=('zstatistic',), fn_forms={'python_bunch': {'name': 'MannwhitneyuResult', 'tuple': ['statistic', 'pvalue']}})
 _FD_F_mannwhitneyu = (True, 'two-sided', 0, 'auto', 'propagate', False, None)
 
 
@@ -14498,7 +14498,7 @@ def ranksums(x, y, alternative=_FD_F_ranksums[0], *, axis=_FD_F_ranksums[1], nan
     """
     return _function_call(_F_ranksums, (('x', x), ('y', y)), (('alternative', alternative, _FD_F_ranksums[0]), ('axis', axis, _FD_F_ranksums[1]), ('nan_policy', nan_policy, _FD_F_ranksums[2]), ('keepdims', keepdims, _FD_F_ranksums[3]), ('device', device, _FD_F_ranksums[4])))
 
-_F_wilcoxon = _Function('wilcoxon', {}, result_object=True, fn_forms={'python_bunch': {'name': 'WilcoxonResult', 'tuple': ['statistic', 'pvalue']}})
+_F_wilcoxon = _Function('wilcoxon', {}, result_object=True, omits=('zstatistic',), fn_forms={'python_bunch': {'name': 'WilcoxonResult', 'tuple': ['statistic', 'pvalue']}})
 _FD_F_wilcoxon = ('wilcox', False, 'two-sided', 'auto', 0, 'propagate', False, None)
 
 

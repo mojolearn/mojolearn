@@ -189,14 +189,17 @@ def test_never_raises_on_sparse_manifest():
 
 def test_x_form_data():
     """lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): a method stating an x form is written `xform = TRUE` (R/model.R
-    `.ml_apply` sends no steps word and the glue sizes a vector or an array X by mojolearn_member_output_form_x); any
-    other method, and a method without X, writes nothing."""
+    `.ml_apply` sends no steps word and the glue presents the answer in X's terms, `ml_x_terms_dst`); any other method,
+    and a method without X, writes nothing. Lane behind-c-b (E2): every form is asked of mojolearn_member_call_form with
+    the call's own arguments (`ml_call_form`); the flag no longer chooses the ask."""
     for key in ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows"):
         assert ", xform = TRUE" in r_template.method_data(method("pdf", **{key: True})), key
     assert "xform" not in r_template.method_data(method("pdf"))
     assert "xform" not in r_template.method_data(method("sample", inputs=(), x_any_rank=True))
     glue = (ROOT / "r" / "mojolearn" / "src" / "mojolearn_glue.c").read_text()
-    assert "mojolearn_member_output_form_x(h->family, h->state, op, flags, xv, x_dtype, 0, -1, form)" in glue
+    assert "mojolearn_member_call_form(h->family, h->state, op, flags, xv, rows, cols, x_dtype, yv, ny," in glue
+    assert "mojolearn_member_output_form" not in glue
+    assert "int to_dst = xform ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);" in glue
     assert '{"ml_call", (DL_FUNC)&ml_call, 8}' in (ROOT / "r" / "mojolearn" / "src" / "init.c").read_text()
 
 

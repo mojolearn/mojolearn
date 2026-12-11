@@ -18,11 +18,12 @@ code (the parked-pin sweep's liveness read is the C entry mojolearn_member_held:
   construction  mojolearn_estimator_new_with_handles (by name), mojolearn_member_new (a family's NEW words),
                 mojolearn_estimator_new_with_block (a construction with its array block: Member.with_block),
                 mojolearn_model_load_as / mojolearn_state_load (a file, a blob), mojolearn_estimator_clone
-  fit           mojolearn_member_fit (fit, partial fit, a fit output, TEXT labels), mojolearn_member_call_named with
-                op FIT (a fit's keyword arrays, a fit whose outputs are a RESULT)
-  call          mojolearn_member_call (predict, transform, score, a query method), mojolearn_member_call_named
-                (keywords, two outputs, a RESULT, an admit method's array and dst blocks, the list form in place)
-  sizing        mojolearn_member_outputs (THE TWO-CALL PROTOCOL), mojolearn_member_list_counts
+  fit           mojolearn_member_call_named with op FIT / PARTIAL_FIT (lane behind-c-b, E1: every fit, partial fit, fit
+                output, TEXT labels, a fit's keyword arrays, a fit whose outputs are a RESULT)
+  call          mojolearn_member_call_named (E1: predict, transform, score, a query method, keywords, two outputs, a
+                RESULT, an admit method's array and dst blocks, the list form in place)
+  sizing        mojolearn_member_outputs (THE TWO-CALL PROTOCOL), mojolearn_member_call_form (E2: a fit output's
+                presented form), mojolearn_member_list_counts
   attributes    mojolearn_estimator_attribute / _items / _item / _shape_n / _form / _result (by name, the class read
                 once per state: `class_bytes`)
   parameters    mojolearn_estimator_get_param / _get_param_items / _get_param_times, mojolearn_estimator_set_params
@@ -74,8 +75,8 @@ from core.member_lent import lent_view_f32
 from core.shared_slot import SharedSlot
 from capi.capi_abi import CAPI_SIZE_FIT_OUTPUT
 from capi.mojolearn_core_capi import (
-    mojolearn_core_abi_version, mojolearn_member_new, mojolearn_member_free, mojolearn_member_fit,
-    mojolearn_member_call, mojolearn_member_call_named, mojolearn_member_outputs, mojolearn_member_list_counts,
+    mojolearn_core_abi_version, mojolearn_member_new, mojolearn_member_free,
+    mojolearn_member_call_named, mojolearn_member_outputs, mojolearn_member_list_counts,
     mojolearn_member_export, mojolearn_member_shape, mojolearn_member_digest, mojolearn_member_training_digest,
     mojolearn_member_used, mojolearn_model_save, mojolearn_model_load_as, mojolearn_model_format, mojolearn_state_save,
     mojolearn_state_load, mojolearn_estimator_new_with_handles, mojolearn_estimator_new_with_block,
@@ -86,7 +87,8 @@ from capi.mojolearn_core_capi import (
     mojolearn_estimator_get_param_times, mojolearn_estimator_notice, mojolearn_result_get, mojolearn_member_held,
     mojolearn_estimator_get_param_tree, mojolearn_estimator_set_attribute, mojolearn_estimator_new_framework,
 )
-from capi.mojolearn_core_capi import mojolearn_member_output_form  # fix-csmoke audit: `fit_output_list`
+# lane behind-c-b (E2, E3): the form of the coming call (`fit_output_form`) and a get_param value's sizes (`get_param`)
+from capi.mojolearn_core_capi import mojolearn_member_call_form, mojolearn_estimator_get_param_sizes
 from std.sys.info import size_of  # fix-csmoke audit: `fit_output_list`'s byte count
 from mojo_api.capi_pack import (
     CNamed, CArrays, c_named, c_text, text_of, split_units, capi_check, result_has, result_size, result_rank,
@@ -1025,15 +1027,8 @@ def _parked_sweep(var handle: Int, var pins: List[ArcPointer[List[Float32]]]):
 # ---- the C words of one call (lane mojo-over-c)
 
 
-def _needs_handles(values: List[SchemaValue]) -> Bool:
-    """A value only an entry that takes `handles` decodes (an ESTIMATOR / ESTIMATOR_LIST, a TREE, BYTES: capi
-    `_c_named_into`). One kind compare per value (lane mojo-audit)."""
-    for i in range(len(values)):  # small-loop(the call's keywords)
-        var kind = values[i].kind
-        if (kind == SCHEMA_VALUE_ESTIMATOR or kind == SCHEMA_VALUE_ESTIMATOR_LIST or kind == SCHEMA_VALUE_TREE
-                or kind == SCHEMA_VALUE_BYTES):
-            return True
-    return False
+# (lane behind-c-b, E1: `_needs_handles`, the kind scan that chose mojolearn_member_call_named over mojolearn_member_fit
+# for a fit given an ESTIMATOR / TREE / BYTES keyword, deleted: every fit is one call_named)
 
 
 @always_inline
@@ -1402,31 +1397,21 @@ struct Member(Movable):
         notices_into(self.state_family, self.handle, 0, out.texts, out.categories)  # (the one warning loop)
         return out^
 
-    # ---- fits (mojolearn_member_fit)
+    # ---- fits (lane behind-c-b, E1: every fit and partial step ONE mojolearn_member_call_named)
 
     def _fit(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int, operation: Int,
              fit_output: Int, dst: MemberMatrix, keys: List[String], values: List[SchemaValue]) raises:
-        """THE FIT OF A TABLE STATE through mojolearn_member_fit (the core's one fit body behind it: a waiting
-        set_params, y's rank and role, the META fit-time admission, the member fit, what it changed kept, the fit's
-        warnings). `operation` MEMBER_OP_FIT or MEMBER_OP_PARTIAL_FIT, `fit_output` with `dst` a fit output. The fit's
-        keywords by name. mojolearn_member_fit takes no `handles`: a plain FIT whose keywords hold an estimator, a TREE
-        or BYTES goes through mojolearn_member_call_named with op FIT, which takes them (capi `_call_named_body`, lane
-        capi-root2 T4; the same `member_state_fit` behind it; y handed as given); a PARTIAL_FIT with such a keyword
-        goes there too (lane core8 serves it; lane mojo-fix routes it). A fit output with such a keyword is refused by
-        mojolearn_member_fit in words."""
-        if (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PARTIAL_FIT) and fit_output == 0 and _needs_handles(
-                values):
-            # (lane mojo-audit: the old in-process fit took these keywords; one kind compare per keyword otherwise)
-            self._fit_named(operation, x, y, weights, classes, keys, values, List[MemberMatrix](), List[String]())
-            return
-        var c = c_named(keys, values)
-        capi_check(mojolearn_member_fit(
-            self.state_family, self.handle, x.data, x.rows, x.cols, x.dtype, y.data, y.rows, y.cols, y.dtype,
-            weights.data, weights.rows, weights.dtype, classes, operation | (x.steps << CAPI_STEPS_SHIFT), fit_output,
-            dst.data, dst.rows, dst.cols, dst.dtype, c.n, c.keys_at(), c.kinds_at(), c.numbers_at(), c.integers_at(),
-            c.texts_at(), c.tuples_at()))
-        _ = len(values)  # read through `c`'s addresses during the call (AGENTS.md part 6)
-        _ = c.n
+        """THE FIT OF A TABLE STATE: ONE mojolearn_member_call_named (lane behind-c-b, E1; the core's one fit body behind
+        it: a waiting set_params, y's rank and role, the META fit-time admission, the member fit, what it changed kept,
+        the fit's warnings). `operation` MEMBER_OP_FIT or MEMBER_OP_PARTIAL_FIT, `fit_output` (the flags' query field)
+        with `dst` a fit output. The fit's keywords by name: an estimator, a TREE or BYTES among them taken by the same
+        entry. (Deleted: the mojolearn_member_fit call, its `classes` word and the choice of entry by the keywords'
+        kinds, `_needs_handles`.)"""
+        var dsts = List[MemberMatrix]()
+        if fit_output != 0:
+            dsts.append(dst)
+        self._fit_named(operation, fit_output, x, y, weights, classes, keys, values, List[MemberMatrix](),
+                        List[String](), dsts)
 
     def fit(mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int) raises:
         """Admit and fit on host views (y, weights: `MemberMatrix()` when not given; classes 0 unless a classifier: its
@@ -1446,30 +1431,28 @@ struct Member(Movable):
         group_id, pairs, pairs_weight): mojolearn_member_call_named with op FIT and the array block (`array_keys[k]`
         names `arrays[k]`), which the core reads into the fit (core/member_fit_arrays.mojo, behind the entry). A given
         y is handed as given (MEMBER_CLASSES_GIVEN: the entry routes it by the fit's schema), or, `classes` > 0, as
-        class codes with their count (the entry's reserved "__classes__" keyword); with no arrays, `fit`."""
-        if len(arrays) == 0:
-            self._fit(x, y, weights, classes, MEMBER_OP_FIT, 0, MemberMatrix(), fit_keys, fit_values)
-            return
-        self._fit_named(MEMBER_OP_FIT, x, y, weights, classes, fit_keys, fit_values, arrays, array_keys)
+        class codes with their count (the entry's reserved "__classes__" keyword); with no arrays, the same one call."""
+        self._fit_named(MEMBER_OP_FIT, 0, x, y, weights, classes, fit_keys, fit_values, arrays, array_keys,
+                        List[MemberMatrix]())
 
-    def _fit_named(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
-                   keys: List[String], values: List[SchemaValue], arrays: List[MemberMatrix],
-                   array_keys: List[String]) raises:
-        """A fit (or partial fit) through mojolearn_member_call_named. Class codes with their count (`classes` > 0) go
-        as the entry's reserved INT keyword "__classes__" (lane del-g3, core12 last-g3 4, capi/mojolearn_core.h; was
-        dropped on this route, the codes read as labels): the keyword lists copied once with one more entry, only for
-        such a fit. Any other `classes` word: y handed as given (the entry routes it)."""
+    def _fit_named(mut self, operation: Int, fit_output: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
+                   classes: Int, keys: List[String], values: List[SchemaValue], arrays: List[MemberMatrix],
+                   array_keys: List[String], dsts: List[MemberMatrix]) raises:
+        """A fit (or partial fit) through mojolearn_member_call_named: `fit_output` in the flags' query field (0 none)
+        and `dsts` its dst. Class codes with their count (`classes` > 0) go as the entry's reserved INT keyword
+        "__classes__" (lane del-g3, core12 last-g3 4, capi/mojolearn_core.h): the keyword lists copied once with one more
+        entry, only for such a fit. Any other `classes` word: y handed as given (the entry routes it)."""
         if classes > 0:
             var counted_keys = keys.copy()
             var counted_values = values.copy()
             counted_keys.append(String("__classes__"))
             counted_values.append(named_int(classes))
-            var counted = self._call_named(operation, 0, x, y, weights, counted_keys, counted_values, arrays,
-                                           array_keys, List[MemberMatrix](), False)
+            var counted = self._call_named(operation, fit_output, x, y, weights, counted_keys, counted_values, arrays,
+                                           array_keys, dsts, False)
             _ = counted.value
             return
-        var answer = self._call_named(operation, 0, x, y, weights, keys, values, arrays, array_keys,
-                                      List[MemberMatrix](), False)
+        var answer = self._call_named(operation, fit_output, x, y, weights, keys, values, arrays, array_keys, dsts,
+                                      False)
         _ = answer.value
 
     def fit_text(mut self, x: MemberMatrix, y: List[String], weights: MemberMatrix, fit_keys: List[String],
@@ -1493,18 +1476,31 @@ struct Member(Movable):
         first call; `classes` MEMBER_CLASSES_GIVEN with y as held, routed by the core): one more batch over this state."""
         self._fit(x, y, weights, classes, MEMBER_OP_PARTIAL_FIT, 0, MemberMatrix(), keys, values)
 
-    # ---- calls (mojolearn_member_call: no keywords, one dst)
+    # ---- calls (no keywords, one dst)
 
     def _call(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
               dst: MemberMatrix) raises -> Float64:
-        """One method over the fitted state (mojolearn_member_call: the admission, a list-form fit's refusal, the
-        call, the call's warnings); its value (SCORE's number; 0 for the others). Nothing built here: two words on the
-        stack."""
+        """One method over the fitted state (lane behind-c-b, E1: mojolearn_member_call_named with no keyword, one dst
+        and no RESULT, which runs mojolearn_member_call's body at its cost: the admission, a list-form fit's refusal, the
+        call, the call's warnings); its value (SCORE's number; 0 for the others). Nothing built here: the dst's six
+        words and the value on the stack (`dst.data` 0: no dst)."""
         var value = Array[Float64, 1](fill=0.0)
-        capi_check(mojolearn_member_call(
-            self.state_family, self.handle, operation, x.data, x.rows, x.cols, x.dtype, y.data, y.rows, y.cols,
-            y.dtype, weights.data, weights.rows, weights.dtype, dst.data, dst.rows, dst.cols, dst.dtype,
-            _flags(query, x), Int(value.unsafe_ptr())))
+        # the one dst block: [pointer | rank | dtype | shape address | rows, cols] (`_call_named`'s layout for one)
+        var d = Array[Int, 6](fill=0)
+        var at = Int(d.unsafe_ptr())
+        var n_dst = 1 if dst.data != 0 else 0
+        d[0] = dst.data
+        d[1] = 1 if dst.cols == 0 else 2
+        d[2] = dst.dtype
+        d[3] = at + 32
+        d[4] = dst.rows
+        d[5] = dst.cols
+        capi_check(mojolearn_member_call_named(
+            self.state_family, self.handle, operation, x.data, x.rows, x.cols, x.dtype, y.data, y.rows, y.cols, y.dtype,
+            weights.data, weights.rows, weights.dtype, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, n_dst,
+            at if n_dst > 0 else 0, at + 8 if n_dst > 0 else 0, at + 24 if n_dst > 0 else 0, at + 16 if n_dst > 0 else 0,
+            _flags(query, x), Int(value.unsafe_ptr()), 0))
+        _ = d[0]  # (read through `at` during the call: named again after it, AGENTS.md part 6)
         return value[0]
 
     def apply(mut self, operation: Int, x: MemberMatrix, dst: MemberMatrix) raises -> Float64:
@@ -1518,8 +1514,8 @@ struct Member(Movable):
         return self._call(operation, query, x, MemberMatrix(), MemberMatrix(), dst)
 
     def update(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int) raises:
-        """A training operation over the fitted state that returns nothing: PARTIAL_FIT (mojolearn_member_fit's partial
-        step), or any other operation with its y (mojolearn_member_call)."""
+        """A training operation over the fitted state that returns nothing: PARTIAL_FIT (a partial step), or any other
+        operation with its y (both one mojolearn_member_call_named)."""
         if operation == MEMBER_OP_PARTIAL_FIT:
             self._fit(x, y, weights, classes, MEMBER_OP_PARTIAL_FIT, 0, MemberMatrix(), List[String](),
                       List[SchemaValue]())
@@ -1847,31 +1843,36 @@ struct Member(Movable):
         var out: List[Int] = [Int(words[0]), Int(words[1]), Int(words[2])]
         return out^
 
-    def fit_output_form(self, operation: Int, x: MemberMatrix, y: MemberMatrix, targets: Int) raises -> List[Int]:
-        """The eight words of a FIT OUTPUT's presented form (mojolearn_member_output_form with MOJOLEARN_SIZE_FIT_OUTPUT:
-        rows, cols, dtype, rank, three extents, the call form: 0 a dst, else a RESULT) for a coming fit of `x` (its
-        steps) and `y` (`targets` columns), from the settings and THIS input (fix-csmoke audit). One sizing call."""
-        var form = Array[Int64, 8](fill=Int64(0))
-        var rows = x.rows if x.data != 0 else y.rows
-        capi_check(mojolearn_member_output_form(self.state_family, self.handle, operation,
-                                                CAPI_SIZE_FIT_OUTPUT | (x.steps << CAPI_STEPS_SHIFT), rows, x.cols,
-                                                targets, y.dtype if y.data != 0 else -1, Int(form.unsafe_ptr())))
+    def fit_output_form(self, operation: Int, x: MemberMatrix, y: MemberMatrix) raises -> List[Int]:
+        """The eight words of a FIT OUTPUT's presented form (rows, cols, dtype, rank, three extents, the call form: 0 a
+        dst, else a RESULT) for a coming fit of `x` and `y`, from the settings and THIS input (fix-csmoke audit). Lane
+        behind-c-b (E2): mojolearn_member_call_form with the fit's own arguments, op FIT and `operation` in the query
+        field (was mojolearn_member_output_form with MOJOLEARN_SIZE_FIT_OUTPUT, the steps word, the X-less rows rule and
+        the caller's `targets`: the core's now). One sizing call."""
+        var form = Array[Int64, 17](fill=Int64(0))  # MOJOLEARN_X_FORM_WORDS
+        # (audit of lane behind-c-b: the flags carry X's step count as the coming fit's do, `_call_named`: a dense rank-3
+        # view's t rides in MOJOLEARN_X_STEPS, which call_form keeps in its sizing ask; was dropped, a steps method's fit
+        # output sized as t = 1)
+        capi_check(mojolearn_member_call_form(self.state_family, self.handle, MEMBER_OP_FIT,
+                                              operation | (x.steps << CAPI_STEPS_SHIFT), x.data, x.rows, x.cols,
+                                              x.dtype, y.data, y.rows, y.cols, y.dtype, 0, Int(form.unsafe_ptr())))
         var out = List[Int](capacity=8)
         for i in range(8):  # small-loop(the form's eight words)
             out.append(Int(form[i]))
         return out^
 
     def fit_output_list[dt: DType](mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
-                                   operation: Int, targets: Int, dtype_word: Int) raises -> List[Scalar[dt]]:
+                                   operation: Int, dtype_word: Int) raises -> List[Scalar[dt]]:
         """A FIT OUTPUT (fit_transform / fit_predict: `operation` the fit's fit_output) as a list of `dt` words in the
         form THE CORE presents it (fix-csmoke audit: the generated wrappers sized it with `fit_outputs`, which refused a
         width only the fit decides, OneHotEncoder's categories, and a forecaster's forecast(y, h); every other adapter
-        asks mojolearn_member_output_form): the form asked from the settings and THIS input; a dst form is allocated
+        asks the core's form, lane behind-c-b E2: mojolearn_member_call_form): the form asked from the settings and
+        THIS input; a dst form is allocated
         and written by the one fit (`fit_output`, as before); a RESULT form (a width the fit decides, a zero-width
         output) is the one fit through mojolearn_member_call_named with no dst (`fit_result`), its one field copied once
         into the list as `dtype_word` (MEMBER_F32 ...). `classes` reaches the dst form; the RESULT form's y is routed by
         the core. One sizing call and one fit per call, as before."""
-        var form = self.fit_output_form(operation, x, y, targets)
+        var form = self.fit_output_form(operation, x, y)
         if form[7] == 0:  # MOJOLEARN_CALL_FORM_DST
             var out = List[Scalar[dt]](unsafe_uninit_length=form[0] * form[1])
             self.fit_output(x, y, weights, classes, operation,
@@ -2024,33 +2025,39 @@ struct Member(Movable):
             # the doubles, which read a dict of text values wrong)
             _ = len(k)
             return self._get_param_tree(key)
-        # a list's elements (NUMBERS, ARRAY, ESTIMATOR_LIST, INTEGERS, DATETIMES): their parts
-        var count = Int(integer)
+        # a list's elements (NUMBERS, ARRAY, ESTIMATOR_LIST, INTEGERS, DATETIMES): their parts, each sized by the core
+        # (lane behind-c-b, E3: mojolearn_estimator_get_param_sizes, the exact counts of the doubles, the integers and
+        # the joined text; was the items entry's sizing call and `count` doubles / `count` integers here). One call, as
+        # before.
+        var sizes = Array[Int64, 3](fill=Int64(0))  # n_numbers, n_integers, texts_length
+        var q = Int(sizes.unsafe_ptr())
+        capi_check(mojolearn_estimator_get_param_sizes(self.handle, Int(k.unsafe_ptr()), q, q + 8, q + 16))
+        var n_numbers = Int(sizes[0])
+        var n_ints = Int(sizes[1])
+        var n_texts = Int(sizes[2])
         var parts = Array[Int64, 2](fill=Int64(0))  # count, texts_length
         var p = Int(parts.unsafe_ptr())
-        capi_check(mojolearn_estimator_get_param_items(self.handle, Int(k.unsafe_ptr()), 0, 0, 0, 0, 0, 0, p, p + 8))
-        var n_texts = Int(parts[1])
-        var doubles = count
-        var numbers = List[Float64](length=max(doubles, 1), fill=0.0)
-        var ints = List[Int64](length=max(count, 1), fill=Int64(0))
+        var numbers = List[Float64](length=max(n_numbers, 1), fill=0.0)
+        var ints = List[Int64](length=max(n_ints, 1), fill=Int64(0))
         var names = List[UInt8](length=n_texts + 1, fill=0)
-        capi_check(mojolearn_estimator_get_param_items(self.handle, Int(k.unsafe_ptr()), Int(numbers.unsafe_ptr()),
-                                                       max(doubles, 1), Int(ints.unsafe_ptr()), max(count, 1),
-                                                       Int(names.unsafe_ptr()), n_texts + 1, p, p + 8))
+        capi_check(mojolearn_estimator_get_param_items(
+            self.handle, Int(k.unsafe_ptr()), Int(numbers.unsafe_ptr()) if n_numbers > 0 else 0, n_numbers,
+            Int(ints.unsafe_ptr()) if n_ints > 0 else 0, n_ints, Int(names.unsafe_ptr()), n_texts + 1, p, p + 8))
         _ = len(k)
+        var count = Int(parts[0])
         var joined = text_of(names, n_texts)
         var cols = Int(number[0])
         if kind == SCHEMA_VALUE_ESTIMATOR_LIST:
             var handles = List[Int64](capacity=count)
-            for i in range(count):  # small-loop(the list's handles)
+            for i in range(min(count, n_ints)):  # small-loop(the list's handles)
                 handles.append(ints[i])
             return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, split_units(joined, 31))
         var views = List[Float64](capacity=count)
-        for i in range(count):  # small-loop(the value's elements, once per read)
+        for i in range(min(count, n_numbers)):  # small-loop(the value's elements, once per read)
             views.append(numbers[i])
         if kind == 11 or kind == SCHEMA_VALUE_DATETIMES:  # MOJOLEARN_VALUE_INTEGERS / DATETIMES: exact elements
             var exact = List[Int64](capacity=count)
-            for i in range(count):  # small-loop(the value's elements)
+            for i in range(min(count, n_ints)):  # small-loop(the value's elements)
                 exact.append(ints[i])
             var whole: SchemaValue
             if kind == SCHEMA_VALUE_DATETIMES:

@@ -103,6 +103,10 @@ SOURCES = {
     # lane old-python-core r2 F8: THE TABLE X's words (MOJOLEARN_X_TABLE, _TABLE_WORDS, _COLUMN_*, _CELL_*, _FIXED_* ==
     # TABLE_* of core/admission_table.mojo)
     "table": "core/admission_table.mojo",
+    # audit interchange: the DLPack words (MOJOLEARN_DLPACK_VERSIONED == DLPACK_VERSIONED, _READ_ONLY ==
+    # OUT_DLPACK_READ_ONLY); MOJOLEARN_DLPACK_INFO_WORDS has no Mojo constant (the four info words are written by name)
+    "dlpack": "core/dlpack_in.mojo",
+    "interchange": "core/interchange_out.mojo",
 }
 
 #: pass 3 wave 1 (W1C-GEN; ~/mojolearn-evidence/briefs-20261206/wiring-contracts.md): the C entries the generated
@@ -127,7 +131,12 @@ REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_core_citation", "mojole
                     # ABI 15 (wave 3, lane parity-wiring): a DATETIMES parameter in the caller's tick (Julia get_params)
                     "mojolearn_estimator_get_param_times",
                     # ABI 15 (lane adapters-thin): a RESULT's form in one call (every adapter's one nested reader)
-                    "mojolearn_result_form")
+                    "mojolearn_result_form",
+                    # ABI 15 (lane interchange; audit: the Python runtime declares these at import, the Rust / Go /
+                    # C++ / Julia runtimes call them): DLPack and the Arrow C data interface
+                    "mojolearn_dlpack_describe", "mojolearn_dlpack_free", "mojolearn_arrow_release",
+                    "mojolearn_result_dlpack", "mojolearn_result_arrow", "mojolearn_dlpack_lend",
+                    "mojolearn_arrow_lend")
 
 #: Evidence tests (verification/EVIDENCE.md; AGENTS.md "Public verify and evidence tests"): the library's INTERNAL
 #: entries, by NAME with their argument count. Each is exported by capi/mojolearn_core_capi.mojo for one internal
@@ -256,11 +265,17 @@ def mojo_name(define):
              "MOJOLEARN_CALL_FORM_LIST": ("present_entry", "PRESENT_CALL_LIST"),
              # audit of lane fix-round2b: a dst without keywords, a RESULT with them (the spherical transforms)
              "MOJOLEARN_CALL_FORM_KEYWORDS": ("present_entry", "PRESENT_CALL_KEYWORDS"),
+             # lane behind-c-a (E4): mojolearn_function_call_form's per-output words
+             "MOJOLEARN_CALL_FORM_NONE": ("present_entry", "PRESENT_CALL_NONE"),
+             "MOJOLEARN_CALL_FORM_SCALAR": ("present_entry", "PRESENT_CALL_SCALAR"),
              # lane thin5-core (D2 a): mojolearn_member_output_form_x's form words (lane thin4-core, ABI 15 addition)
              "MOJOLEARN_X_FORM_WORDS": ("capi", "CAPI_X_FORM_WORDS"),
              "MOJOLEARN_CALL_CHECK_DST": ("capi", "CAPI_CALL_CHECK_DST"),  # lane core12 (last-g1 (c))
              "MOJOLEARN_NESTING_LIST": ("nesting", "RESULT_FORM_LIST"),
-             "MOJOLEARN_NESTING_TUPLE": ("nesting", "RESULT_FORM_TUPLE")}
+             "MOJOLEARN_NESTING_TUPLE": ("nesting", "RESULT_FORM_TUPLE"),
+             # audit interchange: the DLPack flags words
+             "MOJOLEARN_DLPACK_VERSIONED": ("dlpack", "DLPACK_VERSIONED"),
+             "MOJOLEARN_DLPACK_READ_ONLY": ("interchange", "OUT_DLPACK_READ_ONLY")}
     if define in named:
         return named[define]
     # lane old-python-core r2 F8: the table X's words (core/admission_table.mojo)

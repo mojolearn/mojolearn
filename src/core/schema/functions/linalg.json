@@ -64,7 +64,7 @@
         {"name": "certified_vendors", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "The certified vendors (NUL-ended values; none for an experiment)."},
         {"name": "certification_source", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "Where the certification is recorded (absent for an experiment: Python's None)."},
         {"name": "binary", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "The loaded library (its column in C)."},
-        {"name": "identity_required", "kind": "data", "entry": true, "dtype": "I64", "doc": "An experimental profile only: 1."},
+        {"name": "identity_required", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I64", "doc": "An experimental profile only: 1."},
         {"name": "qualification", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "An experimental profile only: 'UNVERIFIED_EXPERIMENT'."},
         {"name": "experiment_source", "kind": "data", "entry": true, "dtype": "TEXT", "doc": "An experimental profile only: its record."}
       ]

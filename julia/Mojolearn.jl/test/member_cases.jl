@@ -3,7 +3,7 @@
 # THE MEMBER CASE INTERPRETER of the Julia runner (lane mrun-g2, 2026-12-09; case form version 2: lane mrun2-g2; the
 # form: docs/plans/CONFORMANCE_MEMBER_CASES.md sections 1-5 and 8; the records: tools/ops/conformance_cases.py
 # `member_records`; the reference: src/capi/tests/member_cases_run.h, whose function each function below names in
-# brackets). Included by runtests.jl after its helpers (_RECORDS, COLUMN, case_value, rowmajor, function_slot, _served,
+# brackets). Included by testsets.jl (which runtests.jl includes) after its helpers (_RECORDS, COLUMN, case_value, rowmajor, function_slot, _served,
 # _NUMBER_WORDS).
 #
 # Each M record of the case file is ONE CASE: make the case's estimator by name through the package's own constructor

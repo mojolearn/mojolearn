@@ -387,8 +387,14 @@ void text_labels() {
     std::int64_t hits = 0;
     for (std::size_t i = 0; i < p.size(); ++i) hits += p[i] == labels[i] ? 1 : 0;
     CHECK(hits == kRows);  // two groups ten apart: every row is classified
-    const Matrix<std::int32_t> index = lr.predict<std::int32_t>(x);
-    CHECK(index.size() == kRows && index[0] == 1 && index[kRows - 1] == 0);
+    // lane r8-cpp-rust (wave 6 DECIDED 2, the core's container): a text-label fit's predict is the core's text labels
+    // (its RESULT form); a typed numeric read of it is refused in the runtime's words (the old package answered the
+    // texts only; round 8 "FAIL line 1020" expected class indices from it)
+    check::expect_error(
+        __LINE__, [&] { (void)lr.predict<std::int32_t>(x); },
+        "TypeError: mojolearn: this LogisticRegression output is text labels: read it with the method's text form "
+        "(predict_text)",
+        "a typed read of text-label predictions");
     // score takes the texts (packed once and reused); a label the fit did not see is a miss
     const mojolearn::TextLabels packed(labels);
     CHECK(lr.score(x, packed) == 1.0);
@@ -699,7 +705,10 @@ void result_outputs() {
         rows_seen += static_cast<std::size_t>(s.train().size() + s.test().size());
     }
     CHECK(rows_seen == static_cast<std::size_t>(3 * kRows));  // every row is in one test fold and two train folds
-    CHECK(kfold.call_outputs("get_n_splits").scalar("n_splits") == 3.0);
+    // (lane r8-cpp-rust: get_n_splits' one int64 RESULT field read as the core shapes it, its one element: round 8 read
+    // `scalar`, a rank-0 field's number only, and saw NaN)
+    const std::vector<double> n_splits = mojolearn::detail::reals_of(kfold.call_outputs("get_n_splits").array("n_splits"));
+    CHECK(n_splits.size() == 1 && n_splits[0] == 3.0);
     // a TEXT y through call_named (ABI 10): StratifiedKFold splits on text labels
     std::vector<std::string> labels;
     for (std::int64_t i = 0; i < kRows; ++i) labels.push_back(i % 2 == 0 ? "a" : "b");

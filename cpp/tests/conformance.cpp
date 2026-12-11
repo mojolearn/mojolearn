@@ -189,6 +189,20 @@ bool load(CaseFile &cases) {
 /// What the runner leaves out, with its reason (a skip is never silent): printed, never counted as a pass or a failure.
 void note(const std::string &left) { std::printf("LEFT: %s\n", left.c_str()); }
 
+/// audit r8-cpp-rust: the stated function refusals no replay can reach, counted and printed in the summary. Round 8 had
+/// 17; a refused case in the same words or the verify lane's values reach 8 of them. A function this column does not
+/// run is LEFT by its column refusal (parallel_classical's 3 on a CPU library); any other LEFT one must be of this list
+/// (no succeeding case, no verify values without a made state, no refused case in the same words), else the run fails:
+/// tokenizer_for and diffusion_pseudotime (their verify values make an estimator state), read_pairs, verify_compare and
+/// verify_challenge (they read files), single_cell_plan (no case).
+std::size_t g_refusals_left = 0;
+/// audit r8-cpp-rust: function cases of another column (a "gpu" case on a CPU library), not replayed, as the C
+/// runner's case_skip: counted and printed in the summary.
+std::size_t g_cases_other_column = 0;
+const char *const kRefusalsLeftOk[] = {"lm_corpus.tokenizer_for", "manifold.diffusion_pseudotime",
+                                       "adapters.medimage.read_pairs", "verify_compare", "verify_challenge",
+                                       "adapters.single_cell.single_cell_plan"};
+
 // ---- values (a value read AS ITS KIND first: plan.stated_value) -------------------------------------------------------
 
 bool stated_int(const Node &v, std::int64_t &out) {
@@ -305,16 +319,22 @@ bool case_value(const std::string &kind, const Node &v, std::int64_t cols, Value
         bool nested = !rows.empty();
         for (const Node &row : rows) nested = nested && row.kind() == 'a';
         std::vector<double> flat;
+        // lane r8-cpp-rust: an element is a number or a number word ("inf" / "-inf" / "nan": the format's words, as
+        // the C runner reads them; BayesianGaussianMixture's covariance_prior inf, MeanShift's nan seeds, GEE's nan
+        // endog were LEFT), and a flat value with its columns stated is that many columns, row-major (an empty one
+        // with 3 columns is 0 x 3: SVGP's empty inducing points; was LEFT)
         if (!nested) {
-            if (cols != 0) {
-                why = "a flat array value with " + std::to_string(cols) + " columns stated";
+            for (const Node &x : rows) {
+                double d = 0.0;
+                if (!stated_float(x, d)) return false;
+                flat.push_back(d);
+            }
+            if (cols != 0 && (cols < 0 || flat.size() % static_cast<std::size_t>(cols) != 0)) {
+                why = "a flat array value of " + std::to_string(flat.size()) + " numbers with " +
+                      std::to_string(cols) + " columns stated";
                 return false;
             }
-            for (const Node &x : rows) {
-                if (!x.is_number()) return false;
-                flat.push_back(x.number());
-            }
-            out = Value::array(std::move(flat), 0);
+            out = Value::array(std::move(flat), cols);
             return true;
         }
         const std::size_t width = rows[0].items().size();
@@ -325,11 +345,12 @@ bool case_value(const std::string &kind, const Node &v, std::int64_t cols, Value
                 return false;
             }
             for (const Node &x : xs) {
-                if (!x.is_number()) {
+                double d = 0.0;
+                if (!stated_float(x, d)) {
                     why = "an array value that is no matrix of numbers";
                     return false;
                 }
-                flat.push_back(x.number());
+                flat.push_back(d);
             }
         }
         out = Value::array(std::move(flat), cols != 0 ? cols : static_cast<std::int64_t>(width));
@@ -801,12 +822,13 @@ void one_case(const Case &c, const mojolearn::Column &col) {
                     hits += (i < labels.size() && p[i] == labels[i]) ? 1 : 0;
                 }
                 CHECK(only_labels);
-                const mojolearn::Matrix<std::int32_t> index = m.call<std::int32_t>("predict", X);
-                bool mapped = index.size() == static_cast<std::int64_t>(p.size());
-                for (std::int64_t i = 0; mapped && i < index.size(); ++i) {
-                    mapped = (index[i] == 0 ? "Alpha" : "beta") == p[static_cast<std::size_t>(i)];
-                }
-                CHECK(mapped);
+                // lane r8-cpp-rust (wave 6 DECIDED 2): the text-label predict is the core's text labels; a typed
+                // numeric read of it is refused in the runtime's words (it expected class indices: round 8, 28 lines)
+                check::expect_error(
+                    __LINE__, [&] { (void)m.call<std::int32_t>("predict", X); },
+                    "TypeError: mojolearn: this " + est +
+                        " output is text labels: read it with the method's text form (predict_text)",
+                    est + ": a typed read of text-label predictions");
                 if (c.score == Served::served) {
                     const double s = m.call_number("score", X, packed);
                     CHECK(std::fabs(s - static_cast<double>(hits) / static_cast<double>(p.size())) < 1e-9);
@@ -970,7 +992,7 @@ std::int64_t dtype_word(const std::string &name) {
         {"I64", MOJOLEARN_DTYPE_I64}, {"U8", MOJOLEARN_DTYPE_U8},   {"U32", MOJOLEARN_DTYPE_U32},
         {"I8", MOJOLEARN_DTYPE_I8},   {"C64", MOJOLEARN_DTYPE_C64}, {"C128", MOJOLEARN_DTYPE_C128},
         {"TEXT", MOJOLEARN_DTYPE_TEXT}, {"text", MOJOLEARN_DTYPE_TEXT}, {"BF16", MOJOLEARN_DTYPE_BF16},
-        {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS}};  // (lane arrow-y: resample's datetime array, 8 bytes)
+        {"BOOL", MOJOLEARN_DTYPE_BOOL}, {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS}};  // (lane arrow-y: resample's datetime array, 8 bytes)
     for (const auto &w : words) {
         if (name == w.first) return w.second;
     }
@@ -985,10 +1007,19 @@ struct CaseArray {
     std::vector<std::int64_t> shape;  // empty: rows x cols (a vector when cols is 0)
     std::variant<std::vector<float>, std::vector<double>, std::vector<std::int32_t>, std::vector<std::int64_t>,
                  std::vector<std::uint8_t>, std::vector<std::uint32_t>, std::vector<std::int8_t>,
-                 std::vector<std::complex<float>>, std::vector<std::complex<double>>, std::string>
+                 std::vector<std::complex<float>>, std::vector<std::complex<double>>, std::string,
+                 // lane r8-cpp-rust: BF16, its raw 16 bits (the case's integers, as the C stores them)
+                 std::vector<std::uint16_t>>
         data;
     bool datetime = false;  // lane arrow-y: a DATETIME_NS array, its int64 nanoseconds in `data`
+    bool boolean = false;   // lane r8-cpp-rust: a BOOL array, its bytes 0 / 1 in `data` (std::uint8_t)
 
+    /// The case's extents: its shape, else rows x cols (a vector when cols is 0).
+    std::vector<std::int64_t> extents() const {
+        if (!shape.empty()) return shape;
+        if (cols > 0) return {rows, cols};
+        return {rows};
+    }
     template <class T>
     Input view(const std::vector<T> &d) const {
         if (!shape.empty()) return Input::shaped(d.data(), shape);
@@ -1001,7 +1032,15 @@ struct CaseArray {
                 using D = std::decay_t<decltype(d)>;
                 if constexpr (std::is_same_v<D, std::string>) {
                     return Input::texts(d.data(), rows);
+                } else if constexpr (std::is_same_v<D, std::vector<std::uint16_t>>) {
+                    // BF16 as given: the raw words viewed with MOJOLEARN_DTYPE_BF16 (C++17 has no bfloat16 type)
+                    const std::vector<std::int64_t> e = extents();
+                    return Input::raw(d.data(), MOJOLEARN_DTYPE_BF16, static_cast<std::int64_t>(e.size()), e.data());
                 } else {
+                    if constexpr (std::is_same_v<D, std::vector<std::uint8_t>>) {
+                        // BOOL: one byte 0 / 1 per element, DESCRIBED as MOJOLEARN_DTYPE_BOOL (Input::bools' form)
+                        if (boolean) return Input::strided(d.data(), MOJOLEARN_DTYPE_BOOL, extents(), {});
+                    }
                     if constexpr (std::is_same_v<D, std::vector<std::int64_t>>) {
                         if (datetime) {
                             // lane arrow-y: datetimes pass only as Input::datetimes (MOJOLEARN_DTYPE_DATETIME_NS); a
@@ -1106,6 +1145,16 @@ bool case_array(const Node &a, CaseArray &out, std::string &why) {
         ok = elements(data, d, inner);
         out.data = std::move(d);
         out.datetime = true;
+    } else if (dtype == "BF16") {
+        std::vector<std::uint16_t> d;
+        ok = elements(data, d, inner);
+        out.data = std::move(d);
+    } else if (dtype == "BOOL") {
+        std::vector<std::uint8_t> d;
+        ok = elements(data, d, inner);
+        for (std::uint8_t &b : d) b = b != 0 ? 1 : 0;
+        out.data = std::move(d);
+        out.boolean = true;
     } else if (dtype == "C64") {
         std::vector<std::complex<float>> d;
         ok = complex_elements(data, d, inner);
@@ -1123,8 +1172,8 @@ bool case_array(const Node &a, CaseArray &out, std::string &why) {
         }
         out.data = std::move(d);
     } else {
-        // BF16: C++17 has no bfloat16 element type (mojolearn::Input passes none)
-        why += "no C++ element type holds it";
+        // every word of the case format's dtype table (tools/ops/conformance_cases.py DTYPES) is read above
+        why += "a dtype word the case format does not name";
         return false;
     }
     why += inner;
@@ -1243,7 +1292,13 @@ struct FunctionCase {
     std::vector<FunctionExpect> expect;
     bool refused = false;
     std::string refusal;  // the exact refusal text when `refused`
+    // lane r8-cpp-rust: the column the case is for ("" / "any" every column; "gpu", "gpu_identical", ...), as the C
+    // runner's case_skip (capi/tests/function_smoke.c) reads it: a case of another column is not replayed here
+    std::string column;
 };
+
+// member_cases_run.hpp (included below): 1 this column, 0 another, -1 a word this runner does not know
+int mc_column_matches(const std::string &word, const mojolearn::Column &col);
 
 bool function_case(const Node &c, FunctionCase &out, std::string &why) {
     out.source = c.get("source").text();
@@ -1289,6 +1344,7 @@ bool function_case(const Node &c, FunctionCase &out, std::string &why) {
     }
     out.refused = c.get("refusal").kind() == 's' && !c.get("refusal").text().empty();
     out.refusal = c.get("refusal").text();
+    out.column = c.get("column").text();
     return true;
 }
 
@@ -1325,6 +1381,16 @@ double element(const mojolearn::AnyArray &a, std::int64_t k) {
         const std::complex<double> z = a.data<std::complex<double>>()[k / 2];
         return k % 2 == 0 ? z.real() : z.imag();
     }
+    case MOJOLEARN_DTYPE_BF16: {
+        // lane r8-cpp-rust: a BF16 element as its raw 16 bits (the case states them so, as the C runner compares
+        // them; linalg.to_bf16 read NaN here)
+        std::uint16_t bits = 0;
+        std::memcpy(&bits, static_cast<const unsigned char *>(a.raw()) + 2 * k, sizeof bits);
+        return static_cast<double>(bits);
+    }
+    case MOJOLEARN_DTYPE_BOOL:
+        // lane r8-cpp-rust: one byte, 0 / 1
+        return static_cast<double>(static_cast<const unsigned char *>(a.raw())[k]);
     default:
         return std::numeric_limits<double>::quiet_NaN();
     }
@@ -1424,6 +1490,10 @@ bool same_bits(const mojolearn::Outputs &a, const mojolearn::Outputs &b) {
         }
         if (x.texts != y.texts) return false;  // a TEXT field (ABI 11)
         if (x.array.dtype() != y.array.dtype() || x.array.bytes() != y.array.bytes()) return false;
+        // audit r8-cpp-rust: NEW states (an ESTIMATOR field: lm_corpus.prepare's TokenizedCorpus, round 8's one "same
+        // call twice" line) are distinct objects each call by design, as Python's two calls return two objects: the same
+        // count of them is the same answer (the C runner compares only the expected outputs)
+        if (x.array.dtype() == MOJOLEARN_DTYPE_ESTIMATOR) continue;
         if (x.array.bytes() > 0 &&
             std::memcmp(x.array.raw(), y.array.raw(), static_cast<std::size_t>(x.array.bytes())) != 0) {
             return false;
@@ -1457,7 +1527,7 @@ std::int64_t required_arrays(const std::string &path) {
     return n;
 }
 
-void function_record(const Node &f) {
+void function_record(const Node &f, const mojolearn::Column &col) {
     const std::string path = f.get("function").text();
     if (f.get("skip").truthy()) {
         note(path + ": " + (f.get("skip").kind() == 's' ? f.get("skip").text() : std::string("skip")));
@@ -1479,6 +1549,18 @@ void function_record(const Node &f) {
         std::string why;
         if (!function_case(records[j], c, why)) {
             note(path + ": case " + std::to_string(j) + " (" + records[j].get("source").text() + "): " + why);
+            continue;
+        }
+        // lane r8-cpp-rust: a case of another column (the C runner's case_skip; round 8: bootstrap / permutation_test
+        // case 2, column "gpu", replayed on the CPU column met the column refusal); an unknown word fails
+        const int here = mc_column_matches(c.column, col);
+        if (here < 0) {
+            check::fail(__LINE__, path + ": case " + std::to_string(j) + ": a column word " + c.column +
+                                      " this runner does not know");
+            continue;
+        }
+        if (here == 0) {
+            ++g_cases_other_column;  // (audit r8-cpp-rust: counted and printed in the summary, never silent)
             continue;
         }
         cases.push_back(std::move(c));
@@ -1514,7 +1596,17 @@ void function_record(const Node &f) {
         if (!ran) continue;
         for (const FunctionExpect &x : c.expect) expect_output(out, x, what);
         if (twice) {
-            check::expect_ok(__LINE__, [&] { CHECK(same_bits(out, run(call, c.values))); }, what + ": the same call twice");
+            // (lane r8-cpp-rust: a difference names its case; round 8's one "FAIL line 1517" printed only the expression)
+            check::expect_ok(
+                __LINE__,
+                [&] {
+                    if (same_bits(out, run(call, c.values))) {
+                        check::pass();
+                    } else {
+                        check::fail(__LINE__, what + ": the same call twice gave other bits");
+                    }
+                },
+                what + ": the same call twice");
         }
     }
     // the unknown keyword and the schema's refusal, with the arrays of the first case that SUCCEEDS (a refused case's
@@ -1525,6 +1617,29 @@ void function_record(const Node &f) {
         if (!c.refused) {
             good = &c;
             break;
+        }
+    }
+    // audit r8-cpp-rust: with no succeeding case, the function's other values come from a refused case of this column
+    // refused in the stated refusal's very words (its values reach that check: forecast_arima's estimator,
+    // require_vocabulary's tokenizer, verify_install_reference's produced), else from the record's verify values (the
+    // core verify lane's succeeding call, when it makes no state and takes no array: cheby1 / cheby2, mc_barrier /
+    // mc_american), so the stated refusal is compared, not LEFT
+    const Node stated = f.get("refusal");
+    if (good == nullptr && !stated.null()) {
+        for (const FunctionCase &c : cases) {
+            if (c.refused && c.refusal == stated.get("text").text()) {
+                good = &c;
+                break;
+            }
+        }
+    }
+    FunctionCase verified;
+    if (good == nullptr) {
+        const Node v = f.get("verify");
+        std::string unused;
+        if (v.kind() == 'o' && v.get("makes").null() && v.get("arrays").items().empty() &&
+            !v.get("values").items().empty() && function_case(v, verified, unused)) {
+            good = &verified;
         }
     }
     if (f.get("owes_case").truthy()) note(path + " owes a case (no inline case in the schema)");
@@ -1563,6 +1678,41 @@ void function_record(const Node &f) {
             if (item.first != param) bad.set(item.first, item.second);
         }
         bad.set(param, value);
+        if (good == nullptr) {
+            // lane r8-cpp-rust: no succeeding case gives the function's other values, so a function that requires
+            // some is refused for them first ("cheby1() missing 3 required positional arguments", the core's order:
+            // keys, then missing, then each param): that stated refusal cannot be reached here and is LEFT with the
+            // core's words; any other answer is compared (round 8: 12 such lines failed)
+            std::string got;
+            try {
+                (void)run(first, bad);
+            } catch (const std::exception &e) {
+                got = e.what();
+            }
+            // (also a function this column does not run: its column refusal comes before any param, so a stated
+            // refusal of another column's call, parallel_classical's devices words on a CPU library, is LEFT)
+            const bool missing =
+                got.find("() missing ") != std::string::npos && got.find(" required ") != std::string::npos;
+            const bool other_column = got.find("has no kernel on this library's column") != std::string::npos;
+            if ((missing || other_column) && got != r.get("text").text()) {
+                note(path + ": its stated refusal needs values no succeeding case gives (" + got + ")");
+                ++g_refusals_left;  // (audit r8-cpp-rust: counted, printed in the summary)
+                bool listed = other_column;
+                for (const char *ok : kRefusalsLeftOk) listed = listed || path == ok;  // small-loop(six names)
+                if (!listed) {
+                    check::fail(__LINE__, path + ": its stated refusal was LEFT, and it is not one of the functions "
+                                                 "stated to have no values that reach it (kRefusalsLeftOk)");
+                }
+                return;
+            }
+            if (got == r.get("text").text()) {
+                check::pass();
+            } else {
+                check::fail(__LINE__, path + ": the schema's refusal: expected the text <" + r.get("text").text() +
+                                          ">, got <" + (got.empty() ? std::string("no refusal") : got) + ">");
+            }
+            return;
+        }
         check::expect_error(__LINE__, [&] { (void)run(first, bad); }, r.get("text").text(),
                             path + ": the schema's refusal");
     }
@@ -1682,7 +1832,7 @@ int main(int argc, char **argv) {
     for (std::size_t k = shard; k < cases.members.size(); k += count) member_record(cases.members[k], fixtures, col);
 
     // the functions' inline cases, sharded as the estimators' (each function an independent unit)
-    for (std::size_t k = shard; k < cases.functions.size(); k += count) function_record(cases.functions[k]);
+    for (std::size_t k = shard; k < cases.functions.size(); k += count) function_record(cases.functions[k], col);
 
     // the member cases (M records), sharded as the estimators' (each case an independent unit)
     std::size_t replayed = 0, mine = 0;
@@ -1690,6 +1840,8 @@ int main(int argc, char **argv) {
         replayed += static_cast<std::size_t>(member_case_record(cases.member_cases[k], col));
     }
     std::printf("member cases: %zu replayed, %zu of another column or skipped\n", replayed, mine - replayed);
+    std::printf("function stated refusals LEFT: %zu (each a listed function or another column's)\n", g_refusals_left);
+    std::printf("function cases of another column, not replayed here: %zu\n", g_cases_other_column);
 
     // the list form of a method (S records), on the first shard only
     if (shard == 0) {

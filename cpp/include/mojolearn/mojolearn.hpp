@@ -504,16 +504,15 @@ struct Method {
     std::int64_t rank;
 };
 
-/// An output's rows and columns as the core answers them (mojolearn_member_outputs).
+/// An output's rows and columns as the core answers them (mojolearn_member_call_form, lane behind-c-a E2).
 struct Extent {
     std::int64_t rows;
     std::int64_t cols;
     std::int64_t dtype = -1;  // adapters4 (genfix4 G4-4): the presented dtype (the model's own for a float64 model)
-    // audit of lane fix-round2b (MOJOLEARN_CALL_FORM_KEYWORDS): an answer the call's keywords size (the spherical
-    // transforms' pairs=true: float32 pairs, not complex64); rows / cols / dtype are the answer of a call WITHOUT
-    // keywords (written into the caller's dst as before); a call with keywords reads its RESULT (call_rows_any) or lets
-    // the core check the caller's dst (call_into)
-    bool keyword_sized = false;
+    // MOJOLEARN_CALL_FORM_RESULT for a call asked WITH keywords (the spherical transforms' pairs=true: the core forms a
+    // keyword-sized answer so, mojolearn_member_call_form): read from the call's RESULT (call_rows_any). (Deleted, lane
+    // behind-c-a E2: `keyword_sized`, this adapter's own test of MOJOLEARN_CALL_FORM_KEYWORDS against the keywords.)
+    bool result = false;
 };
 
 class Pack;
@@ -932,6 +931,16 @@ inline mojolearn_strided rank1(const void *data, std::int64_t rows, std::int64_t
 
 class Table;
 
+/// lane interchange: a DLPack tensor's deleter, called once by the core (after the last call that reads it; `versioned`
+/// for a DLManagedTensorVersioned).
+inline void dlpack_free(void *managed, bool versioned = false) noexcept {
+    (void)mojolearn_dlpack_free(managed, versioned ? MOJOLEARN_DLPACK_VERSIONED : 0);
+}
+
+/// lane interchange: an Arrow C data interface array's and schema's release callbacks, once each (either may be NULL;
+/// a released struct's release is NULL, so a second call does nothing).
+inline void arrow_release(void *array, void *schema) noexcept { (void)mojolearn_arrow_release(array, schema); }
+
 /// One column of a Table (a std::variant of the three forms): numbers lent by pointer, texts with missing values laid
 /// out ONCE as one CELLS piece, or a categorical by its codes (lent by pointer) and its categories (one texts or numbers
 /// column). A column made from a std::vector borrows it: the vector outlives the Table (a temporary is refused at
@@ -1018,10 +1027,24 @@ public:
     template <class C, class A>
     static TableColumn categorical(std::vector<C, A> &&, TableColumn, bool = false) = delete;
 
+    /// lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): ONE Arrow C data interface chunk (`struct
+    /// ArrowArray *`, `struct ArrowSchema *` of its producer: Arrow C++'s ExportArray, DuckDB, Polars), passed through as
+    /// a MOJOLEARN_COLUMN_ARROW piece. The core reads it: numbers by pointer where it can, a fixed-size list as a matrix,
+    /// strings and dictionaries as GradientBoosting's categories, nulls by its rule. A Table of such columns is also taken
+    /// as a y, a sample_weight or a function's array. Borrowed for the call; release both structs once afterwards
+    /// (mojolearn::arrow_release).
+    static TableColumn arrow(const void *array, const void *schema) {
+        if (array == nullptr || schema == nullptr) {
+            throw Error("ValueError: mojolearn: an Arrow column needs its ArrowArray and its ArrowSchema");
+        }
+        return TableColumn(Arrow{array, schema, *static_cast<const std::int64_t *>(array)});  // the length word
+    }
+
     /// Its rows.
     std::int64_t rows() const noexcept {
         if (const Lent *l = std::get_if<Lent>(&kind_)) return l->rows;
         if (const Cells *c = std::get_if<Cells>(&kind_)) return static_cast<std::int64_t>(c->offsets.size()) - 1;
+        if (const Arrow *a = std::get_if<Arrow>(&kind_)) return a->rows;
         return std::get<Codes>(kind_).codes.rows;
     }
 
@@ -1045,11 +1068,18 @@ private:
         std::shared_ptr<const TableColumn> categories;
     };
 
+    struct Arrow {
+        const void *array;
+        const void *schema;
+        std::int64_t rows;
+    };
+
     explicit TableColumn(Lent l) : kind_(l) {}
     explicit TableColumn(Cells c) : kind_(std::move(c)) {}
     explicit TableColumn(Codes c) : kind_(std::move(c)) {}
+    explicit TableColumn(Arrow a) : kind_(a) {}
 
-    std::variant<Lent, Cells, Codes> kind_;
+    std::variant<Lent, Cells, Codes, Arrow> kind_;
 };
 
 /// THE TABLE X: an X whose columns are not all numbers (texts with missing values, categoricals), passed where X goes
@@ -1104,6 +1134,10 @@ private:
             descs_.push_back(std::make_unique<mojolearn_strided>(detail::rank1(l->data, l->rows, l->dtype, l->size)));
             p.kind = MOJOLEARN_COLUMN_NUMBERS;
             p.data = descs_.back().get();
+        } else if (const TableColumn::Arrow *a = std::get_if<TableColumn::Arrow>(&c.kind_)) {
+            p.kind = MOJOLEARN_COLUMN_ARROW;  // lane interchange: the producer's structs, passed through
+            p.data = a->array;
+            p.aux = a->schema;
         } else if (const TableColumn::Cells *t = std::get_if<TableColumn::Cells>(&c.kind_)) {
             p.kind = MOJOLEARN_COLUMN_CELLS;
             p.data = t->tags.data();
@@ -1336,6 +1370,26 @@ public:
         in.dtype_ = MOJOLEARN_LAYOUT_STRIDED;
         in.rank_ = d->rank;
         in.owned_ = std::shared_ptr<const void>(std::move(d));
+        return in;
+    }
+
+    /// lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a DLPack tensor (`DLManagedTensor *`, or with
+    /// `versioned` a `DLManagedTensorVersioned *`: PyTorch's C++ at::toDLPack, CuPy, any DLPack producer) DESCRIBED BY
+    /// THE CORE: a host tensor by pointer (no copy; the same bits as the same values given as a strided array), a CUDA /
+    /// ROCm tensor the core's device array (refused in words by every method that reads host arrays). The tensor stays
+    /// the caller's: it outlives the call and its deleter is called once afterwards (mojolearn::dlpack_free).
+    static Input dlpack(const void *managed, bool versioned = false) {
+        auto words = std::make_shared<std::array<std::int64_t, 26>>();  // 22 descriptor words, then 4 info words
+        detail::check(mojolearn_dlpack_describe(managed, versioned ? MOJOLEARN_DLPACK_VERSIONED : 0, words->data(),
+                                                words->data() + 22),
+                      "mojolearn_dlpack_describe");
+        Input in;
+        const std::int64_t rank = (*words)[24];
+        for (std::int64_t a = 0; a < rank && a < 8; ++a) in.shape_[a] = (*words)[6 + a];  // driver-loop: the axes
+        in.data_ = words->data();
+        in.dtype_ = (*words)[22];
+        in.rank_ = rank;
+        in.owned_ = std::shared_ptr<const void>(std::move(words));
         return in;
     }
 
@@ -2183,18 +2237,8 @@ public:
     const double *const *tuples() const noexcept { return tuples_.empty() ? nullptr : tuples_.data(); }
     const std::int64_t *const *handles() const noexcept { return handles_.empty() ? nullptr : handles_.data(); }
 
-    /// lane thin8-g1 (core8 / capi-root2): true when a value travels only through the calls that take `handles`
-    /// (ESTIMATOR, ESTIMATOR_LIST, TENSORS, BYTES, TREE: capi/mojolearn_core.h), so a fit or a partial step goes through
-    /// mojolearn_member_call_named (mojolearn_member_fit has no `handles`). A scan of the few keywords, once per fit.
-    bool takes_handles() const noexcept {
-        for (const std::int64_t k : kinds_) {  // small-loop(the call's keywords)
-            const std::int64_t kind = k & 127;
-            if ((kind >= MOJOLEARN_VALUE_ESTIMATOR && kind <= MOJOLEARN_VALUE_TENSORS) ||
-                kind == MOJOLEARN_VALUE_BYTES || kind == MOJOLEARN_VALUE_TREE)
-                return true;
-        }
-        return false;
-    }
+    // (Deleted, lane behind-c-a E1: takes_handles, the scan of a fit's keyword kinds that chose
+    // mojolearn_member_call_named over mojolearn_member_fit: every fit is that one call.)
 
 private:
     bool lend_ = false;
@@ -2241,6 +2285,43 @@ inline Pack pack(const Keywords &keywords, std::initializer_list<Named> extra = 
     p.add_named(extra);
     return p;
 }
+
+/// THE CALL'S ARRAY BLOCK from its keyword arrays (Keywords::array), each with its own rank, extents and dtype as the
+/// Input holds them (a SparseMatrix / Table its descriptor, rank 2). The ONE builder every mojolearn_member_call_named
+/// of this header uses (audit of lane behind-c-a: the keyword arrays were built in three places and DROPPED by call_list,
+/// list_into and call_pair, which passed an empty block). No keyword array: nothing allocated, every pointer NULL.
+class ArrayBlock {
+public:
+    explicit ArrayBlock(const Keywords &keywords) {
+        const auto &given = keywords.arrays();
+        const std::size_t n = given.size();
+        if (n == 0) return;
+        keys_.resize(n);
+        ptrs_.resize(n);
+        ranks_.resize(n);
+        dtypes_.resize(n);
+        shapes_.resize(n);
+        for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the caller's keyword arrays (a few)
+            keys_[k] = given[k].first.c_str();
+            ptrs_[k] = given[k].second.data();
+            ranks_[k] = given[k].second.rank();
+            dtypes_[k] = given[k].second.dtype();
+            shapes_[k] = given[k].second.shape();
+        }
+    }
+    std::int64_t size() const noexcept { return static_cast<std::int64_t>(keys_.size()); }
+    const char *const *keys() const noexcept { return keys_.empty() ? nullptr : keys_.data(); }
+    const void *const *ptrs() const noexcept { return ptrs_.empty() ? nullptr : ptrs_.data(); }
+    const std::int64_t *ranks() const noexcept { return ranks_.empty() ? nullptr : ranks_.data(); }
+    const std::int64_t *const *shapes() const noexcept { return shapes_.empty() ? nullptr : shapes_.data(); }
+    const std::int64_t *dtypes() const noexcept { return dtypes_.empty() ? nullptr : dtypes_.data(); }
+
+private:
+    std::vector<const char *> keys_;
+    std::vector<const void *> ptrs_;
+    std::vector<std::int64_t> ranks_, dtypes_;
+    std::vector<const std::int64_t *> shapes_;
+};
 
 /// True when no keyword argument of `extra` is given (each None or absent).
 inline bool none_given(std::initializer_list<Named> extra) noexcept {
@@ -3489,14 +3570,15 @@ public:
     std::vector<std::string> call_names(const Value &input_features, const Keywords &keywords = Keywords()) {
         require();
         const detail::Pack kw = detail::pack(keywords, {{"input_features", &input_features}});
+        const detail::ArrayBlock block(keywords);  // (audit of lane behind-c-a: every call sends its keyword arrays)
         double value = std::numeric_limits<double>::quiet_NaN();
         detail::ResultGuard kept;
         detail::check(mojolearn_member_call_named(family_, state_, MOJOLEARN_OP_NAMES, nullptr, 0, 0, MOJOLEARN_DTYPE_F32,
                                                   nullptr, 0, 0, MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32,
                                                   kw.size(), kw.keys(), kw.kinds(), kw.numbers(), kw.integers(),
-                                                  kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr,
-                                                  nullptr, nullptr, 0, nullptr, nullptr, nullptr, nullptr, 0, &value,
-                                                  &kept.handle),
+                                                  kw.texts(), kw.tuples(), kw.handles(), block.size(), block.keys(),
+                                                  block.ptrs(), block.ranks(), block.shapes(), block.dtypes(), 0,
+                                                  nullptr, nullptr, nullptr, nullptr, 0, &value, &kept.handle),
                       "call");
         Outputs out = detail::read_result(kept.handle);
         return out.texts("names");
@@ -3511,11 +3593,31 @@ public:
     std::vector<std::string> classes_text() {
         require();
         std::int64_t form[6] = {0, 0, 0, 0, 0, 0};
-        if (mojolearn_estimator_attribute_form(estimator_, state_, "classes_", form) != 0 ||
-            form[0] != MOJOLEARN_PRESENT_TEXTS) {
-            return {};
+        if (mojolearn_estimator_attribute_form(estimator_, state_, "classes_", form) != 0) return {};
+        if (form[0] == MOJOLEARN_PRESENT_RESULT) {
+            // lane r8-cpp-rust: the form the core reports (a classes_ it answers as a RESULT is read with
+            // mojolearn_estimator_result, as Go and Rust read it): its text values in order (round 8: ExtraTrees /
+            // GaussianProcessClassifier fitted on text labels answered no classes_text)
+            std::vector<std::string> out;
+            collect_texts(nested_attribute("classes_"), out);
+            return out;
         }
+        if (form[0] != MOJOLEARN_PRESENT_TEXTS) return {};
         return split_texts(read_raw("classes_"));
+    }
+
+    /// The text values of a nested value, in order (a leaf's texts; a container's items' texts).
+    static void collect_texts(const NestedValue &v, std::vector<std::string> &out) {
+        if (v.form() == NestedValue::Form::value) {
+            const Outputs::Entry &e = v.entry();
+            if (e.is_text) {
+                out.push_back(e.text);
+            } else {
+                out.insert(out.end(), e.texts.begin(), e.texts.end());
+            }
+            return;
+        }
+        for (const NestedValue &item : v) collect_texts(item, out);  // small-loop(one container's few items)
     }
 
     /// A fitted attribute by its Python name ("coef_", "cluster_centers_", ...) as a rows x cols Matrix of T (a number
@@ -3795,7 +3897,7 @@ protected:
                   std::int64_t flags = 0, std::initializer_list<detail::Named> extra = {}) {
         require();
         {
-            fit_raw(m, X, y, w, given_word(y), keywords, flags, nullptr, extra);
+            fit_raw(m, X, y, w, keywords, flags, nullptr, extra);
         }
         report_warnings();
     }
@@ -3810,11 +3912,12 @@ protected:
         require();
         Matrix<T> result;
         {
-            const detail::Extent size =
-                output_extent(m.fit_output, MOJOLEARN_SIZE_FIT_OUTPUT, X, y, y.present() ? y.cols() : 0);
+            // (lane behind-c-a, E2: the fit's own op with its fit output in the query field; the core makes the
+            // fit-output ask, y's columns and a table y's word included)
+            const detail::Extent size = output_extent(MOJOLEARN_OP_FIT, m.fit_output, X, y, 0);
             result = Matrix<T>(size.rows, size.cols);
             const Output dst(result);
-            fit_raw(m, X, y, w, given_word(y), keywords, 0, &dst, extra);
+            fit_raw(m, X, y, w, keywords, 0, &dst, extra);
         }
         report_warnings();
         return result;
@@ -3874,14 +3977,15 @@ protected:
             // (thin4-g1 D1(b)) another T: the core's RESULT of t fields "<output>.<j>", each converted to T by the
             // core's read (the conversion thin3-g1 had replaced by a refusal); its warnings read before it is freed
             const detail::Pack kw = detail::pack(keywords, extra);
+            const detail::ArrayBlock block(keywords);  // (audit of lane behind-c-a: was an empty block: dropped)
             const detail::XView x(X);
             detail::ResultGuard kept;
             detail::check(mojolearn_member_call_named(
                               family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, nullptr, 0, 0,
                               MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(),
-                              kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr,
-                              nullptr, nullptr, nullptr, 0, nullptr, nullptr, nullptr, nullptr, flags, nullptr,
-                              &kept.handle),
+                              kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), block.size(),
+                              block.keys(), block.ptrs(), block.ranks(), block.shapes(), block.dtypes(), 0, nullptr,
+                              nullptr, nullptr, nullptr, flags, nullptr, &kept.handle),
                           "call");
             parts.reserve(static_cast<std::size_t>(t));
             for (std::int64_t j = 0; j < t; ++j) {  // driver-loop: over the fit's outputs (t fields)
@@ -3922,15 +4026,16 @@ protected:
             shape_of[k] = &shapes[2 * k];
         }
         const detail::Pack kw = detail::pack(keywords, extra);
+        const detail::ArrayBlock block(keywords);  // (audit of lane behind-c-a: was an empty block: dropped)
         const detail::XView x(X);
         // a call of this form keeps no RESULT; one it keeps anyway is freed by the guard after a refusal's text was read
         detail::ResultGuard kept;
         detail::check(mojolearn_member_call_named(
                           family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, nullptr, 0, 0,
                           MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(),
-                          kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr,
-                          nullptr, nullptr, nullptr, t, dsts.data(), ranks.data(), shape_of.data(), dtypes.data(),
-                          flags, nullptr, &kept.handle),
+                          kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), block.size(),
+                          block.keys(), block.ptrs(), block.ranks(), block.shapes(), block.dtypes(), t, dsts.data(),
+                          ranks.data(), shape_of.data(), dtypes.data(), flags, nullptr, &kept.handle),
                       "call");
     }
 
@@ -3940,11 +4045,12 @@ protected:
     AnyArray call_rows_any(const detail::Method &m, const Input &X, const Keywords &keywords, const Input &y = Input(),
                            std::initializer_list<detail::Named> extra = {}) {
         require();
-        const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
-        if (size.keyword_sized && (!keywords.empty() || !detail::none_given(extra))) {
-            // lane fix-round2b, audit: an answer the call's keywords size (MOJOLEARN_CALL_FORM_KEYWORDS) asked WITH
-            // keywords: one named call with no dst, its first array field as the core shaped and typed it (pairs=true:
-            // float32 pairs). Without keywords the dst below, written by the core with no copy
+        const bool keyworded = !keywords.empty() || !detail::none_given(extra);
+        const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, keyworded ? 1 : 0);
+        if (size.result) {
+            // lane fix-round2b, audit: an answer the call's keywords size asked WITH keywords, formed
+            // MOJOLEARN_CALL_FORM_RESULT by the core (E2): one named call with no dst, its first array field as the core
+            // shaped and typed it (pairs=true: float32 pairs). Without keywords the dst below, written with no copy
             Outputs out = named_result(m, X, y, Input(), keywords, extra);
             for (std::size_t k = 0; k < out.size(); ++k) {  // driver-loop: over the RESULT's public fields (one)
                 if (out[k].present && out[k].kind == MOJOLEARN_OUTPUT_KIND_ARRAY) return out.take(k);
@@ -3968,24 +4074,11 @@ protected:
     void call_into(const detail::Method &m, const Input &X, const Output &dst, const Keywords &keywords,
                    const Input &y = Input(), std::initializer_list<detail::Named> extra = {}) {
         require();
-        // lane del-g1 (core12): a plain call (no keywords, X given, a dst with columns: invoke's mojolearn_member_call)
-        // asks the core to size the answer and refuse another dst IN the call (MOJOLEARN_CALL_CHECK_DST: one C call,
-        // was two); the named call's path (keywords, a zero-width dst) keeps the ask, which that entry does not take
-        const bool plain = keywords.empty() && detail::none_given(extra) && X.present() && dst.cols() != 0;
-        if (!plain) {
-            const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
-            // lane fix-round2b, audit: an answer the call's keywords size (MOJOLEARN_CALL_FORM_KEYWORDS: pairs=true
-            // writes twice the columns the keyword-free form answers), asked with keywords, is not sized here: the
-            // core checks the caller's dst in its own words and writes straight into it
-            const bool keyworded = !keywords.empty() || !detail::none_given(extra);
-            if (!(size.keyword_sized && keyworded) && (dst.rows() != size.rows || dst.cols() != size.cols)) {
-                throw Error("ValueError: mojolearn: the output view is " + std::to_string(dst.rows()) + " x " +
-                            std::to_string(dst.cols()) + "; this output is " + std::to_string(size.rows) + " x " +
-                            std::to_string(size.cols));
-            }
-        }
+        // lane behind-c-a (E1): EVERY call into the caller's view asks the core to size the answer and refuse another
+        // dst IN the call (MOJOLEARN_CALL_CHECK_DST, taken by mojolearn_member_call_named too: one C call). (Deleted: the
+        // keyworded / X-less / zero-width path's sizing ask and this adapter's extent check and its refusal text.)
         invoke(m, X, y, Input(), dst.data(), dst.rows(), dst.cols(), dst.dtype(), keywords, nullptr, extra,
-               plain ? MOJOLEARN_CALL_CHECK_DST : 0);
+               MOJOLEARN_CALL_CHECK_DST);
     }
 
     /// A method whose outputs are kept in a RESULT (capi/mojolearn_core.h MOJOLEARN_OUTPUT_RESULT: data-sized outputs
@@ -4161,7 +4254,7 @@ protected:
                       std::int64_t second_dtype, bool second_as_first,
                       std::initializer_list<detail::Named> extra = {}) {
         require();
-        const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, y.present() ? y.cols() : 0);
+        const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
         Outputs out;
         out.entries_.resize(2);
         Outputs::Entry &a = out.entries_[0];
@@ -4177,6 +4270,7 @@ protected:
         a.array = AnyArray(first_dtype, first_rank, shape_a);
         b.array = AnyArray(second_dtype, second_rank, shape_b);
         const detail::Pack kw = detail::pack(keywords, extra);
+        const detail::ArrayBlock block(keywords);  // (audit of lane behind-c-a: was an empty block: dropped)
         void *dsts[2] = {a.array.raw(), b.array.raw()};
         const std::int64_t ranks[2] = {first_rank, second_rank};
         const std::int64_t *shapes[2] = {shape_a, shape_b};
@@ -4187,8 +4281,9 @@ protected:
         detail::check(mojolearn_member_call_named(
                           family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(), y.cols(),
                           y.dtype(), nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(), kw.numbers(),
-                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr, nullptr,
-                          nullptr, 2, dsts, ranks, shapes, dtypes, detail::query_flags(m), &value, &kept.handle),
+                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), block.size(), block.keys(),
+                          block.ptrs(), block.ranks(), block.shapes(), block.dtypes(), 2, dsts, ranks, shapes, dtypes,
+                          detail::query_flags(m), &value, &kept.handle),
                       "call");
         return out;
     }
@@ -4213,7 +4308,7 @@ protected:
         Outputs out;
         {
             std::int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-            ask_form(m.op, detail::query_flags(m), X, X.rows(), 0, -1, form);
+            call_form(m.op, detail::query_flags(m), X, Input(), 0, form);
             if (form[7] != MOJOLEARN_CALL_FORM_RESULT) {
                 throw Error("TypeError: mojolearn: this " + std::string(estimator_) +
                             " model was not fitted on text labels: its predict answers its labels themselves");
@@ -4253,10 +4348,8 @@ private:
         }
     }
 
-    /// y AS THE CALLER HOLDS IT (ABI 14, lane adapters2; core-labels-out row 4): MOJOLEARN_CLASSES_GIVEN, so the core
-    /// routes it by the method's schema (labels encoded, targets cast, a y taken as given kept) and refuses in its words.
-    /// (Deleted: the routing by the method's MOJOLEARN_INPUT_Y_CODES.)
-    static std::int64_t given_word(const Input &y) noexcept { return y.present() ? MOJOLEARN_CLASSES_GIVEN : 0; }
+    // (Deleted, lane behind-c-a E1: given_word, the MOJOLEARN_CLASSES_GIVEN word of mojolearn_member_fit's `classes`:
+    // every fit is mojolearn_member_call_named, which routes a given y by the method's schema itself.)
 
     /// y's pointer as the C call takes it: a GIVEN y of no rows (Python's y=[]: an empty std::vector, whose data() may
     /// be NULL) passes a non-NULL pointer with y_rows 0 (capi/mojolearn_core.h ABI 11 decision (o)), so the core refuses
@@ -4274,25 +4367,22 @@ private:
     static std::int64_t y_fit_word(const Input &y) noexcept {
         return y_matrix(y) ? y.dtype() | MOJOLEARN_LAYOUT_Y_MATRIX : y.dtype();
     }
-    /// THE SIZING ASK (words 0 .. 7 of the presented form) for X as the coming call passes it (lane thin5-g1, after
-    /// thin4-core D1 a): an X that travels as a strided descriptor (a rank-3 X: detail::XView; a described X of any
-    /// rank) is asked through mojolearn_member_output_form_x with that descriptor, so the core reads its steps, its
-    /// width and the method's X form itself; any other X through mojolearn_member_output_form with its rows and columns
-    /// (`asked`: X's rows, or y's for a method without X). (Deleted: the MOJOLEARN_X_STEPS word and the "a rank-3 X's
-    /// features are its per-step width" rule of this adapter.) One C call either way, under the caller's lock.
-    void ask_form(std::int64_t op, std::int64_t flags, const Input &X, std::int64_t asked, std::int64_t targets,
-                  std::int64_t y_word, std::int64_t *form) {
+    /// THE FORM OF THE COMING CALL (words 0 .. 7; lane behind-c-a, E2: ONE mojolearn_member_call_form with the call's own
+    /// op, flags, X as it passes it (detail::XView: a rank-3 X as its strided descriptor), y (its word as the call
+    /// passes it: a fit's y_fit_word) and keyword count). (Deleted: ask_form's choice between
+    /// mojolearn_member_output_form and _output_form_x, its asked rows of a method without X, output_extent's described
+    /// y's element word, its Y_MATRIX bit and targets, and its mojolearn_member_y_word call for a table y: the core makes
+    /// the ask.) One C call, under the caller's lock.
+    void call_form(std::int64_t op, std::int64_t flags, const Input &X, const Input &y, std::int64_t n_keywords,
+                   std::int64_t *form) {
         const detail::XView x(X);
-        if (X.present() && x.data != nullptr && (x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0) {
-            std::int64_t wide[MOJOLEARN_X_FORM_WORDS] = {};
-            detail::check(mojolearn_member_output_form_x(family_, state_, op, flags, x.data, x.dtype, targets, y_word,
-                                                         wide),
-                          "member_output_form_x");
-            std::copy(wide, wide + 8, form);
-            return;
-        }
-        detail::check(mojolearn_member_output_form(family_, state_, op, flags, asked, X.cols(), targets, y_word, form),
-                      "member_output_form");
+        std::int64_t wide[MOJOLEARN_X_FORM_WORDS] = {};
+        const std::int64_t y_word = op == MOJOLEARN_OP_FIT ? y_fit_word(y) : y.dtype();
+        detail::check(mojolearn_member_call_form(family_, state_, op, flags, X.present() ? x.data : nullptr, X.rows(),
+                                                 X.cols(), x.dtype, y_given(y), y.rows(), y.cols(), y_word,
+                                                 n_keywords, wide),
+                      "member_call_form");
+        std::copy(wide, wide + 8, form);
     }
     static bool y_matrix(const Input &y) noexcept {
         const std::int64_t word = y.dtype();
@@ -4374,29 +4464,14 @@ private:
     /// The elements of get_params()[key] (mojolearn_estimator_get_param_items: the counts first, then every part in
     /// one call), into `v` in the form the Value factories hold them. Under the caller's lock.
     void read_param_items(const char *key, Value &v) {
-        std::int64_t count = 0, texts_length = 0;
-        detail::check(mojolearn_estimator_get_param_items(state_, key, nullptr, 0, nullptr, 0, nullptr, 0, &count,
-                                                          &texts_length),
-                      "estimator_get_param_items");
-        const std::size_t n = static_cast<std::size_t>(count < 0 ? 0 : count);
-        std::size_t n_numbers = 0, n_integers = 0;
-        switch (v.kind_) {
-        case MOJOLEARN_VALUE_NUMBERS:
-        case MOJOLEARN_VALUE_ARRAY:
-            n_numbers = n;
-            break;
-        case MOJOLEARN_VALUE_DICT:
-            n_numbers = texts_length > 0 ? n : 2 * n;  // text keys: the values; numeric keys: the keys, then the values
-            break;
-        case MOJOLEARN_VALUE_INTEGERS:
-        case MOJOLEARN_VALUE_ESTIMATOR_LIST:
-            n_integers = n;
-            break;
-        default:
-            break;
-        }
-        std::vector<double> numbers(n_numbers);
-        std::vector<std::int64_t> integers(n_integers);
+        // lane behind-c-a (E3): every part sized by the core (mojolearn_estimator_get_param_sizes: the doubles, the
+        // integers and the text bytes get_param_items writes). (Deleted: this adapter's per-kind table, a DICT's 2n or n
+        // numbers and which kinds carry integers, and the sizing call of get_param_items.)
+        std::int64_t count = 0, texts_length = 0, n_numbers = 0, n_integers = 0;
+        detail::check(mojolearn_estimator_get_param_sizes(state_, key, &n_numbers, &n_integers, &texts_length),
+                      "estimator_get_param_sizes");
+        std::vector<double> numbers(static_cast<std::size_t>(n_numbers < 0 ? 0 : n_numbers));
+        std::vector<std::int64_t> integers(static_cast<std::size_t>(n_integers < 0 ? 0 : n_integers));
         std::string texts(texts_length > 0 ? static_cast<std::size_t>(texts_length) + 1 : 0, '\0');
         detail::check(mojolearn_estimator_get_param_items(
                           state_, key, numbers.empty() ? nullptr : numbers.data(),
@@ -4441,30 +4516,16 @@ private:
         const std::int64_t flags = fit ? m.fit_output | MOJOLEARN_CALL_NOTICES : detail::query_flags(m);
         double value = std::numeric_limits<double>::quiet_NaN();
         const detail::XView x(X);
-        // lane mrun-g1: the keyword arrays (Keywords::array) in the call's ARRAY BLOCK, each with its own rank, extents
-        // and dtype as the Input holds them (was: dropped, only a plain fit sent them); none: no block, as before
-        const auto &given = keywords.arrays();
-        const std::size_t n = given.size();
-        std::vector<const char *> akeys(n);
-        std::vector<const void *> aptrs(n);
-        std::vector<std::int64_t> aranks(n), adtypes(n);
-        std::vector<const std::int64_t *> ashapes(n);
-        for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the caller's keyword arrays (a few)
-            akeys[k] = given[k].first.c_str();
-            aptrs[k] = given[k].second.data();
-            aranks[k] = given[k].second.rank();
-            adtypes[k] = given[k].second.dtype();
-            ashapes[k] = given[k].second.shape();
-        }
+        // lane mrun-g1: the keyword arrays (Keywords::array) in the call's ARRAY BLOCK (detail::ArrayBlock, the one
+        // builder; audit of lane behind-c-a: was this function's own copy of it); none: no block, as before
+        const detail::ArrayBlock block(keywords);
         detail::ResultGuard kept;
         detail::check(noticed(mojolearn_member_call_named(
                           family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(), y.cols(),
                           fit ? y_fit_word(y) : y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(),
-                          kw.kinds(), kw.numbers(),
-                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), static_cast<std::int64_t>(n),
-                          n ? akeys.data() : nullptr, n ? aptrs.data() : nullptr, n ? aranks.data() : nullptr,
-                          n ? ashapes.data() : nullptr, n ? adtypes.data() : nullptr, 0, nullptr, nullptr, nullptr,
-                          nullptr, flags, &value, &kept.handle), flags),
+                          kw.kinds(), kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(),
+                          block.size(), block.keys(), block.ptrs(), block.ranks(), block.shapes(), block.dtypes(), 0,
+                          nullptr, nullptr, nullptr, nullptr, flags, &value, &kept.handle), flags),
                       "call");
         if (fit) read_notices();  // reached only after the fit succeeded
         if (value_out != nullptr) *value_out = value;
@@ -4514,66 +4575,39 @@ private:
     /// classes hold for the next ones); a refused fit changes nothing here. `extra`: the method arguments that travel as
     /// keywords (a partial fit's `classes`, exog, lengths: Python's classes= / exog= ...), joined to the keywords' pack
     /// (nothing copied).
-    void fit_raw(const detail::Method &m, const Input &X, const Input &y, const Input &w, std::int64_t classes,
-                 const Keywords &keywords, std::int64_t flags, const Output *dst,
-                 std::initializer_list<detail::Named> extra = {}) {
+    void fit_raw(const detail::Method &m, const Input &X, const Input &y, const Input &w, const Keywords &keywords,
+                 std::int64_t flags, const Output *dst, std::initializer_list<detail::Named> extra = {}) {
         const detail::Pack kw = detail::pack(keywords, extra);
-        const bool out = dst != nullptr;
-        // ABI 15: every fit (a partial step too) asks for its warnings (MOJOLEARN_CALL_NOTICES: MOJOLEARN_NOTICED is
-        // success, read by read_notices below) and marks a matrix y (y_fit_word)
-        flags |= MOJOLEARN_CALL_NOTICES;
+        // lane behind-c-a (E1): EVERY fit and partial step is ONE mojolearn_member_call_named: op FIT or PARTIAL_FIT, the
+        // fit output's operation in the query field with its dst, y as the caller holds it (routed by the core), its
+        // word marking a matrix y (y_fit_word), the keywords (ESTIMATOR / TREE / BYTES values through handles) and the
+        // fit's keyword arrays in the array block. ABI 15: it asks for its warnings (MOJOLEARN_CALL_NOTICES:
+        // MOJOLEARN_NOTICED is success, read by read_notices below). (Deleted: mojolearn_member_fit and the choice of the
+        // named call by the keyword arrays and Pack::takes_handles; given_word, mojolearn_member_fit's classes word.)
+        const bool partial = (flags & MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT;
+        const std::int64_t op = partial ? MOJOLEARN_OP_PARTIAL_FIT : MOJOLEARN_OP_FIT;
+        const std::int64_t call_flags = (dst != nullptr ? m.fit_output : 0) | MOJOLEARN_CALL_NOTICES;
         const std::int64_t y_word = y_fit_word(y);
         const detail::XView x(X);
-        if ((!keywords.arrays().empty() || kw.takes_handles()) && !out) {
-            // lane wire-gen2 (lack-a2 W9 / W10; contract A3.1 (b)): the fit's keyword arrays in the array block of
-            // mojolearn_member_call_named, op FIT, no RESULT (the plain fit); each array's view as given. lane thin8-g1
-            // (core8 / capi-root2): a fit or a PARTIAL step whose keywords hold ESTIMATOR / TREE / BYTES values (they
-            // travel through `handles`) goes this way too: the core takes both ops here (a partial step: no query, no
-            // block; the classes word is the core's MOJOLEARN_CLASSES_GIVEN route, as this adapter passes it)
-            const bool partial = (flags & MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT;
-            const std::int64_t op = partial ? MOJOLEARN_OP_PARTIAL_FIT : m.op;
-            if (partial) flags &= ~static_cast<std::int64_t>(MOJOLEARN_QUERY_MASK);
-            const auto &given = keywords.arrays();
-            const std::size_t n = given.size();
-            std::vector<const char *> akeys(n);
-            std::vector<const void *> aptrs(n);
-            std::vector<std::int64_t> aranks(n), adtypes(n), extents(2 * n);
-            std::vector<const std::int64_t *> ashapes(n);
-            for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the caller's keyword arrays (a few)
-                const Input &a = given[k].second;
-                akeys[k] = given[k].first.c_str();
-                aptrs[k] = a.data();
-                adtypes[k] = a.dtype();
-                extents[2 * k] = a.rows();
-                extents[2 * k + 1] = a.cols();
-                // (lane adapt2, sparse W.5 / contract A3.1 (c): a SparseMatrix keyword array (UMAP's graph=,
-                // AgglomerativeClustering's connectivity=) is its descriptor, rank 2 [rows, cols], its dtype word
-                // MOJOLEARN_LAYOUT_SPARSE as Input gives it; lane forms-c: a Table, eval_set's X, rank 2 too, its word
-                // MOJOLEARN_X_TABLE)
-                aranks[k] = (a.dtype() & MOJOLEARN_LAYOUT_SPARSE) || a.dtype() == MOJOLEARN_X_TABLE || a.cols() > 1
-                                ? 2
-                                : 1;
-                ashapes[k] = &extents[2 * k];
-            }
-            detail::check(noticed(mojolearn_member_call_named(
-                              family_, state_, op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(),
-                              y.cols(), y_word, w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(),
-                              kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(),
-                              static_cast<std::int64_t>(n), n ? akeys.data() : nullptr, n ? aptrs.data() : nullptr,
-                              n ? aranks.data() : nullptr, n ? ashapes.data() : nullptr, n ? adtypes.data() : nullptr,
-                              0, nullptr, nullptr, nullptr, nullptr, flags, nullptr, nullptr),
-                                  flags),
-                          "call_named");
-            read_notices();
-            return;
-        }
-        detail::check(noticed(mojolearn_member_fit(family_, state_, x.data, X.rows(), X.cols(), x.dtype, y_given(y),
-                                                   y.rows(), y.cols(), y_word, w.data(), w.size(), w.dtype(), classes,
-                                                   flags, out ? m.fit_output : 0,
-                                                   out ? dst->data() : nullptr, out ? dst->rows() : 0,
-                                                   out ? dst->cols() : 0, out ? dst->dtype() : 0, kw.size(), kw.keys(),
-                                                   kw.kinds(), kw.numbers(), kw.integers(), kw.texts(), kw.tuples()),
-                              flags),
+        // the fit's keyword arrays (detail::ArrayBlock, the one builder: each Input's own rank and extents; a SparseMatrix
+        // or a Table, eval_set's X, rank 2 [rows, cols] as Input gives it). (Audit of lane behind-c-a: was this
+        // function's own copy, whose rank was guessed from the width, "cols > 1 ? 2 : 1": an n x 1 matrix went as a
+        // vector and a rank-3 array as a matrix; Rust's ArrayBlock takes the rank as stated, lane last-g1.)
+        const detail::ArrayBlock block(keywords);
+        void *dsts[1] = {dst != nullptr ? dst->data() : nullptr};
+        const std::int64_t ranks[1] = {2};
+        const std::int64_t shape[2] = {dst != nullptr ? dst->rows() : 0, dst != nullptr ? dst->cols() : 0};
+        const std::int64_t *shapes[1] = {shape};
+        const std::int64_t dtypes[1] = {dst != nullptr ? dst->dtype() : 0};
+        const std::int64_t n_dst = dst != nullptr ? 1 : 0;
+        detail::check(noticed(mojolearn_member_call_named(
+                          family_, state_, op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(), y.cols(),
+                          y_word, w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(), kw.numbers(),
+                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), block.size(), block.keys(),
+                          block.ptrs(), block.ranks(), block.shapes(), block.dtypes(), n_dst, n_dst ? dsts : nullptr,
+                          n_dst ? ranks : nullptr, n_dst ? shapes : nullptr, n_dst ? dtypes : nullptr, call_flags,
+                          nullptr, nullptr),
+                              call_flags),
                       "fit");
         // reached only after the fit succeeded (ABI 14: the labels are the core's; nothing kept here)
         read_notices();
@@ -4586,37 +4620,22 @@ private:
     /// sizes it by (core/member_host_door.mojo `member_host_outputs_sized`, `label_sized`) or refuses in words
     /// (audit-a3-cpp: X's absent rows, 0, were asked). Under the caller's lock.
     detail::Extent output_extent(std::int64_t op, std::int64_t flags, const Input &X, const Input &y,
-                                 std::int64_t targets) {
-        // ABI 14 (lane adapters2; core-labels-out rows 5, 7): THE PRESENTED FORM (mojolearn_member_output_form, with the
-        // coming y's dtype word): rows and columns; an output the core answers in a RESULT (TEXT labels) is refused
+                                 std::int64_t n_keywords) {
+        // ABI 14 (lane adapters2; core-labels-out rows 5, 7): THE PRESENTED FORM, asked with the call's own arguments
+        // (lane behind-c-a, E2: call_form, mojolearn_member_call_form; a FIT op with its fit output in the query field
+        // is the fit-output ask): rows and columns; an output the core answers in a RESULT (TEXT labels) is refused
         // here in words: its form is the model's predict_text / call_labels
         std::int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-        const std::int64_t asked = X.present() ? X.rows() : y.rows();
-        // (adapters3, wire6 W6-7: a described y's element dtype in the low byte BESIDE MOJOLEARN_LAYOUT_STRIDED)
-        const std::int64_t y_element =
-            !y.present() ? 0
-            : (y.dtype() & MOJOLEARN_LAYOUT_STRIDED) != 0 && y.data() != nullptr
-                ? ((static_cast<const mojolearn_strided *>(y.data())->dtype & 255) | MOJOLEARN_LAYOUT_STRIDED)
-                : (y.dtype() & (MOJOLEARN_LAYOUT_COLUMN_MAJOR - 1));
-        // (lane adapters-thin, row 21: the fit's y rule, y_matrix; deleted: this ask's own "cols > 1" rule)
-        std::int64_t y_word = y.present() ? y_element | (y_matrix(y) ? MOJOLEARN_LAYOUT_Y_MATRIX : 0) : -1;
-        if (y.present() && y.dtype() == MOJOLEARN_X_TABLE && y.data() != nullptr) {
-            // lane arrow-y: a Table given as y holds no dtype in its word, and the sizing entries refuse that word:
-            // the core answers the y word the fit keeps (mojolearn_member_y_word; it refuses in words a table that is
-            // not of Arrow number columns). Once per sizing, a table y only
-            detail::check(mojolearn_member_y_word(y.data(), y.dtype(), &y_word), "member_y_word");
-        }
-        ask_form(op, flags, X, asked, targets, y_word, form);
+        call_form(op, flags, X, y, n_keywords, form);
         if (form[7] == MOJOLEARN_CALL_FORM_RESULT && form[3] == 2 && form[1] == 0 && form[0] > 0 &&
             form[2] != MOJOLEARN_DTYPE_TEXT) {
             // parity-api (2026-12-09): a ZERO-WIDTH output (MOJOLEARN_COLS_ZERO_WIDTH: rank 2, extents (rows, 0)): a
             // Matrix of rows x 0, the call made by `invoke` without a dst
             return detail::Extent{form[0], 0, form[2]};
         }
-        if (form[7] == MOJOLEARN_CALL_FORM_KEYWORDS) {
-            // lane fix-round2b, audit: an answer the call's keywords size (the spherical transforms' pairs=true): the
-            // words are the answer without keywords; call_rows_any reads a keyworded call's RESULT, call_into lets the
-            // core check the caller's dst; without keywords every caller writes this form, as before
+        if (form[7] == MOJOLEARN_CALL_FORM_RESULT && n_keywords > 0 && form[2] != MOJOLEARN_DTYPE_TEXT) {
+            // lane fix-round2b, audit: an answer the call's keywords size (the spherical transforms' pairs=true) asked
+            // WITH keywords, formed so by the core: call_rows_any reads the call's RESULT
             return detail::Extent{form[0], form[1], form[2], true};
         }
         if (form[7] == MOJOLEARN_CALL_FORM_RESULT) {
@@ -4626,26 +4645,21 @@ private:
         return detail::Extent{form[0], form[1], form[2]};
     }
 
-    /// One mojolearn_member_call (no keywords, an X given) or mojolearn_member_call_named (keywords given, or a method
-    /// called without X: the header's form of an X-less call).
+    /// ONE mojolearn_member_call_named for every call (lane behind-c-a, E1; deleted: mojolearn_member_call for a call with
+    /// no keywords and X given, the choice between the two). The call's keyword arrays (Keywords::array) in its array
+    /// block, each with its own rank, extents and dtype as the Input holds them (lane behind-c-a: this path sent none).
     void invoke(const detail::Method &m, const Input &X, const Input &y, const Input &w, void *dst, std::int64_t rows,
                 std::int64_t cols, std::int64_t dst_dtype, const Keywords &keywords, double *value,
                 std::initializer_list<detail::Named> extra = {}, std::int64_t check_dst = 0) {
-        // check_dst: MOJOLEARN_CALL_CHECK_DST from call_into, or-ed into the plain mojolearn_member_call's flags only
-        const std::int64_t flags = detail::query_flags(m);
+        // check_dst: MOJOLEARN_CALL_CHECK_DST from call_into, or-ed into the call's flags
+        const std::int64_t flags = detail::query_flags(m) | check_dst;
         const detail::XView x(X);
         // parity-api (2026-12-09): a ZERO-WIDTH output (rows x 0, scikit-learn's (n, 0); `output_extent` answers cols 0
         // for it, and no other output of this header has 0 columns) has no dst a C call can express (a dst of cols 0 is a
-        // vector): it goes through mojolearn_member_call_named with n_dst 0, which checks the state and X in the core's
-        // words and keeps a rows x 0 RESULT field the guard frees. One compare for every other call
+        // vector): it is called with n_dst 0, which checks the state and X in the core's words and keeps a rows x 0
+        // RESULT field the guard frees. One compare for every other call
         const bool zero_width = rows > 0 && cols == 0 && value == nullptr;
-        if (keywords.empty() && detail::none_given(extra) && X.present() && !zero_width) {
-            detail::check(mojolearn_member_call(family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype,
-                                                y_given(y), y.rows(), y.cols(), y.dtype(), w.data(), w.size(), w.dtype(),
-                                                dst, rows, cols, dst_dtype, flags | check_dst, value),
-                          "call");
-            return;
-        }
+        const detail::ArrayBlock block(keywords);  // (the one builder; none: nothing allocated)
         const detail::Pack kw = detail::pack(keywords, extra);
         void *dsts[1] = {dst};
         const std::int64_t rank = m.rank == 1 ? 1 : 2;
@@ -4660,9 +4674,10 @@ private:
         detail::check(mojolearn_member_call_named(
                           family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(), y.cols(),
                           y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(), kw.numbers(),
-                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr, nullptr,
-                          nullptr, n_dst, n_dst ? dsts : nullptr, n_dst ? ranks : nullptr, n_dst ? shapes : nullptr,
-                          n_dst ? dtypes : nullptr, flags, value, &kept.handle),
+                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), block.size(), block.keys(),
+                          block.ptrs(), block.ranks(), block.shapes(), block.dtypes(), n_dst, n_dst ? dsts : nullptr,
+                          n_dst ? ranks : nullptr, n_dst ? shapes : nullptr, n_dst ? dtypes : nullptr, flags, value,
+                          &kept.handle),
                       "call");
     }
 
@@ -5097,14 +5112,13 @@ class FunctionTable {
 public:
     /// `by_key` (adapters4, genfix4 G4-1; generated from the manifest's "fields_by_key"): the outputs that are one
     /// RESULT field per key; every RESULT field no output names goes into that output's `fields`.
-    /// `follows` (the manifest's "dtype_follows"; lane thin3-g1, row 18): the function has an output whose dtype follows
-    /// an input array's (matmul's product): the core says which, once per call after the sizing call
-    /// (mojolearn_function_output_dtypes). (Deleted: the (output, input) pairs and this runtime's float64 rule.)
     /// `forms` (contract K8: a flag, a handle, the core's state rows), once per call after it. (lane
     /// adapters-thin: a container output, a split output and a list output are the core's: read nested, `tree`.)
-    explicit FunctionTable(const char *path, std::initializer_list<const char *> by_key = {}, bool follows = false,
+    /// (Deleted, lane behind-c-a E4: `follows`, the generated "dtype_follows" fact that made the call ask
+    /// mojolearn_function_output_dtypes a second time; mojolearn_function_call_form answers a following dtype.)
+    explicit FunctionTable(const char *path, std::initializer_list<const char *> by_key = {},
                            std::initializer_list<OutputForm> forms = {})
-        : by_key_(by_key.begin(), by_key.end()), follows_(follows), forms_(forms.begin(), forms.end()) {
+        : by_key_(by_key.begin(), by_key.end()), forms_(forms.begin(), forms.end()) {
         check_library();
         check(mojolearn_function_find(path, &id_), "function_find");
         std::int64_t n_params = 0, n_arrays = 0, n_outputs = 0, devices = 0, modes = 0, flags = 0;
@@ -5124,14 +5138,8 @@ public:
                 },
                 "function_output");
         }
-        // lane adapters-thin (contract K3): a nested output and the sizes output it is cut by are RESULT fields;
-        // resolved ONCE here (thin-g1 audit: the call no longer scans the forms per output)
-        in_result_.assign(names_.size(), false);
-        for (std::size_t k = 0; k < names_.size(); ++k) {  // driver-loop: over the function's outputs (once)
-            for (const OutputForm &f : forms_) {  // driver-loop: over its few output forms
-                if ((f.nested || f.sizes) && names_[k] == f.name) in_result_[k] = true;
-            }
-        }
+        // (Deleted, lane behind-c-a E4: in_result_, the nested / sizes outputs resolved from the generated forms to
+        // keep them out of a dst: mojolearn_function_call_form forms each output itself.)
     }
 
     /// ONE CALL: the present arrays by name (an absent optional one is left out), the named values; the outputs sized
@@ -5242,21 +5250,18 @@ private:
         const std::int64_t na = static_cast<std::int64_t>(keys.size());
         const std::size_t n = names_.size();
         const std::size_t slots = n > 0 ? n : 1;
-        std::vector<std::int64_t> out_ranks(slots, 0), out_dtypes(slots, -1);
+        std::vector<std::int64_t> out_ranks(slots, 0), out_dtypes(slots, -1), out_forms(slots, MOJOLEARN_CALL_FORM_NONE);
         std::vector<std::int64_t> out_shapes(slots * MOJOLEARN_FUNCTION_RANK_MAX, 0);
-        check(mojolearn_function_outputs(id_, values.size(), values.keys(), values.kinds(), values.numbers(),
-                                         values.integers(), values.texts(), values.tuples(), values.handles(), na,
-                                         na ? keys.data() : nullptr, na ? ranks.data() : nullptr,
-                                         na ? shapes.data() : nullptr, out_ranks.data(), out_shapes.data(),
-                                         out_dtypes.data()),
-              "function_outputs");
-        if (follows_) {
-            // (row 18: the core sets the dtype of an output that follows an input array; the given out= below still
-            // passes its own dtype)
-            check(mojolearn_function_output_dtypes(id_, na, na ? keys.data() : nullptr, na ? dtypes.data() : nullptr,
-                                                   static_cast<std::int64_t>(n), out_dtypes.data()),
-                  "function_output_dtypes");
-        }
+        // lane behind-c-a (E4): ONE sizing call, each output's rank, extents, dtype (one that follows an input array's in
+        // it) and CALL FORM from the core. (Deleted: the second call mojolearn_function_output_dtypes for a generated
+        // `follows` function, and this adapter's allocation rule on the output's kind, rank, extents and nested /
+        // sizes forms.) The given out= below still passes its own dtype.
+        check(mojolearn_function_call_form(id_, values.size(), values.keys(), values.kinds(), values.numbers(),
+                                           values.integers(), values.texts(), values.tuples(), values.handles(), na,
+                                           na ? keys.data() : nullptr, na ? ranks.data() : nullptr,
+                                           na ? shapes.data() : nullptr, na ? dtypes.data() : nullptr,
+                                           out_ranks.data(), out_shapes.data(), out_dtypes.data(), out_forms.data()),
+              "function_call_form");
         Outputs result;
         result.entries_.resize(n);
         std::vector<void *> dsts(slots, nullptr);
@@ -5268,7 +5273,7 @@ private:
             Outputs::Entry &e = result.entries_[k];
             e.name = names_[k];
             e.kind = kinds_[k];
-            e.present = out_dtypes[k] >= 0;
+            e.present = out_forms[k] != MOJOLEARN_CALL_FORM_NONE;
             const std::int64_t *s = &out_shapes[k * MOJOLEARN_FUNCTION_RANK_MAX];
             dst_shapes[k] = s;
             // a given out= goes to the core as this output's dst WHATEVER the sizing answer says: the core refuses one
@@ -5282,14 +5287,9 @@ private:
                 by_key = k;  // read from the RESULT after the call: every field no output names
                 if (mine == nullptr) continue;
             }
-            // kept in the RESULT (no dst): an output the entry shapes (rank -1) or one with an extent known only after
-            // the call (-1 on its counted axis, which may be past the first: capi/mojolearn_core.h "THE SIZING CALL")
-            bool after_call = out_ranks[k] < 0 || out_ranks[k] > MOJOLEARN_FUNCTION_RANK_MAX;
-            for (std::int64_t a = 0; !after_call && a < out_ranks[k]; ++a) after_call = s[a] < 0;
-            // lane adapters-thin (contract K3): a nested output and the sizes output it is cut by are RESULT fields
-            // (in_result_, resolved once at construction)
-            after_call = after_call || in_result_[k];
-            if (mine == nullptr && (e.kind != MOJOLEARN_OUTPUT_KIND_ARRAY || !e.present || after_call)) continue;
+            // the core's CALL FORM (E4): only a DST output gets a buffer here; a RESULT one (entry-shaped, data-sized,
+            // nested, TEXT) is read from the RESULT after the call, a SCALAR one from the numbers, a NONE one is absent
+            if (mine == nullptr && out_forms[k] != MOJOLEARN_CALL_FORM_DST) continue;
             if (mine != nullptr) {
                 // out=: the caller's buffer described by ITS OWN rank 2 and extents (rows, cols); the core refuses
                 // another element count in its words and takes a row-major buffer of the same count in another shape
@@ -5374,9 +5374,7 @@ private:
     std::vector<std::string> names_;
     std::vector<std::int64_t> kinds_;
     std::vector<std::string> by_key_;  // the fields-by-key outputs (adapters4, genfix4 G4-1)
-    bool follows_ = false;  // an output's dtype follows an input array's (row 18: the core says which)
     std::vector<OutputForm> forms_;  // the outputs' forms the adapter still applies (see OutputForm)
-    std::vector<bool> in_result_;    // per output: nested or a sizes output (a RESULT field), once
 };
 
 } // namespace detail

@@ -15,11 +15,29 @@ sys.path.insert(0, str(ROOT / "tools" / "ops"))
 from adapter_templates import cpp_template as cpp  # noqa: E402
 
 
+#: a fixture's inputs word (the manifest's `inputs_word` is the core's, gen_member_schema.py `method_words`; a fixture
+#: states one from its inputs so the template has the word it reads)
+_FIXTURE_BITS = {"X": 1, "y": 2, "sample_weight": 8, "classes": 32, "exog": 64, "lengths": 128}
+
+
+def fixture_word(inputs):
+    word = 0
+    for i in inputs:
+        word |= _FIXTURE_BITS.get(i["name"], 0)
+        if i["name"] == "y":
+            word |= (4 if i.get("class_codes") else 0) | (16 if i.get("labels") else 0)
+            word |= 2048 if i.get("optional") else 0
+    if not any(i["name"] == "X" and not i.get("optional") for i in inputs):
+        word |= 256
+    return word
+
+
 def method(name, op="PREDICT", form="rows", inputs=None, outputs=None, **kw):
     m = {"name": name, "op": op, "inputs": inputs if inputs is not None else [{"name": "X", "shape": "[n,d]"}],
          "output": {"form": form, "role": "values", "dtype": "F32", "shape": "[n,k]"}, "outputs": outputs or [],
          "params": [], "fit_output": None, "query": None}
     m["positional"] = [i["name"] for i in m["inputs"]]
+    m["inputs_word"] = fixture_word(m["inputs"])
     m.update(kw)
     return m
 
@@ -226,7 +244,8 @@ def test_function_forms_and_the_record_sent_as_its_parts():
     text = cpp.functions_hpp(manifest([], functions=[f]), top, {"mojolearn": top})
     # lane adapters-thin (K3): the split output is the core's (nested, no dst), its sizes output the core's (not
     # offered); lane thin6-g1 (thin6-core M1): a container output is no form of the adapter's (the core nests it)
-    assert ('static const detail::FunctionTable table("chem.fp", {}, false, '
+    # (lane behind-c-a, E4: no `follows` argument: the core answers a following dtype, mojolearn_function_call_form)
+    assert ('static const detail::FunctionTable table("chem.fp", {}, '
             '{{"edges", false, false, 0, "", true, false}, '
             '{"n_bins", false, false, 0, "", false, true}') in text
     assert '"float"' not in text
@@ -466,9 +485,25 @@ def test_label_sets_read_from_the_plan_and_keep_the_core_words():
     text = header(estimator([fit(inputs=xy, **ragged), ft]))
     assert "Outputs fit_transform(const std::vector<Input> &y, const Keywords &keywords = Keywords())" in text
     assert "return call_label_sets(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, " in text
-    if "core_inputs" in mp:
-        assert cpp.inputs_mask(mp) == cpp.inputs_mask(ft)  # (the raw method: its manifest inputs)
-        assert "MOJOLEARN_INPUT_NO_X" not in cpp.inputs_mask(mp)
+    # (lane r8-cpp-rust: the word is the manifest's inputs_word, the core's, whatever the plan does with the inputs)
+    assert cpp.inputs_mask(mp) == cpp.inputs_mask(ft) == ("MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | "
+                                                          "MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS")
+
+
+def test_the_inputs_word_is_the_manifests_named_bit_by_bit():
+    # lane r8-cpp-rust: round 8's 395 "generated words are not the core's" lines (Y_VECTOR 32768 and SPARSE 4096 the
+    # template's own rule did not set): the word is read from the manifest, never rebuilt from the inputs
+    m = fit(inputs=[{"name": "X", "shape": "[n,d]"}, {"name": "y", "dtype": "F32", "shape": "[n]"}],
+            inputs_word=1 | 2 | 4096 | 32768)
+    assert cpp.inputs_mask(m) == ("MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_SPARSE | "
+                                  "MOJOLEARN_INPUT_Y_VECTOR")
+    assert "MOJOLEARN_INPUT_SPARSE | MOJOLEARN_INPUT_Y_VECTOR" in header(estimator([m]))
+    for bad in (None, -1, 1 << 20):
+        try:
+            cpp.inputs_mask(dict(m, inputs_word=bad))
+        except cpp.Refused:
+            continue
+        raise AssertionError("inputs_word %r was taken" % (bad,))
 
 
 # ---- lane left-cpp (2026-12-10): every method the C++ wrappers used to leave out gets its C++ form ----------------------
@@ -668,3 +703,18 @@ def test_a_named_parameter_the_body_never_reads_fails_generation():
                    "inline int split(int a, int b)\n{\n    return a + b;\n}"):
         with pytest.raises(cpp.UnusedParameter, match="one-line heads only"):
             cpp.unused_parameters(unread)
+
+
+def test_every_named_call_of_the_runtime_sends_the_keyword_arrays():
+    """Audit of lane behind-c-a: the C++ runtime DROPPED a caller's keyword arrays (Keywords::array) in call_list,
+    list_into, call_pair, call_names and (before lane behind-c-a) invoke: each passed an empty array block while its
+    generated method named the arrays (the unused-parameter check above sees `keywords` used and cannot catch it). Every
+    mojolearn_member_call_named of the hand-written runtime passes the block of the one builder, detail::ArrayBlock;
+    call_admit's own positional block (an admit method's declared arrays) is the one other form."""
+    text = (ROOT / "cpp" / "include" / "mojolearn" / "mojolearn.hpp").read_text()
+    calls = text.split("mojolearn_member_call_named(")[1:]
+    assert len(calls) >= 8
+    for i, rest in enumerate(calls):
+        args = " ".join(rest[:1200].split())  # (the arguments as one line: a call wraps anywhere)
+        assert "block.size(), block.keys()" in args or "static_cast<std::int64_t>(n), key_ptrs" in args, (
+            "mojolearn_member_call_named call %d of mojolearn.hpp passes no detail::ArrayBlock: %s" % (i, args[:300]))

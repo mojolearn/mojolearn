@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 562
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 627429629696485615
+comptime FUNCTION_SCHEMA_HASH = 797717098526421607
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -17740,12 +17740,14 @@ def _layout_131() -> FunctionLayout:
     var o11 = FunctionOutputSpec(String("pval_z_sim_fdr_bh"), 2, 0, 1, -1)
     o11.by_entry = True
     o11.dim0 = 4
+    o11.entry_may_omit = True
     o11.when_slot = 11
     o11.when_value = 0
     lay.outputs.append(o11^)
     var o12 = FunctionOutputSpec(String("pval_sim_fdr_bh"), 2, 0, 1, -1)
     o12.by_entry = True
     o12.dim0 = 4
+    o12.entry_may_omit = True
     o12.when_slot = 11
     o12.when_value = 0
     lay.outputs.append(o12^)
@@ -17782,6 +17784,7 @@ def _layout_131() -> FunctionLayout:
     lay.devices = 3
     lay.modes = 3
     lay.entry_result = True
+    lay.has_entry_omit = True
     return lay^
 
 
@@ -19639,6 +19642,7 @@ def _layout_148() -> FunctionLayout:
     lay.outputs.append(o12^)
     var o13 = FunctionOutputSpec(String("identity_required"), 2, 3, FUNCTION_RANK_ANY, -1)
     o13.by_entry = True
+    o13.entry_may_omit = True
     lay.outputs.append(o13^)
     var o14 = FunctionOutputSpec(String("qualification"), 2, 5, FUNCTION_RANK_ANY, -1)
     o14.by_entry = True
@@ -19650,6 +19654,7 @@ def _layout_148() -> FunctionLayout:
     lay.devices = 3
     lay.modes = 3
     lay.entry_result = True
+    lay.has_entry_omit = True
     return lay^
 
 
@@ -22023,21 +22028,26 @@ def _layout_187() -> FunctionLayout:
     lay.arrays.append(a0^)
     var o0 = FunctionOutputSpec(String("values"), 2, 0, FUNCTION_RANK_ANY, -1)
     o0.by_entry = True
+    o0.entry_may_omit = True
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("bits"), 2, 7, FUNCTION_RANK_ANY, -1)
     o1.by_entry = True
+    o1.entry_may_omit = True
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("codes"), 2, 10, FUNCTION_RANK_ANY, -1)
     o2.by_entry = True
+    o2.entry_may_omit = True
     lay.outputs.append(o2^)
     var o3 = FunctionOutputSpec(String("exponents"), 2, 2, FUNCTION_RANK_ANY, -1)
     o3.by_entry = True
+    o3.entry_may_omit = True
     lay.outputs.append(o3^)
     lay.result_object = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("name"), 21, 15))
     lay.entry_result = True
+    lay.has_entry_omit = True
     return lay^
 
 
@@ -31720,41 +31730,53 @@ def _layout_292() -> FunctionLayout:
     lay.arrays.append(a4^)
     var o0 = FunctionOutputSpec(String("report"), 2, 5, FUNCTION_RANK_ANY, -1)
     o0.by_entry = True
+    o0.entry_may_omit = True
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("precision"), 2, 1, FUNCTION_RANK_ANY, -1)
     o1.by_entry = True
+    o1.entry_may_omit = True
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("recall"), 2, 1, FUNCTION_RANK_ANY, -1)
     o2.by_entry = True
+    o2.entry_may_omit = True
     lay.outputs.append(o2^)
     var o3 = FunctionOutputSpec(String("f1_score"), 2, 1, FUNCTION_RANK_ANY, -1)
     o3.by_entry = True
+    o3.entry_may_omit = True
     lay.outputs.append(o3^)
     var o4 = FunctionOutputSpec(String("support"), 2, -1, FUNCTION_RANK_ANY, -1)
     o4.by_entry = True
+    o4.entry_may_omit = True
     lay.outputs.append(o4^)
     var o5 = FunctionOutputSpec(String("row_names"), 2, 5, FUNCTION_RANK_ANY, -1)
     o5.by_entry = True
+    o5.entry_may_omit = True
     lay.outputs.append(o5^)
     var o6 = FunctionOutputSpec(String("accuracy"), 2, 1, FUNCTION_RANK_ANY, -1)
     o6.by_entry = True
+    o6.entry_may_omit = True
     lay.outputs.append(o6^)
     var o7 = FunctionOutputSpec(String("micro_avg"), 2, 1, FUNCTION_RANK_ANY, -1)
     o7.by_entry = True
+    o7.entry_may_omit = True
     lay.outputs.append(o7^)
     var o8 = FunctionOutputSpec(String("macro_avg"), 2, 1, FUNCTION_RANK_ANY, -1)
     o8.by_entry = True
+    o8.entry_may_omit = True
     lay.outputs.append(o8^)
     var o9 = FunctionOutputSpec(String("weighted_avg"), 2, 1, FUNCTION_RANK_ANY, -1)
     o9.by_entry = True
+    o9.entry_may_omit = True
     lay.outputs.append(o9^)
     var o10 = FunctionOutputSpec(String("support_total"), 2, -1, FUNCTION_RANK_ANY, -1)
     o10.by_entry = True
+    o10.entry_may_omit = True
     lay.outputs.append(o10^)
     lay.devices = 3
     lay.modes = 3
     lay.mismatch_text = String(_T741)
     lay.entry_result = True
+    lay.has_entry_omit = True
     return lay^
 
 
@@ -32564,6 +32586,7 @@ def _layout_299() -> FunctionLayout:
     lay.outputs.append(o2^)
     var o3 = FunctionOutputSpec(String("support"), 2, -1, FUNCTION_RANK_ANY, -1)
     o3.by_entry = True
+    o3.entry_may_omit = True
     lay.outputs.append(o3^)
     lay.devices = 3
     lay.modes = 3
@@ -32571,6 +32594,7 @@ def _layout_299() -> FunctionLayout:
     lay.texts.append(FunctionTextSpec(String("pos_label"), 11, 13))
     lay.texts.append(FunctionTextSpec(String("warn_for"), 15, 8))
     lay.entry_result = True
+    lay.has_entry_omit = True
     return lay^
 
 
@@ -37247,6 +37271,7 @@ def _layout_356() -> FunctionLayout:
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("d_hidden"), 2, 0, FUNCTION_RANK_ANY, -1)
     o1.by_entry = True
+    o1.entry_may_omit = True
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("d_weight"), 2, 0, FUNCTION_RANK_ANY, -1)
     o2.by_entry = True
@@ -37254,6 +37279,7 @@ def _layout_356() -> FunctionLayout:
     lay.devices = 3
     lay.modes = 3
     lay.entry_result = True
+    lay.has_entry_omit = True
     return lay^
 
 
@@ -37727,10 +37753,12 @@ def _layout_363() -> FunctionLayout:
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("dlogits"), 2, 0, FUNCTION_RANK_ANY, -1)
     o1.by_entry = True
+    o1.entry_may_omit = True
     lay.outputs.append(o1^)
     lay.devices = 3
     lay.modes = 3
     lay.entry_result = True
+    lay.has_entry_omit = True
     return lay^
 
 
@@ -45879,12 +45907,15 @@ def _layout_442() -> FunctionLayout:
     lay.outputs.append(o2^)
     var o3 = FunctionOutputSpec(String("pvals"), 2, 1, FUNCTION_RANK_ANY, -1)
     o3.by_entry = True
+    o3.entry_may_omit = True
     lay.outputs.append(o3^)
     var o4 = FunctionOutputSpec(String("pvals_adj"), 2, 1, FUNCTION_RANK_ANY, -1)
     o4.by_entry = True
+    o4.entry_may_omit = True
     lay.outputs.append(o4^)
     var o5 = FunctionOutputSpec(String("logfoldchanges"), 2, 0, FUNCTION_RANK_ANY, -1)
     o5.by_entry = True
+    o5.entry_may_omit = True
     lay.outputs.append(o5^)
     var o6 = FunctionOutputSpec(String("pts"), 2, 0, FUNCTION_RANK_ANY, -1)
     o6.by_entry = True
@@ -48030,11 +48061,13 @@ def _layout_472() -> FunctionLayout:
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("indices"), 2, 2, FUNCTION_RANK_ANY, -1)
     o1.by_entry = True
+    o1.entry_may_omit = True
     lay.outputs.append(o1^)
     lay.devices = 3
     lay.modes = 3
     lay.mismatch_text = String(_T1238)
     lay.entry_result = True
+    lay.has_entry_omit = True
     return lay^
 
 
@@ -53951,11 +53984,13 @@ def _layout_523() -> FunctionLayout:
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("zstatistic"), 2, 1, FUNCTION_RANK_ANY, -1)
     o2.by_entry = True
+    o2.entry_may_omit = True
     lay.outputs.append(o2^)
     lay.result_object = True
     lay.devices = 3
     lay.modes = 3
     lay.entry_result = True
+    lay.has_entry_omit = True
     return lay^
 
 
@@ -54231,11 +54266,13 @@ def _layout_525() -> FunctionLayout:
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("zstatistic"), 2, 1, FUNCTION_RANK_ANY, -1)
     o2.by_entry = True
+    o2.entry_may_omit = True
     lay.outputs.append(o2^)
     lay.result_object = True
     lay.devices = 3
     lay.modes = 3
     lay.entry_result = True
+    lay.has_entry_omit = True
     return lay^
 
 

@@ -53,11 +53,12 @@ test_that("KMeans argument checks: the core's refusals and texts, at the Python 
 
 test_that("KMeans starts from explicit centres given as a matrix (init's array form)", {
   x <- smoke_kmeans_x()  # rows 1..6 near 0, rows 7..12 near 10
-  # the centres in the reverse order of the groups: cluster 1 starts at the far group, so the labels show that the
-  # given centres (row-major, as R's matrix rows) were used, not a k-means++ draw
+  # the centres in the reverse order of the groups: cluster 0 (the first centre) starts at the far group, so the labels
+  # show that the given centres (row-major, as R's matrix rows) were used, not a k-means++ draw. The labels are the
+  # core's ids, from 0 (decided item 3; audit r8-jrlo: the test still expected R's old 1-based labels 2 / 1)
   start <- rbind(c(10, 10, 10), c(0, 0, 0))
   m <- kmeans_fit(x, n_clusters = 2, init = start, n_init = 1, max_iter = 1)
-  expect_equal(m$cluster, c(rep(2L, 6L), rep(1L, 6L)))
+  expect_equal(m$cluster, c(rep(1L, 6L), rep(0L, 6L)))
   cen <- centers(m)
   expect_equal(dim(cen), c(2L, 3L))
   expect_true(all(abs(cen[1L, ] - 10) <= 1) && all(abs(cen[2L, ]) <= 1))

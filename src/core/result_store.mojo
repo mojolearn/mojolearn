@@ -15,6 +15,8 @@ layout the caller names (core/member_convert.mojo `member_convert`, row tasks ov
   result_field(result, name)           the field named `name` (a scan of its few fields, once per read)
   result_copy(field, dst, dst_bytes, dst_dtype)   the field into the caller's buffer
   result_release(handle)               once per free (locked); a stale handle is a no-op
+  result_hold(handle) / result_drop    lane interchange: a DLPack / Arrow export holds the bytes it reads in place; the
+                                       last holder (the handle's free or an export's deleter) frees them, once
 
 THE HANDLE is opaque to every adapter: (1 << 62) | (generation << 32) | (slot + 1), never 0. The tag bit 62 tells a
 result handle from a member state handle (core/member_state_table.mojo: (generation << 32) | (slot + 1), the same
@@ -50,6 +52,7 @@ Cost: mint and release are one locked free-list operation and one allocation / f
 named-slot fetch and three compares. Serial by nature (one result per call); the copy out is parallel inside.
 """
 from std.memory import alloc, unsafe_memcpy
+from std.atomic import Atomic  # lane interchange: the result's holders word (`result_hold` / `result_drop`)
 from std.sys.info import size_of
 from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_C64, MEMBER_C128, MEMBER_DTYPE_MASK,
@@ -330,6 +333,12 @@ struct FunctionResult(Movable):
     var public: List[Int]
     var form: Int
     var nested: Bool
+    # lane interchange (2026-12-10; capi mojolearn_result_dlpack / _arrow): THE HOLDERS of the result's bytes, one int64
+    # word changed atomically: 1 for the handle, plus one per field handed out as a DLPack tensor or an Arrow array (the
+    # export reads the field's own bytes in place: no copy). The bytes are freed by whichever holder goes last
+    # (`_result_drop`): the handle's mojolearn_result_free, or the last export's deleter / release. A result never handed
+    # out pays one word and one atomic decrement at its free
+    var holders: List[Int64]
 
     def __init__(out self, function: Int, var arrays: List[ResultArray]):
         self.function = function
@@ -339,6 +348,7 @@ struct FunctionResult(Movable):
         self.public = List[Int]()
         self.form = -1
         self.nested = False
+        self.holders = List[Int64](length=1, fill=Int64(1))
         self.reindex()
 
     def reindex(mut self):
@@ -407,7 +417,8 @@ struct ResultStore(Defaultable, Movable):
 # Version 2 with the name (lane concurrency, core/shared_slot.mojo THE RULE: name and version move together).
 # V3 (lane wiring-core): FunctionResult gained `states`
 # V4 (lane adapters-thin): FunctionResult gained `public`, `form`, `nested` (made at mint)
-comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV4", 4]
+# V5 (lane interchange): FunctionResult gained `holders` (the exports that read its bytes in place)
+comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV5", 5]
 comptime _EntryPtr = MutPointer[ResultEntry, MutUntrackedOrigin]
 
 
@@ -515,20 +526,65 @@ def result_release_states(handle: Int) -> List[Int]:
     except:
         pass
     if address != 0:
-        # freed outside the lock: the bytes are this result's alone once its slot is no longer live
+        # freed outside the lock: the slot is no longer live, so no new holder can come (`result_hold` reads a live slot)
         var kept = FunctionResultPtr(unsafe_from_address=address)
         swap(owned, kept[].states)  # (lane wiring-core) the owned states go back to the caller, once
-        for d in range(len(kept[].devices)):  # driver-loop: over the result's device buffers (none or a few)
-            # lane care-spine (W1): each owned device buffer freed through the image that made it; never raises
-            try:
-                var word: List[Int] = [kept[].devices[d].handle]
-                _ = entry_ref_call(kept[].devices[d].entry, kept[].devices[d].free_op, List[Int](), word,
-                                   List[Float64]())
-            except:
-                pass  # a free that fails leaves the pool buffer to the image's teardown; the result goes regardless
-        kept.unsafe_deinit_pointee()
-        kept.free()
+        # lane interchange: the handle's hold dropped; the bytes go now unless a DLPack / Arrow export still reads them
+        result_drop(address)
     return owned^
+
+
+def result_hold(handle: Int) raises -> Int:
+    """Lane interchange (capi mojolearn_result_dlpack / _arrow): one more holder of `handle`'s bytes (an export that reads
+    a field in place), answered as the result's address, which the export gives back once to `result_drop`. The handle
+    must be live (refused in words otherwise). One locked check and one atomic increment per export.
+    Audit interchange (two threads): taken UNDER THE STORE LOCK that `result_release_states` takes to mark the slot
+    dead, so a hold either comes before the free (the free's drop then leaves the bytes to the export) or after it
+    (refused: the slot is dead); without the lock a free between the live check and the increment freed the bytes
+    the increment then wrote."""
+    if handle <= _RESULT_TAG:
+        raise _refused(handle)
+    var index = handle % _INDEX_SPAN - 1
+    var generation = (handle - _RESULT_TAG) // _INDEX_SPAN
+    if index < 0 or index >= _CHUNKS * _CHUNK:
+        raise _refused(handle)
+    var address = 0
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
+    shared_slot_lock(lock)
+    var base = store[].addresses.unsafe_ptr()[index // _CHUNK]
+    if base != 0:
+        var entry = _EntryPtr(unsafe_from_address=base + (index % _CHUNK) * size_of[ResultEntry]())
+        if entry[].live and entry[].generation == generation and entry[].address != 0:
+            address = entry[].address
+            var kept = FunctionResultPtr(unsafe_from_address=address)
+            _ = Atomic.fetch_add(rebind[MutPointer[Int64, MutUntrackedOrigin]](kept[].holders.unsafe_ptr()), Int64(1))
+    shared_slot_unlock(lock)
+    if address == 0:
+        raise _refused(handle)
+    return address
+
+
+def result_drop(address: Int):
+    """Lane interchange: one holder of the result at `address` gone (the handle's free, or an export's deleter /
+    release); the last one frees its device buffers and its bytes, EXACTLY ONCE (the atomic decrement that leaves 0).
+    Never raises."""
+    if address == 0:
+        return
+    var kept = FunctionResultPtr(unsafe_from_address=address)
+    var before = Atomic.fetch_add(rebind[MutPointer[Int64, MutUntrackedOrigin]](kept[].holders.unsafe_ptr()), Int64(-1))
+    if before != Int64(1):
+        return
+    for d in range(len(kept[].devices)):  # driver-loop: over the result's device buffers (none or a few)
+        # lane care-spine (W1): each owned device buffer freed through the image that made it; never raises
+        try:
+            var word: List[Int] = [kept[].devices[d].handle]
+            _ = entry_ref_call(kept[].devices[d].entry, kept[].devices[d].free_op, List[Int](), word,
+                               List[Float64]())
+        except:
+            pass  # a free that fails leaves the pool buffer to the image's teardown; the result goes regardless
+    kept.unsafe_deinit_pointee()
+    kept.free()
 
 
 def result_hold_device(handle: Int, var name: String, entry: EntryRef, free_op: Int, device: Int) raises:
