@@ -183,7 +183,11 @@ MODEL_MEMBERS = {
     # lane adopt-go-cpp: the one C call, the core's whole answers (core-forms B1, B4), the B6 read and the blob's class
     "call_named", "invoke", "present", "get_params", "attribute_column_major", "state_class_of",
     # audit adopt-go-cpp: the kept presented forms (call_form's cache) and the members that ask them
-    "call_form", "output_extent", "KeptForm", "forms_", "n_forms_", "form_next_"}
+    "call_form", "output_extent", "KeptForm", "forms_", "n_forms_", "form_next_",
+    # lane predict-cache: the mark that call_form's last answer was kept (call_named checks the dst)
+    "form_kept_",
+    # audit predict-cache: the model's own-change drop of its kept forms and the kept form's one retry
+    "own_changed", "with_extent", "extent_again"}
 # Names every generated scope keeps free: a member or field of one of these names would hide the type or namespace the
 # generated declarations after it name (std::optional<Value> ...)
 SCOPE_RESERVED = RUNTIME_NAMES | {"std", "mojolearn"}

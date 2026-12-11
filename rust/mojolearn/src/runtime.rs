@@ -44,6 +44,7 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::mem::size_of;
 use std::ptr;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use mojolearn_sys as sys;
@@ -3292,6 +3293,15 @@ pub struct Estimator {
     /// method name and kept (lane adapters-cost: was a CString and two C lookups by name per call). The estimator is
     /// used from one thread at a time (never Sync), so a RefCell suffices; its class is set before any call.
     methods: RefCell<Vec<(String, MethodInfo)>>,
+    /// The presented forms of its plain calls (lane predict-cache: [`Estimator::kept_form`]); one thread at a time, as
+    /// `methods`. A new estimator (made, loaded, restored, cloned) starts with none.
+    forms: RefCell<KeptForms>,
+    /// Audit predict-cache: its own count of calls that may change its state (the first half of its
+    /// [`Estimator::form_generation`]); one thread at a time, as `forms`.
+    form_own: Cell<u64>,
+    /// Audit predict-cache: it holds nested states (made or set with an estimator value, or a call passed one):
+    /// [`Estimator::linked`].
+    nests: Cell<bool>,
     _one_thread_at_a_time: PhantomData<Cell<()>>,
 }
 
@@ -3368,8 +3378,9 @@ impl Drop for ResultHandle {
 }
 
 /// An output's presented form (mojolearn_member_call_form, lane behind-c-a E2).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct OutForm {
+    check: i64,
     rows: usize,
     cols: usize,
     dtype: i64,
@@ -3378,6 +3389,110 @@ struct OutForm {
     /// MOJOLEARN_CALL_FORM_RESULT (a keyword-sized answer asked with keywords included: the core forms it so; deleted,
     /// lane behind-c-a E2: `keyword_sized`, this runtime's own test of MOJOLEARN_CALL_FORM_KEYWORDS)
     via_result: bool,
+}
+
+/// THE KEPT FORMS (lane predict-cache, Andrew 2026-12-11; the model is Go's `presentedForm`, audit adopt-go-cpp). THE
+/// RULE (audit predict-cache): a plain call's presented form is kept on its estimator ([`KeptForms`]) with the
+/// generation it was asked at ([`Estimator::form_generation`]) and used only while that is unchanged. The generation
+/// is the estimator's OWN count of its calls that may change its state (a fit, a partial step, any call with a query
+/// word, set_params, set_attribute: [`Estimator::state_changed`]) and, for a LINKED estimator only
+/// ([`Estimator::linked`]: it holds nested states, a [`StateRef`] of it was handed out, or the core made it from
+/// another state's data), this PROCESS-WIDE count: what crosses estimators, bumped by a linked estimator's change and
+/// by every function call (which may fit the estimators it is given). So a serving loop predicting on one estimator
+/// keeps its forms while another, unlinked estimator fits on another thread. (A meta-estimator CLONES the nested
+/// estimators it is given when it is made, capi/mojolearn_core.h MOJOLEARN_VALUE_ESTIMATOR, and the states an
+/// attribute hands back are new states: so only a function call reaches a state through another handle. A linked
+/// estimator's own change bumps the process-wide count too: conservative, and only linked estimators read it.)
+static FORM_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+/// Marks every LINKED estimator's kept presented forms stale ([`FORM_GENERATION`]). One atomic add, once per such call.
+fn state_may_change() {
+    FORM_GENERATION.fetch_add(1, Ordering::AcqRel);
+}
+
+/// True when `v` passes a nested estimator (a value of an estimator that holds other states: a meta-estimator). A scan
+/// of the construction's or set_params' handful of values, once per such call (never per predict).
+fn has_estimator(v: &Value) -> bool {
+    match v {
+        Value::Estimator(Nested::State(_)) => true,
+        Value::EstimatorList { items, .. } => items.iter().any(|n| matches!(n, Nested::State(_))),
+        Value::List(items) | Value::Tuple(items) => items.iter().any(has_estimator),
+        Value::Map(entries) | Value::Record(_, entries) => entries.iter().any(|(_, v)| has_estimator(v)),
+        Value::Tree(inner) => has_estimator(inner),
+        _ => false,
+    }
+}
+
+/// A PLAIN call (lane predict-cache): an op that changes no state (predict, predict_proba, decision, score, transform,
+/// inverse_transform, predict_std, score_samples, names) with no query word. Every method that changes its state
+/// outside a fit carries a query word (a decode session's step / decode / forward / sync_state / load_state / close, a
+/// layer verb, add_seasonality: core/schema/*.json), so a plain call never changes its own presented form. Two compares.
+fn plain_call(op: i64, flags: i64) -> bool {
+    flags & sys::MOJOLEARN_QUERY_MASK == 0
+        && matches!(
+            op,
+            sys::MOJOLEARN_OP_PREDICT
+                | sys::MOJOLEARN_OP_PREDICT_PROBA
+                | sys::MOJOLEARN_OP_DECISION
+                | sys::MOJOLEARN_OP_SCORE
+                | sys::MOJOLEARN_OP_TRANSFORM
+                | sys::MOJOLEARN_OP_INVERSE_TRANSFORM
+                | sys::MOJOLEARN_OP_PREDICT_STD
+                | sys::MOJOLEARN_OP_SCORE_SAMPLES
+                | sys::MOJOLEARN_OP_NAMES
+        )
+}
+
+/// The presented forms an estimator keeps (its few plain methods at their few X shapes).
+const FORM_SLOTS: usize = 8;
+
+/// What a plain call's presented form depends on besides the state: its op and flags (the query field: 0 for a
+/// kept form), X's rows, columns, dtype word and a sequence batch's steps, and the keyword count (the core's ask sees
+/// no keyword value: mojolearn_member_call_form takes the count only).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct FormKey {
+    op: i64,
+    flags: i64,
+    rows: i64,
+    cols: i64,
+    dtype: i64,
+    steps: i64,
+}
+
+/// An estimator's form generation ([`Estimator::form_generation`]): its own count, and the process-wide one for a
+/// linked estimator (u64::MAX for an unlinked one: never a count, so a form kept while unlinked is asked again once the
+/// estimator is linked).
+type FormGen = (u64, u64);
+
+/// The kept presented forms of one estimator: (key, the [`FormGen`] it was asked at, the core's answer); at most
+/// [`FORM_SLOTS`], the oldest replaced first. Allocated by the first kept form only.
+#[derive(Debug, Default)]
+struct KeptForms {
+    entries: Vec<(FormKey, FormGen, OutForm)>,
+    next: usize,
+}
+
+impl KeptForms {
+    fn find(&self, key: &FormKey, generation: FormGen) -> Option<OutForm> {
+        // small-loop(the estimator's few kept forms)
+        self.entries.iter().find(|(k, g, _)| k == key && *g == generation).map(|(_, _, f)| *f)
+    }
+
+    fn keep(&mut self, key: FormKey, generation: FormGen, form: OutForm) {
+        if let Some(e) = self.entries.iter_mut().find(|(k, _, _)| *k == key) {
+            *e = (key, generation, form); // (a stale entry of the same key: replaced in place)
+        } else if self.entries.len() < FORM_SLOTS {
+            self.entries.push((key, generation, form));
+        } else {
+            self.entries[self.next] = (key, generation, form);
+            self.next = (self.next + 1) % FORM_SLOTS;
+        }
+    }
+
+    fn clear(&mut self) {
+        self.entries.clear();
+        self.next = 0;
+    }
 }
 
 /// The labels a RESULT answers (ABI 14: TEXT labels the core wrote as the labels themselves, or numbers): its first
@@ -3633,6 +3748,7 @@ impl Estimator {
     /// attribute's new state): from here on Drop frees it exactly once, also when the capability read below refuses.
     /// One capability read (the core takes the process-wide lock itself, core/process_lock.mojo: nothing decided here).
     fn adopt(name: Key, family: i64, state: i64, params: Params, params_known: bool) -> Result<Estimator> {
+        let nests = params.entries.iter().any(|(_, v)| has_estimator(v)); // (audit predict-cache: Estimator::linked)
         let mut est = Estimator {
             name,
             family,
@@ -3645,6 +3761,9 @@ impl Estimator {
             warnings: Vec::new(),
             noticed: Cell::new(false),
             methods: RefCell::new(Vec::new()),
+            forms: RefCell::new(KeptForms::default()),
+            form_own: Cell::new(0),
+            nests: Cell::new(nests),
             _one_thread_at_a_time: PhantomData,
         };
         let mut mask = 0i64;
@@ -4123,12 +4242,102 @@ impl Estimator {
         });
         check("member_call_form", rc)?;
         Ok(OutForm {
+            check: if form[16] < 0 { -form[16] } else { 0 },
             rows: whole(form[0], "an output's rows")?,
             cols: whole(form[1], "an output's columns")?,
             dtype: form[2],
             rank: form[3],
             via_result: form[7] == sys::MOJOLEARN_CALL_FORM_RESULT,
         })
+    }
+
+    /// The key of a PLAIN call's presented form (lane predict-cache, [`plain_call`]) with X a dense numeric matrix or
+    /// sequence batch (its element word, column-major or not); its callers pass no y. Any other call (a fit, a query
+    /// word, no X, a table, sparse, device, strided or text X) is asked every time: None.
+    fn form_key(op: i64, flags: i64, x: &View<'_>, n_keywords: i64) -> Option<FormKey> {
+        let dense = x.dtype & !(255 | sys::MOJOLEARN_LAYOUT_COLUMN_MAJOR) == 0 && x.element() != sys::MOJOLEARN_DTYPE_TEXT;
+        if n_keywords != 0 || !plain_call(op, flags) || x.data.is_null() || !dense {
+            return None;
+        }
+        Some(FormKey { op, flags, rows: x.rows, cols: x.cols, dtype: x.dtype, steps: x.steps })
+    }
+
+    /// THE PRESENTED FORM OF A CALL WITHOUT y, KEPT (lane predict-cache, Andrew 2026-12-11): a plain call's form
+    /// ([`Estimator::form_key`]) is answered from this estimator's kept forms while no call that may change a state
+    /// has run since it was asked ([`FORM_GENERATION`]); any other ask is [`Estimator::call_form`]. The bool is true
+    /// for a kept form (the call then passes MOJOLEARN_CALL_CHECK_DST: [`Estimator::with_kept_form`]). A steady
+    /// predict is ONE C call (was two: this ask and the call).
+    fn kept_form(&self, op: i64, flags: i64, x: &View<'_>, options: Option<&Options<'_>>) -> Result<(OutForm, bool)> {
+        let n_keywords = options.map_or(0, |o| o.keywords.len()) as i64; // a handful: exact
+        let key = if options.is_some_and(|o| !o.arrays.is_empty() || !o.refs.is_empty()) {
+            None
+        } else {
+            Estimator::form_key(op, flags, x, n_keywords)
+        };
+        let generation = self.form_generation();
+        if let Some(k) = &key {
+            if let Some(f) = self.forms.borrow().find(k, generation) {
+                return Ok((f, true));
+            }
+        }
+        let ask_flags = if key.is_some() { flags | sys::MOJOLEARN_CALL_KEEP_FORM } else { flags };
+        let f = self.call_form(op, ask_flags, x, &YArg::none(), options)?;
+        if f.check != 0 {
+            if let Some(k) = key {
+                self.forms.borrow_mut().keep(k, generation, f);
+            }
+        }
+        Ok((f, false))
+    }
+
+    /// Linked (audit predict-cache, [`FORM_GENERATION`]'s rule): its state can change through another handle, or its
+    /// change can change another's: it holds nested states, a [`StateRef`] of it was handed out (to a meta-estimator, a
+    /// function, another thread's call), or the core made it from data this crate did not give (a handle-valued
+    /// attribute's fitted clone, a model file: taken as linked, never asked). Three loads.
+    fn linked(&self) -> bool {
+        self.nests.get() || self.shared.get().is_some() || !self.params_known
+    }
+
+    /// The generation a kept form is asked at and checked against ([`FormGen`]): its own count, and the process-wide
+    /// one only when it is linked (one atomic load then; none for an unlinked estimator).
+    fn form_generation(&self) -> FormGen {
+        (self.form_own.get(), if self.linked() { FORM_GENERATION.load(Ordering::Acquire) } else { u64::MAX })
+    }
+
+    /// A call that may have changed this state ran (audit predict-cache): its own kept forms go stale, and every
+    /// linked estimator's when this one is linked or the call passed a nested state (`passed_nested`, which links it).
+    fn state_changed(&self, passed_nested: bool) {
+        self.form_own.set(self.form_own.get().wrapping_add(1));
+        if passed_nested {
+            self.nests.set(true);
+        }
+        if self.linked() {
+            state_may_change();
+        }
+    }
+
+    /// A call sized by its presented form (lane predict-cache): `call` gets the form and the flags to or into the call
+    /// (MOJOLEARN_CALL_CHECK_DST for a kept form: the core sizes the answer inside the one call and refuses a dst of
+    /// other extents before anything is written, src/capi/mojolearn_core_capi.mojo `_dst_extents_refuse`, so a kept
+    /// form that turned out wrong never writes past a buffer). A refused call made from a kept form drops this
+    /// estimator's kept forms and asks the form again: a different answer is called once more with it; the same
+    /// answer (or a refused ask) answers the call's own refusal. Nothing more for a call whose form was asked.
+    fn with_kept_form<R>(&self, op: i64, flags: i64, x: &View<'_>, options: Option<&Options<'_>>,
+                         mut call: impl FnMut(OutForm, i64) -> Result<R>) -> Result<R> {
+        let (f, kept) = self.kept_form(op, flags, x, options)?;
+        if !kept {
+            return call(f, 0);
+        }
+        match call(f, f.check) {
+            Err(refused) => {
+                self.forms.borrow_mut().clear();
+                match self.kept_form(op, flags, x, options) {
+                    Ok((g, _)) if g != f => call(g, 0),
+                    _ => Err(refused),
+                }
+            }
+            done => done,
+        }
     }
 
     /// THE ONE C CALL OF THIS RUNTIME (audit of lane behind-c-a, item 4: with E1 serving every fit and call, the six
@@ -4175,6 +4384,12 @@ impl Estimator {
             }
         });
         let result = ResultHandle(result); // freed when it goes, after the error text is read below
+        if !plain_call(op, flags) {
+            // lane predict-cache: a fit, a partial step, any other op or any call with a query word may change a state:
+            // its kept presented forms go stale (audit predict-cache: its own count, and the process-wide one when it
+            // is linked or the call passed a nested state, Estimator::state_changed). A plain call changes none
+            self.state_changed(!packed.nested.is_empty());
+        }
         if flags & sys::MOJOLEARN_CALL_NOTICES != 0 {
             self.check_noticed("member_call_named", rc)?;
         } else {
@@ -4203,18 +4418,20 @@ impl Estimator {
     }
 
     pub(crate) fn call_rows<T: Element>(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<Matrix<T>> {
-        let f = self.call_form(info.op, info.flags(), &x, &YArg::none(), options)?;
-        if f.via_result && f.cols > 0 {
-            // MOJOLEARN_CALL_FORM_RESULT (a keyword-sized answer asked with keywords): the one named call with no dst,
-            // its first field read once in T by the core (result_matrix); a zero-width answer is the call below
-            let result = self.named_handle(info.op, info.flags(), &x, &YArg::none(), options, ptr::null_mut())?;
-            return result_matrix::<T>(result.0);
-        }
-        let (rows, cols) = (f.rows, f.cols);
-        let mut data = zeroed::<T>(product(rows, cols)?, "the call's output")?;
-        let out = OutBuf::of(&mut data, rows, cols, T::DTYPE);
-        self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), 0)?;
-        Ok(Matrix { data, rows, cols })
+        // (lane predict-cache: the form kept for a plain call, Estimator::with_kept_form; `check` its CHECK_DST)
+        self.with_kept_form(info.op, info.flags(), &x, options, |f, check| {
+            if f.via_result && f.cols > 0 {
+                // MOJOLEARN_CALL_FORM_RESULT (a keyword-sized answer asked with keywords): the one named call with no
+                // dst, its first field read once in T by the core (result_matrix); a zero-width answer is the call below
+                let result = self.named_handle(info.op, info.flags(), &x, &YArg::none(), options, ptr::null_mut())?;
+                return result_matrix::<T>(result.0);
+            }
+            let (rows, cols) = (f.rows, f.cols);
+            let mut data = zeroed::<T>(product(rows, cols)?, "the call's output")?;
+            let out = OutBuf::of(&mut data, rows, cols, T::DTYPE);
+            self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), check)?;
+            Ok(Matrix { data, rows, cols })
+        })
     }
 
     /// Rows of a call IN THE DTYPE THE CORE ANSWERS (adapters4, genfix4 G4-4: the manifest's output "dtype_from_block",
@@ -4222,20 +4439,23 @@ impl Estimator {
     /// dtype the core writes (an F16 one as its bytes, [`NdArray::dtype`] says which). Never a fixed float32.
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
     pub(crate) fn call_rows_any(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<NdArray> {
-        let f = self.call_form(info.op, info.flags(), &x, &YArg::none(), options)?;
-        if f.via_result && f.cols > 0 {
-            // lane fix-round2b, audit: an answer the call's keywords size (the spherical transforms' pairs=true, float32
-            // pairs) asked WITH keywords, which the core forms MOJOLEARN_CALL_FORM_RESULT (E2: deleted, this runtime's test
-            // of MOJOLEARN_CALL_FORM_KEYWORDS against the keywords): the one named call with no dst, its first array
-            // field as the core shaped it, moved out. Without keywords the dst below, written by the core (no copy)
-            let outputs = self.named_raw(info.op, info.flags(), &x, &YArg::none(), options, ptr::null_mut())?;
-            return array_of(outputs);
-        }
-        let (rows, cols, dtype) = (f.rows, f.cols, f.dtype);
-        let (data, p) = alloc_output(dtype, product(rows, cols)?)?;
-        let out = OutBuf { data: p, rows: rows as i64, cols: cols as i64, dtype };
-        self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), 0)?;
-        Ok(NdArray { shape: vec![rows, cols], data, dtype })
+        // (lane predict-cache: the form kept for a plain call, Estimator::with_kept_form; `check` its CHECK_DST)
+        self.with_kept_form(info.op, info.flags(), &x, options, |f, check| {
+            if f.via_result && f.cols > 0 {
+                // lane fix-round2b, audit: an answer the call's keywords size (the spherical transforms' pairs=true,
+                // float32 pairs) asked WITH keywords, which the core forms MOJOLEARN_CALL_FORM_RESULT (E2: deleted, this
+                // runtime's test of MOJOLEARN_CALL_FORM_KEYWORDS against the keywords): the one named call with no dst,
+                // its first array field as the core shaped it, moved out. Without keywords the dst below, written by
+                // the core (no copy)
+                let outputs = self.named_raw(info.op, info.flags(), &x, &YArg::none(), options, ptr::null_mut())?;
+                return array_of(outputs);
+            }
+            let (rows, cols, dtype) = (f.rows, f.cols, f.dtype);
+            let (data, p) = alloc_output(dtype, product(rows, cols)?)?;
+            let out = OutBuf { data: p, rows: rows as i64, cols: cols as i64, dtype };
+            self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), check)?;
+            Ok(NdArray { shape: vec![rows, cols], data, dtype })
+        })
     }
 
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
@@ -4338,33 +4558,35 @@ impl Estimator {
         // ABI 14 (lane adapters2; core-labels-out rows 5, 7): the labels in the form the core presents: TEXT labels in a
         // RESULT field (the labels themselves), numbers in the fit's own dtype, class codes int32. (Deleted: the label
         // state this crate kept and the class-index map through classes_.)
-        let f = self.call_form(info.op, info.flags(), &x, &YArg::none(), options)?;
-        if f.via_result {
-            let mut value = f64::NAN;
-            let result = self.named_handle(info.op, info.flags(), &x, &YArg::none(), options, &mut value)?;
-            return labels_of(result.0);
-        }
-        let n = product(f.rows, f.cols)?;
-        match f.dtype {
-            sys::MOJOLEARN_DTYPE_I64 => {
-                let mut data = zeroed::<i64>(n, "the predicted labels")?;
-                let out = OutBuf::of(&mut data, f.rows, f.cols, sys::MOJOLEARN_DTYPE_I64);
-                self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), 0)?;
-                Ok(Labels::I64(data))
+        // (lane predict-cache: the form kept for a plain call, Estimator::with_kept_form; `check` its CHECK_DST)
+        self.with_kept_form(info.op, info.flags(), &x, options, |f, check| {
+            if f.via_result {
+                let mut value = f64::NAN;
+                let result = self.named_handle(info.op, info.flags(), &x, &YArg::none(), options, &mut value)?;
+                return labels_of(result.0);
             }
-            sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_F64 => {
-                let mut data = zeroed::<f64>(n, "the predicted labels")?;
-                let out = OutBuf::of(&mut data, f.rows, f.cols, sys::MOJOLEARN_DTYPE_F64);
-                self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), 0)?;
-                Ok(Labels::F64(data))
+            let n = product(f.rows, f.cols)?;
+            match f.dtype {
+                sys::MOJOLEARN_DTYPE_I64 => {
+                    let mut data = zeroed::<i64>(n, "the predicted labels")?;
+                    let out = OutBuf::of(&mut data, f.rows, f.cols, sys::MOJOLEARN_DTYPE_I64);
+                    self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), check)?;
+                    Ok(Labels::I64(data))
+                }
+                sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_F64 => {
+                    let mut data = zeroed::<f64>(n, "the predicted labels")?;
+                    let out = OutBuf::of(&mut data, f.rows, f.cols, sys::MOJOLEARN_DTYPE_F64);
+                    self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), check)?;
+                    Ok(Labels::F64(data))
+                }
+                _ => {
+                    let mut data = zeroed::<i32>(n, "the predicted labels")?;
+                    let out = OutBuf::of(&mut data, f.rows, f.cols, sys::MOJOLEARN_DTYPE_I32);
+                    self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), check)?;
+                    Ok(Labels::Codes(data))
+                }
             }
-            _ => {
-                let mut data = zeroed::<i32>(n, "the predicted labels")?;
-                let out = OutBuf::of(&mut data, f.rows, f.cols, sys::MOJOLEARN_DTYPE_I32);
-                self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), 0)?;
-                Ok(Labels::Codes(data))
-            }
-        }
+        })
     }
 
     /// y of a call that is not a fit (SCORE's, or TRANSFORM's: ABI 10 "mojolearn_member_call / _call_named take a TEXT
@@ -5049,6 +5271,7 @@ impl Estimator {
                 )
             }
         });
+        self.state_changed(false); // (lane predict-cache: the kept presented forms go stale, Estimator::kept_form)
         check("estimator_set_attribute", rc)
     }
 
@@ -5491,6 +5714,9 @@ impl Estimator {
                 )
             }
         });
+        // (lane predict-cache: the kept presented forms go stale, Estimator::kept_form; audit predict-cache: an estimator
+        // value set here links it)
+        self.state_changed(!packed.nested.is_empty() || params.entries.iter().any(|(_, v)| has_estimator(v)));
         check("estimator_set_params", rc)?;
         drop(packed);
         // the state was made again from these values: keep them beside the construction's (a scan of a handful of
@@ -7751,6 +7977,9 @@ impl<'a> FunctionCall<'a> {
             }
         };
         let result = ResultHandle(result); // freed at the end of this call, after its error text is read below
+        // (lane predict-cache: a function may fit or change the estimators it is given: the kept presented forms go
+        // stale, Estimator::kept_form)
+        state_may_change();
         check("function_call", rc)?;
         let mut items = Vec::with_capacity(n_out);
         let mut scalars = values.into_iter();

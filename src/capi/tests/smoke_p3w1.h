@@ -93,6 +93,33 @@ static void w1_call_named_case(void) {
     CHECK(memcmp(plain, named, sizeof plain) == 0, "transform through mojolearn_member_call_named differs from "
           "mojolearn_member_call");
     CHECK(result == 0, "a transform kept a RESULT (%lld)", (long long)result);
+    int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
+    OK(mojolearn_member_call_form(family, state, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_CALL_KEEP_FORM,
+                                  W1_X, W1N, W1D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, -1, 0, form));
+    CHECK(form[16] < 0, "StandardScaler's plain transform must admit a checked destination");
+    if (form[16] < 0) {
+        int64_t check = -form[16];
+        memset(named, 0, sizeof named);
+        OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_TRANSFORM, W1_X, W1N, W1D, MOJOLEARN_DTYPE_F32,
+                                       NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL,
+                                       NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, dsts, ranks, shapes, dtypes,
+                                       check, NULL, &result));
+        CHECK(memcmp(plain, named, sizeof plain) == 0, "checked transform differs from plain transform");
+        shape[0]--;
+        float untouched[W1N * W1D] = {0};
+        memset(named, 0, sizeof named);
+        REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_TRANSFORM, W1_X, W1N, W1D, MOJOLEARN_DTYPE_F32,
+                                            NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL,
+                                            NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, dsts, ranks, shapes,
+                                            dtypes, check, NULL, &result), "short cached transform destination");
+        CHECK(memcmp(named, untouched, sizeof named) == 0, "short cached transform wrote before its refusal");
+        shape[0]++;
+        REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_TRANSFORM, W1_X, W1N, W1D, MOJOLEARN_DTYPE_F32,
+                                            NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL,
+                                            NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, dsts, ranks, shapes,
+                                            dtypes, check | 1, NULL, &result), "a query cannot consume a plain cached form");
+        CHECK(memcmp(named, untouched, sizeof named) == 0, "cached query wrote before its refusal");
+    }
     /* a member method writes rank 0-2, output 0 also rank 3 since interface version 13 (contract A3.2: [n, t, f]; rt-classical:
        this refused a rank-3 output 0, now served): a rank-4 dst and an array block are refused in words */
     int64_t rank3[1] = {3};

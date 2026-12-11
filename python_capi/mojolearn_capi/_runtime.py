@@ -117,6 +117,7 @@ DTYPE_F16 = _W["DTYPE_F16"]
 CALL_NOTICES = _W["CALL_NOTICES"]
 #: capi MOJOLEARN_CALL_CHECK_DST (bit 60, behind-c-a E1): mojolearn_member_call_named checks a dst's extents in its words
 CALL_CHECK_DST = _W.get("CALL_CHECK_DST", 1 << 60)
+CALL_KEEP_FORM = 1 << 59
 NOTICED = _W["NOTICED"]
 #: adapters3 (wire6 W6-1, audit-move-a W1): the reserved TEXTS keyword of the caller's column names (old
 #: `_sk_validate._column_names`); the core keeps them at fit, compares them at every later call and raises the old
@@ -139,6 +140,30 @@ SPARSE_STRIDED_PARTS = 16
 OP_FIT = 3
 OP_TRANSFORM = 9
 OP_PARTIAL_FIT = 11
+# THE KEPT FORMS (lane predict-cache, Andrew 2026-12-11; the model is Go's `presentedForm`, audit adopt-go-cpp): a PLAIN
+# call (an op that changes no state: capi MOJOLEARN_OP_PREDICT 4, _PREDICT_PROBA 5, _DECISION 6, _SCORE 7, _TRANSFORM 9,
+# _INVERSE_TRANSFORM 10, _PREDICT_STD 12, _SCORE_SAMPLES 13, _NAMES 64; no query word) keeps its presented form on the
+# estimator (`Estimator._kept_form`) while no call that may change its state has run since. AUDIT predict-cache, THE
+# RULE: the estimator's OWN call that may change its state (a fit, a partial step, any other op, any call with a query
+# word, set_params, set_attribute) drops ITS kept forms (`_own_changed`, under its lock); `_FORM_GEN`, which every kept
+# form must also match, is bumped only by a function call (which may fit the estimators it is given). Nothing else
+# reaches a state through another estimator: a meta-estimator CLONES the nested estimators it is given when it is made
+# (capi/mojolearn_core.h MOJOLEARN_VALUE_ESTIMATOR) and the states an attribute hands back are new states. (Was bumped,
+# under a lock, by every fit of any estimator: a serving loop lost its forms whenever another estimator fitted.)
+# Every method that changes its state outside a fit carries a query word (a decode session's step / decode / forward /
+# sync_state / close, a layer verb: core/schema/*.json), so a plain call never changes its own form.
+_PLAIN_OPS = frozenset((4, 5, 6, 7, 9, 10, 12, 13, 64))
+_QUERY_MASK = 0xFFFF
+_FORM_SLOTS = 8  # the forms an estimator keeps (its few plain methods at their few X shapes)
+_FORM_GEN = [0]  # (a list: read without the lock, bumped under it)
+_FORM_GEN_LOCK = threading.Lock()
+
+
+def _state_may_change():
+    """Marks every kept presented form stale (`_FORM_GEN`). Once per call that may change a state."""
+    with _FORM_GEN_LOCK:
+        _FORM_GEN[0] += 1
+
 # (Deleted, lane adopt-py (behind-c-a E2): SIZE_FIT_OUTPUT, the fit-output ask's flag this adapter or-ed in; the core's
 # mojolearn_member_call_form makes the ask from the fit's own op and flags)
 CAN_NOTICES = 134217728
@@ -944,7 +969,7 @@ def _describe(holder, addr, typestr, shape, strides, arg):
                  count, (c_int64 * 8)(*[int(e) for e in shape]), (c_int64 * 8)(*[int(s) for s in strides]))
     rows = int(shape[0]) if rank else 1
     cols = int(shape[1]) if rank >= 2 else 1
-    return _In(ctypes.addressof(d), rows, cols, LAYOUT_STRIDED, (d, holder), False, rank)
+    return _In(ctypes.addressof(d), rows, cols, LAYOUT_STRIDED, (d, holder, shape), False, rank)
 
 
 def _descriptor(found):
@@ -5576,7 +5601,9 @@ class _Estimator:
         lent = {} if lent is None else lent
         fin = weakref.finalize(self, _free, family, state, lent)
         fin.atexit = False  # at exit the process takes the core's table with it; no C call into a closing runtime
-        d.update(_handle=state, _family=family, _finalizer=fin, _fitted=fitted, _cached=[], _lent=lent, _nested={})
+        # (lane predict-cache: `_forms`, the state's kept presented forms, `_kept_form`: a state held here keeps none)
+        d.update(_handle=state, _family=family, _finalizer=fin, _fitted=fitted, _cached=[], _lent=lent, _nested={},
+                 _forms={})
         self._read_mask()
         if "_lock" not in d:
             d["_lock"] = threading.RLock()  # one state, one thread (the core takes the process-wide lock itself)
@@ -5600,6 +5627,7 @@ class _Estimator:
         if fin is not None and d.get("_handle", 0):
             with d["_lock"]:
                 d["_handle"] = _FREED
+                d["_forms"].clear()  # (lane predict-cache: its kept forms go with it)
                 fin()
 
     def __enter__(self):
@@ -5639,6 +5667,7 @@ class _Estimator:
         with d["_lock"]:
             rc = _set_attribute(self._NAME_B, self._live(), name.encode("utf-8"), found.addr, found.rows, found.cols,
                                 found.dtype)
+            self._own_changed()  # (lane predict-cache: its kept forms go stale, `_kept_form`)
             if rc:
                 _raise("estimator_set_attribute", rc)
             d.pop(name, None)  # a cached read of it is stale now
@@ -5704,6 +5733,7 @@ class _Estimator:
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
         with d["_lock"]:
             rc = _set_params(self._live(), n, keys, kinds, numbers, integers, texts, tuples, handles)
+            self._own_changed()  # (lane predict-cache: its kept forms go stale, `_kept_form`)
             if rc:
                 _raise("estimator_set_params", rc)
             d["_lent"].update(held)  # in place: the finalizer holds the same dict
@@ -5927,6 +5957,7 @@ class _Estimator:
                                         ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers,
                                         integers, texts, tuples, _h, 0, None, None, None, None, None, n_dst, dsts,
                                         ranks, shapes, dtypes, slot.fit_output | CALL_NOTICES, None, None)
+                self._own_changed()  # (lane predict-cache: a fit: its kept forms go stale)
                 del dkeep
                 if rc and rc != NOTICED:
                     _raise("fit", rc)
@@ -5975,6 +6006,48 @@ class _Estimator:
     # (Deleted, lane core-asks item 1: `_columns_form`, the 8-word mojolearn_member_output_form of a call given X as its
     # columns, sized from a column's length; the core sizes it, mojolearn_member_call_form_named via `_output_form`.)
 
+    def _kept_form(self, h, slot, ya, x, n_keywords):
+        """THE PRESENTED FORM OF A CALL, KEPT (lane predict-cache, Andrew 2026-12-11): (form, kept). A plain call's form
+        (`_PLAIN_OPS`, no query word, no y, X a strided descriptor) is answered from the estimator's kept forms while
+        `_FORM_GEN` is the one it was asked at (kept True: the call passes MOJOLEARN_CALL_CHECK_DST, so the core sizes
+        the answer inside the one call and refuses a dst of other extents before anything is written,
+        src/capi/mojolearn_core_capi.mojo `_dst_extents_refuse`); any other ask is `_output_form` (kept False), a
+        plain numeric vector or matrix then kept. The key uses the operation, flags and the input shape already
+        admitted by _describe. Called under the estimator's lock."""
+        key = None
+        if (n_keywords == 0 and x.dtype == LAYOUT_STRIDED and ya.addr is None and slot.op in _PLAIN_OPS
+                and not slot.flags & _QUERY_MASK and len(x.keep) == 3):
+            # _describe already holds the immutable input shape. The core sizes a plain numeric
+            # destination from this shape and the model; bytes, strides and data addresses are unused.
+            key = (slot.op, slot.flags, x.keep[2])
+        gen = _FORM_GEN[0]
+        forms = self.__dict__["_forms"]
+        if key is not None:
+            found = forms.get(key)
+            if found is not None and found[0] == gen:
+                return found[1], True
+        form = self._output_form(h, slot.op, slot.flags | CALL_KEEP_FORM if key is not None else slot.flags,
+                                 ya, x, n_keywords)
+        if key is not None and form[16] < 0:
+            if key not in forms and len(forms) >= _FORM_SLOTS:
+                del forms[next(iter(forms))]  # (the oldest kept form)
+            forms[key] = (gen, form)
+        return form, False
+
+    def _own_changed(self):
+        """A call of this estimator that may change its state ran (audit predict-cache): ITS kept forms are dropped (the
+        per-estimator count, kept as the forms themselves), never another estimator's. Under the estimator's lock."""
+        self.__dict__["_forms"].clear()
+
+    def _form_again(self, h, slot, ya, x, n_keywords):
+        """A kept form's call was refused (lane predict-cache): the estimator's kept forms dropped and the form asked
+        again (kept again), or None when the ask refuses (the caller raises the call's own refusal)."""
+        self.__dict__["_forms"].clear()
+        try:
+            return self._kept_form(h, slot, ya, x, n_keywords)[0]
+        except Exception:  # (the call's refusal is the one raised: `_apply`)
+            return None
+
     def _result_call(self, h, op, x, ya, wa, named, flags):
         """An output the core answers in a RESULT (MOJOLEARN_CALL_FORM_RESULT: TEXT labels, a fit's TEXT labels):
         mojolearn_member_call_named with no dst, the RESULT's one output field read and the RESULT freed. Called under
@@ -5986,6 +6059,8 @@ class _Estimator:
                                 ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers,
                                 texts, tuples, handles, 0, None, None, None, None, None, 0, None, None, None, None,
                                 flags | CALL_NOTICES, byref(value), byref(result))
+        if flags & _QUERY_MASK or op not in _PLAIN_OPS:
+            self._own_changed()  # (lane predict-cache: a fit's or a query method's RESULT: its kept forms go stale)
         text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
         try:
             if text is not None:
@@ -6023,6 +6098,7 @@ class _Estimator:
                                 ya.rows, ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers,
                                 integers, texts, tuples, handles, 0, None, None, None, None, None, 0, None, None, None,
                                 None, CALL_NOTICES, byref(value), byref(result))
+        self._own_changed()  # (lane predict-cache: a fit: its kept forms go stale)
         text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
         fields, notes = {}, ()
         try:
@@ -6136,23 +6212,39 @@ class _Estimator:
             # (lane adopt-py, E2: ONE mojolearn_member_call_form with the call's own X, y and keyword count; the core
             # answers a keyworded MOJOLEARN_CALL_FORM_KEYWORDS as a RESULT. The caller's keywords are counted, never the
             # reserved feature-names keyword, as the old `kw` test read them)
-            # (lane core-asks, item 1: X or y given as its COLUMNS asks the form with the call's named values,
-            # mojolearn_member_call_form_named: the core sizes the input it stacks; was `_columns_form`, sized here from
-            # a column's length by mojolearn_member_output_form)
-            form = self._output_form(h, slot.op, slot.flags, ya, x, len(kw) if kw else 0,
-                                     named if (cols_x is not None or cols_y is not None) else None)
-            if form[7] == _W["CALL_FORM_RESULT"] or form[7] == CALL_FORM_LIST:
-                # (lane adapters-thin, row 1: MOJOLEARN_CALL_FORM_LIST, a fit of several outputs: the core answers one
-                # array per output in the RESULT; the list is read as the RESULT says, nothing cut here)
-                return _answered(self._result_call(h, slot.op, x, ya, _NO_IN, named, slot.flags), root)
-            rows, cols, code, rank = form[0], form[1], form[2], form[3]
-            # (lane thin4-core, D1 a: the 17-word form's answer rank and extents in X's terms, words 8 .. 16: the dst is
-            # allocated in X's shape, the same C-order bytes; a rank-0 answer is Python's scalar)
-            # (lane adopt-py, E2: every form has the 17 words; X's terms decide the scalar answer only for a described X,
-            # as before)
-            shaped = x.addr is not None and bool(x.dtype & LAYOUT_STRIDED)
-            out, dst = _empty(code, form[9:9 + form[8]] if shaped else form[4:4 + rank])
-            self._call(slot, h, x, ya, _NO_IN, named, dst, rows, cols, code, None, rank == 1, block=block)
+            # (lane predict-cache: a plain call's form kept on the estimator, `_kept_form`; `kept` True: its call is made
+            # with MOJOLEARN_CALL_CHECK_DST)
+            n_kw = len(kw) if kw else 0
+            if cols_x is not None or cols_y is not None:
+                form = self._output_form(h, slot.op, slot.flags, ya, x, n_kw, named)
+                kept = False
+            elif block is not None or (named is not None and named is not _EMPTY):
+                form, kept = self._output_form(h, slot.op, slot.flags, ya, x, n_kw), False
+            else:
+                form, kept = self._kept_form(h, slot, ya, x, n_kw)
+            while True:  # driver-loop: at most twice (a kept form refused, then the form asked again; predict-cache)
+                if form[7] == _W["CALL_FORM_RESULT"] or form[7] == CALL_FORM_LIST:
+                    # (lane adapters-thin, row 1: MOJOLEARN_CALL_FORM_LIST, a fit of several outputs: the core answers one
+                    # array per output in the RESULT; the list is read as the RESULT says, nothing cut here)
+                    return _answered(self._result_call(h, slot.op, x, ya, _NO_IN, named, slot.flags), root)
+                rows, cols, code, rank = form[0], form[1], form[2], form[3]
+                # (lane thin4-core, D1 a: the 17-word form's answer rank and extents in X's terms, words 8 .. 16: the dst
+                # is allocated in X's shape, the same C-order bytes; a rank-0 answer is Python's scalar)
+                # (lane adopt-py, E2: every form has the 17 words; X's terms decide the scalar answer only for a
+                # described X, as before)
+                shaped = x.addr is not None and bool(x.dtype & LAYOUT_STRIDED)
+                out, dst = _empty(code, form[9:9 + form[8]] if shaped else form[4:4 + rank])
+                refused = self._call(slot, h, x, ya, _NO_IN, named, dst, rows, cols, code, None, rank == 1, block=block,
+                                     kept=-form[16] if kept else 0)
+                if refused is None:
+                    break
+                # lane predict-cache: a kept form's call refused (its text read before any other call): the
+                # estimator's kept forms are dropped and the form asked again; a different answer is called once more
+                # with it, the same answer (or a refused ask) raises the call's own refusal
+                again = self._form_again(h, slot, ya, x, n_kw)
+                if again is None or again == form:
+                    raise _exception(refused)
+                form, kept = again, False
             if shaped and form[8] == 0:
                 return out.item() if hasattr(out, "item") else out[()]
         return _answered(out, root)
@@ -6215,6 +6307,8 @@ class _Estimator:
                                     texts, tuples, handles, *block[:6], 0, None, None, None,
                                     None, (slot.fit_output if fit else slot.flags)
                                     | CALL_NOTICES, byref(value), byref(result))
+            if fit or slot.flags & _QUERY_MASK or slot.op not in _PLAIN_OPS:
+                self._own_changed()  # (lane predict-cache: a call that may change its state: its kept forms go stale)
             # (read before any other call on this thread; wire6 W6-2: MOJOLEARN_NOTICED is success)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             notes = ()
@@ -6355,6 +6449,8 @@ class _Estimator:
                                     aranks, ashapes, adtypes, *dst_args,
                                     slot.flags | CALL_NOTICES, byref(value),
                                     byref(result))
+            if slot.flags & _QUERY_MASK or slot.op not in _PLAIN_OPS:
+                self._own_changed()  # (lane predict-cache: a call that may change its state: its kept forms go stale)
             # (read before any other call on this thread; wire6 W6-2: MOJOLEARN_NOTICED is success)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             notes = ()
@@ -6475,6 +6571,7 @@ class _Estimator:
                                     texts, tuples, handles, na, akeys, aaddr, aranks, ashapes, adtypes, 0, None,
                                     None, None, None, (OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0)
                                     | CALL_NOTICES, None, None)
+            self._own_changed()  # (lane predict-cache: a fit: its kept forms go stale)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             if text is not None:
                 raise _exception(text)
@@ -6495,6 +6592,7 @@ class _Estimator:
             rc = _member_call_named(d["_family"], h, slot.op, None, 0, 0, 0, None, 0, 0, 0, None, 0, 0, 0, None, None,
                                     None, None, None, None, None, na, akeys, aaddr, aranks, ashapes, adtypes, 0, None,
                                     None, None, None, slot.fit_output | CALL_NOTICES, None, byref(result))
+            self._own_changed()  # (lane predict-cache: a fit: its kept forms go stale)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             if result.value:
                 _result_free(result.value)
@@ -6556,6 +6654,8 @@ class _Estimator:
                                     0, None, 0, 0, n, keys, kinds, numbers, integers, texts, tuples, handles, 0, None,
                                     None, None, None, None, 0, None, None, None, None, slot.flags | CALL_NOTICES,
                                     byref(value), byref(result))
+            if slot.flags & _QUERY_MASK or slot.op not in _PLAIN_OPS:
+                self._own_changed()  # (lane predict-cache: a call that may change its state: its kept forms go stale)
             # (wire6 W6-2: MOJOLEARN_NOTICED is success; its warnings read below)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             fields = {}
@@ -6635,10 +6735,13 @@ class _Estimator:
             out = slot.result_type(*(fields.get(name) for name in slot.outputs))
         return {slot.output_key: out} if slot.output_key else out
 
-    def _call(self, slot, h, x, ya, wa, named, dst, rows, cols, code, value, vector=False, block=None):
+    def _call(self, slot, h, x, ya, wa, named, dst, rows, cols, code, value, vector=False, block=None, kept=False):
         """mojolearn_member_call, or mojolearn_member_call_named when a keyword is given (the core checks it and
         refuses an unknown one in Python's words). Called under the estimator's lock. `block` (lane parity29): the
-        call's keyword arrays, `_keyword_array_block`'s (n, keys, arrays, ranks, shapes, dtypes, keep), or None."""
+        call's keyword arrays, `_keyword_array_block`'s (n, keys, arrays, ranks, shapes, dtypes, keep), or None.
+        `kept` (lane predict-cache): the dst was sized from a KEPT form (`_kept_form`): the core checks its extents
+        (MOJOLEARN_CALL_CHECK_DST) and a refusal's text is RETURNED, not raised (`_apply` asks the form again); None
+        is returned on success."""
         family = self.__dict__["_family"]
         na, akeys, aaddr, aranks, ashapes, adtypes = (0, None, None, None, None, None) if block is None else block[:6]
         xw = x.dtype
@@ -6668,8 +6771,10 @@ class _Estimator:
         rc = _member_call_named(family, h, slot.op, x.addr, x.rows, x.cols, xw, ya.addr, ya.rows, ya.cols,
                                 ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts, tuples,
                                 handles, na, akeys, aaddr, aranks, ashapes, adtypes, n_dst, dsts, ranks, shapes, dtypes,
-                                slot.flags | CALL_NOTICES | (CALL_CHECK_DST if plain and dst is not None else 0),
+                                slot.flags | CALL_NOTICES | (kept or (CALL_CHECK_DST if plain and dst is not None else 0)),
                                 value, None if plain else byref(result))
+        if slot.flags & _QUERY_MASK or slot.op not in _PLAIN_OPS:
+            self._own_changed()  # (lane predict-cache: a call that may change its state: its kept forms go stale)
         del block  # (the arrays' words were read through the block's pointers during the call)
         # the refusal text is read BEFORE any other call on this thread (capi/mojolearn_core.h THREADS: "read
         # mojolearn_core_last_error ... before that thread's next call that may refuse"); wire6 W6-2: MOJOLEARN_NOTICED
@@ -6683,6 +6788,8 @@ class _Estimator:
             finally:
                 _result_free(result.value)  # an offered method writes its one output into dst; a RESULT kept is freed
         if text is not None:
+            if kept:
+                return text  # (lane predict-cache: `_apply` asks the form again before raising it)
             raise _exception(text)
         _warn(notes, 4)  # the user's line: _call <- _apply <- the method
         self._warn_noticed(h, rc, 4)
@@ -7558,6 +7665,8 @@ def _function_call_body(f, arrays, values, outs=()):
                           ctypes.addressof(c_arrays), c_ranks, ctypes.addressof(c_shapes), c_dtypes, no,
                           ctypes.addressof(d_addr), d_ranks, ctypes.addressof(d_shapes), d_dtypes, values_out, no,
                           byref(result))
+    # (lane predict-cache: a function may fit or change the estimators it is given: the kept forms go stale; no C call)
+    _state_may_change()
     if rc:
         text = _text_of_error("function_call", rc)  # read before any other call on this thread
         if result.value:

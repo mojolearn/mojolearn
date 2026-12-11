@@ -51,6 +51,12 @@ from std.collections import Optional
 from core.native_string import unsafe_string_from_utf8_cstr
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT
+# lane predict-cache: the ops of a PLAIN call (`_plain_op`) and the core's own dst check of a kept size
+from core.member_abi import (
+    MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES,
+)
+from capi.capi_abi import CAPI_CALL_KEEP_FORM
 from core.member_labels import MEMBER_LABELS_TEXT, MEMBER_CLASSES_GIVEN
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -1102,6 +1108,28 @@ def _parked_sweep(var handle: Int, var pins: List[ArcPointer[List[Float32]]]):
 # for a fit given an ESTIMATOR / TREE / BYTES keyword, deleted: every fit is one call_named)
 
 
+#: The ints in one retained raw size, and the number of sizes a Member keeps.
+comptime _FORM_WORDS = 6
+comptime _FORM_SLOTS = 8
+
+
+@always_inline
+def _plain_op(operation: Int) -> Bool:
+    """Lane predict-cache: an op that changes no state (predict, predict_proba, decision, score, transform,
+    inverse_transform, predict_std, score_samples, names). Every method that changes its state outside a fit carries a
+    query word (a decode session's step / decode / forward / sync_state / close, a layer verb: core/schema/*.json)."""
+    return (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION
+            or operation == MEMBER_OP_SCORE or operation == MEMBER_OP_TRANSFORM
+            or operation == MEMBER_OP_INVERSE_TRANSFORM or operation == MEMBER_OP_PREDICT_STD
+            or operation == MEMBER_OP_SCORE_SAMPLES or operation == 64)  # (64: MOJOLEARN_OP_NAMES)
+
+
+@always_inline
+def _plain_call(operation: Int, flags: Int) -> Bool:
+    """Lane predict-cache: a plain op whose flags carry no query word (the low 16 bits) and no fit output."""
+    return (flags & 0xFFFF) == 0 and _plain_op(operation)
+
+
 @always_inline
 def _flags(query: Int, x: MemberMatrix) -> Int:
     """A call's flags word (capi/mojolearn_core.h ABI 8): the method's query + 1 (0 none) and X's step count."""
@@ -1270,6 +1298,8 @@ struct Member(Movable):
     # the float32 buffers lent to this state (`lend_f32`: an NN block's in-place state), alive as long as this Member
     # and every clone sharing them (the header's LENT rule); empty for every other state
     var pins: List[ArcPointer[List[Float32]]]
+    # Each retained size stores op, rows, features, output rows, output cols and the core's check word.
+    var kept_forms: List[Int]
 
     def __init__(out self, estimator: String, var keys: List[String], var values: List[SchemaValue]) raises:
         """A state of the schema estimator `estimator` (its Python class name) from named values
@@ -1294,6 +1324,7 @@ struct Member(Movable):
         self.class_bytes = _class_of(self.handle)
         self.held = List[MemberMatrix]()
         self.pins = List[ArcPointer[List[Float32]]]()
+        self.kept_forms = List[Int]()
 
     def __init__(out self, family: Int, params: List[Float64]) raises:
         """MEMBER_OP_NEW of `family` on this binary's column with the NEW words `params` (mojolearn_member_new; the
@@ -1309,6 +1340,7 @@ struct Member(Movable):
         self.class_bytes = List[UInt8]()
         self.held = List[MemberMatrix]()
         self.pins = List[ArcPointer[List[Float32]]]()
+        self.kept_forms = List[Int]()
 
     def __init__(out self, *, family: Int, minted: Int, var class_bytes: List[UInt8]):
         """A table state the core already made (a state output's, a clone's), owned by this value from here (freed
@@ -1318,6 +1350,7 @@ struct Member(Movable):
         self.class_bytes = class_bytes^
         self.held = List[MemberMatrix]()
         self.pins = List[ArcPointer[List[Float32]]]()
+        self.kept_forms = List[Int]()
 
     def __init__(out self, *, family: Int, minted: Int):
         """A table state the core handed out (a load, a handle-valued attribute, a function's answer), owned by this
@@ -1327,6 +1360,7 @@ struct Member(Movable):
         self.class_bytes = _class_of(minted)
         self.held = List[MemberMatrix]()
         self.pins = List[ArcPointer[List[Float32]]]()
+        self.kept_forms = List[Int]()
 
     @staticmethod
     def with_block(estimator: String, var keys: List[String], var values: List[SchemaValue],
@@ -1550,11 +1584,14 @@ struct Member(Movable):
     # ---- calls (no keywords, one dst)
 
     def _call(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
-              dst: MemberMatrix) raises -> Float64:
+              dst: MemberMatrix, extra: Int = 0) raises -> Float64:
         """One method over the fitted state (lane behind-c-b, E1: mojolearn_member_call_named with no keyword, one dst
         and no RESULT, which runs mojolearn_member_call's body at its cost: the admission, a list-form fit's refusal, the
         call, the call's warnings); its value (SCORE's number; 0 for the others). Nothing built here: the dst's six
-        words and the value on the stack (`dst.data` 0: no dst)."""
+        words and the value on the stack (`dst.data` 0: no dst). `extra` or-ed into the flags (lane predict-cache:
+        the core's check word when _kept_outputs supplied the destination size)."""
+        if query >= 0 or not _plain_op(operation):
+            self.kept_forms.clear()  # (lane predict-cache: a query method or another op may change its sizes)
         var value = Array[Float64, 1](fill=0.0)
         # the one dst block: [pointer | rank | dtype | shape address | rows, cols] (`_call_named`'s layout for one)
         var d = Array[Int, 6](fill=0)
@@ -1570,7 +1607,7 @@ struct Member(Movable):
             self.state_family, self.handle, operation, x.data, x.rows, x.cols, x.dtype, y.data, y.rows, y.cols, y.dtype,
             weights.data, weights.rows, weights.dtype, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, n_dst,
             at if n_dst > 0 else 0, at + 8 if n_dst > 0 else 0, at + 24 if n_dst > 0 else 0, at + 16 if n_dst > 0 else 0,
-            _flags(query, x), Int(value.unsafe_ptr()), 0))
+            _flags(query, x) | extra, Int(value.unsafe_ptr()), 0))
         _ = d[0]  # (read through `at` during the call: named again after it, AGENTS.md part 6)
         return value[0]
 
@@ -1587,6 +1624,7 @@ struct Member(Movable):
     def update(mut self, operation: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int) raises:
         """A training operation over the fitted state that returns nothing: PARTIAL_FIT (a partial step), or any other
         operation with its y (both one mojolearn_member_call_named)."""
+        self.kept_forms.clear()  # (lane predict-cache: a training operation changes its sizes)
         if operation == MEMBER_OP_PARTIAL_FIT:
             self._fit(x, y, weights, classes, MEMBER_OP_PARTIAL_FIT, 0, MemberMatrix(), List[String](),
                       List[SchemaValue]())
@@ -1666,6 +1704,7 @@ struct Member(Movable):
         # assigns a rank-1 descriptor as 1 x n)
         var r = 1 if cols == 0 else rows
         var c = rows if cols == 0 else cols
+        self.kept_forms.clear()  # (lane predict-cache: its sizes may change)
         capi_check(mojolearn_estimator_set_attribute(est, self.handle, Int(key.unsafe_ptr()), data, r, c, dtype))
         _ = len(key)
 
@@ -1955,19 +1994,49 @@ struct Member(Movable):
 
     # ---- the state (mojolearn_member_*)
 
+    def _output_words(self, operation: Int, flags: Int, rows: Int, features: Int, targets: Int,
+                      mut words: Array[Int, 4]) raises:
+        var at = Int(words.unsafe_ptr())
+        capi_check(mojolearn_member_outputs(self.state_family, self.handle, operation, flags,
+                                            rows, features, targets, at, at + 8, at + 16))
+        if words[1] == CAPI_COLS_ZERO_WIDTH:
+            words[1] = 0
+
     def outputs(self, operation: Int, query: Int, rows: Int, features: Int, targets: Int) raises -> List[Int]:
         """[rows, columns, dtype] of the dst of (`operation`, `query`: -1 none) for a coming call of `rows` x
         `features` X and `targets` y columns: THE TWO-CALL PROTOCOL (mojolearn_member_outputs). A query method is sized
         by its schema rule; a ZERO-WIDTH output (scikit-learn's (n, 0)) is answered as rows x 0: an empty List the call
         writes nothing into."""
-        var words = Array[Int64, 3](fill=Int64(0))
-        var at = Int(words.unsafe_ptr())
-        capi_check(mojolearn_member_outputs(self.state_family, self.handle, operation, query + 1 if query >= 0 else 0,
-                                            rows, features, targets, at, at + 8, at + 16))
-        var out: List[Int] = [Int(words[0]), Int(words[1]), Int(words[2])]
-        if out[1] == CAPI_COLS_ZERO_WIDTH:
-            out[1] = 0  # one compare per sizing call
+        var words = Array[Int, 4](fill=0)
+        self._output_words(operation, query + 1 if query >= 0 else 0, rows, features, targets, words)
+        var out: List[Int] = [words[0], words[1], words[2]]
         return out^
+
+    def _kept_outputs(mut self, operation: Int, rows: Int, features: Int, mut words: Array[Int, 4]) raises:
+        """Write output rows, columns and the checked-call word (index 3) into the caller's stack scratch.
+        A miss reads the raw size for a dense X with one target. On a hit the typed flat-buffer caller
+        passes the core's word so the size and source dtype are checked under the state lock."""
+        var keyed = _plain_op(operation)
+        if keyed:
+            for at in range(0, len(self.kept_forms), _FORM_WORDS):  # small-loop(the Member's few kept sizes)
+                if (self.kept_forms[at] == operation and self.kept_forms[at + 1] == rows
+                        and self.kept_forms[at + 2] == features):
+                    words[0] = self.kept_forms[at + 3]
+                    words[1] = self.kept_forms[at + 4]
+                    words[3] = self.kept_forms[at + 5]
+                    return
+        words[3] = 0
+        self._output_words(operation, CAPI_CALL_KEEP_FORM if keyed else 0, rows, features, 1, words)
+        if words[3] != 0:
+            if len(self.kept_forms) >= _FORM_WORDS * _FORM_SLOTS:
+                self.kept_forms.clear()  # (full: the Member's few plain methods at their few shapes, asked again)
+            self.kept_forms.append(operation)
+            self.kept_forms.append(rows)
+            self.kept_forms.append(features)
+            self.kept_forms.append(words[0])
+            self.kept_forms.append(words[1])
+            self.kept_forms.append(words[3])
+            words[3] = 0  # fresh size; only a later hit requires the checked call
 
     def fit_outputs(self, operation: Int, rows: Int, features: Int, targets: Int) raises -> List[Int]:
         """[rows, columns, dtype] of a FIT OUTPUT (fit_transform / fit_predict: `operation` the fit's fit_output) for a
@@ -2268,6 +2337,7 @@ struct Member(Movable):
         """scikit-learn's set_params of a state made by name (mojolearn_estimator_set_params): the values replace or
         join the state's own, the state is made again from them, a fitted state keeps its fit (carried) or waits for
         its next fit; this Member keeps owning the (same) handle."""
+        self.kept_forms.clear()  # (lane predict-cache: its sizes may change)
         var c = c_named(keys, values)
         capi_check(mojolearn_estimator_set_params(self.handle, c.n, c.keys_at(), c.kinds_at(), c.numbers_at(),
                                                   c.integers_at(), c.texts_at(), c.tuples_at(), c.handles_at()))
@@ -2294,6 +2364,8 @@ struct Member(Movable):
         """ONE mojolearn_member_call_named: the keywords (`CNamed`), the array block (`CArrays`), `dsts` as the dst block
         (rank 2, or rank 1 for a view of cols 0; MemberMatrix() not written), `flags` the call's flags word, and the
         RESULT the call keeps (`keep`; else none is asked). Its value and RESULT as one NamedOutputs."""
+        if not _plain_call(operation, flags):
+            self.kept_forms.clear()  # (lane predict-cache: a fit or a query method may change its sizes)
         var c = c_named(keys, values)
         var block = CArrays(arrays, array_keys)
         # the dst block in ONE buffer of 8-byte words (none: nothing allocated): [ptrs n | ranks n | dtypes n | shape
@@ -2528,6 +2600,7 @@ struct Member(Movable):
         written into `words[k]` (its dst; every other output's dst is NULL: kept in the RESULT). The NEW states of the
         outputs `state_names` are read by name from the RESULT into `made` as (handle, family) pairs. The words the
         entry reads (pointers, ranks, shapes, dtypes) live in the caller's frame for the call."""
+        self.kept_forms.clear()  # (lane predict-cache: an admit method may change its sizes)
         var c = c_named(keys, values)
         var w = len(word_outputs)
         words = List[Int64](length=w, fill=0)
@@ -2792,13 +2865,40 @@ struct FoldPairs(Movable):
         return self.member.estimator_value()
 
 
+def _kept_apply[dt: DType](mut member: Member, operation: Int, view: MemberMatrix, rows: Int, cols: Int,
+                           dtype_word: Int) raises -> List[Scalar[dt]]:
+    """`operation` of a dense X into a new List of `dt` words of the core's size (lane predict-cache): the size KEPT
+    on the Member for a plain call (`Member._kept_outputs`: one checked C call), else asked
+    (the two-call protocol, `Member.outputs`). A kept size's call refused: the Member's kept sizes dropped, the size
+    asked again and the call made again (its refusal raised, as the uncached call's). The core writes every word of a
+    sized dst, as numpy.empty's callers rely on: no fill pass."""
+    var size = Array[Int, 4](fill=0)
+    member._kept_outputs(operation, rows, cols, size)
+    if size[3] != 0:
+        var kept = List[Scalar[dt]](unsafe_uninit_length=size[0] * size[1])
+        var done = False
+        try:
+            _ = member._call(operation, -1, view, MemberMatrix(), MemberMatrix(),
+                             MemberMatrix(Int(kept.unsafe_ptr()) if len(kept) > 0 else 0, size[0], size[1],
+                                          dtype_word), size[3])
+            done = True
+        except:
+            member.kept_forms.clear()
+        if done:
+            return kept^
+        member._kept_outputs(operation, rows, cols, size)
+    var out = List[Scalar[dt]](unsafe_uninit_length=size[0] * size[1])
+    _ = member.apply(operation, view,
+                     MemberMatrix(Int(out.unsafe_ptr()) if len(out) > 0 else 0, size[0], size[1], dtype_word))
+    return out^
+
+
 def apply_float32(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
-    """`operation` into a new float32 List of the core's size (the two-call protocol: `Member.outputs`)."""
+    """`operation` into a new float32 List of the core's size (lane predict-cache: kept for a steady call,
+    `_kept_apply`; else the two-call protocol: `Member.outputs`)."""
     var view = f32_matrix(x, rows, cols, "X")
-    var size = member.outputs(operation, -1, rows, cols, 1)
-    # (the core writes every word of a sized dst, as numpy.empty's callers rely on: no fill pass)
-    var out = List[Float32](unsafe_uninit_length=size[0] * size[1])
-    _ = member.apply(operation, view, out_matrix(out, size[0], size[1], MEMBER_F32))
+    var out = _kept_apply[DType.float32](member, operation, view, rows, cols, MEMBER_F32)
+    _ = len(x)  # the X view above reads x's bytes: alive past the call (AGENTS.md part 6)
     return out^
 
 
@@ -2844,11 +2944,11 @@ def list_float64(mut member: Member, operation: Int, x: List[Float32], rows: Int
 
 def apply_float64(mut member: Member, operation: Int, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
     """`operation` into a new float64 List of the core's size, written by the core (a classifier fitted on numeric
-    labels predicts the labels; a float32 output widened once by the core)."""
+    labels predicts the labels; a float32 output widened once by the core). Lane predict-cache: kept for a steady call
+    (`_kept_apply`)."""
     var view = f32_matrix(x, rows, cols, "X")
-    var size = member.outputs(operation, -1, rows, cols, 1)
-    var out = List[Float64](unsafe_uninit_length=size[0] * size[1])  # (written whole by the core: no fill pass)
-    _ = member.apply(operation, view, out_matrix(out, size[0], size[1], MEMBER_F64))
+    var out = _kept_apply[DType.float64](member, operation, view, rows, cols, MEMBER_F64)
+    _ = len(x)  # the X view above reads x's bytes: alive past the call (AGENTS.md part 6)
     return out^
 
 

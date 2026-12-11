@@ -281,6 +281,7 @@ def mojo_name(define):
              # lane thin5-core (D2 a): mojolearn_member_output_form_x's form words (lane thin4-core, ABI 15 addition)
              "MOJOLEARN_X_FORM_WORDS": ("capi", "CAPI_X_FORM_WORDS"),
              "MOJOLEARN_CALL_CHECK_DST": ("capi", "CAPI_CALL_CHECK_DST"),  # lane core12 (last-g1 (c))
+             "MOJOLEARN_CALL_KEEP_FORM": ("capi", "CAPI_CALL_KEEP_FORM"),
              "MOJOLEARN_ITEMS_REFUSE": ("capi", "CAPI_ITEMS_REFUSE"),  # lane core-forms (R13)
              "MOJOLEARN_NESTING_LIST": ("nesting", "RESULT_FORM_LIST"),
              "MOJOLEARN_NESTING_TUPLE": ("nesting", "RESULT_FORM_TUPLE"),
