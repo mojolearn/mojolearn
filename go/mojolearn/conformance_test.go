@@ -341,85 +341,14 @@ func mustModel(t *testing.T, name string, opts []Option) *Model {
 // floats is an output's values as float64 (the tests compare labels whatever their dtype).
 func floats(t *testing.T, a Array) []float64 {
 	t.Helper()
-	// every element type of the one dtype table (W2): complex as its (re, im) parts interleaved and bfloat16 as its
-	// value, as function_smoke.c reads a field into a float64 dst
-	switch m := a.(type) {
-	case *Matrix[float64]:
-		return m.Data
-	case *Matrix[float32]:
-		return realFloats(m.Data)
-	case *Matrix[int64]:
-		return realFloats(m.Data)
-	case *Matrix[int32]:
-		return realFloats(m.Data)
-	case *Matrix[uint8]:
-		return realFloats(m.Data)
-	case *Matrix[uint32]:
-		return realFloats(m.Data)
-	case *Matrix[int8]:
-		return realFloats(m.Data)
-	case *Matrix[complex64]:
-		return complexFloats(m.Data)
-	case *Matrix[complex128]:
-		return complexFloats(m.Data)
-	case *Matrix[BFloat16]:
-		return bf16Floats(m.Data)
-	case *Tensor[float64]:
-		return m.Data
-	case *Tensor[float32]:
-		return realFloats(m.Data)
-	case *Tensor[int64]:
-		return realFloats(m.Data)
-	case *Tensor[int32]:
-		return realFloats(m.Data)
-	case *Tensor[uint8]:
-		return realFloats(m.Data)
-	case *Tensor[uint32]:
-		return realFloats(m.Data)
-	case *Tensor[int8]:
-		return realFloats(m.Data)
-	case *Tensor[complex64]:
-		return complexFloats(m.Data)
-	case *Tensor[complex128]:
-		return complexFloats(m.Data)
-	case *Tensor[BFloat16]:
-		return bf16Floats(m.Data)
-	case *BoolMatrix:
-		out := make([]float64, len(m.Data))
-		for i, v := range m.Data {
-			if v {
-				out[i] = 1
-			}
-		}
-		return out
+	// every element type of the one dtype table (W2): complex as its (re, im) parts interleaved, bfloat16 and float16
+	// as their values, bool as 0 / 1, as function_smoke.c reads a field into a float64 dst: the member runner's one
+	// reader, fieldOf (was a second type switch here with realFloats / complexFloats / bf16Floats, deleted)
+	f, ok := fieldOf(a)
+	if !ok || f.none || f.isText {
+		t.Fatalf("an output of type %T", a)
 	}
-	t.Fatalf("an output of type %T", a)
-	return nil
-}
-
-func realFloats[T float32 | float64 | int32 | int64 | uint8 | uint32 | int8](d []T) []float64 {
-	out := make([]float64, len(d))
-	for i, v := range d {
-		out[i] = float64(v)
-	}
-	return out
-}
-
-func complexFloats[T complex64 | complex128](d []T) []float64 {
-	out := make([]float64, 0, 2*len(d))
-	for _, v := range d {
-		c := complex128(v)
-		out = append(out, real(c), imag(c))
-	}
-	return out
-}
-
-func bf16Floats(d []BFloat16) []float64 {
-	out := make([]float64, len(d))
-	for i, v := range d {
-		out[i] = float64(math.Float32frombits(uint32(v) << 16))
-	}
-	return out
+	return f.values
 }
 
 // textLabels are a case's class codes as text labels: code 0 "Ä" (U+00C4), code 1 "b" (U+0062). Python sorts str by
@@ -1062,12 +991,12 @@ func sameShape(a Array, want []int) bool {
 // outputFloats is output `name`'s elements as float64: a scalar's one value, an array's elements in order.
 func outputFloats(t *testing.T, o Outputs, name string) ([]float64, bool) {
 	t.Helper()
-	x, ok := o.Get(name)
-	if !ok || x.Absent {
+	// the member runner's one reader, outputField, as the C runner reads a RESULT field: a dotted name walks the
+	// nested value ("members.0", "train.1", a mapping's key), a tuple / list of numbers is one flat field
+	// (trim_propensity's band). Was o.Get(name) alone: "no output named members.0", "band: 1 elements, expected 2".
+	f, ok := outputField(o, name)
+	if !ok || f.none {
 		return nil, false
 	}
-	if x.Array == nil {
-		return []float64{x.Scalar}, true
-	}
-	return floats(t, x.Array), true
+	return f.values, true
 }
