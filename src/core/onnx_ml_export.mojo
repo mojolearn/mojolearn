@@ -31,9 +31,10 @@ import: the class (`mojolearn.estimator`), its construct values (`mojolearn.para
 words. THE ROUND TRIP: write, then load (mojolearn_model_load), gives the same model file arrays, so the same bits on
 every column; an exported file run by another runtime is that runtime's arithmetic.
 
-Not written in this version (refused in words naming the class): every other estimator (the classes whose model file
-has no ONNX-ML form here), a multi-output forest classifier, the neural families (Sequential; owed, see
-onnx-port-RESULT.md). A model of 2 GB or more is refused in words (core/onnx_proto_writer.mojo).
+A Sequential's model file (MLCKPT01) is written by autograd/onnx_sequential_export.mojo instead (the function's entry
+chooses by the file's magic; `onnx_state_model_file` serves both). Not written in this version (refused in words naming
+the class): every other estimator, a multi-output forest classifier. A model of 2 GB or more is refused in words
+(core/onnx_proto_writer.mojo).
 
 Cost: once per export (the model file built once, read once, written once); nothing per row or per call of any other
 operation.
@@ -62,34 +63,37 @@ comptime ONNX_EXPORT_IR_VERSION = 8
 comptime ONNX_EXPORT_OPSET = 13
 comptime ONNX_EXPORT_ML_OPSET = 3
 comptime _PRODUCER = "mojolearn"
-comptime _WRITTEN = "RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier, DecisionTreeRegressor, LinearRegression, Ridge, LogisticRegression"
+comptime _WRITTEN = "RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier, DecisionTreeRegressor, LinearRegression, Ridge, LogisticRegression, Sequential"
 
 
 def _refuse(est: String, what: String) -> Error:
     return Error("ValueError: mojolearn: exporters.onnx.write: a " + est + " " + what)
 
 
-def onnx_ml_export_state(handle: Int) raises -> List[UInt8]:
-    """The ONNX model bytes of C state `handle` (a fitted estimator made by name, loaded or cloned): its model file
-    from the library that made it (this one's writer, or the other column's mojolearn_model_save for a state that
-    library made: device='cpu' on a GPU library), translated (`onnx_ml_from_model_file`). The save's own refusals
-    (an unfitted state, a class with no model file) come first in its words."""
+def onnx_state_model_file(handle: Int) raises -> List[UInt8]:
+    """The model file of C state `handle` (a fitted estimator made by name, loaded or cloned) as the library that made
+    it writes it (this one's writer, or the other column's mojolearn_model_save for a state that library made:
+    device='cpu' on a GPU library). A class with no ONNX form is refused first, naming it; then the save's own
+    refusals (an unfitted state) in its words. The caller translates it: `onnx_ml_from_model_file`, or for a
+    Sequential's MLCKPT01 file autograd/onnx_sequential_export.mojo (the function's entry chooses by the file's magic)."""
     var entry = member_state_find(handle)
-    var file = List[UInt8]()
     if column_forward_owned(entry[].library):
-        file = column_forward_bytes(entry[].library, COLUMN_FORWARD_MODEL_SAVE_ENTRY, entry[].family, handle)
-    else:
-        var name = entry[].record.name.copy()
-        if not _written(name):
-            raise _refuse(name, "has no ONNX-ML form in this version (written: " + String(_WRITTEN) + ")")
-        file = archive_model_save(entry[].plan, entry[].record, entry[].state)
-    return onnx_ml_from_model_file(file)
+        return column_forward_bytes(entry[].library, COLUMN_FORWARD_MODEL_SAVE_ENTRY, entry[].family, handle)
+    var name = entry[].record.name.copy()
+    if not _written(name):
+        raise _refuse(name, "has no ONNX form in this version (written: " + String(_WRITTEN) + ")")
+    return archive_model_save(entry[].plan, entry[].record, entry[].state)
+
+
+def onnx_ml_export_state(handle: Int) raises -> List[UInt8]:
+    """The ONNX-ML model bytes of a classical C state `handle` (`onnx_state_model_file`, `onnx_ml_from_model_file`)."""
+    return onnx_ml_from_model_file(onnx_state_model_file(handle))
 
 
 def _written(name: String) -> Bool:
     return (name == "RandomForestClassifier" or name == "RandomForestRegressor" or name == "ExtraTreesClassifier"
             or name == "ExtraTreesRegressor" or name == "DecisionTreeClassifier" or name == "DecisionTreeRegressor"
-            or name == "LinearRegression" or name == "Ridge" or name == "LogisticRegression")
+            or name == "LinearRegression" or name == "Ridge" or name == "LogisticRegression" or name == "Sequential")
 
 
 def onnx_ml_from_model_file(file: List[UInt8]) raises -> List[UInt8]:

@@ -37,14 +37,14 @@
      ]},
 
     {"name": "write_unmapped_class_refused",
-     "fixture": "core/onnx_ml_export.mojo `_written`: a fitted KMeans has no ONNX-ML form in this version, refused naming its class",
+     "fixture": "core/onnx_ml_export.mojo `_written`: a fitted KMeans has no ONNX form in this version, refused naming its class",
      "estimator": "KMeans",
      "construct": [{"param": "n_clusters", "kind": "int", "value": 2}],
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 10, 10, 10, 11]}]},
        {"function": "exporters.onnx.write",
         "values": [{"key": "estimator", "ref": "$self"}, {"key": "path", "kind": "str", "text": "{case_dir}/onnx_port_kmeans.onnx"}],
-        "refusal": {"contains": "a KMeans has no ONNX-ML form"}}
+        "refusal": {"contains": "a KMeans has no ONNX form"}}
      ]}
   ]
 }

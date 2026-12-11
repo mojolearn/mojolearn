@@ -48,8 +48,21 @@ from autograd.import_entry_nn2b2_words import (
     NN2B2_IMPORT_ABI, NN2B2_IMPORT_OPERATION_COUNT, NN2B2_IMPORT_ADDRESSES, NN2B2_IMPORT_INTS, NN2B2_IMPORT_OP_IMPORT,
     NN2B2_IMPORT_OP_READ, NN2B2_IMPORT_OP_WRITE,
 )
-# lane onnx-port: the classical ONNX writer (the shared floor's; one writer beside the one reader)
-from core.onnx_ml_export import onnx_ml_export_state
+# lane onnx-port: the ONNX writers: the classical models' (the shared floor's) and the Sequential's (this family's),
+# both over the one ONNX writer core/onnx_proto_writer.mojo
+from core.onnx_ml_export import onnx_state_model_file, onnx_ml_from_model_file
+from autograd.onnx_sequential_export import sequential_onnx_bytes
+
+
+def _is_mlckpt(file: List[UInt8]) -> Bool:
+    """A Sequential's model file: the MLCKPT01 magic (core/archive_member_entry.mojo ARCHIVE_SEQUENTIAL_TAG)."""
+    var magic: List[Int] = [0x4D, 0x4C, 0x43, 0x4B, 0x50, 0x54, 0x30, 0x31]
+    if len(file) < 8:
+        return False
+    for k in range(8):  # small-loop(8: the magic's bytes)
+        if Int(file[k]) != magic[k]:
+            return False
+    return True
 
 
 def _write_file(path: String, bytes: List[UInt8]) raises:
@@ -139,7 +152,12 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             if handle == 0:
                 raise Error("TypeError: exporters.onnx.write: estimator is a Mojolearn estimator (a state handle of "
                             + "this library), got None")
-            var bytes = onnx_ml_export_state(handle)
+            var file = onnx_state_model_file(handle)
+            var bytes: List[UInt8]
+            if _is_mlckpt(file):
+                bytes = sequential_onnx_bytes(file^)
+            else:
+                bytes = onnx_ml_from_model_file(file)
             _write_file(path, bytes)
             made = len(bytes)
         elif operation == NN2B2_IMPORT_OP_IMPORT:
