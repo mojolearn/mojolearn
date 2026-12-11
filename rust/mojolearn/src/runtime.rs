@@ -4862,14 +4862,11 @@ impl Estimator {
         if self.attr_form(attribute)?[0] == sys::MOJOLEARN_PRESENT_NONE {
             return Ok(None);
         }
-        let mut items = 0i64;
+        // (lane adopt-rust-mojo R13: the one items read, attr_items, a non-list refused by the core; was this function's
+        // own copy of the call, which read a non-list's -1 as no items)
+        let items = self.attr_items(attribute)?;
         let state = self.state;
-        let rc = self.locked(&[], || {
-            // SAFETY: NUL-terminated names; items a live local.
-            unsafe { sys::mojolearn_estimator_attribute_items(self.name.as_ptr(), state, attribute.as_ptr(), &mut items) }
-        });
-        check("estimator_attribute_items", rc)?;
-        let mut out = Vec::with_capacity(whole(items.max(0), "an attribute's items")?);
+        let mut out = Vec::with_capacity(whole(items, "an attribute's items")?);
         // driver-loop: over the attribute's items (one per feature, once per read)
         for item in 0..items {
             let (mut rows, mut cols, mut dtype, mut cell) = (0i64, 0i64, 0i64, 0i64);
@@ -4994,22 +4991,17 @@ impl Estimator {
         Ok(out)
     }
 
-    /// The item count of a LIST attribute (mojolearn_estimator_attribute_items); one that is not a list is refused.
+    /// The item count of a LIST attribute (mojolearn_estimator_attribute_items); one that is not a list is refused BY
+    /// THE CORE in its words (lane adopt-rust-mojo R13: *items given as MOJOLEARN_ITEMS_REFUSE, ABI 15: "TypeError:
+    /// <Class>.<attr> is not a list attribute"; deleted: this crate's own refusal of the -1 answer and its text).
     fn attr_items(&self, attribute: &CStr) -> Result<i64> {
-        let mut items = 0i64;
+        let mut items = sys::MOJOLEARN_ITEMS_REFUSE;
         let state = self.state;
         let rc = self.locked(&[], || {
-            // SAFETY: NUL-terminated names; items a live local.
+            // SAFETY: NUL-terminated names; items a live local, given as MOJOLEARN_ITEMS_REFUSE (the core reads it).
             unsafe { sys::mojolearn_estimator_attribute_items(self.name.as_ptr(), state, attribute.as_ptr(), &mut items) }
         });
         check("estimator_attribute_items", rc)?;
-        if items < 0 {
-            // the header: "-1 for an attribute that is not a list"
-            return Err(Error::adapter(
-                "TypeError",
-                format!("{}.{} is not a list attribute", self.name(), attribute.to_string_lossy()),
-            ));
-        }
         Ok(items)
     }
 
