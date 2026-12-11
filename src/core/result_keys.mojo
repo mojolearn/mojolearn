@@ -25,7 +25,8 @@ def answer_text_key(text: String) -> String:
     path): "%" written "%25", "." written "%2E", and "%s" before it when the text is empty or all digits (a text, never
     read as an integer key). Once per key."""
     var escaped = text.replace("%", "%25").replace(".", "%2E")
-    if text.byte_length() == 0 or _all_digits(text):
+    if (text.byte_length() == 0 or _all_digits(text) or text.startswith("@") or text == "notices"
+            or text == "notice_categories"):
         return String("%s") + escaped
     return escaped^
 

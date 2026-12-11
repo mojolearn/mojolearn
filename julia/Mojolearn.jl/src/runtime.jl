@@ -82,6 +82,7 @@ const _CALL_FORM_SCALAR = Int64(5)
 # ABI 15 (lane adapters-thin, THE FORM OF A RESULT: mojolearn_result_form's form[1]; "@nesting" forms of its paths)
 const _RESULT_FORM_VALUE = Int64(0)
 const _RESULT_FORM_CSR = Int64(5)
+const _RESULT_FORM_SHARED_TABLE = Int64(6)
 const _RESULT_FORM_STATE = Int64(2)         # lane adopt-jl-lean (B1): mojolearn_estimator_present's state forms
 const _RESULT_FORM_STATES = Int64(3)
 const _RESULT_FORM_NAMED_STATES = Int64(4)
@@ -2640,6 +2641,7 @@ function _present(m::Estimator, h::Int64, name::String, dicts::Bool = false)
             _check("estimator_present", rc)  # (inside: an answer written before a refused read is freed below)
             rd = _read_finish(r[], form0, words0, buf0)
             form = rd.form
+            form[1] == _RESULT_FORM_SHARED_TABLE && return _result_tree(rd)
             if form[1] == _RESULT_FORM_STATE || form[1] == _RESULT_FORM_STATES || form[1] == _RESULT_FORM_NAMED_STATES
                 # ("@handles" / "@names": one TEXT value naming the field; core/member_result.mojo writes it rank 1)
                 handles = _read_field(rd, _one_text(_read_field(rd, "@handles")))
@@ -2663,6 +2665,7 @@ function _present(m::Estimator, h::Int64, name::String, dicts::Bool = false)
             ccall(_fp_result_free[], Int64, (Int64,), r[])
         end
     end
+    got isa AbstractDict && return got
     length(got) == 1 && return _given(_int64_items(got[1]), m, "attribute $name")
     handles, families, keys = got
     models = _wrap_states(m, handles, families)
@@ -3899,6 +3902,11 @@ end
 # (lane fields-form: over the RESULT's one read, `_result_read`: its public names (or `names`, a part of them), each
 # field `_read_field`'s, and the nesting from its form fields)
 function _result_tree(rd::_ResultRead, names::Vector{String} = _public_names(rd); dicts::Bool = false, times = nothing)
+    if rd.form[1] == _RESULT_FORM_SHARED_TABLE
+        isempty(names) && return Dict{Any,Any}()
+        table = _read_field(rd, first(names))
+        return Dict(_key(n) => table for n in names)
+    end
     root = Pair{String,Any}[]
     for n in names  # driver-loop: over the RESULT's fields (once per call)
         node = root

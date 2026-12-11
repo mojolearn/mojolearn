@@ -1731,6 +1731,11 @@ attribute <- function(model, name) {
   # raw; every other answer's estimators are NEW states, adopted)
   r <- .ml_classed(.Call(C_ml_present, state, name, (if (param) 1L else 0L) + (if (bytes) 2L else 0L)))
   if (is.null(attr(r, "ml_form"))) return(.ml_attribute_models(model, r))
+  if (attr(r, "ml_form")[[1L]] == 6L) {
+    attr(r, "ml_form") <- NULL
+    names(r) <- vapply(names(r), function(key) .ml_segments(key)[[1L]], character(1), USE.NAMES = FALSE)
+    return(r)
+  }
   out <- .ml_result_value(r)
   if (param) {
     # (the construction's value: the field named as the attribute, a nested one under it; a nested estimator the

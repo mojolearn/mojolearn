@@ -8064,6 +8064,7 @@ CALL_FORM_LIST = 2
 # (Deleted, lane adopt-py (behind-c-a E2): CALL_FORM_KEYWORDS, tested here with the call's keywords; the core answers a
 # keyworded KEYWORDS form as a RESULT, mojolearn_member_call_form)
 RESULT_FORM_CSR = 5
+RESULT_FORM_SHARED_TABLE = 6
 PRESENT_RESULT = 9
 
 
@@ -8128,6 +8129,12 @@ def _result_value(result, read=None, given=None):
     if form == _W["RESULT_FORM_VALUE"] and count:
         directory = _result_directory(result, read)
         return _result_field(result, next(iter(directory)), given, directory)
+    if form == RESULT_FORM_SHARED_TABLE:
+        directory = read[3]
+        if not directory:
+            return {}
+        table = _result_field(result, next(iter(directory)), given, directory)
+        return {_segment(key): table for key in directory}
     if form == RESULT_FORM_CSR:
         # (the CSR record Python presented: its three arrays, its shape as a tuple, format "csr")
         directory = _result_directory(result, read)

@@ -157,6 +157,8 @@ def test_column_names_and_label_keys() raises:
     require(member_column_index(String("X.a"), String("X")) == -1, "X.a is a column")
     require(answer_int_key(Int64(-1)) == "%i-1", "a negative label key")
     require(answer_text_key(String("1")) == "%s1", "an all-digit text label key")
+    require(answer_text_key(String("@form")) == "%s@form", "a label collides with RESULT metadata")
+    require(answer_text_key(String("notices")) == "%snotices", "a label collides with RESULT notices")
 
 
 def main() raises:

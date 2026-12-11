@@ -583,6 +583,16 @@ def test_iterable_array_admission():
         assert named.kinds == [rt._VALUE["tuple"]] and named.integers == [2]
 
 
+@pytest.mark.parametrize("labels", [("a.b", "@form", "notices"), ("0", "1")])
+def test_scores_keys_share_one_table(labels):
+    y = np.repeat(labels, 4)
+    x = np.arange(len(y) * 2, dtype=np.float64).reshape(-1, 2)
+    scores = gen.LogisticRegressionCV(cv=2).fit(x, y).scores_
+    assert set(scores) == (set(labels) if len(labels) > 2 else {"1"})
+    table = next(iter(scores.values()))
+    assert table.ndim == 2 and all(a is table for a in scores.values())
+
+
 def test_texts_and_integers_value_kinds():
     named = rt._pack(rt._Named(), b"k", ["a", "bc"], "list")
     assert named.kinds == [rt._VALUE["texts"]] and named.integers == [2]

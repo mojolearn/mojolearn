@@ -2560,6 +2560,22 @@ static void ml_result_public(int64_t result, const ml_dir *d, mxArray **names, m
     }
     *names = mxCreateCellMatrix(1, (mwSize)kept);
     *values = mxCreateCellMatrix(1, (mwSize)kept);
+    if (d->form[0] == MOJOLEARN_RESULT_FORM_SHARED_TABLE && kept > 0) {
+        for (int64_t k = 0; k < kept; k++) {
+            const char *name = ml_dir_name(d, all[k]);
+            mxArray *key;
+            if ((name[0] >= '0' && name[0] <= '9' && strspn(name, "0123456789") == strlen(name)) ||
+                !strncmp(name, "%i", 2)) {
+                key = mxCreateNumericMatrix(1, 1, mxINT64_CLASS, mxREAL);
+                *(int64_t *)mxGetData(key) = (int64_t)strtoll(name[0] == '%' ? name + 2 : name, NULL, 10);
+            } else {
+                key = ml_cstr(name);
+            }
+            mxSetCell(*names, (mwIndex)k, key);
+        }
+        mxSetCell(*values, 0, ml_result_field_at(result, d, all[0]));
+        return;
+    }
     for (int64_t k = 0; k < kept; k++) {
         mxSetCell(*names, (mwIndex)k, ml_cstr(ml_dir_name(d, all[k])));
         mxSetCell(*values, (mwIndex)k, ml_result_field_at(result, d, all[k]));

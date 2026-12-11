@@ -259,6 +259,22 @@ static int64_t ca_scores_fields(const int64_t *labels) {
         OK(mojolearn_estimator_present(state, "scores_", &result));
         if (result != 0) {
             OK(mojolearn_result_count(result, &count));
+            int64_t form[MOJOLEARN_RESULT_READ_WORDS] = {0}, words[4 * MOJOLEARN_RESULT_FIELD_WORDS] = {0};
+            char names[32];
+            OK(mojolearn_result_read(result, form, words, 4, names, sizeof names));
+            CHECK(form[0] == MOJOLEARN_RESULT_FORM_SHARED_TABLE && form[6] == 1,
+                  "scores_ directory did not return its shared table");
+            if (form[6] == 1 && count > 0 && count <= 3) {
+                int64_t start = 0;
+                for (int64_t i = 0; i < count; ++i) {
+                    const int64_t *w = &words[i * MOJOLEARN_RESULT_FIELD_WORDS];
+                    int64_t rows = 0, cols = 0, dtype = -1;
+                    OK(mojolearn_result_get(result, names + start, NULL, 0, -1, &rows, &cols, &dtype));
+                    CHECK(dtype == MOJOLEARN_DTYPE_F32 && rows > 0 && cols > 0 && w[12] == words[12] && w[12] != 0,
+                          "scores_ key %s did not read the shared table", names + start);
+                    start = w[0];
+                }
+            }
             OK(mojolearn_result_free(result));
         }
     }

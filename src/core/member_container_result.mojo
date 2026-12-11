@@ -44,7 +44,7 @@ from core.member_schema_run import (
     SchemaAttributeRead,
 )
 from core.member_schema_run import schema_attribute_given_text  # lane core10 (mechanism 9)
-from core.result_store import ResultArray, ResultNesting
+from core.result_store import ResultArray, ResultNesting, RESULT_SHARED_TABLE
 from core.member_result import RESULT_FORM_CSR
 
 #: MOJOLEARN_DTYPE_BOOL (one byte, 0 false): a "bool" item
@@ -290,9 +290,8 @@ def _labels_dict(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sc
     MAPPING whose keys are the label VALUES the attribute `keys_from_at` holds (classes_, as the core presents it: a
     text label its THE KEY SEGMENTS text key, an integer label its int key, a bool label "%T" / "%F", a real label its
     float key, so a reader gives back Python's int / float / str / bool key), each key's field the WHOLE read as stored
-    (its rank, extents and dtype; one copy per key, as Python's dict held one array per label); for exactly two labels
-    the first is left out (scikit-learn's binary rule, as `_contain_more` applied it). The root is the undeclared
-    MAPPING of the RESULT's nesting grammar (core/result_store.mojo). Once per read; a handful of labels."""
+    (its rank, extents and dtype). The RESULT_SHARED_TABLE form owns one table for all keys; the first public field
+    holds its bytes. Binary fits expose only the second label, still as a mapping. Once per read."""
     ref a = e.attributes[which]
     if a.keys_from_at < 0:
         raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " has no labels attribute")
@@ -318,23 +317,18 @@ def _labels_dict(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sc
     var rank = schema_attribute_rank(record, a)
     var n = attr.rows * max(attr.cols, 1)
     var width = member_dtype_bytes(attr.dtype)
-    var whole = List[UInt8](length=max(n * width, 8), fill=UInt8(0))
-    if n > 0:
-        schema_attribute_copy(attr, Int(whole.unsafe_ptr()), n * width)
-    var out = List[ResultArray]()
+    var out = List[ResultArray](capacity=len(keys) - first + 1)
     for k in range(first, len(keys)):  # small-loop(the kept labels: one field each)
-        var data = whole.copy()
-        if rank >= 2:
-            out.append(ResultArray(keys[k].copy(), attr.dtype, 2, attr.rows, max(attr.cols, 1), data^))
-        else:
-            out.append(ResultArray(keys[k].copy(), attr.dtype, 1 if rank >= 1 else 0, n if rank >= 1 else 1, 0,
-                                   data^))
-    if len(out) == 0:
-        var nesting = ResultNesting()
-        nesting.as_empty_mapping(String(""))  # (no label: Python's empty dict)
-        var declared = nesting.fields()
-        for d in range(len(declared)):  # small-loop(the three nesting fields)
-            out.append(declared[d].copy())
+        if k != first:
+            # Name only. result_field and the directory use the first field's storage for every public key.
+            out.append(ResultArray(keys[k].copy(), MEMBER_NONE, 0, 0, 0, List[UInt8]()))
+            continue
+        var data = List[UInt8](length=max(n * width, 8), fill=UInt8(0))
+        if n > 0:
+            schema_attribute_copy(attr, Int(data.unsafe_ptr()), n * width)
+        out.append(ResultArray(keys[k].copy(), attr.dtype, rank, attr.rows if rank >= 2 else n,
+                               max(attr.cols, 1) if rank >= 2 else 0, data^))
+    out.append(_scalar(String("@form"), MEMBER_I64, UInt64(RESULT_SHARED_TABLE)))
     return out^
 
 

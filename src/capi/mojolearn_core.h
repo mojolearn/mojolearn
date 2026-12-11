@@ -2040,7 +2040,8 @@ int64_t mojolearn_estimator_attribute_items(const char *estimator, int64_t state
  * ABI 15 (lane core-asks, item 3; same bump): a "labels_dict" container (LogisticRegressionCV.scores_, Python's
  * {class label: the read}) is ONE MAPPING keyed by the label VALUES its "keys_from" attribute holds (classes_), each key
  * written as THE KEY SEGMENTS write a caller's key (a text, an int, "%T" / "%F", a float), each field the whole read as
- * stored; for exactly two labels the first is left out (scikit-learn's binary rule). mojolearn_estimator_present and
+ * stored, sharing one array (MOJOLEARN_RESULT_FORM_SHARED_TABLE); for exactly two labels the first is left out.
+ * mojolearn_estimator_present and
  * mojolearn_estimator_result answer it; the plain read (mojolearn_estimator_attribute) is the table itself. */
 #define MOJOLEARN_PRESENT_RESULT 9
 int64_t mojolearn_estimator_attribute_form(const char *estimator, int64_t state, const char *attribute, int64_t *form);
@@ -2129,6 +2130,10 @@ int64_t mojolearn_estimator_index_base(int64_t state, int64_t base);
 /* ABI 15 (lane adapters-thin, rows 11-15): a RESULT of a sparse matrix (a "csr" container attribute): the fields
  * "data", "indices", "indptr" (each rank 1, as stored) and "shape" (int64 [2]). */
 #define MOJOLEARN_RESULT_FORM_CSR 5
+/* A mapping in which all public keys (encoded label segments) refer to one array. The public directory's
+ * descriptors share the first field's storage. Materialize that field once and bind each key to it. Zero keys
+ * represent an empty mapping; one key still represents a mapping. Named reads accept every listed key. */
+#define MOJOLEARN_RESULT_FORM_SHARED_TABLE 6
 int64_t mojolearn_estimator_result(int64_t state, const char *name, int64_t *result);
 /* ABI 15 (lane core-forms, B1; same bump): EVERY ATTRIBUTE ANSWER, BY THE CORE, in ONE RESULT (*result; free it with
  * mojolearn_result_free) the one nested reader reads, for any attribute the manifest marks with an answer and for every

@@ -3495,6 +3495,20 @@ func resultOutputs(result C.int64_t, skip map[string]bool) (Outputs, error) {
 // ONE mojolearn_result_read call, each field copied once from its stored bytes).
 func (r *resultRead) outputs(skip map[string]bool) (Outputs, error) {
 	form := r.form
+	if form[0] == C.MOJOLEARN_RESULT_FORM_SHARED_TABLE {
+		count := r.count()
+		labels := make(Outputs, 0, count)
+		if count > 0 {
+			table, err := r.fieldAt(0)
+			if err != nil {
+				return nil, err
+			}
+			for _, name := range r.names[:count] {
+				labels = append(labels, Output{Name: decodeSegment(name), Array: table})
+			}
+		}
+		return Outputs{{Map: labels}}, nil
+	}
 	if form[0] == C.MOJOLEARN_RESULT_FORM_CSR {
 		// a CSR RESULT is one Sparse matrix: its four parts each read ONCE in the CSR's element type (readAs: as stored
 		// when so, else converted by the core; lane behind-c-a: deleted, float64sOf / int64sOf's conversion loops)
@@ -4870,7 +4884,7 @@ func (m *Model) readAnswer(result C.int64_t, name string) (Outputs, error) {
 func (m *Model) readAnswerOf(read *resultRead, name string) (Outputs, error) {
 	form := read.form
 	switch form[0] {
-	case C.MOJOLEARN_RESULT_FORM_VALUE, C.MOJOLEARN_RESULT_FORM_FIELDS, C.MOJOLEARN_RESULT_FORM_CSR:
+	case C.MOJOLEARN_RESULT_FORM_VALUE, C.MOJOLEARN_RESULT_FORM_FIELDS, C.MOJOLEARN_RESULT_FORM_CSR, C.MOJOLEARN_RESULT_FORM_SHARED_TABLE:
 		return read.outputs(nil)
 	case C.MOJOLEARN_RESULT_FORM_STATE, C.MOJOLEARN_RESULT_FORM_STATES, C.MOJOLEARN_RESULT_FORM_NAMED_STATES:
 	default:

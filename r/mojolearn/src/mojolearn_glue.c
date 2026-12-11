@@ -2465,9 +2465,18 @@ static SEXP ml_result_list_of(int64_t result, int how, const int64_t *form, cons
     }
     SEXP out = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)kept));
     SEXP names = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)kept));
-    for (int64_t k = 0; k < kept; k++) {
-        SET_STRING_ELT(names, (R_xlen_t)k, Rf_mkCharCE(ml_dir_name(d, all[k]), CE_UTF8));
-        SET_VECTOR_ELT(out, (R_xlen_t)k, ml_result_field_at(result, d, all[k], how));
+    if (form[0] == MOJOLEARN_RESULT_FORM_SHARED_TABLE && kept > 0) {
+        SEXP table = PROTECT(ml_result_field_at(result, d, all[0], how));
+        for (int64_t k = 0; k < kept; k++) {
+            SET_STRING_ELT(names, k, Rf_mkCharCE(ml_dir_name(d, all[k]), CE_UTF8));
+            SET_VECTOR_ELT(out, k, table);
+        }
+        UNPROTECT(1);
+    } else {
+        for (int64_t k = 0; k < kept; k++) {
+            SET_STRING_ELT(names, (R_xlen_t)k, Rf_mkCharCE(ml_dir_name(d, all[k]), CE_UTF8));
+            SET_VECTOR_ELT(out, (R_xlen_t)k, ml_result_field_at(result, d, all[k], how));
+        }
     }
     Rf_setAttrib(out, R_NamesSymbol, names);
     SEXP fw = PROTECT(Rf_allocVector(INTSXP, 2));

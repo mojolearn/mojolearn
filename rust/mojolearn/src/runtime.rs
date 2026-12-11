@@ -5306,7 +5306,7 @@ impl Estimator {
         match self.present_value(attribute)? {
             FunctionOutput::Map(fields) => Ok(fields),
             FunctionOutput::None => Ok(Outputs::default()),
-            other => Ok(Outputs { items: vec![(attribute.to_string_lossy().into_owned(), other)], warnings: Vec::new() }),
+            other => Ok(Outputs { shared: None, items: vec![(attribute.to_string_lossy().into_owned(), other)], warnings: Vec::new() }),
         }
     }
 
@@ -5369,6 +5369,7 @@ impl Estimator {
             FunctionOutput::List(v) => FunctionOutput::List(v.into_iter().map(|x| self.given_states(x)).collect()),
             FunctionOutput::Tuple(v) => FunctionOutput::Tuple(v.into_iter().map(|x| self.given_states(x)).collect()),
             FunctionOutput::Map(m) => FunctionOutput::Map(Outputs {
+                shared: m.shared,
                 items: m.items.into_iter().map(|(k, x)| (k, self.given_states(x))).collect(),
                 warnings: m.warnings,
             }),
@@ -5387,6 +5388,9 @@ impl Estimator {
         // on each mojolearn_estimator_result path, "@form" CSR on a container's, and mojolearn_result_form answers
         // VALUE / FIELDS for a RESULT without the word)
         match form[0] {
+            sys::MOJOLEARN_RESULT_FORM_SHARED_TABLE => {
+                return nested_in(read).map(AttributeResult::Value);
+            }
             sys::MOJOLEARN_RESULT_FORM_VALUE | sys::MOJOLEARN_RESULT_FORM_FIELDS | sys::MOJOLEARN_RESULT_FORM_CSR => {
                 // (an ESTIMATOR field, a present answer's parameter that holds an estimator, as the caller's StateRef)
                 return nested_in(read).map(|v| AttributeResult::Value(self.given_states(v)));
@@ -6531,6 +6535,8 @@ impl PartialEq for StateHandles {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Outputs {
     items: Vec<(String, FunctionOutput)>,
+    // For a shared table the entries carry only keys. Borrowing a key borrows this one array.
+    shared: Option<Arc<FunctionOutput>>,
     /// ABI 11 (mojolearn_result_notice): the warnings the RESULT carries, in the order Python raises them.
     warnings: Vec<Warning>,
 }
@@ -6544,13 +6550,21 @@ impl Outputs {
 
     /// Output `name` (a None one is absent).
     pub fn get(&self, name: &str) -> Option<&FunctionOutput> {
-        self.items.iter().find(|(n, _)| n == name).map(|(_, o)| o).filter(|o| !matches!(o, FunctionOutput::None))
+        let (_, value) = self.items.iter().find(|(n, _)| n == name)?;
+        self.shared.as_deref().or_else(|| (!matches!(value, FunctionOutput::None)).then_some(value))
     }
 
     /// Output `name` moved out (lane adapters-thin: a nested output taken whole), or None.
     pub fn take(&mut self, name: &str) -> Option<FunctionOutput> {
         let k = self.items.iter().position(|(n, _)| n == name)?;
-        Some(self.items.remove(k).1).filter(|o| !matches!(o, FunctionOutput::None))
+        let value = self.items.remove(k).1;
+        if let Some(table) = &self.shared {
+            if !self.items.is_empty() {
+                return Some((**table).clone());  // caller takes its own array while another key still holds it
+            }
+            return self.shared.take().map(|last| Arc::try_unwrap(last).unwrap_or_else(|other| (*other).clone()));
+        }
+        (!matches!(value, FunctionOutput::None)).then_some(value)
     }
 
     /// Output `name` as a list the core nested (lane adapters-thin: a list form's arrays, a split output's parts, a
@@ -6654,7 +6668,8 @@ impl Outputs {
 
     /// The outputs in order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &FunctionOutput)> {
-        self.items.iter().map(|(n, o)| (n.as_str(), o))
+        let shared = self.shared.as_deref();
+        self.items.iter().map(move |(n, o)| (n.as_str(), shared.unwrap_or(o)))
     }
 
     /// The number of outputs.
@@ -7055,7 +7070,7 @@ fn read_fields_in(read: &ResultRead, skip: &[(CString, i64)], notices: bool) -> 
         // once in the CSR's element type, sparse_of; lane fields-form: from the one read, copied where stored as such)
         let sparse = sparse_in(read, 0, 0)?;
         let warnings = if notices { read_notices(result)? } else { Vec::new() };
-        return Ok(Outputs { items: vec![(String::new(), FunctionOutput::Sparse(sparse))], warnings });
+        return Ok(Outputs { shared: None, items: vec![(String::new(), FunctionOutput::Sparse(sparse))], warnings });
     }
     for i in 0..read.public_count() {
         // driver-loop: over the RESULT's public fields, once per RESULT
@@ -7089,7 +7104,7 @@ fn read_fields_in(read: &ResultRead, skip: &[(CString, i64)], notices: bool) -> 
     // place only as an item inside a nested list (thin-g1 audit)
     items.retain(|(_, o)| !matches!(o, FunctionOutput::None));
     let warnings = if notices { read_notices(result)? } else { Vec::new() };
-    Ok(Outputs { items, warnings })
+    Ok(Outputs { shared: None, items, warnings })
 }
 
 /// RESULT field `name` in T's dtype, CONVERTED BY THE CORE (mojolearn_result_get's dst dtype: one copy, no loop here),
@@ -7263,7 +7278,7 @@ fn nest(items: Vec<(String, FunctionOutput)>, nesting: &Nesting, prefix: &str) -
                 }
                 if form == sys::MOJOLEARN_NESTING_LIST { FunctionOutput::List(slots) } else { FunctionOutput::Tuple(slots) }
             } else {
-                FunctionOutput::Map(Outputs { items: inner, warnings: Vec::new() })
+                FunctionOutput::Map(Outputs { shared: None, items: inner, warnings: Vec::new() })
             }
         };
         out.push((key_segment(key), value));
@@ -7299,6 +7314,16 @@ fn read_nested(result: i64) -> Result<FunctionOutput> {
 
 /// [`read_nested`] over the RESULT's one read (lane fields-form).
 fn nested_in(read: &ResultRead) -> Result<FunctionOutput> {
+    if read.form[0] == sys::MOJOLEARN_RESULT_FORM_SHARED_TABLE {
+        let mut fields = Outputs::default();
+        if read.public_count() > 0 {
+            fields.shared = read.field_at(0)?.map(Arc::new);
+            fields.items = (0..read.public_count()).map(|i| {
+                (key_segment(read.name_at(i).to_owned()), FunctionOutput::None)
+            }).collect();
+        }
+        return Ok(FunctionOutput::Map(fields));
+    }
     // (one item: the VALUE form's one field, the listed root, or the sparse matrix; else the mapping)
     let mut fields = read_fields_in(read, &[], false)?;
     if fields.items.is_empty() {
@@ -7788,7 +7813,7 @@ impl<'a> FunctionCall<'a> {
             // lane forms-a (plan.container_of): containers and splits, once per call
             apply_forms(&mut items, cell.forms, read.as_ref())?;
         }
-        Ok(Outputs { items, warnings })
+        Ok(Outputs { shared: None, items, warnings })
     }
 }
 
@@ -8362,10 +8387,29 @@ mod forms_tests {
             ("betas".to_owned(), arr(vec![1, 2])),
         ];
         let nesting = Nesting { paths: vec!["parts".into(), "betas".into()], forms: vec![1, 2], counts: vec![2, 2] };
-        let out = Outputs { items: nest(items, &nesting, ""), warnings: Vec::new() };
+        let out = Outputs { shared: None, items: nest(items, &nesting, ""), warnings: Vec::new() };
         assert_eq!(out.list("parts").map(<[FunctionOutput]>::len), Some(2));
         assert!(matches!(out.map("a").and_then(|m| m.get("b")), Some(FunctionOutput::Scalar(_))));
         assert!(matches!(out.get("betas"), Some(FunctionOutput::Tuple(v)) if v.len() == 2));
+    }
+
+    #[test]
+    fn keyed_table_borrows_one_array_and_supports_taking_a_key() {
+        let table = FunctionOutput::Array(NdArray {
+            shape: vec![1, 1], data: ArrayData::F32(vec![0.25]), dtype: sys::MOJOLEARN_DTYPE_F32,
+        });
+        let mut map = Outputs {
+            items: vec![("a".to_owned(), FunctionOutput::None), ("b".to_owned(), FunctionOutput::None)],
+            shared: Some(Arc::new(table)), warnings: Vec::new(),
+        };
+        assert!(std::ptr::eq(map.get("a").unwrap(), map.get("b").unwrap()));
+        assert!(map.iter().all(|(_, item)| std::ptr::eq(item, map.get("a").unwrap())));
+        assert_eq!(map.take("a").as_ref(), map.get("b"));
+        assert!(matches!(map.take("b"), Some(FunctionOutput::Array(_))));
+        assert!(map.is_empty());
+        let mut ordinary = Outputs { items: vec![("missing".to_owned(), FunctionOutput::None)], ..Outputs::default() };
+        assert!(ordinary.get("missing").is_none());
+        assert!(ordinary.take("missing").is_none());
     }
 
     #[test]
@@ -8378,7 +8422,7 @@ mod forms_tests {
                    ("0.5".into(), "a.b%".into(), "True".into(), "False".into(), "None".into()));
         let items = vec![("p.%sk".to_owned(), FunctionOutput::Scalar(1.0))];
         let nesting = Nesting { paths: vec!["q".into()], forms: vec![sys::MOJOLEARN_NESTING_MAPPING], counts: vec![0] };
-        let out = Outputs { items: nest(items, &nesting, ""), warnings: Vec::new() };
+        let out = Outputs { shared: None, items: nest(items, &nesting, ""), warnings: Vec::new() };
         assert!(matches!(out.map("q"), Some(m) if m.is_empty()), "an empty mapping, not None");
         assert!(matches!(out.map("p").and_then(|m| m.get("k")), Some(FunctionOutput::Scalar(_))));
     }
@@ -8396,7 +8440,7 @@ mod forms_tests {
             OutputForm { name: "band", nested: true, ..OutputForm::BASE },
         ];
         apply_forms(&mut items, &forms, None).unwrap();
-        let out = Outputs { items, warnings: Vec::new() };
+        let out = Outputs { shared: None, items, warnings: Vec::new() };
         assert!(out.get("n_bins").is_none(), "the sizes output left the outputs");
         assert_eq!(out.get("band"), Some(&band));
     }
@@ -8408,7 +8452,7 @@ mod forms_tests {
         // (no RESULT: no "@given.splitter", so the handle is a new state; lane adopt-rust-mojo R17)
         let forms = [OutputForm { name: "splitter", handle: true, handle_family: 3, ..OutputForm::BASE }];
         apply_forms(&mut items, &forms, None).unwrap();
-        let out = Outputs { items, warnings: Vec::new() };
+        let out = Outputs { shared: None, items, warnings: Vec::new() };
         assert_eq!(out.take_estimators("splitter").unwrap().len(), 1);
         assert!(out.take_estimators("splitter").unwrap().is_empty(), "taken once");
     }
@@ -8416,7 +8460,7 @@ mod forms_tests {
     #[test]
     fn the_record_sent_as_its_parts() {
         let ptr_ = NdArray { shape: vec![2], dtype: sys::MOJOLEARN_DTYPE_I64, data: ArrayData::I64(vec![0, 3]) };
-        let record = Outputs { items: vec![("atom_ptr".to_owned(), FunctionOutput::Array(ptr_))], warnings: Vec::new() };
+        let record = Outputs { shared: None, items: vec![("atom_ptr".to_owned(), FunctionOutput::Array(ptr_))], warnings: Vec::new() };
         let a = record_part(&record, "atom_ptr").unwrap();
         assert_eq!((a.rank, a.shape[0], a.dtype), (1, 2, sys::MOJOLEARN_DTYPE_I64));
         assert!(record_part(&record, "bond_ptr").is_none());

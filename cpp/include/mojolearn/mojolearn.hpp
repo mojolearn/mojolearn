@@ -2960,6 +2960,19 @@ struct NestedBuild {
         return v;
     }
 
+    static NestedValue shared_table(const ResultRead &r, std::vector<Outputs::Entry> fields) {
+        NestedValue v;
+        v.form_ = NestedValue::Form::mapping;
+        if (!fields.empty()) {
+            auto table = leaf_value(std::make_shared<Outputs::Entry>(std::move(fields.front())));
+            for (std::int64_t i = 0; i < r.count(); ++i) {
+                v.keys_.push_back(decode_segment(r.names[static_cast<std::size_t>(i)]));
+                v.items_.push_back(table);
+            }
+        }
+        return v;
+    }
+
     /// One element of a listed rank-1 leaf as a rank-0 field of its dtype.
     static NestedValue element(const Outputs::Entry &e, std::int64_t k) {
         auto one = std::make_shared<Outputs::Entry>();
@@ -3394,6 +3407,7 @@ inline NestedValue read_nested(const ResultRead &r, std::vector<Warning> *warnin
     const std::int64_t *form = r.form;
     std::vector<Outputs::Entry> fields = read_fields(r);
     if (warnings != nullptr) read_result_notices(handle, *warnings);
+    if (form[0] == MOJOLEARN_RESULT_FORM_SHARED_TABLE) return NestedBuild::shared_table(r, std::move(fields));
     if (form[0] == MOJOLEARN_RESULT_FORM_CSR) {
         auto csr = std::make_shared<SparseResult>();
         csr->same_structure = false;
@@ -3422,7 +3436,8 @@ inline NestedValue read_nested(const ResultRead &r, std::vector<Warning> *warnin
 
 inline std::vector<Outputs::Entry> read_fields(const ResultRead &r, bool handles_given) {
     const std::int64_t handle = r.handle;
-    const std::int64_t count = std::min<std::int64_t>(r.count(), static_cast<std::int64_t>(r.names.size()));
+    const std::int64_t count = std::min<std::int64_t>(r.count(), r.form[0] == MOJOLEARN_RESULT_FORM_SHARED_TABLE
+        ? 1 : static_cast<std::int64_t>(r.names.size()));
     std::vector<Outputs::Entry> entries;
     entries.reserve(static_cast<std::size_t>(count < 0 ? 0 : count));
     for (std::int64_t k = 0; k < count; ++k) {  // driver-loop: over the RESULT's public fields, once per RESULT

@@ -1392,13 +1392,37 @@ classdef Model < handle
             % matrix. Every container attribute, list answer, nested_result method and cut / list function output
             % arrives this way. (Deleted: `contain` for attributes, `cell_items` / `typed_*` for attributes,
             % `split_outputs` x2, `fields_struct`'s nesting.)
-            values = cellfun(@(x) mojolearn.Model.adopt_field(x), values, 'UniformOutput', false);
             kind = 1;
             nested = false;
             if isstruct(meta) && isfield(meta, 'ml_form')
                 kind = meta.ml_form(1);
                 nested = meta.ml_form(2) ~= 0;
             end
+            if kind == 6  % MOJOLEARN_RESULT_FORM_SHARED_TABLE
+                keyType = 'char';
+                if ~isempty(names)
+                    if isa(names{1}, 'int64')
+                        keyType = 'int64';
+                    elseif strncmp(names{1}, '%r', 2) || any(strcmp(names{1}, {'%T', '%F'}))
+                        keyType = 'double';
+                    end
+                end
+                v = containers.Map('KeyType', keyType, 'ValueType', 'any');
+                for k = 1:numel(names)
+                    key = names{k};
+                    if ischar(key)
+                        parts = mojolearn.Model.path_parts(key);
+                        if strcmp(keyType, 'char'), key = parts{1};
+                        elseif strcmp(key, '%T'), key = 1;
+                        elseif strcmp(key, '%F'), key = 0;
+                        else, key = str2double(parts{1});
+                        end
+                    end
+                    v(key) = values{1};  % MATLAB shares the stored matrix by copy-on-write.
+                end
+                return;
+            end
+            values = cellfun(@(x) mojolearn.Model.adopt_field(x), values, 'UniformOutput', false);
             if kind == 0 && ~nested
                 v = [];
                 if ~isempty(values)

@@ -166,6 +166,7 @@ comptime RESULT_FORM_FIELD = "@form"
 comptime RESULT_ANSWER_VALUE = 0
 comptime RESULT_ANSWER_FIELDS = 1
 comptime RESULT_ANSWER_CSR = 5
+comptime RESULT_SHARED_TABLE = 6
 
 
 struct ResultNesting(Movable):
@@ -637,6 +638,8 @@ def result_field(result: FunctionResultPtr, name: String) raises -> Int:
     fields, once per read (never per element)."""
     for i in range(len(result[].arrays)):  # small-loop(the fields of one result, once per read)
         if result[].arrays[i].name == name:
+            if result[].form == RESULT_SHARED_TABLE and name != "@form":
+                return result[].public[0]
             return i
     var names = String("")
     for i in range(len(result[].arrays)):  # small-loop(the fields' names, for the refusal only)

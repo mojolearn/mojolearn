@@ -242,7 +242,7 @@ from core.function_route import (
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX, FUNCTION_PROCESS_STATE
 from core.function_call import FunctionOutputSpec, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_ARRAY  # lane behind-c-a (E4)
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
-from core.result_store import FunctionResultPtr  # audit adopt-py: mojolearn_result_fields' helper
+from core.result_store import FunctionResultPtr, RESULT_SHARED_TABLE
 from capi.capi_abi import (
     CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_QUERY_MASK, CAPI_X_STEPS_SHIFT, CAPI_X_STEPS_MAX,
     CAPI_VALUE_TENSORS, CAPI_FUNCTION_SIZE_WORDS, CAPI_MEMBER_RANK_MAX, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS,
@@ -8538,23 +8538,34 @@ def mojolearn_result_fields(result: Int, words: Int, n_fields: Int, names: Int, 
                 + String(total) + " name bytes; words must hold " + String(count) + " x "
                 + String(_RESULT_FIELD_WORDS) + " words (n_fields " + String(n_fields) + ") and names "
                 + String(total) + " bytes (names_cap " + String(names_cap) + ")")
-        var at = 0
-        for i in range(count):  # small-loop(the public fields of one result)
-            at = _result_field_words(kept, kept[].public[i], words, i, names, names_cap, at)
+        _ = _public_field_words(kept, words, names, names_cap)
         return CAPI_OK
     except error:
         return _refused(String(error))
 
 
-def _result_field_words(kept: FunctionResultPtr, index: Int, words: Int, slot: Int, names: Int, names_cap: Int,
+def _public_field_words(kept: FunctionResultPtr, words: Int, names: Int, names_cap: Int) -> Int:
+    var at = 0
+    if kept[].form == RESULT_SHARED_TABLE:
+        for i in range(len(kept[].public)):  # small-loop(the label keys of one shared table)
+            at = _result_field_words(kept, kept[].public[i], kept[].public[0], words, i, names, names_cap, at)
+    else:
+        for i in range(len(kept[].public)):  # small-loop(the public fields of one result)
+            var index = kept[].public[i]
+            at = _result_field_words(kept, index, index, words, i, names, names_cap, at)
+    return at
+
+
+def _result_field_words(kept: FunctionResultPtr, index: Int, storage: Int, words: Int, slot: Int, names: Int, names_cap: Int,
                         at: Int) -> Int:
     """Field `index`'s MOJOLEARN_RESULT_FIELD_WORDS words at directory slot `slot` and its name NUL-ended at `names +
     at` (mojolearn_result_fields, mojolearn_result_read); answers the names' end. The words the mint made, read in
     place: no copy of the field's bytes. Once per field of one read."""
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words)
-    ref field = kept[].arrays[index]
-    _copy_text(field.name, names + at, names_cap - at)
-    var end = at + field.name.byte_length() + 1
+    ref name = kept[].arrays[index].name
+    ref field = kept[].arrays[storage]
+    _copy_text(name, names + at, names_cap - at)
+    var end = at + name.byte_length() + 1
     var base = _RESULT_FIELD_WORDS * slot
     w[base] = Int64(end)
     w[base + 1] = Int64(field.dtype)
@@ -8602,11 +8613,10 @@ def mojolearn_result_read(result: Int, form: Int, words: Int, n_fields: Int, nam
         if words == 0 or names == 0 or n_fields < listed or names_cap < total:
             f[6] = Int64(0)  # the capacity is short: sized above, nothing else written
             return CAPI_OK
-        var at = 0
-        for i in range(public):  # small-loop(the public fields of one result)
-            at = _result_field_words(kept, kept[].public[i], words, i, names, names_cap, at)
+        var at = _public_field_words(kept, words, names, names_cap)
         for i in range(formed):  # small-loop(the form fields of one result: at most six)
-            at = _result_field_words(kept, kept[].formed[i], words, public + i, names, names_cap, at)
+            var index = kept[].formed[i]
+            at = _result_field_words(kept, index, index, words, public + i, names, names_cap, at)
         f[6] = Int64(1)
         return CAPI_OK
     except error:

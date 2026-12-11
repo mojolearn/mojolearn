@@ -2534,6 +2534,20 @@ static lean_object *ml_result_value(int64_t result, int method) {
         return v;
     }
     if (form == MOJOLEARN_RESULT_FORM_CSR) return ml_result_csr(result);
+    if (form == MOJOLEARN_RESULT_FORM_SHARED_TABLE) {
+        lean_object *fields = ml_empty_array();
+        if (fw[1] > 0) {
+            lean_object *table = ml_result_field(result, ml_dir_name(0));
+            if (table == NULL) return (lean_dec(fields), NULL);
+            for (int64_t i = 0; i < fw[1]; i++) {
+                const char *name = ml_dir_name(i);
+                lean_inc(table);
+                fields = lean_array_push(fields, ml_pair(ml_seg_key(name, strlen(name)), table));
+            }
+            lean_dec(table);
+        }
+        return ml_v_obj(V_FIELDS, fields);
+    }
     if (form == MOJOLEARN_RESULT_FORM_FIELDS) {
         ml_nest t;
         if (ml_nest_open(&t, result, fw[2] != 0) != 0) return NULL;
