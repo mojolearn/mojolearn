@@ -767,9 +767,10 @@ def forms_c_case() raises:
     var y: List[Float32] = [1.0, 2.0, 3.0]
     var refused = String("")
     try:
-        lr.fit(t.matrix(), f32_matrix(y, 3, 1, "y"), MemberMatrix(), 0)
+        lr.fit(view, f32_matrix(y, 3, 1, "y"), MemberMatrix(), 0)
     except error:
         refused = String(error)
+    _ = t^  # The raw view borrows the table descriptor and column buffers through fit.
     _require(refused.startswith("TypeError: mojolearn: X column 1 holds text"), "a text column refused: " + refused)
     _ = len(y)
     _require(notice_category_name(4) == "DataConversionWarning" and notice_category_name(5) == "DeprecationWarning"
