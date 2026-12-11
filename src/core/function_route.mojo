@@ -70,6 +70,7 @@ from core.member_route_rule import (
     MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT, MEMBER_ROUTE_IDENTICAL_FORWARD_MARK, member_route_column_name,
 )
 from core.member_schema import schema_words_staged_on
+from core.member_schema import SchemaAt, SchemaGiven  # lane r8-cpp-rust: the sizing's refusal path checks
 from core.member_schema_types import SchemaValue
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.function_call import (
@@ -91,8 +92,9 @@ from core.function_call import (
     function_text_vectors, function_text_matrices,
     # lane thin6-core (item 1): a scalar flag output answered as MOJOLEARN_DTYPE_BOOL
     FUNCTION_OUTPUT_SCALAR, FUNCTION_TEXT_BOOL,
-    # lane r8-cpp-rust: THE ONE OUT= RULE, so the sizing answer agrees with the call's dst check
-    _takes_no_dst,
+    # lane r8-cpp-rust: THE ONE OUT= RULE, so the sizing answer agrees with the call's dst check; the call's param
+    # checks, so a refused sizing says the call's words
+    _takes_no_dst, function_check_head, function_check_shaped,
 )
 from core.member_abi import MEMBER_I32
 from core.member_labels import MEMBER_LABELS_TEXT  # audit fix-round2: TEXT labels given as a value, sized as TEXT
@@ -348,19 +350,44 @@ def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[S
     # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays), as the call
     var items = function_admit_lists(plan[], array_keys)
     function_list_none_items(plan[], items, arrays)  # lane core11 (py-thin R7): a None item, as the call refuses it
+    var stage = 0
+    try:
+        return _function_sizes_bound(plan, keys, values, arrays, view_of, items, stage)
+    except error:
+        # lane r8-cpp-rust (THE REFUSAL PATH ONLY: a served sizing pays nothing): the call checks the params before
+        # the shapes and on them (core/function_call.mojo `function_check_head` / `function_check_shaped`) and only
+        # then runs the entry; the sizing binds the shapes and runs the entry's size call without those checks, so a
+        # call sized first met other words than the call's (round 8: multitaper_jackknife's "NW must be less than
+        # M/2." for its alpha bound). Refused here, the same checks in the call's order say the call's words first.
+        var at = SchemaAt()
+        var read = SchemaGiven()
+        var read_done = False
+        function_check_head(plan[], keys, values, given_at, read, read_done, at)
+        if stage > 0:
+            function_check_shaped(plan[], keys, values, view_of, arrays, read, read_done, at)
+        raise error^
+
+
+def _function_sizes_bound(plan: FunctionPlanPtr, keys: List[String], values: List[SchemaValue],
+                          arrays: List[FunctionView], view_of: List[Int], items: List[List[Int]],
+                          mut stage: Int) raises -> List[Int]:
+    """`_function_sizes_of` after the keys and lists are admitted: the shapes bound (`stage` 1 from then on), the
+    params packed, the entry's size call, then each visible output's words."""
+    ref lay = plan[].layout
     var dims = function_bind_dims(plan[], view_of, arrays)
     function_bind_lists(plan[], items, arrays, dims)
+    stage = 1
     var packed = schema_words_staged_on(plan[].params, keys, values)
     if len(packed.words) == 0:
         packed.words.append(0.0)
     function_aux_counts(plan[], packed)  # the aux values' counts into their ints (audit-p3-f6a N1), as the call packs them
     function_dims_from_params(plan[], dims, packed.words)
-    if plan[].route.served:
-        # the entry decides the dims the inputs do not give (audit-p3-f6b SN-SIZE: one ints-only entry call; an entry
-        # without "sizes" pays one compare inside)
-        if plan[].layout.sizes_slot >= 0:
-            function_dims_to_words(plan[], dims, packed.words)  # the bound dims in their slots, as the call has them
-        function_size_call(plan[], dims, packed.words)
+    # the entry decides the dims the inputs do not give (audit-p3-f6b SN-SIZE: one ints-only entry call; an entry
+    # without "sizes" pays one compare inside). (lane r8-cpp-rust: the route is served here: `_function_sizes_of`
+    # answers an unserved one before admitting anything; its `if route.served` is deleted)
+    if plan[].layout.sizes_slot >= 0:
+        function_dims_to_words(plan[], dims, packed.words)  # the bound dims in their slots, as the call has them
+    function_size_call(plan[], dims, packed.words)
     var sizes = List[Int](length=FUNCTION_SIZE_WORDS * len(plan[].visible), fill=0)
     for k in range(len(plan[].visible)):  # small-loop(the function's visible outputs)
         var i = plan[].visible[k]
