@@ -1370,19 +1370,8 @@ function _read_mask!(m::Estimator)
     return m
 end
 
-# A grid candidate as the core answers it (`choices`: the position of its value in each entry's list, from 1 as the core answers a Julia state, -1 for an entry of
-# another dict) turned back into the grid's values (`_grid_of`, the core's): a Dict of parameter name => value (an index
-# lookup, as a text label is). (Remainder, core8 "g2 #6 second half": the core answering a candidate as a mapping of
-# the values themselves deletes this lookup.)
-function _grid_candidate(entries::Vector{Pair{String,Vector{Any}}}, choices::AbstractVector{<:Integer})
-    out = Dict{String,Any}()
-    for (e, pos) in enumerate(choices)
-        # (lane core-audit3 C5, applied at its merge: `choices` are positions, so the core answers them in this state's
-        # base, from 1; the "no entry" word stays -1)
-        pos >= 1 && (out[first(entries[e])] = _tree_julia(last(entries[e])[pos]))
-    end
-    return out
-end
+# (lane adopt-jl-lean, core-forms B3: `_grid_candidate`, a candidate's positions looked up into the grid's values, is
+# deleted: the core answers the values, `_candidates`)
 
 # ---- arrays (THE COPY RULE; ABI 14, lane adapters2: core-admission rows 1-3)
 #
