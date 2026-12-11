@@ -113,6 +113,7 @@ const _NOTICED = Int64(3)
 # the answer inside the one call and refuses a dst of other extents before anything is written.
 const _CALL_CHECK_DST = Int64(1) << 60
 const _CALL_KEEP_FORM = Int64(1) << 59
+struct _StaleForm <: Exception end
 const _QUERY_MASK = Int64(65535)
 const _PLAIN_OPS = (Int64(4), Int64(5), Int64(6), Int64(7), Int64(9), Int64(10), Int64(12), Int64(13), Int64(64))
 @inline _plain_call(op::Int64, flags::Int64) = (flags & _QUERY_MASK) == 0 && op in _PLAIN_OPS
@@ -513,7 +514,11 @@ function _core_error(what::AbstractString, rc::Int64)
     end
 end
 
-@inline _check(what::AbstractString, rc::Int64) = rc == 0 ? nothing : throw(_core_error(what, rc))
+@inline function _check(what::AbstractString, rc::Int64)
+    rc == 0 && return nothing
+    rc == 4 && throw(_StaleForm())  # MOJOLEARN_FORM_STALE
+    throw(_core_error(what, rc))
+end
 
 # THE TEXT BUFFER PROTOCOL ("length, then bytes"), read in ONE place (lane thin9-g2, py-thin's `_text_answer`: it
 # replaces the hand copies in the notices, the state class, the version, model_format, the RESULT's field names and
@@ -2257,27 +2262,21 @@ end
 function _formed_call(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named; fit::Bool = false)
     keyed = m isa Estimator && !fit && isempty(kw.keys) && ya.data === nothing && _plain_call(op, flags) && xa.data isa _Desc &&
             (xa.dtype & ~_ARRAY_INOUT) == _LAYOUT_STRIDED
-    nkw = Int64(length(kw.keys))
-    gen = keyed ? _form_gen(m) : (UInt64(0), UInt64(0))   # (audit predict-cache: its own count and the process-wide)
-    form = keyed ? _kept_form(m, op, flags, nkw, xa, gen) : nothing
+    gen = keyed ? _form_gen(m) : (UInt64(0), UInt64(0))
+    form = keyed ? _kept_form(m, op, flags, xa, gen) : nothing
     if form === nothing
         form = _call_form(m, h, op, keyed ? flags | _CALL_KEEP_FORM : flags, xa, ya, kw)
-        keyed && form[17] < 0 && _keep_form!(m, op, flags, nkw, xa, gen, form)
+        keyed && form[17] < 0 && _keep_form!(m, op, flags, xa, gen, form)
         return _formed_into(m, h, op, flags, xa, ya, wa, kw, form, fit)
     end
     try
         return _formed_into(m, h, op, flags | -form[17], xa, ya, wa, kw, form, fit)
     catch refused
-        refused isa MojolearnError || rethrow()
+        refused isa _StaleForm || rethrow()
         _forget_forms!(m)
         gen = _form_gen(m)
-        again = try
-            _call_form(m, h, op, flags | _CALL_KEEP_FORM, xa, ya, kw)
-        catch
-            nothing
-        end
-        (again === nothing || again == form) && throw(refused)
-        again[17] < 0 && _keep_form!(m, op, flags, nkw, xa, gen, again)
+        again = _call_form(m, h, op, flags | _CALL_KEEP_FORM, xa, ya, kw)
+        again[17] < 0 && _keep_form!(m, op, flags, xa, gen, again)
         return _formed_into(m, h, op, flags, xa, ya, wa, kw, again, fit)
     end
 end
@@ -2293,37 +2292,34 @@ function _formed_into(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, for
     return _x_answer(dst, held)
 end
 
-# The KEY of a plain call's form (lane predict-cache): op, flags, the keyword count (the core's ask sees no keyword
-# value), X's dtype word, rows and cols, then its descriptor's words the ask reads (element dtype, rank, time unit and
-# flags, the extents; never the strides or the data pointer). Built only when a form is kept.
-function _form_key(op::Int64, flags::Int64, nkw::Int64, xa)
+# A plain numeric destination depends on the operation, flags and the admitted input shape.
+function _form_key(op::Int64, flags::Int64, xa)
     w = (xa.data::_Desc).words
-    return Int64[op, flags, nkw, xa.dtype, xa.rows, xa.cols, (w[k] for k in 2:6 + Int(w[3]))...]
+    return Int64[op, flags, (w[k] for k in 7:6 + Int(w[3]))...]
 end
 
 # True when `key` is this call's (`_form_key` without building it: no allocation on the kept path).
-function _form_key_is(key::Vector{Int64}, op::Int64, flags::Int64, nkw::Int64, xa)
+function _form_key_is(key::Vector{Int64}, op::Int64, flags::Int64, xa)
     w = (xa.data::_Desc).words
-    n = 6 + Int(w[3])
-    (length(key) == n + 5 && key[1] == op && key[2] == flags && key[3] == nkw && key[4] == xa.dtype &&
-     key[5] == xa.rows && key[6] == xa.cols) || return false
-    for k in 2:n                            # (the descriptor's few words: rank <= 8)
-        key[5 + k] == w[k] || return false
+    rank = Int(w[3])
+    (length(key) == rank + 2 && key[1] == op && key[2] == flags) || return false
+    for axis in 1:rank
+        key[2 + axis] == w[6 + axis] || return false
     end
     return true
 end
 
 # The model's kept form of this call asked at generation `gen`, else nothing. Under the state's lock.
-function _kept_form(m::Estimator, op::Int64, flags::Int64, nkw::Int64, xa, gen::Tuple{UInt64,UInt64})
+function _kept_form(m::Estimator, op::Int64, flags::Int64, xa, gen::Tuple{UInt64,UInt64})
     for (key, g, form) in m.kept_forms      # (the model's few kept forms)
-        g == gen && _form_key_is(key, op, flags, nkw, xa) && return form
+        g == gen && _form_key_is(key, op, flags, xa) && return form
     end
     return nothing
 end
 
-function _keep_form!(m::Estimator, op::Int64, flags::Int64, nkw::Int64, xa, gen::Tuple{UInt64,UInt64},
+function _keep_form!(m::Estimator, op::Int64, flags::Int64, xa, gen::Tuple{UInt64,UInt64},
                      form::Vector{Int64})
-    entry = (_form_key(op, flags, nkw, xa), gen, form)
+    entry = (_form_key(op, flags, xa), gen, form)
     for i in eachindex(m.kept_forms)        # (a stale form of the same key is replaced in place)
         if m.kept_forms[i][1] == entry[1]
             m.kept_forms[i] = entry

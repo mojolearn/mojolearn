@@ -228,15 +228,10 @@ static const char *ml_category(int64_t c) { return (c >= 0 && c < ML_NCATEGORIES
 
 /* ---- 5. the estimator object ------------------------------------------------------------------------------------ */
 
-/* THE KEPT FORMS (lane predict-cache, Andrew 2026-12-11; the model is Go's `presentedForm`, audit adopt-go-cpp): a PLAIN
- * call's presented form (`ml_plain_call`; no y, X a strided descriptor) kept on its estimator by its key (ML_FORM_KEY
- * words: op, flags, the keyword count, X's dtype word, rows and cols, then the descriptor's words 1 .. 13: element dtype,
- * rank, unit, flags, count and the eight extents; never its strides or data pointer) and the generation it was asked at
- * (g_form_gen). At most ML_FORM_SLOTS per estimator, the oldest replaced first. */
+/* Plain checked destinations are keyed by op, flags and the admitted input shape. At most ML_FORM_SLOTS per estimator. */
 #define ML_FORM_SLOTS 8
-#define ML_FORM_KEY 19
 typedef struct ml_kept_form {
-    int64_t key[ML_FORM_KEY];
+    int64_t op, flags, rank, extents[8];
     uint64_t gen;
     int64_t form[MOJOLEARN_X_FORM_WORDS];
 } ml_kept_form;
@@ -2810,46 +2805,48 @@ static int ml_plain_call(int64_t op, int64_t flags) {
  * passes MOJOLEARN_CALL_CHECK_DST, so the core sizes the answer inside the one call and refuses a dst of other extents
  * before anything is written, src/capi/mojolearn_core_capi.mojo `_dst_extents_refuse`); else asked (`ml_call_form`, its
  * answer returned) and kept when keyed (*kept 0). A steady predict is ONE C call (was two). Under the estimator's lock. */
+/* Compare the admitted shape in place. Only a cache miss copies extents into a slot. */
 static int64_t ml_formed(ml_est *e, int64_t op, int64_t flags, const ml_input *x, const ml_input *y, int64_t n_kw,
                          int64_t *form, int *kept) {
-    int64_t key[ML_FORM_KEY] = {0};
-    int keyed = n_kw == 0 && ml_plain_call(op, flags) && !y->given && x->given && x->ptr == (const void *)&x->s &&
+    int keyed = n_kw == 0 && ml_plain_call(op, flags) && x->given && !y->given && x->ptr == (const void *)&x->s &&
                 (x->dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    const mojolearn_strided *x_desc = keyed ? &x->s : NULL;
+    keyed = keyed && x_desc->rank >= 0 && x_desc->rank <= 8;
+    int slot = -1;
+    size_t bytes = keyed ? (size_t)x_desc->rank * sizeof(int64_t) : 0;
+    uint64_t gen = __atomic_load_n(&g_form_gen, __ATOMIC_ACQUIRE);
     *kept = 0;
     if (keyed) {
-        const int64_t *w = (const int64_t *)x->ptr;  /* the mojolearn_strided's 22 words; word 0 its data pointer */
-        key[0] = op;
-        key[1] = flags;
-        key[2] = n_kw;
-        key[3] = x->dtype;
-        key[4] = x->rows;
-        key[5] = x->cols;
-        memcpy(key + 6, w + 1, (ML_FORM_KEY - 6) * sizeof(int64_t));
-    }
-    uint64_t gen = __atomic_load_n(&g_form_gen, __ATOMIC_ACQUIRE);
-    if (keyed) {
-        for (int i = 0; i < e->n_forms; i++) {  /* small-loop(the estimator's few kept forms) */
-            if (e->forms[i].gen == gen && memcmp(e->forms[i].key, key, sizeof key) == 0) {
-                memcpy(form, e->forms[i].form, sizeof e->forms[i].form);
+        for (int i = 0; i < e->n_forms; i++) {
+            ml_kept_form *f = &e->forms[i];
+            if (f->op != op || f->flags != flags || f->rank != x_desc->rank ||
+                memcmp(f->extents, &x_desc->extent0, bytes) != 0) continue;
+            if (f->gen == gen) {
+                memcpy(form, f->form, sizeof f->form);
                 *kept = 1;
                 return 0;
             }
+            slot = i;
+            break;
         }
     }
-    int64_t rc = ml_call_form(e, op, keyed ? flags | MOJOLEARN_CALL_KEEP_FORM : flags, x, y, n_kw, form);
-    if (rc != 0 || !keyed || form[16] >= 0) return rc;
-    int slot = -1;
-    for (int i = 0; i < e->n_forms; i++) {  /* small-loop(a stale form of the same key: replaced in place) */
-        if (memcmp(e->forms[i].key, key, sizeof key) == 0) slot = i;
+    int64_t ask = keyed ? flags | MOJOLEARN_CALL_KEEP_FORM : flags;
+    int64_t rc = ml_call_form(e, op, ask, x, y, n_kw, form);
+    if (rc != 0) return rc;
+    if (keyed && form[16] < 0) {
+        if (slot < 0 && e->n_forms < ML_FORM_SLOTS) slot = e->n_forms++;
+        if (slot < 0) {
+            slot = e->next_form;
+            e->next_form = (e->next_form + 1) % ML_FORM_SLOTS;
+        }
+        ml_kept_form *f = &e->forms[slot];
+        f->op = op;
+        f->flags = flags;
+        f->rank = x_desc->rank;
+        memcpy(f->extents, &x_desc->extent0, bytes);
+        f->gen = gen;
+        memcpy(f->form, form, sizeof f->form);
     }
-    if (slot < 0 && e->n_forms < ML_FORM_SLOTS) slot = e->n_forms++;
-    if (slot < 0) {
-        slot = e->next_form;
-        e->next_form = (e->next_form + 1) % ML_FORM_SLOTS;
-    }
-    memcpy(e->forms[slot].key, key, sizeof key);
-    e->forms[slot].gen = gen;
-    memcpy(e->forms[slot].form, form, sizeof e->forms[slot].form);
     return 0;
 }
 
@@ -3147,7 +3144,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
                  : ml_member_call(e, s.op, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, nd ? 1 : 0, dsts,
                                   &drank, dshapes, &ddtype, kept ? flags | -form[16] : flags,
                                   scalar ? &value : NULL, (scalar || to_result) ? &result : NULL, 0);
-    if (why != NULL && kept) {
+    if (why != NULL && kept && strstr(why, "the cached output form changed") != NULL) {
         /* lane predict-cache: a kept form's call refused: the estimator's kept forms are dropped and the form asked
            again (its refusal answered, as the uncached call's), then the call made again (its refusal answered) */
         if (nd) lean_dec(nd);

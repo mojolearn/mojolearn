@@ -165,7 +165,7 @@ RUNTIME_NAMES = {
     # audit adopt-go-cpp: the kept presented forms (presentedForm's cache)
     "formSlots", "formGen", "stateMayChange", "formKey", "formEntry",
     # audit predict-cache: a kept form's retry compares the forms
-    "sameForm",
+    "errStaleForm",
 }
 # THE NAMES RULE OF A GENERATED TYPE (orchestrator's decision, audit left-rust, 2026-12-10; doc.go states it to users):
 # 1. a generated method or accessor keeps the CORE's name (Pascal of its Python name);
@@ -197,7 +197,7 @@ MODEL_HELPERS = {"Release", "IdentityDigest", "TrainingDigest", "RuntimeNumericM
                  # audit adopt-go-cpp: the kept presented forms (presentedForm's cache, the *Model's fields)
                  "forms", "nForms", "formNext",
                  # lane predict-cache: the *Model's mark that its last form was a kept one (invoke checks the dst)
-                 "formKept",
+
                  # audit predict-cache: the *Model's own-change drop of its cached forms
                  "ownChanged"}
 GO_WORDS = {"Model", "MarshalBinary"}

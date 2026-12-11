@@ -116,6 +116,7 @@ impl ErrorKind {
 /// (mojolearn_core_last_error_result, lane adopt-rust-mojo B8 / R7): this crate parses no refusal text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Error {
+    stale_form: bool,
     kind: ErrorKind,
     text: String,
     fields: Vec<(String, String)>,
@@ -146,7 +147,7 @@ impl Error {
     /// An error this adapter raises itself (a buffer that cannot hold its shape, a text with a NUL byte, ...), in the
     /// core's form `"<Class>: <message>"`: its class word given, never read back from the text.
     pub(crate) fn adapter(class: &str, message: impl fmt::Display) -> Error {
-        Error { kind: ErrorKind::from_word(class), text: format!("{class}: {message}"), fields: Vec::new(), problems: Vec::new() }
+        Error { stale_form: false, kind: ErrorKind::from_word(class), text: format!("{class}: {message}"), fields: Vec::new(), problems: Vec::new() }
     }
 
     /// The class word of the refusal (the core's "kind": `ErrorKind::Other("Error")` when its text names none).
@@ -231,7 +232,7 @@ fn core_error(what: &str, rc: i64) -> Error {
         let (Some(name), Some(op), Some(why)) = (part(0), part(1), part(2)) else { break };
         problems.push((name.unwrap_or_default(), op, why.unwrap_or_default()));
     }
-    Error { kind, text: message, fields, problems }
+    Error { stale_form: rc == sys::MOJOLEARN_FORM_STALE, kind, text: message, fields, problems }
 }
 
 /// `n` zeroed elements, or an error naming `what` when they cannot be allocated (a size the core answers is never
@@ -4329,12 +4330,10 @@ impl Estimator {
             return call(f, 0);
         }
         match call(f, f.check) {
-            Err(refused) => {
+            Err(refused) if refused.stale_form => {
                 self.forms.borrow_mut().clear();
-                match self.kept_form(op, flags, x, options) {
-                    Ok((g, _)) if g != f => call(g, 0),
-                    _ => Err(refused),
-                }
+                let fresh = self.call_form(op, flags, x, &YArg::none(), options)?;
+                call(fresh, 0)
             }
             done => done,
         }

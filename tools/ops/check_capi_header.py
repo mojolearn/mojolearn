@@ -239,6 +239,7 @@ def mojo_name(define):
              "MOJOLEARN_CALL_NOTICES": ("capi", "CAPI_CALL_NOTICES"),
              "MOJOLEARN_STATE_NO_SET_PARAMS": ("capi", "CAPI_STATE_NO_SET_PARAMS"),  # lane fix-py
              "MOJOLEARN_NOTICED": ("capi", "CAPI_NOTICED"),
+             "MOJOLEARN_FORM_STALE": ("capi", "CAPI_FORM_STALE"),
              "MOJOLEARN_LAYOUT_SPARSE": ("csr", "MEMBER_LAYOUT_SPARSE"),
              # lane SFIX-CORE (sfix-misc FOR SFIX-CORE 1): get_feature_names_out's operation is the schema's (decision
              # (a)), never sent to a member

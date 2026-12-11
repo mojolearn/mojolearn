@@ -74,15 +74,10 @@
 
 #define ML_NAME_CAP 128
 
-/* THE KEPT FORMS (lane predict-cache, Andrew 2026-12-11; the model is Go's `presentedForm`, audit adopt-go-cpp): a PLAIN
- * call's presented form (ml_plain_call; no y, X a strided descriptor) kept on its model by its key (ML_FORM_KEY words:
- * op, flags, the keyword count, X's dtype word, rows and cols, then the descriptor's words 1 .. 13: element dtype, rank,
- * unit, flags, count and the eight extents; never its strides or data pointer) and the generation it was asked at
- * (g_ml_form_gen). At most ML_FORM_SLOTS per model, the oldest replaced first. */
+/* Plain checked destinations are keyed by op, flags and the admitted input shape. At most ML_FORM_SLOTS per model. */
 #define ML_FORM_SLOTS 8
-#define ML_FORM_KEY 19
 typedef struct {
-    int64_t key[ML_FORM_KEY];
+    int64_t op, flags, rank, extents[8];
     uint64_t own, gen; /* (audit predict-cache: the model's own count and g_ml_form_gen it was asked at) */
     int64_t form[MOJOLEARN_X_FORM_WORDS];
 } ml_kept_form;
@@ -1981,55 +1976,43 @@ static void ml_member_call(ml_handle *h, int64_t op, const ml_inputs *in, const 
     if (rc != 0) ml_raise_core("member_call_named", rc);
 }
 
-/* lane predict-cache: the key of a plain call's form (ML_FORM_KEY words), 0 for a call whose form is never kept (a
- * fit, a query word, y given, no X, a sparse or table X). */
-static int ml_form_key(int64_t op, int64_t flags, int64_t n_kw, const ml_inputs *in, int64_t *key) {
-    if (!ml_plain_call(op, flags) || in->x == NULL || in->y != NULL || in->x_dtype != MOJOLEARN_LAYOUT_STRIDED) return 0;
-    const int64_t *w = (const int64_t *)in->x;  /* the mojolearn_strided's 22 words; word 0 its data pointer */
-    key[0] = op;
-    key[1] = flags;
-    key[2] = n_kw;
-    key[3] = in->x_dtype;
-    key[4] = in->rows;
-    key[5] = in->cols;
-    memcpy(key + 6, w + 1, (ML_FORM_KEY - 6) * sizeof(int64_t));
-    return 1;
-}
-
-/* THE FORM OF A CALL, KEPT OR ASKED (lane predict-cache): a plain call's form from the model's kept forms while
- * g_ml_form_gen is the one it was asked at (1: the call then passes MOJOLEARN_CALL_CHECK_DST, so the core sizes the
- * answer inside the one call and refuses a dst of other extents before anything is written, src/capi/
- * mojolearn_core_capi.mojo `_dst_extents_refuse`); else asked (`ml_call_form`, raising its refusal) and kept when
- * keyed (0). A steady predict is ONE C call (was two). */
+/* Compare the admitted shape in place. Only a cache miss copies extents into a slot. */
 static int ml_formed(ml_handle *h, int64_t op, int64_t flags, const ml_inputs *in, int64_t n_kw, int64_t *form) {
-    int64_t key[ML_FORM_KEY] = {0};
-    int keyed = n_kw == 0 && ml_form_key(op, flags, n_kw, in, key);
-    uint64_t gen = g_ml_form_gen, own = h->form_own;
+    int keyed = n_kw == 0 && ml_plain_call(op, flags) && in->x != NULL && in->y == NULL && in->x_dtype == MOJOLEARN_LAYOUT_STRIDED;
+    const mojolearn_strided *x_desc = keyed ? (const mojolearn_strided *)in->x : NULL;
+    keyed = keyed && x_desc->rank >= 0 && x_desc->rank <= 8;
+    int slot = -1;
+    size_t bytes = keyed ? (size_t)x_desc->rank * sizeof(int64_t) : 0;
+    uint64_t gen = g_ml_form_gen;
     if (keyed) {
-        for (int i = 0; i < h->n_forms; i++) {  /* small-loop(the model's few kept forms) */
-            ml_kept_form *e = &h->forms[i];
-            if (e->own == own && e->gen == gen && memcmp(e->key, key, sizeof key) == 0) {
-                memcpy(form, e->form, sizeof e->form);
+        for (int i = 0; i < h->n_forms; i++) {
+            ml_kept_form *f = &h->forms[i];
+            if (f->op != op || f->flags != flags || f->rank != x_desc->rank ||
+                memcmp(f->extents, &x_desc->extent0, bytes) != 0) continue;
+            if (f->gen == gen && f->own == h->form_own) {
+                memcpy(form, f->form, sizeof f->form);
                 return 1;
             }
+            slot = i;
+            break;
         }
     }
-    ml_call_form(h, op, keyed ? flags | MOJOLEARN_CALL_KEEP_FORM : flags, in->x, in->rows, in->cols, in->x_dtype,
-                 in->y, in->ny, in->ycols, in->y_dtype, n_kw, form);
+    int64_t ask = keyed ? flags | MOJOLEARN_CALL_KEEP_FORM : flags;
+    ml_call_form(h, op, ask, in->x, in->rows, in->cols, in->x_dtype, in->y, in->ny, in->ycols, in->y_dtype, n_kw, form);
     if (keyed && form[16] < 0) {
-        int slot = -1;
-        for (int i = 0; i < h->n_forms; i++) {  /* small-loop(a stale form of the same key: replaced in place) */
-            if (memcmp(h->forms[i].key, key, sizeof key) == 0) slot = i;
-        }
         if (slot < 0 && h->n_forms < ML_FORM_SLOTS) slot = h->n_forms++;
         if (slot < 0) {
             slot = h->next_form;
             h->next_form = (h->next_form + 1) % ML_FORM_SLOTS;
         }
-        memcpy(h->forms[slot].key, key, sizeof key);
-        h->forms[slot].own = own;
-        h->forms[slot].gen = gen;
-        memcpy(h->forms[slot].form, form, sizeof h->forms[slot].form);
+        ml_kept_form *f = &h->forms[slot];
+        f->op = op;
+        f->flags = flags;
+        f->rank = x_desc->rank;
+        memcpy(f->extents, &x_desc->extent0, bytes);
+        f->own = h->form_own;
+        f->gen = gen;
+        memcpy(f->form, form, sizeof f->form);
     }
     return 0;
 }
@@ -2161,6 +2144,7 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
             int64_t rc = ml_member_call_rc(h, op, &in, &kw, NULL, 1, (void *const *)&dst, &drank, &dshape, &dst_dtype,
                                            flags | -form[16], NULL, NULL);
             if (rc != 0) {
+                if (rc != MOJOLEARN_FORM_STALE) ml_raise_core("member_call_named", rc);
                 UNPROTECT(1);
                 ml_forget_forms(h);
                 kept = ml_formed(h, op, flags, &in, 0, form);
@@ -2769,6 +2753,7 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
         int64_t rc = ml_member_call_rc(h, op, &in, &kw, NULL, n_dst, (void *const *)dsts, dranks, dshapes, ddtypes,
                                        flags | -form[16], &value, want ? &result : NULL);
         if (rc != 0) {
+            if (rc != MOJOLEARN_FORM_STALE) ml_raise_core_freeing("member_call_named", rc, result);
             ml_result_drop(result);
             UNPROTECT(1);
             ml_forget_forms(h);

@@ -2882,7 +2882,9 @@ def _kept_apply[dt: DType](mut member: Member, operation: Int, view: MemberMatri
                              MemberMatrix(Int(kept.unsafe_ptr()) if len(kept) > 0 else 0, size[0], size[1],
                                           dtype_word), size[3])
             done = True
-        except:
+        except err:
+            if String(err).find("the cached output form changed") < 0:
+                raise err^
             member.kept_forms.clear()
         if done:
             return kept^

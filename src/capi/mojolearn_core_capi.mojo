@@ -362,7 +362,7 @@ from core.verify_commands_entry import verify_commands_fn_entry_v1
 # the multi-GPU evidence test through core/seam_verify_evidence.mojo (sub-lane split-verify W2: inlined direct calls in
 # the single library; the evidence unit's entry in a split build)
 from core.seam_verify_evidence import seam_multi_gpu_evidence, seam_multi_gpu_evidence_role
-from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED
+from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED, CAPI_FORM_STALE
 from capi.capi_abi import CAPI_STATE_NO_SET_PARAMS, CAPI_VALUE_OBJECT  # lane fix-py
 from core.member_schema_types import SCHEMA_VALUE_OBJECT  # lane fix-py: an object that is no value
 from core.member_host_door import member_host_set_params_refusal  # lane fix-py: the mask's no-set_params bit
@@ -1814,7 +1814,7 @@ def _kept_form_word(form: MutPointer[Int64, MutUntrackedOrigin]) -> Int:
 
 
 def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, call: MemberCall,
-                        keyworded: Bool = False, kept_word: Int = 0) raises:
+                        keyworded: Bool = False, kept_word: Int = 0) raises -> Bool:
     """Lane core12 (last-g1 (c); was C++ `call_into`'s mojolearn_member_output_form ask + extent check and Go's out=
     count check): under MOJOLEARN_CALL_CHECK_DST, the answer's extents sized by the core (`member_present_output_into`,
     the form entry's own body: the member's OUTPUTS of this X) and a dst of other rows x cols refused before anything
@@ -1822,7 +1822,7 @@ def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, 
     n x 1 matrix are the same extents. A SCORE (a value, no dst) and an answer the core keeps only in a RESULT are not
     sized here (their own refusals stand). Once per call that sets the bit; nothing for any other call."""
     if call.dst.data == 0 or op == MEMBER_OP_SCORE:
-        return
+        return True
     if kept_word != 0 and ((kept_word >> _KEPT_RANK_SHIFT) & 3) == 0:
         # The raw sizing entry is used by Mojo's typed, flat-buffer helpers. Their
         # physical rank and dtype are fixed by the caller; compare the exact raw
@@ -1833,8 +1833,8 @@ def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, 
                                               call.x.rows, call.x.cols, 1)
         if (sized[0] != call.dst.rows or sized[1] != call.dst.cols
                 or sized[2] != ((kept_word >> _KEPT_DTYPE_SHIFT) & 255)):
-            raise Error("ValueError: mojolearn core C API: the cached output size changed")
-        return
+            return False
+        return True
     # audit predict-cache: the eight words on the stack (was a List: one heap allocation per checked call, the hot path
     # of every adapter's kept-form predict). The check still sizes the answer (`member_present_output_into`, the
     # member's OUTPUTS): a kept form saves the adapter's C crossing and its ask, not this sizing
@@ -1844,23 +1844,26 @@ def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, 
                                call.y.cols if call.y.given() else 0, -1, Int(form.unsafe_ptr()))
     if kept_word != 0 and _kept_form_word(MutPointer[Int64, MutUntrackedOrigin](
             unsafe_from_address=Int(form.unsafe_ptr()))) != kept_word:
-        raise Error("ValueError: mojolearn core C API: the cached output form changed")
+        return False
     if form[7] == Int64(PRESENT_CALL_RESULT) and form[1] <= 0:
         # an answer of a width only the call knows (rank 0, cols 0) or a zero-width one: its own refusals stand.
         # (audit predict-cache: a RESULT answer of KNOWN extents, TEXT labels, now falls through to the extent
         # compare: a dst sized from a stale numeric form is written as many rows as the call answers, so its extents
         # are checked like a dst form's; was returned unchecked)
-        return
+        return True
     if keyworded and form[7] == Int64(PRESENT_CALL_KEYWORDS):
         # lane behind-c-a (E1): a keyword-sized answer (pairs=True) asked WITH keywords is not the keyword-free form's
         # extents: the call's own refusal of a dst its keywords do not fit stands (header MOJOLEARN_CALL_FORM_KEYWORDS)
-        return
+        return True
     var rows = Int(form[0])
     var cols = max(Int(form[1]), 1)
     var have_cols = max(call.dst.cols, 1)
     if have_cols != cols or (call.x.given() and call.dst.rows != rows):
+        if kept_word != 0:
+            return False
         raise Error("ValueError: mojolearn core C API: mojolearn_member_call: dst is " + String(call.dst.rows) + " x "
             + String(call.dst.cols) + ", the call answers " + String(rows) + " x " + String(Int(form[1])))
+    return True
 
 
 def _text_y_refusal(op: Int, y_rows: Int, y_cols: Int, y_dtype: Int) -> String:
@@ -2778,7 +2781,9 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         if kept_word != 0:
             if first.data == 0:
                 return _arguments("a cached form requires a nonempty destination")
-            _dst_extents_refuse(entry, op, -1, call.x.steps, call, False, kept_word)
+            if not _dst_extents_refuse(entry, op, -1, call.x.steps, call, False, kept_word):
+                capi_error_set("ValueError: mojolearn core C API: the cached output form changed")
+                return CAPI_FORM_STALE
         call.flags = 0
         var kept = List[ResultArray]()
         # interface version 13 (lane wire-core; contract A3.1): the ARRAY BLOCK of a method that declares one (C54): the
@@ -3073,7 +3078,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 if check_dst and kept_word == 0:
                     # lane behind-c-a (E1): the caller's MOJOLEARN_CALL_CHECK_DST, as mojolearn_member_call takes it (was
                     # each adapter's own extent check of its `*_into` dst). One Bool test for every other call
-                    _dst_extents_refuse(entry, op, query - 1 if query > 0 else -1, steps, call, n_keywords > 0)
+                    _ = _dst_extents_refuse(entry, op, query - 1 if query > 0 else -1, steps, call, n_keywords > 0)
                 member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)

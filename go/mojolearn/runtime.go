@@ -68,6 +68,7 @@ static inline void ml_copy_from(void *dst, int64_t src, int64_t n) {
 import "C"
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -2015,9 +2016,7 @@ type Model struct {
 	forms    [formSlots]formEntry
 	nForms   int
 	formNext int
-	// formKept: the last presentedForm answer came from forms (lane predict-cache): the next invoke passes
-	// MOJOLEARN_CALL_CHECK_DST (the core refuses a dst of other extents before writing) and, refused, drops the forms
-	formKept C.int64_t
+
 }
 
 // formSlots is the presented forms a model keeps (a model's few plain methods at their few X shapes).
@@ -2032,6 +2031,7 @@ const formSlots = 8
 // (capi/mojolearn_core.h MOJOLEARN_VALUE_ESTIMATOR) and the states an attribute hands back are new states. (Was bumped
 // by every fit of any model: a serving loop lost its forms whenever another model fitted.)
 var formGen atomic.Uint64
+var errStaleForm = errors.New("the cached output form changed")
 
 // stateMayChange marks every cached presented form stale (formGen): a function call.
 func stateMayChange() { formGen.Add(1) }
@@ -2044,15 +2044,13 @@ func (m *Model) ownChanged() { m.nForms, m.formNext = 0, 0 }
 // word and a rank-3 X's extents, and the keyword count (the core's ask sees no keyword value).
 type formKey struct {
 	op, flags, rows, cols, dtype, e0, e1, e2 int64
-
 }
 
 // formEntry is one cached presented form: its key, the formGen it was asked at and the core's eight words.
 type formEntry struct {
-	key   formKey
-	gen   uint64
-	form  [8]C.int64_t
-	check C.int64_t
+	key  formKey
+	gen  uint64
+	form [9]C.int64_t // eight presented words and this destination's opaque check word
 }
 
 func (m *Model) base() *Model { return m }
@@ -2524,7 +2522,7 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 		// the fit output in the query field, X and y as the fit passes them); a RESULT form answered from the RESULT
 		var view arrayView
 		var viaResult bool
-		out, view, viaResult, err = m.output(opFit, C.int64_t(md.fitOutput), xv, yv, len(keys), false)
+		out, view, viaResult, _, err = m.output(opFit, C.int64_t(md.fitOutput), xv, yv, len(keys), false)
 		if err != nil {
 			return nil, err
 		}
@@ -2616,22 +2614,22 @@ func describe(data unsafe.Pointer, dtype, size int64, extents ...int64) *C.mojol
 // nKeywords: the keyword count the call passes (an answer its keywords size, MOJOLEARN_CALL_FORM_KEYWORDS: the
 // spherical transforms' pairs=True, is then formed MOJOLEARN_CALL_FORM_RESULT by the core and read from the RESULT;
 // without keywords it is the dst the form names, written by the core straight into it).
-func (m *Model) output(op int64, flags C.int64_t, xv, yv arrayView, nKeywords int, keep bool) (Array, arrayView, bool, error) {
+func (m *Model) output(op int64, flags C.int64_t, xv, yv arrayView, nKeywords int, keep bool) (Array, arrayView, bool, C.int64_t, error) {
 	form, err := m.presentedForm(op, flags, xv, yv, nKeywords, keep)
 	if err != nil {
-		return nil, arrayView{}, false, err
+		return nil, arrayView{}, false, 0, err
 	}
 	if form[7] == C.MOJOLEARN_CALL_FORM_RESULT {
-		return nil, arrayView{}, true, nil
+		return nil, arrayView{}, true, 0, nil
 	}
 	if form[3] >= 3 {
 		a, v, err := newTensorOf(DType(form[2]), []int{int(form[4]), int(form[5]), int(form[6])})
 		v.rank = int64(form[3])
-		return a, v, false, err
+		return a, v, false, form[8], err
 	}
 	a, v, err := newMatrixOf(DType(form[2]), int64(form[0]), int64(form[1]))
 	v.rank = int64(form[3])
-	return a, v, false, err
+	return a, v, false, form[8], err
 }
 
 // presentedForm is the ask of `output` alone, nothing allocated (lane thin3-g1: the list form sizes its own parts):
@@ -2646,12 +2644,11 @@ func (m *Model) output(op int64, flags C.int64_t, xv, yv arrayView, nKeywords in
 // warnings asked, not a fit; X a dense numeric Matrix or rank-3 Tensor with no descriptor of its own) is kept on the
 // model by formKey and reused while no call that may change a state has run since (formGen: a fit, set_params,
 // set_attribute, a function call, any call with a query word or asking warnings). Any other ask is made every time.
-func (m *Model) presentedForm(op int64, flags C.int64_t, xv, yv arrayView, nKeywords int, keep bool) ([8]C.int64_t, error) {
+func (m *Model) presentedForm(op int64, flags C.int64_t, xv, yv arrayView, nKeywords int, keep bool) ([9]C.int64_t, error) {
 	cacheable := keep && nKeywords == 0 && op != opFit && op != opPartialFit && flags == 0 && yv.absent && !xv.absent && len(xv.pins) == 0 &&
 		xv.dtype&^0xff == 0 && DType(xv.dtype) != Text && len(xv.extents) <= 3
 	var key formKey
 	gen := formGen.Load()
-	m.formKept = 0
 	if cacheable {
 		key = formKey{op: op, flags: int64(flags), rows: xv.rows, cols: xv.cols, dtype: xv.dtype}
 		if len(xv.extents) == 3 {
@@ -2659,7 +2656,6 @@ func (m *Model) presentedForm(op int64, flags C.int64_t, xv, yv arrayView, nKeyw
 		}
 		for i := 0; i < m.nForms; i++ { // small-loop(the model's few kept forms)
 			if e := &m.forms[i]; e.key == key && e.gen == gen {
-				m.formKept = e.check
 				return e.form, nil
 			}
 		}
@@ -2677,7 +2673,7 @@ func (m *Model) presentedForm(op int64, flags C.int64_t, xv, yv arrayView, nKeyw
 	// (lane adopt-go-cpp: the form's words are the model's scratch, the call made here on one OS thread: a local array
 	// handed to C and the closure of m.do were two allocations per predict)
 	wide := &m.scratch.form
-	var form [8]C.int64_t
+	var form [9]C.int64_t
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	if cacheable {
@@ -2697,7 +2693,8 @@ func (m *Model) presentedForm(op int64, flags C.int64_t, xv, yv arrayView, nKeyw
 		} else {
 			m.nForms++
 		}
-		m.forms[slot] = formEntry{key: key, gen: gen, form: form, check: -wide[16]}
+		m.forms[slot] = formEntry{key: key, gen: gen, form: form}
+		m.forms[slot].form[8] = -wide[16]
 	}
 	return form, nil
 }
@@ -2778,7 +2775,7 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	}
 	// ask, allocate, call: the same query word for the ask and the call (the core reads X's steps itself)
 	flags := md.queryFlags()
-	out, dv, viaResult, err := m.output(md.op, flags, xv, yv, len(keys), len(b.ptrs) == 0)
+	out, dv, viaResult, check, err := m.output(md.op, flags, xv, yv, len(keys), len(b.ptrs) == 0)
 	if err != nil {
 		return nil, err
 	}
@@ -2788,19 +2785,15 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	// lane behind-c-a (E1): ONE mojolearn_member_call_named for every call (deleted: mojolearn_member_call for a call
 	// with no keyword, no array and X given, the choice between the two); lane adopt-go-cpp: its dst in the model's
 	// scratch words (oneDst), nothing allocated for the call
-	kept := m.formKept // (audit predict-cache: the form came from the model's cache; invoke passes CHECK_DST)
 	d := m.oneDst(dv, C.int64_t(dv.rank), &pin)
+	d.check = check
 	if _, _, err = m.invoke(md.op, flags, xv, yv, wv, keys, values, b, d, &pin, false, false); err != nil {
-		if kept == 0 {
+		if err != errStaleForm {
 			return nil, err
 		}
-		// audit predict-cache: a call sized from a KEPT form was refused (invoke dropped the model's forms): the form
-		// asked again; a different answer is called once more with it, the same answer (or a refused ask) returns the
-		// call's own refusal. As Rust, Julia and Python do: a valid call never fails once after a change the cache
-		// missed. Error path only
-		again, av, againResult, ferr := m.output(md.op, flags, xv, yv, len(keys), true)
-		if ferr != nil || (againResult == viaResult && sameForm(dv, av)) {
-			return nil, err
+		again, av, againResult, _, ferr := m.output(md.op, flags, xv, yv, len(keys), false)
+		if ferr != nil {
+			return nil, ferr
 		}
 		if againResult {
 			return m.resultOutput(md.op, flags, xv, yv, arrayView{absent: true}, keys, values, b, &pin)
@@ -2814,19 +2807,7 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	return out, nil
 }
 
-// sameForm: two presented outputs of one call have the same rows, columns, dtype, rank and extents (audit
-// predict-cache: a kept form's retry is made only when the core answers another form).
-func sameForm(a, b arrayView) bool {
-	if a.rows != b.rows || a.cols != b.cols || a.dtype != b.dtype || a.rank != b.rank || len(a.extents) != len(b.extents) {
-		return false
-	}
-	for i := range a.extents { // small-loop(rank <= 3)
-		if a.extents[i] != b.extents[i] {
-			return false
-		}
-	}
-	return true
-}
+
 
 // score runs a method whose output is one number (score: accuracy or R^2, weighted by SampleWeight). y is passed
 // as the caller holds it: a classifier's labels (numbers, or Labels for a fit on text), a regressor's targets.
@@ -2893,6 +2874,7 @@ type callScratch struct {
 // dst_dtypes): one entry per output buffer, each shape pointer and Go buffer pinned by the caller for the call. The
 // zero value is no dst (NULL to the core).
 type dstBlock struct {
+	check  C.int64_t
 	ptrs   []unsafe.Pointer
 	ranks  []C.int64_t
 	dtypes []C.int64_t
@@ -2997,12 +2979,7 @@ func (m *Model) invoke(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []s
 	// lane predict-cache: a dst sized from a kept presented form (presentedForm's formKept) is checked by the core in
 	// the call (MOJOLEARN_CALL_CHECK_DST: a dst of other extents refused before anything is written), so a kept form
 	// that turned out wrong never writes past a buffer; `flags` itself is unchanged (the formGen rule below reads it)
-	kept := m.formKept
-	m.formKept = 0
-	callFlags := flags
-	if kept != 0 && nd > 0 {
-		callFlags |= kept
-	}
+	callFlags := flags | d.check
 	// the call and the read of its refusal text on one OS thread (the core keeps the text per thread)
 	runtime.LockOSThread()
 	rc := C.mojolearn_member_call_named(C.int64_t(m.family), C.int64_t(m.state.Load()), C.int64_t(op), xs.ptr,
@@ -3015,11 +2992,11 @@ func (m *Model) invoke(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []s
 	case rc == 0:
 	case noticed && rc == C.MOJOLEARN_NOTICED:
 		m.noticed = true
+	case rc == C.MOJOLEARN_FORM_STALE:
+		m.ownChanged()
+		err = errStaleForm
 	default:
 		err = lastError("call_named", int64(rc))
-		if kept != 0 {
-			m.nForms, m.formNext = 0, 0 // (lane predict-cache: a refused kept form's call: the next call asks again)
-		}
 	}
 	runtime.UnlockOSThread()
 	switch {
@@ -4068,6 +4045,8 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 	family := C.int64_t(m.family)
 	state := C.int64_t(m.state.Load())
 	flags := md.queryFlags()
+	useCache := len(b.ptrs) == 0
+askList:
 	const listCap = 64 // the header's limit of dsts per call
 	var counts [listCap]C.int64_t
 	var t C.int64_t
@@ -4077,7 +4056,7 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 		return nil, err
 	}
 	noY := arrayView{absent: true}
-	form, err := m.presentedForm(md.op, flags, xv, noY, len(keys), t == 0 && len(b.ptrs) == 0)
+	form, err := m.presentedForm(md.op, flags, xv, noY, len(keys), t == 0 && useCache)
 	if err != nil {
 		return nil, err
 	}
@@ -4118,31 +4097,13 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 	} else {
 		d = listDsts(views, &pin)
 	}
-	kept := m.formKept // (audit predict-cache: the form came from the model's cache; invoke passes CHECK_DST)
+	d.check = form[8]
 	if _, _, err := m.invoke(md.op, flags, xv, noY, wv, keys, values, b, d, &pin, false, false); err != nil {
-		if kept == 0 || t != 0 {
-			return nil, err
+		if err == errStaleForm && useCache {
+			useCache = false
+			goto askList // A refit can change a single output into a list. Refresh its count too.
 		}
-		// audit predict-cache: the plain call's one dst sized from a KEPT form was refused (invoke dropped the forms):
-		// the form asked again; a different answer is called once more with it, else the call's own refusal (as
-		// Model.call). Error path only
-		again, ferr := m.presentedForm(md.op, flags, xv, noY, len(keys), true)
-		if ferr != nil || (again[0] == form[0] && again[1] == form[1] && again[3] == form[3]) {
-			return nil, err
-		}
-		width := int(again[1])
-		if width <= 0 {
-			width = 1
-		}
-		parts = []*Matrix[T]{NewMatrix[T](int(again[0]), width)}
-		view, verr := parts[0].view()
-		if verr != nil {
-			return nil, verr
-		}
-		d = m.oneDst(view, again[3], &pin)
-		if _, _, err := m.invoke(md.op, flags, xv, noY, wv, keys, values, b, d, &pin, false, false); err != nil {
-			return nil, err
-		}
+		return nil, err
 	}
 	return parts, nil
 }
