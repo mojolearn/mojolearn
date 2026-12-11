@@ -177,30 +177,53 @@ struct MemberLabels(Copyable, Movable):
 comptime MEMBER_LABELS_TEXT_NA = 255
 #: np.unique's words over None beside str labels (scikit-learn's classifiers sort the labels first)
 comptime MEMBER_LABELS_TEXT_NA_TEXT = "TypeError: '<' not supported between instances of 'NoneType' and 'str'"
+#: core-owed-a (2026-12-11; the adapter audit cxa-adapters-a): A NON-STR VALUE AMONG TEXT LABELS (Python's 3 among
+#: str labels, a number in an R list of strings) travels as the one byte 0xFE (never a byte of valid UTF-8, as 0xFF),
+#: then optionally the value's type name in UTF-8 (Python's "int"), then its NUL (capi/mojolearn_core.h
+#: MOJOLEARN_TEXT_MIXED). It was sent as the missing label, so the refusal named NoneType for an int; the core now
+#: refuses it in np.unique's words with the named type ("'<' not supported between instances of 'int' and 'str'")
+comptime MEMBER_LABELS_TEXT_MIXED = 254
+comptime MEMBER_LABELS_TEXT_MIXED_HEAD = "TypeError: '<' not supported between instances of '"
+comptime MEMBER_LABELS_TEXT_MIXED_TAIL = "' and 'str'"
 
 
 def _text_table(address: Int, n: Int, mut table: StrTable, mut total: Int) raises:
-    """A caller's TEXT labels as a str-label table (`_text_scan`); a missing label (MEMBER_LABELS_TEXT_NA alone) is
-    refused in np.unique's words."""
-    if _text_scan(address, n, table, total):
+    """A caller's TEXT labels as a str-label table (`_text_scan`); the first missing label (MEMBER_LABELS_TEXT_NA alone)
+    or non-str value (MEMBER_LABELS_TEXT_MIXED, its type name after it) is refused in np.unique's words. Only a
+    refused fit reads the flagged value's bytes again."""
+    var flagged = _text_scan(address, n, table, total)
+    if flagged < 0:
+        return
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
+    if Int(src[flagged]) == MEMBER_LABELS_TEXT_NA:
         raise Error(MEMBER_LABELS_TEXT_NA_TEXT)
+    var name = String("")
+    var at = flagged + 1
+    while src[at] != 0:  # small-loop(the type name of one refused value, once on the refusal path)
+        name += chr(Int(src[at]))
+        at += 1
+    if name.byte_length() == 0:
+        raise Error("TypeError: text labels hold a value that is not a str (labels are all str, or all numbers)")
+    raise Error(MEMBER_LABELS_TEXT_MIXED_HEAD + name + MEMBER_LABELS_TEXT_MIXED_TAIL)
 
 
-def _text_scan(address: Int, n: Int, mut table: StrTable, mut total: Int) -> Bool:
+def _text_scan(address: Int, n: Int, mut table: StrTable, mut total: Int) -> Int:
     """The `n` NUL-ended UTF-8 values packed at `address` as a str-label table (each value's BYTES as its points: for
     valid UTF-8 their order is the code-point order and their equality the str equality, the module note). `total`
-    receives the packed length in bytes (every value and its NUL). True when some value is the missing label (one
-    compare per value, in the scan). Serial by nature: a value starts where the previous one's NUL ends, so the
+    receives the packed length in bytes (every value and its NUL). The byte offset of the first value that is the missing
+    label or a non-str value (MEMBER_LABELS_TEXT_NA alone, or MEMBER_LABELS_TEXT_MIXED first: core-owed-a), -1 when
+    none is (one compare per value, in the scan). Serial by nature: a value starts where the previous one's NUL ends, so the
     boundaries are found by one scan of the bytes; the encode and lookup that follow run over the host's cores."""
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
     table.starts = List[Int](capacity=n)
     table.lengths = List[Int](capacity=n)
     var at = 0
-    var missing = False
+    var flagged = -1
     for _ in range(n):  # native input marshaling: one scan over the packed values (boundaries are sequential)
         var start = len(table.points)
-        if Int(src[at]) == MEMBER_LABELS_TEXT_NA and src[at + 1] == 0:
-            missing = True
+        if flagged < 0 and ((Int(src[at]) == MEMBER_LABELS_TEXT_NA and src[at + 1] == 0)
+                            or Int(src[at]) == MEMBER_LABELS_TEXT_MIXED):
+            flagged = at
         while src[at] != 0:  # native input marshaling: the bytes of one value
             table.points.append(UInt32(src[at]))
             at += 1
@@ -208,7 +231,7 @@ def _text_scan(address: Int, n: Int, mut table: StrTable, mut total: Int) -> Boo
         table.starts.append(start)
         table.lengths.append(len(table.points) - start)
     total = at
-    return missing
+    return flagged
 
 
 def member_labels_encode_text(y: MemberMatrix, est: String, mut codes: List[Int32]) raises -> MemberLabels:
