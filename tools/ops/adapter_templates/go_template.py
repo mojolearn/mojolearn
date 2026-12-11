@@ -110,7 +110,7 @@ RUNTIME_NAMES = {
     # ABI 11 (lane W2-GEN T-GM)
     "runtimeABI", "valueOptions", "lendable", "lentValue", "lend", "unpinAll", "estimatorClass", "wrapClass",
     "typed", "callTuple", "callKeep", "appendList", "appendNamed", "rankAsGiven",
-    "outputNames", "outputAs", "estimatorWrapper",
+    "outputAs", "estimatorWrapper",
     # audit-w2-gen (runtime.go, conformance_test.go)
     "Callable", "categoryName", "resultNotices", "withNotices", "pinLent", "inheritNested", "emptyGiven", "yViewOf",
     "dataSized", "caseFit", "firstLabel", "sameShape", "realFloats", "complexFloats", "bf16Floats",

@@ -1965,16 +1965,8 @@ const (
 	opNames = C.MOJOLEARN_OP_NAMES
 )
 
-// outputNames is the C strings of md.outputs, made once per process.
-func (md *methodInfo) outputNames() []*C.char {
-	md.outOnce.Do(func() {
-		md.outC = make([]*C.char, len(md.outputs))
-		for i, n := range md.outputs {
-			md.outC[i] = C.CString(n)
-		}
-	})
-	return md.outC
-}
+// (Deleted, lane fields-form: outputNames, the C strings of md.outputs for callTuple's reads by name; callTuple reads
+// each output from its RESULT's one read, by its Go name.)
 
 // Warning is a warning a fit left, as Python raises it: its category ("UserWarning", "RuntimeWarning",
 // "UndefinedMetricWarning") and its text.
