@@ -270,3 +270,102 @@ func (t *Table) view() (arrayView, error) {
 	v.ptr = unsafe.Pointer(d)
 	return v, nil
 }
+
+// ---- lane interchange: DLPACK AND THE ARROW C DATA INTERFACE (header section of that name) -------------------------
+
+// arrowColumn is one Arrow C data interface chunk passed through (MOJOLEARN_COLUMN_ARROW): the producer's structs.
+type arrowColumn struct {
+	array  unsafe.Pointer
+	schema unsafe.Pointer
+}
+
+// ArrowColumn is a column given as ONE Arrow C data interface chunk (struct ArrowArray *, struct ArrowSchema *, C
+// memory of its producer: Arrow Go's cdata, DuckDB, Polars), passed through as it is. The core reads it: numbers by
+// pointer where it can, a fixed-size list as a matrix, strings and dictionaries as GradientBoosting's categories, nulls
+// by the core's rule. A *Table of such columns is also taken as a y, a sample_weight or a function's array. BORROWED for
+// the call; release both structs once afterwards (ReleaseArrow).
+func ArrowColumn(array, schema unsafe.Pointer) TableColumn {
+	return arrowColumn{array: array, schema: schema}
+}
+
+func (c arrowColumn) piece(feature int, b *tableBuild) (C.mojolearn_column, int, error) {
+	if c.array == nil || c.schema == nil {
+		return C.mojolearn_column{}, 0, newError("ValueError", fmt.Sprintf("mojolearn: table column %d: an Arrow "+
+			"column needs its ArrowArray and its ArrowSchema", feature))
+	}
+	rows := int(*(*C.int64_t)(c.array)) // the ArrowArray's first word: its length
+	return C.mojolearn_column{kind: C.MOJOLEARN_COLUMN_ARROW, feature: C.int64_t(feature), rows: C.int64_t(rows),
+		data: c.array, aux: c.schema}, rows, nil
+}
+
+// ReleaseArrow calls an ArrowArray's and an ArrowSchema's release callbacks once each (either may be nil; a released
+// struct's release is NULL, so a second call does nothing): Go cannot call a C function pointer itself.
+func ReleaseArrow(array, schema unsafe.Pointer) {
+	C.mojolearn_arrow_release(array, schema)
+}
+
+// DLPack is a DLPack tensor (a DLManagedTensor, or a DLManagedTensorVersioned) DESCRIBED BY THE CORE: an Array that
+// goes where any array goes. A host tensor is read by pointer (no copy; the same bits as the same values in a slice); a
+// CUDA / ROCm tensor is the core's device array, refused in words by every method that reads host arrays. BORROWED: the
+// tensor stays the caller's until FreeDLPack.
+type DLPack struct {
+	words *[22]C.int64_t
+	info  [4]C.int64_t
+}
+
+// DescribeDLPack asks the core to describe the tensor at managed (versioned: a DLManagedTensorVersioned); its refusal
+// (a device it cannot read, an element type it has no word for, an unknown DLPack major version) in its words.
+func DescribeDLPack(managed unsafe.Pointer, versioned bool) (*DLPack, error) {
+	d := &DLPack{words: new([22]C.int64_t)}
+	flags := C.int64_t(0)
+	if versioned {
+		flags = C.MOJOLEARN_DLPACK_VERSIONED
+	}
+	if err := ccall("mojolearn_dlpack_describe", func() C.int64_t {
+		return C.mojolearn_dlpack_describe(managed, flags, &d.words[0], &d.info[0])
+	}); err != nil {
+		return nil, err
+	}
+	return d, nil
+}
+
+// FreeDLPack calls the tensor's deleter once (after the last call that reads it).
+func FreeDLPack(managed unsafe.Pointer, versioned bool) {
+	flags := C.int64_t(0)
+	if versioned {
+		flags = C.MOJOLEARN_DLPACK_VERSIONED
+	}
+	C.mojolearn_dlpack_free(managed, flags)
+}
+
+// Writable says whether the tensor may be written in place (not DLPack READ_ONLY).
+func (d *DLPack) Writable() bool { return d.info[1] != 0 }
+
+// DType returns the element type of the tensor as the core described it.
+func (d *DLPack) DType() DType { return DType(int64(d.words[1])) }
+
+// Shape returns the tensor's extents.
+func (d *DLPack) Shape() []int {
+	rank := int(d.info[2])
+	s := make([]int, rank)
+	for a := 0; a < rank; a++ { // driver-loop: over the axes (at most 8)
+		s[a] = int(d.words[6+a])
+	}
+	return s
+}
+
+func (d *DLPack) view() (arrayView, error) {
+	if d == nil {
+		return arrayView{absent: true}, nil
+	}
+	rank := int(d.info[2])
+	rows, cols := int64(1), int64(1)
+	if rank >= 1 {
+		rows = int64(d.words[6])
+	}
+	for a := 1; a < rank; a++ { // driver-loop: over the trailing axes
+		cols *= int64(d.words[6+a])
+	}
+	p := unsafe.Pointer(&d.words[0])
+	return arrayView{ptr: p, rows: rows, cols: cols, dtype: int64(d.info[0]), pins: []unsafe.Pointer{p}}, nil
+}
