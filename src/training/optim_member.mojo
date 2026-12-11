@@ -60,7 +60,7 @@ the first step), the configuration is the slot's typed words (no lookup), one ta
 borrowed (never copied) unless the table packs them, exactly where the door's table packs them. The sequence step's
 gradient cast (non-float32 integer gradients) is the door's `seq_cast`, into a kept scratch list.
 
-SECOND BINARY: compiled into the C library only; its store is the process slot `MojolearnNnOptimMemberStoreV1`. The
+SECOND BINARY: compiled into the C library only; its store is the process slot `MojolearnNnOptimMemberStoreV4`. The
 tables it calls keep their own process slots (the host optimizer pool `HOST_OPT_POOL`, the sequence resident pool) by
 the names the Python images use: a C optimizer's handle is opened and closed only through this member, so no binary
 frees another's slot.
