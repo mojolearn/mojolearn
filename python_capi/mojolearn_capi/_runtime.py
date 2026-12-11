@@ -5953,13 +5953,15 @@ class _Estimator:
             # several un-nested fields still answers its first, never a dict). One form call in place of the count call
             out = None
             if result.value:
-                _form, count, nested = _result_form(result.value)
-                if nested:
-                    out = _nest_flat(_result_fields(result.value, (_form, count, nested)))
+                read = _result_form(result.value)
+                if read[2]:
+                    out = _nest_flat(_result_fields(result.value, read))
                     if isinstance(out, dict) and len(out) == 1:
                         out = next(iter(out.values()))
-                elif count:
-                    out = _result_field(result.value, _result_names(result.value, 1)[0])
+                elif read[1]:
+                    # (audit adopt-py, item 1: the first field from the one directory call, copied with no core call)
+                    directory = _result_directory(result.value, read)
+                    out = _result_field(result.value, next(iter(directory)), None, directory)
         finally:
             if result.value:
                 _result_free(result.value)
@@ -6193,11 +6195,13 @@ class _Estimator:
                 elif slot.absent:
                     # nn3b (2) (lane wire-gen2): an output the core leaves out when it is empty (state_dict's absent
                     # tensors, session_info's counters) is not read; Python's form omits it (or answers None)
-                    present = set(_result_names(result.value))
-                    fields = {name: _result_field(result.value, name) for name in slot.outputs
+                    # (audit adopt-py, item 1: one directory call names AND reads the fields)
+                    present = _result_directory(result.value)
+                    fields = {name: _result_field(result.value, name, None, present) for name in slot.outputs
                               if name not in slot.absent or name in present}
                 else:
-                    fields = {name: _result_field(result.value, name) for name in slot.outputs}
+                    directory = _result_directory(result.value)  # (audit adopt-py: one call, each field copied)
+                    fields = {name: _result_field(result.value, name, None, directory) for name in slot.outputs}
             finally:
                 if result.value:
                     _result_free(result.value)
@@ -6318,7 +6322,8 @@ class _Estimator:
                     raise _exception(text)
                 if result.value:
                     notes = _result_warnings(result.value)
-                    present = set(_result_names(result.value))
+                    read = _result_form(result.value)
+                    present = _result_directory(result.value, read)  # (audit adopt-py: one call, names and fields)
                     declared = {s[0] for s in specs}
                     tree = None
                     for k, s in enumerate(specs):
@@ -6327,10 +6332,10 @@ class _Estimator:
                             # lane wire-gen2 (nn-cnn W3): the member names the fields (a state_dict): every field
                             # the RESULT gives that is no other declared output and no notice, in the RESULT's order
                             # (lane adapt2, "names_dict": every field, its TEXT field `name` the order)
-                            fields[name] = {n: v for n, v in _result_fields(result.value).items()
+                            fields[name] = {n: v for n, v in _result_fields(result.value, read).items()
                                             if n not in declared or n == name}
                         elif not per and kind in ("data", "tensors", "state") and name in present:
-                            fields[name] = _result_field(result.value, name)
+                            fields[name] = _result_field(result.value, name, None, present)
                         elif per or kind == "data":
                             # glue (lane thin5-core, D3; was the template's `_contain` wrap): an output the core answers
                             # nested (a container: Session.shape's tuple, learning_rates' list), read by the one nested
@@ -6338,7 +6343,6 @@ class _Estimator:
                             # core12 (last-py N1): a per-output list is the core's one LIST named after the output
                             # ("<name>.<k>" in "@nesting", core/member_result.mojo), read here too
                             if tree is None:
-                                read = _result_form(result.value)
                                 tree = _nest_flat(_result_fields(result.value, read)) if read[2] else {}
                             if isinstance(tree, dict) and name in tree:
                                 fields[name] = tree[name]
@@ -6517,10 +6521,10 @@ class _Estimator:
                 if text is not None:
                     raise _exception(text)
                 if result.value:
-                    present = set(_result_names(result.value))
+                    present = _result_directory(result.value)  # (audit adopt-py: one call, names and fields)
                     for name in ("data", "indices", "indptr", "shape"):
                         if name in present:
-                            fields[name] = _result_field(result.value, name)
+                            fields[name] = _result_field(result.value, name, None, present)
             finally:
                 if result.value:
                     _result_free(result.value)
@@ -7509,11 +7513,12 @@ def _function_call_body(f, arrays, values, outs=()):
         if result.value:
             # ABI 11: the function's warnings ride on its RESULT (mojolearn_result_notice); read before the free
             notes = _result_warnings(result.value)
+        directory = None  # (audit adopt-py: the RESULT's one directory, read at the first output that needs it)
         if per_key:
             # glue (lane thin5-core, D3): the core's one field per key ("<key>", or "<key>.<output>" for several
             # outputs), in the core's key order, read as {key: answer}
-            fields = {name: _result_field(result.value, name) for name in _result_names(result.value)} \
-                if result.value else {}
+            directory = _result_directory(result.value) if result.value else {}  # (audit adopt-py: one call)
+            fields = {name: _result_field(result.value, name, None, directory) for name in directory}
             if len(f.out_names) == 1 and not f.result_object:
                 keyed = fields
             else:
@@ -7561,7 +7566,9 @@ def _function_call_body(f, arrays, values, outs=()):
             elif f.out_names[k] in f.by_key:
                 # adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank:
                 # every RESULT field no other output names, as {name: value} in the RESULT's order
-                outputs[k] = {name: _result_field(result.value, name) for name in _result_names(result.value)
+                if directory is None and result.value:
+                    directory = _result_directory(result.value)  # (audit adopt-py: once per call, names and fields)
+                outputs[k] = {name: _result_field(result.value, name, None, directory) for name in directory
                               if name not in f.out_names} if result.value else {}
             elif f.out_names[k] in f.nested_outputs and result.value:
                 # lane thin6-core (item 1): the core's nested value of this output (a tuple / list of numbers,
@@ -7586,8 +7593,12 @@ def _function_call_body(f, arrays, values, outs=()):
                     # (lane owed-py, audit fix-py-conf: the catch-all that read a field the RESULT lacks as None is
                     # deleted. An output that does not exist for these values is the core's statement: its sizing
                     # dtype -1 (a "when"), or "@present" 0 for an entry-omitted one (above); any other missing field is
-                    # a core omission and raises the core's KeyError)
-                    outputs[k] = _result_field(result.value, f.out_names[k])
+                    # a core omission and raises the core's KeyError). Audit adopt-py (item 1): the RESULT's directory
+                    # read once per call (one core call), each output copied from it; a field it does not list is read
+                    # by name and raises as before
+                    if directory is None:
+                        directory = _result_directory(result.value)
+                    outputs[k] = _result_field(result.value, f.out_names[k], None, directory)
         kept = f.fn_forms.get("python_kept")
         if kept and result.value:
             # lane owed-py ("python_kept": lu_factor's pair): the RESULT stays alive, owned by the answer from here on
@@ -7832,12 +7843,109 @@ def _present_of(result, n):
     return buf.raw
 
 
-def _result_field(result, name, given=None):
+#: capi/mojolearn_core.h MOJOLEARN_RESULT_FIELD_WORDS (audit adopt-py): the words of one field in mojolearn_result_fields
+_FIELD_WORDS = _W.get("RESULT_FIELD_WORDS", 14)
+_result_fields_c = _C["mojolearn_result_fields"]  # audit adopt-py: a RESULT's whole directory, one call
+
+
+def _result_directory(result, read=None):
+    """{name: (dtype, rank, extents, stored bytes, their address)} of a RESULT's public fields in its order: ONE
+    mojolearn_result_fields call (audit adopt-py, item 1: was mojolearn_result_name twice, result_get, result_shape per
+    field). `read`: mojolearn_result_form's (form, count, nested, names bytes) when the caller asked it; else asked here.
+    Layout only."""
+    _form, count, _nested, names_bytes = read if read is not None else _result_form(result)
+    if not count:
+        return {}
+    words = (c_int64 * (_FIELD_WORDS * count))()
+    names = ctypes.create_string_buffer(max(names_bytes, 1))
+    rc = _result_fields_c(result, words, count, ctypes.addressof(names), max(names_bytes, 1), None)
+    if rc:
+        _raise("result_fields", rc)
+    raw = names.raw
+    out = {}
+    start = 0
+    for i in range(count):  # driver-loop: over the RESULT's fields (once per RESULT)
+        b = _FIELD_WORDS * i
+        end = words[b]
+        rank = words[b + 2]
+        out[raw[start:end - 1].decode("utf-8")] = (words[b + 1], rank, tuple(words[b + 3:b + 3 + rank]),
+                                                    words[b + 11], words[b + 12])
+        start = end
+    return out
+
+
+#: `_field_of`'s answer for a field the directory alone does not give (a dtype read converted): read it by name
+_BY_NAME = object()
+
+
+def _field_of(entry, given=None):
+    """A field from its directory entry (`_result_directory`), copied ONCE from the RESULT's stored bytes into its
+    language array (ctypes.memmove: no core call), shaped as `_result_field` shapes it. `_BY_NAME` for a field whose
+    stored dtype this language reads converted (float64) or whose bytes the directory does not match: the caller reads
+    it by name (`_result_field`), as before. Layout only."""
+    dtype, rank, ext, nbytes, addr = entry
+    if dtype == DTYPE_NONE:
+        return None
+    if dtype == DTYPE_ESTIMATOR:
+        n = max(math.prod(ext) if rank else 1, 1)
+        cells = (c_int64 * n)()
+        if addr and nbytes >= 8 * n:
+            ctypes.memmove(cells, addr, 8 * n)
+        elif n:
+            return _BY_NAME
+        made = [(given or {}).get(h, h) for h in cells]  # driver-loop: over the field's handles (one, or a few)
+        return made[0] if n == 1 else made
+    if dtype == DTYPE_TEXT:
+        values = _texts_of(ctypes.string_at(addr, nbytes)) if (addr and nbytes) else []
+        if rank == 0:
+            return values[0] if values else ""
+        return _np.asarray(values, dtype=object) if _np is not None else values
+    if dtype not in _DST_CODES and dtype != DTYPE_DATETIME_NS:
+        return _BY_NAME  # (a dtype read as float64: the core converts it, mojolearn_result_get)
+    shape = ext if rank else (1,)
+    out, dst = _empty(dtype, shape)
+    n = _ITEM[dtype] * math.prod(shape)
+    if n:
+        if not addr or nbytes != n:
+            return _BY_NAME
+        ctypes.memmove(dst, addr, n)
+    return _field_shaped(out, dtype, dtype, rank)
+
+
+def _field_shaped(out, code, stored, r):
+    """A field's copied array in its Python form (`_result_field`, `_field_of`): a DATETIME_NS one as datetime64[ns];
+    rank 0 a Python number (a complex, a bool for a BOOL field, an int for the integer dtypes). Layout only."""
+    if code == DTYPE_DATETIME_NS and _np is not None:
+        out = out.view("datetime64[ns]")
+    if r == 0:
+        if code in (DTYPE_C64, DTYPE_C128):
+            if _np is not None:
+                return complex(out[0])
+            re_im = out.tolist()[0]  # without numpy: the (re, im) pair
+            return complex(re_im[0], re_im[1])
+        v = out[0]
+        if code == DTYPE_DATETIME_NS:
+            return v
+        if stored == _W["DTYPE_BOOL"]:
+            return bool(v)
+        return int(v) if code in (DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_U32, DTYPE_I8, DTYPE_BF16) else float(v)
+    return out
+
+
+def _result_field(result, name, given=None, directory=None):
     """A field kept in a RESULT, copied once into its language array (row-major, the extents result_shape gives);
     a rank-0 field as a Python number; a TEXT field (ABI 10: get_feature_names_out's names) as an array of str
     (scikit-learn's object array; a list without numpy). An ESTIMATOR field (MOJOLEARN_DTYPE_ESTIMATOR: a handle the
     caller GAVE, never a new state: get_params, a grid candidate, a present answer's param) is the caller's own object
-    for it (`given`, {handle: object}), else the handle (lane adopt-py, core-forms B1 / B3 / B4)."""
+    for it (`given`, {handle: object}), else the handle (lane adopt-py, core-forms B1 / B3 / B4). `directory`: the
+    RESULT's `_result_directory` when the caller read it: a field listed there is copied from it with no core call
+    (audit adopt-py); any other (an '@' field, a converted dtype) is read by name."""
+    if directory is not None:
+        entry = directory.get(name)
+        if entry is not None:
+            got = _field_of(entry, given)
+            if got is not _BY_NAME:
+                return got
     key = name.encode("utf-8")
     rows, cols, dtype = c_int64(), c_int64(), c_int64()
     rc = _result_get(result, key, None, 0, -1, byref(rows), byref(cols), byref(dtype))
@@ -7887,21 +7995,7 @@ def _result_field(result, name, given=None):
         rc = _result_get(result, key, addr, n, ask, byref(rows), byref(cols), byref(dtype))
         if rc:
             _raise("result_get", rc)
-    if code == DTYPE_DATETIME_NS and _np is not None:
-        out = out.view("datetime64[ns]")
-    if r == 0:
-        if code in (DTYPE_C64, DTYPE_C128):
-            if _np is not None:
-                return complex(out[0])
-            re_im = out.tolist()[0]  # without numpy: the (re, im) pair
-            return complex(re_im[0], re_im[1])
-        v = out[0]
-        if code == DTYPE_DATETIME_NS:
-            return v
-        if stored == _W["DTYPE_BOOL"]:
-            return bool(v)
-        return int(v) if code in (DTYPE_I32, DTYPE_I64, DTYPE_U8, DTYPE_U32, DTYPE_I8, DTYPE_BF16) else float(v)
-    return out
+    return _field_shaped(out, code, stored, r)
 
 
 #: the dtypes an output is written / read in as they are (the four core reals and ABI 11's U8, BF16 (raw words),
@@ -7923,30 +8017,37 @@ PRESENT_RESULT = 9
 
 
 def _result_form(result):
-    """(form, public field count, nested) of a RESULT (mojolearn_result_form, lane adapters-thin): one call."""
+    """(form, public field count, nested, the public names' bytes) of a RESULT (mojolearn_result_form, lane
+    adapters-thin): one call. (Audit adopt-py: word 3, the names' bytes, sizes `_result_directory`'s one call.)"""
     form = (c_int64 * 4)()
     rc = _result_form_c(result, form)
     if rc:
         _raise("result_form", rc)
-    return form[0], form[1], bool(form[2])
+    return form[0], form[1], bool(form[2]), form[3]
 
 
 def _result_value(result, read=None, given=None):
     """THE ONE NESTED RESULT READER (lane adapters-thin, rows 3, 10-15, 20): a RESULT as the core says it is. VALUE: the
     one public field; CSR: a SparseOutput of its four fields; FIELDS (and every other form a caller has not taken first):
     the public fields by name, nested by their dotted names and the core's "@nesting" words (`_nest_flat`). `read`: the
-    (form, count, nested) the caller already asked (thin-core audit: one form call per RESULT, never two). Layout
-    only: one read per field. `given`: {handle: the caller's object} for its ESTIMATOR fields (`_result_field`)."""
-    form, count, nested = read if read is not None else _result_form(result)
+    (form, count, nested, names bytes) the caller already asked (thin-core audit: one form call per RESULT, never two).
+    Audit adopt-py (item 1): the fields from ONE directory call (`_result_directory`), each copied from its stored
+    bytes: a k-field RESULT is 2 core calls (was 1 + 5k). `given`: {handle: the caller's object} for its ESTIMATOR
+    fields (`_result_field`)."""
+    read = read if read is not None else _result_form(result)
+    form, count = read[0], read[1]
     if form == _W["RESULT_FORM_VALUE"] and count:
-        return _result_field(result, _result_names(result, 1)[0], given)
+        directory = _result_directory(result, read)
+        return _result_field(result, next(iter(directory)), given, directory)
     if form == RESULT_FORM_CSR:
         # (the CSR record Python presented: its three arrays, its shape as a tuple, format "csr")
-        shape = _result_field(result, "shape")
-        return types.SimpleNamespace(indptr=_result_field(result, "indptr"), indices=_result_field(result, "indices"),
-                                     data=_result_field(result, "data"), shape=tuple(int(e) for e in shape),
-                                     format="csr")
-    return _nest_flat(_result_fields(result, (form, count, nested), given=given))
+        directory = _result_directory(result, read)
+        shape = _result_field(result, "shape", None, directory)
+        return types.SimpleNamespace(indptr=_result_field(result, "indptr", None, directory),
+                                     indices=_result_field(result, "indices", None, directory),
+                                     data=_result_field(result, "data", None, directory),
+                                     shape=tuple(int(e) for e in shape), format="csr")
+    return _nest_flat(_result_fields(result, read, given=given))
 
 
 def _result_fields(result, read=None, under=None, given=None):
@@ -7956,9 +8057,13 @@ def _result_fields(result, read=None, under=None, given=None):
     nested) already asked; else asked here, and its count stands for mojolearn_result_count (thin-core audit: the
     form call replaces the count call, no extra core call). `under`: only that output's fields ("<under>" and
     "<under>.<...>": `_nested_output`; lane py-thin, its own copy of this reader merged here)."""
-    _form, count, nested = read if read is not None else _result_form(result)
+    read = read if read is not None else _result_form(result)
+    nested = read[2]
     head = None if under is None else under + "."
-    fields = {n: _result_field(result, n, given) for n in _result_names(result, count)
+    # (audit adopt-py, item 1: the names, dtypes, shapes and addresses from ONE directory call; each field copied from
+    # its stored bytes, no core call; was 5 calls per field)
+    directory = _result_directory(result, read)
+    fields = {n: _result_field(result, n, given, directory) for n in directory
               if head is None or n == under or n.startswith(head)}
     if nested:
         for n in ("@nesting", "@nesting_forms", "@nesting_counts"):
@@ -7994,16 +8099,10 @@ def _result_names(result, count=None):
     """Every PUBLIC field name of a RESULT, in its order (mojolearn_result_count / _name: the core leaves the '@' form
     fields and the notice fields out; lane adapters-thin). `count`: the first `count` names only, when the caller knows
     it (mojolearn_result_form's public count: no count call)."""
-    if count is None:
-        n = c_int64(0)
-        rc = _result_count(result, byref(n))
-        if rc:
-            _raise("result_count", rc)
-        count = n.value
-    names = []
-    for i in range(count):  # driver-loop: over the RESULT's fields
-        names.append(_text_answer(_result_name, "result_name", (result, i)))
-    return names
+    # (audit adopt-py, item 1: the names from the ONE directory call, `_result_directory`; was mojolearn_result_count
+    # and the two-call mojolearn_result_name per field)
+    names = list(_result_directory(result))
+    return names if count is None else names[:count]
 
 
 def _verify_columns(coverage, flags, fields):
