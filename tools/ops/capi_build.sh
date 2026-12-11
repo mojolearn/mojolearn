@@ -204,7 +204,8 @@ if [ "$split" = 1 ]; then
     [ "$check" = 0 ] || { echo "capi_build: --split builds the libraries; the -O0 check is the single library's (--compile-check)" >&2; exit 2; }
     # $split_args is word-split on purpose (bash)
     # shellcheck disable=SC2086
-    python3 tools/ops/capi_split.py build --target "$target" --mode "$mode" --out-dir "$out_dir" --flags="$flags" \
+    # Activate the pinned compiler and its standard library once for all split workers.
+    pixi run --manifest-path "$PWD/pixi.toml" python3 tools/ops/capi_split.py build --target "$target" --mode "$mode" --out-dir "$out_dir" --flags="$flags" \
         $split_args || { echo "capi_build: the split library did not build ($target $mode): $out_dir/peaks.tsv, $out_dir/logs"; exit 1; }
     sel_flags="-shared -fPIC"; [ "$ext" = dylib ] && sel_flags="-dynamiclib"
     # the library choice and the columns file beside the front, as for the single library (below)
