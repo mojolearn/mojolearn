@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """ImportedTreeModel AS A MEMBER (lane misc-a, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 1.6 TREEX, 5.1 'FOREST /
-GBDT import constructors'): an XGBoost JSON or LightGBM text model loaded into the x_trees glue entry's registry and
+GBDT import constructors'): an XGBoost JSON, LightGBM text or CatBoost JSON model loaded into the x_trees glue entry's registry and
 predicted by its kernels, Python-free: the EXPLAIN family's (56) kind 3 (the family of the TREEX group, whose tree
 explainer reads this model too). The x_trees glue operations are the ones the Python door calls
 (bindings/trees_import_door.mojo): XT_IMPORT_LOAD at NEW (`_construct` :79-176), XT_IMPORT_PREDICT
@@ -12,20 +12,21 @@ The route (core/member_route_rows_explain.mojo): `route.entry` the column's x_tr
 
 MEMBER_OP_NEW parameters (Float64 words; core/schema/explain.json, the source hook
 xtrees/import_schema.mojo `import_source_hook`):
-  [0] kind 3, [1] format (IMP_FORMAT_AUTO 0, _XGBOOST 1, _LIGHTGBM 2), [2] 1: the text is a path (model_file), 0: the
+  [0] kind 3, [1] format (IMP_FORMAT_AUTO 0, _XGBOOST 1, _LIGHTGBM 2, _CATBOOST 4), [2] 1: the text is a path (model_file), 0: the
   model text (model_str), [3] its UTF-8 byte count B, [4 ..] the bytes, eight per word (core/cluster_member_words.mojo
   `member_words_append_text`)
 Options of PREDICT (MEMBER_FIT_OPTIONS on the call: the method's keywords, spec C22; absent: the defaults):
   [0] output_margin, [1] pred_leaf, [2] raw_score, [3] start_iteration, [4] num_iteration given, [5] num_iteration,
   [6] missing given, [7] missing, [8] pred_contribs, [9] pred_interactions, [10] approx_contribs, [11] pred_contrib,
   [12] validate_features (default 1), [13] strict_shape, [14] training
-Views: X dense row-major host float32 (NaN a missing value). PREDICT writes, by the options, the outputs (float32,
+Views: X dense row-major host float32 (NaN a missing value). CatBoost also reads categorical
+columns from the category keys and column indices in x_text and x_text_info. PREDICT writes, by the options, the outputs (float32,
 n x (1 or k)), the leaf ids (int32, n x trees in range) or the contributions (float32, n x k (d + 1), or with
 pred_interactions n x k (d + 1)^2: the C form flattens XGBoost's rank-3 / rank-4 layouts row-major per row).
 EXPORT MEMBER_BLOCK_SCALARS: float64 [n_features_in_, n_outputs_, n_trees_, n_iterations_, n_classes_].
 EXPORT by name only (lane parity-classic2: the door's `_construct` :140-186 fields, kept at NEW from the glue's
 XT_IMPORT_TEXTS and the meta words): IMPORT_BLOCK_OBJECTIVE `objective_` (one NUL-ended UTF-8 value, MEMBER_U8),
-IMPORT_BLOCK_FORMAT `format_` ('xgboost' / 'lightgbm', one value), IMPORT_BLOCK_FEATURE_NAMES `feature_names` (the
+IMPORT_BLOCK_FORMAT `format_` ('xgboost', 'lightgbm' or 'catboost', one value), IMPORT_BLOCK_FEATURE_NAMES `feature_names` (the
 stored names, each NUL-ended; 0 x 0 when the file stores none: Python's None), IMPORT_BLOCK_CLASSES `classes_`
 (int64 0 .. n_classes_ - 1; a regressor objective refuses it as Python's missing attribute).
 
