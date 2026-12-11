@@ -221,6 +221,7 @@ def survival_tv_schoenfeld(a: _IntP, q: _IntP) raises -> Int:
                                   F64P(unsafe_from_address=Int(weights.unsafe_ptr())),
                                   I32P(unsafe_from_address=Int(codes[0].unsafe_ptr())), codes[1] > 1, n, p, codes[1],
                                   mean, std, params, variance, tv_ties(q[2]))
+    _ = codes^
     var e_count = sch.count
     par_copy64(_f(a, 12), F64P(unsafe_from_address=Int(sch.rows.unsafe_ptr())), e_count)
     par_copy64(_f(a, 13), F64P(unsafe_from_address=Int(sch.times.unsafe_ptr())), e_count)
@@ -257,6 +258,7 @@ def survival_tv_ph_test(a: _IntP, q: _IntP) raises:
     var sch = cox_schoenfeld_host(_f(a, 0), _f(a, 1), True, _f(a, 2), _f(a, 3), wptr,
                                   I32P(unsafe_from_address=Int(codes[0].unsafe_ptr())), codes[1] > 1, n, p, codes[1],
                                   mean, std, params, variance, tv_ties(q[2]))
+    _ = codes^
     var test = cox_ph_test_host(sch, p, se, transform, _f(a, 1), True, _f(a, 2), _f(a, 3), wptr, n)
     var so = _f(a, 11)
     var po = _f(a, 12)

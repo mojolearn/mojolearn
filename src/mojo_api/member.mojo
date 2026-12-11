@@ -192,7 +192,7 @@ def text_labels(y: List[String]) raises -> List[UInt8]:
                     + "so it cannot hold one")
         if n > 0:
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+                          src=view.unsafe_ptr(),
                           count=n)
         at += n + 1
     return packed^
@@ -221,7 +221,7 @@ def text_labels(y: List[Optional[String]]) raises -> List[UInt8]:
                     + "so it cannot hold one")
         if n > 0:
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+                          src=view.unsafe_ptr(),
                           count=n)
         at += n + 1
     return packed^
@@ -572,7 +572,7 @@ struct Table(Movable):
                 var k = len(view)
                 if k > 0:
                     unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
-                                  src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+                                  src=view.unsafe_ptr(),
                                   count=k)
                 at += k
                 tags[r] = UInt8(TABLE_CELL_TEXT)

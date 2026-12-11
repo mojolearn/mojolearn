@@ -543,7 +543,7 @@ def _bytes(s: String) -> List[UInt8]:
     var n = len(view)
     var out = List[UInt8](unsafe_uninit_length=max(n, 1))
     if n > 0:
-        unsafe_memcpy(dest=out.unsafe_ptr(), src=_U8P(unsafe_from_address=Int(view.unsafe_ptr())), count=n)
+        unsafe_memcpy(dest=out.unsafe_ptr(), src=view.unsafe_ptr(), count=n)
     out.resize(n, UInt8(0))
     return out^
 
@@ -1974,7 +1974,7 @@ def _text_view(slot: _SlotPtr, call: _CallPtr, text: String, present: Bool):
     # one block copy and the NUL (the old code appended byte by byte, reallocating as it grew)
     slot[].view_bytes = List[UInt8](unsafe_uninit_length=n + 1)
     if n > 0:
-        unsafe_memcpy(dest=slot[].view_bytes.unsafe_ptr(), src=_U8P(unsafe_from_address=Int(view.unsafe_ptr())), count=n)
+        unsafe_memcpy(dest=slot[].view_bytes.unsafe_ptr(), src=view.unsafe_ptr(), count=n)
     slot[].view_bytes[n] = UInt8(0)
     call[].dst = MemberMatrix(Int(slot[].view_bytes.unsafe_ptr()), 1, len(slot[].view_bytes), MEMBER_U8)
 

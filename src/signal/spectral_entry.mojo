@@ -238,6 +238,7 @@ def spectral_size(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, n
             var rat = List[UInt64](length=max(plan.kmax, 1), fill=0)
             dpss_host(n_times, dw(plan.half_nbw), plan.kmax, DPSS_NORM_L2, False, True,
                       DW(unsafe_from_address=Int(tap.unsafe_ptr())), DW(unsafe_from_address=Int(rat.unsafe_ptr())))
+            _ = tap^
             var ratios = List[Float64]()
             for i in range(plan.kmax):  # small-loop(the tapers)
                 ratios.append(dv(rat[i]))

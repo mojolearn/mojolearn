@@ -245,8 +245,8 @@ def byte_lm_source_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
             return
         bytes.resize(count, UInt8(0))
         if count > 0:
-            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr())),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+            unsafe_memcpy(dest=bytes.unsafe_ptr(),
+                          src=view.unsafe_ptr(),
                           count=count)
         _ = value.texts[0].byte_length()
     elif value.kind == SCHEMA_VALUE_TEXT:
