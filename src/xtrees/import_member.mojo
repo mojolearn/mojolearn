@@ -248,9 +248,10 @@ def _ask(slot: _Slot, call: _Call, d: Int) raises -> _Ask:
     var strict = _flag(call, _O_STRICT, False)
     var catboost = Int(slot[].meta[IMP_META_FORMAT]) == IMP_FORMAT_CATBOOST
     if out.contribs or out.interactions or out.lgb:
-        if catboost and Int(slot[].meta[IMP_META_CATEGORICAL]) != 0:
-            # lane cxb-catboost: only one-hot / CTR splits are refused (xtrees/tree_import.mojo
-            # IMP_CATBOOST_CATEGORICAL_SHAP); a numerical CatBoost model's contributions come from the SHAP units
+        if catboost and Int(slot[].meta[IMP_META_CATEGORICAL]) != 0 and out.interactions:
+            # lane cxc-catboost (was, lane cxb-catboost: every contribution of a model with one-hot / CTR splits
+            # refused): the contributions are served through the combination classes; only the interaction values
+            # are refused (xtrees/tree_import.mojo IMP_CATBOOST_CATEGORICAL_SHAP), here before any sizing
             raise Error(IMP_CATBOOST_CATEGORICAL_SHAP)
         if (Int(out.contribs) + Int(out.interactions) + Int(out.lgb) + Int(margin) + Int(leaf)) > 1:
             raise Error("ValueError: One type of prediction at a time.")
@@ -340,7 +341,9 @@ def _predict(slot: _Slot, call: _Call) raises:
             if width > 256:
                 raise Error("NotImplementedError: " + _NAME + ".predict(pred_contribs) supports paths with at most"
                             + " 255 distinct split features")
-            _ = xt_import_shap_contribs(glue, handle, call[].x.data, call[].dst.data, n, slots, width, a.interactions)
+            # the category keys as predict passes them (lane cxc-catboost; keyed is 0 for every other format)
+            _ = xt_import_shap_contribs(glue, handle, call[].x.data, call[].dst.data, n, slots, width, a.interactions,
+                                        call[].x_text.data, call[].x_text_info.data, keyed)
         except error:
             xt_import_shap_release(glue, handle)
             raise error^
@@ -422,8 +425,8 @@ def import_member_model(state: Int) raises -> Int:
     model, core/explain_member.mojo, prepares its SHAP over this handle as the door's `_construct_imported` does);
     "this ImportedTreeModel has been closed" for a freed state. Once per explainer construction."""
     var slot = _Slot(unsafe_from_address=_STORE.lookup(state))
-    if Int(slot[].meta[IMP_META_FORMAT]) == IMP_FORMAT_CATBOOST and Int(slot[].meta[IMP_META_CATEGORICAL]) != 0:
-        raise Error(IMP_CATBOOST_CATEGORICAL_SHAP)
+    # lane cxc-catboost: a CatBoost model with one-hot / CTR splits is explained (was refused here); the SHAP
+    # runners refuse only its interaction values
     return slot[].handle
 
 

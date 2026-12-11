@@ -533,10 +533,15 @@ def xt_import_shap_prepare(glue: EntryRef, ev: Int, meta: Int, model: Int, bg: I
 
 
 def xt_import_shap_contribs(glue: EntryRef, handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int,
-                            interactions: Bool) raises -> Int:
-    """The contributions of an imported model into `dst`, in the model's own layout: returns n."""
+                            interactions: Bool, keys: Int = 0, info: Int = 0, keyed: Int = 0) raises -> Int:
+    """The contributions of an imported model into `dst`, in the model's own layout: returns n. keyed > 0 (lane
+    cxc-catboost): a CatBoost model's category keys and their table info, as xt_import_predict passes them."""
     var addrs: List[Int] = [x, dst]
     var params: List[Int] = [handle, n, slots, width, 1 if interactions else 0]
+    if keyed > 0:
+        addrs.append(keys)
+        addrs.append(info)
+        params.append(keyed)
     return _xt_ints(glue, XT_IMPORT_SHAP_CONTRIBS, addrs, params)
 
 

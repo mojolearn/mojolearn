@@ -1524,18 +1524,26 @@ def import_shap_prepare_run(c: XtCall) raises -> Int:
 def import_shap_contribs_run(c: XtCall) raises -> Int:
     """The contributions of an imported model (the body of the former x_trees_import_shap_contribs):
     addresses = [x Float32 n x d, dst Float32 in the model's own layout]; params = [explainer handle, n, slots,
-    width, interactions 0 or 1] (the export's checks of n, slots and the path width, in its words). Returns n."""
-    _addrs(c, 2, "x_trees_import_shap_contribs")
-    var p = _agn_ints(c, 5, "x_trees_import_shap_contribs")
+    width, interactions 0 or 1] (the export's checks of n, slots and the path width, in its words). Returns n.
+    Lane cxc-catboost: two more addresses (a CatBoost model's category keys and their table info, as
+    x_trees_import_predict takes them) and a sixth param (the keyed column count) when the rows carry keys."""
+    var has_keys = c.n_addrs == 4
+    _addrs(c, 4 if has_keys else 2, "x_trees_import_shap_contribs")
+    var p = _agn_ints(c, 6 if has_keys else 5, "x_trees_import_shap_contribs")
+    var keys = _a(c, 2) if has_keys else 0
+    var info = _a(c, 3) if has_keys else 0
+    var keyed = p[5] if has_keys else 0
+    if has_keys and (keys == 0 or info == 0 or keyed <= 0):
+        raise Error("x_trees_import_shap_contribs: invalid category key buffers")
     var n = _api_count(p[1], "x_trees_tree_shap_cache_values")
     var slots = _api_count(p[2], "x_trees_tree_shap_cache_values")
     var width = p[3]
     if width < 8 or width > 256 or (width & (width - 1)) != 0:
         raise Error("TreeSHAP cache path width must be 8, 16, ..., 256")
     comptime if XTREES_DEVICE_OPS:
-        imp_shap_dev_contribs(p[0], _a(c, 0), _a(c, 1), n, slots, width, p[4] != 0)
+        imp_shap_dev_contribs(p[0], _a(c, 0), _a(c, 1), n, slots, width, p[4] != 0, keys, info, keyed)
     else:
-        imp_shap_host_contribs(p[0], _a(c, 0), _a(c, 1), n, slots, width, p[4] != 0)
+        imp_shap_host_contribs(p[0], _a(c, 0), _a(c, 1), n, slots, width, p[4] != 0, keys, info, keyed)
     return n
 
 
