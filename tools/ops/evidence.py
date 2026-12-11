@@ -57,6 +57,17 @@ TESTS = {
         record="verification/records/custom_models/latest",
         compare="python3 tools/ops/custom_model_evidence.py compare <run dir> [<run dir> ...]",
         all_gpus=False),
+    "tree-import": dict(
+        tool="tools/ops/interop_evidence.py", arguments=["--test", "tree-import"],
+        claim="import upstream XGBoost, LightGBM and CatBoost files and check raw prediction margins",
+        needs="an installed Mojolearn build supporting each format and numpy",
+        record="verification/records/tree_import/latest/<column>.json",
+        compare="python3 tools/ops/interop_evidence.py compare <column records...>", all_gpus=False),
+    "dlpack": dict(
+        tool="tools/ops/interop_evidence.py", arguments=["--test", "dlpack"],
+        claim="a tensor produced on a non-default GPU stream gives the same output bytes as ordinary input",
+        needs="installed Mojolearn, numpy and PyTorch on the same CUDA or ROCm GPU",
+        record="verification/records/dlpack/latest/<column>.json", compare=None, all_gpus=False),
     "multi-gpu": dict(
         tool="tools/ops/multi_gpu_evidence.py",
         claim="composed models trained on N devices or P processes give the bits of one device / one process; "
@@ -93,7 +104,7 @@ def cmd_list(_args):
 
 def one_test(name, device, out, extra, env):
     t = TESTS[name]
-    argv = [sys.executable, er.ROOT / t["tool"], "run", "--device", device, "--out", out / name] + list(extra)
+    argv = [sys.executable, er.ROOT / t["tool"], "run", "--device", device, "--out", out / name] + list(extra) + t.get("arguments", [])
     log = out / ("%s.log" % name)
     rc = er.run_cmd(argv, log, env)
     summary = [ln for ln in log.read_text(errors="replace").splitlines() if "SUMMARY" in ln][-1:]
