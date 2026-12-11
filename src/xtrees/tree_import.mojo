@@ -1266,6 +1266,8 @@ def catboost_load(doc: JsonDoc) raises -> ImportedForest:
         if Int(doc.kind[scale]) != J_NUM:
             raise Error("ValueError: CatBoost JSON model: expected a numerical scale")
         f.catboost_scale = doc.number(scale)
+        if isnan(f.catboost_scale) or isinf(f.catboost_scale):
+            raise Error("ValueError: CatBoost JSON model: scale must be finite")
         var bias = doc.next[scale]
         if Int(doc.kind[bias]) != J_NULL:
             f.catboost_bias = _cb_values(doc, bias, False)
@@ -1273,6 +1275,9 @@ def catboost_load(doc: JsonDoc) raises -> ImportedForest:
         f.catboost_bias = List[Float64](length=f.n_groups, fill=0.0)
     if len(f.catboost_bias) != f.n_groups:
         raise Error("ValueError: CatBoost JSON model: expected one bias per output")
+    for bias in f.catboost_bias:  # small-loop: TModelTrees::SetScaleAndBias checks each output at load
+        if isnan(bias) or isinf(bias):
+            raise Error("ValueError: CatBoost JSON model: bias must be finite")
     f.base = List[Float32](length=f.n_groups, fill=0.0)
     return f^
 
