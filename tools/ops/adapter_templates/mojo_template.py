@@ -1058,16 +1058,6 @@ def result_fit_doc(m, inputs):
                 mojo_forms_doc(m)))
 
 
-def snake(name):
-    """A class name in snake case (DecomposeResult -> decompose_result)."""
-    out = []
-    for k, ch in enumerate(name):
-        if ch.isupper() and k > 0 and not name[k - 1].isupper():
-            out.append("_")
-        out.append(ch.lower())
-    return "".join(out)
-
-
 def attribute_lines(a):
     """An attribute's accessors under its Mojo name (mojo_name of kind attribute; lane adapter-names): written by the
     manifest name (attribute_text: the core's key stays it), each `def` renamed, the docs saying the core name."""
