@@ -90,6 +90,18 @@ struct MemberStoreTable[S: Movable & Defaultable & Deinitable](Defaultable, Mova
         self.count = 0
 
 
+@fieldwise_init
+struct MemberStoreHold(ImplicitlyCopyable, Movable):
+    """A handle tested under its store's lock, the lock still held (`MemberStore.hold`): `state` the live state's
+    address, 0 when the handle names none. The holder calls `unlock()` once, in a `finally`."""
+
+    var state: Int
+    var lock: MutPointer[Int64, MutUntrackedOrigin]
+
+    def unlock(self):
+        shared_slot_unlock(self.lock)
+
+
 struct MemberStore[S: Movable & Defaultable & Deinitable, name: StaticString, version: Int,
                    what: StaticString, chunk: Int = MEMBER_STORE_CHUNK, span: Int = MEMBER_STORE_INDEX_SPAN,
                    gone: StaticString = _GONE]:
@@ -174,6 +186,25 @@ struct MemberStore[S: Movable & Defaultable & Deinitable, name: StaticString, ve
         finally:
             shared_slot_unlock(lock)
         return dropped^
+
+    @staticmethod
+    def hold(handle: Int) raises -> MemberStoreHold:
+        """`lookup` that KEEPS the store's lock (lane stores-rest): for a family step that must read or write its
+        state under the same lock as the handle test (a call counted in flight, an adoption's pending flag). The
+        answer's `state` is the live state's address, or 0 when `handle` names none (released, foreign, made up: the
+        caller refuses in its own words); the lock is held either way and the caller ends with `unlock()` in a
+        `finally`. Same cost as `lookup`: one slot fetch, one lock, the same compares."""
+        var store = Self.SLOT.get_or_create_ptr()
+        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+        shared_slot_lock(lock)
+        var index = handle % Self.span - 1
+        if handle <= 0 or index < 0 or index >= store[].count:
+            return MemberStoreHold(0, lock)
+        var cell = Self._CellPtr(unsafe_from_address=Self._cell_address(
+            Int(store[].chunks[index // Self.chunk].unsafe_ptr()), index))
+        if not cell[].live or cell[].generation != handle // Self.span:
+            return MemberStoreHold(0, lock)
+        return MemberStoreHold(Int(UnsafePointer(to=cell[].state)), lock)
 
     @staticmethod
     def lock_word() raises -> MutPointer[Int64, MutUntrackedOrigin]:
