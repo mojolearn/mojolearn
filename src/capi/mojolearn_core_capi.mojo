@@ -6906,9 +6906,13 @@ def _c_views(n: Int, keys: Int, data: Int, ranks: Int, shapes: Int, dtypes: Int,
         var address = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=data)[i] if data != 0 else 0
         var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)[i] if shapes != 0 else 0
         var rank = Int(rk[i])
-        if address == 0 and (rank == 0 or at == 0) and data != 0:
+        if address == 0 and (rank == 0 or at == 0 or keys == 0) and data != 0:
             # not given (an optional array left out), or a None item of an ARRAY LIST (lane core12: NULL data with
-            # rank 0 is the one None form in every language; an empty array has rank >= 1 and its shape)
+            # rank 0 is the one None form in every language; an empty array has rank >= 1 and its shape). A NULL DST
+            # (keys 0) is an output kept in the RESULT whatever its words say (lane r8-cpp-rust: they are the sizing
+            # answer's, passed back as given: rank -1 for an output the entry shapes, extent -1 for a data-sized one;
+            # read as an array they were refused "an array's rank is 0 .. 8, got -1" / "extent 0 is -1", 1,559 C++
+            # function-case lines of round 8, though the header and this function's note say NULL keeps it)
             given.views.append(FunctionView.no_array())
             continue
         if address != 0 and dtypes != 0 and (Int(t[i]) & ADMIT_LAYOUT_STRIDED) != 0:
