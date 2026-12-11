@@ -2364,7 +2364,7 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs; reader = _result_valu
     h = _live(m)
     xa = _inout(_x_arg(X, s), s.op)
     flags = s.query >= 0 ? s.query + 1 : Int64(0)
-    kw = _keywords(s.call === :names ? _names_keywords(kwargs) : kwargs, s.types)
+    kw = _keywords(kwargs, s.types)  # (lane core-asks item 4: one text given as input_features is the core's list of one)
     # (lane thin8-g2, core9 item 3: a y the C method does not read, KMeans.score(X, y=None), is sent too: every member
     # entry ignores it as Python does. Deleted: the input-mask test here.)
     ya = _y_arg(y)
@@ -2439,13 +2439,9 @@ function _windows(model, X, kwargs, total, window, chunk::Int)
     return _Windows(model, X, window, chunk, Int(count isa AbstractArray ? first(count) : count))
 end
 
-# get_feature_names_out's input_features: a list of texts (one String or Symbol given alone is a list of one)
-function _names_keywords(kwargs)
-    haskey(kwargs, :input_features) || return kwargs
-    x = kwargs[:input_features]
-    x isa _TextLike || return kwargs
-    return (; kwargs..., input_features = [String(x)])
-end
+# (Deleted, lane core-asks item 4: `_names_keywords`, get_feature_names_out's input_features given one String or Symbol
+# made a list of one here; one text goes UNTYPED (`_pack!`) and the core makes it the list of one where the
+# parameter's type takes texts and no str.)
 
 # (lane adopt-jl-lean, core-forms B2: `_result_object`, Python's result object read field by field after the call, is
 # deleted: the fit's RESULT holds it, `_fit!`)
