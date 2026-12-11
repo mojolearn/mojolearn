@@ -66,6 +66,7 @@ pays: one compare per named value (the LENT flag), one per fit (`meta_admit_rene
 outputs test), one per y (`_y_view`), one per estimator_result and per notice read (the META / search tests).
 """
 from std.memory import unsafe_memcpy
+from std.collections import Array  # audit predict-cache: `_dst_extents_refuse`'s eight words on the stack
 # audit reuse-probe (2026-12-11): mojolearn_core_version_probe's environment word, read once in that internal entry
 from std.os import getenv
 # THE EXPERIMENT-DEFINE REFUSALS (lane lost-mechanisms, 2026-12-09; AGENTS.md "Deleting an experiment" part 4): every
@@ -1796,11 +1797,18 @@ def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, 
     sized here (their own refusals stand). Once per call that sets the bit; nothing for any other call."""
     if call.dst.data == 0 or op == MEMBER_OP_SCORE:
         return
-    var form = List[Int64](length=8, fill=Int64(0))
+    # audit predict-cache: the eight words on the stack (was a List: one heap allocation per checked call, the hot path
+    # of every adapter's kept-form predict). The check still sizes the answer (`member_present_output_into`, the
+    # member's OUTPUTS): a kept form saves the adapter's C crossing and its ask, not this sizing
+    var form = Array[Int64, 8](fill=Int64(0))
     member_present_output_into(entry[].plan, entry[].record, entry[].state, op, query, False, steps,
                                call.x.rows if call.x.given() else 0, call.x.cols if call.x.given() else 0,
                                call.y.cols if call.y.given() else 0, -1, Int(form.unsafe_ptr()))
-    if form[7] == Int64(PRESENT_CALL_RESULT):
+    if form[7] == Int64(PRESENT_CALL_RESULT) and form[1] <= 0:
+        # an answer of a width only the call knows (rank 0, cols 0) or a zero-width one: its own refusals stand.
+        # (audit predict-cache: a RESULT answer of KNOWN extents, TEXT labels, now falls through to the extent
+        # compare: a dst sized from a stale numeric form is written as many rows as the call answers, so its extents
+        # are checked like a dst form's; was returned unchecked)
         return
     if keyworded and form[7] == Int64(PRESENT_CALL_KEYWORDS):
         # lane behind-c-a (E1): a keyword-sized answer (pairs=True) asked WITH keywords is not the keyword-free form's
