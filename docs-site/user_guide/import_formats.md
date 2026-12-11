@@ -106,6 +106,26 @@ shown. `mojolearn.importers.supported_ops()` returns the same table. A model tha
 | `Upsample` | mode nearest, static scales |
 | `Where` | inputs that broadcast; a nonzero condition selects the first value |
 
+## Classical ONNX models
+
+An `.onnx` file holding one of these ONNX-ML models loads with `mojolearn.load_model` (or the estimator's
+own `load`) as the estimator shown, which then predicts with its own kernels: the same bits on every
+device in `identical` mode. `mojolearn.exporters.onnx.write` writes the same operators. A form the
+estimator cannot compute exactly is refused in `identical` and rounded to float32 in `fast`.
+
+| Operator | Loads as | Supported subset |
+|---|---|---|
+| `TreeEnsembleRegressor` | RandomForestRegressor (DecisionTreeRegressor for one tree; ExtraTreesRegressor when loaded as one) | one target; aggregate_function AVERAGE or SUM; post_transform NONE; base_values; nodes_modes BRANCH_LEQ, BRANCH_LT, BRANCH_GTE, BRANCH_GT; float or double thresholds and weights; a float32 input |
+| `TreeEnsembleClassifier` | RandomForestClassifier (DecisionTreeClassifier for one tree; ExtraTreesClassifier when loaded as one) | a score per class at every leaf; post_transform NONE; class labels int64 or str, strictly increasing; a Div of the scores by the tree count after it; nodes_modes as TreeEnsembleRegressor's; a float32 input |
+| `TreeEnsemble` | RandomForestRegressor (DecisionTreeRegressor for one tree) | n_targets 1; aggregate_function AVERAGE (0) or SUM (1); post_transform NONE (0); nodes_modes 0 to 3; no membership_values |
+| `LinearRegressor` | LinearRegression (Ridge when loaded as one) | any number of targets; post_transform NONE |
+| `LinearClassifier` | LogisticRegression | two classes as one row with post_transform LOGISTIC, as rows (-w, w) with LOGISTIC (a Normalizer L1 after it allowed), or as two rows with SOFTMAX; more classes as one row per class with SOFTMAX; class labels int64 or str, strictly increasing |
+| `Scaler` | StandardScaler | offset and scale of one value or one per feature; exact when every 1 / scale is a float32 (a power of two, or a StandardScaler Mojolearn wrote); a scale of 0 refused |
+| `Normalizer` | Normalizer | norm L1 or L2 (MAX divides by the row's largest value, not its largest magnitude: refused); an input of static width |
+| `Imputer` | SimpleImputer | imputed_value_floats (one, or one per feature) and replaced_value_float (NaN: missing_values None); a float32 input |
+| `OneHotEncoder` | OneHotEncoder | cats_int64s strictly increasing and below 2**24 in magnitude, the same for every column; zeros 1 (handle_unknown 'ignore') or 0 ('error'); an int64 or int32 input [N] or [N, C]; output [N, C * K] |
+| `LabelEncoder` | LabelEncoder | keys_int64s, keys_floats or keys_strings strictly increasing, to values_int64s 0 .. K-1; an unseen label is refused in LabelEncoder's words |
+
 ## Hugging Face models
 
 `mojolearn.models.CausalLM.load` builds a model from a directory holding `config.json` and its safetensors

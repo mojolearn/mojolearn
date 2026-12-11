@@ -175,6 +175,8 @@ from core.meta_words import MetaStateView, META_BLOCK_NESTED, META_ITERIMP
 from core.archive_member_entry import (
     archive_model_save_into, archive_model_load, archive_model_format, archive_class_format,
 )
+# lane onnx-port: a class's own load of an ONNX model builds that class (the forests' three classes, Ridge)
+from core.archive_member_entry import archive_model_load_class
 # lane core-state (rows 15, 19, 21): the state blob, the clone of every state made by name, the class-checked load
 from core.archive_member_entry import archive_model_save
 from core.member_host_door import member_host_clone
@@ -510,8 +512,15 @@ def meta_model_load_as(bytes: Int, length: Int, device: Int, expected: String) r
     """mojolearn_model_load with the class the caller loads into (row 21: Python's `load_bytes`, Julia's `load_model`,
     Go's `loadModel`, Rust's `load_named`, C++'s load each refused a file of another class in its own words; now the
     core's): the file loaded (`meta_model_load`), then a state of another class freed and refused in words. ""
-    expected: any class (mojolearn_model_load). Once per load; one class compare."""
-    var made = meta_model_load(bytes, length, device)
+    expected: any class (mojolearn_model_load). Once per load; one class compare. Lane onnx-port: a non-META file
+    goes to `archive_model_load_class` with `expected`, so an ONNX model loaded by a class's own load is built as that
+    class (a one-tree ensemble as a DecisionTree*, a forest as ExtraTrees*, a linear regression as Ridge); every other
+    file loads as before (the class is checked below as before)."""
+    var made: MemberNamed
+    if _tagged(bytes, length):
+        made = meta_model_load(bytes, length, device)
+    else:
+        made = archive_model_load_class(bytes, length, device, expected)
     if expected.byte_length() == 0:
         return made^
     var held = member_host_class(made.record)

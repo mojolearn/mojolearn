@@ -8,30 +8,63 @@ bindings/mojolearn/tests/test_torch_program_module_admission.py (last at e8b0410
 tests (bindings/autograd_torch_program_pyapi_door.mojo:150-275) is the runtime's `_torch_admitted` again
 (python_capi/mojolearn_capi/_runtime.py). Every case runs a child interpreter on the INSTALLED package (no
 PYTHONPATH, an empty working directory; _adapter_support.child), as the old file's did. Needs the `mojolearn[torch]`
-extra (torch, onnx): `onnx` writes the one-node model here (test input), PyTorch's own `assert_close` compares at
-rtol 0, atol 0. The MAX adapter had no counterpart in the old tree (its device route is test_device_arrays.py's)."""
+extra (torch). The one-node model (test input) is written here as protobuf bytes (`_onnx_add_model`, onnx.proto's field
+numbers: the model onnx.helper wrote before lane onnx-port, 2026-12-10, so the test no longer needs the onnx package,
+which left the extra); PyTorch's own `assert_close` compares at rtol 0, atol 0. The MAX adapter had no counterpart in
+the old tree (its device route is test_device_arrays.py's)."""
+import struct
+
 import pytest
 
 np = pytest.importorskip("numpy")
-onnx = pytest.importorskip("onnx")
 # every case runs a child that imports torch
 pytest.importorskip("torch")
-from onnx import TensorProto, helper, numpy_helper  # noqa: E402
 
 from _adapter_support import child  # noqa: E402
+
+
+def _varint(n):
+    out = bytearray()
+    while True:
+        b = n & 0x7F
+        n >>= 7
+        if n:
+            out.append(b | 0x80)
+        else:
+            out.append(b)
+            return bytes(out)
+
+
+def _len_field(num, payload):
+    """A length-delimited field (a string, bytes or an embedded message)."""
+    return _varint(num << 3 | 2) + _varint(len(payload)) + payload
+
+
+def _int_field(num, value):
+    return _varint(num << 3) + _varint(value)
+
+
+def _value_info(name, dims):
+    """ValueInfoProto: name (1), type (2) = tensor_type (1) {elem_type (1) FLOAT, shape (2) {dim (1) {dim_value}}}."""
+    shape = b"".join(_len_field(1, _int_field(1, d)) for d in dims)
+    tensor = _int_field(1, 1) + _len_field(2, shape)
+    return _len_field(1, name.encode()) + _len_field(2, _len_field(1, tensor))
+
+
+def _onnx_add_model():
+    """y = x + offset (x float32 [2, 3], offset the float32 [2, 3] initializer of 2.0): ir_version 10, opset 17."""
+    offset = (_int_field(1, 2) + _int_field(1, 3) + _int_field(2, 1) + _len_field(8, b"offset")
+              + _len_field(9, struct.pack("<6f", *([2.0] * 6))))
+    node = _len_field(1, b"x") + _len_field(1, b"offset") + _len_field(2, b"y") + _len_field(4, b"Add")
+    graph = (_len_field(1, node) + _len_field(2, b"add") + _len_field(5, offset)
+             + _len_field(11, _value_info("x", [2, 3])) + _len_field(12, _value_info("y", [2, 3])))
+    return _int_field(1, 10) + _len_field(7, graph) + _len_field(8, _int_field(2, 17))
 
 
 @pytest.fixture(scope="module")
 def artifact(tmp_path_factory):
     path = tmp_path_factory.mktemp("torch-program-module") / "add.onnx"
-    graph = helper.make_graph(
-        [helper.make_node("Add", ["x", "offset"], ["y"])], "add",
-        [helper.make_tensor_value_info("x", TensorProto.FLOAT, [2, 3])],
-        [helper.make_tensor_value_info("y", TensorProto.FLOAT, [2, 3])],
-        [numpy_helper.from_array(np.full((2, 3), 2, dtype=np.float32), "offset")])
-    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
-    model.ir_version = 10
-    onnx.save(model, path)
+    path.write_bytes(_onnx_add_model())
     return path
 
 

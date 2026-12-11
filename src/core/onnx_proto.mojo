@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The protobuf wire format for the ONNX reader (autograd/import_reader.mojo):
-varints, length-delimited fields, fixed32/fixed64 words and UTF-8 text.
+"""The protobuf wire format of THE ONE ONNX READER: varints, length-delimited fields, fixed32/fixed64 words and
+UTF-8 text. Its message parse is core/onnx_model_proto.mojo (ModelProto .. TensorProto), read by the neural graph
+reader (autograd/import_reader.mojo) and the classical importer (core/onnx_ml_import.mojo) alike; the writer beside
+it is core/onnx_proto_writer.mojo. (Lane onnx-port, 2026-12-10: moved unchanged from autograd/import_proto.mojo to
+the shared floor so both readers parse with the same code; its body is byte-for-byte the old file's.)
 
 No protobuf library: a message is a run of (key, value) fields, the key a
 varint holding the field number and the wire type. Every field the reader

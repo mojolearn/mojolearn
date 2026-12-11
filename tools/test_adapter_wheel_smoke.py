@@ -50,7 +50,7 @@ def test_require_turns_an_absent_framework_into_a_failure(tmp_path):
 
 
 #: the [torch] extra as an installed wheel's metadata lists it
-EXTRAS = dict(torch=["torch>=2.13", "onnx>=1.18", "onnxscript>=0.5"],
+EXTRAS = dict(torch=["torch>=2.13"],
               numpy=["numpy>=1.26.4"])
 
 
@@ -67,7 +67,8 @@ def test_install_uses_the_torch_index_it_is_given():
 
 
 def test_install_is_the_users_extra_with_onnx_and_test_dependencies():
-    # 0.8.57 gate-apple: the venv got only the torch pin, so torch.onnx.export found no onnx
+    # 0.8.57 gate-apple: the venv got only the torch pin, so torch.onnx.export found no onnx. Lane onnx-port: the extra
+    # is torch alone; the exporter's packages come in as test packages (TORCH_EXPORT_TOOLS), in the same resolve
     cmd = smoke.install_commands("py", ["torch"], EXTRAS, test_deps={"torch": ("torchvision",)})["install-torch"]
     i = cmd.index("install") + 2
     assert cmd[i:i + 4] == ["torch>=2.13", "onnx>=1.18", "onnxscript>=0.5", "torchvision"]
