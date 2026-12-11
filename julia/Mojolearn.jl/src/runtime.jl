@@ -193,7 +193,6 @@ const _fp_function_call_form = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_function_call = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_result_get = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_result_shape = Ref{Ptr{Cvoid}}(C_NULL)
-const _fp_result_name = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_result_free = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 15 (lane adapters-thin, K1): the form of a RESULT (one call: form, public count, nested)
 const _fp_result_form = Ref{Ptr{Cvoid}}(C_NULL)
@@ -275,7 +274,6 @@ const _ENTRIES = (
     :mojolearn_function_call => _fp_function_call,
     :mojolearn_result_get => _fp_result_get,
     :mojolearn_result_shape => _fp_result_shape,
-    :mojolearn_result_name => _fp_result_name,
     :mojolearn_result_free => _fp_result_free,
     :mojolearn_result_form => _fp_result_form,
     :mojolearn_result_read => _fp_result_read,
