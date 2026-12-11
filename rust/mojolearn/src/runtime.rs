@@ -4261,60 +4261,10 @@ impl Estimator {
         let shapes: Vec<*const i64> = extents.iter().map(|e| e.as_ptr()).collect();
         let ranks = vec![2i64; t];
         let dtypes = vec![f.dtype; t];
-        let (w, w_len, w_dtype) = weights_of(options);
-        let xp = x.pass();
-        let packed = match options {
-            Some(o) => Packed::params(&o.keywords)?,
-            None => Packed::empty(),
-        };
-        let mut result = 0i64;
-        let rc = self.locked(&packed.nested, || {
-            // SAFETY: as call_raw's member_call_named; n_dst t buffers: dsts[j] is parts[j]'s rows x counts[j] elements
-            // of dtype f.dtype (T's), described by ranks, shapes (each pointing at its two extents in `extents`, alive
-            // past the call) and dtypes, all t long; value NULL (a rows output); result a live local.
-            unsafe {
-                sys::mojolearn_member_call_named(
-                    family,
-                    state,
-                    op,
-                    xp.data(),
-                    x.rows,
-                    x.cols,
-                    xp.dtype(),
-                    ptr::null(),
-                    0,
-                    0,
-                    sys::MOJOLEARN_DTYPE_F32,
-                    w,
-                    w_len,
-                    w_dtype,
-                    packed.n(),
-                    packed.keys(),
-                    packed.kinds(),
-                    packed.numbers(),
-                    packed.integers(),
-                    packed.texts(),
-                    packed.tuples(),
-                    packed.handles(),
-                    0,
-                    ptr::null(),
-                    ptr::null(),
-                    ptr::null(),
-                    ptr::null(),
-                    ptr::null(),
-                    t as i64,
-                    dsts.as_ptr(),
-                    ranks.as_ptr(),
-                    shapes.as_ptr(),
-                    dtypes.as_ptr(),
-                    flags,
-                    ptr::null_mut(),
-                    &mut result,
-                )
-            }
-        });
-        let _result = ResultHandle(result); // this form keeps none; freed if one came back
-        check("member_call_named", rc)?;
+        // (audit of lane behind-c-a: the one call, Estimator::invoke, with the options' array block, which this call
+        // DROPPED (it passed none); this form keeps no RESULT: freed if one came back. Deleted: its own unsafe call)
+        self.invoke(op, flags, &x, &YArg::none(), weights_of(options), Packed::of(options)?, &ArrayBlock::of(options)?,
+                    DstBlock::of(&dsts, &ranks, &shapes, &dtypes), ptr::null_mut())?;
         Ok(parts)
     }
 
