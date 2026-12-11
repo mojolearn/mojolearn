@@ -783,7 +783,9 @@ def function_of(path):
 _NP_DTYPES = {"F32": np.float32, "F64": np.float64, "I32": np.int32, "I64": np.int64, "U8": np.uint8,
               "U32": np.uint32, "I8": np.int8,
               # lane arrow-y: the manifest's DATETIME_NS (resample's datetime array): int64 nanoseconds, 8 bytes
-              "DATETIME_NS": np.dtype("datetime64[ns]")}
+              "DATETIME_NS": np.dtype("datetime64[ns]"),
+              # lane r8-cpp-rust: BOOL (tanimoto_similarity's X), numpy's one-byte bool: the case format's every dtype
+              "BOOL": np.bool_}
 # ABI 11: a complex array's data are its (re, im) parts interleaved (rows / cols / shape count ELEMENTS)
 _COMPLEX = {"C64": (np.float32, np.complex64), "C128": (np.float64, np.complex128)}
 try:  # a BF16 array's data are its bit patterns; numpy has no bfloat16, ml_dtypes does (the runtime takes its dtype)
