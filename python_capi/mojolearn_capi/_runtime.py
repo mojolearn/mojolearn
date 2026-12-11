@@ -372,6 +372,7 @@ _result_name = _C["mojolearn_result_name"]
 _estimator_class = _C["mojolearn_estimator_class"]
 _estimator_closed_text = _C["mojolearn_estimator_closed_text"]  # core12: a class's words after close
 _last_error = _C["mojolearn_core_last_error"]
+_last_error_result = _C["mojolearn_core_last_error_result"]  # lane adopt-py (core-forms B8): a refusal's parts
 _core_column = _C["mojolearn_core_column"]
 _member_free = _C["mojolearn_member_free"]
 _member_capabilities = _C["mojolearn_member_capabilities"]
@@ -547,25 +548,39 @@ def _not_fitted_class():
 _WORD = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*): ")
 
 
-def _exception(text):
-    """The Python exception of one core refusal: the class its word names (`ValueError: ...` raises ValueError), its
-    message the core's text after the word, unchanged, so that `f"{type(e).__name__}: {e}"` is the core's text. The
-    full text is also `e.mojolearn_text`. A refusal's trailing FIELD LINES ("\\n@<name>: <value>", core/refusal_fields.mojo:
-    UnsupportedModel's `source`) are taken off the message and set on the exception by their names."""
-    full = text
-    fields = []
-    while True:  # driver-loop: over the refusal's trailing field lines (one per field line, once per refusal)
-        at = text.rfind("\n@")
-        if at < 0:
-            break
-        name, sep, value = text[at + 2:].partition(": ")
-        if not sep or "\n" in value or not name.isidentifier():
-            break
-        fields.append((name, value))
-        text = text[:at]
+class _Refusal:
+    """ONE REFUSAL in its parts (lane adopt-py, core-forms B8: the core's, read once by
+    mojolearn_core_last_error_result, `_text_of_error`): `kind` its class word ("Error" when it names none), `message`
+    the words after "<kind>: " up to its first field line, `body` the core's message whole (the class word kept), `text`
+    the whole text, `fields` its "@<name>" lines ({name: value}: UnsupportedModel's source), `problems` its
+    "@problem" lines as (name, op or None, why). Nothing here parses a core text."""
+    __slots__ = ("kind", "message", "body", "text", "fields", "problems")
+
+    def __init__(self, kind, message, body, text, fields=None, problems=()):
+        self.kind, self.message, self.body, self.text = kind, message, body, text
+        self.fields = dict(fields or {})
+        self.problems = tuple(problems)
+
+
+def _python_words(text):
+    """A refusal this ADAPTER words itself ("<Class>: <message>": the package not loaded, a manifest's refusal words an
+    adapter raises): its class word and message. No core text comes here (a core refusal is `_text_of_error`'s
+    RESULT); no field lines are read."""
     found = _WORD.match(text)
-    word = found.group(1) if found else None
-    message = text[found.end():] if found else text
+    return _Refusal(found.group(1) if found else "Error", text[found.end():] if found else text, text, text)
+
+
+def _exception(refusal):
+    """The Python exception of one refusal (`_Refusal`; a text is this adapter's own words, `_python_words`): the
+    class its word names (`ValueError: ...` raises ValueError), its message the core's words after the class word,
+    unchanged, so that `f"{type(e).__name__}: {e}"` is the core's text. The full text is also `e.mojolearn_text`. The
+    refusal's FIELDS (core/refusal_fields.mojo: UnsupportedModel's `source`) are set on the exception by their names
+    and its problems as `e.problems`. Lane adopt-py (core-forms B8): the parts are the core's
+    (mojolearn_core_last_error_result); the field-line and class-word parse of the core's text is deleted."""
+    if type(refusal) is str:
+        refusal = _python_words(refusal)
+    word = refusal.kind
+    message = refusal.message
     if word == "NotFittedError":
         cls = _not_fitted_class()
     elif word == "KeyError":
@@ -577,19 +592,14 @@ def _exception(text):
         if not (isinstance(cls, type) and issubclass(cls, Exception)):
             cls = None
     try:
-        e = cls(message) if cls is not None else MojolearnError(text, word or "Error")
+        e = cls(message) if cls is not None else MojolearnError(refusal.body, word or "Error")
     except TypeError:  # a class whose constructor takes other arguments (UnicodeDecodeError, ...)
-        e = MojolearnError(text, word)
-    problems = []
-    for name, value in reversed(fields):  # driver-loop: over the refusal's field lines (graph order)
-        if name == "problem":
-            n, o, w = value.split("\t", 2)
-            problems.append((n, o or None, w))
-        else:
-            setattr(e, name, value)
-    if problems:
-        e.problems = tuple(problems)
-    e.mojolearn_text = full
+        e = MojolearnError(refusal.body, word)
+    for name, value in refusal.fields.items():  # driver-loop: over the refusal's fields (a few)
+        setattr(e, name, value)
+    if refusal.problems:
+        e.problems = refusal.problems
+    e.mojolearn_text = refusal.text
     return e
 
 
@@ -599,14 +609,36 @@ def core_text(e):
 
 
 def _text_of_error(what, rc):
-    """The calling thread's refusal text (the C library keeps it per thread: read right after the failing call, on
-    the same thread)."""
-    n = _last_error(None, 0)
-    if n <= 0:
-        return "RuntimeError: mojolearn core: %s failed (code %d) with no error text" % (what, rc)
-    buf = ctypes.create_string_buffer(n + 1)
-    _last_error(ctypes.addressof(buf), n + 1)
-    return buf.raw[:n].decode("utf-8", "replace")
+    """The calling thread's refusal (the C library keeps it per thread: read right after the failing call, on the same
+    thread) as a `_Refusal`: lane adopt-py (core-forms B8), ONE mojolearn_core_last_error_result, its RESULT read by
+    the one nested reader and freed ("kind", "message", "text", one field per "@<name>" line, "problems" a list of
+    (name, op, why) tuples). Was: the text read (mojolearn_core_last_error twice) and parsed in `_exception`. Refusal
+    path only."""
+    result = c_int64(0)
+    if _last_error_result(byref(result)) or not result.value:
+        words = "mojolearn core: %s failed (code %d) with no error text" % (what, rc)
+        return _Refusal("RuntimeError", words, "RuntimeError: " + words, "RuntimeError: " + words)
+    try:
+        # (the reader is defined further down this module: a refusal while the module itself loads, the column read,
+        # comes before it and is answered by its whole text, unparsed, as an Error)
+        reader = globals().get("_result_value")
+        if reader is None:
+            n = _last_error(None, 0)
+            buf = ctypes.create_string_buffer(max(n, 0) + 1)
+            _last_error(ctypes.addressof(buf), max(n, 0) + 1)
+            whole = buf.raw[:max(n, 0)].decode("utf-8", "replace")
+            return _Refusal("RuntimeError", whole, whole, whole)
+        parts = reader(result.value)
+    finally:
+        _result_free(result.value)
+    parts = dict(parts) if isinstance(parts, dict) else {}
+    kind = parts.pop("kind", None) or "Error"
+    body = parts.pop("message", "") or ""
+    text = parts.pop("text", body)
+    problems = parts.pop("problems", None) or ()
+    head = kind + ": "
+    message = body[len(head):] if body.startswith(head) else body
+    return _Refusal(kind, message, body, text, parts, (tuple(p) for p in problems))
 
 
 def _raise(what, rc):
@@ -3412,8 +3444,11 @@ def _dlpack_described(obj, arg):
     info = (c_int64 * 4)()
     rc = _dlpack_describe_c(managed, flags, desc, info)
     if rc:
-        word, sep, rest = _text_of_error("mojolearn_dlpack_describe", rc).partition(": ")
-        raise _exception(word + sep + arg + ": " + rest if sep else word)  # (the core's words, the argument named)
+        refusal = _text_of_error("mojolearn_dlpack_describe", rc)
+        # (the core's words, the argument named; lane adopt-py: from the refusal's parts, no text split)
+        refusal.message = arg + ": " + refusal.message
+        refusal.body = refusal.text = refusal.kind + ": " + refusal.message
+        raise _exception(refusal)
     return desc, info, (desc, obj, capsule)
 
 
@@ -5500,8 +5535,11 @@ class _Estimator:
         h = self.__dict__.get("_handle", 0)
         if h == _FREED:
             # core12: the class's words after close are the core's (mojolearn_estimator_closed_text; asked only on
-            # this refusal path, never on a live call)
-            raise _exception(_text_answer(_estimator_closed_text, "estimator_closed_text", (self._NAME_B,)))
+            # this refusal path, never on a live call). Lane adopt-py (core-forms B8b): asked AS A REFUSAL (buf NULL,
+            # cap -1: the words become this thread's refusal), read in its parts (`_text_of_error`); was the text
+            # read by the two-call protocol and parsed
+            rc = _estimator_closed_text(self._NAME_B, None, -1, None)
+            raise _exception(_text_of_error("estimator_closed_text", rc))
         return h
 
     def close(self):
@@ -7221,7 +7259,8 @@ class _Function:
                 names.append(_text_answer(_function_output, "function_output", (fid.value, k),
                                           (byref(kind), byref(dtype), byref(rank))))
             except Exception as e:  # (the function is refused at its call, in the core's words)
-                self.refused = core_text(e)
+                # (lane adopt-py: the refusal's parts as raised, never its text parsed again)
+                self.refused = _Refusal(type(e).__name__, str(e), core_text(e), core_text(e))
                 return self
             kinds.append(kind.value)
         self.id, self.out_names, self.out_kinds = fid.value, tuple(names), tuple(kinds)
