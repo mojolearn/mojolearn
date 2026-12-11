@@ -171,6 +171,9 @@ func Vector[T Number](data []T) *Matrix[T] {
 	return &Matrix[T]{Rows: len(data), Cols: 1, Data: data, vector: true}
 }
 
+// markVector marks m as an array of rank 1 (a RESULT field of rank 1: resultField).
+func (m *Matrix[T]) markVector() { m.vector = true }
+
 // At returns element (i, j).
 func (m *Matrix[T]) At(i, j int) T { return m.Data[i*m.Cols+j] }
 
@@ -5690,6 +5693,13 @@ func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 		a, dv, err = newTensorOf(DType(dt), []int{})
 	} else if rank <= 2 {
 		a, dv, err = newMatrixOf(DType(dt), int64(rows), width)
+		if rank == 1 && err == nil {
+			// audit r8-go-py (go-crash-probe: Generator.uniform(shape=4) "values: shape [4 1]", the C runner's [4]): a
+			// rank-1 field is a vector (Python's 1-D array), as Vector makes one; was an (n, 1) matrix
+			if v, ok := a.(interface{ markVector() }); ok {
+				v.markVector()
+			}
+		}
 	} else {
 		extents := make([]int, rank)
 		for i := range extents {
