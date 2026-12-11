@@ -399,8 +399,9 @@ def unpack(argv):
     ap.add_argument("--wheels", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--keys-from", default="")
+    ap.add_argument("--match", default="*.whl", help="the wheels to unpack (a glob; the CPU column: mojolearn_core-*)")
     args = ap.parse_args(argv)
-    wheels = sorted(Path(args.wheels).glob("*.whl"))
+    wheels = sorted(Path(args.wheels).glob(args.match))
     if not wheels:
         raise SystemExit("release_core_columns unpack: no wheel in %s" % args.wheels)
     lib = Path(args.out)
