@@ -129,7 +129,8 @@
     X(result_name)                                                                                                      \
     X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                                \
     X(estimator_attribute_shape_n) X(estimator_get_param_times) X(estimator_index_base)                              \
-    X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)
+    X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)                                \
+    X(estimator_present) X(estimator_get_params) X(estimator_closed_text) X(state_class)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -151,6 +152,12 @@ static char g_use[ML_NAME_CAP];         /* the name `use` chose before the load 
  * per command, never per element. */
 static int64_t g_held_result = 0;       /* a RESULT this command holds (0 none) */
 static int64_t g_held_error = 0;        /* the refusal RESULT being read on the error path (0 none; lane adopt-r-matlab) */
+/* lane adopt-r-matlab (core-forms B1 / B3 / B4 and the AUDIT ADDENDA): 1 while a command reads an ANSWER the core assembled
+ * (mojolearn_estimator_present, mojolearn_estimator_get_params, a grid candidate's values): ml_result_field reads an
+ * ESTIMATOR field as the handle the caller GAVE ({ml_estimator: handles}, never held nor adopted: +mojolearn/Model.m
+ * maps it to the model given) and a uint8 field as MATLAB's uint8 (a byte string, a "uint8" text) instead of a logical.
+ * Set by those commands only; reset at every command's entry. */
+static int g_ml_answer = 0;
 static int64_t *g_held = NULL;          /* (family, state) pairs this command holds */
 static size_t g_held_n = 0, g_held_cap = 0;
 
@@ -968,24 +975,17 @@ static const mojolearn_strided *ml_described_f32(const void *data, int64_t dtype
     return st->dtype == MOJOLEARN_DTYPE_F32 ? st : NULL;
 }
 
-/* A complex single or double array's elements as interleaved (re, im) pairs in MATLAB's column-major order: MATLAB
- * keeps the parts apart, the core reads C64 / C128 pairs, so the pairs are laid out ONCE (mxMalloc'd scratch of the
- * command). *dt the pairs' dtype, *elem their bytes. The one interleave of the gateway (a function array and, lane
- * last-g2, a complex X). */
-static unsigned char *ml_complex_pairs(const mxArray *a, const char *key, int64_t *dt, size_t *elem) {
+/* A complex single or double array AS MATLAB HOLDS IT (lane adopt-r-matlab, core-forms B7: MOJOLEARN_STRIDED_IMAG_PLANE):
+ * ONE strided descriptor of its two planes in MATLAB's column-major order, `data` the real plane (mxGetData), the word
+ * `count` the imaginary plane's address (mxGetImagData; 0 when MATLAB holds none: every imaginary part 0), the byte
+ * strides those of one part (4 or 8 bytes an element); the core reads the pairs from the two planes once. (Deleted:
+ * `ml_complex_pairs`, the interleave of the parts into scratch, the gateway's one copy of a complex input.) */
+static void ml_complex_planes(mojolearn_strided *st, const mxArray *a, const char *key, int rank, const int64_t *ext) {
     int single = mxIsSingle(a);
     if (!single && !mxIsDouble(a)) ml_fail("%s: a complex array is single or double", key);
-    size_t numel = mxGetNumberOfElements(a);
-    size_t part = single ? 4 : 8;
-    unsigned char *pairs = (unsigned char *)mxMalloc((numel ? numel : 1) * 2 * part);
-    const unsigned char *re = (const unsigned char *)mxGetData(a), *im = (const unsigned char *)mxGetImagData(a);
-    for (size_t i = 0; i < numel; i++) {  /* one interleave of the parts */
-        memcpy(pairs + i * 2 * part, re + i * part, part);
-        if (im) memcpy(pairs + i * 2 * part + part, im + i * part, part); else memset(pairs + i * 2 * part + part, 0, part);
-    }
-    *dt = single ? MOJOLEARN_DTYPE_C64 : MOJOLEARN_DTYPE_C128;
-    *elem = 2 * part;
-    return pairs;
+    ml_strided_col(st, mxGetData(a), single ? MOJOLEARN_DTYPE_C64 : MOJOLEARN_DTYPE_C128, rank, ext, single ? 4 : 8);
+    st->flags = MOJOLEARN_STRIDED_IMAG_PLANE;
+    st->count = (int64_t)(intptr_t)mxGetImagData(a);
 }
 
 /* X DESCRIBED, MATLAB's column-major order (lane adapters-cost: was widened to float64 and, for rank 3, reordered into
@@ -1295,13 +1295,11 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
     int64_t ext[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     for (mwSize a = 0; a < nd; a++) ext[a] = (int64_t)d[a];  /* driver-loop: over X's axes (at most 8) */
     if (mxIsComplex(X)) {
-        /* lane last-g2: a complex X as its interleaved pairs (`ml_complex_pairs`, MATLAB keeps the parts apart),
-         * DESCRIBED as C64 / C128; the core takes it for a method of complex X and refuses it for any other in its
-         * words. (Was: refused here for every estimator, "X is real".) */
-        int64_t dt = 0;
-        size_t elem = 0;
-        unsigned char *pairs = ml_complex_pairs(X, "X", &dt, &elem);
-        ml_x_words(pairs, dt, elem, ext, (int)nd, x);
+        /* lane last-g2: a complex X DESCRIBED as C64 / C128; the core takes it for a method of complex X and refuses it
+         * for any other in its words. (Was: refused here for every estimator, "X is real".) Lane adopt-r-matlab (B7):
+         * its two planes as MATLAB holds them (`ml_complex_planes`), the descriptor `ml_x_words` makes then given them */
+        ml_x_words(mxGetData(X), 0, 0, ext, (int)nd, x);
+        ml_complex_planes(&x->st, X, "X", (int)nd, ext);
         return;
     }
     ml_x_described(X, ext, (int)nd, x);
@@ -2287,6 +2285,23 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
         }
         return ml_split(buf, cols);
     }
+    if (dtype == MOJOLEARN_DTYPE_ESTIMATOR && g_ml_answer) {
+        /* (an answer's nested estimator: the handles the caller gave, their words; never held, never adopted) */
+        mxArray *hs = mxCreateNumericMatrix((mwSize)count, 1, mxINT64_CLASS, mxREAL);
+        if (count > 0) rc = ml_result_get(result, name, mxGetData(hs), count * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+        static const char *given[] = {"ml_estimator"};
+        mxArray *out = mxCreateStructMatrix(1, 1, 1, given);
+        mxSetField(out, 0, "ml_estimator", hs);
+        return out;
+    }
+    if (dtype == MOJOLEARN_DTYPE_U8 && g_ml_answer && rank <= 1) {
+        /* (an answer's bytes: a byte string of a "ragged" list, a "uint8" text: a uint8 row as stored) */
+        mxArray *out = mxCreateNumericMatrix(1, (mwSize)count, mxUINT8_CLASS, mxREAL);
+        if (count > 0) rc = ml_result_get(result, name, mxGetData(out), count, -1, &rows, &cols, &dtype);
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+        return out;
+    }
     if (dtype == MOJOLEARN_DTYPE_ESTIMATOR) {
         /* each handle NEW and the caller's: its class (mojolearn_estimator_class) and family (_describe of the class) */
         int64_t *handles = (int64_t *)mxMalloc(sizeof(int64_t) * (count > 0 ? (size_t)count : 1));
@@ -2324,23 +2339,20 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
     mwSize dims[ML_RANK_MAX];
     mwSize nd = ml_dims_of(rank, shape, dims);
     if (dtype == MOJOLEARN_DTYPE_C64 || dtype == MOJOLEARN_DTYPE_C128) {
-        /* complex: its (re, im) parts read as float32 / float64 pairs row-major, reordered and split once */
+        /* complex: lane adopt-r-matlab (core-forms B6 / B7, MOJOLEARN_STRIDED_IMAG_PLANE): the MATLAB complex array's two
+         * planes described as one strided dst (the real plane mxGetData, the imaginary mxGetImagData, MATLAB's
+         * column-major byte strides of one part) and written by the core straight into them, once. (Deleted: the
+         * row-major pairs read into scratch, ml_reorder of them and the split of the pairs into the planes.) */
         int single = dtype == MOJOLEARN_DTYPE_C64;
-        size_t part = single ? 4 : 8;
-        unsigned char *pairs = (unsigned char *)mxMalloc((size_t)(count > 0 ? count : 1) * 2 * part);
+        mxArray *out = ml_numeric(nd, dims, single ? mxSINGLE_CLASS : mxDOUBLE_CLASS, mxCOMPLEX);
         if (count > 0) {
-            rc = ml_result_get(result, name, pairs, count * 2 * (int64_t)part,
-                               single ? MOJOLEARN_DTYPE_F32 : MOJOLEARN_DTYPE_F64, &rows, &cols, &dtype);
+            mojolearn_strided planes;
+            ml_strided_col(&planes, mxGetData(out), dtype, (int)rank, shape, single ? 4 : 8);
+            planes.flags = MOJOLEARN_STRIDED_IMAG_PLANE;
+            planes.count = (int64_t)(intptr_t)mxGetImagData(out);
+            rc = ml_result_get(result, name, &planes, 0, dtype | MOJOLEARN_LAYOUT_STRIDED, &rows, &cols, &dtype);
         }
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
-        unsigned char *colpairs = (unsigned char *)mxMalloc((size_t)(count > 0 ? count : 1) * 2 * part);
-        ml_reorder(pairs, colpairs, rank > 1 ? (int)rank : 1, rank > 1 ? shape : &count, 2 * part, 1);
-        mxArray *out = ml_numeric(nd, dims, single ? mxSINGLE_CLASS : mxDOUBLE_CLASS, mxCOMPLEX);
-        unsigned char *re = (unsigned char *)mxGetData(out), *im = (unsigned char *)mxGetImagData(out);
-        for (int64_t i = 0; i < count; i++) {  /* one split of the pairs */
-            memcpy(re + (size_t)i * part, colpairs + (size_t)i * 2 * part, part);
-            memcpy(im + (size_t)i * part, colpairs + (size_t)i * 2 * part + part, part);
-        }
         return out;
     }
     if (dtype == MOJOLEARN_DTYPE_U8 || dtype == MOJOLEARN_DTYPE_BOOL) {  /* (BOOL: lane doors-data D1, bool labels) */
@@ -2371,14 +2383,18 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
              * thin3-g2 NEEDS 3, done). (Deleted: the (1, a, b) reorder here.) */
             rc = ml_result_get(result, name, mxGetData(out), count * (int64_t)ml_elem(want),
                                want | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols, &dtype);
+        } else if (rank != 2) {
+            /* lane adopt-r-matlab (core-forms B6): a narrow dtype the core keeps as stored (uint32, int8, int16, uint16,
+             * uint64) straight into the MATLAB array: a vector as stored, a field of rank above 2 COLUMN-MAJOR in its own
+             * dtype (result_store `_result_copy_column_major_nd`). (Deleted: its read into scratch and ml_reorder.) */
+            rc = ml_result_get(result, name, mxGetData(out), count * (int64_t)ml_elem(want),
+                               rank > 2 ? (want | MOJOLEARN_LAYOUT_COLUMN_MAJOR) : want, &rows, &cols, &dtype);
         } else {
+            /* (a MATRIX of such a dtype: the core's column-major matrix pass converts the four reals, uint8 and bool
+             * only, so it is read as stored and reordered here once) */
             unsigned char *tmp = (unsigned char *)mxMalloc((size_t)count * ml_elem(want));
-            rc = ml_result_get(result, name, tmp, count * (int64_t)ml_elem(want), ml_direct(want) ? want : -1, &rows,
-                               &cols, &dtype);
-            if (rc == 0) {
-                ml_reorder(tmp, (unsigned char *)mxGetData(out), rank > 1 ? (int)rank : 1, rank > 1 ? shape : &count,
-                           ml_elem(want), 1);
-            }
+            rc = ml_result_get(result, name, tmp, count * (int64_t)ml_elem(want), -1, &rows, &cols, &dtype);
+            if (rc == 0) ml_reorder(tmp, (unsigned char *)mxGetData(out), 2, shape, ml_elem(want), 1);
         }
     }
     if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
@@ -3286,13 +3302,16 @@ static mxArray *ml_attribute_value(const char *est, int64_t state, const char *a
     mwSize dims[ML_RANK_MAX];
     mwSize nd = ml_dims_of(r, ext, dims);
     if (dtype == MOJOLEARN_DTYPE_U8 || dtype == MOJOLEARN_DTYPE_BOOL) {
-        /* a Python bool or bool array: one byte 0 / 1 an element, copied as stored only (the header); BOOL: the classes_
-         * of a fit on logical labels (lane doors-data D1) */
-        unsigned char *bytes = (unsigned char *)mxMalloc(n > 0 ? (size_t)n : 1);
-        if (n > 0) ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, bytes, n, -1, &rows, &cols, &dtype));
-        mxArray *out = mxCreateLogicalArray(nd, dims);
+        /* a Python bool or bool array: one byte 0 / 1 an element (the header); BOOL: the classes_ of a fit on logical
+         * labels (lane doors-data D1). Lane adopt-r-matlab (core-forms B6): read in MATLAB's COLUMN-MAJOR order by the
+         * core in its own dtype (a u8 / bool matrix and any rank above 2), then each byte made a logical, the one change
+         * of type. (Deleted: the row-major read and ml_reorder of the bytes.) */
         unsigned char *col = (unsigned char *)mxMalloc(n > 0 ? (size_t)n : 1);
-        ml_reorder(bytes, col, r, ext, 1, 1);
+        if (n > 0) {
+            ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, col, n, dtype | MOJOLEARN_LAYOUT_COLUMN_MAJOR,
+                                               &rows, &cols, &dtype));
+        }
+        mxArray *out = mxCreateLogicalArray(nd, dims);
         mxLogical *dst = mxGetLogicals(out);
         for (int64_t i = 0; i < n; i++) dst[i] = col[i] != 0;
         return out;
@@ -3301,16 +3320,25 @@ static mxArray *ml_attribute_value(const char *est, int64_t state, const char *a
     if (as == MOJOLEARN_DTYPE_F16 || as == MOJOLEARN_DTYPE_BF16) as = MOJOLEARN_DTYPE_F32;
     mxArray *out = ml_numeric(nd, dims, ml_class(as), mxREAL);
     if (n <= 0) return out;
-    if (ml_direct(as) && r <= 2) {
-        ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, mxGetData(out), n * (int64_t)ml_elem(as),
-                                           as | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols, &dtype));
+    if (ml_direct(as) || r != 2) {
+        /* lane adopt-r-matlab (core-forms B6: MOJOLEARN_LAYOUT_COLUMN_MAJOR at ANY RANK): written by the core straight
+         * into the MATLAB array in its column-major order, a rank 3 .. 8 attribute too (Conv2d weight_, covariances_),
+         * in `as` (the four reals) or as stored (a narrow dtype). (Deleted: the row-major read into scratch and
+         * ml_reorder of a rank-3+ attribute.) */
+        int64_t read_as = ml_direct(as) ? as : dtype;
+        if (ml_elem(read_as) != ml_elem(as)) ml_fail("mojolearn: attribute %s of dtype %lld is not read as %lld",
+                                                     attribute, (long long)dtype, (long long)as);
+        /* (a narrow-dtype vector as stored, -1: the order is the same either way) */
+        int64_t word = (ml_direct(as) || r > 2) ? (read_as | MOJOLEARN_LAYOUT_COLUMN_MAJOR) : -1;
+        ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, mxGetData(out), n * (int64_t)ml_elem(as), word,
+                                           &rows, &cols, &dtype));
         return out;
     }
-    /* read as stored (or converted, row-major), then reordered once */
-    int64_t read_as = ml_direct(as) ? as : -1;
-    size_t elem = ml_elem(read_as >= 0 ? read_as : dtype);
+    /* (a MATRIX of a narrow dtype: the core's column-major matrix pass converts the four reals, uint8 and bool only, so
+     * it is read as stored and reordered here once) */
+    size_t elem = ml_elem(dtype);
     unsigned char *tmp = (unsigned char *)mxMalloc((size_t)n * elem);
-    ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, tmp, n * (int64_t)elem, read_as, &rows, &cols, &dtype));
+    ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, tmp, n * (int64_t)elem, -1, &rows, &cols, &dtype));
     if (elem != ml_elem(as)) ml_fail("mojolearn: attribute %s of dtype %lld is not read as %lld", attribute,
                                      (long long)dtype, (long long)as);
     ml_reorder(tmp, (unsigned char *)mxGetData(out), r, ext, elem, 1);
@@ -3458,6 +3486,135 @@ static void cmd_attribute_raw(ML_ARGS) {
         return;
     }
     plhs[0] = ml_raw_item(est, state, attribute, -1);
+}
+
+/* lane adopt-r-matlab (core-forms B1): 'present', handle, attribute -> EVERY ANSWER THE CORE ASSEMBLES for an attribute
+ * (mojolearn_estimator_present: the construction's value, a composed object such as monitor_, keyed states, a U8 text,
+ * a list of byte strings, a container / meta-estimator / handle-valued attribute), ONE core call. An answer of states
+ * (MOJOLEARN_RESULT_FORM_STATE / _STATES / _NAMED_STATES: "@handles" names the int64 handle field, "family" their
+ * families, "@names" the field of each state's name) is the struct {ml_states (int64 column), families, classes (cell),
+ * ml_names (a cell of the keys, {} unless named), ml_listed (false for one STATE)}, every state held by this command
+ * until MATLAB has it (Model.m adopts each at once); any other answer ml_formed (Model.m `read_result`), its nested
+ * estimators the handles given (g_ml_answer). (Replaces: Model.m `attribute_plain`'s manifest dispatch, `compose`,
+ * `keyed_map`'s two reads, `text_value`'s raw read; this file's 'attribute_raw' and 'attribute_states'.) */
+static void cmd_present(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(3);
+    int64_t state = ml_i64(prhs[1], "handle");
+    char *attribute = ml_text(prhs[2], "attribute");
+    int64_t result = 0;
+    ML_CHECK("estimator_present", ml_estimator_present(state, attribute, &result));
+    g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
+    g_ml_answer = 1;
+    int64_t form[4] = {0, 0, 0, 0};
+    int64_t rc = ml_result_form(result, form);
+    if (rc != 0) ml_raise_core_freeing("result_form", rc, result);
+    if (form[0] != MOJOLEARN_RESULT_FORM_STATE && form[0] != MOJOLEARN_RESULT_FORM_STATES &&
+        form[0] != MOJOLEARN_RESULT_FORM_NAMED_STATES) {
+        plhs[0] = ml_formed(result);
+        ml_result_release(result);
+        return;
+    }
+    char hname[ML_NAME_CAP];
+    mxArray *hf = ml_result_field(result, "@handles");
+    if (!mxIsChar(hf) || mxGetString(hf, hname, sizeof hname) != 0) ml_fail("mojolearn: an answer of states names no handle field");
+    mxArray *names = mxCreateCellMatrix(0, 0);
+    if (form[0] == MOJOLEARN_RESULT_FORM_NAMED_STATES) {
+        char nname[ML_NAME_CAP];
+        mxArray *nf = ml_result_field(result, "@names");
+        if (!mxIsChar(nf) || mxGetString(nf, nname, sizeof nname) != 0) ml_fail("mojolearn: named states name no names");
+        names = ml_result_field(result, nname);  /* (a TEXT field: a column cell of the keys as texts) */
+        if (mxIsChar(names)) {
+            mxArray *one = mxCreateCellMatrix(1, 1);
+            mxSetCell(one, 0, names);
+            names = one;
+        }
+    }
+    int64_t rows = 0, cols = 0, dtype = 0, frows = 0, fcols = 0, fdtype = 0;
+    rc = ml_result_get(result, hname, NULL, 0, -1, &rows, &cols, &dtype);
+    if (rc == 0) rc = ml_result_get(result, "family", NULL, 0, -1, &frows, &fcols, &fdtype);
+    if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+    int64_t n = rows * (cols > 0 ? cols : 1);
+    if (n < 0 || frows * (fcols > 0 ? fcols : 1) != n) ml_fail("mojolearn: attribute %s answered %lld states", attribute, (long long)n);
+    mxArray *hs = mxCreateNumericMatrix((mwSize)n, 1, mxINT64_CLASS, mxREAL);
+    int64_t *families = (int64_t *)mxMalloc(sizeof(int64_t) * (n > 0 ? (size_t)n : 1));
+    if (n > 0) {
+        /* the families first, then the handles: once the handles are read each is held (freed by any later error) */
+        rc = ml_result_get(result, "family", families, n * 8, MOJOLEARN_DTYPE_I64, &frows, &fcols, &fdtype);
+        if (rc == 0) rc = ml_result_get(result, hname, mxGetData(hs), n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+    }
+    const int64_t *handles = (const int64_t *)mxGetData(hs);
+    for (int64_t i = 0; i < n; i++) ml_hold_state(families[i], handles[i]);
+    ml_result_release(result);
+    static const char *fields[] = {"ml_states", "families", "classes", "ml_names", "ml_listed"};
+    plhs[0] = mxCreateStructMatrix(1, 1, 5, fields);
+    mxArray *fs = mxCreateDoubleMatrix((mwSize)n, 1, mxREAL);
+    mxArray *cs = mxCreateCellMatrix((mwSize)n, 1);
+    for (int64_t i = 0; i < n; i++) {
+        mxGetPr(fs)[i] = (double)families[i];
+        int64_t length = 0;
+        char *cls = NULL;
+        if (ml_class_text(handles[i], &cls, &length) != 0 || cls == NULL) cls = (char *)"";
+        mxSetCell(cs, (mwIndex)i, ml_cstr(cls));
+    }
+    mxSetField(plhs[0], 0, "ml_states", hs);
+    mxSetField(plhs[0], 0, "families", fs);
+    mxSetField(plhs[0], 0, "classes", cs);
+    mxSetField(plhs[0], 0, "ml_names", names);
+    mxSetField(plhs[0], 0, "ml_listed", mxCreateLogicalScalar(form[0] != MOJOLEARN_RESULT_FORM_STATE));
+}
+
+/* lane adopt-r-matlab (core-forms B4): 'get_params', handle, deep -> scikit-learn's get_params(deep) WHOLE
+ * (mojolearn_estimator_get_params), ONE core call, as ml_formed (Model.m `read_result`, read as a mapping), its nested
+ * estimators the handles given ({ml_estimator}: Model.m `param_value` maps each to the model given). (Replaces: Model.m
+ * `get_params`' one 'get_param' per name of the schema.) */
+static void cmd_get_params(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(3);
+    int64_t state = ml_i64(prhs[1], "handle"), deep = ml_i64(prhs[2], "deep");
+    int64_t result = 0;
+    ML_CHECK("estimator_get_params", ml_estimator_get_params(state, deep != 0, &result));
+    g_held_result = result;
+    g_ml_answer = 1;
+    plhs[0] = ml_formed(result);
+    ml_result_release(result);
+}
+
+/* lane adopt-r-matlab (core-forms B8b): 'closed', estimator -> never answers: the words a call on a CLOSED model of that
+ * class is refused in, asked AS A REFUSAL (mojolearn_estimator_closed_text, buf NULL, cap -1), raised from its parts as
+ * every refusal is (its class word the identifier). Model.m `live` for a model with no state. */
+static void cmd_closed(ML_ARGS) {
+    (void)nlhs;
+    (void)plhs;
+    ML_NEED(2);
+    int64_t rc = ml_estimator_closed_text(ml_text(prhs[1], "estimator"), NULL, -1, NULL);
+    ml_raise_core("estimator_closed_text", rc != 0 ? rc : 1);
+}
+
+/* lane adopt-r-matlab (core-forms R15): 'state_class', bytes -> the class a state blob holds (mojolearn_state_class). */
+static void cmd_state_class(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(2);
+    if (!mxIsUint8(prhs[1])) ml_fail("a saved state's blob is a uint8 array");
+    int64_t length = 0, rc = 0;
+    char *cls = NULL;
+    ML_TEXT_READ(rc, cls, length, ML_NAME_CAP, ml_state_class(mxGetData(prhs[1]), (int64_t)mxGetNumberOfElements(prhs[1]),
+                                                              ML_TB, ML_TC, &length));
+    if (rc != 0) ml_raise_core("state_class", rc);
+    plhs[0] = ml_str(cls, (size_t)length);
+}
+
+/* lane adopt-r-matlab (core-forms R13; the member-case runner's items_refuse word, a test probe): 'attribute_items',
+ * handle, estimator, attribute -> a LIST attribute's item count asked with MOJOLEARN_ITEMS_REFUSE, so an attribute that
+ * is no list is refused in the core's one text. */
+static void cmd_attribute_items(ML_ARGS) {
+    (void)nlhs;
+    ML_NEED(4);
+    int64_t state = ml_i64(prhs[1], "handle"), items = MOJOLEARN_ITEMS_REFUSE;
+    ML_CHECK("attribute_items", ml_estimator_attribute_items(ml_text(prhs[2], "estimator"), state,
+                                                             ml_text(prhs[3], "attribute"), &items));
+    plhs[0] = ml_scalar((double)items);
 }
 
 /* 'attribute_states', handle, name[, estimator] -> [handles (int64 column), families, classes (cell), notice_texts,
@@ -4010,12 +4167,11 @@ static void ml_farray_of(const mxArray *a, int64_t declared, const char *key, ml
     const void *data = mxGetData(a);
     size_t elem;
     if (mxIsComplex(a)) {
-        unsigned char *pairs = ml_complex_pairs(a, key, &dt, &elem);
-        /* lane thin8-g2 (mrun-g2's MATLAB gap): the interleaved pairs in MATLAB's column-major order, DESCRIBED
-         * (`ml_strided_col`, the gateway's one describer); the core converts once. (Deleted: the second reorder of the
-         * pairs into row-major here; lane last-g2: the rank 0 / 1 pointer beside it.) */
+        /* lane thin8-g2 (mrun-g2's MATLAB gap): in MATLAB's column-major order, DESCRIBED; the core converts once.
+         * Lane adopt-r-matlab (B7): its two planes as MATLAB holds them (`ml_complex_planes`; deleted: the interleave
+         * into scratch, `ml_complex_pairs`). */
         mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
-        ml_strided_col(st, pairs, dt, (int)f->rank, f->shape, elem);
+        ml_complex_planes(st, a, key, (int)f->rank, f->shape);
         f->data = (const void *)st;
         f->dtype = MOJOLEARN_LAYOUT_STRIDED;
         return;
@@ -4394,6 +4550,8 @@ static const ml_entry ml_commands[] = {
     {"attribute", cmd_attribute, 1}, {"attribute_raw", cmd_attribute_raw, 1},
     {"set_attribute", cmd_set_attribute, 0},
     {"attribute_states", cmd_attribute_states, 6}, {"class", cmd_class, 1}, {"clone", cmd_clone, 2},
+    {"present", cmd_present, 1}, {"get_params", cmd_get_params, 1}, {"closed", cmd_closed, 0},
+    {"state_class", cmd_state_class, 1}, {"attribute_items", cmd_attribute_items, 1},
     {"index_base", cmd_index_base, 0},
     {"set_params", cmd_set_params, 0}, {"get_param", cmd_get_param, 2}, {"model_save", cmd_model_save, 1},
     {"model_load", cmd_model_load, 2}, {"model_format", cmd_model_format, 1},
@@ -4415,6 +4573,7 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
      * returning and without this file's error path, which frees them: an allocation that failed, an interrupt) is
      * freed now; the pairs' memory is malloc'd and kept (ml_hold_state) */
     if (g_held_n > 0 || g_held_result != 0) ml_release_held();
+    g_ml_answer = 0;
     if (nrhs < 1 || !mxIsChar(prhs[0])) ml_fail("mojolearn_mex: the first argument is a command name");
     char cmd[32];
     if (mxGetString(prhs[0], cmd, sizeof cmd) != 0) ml_fail("mojolearn_mex: unknown command");
