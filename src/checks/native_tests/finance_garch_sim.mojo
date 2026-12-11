@@ -107,6 +107,7 @@ def test_forecast_mode() raises:
     var words: List[Int] = [1, S, h, 1, 0, 1, 3, GSIM_MODE_FORECAST, GARCH_DIST_NORMAL, 3, 0]
     var ex = HostExec()
     require(garch_sim_impl(ex, addresses, words) == S, "path count")
+    _ = values^
     var s1 = 0.05 + 0.1 * 0.4 * 0.4 + 0.85 * 1.2 * 1.2
     for s in range(S):  # small-loop(over the paths: step 1 is deterministic)
         require(abs(Float64(variance[s * h]) - s1) <= 1e-5 * s1, "first forecast step differs on a path")
@@ -138,6 +139,7 @@ def test_seed() raises:
     _ = garch_sim_impl(ex, aa, words_a)
     _ = garch_sim_impl(ex, ab, words_a)
     _ = garch_sim_impl(ex, ac, words_c)
+    _ = cv^
     var differ = False
     for i in range(40):  # small-loop(over the words)
         require(a[i] == b[i] and av[i] == bv[i], "the same seed gave different words at " + String(i))

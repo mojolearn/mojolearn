@@ -58,15 +58,15 @@ def test_ragged_items_are_joined_with_their_lengths() raises:
             "the joined X does not hold the items back to back")
     require(call.y.rows == 3 and call.y.cols == 1 and call.y.dtype == MEMBER_I64 and Int(held_y[0]) == 2
             and Int(held_y[1]) == 0 and Int(held_y[2]) == 3, "y is not the items' lengths (2, 0, 3)")
+    _ = len(data)
+    _ = len(shapes)
     _ = len(a)
     _ = len(b)
     _ = len(c)
     _ = len(s0)
     _ = len(s1)
     _ = len(s2)
-    _ = len(data)
     _ = len(ranks)
-    _ = len(shapes)
     _ = len(dtypes)
 
 
@@ -87,11 +87,11 @@ def test_ragged_item_of_another_dtype_is_refused() raises:
     except error:
         refused = String(error).find("item 0 of X") >= 0
     require(refused and not call.x.given(), "an int64 item of a uint8 ragged X was not refused before the join")
+    _ = len(data)
+    _ = len(shapes)
     _ = len(a)
     _ = len(s0)
-    _ = len(data)
     _ = len(ranks)
-    _ = len(shapes)
     _ = len(dtypes)
 
 
