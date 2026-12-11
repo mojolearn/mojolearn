@@ -187,7 +187,8 @@ def test_result_object_method_and_its_attributes_named_like_parameters():
     assert "offered as fit().seasonal (its DecomposeResult)" in reasons["seasonal"]
     text = estimators_text(m)
     assert "result_object=('DecomposeResult', (('observed', 1, -1), ('seasonal', 1, -1)" in text
-    assert "return self._result_object(_M_STL_fit, self._fit(_M_STL_fit, None, y, None, None))" in text
+    # (lane adopt-py, core-forms B2: the fit answers the object in ONE call, `_fit`; no `_result_object` wrapper)
+    assert "return self._fit(_M_STL_fit, None, y, None, None)" in text and "self._result_object(" not in text
 
 
 # ---- feature 8: array-valued method keywords

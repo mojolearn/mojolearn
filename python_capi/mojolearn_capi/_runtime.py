@@ -6745,12 +6745,8 @@ class _Estimator:
             return out[0] if out else None
         return out
 
-    def _result_object(self, slot, returned):
-        """The result object of a method that answers one (the manifest's "result_object": STL's fit returns
-        DecomposeResult): its fields are the named fitted attributes, each read once by name now; `returned` (what
-        the call answered: the estimator for a fit) is not part of it."""
-        cls, fields = slot.result_object
-        return cls(**{name: self._read_attribute(key, rank, want) for name, key, rank, want in fields})
+    # (Deleted, lane adopt-py (core-forms B2): `_result_object`, one attribute read per field of a result object after
+    # its fit; the fit answers the object's fields in its RESULT, `_result_object_fit`.)
 
     def _attribute_copy(self, h, key, item, dst, nbytes, dst_dtype, rows, cols, dtype):
         if item < 0:
