@@ -454,7 +454,7 @@ struct ResultRead {
         }
     }
     /// A TEXT field as one string (up to its first NUL), "" when the read does not list it or it is not TEXT
-    /// (result_text_field's answer, from the read).
+    /// (no C call).
     std::string text(const std::string &name) const {
         const std::int64_t k = index_of(name);
         if (k < 0 || at(k)[1] != MOJOLEARN_DTYPE_TEXT || at(k)[11] <= 0) return std::string();
@@ -466,20 +466,8 @@ struct ResultRead {
     }
 };
 
-/// A TEXT field of a RESULT as one string (up to its first NUL), "" when it holds none or a read is refused: plain C
-/// reads, never a refusal read of their own (core_error's reads).
-inline std::string result_text_field(std::int64_t result, const char *name) {
-    std::int64_t rows = 0, cols = 0, dtype = 0;
-    if (mojolearn_result_get(result, name, nullptr, 0, -1, &rows, &cols, &dtype) != 0 || dtype != MOJOLEARN_DTYPE_TEXT ||
-        cols <= 0) {
-        return std::string();
-    }
-    std::string text(static_cast<std::size_t>(cols), '\0');
-    if (mojolearn_result_get(result, name, &text[0], cols, -1, &rows, &cols, &dtype) != 0) return std::string();
-    const std::size_t nul = text.find('\0');
-    if (nul != std::string::npos) text.resize(nul);
-    return text;
-}
+// (Deleted, lane fields-form: result_text_field, a TEXT field by a sizing and a copy call; every caller reads
+// ResultRead::text from its RESULT's one read.)
 
 /// Field `index`'s name of a RESULT by the text buffer protocol, "" when the read is refused (core_error's reads).
 inline std::string result_field_name(std::int64_t result, std::int64_t index) {
