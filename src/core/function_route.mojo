@@ -402,7 +402,11 @@ def _function_sizes_bound(plan: FunctionPlanPtr, keys: List[String], values: Lis
             sizes[at] = -1
             sizes[at + 1] = o.dtype
             continue
-        if o.kind != FUNCTION_OUTPUT_DATA and o.kind != FUNCTION_OUTPUT_SCALAR and _takes_no_dst(lay, i):
+        if o.kind != FUNCTION_OUTPUT_DATA and o.kind != FUNCTION_OUTPUT_SCALAR and (
+                _takes_no_dst(lay, i) or o.container_form != 0 or len(o.field_names) > 0 or o.parts_tuple):
+            # (a CONTAINER output, a tuple / list / mapping of its numbers, `_contain_outputs`: formed in the RESULT
+            # only, so it is sized there by default (an out= given for it is still written); round 8: npde_tests'
+            # "npde_tests.n" .. "p_global" fields were never formed for C++, which wrote the 11 numbers into a dst)
             # lane r8-cpp-rust: an ARRAY output the call keeps in the RESULT (a result object's field, one read from
             # the entry's result word, an item list, one cut by or cutting another: core/function_call.mojo
             # `_takes_no_dst`, THE ONE OUT= RULE) is sized as an entry's, rank -1 (read it from the RESULT): it was
