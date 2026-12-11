@@ -3347,6 +3347,12 @@ pub struct Estimator {
     /// The presented forms of its plain calls (lane predict-cache: [`Estimator::kept_form`]); one thread at a time, as
     /// `methods`. A new estimator (made, loaded, restored, cloned) starts with none.
     forms: RefCell<KeptForms>,
+    /// Audit predict-cache: its own count of calls that may change its state (the first half of its
+    /// [`Estimator::form_generation`]); one thread at a time, as `forms`.
+    form_own: Cell<u64>,
+    /// Audit predict-cache: it holds nested states (made or set with an estimator value, or a call passed one):
+    /// [`Estimator::linked`].
+    nests: Cell<bool>,
     _one_thread_at_a_time: PhantomData<Cell<()>>,
 }
 
@@ -3435,16 +3441,34 @@ struct OutForm {
     via_result: bool,
 }
 
-/// THE KEPT FORMS (lane predict-cache, Andrew 2026-12-11; the model is Go's `presentedForm`, audit adopt-go-cpp): the
-/// count of this crate's calls that may change a state (a fit, a partial step, any call with a query word, set_params,
-/// set_attribute, a function call, which may fit the estimators it is given). A plain call's presented form is kept
-/// on its estimator ([`KeptForms`]) with the count it was asked at and used only while the count is unchanged.
-/// Process-wide, not per estimator: a nested state another estimator holds may be fitted through that one.
+/// THE KEPT FORMS (lane predict-cache, Andrew 2026-12-11; the model is Go's `presentedForm`, audit adopt-go-cpp). THE
+/// RULE (audit predict-cache): a plain call's presented form is kept on its estimator ([`KeptForms`]) with the
+/// generation it was asked at ([`Estimator::form_generation`]) and used only while that is unchanged. The generation
+/// is the estimator's OWN count of its calls that may change its state (a fit, a partial step, any call with a query
+/// word, set_params, set_attribute: [`Estimator::state_changed`]) and, for a LINKED estimator only
+/// ([`Estimator::linked`]: it holds nested states, a [`StateRef`] of it was handed out, or the core made it from
+/// another state's data), this PROCESS-WIDE count: what crosses estimators, bumped by a linked estimator's change and
+/// by every function call (which may fit the estimators it is given). So a serving loop predicting on one estimator
+/// keeps its forms while another, unlinked estimator fits on another thread; a meta-estimator's forms go stale when
+/// its child is refit through the child's own handle, and the child's when the meta-estimator is fit.
 static FORM_GENERATION: AtomicU64 = AtomicU64::new(0);
 
-/// Marks every kept presented form stale ([`FORM_GENERATION`]). One atomic add, once per such call.
+/// Marks every LINKED estimator's kept presented forms stale ([`FORM_GENERATION`]). One atomic add, once per such call.
 fn state_may_change() {
     FORM_GENERATION.fetch_add(1, Ordering::AcqRel);
+}
+
+/// True when `v` passes a nested estimator (a value of an estimator that holds other states: a meta-estimator). A scan
+/// of the construction's or set_params' handful of values, once per such call (never per predict).
+fn has_estimator(v: &Value) -> bool {
+    match v {
+        Value::Estimator(Nested::State(_)) => true,
+        Value::EstimatorList { items, .. } => items.iter().any(|n| matches!(n, Nested::State(_))),
+        Value::List(items) | Value::Tuple(items) => items.iter().any(has_estimator),
+        Value::Map(entries) | Value::Record(_, entries) => entries.iter().any(|(_, v)| has_estimator(v)),
+        Value::Tree(inner) => has_estimator(inner),
+        _ => false,
+    }
 }
 
 /// A PLAIN call (lane predict-cache): an op that changes no state (predict, predict_proba, decision, score, transform,
@@ -3484,21 +3508,26 @@ struct FormKey {
     n_keywords: i64,
 }
 
-/// The kept presented forms of one estimator: (key, the [`FORM_GENERATION`] it was asked at, the core's answer); at
-/// most [`FORM_SLOTS`], the oldest replaced first. Allocated by the first kept form only.
+/// An estimator's form generation ([`Estimator::form_generation`]): its own count, and the process-wide one for a
+/// linked estimator (u64::MAX for an unlinked one: never a count, so a form kept while unlinked is asked again once the
+/// estimator is linked).
+type FormGen = (u64, u64);
+
+/// The kept presented forms of one estimator: (key, the [`FormGen`] it was asked at, the core's answer); at most
+/// [`FORM_SLOTS`], the oldest replaced first. Allocated by the first kept form only.
 #[derive(Debug, Default)]
 struct KeptForms {
-    entries: Vec<(FormKey, u64, OutForm)>,
+    entries: Vec<(FormKey, FormGen, OutForm)>,
     next: usize,
 }
 
 impl KeptForms {
-    fn find(&self, key: &FormKey, generation: u64) -> Option<OutForm> {
+    fn find(&self, key: &FormKey, generation: FormGen) -> Option<OutForm> {
         // small-loop(the estimator's few kept forms)
         self.entries.iter().find(|(k, g, _)| k == key && *g == generation).map(|(_, _, f)| *f)
     }
 
-    fn keep(&mut self, key: FormKey, generation: u64, form: OutForm) {
+    fn keep(&mut self, key: FormKey, generation: FormGen, form: OutForm) {
         if let Some(e) = self.entries.iter_mut().find(|(k, _, _)| *k == key) {
             *e = (key, generation, form); // (a stale entry of the same key: replaced in place)
         } else if self.entries.len() < FORM_SLOTS {
@@ -3767,6 +3796,7 @@ impl Estimator {
     /// attribute's new state): from here on Drop frees it exactly once, also when the capability read below refuses.
     /// One capability read (the core takes the process-wide lock itself, core/process_lock.mojo: nothing decided here).
     fn adopt(name: Key, family: i64, state: i64, params: Params, params_known: bool) -> Result<Estimator> {
+        let nests = params.entries.iter().any(|(_, v)| has_estimator(v)); // (audit predict-cache: Estimator::linked)
         let mut est = Estimator {
             name,
             family,
@@ -3780,6 +3810,8 @@ impl Estimator {
             noticed: Cell::new(false),
             methods: RefCell::new(Vec::new()),
             forms: RefCell::new(KeptForms::default()),
+            form_own: Cell::new(0),
+            nests: Cell::new(nests),
             _one_thread_at_a_time: PhantomData,
         };
         let mut mask = 0i64;
@@ -4285,7 +4317,7 @@ impl Estimator {
     fn kept_form(&self, op: i64, flags: i64, x: &View<'_>, options: Option<&Options<'_>>) -> Result<(OutForm, bool)> {
         let n_keywords = options.map_or(0, |o| o.keywords.len()) as i64; // a handful: exact
         let key = Estimator::form_key(op, flags, x, n_keywords);
-        let generation = FORM_GENERATION.load(Ordering::Acquire);
+        let generation = self.form_generation();
         if let Some(k) = &key {
             if let Some(f) = self.forms.borrow().find(k, generation) {
                 return Ok((f, true));
@@ -4296,6 +4328,32 @@ impl Estimator {
             self.forms.borrow_mut().keep(k, generation, f);
         }
         Ok((f, false))
+    }
+
+    /// Linked (audit predict-cache, [`FORM_GENERATION`]'s rule): its state can change through another handle, or its
+    /// change can change another's: it holds nested states, a [`StateRef`] of it was handed out (to a meta-estimator, a
+    /// function, another thread's call), or the core made it from data this crate did not give (a handle-valued
+    /// attribute's fitted clone, a model file: taken as linked, never asked). Three loads.
+    fn linked(&self) -> bool {
+        self.nests.get() || self.shared.get().is_some() || !self.params_known
+    }
+
+    /// The generation a kept form is asked at and checked against ([`FormGen`]): its own count, and the process-wide
+    /// one only when it is linked (one atomic load then; none for an unlinked estimator).
+    fn form_generation(&self) -> FormGen {
+        (self.form_own.get(), if self.linked() { FORM_GENERATION.load(Ordering::Acquire) } else { u64::MAX })
+    }
+
+    /// A call that may have changed this state ran (audit predict-cache): its own kept forms go stale, and every
+    /// linked estimator's when this one is linked or the call passed a nested state (`passed_nested`, which links it).
+    fn state_changed(&self, passed_nested: bool) {
+        self.form_own.set(self.form_own.get().wrapping_add(1));
+        if passed_nested {
+            self.nests.set(true);
+        }
+        if self.linked() {
+            state_may_change();
+        }
     }
 
     /// A call sized by its presented form (lane predict-cache): `call` gets the form and the flags to or into the call
@@ -4368,8 +4426,9 @@ impl Estimator {
         let result = ResultHandle(result); // freed when it goes, after the error text is read below
         if !plain_call(op, flags) {
             // lane predict-cache: a fit, a partial step, any other op or any call with a query word may change a state:
-            // every kept presented form goes stale (FORM_GENERATION). A plain call changes none (two compares)
-            state_may_change();
+            // its kept presented forms go stale (audit predict-cache: its own count, and the process-wide one when it
+            // is linked or the call passed a nested state, Estimator::state_changed). A plain call changes none
+            self.state_changed(!packed.nested.is_empty());
         }
         if flags & sys::MOJOLEARN_CALL_NOTICES != 0 {
             self.check_noticed("member_call_named", rc)?;
@@ -5243,7 +5302,7 @@ impl Estimator {
                 )
             }
         });
-        state_may_change(); // (lane predict-cache: the kept presented forms go stale, Estimator::kept_form)
+        self.state_changed(false); // (lane predict-cache: the kept presented forms go stale, Estimator::kept_form)
         check("estimator_set_attribute", rc)
     }
 
@@ -5662,7 +5721,9 @@ impl Estimator {
                 )
             }
         });
-        state_may_change(); // (lane predict-cache: the kept presented forms go stale, Estimator::kept_form)
+        // (lane predict-cache: the kept presented forms go stale, Estimator::kept_form; audit predict-cache: an estimator
+        // value set here links it)
+        self.state_changed(!packed.nested.is_empty() || params.entries.iter().any(|(_, v)| has_estimator(v)));
         check("estimator_set_params", rc)?;
         drop(packed);
         // the state was made again from these values: keep them beside the construction's (a scan of a handful of
