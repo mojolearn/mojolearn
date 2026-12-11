@@ -2151,6 +2151,22 @@ function _x_answer(dst, held)
     return PermutedDimsArray(reshape(buf, reverse(Tuple(ext))...), Tuple(r:-1:1))
 end
 
+# THE FORMED CALL (audit of lane behind-c-b, the collapse: was written twice, in `_fit!` for a fit output and in
+# `_apply` for a call): the form of the coming call asked with its own arguments (`_call_form`), then the one call into
+# the array of that form in the shape the core reports (`_form_x_array`: the member's own form where X's terms agree
+# with it, words 9 .. 17 otherwise), or, for a RESULT or LIST form (TEXT labels, a call whose keywords size its answer,
+# a fit of several outputs), the RESULT call read by the one nested reader. Two C calls, as each copy made. `fit`: a
+# fit's warnings and weights (a call's RESULT form takes none: SCORE never comes here). Under the state's lock.
+function _formed_call(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named; fit::Bool = false)
+    form = _call_form(m, h, op, flags, xa, ya, kw)
+    (form[8] == _CALL_FORM_RESULT || form[8] == _CALL_FORM_LIST) &&
+        return _list_or_value(_call!(m, h, op, flags, xa, ya, fit ? wa : _NO_ARR, kw, nothing, 0, 0, nothing, true;
+                                     fit = fit))
+    dst, code, held = _form_x_array(form)
+    _call!(m, h, op, flags, xa, ya, wa, kw, dst, form[2], code, nothing, false; fit = fit)
+    return _x_answer(dst, held)
+end
+
 # ---- fit
 
 # The y of a fit: AS THE CALLER HOLDS IT (`_y_arg`; ABI 14, core-labels-out row 4): the core routes it by the method's
@@ -2185,17 +2201,13 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     # fit: the RESULT asked at once, no form ask; ABI 10, audit-p3-m-trees SHARED NEED 2)
     every_result = s.output == _OUTPUT.result || s.call === :result
     out = _serially(m) do
-        form = s.fit_output == 0 || every_result ? nothing : _call_form(m, h, s.op, s.fit_output, xa, ya, kw)
-        # TEXT labels: the core writes the LABELS into a RESULT field (no dst holds text; nothing mapped here);
-        # THE LIST FORM (ABI 15, lane adapters-thin K2): one array per output, a RESULT call read nested
-        if every_result || (form !== nothing && (form[8] == _CALL_FORM_RESULT || form[8] == _CALL_FORM_LIST))
-            r = _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, nothing, 0, 0, nothing, true; fit = true)
-            return every_result ? r : _list_or_value(r)
-        end
-        dst, dst_dtype = form === nothing ? (nothing, Int64(0)) : _form_array(form)
-        _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, dst, form === nothing ? 0 : form[2], dst_dtype, nothing, false;
-               fit = true)
-        dst
+        every_result && return _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, nothing, 0, 0, nothing, true; fit = true)
+        # a fit with no output: the one call, nothing to size
+        s.fit_output == 0 && return _call!(m, h, s.op, Int64(0), xa, ya, wa, kw, nothing, 0, 0, nothing, false; fit = true)
+        # the training rows' output: THE FORMED CALL (`_formed_call`; audit of lane behind-c-b, the collapse: the form
+        # and the call as `_apply` makes them, the answer in the shape the core reports, words 9 .. 17, where it was
+        # the member's own form here; TEXT labels and THE LIST FORM a RESULT call read nested)
+        _formed_call(m, h, s.op, s.fit_output, xa, ya, wa, kw; fit = true)
     end
     _after_fit!(m)
     (out === nothing && !every_result) && return m
