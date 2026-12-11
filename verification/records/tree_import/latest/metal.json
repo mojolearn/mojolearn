@@ -1,0 +1,134 @@
+{
+  "arch": "aarch64",
+  "argv": [
+    "/Users/andrewhendel/mojolearn-wt/interop-evidence-20261211/tools/ops/interop_evidence.py",
+    "run",
+    "--device",
+    "metal",
+    "--out",
+    "/private/tmp/moj-interop-final-metal/tree-import",
+    "--build-commit",
+    "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+    "--test",
+    "tree-import"
+  ],
+  "build_commit": "87d64a5ac85b2e39daf0c1e794f1df2a0fe82baa",
+  "cases": [
+    {
+      "atol": 1e-06,
+      "case": "xgboost",
+      "expected": {
+        "dtype": "<f8",
+        "sha256": "c005383945c5e4b74cdeb73717376bc4a302ffead173fdb4c277be490b70a2f5",
+        "shape": [
+          6
+        ]
+      },
+      "input": {
+        "dtype": "<f4",
+        "sha256": "d0e4d3488b01484bf8790548f330280d7dcc9a70752ce60ac4cbc0aaf8ae518f",
+        "shape": [
+          6,
+          1
+        ]
+      },
+      "model_sha256": "cc387753a759462d5a470ed70d89258e067ea2924f01ce6e91740a2525505d11",
+      "numeric_mode": "identical",
+      "output": {
+        "dtype": "<f4",
+        "sha256": "a4aae0aeade018fa5cec379983867903eb45affacf056fbbc9e838aa4fe3c36a",
+        "shape": [
+          6
+        ]
+      },
+      "producer_version": "3.4.1",
+      "rtol": 1e-05,
+      "status": "passed",
+      "vendor": "metal"
+    },
+    {
+      "atol": 1e-06,
+      "case": "lightgbm",
+      "expected": {
+        "dtype": "<f8",
+        "sha256": "9d550391c8d1d78a0edcb4984b02adf1f8619932df053bfb497c53c5012d099e",
+        "shape": [
+          6
+        ]
+      },
+      "input": {
+        "dtype": "<f4",
+        "sha256": "0144c52546b188d872569f5a28b085d65785194bc92f2ad1d2f5000a7341be4e",
+        "shape": [
+          6,
+          1
+        ]
+      },
+      "model_sha256": "71ccb9b41a05dd2b299fcb883ee6af82ff933076c424b7cda559c1569f7e2de7",
+      "numeric_mode": "identical",
+      "output": {
+        "dtype": "<f4",
+        "sha256": "534146ced12f2f3147f09081d47bd34279f464fbba7fdce1fe475da720ca53a2",
+        "shape": [
+          6
+        ]
+      },
+      "producer_version": "4.7.0",
+      "rtol": 1e-05,
+      "status": "passed",
+      "vendor": "metal"
+    },
+    {
+      "atol": 1e-06,
+      "case": "catboost",
+      "error": "ValueError: XGBoost JSON model: the model has no 'learner'",
+      "expected": {
+        "dtype": "<f8",
+        "sha256": "c63cfa1112005ed9f8c6eee5bfa6b158660e539a66d77fbcbcd275fc9d82bb7f",
+        "shape": [
+          6
+        ]
+      },
+      "input": {
+        "dtype": "<f4",
+        "sha256": "e7db02f2a607f21fdfeba9e00308f9549d15ac77c3a13e3af159715347d1329c",
+        "shape": [
+          6,
+          1
+        ]
+      },
+      "model_sha256": "babd7e0288ecf2ba1efcab5ba9c5f00fe2ae3ed0b15f76f55e0ec29d849b5e38",
+      "producer_version": "1.2.10",
+      "rtol": 1e-05,
+      "status": "failed"
+    }
+  ],
+  "column": "metal",
+  "commit": "ca8359e090e30e258765445869c8c132b6309d8e",
+  "cores": 10,
+  "cpu": "Apple M4",
+  "date": "2026-12-11T21:19:22+00:00",
+  "device": "metal",
+  "dirty": false,
+  "driver": "Metal Support: Metal 4",
+  "gpu": [
+    "Apple M4"
+  ],
+  "gpu_count": 1,
+  "host": "Mac",
+  "installed_version": "0.9.0",
+  "interface_version": null,
+  "library": {
+    "kind": "installed wheel",
+    "sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d",
+    "version": "0.9.0"
+  },
+  "library_version": "0.9.0",
+  "mode": "identical",
+  "os": "macOS-26.5.2-arm64-arm-64bit",
+  "schema": "mojolearn.interop-evidence.v1",
+  "started": "2026-12-11T21:19:21+00:00",
+  "status": "failed",
+  "tool": "tree-import",
+  "wheel_sha256": "a805f7b8f823e427afe5c774f2a4baf4865eec25ecc6c6f98b34d72d9dfe7f6d"
+}
