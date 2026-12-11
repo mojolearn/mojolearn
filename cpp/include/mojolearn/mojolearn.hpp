@@ -3063,26 +3063,8 @@ inline std::int64_t count_of(const Outputs &outputs, std::string_view name) {
     return static_cast<std::int64_t>(e.number);
 }
 
-/// A TEXT field read by name (its NUL-ended values), or empty when the RESULT has no such field.
-inline std::vector<std::string> result_texts(std::int64_t handle, const char *name) {
-    std::int64_t rows = 0, cols = 0, dtype = 0;
-    if (mojolearn_result_get(handle, name, nullptr, 0, -1, &rows, &cols, &dtype) != 0 || dtype != MOJOLEARN_DTYPE_TEXT) {
-        return {};
-    }
-    std::string raw(static_cast<std::size_t>(cols > 0 ? cols : 0), '\0');
-    if (cols > 0) check(mojolearn_result_get(handle, name, &raw[0], cols, -1, &rows, &cols, &dtype), "result_get");
-    std::vector<std::string> out;
-    std::size_t start = 0;
-    while (start < raw.size()) {  // driver-loop: over the field's few texts
-        std::size_t end = raw.find('\0', start);
-        if (end == std::string::npos) end = raw.size();
-        out.emplace_back(raw, start, end - start);
-        start = end + 1;
-    }
-    // a rank-0 TEXT of "" is one empty path (the root)
-    if (out.empty() && rows > 0) out.emplace_back();
-    return out;
-}
+// (Deleted, lane fields-form: result_texts, a TEXT field by name in two calls; read_texts answers it from the
+// RESULT's one read.)
 
 /// An int64 field read by name, or empty.
 inline std::vector<std::int64_t> result_words(std::int64_t handle, const char *name) {
