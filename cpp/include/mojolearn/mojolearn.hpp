@@ -405,12 +405,28 @@ struct ResultRead {
     /// The read, RAW (no refusal read of its own: core_error uses it): the call's return code, -1 for an answer it
     /// cannot place.
     std::int64_t read(std::int64_t result) {
-        handle = result;
-        std::int64_t fields = 16, bytes = 1024;
-        words.assign(static_cast<std::size_t>(W * fields), 0);
-        std::string buf(static_cast<std::size_t>(bytes), '\0');
-        std::int64_t rc = mojolearn_result_read(result, form, words.data(), fields, &buf[0], bytes);
+        prepare();
+        const std::int64_t rc = mojolearn_result_read(result, form, words.data(), kFields, &buf[0], kNames);
         if (rc != 0) return rc;
+        return finish(result);
+    }
+
+    static constexpr std::int64_t kFields = 16;   // the first read's capacity: fields
+    static constexpr std::int64_t kNames = 1024;  // and name bytes
+    std::string buf;  // the names' bytes as read
+
+    /// The first read's buffers (kFields fields, kNames name bytes), for read() or the answer-and-read entries
+    /// (mojolearn_estimator_present_read / _get_params_read) that fill them with the call that answers.
+    void prepare() {
+        words.assign(static_cast<std::size_t>(W * kFields), 0);
+        buf.assign(static_cast<std::size_t>(kNames), '\0');
+    }
+
+    /// The read from the first one already made into form, words and buf: the second read only when the capacity was
+    /// short. RAW: the return code, -1 for an answer it cannot place.
+    std::int64_t finish(std::int64_t result) {
+        handle = result;
+        std::int64_t rc = 0, fields = 0, bytes = 0;
         if (form[6] == 0) {
             // (the capacity was short: the sizes the core answered, then the whole read)
             fields = std::max<std::int64_t>(form[1] + form[4], 1);
@@ -3086,6 +3102,18 @@ inline ResultRead read_whole(std::int64_t handle) {
     return r;
 }
 
+/// An answer and its read in ONE call (lane fields-form: mojolearn_estimator_present_read / _get_params_read):
+/// `call(form, words, n_fields, names, names_cap)` makes the call, writing its RESULT into `*handle` (the caller's
+/// guard, which frees it on every path, a refusal included); then the second read only when the capacity was short.
+template <class Call>
+inline ResultRead read_with(const std::int64_t *handle, const char *what, Call call) {
+    ResultRead r;
+    r.prepare();
+    check(call(r.form, r.words.data(), ResultRead::kFields, &r.buf[0], ResultRead::kNames), what);
+    check(r.finish(*handle), "result_read");
+    return r;
+}
+
 /// A TEXT field of the one read as its NUL-ended values (result_texts' answer, copied from the read: no C call), or
 /// empty when the read does not list it or it is not TEXT.
 inline std::vector<std::string> read_texts(const ResultRead &r, const std::string &name) {
@@ -3989,9 +4017,13 @@ public:
     Outputs present(const char *name) {
         require();
         detail::ResultGuard kept;
-        detail::check(mojolearn_estimator_present(state_, name, &kept.handle), "estimator_present");
-        // (lane fields-form: the RESULT's ONE read, mojolearn_result_read: its form, fields and "@handles")
-        const detail::ResultRead read = detail::read_whole(kept.handle);
+        // (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_present_read: its form, fields
+        // and "@handles"; was present, then the read)
+        const detail::ResultRead read = detail::read_with(
+            &kept.handle, "estimator_present",
+            [&](std::int64_t *f, std::int64_t *w, std::int64_t nf, char *nm, std::int64_t nb) {
+                return mojolearn_estimator_present_read(state_, name, &kept.handle, f, w, nf, nm, nb);
+            });
         const std::int64_t *form = read.form;
         if (form[0] != MOJOLEARN_RESULT_FORM_STATE && form[0] != MOJOLEARN_RESULT_FORM_STATES &&
             form[0] != MOJOLEARN_RESULT_FORM_NAMED_STATES) {
@@ -4017,8 +4049,13 @@ public:
     Outputs get_params(bool deep = false) {
         require();
         detail::ResultGuard kept;
-        detail::check(mojolearn_estimator_get_params(state_, deep ? 1 : 0, &kept.handle), "estimator_get_params");
-        return detail::read_result(kept.handle, true);  // (an ESTIMATOR field: the handle the caller gave, not owned)
+        // (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_get_params_read)
+        const detail::ResultRead read = detail::read_with(
+            &kept.handle, "estimator_get_params",
+            [&](std::int64_t *f, std::int64_t *w, std::int64_t nf, char *nm, std::int64_t nb) {
+                return mojolearn_estimator_get_params_read(state_, deep ? 1 : 0, &kept.handle, f, w, nf, nm, nb);
+            });
+        return detail::read_result(read, true);  // (an ESTIMATOR field: the handle the caller gave, not owned)
     }
 
     /// A fitted attribute read COLUMN-MAJOR in float64 at its full shape (core-forms B6: MOJOLEARN_DTYPE_F64 |
@@ -5338,10 +5375,14 @@ inline std::map<K, Estimator> Model::keyed_states(const char *name) {
         // the field "@handles" names and their keys' texts in the field "@names" names (a whole number its digits, a
         // float Python's repr). (Was: the keys attribute read, then estimators_attribute's read: two reads.)
         detail::ResultGuard kept;
-        detail::check(mojolearn_estimator_present(state_, name, &kept.handle), "estimator_present");
-        // (lane fields-form: the RESULT's one read: "@handles" / "@names" among its form fields, the states and the
-        // names field copied from it; was two calls per form word, three for the states and two for the names)
-        const detail::ResultRead read = detail::read_whole(kept.handle);
+        // (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_present_read: "@handles" /
+        // "@names" among its form fields, the states and the names field copied from it; was present, then two calls
+        // per form word, three for the states and two for the names)
+        const detail::ResultRead read = detail::read_with(
+            &kept.handle, "estimator_present",
+            [&](std::int64_t *f, std::int64_t *w, std::int64_t nf, char *nm, std::int64_t nb) {
+                return mojolearn_estimator_present_read(state_, name, &kept.handle, f, w, nf, nm, nb);
+            });
         std::string handles = read.text("@handles");
         const std::string names = read.text("@names");
         if (handles.empty()) handles = name;
