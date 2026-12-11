@@ -3119,14 +3119,15 @@ inline ResultRead read_with(const std::int64_t *handle, const char *what, Call c
 inline std::vector<std::string> read_texts(const ResultRead &r, const std::string &name) {
     const std::int64_t k = r.index_of(name);
     if (k < 0 || r.at(k)[1] != MOJOLEARN_DTYPE_TEXT) return {};
-    std::string raw(static_cast<std::size_t>(std::max<std::int64_t>(r.at(k)[11], 0)), '\0');
-    if (!raw.empty()) r.copy_to(k, &raw[0], r.at(k)[11]);
+    const auto *data = reinterpret_cast<const char *>(static_cast<std::intptr_t>(r.at(k)[12]));
+    const std::string_view raw = data == nullptr ? std::string_view() :
+        std::string_view(data, static_cast<std::size_t>(r.at(k)[11]));
     std::vector<std::string> out;
     std::size_t start = 0;
     while (start < raw.size()) {  // driver-loop: over the field's few texts
         std::size_t end = raw.find('\0', start);
         if (end == std::string::npos) end = raw.size();
-        out.emplace_back(raw, start, end - start);
+        out.emplace_back(raw.substr(start, end - start));
         start = end + 1;
     }
     // a rank-0 TEXT of "" is one empty path (the root)

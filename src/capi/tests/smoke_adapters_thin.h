@@ -167,11 +167,16 @@ static void smoke_adapters_thin(void) {
             /* lane fields-form: mojolearn_result_read answers the same form words and lists the public fields, then the
              * '@' form fields ("@nesting" among them), in ONE call; a capacity of one field is no refusal: the sizes */
             int64_t rf[MOJOLEARN_RESULT_READ_WORDS] = {0}, words[MOJOLEARN_RESULT_FIELD_WORDS * 16] = {0};
-            char names[1024];
+            char names[1024] = "guard";
+            words[0] = -1;
             OK(mojolearn_result_read(result, rf, words, 1, names, (int64_t)sizeof names));
             CHECK(rf[6] == 0 && rf[0] == rform[0] && rf[1] == 2 && rf[2] == 1 && rf[3] == rform[3] && rf[4] >= 3,
                   "a short read answers (%lld, %lld, %lld, filled %lld, form fields %lld), not the sizes",
                   (long long)rf[0], (long long)rf[1], (long long)rf[2], (long long)rf[6], (long long)rf[4]);
+            CHECK(words[0] == -1 && strcmp(names, "guard") == 0, "short field capacity wrote a partial directory");
+            OK(mojolearn_result_read(result, rf, words, 16, names, rf[5] - 1));
+            CHECK(rf[6] == 0 && words[0] == -1 && strcmp(names, "guard") == 0,
+                  "short name capacity wrote a partial directory");
             OK(mojolearn_result_read(result, rf, words, 16, names, (int64_t)sizeof names));
             CHECK(rf[6] == 1, "a read of 16 fields is not whole (filled %lld)", (long long)rf[6]);
             const char *field1 = names + words[0];  /* (field 1's name starts where field 0's ended) */

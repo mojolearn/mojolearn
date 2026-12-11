@@ -8093,8 +8093,10 @@ def _result_parse(result, form, words, names):
         rc = _result_read_c(result, form, words, cap, ctypes.addressof(names), cap_names)
         if rc:
             _raise("result_read", rc)
+        if not form[6]:
+            raise RuntimeError("result_read returned an incomplete directory at its requested capacity")
     count, formed = form[1], form[4]
-    raw = names.raw
+    raw = names[:form[5]]
     public, held = {}, {}
     start = 0
     for i in range(count + formed):  # driver-loop: over the RESULT's fields (once per RESULT)
