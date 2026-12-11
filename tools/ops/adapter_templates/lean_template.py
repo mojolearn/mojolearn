@@ -797,7 +797,10 @@ def method_text(e, m, slot):
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
                 "def size %s : IO Nat := do" % " ".join(args)] + pre + [
                 "  return (← (← %s).toFloat).toUInt64.toNat" % call]
-    if fit and form == "self" and not m["fit_output"] and len(m["outputs"]) <= 1:
+    # (audit adopt-jl-lean, core-forms B2: a fit that returns Python's result object (STL.fit's DecomposeResult, plan
+    # `result_object_attributes`) answers it: `IO Value`, the fields by Python name and "@result_class", as the C file's
+    # fit reads the call's RESULT; every other fit without output answers nothing, as before)
+    if fit and form == "self" and not m["fit_output"] and len(m["outputs"]) <= 1 and not m["result_object_attributes"]:
         return [method_doc(e, m),
                 "def %s %s : IO Unit := do" % (m["lean_name"], " ".join(args))] + pre + [
                 "  let _ ← %s" % call]

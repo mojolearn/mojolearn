@@ -63,6 +63,21 @@ def test_names():
     assert ln.lean_float(1e-9) == "1e-09" and ln.lean_float(1.5e20) == "1.5e20"
 
 
+def test_result_object_fit_answers_it():
+    """audit adopt-jl-lean (core-forms B2): a fit that returns Python's result object (STL.fit's DecomposeResult)
+    answers it as a Value (the C file's fit reads the call's RESULT); a plain fit still answers nothing."""
+    ro = fit(inputs=[], result_object={"class": "DecomposeResult", "attributes": ["observed", "trend"]})
+    text, left = offered_text(estimator([ro], [{"name": "observed", "shape": "[s,o]", "doc": "O."},
+                                               {"name": "trend", "shape": "[s,o]", "doc": "T."}]))
+    assert not left
+    line = next(t for t in text.splitlines() if t.startswith("def fit "))
+    assert line.endswith(": IO Value :="), line
+    assert "let _ ←" not in text
+    plain, _ = offered_text(estimator([fit()]))
+    line = next(t for t in plain.splitlines() if t.startswith("def fit "))
+    assert line.endswith(": IO Unit := do"), line
+
+
 def test_estimator_forms_and_slots():
     params = [{"name": "alpha", "value": "float", "default": 1.0, "doc": "Strength."},
               {"name": "from", "value": "str", "default": "a", "choices": ["a", "b"], "doc": "Where -/ from."}]
