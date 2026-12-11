@@ -5556,7 +5556,6 @@ type function struct {
 	err     error
 	id      C.int64_t
 	names   []string
-	cnames  []*C.char
 	kinds   []C.int64_t
 	scalars int
 
@@ -5637,7 +5636,6 @@ func (f *function) resolve() error {
 				return
 			}
 			f.names = append(f.names, name)
-			f.cnames = append(f.cnames, C.CString(name))
 			f.kinds = append(f.kinds, kind)
 			if kind == C.MOJOLEARN_OUTPUT_KIND_SCALAR {
 				f.scalars++
