@@ -326,7 +326,9 @@ classdef Model < handle
             h = obj.live();
             s = obj.schema();
             [names, values] = mojolearn.Model.pairs(varargin, 'set_params()');
-            types = mojolearn.Model.types_of(names, s.param_names, s.param_types);
+            % (lane adopt-r-matlab, core-forms B5: no value type sent: the core reads each value by its parameter's type;
+            % a param_grid tagged 'tree' as the construction tags it)
+            types = mojolearn.Model.tree_types(names, s);
             core_values = cellfun(@(v) mojolearn.Model.core_value(v), values, 'UniformOutput', false);
             mojolearn.internal.mojolearn_mex('set_params', h, names, core_values, types);
             for k = 1:numel(names)
@@ -636,7 +638,8 @@ classdef Model < handle
                     ranks(end + 1) = spec.array_ranks(j); %#ok<AGROW>
                 end
             end
-            vtypes = mojolearn.Model.types_of(vkeys, spec.param_names, spec.param_types);
+            % (lane adopt-r-matlab, core-forms B5: no value type sent: the core reads each value by its parameter's type)
+            vtypes = repmat({''}, 1, numel(vkeys));
             vvals = cellfun(@(v) mojolearn.Model.core_value(v), vvals, 'UniformOutput', false);
             % lane leftovers-b (Andrew, 2026-12-08: MATLAB counts from 1): the library writes this call's position
             % outputs from 1 (the reserved value "__index_base__", as Julia and R send it); nothing shifts here
@@ -850,14 +853,15 @@ classdef Model < handle
             % The core's NEW by name: the values sorted by their parameters' manifest types (the gateway), nested
             % models as their state handles (the core clones them), a search's param_grid as ONE TREE value (ABI 14,
             % lane adapters2: typed "tree" for the gateway; the core checks every candidate in the construction).
-            types = mojolearn.Model.types_of(names, s.param_names, s.param_types);
+            % (lane adopt-r-matlab, core-forms B5: no manifest value type is sent, only the 'tree' tag of a param_grid
+            % reading, `tree_types`; the core reads every other value by its parameter's type)
+            types = mojolearn.Model.tree_types(names, s);
             core_values = cell(1, numel(values));
             for k = 1:numel(names)  % driver-loop: over the construction's parameters
-                j = find(strcmp(s.param_names, names{k}), 1);
-                if ~isempty(j) && strcmp(s.readings{j}, 'param_grid') && ~isempty(values{k})
-                    types{k} = 'tree';
+                if strcmp(types{k}, 'tree') && ~isempty(values{k})
                     core_values{k} = mojolearn.Model.tree_value(values{k});
                 else
+                    types{k} = '';
                     core_values{k} = mojolearn.Model.core_value(values{k});
                 end
             end
@@ -913,14 +917,16 @@ classdef Model < handle
             end
         end
 
-        function types = types_of(names, param_names, param_types)
-            % The manifest value type of each name ('' where unknown: the core refuses an unknown name in Python's
-            % words).
+        function types = tree_types(names, s)
+            % lane adopt-r-matlab (core-forms B5): the one tag the gateway reads beside a value: 'tree' for a parameter
+            % read as a param_grid (the schema's reading: the grid goes as ONE TREE value), '' for every other (the core
+            % reads it by its parameter's stated type). (Deleted: `types_of`, each name's manifest value type, which the
+            % gateway read to choose a value's kind.)
             types = repmat({''}, 1, numel(names));
-            for k = 1:numel(names)
-                j = find(strcmp(param_names, names{k}), 1);
-                if ~isempty(j)
-                    types{k} = param_types{j};
+            for k = 1:numel(names)  % driver-loop: over the named values (once per construction / set_params)
+                j = find(strcmp(s.param_names, names{k}), 1);
+                if ~isempty(j) && strcmp(s.readings{j}, 'param_grid')
+                    types{k} = 'tree';
                 end
             end
         end
@@ -1323,7 +1329,7 @@ classdef Model < handle
             % A method's keywords as the gateway's three cells (names, values in the core's form, manifest types).
             kk = kw(1, :);
             kv = cellfun(@(v) mojolearn.Model.core_value(v), kw(2, :), 'UniformOutput', false);
-            kt = mojolearn.Model.types_of(kk, mi.param_names, mi.param_types);
+            kt = repmat({''}, 1, numel(kk));  % (lane adopt-r-matlab, B5: no value type: the core reads each by its type)
         end
 
         function out = result_value(names, values, mi, n, meta)
@@ -2116,16 +2122,8 @@ classdef Model < handle
         function varargout = call_named(obj, core, mi, o, X, y, w, kw)
             c = mojolearn.Model.consts();
             names_call = strcmp(mi.call, 'names');
-            if names_call
-                % op NAMES: input_features is a list of texts, one name included
-                j = find(strcmp(mi.param_names, 'input_features'), 1);
-                if isempty(j)
-                    mi.param_names{end + 1} = 'input_features';
-                    mi.param_types{end + 1} = 'texts|None';
-                else
-                    mi.param_types{j} = 'texts|None';
-                end
-            end
+            % (op NAMES: input_features is a list of texts, one name included: the core makes one char an untyped list of
+            % one by the parameter's type, core-forms B5; deleted: its 'texts|None' type set here, lane adopt-r-matlab)
             [kk, kv, kt] = mojolearn.Model.keywords(kw, mi);
             form = core(4);
             flags = 0;

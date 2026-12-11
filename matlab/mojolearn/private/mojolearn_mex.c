@@ -1443,7 +1443,8 @@ static int ml_value_described(const mxArray *v, const int64_t *shaped, const cha
     int64_t cols = 0;
     int64_t m = ml_value_rows(v, shaped, key, &cols);
     int64_t dt = ml_class_dtype(mxGetClassID(v));
-    if (dt < 0 || mxIsLogical(v)) return 0;
+    /* (lane adopt-r-matlab, core-forms B5: a logical too, its bytes MOJOLEARN_DTYPE_BOOL: the core reads a bool array) */
+    if (dt < 0) return 0;
     mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
     int matrix = cols > 0;
     int64_t ext[2] = {matrix ? m : (int64_t)mxGetNumberOfElements(v), cols};
@@ -2017,39 +2018,37 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
             out->integers[i] = (int64_t)mxGetNumberOfElements(f);
             return;
         }
-        if (ml_type_has(types, "dict")) {
-            /* a DICT: the struct as ONE TREE whose root is a dict node (ml_tree_node: each field name a key node, then
-             * its value node); the core reads it as the DICT value and refuses a value that is no number in its words
-             * (lane core12; lane del-g2 deleted the "struct of single numbers" refusal and the joined-keys packing) */
-            ml_tree t = {0, 0, NULL, NULL, NULL, 0, 0};
-            ml_tree_node(&t, v, key);
-            out->kinds[i] = MOJOLEARN_VALUE_TREE;
-            out->integers[i] = t.n;
-            out->handles[i] = t.words;
-            out->tuples[i] = t.numbers;
-            out->texts[i] = t.texts;
-            return;
-        }
-        ml_fail("%s: a struct is a value only where the parameter takes a dict", key);
+        /* a struct is a MAPPING (MATLAB's idiom): ONE TREE whose root is a dict node (ml_tree_node: each field name a
+         * key node, then its value node); the core reads it as the DICT value, and refuses it in the parameter's words
+         * where the type takes none (lane core12; lane adopt-r-matlab, core-forms B5: no longer chosen by the value
+         * type "dict" here, nor refused here for another type) */
+        ml_tree t = {0, 0, NULL, NULL, NULL, 0, 0};
+        ml_tree_node(&t, v, key);
+        out->kinds[i] = MOJOLEARN_VALUE_TREE;
+        out->integers[i] = t.n;
+        out->handles[i] = t.words;
+        out->tuples[i] = t.numbers;
+        out->texts[i] = t.texts;
+        return;
     }
     if (mxIsChar(v)) {
-        if (ml_type_has(types, "texts") && !ml_type_has(types, "str")) {
-            int64_t count = 0;
-            mxArray *one = mxCreateCellMatrix(1, 1);
-            mxSetCell(one, 0, mxDuplicateArray(v));
-            out->kinds[i] = MOJOLEARN_VALUE_TEXTS;
-            out->texts[i] = ml_pack_texts(one, key, &count, NULL);
-            out->integers[i] = count;
-            mxDestroyArray(one);
-            return;
-        }
-        out->kinds[i] = MOJOLEARN_VALUE_TEXT;
+        /* lane adopt-r-matlab (core-forms B5): ONE text, UNTYPED: the core makes it a list of one where the parameter's
+         * type takes texts and not a str (get_feature_names_out's input_features). (Deleted: that rule here, read from
+         * the value type.) */
+        out->kinds[i] = MOJOLEARN_VALUE_TEXT | MOJOLEARN_VALUE_UNTYPED;
         out->texts[i] = ml_text(v, key);
         return;
     }
     if (mxIsCell(v)) {
         size_t n = mxGetNumberOfElements(v);
-        if (ml_type_has(types, "dict") && mxGetN(v) == 2 && n > 0 && !ml_is_cellstr(v)) {
+        /* (lane adopt-r-matlab, core-forms B5: {key, value; ...} rows are a mapping by MATLAB's idiom: an m x 2 cell
+         * whose first column is all texts; no value type is read) */
+        int rows_of_keys = mxGetN(v) == 2 && n > 0 && !ml_is_cellstr(v);
+        for (size_t k = 0; rows_of_keys && k < mxGetM(v); k++) {
+            const mxArray *kk = mxGetCell(v, (mwIndex)k);
+            rows_of_keys = kk != NULL && mxIsChar(kk);
+        }
+        if (rows_of_keys) {
             /* a DICT as {key, value; ...} rows: ONE TREE whose root is a dict node of the m (key node, value node)
              * pairs, as a struct dict above; the core decodes a flat dict root as the DICT value and refuses a value no
              * number in its words (core-audit3 C3). (Lane final-adapt deleted the MOJOLEARN_VALUE_DICT packing here:
@@ -2096,12 +2095,10 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
     }
     size_t n = mxGetNumberOfElements(v);
     mxClassID cls = mxGetClassID(v);
-    int listy = ml_type_has(types, "array") || ml_type_has(types, "list") || ml_type_has(types, "tuple");
-    /* MATLAB holds [5] and 5 alike: one element is a SCALAR unless the parameter takes only a list form (an array,
-     * list, tuple or integers, and no int, float or bool), where it is a list of one, as `[5]` is in Python */
-    int one_is_list = (listy || ml_type_has(types, "integers")) && !ml_type_has(types, "int") &&
-                      !ml_type_has(types, "float") && !ml_type_has(types, "bool");
-    if (n == 1 && !one_is_list && shaped == NULL) {
+    /* MATLAB holds [5] and 5 alike: one element is a SCALAR (a double UNTYPED, below: the core reads it as the list of
+     * it where the parameter takes only a list, lane core10; lane adopt-r-matlab, core-forms B5: the `one_is_list` rule
+     * read from the value type is deleted) */
+    if (n == 1 && shaped == NULL) {
         if (cls == mxLOGICAL_CLASS) {
             out->kinds[i] = MOJOLEARN_VALUE_BOOL;
             out->numbers[i] = *(const mxLogical *)mxGetData(v) ? 1.0 : 0.0;
@@ -2132,50 +2129,16 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
         out->numbers[i] = d;
         return;
     }
-    if (cls == mxLOGICAL_CLASS && ml_type_has(types, "integers")) {
-        /* lane wiring-rows (ABI 15): a logical array given where the parameter keeps a named value (a mask or indices:
-         * TotalCountNormalizer's columns): its 0 / 1 as INTEGERS marked MOJOLEARN_VALUE_BOOLS, a mask as Python's bool
-         * array */
-        int64_t cols = 0;
-        out->kinds[i] = MOJOLEARN_VALUE_INTEGERS | MOJOLEARN_VALUE_BOOLS;
-        out->tuples[i] = (const double *)(const void *)ml_row_major_int64(v, shaped, key, &cols);
-        out->numbers[i] = (double)cols;
-        out->integers[i] = (int64_t)n;
-        return;
+    /* lane adopt-r-matlab (core-forms B5): ONE NUMERIC CONTAINER, UNTYPED: a vector or a matrix of any numeric class or
+     * a logical, as MATLAB holds it (ml_value_described: one column-major strided descriptor, the logical's bytes as
+     * MOJOLEARN_DTYPE_BOOL), as MOJOLEARN_VALUE_NUMBERS | _STRIDED | _UNTYPED; the CORE reads it by the parameter's
+     * stated type: a mask (INTEGERS | BOOLS) from logicals, exact INTEGERS from an integer class, an ARRAY, a tuple /
+     * list's NUMBERS, positions as whole numbers, refused in the parameter's words otherwise. (Deleted: the value type
+     * read here and its mask / integers / array / tuple branches, their row-major copies ml_row_major_doubles /
+     * ml_row_major_int64 of a logical, and this refusal of a value no type took.) */
+    if (!ml_value_described(v, shaped, key, MOJOLEARN_VALUE_NUMBERS | MOJOLEARN_VALUE_UNTYPED, out, i)) {
+        ml_fail("%s: a %s array is not a parameter value", key, mxGetClassName(v));
     }
-    if ((ml_is_integer_class(cls) && (listy || ml_type_has(types, "integers"))) ||
-        (ml_type_has(types, "integers") && !listy)) {
-        /* (every numeric class described, a double one read as whole numbers by the core: thin8-g2, del-g2) */
-        if (ml_value_described(v, shaped, key, MOJOLEARN_VALUE_INTEGERS, out, i)) return;
-        int64_t cols = 0;
-        out->kinds[i] = MOJOLEARN_VALUE_INTEGERS;
-        out->tuples[i] = (const double *)(const void *)ml_row_major_int64(v, shaped, key, &cols);
-        out->numbers[i] = (double)cols;
-        out->integers[i] = (int64_t)n;
-        return;
-    }
-    if (ml_type_has(types, "array")) {
-        if (ml_value_described(v, shaped, key, MOJOLEARN_VALUE_ARRAY, out, i)) return;  /* (thin8-g2, del-g2) */
-        int64_t cols = 0;
-        out->kinds[i] = MOJOLEARN_VALUE_ARRAY;
-        out->tuples[i] = ml_row_major_doubles(v, shaped, key, &cols);
-        out->numbers[i] = (double)cols;
-        out->integers[i] = (int64_t)n;
-        return;
-    }
-    if (ml_type_has(types, "tuple") || ml_type_has(types, "list")) {
-        /* (lane del-g2, core12: a NUMBERS value described as MATLAB holds it; the row-major double copy only for a
-         * logical value) */
-        if (ml_value_described(v, shaped, key, MOJOLEARN_VALUE_NUMBERS, out, i)) return;
-        int64_t cols = 0;
-        out->kinds[i] = MOJOLEARN_VALUE_NUMBERS;
-        out->tuples[i] = ml_row_major_doubles(v, shaped, key, &cols);
-        out->integers[i] = (int64_t)n;
-        return;
-    }
-    ml_fail("%s: a %s array of %llu elements is not one parameter value (a number, a text, true / false or [] for "
-            "None)%s", key, mxGetClassName(v), (unsigned long long)n,
-            shaped != NULL ? "; a shaped value goes only where the parameter takes an array, list, tuple or integers" : "");
 }
 
 /* The named values of keys (a cell of texts) / values (a cell) / types (a cell of the manifest's value types, "" where
