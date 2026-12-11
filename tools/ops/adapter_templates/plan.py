@@ -775,14 +775,8 @@ def keyed_states(a):
     return None
 
 
-def python_container(x):
-    """Python's own presentation of a read (PYTHON_CONTAINERS), or None: {"container", "item_types", "item_keys",
-    "keys_from"}. Read by the Python template only; every other language answers the read as the core gives it."""
-    c = x.get("container")
-    if c not in PYTHON_CONTAINERS:
-        return None
-    return {"container": c, "item_types": list(x.get("item_types") or []), "item_keys": list(x.get("item_keys") or []),
-            "keys_from": x.get("keys_from")}
+# (Deleted, lane core-asks item 3: `python_container`, Python's own presentation of a "labels_dict" read; the core
+# answers it, core/member_container_result.mojo `_labels_dict`. Recoverable at this commit's parent.)
 
 
 def sparse_array(a):
@@ -1339,8 +1333,8 @@ def attribute_plan(a):
         "dense": dense_attribute(a),
         # a state attribute keyed by another attribute (`keyed_states`), or None
         "keyed_states": keyed_states(a),
-        # Python's own presentation (`python_container`: the Python template only), or None
-        "python_container": python_container(a),
+        # (Deleted, lane core-asks item 3: "python_container", Python's own presentation: its one container, labels_dict,
+        # is the core's, SCHEMA_CONTAINER_LABELS_DICT)
     })
 
 
