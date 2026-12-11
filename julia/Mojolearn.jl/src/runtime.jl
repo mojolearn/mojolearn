@@ -115,6 +115,9 @@ const _TREE_OTHER = Int64(27)
 # base in the core, core12; `_VALUE_BASE1` deleted)
 # (MOJOLEARN_VALUE_BOOLS, lane wiring-rows: or-ed into INTEGERS, a boolean mask's 0 / 1; never shifted by BASE1)
 const _VALUE_BOOLS = Int64(128)
+# lane core-asks (items 2, 4): capi/mojolearn_core.h MOJOLEARN_VALUE_UNTYPED, or-ed into a value whose reading the
+# parameter's stated type decides (a Bool vector, one text): the core's one rule, for every value
+const _VALUE_UNTYPED = Int64(1024)
 # ABI 11 value kinds (capi/mojolearn_core.h MOJOLEARN_VALUE_DATETIMES / _CALLABLE): read here by their header words, so a
 # constants file generated before they were in the manifest still packs them
 const _VALUE_DATETIMES = Int64(13)
@@ -770,15 +773,19 @@ function _estimator_list(x)
 end
 
 """The core's named value of one Julia value (a construction, a fit's or a method's keyword, a function's value).
-`vtype`: the parameter's manifest value type where it matters (array / tuple / list / dict), else ""."""
+`vtype` (the parameter's manifest value type) is no longer read (lane core-asks, items 2 and 4): a Bool vector and a
+single text go UNTYPED and the core reads them by the parameter's stated type, a construction's, a method keyword's
+and a function's value alike (capi/mojolearn_core.h MOJOLEARN_VALUE_UNTYPED); an integer vector is INTEGERS and a real
+vector an ARRAY by their element type, as Python sends them (the core makes either the parameter's array or list)."""
 function _pack!(v::_Named, key::String, x, vtype::AbstractString)
     if x === nothing
         _push!(v, key, _VALUE.None)
-    elseif x isa AbstractVector{Bool} && "bools_mask" in split(vtype, '|')
-        # lane wiring-rows (plan "bools_mask": TotalCountNormalizer's columns): a boolean mask as INTEGERS of 0 / 1
-        # marked MOJOLEARN_VALUE_BOOLS (never 1-based: the core shifts no mask); the core reads it as a mask
-        _push!(v, key, _VALUE.integers | _VALUE_BOOLS; number = 0.0, integer = Int64(length(x)),
-               tuple = Int64[b ? 1 : 0 for b in x])
+    elseif x isa AbstractVector{Bool}
+        # lane wiring-rows (plan "bools_mask": TotalCountNormalizer's columns). Lane core-asks (item 4; was this
+        # adapter's read of "bools_mask" in the parameter's type, then INTEGERS | BOOLS, else an ARRAY of 0 / 1): a Bool
+        # vector DESCRIBED as Julia holds it (MOJOLEARN_DTYPE_BOOL) and UNTYPED: the core reads a mask where the
+        # parameter takes "bools_mask" / "integers", its exact 0 / 1 where it takes an array, list or tuple (the B5 rule)
+        _push_described!(v, key, _VALUE.list | _VALUE_UNTYPED, x)
     elseif x isa Bool
         _push!(v, key, _VALUE.bool; number = x ? 1.0 : 0.0, integer = Int64(x))
     elseif x isa Integer && !(typemin(Int64) <= x <= typemax(Int64))
@@ -795,7 +802,10 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
     elseif x isa Real
         _push!(v, key, _VALUE.float; number = Float64(x))
     elseif x isa _TextLike
-        _push!(v, key, _VALUE.str; text = String(x))
+        # lane core-asks (item 4; was `_names_keywords`, get_feature_names_out's input_features given one text): ONE
+        # text, UNTYPED: the core makes it a list of one where the parameter's type takes texts and not a str, the TEXT
+        # elsewhere (the B5 rule R and MATLAB send), for every parameter and every function value
+        _push!(v, key, _VALUE.str | _VALUE_UNTYPED; text = String(x))
     elseif x isa MojolearnTensor
         # lane wire-gen (C52): a session tensor is its id, an INT
         _push!(v, key, _VALUE.int; number = Float64(x.id), integer = x.id)
@@ -833,32 +843,26 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
         # an ARRAY (ABI 14, core-admission W-ADM3): DESCRIBED as Julia holds it (MOJOLEARN_VALUE_STRIDED: column-major,
         # any real eltype); the core copies it once into its row-major float64 form. (Deleted: the row-major copy.)
         _push_described!(v, key, _VALUE.array, x)
-    elseif x isa AbstractVector{<:Integer} && !(eltype(x) <: Bool) &&
-           (!("array" in split(vtype, '|')) || "integers" in split(vtype, '|'))
+    elseif x isa AbstractVector{<:Integer}
         # ABI 10 (decision (c)): a list of whole numbers travels EXACT, as INTEGERS (naive Bayes classes above 2^53, a
-        # GBDT's index lists, partial_fit's classes: the template marks its form "integers|array"); the core keeps their
-        # float64 view beside them. A Vector{Int64} is passed as it is (lent, never copied); any other integer eltype
-        # is DESCRIBED (ABI 14: the core converts once)
+        # GBDT's index lists, partial_fit's classes); the core keeps their float64 view beside them and makes them the
+        # parameter's ARRAY or list (core/member_schema.mojo `_kind_phase`; lane core-asks item 4: was an ARRAY here
+        # where this adapter read "array" and not "integers" in the parameter's type). A Vector{Int64} is passed as it
+        # is (lent, never copied); any other integer eltype is DESCRIBED (ABI 14: the core converts once)
         if x isa Vector{Int64}
             _push!(v, key, _VALUE.integers; number = 0.0, integer = Int64(length(x)), tuple = x)
         else
             _push_described!(v, key, _VALUE.integers, x)
         end
     elseif x isa AbstractVector{<:Real}
-        # a Vector is an array where the parameter takes one, else a list of numbers (a Vector{Float64} as it is; an
-        # ARRAY of another eltype DESCRIBED, ABI 14; a list of numbers is the doubles a list of numbers is in C)
-        if "array" in split(vtype, '|')
-            if x isa Vector{Float64}
-                _push!(v, key, _VALUE.array; number = 0.0, integer = Int64(length(x)), tuple = x)
-            else
-                _push_described!(v, key, _VALUE.array, x)
-            end
-        elseif x isa Vector{Float64}
-            _push!(v, key, _VALUE.list; number = 0.0, integer = Int64(length(x)), tuple = x)
+        # a Vector of reals is an ARRAY (a Vector{Float64} as it is, lent where a construction lends; another eltype or
+        # view DESCRIBED, ABI 14); the core takes it as a list where the parameter takes a list and no array
+        # (core/member_schema.mojo `_kind_phase`, as for Python's arrays). Lane core-asks (item 4; was this adapter's
+        # read of "array" in the parameter's type, a list of numbers otherwise)
+        if x isa Vector{Float64}
+            _push!(v, key, _VALUE.array; number = 0.0, integer = Int64(length(x)), tuple = x)
         else
-            # lane del-g2 (core12: a NUMBERS value may carry MOJOLEARN_VALUE_STRIDED, its elements in order): any other
-            # eltype or view DESCRIBED, the core converts once (deleted: the Float64 copy loop here)
-            _push_described!(v, key, _VALUE.list, x)
+            _push_described!(v, key, _VALUE.array, x)
         end
     elseif (x isa AbstractVector || x isa Tuple) && !isempty(x) && all(e -> e isa _TextLike, x)
         # ABI 10 (decision (c)): a list of texts, TEXTS (Harmony's reference values, a categories list, partial_fit's
