@@ -7153,6 +7153,11 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
             # the sizing now answers the same words in the same order. Only in the CPU library, which forwards no
             # refused function call (a GPU library's sizing stays as it was: its call may forward to the CPU library)
             var plan = function_plan_at(function)
+            # (audit r8-go-py: the call's step 0 refuses the C path's c_pending BEFORE the route, so the sizing does too;
+            # was the route's words for a function refused by both)
+            if plan[].layout.c_pending.byte_length() > 0:
+                _free_made_all(named)
+                return _refused(plan[].layout.c_pending)
             if not plan[].route.served:
                 _free_made_all(named)
                 return _refused(plan[].route.refusal)
