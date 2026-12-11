@@ -133,21 +133,46 @@ static void ml_result_drop(int64_t result) {
     (void)mojolearn_result_free(result);
 }
 
-/* A refusal of the core raised as R's error with the core's text. `result`: a RESULT handle held when it was met (0:
- * none): the refusal's text is read FIRST (the header's THREADS: before this thread's next call that may refuse), then
- * the result is freed, then the error raised. Lane thin9-g2 (py-thin's one length-first reader): the text is asked at
- * its length (mojolearn_core_last_error(NULL, 0)) and read whole; it was cut at a 2048-byte stack buffer, which lost an
- * import refusal's trailing field lines ("@problem", "@source"). */
+static SEXP ml_result_list(int64_t result, int how); /* below, with the RESULT fields */
+
+/* A refusal of the core raised as R's condition of its class. `result`: a RESULT handle held when it was met (0: none).
+ * Lane adopt-r-matlab (core-forms B8 / B8b): the refusal's PARTS are the core's (mojolearn_core_last_error_result, read
+ * FIRST, the header's THREADS: before this thread's next call that may refuse): "kind" (the class word), "message"
+ * (the text before its field lines), "text", one field per "@<name>" line and "problems" (TUPLEs name, op, why), read
+ * by the one RESULT reader (ml_result_list, the error RESULT held by its guard) and freed; then `result` is freed and
+ * R/model.R `.ml_raise` raises them as the condition (class kind, "mojolearn_error"; its fields; e$problems). Nothing
+ * here or in R parses the text (deleted: R/frames.R `.ml_condition`'s parse). A refusal met while reading the error
+ * RESULT itself (`g_ml_raising`) raises the plain text, as before. */
+static int g_ml_raising = 0;
 static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) {
-    int64_t len = mojolearn_core_last_error(NULL, 0);
-    char *text = len > 0 ? (char *)R_alloc((size_t)len + 1, 1) : NULL;
-    if (text != NULL) {
-        text[0] = '\0';
-        (void)mojolearn_core_last_error(text, len + 1);
+    int64_t err = 0;
+    int64_t erc = g_ml_raising ? 1 : mojolearn_core_last_error_result(&err);
+    if (erc != 0 || err == 0) {
+        /* (no parts: the plain text, length first; lane thin9-g2's one reader) */
+        int64_t len = mojolearn_core_last_error(NULL, 0);
+        char *text = len > 0 ? (char *)R_alloc((size_t)len + 1, 1) : NULL;
+        if (text != NULL) {
+            text[0] = '\0';
+            (void)mojolearn_core_last_error(text, len + 1);
+        }
+        ml_result_drop(result);
+        if (err != 0) (void)mojolearn_result_free(err);
+        g_ml_raising = 0;
+        if (text == NULL) Rf_error("mojolearn core: %s failed (code %lld) with no error text", what, (long long)rc);
+        Rf_error("%s", text);
     }
     ml_result_drop(result);
-    if (text == NULL) Rf_error("mojolearn core: %s failed (code %lld) with no error text", what, (long long)rc);
-    Rf_error("%s", text);
+    g_ml_raising = 1;
+    SEXP held = ml_result_hold(err);
+    SEXP parts = PROTECT(ml_result_list(err, 0));
+    ml_result_release(held);
+    g_ml_raising = 0;
+    SEXP ns = PROTECT(R_FindNamespace(Rf_mkString("mojolearn")));
+    SEXP raise = PROTECT(Rf_findFun(Rf_install(".ml_raise"), ns));
+    SEXP call = PROTECT(Rf_lang2(raise, parts));
+    Rf_eval(call, ns);  /* never returns: `.ml_raise` stops */
+    UNPROTECT(5);
+    Rf_error("mojolearn core: %s failed (code %lld)", what, (long long)rc);
 }
 
 static void ml_raise_core(const char *what, int64_t rc) { ml_raise_core_freeing(what, rc, 0); }
@@ -774,12 +799,11 @@ static ml_handle *ml_live(SEXP ptr) {
              * "native state was freed; refit the model" */
             SEXP cls = Rf_getAttrib(ptr, Rf_install("mojolearn_class"));
             const char *name = (Rf_isString(cls) && XLENGTH(cls) == 1) ? CHAR(STRING_ELT(cls, 0)) : "";
-            int64_t len = 0;
-            ML_CHECK("estimator_closed_text", mojolearn_estimator_closed_text(name, NULL, 0, &len));
-            char *text = (char *)R_alloc((size_t)(len > 0 ? len : 0) + 1, 1);
-            ML_CHECK("estimator_closed_text", mojolearn_estimator_closed_text(name, text, len + 1, &len));
-            text[len] = '\0';
-            Rf_error("%s", text);
+            /* lane adopt-r-matlab (core-forms B8b): the words asked AS A REFUSAL (buf NULL, cap -1): they become this
+             * thread's last refusal, raised from its parts as every refusal is (ml_raise_core: its class word the
+             * condition's class, the core's). One call; was the text read in two and parsed in R. */
+            int64_t crc = mojolearn_estimator_closed_text(name, NULL, -1, NULL);
+            ml_raise_core("estimator_closed_text", crc != 0 ? crc : 1);
         }
         Rf_error("mojolearn: this model's native state does not survive saveRDS / readRDS, save / load or "
                  "a new R session (the core's state lives in the process that fitted it): save it with "
