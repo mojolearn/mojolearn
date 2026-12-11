@@ -2669,6 +2669,14 @@ fn joined(parts: impl Iterator<Item = impl AsRef<str>>, what: &str) -> Result<CS
 }
 
 impl<'v> Packed<'v> {
+    /// The options' keywords packed once ([`Packed::params`]), or none (nothing allocated) without options.
+    fn of(options: Option<&'v Options<'_>>) -> Result<Self> {
+        match options {
+            Some(o) => Packed::params(&o.keywords),
+            None => Ok(Packed::empty()),
+        }
+    }
+
     fn empty() -> Self {
         Packed {
             keys: Vec::new(),
@@ -3407,6 +3415,26 @@ fn result_matrix<T: Element>(result: i64) -> Result<Matrix<T>> {
     Ok(Matrix { data, rows, cols })
 }
 
+/// THE DST BLOCK of one call ([`Estimator::invoke`]): n output buffers, each with its rank, shape pointer and dtype,
+/// all borrowed from the caller (its stack or its parts); none: four empty slices, NULL to the core.
+#[derive(Clone, Copy)]
+struct DstBlock<'d> {
+    data: &'d [*mut c_void],
+    ranks: &'d [i64],
+    shapes: &'d [*const i64],
+    dtypes: &'d [i64],
+}
+
+impl<'d> DstBlock<'d> {
+    fn none() -> Self {
+        DstBlock { data: &[], ranks: &[], shapes: &[], dtypes: &[] }
+    }
+
+    fn of(data: &'d [*mut c_void], ranks: &'d [i64], shapes: &'d [*const i64], dtypes: &'d [i64]) -> Self {
+        DstBlock { data, ranks, shapes, dtypes }
+    }
+}
+
 /// An output buffer of one call.
 struct OutBuf {
     data: *mut c_void,
@@ -4103,81 +4131,75 @@ impl Estimator {
         })
     }
 
-    /// ONE CALL (lane behind-c-a, E1): every call is mojolearn_member_call_named, with `extra` or-ed into the call's
-    /// flags (MOJOLEARN_CALL_CHECK_DST for a caller's dst). (Deleted: the choice of mojolearn_member_call by "no
-    /// keywords, X given, no block, no zero width".)
-    fn call_raw(&self, info: &MethodInfo, x: &View<'_>, y: &YArg, out: &OutBuf, options: Option<&Options<'_>>, value: *mut f64, extra: i64) -> Result<()> {
-        let (w, w_len, w_dtype) = weights_of(options);
-        let (family, state, op, flags) = (self.family, self.state, info.op, info.flags() | extra);
+    /// THE ONE C CALL OF THIS RUNTIME (audit of lane behind-c-a, item 4: with E1 serving every fit and call, the six
+    /// call functions that each packed the same arguments and repeated the same unsafe call and error rule (fit_raw,
+    /// call_raw, call_list, call_ragged, named_handle, call_admit_with) are this one): ONE mojolearn_member_call_named
+    /// with op, flags, X as it passes ([`View::pass`]), y (a fit's or a partial step's with its matrix word,
+    /// [`YArg::fit_dtype`], and Target::codes' class count as the reserved "__classes__"; any other call's as given), the
+    /// weights, the keywords `packed`, the array `block`, the dst block `dst` and `value`; the RESULT the call keeps is
+    /// returned (0: none; freed when the handle goes). A call asking its warnings (MOJOLEARN_CALL_NOTICES) takes
+    /// MOJOLEARN_NOTICED as success, read by collect_warnings; any other non-zero answer is a refusal in the core's
+    /// words. Nothing is allocated here: every array the call reads is the caller's (on its stack or in its values).
+    #[allow(clippy::too_many_arguments)] // the call's parts, each used once
+    fn invoke(&self, op: i64, flags: i64, x: &View<'_>, y: &YArg, weights: (*const c_void, i64, i64), mut packed: Packed<'_>,
+              block: &ArrayBlock, dst: DstBlock<'_>, value: *mut f64) -> Result<ResultHandle> {
+        let fitting = op == sys::MOJOLEARN_OP_FIT || op == sys::MOJOLEARN_OP_PARTIAL_FIT;
+        if fitting {
+            packed.classes(y.classes); // lane del-g1 (core12): Target::codes' count (the reserved "__classes__")
+        }
+        // (lane adapters-thin, row 21: a fit's y carries the one y word, MOJOLEARN_LAYOUT_Y_MATRIX for a matrix)
+        let y_dtype = if fitting { y.fit_dtype() } else { y.dtype };
+        let (w, w_len, w_dtype) = weights;
         let xp = x.pass();
+        let (family, state) = (self.family, self.state);
+        let n_dst = dst.data.len() as i64; // (0, 1, 2 or a list fit's t <= 64: exact)
+        let mut result = 0i64;
+        // a keyword may pass a nested estimator: its use lock is held with this state's
+        let rc = self.locked(&packed.nested, || {
+            // SAFETY: a live handle; x, y and the weights point at the caller's slices of rows x cols elements of their
+            // dtype words (or live descriptors xp / the views borrow), borrowed for the call only (header "OWNERSHIP AND
+            // LIFETIME"; NULL with 0 rows: none, "A method without X ... takes x NULL"); the keywords are `packed`'s n
+            // arrays; the array block's five arrays hold block.n() entries pointing into `block` and the caller's
+            // borrowed arrays (NULL with n 0); the dst block's four slices hold n_dst entries each, every shape pointing
+            // at the caller's extents (NULL with n_dst 0); value NULL or a live f64; result a live local. All alive past
+            // the call (borrowed by this function's arguments).
+            unsafe {
+                sys::mojolearn_member_call_named(
+                    family, state, op, xp.data(), x.rows, x.cols, xp.dtype(), y.data, y.rows, y.cols, y_dtype, w, w_len,
+                    w_dtype, packed.n(), packed.keys(), packed.kinds(), packed.numbers(), packed.integers(),
+                    packed.texts(), packed.tuples(), packed.handles(), block.n(), or_null(&block.key_ptrs),
+                    or_null(&block.ptrs), or_null(&block.ranks), or_null(&block.shapes), or_null(&block.dtypes), n_dst,
+                    or_null(dst.data), or_null(dst.ranks), or_null(dst.shapes), or_null(dst.dtypes), flags, value,
+                    &mut result,
+                )
+            }
+        });
+        let result = ResultHandle(result); // freed when it goes, after the error text is read below
+        if flags & sys::MOJOLEARN_CALL_NOTICES != 0 {
+            self.check_noticed("member_call_named", rc)?;
+        } else {
+            check("member_call_named", rc)?;
+        }
+        Ok(result)
+    }
+
+    /// ONE CALL into one output buffer (lane behind-c-a, E1), [`Estimator::invoke`] with `extra` or-ed into the call's
+    /// flags (MOJOLEARN_CALL_CHECK_DST for a caller's dst). (Deleted: the choice of mojolearn_member_call by "no
+    /// keywords, X given, no block, no zero width"; audit of lane behind-c-a: its own copy of the C call.)
+    fn call_raw(&self, info: &MethodInfo, x: &View<'_>, y: &YArg, out: &OutBuf, options: Option<&Options<'_>>, value: *mut f64, extra: i64) -> Result<()> {
         // parity-api (2026-12-09): a ZERO-WIDTH output (rows x 0, scikit-learn's (n, 0): the presented form's cols 0, which no
         // other output of this crate has) has no dst a C call can express (a dst of cols 0 is a vector): it is called
-        // with no dst, which checks the state and X and keeps a rows x 0 RESULT field (freed below). One compare
+        // with no dst, which checks the state and X and keeps a rows x 0 RESULT field (freed). One compare
         let zero_width = out.rows > 0 && out.cols == 0 && value.is_null();
-        let packed = match options {
-            Some(o) => Packed::params(&o.keywords)?,
-            None => Packed::empty(),
-        };
-        let n_dst = if out.data.is_null() || zero_width { 0 } else { 1 };
         let dsts = [out.data];
         let ranks = [if info.rank == 1 { 1 } else { 2 }];
         let extents = [out.rows, out.cols];
         let shapes = [extents.as_ptr()];
         let dtypes = [out.dtype];
-        let block = ArrayBlock::of(options)?; // (empty, all NULL, without arrays: as before)
-        let mut result = 0i64;
-        // a method keyword may pass a nested estimator: its use lock is held with this state's
-        let rc = self.locked(&packed.nested, || {
-            // SAFETY: a live handle; x, y and the weights point at slices of rows x cols elements of their dtype words,
-            // borrowed for the call only (header "OWNERSHIP AND LIFETIME"); value NULL or a live f64 for SCORE; the
-            // keywords are `packed`'s n arrays; the array block the options' borrowed arrays (`block`, alive past the
-            // call; n 0 and every pointer NULL without arrays: "n_arrays must be 0 for every other method"); n_dst (0
-            // or 1) buffers described by the one-element rank, shape and dtype arrays above, the shape pointing at
-            // `extents` (rank 1 reads its first extent, rank 2 both); result a live local.
-            unsafe {
-                sys::mojolearn_member_call_named(
-                    family,
-                    state,
-                    op,
-                    xp.data(),
-                    x.rows,
-                    x.cols,
-                    xp.dtype(),
-                    y.data,
-                    y.rows,
-                    y.cols,
-                    y.dtype,
-                    w,
-                    w_len,
-                    w_dtype,
-                    packed.n(),
-                    packed.keys(),
-                    packed.kinds(),
-                    packed.numbers(),
-                    packed.integers(),
-                    packed.texts(),
-                    packed.tuples(),
-                    packed.handles(),
-                    block.n(),
-                    or_null(&block.key_ptrs),
-                    or_null(&block.ptrs),
-                    or_null(&block.ranks),
-                    or_null(&block.shapes),
-                    or_null(&block.dtypes),
-                    n_dst,
-                    dsts.as_ptr(),
-                    ranks.as_ptr(),
-                    shapes.as_ptr(),
-                    dtypes.as_ptr(),
-                    flags,
-                    value,
-                    &mut result,
-                )
-            }
-        });
-        drop(block); // (alive past the call: its pointers are read during it)
-        let _result = ResultHandle(result); // a method offered here keeps none; freed if one came back
-        check("member_call_named", rc)
+        let dst = if out.data.is_null() || zero_width { DstBlock::none() } else { DstBlock::of(&dsts, &ranks, &shapes, &dtypes) };
+        // (the array block: empty, all NULL, without arrays; a method offered here keeps no RESULT: freed if one came)
+        self.invoke(info.op, info.flags() | extra, x, y, weights_of(options), Packed::of(options)?, &ArrayBlock::of(options)?, dst, value)
+            .map(drop)
     }
 
     pub(crate) fn call_rows<T: Element>(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<Matrix<T>> {
