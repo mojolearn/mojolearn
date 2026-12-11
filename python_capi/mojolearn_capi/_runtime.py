@@ -394,7 +394,6 @@ _attribute_item_shaped = _C["mojolearn_estimator_attribute_item_shaped"]  # lane
 _new_with_handles = _C["mojolearn_estimator_new_with_handles"]
 _set_params = _C["mojolearn_estimator_set_params"]
 _get_param = _C["mojolearn_estimator_get_param"]
-_estimator_present_c = _C["mojolearn_estimator_present"]  # lane adopt-py (core-forms B1): an attribute's answer
 # lane fields-form: each of the two with its RESULT's read, ONE call
 _get_params_read_c = _C["mojolearn_estimator_get_params_read"]
 _present_read_c = _C["mojolearn_estimator_present_read"]
