@@ -2231,6 +2231,43 @@ inline Pack pack(const Keywords &keywords, std::initializer_list<Named> extra = 
     return p;
 }
 
+/// THE CALL'S ARRAY BLOCK from its keyword arrays (Keywords::array), each with its own rank, extents and dtype as the
+/// Input holds them (a SparseMatrix / Table its descriptor, rank 2). The ONE builder every mojolearn_member_call_named
+/// of this header uses (audit of lane behind-c-a: the keyword arrays were built in three places and DROPPED by call_list,
+/// list_into and call_pair, which passed an empty block). No keyword array: nothing allocated, every pointer NULL.
+class ArrayBlock {
+public:
+    explicit ArrayBlock(const Keywords &keywords) {
+        const auto &given = keywords.arrays();
+        const std::size_t n = given.size();
+        if (n == 0) return;
+        keys_.resize(n);
+        ptrs_.resize(n);
+        ranks_.resize(n);
+        dtypes_.resize(n);
+        shapes_.resize(n);
+        for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the caller's keyword arrays (a few)
+            keys_[k] = given[k].first.c_str();
+            ptrs_[k] = given[k].second.data();
+            ranks_[k] = given[k].second.rank();
+            dtypes_[k] = given[k].second.dtype();
+            shapes_[k] = given[k].second.shape();
+        }
+    }
+    std::int64_t size() const noexcept { return static_cast<std::int64_t>(keys_.size()); }
+    const char *const *keys() const noexcept { return keys_.empty() ? nullptr : keys_.data(); }
+    const void *const *ptrs() const noexcept { return ptrs_.empty() ? nullptr : ptrs_.data(); }
+    const std::int64_t *ranks() const noexcept { return ranks_.empty() ? nullptr : ranks_.data(); }
+    const std::int64_t *const *shapes() const noexcept { return shapes_.empty() ? nullptr : shapes_.data(); }
+    const std::int64_t *dtypes() const noexcept { return dtypes_.empty() ? nullptr : dtypes_.data(); }
+
+private:
+    std::vector<const char *> keys_;
+    std::vector<const void *> ptrs_;
+    std::vector<std::int64_t> ranks_, dtypes_;
+    std::vector<const std::int64_t *> shapes_;
+};
+
 /// True when no keyword argument of `extra` is given (each None or absent).
 inline bool none_given(std::initializer_list<Named> extra) noexcept {
     for (const Named &n : extra) {
@@ -3478,14 +3515,15 @@ public:
     std::vector<std::string> call_names(const Value &input_features, const Keywords &keywords = Keywords()) {
         require();
         const detail::Pack kw = detail::pack(keywords, {{"input_features", &input_features}});
+        const detail::ArrayBlock block(keywords);  // (audit of lane behind-c-a: every call sends its keyword arrays)
         double value = std::numeric_limits<double>::quiet_NaN();
         detail::ResultGuard kept;
         detail::check(mojolearn_member_call_named(family_, state_, MOJOLEARN_OP_NAMES, nullptr, 0, 0, MOJOLEARN_DTYPE_F32,
                                                   nullptr, 0, 0, MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32,
                                                   kw.size(), kw.keys(), kw.kinds(), kw.numbers(), kw.integers(),
-                                                  kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr,
-                                                  nullptr, nullptr, 0, nullptr, nullptr, nullptr, nullptr, 0, &value,
-                                                  &kept.handle),
+                                                  kw.texts(), kw.tuples(), kw.handles(), block.size(), block.keys(),
+                                                  block.ptrs(), block.ranks(), block.shapes(), block.dtypes(), 0,
+                                                  nullptr, nullptr, nullptr, nullptr, 0, &value, &kept.handle),
                       "call");
         Outputs out = detail::read_result(kept.handle);
         return out.texts("names");
@@ -3864,14 +3902,15 @@ protected:
             // (thin4-g1 D1(b)) another T: the core's RESULT of t fields "<output>.<j>", each converted to T by the
             // core's read (the conversion thin3-g1 had replaced by a refusal); its warnings read before it is freed
             const detail::Pack kw = detail::pack(keywords, extra);
+            const detail::ArrayBlock block(keywords);  // (audit of lane behind-c-a: was an empty block: dropped)
             const detail::XView x(X);
             detail::ResultGuard kept;
             detail::check(mojolearn_member_call_named(
                               family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, nullptr, 0, 0,
                               MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(),
-                              kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr,
-                              nullptr, nullptr, nullptr, 0, nullptr, nullptr, nullptr, nullptr, flags, nullptr,
-                              &kept.handle),
+                              kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), block.size(),
+                              block.keys(), block.ptrs(), block.ranks(), block.shapes(), block.dtypes(), 0, nullptr,
+                              nullptr, nullptr, nullptr, flags, nullptr, &kept.handle),
                           "call");
             parts.reserve(static_cast<std::size_t>(t));
             for (std::int64_t j = 0; j < t; ++j) {  // driver-loop: over the fit's outputs (t fields)
@@ -3912,15 +3951,16 @@ protected:
             shape_of[k] = &shapes[2 * k];
         }
         const detail::Pack kw = detail::pack(keywords, extra);
+        const detail::ArrayBlock block(keywords);  // (audit of lane behind-c-a: was an empty block: dropped)
         const detail::XView x(X);
         // a call of this form keeps no RESULT; one it keeps anyway is freed by the guard after a refusal's text was read
         detail::ResultGuard kept;
         detail::check(mojolearn_member_call_named(
                           family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, nullptr, 0, 0,
                           MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(),
-                          kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr,
-                          nullptr, nullptr, nullptr, t, dsts.data(), ranks.data(), shape_of.data(), dtypes.data(),
-                          flags, nullptr, &kept.handle),
+                          kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), block.size(),
+                          block.keys(), block.ptrs(), block.ranks(), block.shapes(), block.dtypes(), t, dsts.data(),
+                          ranks.data(), shape_of.data(), dtypes.data(), flags, nullptr, &kept.handle),
                       "call");
     }
 
@@ -4155,6 +4195,7 @@ protected:
         a.array = AnyArray(first_dtype, first_rank, shape_a);
         b.array = AnyArray(second_dtype, second_rank, shape_b);
         const detail::Pack kw = detail::pack(keywords, extra);
+        const detail::ArrayBlock block(keywords);  // (audit of lane behind-c-a: was an empty block: dropped)
         void *dsts[2] = {a.array.raw(), b.array.raw()};
         const std::int64_t ranks[2] = {first_rank, second_rank};
         const std::int64_t *shapes[2] = {shape_a, shape_b};
@@ -4165,8 +4206,9 @@ protected:
         detail::check(mojolearn_member_call_named(
                           family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(), y.cols(),
                           y.dtype(), nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(), kw.numbers(),
-                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr, nullptr,
-                          nullptr, 2, dsts, ranks, shapes, dtypes, detail::query_flags(m), &value, &kept.handle),
+                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), block.size(), block.keys(),
+                          block.ptrs(), block.ranks(), block.shapes(), block.dtypes(), 2, dsts, ranks, shapes, dtypes,
+                          detail::query_flags(m), &value, &kept.handle),
                       "call");
         return out;
     }
@@ -4399,30 +4441,16 @@ private:
         const std::int64_t flags = fit ? m.fit_output | MOJOLEARN_CALL_NOTICES : detail::query_flags(m);
         double value = std::numeric_limits<double>::quiet_NaN();
         const detail::XView x(X);
-        // lane mrun-g1: the keyword arrays (Keywords::array) in the call's ARRAY BLOCK, each with its own rank, extents
-        // and dtype as the Input holds them (was: dropped, only a plain fit sent them); none: no block, as before
-        const auto &given = keywords.arrays();
-        const std::size_t n = given.size();
-        std::vector<const char *> akeys(n);
-        std::vector<const void *> aptrs(n);
-        std::vector<std::int64_t> aranks(n), adtypes(n);
-        std::vector<const std::int64_t *> ashapes(n);
-        for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the caller's keyword arrays (a few)
-            akeys[k] = given[k].first.c_str();
-            aptrs[k] = given[k].second.data();
-            aranks[k] = given[k].second.rank();
-            adtypes[k] = given[k].second.dtype();
-            ashapes[k] = given[k].second.shape();
-        }
+        // lane mrun-g1: the keyword arrays (Keywords::array) in the call's ARRAY BLOCK (detail::ArrayBlock, the one
+        // builder; audit of lane behind-c-a: was this function's own copy of it); none: no block, as before
+        const detail::ArrayBlock block(keywords);
         detail::ResultGuard kept;
         detail::check(noticed(mojolearn_member_call_named(
                           family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(), y.cols(),
                           fit ? y_fit_word(y) : y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(),
-                          kw.kinds(), kw.numbers(),
-                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), static_cast<std::int64_t>(n),
-                          n ? akeys.data() : nullptr, n ? aptrs.data() : nullptr, n ? aranks.data() : nullptr,
-                          n ? ashapes.data() : nullptr, n ? adtypes.data() : nullptr, 0, nullptr, nullptr, nullptr,
-                          nullptr, flags, &value, &kept.handle), flags),
+                          kw.kinds(), kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(),
+                          block.size(), block.keys(), block.ptrs(), block.ranks(), block.shapes(), block.dtypes(), 0,
+                          nullptr, nullptr, nullptr, nullptr, flags, &value, &kept.handle), flags),
                       "call");
         if (fit) read_notices();  // reached only after the fit succeeded
         if (value_out != nullptr) *value_out = value;
@@ -4486,26 +4514,11 @@ private:
         const std::int64_t call_flags = (dst != nullptr ? m.fit_output : 0) | MOJOLEARN_CALL_NOTICES;
         const std::int64_t y_word = y_fit_word(y);
         const detail::XView x(X);
-        const auto &given = keywords.arrays();
-        const std::size_t n = given.size();
-        std::vector<const char *> akeys(n);
-        std::vector<const void *> aptrs(n);
-        std::vector<std::int64_t> aranks(n), adtypes(n), extents(2 * n);
-        std::vector<const std::int64_t *> ashapes(n);
-        for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the caller's keyword arrays (a few)
-            const Input &a = given[k].second;
-            akeys[k] = given[k].first.c_str();
-            aptrs[k] = a.data();
-            adtypes[k] = a.dtype();
-            extents[2 * k] = a.rows();
-            extents[2 * k + 1] = a.cols();
-            // (lane adapt2, sparse W.5 / contract A3.1 (c): a SparseMatrix keyword array (UMAP's graph=,
-            // AgglomerativeClustering's connectivity=) is its descriptor, rank 2 [rows, cols], its dtype word
-            // MOJOLEARN_LAYOUT_SPARSE as Input gives it; lane forms-c: a Table, eval_set's X, rank 2 too, its word
-            // MOJOLEARN_X_TABLE)
-            aranks[k] = (a.dtype() & MOJOLEARN_LAYOUT_SPARSE) || a.dtype() == MOJOLEARN_X_TABLE || a.cols() > 1 ? 2 : 1;
-            ashapes[k] = &extents[2 * k];
-        }
+        // the fit's keyword arrays (detail::ArrayBlock, the one builder: each Input's own rank and extents; a SparseMatrix
+        // or a Table, eval_set's X, rank 2 [rows, cols] as Input gives it). (Audit of lane behind-c-a: was this
+        // function's own copy, whose rank was guessed from the width, "cols > 1 ? 2 : 1": an n x 1 matrix went as a
+        // vector and a rank-3 array as a matrix; Rust's ArrayBlock takes the rank as stated, lane last-g1.)
+        const detail::ArrayBlock block(keywords);
         void *dsts[1] = {dst != nullptr ? dst->data() : nullptr};
         const std::int64_t ranks[1] = {2};
         const std::int64_t shape[2] = {dst != nullptr ? dst->rows() : 0, dst != nullptr ? dst->cols() : 0};
@@ -4515,9 +4528,8 @@ private:
         detail::check(noticed(mojolearn_member_call_named(
                           family_, state_, op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(), y.cols(),
                           y_word, w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(), kw.numbers(),
-                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), static_cast<std::int64_t>(n),
-                          n ? akeys.data() : nullptr, n ? aptrs.data() : nullptr, n ? aranks.data() : nullptr,
-                          n ? ashapes.data() : nullptr, n ? adtypes.data() : nullptr, n_dst, n_dst ? dsts : nullptr,
+                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), block.size(), block.keys(),
+                          block.ptrs(), block.ranks(), block.shapes(), block.dtypes(), n_dst, n_dst ? dsts : nullptr,
                           n_dst ? ranks : nullptr, n_dst ? shapes : nullptr, n_dst ? dtypes : nullptr, call_flags,
                           nullptr, nullptr),
                               call_flags),
@@ -4572,19 +4584,7 @@ private:
         // vector): it is called with n_dst 0, which checks the state and X in the core's words and keeps a rows x 0
         // RESULT field the guard frees. One compare for every other call
         const bool zero_width = rows > 0 && cols == 0 && value == nullptr;
-        const auto &given = keywords.arrays();
-        const std::size_t na = given.size();
-        std::vector<const char *> akeys(na);
-        std::vector<const void *> aptrs(na);
-        std::vector<std::int64_t> aranks(na), adtypes(na);
-        std::vector<const std::int64_t *> ashapes(na);
-        for (std::size_t k = 0; k < na; ++k) {  // driver-loop: over the caller's keyword arrays (a few; none: no work)
-            akeys[k] = given[k].first.c_str();
-            aptrs[k] = given[k].second.data();
-            aranks[k] = given[k].second.rank();
-            adtypes[k] = given[k].second.dtype();
-            ashapes[k] = given[k].second.shape();
-        }
+        const detail::ArrayBlock block(keywords);  // (the one builder; none: nothing allocated)
         const detail::Pack kw = detail::pack(keywords, extra);
         void *dsts[1] = {dst};
         const std::int64_t rank = m.rank == 1 ? 1 : 2;
@@ -4599,9 +4599,8 @@ private:
         detail::check(mojolearn_member_call_named(
                           family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(), y.cols(),
                           y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(), kw.numbers(),
-                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), static_cast<std::int64_t>(na),
-                          na ? akeys.data() : nullptr, na ? aptrs.data() : nullptr, na ? aranks.data() : nullptr,
-                          na ? ashapes.data() : nullptr, na ? adtypes.data() : nullptr, n_dst, n_dst ? dsts : nullptr,
+                          kw.integers(), kw.texts(), kw.tuples(), kw.handles(), block.size(), block.keys(),
+                          block.ptrs(), block.ranks(), block.shapes(), block.dtypes(), n_dst, n_dst ? dsts : nullptr,
                           n_dst ? ranks : nullptr, n_dst ? shapes : nullptr, n_dst ? dtypes : nullptr, flags, value,
                           &kept.handle),
                       "call");

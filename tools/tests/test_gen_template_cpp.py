@@ -669,3 +669,18 @@ def test_a_named_parameter_the_body_never_reads_fails_generation():
                    "inline int split(int a, int b)\n{\n    return a + b;\n}"):
         with pytest.raises(cpp.UnusedParameter, match="one-line heads only"):
             cpp.unused_parameters(unread)
+
+
+def test_every_named_call_of_the_runtime_sends_the_keyword_arrays():
+    """Audit of lane behind-c-a: the C++ runtime DROPPED a caller's keyword arrays (Keywords::array) in call_list,
+    list_into, call_pair, call_names and (before lane behind-c-a) invoke: each passed an empty array block while its
+    generated method named the arrays (the unused-parameter check above sees `keywords` used and cannot catch it). Every
+    mojolearn_member_call_named of the hand-written runtime passes the block of the one builder, detail::ArrayBlock;
+    call_admit's own positional block (an admit method's declared arrays) is the one other form."""
+    text = (ROOT / "cpp" / "include" / "mojolearn" / "mojolearn.hpp").read_text()
+    calls = text.split("mojolearn_member_call_named(")[1:]
+    assert len(calls) >= 8
+    for i, rest in enumerate(calls):
+        args = rest[:1200]
+        assert "block.size(), block.keys()" in args or "static_cast<std::int64_t>(n), key_ptrs" in args, (
+            "mojolearn_member_call_named call %d of mojolearn.hpp passes no detail::ArrayBlock: %s" % (i, args[:300]))
