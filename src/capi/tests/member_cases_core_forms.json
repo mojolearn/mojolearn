@@ -29,14 +29,21 @@
        {"attribute_cm": "covariances_", "expect": [{"of": "covariances_", "same_as": "$rm.covariances_"}]}
      ]},
     {"name": "core_forms_stl_result_object",
-     "fixture": "B2: STL.fit answers Python's DecomposeResult (core/schema/forecast_x.json result_object: observed, seasonal, trend, resid, weights) in the call's RESULT, read after the fit by the core (was Julia `_result_object` / R `.ml_result_object`: one attribute read per field after the call); \"@result_class\" names the class. observed is the series as given (float32 of whole numbers: exact).",
+     "fixture": "B2: STL.fit answers Python's DecomposeResult (core/schema/forecast_x.json result_object: observed, seasonal, trend, resid, weights) in the call's RESULT, read after the fit by the core (was Julia `_result_object` / R `.ml_result_object`: one attribute read per field after the call); \"@result_class\" names the class. Every field is checked (audit mojo-fit-result): observed is the series as given (float32 of whole numbers: exact); weights are all 1 (not robust: outer_iter 0, sequence/stl.mojo sets rw to 1 and never reweights); seasonal, trend and resid are the fitted-state attributes of the same fit, read after it.",
      "estimator": "STL",
      "construct": [{"param": "endog", "kind": "array", "value": [1, 3, 2, 5, 2, 4, 3, 6, 3, 5, 4, 7]},
                    {"param": "period", "kind": "int", "value": 4}],
      "calls": [
-       {"method": "fit", "named_fit": true,
+       {"method": "fit", "named_fit": true, "as": "$fit",
         "expect": [{"of": "observed", "values": [1, 3, 2, 5, 2, 4, 3, 6, 3, 5, 4, 7]},
-                   {"of": "@result_class", "text": "DecomposeResult"}]}
+                   {"of": "seasonal", "shape": [12], "finite": true},
+                   {"of": "trend", "shape": [12], "finite": true},
+                   {"of": "resid", "shape": [12], "finite": true},
+                   {"of": "weights", "values": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]},
+                   {"of": "@result_class", "text": "DecomposeResult"}]},
+       {"attribute": "seasonal", "expect": [{"of": "seasonal", "same_as": "$fit.seasonal"}]},
+       {"attribute": "trend", "expect": [{"of": "trend", "same_as": "$fit.trend"}]},
+       {"attribute": "resid", "expect": [{"of": "resid", "same_as": "$fit.resid"}]}
      ]}
   ]
 }
