@@ -8157,14 +8157,7 @@ def _result_warnings(result):
 # (Deleted, audit runtime-decisions: `_result_dtype`, called by nothing.)
 
 
-def _result_names(result, count=None):
-    """Every PUBLIC field name of a RESULT, in its order (mojolearn_result_count / _name: the core leaves the '@' form
-    fields and the notice fields out; lane adapters-thin). `count`: the first `count` names only, when the caller knows
-    it (mojolearn_result_form's public count: no count call)."""
-    # (audit adopt-py, item 1: the names from the ONE directory call, `_result_directory`; was mojolearn_result_count
-    # and the two-call mojolearn_result_name per field)
-    names = list(_result_directory(result))
-    return names if count is None else names[:count]
+# (Deleted, lane fields-form: `_result_names`, called by nothing; the names are the keys of `_result_directory`.)
 
 
 def _verify_columns(coverage, flags, fields):
