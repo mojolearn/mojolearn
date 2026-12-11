@@ -282,13 +282,19 @@ fn case_value(kind: &str, v: &Node, cols: usize) -> Result<CaseValue, String> {
                     if row.items().len() != width {
                         return Err(format!("an array value whose rows are not {width} numbers each"));
                     }
-                    data.extend(numbers_of(row, false).ok_or_else(no)?);
+                    // (lane r8-cpp-rust: an element may be the format's number words inf / -inf / nan, as the C runner
+                    // reads them)
+                    data.extend(numbers_of(row, true).ok_or_else(no)?);
                 }
                 CaseValue::Array { data, cols: width }
-            } else if cols > 0 {
-                return Err(format!("an array value whose rows are not {cols} numbers each"));
             } else {
-                CaseValue::Array { data: numbers_of(v, false).ok_or_else(no)?, cols: 0 }
+                // a flat value: its columns stated (row-major, an empty one 0 x cols), else a vector (lane r8-cpp-rust:
+                // a flat value with cols was refused, as C++ did)
+                let data = numbers_of(v, true).ok_or_else(no)?;
+                if cols > 0 && data.len() % cols != 0 {
+                    return Err(format!("a flat array value of {} numbers with {cols} columns stated", data.len()));
+                }
+                CaseValue::Array { data, cols }
             }
         }
         _ => return Err(format!("a conformance value of kind {kind:?} the Rust runner does not map")),
