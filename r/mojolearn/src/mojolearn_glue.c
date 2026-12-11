@@ -1081,9 +1081,9 @@ static SEXP ml_result_list(int64_t result, int how); /* below, with the RESULT f
 #define ML_LIST_GIVEN 4  /* ml_result_list: an ESTIMATOR field is a handle the caller gave (ml_result_field_as) */
 #define ML_LIST_BYTES 8  /* ml_result_list: a uint8 field of rank 0 / 1 is a byte string, R's raw (ml_result_field_as) */
 
-/* THE DIRECTORY OF A RESULT (audit adopt-r-matlab, item 1; mojolearn_result_fields, with mojolearn_result_form's
- * count and names' bytes): every public field's name, dtype, rank, extents, stored bytes and their address in ONE call,
- * so a k-field RESULT is read in 2 calls (form, fields) plus one copy call only where the core must convert or reorder
+/* THE DIRECTORY OF A RESULT (audit adopt-r-matlab, item 1; lane fields-form: mojolearn_result_read, its form words
+ * with it): every public field's name, dtype, rank, extents, stored bytes and their address in ONE call, so a k-field
+ * RESULT is read in 1 call (2 past 16 fields) plus one copy call only where the core must convert or reorder
  * (a matrix, rank above 2, complex, another dtype); a field read AS STORED of rank 0 / 1 is copied from its address
  * (memcpy, readable until mojolearn_result_free). Was 1 + 4k: count, then per field its name, shape, size and copy. */
 /* Lane fields-form: ONE call, mojolearn_result_read, answers the form words AND the directory (the public fields, then
