@@ -302,9 +302,23 @@ def candidate_libs(tag, repo, work):
         wheels = list(pool.map(one, want))
     lib = work / "lib"
     listed = unpack_libs(wheels, lib, drop=True)   # the wheels are the candidate's, held in its GitHub release
+    # AUDIT changed-only (2026-12-10): THE BUNDLE'S INTEGRITY. It is no SHA256SUMS line, so it was taken as fetched; now
+    # it is used only when its bytes are the ones tools/release_capi.py's candidate step wrote (CORE_KEYS_SHA256, kept
+    # in the release state and committed with the evidence set). A missing, unreadable or other-bytes bundle writes no
+    # keys: every unit of every column is recorded. Never an error that blocks the gate, never a silent reuse.
+    want = os.environ.get("CORE_KEYS_SHA256", "")
     try:
-        bundle = json.loads(fetch(base + KEYS_BUNDLE, work / KEYS_BUNDLE).read_text())
-        print("release_core_columns: %d keys files from the candidate's %s" % (write_keys(bundle, lib), KEYS_BUNDLE))
+        got = fetch(base + KEYS_BUNDLE, work / KEYS_BUNDLE)
+        have = sha256(got)
+        if not want:
+            print("release_core_columns: no CORE_KEYS_SHA256 given: the keys bundle is not used, every unit is recorded")
+        elif have != want:
+            print("release_core_columns: the keys bundle is %s, not the candidate step's %s: not used, every unit is "
+                  "recorded" % (have[:16], want[:16]))
+        else:
+            bundle = json.loads(got.read_text())
+            print("release_core_columns: %d keys files from the candidate's %s (sha256 %s)" % (
+                write_keys(bundle, lib), KEYS_BUNDLE, have[:16]))
     except (OSError, ValueError) as e:
         print("release_core_columns: no keys bundle (%s): every unit is recorded" % e)
     return lib, listed

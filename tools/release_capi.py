@@ -483,25 +483,28 @@ class Release:
         return path
 
     def keys_bundle(self):
-        """THE KEYS BUNDLE (release_core_columns.KEYS_BUNDLE; lane changed-only): {library file: the keys
-        tools/ops/capi_build.sh wrote beside it} of every library the build-linux job left (its libs/) and the Apple
-        libraries (--macos-libs), as one file the candidate carries beside its wheels. It ships nothing (no wheel, no
-        SHA256SUMS line); a gate writes each entry beside its unpacked library, where tools/release_changed.py binds it
-        to those bytes or takes no reuse."""
+        """THE KEYS BUNDLE (release_core_columns.KEYS_BUNDLE; lane changed-only): {library file: its SHIPPED keys} of
+        every Linux library the build-linux job packed (tools/ops/capi_wheel.py pack wrote them into dist/unit-keys/
+        AFTER relocating the libraries: audit changed-only D3; the built keys in libs/ name bytes no wheel carries and
+        are never bundled), as one file the candidate carries beside its wheels. The gates unpack the Linux wheels
+        only, so no Apple keys belong here (the Apple column binds the keys beside --macos-libs itself). It ships
+        nothing (no wheel, no SHA256SUMS line); its own sha256 is kept in the state, given to the gates
+        (CORE_KEYS_SHA256: a fetched bundle of other bytes is not used) and committed with the evidence set. A gate
+        writes each entry beside its unpacked library, where tools/release_changed.py binds it to those bytes or
+        takes no reuse."""
         bundle = {}
-        dirs = [self.rel / "linux-build"]
-        if self.args.macos_libs or self.state.get("macos_libs"):
-            dirs.append(Path(self.args.macos_libs or self.state["macos_libs"]))
-        for d in dirs:
-            for p in sorted(d.rglob("lib*.unit-keys.json")) if d.is_dir() else []:
-                try:
-                    doc = json.loads(p.read_text())
-                except (OSError, ValueError):
-                    continue
-                if isinstance(doc, dict) and str(doc.get("library", "")).startswith("lib"):
-                    bundle[doc["library"]] = doc
+        d = self.rel / "linux-build"
+        for p in sorted(d.rglob("unit-keys/lib*.unit-keys.json")) if d.is_dir() else []:
+            try:
+                doc = json.loads(p.read_text())
+            except (OSError, ValueError):
+                continue
+            if (isinstance(doc, dict) and doc.get("shipped_by") and str(doc.get("library", "")).startswith("lib")
+                    and doc["library"] not in bundle):
+                bundle[doc["library"]] = doc
         path = self.rel / CC.KEYS_BUNDLE
         path.write_text(json.dumps(bundle, indent=1, sort_keys=True) + "\n")
+        self.state["keys_bundle_sha256"] = sha256(path)
         return path
 
     def step_candidate(self):
@@ -598,6 +601,10 @@ class Release:
                "CAPI_EXPECT_AUTO=" + GATE_COLUMNS[vendor][0]]
         if self.record_all:
             env.append("CORE_RECORD_ALL=1")   # lane changed-only: every unit of the columns runs
+        elif self.state.get("keys_bundle_sha256"):
+            # audit changed-only: the keys bundle's sha256 as the candidate step wrote it; the gate uses a fetched
+            # bundle only when it has these bytes (else every unit is recorded: never an error, never a silent reuse)
+            env.append("CORE_KEYS_SHA256=" + self.state["keys_bundle_sha256"])
         if not st.get("tag"):
             if vendor == "nvidia":
                 run(["bash", "tools/nvidia_central.sh", "sync", GATE_LANE, ROOT], logs / "gate-nvidia-sync.log", env=self.orch)
@@ -773,7 +780,7 @@ class Release:
             references_ref="%s:src/core/verify_references.json" % self.commit if refs else "",
             publish=self.args.publish or "", published=sorted(p.name for p in self.wheels()),
             wheels={p.name: p for p in self.wheels()}, steps=dict(self.state.get("steps") or {}),
-            audit=self.rel / "audit.json", sums=self.rel / "SHA256SUMS",
+            audit=self.rel / "audit.json", sums=self.rel / "SHA256SUMS", keys_bundle=self.rel / CC.KEYS_BUNDLE,
             published_check=published[-1] if published else None,
             logs=[self.rel / "logs"], box_tags=[st["tag"] for st in self.state["steps"].values() if st.get("tag")],
             tools=dict(release_capi_py_sha256=sha256(Path(__file__)), candidate=self.candidate_tag))

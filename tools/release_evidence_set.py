@@ -117,6 +117,9 @@ class Context:
     steps: dict = dataclasses.field(default_factory=dict)       # step -> recorded {done/status, at, result/line, ...}
     audit: Path = None                # tools/ops/capi_wheel.py audit --json
     sums: Path = None                 # the candidate's SHA256SUMS
+    # audit changed-only (2026-12-10): the candidate's keys bundle (release_core_columns.KEYS_BUNDLE), kept whole so its
+    # sha256 (the manifest row's) is in the set: the gates took no keys whose bytes were not this file's
+    keys_bundle: Path = None
     published_check: Path = None      # tools/ops/capi_wheel.py published's published-report.json
     logs: list = dataclasses.field(default_factory=list)        # log files or directories, referenced not copied
     box_tags: list = dataclasses.field(default_factory=list)
@@ -152,6 +155,9 @@ ITEMS = (
     ("steps.json", "record", "always", "derived:steps"),
     ("audit.json", "audit", "optional", "ctx:audit"),
     ("SHA256SUMS", "candidate", "optional", "ctx:sums"),
+    # audit changed-only: the candidate's keys bundle (no wheel, no SHA256SUMS line): its own sha256 is the manifest
+    # row's, the one tools/release_capi.py gave the gates (CORE_KEYS_SHA256). Optional: no bundle, every unit recorded
+    ("core-verify/unit-keys.json", "candidate", "optional", "ctx:keys_bundle"),
     ("publish/published-check.json", "published", "optional", "ctx:published_check"),
     ("release-provenance.json", "record", "optional", "staged:release-provenance.json"),
     ("alpha-manifest-{platform}.json", "publish-{platform}", "optional", "staged:alpha-manifest-{platform}.json"),
