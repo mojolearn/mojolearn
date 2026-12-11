@@ -831,6 +831,12 @@ struct SchemaParam(Copyable, Movable):
     # untyped double (1 an int and no float, 2 both, 0 no int); -1 (the default): derived from kind_texts (INT / FLOAT
     # taken); GEN writes `pJ.untyped_rule = <n>` only where the stated type says otherwise
     var untyped_rule: Int
+    # lane core-forms (B5; capi MOJOLEARN_VALUE_UNTYPED on a STRIDED NUMBERS or a TEXT value; was R `.ml_values`, MATLAB
+    # `ml_value_of` / `ml_type_has`, Julia `_pack!`, Lean `ml_pack_values`, each choosing a kind from the manifest's value
+    # type): the stated value type's container words, SCHEMA_UNTYPED_* bits (array, list, tuple, integers, bools_mask,
+    # texts, str); 0 none. Read by core/member_untyped.mojo `untyped_resolve` for an untyped container. GEN writes
+    # `pJ.untyped_parts = <bits>` where any is set
+    var untyped_parts: Int
     # "python_dict_lift": the class a dict given here is lifted to (torch's param groups -> "ParamGroup"; core
     # member_host_lift_groups), "" none; GEN writes `pJ.dict_lift = String("<Class>")`
     var dict_lift: String
@@ -1008,6 +1014,7 @@ struct SchemaParam(Copyable, Movable):
         self.json_text = False
         self.tree_structure = False
         self.untyped_rule = -1
+        self.untyped_parts = 0
         self.dict_lift = String("")
         self.positions = False
         self.numbers_tuple = False
@@ -1942,6 +1949,15 @@ comptime SCHEMA_CONTAINER_ROWS_TUPLE = 7  # a rank-2 read as the tuple of its ro
 # lane thin7-core (item 1; was the "dict_keys" attribute every adapter mapped by hand): a vector read's elements as ONE
 # mapping over item_keys (element k under key k; item k's type by item_types_of / item_types); no values: an empty one
 comptime SCHEMA_CONTAINER_MAPPING = 8
+#: SchemaParam.untyped_parts (lane core-forms, B5; tools/ops/gen_member_schema.py UNTYPED_PARTS): the container words of a
+#: parameter's stated value type an UNTYPED container is read by
+comptime SCHEMA_UNTYPED_ARRAY = 1
+comptime SCHEMA_UNTYPED_LIST = 2
+comptime SCHEMA_UNTYPED_TUPLE = 4
+comptime SCHEMA_UNTYPED_INTEGERS = 8
+comptime SCHEMA_UNTYPED_BOOLS_MASK = 16
+comptime SCHEMA_UNTYPED_TEXTS = 32
+comptime SCHEMA_UNTYPED_STR = 64
 #: SchemaAttribute.text_form (lane core-forms, B1; tools/ops/gen_member_schema.py TEXT_FORMS): a U8 attribute's bytes
 #: answered as one text (NULs at the end cut; "json" the JSON text itself, never parsed), as booleans, or as the bytes
 comptime SCHEMA_TEXT_FORM_NONE = 0

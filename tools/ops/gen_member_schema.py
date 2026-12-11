@@ -4847,6 +4847,11 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
     want = untyped_rule_of(p)
     if want != untyped_rule_implied(p):
         lines.append("    %s.untyped_rule = %d" % (v, want))
+    parts = untyped_parts_of(p)
+    if parts:
+        # lane core-forms (B5): the container words an UNTYPED numeric array or text is read by (SchemaParam
+        # .untyped_parts; core/member_untyped.mojo `_untyped_container`), the manifest's value type as R and MATLAB read it
+        lines.append("    %s.untyped_parts = %d" % (v, parts))
     if p.get("positions"):
         lines.append("    %s.positions = True" % v)  # lane wiring-core: get_param answers it in the state's base
     if str(p.get("value", "")).split("|")[0].strip().startswith("tuple"):
@@ -5879,6 +5884,20 @@ def untyped_rule_of(p):
     if "int" not in parts:
         return 0
     return 2 if "float" in parts else 1
+
+
+#: lane core-forms (B5): core/member_schema_types.mojo SCHEMA_UNTYPED_* by the value type's word
+UNTYPED_PARTS = {"array": 1, "list": 2, "tuple": 4, "integers": 8, "bools_mask": 16, "texts": 32, "str": 64}
+
+
+def untyped_parts_of(p):
+    """The container words of a param's stated value type (its "value" split on "|"), as R's `.ml_values` and MATLAB's
+    `ml_value_of` read them; a "bools_mask" param also takes "integers" and "bools_mask" (the words both templates add:
+    r_template.py `estimator_data`, matlab_template.py `value_type`)."""
+    words = set(str(p.get("value", "")).split("|"))
+    if p.get("bools_mask"):
+        words |= {"integers", "bools_mask"}
+    return sum(bit for word, bit in UNTYPED_PARTS.items() if word in words)
 
 
 def untyped_rule_implied(p):

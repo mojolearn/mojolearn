@@ -1223,7 +1223,17 @@ typedef struct mojolearn_device_array {
  * double), so the core decides int or float by the parameter's value type, the rule those adapters applied, verbatim:
  * a WHOLE finite double (|v| < 9.2e18, inside int64) given to a parameter whose value type takes an int is an INT when the type takes
  * no float or |v| > 1, else it stays a FLOAT (max_features = 1 is the fraction 1.0, max_features = 3 the count 3).
- * Typed languages never set it. */
+ * Typed languages never set it.
+ * ABI 15 (lane core-forms, B5; same bump, signatures unchanged): also or-ed into a STRIDED NUMBERS value
+ * (MOJOLEARN_VALUE_NUMBERS | MOJOLEARN_VALUE_STRIDED: tuples[i] a mojolearn_strided of rank 1 or 2, any real, integer
+ * or bool dtype, as the language holds it) and into a TEXT value: the core chooses the kind by the parameter's stated
+ * value type, the rule R's and MATLAB's adapters applied: a bool array is INTEGERS | BOOLS where the type takes
+ * "integers" / "bools_mask"; an integer array INTEGERS (exact) where it takes an array, list, tuple or integers; a real
+ * array INTEGERS (each a whole number, a fraction refused in words) for a "bools_mask" parameter or an "integers" /
+ * positions one with no array / list / tuple form, else ARRAY ("array", rank 1 a vector, rank 2 a matrix) or NUMBERS
+ * ("tuple" / "list"); any other type refuses it in the parameter's words. A TEXT is a TEXTS list of one where the type
+ * takes "texts" and not "str", else the TEXT. Construction, set_params, method keywords and function values. No
+ * adapter reads the manifest's value type to choose a kind. */
 #define MOJOLEARN_VALUE_UNTYPED 1024
 #define MOJOLEARN_HANDLE_DROP -1
 #define MOJOLEARN_HANDLE_PASSTHROUGH -2

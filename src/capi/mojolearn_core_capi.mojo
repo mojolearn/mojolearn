@@ -276,6 +276,15 @@ from core.answer_fields import (
 from core.member_schema_types import SCHEMA_ATTR_PENDING  # lane core-forms (B1): a meta-estimator's RESULT attribute
 from core.member_schema_types import SCHEMA_INPUT_ROWS_INDEPENDENT  # lane core-forms (T1)
 from core.member_untyped import UNTYPED_MARK
+from core.member_untyped import UNTYPED_BOOLS_MARK  # lane core-forms (B5): an untyped bool array
+#: lane core-forms (B5): the element dtype words (capi MOJOLEARN_DTYPE_*; core/member_abi.mojo MEMBER_*) an untyped
+#: numeric container is read as INTEGERS from (its exact elements kept), besides MEMBER_I32 / _I64 / _U8 / _BOOL32
+comptime CAPI_DTYPE_BOOL_WORD = 16
+comptime CAPI_DTYPE_U32_WORD = 9
+comptime CAPI_DTYPE_I8_WORD = 10
+comptime CAPI_DTYPE_I16_WORD = 17
+comptime CAPI_DTYPE_U16_WORD = 18
+comptime CAPI_DTYPE_U64_WORD = 19
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
 from core.member_schema_types import METHOD_X_VECTOR_ROW  # lane thin2-core (row 23): a rank-1 X's form
@@ -4448,9 +4457,38 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             # refused here beside UNTYPED in R, and read 0-based in MATLAB, which skipped the mark). One bit test
             var untyped_base1 = (kind & CAPI_VALUE_BASE1) != 0
             kind &= ~CAPI_VALUE_BASE1
+            if kind == SCHEMA_VALUE_NUMBERS + CAPI_VALUE_STRIDED:
+                # lane core-forms (B5; was R `.ml_values`, MATLAB `ml_value_of` / its row-major copies, Julia `_pack!`,
+                # Lean `ml_pack_values`: each read the manifest's value type to choose ARRAY / NUMBERS / a tuple /
+                # INTEGERS / a BOOLS mask): ONE numeric container described as held (tuples[i] a mojolearn_strided of any
+                # real, integer or bool dtype), admitted once, its exactness kept for an integer or bool array, and
+                # marked; the schema reader reads it by the parameter's stated type (core/member_untyped.mojo
+                # `untyped_resolve`). One compare for every other untyped value
+                var u_desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+                var u_source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=u_desc)[1]) & 255 if u_desc != 0 else -1
+                var u_bool = u_source == CAPI_DTYPE_BOOL_WORD or u_source == MEMBER_BOOL32
+                var u_integer = u_bool or u_source == MEMBER_I32 or u_source == MEMBER_I64 or u_source == MEMBER_U8 or (
+                    u_source == CAPI_DTYPE_U32_WORD or u_source == CAPI_DTYPE_I8_WORD or u_source == CAPI_DTYPE_I16_WORD
+                    or u_source == CAPI_DTYPE_U16_WORD or u_source == CAPI_DTYPE_U64_WORD)
+                try:
+                    var u_value = _strided_value(u_desc, CAPI_VALUE_INTEGERS if u_integer else SCHEMA_VALUE_ARRAY,
+                                                 named[i])
+                    u_value.integer = UNTYPED_BOOLS_MARK if u_bool else UNTYPED_MARK
+                    values.append(u_value^)
+                except error:
+                    return _Named.refused_whole(String(error))  # the admission's own words
+                if untyped_base1:
+                    base1_at.append(i)
+                continue
+            if kind == SCHEMA_VALUE_TEXT:
+                # lane core-forms (B5): ONE text, a TEXTS list of one where the parameter's type takes "texts" and not
+                # "str" (MATLAB's char given to input_features), else the TEXT: the reader decides, marked
+                var u_text = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i]) if texts != 0 else String("")
+                values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, UNTYPED_MARK, u_text^))
+                continue
             if kind != SCHEMA_VALUE_FLOAT:
                 return _Named.refused(what + ": " + named[i] + " is UNTYPED (MOJOLEARN_VALUE_UNTYPED) with kind "
-                    + String(kind) + "; the flag marks a FLOAT value only")
+                    + String(kind) + "; the flag marks a FLOAT value, a STRIDED NUMBERS value or a TEXT only")
             values.append(SchemaValue(SCHEMA_VALUE_FLOAT, number_words[i], UNTYPED_MARK, String("")))
             if untyped_base1:
                 base1_at.append(i)
