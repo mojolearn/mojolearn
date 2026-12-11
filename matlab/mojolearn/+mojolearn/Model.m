@@ -2203,11 +2203,17 @@ classdef Model < handle
             % (`present_models`), any other by the one nested reader, a nested estimator the model given
             % (`answer_value`); the construction's value (`param`) the field named as the attribute; a text's form
             % MATLAB's to present ("json" decoded, `text_value`); a list of byte strings (`ragged`) a column cell.
-            r = mojolearn.internal.mojolearn_mex('present', obj.live(), name);
+            % (mode: 1 the construction's value, whose nested estimators are the handles given; 2 a byte text or byte
+            % strings, uint8; every other answer's estimators NEW states the gateway holds and Model adopts)
+            text = isfield(s, 'text_names') && any(strcmp(s.text_names, name));
+            [r, nt, nc] = mojolearn.internal.mojolearn_mex('present', obj.live(), name, double(param) + 2 * double(text || ragged));
             if isstruct(r) && isfield(r, 'ml_states')
                 v = obj.present_models(r);
+                % (the RESULT's warnings, as Python raises them, after every state is adopted)
+                mojolearn.Model.warn(nt, nc);
                 return;
             end
+            mojolearn.Model.warn(nt, nc);
             v = mojolearn.Model.read_result(r.names, r.values, r);
             f = mojolearn.Model.field_name(name);
             if param && isstruct(v) && isscalar(v) && isequal(fieldnames(v), {f})

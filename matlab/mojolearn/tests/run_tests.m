@@ -2500,18 +2500,22 @@ out = struct('kind', 'answer', 'names', {names}, 'values', {outs});
 end
 
 function out = mc_result(c, on, name)
-% version 2 `result`: a handle attribute's RESULT (mojolearn_estimator_result) through the gateway's attribute_states,
-% what m.attribute reads a state attribute with: its states adopted as models (deleted at the case's end), answered as
-% the RESULT's fields (the attribute's name: the handles; 'family': their families) beside the models
-[hs, fams, classes] = mojolearn.internal.mojolearn_mex('attribute_states', on.model.Handle, name, on.cls);
-if isstruct(hs)
+% version 2 `result`: a handle attribute's answer through the gateway's 'present' (lane adopt-r-matlab, core-forms B1:
+% mojolearn_estimator_present, what m.attribute reads a state attribute with; was its 'attribute_states', deleted): its
+% states adopted as models (deleted at the case's end), answered as the RESULT's fields (the attribute's name: the
+% handles; 'family': their families) beside the models
+r = mojolearn.internal.mojolearn_mex('present', on.model.Handle, name);
+if ~isfield(r, 'ml_states')
     % audit r8-core: a RESULT of fields, no states (a multi-output classes_, MultiOutputClassifier's: the items "0",
     % "1", CONFORMANCE_MEMBER_CASES.md section 5) answers its fields by the core's names, as the C runner reads them
     % (was refused here as broken)
-    out = struct('kind', 'fields', 'names', {hs.ml_fields}, ...
-                 'values', {cellfun(@(v) mojolearn.Model.adopt_field(v), hs.values, 'UniformOutput', false)});
+    out = struct('kind', 'fields', 'names', {r.names}, ...
+                 'values', {cellfun(@(v) mojolearn.Model.adopt_field(v), r.values, 'UniformOutput', false)});
     return;
 end
+hs = r.ml_states;
+fams = r.families;
+classes = r.classes;
 models = cell(1, numel(hs));
 for k = 1:numel(hs)
     models{k} = mojolearn.Model.adopt(hs(k), fams(k), classes{k}, true);

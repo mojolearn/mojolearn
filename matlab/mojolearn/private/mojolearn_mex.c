@@ -152,12 +152,13 @@ static char g_use[ML_NAME_CAP];         /* the name `use` chose before the load 
  * per command, never per element. */
 static int64_t g_held_result = 0;       /* a RESULT this command holds (0 none) */
 static int64_t g_held_error = 0;        /* the refusal RESULT being read on the error path (0 none; lane adopt-r-matlab) */
-/* lane adopt-r-matlab (core-forms B1 / B3 / B4 and the AUDIT ADDENDA): 1 while a command reads an ANSWER the core assembled
- * (mojolearn_estimator_present, mojolearn_estimator_get_params, a grid candidate's values): ml_result_field reads an
- * ESTIMATOR field as the handle the caller GAVE ({ml_estimator: handles}, never held nor adopted: +mojolearn/Model.m
- * maps it to the model given) and a uint8 field as MATLAB's uint8 (a byte string, a "uint8" text) instead of a logical.
- * Set by those commands only; reset at every command's entry. */
-static int g_ml_answer = 0;
+/* lane adopt-r-matlab (core-forms B1 / B3 / B4 and the AUDIT ADDENDA): `g_ml_given` 1 while a command reads an answer
+ * whose nested estimators are the handles the caller GAVE (get_params, a 'present' of the construction's value, a grid
+ * candidate's values): ml_result_field reads an ESTIMATOR field as {ml_estimator: handles} (never held nor adopted:
+ * +mojolearn/Model.m maps it to the model given) and a DATETIME_NS one as {ml_datetime_ns}; any other answer's ESTIMATOR
+ * field is a NEW state, held and adopted as before. `g_ml_bytes` 1 while a 'present' reads a byte text or a list of byte
+ * strings: a uint8 field is MATLAB's uint8, not a logical. Set by those commands only; reset at every command's entry. */
+static int g_ml_given = 0, g_ml_bytes = 0;
 static int64_t *g_held = NULL;          /* (family, state) pairs this command holds */
 static size_t g_held_n = 0, g_held_cap = 0;
 
@@ -2285,7 +2286,7 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
         }
         return ml_split(buf, cols);
     }
-    if (dtype == MOJOLEARN_DTYPE_ESTIMATOR && g_ml_answer) {
+    if (dtype == MOJOLEARN_DTYPE_ESTIMATOR && g_ml_given) {
         /* (an answer's nested estimator: the handles the caller gave, their words; never held, never adopted) */
         mxArray *hs = mxCreateNumericMatrix((mwSize)count, 1, mxINT64_CLASS, mxREAL);
         if (count > 0) rc = ml_result_get(result, name, mxGetData(hs), count * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
@@ -2295,7 +2296,7 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
         mxSetField(out, 0, "ml_estimator", hs);
         return out;
     }
-    if (dtype == MOJOLEARN_DTYPE_DATETIME_NS && g_ml_answer && rank <= 2) {
+    if (dtype == MOJOLEARN_DTYPE_DATETIME_NS && g_ml_given && rank <= 2) {
         /* (a DATETIMES parameter's answer: {ml_datetime_ns: its int64 nanoseconds, MATLAB's layout}, which Model.m
          * `param_value` wraps as a datetime, as 'get_param' answered it) */
         mxArray *ticks = ml_matrix(rank == 2 ? shape[0] : count, rank == 2 ? shape[1] : 1, mxINT64_CLASS);
@@ -2310,7 +2311,7 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
         mxSetField(out, 0, "ml_datetime_ns", ticks);
         return out;
     }
-    if (dtype == MOJOLEARN_DTYPE_U8 && g_ml_answer && rank <= 1) {
+    if (dtype == MOJOLEARN_DTYPE_U8 && g_ml_bytes && rank <= 1) {
         /* (an answer's bytes: a byte string of a "ragged" list, a "uint8" text: a uint8 row as stored) */
         mxArray *out = mxCreateNumericMatrix(1, (mwSize)count, mxUINT8_CLASS, mxREAL);
         if (count > 0) rc = ml_result_get(result, name, mxGetData(out), count, -1, &rows, &cols, &dtype);
@@ -3474,34 +3475,8 @@ static void cmd_attribute(ML_ARGS) {
     plhs[0] = ml_attribute_value(est, state, attribute, -1, rank, extents, want);
 }
 
-/* lane wire-gen (ABI 13; manifest attribute "text" / "ragged_lengths"): 'attribute_raw', handle, estimator, attribute,
- * is_list -> the attribute's bytes AS STORED, a uint8 row (a text Model.m decodes), or with is_list a column cell of its
- * items' bytes (a list of byte strings: TrainedBpeVocabulary's tokens). One copy per read. */
-static mxArray *ml_raw_item(const char *est, int64_t state, const char *attribute, int64_t item) {
-    int64_t rows = 0, cols = 0, dtype = 0;
-    ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, NULL, 0, -1, &rows, &cols, &dtype));
-    int64_t n = dtype == MOJOLEARN_DTYPE_TEXT ? rows * cols : rows * cols * (int64_t)ml_elem(dtype);
-    mxArray *out = mxCreateNumericMatrix(1, (mwSize)(n > 0 ? n : 0), mxUINT8_CLASS, mxREAL);
-    int64_t got = 0;
-    if (n > 0) ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, mxGetData(out), n, -1, &rows, &cols, &got));
-    return out;
-}
-
-static void cmd_attribute_raw(ML_ARGS) {
-    (void)nlhs;
-    ML_NEED(5);
-    int64_t state = ml_i64(prhs[1], "handle");
-    char *est = ml_text(prhs[2], "estimator"), *attribute = ml_text(prhs[3], "attribute");
-    if (ml_i64(prhs[4], "is_list") != 0) {
-        int64_t items = 0;
-        ML_CHECK("attribute_items", ml_estimator_attribute_items(est, state, attribute, &items));
-        if (items < 0) items = 0;
-        plhs[0] = mxCreateCellMatrix((mwSize)items, 1);
-        for (int64_t i = 0; i < items; i++) mxSetCell(plhs[0], (mwIndex)i, ml_raw_item(est, state, attribute, i));
-        return;
-    }
-    plhs[0] = ml_raw_item(est, state, attribute, -1);
-}
+/* (Deleted, lane adopt-r-matlab (core-forms B1): 'attribute_raw' and its ml_raw_item, a "text" / "ragged_lengths"
+ * attribute's bytes read item by item: the core answers both whole, 'present' with its bytes mode.) */
 
 /* lane adopt-r-matlab (core-forms B1): 'present', handle, attribute -> EVERY ANSWER THE CORE ASSEMBLES for an attribute
  * (mojolearn_estimator_present: the construction's value, a composed object such as monitor_, keyed states, a U8 text,
@@ -3509,21 +3484,27 @@ static void cmd_attribute_raw(ML_ARGS) {
  * (MOJOLEARN_RESULT_FORM_STATE / _STATES / _NAMED_STATES: "@handles" names the int64 handle field, "family" their
  * families, "@names" the field of each state's name) is the struct {ml_states (int64 column), families, classes (cell),
  * ml_names (a cell of the keys, {} unless named), ml_listed (false for one STATE)}, every state held by this command
- * until MATLAB has it (Model.m adopts each at once); any other answer ml_formed (Model.m `read_result`), its nested
- * estimators the handles given (g_ml_answer). (Replaces: Model.m `attribute_plain`'s manifest dispatch, `compose`,
- * `keyed_map`'s two reads, `text_value`'s raw read; this file's 'attribute_raw' and 'attribute_states'.) */
+ * until MATLAB has it (Model.m adopts each at once); any other answer ml_formed (Model.m `read_result`). `mode` (the
+ * optional 4th argument; Model.m knows which answer it asked for): 1 the construction's value, its nested estimators the
+ * handles given (g_ml_given; any other answer's ESTIMATOR field a NEW state, held and adopted as before), 2 a byte text
+ * or byte strings, uint8 fields as uint8 (g_ml_bytes). Outputs 2 and 3: the RESULT's warnings (Model.m raises them).
+ * (Replaces: Model.m `attribute_plain`'s manifest dispatch, `compose`, `keyed_map`'s two reads, `text_value`'s raw read;
+ * this file's 'attribute_raw' and 'attribute_states'.) */
 static void cmd_present(ML_ARGS) {
     (void)nlhs;
     ML_NEED(3);
     int64_t state = ml_i64(prhs[1], "handle");
     char *attribute = ml_text(prhs[2], "attribute");
+    int64_t mode = nrhs > 3 ? ml_i64(prhs[3], "mode") : 0;
     int64_t result = 0;
     ML_CHECK("estimator_present", ml_estimator_present(state, attribute, &result));
     g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
-    g_ml_answer = 1;
+    g_ml_given = (mode & 1) != 0;
+    g_ml_bytes = (mode & 2) != 0;
     int64_t form[4] = {0, 0, 0, 0};
     int64_t rc = ml_result_form(result, form);
     if (rc != 0) ml_raise_core_freeing("result_form", rc, result);
+    ml_result_notices(result, &plhs[1], &plhs[2]);
     if (form[0] != MOJOLEARN_RESULT_FORM_STATE && form[0] != MOJOLEARN_RESULT_FORM_STATES &&
         form[0] != MOJOLEARN_RESULT_FORM_NAMED_STATES) {
         plhs[0] = ml_formed(result);
@@ -3591,7 +3572,7 @@ static void cmd_get_params(ML_ARGS) {
     int64_t result = 0;
     ML_CHECK("estimator_get_params", ml_estimator_get_params(state, deep != 0, &result));
     g_held_result = result;
-    g_ml_answer = 1;
+    g_ml_given = 1;
     plhs[0] = ml_formed(result);
     ml_result_release(result);
 }
@@ -4562,10 +4543,10 @@ static const ml_entry ml_commands[] = {
      * call_rich's 7th (the held arrays), function_call's 5th (the formed RESULT), attribute_states' 6th (listed); the
      * table said 6 / 6 / 4 / 5, so mexFunction refused the call Model.m makes with that many outputs) */
     {"call_named", cmd_call_named, 7}, {"call_rich", cmd_call_rich, 7}, {"notices", cmd_notices, 2},
-    {"attribute", cmd_attribute, 1}, {"attribute_raw", cmd_attribute_raw, 1},
+    {"attribute", cmd_attribute, 1},
     {"set_attribute", cmd_set_attribute, 0},
     {"attribute_states", cmd_attribute_states, 6}, {"class", cmd_class, 1}, {"clone", cmd_clone, 2},
-    {"present", cmd_present, 1}, {"get_params", cmd_get_params, 1}, {"closed", cmd_closed, 0},
+    {"present", cmd_present, 3}, {"get_params", cmd_get_params, 1}, {"closed", cmd_closed, 0},
     {"state_class", cmd_state_class, 1}, {"attribute_items", cmd_attribute_items, 1},
     {"index_base", cmd_index_base, 0},
     {"set_params", cmd_set_params, 0}, {"get_param", cmd_get_param, 2}, {"model_save", cmd_model_save, 1},
@@ -4588,7 +4569,8 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
      * returning and without this file's error path, which frees them: an allocation that failed, an interrupt) is
      * freed now; the pairs' memory is malloc'd and kept (ml_hold_state) */
     if (g_held_n > 0 || g_held_result != 0) ml_release_held();
-    g_ml_answer = 0;
+    g_ml_given = 0;
+    g_ml_bytes = 0;
     if (nrhs < 1 || !mxIsChar(prhs[0])) ml_fail("mojolearn_mex: the first argument is a command name");
     char cmd[32];
     if (mxGetString(prhs[0], cmd, sizeof cmd) != 0) ml_fail("mojolearn_mex: unknown command");
