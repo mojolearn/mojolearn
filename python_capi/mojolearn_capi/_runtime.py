@@ -4758,20 +4758,8 @@ def _set_docs(cls, docs, doc):
                 pass
 
 
-def _keyed_states(value, keys, item_types=()):
-    """GLUE (plan.keyed_states: SurvivalX's fitters_ by causes_): Python's dict of two core reads, the states keyed by
-    the values of another read, each key in its stated Python type (`item_types` cycled: int(cause)). None stays None.
-    Lane thin6-core (item 1): was `_contain`'s "dict" form; its tuple / list / rows forms are the core's
-    (core/function_call.mojo `_contain_outputs`, core/member_container_result.mojo), so they are deleted here."""
-    if value is None:
-        return None
-    if keys is None:
-        return {}
-    casts = [_ITEM_TYPES[t] for t in item_types]
-    ks = keys.ravel().tolist() if hasattr(keys, "ravel") else list(keys)
-    if casts:
-        ks = [casts[k % len(casts)](v) for k, v in enumerate(ks)]
-    return dict(zip(ks, list(value)))
+# (Deleted, lane adopt-py (core-forms B1): `_keyed_states`, Python's dict of two core reads zipped (the states and
+# another attribute's keys); the core answers keyed states whole, `_KeyedAttribute`.)
 
 
 # (Deleted, audit runtime-decisions: a first `_field`, shadowed at import by the `_field` defined later in this module,
