@@ -2759,19 +2759,8 @@ end)
 #   (lane adopt-jl-lean, core-forms B1: `_text_value`, a byte attribute decoded by the manifest's text form (NULs cut,
 #   bool bytes), is deleted: the core answers the text (TEXT rank 0) or the BOOL / U8 field, `_present`)
 
-function _attribute_copy(est, h, name, item, dst, bytes, dst_dtype, rows, cols, dtype)
-    if item < 0
-        rc = ccall(_fp_estimator_attribute[], Int64,
-                   (Cstring, Int64, Cstring, Ptr{Cvoid}, Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
-                   est, h, name, dst, bytes, dst_dtype, rows, cols, dtype)
-    else
-        rc = ccall(_fp_estimator_attribute_item[], Int64,
-                   (Cstring, Int64, Cstring, Int64, Ptr{Cvoid}, Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
-                   est, h, name, item, dst, bytes, dst_dtype, rows, cols, dtype)
-    end
-    _check("attribute", rc)
-    return nothing
-end
+#   (lane adopt-jl-lean, core-forms B1: `_attribute_copy`, the mojolearn_estimator_attribute / _attribute_item copy of
+#   the deleted readers, is deleted: every attribute is read through mojolearn_estimator_present)
 
 # ---- parameters
 
