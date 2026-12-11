@@ -175,7 +175,14 @@ func labelsFit(info *estimatorInfo) bool {
 // fit form "label_counts" (MultiLabelBinarizer's ragged input) passes X as one column of ones, each row's label
 // count.
 func caseXY(info *estimatorInfo, fx conformanceFixture, c conformanceCase) (Array, Array) {
-	x, y := Array(fx.X()), caseY(info, fx)
+	x, y := caseX(info, fx, c), caseY(info, fx)
+	if c.fixture == "series_times" && info.fit != nil && !info.fit.noX && info.fit.takesY && !labelsFit(info) {
+		// a forecaster taking its times beside the series (ProphetForecaster "X:given[o]", "y:F32[s,o]"; fixture
+		// series_times) reads y SERIES-MAJOR, one series of `rows` observations (1 x rows), X the rows' times
+		// (capi_smoke.c case_fit_of, lane SFIX-TS; lane r8-go-py, round 8: "ProphetForecaster: y and t lengths
+		// differ": the y was rows x 1)
+		y = &Matrix[float64]{Rows: 1, Cols: fx.rows, Data: fx.y}
+	}
 	if info.fit != nil && info.fit.noX {
 		x = nil
 		if info.fit.takesY && !labelsFit(info) {
@@ -201,6 +208,24 @@ func caseXY(info *estimatorInfo, fx conformanceFixture, c conformanceCase) (Arra
 		y = pairs
 	}
 	return x, y
+}
+
+// caseX is the fixture's X as the case's fit takes it: a fit of rank-3 X (the core's MOJOLEARN_INPUT_X3: the recurrent
+// estimators' [n,t,f], CSP / Xdawn's [n,c,t]) reads it as n sequences of cols steps of one feature, rows x cols x 1
+// (capi_smoke.c case_fit_of's MOJOLEARN_X_STEPS(cols)); the "epochs" fit form as n epochs of one channel x cols
+// samples (MOJOLEARN_X_STEPS(1)); any other fit the rows x cols matrix. Lane r8-go-py (round 8: 9 digest cases "X
+// must be 3-D" / "X must have at least 3 dimensions", 3 label cases): was always the matrix, which the core reads as
+// a plain matrix (steps 0).
+func caseX(info *estimatorInfo, fx conformanceFixture, c conformanceCase) Array {
+	if info.fit != nil {
+		if md, err := coreMethod(info.name, info.fit.name); err == nil && md.x3 {
+			if c.fitForm == "epochs" {
+				return &Tensor[float64]{Extents: []int{fx.rows, 1, fx.cols}, Data: fx.x}
+			}
+			return &Tensor[float64]{Extents: []int{fx.rows, fx.cols, 1}, Data: fx.x}
+		}
+	}
+	return fx.X()
 }
 
 // caseFit is every fit of a case (capi/tests/capi_smoke.c case_fit_call): first its X-less partial fit when it names
@@ -503,7 +528,7 @@ func TestConformanceKeywordLabelsTargets(t *testing.T) {
 			m := mustModel(t, c.estimator, c.construct)
 			err := caseFit(m, info, c, fitX, fitY, Keyword("bogus", Bool(true)))
 			expectRefusal(t, err, c.unknownKeyword)
-			x := fx.X()
+			x := caseX(info, fx, c) // (lane r8-go-py: the recurrent classifiers' rank-3 X, as their fit takes it)
 			predict := info.method("predict")
 			if c.labels {
 				// numeric labels: the core encodes them, predicts them back and keeps classes_
@@ -814,28 +839,59 @@ func TestFunctionConformance(t *testing.T) {
 			for i, ic := range fc.cases {
 				t.Run(fmt.Sprintf("case%d", i), func(t *testing.T) { replayFunctionCase(t, fc, ic) })
 			}
-			// the generic refusals are met after the arrays' keys: a function that requires arrays is called with
-			// its first case's arrays (inline, lane P3-W1B)
+			// the unknown keyword and the schema's refusal, with the arrays AND values of the first case that SUCCEEDS
+			// (cpp/tests/conformance.cpp's rule, the reference among the adapters: a refused case's own values are
+			// refused first, in other words; a required value left out is refused first too). Lane r8-go-py (round 8:
+			// 94 "want the refusal ..., got TypeError: <fn>() missing N required positional arguments"): was the first
+			// case's arrays and no value, so every function with a required scalar refused that first
+			var good *functionInlineCase
+			for i := range fc.cases {
+				if fc.cases[i].refusal == "" {
+					good = &fc.cases[i]
+					break
+				}
+			}
+			if good == nil {
+				for _, ic := range fc.cases {
+					if strings.Contains(ic.refusal, "has no kernel on this library's column") {
+						// a function this column does not serve (its case: the column refusal) answers that refusal
+						// to every call, first (core/function_call.mojo step 0, the sizing likewise): its keywords
+						// are not reached on this library (the gpuOnlyHere rule of the estimator cases)
+						t.Skipf("%s is not served on this column (%s): the unknown keyword and the stated refusal "+
+							"are a serving column's", fc.path, ic.refusal)
+					}
+				}
+				if fc.requiredArrays < 0 {
+					// (lane thin-g1, Layer 3: the count is the core's, read once here)
+					n, err := fc.fn.requiredArrays()
+					if err != nil {
+						t.Fatalf("%s: its arrays: %v", fc.path, err)
+					}
+					fc.requiredArrays = n
+				}
+				if fc.requiredArrays > 0 {
+					t.Skipf("%s takes %d arrays and has no succeeding inline case to take them from: the unknown "+
+						"keyword and the stated refusal are not replayed (cpp/tests/conformance.cpp does the same)",
+						fc.path, fc.requiredArrays)
+				}
+			}
 			var arrays []fnArray
-			if fc.requiredArrays < 0 {
-				// (lane thin-g1, Layer 3: the count is the core's, read once here)
-				n, err := fc.fn.requiredArrays()
-				if err != nil {
-					t.Fatalf("%s: its arrays: %v", fc.path, err)
-				}
-				fc.requiredArrays = n
+			var base []Option
+			if good != nil {
+				arrays, base = good.arrays, good.values
 			}
-			if fc.requiredArrays > 0 {
-				if len(fc.cases) == 0 {
-					t.Skipf("%s takes %d arrays and has no inline case to take them from (owes_case)", fc.path,
-						fc.requiredArrays)
-				}
-				arrays = fc.cases[0].arrays
-			}
-			_, err := fc.fn.call(arrays, []Option{With("bogus", Bool(true))})
+			bogus := append(append([]Option{}, base...), With("bogus", Bool(true)))
+			_, err := fc.fn.call(arrays, bogus)
 			expectRefusal(t, err, fc.unknownKeyword)
 			if fc.refusal != nil {
-				_, err := fc.fn.call(arrays, []Option{With(fc.refusal.param, fc.refusal.value)})
+				bad := []Option{}
+				for _, o := range base {
+					if o.key != fc.refusal.param {
+						bad = append(bad, o)
+					}
+				}
+				bad = append(bad, With(fc.refusal.param, fc.refusal.value))
+				_, err := fc.fn.call(arrays, bad)
 				expectRefusal(t, err, fc.refusal.text)
 			}
 		})

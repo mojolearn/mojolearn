@@ -349,7 +349,16 @@ func handlesField(models []*Model) mcField {
 func outputField(outs Outputs, name string) (mcField, bool) {
 	parts := strings.Split(name, ".")
 	o, ok := outs.Get(parts[0])
-	for _, p := range parts[1:] { // small-loop(a dotted name's few parts)
+	walk := parts[1:]
+	if !ok {
+		// audit r8-go-py (go-crash-probe: Generator.dropout's `of: "0"`, "call 4: no output 0"): a RESULT whose ROOT is
+		// listed (a tuple answer: "0", "1.seed", ...) is one Output named "" holding the items (resultOutputs); the C
+		// runner's dotted name walks from that root (spec section 5)
+		if root, rok := outs.Get(""); rok && (root.Items != nil || root.Map != nil) {
+			o, ok, walk = root, true, parts
+		}
+	}
+	for _, p := range walk { // small-loop(a dotted name's few parts)
 		if !ok {
 			break
 		}

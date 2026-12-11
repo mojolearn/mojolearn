@@ -2516,7 +2516,11 @@ def _pack(named, key, x, vtype):
         # type like any value). The old package's admission read np.array(0.5) as 0.5. One ndim read per array value
         x = x.item()
         t = type(x)
-    elif vtype and id(t) in _LISTED_IDS and "array" in str(vtype).split("|"):
+    elif vtype and id(t) in _LISTED_IDS and "array" in str(vtype).split("|") and not (
+            issubclass(t, dict) and "dict" in str(vtype).split("|")):
+        # (audit r8-go-py: a dict where the parameter also takes a dict, "array|dict", stays the dict below:
+        # SmallByteLanguageModelTrainer(parameters=array) sends `_delivered_block`'s {name: count} DICT; read as its
+        # keys' list the core refused "Byte-LM parameters must be a float32 buffer")
         # lane fix-py (round5 test_boundary_value_forms test_preference_python_sequence_kinds, 12; the old door's
         # sequence read, bindings/member_xcluster_boundary_door.mojo `affinity_preference_prepare`): where a parameter
         # takes an array, a range, a builtin iterator of a list / tuple / range, or a dict (its keys) is the list of
@@ -7535,7 +7539,10 @@ def _present_of(result, n):
     rows, cols, dtype = c_int64(), c_int64(), c_int64()
     if _result_get(result, _PRESENT_KEY, None, 0, -1, byref(rows), byref(cols), byref(dtype)):
         return None
-    count = max(rows.value * cols.value, 0)
+    # (lane r8-go-py, round 8: lfilter / sosfilt zf, lu_factor a, rank_genes_groups pts_rest still KeyError with
+    # "@present" in the RESULT: the field is rank 1, which the sizing answers as rows n, cols 0 (core/capi
+    # `_function_present`: ResultArray(rank 1, rows n, cols 0)); rows * cols was 0, so every output read as present)
+    count = max(rows.value * (cols.value if cols.value > 0 else 1), 0)
     buf = ctypes.create_string_buffer(max(count, n, 1))
     for k in range(count, max(count, n)):  # driver-loop: over the outputs @present does not cover (none: exist)
         buf[k] = b"\x01"

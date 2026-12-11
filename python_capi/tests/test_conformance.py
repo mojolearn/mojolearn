@@ -331,6 +331,14 @@ def api_method(cls_name, method):
     return _api()["methods"].get((cls_name, method)) or {}
 
 
+def _delivered_params(cls_name):
+    """{constructor parameter: the method that delivers its arrays} (the manifest params' "delivered_by":
+    SmallByteLanguageModelTrainer's parameters by load_parameters, LanguageModel's by load_registry, nn3's weights by
+    load_state_dict) of `cls_name` (lane r8-go-py)."""
+    e = _api()["estimators"].get(cls_name) or {} if cls_name else {}
+    return {p["name"]: p["delivered_by"] for p in e.get("params") or () if p.get("delivered_by")}
+
+
 def input_python_names(m, name):
     """python_template.py `input_python_names`: the Python argument name(s) of C input `name` (several: X given column
     by column)."""
@@ -344,6 +352,20 @@ def python_inputs(m, c_args):
     """{C input or block key: value} as the Python method's keywords: a ragged input as its items ("python_ragged":
     the values cut by the counts), X / y / sample_weight under their Python names (several names: X's columns)."""
     c_args = dict(c_args)
+    for x_name, lengths in (m.get("ragged") or {}).items():
+        # lane r8-go-py (round 8: "BpeTokenizer.encode_batch() got an unexpected keyword argument 'y'", 5 cases): the
+        # manifest's "ragged" {X: y} (core/member_call_forms.mojo `member_call_ragged`: the C's X is the items joined, y
+        # their lengths) is Python's ONE list of items (`_ragged_items`: texts / byte strings for U8, id sequences for
+        # I64), under X's Python name below; y is the core's, never Python's argument
+        if x_name in c_args and lengths in c_args:
+            sizes = [int(c) for c in np.ravel(np.asarray(c_args.pop(lengths))).tolist()]
+            flat = np.ravel(np.asarray(c_args.pop(x_name)))
+            items, start = [], 0
+            for size in sizes:  # driver-loop: over the ragged input's items
+                part = flat[start:start + size]
+                items.append(part.astype(np.uint8).tobytes() if m.get("x_dtype") == "U8" else part.astype(np.int64))
+                start += size
+            c_args[x_name] = items
     for name, spec in (m.get("python_ragged") or {}).items():
         counts, values = spec.get("counts"), spec.get("values")
         if counts in c_args and values in c_args:
@@ -944,10 +966,18 @@ def case_left(case):
 def expected_of(out, name, path):
     """The returned value an expectation names: an output itself, or an item of a list / per-item output (a field
     "<output>_<i>" or "<list>_<output>_<i>" is item i; a named list's field its item by name)."""
+    if isinstance(out, dict) and name in out:
+        return out[name]
+    if "." in name:
+        # lane r8-go-py (round 8: "returns no output members.0", float() of a dict for "graph.indptr", 10 cases): the
+        # spec's DOTTED NAME (docs/plans/CONFORMANCE_MEMBER_CASES.md section 5, function_smoke.c reads the RESULT field
+        # of that name): the first part an output (the one output when Python answers it alone), then list items by
+        # number and a sparse / record value's parts by name (`_walk_dotted`)
+        walked = _walk_dotted(out if isinstance(out, dict) else {name.partition(".")[0]: out}, name)
+        if walked is not _NOT_FOUND:
+            return walked
     if not isinstance(out, dict):
         return out
-    if name in out:
-        return out[name]
     slot = slot_of(path)
     for output, prefix in slot.list_outputs.items():
         value = out.get(output)
@@ -1175,6 +1205,8 @@ def test_function_cases(entry):
                 got = expected_of(out, expect["name"], path)
             elif isinstance(out, dict) and expect["name"] in out:
                 got = out[expect["name"]]  # one output that is a named list's dict: its item by name
+            elif "." in expect["name"]:
+                got = expected_of(out, expect["name"], path)  # (lane r8-go-py: a dotted name, section 5)
             else:
                 got = out
             if "contains" in expect:
@@ -2110,6 +2142,12 @@ class _MemberCase:
         the class's named constructor (`ctor`: SCVI.load); a framework make is `mojolearn_capi.from_framework`
         (mojolearn_estimator_new_framework; lane final-adapt: was SKIPPED, Python offered no framework constructor)."""
         params = self.construct_values(construct)
+        for p in _delivered_params(cls_name):
+            if isinstance(params.get(p), dict):
+                # lane r8-go-py: the C's DICT naming the arrays a later call delivers (LanguageModel(parameters=
+                # {name: count}) then load_registry) has no Python form: Python takes those arrays in the constructor,
+                # in ONE call. Left out here; the delivering call makes the state again with them (`remake_delivered`)
+                del params[p]
         if framework:
             return ml.from_framework(framework.get("framework"), framework.get("model"), framework.get("mode"),
                                      **params)
@@ -2129,6 +2167,11 @@ class _MemberCase:
             # give is the not-given default, never sent, as mojolearn_estimator_new_named sends none; was None, which the
             # constructor sends as a NONE value the core may read otherwise; only the construct_input data is None)
             data = {(_api()["estimators"].get(cls_name) or {}).get("construct_input")} - {None}
+            # (lane r8-go-py, round 8: "Mamba1Block refused: 'object' object has no attribute 'items'", 5 nn3 cases: a
+            # constructor's DELIVERED arrays (the class's `_DELIVERED`: nn3's weights, the optimizers' params; the
+            # manifest's "delivered_by" values) are data too, None when the case gives none (the C's make by name sends
+            # no array block; the arrays come by the "construct_with" call), never the not-given object)
+            data |= set(getattr(cls, "_DELIVERED", ())) | set(_delivered_params(cls_name))
             return cls(**params, **absent_as_none(cls, params, data))
         if callable(cls) and cls_name in getattr(gen, "PUBLIC_DEFS", ()):
             # lane fix-convc-audit (the C runner's rule, src/capi/tests/member_cases_run.h `mc_make`): a module-level
@@ -2241,6 +2284,29 @@ class _MemberCase:
         self.made[id(state)] = (cls_name, construct)
         return state
 
+    def delivered_here(self, obj, call):
+        """lane r8-go-py: the constructor parameter whose arrays this call delivers, when the state was made with the
+        C's DICT naming them (`make` left it out: Python takes them in the constructor), else None."""
+        made = self.made.get(id(obj))
+        if made is None or call.get("op") != "method":
+            return None
+        cls_name, construct = made
+        for p, by in _delivered_params(cls_name).items():
+            if by == call.get("name") and any(c.get("param") == p and c.get("kind") == "dict" for c in construct):
+                return p
+        return None
+
+    def remake_delivered(self, obj, call, param):
+        """The state made again as Python makes it in ONE call: its construct values, `param` the dict {key: array} of
+        this call's arrays (the C's make with the DICT, then the delivering call). A refusal of the delivery is then
+        the constructor's, in the core's words."""
+        cls_name, construct = self.made[id(obj)]
+        params = self.construct_values(construct)
+        params[param] = {a["key"]: self.array(a) for a in call.get("arrays") or ()}
+        state = getattr(gen, cls_name)(**params)
+        self.made[id(state)] = (cls_name, construct)
+        return state
+
     def function(self, call):
         """mc_function (version 2 `function`): the public function by its path, called as the user calls it (every
         array and value as a keyword; an ARRAY LIST's items in order, `case_arrays`' rule; *arrays positional,
@@ -2282,7 +2348,13 @@ class _MemberCase:
         refusal = self.refusal_here(call.get("refusal"))
         error, fields, state, blob = None, None, None, None
         try:
-            if op == "method" and self.takes_at_construction(obj, call):
+            delivered = self.delivered_here(obj, call) if op == "method" else None
+            if delivered is not None:
+                # lane r8-go-py (round 8: "LanguageModel refused: parameters must be a flat registry vector or a dict
+                # of the registry's tensors"): the C's delivering call is Python's constructor given the arrays
+                self.states[call.get("on") or "$self"] = self.remake_delivered(obj, call, delivered)
+                fields = _Fields()
+            elif op == "method" and self.takes_at_construction(obj, call):
                 # lane fix-py-conf: the C's fit of a class whose Python constructor takes that data ("construct_input":
                 # WaveletPacket(data), BatchFeed(batches)) is Python's constructor with it: the state made again
                 self.states[call.get("on") or "$self"] = self.remake(obj, call)
@@ -2460,6 +2532,8 @@ def _walk_dotted(fields, name):
             value = value[int(p)]
         elif isinstance(value, dict) and p.isdigit() and int(p) in value:
             value = value[int(p)]  # (a mapping of integer keys: the grammar's digit segment, torch's state[0])
+        elif isinstance(value, tuple) and p in getattr(value, "_fields", ()):
+            value = getattr(value, p)  # (lane r8-go-py: a named tuple's field: SparseOutput's data / indices / indptr)
         elif (not isinstance(value, (list, tuple, dict, str, bytes, np.ndarray, np.generic, rt._Estimator))
               and value is not None and hasattr(value, p)):
             # (audit fix-py-conf: section 5 "keys a mapping / struct": a result object's or record's field by name)
