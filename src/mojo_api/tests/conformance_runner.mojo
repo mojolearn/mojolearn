@@ -2265,7 +2265,8 @@ def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) rai
             # fix-csmoke audit: in the form the core presents (as the C runner and the other adapters ask it): a RESULT
             # form (a width only the fit decides, a forecaster's forecast(y, h), TEXT labels) is the one fit through
             # call_named with no dst; `fit_outputs` alone refused it
-            if c.states[k].fit_output_form(fit_output, x, y, targets)[7] != 0:
+            # (lane behind-c-b, E2: the form asked with the fit's own X and y, mojolearn_member_call_form; no targets)
+            if c.states[k].fit_output_form(fit_output, x, y)[7] != 0:
                 _mc_take(o.answer, c.states[k].fit_result(x, y, w, fit_output, keys, values))
                 _ = len(c.keep)  # (the input buffers the views point at)
                 return o^
