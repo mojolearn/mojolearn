@@ -21,6 +21,7 @@ from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
 
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.neural_context import process_ctx
 from gemm.contract import OP_NT, OP_TN
 
@@ -85,19 +86,22 @@ def gemm_f64_kernel(
 def gemm_f64_host(c_addr: Int, a_addr: Int, b_addr: Int, m: Int, n: Int, k: Int, op: Int) raises:
     """`op(A) . op(B)` of host float64 arrays into the host float64 `c` (m x n): the operands up, one launch, the
     product down, on the fast linalg context."""
-    var ctx = process_ctx[_F64_CTX]()
-    var da = ctx.enqueue_create_buffer[DType.float64](m * k)
-    var db = ctx.enqueue_create_buffer[DType.float64](k * n)
-    var dc = ctx.enqueue_create_buffer[DType.float64](m * n)
-    ctx.enqueue_copy(dst_buf=da, src_ptr=_F64P(unsafe_from_address=a_addr))
-    ctx.enqueue_copy(dst_buf=db, src_ptr=_F64P(unsafe_from_address=b_addr))
-    ctx.enqueue_function[gemm_f64_kernel](
-        dc.unsafe_ptr(), da.unsafe_ptr(), db.unsafe_ptr(), Int32(m), Int32(n), Int32(k), Int32(op),
-        grid_dim=((n + F64_TILE - 1) // F64_TILE, (m + F64_TILE - 1) // F64_TILE, 1),
-        block_dim=(F64_TILE, F64_TILE, 1),
-    )
-    ctx.enqueue_copy(dst_ptr=_F64P(unsafe_from_address=c_addr), src_buf=dc)
-    ctx.synchronize()
-    _ = da^
-    _ = db^
-    _ = dc^
+    comptime if TARGET_HAS_APPLE_GPU:
+        raise Error("float64 GEMM requires a GPU with native float64 support")
+    else:
+        var ctx = process_ctx[_F64_CTX]()
+        var da = ctx.enqueue_create_buffer[DType.float64](m * k)
+        var db = ctx.enqueue_create_buffer[DType.float64](k * n)
+        var dc = ctx.enqueue_create_buffer[DType.float64](m * n)
+        ctx.enqueue_copy(dst_buf=da, src_ptr=_F64P(unsafe_from_address=a_addr))
+        ctx.enqueue_copy(dst_buf=db, src_ptr=_F64P(unsafe_from_address=b_addr))
+        ctx.enqueue_function[gemm_f64_kernel](
+            dc.unsafe_ptr(), da.unsafe_ptr(), db.unsafe_ptr(), Int32(m), Int32(n), Int32(k), Int32(op),
+            grid_dim=((n + F64_TILE - 1) // F64_TILE, (m + F64_TILE - 1) // F64_TILE, 1),
+            block_dim=(F64_TILE, F64_TILE, 1),
+        )
+        ctx.enqueue_copy(dst_ptr=_F64P(unsafe_from_address=c_addr), src_buf=dc)
+        ctx.synchronize()
+        _ = da^
+        _ = db^
+        _ = dc^
