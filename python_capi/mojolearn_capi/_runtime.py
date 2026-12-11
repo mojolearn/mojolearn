@@ -806,11 +806,11 @@ class _In:
     """One array argument as the core takes it: address, rows, cols, the dtype word (with the layout bit), the
     objects kept alive through the call, and whether this runtime copied it."""
 
-    __slots__ = ("addr", "rows", "cols", "dtype", "keep", "copied", "ndim")
+    __slots__ = ("addr", "rows", "cols", "dtype", "keep", "copied", "ndim", "input_shape")
 
-    def __init__(self, addr, rows, cols, dtype, keep, copied, ndim):
+    def __init__(self, addr, rows, cols, dtype, keep, copied, ndim, input_shape=None):
         self.addr, self.rows, self.cols, self.dtype = addr, rows, cols, dtype
-        self.keep, self.copied, self.ndim = keep, copied, ndim
+        self.keep, self.copied, self.ndim, self.input_shape = keep, copied, ndim, input_shape
         # (lane py-thin, core10 M3: the "steps" slot deleted: a rank-3 X's steps are its descriptor's second extent,
         # read by the core, capi `_strided_in` / mojolearn_member_output_form_x)
 
@@ -970,7 +970,7 @@ def _describe(holder, addr, typestr, shape, strides, arg):
                  count, (c_int64 * 8)(*[int(e) for e in shape]), (c_int64 * 8)(*[int(s) for s in strides]))
     rows = int(shape[0]) if rank else 1
     cols = int(shape[1]) if rank >= 2 else 1
-    return _In(ctypes.addressof(d), rows, cols, LAYOUT_STRIDED, (d, holder, shape), False, rank)
+    return _In(ctypes.addressof(d), rows, cols, LAYOUT_STRIDED, (d, holder), False, rank, shape)
 
 
 def _descriptor(found):
@@ -6032,10 +6032,10 @@ class _Estimator:
         admitted by _describe. Called under the estimator's lock."""
         key = None
         if (n_keywords == 0 and x.dtype == LAYOUT_STRIDED and ya.addr is None and slot.op in _PLAIN_OPS
-                and not slot.flags & _QUERY_MASK and len(x.keep) == 3):
+                and not slot.flags & _QUERY_MASK and x.input_shape is not None):
             # _describe already holds the immutable input shape. The core sizes a plain numeric
             # destination from this shape and the model; bytes, strides and data addresses are unused.
-            key = (slot.op, slot.flags, x.keep[2])
+            key = (slot.op, slot.flags, x.input_shape)
         gen = _FORM_GEN[0]
         forms = self.__dict__["_forms"]
         if key is not None:
