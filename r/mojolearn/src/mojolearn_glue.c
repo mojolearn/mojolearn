@@ -2686,7 +2686,15 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
            call's own arguments and keyword count (`ml_call_form`; lane predict-cache: kept for a plain call,
            `ml_formed`). thin5-g2: a method stating an x form given a vector or an array, an answer no R dst holds as
            written read from the RESULT (laid out by the core in X's terms) */
-        kept = ml_formed(h, op, flags, &in, kw.n, form);
+        if (asked_dst > 1) {
+            /* audit predict-cache: a call of TWO outputs is never sized from a kept form: the core's dst check
+               (MOJOLEARN_CALL_CHECK_DST) compares output 0 only, and the second is sized here from the first's form */
+            ml_call_form(h, op, flags, in.x, in.rows, in.cols, in.x_dtype, in.y, in.ny, in.ycols, in.y_dtype, kw.n,
+                         form);
+            kept = 0;
+        } else {
+            kept = ml_formed(h, op, flags, &in, kw.n, form);
+        }
         int to_dst = xform ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
         if (!to_dst) {
             n_dst = 0;

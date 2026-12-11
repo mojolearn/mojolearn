@@ -3157,7 +3157,14 @@ static void cmd_call_named(ML_ARGS) {
            lane predict-cache: kept for a plain call, `ml_formed_call_form`). thin5-g2: a method stating an x form given
            X as its descriptor, an answer no MATLAB dst holds as written read from the RESULT (laid out by the core in
            X's terms) */
-        kept = ml_formed_call_form(family, state, op, flags, &in, kw.n, form);
+        if (asked_dst > 1) {
+            /* audit predict-cache: a call of TWO outputs is never sized from a kept form: the core's dst check
+               (MOJOLEARN_CALL_CHECK_DST) compares output 0 only, and the second is sized here from the first's form */
+            ml_call_form(family, state, op, flags, &in.x, in.y, in.ny, in.ycols, in.y_dtype, kw.n, form);
+            kept = 0;
+        } else {
+            kept = ml_formed_call_form(family, state, op, flags, &in, kw.n, form);
+        }
         int to_dst = by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
         if (!to_dst) {
             n_dst = 0;
