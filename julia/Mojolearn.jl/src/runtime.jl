@@ -1939,10 +1939,9 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
         # copied once by THE COPY RULE. Deleted: the Vector{Int64} copy of every ids X)
         ids = X isa Union{Vector{Int64},Vector{Int32},Vector{Float64},Vector{Float32}} ? X : Vector{Int64}(X)
         xa = _Arr(ids, Int64(1), Int64(length(ids)), _dword(eltype(ids)), ids !== X)
-    elseif X !== nothing
-        xa = _x_arg(X, s)
     end
-    wa = w === nothing ? _NO_ARR : _weights_arg(w)
+    # (audit r8-jrlo: a plain X and the weights are described after the plain-fit branch below, so a fit that takes
+    # that branch describes them once, in `_fit!`; was: here, and again in `_fit!`)
     # the array block: the declared arrays in order (an absent optional one is not given), a variadic list last; an
     # "arrays_named" Dict / NamedTuple keeps the caller's names
     akeys, adata, aranks, ashapes, adtypes = String[], Any[], Int64[], Vector{Int64}[], Int64[]
@@ -2028,6 +2027,10 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
        ragged === nothing && r.x_dtype !== :U8 && r.x_dtype !== :I64 && all(o -> o[2] in (:self, :none), r.outputs)
         return _fit!(m, s, X, y, w, (; (Symbol(k) => v for (k, v) in given)...))  # (the keywords by Symbol, as `_fit!` reads them)
     end
+    if ragged === nothing && X !== nothing && r.x_dtype !== :U8 && r.x_dtype !== :I64
+        xa = _x_arg(X, s)
+    end
+    wa = w === nothing ? _NO_ARR : _weights_arg(w)
     if y !== nothing
         ya = _y_arg(y)
     end
