@@ -124,7 +124,7 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(estimator_get_param_items) X(estimator_get_param_sizes) X(estimator_param_names) X(estimator_clone)           \
     X(estimator_class) X(estimator_notice)                                                                           \
     X(state_save) X(state_load) X(model_save) X(model_load_as) X(model_format) X(function_find) X(function_describe) \
-    X(function_output) X(function_call_form) X(function_call) X(result_get) X(result_shape) X(result_count)         \
+    X(function_output) X(function_call_form) X(function_call) X(result_get) X(result_shape)                         \
     X(result_name) X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                   \
     X(estimator_get_param_times) X(member_list_counts)                                                               \
     X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)                               \
