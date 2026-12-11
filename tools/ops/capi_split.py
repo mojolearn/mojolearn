@@ -1064,7 +1064,10 @@ KEY_BUILD = ("tools/ops/capi_build.sh", "tools/ops/capi_split.py", "tools/ops/ho
              "tools/ops/portable_math/portable_math.c", "tools/ops/portable_math/powers_of_ten.h",
              "tools/ops/ptx_contract.py", "tools/ops/cubin_contract.py", "tools/ops/hip_contract.py",
              "tools/ops/air_contract.py", "tools/ops/isa_baseline_linux.py", "tools/ops/isa_baseline_macos.py",
-             "adapters/select/mojolearn_select.c")
+             "adapters/select/mojolearn_select.c",
+             # audit changed-only (2026-12-10, invariant 2): pack's `relocate` REWRITES every shipped library
+             # (patchelf / install_name_tool + codesign) and the shipped keys are written from its output
+             "tools/ops/capi_wheel.py")
 #: THE BUILD ENVIRONMENT THAT CHANGES A LIBRARY'S BYTES (audit cicd-eval, 2026-12-10): the stage switches
 #: (MOJOLEARN_PTX_RN_PIN, MOJOLEARN_HOST_MATH_OWNED), the NVIDIA code format, the compiler's thread count (the -j all
 #: build came out with WRONG CONSTANTS, capi_build.sh "ONE COMPILER THREAD") and the target CPU pins (also in the
