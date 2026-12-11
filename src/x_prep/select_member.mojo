@@ -976,6 +976,7 @@ def _export(slot: _Slot, call: _Call) raises:
         else:
             call[].block = -1
             return
+        call[].dst.steps = -1  # Both support and indices are vectors in a member-ranked result.
     else:
         raise Error("member ABI: a " + _name(slot) + " member has no fitted block " + String(block))
     call[].block = block
