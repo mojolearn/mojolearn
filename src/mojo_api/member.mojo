@@ -87,6 +87,12 @@ from capi.mojolearn_core_capi import (
     mojolearn_estimator_get_param_times, mojolearn_estimator_notice, mojolearn_result_get, mojolearn_member_held,
     mojolearn_estimator_get_param_tree, mojolearn_estimator_set_attribute, mojolearn_estimator_new_framework,
 )
+# lane adopt-rust-mojo (core-forms B1, B4, R13, R15): every attribute answer in one RESULT, get_params whole, the class a
+# state blob holds, the RESULT's form (a states answer's handles are freed by `present`)
+from capi.mojolearn_core_capi import (
+    mojolearn_estimator_present, mojolearn_estimator_get_params, mojolearn_state_class, mojolearn_result_form,
+)
+from capi.capi_abi import CAPI_ITEMS_REFUSE
 # lane behind-c-b (E2, E3): the form of the coming call (`fit_output_form`) and a get_param value's sizes (`get_param`)
 from capi.mojolearn_core_capi import mojolearn_member_call_form, mojolearn_estimator_get_param_sizes
 from std.sys.info import size_of  # fix-csmoke audit: `fit_output_list`'s byte count
@@ -1706,11 +1712,12 @@ struct Member(Movable):
         return out^
 
     def attribute_items(self, name: String) raises -> Int:
-        """The item count of LIST attribute `name` (MLPClassifier's coefs_; mojolearn_estimator_attribute_items), -1
-        for an attribute that is not a list."""
+        """The item count of LIST attribute `name` (MLPClassifier's coefs_; mojolearn_estimator_attribute_items); an
+        attribute that is not a list is refused in the core's words ("TypeError: <Class>.<attribute> is not a list
+        attribute"). Lane adopt-rust-mojo (R13): *items given as MOJOLEARN_ITEMS_REFUSE; was its -1 answered here."""
         var est = self._named(name)
         var key = c_text(name)
-        var items = Array[Int64, 1](fill=Int64(0))
+        var items = Array[Int64, 1](fill=Int64(CAPI_ITEMS_REFUSE))
         capi_check(mojolearn_estimator_attribute_items(est, self.handle, Int(key.unsafe_ptr()), Int(items.unsafe_ptr())))
         _ = len(key)
         return Int(items[0])
