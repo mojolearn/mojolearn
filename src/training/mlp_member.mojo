@@ -295,7 +295,8 @@ def _mint(var words: List[Float64], var hidden: List[Int]) raises -> Int:
     state.words = words^
     state.hidden = hidden^
     var handle = _STORE.mint(state^)
-    _SlotP(unsafe_from_address=_STORE.lookup(handle))[].stamp = (handle // _INDEX_SPAN) << _STAMP_SHIFT
+    var made = _SlotP(unsafe_from_address=_STORE.lookup(handle))
+    made[].stamp = (handle // _INDEX_SPAN) << _STAMP_SHIFT
     return handle
 
 
