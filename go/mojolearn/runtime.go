@@ -4878,7 +4878,7 @@ func (m *Model) paramOnce(key string, capacity int) (kind int64, number float64,
 // functions make the model again from it (mojolearn_state_load: another class or another library build is refused
 // in the core's words). The plain fields may be written out and read back in another process.
 type SavedState struct {
-	// Estimator is the Python class name.
+	// Estimator is the Python class name the blob holds (read from the blob by the core when the state is saved).
 	Estimator string
 	// Fitted says whether the saved model was fitted on labels (its classes_ are read after the restore).
 	Fitted bool
@@ -4907,8 +4907,25 @@ func (m *Model) ToSavedState() (*SavedState, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &SavedState{Estimator: m.name, Fitted: m.fitted, Blob: blob,
-		Options: append([]Option(nil), m.opts...)}, nil
+	// lane adopt-go-cpp (core-forms R15): the class is the one THE BLOB HOLDS, read from it by the core
+	// (mojolearn_state_class, one call per save; was this model's own name set beside the blob)
+	class, err := stateClass(blob)
+	if err != nil {
+		return nil, err
+	}
+	return &SavedState{Estimator: class, Fitted: m.fitted, Blob: blob, Options: append([]Option(nil), m.opts...)}, nil
+}
+
+// stateClass is the Python class a state blob holds, read from the blob itself (mojolearn_state_class, the text
+// buffer protocol; nothing is made). Bytes that are no blob are refused in the core's words.
+func stateClass(blob []byte) (string, error) {
+	var ptr unsafe.Pointer
+	if len(blob) > 0 {
+		ptr = unsafe.Pointer(unsafe.SliceData(blob))
+	}
+	return textOut("state_class", 64, func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
+		return C.mojolearn_state_class(ptr, C.int64_t(len(blob)), buf, capacity, length)
+	})
 }
 
 // restoreModel makes the model of a SavedState again (mojolearn_state_load, the class expected: the core refuses a
@@ -4924,8 +4941,12 @@ func restoreModel(estimator string, s *SavedState) (*Model, error) {
 	if len(s.Blob) > 0 {
 		ptr = unsafe.Pointer(unsafe.SliceData(s.Blob))
 	}
-	cname := C.CString(estimator)
-	defer C.free(unsafe.Pointer(cname))
+	// estimator "": NULL, no class expected: the state is made of the class the blob holds (core-forms R15)
+	var cname *C.char
+	if estimator != "" {
+		cname = C.CString(estimator)
+		defer C.free(unsafe.Pointer(cname))
+	}
 	var family, state C.int64_t
 	// (the core takes the process-wide lock for a state load)
 	err := ccall("state_load", func() C.int64_t {
