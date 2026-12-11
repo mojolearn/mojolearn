@@ -111,6 +111,8 @@ CLASSES_GIVEN = _W["CLASSES_GIVEN"]
 #: adapters4 (genfix4 G4-4 / genfix5 G5-2): a float16 model's outputs, attributes and RESULT fields in their own dtype
 DTYPE_F16 = _W["DTYPE_F16"]
 CALL_NOTICES = _W["CALL_NOTICES"]
+#: capi MOJOLEARN_CALL_CHECK_DST (bit 60, behind-c-a E1): mojolearn_member_call_named checks a dst's extents in its words
+CALL_CHECK_DST = _W.get("CALL_CHECK_DST", 1 << 60)
 NOTICED = _W["NOTICED"]
 #: adapters3 (wire6 W6-1, audit-move-a W1): the reserved TEXTS keyword of the caller's column names (old
 #: `_sk_validate._column_names`); the core keeps them at fit, compares them at every later call and raises the old
@@ -420,6 +422,7 @@ _state_load = _C["mojolearn_state_load"]
 _model_load_as = _C["mojolearn_model_load_as"]
 _device_word_c = _C["mojolearn_device_word"]
 _output_form = _C["mojolearn_member_output_form"]
+_member_call_form = _C["mojolearn_member_call_form"]  # lane adopt-py (behind-c-a E2): the form of the coming call
 _output_form_x = _C["mojolearn_member_output_form_x"]
 _member_y_word = _C["mojolearn_member_y_word"]  # lane arrow-y: a table y's dtype word for a fit-output sizing
 _attribute_form = _C["mojolearn_estimator_attribute_form"]
@@ -5837,7 +5840,6 @@ class _Estimator:
         # a waiting set_params is applied by the core before the fit (core-params row 16). A y is TEXT or described:
         # the descriptor says its rank (lane py-thin: the dense y's LAYOUT_Y_MATRIX word went with the dense path)
         ya = self._call_y(slot, y)
-        classes = CLASSES_GIVEN if ya.addr is not None else 0
         wa = _w_in(w)
         # adapters3 (wire6 W6-1): X's column names as the reserved "feature_names_in" (none: the core forgets old ones)
         named = _call_values(kw, inputs, cols_x, cols_y, X) or _EMPTY
@@ -5845,10 +5847,11 @@ class _Estimator:
         # (adapters3, wire6 W6-2: a partial step asks for its warnings by MOJOLEARN_CALL_NOTICES; lane old-python-core
         # r2 F1: a whole fit asks too, for a column-vector y's DataConversionWarning, which the core raises for a fit of
         # any family; a family that keeps fit notices reads them after the fit, below, as before. lane py-thin: a
-        # rank-3 X's steps are read by the core from its descriptor)
-        flags = (OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0) | CALL_NOTICES
+        # rank-3 X's steps are read by the core from its descriptor. Lane adopt-py, E1: the op says fit or partial
+        # step; the call's flags are the fit output's query field and MOJOLEARN_CALL_NOTICES)
+        op = OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else OP_FIT
         out = None
-        dst, dst_rows, dst_cols, dst_dtype = None, 0, 0, 0
+        dst, dst_dtype = None, 0
         rc = 0
         notes = ()
         with d["_lock"]:
@@ -5856,10 +5859,11 @@ class _Estimator:
             form = None
             if slot.fit_output:
                 # ABI 14 (core-labels-out rows 5, 7): the output's presented form, asked once (as member_outputs was)
-                form = self._output_form(h, slot.fit_output, SIZE_FIT_OUTPUT, x.rows, x.cols, ya, x)
+                # (lane adopt-py, E2: the fit's own op and flags; the core asks the fit output's form)
+                form = self._output_form(h, OP_FIT, slot.fit_output, ya, x)
                 if form[7] != _W["CALL_FORM_RESULT"]:
                     out, dst = _empty(form[2], form[4:4 + form[3]])
-                    dst_rows, dst_cols, dst_dtype = form[0], form[1], form[2]
+                    dst_dtype = form[2]
             if form is not None and form[7] == _W["CALL_FORM_RESULT"]:
                 # TEXT labels: the core writes the LABELS into a RESULT field (no dst holds text; nothing mapped here)
                 out = self._result_call(h, slot.op, x, ya, wa, named, slot.fit_output)
@@ -5870,9 +5874,16 @@ class _Estimator:
                 # one attribute read per field (`_result_object`, deleted)
                 out, rc, notes = self._result_object_fit(h, slot, x, ya, wa, named)
             else:
-                rc = _member_fit(d["_family"], h, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
-                                 ya.dtype, wa.addr, wa.rows, wa.dtype, classes, flags, slot.fit_output, dst, dst_rows,
-                                 dst_cols, dst_dtype, n, keys, kinds, numbers, integers, texts, tuples)
+                # lane adopt-py (behind-c-a E1): EVERY fit and partial step is ONE mojolearn_member_call_named (op FIT /
+                # PARTIAL_FIT, y as held: the core encodes it, MOJOLEARN_CALL_NOTICES, the fit output in the flags'
+                # query field with its one dst); was mojolearn_member_fit and its CLASSES_GIVEN word
+                n_dst, dsts, ranks, shapes, dtypes, dkeep = _one_dst(dst, form[4:4 + form[3]] if dst else (),
+                                                                     dst_dtype)
+                rc = _member_call_named(d["_family"], h, op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
+                                        ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers,
+                                        integers, texts, tuples, _h, 0, None, None, None, None, None, n_dst, dsts,
+                                        ranks, shapes, dtypes, slot.fit_output | CALL_NOTICES, None, None)
+                del dkeep
                 if rc and rc != NOTICED:
                     _raise("fit", rc)
             self._fit_done()
@@ -5893,42 +5904,33 @@ class _Estimator:
             d.pop(name, None)
         d["_cached"] = []
 
-    def _output_form(self, h, op, flags, rows, cols, ya, x=None):
-        """ABI 14 (core-labels-out W2): mojolearn_member_output_form, the core's presented form of an output: [rows,
-        cols, dtype, rank, extent0, extent1, extent2, call form]. Called under the estimator's lock."""
-        form = (c_int64 * 8)()
-        y_dtype = -1
-        if ya.addr is not None:
-            # (lane adapters2: a described y's word is its descriptor's element dtype, a lookup, so the core sees the
-            # labels' dtype before the fit; its rank 2 is Y_MATRIX as a dense y's)
-            code = ya.dtype & 0xFF
-            if ya.dtype & LAYOUT_STRIDED:
-                # adapters3 (wire6 W6-7): the descriptor's element dtype in the low byte BESIDE
-                # MOJOLEARN_LAYOUT_STRIDED (the core reads `& 255`)
-                code = (_descriptor(ya).dtype & 0xFF) | LAYOUT_STRIDED
-            elif ya.dtype & X_TABLE:
-                # lane arrow-y: a pyarrow / Polars y is a table, whose word holds no dtype; the sizing entries refuse
-                # that word, so the core answers the y word the fit keeps (mojolearn_member_y_word: the labels' dtype,
-                # Y_MATRIX for several columns) and THAT word is sent. Once per sizing, table y only
-                word = c_int64(0)
-                rc = _member_y_word(ya.addr, ya.dtype, byref(word))
-                if rc:
-                    _raise("member_y_word", rc)
-                code = word.value
-            y_dtype = code | (LAYOUT_Y_MATRIX if ya.ndim == 2 else 0)
-        if x is not None and x.addr is not None and x.dtype & LAYOUT_STRIDED:
-            # lane thin4-core (D1 a): a method with an x form given X as its descriptor (any rank): the core sizes the
-            # call as it takes X and answers the answer's rank and extents in X's terms (words 8 .. 16)
-            form = (c_int64 * 17)()
-            rc = _output_form_x(self.__dict__["_family"], h, op, flags, x.addr, x.dtype, ya.cols if ya.addr else 0,
-                                y_dtype, form)
-            if rc:
-                _raise("member_output_form_x", rc)
-            return list(form)
-        rc = _output_form(self.__dict__["_family"], h, op, flags, rows, cols, ya.cols if ya.addr else 0, y_dtype,
-                          form)
+    def _output_form(self, h, op, flags, ya, x, n_keywords=0):
+        """THE FORM OF THE COMING CALL (lane adopt-py, behind-c-a E2: mojolearn_member_call_form, asked with the call's
+        own op, flags, X, y and keyword count): [rows, cols, dtype, rank, extent0, extent1, extent2, call form, then the
+        answer's rank and its eight extents in X's terms (words 8 .. 16)]. The core applies once what this adapter did:
+        a fit output's ask (op FIT, the fit output in the flags' query field), output_form vs output_form_x by X's
+        layout, a table y's word (was a second call, mojolearn_member_y_word), a described y's element word and its
+        rank, y's columns as targets, an X-less call's rows from y, a keyworded KEYWORDS form a RESULT. One call. Called
+        under the estimator's lock."""
+        form = (c_int64 * 17)()
+        rc = _member_call_form(self.__dict__["_family"], h, op, flags, x.addr, x.rows, x.cols, x.dtype, ya.addr,
+                               ya.rows, ya.cols, ya.dtype, n_keywords, form)
+        if rc:
+            _raise("member_call_form", rc)
+        return list(form)
+
+    def _columns_form(self, h, slot, rows):
+        """The form of a call whose X is given as its COLUMNS (`_Columns`: NonlinearMixedEffects.predict(ID, TIME)):
+        the columns travel as named arrays the core stacks, which mojolearn_member_call_form does not take, so the call
+        is sized from its rows (a column's length) by mojolearn_member_output_form, as before (8 words; the rest 0).
+        Residual (lane adopt-py): owed to the core, a call form that takes the call's keyword arrays."""
+        form = (c_int64 * 17)()
+        rc = _output_form(self.__dict__["_family"], h, slot.op, slot.flags, rows, 0, 0, -1, form)
         if rc:
             _raise("member_output_form", rc)
+        form[8] = form[3]
+        for a in range(3):  # driver-loop: over the form's three extent words
+            form[9 + a] = form[4 + a]
         return list(form)
 
     def _result_call(self, h, op, x, ya, wa, named, flags):
@@ -6090,18 +6092,21 @@ class _Estimator:
             # (lane thin4-core, D1 a; lane py-thin, core10 M3: X is its descriptor whenever given, so every sizing call
             # with X goes through mojolearn_member_output_form_x; the 8-word form is a call without X, or a TABLE /
             # sparse X; lane last-py, core11 R2: a "given" X is described too)
-            form = self._output_form(h, slot.op, slot.flags, rows_in, x.cols, ya, x)
-            # (audit of lane fix-round2b: MOJOLEARN_CALL_FORM_KEYWORDS, an answer its keywords size: a call given
-            # keywords reads the RESULT, a call without them writes the dst below, laid out by the core)
-            if (form[7] == _W["CALL_FORM_RESULT"] or form[7] == CALL_FORM_LIST
-                    or (form[7] == CALL_FORM_KEYWORDS and kw)):
+            # (lane adopt-py, E2: ONE mojolearn_member_call_form with the call's own X, y and keyword count; the core
+            # answers a keyworded MOJOLEARN_CALL_FORM_KEYWORDS as a RESULT. The caller's keywords are counted, never the
+            # reserved feature-names keyword, as the old `kw` test read them)
+            form = (self._columns_form(h, slot, rows_in) if cols_x is not None
+                    else self._output_form(h, slot.op, slot.flags, ya, x, len(kw) if kw else 0))
+            if form[7] == _W["CALL_FORM_RESULT"] or form[7] == CALL_FORM_LIST:
                 # (lane adapters-thin, row 1: MOJOLEARN_CALL_FORM_LIST, a fit of several outputs: the core answers one
                 # array per output in the RESULT; the list is read as the RESULT says, nothing cut here)
                 return _answered(self._result_call(h, slot.op, x, ya, _NO_IN, named, slot.flags), root)
             rows, cols, code, rank = form[0], form[1], form[2], form[3]
             # (lane thin4-core, D1 a: the 17-word form's answer rank and extents in X's terms, words 8 .. 16: the dst is
             # allocated in X's shape, the same C-order bytes; a rank-0 answer is Python's scalar)
-            shaped = len(form) > 8
+            # (lane adopt-py, E2: every form has the 17 words; X's terms decide the scalar answer only for a described X,
+            # as before)
+            shaped = x.addr is not None and bool(x.dtype & LAYOUT_STRIDED)
             out, dst = _empty(code, form[9:9 + form[8]] if shaped else form[4:4 + rank])
             self._call(slot, h, x, ya, _NO_IN, named, dst, rows, cols, code, None, rank == 1, block=block)
             if shaped and form[8] == 0:
@@ -6598,14 +6603,11 @@ class _Estimator:
             # (copy=False: a float32 X it admits by pointer; a converted X's copy is never the caller's). (lane py-thin:
             # was a float32 dense-pointer test here, a dtype decision; X is always described now)
             xw |= ARRAY_INOUT
-        if named is None and block is None:
-            rc = _member_call(family, h, slot.op, x.addr, x.rows, x.cols, xw, ya.addr, ya.rows, ya.cols,
-                              ya.dtype, wa.addr, wa.rows, wa.dtype, dst, rows, cols, code,
-                              slot.flags | CALL_NOTICES, value)
-            if rc and rc != NOTICED:
-                _raise("call", rc)
-            self._warn_noticed(h, rc, 4)  # (wire6 W6-2; the user's line: _call <- _apply <- the method)
-            return
+        # lane adopt-py (behind-c-a E1): EVERY call is ONE mojolearn_member_call_named; a call with no keyword, no array
+        # block and no RESULT asked runs mojolearn_member_call's body at its cost (the header's rule), its dst extents
+        # checked by the core (MOJOLEARN_CALL_CHECK_DST, as mojolearn_member_call checked them). Was a choice between
+        # the two entries here
+        plain = named is None and block is None
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (_EMPTY if named is None else named).c()
         result = c_int64(0)
         if dst is None:
@@ -6620,7 +6622,8 @@ class _Estimator:
         rc = _member_call_named(family, h, slot.op, x.addr, x.rows, x.cols, xw, ya.addr, ya.rows, ya.cols,
                                 ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts, tuples,
                                 handles, na, akeys, aaddr, aranks, ashapes, adtypes, n_dst, dsts, ranks, shapes, dtypes,
-                                slot.flags | CALL_NOTICES, value, byref(result))
+                                slot.flags | CALL_NOTICES | (CALL_CHECK_DST if plain and dst is not None else 0),
+                                value, None if plain else byref(result))
         del block  # (the arrays' words were read through the block's pointers during the call)
         # the refusal text is read BEFORE any other call on this thread (capi/mojolearn_core.h THREADS: "read
         # mojolearn_core_last_error ... before that thread's next call that may refuse"); wire6 W6-2: MOJOLEARN_NOTICED
@@ -6960,6 +6963,20 @@ class _Estimator:
 
 
 _EMPTY = _Named()
+
+
+def _one_dst(dst, shape, code):
+    """mojolearn_member_call_named's dst block of ONE output (lane adopt-py, behind-c-a E1: every fit and call goes
+    through that entry): `dst` the output's address (None: no dst, n_dst 0), `shape` its extents (the core's form), `code`
+    its dtype word. Returns (n_dst, dsts, ranks, shapes, dtypes, keep): the arrays the call reads, kept by the caller
+    until it returns. Layout only; once per call."""
+    if dst is None:
+        return 0, None, None, None, None, ()
+    extents = (c_int64 * max(len(shape), 1))(*shape)
+    addr = (c_void_p * 1)(dst)
+    shape_at = (c_void_p * 1)(ctypes.addressof(extents))
+    ranks, dtypes = (c_int64 * 1)(len(shape)), (c_int64 * 1)(code)
+    return 1, ctypes.addressof(addr), ranks, ctypes.addressof(shape_at), dtypes, (extents, addr, shape_at)
 
 
 def _same(a, b):
