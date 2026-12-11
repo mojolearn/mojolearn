@@ -7216,7 +7216,10 @@ def _import(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    if len(slot[].scalars) != _import_scalar_count(slot):
+    # audit onnx-ext: the same admission as the scalars block's (`_import_scalars_ok`): an imported C-form
+    # LabelEncoder's five words (its ONNX default code) are complete; the lane had widened the block's check only, so
+    # every such import was refused here at MEMBER_IMPORT_DONE
+    if not _import_scalars_ok(slot, len(slot[].scalars)):
         raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
     var d = Int(slot[].scalars[0])
     # Lane pyout-w6-L6d: count-data kinds take a width of 0: their door admits a CSR X of n x 0
