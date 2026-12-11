@@ -482,7 +482,10 @@ end
             for labels in (Float64.(fx.y_codes) .* 10, Int32.(fx.y_codes) .* Int32(10))
                 fitted = cfit!(case, model_of(est, params_of(case)), X, labels)
                 @test fitted.classes_ == eltype(labels)[0, 10]
-                @test eltype(fitted.classes_) == eltype(labels)
+                # (audit r8-jrlo, as R's test-conformance.R: GaussianProcessClassifier's and ExtraTreesClassifier's
+                # classes_ is the core's "list" container (schema; the old package's `classes_ : list`), read by the
+                # one nested reader as a Vector{Any} of the labels; every other classifier's keeps the fit's eltype)
+                @test fitted.classes_ isa Vector{Any} || eltype(fitted.classes_) == eltype(labels)
                 p = predict(fitted, X)
                 @test eltype(p) == eltype(labels)
                 @test all(in((0, 10)), p)
