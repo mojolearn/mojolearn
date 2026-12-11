@@ -423,6 +423,8 @@ _model_load_as = _C["mojolearn_model_load_as"]
 _device_word_c = _C["mojolearn_device_word"]
 _output_form = _C["mojolearn_member_output_form"]
 _member_call_form = _C["mojolearn_member_call_form"]  # lane adopt-py (behind-c-a E2): the form of the coming call
+# lane core-asks (item 1): the same, asked with the call's named values (an input given as its columns)
+_member_call_form_named = _C["mojolearn_member_call_form_named"]
 _attribute_form = _C["mojolearn_estimator_attribute_form"]
 _attribute_shape_n = _C["mojolearn_estimator_attribute_shape_n"]
 _param_names = _C["mojolearn_estimator_param_names"]
@@ -5900,17 +5902,26 @@ class _Estimator:
             d.pop(name, None)
         d["_cached"] = []
 
-    def _output_form(self, h, op, flags, ya, x, n_keywords=0):
+    def _output_form(self, h, op, flags, ya, x, n_keywords=0, named=None):
         """THE FORM OF THE COMING CALL (lane adopt-py, behind-c-a E2: mojolearn_member_call_form, asked with the call's
         own op, flags, X, y and keyword count): [rows, cols, dtype, rank, extent0, extent1, extent2, call form, then the
         answer's rank and its eight extents in X's terms (words 8 .. 16)]. The core applies once what this adapter did:
         a fit output's ask (op FIT, the fit output in the flags' query field), output_form vs output_form_x by X's
         layout, a table y's word (was a second call, mojolearn_member_y_word), a described y's element word and its
         rank, y's columns as targets, an X-less call's rows from y, a keyworded KEYWORDS form a RESULT. One call. Called
-        under the estimator's lock."""
+        under the estimator's lock. `named` (lane core-asks, item 1): the call's named values when X or y is given as
+        its COLUMNS: mojolearn_member_call_form_named sizes the input the core stacks from them (was `_columns_form`,
+        the 8-word mojolearn_member_output_form from a column's length); every other call sends only its count."""
         form = (c_int64 * 17)()
-        rc = _member_call_form(self.__dict__["_family"], h, op, flags, x.addr, x.rows, x.cols, x.dtype, ya.addr,
-                               ya.rows, ya.cols, ya.dtype, n_keywords, form)
+        if named is not None:
+            n, keys, kinds, numbers, integers, _texts, tuples, _handles, keep = named.c()
+            rc = _member_call_form_named(self.__dict__["_family"], h, op, flags, x.addr, x.rows, x.cols, x.dtype,
+                                         ya.addr, ya.rows, ya.cols, ya.dtype, n, keys, kinds, numbers, integers,
+                                         tuples, form)
+            del keep
+        else:
+            rc = _member_call_form(self.__dict__["_family"], h, op, flags, x.addr, x.rows, x.cols, x.dtype, ya.addr,
+                                   ya.rows, ya.cols, ya.dtype, n_keywords, form)
         if rc:
             _raise("member_call_form", rc)
         return list(form)
@@ -6081,9 +6092,6 @@ class _Estimator:
             return value.value
         with d["_lock"]:
             h = self._live()
-            rows_in = x.rows if x.addr is not None else ya.rows  # a method of y only (a label transformer)
-            if cols_x is not None:
-                rows_in = len(next(c for c in cols_x if c is not None))  # X's rows: a column's length (a shape read)
             # ABI 14 (core-labels-out rows 5, 7): the core's presented form of the output (rows, cols, dtype, rank and
             # extents, call form), one call where mojolearn_member_outputs was: the fit's label dtype, a vector or a
             # matrix by the fit's y, a rank-3 output of a rank-3 X, TEXT labels answered in a RESULT (decided there)
@@ -6093,8 +6101,11 @@ class _Estimator:
             # (lane adopt-py, E2: ONE mojolearn_member_call_form with the call's own X, y and keyword count; the core
             # answers a keyworded MOJOLEARN_CALL_FORM_KEYWORDS as a RESULT. The caller's keywords are counted, never the
             # reserved feature-names keyword, as the old `kw` test read them)
-            form = (self._columns_form(h, slot, rows_in) if cols_x is not None
-                    else self._output_form(h, slot.op, slot.flags, ya, x, len(kw) if kw else 0))
+            # (lane core-asks, item 1: X or y given as its COLUMNS asks the form with the call's named values,
+            # mojolearn_member_call_form_named: the core sizes the input it stacks; was `_columns_form`, sized here from
+            # a column's length by mojolearn_member_output_form)
+            form = self._output_form(h, slot.op, slot.flags, ya, x, len(kw) if kw else 0,
+                                     named if (cols_x is not None or cols_y is not None) else None)
             if form[7] == _W["CALL_FORM_RESULT"] or form[7] == CALL_FORM_LIST:
                 # (lane adapters-thin, row 1: MOJOLEARN_CALL_FORM_LIST, a fit of several outputs: the core answers one
                 # array per output in the RESULT; the list is read as the RESULT says, nothing cut here)
