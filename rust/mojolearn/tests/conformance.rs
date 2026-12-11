@@ -1435,6 +1435,12 @@ fn numbers(out: &FunctionOutput) -> Vec<f64> {
         FunctionOutput::Array(a) if a.complex128().is_some() => {
             a.complex128().unwrap_or_default().iter().flat_map(|p| [p[0], p[1]]).collect()
         }
+        // lane r8-cpp-rust: a BF16 output (held as its bytes) is its raw 16-bit words, as the case states them and the C
+        // runner compares them (it read each byte as a number)
+        FunctionOutput::Array(a) if a.dtype() == mojolearn_sys::MOJOLEARN_DTYPE_BF16 => match a.data() {
+            ArrayData::U8(v) => v.chunks_exact(2).map(|p| f64::from(u16::from_ne_bytes([p[0], p[1]]))).collect(),
+            _ => Vec::new(),
+        },
         FunctionOutput::Array(a) => match a.data() {
             ArrayData::F32(v) => v.iter().map(|&x| f64::from(x)).collect(),
             ArrayData::F64(v) => v.clone(),
