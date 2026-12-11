@@ -23,7 +23,7 @@
 #                     of before, FOR COMPARISON ONLY (its wheels carry no units.json; a release never ships it: with
 #                     CAPI_VERIFY=full, the release's build, this job refuses CAPI_FORM=single before building)
 #
-# 1. one worktree of the sha, `pixi install`, the two generated sources written ONCE (tools/ops/capi_build.sh then runs
+# 1. one worktree of the sha, `pixi install`, the generated sources written ONCE (tools/ops/capi_build.sh then runs
 #    with --no-generate);
 # 2. every column x mode (host identical; sm_80, sm_89, gfx942 in each mode) built by tools/ops/capi_build.sh --split
 #    (CAPI_FORM=split, the default): each library's front and family units are separate compiles of one thread each
@@ -119,7 +119,7 @@ export MOJOLEARN_HOST_MATH_PYTHON="$WT/.pixi/envs/pkg/bin/python3"
 "$MOJOLEARN_HOST_MATH_PYTHON" -c 'import lief' > /dev/null 2>&1 \
     || { say "REFUSING: $MOJOLEARN_HOST_MATH_PYTHON has no lief (the OWNED HOST MATH stage)"; exit 2; }
 # the generated sources, once for every unit of this tree
-{ sh tools/tokenizer/gen_unicode_table.sh && python3 tools/ops/embed_model_catalog.py && python3 tools/ops/embed_framework_tables.py; } > "$RES/logs/generate.log" 2>&1 \
+{ sh tools/tokenizer/gen_unicode_table.sh && python3 tools/ops/embed_model_catalog.py && python3 tools/ops/embed_framework_tables.py && python3 tools/gen_archive_unicode.py; } > "$RES/logs/generate.log" 2>&1 \
     || { say "generated sources failed: $(tail -n 5 "$RES/logs/generate.log")"; exit 2; }
 
 # ---- the units: capi-<target>-<mode>, estimate measured on this box (else 100 GiB: the 2026-12-08 peak was 93) ----
