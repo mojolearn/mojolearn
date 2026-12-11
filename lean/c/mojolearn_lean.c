@@ -2591,12 +2591,19 @@ static int64_t ml_call_form(const ml_est *e, int64_t op, int64_t flags, const ml
                                y->cols, y->dtype, n_kw, form);
 }
 
-/* lane predict-cache: the count of this file's calls that may change a state (a fit, a partial step, any other op, any
- * call with a query word, set_params, set_attribute, a function call, which may fit the estimators it is given): a kept
- * form is used only while the count is the one it was asked at. Process-wide (a nested state another estimator holds
- * may be fitted through that one), read and bumped atomically: tasks call from several threads. */
+/* AUDIT predict-cache, THE RULE: an estimator's OWN call that may change its state (a fit, a partial step, any other op,
+ * any call with a query word, set_params, set_attribute) drops its kept forms (`ml_forget_forms`, under its lock: the
+ * per-estimator count, kept as the forms themselves); this process-wide count, which every kept form must also match,
+ * is bumped only by a function call (which may fit the estimators it is given). Nothing else reaches a state through
+ * another estimator: a meta-estimator CLONES the nested estimators it is given when it is made (capi/mojolearn_core.h
+ * MOJOLEARN_VALUE_ESTIMATOR) and the states an attribute hands back are new states. Read and bumped atomically: tasks
+ * call from several threads. (Was bumped by every fit of any estimator.) */
 static uint64_t g_form_gen = 0;
 static void ml_state_may_change(void) { (void)__atomic_add_fetch(&g_form_gen, 1, __ATOMIC_ACQ_REL); }
+static void ml_forget_forms(ml_est *e) {
+    e->n_forms = 0;
+    e->next_form = 0;
+}
 
 /* A PLAIN call (lane predict-cache): an op that changes no state (predict, predict_proba, decision, score, transform,
  * inverse_transform, predict_std, score_samples, names) with no query word. Every method that changes its state outside
@@ -2678,7 +2685,7 @@ static const char *ml_member_call(ml_est *e, int64_t op, const ml_input *x, cons
                                       nd, nd ? dsts : NULL, nd ? dranks : NULL, nd ? dshapes : NULL,
                                       nd ? ddtypes : NULL, flags, value, result);
     /* lane predict-cache: a call that may change a state marks the kept forms stale (two compares for a plain one) */
-    if (!ml_plain_call(op, flags)) ml_state_may_change();
+    if (!ml_plain_call(op, flags)) ml_forget_forms(e);  /* (audit predict-cache: its own, not every estimator's) */
     if (rc != 0 && rc != MOJOLEARN_NOTICED) return ml_core_text("mojolearn_member_call_named", rc);
     if (rc == MOJOLEARN_NOTICED || notices) ml_notices(e, 0);
     return NULL;
@@ -3526,7 +3533,7 @@ LEAN_EXPORT lean_obj_res ml_lean_set_params(b_lean_obj_arg est, b_lean_obj_arg v
         ml_enter(e);
         int64_t rc = ml_estimator_set_params(e->state, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers, pk.texts,
                                              pk.tuples, pk.handles);
-        ml_state_may_change();  /* (lane predict-cache: the kept forms go stale, `ml_formed`) */
+        ml_forget_forms(e);  /* (lane predict-cache: its kept forms go stale, `ml_formed`) */
         if (rc != 0) {
             why = ml_core_text("mojolearn_estimator_set_params", rc);
         } else {
@@ -3576,7 +3583,7 @@ LEAN_EXPORT lean_obj_res ml_lean_set_attribute(b_lean_obj_arg est, b_lean_obj_ar
     ml_input_set(&v);
     ml_enter(e);
     int64_t rc = ml_estimator_set_attribute(e->cls, e->state, lean_string_cstr(name), v.ptr, v.rows, v.cols, v.dtype);
-    ml_state_may_change();  /* (lane predict-cache: the kept forms go stale, `ml_formed`) */
+    ml_forget_forms(e);  /* (lane predict-cache: its kept forms go stale, `ml_formed`) */
     if (rc != 0) why = ml_core_text("mojolearn_estimator_set_attribute", rc);
     ml_leave(e);
     if (why) return ml_io_error_text(why);
