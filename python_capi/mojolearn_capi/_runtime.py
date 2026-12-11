@@ -5840,21 +5840,8 @@ class _Estimator:
         with d["_lock"]:  # the two calls are one operation of the state (capi/mojolearn_core.h THREADS)
             return _text_answer(_state_save, "state_save", (d["_family"], self._live()), decode=False)
 
-    def _attribute_bytes(self, key):
-        """(the stored dtype word, rows, cols, bytes) of an attribute, as stored (dst_dtype -1)."""
-        rows, cols, dtype = c_int64(), c_int64(), c_int64()
-        h = self._live()
-        rc = _attribute(self._NAME_B, h, key, None, 0, -1, byref(rows), byref(cols), byref(dtype))
-        if rc:
-            _raise("attribute", rc)
-        n = rows.value * cols.value * (1 if dtype.value == DTYPE_TEXT else _ITEM.get(dtype.value, 8))
-        buf = ctypes.create_string_buffer(max(n, 1))
-        if n:
-            rc = _attribute(self._NAME_B, h, key, ctypes.addressof(buf), n, -1, byref(rows), byref(cols),
-                            byref(dtype))
-            if rc:
-                _raise("attribute", rc)
-        return dtype.value, rows.value, cols.value, buf.raw[:n]
+    # (Deleted, lane fields-form: `_attribute_bytes`, the two-call bytes read of a text attribute; `_TextAttribute`
+    # reads the core's answer through the one RESULT reader.)
 
     # ---- fit and calls
 
