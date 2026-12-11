@@ -127,6 +127,7 @@ from core.archive_member_common import archive_named_value  # audit verify-parts
 from core.member_schema_state import MemberSchemaRecord  # audit verify-parts: `_no_model_file`
 from core.member_state_ops import member_state_mint_made  # lane verify-in-core: `_roundtrip_check`
 from core.member_meta_archive import meta_archive_save, meta_archive_load  # lane doors-data P8: `_walk_roundtrip`
+from core.member_meta_archive import meta_model_load_as  # lane onnx-ext: `_load_call`
 from core.result_store import ResultArray, result_at, result_release, result_mint, RESULT_DTYPE_TEXT
 # (lane fix-locks: `host_parallelize` is no longer imported here: its one use, the loopback peer's two tasks, is the
 # peer's own thread now; the pool lanes' split is the module note's, in the verify's pool driver)
@@ -1479,6 +1480,15 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         var file_bytes = archive_model_save(saved[].plan, saved[].record, saved[].state)
         with open(values[at].text, "w") as fh:
             fh.write_bytes(Span(file_bytes))
+    if vc.load_path.byte_length() > 0:
+        # lane onnx-ext (2026-12-11): THE LOAD CALL (VerifyCall.load_path): the C library's model load of a file an
+        # earlier call wrote (exporters.onnx.write's ONNX file), as class `load_as`, on this library's column; the
+        # loaded state is the call's product, freed with the lane's other made states. Once per such call
+        var loaded = _load_call(lane, c, vc.load_path, vc.load_as)
+        _keep_result(vc, len(outs), loaded, fields)
+        outs.append(-loaded.made[0])
+        _keep_picks(lane, c, loaded, outs)
+        return loaded^
     if vc.function.byte_length() > 0 or vc.make.byte_length() > 0:
         # lane verify-in-core round 3 (sub-lane P3): THE FUNCTION CALL (VerifyCall.function: lowbit.pack between a
         # block's calls, set_numeric_profile around one) and THE MAKE CALL (VerifyCall.make: a construction after the
@@ -2152,6 +2162,27 @@ def _product_value(product: Int) raises -> SchemaValue:
         value.nested = nested^
         return value^
     return SchemaValue(SCHEMA_VALUE_INT, Float64(product), Int64(product), String(""))
+
+
+def _load_call(lane: VerifyLane, c: Int, path: String, expected: String) raises -> _CallDone:
+    """lane onnx-ext (VerifyCall.load_path): the file at `path` ("{verify_dir}" a scratch file) read and loaded by the
+    C library's model load (`meta_model_load_as`: mojolearn_model_load_as's body; an ONNX-ML file is one of its
+    formats, core/onnx_ml_import.mojo) as class `expected` ("" any), on this library's column; the state minted as the
+    call's one made state (the lane frees it). A file that cannot be read or loaded is refused in words naming the
+    lane's call. Once per such call."""
+    var at = verify_scratch_text(path) if path.startswith(VERIFY_DIR_MARK) else path.copy()
+    var bytes = List[UInt8]()
+    try:
+        with open(at, "r") as fh:
+            bytes = fh.read_bytes()
+    except error:
+        raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " cannot read the model file "
+            + at + ": " + String(error))
+    var made = List[Int]()
+    made.append(member_state_mint_made(meta_model_load_as(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0,
+                                                          len(bytes), _ROUNDTRIP_DEVICE, expected)))
+    _ = len(bytes)  # the load read these bytes through their address: alive past it (AGENTS.md part 6)
+    return _CallDone(made^, List[ResultArray](), String("load"))
 
 
 def _call_function(path: String, keys: List[String], values: List[SchemaValue], arrays: List[VerifyArray],
