@@ -40,9 +40,12 @@
 //     bytes): the form Triton defines, which the core does not write.
 //
 // THREADS (src/capi/mojolearn_core.h "THREADS"; ~/mojolearn-evidence/briefs-20261210/fix-locks-AUDIT.md): Triton runs
-//   each model instance on a backend thread of its own (several instances run at once); one instance owns one state,
-//   and its execute holds that instance's own mutex, so one state is used from one thread at a time (the header's "a
-//   mutex per state handle in the adapter"). Different instances' states run at once: the core takes its process-wide
+//   each model instance on a backend thread of its own (several instances run at once) and never calls
+//   TRITONBACKEND_ModelInstanceExecute twice at once for ONE instance (tritonbackend.h; the instance's finalize comes
+//   after its last execute). One instance owns one state, so one state is used from one thread at a time by Triton's
+//   own contract: the header's "a mutex per state handle in the adapter" is that contract here, and the backend takes
+//   no lock of its own (audit triton: the per-instance mutex was redundant, removed; it was taken once per execute,
+//   never contended). Different instances' states run at once: the core takes its process-wide
 //   lock itself for a kind without MOJOLEARN_GIL_FREE and for every function call and load, and its device-work lock on
 //   a GPU column; the backend takes no process-wide lock and decides nothing about one. Concurrent outside callers are
 //   served: the core's host split admits ONE outside caller's split to its thread pool at a time and runs another
@@ -67,7 +70,6 @@
 #include <fstream>
 #include <iterator>
 #include <limits>
-#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -228,7 +230,6 @@ struct InstanceState {
     std::string name;
     TRITONSERVER_InstanceGroupKind kind = TRITONSERVER_INSTANCEGROUPKIND_CPU;
     int32_t device_id = 0;
-    std::mutex mutex;  // one state, one thread at a time (mojolearn_core.h THREADS)
 
     // a METHOD model's state and the method, as the core describes it (mojolearn_estimator_method)
     int64_t family = 0;
@@ -1320,8 +1321,7 @@ TRITONBACKEND_ISPEC TRITONSERVER_Error *TRITONBACKEND_ModelInstanceExecute(TRITO
                                                                           const uint32_t request_count) {
     void *state = nullptr;
     RETURN_IF_ERROR(TRITONBACKEND_ModelInstanceState(instance, &state));
-    auto *s = reinterpret_cast<InstanceState *>(state);
-    std::lock_guard<std::mutex> hold(s->mutex);  // one state, one thread (uncontended under Triton's own threading)
+    auto *s = reinterpret_cast<InstanceState *>(state);  // this instance's own state: Triton's one thread (THREADS)
     const uint64_t exec_start = NowNs();
 
     std::vector<TRITONBACKEND_Response *> responses(request_count, nullptr);
