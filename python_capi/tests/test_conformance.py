@@ -966,10 +966,18 @@ def case_left(case):
 def expected_of(out, name, path):
     """The returned value an expectation names: an output itself, or an item of a list / per-item output (a field
     "<output>_<i>" or "<list>_<output>_<i>" is item i; a named list's field its item by name)."""
+    if isinstance(out, dict) and name in out:
+        return out[name]
+    if "." in name:
+        # lane r8-go-py (round 8: "returns no output members.0", float() of a dict for "graph.indptr", 10 cases): the
+        # spec's DOTTED NAME (docs/plans/CONFORMANCE_MEMBER_CASES.md section 5, function_smoke.c reads the RESULT field
+        # of that name): the first part an output (the one output when Python answers it alone), then list items by
+        # number and a sparse / record value's parts by name (`_walk_dotted`)
+        walked = _walk_dotted(out if isinstance(out, dict) else {name.partition(".")[0]: out}, name)
+        if walked is not _NOT_FOUND:
+            return walked
     if not isinstance(out, dict):
         return out
-    if name in out:
-        return out[name]
     slot = slot_of(path)
     for output, prefix in slot.list_outputs.items():
         value = out.get(output)
@@ -1197,6 +1205,8 @@ def test_function_cases(entry):
                 got = expected_of(out, expect["name"], path)
             elif isinstance(out, dict) and expect["name"] in out:
                 got = out[expect["name"]]  # one output that is a named list's dict: its item by name
+            elif "." in expect["name"]:
+                got = expected_of(out, expect["name"], path)  # (lane r8-go-py: a dotted name, section 5)
             else:
                 got = out
             if "contains" in expect:
@@ -2522,6 +2532,8 @@ def _walk_dotted(fields, name):
             value = value[int(p)]
         elif isinstance(value, dict) and p.isdigit() and int(p) in value:
             value = value[int(p)]  # (a mapping of integer keys: the grammar's digit segment, torch's state[0])
+        elif isinstance(value, tuple) and p in getattr(value, "_fields", ()):
+            value = getattr(value, p)  # (lane r8-go-py: a named tuple's field: SparseOutput's data / indices / indptr)
         elif (not isinstance(value, (list, tuple, dict, str, bytes, np.ndarray, np.generic, rt._Estimator))
               and value is not None and hasattr(value, p)):
             # (audit fix-py-conf: section 5 "keys a mapping / struct": a result object's or record's field by name)
