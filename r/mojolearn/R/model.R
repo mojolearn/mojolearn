@@ -1886,45 +1886,8 @@ vendor_used <- function(model) .Call(C_ml_used, .ml_used_state(model))$vendor
 # (Deleted, lane adopt-r-matlab (core-forms B4): `.ml_param_value`, get_param's answer decoded kind by kind into R's
 # value: the core answers every parameter whole, `.ml_get_params`.)
 
-# A TREE get_param answered (the glue's `ml_get_param`: `integers` the node words, `numbers` the node numbers, `texts`
-# the node texts; a TREE or a DICT value) as R's value, node by node in pre-order: a dict a named list (a number key by
-# its decimal text), a list or tuple an unnamed list, an INT
-# an R integer (a double beyond R's integers), a FLOAT a double, a BOOL a logical, a TEXT a string, None NULL. A value
-# holding models is the one the R model was given (`params`), as a nested estimator is read. The structure walk only.
-.ml_tree_value <- function(p, key, params) {
-  vk <- .ml_value_kinds
-  words <- p$integers
-  numbers <- p$numbers
-  texts <- p$texts
-  if (any(words[seq(1L, length(words), by = 2L)] %% 256 == vk[["estimator"]])) return(params[[key]])
-  j <- 0L
-  node <- function() {  # driver-loop: over the value's nodes (its structure)
-    j <<- j + 1L
-    kind <- words[[2L * j - 1L]] %% 256
-    count <- words[[2L * j - 1L]] %/% 256
-    exact <- words[[2L * j]]
-    if (kind == vk[["None"]]) return(NULL)
-    if (kind == vk[["bool"]]) return(numbers[[j]] != 0)
-    if (kind == vk[["int"]]) {
-      # (an untyped FLOAT the core resolved to INT answers word 0 and its number)
-      x <- if (exact != 0) exact else numbers[[j]]
-      return(if (abs(x) <= .Machine$integer.max) as.integer(x) else x)
-    }
-    if (kind == vk[["float"]]) return(numbers[[j]])
-    if (kind == vk[["str"]]) return(texts[[j]])
-    if (kind == 22) {  # MOJOLEARN_TREE_DICT: each key node then its value node
-      out <- list()
-      for (i in seq_len(count)) {
-        name <- as.character(node())
-        out[name] <- list(node())
-      }
-      return(out)
-    }
-    if (kind == 20 || kind == 21) return(lapply(seq_len(count), function(i) node()))  # a LIST / TUPLE
-    stop(sprintf("%s: a nested value's node of kind %d, which this package does not read", key, kind), call. = FALSE)
-  }
-  node()
-}
+# (Deleted, lane adopt-r-matlab (core-forms B4): `.ml_tree_value`, a TREE / DICT get_param's nodes walked into R's
+# value: the core answers a nested value as its fields, read by the one nested reader, `.ml_get_params`.)
 
 #' An unfitted copy of a model (scikit-learn's clone())
 #'
