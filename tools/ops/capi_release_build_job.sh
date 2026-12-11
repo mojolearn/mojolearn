@@ -161,7 +161,8 @@ if [ "${CAPI_ADAPTER_TESTS:-1}" = 1 ] && [[ ",$TARGETS," == *,host,* ]] && [[ ",
 fi
 smoke_start() {  # the compile in its own session (setsid), holding the build lock's descriptor 7 (header above)
     mkdir -p "$(dirname "$SMOKE_BIN")"
-    setsid bash -c 'cd "$2" && . "$1" && mojo_smoke_build "$3"; rc=$?; mojo_smoke_record_peak "$3"; rm -f "$4"; exit $rc' \
+    rm -f "$SMOKE_BIN" "$SMOKE_BIN.done" "$SMOKE_BIN.time"   # nothing of an earlier compile reads as this one's
+    setsid -w bash -c 'cd "$2" && . "$1" && mojo_smoke_build "$3"; rc=$?; mojo_smoke_record_peak "$3"; rm -f "$4"; exit $rc' \
         _ "$TOOLS/tools/ops/mojo_smoke_lib.sh" "$WT" "$SMOKE_BIN" "$BASE/ledger/$TAG-mojo-smoke" \
         > "$RES/logs/mojo-smoke.log" 2>&1 < /dev/null 8>&- 9>&- &
     SMOKE_PID=$!

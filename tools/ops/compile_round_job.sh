@@ -45,7 +45,9 @@ LEDGER=${CPU_CHECKS_HOME:-/root/cpu-checks}/ledger
 [ "${COMPILE_ROUND_ADAPTERS:-1}" = 1 ] && [[ ",${AT_ADAPTERS:-mojo}," == *,mojo,* ]] && SMOKE=1
 smoke_start() {  # <where>: the compile in its own session, keeping the lock's descriptor 9; in the box's memory ledger
     mkdir -p "$(dirname "$SMOKE_BIN")" "$LEDGER" 2> /dev/null
-    setsid bash -c 'cd "$2" && . "$1" && mojo_smoke_build "$3"; rc=$?; mojo_smoke_record_peak "$3"; rm -f "$4"; exit $rc' \
+    # an earlier round's binary and .done in this tree would read as this compile's, done (smoke_running, the mojo unit)
+    rm -f "$SMOKE_BIN" "$SMOKE_BIN.done" "$SMOKE_BIN.time"
+    setsid -w bash -c 'cd "$2" && . "$1" && mojo_smoke_build "$3"; rc=$?; mojo_smoke_record_peak "$3"; rm -f "$4"; exit $rc' \
         _ "$HERE/mojo_smoke_lib.sh" "$PWD" "$SMOKE_BIN" "$LEDGER/compile-round-$$-mojo-smoke" \
         > "$O/mojo-smoke.log" 2>&1 < /dev/null &
     SMOKE_PID=$!
