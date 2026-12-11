@@ -653,7 +653,7 @@ def lean_strings(items):
 # (Deleted, lane adapters-thin, THE CORE FORMS: `method_container`, `contained` and `attribute_container`, the
 # Runtime.contain / csrRecord / natOf wrapping of a read. The core answers a container attribute as a nested RESULT
 # (MOJOLEARN_PRESENT_RESULT), which Runtime.attr reads with the C file's one nested reader; a method's output is the
-# core's answer as it is. The one map still built from two reads is a keyed STATE attribute: `keyed_states_read`.)
+# core's answer as it is.)
 
 
 # (lane adopt-jl-lean, core-forms B1: `keyed_states_read`, Runtime.containDict over two reads, is deleted: the core
