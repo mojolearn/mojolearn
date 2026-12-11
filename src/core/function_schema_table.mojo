@@ -10162,6 +10162,7 @@ def _layout_48() -> FunctionLayout:
     lay.outputs.append(o4^)
     var o5 = FunctionOutputSpec(String("p_model"), 0, 3, 0, -1)
     o5.from_result = True
+    o5.given_param = String("p_model")
     lay.outputs.append(o5^)
     lay.result_object = True
     lay.devices = 3
@@ -10169,6 +10170,7 @@ def _layout_48() -> FunctionLayout:
     lay.takes_estimator = True
     lay.aux_count_index.append(6)
     lay.aux_count_slot.append(12)
+    lay.has_given = True
     return lay^
 
 
@@ -10971,6 +10973,7 @@ def _layout_57() -> FunctionLayout:
     lay.outputs.append(o4^)
     var o5 = FunctionOutputSpec(String("p_model"), 0, 3, 0, -1)
     o5.from_result = True
+    o5.given_param = String("p_model")
     lay.outputs.append(o5^)
     lay.result_object = True
     lay.devices = 3
@@ -10978,6 +10981,7 @@ def _layout_57() -> FunctionLayout:
     lay.takes_estimator = True
     lay.aux_count_index.append(6)
     lay.aux_count_slot.append(12)
+    lay.has_given = True
     return lay^
 
 
