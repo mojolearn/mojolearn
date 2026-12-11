@@ -7384,18 +7384,8 @@ fn present_of(result: i64) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// A TEXT form word of a RESULT ("@handles", "@names": the core's names of its handle field and of the field naming
-/// each state; lane rust-offered), or None when the RESULT holds no such field (asked by its size first, as
-/// [`present_of`] asks "@present").
-fn form_word(result: i64, name: &CStr) -> Result<Option<String>> {
-    // (lane adopt-rust-mojo: the sizing, then ONE copy (was read_field: four RESULT reads per word, now two;
-    // "@given.<output>" is read once per handle output); audit adopt-rust-mojo: the one raw TEXT-word read, shared with
-    // the refusal reader, a failed copy refused here)
-    match text_field_raw(result, name) {
-        Ok(word) => Ok(word.flatten()),
-        Err(rc) => Err(core_error("result_get", rc)),
-    }
-}
+// (Deleted, lane fields-form: `form_word`, a TEXT form word ("@handles", "@names", "@result_class", "@given.<output>")
+// by a sizing and a copy call; each is a form field of the RESULT's one read, ResultRead::text_word.)
 
 fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {
     let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
