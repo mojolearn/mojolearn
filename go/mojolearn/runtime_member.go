@@ -159,17 +159,14 @@ func (m *Model) callDynamic(md *methodInfo, x, y Array, opts []CallOption) (Outp
 	if err != nil {
 		return nil, math.NaN(), err
 	}
-	p, err := pack(keys, values)
+	var pin runtime.Pinner
+	defer pin.Unpin()
+	pinViews(&pin, xv, yv, wv)
+	b, err := blockOf(opts, &pin)
 	if err != nil {
 		return nil, math.NaN(), err
 	}
-	defer p.free()
-	pinViews(&p.pin, xv, yv, wv)
-	b, err := blockOf(opts, &p.pin)
-	if err != nil {
-		return nil, math.NaN(), err
-	}
-	result, value, err := m.callNamedBlock(md, xv, yv, wv, p, b, &p.pin, true)
+	result, value, err := m.callMethod(md, xv, yv, wv, keys, values, b, &pin)
 	if err != nil {
 		return nil, math.NaN(), err
 	}
@@ -188,7 +185,7 @@ func (m *Model) callDynamic(md *methodInfo, x, y Array, opts []CallOption) (Outp
 // callLabelSets is THE LABEL SETS call (lane thin8-g1, after core8: MultiLabelBinarizer's Fit / Transform /
 // FitTransform): y one Array per sample (its labels: a Vector of numbers or Labels), each one entry of the call's ARRAY
 // BLOCK named "y" (KeywordArrays: a view, pinned, no copy), no X and no y; the core joins them (their counts and
-// labels) across its workers. ONE call (callNamed: a fit's warnings read); every output kept by name, read once.
+// labels) across its workers. ONE call (callMethod: a fit's warnings read); every output kept by name, read once.
 // (Deleted: the caller's flatten of the sets into one y and their counts X.)
 func (m *Model) callLabelSets(md *methodInfo, y []Array, opts []CallOption) (Outputs, error) {
 	if m == nil {
@@ -203,17 +200,14 @@ func (m *Model) callLabelSets(md *methodInfo, y []Array, opts []CallOption) (Out
 	if err != nil {
 		return nil, err
 	}
-	p, err := pack(keys, values)
-	if err != nil {
-		return nil, err
-	}
-	defer p.free()
-	b, err := blockOf([]CallOption{KeywordArrays("y", y...)}, &p.pin)
+	var pin runtime.Pinner
+	defer pin.Unpin()
+	b, err := blockOf([]CallOption{KeywordArrays("y", y...)}, &pin)
 	if err != nil {
 		return nil, err
 	}
 	none := arrayView{absent: true}
-	result, _, err := m.callNamedBlock(md, none, none, none, p, b, &p.pin, true)
+	result, _, err := m.callMethod(md, none, none, none, keys, values, b, &pin)
 	if err != nil || result == 0 {
 		return Outputs{}, err
 	}
@@ -225,16 +219,16 @@ func (m *Model) callLabelSets(md *methodInfo, y []Array, opts []CallOption) (Out
 	return withNotices(out, result, m, md.readsNotices())
 }
 
-// callNamed is THE ONE mojolearn_member_call_named of a fit or a method given its packed values and its array block
-// (lane thin8-g1: was written out twice, in fitArrays and CallMethod): a FIT's flags carry its fit output and ask its
-// warnings (read here after a successful fit), a PARTIAL step's carry no query (the core takes the step here, its op
-// says it; capi-root2 / core8), any other method's its query + 1. keep: a RESULT asked (its handle answered; the
-// caller frees it), else none. The caller holds m.mu; every buffer is pinned on pin. Once per call.
-func (m *Model) callNamedBlock(md *methodInfo, xv, yv, wv arrayView, p *packed, b arrayBlock, pin *runtime.Pinner,
-	keep bool) (C.int64_t, float64, error) {
+// callMethod is invoke (THE ONE C CALL, runtime.go) for a method given its generated data (the dynamic call, the
+// label sets, a ragged X; lane adopt-go-cpp: was callNamedBlock, this runtime's second copy of the pack, the block, the
+// C call and the error rule): a FIT's flags carry its fit output and ask its warnings, a PARTIAL step's ask them (the
+// core takes the step, its op says it; capi-root2 / core8), a method that answers the estimator itself asks them with
+// its query kept (audit go-api, as the Rust adapter's call_self), any other method's its query + 1. A RESULT is kept
+// (its handle answered; the caller frees it) and the call's value answered. After a fit the model is fitted; a call
+// that asked its warnings reads them. The caller holds m.mu; every buffer is pinned on pin. Once per call.
+func (m *Model) callMethod(md *methodInfo, xv, yv, wv arrayView, keys []string, values []Value, b arrayBlock,
+	pin *runtime.Pinner) (C.int64_t, float64, error) {
 	flags := md.queryFlags()
-	do := m.do
-	yword := C.int64_t(yv.dtype)
 	fit := md.op == opFit || md.op == opPartialFit
 	noticed := md.readsNotices()
 	if fit {
@@ -242,51 +236,23 @@ func (m *Model) callNamedBlock(md *methodInfo, xv, yv, wv arrayView, p *packed, 
 		if md.op == opFit {
 			flags |= C.int64_t(md.fitOutput)
 		}
-		yword = yFitWord(yv)
 	} else if noticed {
-		// audit go-api: a method that answers the estimator itself asks for its warnings too (its query kept; y as
-		// given, never a fit's Y_MATRIX word), as the Rust adapter's call_self does
 		flags |= C.MOJOLEARN_CALL_NOTICES
 	}
-	if noticed {
-		m.noticed = false
-		do = m.doNoticed
-	}
-	family := C.int64_t(m.family)
-	state := C.int64_t(m.state.Load())
-	na := C.int64_t(len(b.ptrs))
-	xs := xStrided(xv, pin) // (a rank-3 X as ONE strided descriptor)
-	value := C.double(math.NaN())
-	var result C.int64_t
-	var resultPtr *C.int64_t
-	if keep {
-		resultPtr = &result
-	}
-	err := do("call_named", func() C.int64_t {
-		var kPtr **C.char
-		var aPtr *unsafe.Pointer
-		var rPtr, dPtr *C.int64_t
-		var sPtr **C.int64_t
-		if na > 0 {
-			kPtr, aPtr, rPtr, dPtr, sPtr = &b.keys[0], &b.ptrs[0], &b.ranks[0], &b.dtypes[0], &b.shapes[0]
-		}
-		return C.mojolearn_member_call_named(family, state, C.int64_t(md.op), xs.ptr, C.int64_t(xv.rows),
-			C.int64_t(xv.cols), C.int64_t(xs.dtype), yv.ptr, C.int64_t(yv.rows), C.int64_t(yv.cols), yword, wv.ptr,
-			C.int64_t(wv.rows*wv.cols), C.int64_t(wv.dtype), p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(),
-			p.integersPtr(), p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), na, kPtr, aPtr, rPtr, sPtr, dPtr, 0, nil,
-			nil, nil, nil, flags, &value, resultPtr)
-	})
-	if err == nil && fit {
-		m.fitted = true
-	}
-	if err == nil && noticed {
-		err = m.readWarnings(state)
-	}
+	result, value, err := m.invoke(md.op, flags, xv, yv, wv, keys, values, b, dstBlock{}, pin, true, true)
 	if err != nil {
-		if result != 0 {
-			C.mojolearn_result_free(result)
-		}
 		return 0, math.NaN(), err
 	}
-	return result, float64(value), nil
+	if fit {
+		m.fitted = true
+	}
+	if noticed {
+		if err := m.readWarnings(C.int64_t(m.state.Load())); err != nil {
+			if result != 0 {
+				C.mojolearn_result_free(result)
+			}
+			return 0, math.NaN(), err
+		}
+	}
+	return result, value, nil
 }
