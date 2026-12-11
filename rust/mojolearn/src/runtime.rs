@@ -6795,7 +6795,9 @@ fn alloc_output(dtype: i64, count: usize) -> Result<(ArrayData, *mut c_void)> {
         sys::MOJOLEARN_DTYPE_I32 => ArrayData::I32(zeroed(count, what)?),
         // a DATETIME_NS output is int64 nanoseconds ([`NdArray::dtype`] says which)
         sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_DATETIME_NS => ArrayData::I64(zeroed(count, what)?),
-        sys::MOJOLEARN_DTYPE_U8 | sys::MOJOLEARN_DTYPE_TEXT => ArrayData::U8(zeroed(count, what)?),
+        // (lane r8-cpp-rust: a BOOL output, one byte 0 / 1 each, as its bytes; [`NdArray::dtype`] says BOOL. It was
+        // refused "no Rust form", a request the core serves)
+        sys::MOJOLEARN_DTYPE_U8 | sys::MOJOLEARN_DTYPE_TEXT | sys::MOJOLEARN_DTYPE_BOOL => ArrayData::U8(zeroed(count, what)?),
         // ABI 11: U32, I8, C64, C128, F16, BF16 are held as their bytes (native order) in one U8 buffer the core writes
         // once; [`NdArray::dtype`] names the element and the typed readers ([`NdArray::complex64`], ...) decode it
         sys::MOJOLEARN_DTYPE_U32
