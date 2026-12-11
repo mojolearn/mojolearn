@@ -6560,7 +6560,9 @@ def _inverse_label_c(slot: _Slot, call: _Call) raises:
             raise Error("TypeError: mojolearn core: LabelEncoder.inverse_transform takes int32, int64 or float codes")
         _label_c_dst(call, n, 1, est)
         if _label_c_inverse_codes(y.data, y.dtype, n, K, call[].dst.data) > 0:
-            raise Error(String(_LABEL_UNSEEN))  # the door's words for a code outside the classes
+            # the door's words for a code outside the classes; audit onnx-ext: with scikit-learn's class word
+            # (inverse_transform raises ValueError there), as the C-form transform's refusal now carries
+            raise Error(String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN))
         call[].value = 0.0
         return
     # LabelBinarizer: Y (X) through the door's unbinarize program; its float codes into dst as int32
