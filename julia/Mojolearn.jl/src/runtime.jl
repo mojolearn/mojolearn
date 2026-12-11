@@ -2257,8 +2257,17 @@ end
 # decides the rank.) Layout only.
 function _form_x_array(form::Vector{Int64})
     rank = Int(form[9])
-    ext = form[10:9 + rank]
-    (1 <= rank <= 3 && rank == form[4] && ext == form[5:4 + rank]) && return (_form_array(form[1:8])..., nothing)
+    # The member can present a matrix as one vector (one code per time step).
+    # A direct destination must fit the native rows and columns as well as the public shape.
+    if form[4] == rank && form[1] == form[5] == form[10]
+        cols = max(form[2], 1)
+        if (rank == 1 && cols == 1) ||
+           (rank == 2 && cols == form[6] == form[11]) ||
+           (rank == 3 && form[6] == form[11] && form[7] == form[12] && cols == form[6] * form[7])
+            return (_form_array(form)..., nothing)
+        end
+    end
+    ext = @view form[10:9 + rank]
     T = _io_type(form[3])
     buf = Vector{T}(undef, form[1] * max(form[2], 1))
     return PermutedDimsArray(reshape(buf, max(form[2], 1), form[1]), (2, 1)), form[3], (buf, ext)
