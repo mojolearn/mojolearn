@@ -2525,11 +2525,10 @@ def _class_body(e):
                 # read, merged into `_ResultAttribute`)
                 out.append("    %s = _ResultAttribute(%r, %r)" % (a["name"], a["name"], doc))
             elif a["compose_given"]:
-                fields, cparams = compose_fields(a, by_attribute)
-                # misc-b W5: the object's own Python class (seqmc.ConvergenceMonitor), laid out in the modules too
-                out.append("    %s = _Compose(%r, %s, %s, %r, %r)" % (a["name"], a["name"], py_value(fields),
-                                                                      py_value(cparams), doc,
-                                                                      a["compose"]["class"]))
+                # misc-b W5: the object's own Python class (seqmc.ConvergenceMonitor), laid out in the modules too.
+                # Lane adopt-py (core-forms B1): the core composes the fields (mojolearn_estimator_present); the field
+                # and parameter tables are no longer emitted (`compose_fields` still checks them, line above)
+                out.append("    %s = _Compose(%r, %r, %r)" % (a["name"], a["name"], doc, a["compose"]["class"]))
             else:
                 rank, want = attribute_entry(a)
                 out.append("    %s = _Attribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want, doc))

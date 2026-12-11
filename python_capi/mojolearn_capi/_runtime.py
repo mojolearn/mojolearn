@@ -391,6 +391,7 @@ _new_with_handles = _C["mojolearn_estimator_new_with_handles"]
 _set_params = _C["mojolearn_estimator_set_params"]
 _get_param = _C["mojolearn_estimator_get_param"]
 _get_params_c = _C["mojolearn_estimator_get_params"]  # lane adopt-py (core-forms B4): get_params whole, one RESULT
+_estimator_present_c = _C["mojolearn_estimator_present"]  # lane adopt-py (core-forms B1): an attribute's answer
 _notice = _C["mojolearn_estimator_notice"]
 _function_find = _C["mojolearn_function_find"]
 _function_describe = _C["mojolearn_function_describe"]
@@ -5097,23 +5098,24 @@ class _RaggedAttribute(_Attribute):
 
 class _Compose:
     """An attribute that is one object made of other fitted attributes and parameters (the manifest's "compose":
-    hmmlearn's monitor_ as a ConvergenceMonitor of history / iter / converged and tol / n_iter / verbose): a
-    types.SimpleNamespace of the attribute reads (each read once, by name) and the parameter values."""
+    hmmlearn's monitor_ as a ConvergenceMonitor of history / iter / converged and tol / n_iter / verbose). Lane adopt-py
+    (core-forms B1): the core composes it (mojolearn_estimator_present: FIELDS, one per Python field name, each
+    attribute as presented and each parameter as get_params writes it), read by the one nested reader in ONE entry
+    call; this wraps the fields in the object's Python class. (Deleted: the per-field attribute reads, their ranks and
+    dtypes, and the parameter lookups in the instance dict.)"""
 
-    def __init__(self, name, fields, params, doc="", cls_name=None):
-        # fields: ((python name, attribute name, rank, dtype wanted), ...); params: ((python name, parameter), ...);
+    def __init__(self, name, doc="", cls_name=None):
         # cls_name (lane wire-gen, misc-b W5): the object's Python class (seqmc.ConvergenceMonitor), made once by name
         self.name = name
-        self.fields = tuple((f[0], f[1].encode("utf-8"), f[2], f[3]) for f in fields)
-        self.params = tuple(params)
+        self.key = name.encode("utf-8")
         self.cls = _record_class(cls_name) if cls_name else None
         self.__doc__ = doc
 
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
-        values = {py: obj._read_attribute(key, rank, want) for py, key, rank, want in self.fields}
-        values.update((py, obj.__dict__.get(param)) for py, param in self.params)
+        values = obj._read_result(self.key, present=True)
+        values = values if isinstance(values, dict) else {}
         return _Attribute._kept(self, obj, self.cls(values) if self.cls is not None else types.SimpleNamespace(**values))
 
 
@@ -6636,8 +6638,10 @@ class _Estimator:
             return self._read_present(h, key, i, _W["PRESENT_TEXTS"], (r, c), code)
         return self._read_present(h, key, i, _W["PRESENT_ARRAY"], tuple(ext[:max(rank.value, 0)]), code)
 
-    def _read_result(self, key):
-        """A RESULT attribute (mojolearn_estimator_result) laid out by the form the core DECLARES in it (ABI 14,
+    def _read_result(self, key, present=False):
+        """A RESULT attribute (mojolearn_estimator_result; `present` True: mojolearn_estimator_present, lane adopt-py,
+        core-forms B1: the core's whole ANSWER of an attribute, a composed object's fields or keyed states by their
+        keys, in the same forms) laid out by the form the core DECLARES in it (ABI 14,
         core-labels-out row 24: "@form", "@handles", "@names"): VALUE the field named as the attribute; FIELDS a dict of
         every field not starting with '@' (cv_results_, best_params_); STATE / STATES / NAMED_STATES the handle field's
         states (each beside the "family" field) wrapped in their classes, one, a list, or a dict by the "@names" field
@@ -6647,8 +6651,8 @@ class _Estimator:
         d = self.__dict__
         result = c_int64(0)
         with d["_lock"]:
-            rc = _estimator_result(self._live(), key, byref(result))
-            text = _text_of_error("estimator_result", rc) if rc else None
+            rc = (_estimator_present_c if present else _estimator_result)(self._live(), key, byref(result))
+            text = _text_of_error("estimator_present" if present else "estimator_result", rc) if rc else None
         if text is not None:
             raise _exception(text)
         handles = families = names = None
@@ -6658,7 +6662,9 @@ class _Estimator:
             read = _result_form(result.value)
             form = read[0]
             if form not in (_W["RESULT_FORM_STATE"], _W["RESULT_FORM_STATES"], _W["RESULT_FORM_NAMED_STATES"]):
-                return _result_value(result.value, read)  # (thin-core audit: the form asked once)
+                # (thin-core audit: the form asked once; lane adopt-py: an ESTIMATOR field, a param the caller gave,
+                # is the caller's own object)
+                return _result_value(result.value, read, d["_nested"])
             # (lane core-audit: the one field reader `_result_field`, its int64 words as Python ints; `_result_int64s`,
             # a second reader of the same field, deleted)
             handles = _ints_of(_result_field(result.value, str(_result_field(result.value, "@handles")[0])))
