@@ -346,8 +346,8 @@ extern "C" {
  * _arrow_release, _result_dlpack, _result_arrow, _dlpack_lend, _arrow_lend; words MOJOLEARN_DLPACK_*. Meanings widen: a
  * table given as an array reads one null-free Arrow chunk by pointer where its dtype is taken (it was always written:
  * an int32 Arrow y now answers in int32, as a strided int32 y does); an Arrow fixed-size list "+w:N" is taken as the
- * matrix it is (it was refused); an Arrow integer X column is rounded once to float32 (twice before: bits change
- * above 2^53 only). */
+ * matrix it is (it was refused); an Arrow uint64 X column is rounded once to float32, as a strided uint64 X is (twice
+ * before: bits change above 2^53 only; a signed column keeps the strided int64 X's rounding, through float64). */
 /* 14 (2026-12-07, lane wire5-core: THE MOVE LANES' LOGIC BEHIND THE C INTERFACE, ONE BUMP for every addition;
  * docs/plans/WIRE_MOVE_CONTRACT.md). Every ABI 13 signature is unchanged. New entries: mojolearn_estimator_new_with_block
  * (construction, array block and construct fit in one call), mojolearn_state_save / mojolearn_state_load (THE STATE
@@ -2318,7 +2318,7 @@ int64_t mojolearn_array_contiguous(const mojolearn_strided *src, void *dst, int6
  * `struct ArrowArray *`, aux the `struct ArrowSchema *`, one piece per chunk, MOJOLEARN_X_TABLE in the dtype word):
  * as X, y, sample_weight, an array block's entry, a function's array, a fit's keyword array. ONE null-free chunk of
  * one integer or floating column (no validity bitmap, or null_count 0) is read BY POINTER where the reader takes its
- * dtype (a one-column X: by the strided X rule); a FIXED-SIZE LIST "+w:N" of integers or floats (a matrix in one
+ * dtype (a one-column X of float32, int32 or int64: by the strided X rule); a FIXED-SIZE LIST "+w:N" of integers or floats (a matrix in one
  * buffer, one chunk, no null) is the rows x N strided matrix it is, by pointer where its dtype is taken. Any other
  * Arrow input is written ONCE as before (several chunks, a null: NaN in a floating column, refused in an integer or
  * boolean one; booleans, which are bits; several columns, whose buffers are apart). Strings and dictionaries: X of
