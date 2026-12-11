@@ -1878,6 +1878,9 @@ type methodInfo struct {
 	// nothing by it. (ABI 14, lane adapters2: the generated yLabels, outDType, outDefault and outVector are gone: the
 	// core routes y and presents every output's dtype, rank and extents, mojolearn_member_output_form)
 	yLabels bool
+	// x3: the schema's rank-3 X (MOJOLEARN_INPUT_X3), as coreMethod reads it for the conformance tests' fixtures (the
+	// C runner's MOJOLEARN_X_STEPS(cols) form); the runtime routes nothing by it (lane r8-go-py)
+	x3 bool
 
 	// outputs: the names of a RESULT method's outputs in Python's tuple order (ABI 11, call form "result": several
 	// outputs, X-less or keyword-sized rows): callTuple reads them by name; their C strings made once (outOnce)
@@ -5039,7 +5042,8 @@ func coreMethod(estimator, method string) (*methodInfo, error) {
 		return nil, err
 	}
 	md := &methodInfo{name: method, op: int64(op), fitOutput: int64(fitOutput), query: int64(query),
-		takesY: inputs&C.MOJOLEARN_INPUT_Y != 0, yLabels: inputs&C.MOJOLEARN_INPUT_Y_LABELS != 0}
+		takesY: inputs&C.MOJOLEARN_INPUT_Y != 0, yLabels: inputs&C.MOJOLEARN_INPUT_Y_LABELS != 0,
+		x3: inputs&C.MOJOLEARN_INPUT_X3 != 0}
 	return md, nil
 }
 

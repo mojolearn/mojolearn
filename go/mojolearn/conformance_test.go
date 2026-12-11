@@ -175,7 +175,14 @@ func labelsFit(info *estimatorInfo) bool {
 // fit form "label_counts" (MultiLabelBinarizer's ragged input) passes X as one column of ones, each row's label
 // count.
 func caseXY(info *estimatorInfo, fx conformanceFixture, c conformanceCase) (Array, Array) {
-	x, y := Array(fx.X()), caseY(info, fx)
+	x, y := caseX(info, fx, c), caseY(info, fx)
+	if c.fixture == "series_times" && info.fit != nil && !info.fit.noX && info.fit.takesY && !labelsFit(info) {
+		// a forecaster taking its times beside the series (ProphetForecaster "X:given[o]", "y:F32[s,o]"; fixture
+		// series_times) reads y SERIES-MAJOR, one series of `rows` observations (1 x rows), X the rows' times
+		// (capi_smoke.c case_fit_of, lane SFIX-TS; lane r8-go-py, round 8: "ProphetForecaster: y and t lengths
+		// differ": the y was rows x 1)
+		y = &Matrix[float64]{Rows: 1, Cols: fx.rows, Data: fx.y}
+	}
 	if info.fit != nil && info.fit.noX {
 		x = nil
 		if info.fit.takesY && !labelsFit(info) {
@@ -201,6 +208,24 @@ func caseXY(info *estimatorInfo, fx conformanceFixture, c conformanceCase) (Arra
 		y = pairs
 	}
 	return x, y
+}
+
+// caseX is the fixture's X as the case's fit takes it: a fit of rank-3 X (the core's MOJOLEARN_INPUT_X3: the recurrent
+// estimators' [n,t,f], CSP / Xdawn's [n,c,t]) reads it as n sequences of cols steps of one feature, rows x cols x 1
+// (capi_smoke.c case_fit_of's MOJOLEARN_X_STEPS(cols)); the "epochs" fit form as n epochs of one channel x cols
+// samples (MOJOLEARN_X_STEPS(1)); any other fit the rows x cols matrix. Lane r8-go-py (round 8: 9 digest cases "X
+// must be 3-D" / "X must have at least 3 dimensions", 3 label cases): was always the matrix, which the core reads as
+// a plain matrix (steps 0).
+func caseX(info *estimatorInfo, fx conformanceFixture, c conformanceCase) Array {
+	if info.fit != nil {
+		if md, err := coreMethod(info.name, info.fit.name); err == nil && md.x3 {
+			if c.fitForm == "epochs" {
+				return &Tensor[float64]{Extents: []int{fx.rows, 1, fx.cols}, Data: fx.x}
+			}
+			return &Tensor[float64]{Extents: []int{fx.rows, fx.cols, 1}, Data: fx.x}
+		}
+	}
+	return fx.X()
 }
 
 // caseFit is every fit of a case (capi/tests/capi_smoke.c case_fit_call): first its X-less partial fit when it names
@@ -503,7 +528,7 @@ func TestConformanceKeywordLabelsTargets(t *testing.T) {
 			m := mustModel(t, c.estimator, c.construct)
 			err := caseFit(m, info, c, fitX, fitY, Keyword("bogus", Bool(true)))
 			expectRefusal(t, err, c.unknownKeyword)
-			x := fx.X()
+			x := caseX(info, fx, c) // (lane r8-go-py: the recurrent classifiers' rank-3 X, as their fit takes it)
 			predict := info.method("predict")
 			if c.labels {
 				// numeric labels: the core encodes them, predicts them back and keeps classes_
