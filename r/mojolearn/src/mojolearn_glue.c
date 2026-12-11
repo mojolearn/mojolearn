@@ -3001,7 +3001,11 @@ SEXP ml_present(SEXP state, SEXP name, SEXP mode_) {
     ml_handle *h = ml_live(state);
     const char *attribute = ml_string(name, "attribute");
     int mode = Rf_asInteger(mode_);
-    int how = ML_LIST_INTS | ((mode & 1) ? ML_LIST_GIVEN : 0) | ((mode & 2) ? ML_LIST_BYTES : 0);
+    /* (audit adopt-r-matlab, item 4, THE OWNERSHIP RULE: a MOJOLEARN_DTYPE_ESTIMATOR field of ANY present answer is a
+     * handle the caller GAVE, never a new state: the construction's value, and a composed object's params too
+     * (`_present_param`, mode 0), which this read as a NEW state and adopted: two owners of the caller's state, a double
+     * free. A present answer's NEW states are int64 beside "family", an answer of states read by ml_result_models.) */
+    int how = ML_LIST_INTS | ML_LIST_GIVEN | ((mode & 2) ? ML_LIST_BYTES : 0);
     int64_t result = 0;
     ML_CHECK("estimator_present", mojolearn_estimator_present(h->state, attribute, &result));
     SEXP held = ml_result_hold(result);

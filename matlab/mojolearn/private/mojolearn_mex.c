@@ -3537,7 +3537,12 @@ static void cmd_present(ML_ARGS) {
     int64_t result = 0;
     ML_CHECK("estimator_present", ml_estimator_present(state, attribute, &result));
     g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
-    g_ml_given = (mode & 1) != 0;
+    /* (audit adopt-r-matlab, item 4, THE OWNERSHIP RULE: a MOJOLEARN_DTYPE_ESTIMATOR field of ANY present answer is a
+     * handle the caller GAVE: the construction's value, and a composed object's params too (`_present_param`, mode 0),
+     * which this read as a NEW state, held it and Model.m adopted it: two owners of the caller's state, a double free.
+     * A present answer's NEW states are int64 beside "family", an answer of states read below. Model.m `answer_value`
+     * maps every {ml_estimator} to the model given.) */
+    g_ml_given = 1;
     g_ml_bytes = (mode & 2) != 0;
     int64_t form[4] = {0, 0, 0, 0};
     int64_t rc = ml_result_form(result, form);

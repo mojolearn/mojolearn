@@ -1740,6 +1740,9 @@ attribute <- function(model, name) {
   }
   # (a text's form is R's to present: "json" parsed when jsonlite is installed, `.ml_text_value`)
   if (!is.null(info$texts[[name]])) out <- .ml_text_value(out, info$texts[[name]])
+  # (audit adopt-r-matlab, the ownership rule: a composed object's params may hold an estimator the model was given,
+  # read by the glue as a given handle, never adopted: answered as the R model it came from, `.ml_given`)
+  if (is.list(out) && !is.null(names(out))) out <- .ml_given(out, state, model$params)
   out
 }
 
