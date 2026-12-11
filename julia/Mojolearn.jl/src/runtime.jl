@@ -537,7 +537,7 @@ mutable struct Estimator{N} <: AbstractEstimator
     fitted::Bool
     state_lock::ReentrantLock                   # one task on the state at a time ("THREADS")
     # (lane thin8-g2: `grid`, a ParameterGrid's entries copied from the caller's value, is deleted: the core answers the
-    # grid it holds, mojolearn_estimator_get_param_tree, `_grid_of`; a loaded or cloned grid reads the same)
+    # grid it holds, each candidate as its values (core-forms B3, `_candidates`); a loaded or cloned grid reads the same)
     # ABI 11 (decision (q), MOJOLEARN_VALUE_LENT): the buffers an ARRAY / INTEGERS value of the construction or of
     # set_params! was LENT from (the caller's Vector itself, or the one row-major copy of a Matrix), by parameter name:
     # held beside the handle while the state may read them (replaced by set_params!; dropped with the model)
@@ -2465,7 +2465,7 @@ _candidates(r::Int64) = _result_tree(r, _result_names(r), _result_form(r)[3] == 
 
 function _protocol_getindex(m::Estimator, s::_Method, i::Integer)
     s.grid || return _apply(m, s, nothing, nothing, nothing, (ind = Int64(i),))
-    return _given(_apply(m, s, nothing, nothing, nothing, (ind = Int64(i),); reader = _candidates), _given_models(m),
+    return _given(_apply(m, s, nothing, nothing, nothing, (ind = Int64(i),); reader = _candidates), m,
                   "a grid candidate")
 end
 
@@ -2473,7 +2473,7 @@ function _protocol_iterate(m::Estimator, s::_Method, st)
     if st === nothing
         # every item at once (one call)
         items = s.grid ? _given(_apply(m, s, nothing, nothing, nothing, NamedTuple(); reader = _candidates),
-                                _given_models(m), "a grid candidate") :
+                                m, "a grid candidate") :
                          _apply(m, s, nothing, nothing, nothing, NamedTuple())
         st = (items, 1)
     end
@@ -3014,7 +3014,7 @@ function get_params(m::Estimator{N}) where {N}
             ccall(_fp_result_free[], Int64, (Int64,), r[])
         end
     end
-    models = _given_models(m)
+    models = _LazyModels(m, nothing)  # (built at the first model met, once for every key)
     out = Dict{Symbol,Any}()
     for (k, v) in tree  # driver-loop: over the model's parameters
         try
