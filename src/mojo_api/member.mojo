@@ -5,15 +5,15 @@ destructor.
 
 THE MOJO API IS AN ADAPTER OVER THE C INTERFACE, like the other eight (AGENTS.md part 2 "The core is Mojo only"). Every
 operation of a Member, of a function call (mojo_api/functions.mojo) and of the verify (mojo_api/verify_generated.mojo)
-is ONE CALL of the C root's entry of the same name (capi/mojolearn_core_capi.mojo, the functions capi/mojolearn_core.h
-exports), called IN PROCESS as a Mojo function (the program is compiled with the core: no dlopen for its own column).
-So a Mojo caller gets exactly what every language gets: the entry's admission, refusal words, the core's process lock
-(core/process_lock.mojo, taken at the entries) and THE CPU COLUMN BESIDE A GPU BUILD (core/column_forward.mojo:
-device='cpu' asked of a GPU binary is served by the CPU library beside it, and every later call of that state is
-forwarded by the state's library word, inside the entry). The values become the C words in ONE packer
-(mojo_api/capi_pack.mojo); a refused entry raises the core's text whole (`capi_check`). This file imports the core's
-TYPES and CONSTANTS (MemberMatrix, SchemaValue, the dtype and operation words) and calls no core member or function
-code (the parked-pin sweep's liveness read is the C entry mojolearn_member_held: module note of `_ParkedPins`).
+is ONE CALL of the exported C function of the same name of the built library libmojolearn_core (capi/mojolearn_core.h;
+the wrappers of mojo_api/capi_extern.mojo, linked as every other language links it: src/mojo_api/LINKING.md; lane
+mojo-link-c, 2026-12-11). So a Mojo caller gets exactly what every language gets: the entry's admission, refusal
+words, the core's process lock (taken at the entries) and THE CPU COLUMN BESIDE A GPU LIBRARY (device='cpu' asked of
+a GPU library is served by the CPU library beside it, and every later call of that state is forwarded by the state's
+library word, inside the entry). The values become the C words in ONE packer (mojo_api/capi_pack.mojo); a refused
+entry raises the core's text whole (`capi_check`). This file imports nothing of the core: the header's words come
+from mojo_api/capi_extern.mojo, the value forms (MemberMatrix, SchemaValue) from mojo_api/values.mojo (the parked-pin
+sweep's liveness read is the C entry mojolearn_member_held: module note of `_ParkedPins`).
 
   construction  mojolearn_estimator_new_with_handles (by name), mojolearn_member_new (a family's NEW words),
                 mojolearn_estimator_new_with_block (a construction with its array block: Member.with_block),
@@ -48,40 +48,34 @@ One member operation per call (serial by nature); the member's RUN is parallel i
 """
 from std.memory import unsafe_memcpy, ArcPointer
 from std.collections import Optional
-from core.native_string import unsafe_string_from_utf8_cstr
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
-from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT
-# lane predict-cache: the ops of a PLAIN call (`_plain_op`) and the core's own dst check of a kept size
-from core.member_abi import (
+from std.ffi import _Global
+from std.sys.info import size_of  # fix-csmoke audit: `fit_output_list`'s byte count
+# lane mojo-link-c: the adapter's own values and word tables (mojo_api/values.mojo; were core/member_abi.mojo,
+# core/member_schema_types.mojo, core/member_lent.mojo, core/member_notice_text.mojo, core/shared_slot.mojo)
+from mojo_api.values import (
+    MemberMatrix, SchemaValue, SCHEMA_INTEGERS_BOOLS, lent_view_f32, member_notice_category_name, dtype_bytes,
+    slot_lock, slot_unlock,
+)
+# lane mojo-link-c: the header's words and the library's entries (mojo_api/capi_extern.mojo, generated from the
+# headers; were the core's modules and the C root itself, called in process)
+from mojo_api.capi_extern import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT,
+    # lane predict-cache: the ops of a PLAIN call (`_plain_op`) and the core's own dst check of a kept size
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_TRANSFORM,
-    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES,
-)
-from capi.capi_abi import CAPI_CALL_KEEP_FORM
-from core.member_labels import MEMBER_LABELS_TEXT, MEMBER_CLASSES_GIVEN
-from core.member_schema_types import (
-    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, SCHEMA_OP_NAMES,
+    CAPI_CALL_KEEP_FORM, MEMBER_CLASSES_GIVEN,
+    SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ESTIMATOR,
-    SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_DATETIMES, SCHEMA_INTEGERS_BOOLS,
-)
-from core.member_param_tree import (
+    SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_DATETIMES,
     SCHEMA_VALUE_TREE, TREE_LIST, TREE_TUPLE, TREE_DICT, TREE_ARRAY, TREE_BYTES, TREE_BIGINT, TREE_RECORD, TREE_OTHER,
-)
-from core.member_csr_input import MEMBER_LAYOUT_SPARSE
-# lane forms-c (capi/mojolearn_core.h "A TABLE X"): the words of THE TABLE X this file lays out (the core admits it at
-# the entry: capi `_strided_in`, core/admission_table.mojo `table_call_in`)
-from core.admission_table import (
+    MEMBER_LAYOUT_SPARSE,
+    # lane forms-c (capi/mojolearn_core.h "A TABLE X"): the words of THE TABLE X this file lays out (the core admits it
+    # at the entry)
     TABLE_X, TABLE_WORDS, TABLE_COLUMN_WORDS, TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES,
     TABLE_CELL_NONE, TABLE_CELL_TEXT,
-)
-from core.admission_array import ADMIT_STRIDED_WORDS
-from core.member_notice_text import member_notice_category_name  # lane thin3-g3: the one category table (a word table)
-# lane forms-b (ABI 15, PW-4): the NN blocks' in-place float32 state lent from a buffer this adapter pins (`lend_f32`):
-# the LENT value's form (a value maker, no state)
-from core.member_lent import lent_view_f32
-from core.shared_slot import SharedSlot
-from capi.capi_abi import CAPI_SIZE_FIT_OUTPUT
-from capi.mojolearn_core_capi import (
-    mojolearn_core_abi_version, mojolearn_member_new, mojolearn_member_free,
+    ADMIT_STRIDED_WORDS, CAPI_SIZE_FIT_OUTPUT, CAPI_ITEMS_REFUSE, CAPI_PRESENT_NONE, CAPI_TEXT_NA,
+    CAPI_DTYPE_TEXT, CAPI_DTYPE_NONE_WORD, CAPI_COLS_ZERO_WIDTH, CAPI_DEVICE_DEFAULT, CAPI_STEPS_SHIFT,
+    mojolearn_member_new, mojolearn_member_free,
     mojolearn_member_call_named, mojolearn_member_outputs, mojolearn_member_list_counts,
     mojolearn_member_export, mojolearn_member_shape, mojolearn_member_digest, mojolearn_member_training_digest,
     mojolearn_member_used, mojolearn_model_save, mojolearn_model_load_as, mojolearn_model_format, mojolearn_state_save,
@@ -92,31 +86,25 @@ from capi.mojolearn_core_capi import (
     mojolearn_estimator_set_params, mojolearn_estimator_get_param, mojolearn_estimator_get_param_items,
     mojolearn_estimator_get_param_times, mojolearn_estimator_notice, mojolearn_result_get, mojolearn_member_held,
     mojolearn_estimator_get_param_tree, mojolearn_estimator_set_attribute, mojolearn_estimator_new_framework,
-)
-# lane adopt-rust-mojo (core-forms B1, B4, R13, R15): every attribute answer in one RESULT, get_params whole, the class a
-# state blob holds, the RESULT's form (a states answer's handles are freed by `present`)
-from capi.mojolearn_core_capi import (
+    # lane adopt-rust-mojo (core-forms B1, B4, R13, R15): the class a state blob holds
     mojolearn_state_class,
+    # lane behind-c-b (E2, E3): the form of the coming call (`fit_output_form`) and a get_param value's sizes
+    mojolearn_member_call_form, mojolearn_estimator_get_param_sizes,
+    # the answer-and-read entries of `present` and `get_params`
+    mojolearn_estimator_present_read, mojolearn_estimator_get_params_read,
 )
-from capi.capi_abi import CAPI_ITEMS_REFUSE
-# lane behind-c-b (E2, E3): the form of the coming call (`fit_output_form`) and a get_param value's sizes (`get_param`)
-from capi.mojolearn_core_capi import mojolearn_member_call_form, mojolearn_estimator_get_param_sizes
-from std.sys.info import size_of  # fix-csmoke audit: `fit_output_list`'s byte count
 from mojo_api.capi_pack import (
-    CNamed, CArrays, c_named, c_text, text_of, split_units, capi_check, result_has, result_size, result_rank,
-    result_shape, result_f64, result_i64, result_text_bytes, result_names, result_free, CAPI_DTYPE_TEXT,
-    CAPI_DTYPE_NONE_WORD, TextBuffer, notices_into,
-    CAPI_COLS_ZERO_WIDTH, CAPI_DEVICE_DEFAULT, CAPI_STEPS_SHIFT,
+    CNamed, CArrays, c_named, c_text, text_of, split_units, capi_check, capi_handshake, result_has, result_size,
+    result_rank, result_shape, result_f64, result_i64, result_text_bytes, result_names, result_free, TextBuffer,
+    notices_into,
 )
-# lane fields-form: a RESULT's one read (`ResultDir`), its element count rule and first capacity; the answer-and-read
-# entries of `present` and `get_params`
+# lane fields-form: a RESULT's one read (`ResultDir`), its element count rule and first capacity
 from mojo_api.capi_pack import ResultDir, RESULT_FIELD_WORDS, RESULT_READ_FIELDS, RESULT_READ_NAMES
 from mojo_api.capi_pack import dir_has, dir_size, dir_f64, dir_i64, dir_bytes, dir_text_bytes
-from capi.mojolearn_core_capi import mojolearn_estimator_present_read, mojolearn_estimator_get_params_read
 
 comptime _ARGS = "ValueError: mojolearn Mojo API: "
 #: capi/mojolearn_core.h MOJOLEARN_PRESENT_NONE (an attribute whose value is Python's None)
-comptime _PRESENT_NONE = 5
+comptime _PRESENT_NONE = CAPI_PRESENT_NONE
 
 
 def mojo_api_error(text: String) -> Error:
@@ -173,7 +161,7 @@ def labels_matrix(y: List[Float64], rows: Int, name: String) raises -> MemberMat
 
 def text_labels(y: List[String]) raises -> List[UInt8]:
     """`y` (one TEXT class label a row) packed ONCE into one buffer of the values' UTF-8 bytes, each followed by a NUL:
-    the core's TEXT form (capi/mojolearn_core.h "THE LABELS RULE"; core/member_labels.mojo MEMBER_LABELS_TEXT). A label
+    the core's TEXT form (capi/mojolearn_core.h "THE LABELS RULE": y of MOJOLEARN_DTYPE_TEXT). A label
     holding a NUL byte is REFUSED here in words (the header: the adapter refuses it in its one packing copy, the one
     check the core cannot make, which reads each value up to its NUL). The caller keeps the buffer alive past the call
     that reads it (`text_matrix`)."""
@@ -210,7 +198,7 @@ def text_labels(y: List[Optional[String]]) raises -> List[UInt8]:
     var at = 0
     for i in range(len(y)):  # the one copy of each label's bytes
         if not y[i]:
-            packed[at] = 255  # MOJOLEARN_TEXT_NA
+            packed[at] = UInt8(CAPI_TEXT_NA)
             at += 2
             continue
         var view = y[i].value().as_bytes()
@@ -228,25 +216,23 @@ def text_labels(y: List[Optional[String]]) raises -> List[UInt8]:
 
 
 def text_matrix(packed: List[UInt8], rows: Int) -> MemberMatrix:
-    """A `text_labels` buffer of `rows` values as y's view (rows x 1, MEMBER_LABELS_TEXT)."""
-    return MemberMatrix(Int(packed.unsafe_ptr()) if len(packed) > 0 else 0, rows, 1, MEMBER_LABELS_TEXT)
+    """A `text_labels` buffer of `rows` values as y's view (rows x 1, MOJOLEARN_DTYPE_TEXT)."""
+    return MemberMatrix(Int(packed.unsafe_ptr()) if len(packed) > 0 else 0, rows, 1, CAPI_DTYPE_TEXT)
 
 
 def text_values(bytes: List[UInt8]) raises -> List[String]:
     """NUL-ended UTF-8 values packed one after the other (a TEXT attribute or RESULT field as the core copies it) as
     Strings, split at the NULs. Once per read."""
     var out = List[String]()
-    var base = Int(bytes.unsafe_ptr())
     var start = 0
     for i in range(len(bytes)):  # small-loop(the bytes of one TEXT value, once per read)
         if bytes[i] == 0:
-            # the value's bytes up to its NUL, copied once (core/native_string.mojo: the compiled Mojo 1.2 spelling)
-            out.append(unsafe_string_from_utf8_cstr(
-                Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=base + start)))
+            # the value's bytes up to its NUL, copied once (lane mojo-link-c: a slice of the bytes this loop found the
+            # NUL in; was core/native_string.mojo's C-string reader, which scanned them again)
+            out.append(String(StringSlice(unsafe_from_utf8=Span(bytes)[start:i])))
             start = i + 1
     if start != len(bytes):
         raise mojo_api_error("a TEXT attribute does not end with a NUL")
-    _ = len(bytes)
     return out^
 
 
@@ -842,7 +828,7 @@ struct NamedOutputs(Movable):
         var k = self._at(name)
         if size[2] == CAPI_DTYPE_TEXT:
             return self._text_bytes(name)
-        var n = self.count_of(name) * _dtype_bytes(size[2])
+        var n = self.count_of(name) * dtype_bytes(size[2])
         var out = List[UInt8](length=n, fill=0)
         if n > 0 and not (k >= 0 and self.dir.copy_into(k, Int(out.unsafe_ptr()), n)):
             var key = c_text(name)
@@ -1072,7 +1058,9 @@ struct _ParkedPins(Defaultable, Movable):
         self.pins = List[List[ArcPointer[List[Float32]]]]()
 
 
-comptime _PARKED = SharedSlot[_ParkedPins, "MojolearnMojoApiParkedPinsV1", 1]
+# lane mojo-link-c: a std `_Global` of this adapter (was core/shared_slot.mojo's SharedSlot; V2: the value is no longer
+# behind the SharedSlot layout word, so a process holding the old V1 slot never reads it as this one)
+comptime _PARKED = _Global[StorageType=_ParkedPins, name="MojolearnMojoApiParkedPinsV2", init_fn=_ParkedPins.__init__]
 
 
 def _parked_sweep(var handle: Int, var pins: List[ArcPointer[List[Float32]]]):
@@ -1121,7 +1109,7 @@ def _plain_op(operation: Int) -> Bool:
     return (operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION
             or operation == MEMBER_OP_SCORE or operation == MEMBER_OP_TRANSFORM
             or operation == MEMBER_OP_INVERSE_TRANSFORM or operation == MEMBER_OP_PREDICT_STD
-            or operation == MEMBER_OP_SCORE_SAMPLES or operation == 64)  # (64: MOJOLEARN_OP_NAMES)
+            or operation == MEMBER_OP_SCORE_SAMPLES or operation == SCHEMA_OP_NAMES)
 
 
 @always_inline
@@ -1162,21 +1150,9 @@ def _family_of(class_name: String) raises -> Int:
     return Int(words[0])
 
 
-@always_inline
-def _dtype_bytes(dtype: Int) -> Int:
-    """The bytes of one element of a MOJOLEARN_DTYPE_* (the header's one dtype table); 0 for NONE."""
-    var d = dtype & 255
-    if d == 1 or d == 3 or d == 11 or d == 15:  # F64, I64, C64, DATETIME_NS
-        return 8
-    if d == 0 or d == 2 or d == 9:  # F32, I32, U32
-        return 4
-    if d == 12:  # C128
-        return 16
-    if d == 6 or d == 7:  # F16, BF16
-        return 2
-    if d == CAPI_DTYPE_NONE_WORD:
-        return 0
-    return 1  # U8, TEXT, I8, BOOL
+# (lane mojo-link-c: `_dtype_bytes`, this file's copy of the dtype table, folded into mojo_api/values.mojo `dtype_bytes`,
+# the one table the conformance runner reads too; this copy answered 1 byte for I16, U16, U64, BOOL32, DATETIME,
+# DATETIME_F64 and an ESTIMATOR's handle word, so an attribute of those dtypes was read into a buffer too small for it)
 
 
 struct StoredAttribute(Movable):
@@ -1307,8 +1283,9 @@ struct Member(Movable):
         (mojolearn_estimator_new_with_handles): the construct stage refuses here (an unknown or repeated name, the
         constructor's checks), the later stages at `fit`. device='cpu' on a GPU build is served by the CPU column's
         library (the entry's forward)."""
-        # the C handshake (the core's once-per-process setup, core/process_setup.mojo: one slot lookup after the first)
-        _ = mojolearn_core_abi_version()
+        # the C handshake (mojo_api/capi_pack.mojo: the linked library's ABI and schema against this adapter's headers,
+        # and the core's once-per-process setup: one slot lookup after the first)
+        capi_handshake()
         var c = c_named(keys, values)
         var name = c_text(estimator)
         var out = Array[Int64, 2](fill=Int64(0))
@@ -1328,10 +1305,10 @@ struct Member(Movable):
         self.kept_forms = List[Int]()
 
     def __init__(out self, family: Int, params: List[Float64]) raises:
-        """MEMBER_OP_NEW of `family` on this binary's column with the NEW words `params` (mojolearn_member_new; the
+        """MOJOLEARN_OP_NEW of `family` on the linked library's column with the NEW words `params` (mojolearn_member_new; the
         family's documented order, mojolearn_member_defaults gives the library's defaults). It has no class: its
         attributes are not read by name."""
-        _ = mojolearn_core_abi_version()  # the C handshake (see the named constructor)
+        capi_handshake()  # the C handshake (see the named constructor)
         var out = Array[Int64, 1](fill=Int64(0))
         var address = Int(params.unsafe_ptr()) if len(params) > 0 else 0
         capi_check(mojolearn_member_new(family, address, len(params), CAPI_DEVICE_DEFAULT, Int(out.unsafe_ptr())))
@@ -1373,7 +1350,7 @@ struct Member(Movable):
         on `x` (MemberMatrix(): none). `keep`: the arrays are the model's held arrays (passed as every later "held"
         array). Any refusal frees the state. Once per construction. (Replaces `construct_block`, which chose the
         delivering methods here from the core's construction steps.)"""
-        _ = mojolearn_core_abi_version()  # the C handshake (see the named constructor)
+        capi_handshake()  # the C handshake (see the named constructor)
         _check_array_names(arrays, array_keys)  # (audit matlab-mojo: one name per array, or none)
         var c = c_named(keys, values)
         var block = CArrays(arrays, array_keys)
@@ -1400,7 +1377,7 @@ struct Member(Movable):
         runner's `_mc_framework`; mojolearn_estimator_new_framework): `framework` "parsnip", its `model` and `mode`, the
         values by that framework's names (set_engine()'s by the estimator's). The core chooses the estimator and
         converts the values; its class is `estimator()`. Once per construction."""
-        _ = mojolearn_core_abi_version()  # the C handshake (as the other constructors)
+        capi_handshake()  # the C handshake (as the other constructors)
         var cn = c_named(keys, values)
         var fw = c_text(framework)
         var md = c_text(model)
@@ -1420,7 +1397,7 @@ struct Member(Movable):
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Member:
         """A FITTED Member from a model file's bytes (mojolearn_model_load_as with no class: the file the Python
-        package's save writes, or `save` here), on this binary's column, of any class. Its class is `estimator()`."""
+        package's save writes, or `save` here), on the linked library's column, of any class. Its class is `estimator()`."""
         return Member.load_as(bytes, String(""))
 
     @staticmethod
@@ -1428,7 +1405,7 @@ struct Member(Movable):
         """mojolearn_model_load_as: the file loaded (a META file included); a file of another class than `expected`
         refused in the core's words ("" any class). The generated `load` of each class calls this. A saved model whose
         own device is 'cpu' loads in the CPU column's library beside a GPU build (the entry's forward)."""
-        _ = mojolearn_core_abi_version()  # the C handshake: before the load opens a device
+        capi_handshake()  # the C handshake: before the load opens a device
         var name = c_text(expected)
         var out = Array[Int64, 2](fill=Int64(0))
         var at = Int(out.unsafe_ptr())
@@ -1726,7 +1703,7 @@ struct Member(Movable):
         MOJOLEARN_DTYPE_NONE and no bytes. Lane mojo-fix: the dtype of an attribute read by name (the conformance
         runner's `dtype` expectation of an attribute)."""
         var size = self._attribute_size(name)
-        var n = size[0] * size[1] * _dtype_bytes(size[2])
+        var n = size[0] * size[1] * dtype_bytes(size[2])
         var out = StoredAttribute(size[2], size[0], size[1], List[UInt8](length=n, fill=0))
         if n > 0:
             self._attribute_into(name, Int(out.bytes.unsafe_ptr()), n, -1)
@@ -1736,7 +1713,7 @@ struct Member(Movable):
         """Read the stored bytes into their final array. The raw typed accessors expose only complete words."""
         comptime WIDTH = size_of[Scalar[dt]]()
         var size = self._attribute_size(name)
-        var nbytes = size[0] * size[1] * _dtype_bytes(size[2])
+        var nbytes = size[0] * size[1] * dtype_bytes(size[2])
         var words = List[Scalar[dt]](length=(nbytes + WIDTH - 1) // WIDTH, fill=Scalar[dt](0))
         if nbytes > 0:
             self._attribute_into(name, Int(words.unsafe_ptr()), nbytes, -1)
@@ -1869,7 +1846,7 @@ struct Member(Movable):
         """Item `item` of LIST attribute `name` as its stored bytes (a list of byte strings the core splits by its
         lengths block: TrainedBpeVocabulary.tokens). One copy of the item."""
         var size = self._item_size(name, item)
-        var n = size[0] * size[1] * _dtype_bytes(size[2])
+        var n = size[0] * size[1] * dtype_bytes(size[2])
         var out = List[UInt8](length=n, fill=0)
         if n > 0:
             self._item_into(name, item, Int(out.unsafe_ptr()), n, -1)
@@ -2180,7 +2157,7 @@ struct Member(Movable):
         """The class a state blob holds, read FROM THE BLOB by the core (lane adopt-rust-mojo R15: mojolearn_state_class,
         the text buffer protocol: its length, then exactly that buffer); bytes that are no blob refused in the core's
         words. With it a blob alone is restored into its own class (`state_load(bytes, "")`)."""
-        _ = mojolearn_core_abi_version()  # the C handshake
+        capi_handshake()  # the C handshake
         var length = Array[Int64, 1](fill=Int64(0))
         var data = Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0
         capi_check(mojolearn_state_class(data, len(bytes), 0, 0, Int(length.unsafe_ptr())))
@@ -2195,7 +2172,7 @@ struct Member(Movable):
     def state_load(bytes: List[UInt8], expected: String) raises -> Member:
         """The Member a state blob holds (mojolearn_state_load): `expected` the class restored into ("" any); another
         class or another library build refused in the core's words."""
-        _ = mojolearn_core_abi_version()  # the C handshake
+        capi_handshake()  # the C handshake
         var name = c_text(expected)
         var out = Array[Int64, 2](fill=Int64(0))
         var at = Int(out.unsafe_ptr())
