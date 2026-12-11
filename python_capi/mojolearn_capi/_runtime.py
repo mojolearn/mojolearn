@@ -2516,34 +2516,41 @@ def _bools_mask_value(named, key, x):
 
 def _pack(named, key, x, vtype):
     """One Python value as the core's named value `key` (bytes). `vtype`: the parameter's manifest value type where
-    it matters (array / tuple / list / dict), else "". Every type test reads type(x) (EXACT-TYPE ADMISSION above:
+    it matters, else "": read only for an array library's column where the type takes "array" and for a "bools_mask"
+    (lane core-asks, item 2: a byte string, a function's / type's name, a listed container or dict and a tuple holding
+    None are sent UNTYPED and read by the core). Every type test reads type(x) (EXACT-TYPE ADMISSION above:
     never isinstance(), which runs a `__class__` property; a subclass of a scalar type is refused unread)."""
     t = type(x)
     if t is _Tree:
         # lane adapters-thin (row 6): a TREE already laid out (digest's value, `_digest_tree`), sent as it is
         return _push_tree(named, key, x.words, x.numbers, x.texts)
-    if (t is bytes or t is bytearray) and "bytes" in str(vtype).split("|"):
+    if t is bytes or t is bytearray:
         # lane integ2 (lm2b GEN 4): one byte string a parameter takes as bytes (from_checkpoint_bytes' encoded): ONE
-        # BYTES value of one item, its bytes as they are
-        return _pack_bytes(named, key, [x])
-    if vtype and not issubclass(t, (str, bytes, bytearray)):
-        parts = str(vtype).split("|")
-        if ("callable_by_name" in parts and t is types.FunctionType and type(x.__module__) is str
-                and x.__module__.split(".")[0] in ("mojolearn", "mojolearn_capi")):
-            # lane parity-wiring (the manifest's "callable_by_name": SelectKBest(f_classif), make_scorer(fn)): one of
-            # this package's functions is sent as its NAME, a spelling the core reads; any other callable stays a
-            # CALLABLE the core refuses in its words. (fix-py audit: only a plain Python function, whose `__module__`
-            # and `__name__` are its own C members; getattr() on any other callable ran its `__getattr__` / property)
-            x = types.FunctionType.__dict__["__name__"].__get__(x)
-            t = type(x)
-        elif "type_name" in parts and (issubclass(t, type) or (_np is not None and issubclass(t, _np.dtype))):
-            # (fix-py audit: a NumPy dtype by its type, never by a class's name: a caller's class named "dtype" had
-            # its __str__ run)
-            # lane parity-wiring ("type_as_name": contingency_matrix(dtype=np.float32), PhenoGraph partition_type): a
-            # class or numpy dtype as the text of its name, as origin/main read it (`__name__`, else str()). (lane
-            # fix-py: a class's name is read through type's own slot: a metaclass's `__name__` property never runs)
-            x = _TYPE_NAME(x) if issubclass(t, type) else str(x)
-            t = type(x)
+        # BYTES value of one item, its bytes as they are. Lane core-asks (item 2 a): sent UNTYPED for EVERY parameter
+        # (was: only where this adapter read "bytes" in the parameter's type; its byte values where it read "array";
+        # else the object): the core reads it by the parameter's stated type, the same three readings
+        return _pack_bytes(named, key, [x], _BYTES_KIND | VALUE_UNTYPED)
+    if t is types.FunctionType and type(x.__module__) is str and x.__module__.split(".")[0] in ("mojolearn",
+                                                                                              "mojolearn_capi"):
+        # lane parity-wiring (the manifest's "callable_by_name": SelectKBest(f_classif), make_scorer(fn)): one of this
+        # package's functions is sent with its NAME, a spelling the core reads; any other callable stays a CALLABLE the
+        # core refuses in its words. (fix-py audit: only a plain Python function, whose `__module__` and `__name__` are
+        # its own C members; getattr() on any other callable ran its `__getattr__` / property.) Lane core-asks (item 2
+        # b): for EVERY parameter, the CALLABLE it is (its repr) UNTYPED with its name; the core takes the name where
+        # the parameter is "callable_by_name" (was this adapter's read of the parameter's type)
+        return _push_named(named, key, _CALLABLE_KIND, repr(x), types.FunctionType.__dict__["__name__"].__get__(x),
+                           False)
+    if issubclass(t, type) or (_np is not None and issubclass(t, _np.dtype)):
+        # (fix-py audit: a NumPy dtype by its type, never by a class's name: a caller's class named "dtype" had its
+        # __str__ run)
+        # lane parity-wiring ("type_as_name": contingency_matrix(dtype=np.float32), PhenoGraph partition_type): a class
+        # or numpy dtype with the text of its name, as origin/main read it (`__name__`, else str()). (lane fix-py: a
+        # class's name is read through type's own slot: a metaclass's `__name__` property never runs.) Lane core-asks
+        # (item 2 b): for EVERY parameter, a class as the CALLABLE it is (type's repr) and a dtype as the OBJECT it is
+        # (its type words), UNTYPED with the name; the core takes the name where the parameter is "type_as_name"
+        if issubclass(t, type):
+            return _push_named(named, key, _CALLABLE_KIND, type.__repr__(x), _TYPE_NAME(x), True)
+        return _push_named(named, key, _OBJECT_KIND, _type_words(t), str(x), True)
     x, t = _as_base_array(x, t)  # (fix-py audit: an ndarray subclass as its base array, no subclass hook)
     if vtype and t is not _NDARRAY and _library_array(t) and "array" in str(vtype).split("|"):
         # fix-py audit (test_boundary_value_forms test_preference_pandas_forms / _arrow_numeric_encodings: the old door
@@ -2559,18 +2566,17 @@ def _pack(named, key, x, vtype):
         # type like any value). The old package's admission read np.array(0.5) as 0.5. One ndim read per array value
         x = x.item()
         t = type(x)
-    elif vtype and id(t) in _LISTED_IDS and "array" in str(vtype).split("|") and not (
-            issubclass(t, dict) and "dict" in str(vtype).split("|")):
-        # (audit r8-go-py: a dict where the parameter also takes a dict, "array|dict", stays the dict below:
-        # SmallByteLanguageModelTrainer(parameters=array) sends `_delivered_block`'s {name: count} DICT; read as its
-        # keys' list the core refused "Byte-LM parameters must be a float32 buffer")
+    elif id(t) in _LISTED_IDS and not issubclass(t, dict):
         # lane fix-py (round5 test_boundary_value_forms test_preference_python_sequence_kinds, 12; the old door's
         # sequence read, bindings/member_xcluster_boundary_door.mojo `affinity_preference_prepare`): where a parameter
-        # takes an array, a range, a builtin iterator of a list / tuple / range, or a dict (its keys) is the list of
-        # its items, read by the builtin type's own iteration (exact types: no caller's hook runs); bytes / bytearray
-        # are their byte values. The items are admitted below as any list's are
-        x = list(dict.__iter__(x)) if issubclass(t, dict) else list(x)  # (exact builtin types: no Python hook)
-        t = list
+        # takes an array, a range or a builtin iterator of a list / tuple / range is the list of its items, read by the
+        # builtin type's own iteration (exact types: no caller's hook runs). Lane core-asks (item 2 c; was this
+        # adapter's read of "array" in the parameter's type): the items are ALWAYS listed and sent as ONE UNTYPED TREE
+        # whose root text is the container's type words; the core reads them as a list where the parameter takes an
+        # array, else refuses the object at the parameter's stage (as `_push_object` sent it before)
+        if _push_untyped_tree(named, key, list(x), _type_words(t).encode("utf-8", "replace")) is None:
+            _push_object(named, key, t)
+        return named
     elif t is set or t is frozenset:
         # lane fix-py (round5 test_kpca_false_containers_keep_their_truth: kernel_params=set() was "a set is not a
         # value the core takes"): a set is the list of its items in Python's iteration order (exact builtin type: no
@@ -2617,8 +2623,14 @@ def _pack(named, key, x, vtype):
     elif issubclass(t, dict):
         # every dict is ONE TREE value (class_weight={0: 1.0, 1: 2.0}, text keys, mixed settings, nested values): the
         # core decodes a flat dict root of numbers as the DICT value and refuses what the parameter does not take, in
-        # its words (core-audit3 C3; lane final-adapt deleted `_pack_dict`'s DICT-or-TREE choice here)
-        _pack_tree(named, key, x)
+        # its words (core-audit3 C3; lane final-adapt deleted `_pack_dict`'s DICT-or-TREE choice here). Lane core-asks
+        # (item 2 c; was this adapter's read of "array" / "dict" in the parameter's type, then the list of its keys): a
+        # builtin dict (dict, OrderedDict, defaultdict: their iteration runs no caller's hook) is sent UNTYPED: the
+        # core reads the list of its KEYS where the parameter takes an array and no dict, else the dict
+        if id(t) in _LISTED_IDS:
+            _push_tree(named, key, *_tree_layout(x, key, None, False), kind=_TREE_KIND | VALUE_UNTYPED)
+        else:
+            _pack_tree(named, key, x)
     elif vtype and "bools_mask" in str(vtype).split("|") and _bools_mask_value(named, key, x):
         pass  # lane wiring-rows: a mask (INTEGERS | BOOLS) or indices (INTEGERS), sent above
     else:
@@ -2651,13 +2663,15 @@ def _pack(named, key, x, vtype):
         elif seq and x and all(id(type(e)) in _STR_IDS for e in x):
             # ABI 10: a list of texts (a categories list, Harmony's reference values, partial_fit's text classes)
             _texts_value(named, key, [str.__str__(e) for e in x])
-        elif (type(x) is tuple and x and any(e is None for e in x) and "tuple" in str(vtype).split("|")
+        elif (type(x) is tuple and x and any(e is None for e in x)
               and all(e is None or _is_real(e) or _is_int(e) for e in x)):
-            # parity-nn W-NN6 (lane parity): a tuple of numbers with None items (Adafactor's eps=(None, 1e-3)) as
-            # NUMBERS with the NONE NaN for each None (leftovers3 W-LO9: MOJOLEARN_NONE_NAN_BITS, never a plain NaN, so
-            # a caller's own NaN stays a NaN); the parameter's core hook reads it as None (or refuses it in its words)
-            named.push(key, _VALUE["tuple"], number=0.0, integer=len(x),
-                       tuple_addr=_doubles(named, [_NONE_NAN if e is None else float(e) for e in x]))
+            # parity-nn W-NN6 (lane parity): a tuple of numbers with None items (Adafactor's eps=(None, 1e-3)): the
+            # parameter's core hook reads each None (or refuses it in its words). Lane core-asks (item 2 d; was this
+            # adapter's read of "tuple" in the parameter's type, then NUMBERS with the NONE NaN, else a TREE list): ONE
+            # UNTYPED TREE whose root is the TUPLE; the core makes it NUMBERS with MOJOLEARN_NONE_NAN_BITS for each
+            # None where the parameter takes a tuple, else the TREE list it was
+            if _push_untyped_tree(named, key, x) is None:
+                _pack_tree(named, key, list(x))
         elif seq and all(_is_real(e) or _is_int(e) for e in x):
             # a tuple / list of numbers (MinMaxScaler's feature_range, hidden_layer_sizes): NUMBERS; the core takes it
             # as an ARRAY where the parameter takes one and not a list (lane thin7-core: core/member_schema.mojo
@@ -2862,15 +2876,17 @@ def _pack_tensors(named, key, ids):
     return named
 
 
-def _pack_bytes(named, key, items):
+def _pack_bytes(named, key, items, kind=None):
     """A list of byte strings that may hold NUL bytes (lm1: TrainedBpeVocabulary(tokens=), from_token_bytes) as ONE
     BYTES value (ABI 13, MOJOLEARN_VALUE_BYTES): integers[i] the count, texts[i] the bytes back to back, handles[i] the
-    address of their int64 lengths. One join; nothing decoded."""
+    address of their int64 lengths. One join; nothing decoded. `kind` (lane core-asks, item 2 a): BYTES | UNTYPED for
+    ONE byte string whose reading the parameter's type decides; None the plain BYTES."""
     items = [bytes(b) for b in items]
     buf = b"".join(items) or b"\0"
     lengths = (c_int64 * max(len(items), 1))(*[len(b) for b in items])
     named.keep.append((buf, lengths))
-    named.push(key, _BYTES_KIND, integer=len(items), text=buf, handles_addr=ctypes.addressof(lengths))
+    named.push(key, _BYTES_KIND if kind is None else kind, integer=len(items), text=buf,
+               handles_addr=ctypes.addressof(lengths))
     return named
 
 
@@ -2890,16 +2906,45 @@ def _pack_tree(named, key, value, arrays=None):
     return _push_tree(named, key, *_tree_layout(value, key, arrays, False))
 
 
-def _push_tree(named, key, words, numbers, texts, held=()):
+def _push_tree(named, key, words, numbers, texts, held=(), kind=None):
     """A laid-out TREE (`_tree_layout`) as the named value `key`: its words, doubles and NUL-ended texts kept alive in
-    `named` (with `held`, the estimators and lent buffers it names)."""
+    `named` (with `held`, the estimators and lent buffers it names). `kind` (lane core-asks, item 2): the TREE kind
+    with MOJOLEARN_VALUE_UNTYPED or-ed in for a value whose reading the parameter's type decides; None the plain TREE."""
     n = len(numbers)
     w = (c_int64 * (2 * n))(*words)
     dd = (c_double * n)(*numbers)
     buf = b"".join(t + b"\0" for t in texts)
     named.keep.append((w, dd, buf, held))
-    named.push(key, _TREE_KIND, integer=n, text=buf, tuple_addr=ctypes.addressof(dd),
+    named.push(key, _TREE_KIND if kind is None else kind, integer=n, text=buf, tuple_addr=ctypes.addressof(dd),
                handles_addr=ctypes.addressof(w))
+    return named
+
+
+def _push_untyped_tree(named, key, value, described=b""):
+    """Lane core-asks (item 2 c, d; was `_pack`'s reads of the parameter's value type): ONE UNTYPED TREE of `value` (a
+    list of a listed container's items, a dict, a tuple holding None among numbers), its root node's text `described`
+    (the container's type words, for the core's refusal where the parameter takes no array). The core reads it by the
+    parameter's stated type (capi/mojolearn_core.h MOJOLEARN_VALUE_UNTYPED). Layout only: one walk of the value
+    (`_tree_layout`); an item no TREE carries is the object the container is, refused by the core at its stage."""
+    try:
+        words, numbers, texts, held = _tree_layout(value, key, None, False)
+    except (TypeError, ValueError):
+        return None
+    if described:
+        texts[0] = described
+    return _push_tree(named, key, words, numbers, texts, held, _TREE_KIND | VALUE_UNTYPED)
+
+
+def _push_named(named, key, kind, shown, name, is_type):
+    """Lane core-asks (item 2 b; was `_pack`'s "callable_by_name" / "type_name" reads): a function of this package, a
+    class or a NumPy dtype as the CALLABLE / OBJECT it is (`shown` its repr / type words, as before), UNTYPED with its
+    NAME (tuples[i] the NUL-ended name; numbers[i] 1 for a type): the core reads the name's TEXT where the parameter
+    takes a function's / a type's name, else the value it is."""
+    text = shown.replace("\0", "").encode("utf-8", "replace")
+    name_buf = ctypes.create_string_buffer(name.replace("\0", "").encode("utf-8", "replace"))
+    named.keep.append((text, name_buf))
+    named.push(key, kind | VALUE_UNTYPED, number=1.0 if is_type else 0.0, text=text,
+               tuple_addr=ctypes.addressof(name_buf))
     return named
 
 
