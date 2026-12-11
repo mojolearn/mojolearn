@@ -34,13 +34,20 @@ THE TWO TABLES
                                    resample request with the devices appended after it) run under the device plan,
                                    with the parallel driver's numeric-mode rule (the library's own word)
 
-COLUMNS. The cooperative drivers (every function but fit_exponential_smoothing, fit_arima and transform_rbf_sampler)
-are GPU only: Python's CPU-only install refuses them ("no CPU implementation of the cooperative multi-GPU driver ...",
-core/parallel_plan_run.mojo `plan_vendor_admit`); their schema says `"devices": ["gpu"]`, so the CPU library refuses
-them by the column rule (core/function_route.mojo `_column_refusal`) before this entry. The three shard drivers run on
-both columns: on the CPU column (Python's CPU pool of logical workers) the plain owner runs ONCE over the whole input,
-split over the host's cores by the member itself (the same bits: each output row of RBFSampler.transform and each
-fitted series of ARIMA / ExponentialSmoothing is a function of its own row / series alone).
+COLUMNS. The cooperative estimator drivers (every function of the classical table but fit_exponential_smoothing,
+fit_arima and transform_rbf_sampler) are GPU only: Python's CPU-only install refuses them ("no CPU implementation of
+the cooperative multi-GPU driver ...", core/parallel_plan_run.mojo `plan_vendor_admit`); their schema says
+`"devices": ["gpu"]`, so the CPU library refuses them by the column rule (core/function_route.mojo `_column_refusal`)
+before this entry. The three shard drivers run on both columns: on the CPU column (Python's CPU pool of logical
+workers) the plain owner runs ONCE over the whole input, split over the host's cores by the member itself (the same
+bits: each output row of RBFSampler.transform and each fitted series of ARIMA / ExponentialSmoothing is a function of
+its own row / series alone). The resample table's three functions run on both columns too (lane core-owed-c: they were
+GPU only by schema, a refusal of what the plain resample functions serve on the CPU): on the CPU column no plan is
+bound (`_plan_enter`) and the resample entry runs its host route through the row's host companion
+(parallel/function_rows_p1a.mojo: resample/host/resample_native.mojo), the replicates split over the host's cores by
+`host_parallelize` with the same counter-based stream (`resample_key`, one draw per replicate position) and the same
+fold order as the device kernels, so the CPU column's bits are the GPU columns'; the devices list is admitted in the
+same words and read by nothing more there.
 
 THE SHARD DRIVERS ON A GPU COLUMN (lane p1b2: the devices together; the series split).
   transform_rbf_sampler: blocks of `rows_per_shard` rows, block r on device devices[r mod k] (the Python pool's

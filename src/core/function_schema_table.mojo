@@ -40570,7 +40570,7 @@ def _layout_383() -> FunctionLayout:
     o6.elements = 1
     lay.outputs.append(o6^)
     lay.result_object = True
-    lay.devices = 1
+    lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("statistic"), 12, 28))
     lay.aux_count_index.append(13)
@@ -40742,7 +40742,7 @@ def _layout_384() -> FunctionLayout:
     o4.elements = 1
     lay.outputs.append(o4^)
     lay.result_object = True
-    lay.devices = 1
+    lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("statistic"), 12, 28))
     lay.aux_count_index.append(13)
@@ -40869,7 +40869,7 @@ def _layout_385() -> FunctionLayout:
     o3.elements = 1
     lay.outputs.append(o3^)
     lay.result_object = True
-    lay.devices = 1
+    lay.devices = 3
     lay.modes = 3
     lay.aux_count_index.append(2)
     lay.aux_count_slot.append(12)
