@@ -7535,7 +7535,10 @@ def _present_of(result, n):
     rows, cols, dtype = c_int64(), c_int64(), c_int64()
     if _result_get(result, _PRESENT_KEY, None, 0, -1, byref(rows), byref(cols), byref(dtype)):
         return None
-    count = max(rows.value * cols.value, 0)
+    # (lane r8-go-py, round 8: lfilter / sosfilt zf, lu_factor a, rank_genes_groups pts_rest still KeyError with
+    # "@present" in the RESULT: the field is rank 1, which the sizing answers as rows n, cols 0 (core/capi
+    # `_function_present`: ResultArray(rank 1, rows n, cols 0)); rows * cols was 0, so every output read as present)
+    count = max(rows.value * (cols.value if cols.value > 0 else 1), 0)
     buf = ctypes.create_string_buffer(max(count, n, 1))
     for k in range(count, max(count, n)):  # driver-loop: over the outputs @present does not cover (none: exist)
         buf[k] = b"\x01"
