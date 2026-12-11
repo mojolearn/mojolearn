@@ -432,6 +432,10 @@ class AdaptersStep(unittest.TestCase):
             self.assertTrue(any("libmojolearn_core_sm_89_identical.so: units not installed beside it: lmbyte, nbr" in p
                                 for p in problems))
             self.assertEqual(len(jobs), 2)
+            # --front: only the CPU front is checked (a machine without the GPU); a front not installed is refused
+            jobs, problems = ul.plan(str(lib), {"mojolearn_core"})
+            self.assertEqual((len(jobs), problems), (2, []))
+            self.assertTrue(ul.plan(str(lib), {"mojolearn_core_gfx942_identical"})[1])
 
 
 if __name__ == "__main__":

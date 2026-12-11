@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""tools/ops/wheel_units_load.py LIB_DIR: open EVERY family unit of an INSTALLED split wheel (the smoke's `units-load`
+"""tools/ops/wheel_units_load.py LIB_DIR [--front NAME]...: open EVERY family unit of an INSTALLED split wheel (the smoke's `units-load`
 step, tools/ops/wheel_verify_smoke.sh; audit reuse-probe, 2026-12-11).
 
 Why: the split front opens a unit only at its first use (core/split_unit.mojo), and the installed core verify opens
@@ -12,6 +12,8 @@ fail at a user's first call of its family. Here, for every front installed in LI
   - every installed unit file is opened the way the front opens it: in a fresh process the front is loaded first
     (ctypes, as the adapters load it), then the unit with RTLD_NOW | RTLD_LOCAL from the installed directory, and its
     one entry `mjunit_<unit>_v1` must resolve.
+--front NAME (repeatable; mojolearn_core, mojolearn_core_sm_89_identical, ...) checks only those fronts (a machine
+without the GPU opens only the CPU front's units; tools/ops/capi_wheel.py smoke passes the columns it smokes).
 A front with no unit and no units.json is the single library: reported, not a failure (the wheel audit refuses a
 platform that mixes the two forms).
 
@@ -39,10 +41,20 @@ CHILD = (
 )
 
 
-def plan(lib):
-    """([(front path, unit path, entry name)], [problem]) for LIB_DIR."""
+def plan(lib, only=None):
+    """([(front path, unit path, entry name)], [problem]) for LIB_DIR; ONLY: the front names (no lib, no extension)
+    to check, None for every installed front."""
     names = sorted(os.listdir(lib))
-    fronts = {LIB_RE.match(n).group(1): n for n in names if LIB_RE.match(n)}
+    every_front = {LIB_RE.match(n).group(1): n for n in names if LIB_RE.match(n)}
+    fronts = dict(every_front)
+    if only is not None:
+        # a front's name: the file name without "lib" and its extension (libmojolearn_core_sm_89_identical.so ->
+        # mojolearn_core_sm_89_identical)
+        by_name = {n[3:].rsplit(".", 1)[0]: s for s, n in every_front.items()}
+        missing = sorted(f for f in only if f not in by_name)
+        if missing:
+            return [], ["the fronts asked for are not installed: %s" % ", ".join(missing)]
+        fronts = {by_name[f]: every_front[by_name[f]] for f in only}
     installed = {}
     for n in names:
         m = UNIT_RE.match(n)
@@ -73,7 +85,7 @@ def plan(lib):
             problems.append("%s: units not installed beside it: %s" % (front, ", ".join(lacking)))
         for unit, n in sorted(mine.items()):
             jobs.append((os.path.join(lib, front), os.path.join(lib, n), "mjunit_%s_v1" % unit))
-    for suffix in sorted(set(installed) - set(fronts)):
+    for suffix in sorted(set(installed) - set(every_front)):
         problems.append("units %s installed without their front libmojolearn_core%s"
                         % (", ".join(sorted(installed[suffix])), suffix))
     return jobs, problems
@@ -90,10 +102,20 @@ def open_one(job):
 
 
 def main(argv):
-    if len(argv) != 2 or not os.path.isdir(argv[1]):
-        print("usage: wheel_units_load.py LIB_DIR (the installed mojolearn/lib)", file=sys.stderr)
+    # [--front NAME]... : only those installed fronts (libmojolearn_core<suffix> without lib/extension, e.g.
+    # mojolearn_core or mojolearn_core_sm_89_identical): a machine without a GPU opens only the CPU front's units
+    args, fronts = [], []
+    it = iter(argv[1:])
+    for a in it:
+        if a == "--front":
+            fronts.append(next(it, ""))
+        else:
+            args.append(a)
+    if len(args) != 1 or not os.path.isdir(args[0]):
+        print("usage: wheel_units_load.py LIB_DIR [--front NAME]... (LIB_DIR: the installed mojolearn/lib)",
+              file=sys.stderr)
         return 2
-    jobs, problems = plan(argv[1])
+    jobs, problems = plan(args[0], set(fronts) or None)
     for p in problems:
         print("MISSING " + p)
     if not jobs and not problems:
