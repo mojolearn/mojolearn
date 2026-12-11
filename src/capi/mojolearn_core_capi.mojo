@@ -2674,6 +2674,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         # codes 0 .. count-1, as mojolearn_member_fit's `classes`), taken out of the values; 0 when not given (y routed
         # by the core, MOJOLEARN_CLASSES_GIVEN). One compare per keyword
         var classes_given = _take_classes(named)
+        if classes_given > 0 and fitting and y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT:
+            # (audit of lane behind-c-a: mojolearn_member_fit's rule, now that every fit is this entry: a class COUNT
+            # says y holds int32 codes, which a TEXT y does not; its labels are encoded by the core. One compare)
+            return _arguments("mojolearn_member_call_named: a TEXT y (MOJOLEARN_DTYPE_TEXT) is y_rows labels the core "
+                + "encodes; \"__classes__\" " + String(classes_given) + " is a count of int32 codes")
         # interface version 14 (lane core-admission W-ADM8): the reserved "feature_names_in" keyword taken out (one
         # compare per keyword; nothing for a call without keywords)
         var feature_names = List[String]()
