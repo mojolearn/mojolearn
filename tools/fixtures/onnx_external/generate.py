@@ -159,12 +159,27 @@ def _export(model_obj, initial_types, options=None):
     from skl2onnx import convert_sklearn
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return convert_sklearn(model_obj, initial_types=initial_types, target_opset=OPSETS, options=options)
+        return convert_sklearn(model_obj, name=type(model_obj).__name__, initial_types=initial_types,
+                               target_opset=OPSETS, options=options)
 
 
 def _float_input(d):
     from skl2onnx.common.data_types import FloatTensorType
     return [("X", FloatTensorType([None, d]))]
+
+
+def _boundary_pair(sess, pool, classes, feature, left, right):
+    """Two otherwise identical rows whose reference probabilities expose a changed branch."""
+    pairs = np.repeat(pool, 2, axis=0)
+    pairs[0::2, feature] = left
+    pairs[1::2, feature] = right
+    prob = _classify(sess, pairs, classes)[2]
+    clear = _clear(prob)
+    candidates = np.flatnonzero(clear[0::2] & clear[1::2] &
+                                (np.max(np.abs(prob[0::2] - prob[1::2]), axis=1) > CLEAR_GAP))
+    _premise(len(candidates) > 0, "no reference probability distinguishes the two sides of the root split")
+    first = 2 * candidates[0]
+    return pairs[first:first + 2]
 
 
 def unit_rf():
@@ -205,14 +220,7 @@ def unit_rf():
     t64 = float(rf.estimators_[0].tree_.threshold[0])
     _premise(int(rf.estimators_[0].tree_.feature[0]) == feature, "tree 0's root feature differs between the model "
              "and the file")
-    chosen = None
-    for r in range(len(rows)):
-        cand = rows[r:r + 1].copy()
-        cand[0, feature] = t32
-        if bool(_clear(_classify(sess, cand, classes)[2])[0]):
-            chosen = cand
-            break
-    _premise(chosen is not None, "no row stays clear with tree 0's root feature on its threshold")
+    chosen = _boundary_pair(sess, pool, classes, feature, t32, np.nextafter(t32, np.float32(np.inf)))
     case = _case(sess, chosen, classes, rf)
     case["threshold"] = {"tree": 0, "node": 0, "feature": feature, "onnx_f32_hex": "%08x" % int(
         np.array([t32]).view(np.uint32)[0]), "sklearn_f64_hex": t64.hex(), "rounds_up": bool(float(t32) > t64)}
@@ -346,14 +354,7 @@ def unit_pipeline():
     past = np.nextafter(edge, np.float32(np.inf if scale[f] > 0 else -np.inf), dtype=np.float32)
     _premise(bool(y(edge) <= t) and not bool(y(past) <= t), "the fold edge %r / %r does not straddle the root's test"
              % (edge, past))
-    chosen = None
-    for r in range(len(rows)):
-        cand = np.repeat(rows[r:r + 1], 2, axis=0)
-        cand[0, f], cand[1, f] = edge, past
-        if bool(np.all(_clear(_classify(sess, cand, classes)[2]))):
-            chosen = cand
-            break
-    _premise(chosen is not None, "no row stays clear with tree 0's root feature on the fold's edge")
+    chosen = _boundary_pair(sess, pool, classes, f, edge, past)
     case = _case(sess, chosen, classes)
     case["fold_edge"] = {"tree": 0, "node": 0, "feature": f, "threshold_f32_hex": "%08x" % int(
         np.array([t]).view(np.uint32)[0]), "offset_f32_hex": "%08x" % int(offset[f:f + 1].view(np.uint32)[0]),
@@ -416,7 +417,8 @@ def main(argv=None):
         print("generate.py: installed %s differ from the pins %s (pip install %s; or --any-version)" % (
             off, {k: PINS[k] for k in off}, " ".join("%s==%s" % kv for kv in PINS.items())), file=sys.stderr)
         return 2
-    workers = max(1, min(len(UNITS), os.cpu_count() or 1))
+    allocated = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
+    workers = max(1, min(len(UNITS), allocated))
     with ProcessPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(_run, range(len(UNITS))))
     out = pathlib.Path(args.out)
@@ -438,7 +440,7 @@ def main(argv=None):
     (out / "PROVENANCE.json").write_bytes(_json(provenance))
     total = sum((out / n).stat().st_size for n in files)
     print("generate.py: %d files, %d bytes, into %s (workers %d of %d cores)" % (
-        len(files) + 1, total, out, workers, os.cpu_count() or 1))
+        len(files) + 1, total, out, workers, allocated))
     return 0
 
 

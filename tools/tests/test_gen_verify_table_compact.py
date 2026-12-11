@@ -317,6 +317,38 @@ def test_emitted_tables_are_the_pair_form():
                 assert len(args) == (6 if args[1] == "VERIFY_KIND_ESTIMATOR" else 4), x[:200]
 
 
+def test_onnx_lanes_keep_the_written_model_and_digest_its_outputs():
+    # The historical two-line table is unnecessary for this check. Read the
+    # generated instruction bodies independently of the schema's call resolver.
+    def lane_body(name):
+        needle = 'var lane = VerifyLane(String("%s"),' % name
+        matches = [source.split(needle, 1)[1].split("    return lane^", 1)[0]
+                   for path, source in _generated().items() if _is_unit_table(path) and needle in source]
+        assert len(matches) == 1, name
+        return matches[0]
+
+    sequential = lane_body("identity.onnx-port.sequential-write-read")
+    assert 'call_6.function = String("exporters.onnx.write")' in sequential
+    assert 'call_7.function = String("importers.onnx.read")' in sequential
+    assert '_kc(call_8.ref_keys, call_8.ref_calls, String("source"), 7)' in sequential
+    assert "call_9.on_call = 8" in sequential and "call_9.digest = True" in sequential
+
+    direct = lane_body("identity.onnx-ext.forest.predict")
+    loaded = lane_body("identity.onnx-ext.forest.write-load")
+    assert 'call_1.function = String("exporters.onnx.write")' in loaded
+    path = 'String("{verify_dir}/onnx-ext-forest.onnx")'
+    assert '_kt(call_1.keys, call_1.values, String("path"), %s)' % path in loaded
+    assert 'call_2.load_path = %s' % path in loaded
+    assert 'call_2.load_as = String("RandomForestClassifier")' in loaded
+    assert "call_3.on_call = 2" in loaded and "call_4.on_call = 2" in loaded
+    assert 'lane.same_as = String("identity.onnx-ext.forest.predict")' in loaded
+    for body, predict, proba in ((direct, 1, 2), (loaded, 3, 4)):
+        assert 'call_%d = VerifyCall(String("predict"))' % predict in body
+        assert 'call_%d = VerifyCall(String("predict_proba"))' % proba in body
+        assert "call_%d.digest = True" % predict in body and "call_%d.digest = True" % proba in body
+        assert re.findall(r"call_(\d+)\.tamper = True", body) == [str(proba)]
+
+
 def test_verify_lane_overload_sets_the_two_fields():
     src = (ROOT / "src" / "core" / "verify_types.mojo").read_text()
     head = ("    def __init__(out self, var name: String, kind: Int, var expected: String, gpu_only: Bool, fixture: Int,\n"
