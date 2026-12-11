@@ -149,7 +149,7 @@ unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
         go) echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go vet ./... && go test ./..." ;;
         # (audit cicd-eval: rust/README.md's whole gate; was the conformance tests alone, without its build, its
         # clippy -D warnings and its ndarray tests)
-        rust) echo "cd rust && export CARGO_TARGET_DIR='$W/rust' && cargo build && cargo test --features conformance" \
+        rust) echo "cd rust && export LD_LIBRARY_PATH='$LIB_DIR:$RT_DIR'\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH} CARGO_TARGET_DIR='$W/rust' && cargo build && cargo test --features conformance" \
                    "&& cargo clippy --all-targets --features conformance -- -D warnings && cargo test --features ndarray" ;;
         julia) echo "julia --project=julia/Mojolearn.jl -e 'using Pkg; Pkg.instantiate(); Pkg.test()'" ;;
         r) echo "mkdir -p '$W/rlib' && R_LIBS='$W/rlib' R CMD INSTALL --library='$W/rlib' r/mojolearn && R_LIBS='$W/rlib' Rscript -e 'testthat::test_dir(\"r/mojolearn/tests/testthat\", package = \"mojolearn\", load_package = \"installed\", stop_on_failure = TRUE)'" ;;
