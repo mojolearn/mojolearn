@@ -90,7 +90,12 @@ CLASSES = [
     ("SpectralEmbedding", {"n_components": 2, "n_neighbors": 5}, ["n_components", "n_neighbors", "gamma",
                                                                   "random_state"], None),
 ]
-POISONED = [(name, kw, field) for name, kw, fields, _q in CLASSES for field in fields]
+# TruncatedSVD reads the seed and the iteration count only for its randomized solver.
+POISONED = [
+    (name, dict(kw, algorithm="randomized")
+     if name == "TruncatedSVD" and field in ("n_iter", "random_state") else kw, field)
+    for name, kw, fields, _q in CLASSES for field in fields
+]
 
 
 @pytest.mark.parametrize("name,kw,field", POISONED, ids=["%s.%s" % (p[0], p[2]) for p in POISONED])
