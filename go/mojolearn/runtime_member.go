@@ -109,19 +109,8 @@ func (m *Model) callSelf(md *methodInfo, x, y Array, opts []CallOption) error {
 	return err
 }
 
-// firstArray is the one array output of a dynamic call (callDynamic's Outputs: a fit's training output read from its
-// RESULT), nil when it answered none; its warnings are the model's already (withNotices).
-func firstArray(out Outputs, _ float64, err error) (Array, error) {
-	if err != nil {
-		return nil, err
-	}
-	for _, o := range out { // small-loop(the call's output and its warnings entry)
-		if o.Warnings == nil && !o.Absent && o.Array != nil {
-			return o.Array, nil
-		}
-	}
-	return nil, nil
-}
+// (Deleted, lane behind-c-a E1: firstArray, the one array of the dynamic call a fit output given arrays detoured
+// through: Model.fit sizes and calls such a fit itself, mojolearn_member_call_form and the one named call.)
 
 // namedKeywordArrays is a method's NAMED array block given as one map (Python's one dict argument: a block's
 // load_state_dict(state_dict)) as one KeywordArrays option per entry, in the keys' sorted order (namedArrays: a Go map
@@ -143,11 +132,9 @@ func (m *Model) callDynamic(md *methodInfo, x, y Array, opts []CallOption) (Outp
 	if m == nil {
 		return nil, math.NaN(), nilModel()
 	}
-	block := false
-	for _, o := range opts { // small-loop(the call's few options)
-		block = block || o.isA
-	}
-	if md.op == opPartialFit || (md.op == opFit && md.fitOutput == 0 && !block) {
+	// (lane behind-c-a E1: a plain fit given arrays is Model.fit's too, which sends them in the one call's array block;
+	// deleted: the scan of the options for arrays that sent it through a RESULT here)
+	if md.op == opPartialFit || (md.op == opFit && md.fitOutput == 0) {
 		_, err := m.fit(md, x, y, opts)
 		return Outputs{}, math.NaN(), err
 	}

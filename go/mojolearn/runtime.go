@@ -1802,22 +1802,8 @@ func (p *packed) handlesPtr() **C.int64_t {
 	return &p.handles[0]
 }
 
-// takesHandles is true when a value travels only through the calls that take `handles` (ESTIMATOR, ESTIMATOR_LIST,
-// TENSORS, BYTES, TREE: capi/mojolearn_core.h), so a fit or a partial step goes through mojolearn_member_call_named
-// (lane thin8-g1, core8 / capi-root2). A scan of the few keywords, once per fit.
-func (p *packed) takesHandles() bool {
-	if p == nil {
-		return false
-	}
-	for _, k := range p.kinds { // small-loop(the call's keywords)
-		kind := k & 127
-		if (kind >= C.MOJOLEARN_VALUE_ESTIMATOR && kind <= C.MOJOLEARN_VALUE_TENSORS) ||
-			kind == C.MOJOLEARN_VALUE_BYTES || kind == C.MOJOLEARN_VALUE_TREE {
-			return true
-		}
-	}
-	return false
-}
+// (Deleted, lane behind-c-a E1: takesHandles, the scan of a fit's keyword kinds that sent it to
+// mojolearn_member_call_named instead of mojolearn_member_fit: every fit is that one call.)
 
 // ---- the model ------------------------------------------------------------------------------------------------
 
@@ -2417,17 +2403,6 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 	if m == nil {
 		return nil, nilModel()
 	}
-	for _, o := range opts {
-		if o.isA {
-			if md.fitOutput != 0 {
-				// audit go-api: a fit with a training output given arrays by name (UMAP.fit_transform's graph,
-				// AgglomerativeClustering.fit_predict's connectivity) is THE DYNAMIC CALL, its output read from the
-				// RESULT (mojolearn_member_fit has no array block; fitArrays answered no output: it was dropped)
-				return firstArray(m.callDynamic(md, x, y, opts))
-			}
-			return nil, m.fitArrays(md, x, y, opts)
-		}
-	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.live(); err != nil {
@@ -2449,69 +2424,56 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 	if err != nil {
 		return nil, err
 	}
-	p, err := pack(keys, values)
+	// every view's descriptor buffers (a CSR's three slices) pinned for the call: X's, and y's and the weights' too,
+	// since any Array may be a CSR (an unpinned Go pointer inside the descriptor is a cgo panic)
+	var pin runtime.Pinner
+	defer pin.Unpin()
+	pinViews(&pin, xv, yv, wv)
+	// the fit's keyword arrays and the arrays it takes by name (KeywordArrays), in the call's array block
+	b, err := blockOf(opts, &pin)
 	if err != nil {
 		return nil, err
 	}
-	defer p.free()
-	// every view's descriptor buffers (a CSR's three slices) pinned for the call: X's, and y's and the weights' too,
-	// since any Array may be a CSR (an unpinned Go pointer inside the descriptor is a cgo panic)
-	pinViews(&p.pin, xv, yv, wv)
-	if md.fitOutput == 0 && p.takesHandles() {
-		// lane thin8-g1 (core8 / capi-root2): a fit or a partial step whose keywords hold ESTIMATOR / TREE / BYTES
-		// values (they travel through `handles`, which mojolearn_member_fit has not): ONE mojolearn_member_call_named
-		_, _, err = m.callNamedBlock(md, xv, yv, wv, p, arrayBlock{}, &p.pin, false)
-		return nil, err
-	}
-	// ABI 14 (lane adapters2; core-labels-out row 4): y AS THE CALLER HOLDS IT (numbers, or Labels: a TEXT y), classes
-	// MOJOLEARN_CLASSES_GIVEN: the core routes it by the method's schema (labels encoded, targets cast, a y taken as given
-	// kept) and refuses in Python's words. (Deleted: the labels routing and the classes_ read after the fit.)
-	classes := C.int64_t(0)
-	if !yv.absent {
-		classes = C.MOJOLEARN_CLASSES_GIVEN
-	}
-	// ABI 15: a whole fit (and a partial step) asks for its warnings (MOJOLEARN_CALL_NOTICES): it answers
-	// MOJOLEARN_NOTICED when it left one (an (n, 1) y's DataConversionWarning, before the family's own)
+	// lane behind-c-a (E1): EVERY fit and partial step is ONE mojolearn_member_call_named (callNamed: a fit's warnings
+	// asked, MOJOLEARN_CALL_NOTICES, and its y word yFitWord), y AS THE CALLER HOLDS IT (routed by the core), the
+	// keywords (ESTIMATOR / TREE / BYTES values through handles), the array block and, for a fit output, its dst.
+	// (Deleted: the choice among mojolearn_member_fit, fitArrays, the dynamic call's detour and the named call by
+	// packed.takesHandles and the options' arrays: the core takes every form through the one entry.)
 	flags := C.int64_t(C.MOJOLEARN_CALL_NOTICES)
-	if md.op == opPartialFit {
-		flags |= C.MOJOLEARN_OP_PARTIAL_FIT
-	}
 	m.noticed = false
 	var out Array
-	var dv arrayView
-	if md.fitOutput != 0 {
-		// the training rows' output in the form the core presents (mojolearn_member_output_form with
-		// MOJOLEARN_SIZE_FIT_OUTPUT: from the settings and THIS X); TEXT labels answered in a RESULT field
+	var dv *arrayView
+	var rank C.int64_t
+	if md.op == opFit && md.fitOutput != 0 {
+		// the training rows' output in the form the core presents (mojolearn_member_call_form, E2: the fit's own op,
+		// the fit output in the query field, X and y as the fit passes them); a RESULT form answered from the RESULT
+		var view arrayView
 		var viaResult bool
-		out, dv, viaResult, err = m.output(md.fitOutput, C.MOJOLEARN_SIZE_FIT_OUTPUT, xv, yv, false)
+		out, view, viaResult, err = m.output(opFit, C.int64_t(md.fitOutput), xv, yv, len(keys))
 		if err != nil {
 			return nil, err
 		}
 		if viaResult {
 			out, err = m.resultOutput(md.op, C.int64_t(md.fitOutput)|C.MOJOLEARN_CALL_NOTICES, xv, yv, wv,
-				keys, values, arrayBlock{})
+				keys, values, b)
 			if err != nil {
 				return nil, err
 			}
 			m.fitted = true
 			return out, m.readWarnings(C.int64_t(m.state.Load()))
 		}
+		dv, rank = &view, C.int64_t(view.rank)
+		flags |= C.int64_t(md.fitOutput)
 	}
-	state := C.int64_t(m.state.Load())
-	yword := yFitWord(yv)
-	xs := xStrided(xv, &p.pin)
-	err = m.doNoticed("fit", func() C.int64_t {
-		return C.mojolearn_member_fit(C.int64_t(m.family), state, xs.ptr, C.int64_t(xv.rows), C.int64_t(xv.cols),
-			C.int64_t(xs.dtype), yv.ptr, C.int64_t(yv.rows), C.int64_t(yv.cols), yword, wv.ptr,
-			C.int64_t(wv.rows*wv.cols), C.int64_t(wv.dtype), classes, flags, C.int64_t(md.fitOutput), dv.ptr,
-			C.int64_t(dv.rows), C.int64_t(dv.cols), C.int64_t(dv.dtype), p.n(), p.keysPtr(), p.kindsPtr(),
-			p.numbersPtr(), p.integersPtr(), p.textsPtr(), p.tuplesPtr())
-	})
-	if err != nil {
+	op := int64(opFit)
+	if md.op == opPartialFit {
+		op = opPartialFit
+	}
+	if err = m.callNamed(op, xv, yv, wv, keys, values, b, dv, rank, flags, nil, nil); err != nil {
 		return nil, err
 	}
 	m.fitted = true
-	if err := m.readWarnings(state); err != nil {
+	if err := m.readWarnings(C.int64_t(m.state.Load())); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -2576,15 +2538,15 @@ func describe(data unsafe.Pointer, dtype, size int64, extents ...int64) *C.mojol
 // the core answers the output in a RESULT field (TEXT labels: MOJOLEARN_CALL_FORM_RESULT), nothing allocated. The
 // caller holds m.mu. (Deleted: the generated dtype and the labels dtype rule, labelsOf's map through classes_.)
 //
-// keyworded: the call passes keywords. An answer its keywords size (MOJOLEARN_CALL_FORM_KEYWORDS: the spherical
-// transforms' pairs=True) is then read from the RESULT; without keywords it is the dst the form names, written by the
-// core straight into it (audit of lane fix-round2b: no copy of the output for the plain call).
-func (m *Model) output(op int64, flags C.int64_t, xv, yv arrayView, keyworded bool) (Array, arrayView, bool, error) {
-	form, err := m.presentedForm(op, flags, xv, yv)
+// nKeywords: the keyword count the call passes (an answer its keywords size, MOJOLEARN_CALL_FORM_KEYWORDS: the
+// spherical transforms' pairs=True, is then formed MOJOLEARN_CALL_FORM_RESULT by the core and read from the RESULT;
+// without keywords it is the dst the form names, written by the core straight into it).
+func (m *Model) output(op int64, flags C.int64_t, xv, yv arrayView, nKeywords int) (Array, arrayView, bool, error) {
+	form, err := m.presentedForm(op, flags, xv, yv, nKeywords)
 	if err != nil {
 		return nil, arrayView{}, false, err
 	}
-	if form[7] == C.MOJOLEARN_CALL_FORM_RESULT || (form[7] == C.MOJOLEARN_CALL_FORM_KEYWORDS && keyworded) {
+	if form[7] == C.MOJOLEARN_CALL_FORM_RESULT {
 		return nil, arrayView{}, true, nil
 	}
 	if form[3] >= 3 {
@@ -2597,67 +2559,32 @@ func (m *Model) output(op int64, flags C.int64_t, xv, yv arrayView, keyworded bo
 	return a, v, false, err
 }
 
-// presentedForm is the ask of `output` alone (mojolearn_member_output_form's eight words: rows, cols, dtype, rank,
-// three extents, call form), nothing allocated (lane thin3-g1: the list form sizes its own parts). The caller holds m.mu.
-func (m *Model) presentedForm(op int64, flags C.int64_t, xv, yv arrayView) ([8]C.int64_t, error) {
+// presentedForm is the ask of `output` alone, nothing allocated (lane thin3-g1: the list form sizes its own parts):
+// lane behind-c-a (E2) ONE mojolearn_member_call_form with the call's own op, flags, X (a rank-3 Tensor as the strided
+// descriptor the call passes), y (its dtype word as the call passes it: a fit's yFitWord) and keyword count; the first
+// eight of its words (rows, cols, dtype, rank, three extents, call form). (Deleted: the choice between
+// mojolearn_member_output_form and _output_form_x, the mojolearn_member_y_word call for a *Table y, a described y's
+// element word, the targets, the Y_MATRIX bit and X-less rows rules of this ask: the core makes the ask.) The caller
+// holds m.mu.
+func (m *Model) presentedForm(op int64, flags C.int64_t, xv, yv arrayView, nKeywords int) ([8]C.int64_t, error) {
 	family := C.int64_t(m.family)
 	state := C.int64_t(m.state.Load())
-	rows, features, targets := C.int64_t(xv.rows), C.int64_t(xv.cols), C.int64_t(0)
-	yword := C.int64_t(-1)
-	if !yv.absent {
-		targets = C.int64_t(yv.cols)
-		yword = C.int64_t(yv.dtype)
-		if yv.dtype&C.MOJOLEARN_LAYOUT_STRIDED != 0 && yv.ptr != nil {
-			// adapters3 (wire6 W6-7): a described y's element dtype in the low byte BESIDE MOJOLEARN_LAYOUT_STRIDED
-			yword = (C.int64_t((*C.mojolearn_strided)(yv.ptr).dtype) & 255) | C.MOJOLEARN_LAYOUT_STRIDED
-		} else if yv.dtype == C.MOJOLEARN_X_TABLE && yv.ptr != nil {
-			// lane arrow-y: a *Table given as y holds no dtype in its word, and the sizing entries refuse that word:
-			// the core answers the y word the fit keeps (mojolearn_member_y_word; it refuses in words a table that is
-			// not of Arrow number columns). Once per sizing, a table y only; its buffers pinned for this ask
-			var pin runtime.Pinner
-			yv.pinTo(&pin)
-			var word C.int64_t
-			err := m.do("member_y_word", func() C.int64_t {
-				return C.mojolearn_member_y_word(yv.ptr, C.int64_t(yv.dtype), &word)
-			})
-			pin.Unpin()
-			if err != nil {
-				return [8]C.int64_t{}, err
-			}
-			yword = word
-		}
-		// (lane adapters-thin, row 21: the fit's one y rule, yFitWord's; deleted: this ask's own "cols > 1" rule)
-		if yv.matrix {
-			yword |= C.MOJOLEARN_LAYOUT_Y_MATRIX
-		}
-		if xv.absent {
-			rows = C.int64_t(yv.rows)
-		}
+	var pin runtime.Pinner
+	defer pin.Unpin()
+	pinViews(&pin, xv, yv) // (a *Table / CSR / described view's buffers, read by the core for this ask)
+	xs := xStrided(xv, &pin)
+	yword := C.int64_t(yv.dtype)
+	if op == opFit {
+		yword = yFitWord(yv)
 	}
-	var form [8]C.int64_t
-	if !xv.absent && (xv.dtype&C.MOJOLEARN_LAYOUT_STRIDED != 0 || (xv.tensor && len(xv.extents) == 3)) {
-		// lane thin5-g1 (after thin4-core D1 a): an X that travels as a strided descriptor (a rank-3 Tensor, xStrided;
-		// a described X) is asked through mojolearn_member_output_form_x with the descriptor the call passes, so the
-		// core reads its steps, its width and the method's X form itself. (Deleted: xSteps, the MOJOLEARN_X_STEPS(t)
-		// word of the sizing ask.) Its buffers are pinned for this ask only.
-		var pin runtime.Pinner
-		defer pin.Unpin()
-		xv.pinTo(&pin)
-		sx := xStrided(xv, &pin)
-		if sx.dtype&C.MOJOLEARN_LAYOUT_STRIDED != 0 && sx.ptr != nil {
-			var wide [C.MOJOLEARN_X_FORM_WORDS]C.int64_t
-			err := m.do("member_output_form_x", func() C.int64_t {
-				return C.mojolearn_member_output_form_x(family, state, C.int64_t(op), flags, sx.ptr, C.int64_t(sx.dtype),
-					targets, yword, &wide[0])
-			})
-			copy(form[:], wide[:8])
-			return form, err
-		}
-	}
-	err := m.do("member_output_form", func() C.int64_t {
-		return C.mojolearn_member_output_form(family, state, C.int64_t(op), flags, rows, features, targets, yword,
-			&form[0])
+	var wide [C.MOJOLEARN_X_FORM_WORDS]C.int64_t
+	err := m.do("member_call_form", func() C.int64_t {
+		return C.mojolearn_member_call_form(family, state, C.int64_t(op), flags, xs.ptr, C.int64_t(xv.rows),
+			C.int64_t(xv.cols), C.int64_t(xs.dtype), yv.ptr, C.int64_t(yv.rows), C.int64_t(yv.cols), yword,
+			C.int64_t(nKeywords), &wide[0])
 	})
+	var form [8]C.int64_t
+	copy(form[:], wide[:8])
 	return form, err
 }
 
@@ -2735,30 +2662,18 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	if err != nil {
 		return nil, err
 	}
-	family := C.int64_t(m.family)
-	state := C.int64_t(m.state.Load())
-	// ask, allocate, call: the same query word for the ask and the call (the ask adds X's steps itself: output)
+	// ask, allocate, call: the same query word for the ask and the call (the core reads X's steps itself)
 	flags := md.queryFlags()
-	out, dv, viaResult, err := m.output(md.op, flags, xv, yv, len(keys) > 0)
+	out, dv, viaResult, err := m.output(md.op, flags, xv, yv, len(keys))
 	if err != nil {
 		return nil, err
 	}
 	if viaResult {
 		return m.resultOutput(md.op, flags, xv, yv, arrayView{absent: true}, keys, values, b)
 	}
-	if len(keys) == 0 && len(b.ptrs) == 0 && !xv.absent {
-		xs := xStrided(xv, &pin)
-		err = m.do("call", func() C.int64_t {
-			return C.mojolearn_member_call(family, state, C.int64_t(md.op), xs.ptr, C.int64_t(xv.rows),
-				C.int64_t(xv.cols), C.int64_t(xs.dtype), yv.ptr, C.int64_t(yv.rows), C.int64_t(yv.cols),
-				C.int64_t(yv.dtype), wv.ptr, C.int64_t(wv.rows*wv.cols), C.int64_t(wv.dtype), dv.ptr,
-				C.int64_t(dv.rows), C.int64_t(dv.cols), C.int64_t(dv.dtype), flags, nil)
-		})
-	} else {
-		// keywords, arrays by name, or a method without X (call_named takes x NULL)
-		err = m.callNamed(md.op, xv, yv, wv, keys, values, b, &dv, C.int64_t(dv.rank), flags, nil, nil)
-	}
-	if err != nil {
+	// lane behind-c-a (E1): ONE mojolearn_member_call_named for every call (deleted: mojolearn_member_call for a call
+	// with no keyword, no array and X given, the choice between the two)
+	if err = m.callNamed(md.op, xv, yv, wv, keys, values, b, &dv, C.int64_t(dv.rank), flags, nil, nil); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -2800,20 +2715,9 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 	}
 	var value C.double
 	flags := md.queryFlags()
-	if len(keys) == 0 && len(b.ptrs) == 0 && !xv.absent {
-		family := C.int64_t(m.family)
-		state := C.int64_t(m.state.Load())
-		xs := xStrided(xv, &pin)
-		err = m.do("score", func() C.int64_t {
-			return C.mojolearn_member_call(family, state, C.int64_t(md.op), xs.ptr, C.int64_t(xv.rows),
-				C.int64_t(xv.cols), C.int64_t(xs.dtype), yv.ptr, C.int64_t(yv.rows), C.int64_t(yv.cols),
-				C.int64_t(yv.dtype), wv.ptr, C.int64_t(wv.rows*wv.cols), C.int64_t(wv.dtype), nil, 0, 0, 0, flags,
-				&value)
-		})
-	} else {
-		// keywords, or a method without X (__len__, get_n_splits without X: call_named takes x NULL)
-		err = m.callNamed(md.op, xv, yv, wv, keys, values, b, nil, 0, flags, &value, nil)
-	}
+	// lane behind-c-a (E1): ONE mojolearn_member_call_named (deleted: mojolearn_member_call for a call with no keyword,
+	// no array and X given)
+	err = m.callNamed(md.op, xv, yv, wv, keys, values, b, nil, 0, flags, &value, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -2915,49 +2819,8 @@ func (m *Model) callNamedDsts(op int64, xv, yv, wv arrayView, keys []string, val
 // splitter's folds, get_feature_names_out's names, a fit whose output width is known only after it) with
 // mojolearn_member_call_named and no dst, then copies every field of the RESULT once, by name, into Outputs (a TEXT
 // field as Labels) and frees it. x and y may be nil (a method without X; a splitter without y).
-// fitArrays (lane wire-gen2, lack-a2 W9 / W10; contract A3.1 (b)): a fit given keyword ARRAYS (KeywordArrays:
-// GradientBoosting's eval_set, group_id, pairs, ...) through mojolearn_member_call_named, op FIT, the arrays in the
-// call's array block under their keyword (a tuple's items in order), the other keywords as named values, no RESULT
-// (the plain fit). Every array is passed by pointer in its own dtype for the call (the core casts once).
-func (m *Model) fitArrays(md *methodInfo, x, y Array, opts []CallOption) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := m.live(); err != nil {
-		return err
-	}
-	xv, err := viewOf(x)
-	if err != nil {
-		return err
-	}
-	yv, err := yViewOf(y)
-	if err != nil {
-		return err
-	}
-	weight, keys, values, err := splitCall(md, opts)
-	if err != nil {
-		return err
-	}
-	wv, err := yViewOf(weight)
-	if err != nil {
-		return err
-	}
-	p, err := pack(keys, values)
-	if err != nil {
-		return err
-	}
-	defer p.free()
-	var pin runtime.Pinner
-	defer pin.Unpin()
-	pinViews(&pin, xv, yv, wv)
-	b, err := blockOf(opts, &pin)
-	if err != nil {
-		return err
-	}
-	// ABI 15: the fit asks for its warnings and marks a matrix y; no RESULT (the plain fit). (lane thin8-g1: the one
-	// call is Model.callNamed, shared with CallMethod; a partial step's flags carry no query)
-	_, _, err = m.callNamedBlock(md, xv, yv, wv, p, b, &pin, false)
-	return err
-}
+// (Deleted, lane behind-c-a E1: fitArrays, the fit given keyword arrays through mojolearn_member_call_named: Model.fit
+// makes every fit that one call with its array block.)
 
 // sparseCall (lane wire-gen2; C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's
 // form, called with the *CSR as X and its answer kept in a RESULT: the fields data, indices, indptr and shape, each
@@ -3736,7 +3599,7 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 		return nil, err
 	}
 	noY := arrayView{absent: true}
-	form, err := m.presentedForm(md.op, flags, xv, noY)
+	form, err := m.presentedForm(md.op, flags, xv, noY, len(keys))
 	if err != nil {
 		return nil, err
 	}
