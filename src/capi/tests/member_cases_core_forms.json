@@ -13,9 +13,9 @@
        {"closed": true, "expect": [{"of": "kind", "text": "RuntimeError"},
                                    {"of": "message", "text": "RuntimeError: this MinMaxScaler has been closed"}]},
        {"items_refuse": "data_max_", "refusal": {"text": "TypeError: MinMaxScaler.data_max_ is not a list attribute"}},
-       {"state_save": true, "as": "blob", "expect": [{"of": "class", "text": "MinMaxScaler"}]},
-       {"state_load": "blob", "as": "back"},
-       {"method": "transform", "on": "back", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 10, 1, 20, 2, 30, 3, 40]}],
+       {"state_save": true, "as": "$blob", "expect": [{"of": "class", "text": "MinMaxScaler"}]},
+       {"state_load": "$blob", "as": "$back"},
+       {"method": "transform", "on": "$back", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 10, 1, 20, 2, 30, 3, 40]}],
         "expect": [{"values": [2.0, 2.0, 2.3333333333333335, 2.3333333333333335, 2.6666666666666665, 2.6666666666666665, 3.0, 3.0], "tolerance": 1e-6}]}
      ]},
     {"name": "core_forms_gmm_covariances_column_major",
@@ -25,7 +25,7 @@
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F64", "rows": 8, "cols": 2,
                                      "data": [0.0, 0.0, 1.0, 0.5, -1.0, -0.5, 0.5, 1.0, 10.0, 10.0, 12.0, 9.0, 8.0, 11.0, 10.5, 9.5]}]},
-       {"attribute": "covariances_", "as": "rm"},
+       {"attribute": "covariances_", "as": "$rm"},
        {"attribute_cm": "covariances_", "expect": [{"of": "covariances_", "same_as": "$rm.covariances_"}]}
      ]},
     {"name": "core_forms_stl_result_object",
