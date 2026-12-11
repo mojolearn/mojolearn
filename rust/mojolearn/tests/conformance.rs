@@ -1666,7 +1666,10 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
             if first.is_none() {
                 if let Err(e) = &got {
                     let words = e.text().to_string();
-                    if words.contains("() missing ") && words.contains(" required ") && words != r.text {
+                    // (also a function this column does not run: its column refusal comes before any param)
+                    let missing = words.contains("() missing ") && words.contains(" required ");
+                    let other_column = words.contains("has no kernel on this library's column");
+                    if (missing || other_column) && words != r.text {
                         println!("LEFT: {}: its stated refusal needs values no succeeding case gives ({words})", f.path);
                         return;
                     }

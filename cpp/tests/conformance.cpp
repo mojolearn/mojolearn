@@ -1645,8 +1645,12 @@ void function_record(const Node &f, const mojolearn::Column &col) {
             } catch (const std::exception &e) {
                 got = e.what();
             }
-            if (got.find("() missing ") != std::string::npos && got.find(" required ") != std::string::npos &&
-                got != r.get("text").text()) {
+            // (also a function this column does not run: its column refusal comes before any param, so a stated
+            // refusal of another column's call, parallel_classical's devices words on a CPU library, is LEFT)
+            const bool missing =
+                got.find("() missing ") != std::string::npos && got.find(" required ") != std::string::npos;
+            const bool other_column = got.find("has no kernel on this library's column") != std::string::npos;
+            if ((missing || other_column) && got != r.get("text").text()) {
                 note(path + ": its stated refusal needs values no succeeding case gives (" + got + ")");
                 return;
             }
