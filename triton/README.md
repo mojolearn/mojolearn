@@ -120,4 +120,6 @@ the CPU library, and a GPU input to a `KIND_CPU` instance, are refused when they
 `triton/tests/run_in_container.sh` runs in the official Triton container on a CPU host: it builds the backend, fits
 and saves a small KMeans with the core (`triton/tests/make_model.c`), serves it, and checks one request, one batched
 request, a refused request and concurrent requests against the core's own answers. The host command is at the top of
-the script; the results go to `summary.txt` in the mounted output directory.
+the script; the results go to `summary.txt` in the mounted output directory. It first compares the glibc the core
+library needs with the container's and stops in words when the library was built on a newer one (build the core
+inside the container then).

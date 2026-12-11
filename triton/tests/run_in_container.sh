@@ -11,7 +11,9 @@
 #      begins "ValueError:" (the backend checks nothing of its own: the config's dims are [ -1 ]);
 #   4. concurrent requests: $(nproc) clients at once, CONCURRENT_REQUESTS requests in all, against $(nproc) instances
 #      under the dynamic batcher, each answer equal to the core's label for its row, the server alive after them.
-# Exit 0 only when every check passed. Everything is written under $OUT; the summary is $OUT/summary.txt.
+# Before them: the glibc check (the box-built core against this container's glibc, below) and the build. Exit 0 only
+# when every check passed ("passed 7 failed 0"); a failed step the later checks need stops the plan with its words in
+# the summary. Everything is written under $OUT; the summary is $OUT/summary.txt.
 #
 # PARALLEL PLAN: the server runs $(nproc) KIND_CPU instances (each its own state; the core admits one caller's split to
 # its pool at a time and runs the others in their own threads), the clients run $(nproc) at once (xargs -P). The busy
@@ -46,25 +48,63 @@ check() {  # check <name> <ok 0/1> <detail>
   fi
 }
 
+stop() {  # stop <name> <detail>: a step that the later checks need failed: record it and end with the summary
+  check "$1" 1 "$2"
+  echo "passed $pass failed $fail" | tee -a "$SUMMARY"
+  exit 1
+}
+
 echo "== tools" | tee -a "$SUMMARY"
-apt-get update > "$OUT/apt.log" 2>&1
-apt-get install -y --no-install-recommends cmake g++ git rapidjson-dev jq curl procps >> "$OUT/apt.log" 2>&1
+apt-get update > "$OUT/apt.log" 2>&1 || stop "apt-get update" "see apt.log"
+apt-get install -y --no-install-recommends cmake g++ git rapidjson-dev jq curl procps binutils >> "$OUT/apt.log" 2>&1 \
+  || stop "apt-get install" "see apt.log"
 echo "cores $CORES" | tee -a "$SUMMARY"
+
+# THE GLIBC DOUBT: libmojolearn_core and the Mojo runtime libraries were built on the box, the backend runs on this
+# container's glibc. The newest GLIBC_x.y symbol version the libraries need (objdump -T) is compared with this
+# container's glibc (ldd --version), and the loader's own answer is read (ldd on the core: "not found" or "version
+# `GLIBC_x.y' not found"). A library that needs a newer glibc than the container has stops the plan here, in those
+# words, with both versions in summary.txt: build the core inside this container (or on a base of the same or an
+# older glibc) and run again.
+echo "== the core libraries against this container's glibc" | tee -a "$SUMMARY"
+have=$(ldd --version 2> /dev/null | head -n 1 | grep -o '[0-9][0-9]*\.[0-9][0-9]*$' || echo unknown)
+need=$(objdump -T "$CORE_LIB_DIR"/libmojolearn_core*.so "$MOJO_RUNTIME_DIR"/libKGENCompilerRTShared.so \
+  "$MOJO_RUNTIME_DIR"/libAsyncRTMojoBindings.so 2> /dev/null | grep -o 'GLIBC_[0-9][0-9.]*' | sed 's/GLIBC_//' \
+  | sort -uV | tail -n 1)
+loader=$(ldd "$CORE_LIB_DIR/libmojolearn_core.so" 2>&1 | grep -E 'not found|GLIBC' | head -n 3 | tr '\n' ' ')
+glibc_ok=0
+if [ -z "$need" ] || [ "$have" = unknown ]; then
+  glibc_ok=1
+elif [ "$(printf '%s\n%s\n' "$need" "$have" | sort -V | tail -n 1)" != "$have" ]; then
+  glibc_ok=1
+fi
+[ -n "$loader" ] && glibc_ok=1
+glibc_detail="the libraries need glibc ${need:-unread} (objdump -T), this container has ${have}; loader: ${loader:-clean}"
+if [ "$glibc_ok" != 0 ]; then
+  stop "glibc" "$glibc_detail: build libmojolearn_core inside nvcr.io/nvidia/tritonserver:${TRITON_REPO_TAG#r}-py3 (or on a base whose glibc is not newer) and run again"
+fi
+check "glibc" 0 "$glibc_detail"
 
 echo "== build the backend (Triton repositories at $TRITON_REPO_TAG)" | tee -a "$SUMMARY"
 cmake -S "$REPO/triton" -B "$WORK/build" -DCMAKE_BUILD_TYPE=Release -DTRITON_REPO_TAG="$TRITON_REPO_TAG" \
   -DMOJOLEARN_CAPI_DIR="$REPO/src/capi" -DMOJOLEARN_LIB_DIR="$CORE_LIB_DIR" \
-  -DMOJOLEARN_RUNTIME_LIB_DIR="$MOJO_RUNTIME_DIR" -DMOJOLEARN_LIB_NAME=mojolearn_core > "$OUT/cmake.log" 2>&1
-cmake --build "$WORK/build" -j"$CORES" > "$OUT/build.log" 2>&1
-cmake --install "$WORK/build" --prefix /opt/tritonserver > "$OUT/install.log" 2>&1
-test -f /opt/tritonserver/backends/mojolearn/libtriton_mojolearn.so
+  -DMOJOLEARN_RUNTIME_LIB_DIR="$MOJO_RUNTIME_DIR" -DMOJOLEARN_LIB_NAME=mojolearn_core > "$OUT/cmake.log" 2>&1 \
+  || stop "cmake configure" "$(grep -m 1 -A 3 'CMake Error' "$OUT/cmake.log" | tr '\n' ' ' | cut -c1-300)"
+cmake --build "$WORK/build" -j"$CORES" > "$OUT/build.log" 2>&1 \
+  || stop "build" "$(grep -m 1 -B 1 -A 4 'error' "$OUT/build.log" | tr '\n' ' ' | cut -c1-400)"
+cmake --install "$WORK/build" --prefix /opt/tritonserver > "$OUT/install.log" 2>&1 || stop "install" "see install.log"
+test -f /opt/tritonserver/backends/mojolearn/libtriton_mojolearn.so || stop "install" "no libtriton_mojolearn.so"
+check "build" 0 "backends/mojolearn/libtriton_mojolearn.so built against Triton $TRITON_REPO_TAG"
 
 echo "== the fixture: a KMeans fitted and saved by the core" | tee -a "$SUMMARY"
 MODELS="$WORK/models"
 mkdir -p "$MODELS/kmeans/1"
 cc -O2 -std=c11 -I"$REPO/src/capi" "$REPO/triton/tests/make_model.c" -L"$CORE_LIB_DIR" -lmojolearn_core \
-  -Wl,--disable-new-dtags -Wl,-rpath,"$CORE_LIB_DIR" -Wl,-rpath,"$MOJO_RUNTIME_DIR" -o "$WORK/make_model"
-"$WORK/make_model" "$MODELS/kmeans/1/model.mojolearn" "$OUT/expected.txt" | tee -a "$SUMMARY"
+  -Wl,--disable-new-dtags -Wl,-rpath,"$CORE_LIB_DIR" -Wl,-rpath,"$MOJO_RUNTIME_DIR" -o "$WORK/make_model" \
+  > "$OUT/make_model_build.log" 2>&1 || stop "fixture build" "$(head -n 3 "$OUT/make_model_build.log" | tr '\n' ' ')"
+"$WORK/make_model" "$MODELS/kmeans/1/model.mojolearn" "$OUT/expected.txt" > "$OUT/make_model.log" 2>&1 \
+  || stop "fixture" "$(tail -n 3 "$OUT/make_model.log" | tr '\n' ' ')"
+tee -a "$SUMMARY" < "$OUT/make_model.log" > /dev/null
 mapfile -t EXPECTED < "$OUT/expected.txt"
 ROWS=('[0.1,0.1,0.1]' '[5.0,5.0,5.0]' '[0.4,0.2,0.3]' '[4.9,5.4,5.1]')   # make_model.c's test rows, in order
 
