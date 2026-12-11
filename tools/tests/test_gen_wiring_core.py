@@ -81,7 +81,7 @@ def test_g18_w4_handle_of_given_param():
     f = function(outputs=[{"name": "cv", "kind": "scalar", "handle_family": 57, "given_param": "cv"}],
                  params=[param("cv", 5, value="int|estimator|None")])
     assert "'handle_family': 57" in functions_text(f)
-    assert "handles = list(\"cv\" = list(family = 57, given = \"cv\"))" in rt.function_forms_r(plan.function_plan(f))
+    assert "handles = list(\"cv\" = list(family = 57))" in rt.function_forms_r(plan.function_plan(f))
 
 
 def test_g01_w4_undefined_returns_and_g10_w6_item_text():

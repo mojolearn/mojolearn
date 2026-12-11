@@ -629,6 +629,8 @@ PYTHON_ONLY_KEYS = {
 #: lane leftovers-b: keys some templates do not name because that language's RUNTIME carries the meaning from the
 #: value itself (no per-entry text is needed), with the languages and the reason
 RUNTIME_CARRIED_KEYS = {
+    "given_param": ("r, lean", "the result directory marks borrowed function outputs with @given.<output>; "
+                              "the runtime returns the original keyword object"),
     "fit_keywords_of": ("julia, r", "every keyword of a Julia `kwargs...` / R `...` fit is sent by name; the core "
                                     "forwards the nested estimator's own and refuses the rest in its words"),
     "named_value": ("julia, r", "the runtime sends an integer vector as INTEGERS, a text vector as TEXTS and numbers "
