@@ -73,6 +73,13 @@ def import_class_labels(handle: Int, mut text: Bool) raises -> List[Int64]:
         return device.import_class_labels(handle, text)
 
 
+def import_class_label_texts(handle: Int) raises -> List[String]:
+    comptime if CPU_COLUMN_BUILD:
+        return host.import_class_label_texts(handle)
+    else:
+        return device.import_class_label_texts(handle)
+
+
 def import_shap_contribs_of(handle: Int, x: List[Float32], n: Int, d: Int, k: Int, keys: Int = 0, info: Int = 0,
                             keyed: Int = 0, inter: Bool = False, into: Int = 0) raises -> List[Float32]:
     """The model's own contributions layout (n x k x (d + 1), the expected value last; with `inter` the n x k x
@@ -679,6 +686,9 @@ def test_catboost_invalid_split_and_missing_ctr_table() raises:
     var hw = _load(worded)
     labels = import_class_labels(hw, text)
     require(text and len(labels) == 0, "string class labels are flagged, not given as integers")
+    # lane cxc-catboost: and kept as text, in score order
+    var texts = import_class_label_texts(hw)
+    require(len(texts) == 2 and texts[0] == "no" and texts[1] == "yes", "string class labels kept as text")
     import_release(hw)
     var plain = _load(onehot)
     labels = import_class_labels(plain, text)

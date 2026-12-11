@@ -190,6 +190,9 @@ struct ImportedForest(Movable):
     #: non-integral numbers, which the int64 `classes_` cannot carry (the model still loads and predicts).
     var class_labels: List[Int64]
     var class_labels_text: Bool
+    #: lane cxc-catboost: the stored labels as text, one per class in score order, when class_labels_text (a string
+    #: as stored, a number in its JSON spelling), empty otherwise: what CatBoostClassifier.classes_ shows for them
+    var class_label_texts: List[String]
     #: lane gbdt-gaps-1: LightGBM linear trees (`linear_tree=True`). Every
     #: leaf g of such a model holds entries lin_off[g] .. lin_off[g] +
     #: lin_len[g] of (lin_feat, lin_hi, lin_lo): first the constant (feature
@@ -259,6 +262,7 @@ struct ImportedForest(Movable):
         self.feature_names = List[String]()
         self.class_labels = List[Int64]()
         self.class_labels_text = False
+        self.class_label_texts = List[String]()
         self.linear = False
         self.lin_off = List[Int32]()
         self.lin_len = List[Int32]()
@@ -1183,6 +1187,7 @@ def _cb_labels(doc: JsonDoc, arr: Int, count: Int, mut f: ImportedForest) raises
     if doc.count[arr] == 0:
         return False
     var labels = List[Int64](capacity=count)
+    var texts = List[String](capacity=count)
     var text = False
     var child = doc.first[arr]
     while child >= 0:  # driver-loop: over the exported classifier's labels, at import
@@ -1192,16 +1197,21 @@ def _cb_labels(doc: JsonDoc, arr: Int, count: Int, mut f: ImportedForest) raises
             # an exact integer in int64's range (2^63 is the first double past it)
             if v == v and v >= -9223372036854775808.0 and v < 9223372036854775808.0 and Float64(Int64(v)) == v:
                 labels.append(Int64(v))
+                texts.append(String(Int64(v)))
             else:
                 text = True
+                texts.append(String(v))
         elif kind == J_STR:
             text = True
+            texts.append(doc.decoded_string(child))
         else:
             raise Error("ValueError: CatBoost JSON model: a class label must be a number or a string")
         child = doc.next[child]
     if text:
+        # lane cxc-catboost: the labels kept as text (they reach the member through XT_IMPORT_TEXTS)
         f.class_labels = List[Int64]()
         f.class_labels_text = True
+        f.class_label_texts = texts^
     else:
         f.class_labels = labels^
     return True

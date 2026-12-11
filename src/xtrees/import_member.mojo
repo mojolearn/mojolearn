@@ -70,6 +70,10 @@ comptime IMPORT_BLOCK_CLASSES = MEMBER_BLOCK_FAMILY + 4
 #: n_classes_ by name (parity-main G12): SCALARS[4] as 1 x 1 float64, absent (AttributeError) for a regressor
 #: objective, as origin/main's door popped it (bindings/trees_import_door.mojo:156-158)
 comptime IMPORT_BLOCK_N_CLASSES = MEMBER_BLOCK_FAMILY + 5
+#: lane cxc-catboost: a CatBoost classifier's string (or non-integral) labels by name, each NUL-ended UTF-8 value
+#: (the form of IMPORT_BLOCK_FEATURE_NAMES), in score order; refused for every other model. The schema row that
+#: presents it as classes_ is core's (core/schema/explain.json; owed by the core lane, see `_export`).
+comptime IMPORT_BLOCK_CLASS_TEXTS = MEMBER_BLOCK_FAMILY + 6
 
 comptime _O_MARGIN = 0
 comptime _O_LEAF = 1
@@ -113,6 +117,9 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
     var names: List[UInt8]
     var names_count: Int
     var classes: List[Int64]
+    #: lane cxc-catboost: a CatBoost classifier's labels as text, each NUL-ended, when they are strings or
+    #: non-integral numbers (classes empty then); empty otherwise
+    var label_texts: List[UInt8]
 
     def __init__(out self):
         self.glue = entry_ref_unresolved()
@@ -124,6 +131,7 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
         self.names = List[UInt8]()
         self.names_count = -1
         self.classes = List[Int64]()
+        self.label_texts = List[UInt8]()
 
     def features(self) -> Int:
         return Int(self.meta[IMP_META_FEATURES])
@@ -400,11 +408,21 @@ def _export(slot: _Slot, call: _Call) raises:
         if len(slot[].classes) == 0:
             if slot[].scalars[4] > 0:
                 # lane cxb-catboost: a classifier whose stored labels are strings or non-integral numbers (CatBoost
-                # class_names); the int64 attribute cannot carry them
+                # class_names); the int64 block cannot carry them. Lane cxc-catboost: they are held as text and
+                # exported by IMPORT_BLOCK_CLASS_TEXTS; presenting that block as classes_ needs core's schema row
+                # (core/schema/explain.json ImportedTreeModel `classes_`: a text answer from FAMILY+6 when the member
+                # holds text labels), which this lane may not edit. Until then the int64 block refuses by name.
                 raise Error("NotImplementedError: " + _NAME + ".classes_: this CatBoost model's class labels are"
                             + " strings or non-integral numbers; classes_ returns integer labels only")
             raise Error("AttributeError: '" + _NAME + "' object has no attribute 'classes_'")
         call[].dst = MemberMatrix(Int(slot[].classes.unsafe_ptr()), 1, len(slot[].classes), MEMBER_I64)
+        call[].out_cols = 1
+        return
+    if by_name and call[].block == IMPORT_BLOCK_CLASS_TEXTS:
+        # lane cxc-catboost: the text labels, each NUL-ended, as feature_names answers its names
+        if len(slot[].label_texts) == 0:
+            raise Error("AttributeError: '" + _NAME + "' object stores no text class labels")
+        call[].dst = MemberMatrix(Int(slot[].label_texts.unsafe_ptr()), 1, len(slot[].label_texts), MEMBER_U8)
         call[].out_cols = 1
         return
     if by_name and call[].block == IMPORT_BLOCK_N_CLASSES:
@@ -463,22 +481,36 @@ def _new(call: _Call) raises:
     # first, then the copies into exact buffers; once per load), kept as NUL-ended values for the by-name exports
     # sizes[3] (lane cxb-catboost): the stored class labels' count (0: none stored, the labels 0 .. n - 1; -1:
     # strings or non-integral numbers), read with the texts in the same two calls
-    var sizes = List[Int](length=4, fill=0)
+    # sizes[4] (lane cxc-catboost): the bytes of the labels as text when sizes[3] is -1, copied in the same calls
+    var sizes = List[Int](length=5, fill=0)
     var objective = List[UInt8]()
     var names = List[UInt8]()
     var names_count = -1
     var stored_labels = List[Int64](length=max(n_classes, 1), fill=0)
+    var label_texts = List[UInt8]()
     try:
-        xt_import_texts(glue, handle, Int(sizes.unsafe_ptr()), 0, 0, 0, 0, 0, 0, 0, 0)
+        xt_import_texts(glue, handle, Int(sizes.unsafe_ptr()), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
         var obj_bytes = List[UInt8](length=max(sizes[0], 1), fill=0)
         var name_bytes = List[UInt8](length=max(sizes[2], 1), fill=0)
         var name_lens = List[Int](length=max(sizes[1], 1), fill=0)
+        var label_bytes = List[UInt8](length=max(sizes[4], 1), fill=0)
+        var label_lens = List[Int](length=max(n_classes, 1), fill=0)
         xt_import_texts(glue, handle, Int(sizes.unsafe_ptr()), Int(obj_bytes.unsafe_ptr()), sizes[0],
                         Int(name_bytes.unsafe_ptr()), Int(name_lens.unsafe_ptr()), sizes[2], sizes[1],
-                        Int(stored_labels.unsafe_ptr()), max(n_classes, 0))
+                        Int(stored_labels.unsafe_ptr()), max(n_classes, 0), Int(label_bytes.unsafe_ptr()),
+                        Int(label_lens.unsafe_ptr()), sizes[4])
         if sizes[3] > 0 and sizes[3] != n_classes:
             raise Error("ValueError: an imported model stores " + String(sizes[3]) + " class labels for "
                         + String(n_classes) + " classes")
+        if sizes[3] < 0:
+            # the labels as text, each NUL-ended (the form of feature_names), for IMPORT_BLOCK_CLASS_TEXTS
+            label_texts = List[UInt8](capacity=sizes[4] + n_classes)
+            var at = 0
+            for i in range(n_classes):  # small-loop(the stored class labels, once per load)
+                for b in range(label_lens[i]):  # small-loop(one label's bytes)
+                    label_texts.append(label_bytes[at + b])
+                label_texts.append(UInt8(0))
+                at += label_lens[i]
         objective = List[UInt8](capacity=sizes[0] + 1)
         for b in range(sizes[0]):  # small-loop(the objective name's bytes, once per load)
             objective.append(obj_bytes[b])
@@ -526,6 +558,7 @@ def _new(call: _Call) raises:
     state.names = names^
     state.names_count = names_count
     state.classes = classes^
+    state.label_texts = label_texts^
     try:
         call[].state = _STORE.mint(state^)
     except error:

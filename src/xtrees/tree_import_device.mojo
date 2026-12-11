@@ -228,6 +228,7 @@ struct _DeviceForest(Movable):
     #: `ImportedForest.class_labels`)
     var class_labels: List[Int64]
     var class_labels_text: Bool
+    var class_label_texts: List[String]
     #: lane cxc-catboost: TreeSHAP's split identities and combination-class tables of a CatBoost model with one-hot
     #: or CTR splits (xtrees/tree_import.mojo `ImportedForest.shap_feat`; one-word buffers for every other model),
     #: uploaded with the forest; the class count and the refusal kept on the host
@@ -281,6 +282,7 @@ struct _DeviceForest(Movable):
         self.nan_refuse = f.nan_refuse.copy()
         self.class_labels = f.class_labels.copy()
         self.class_labels_text = f.class_labels_text
+        self.class_label_texts = f.class_label_texts.copy()
         self.shap_feat = _up_i32(ctx, f.shap_feat)
         self.shap_cls_off = _up_i32(ctx, f.shap_cls_off)
         self.shap_feat_off = _up_i32(ctx, f.shap_feat_off)
@@ -368,6 +370,14 @@ def import_class_labels(handle: Int, mut text: Bool) raises -> List[Int64]:
     text = lease[].class_labels_text
     _ = lease^
     return labels^
+
+
+def import_class_label_texts(handle: Int) raises -> List[String]:
+    """xtrees/tree_import_host.mojo `import_class_label_texts` (lane cxc-catboost)."""
+    var lease = import_device_lease(handle)
+    var texts = lease[].class_label_texts.copy()
+    _ = lease^
+    return texts^
 
 
 def import_release(handle: Int) raises:

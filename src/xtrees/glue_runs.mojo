@@ -78,12 +78,12 @@ from xtrees.tree_import_shap_host import (
 from xtrees.tree_import_device import (
     import_load as imp_dev_load, import_release as imp_dev_release, import_objective as imp_dev_objective,
     import_feature_names as imp_dev_feature_names, import_predict as imp_dev_predict,
-    import_class_labels as imp_dev_class_labels,
+    import_class_labels as imp_dev_class_labels, import_class_label_texts as imp_dev_class_label_texts,
 )
 from xtrees.tree_import_host import (
     import_load as imp_host_load, import_release as imp_host_release, import_objective as imp_host_objective,
     import_feature_names as imp_host_feature_names, import_predict as imp_host_predict,
-    import_class_labels as imp_host_class_labels,
+    import_class_labels as imp_host_class_labels, import_class_label_texts as imp_host_class_label_texts,
 )
 from xtrees.glue_device import spread_leaves_device
 from xtrees.ops import spread_leaves
@@ -1572,23 +1572,33 @@ def import_texts_run(c: XtCall) raises -> Int:
     param its capacity; then sizes is Int 4 and sizes[3] = the stored label count (0: the labels 0 .. n_classes - 1;
     -1: strings or non-integral numbers, which int64 cannot carry), the labels copied when the buffer is given and
     holds them."""
-    var with_labels = c.n_addrs == 5
-    _addrs(c, 5 if with_labels else 4, "x_trees_import_texts")
-    var p = _agn_ints(c, 5 if with_labels else 4, "x_trees_import_texts")
+    # lane cxc-catboost: seven addresses (and six params) add the labels as text: [5] their UTF-8 bytes back to back
+    # (out, or 0), [6] their byte lengths Int (out, or 0), params[5] the bytes' capacity; then sizes is Int 5 and
+    # sizes[4] the text bytes (0 unless sizes[3] is -1), the texts copied when both buffers are given and hold them
+    var with_texts = c.n_addrs == 7
+    var with_labels = c.n_addrs == 5 or with_texts
+    var n_addrs = 7 if with_texts else (5 if with_labels else 4)
+    _addrs(c, n_addrs, "x_trees_import_texts")
+    var p = _agn_ints(c, 6 if with_texts else (5 if with_labels else 4), "x_trees_import_texts")
     var objective = String("")
     var names = List[String]()
     var labels = List[Int64]()
+    var label_texts = List[String]()
     var labels_text = False
     comptime if XTREES_DEVICE_OPS:
         objective = imp_dev_objective(p[0])
         names = imp_dev_feature_names(p[0])
         if with_labels:
             labels = imp_dev_class_labels(p[0], labels_text)
+        if with_texts:
+            label_texts = imp_dev_class_label_texts(p[0])
     else:
         objective = imp_host_objective(p[0])
         names = imp_host_feature_names(p[0])
         if with_labels:
             labels = imp_host_class_labels(p[0], labels_text)
+        if with_texts:
+            label_texts = imp_host_class_label_texts(p[0])
     var total = 0
     for i in range(len(names)):  # small-loop(feature names: once per load)
         total += names[i].byte_length()
@@ -1617,6 +1627,21 @@ def import_texts_run(c: XtCall) raises -> Int:
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=_a(c, 4))
             for i in range(len(labels)):  # small-loop(the stored class labels: once per load)
                 dst[i] = labels[i]
+    if with_texts:
+        var text_total = 0
+        for i in range(len(label_texts)):  # small-loop(the stored class labels: once per load)
+            text_total += label_texts[i].byte_length()
+        sizes[4] = text_total
+        if _a(c, 5) != 0 and _a(c, 6) != 0 and text_total <= p[5] and len(label_texts) <= p[4]:
+            var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_a(c, 5))
+            var lens = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=_a(c, 6))
+            var at = 0
+            for i in range(len(label_texts)):  # small-loop(the stored class labels: once per load)
+                var src = label_texts[i].as_bytes()
+                lens[i] = len(src)
+                for j in range(len(src)):  # small-loop(one label's bytes)
+                    dst[at + j] = src[j]
+                at += len(src)
     return 0
 
 

@@ -115,6 +115,15 @@ def import_class_labels(handle: Int, mut text: Bool) raises -> List[Int64]:
     return labels^
 
 
+def import_class_label_texts(handle: Int) raises -> List[String]:
+    """The stored class labels as text when they are strings or non-integral numbers (lane cxc-catboost; CatBoost
+    only), empty otherwise."""
+    var lease = import_lease(handle)
+    var texts = lease[].class_label_texts.copy()
+    _ = lease^
+    return texts^
+
+
 def import_release(handle: Int) raises:
     var state = _IMPORT_HOST.get_or_create_ptr()
     var hold = RegistryHold(state[].lock.at())
