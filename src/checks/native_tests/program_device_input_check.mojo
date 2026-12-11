@@ -25,6 +25,7 @@ the host run's.
 """
 from std.memory import bitcast
 from std.testing import TestSuite
+from checks.native_tests.kit import upload
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from core.cast_in import CastIn, CAST_KIND_FLOAT
 from sequence.ops import FP
@@ -80,12 +81,9 @@ def _run_both(sid: Int) raises:
     s[].run_program(pid, host_srcs, host_dsts)
     same_words(host_out, expected, "program on host arrays against x + z")
     # device arrays holding the same values
-    var dx = s[].ex.ctx.enqueue_create_buffer[DType.float32](_N)
-    var dz = s[].ex.ctx.enqueue_create_buffer[DType.float64](_N)
+    var dx = upload[DType.float32](s[].ex.ctx, xs)
+    var dz = upload[DType.float64](s[].ex.ctx, zs)
     var dout = s[].ex.ctx.enqueue_create_buffer[DType.float32](_N)
-    s[].ex.ctx.enqueue_copy(dst_buf=dx, src_ptr=xs.unsafe_ptr())
-    s[].ex.ctx.enqueue_copy(dst_buf=dz, src_ptr=zs.unsafe_ptr())
-    s[].ex.ctx.synchronize()
     var dev_srcs: List[CastIn] = [
         CastIn.f32_c(Int(dx.unsafe_ptr()), _ROWS, _COLS),
         CastIn(Int(dz.unsafe_ptr()), CAST_KIND_FLOAT, 8, _ROWS, _COLS, _COLS * 8, 8),

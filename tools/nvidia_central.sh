@@ -433,9 +433,9 @@ central_submit() {  # the `submit` command (a function so tools/cpu_central.sh c
                     && grep -q '^#namespace	ts$' "$TMPD/tsmap.tsv"; then
                 tsmap=$BP_BOX_ROOT/jobs/$BP_TAG/ts-urls.tsv
                 jobenv="$jobenv NC_TS_URLS=$tsmap"
-                say "native-check programs in R2: $(grep -c '^get' "$TMPD/tsmap.tsv") to reuse, map staged with the job"
+                say "native-check programs in R2: $(grep -c '^get' "$TMPD/tsmap.tsv") to reuse, map staged with the job" >&2
             else
-                say "native-check programs in R2: off for this job ($(tail -n 1 "$TMPD/tsmap.err" 2> /dev/null | cut -c1-160)); its box's own cache still applies"
+                say "native-check programs in R2: off for this job ($(tail -n 1 "$TMPD/tsmap.err" 2> /dev/null | cut -c1-160)); its box's own cache still applies" >&2
             fi
         fi
         {

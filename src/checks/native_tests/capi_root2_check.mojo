@@ -57,11 +57,11 @@ def test_common_block_is_the_callers_words() raises:
                                    Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()), False)
     require(block.through, "a positional block in the declared order with no cast is the caller's own words")
     require(len(block.ptrs) == 0, "no list is built for the common block")
+    _ = len(data)  # (lane core-audit2: the word lists read through their addresses, named after: AGENTS.md part 6)
+    _ = len(shapes)
     _ = len(ids)
     _ = len(shape)
-    _ = len(data)  # (lane core-audit2: the word lists read through their addresses, named after: AGENTS.md part 6)
     _ = len(ranks)
-    _ = len(shapes)
     _ = len(dtypes)
 
 
@@ -86,15 +86,15 @@ def test_by_name_and_unknown_name() raises:
                         Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()))
     # (the method's own words when the schema states them, else "got an unexpected array 'bogus'")
     require(text.byte_length() > 0, "an unknown array name is refused")
+    _ = len(keys)  # (lane core-audit2: read through their addresses, named after)
+    _ = len(bad_keys)
+    _ = len(data)
+    _ = len(shapes)
     _ = len(ids)
     _ = len(shape)
     _ = len(name_bytes)
     _ = len(bogus)
-    _ = len(keys)  # (lane core-audit2: read through their addresses, named after)
-    _ = len(bad_keys)
-    _ = len(data)
     _ = len(ranks)
-    _ = len(shapes)
     _ = len(dtypes)
 
 
@@ -112,12 +112,12 @@ def test_dtype_and_missing_refused() raises:
     text = _refusal(1, 0, Int(none.unsafe_ptr()), Int(ranks.unsafe_ptr()), Int(shapes.unsafe_ptr()),
                     Int(dtypes.unsafe_ptr()))
     require("missing 1 required positional argument: 'ids'" in text, "a missing ids is refused: " + text)
+    _ = len(data)  # (lane core-audit2: read through their addresses, named after)
+    _ = len(shapes)
     _ = len(ids)
     _ = len(shape)
-    _ = len(data)  # (lane core-audit2: read through their addresses, named after)
     _ = len(none)
     _ = len(ranks)
-    _ = len(shapes)
     _ = len(dtypes)
 
 

@@ -163,6 +163,7 @@ def test_bool32_labels_widen_and_answer() raises:
     require(Int(wide[0]) == 1 and Int(wide[1]) == 0 and Int(wide[2]) == 1, "BOOL32 labels did not widen to 1, 0, 1")
     var back = List[Int32](length=3, fill=Int32(7))
     member_convert(Int(wide.unsafe_ptr()), MEMBER_I64, 1, Int(back.unsafe_ptr()), MEMBER_BOOL32, 3, 1, False)
+    _ = wide^
     require(Int(back[1]) == 0 and Int(back[2]) == 1, "int64 labels were not written as BOOL32 words")
     _ = len(y)
     var targets: List[Int32] = [0, 1]

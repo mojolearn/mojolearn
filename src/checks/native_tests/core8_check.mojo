@@ -109,12 +109,12 @@ def test_label_sets_numbers() raises:
     require(call.y.rows == 3 and call.y.dtype == MEMBER_I64, "y holds every label, int64")
     var ys = hy.unsafe_ptr().bitcast[Int64]()
     require(ys[0] == 1 and ys[1] == 2 and ys[2] == 3, "y's labels sample after sample")
+    _ = len(datas)
     _ = len(a)
     _ = len(c)
     _ = len(sa)
     _ = len(sb)
     _ = len(sc)
-    _ = len(datas)
     _ = len(hx)
     _ = len(hy)
 
@@ -145,11 +145,11 @@ def test_label_sets_texts_and_refusals() raises:
     except error:
         text = String(error)
     require("another dtype" in text, "label sets of two dtypes are refused: " + text)
+    _ = len(datas)
     _ = len(a)
     _ = len(b)
     _ = len(sa)
     _ = len(sb)
-    _ = len(datas)
 
 
 def test_label_sets_one_set_and_empty_sets() raises:

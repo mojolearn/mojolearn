@@ -45,6 +45,7 @@ context sits on a device that also has its own record's work, the real case, and
 """
 from std.atomic import Atomic, Ordering
 from std.testing import TestSuite
+from checks.native_tests.kit import roundtrip_host_buffers
 from max.gpu.host import DeviceContext
 
 from checks.native_tests.testsuite_cases import check_cases, require
@@ -126,13 +127,13 @@ def _unit_run(unit: Int) raises -> Int:
         for r in range(_ROUNDS):  # small-loop: the check's fixed rounds
             for i in range(_WORDS):  # small-loop: the check's fixed words (host side of one upload)
                 hp[i] = Float32(unit * 100000 + r * _WORDS + i)
-            ctx.enqueue_copy(dst_buf=dev, src_buf=host)
-            ctx.enqueue_copy(dst_buf=back, src_buf=dev)
-            ctx.synchronize()
+            roundtrip_host_buffers(ctx, dev, host, back)
             for i in range(_WORDS):  # small-loop: the check's fixed words (readback compare)
                 if bp[i] != hp[i]:
                     raise Error("unit " + String(unit) + " round " + String(r) + " word " + String(i)
                                 + ": read back another value")
+        _ = host^
+        _ = back^
         _ = len(ids)
         hold.give()
         device_work_plan_unbind()

@@ -358,6 +358,7 @@ def check_combat_refusals() raises:
         combat_transform(model, spec, Int(held.unsafe_ptr()), 1, 3, Int(out.unsafe_ptr()), True)
     except e:
         refused = String(e).find("are not part of the training dataset") >= 0
+    _ = out^
     _ = len(table)  # audit native-fix3 D: read through their addresses by the calls above (AGENTS.md part 6)
     _ = len(held)
     require(refused, "a site never seen at fit is refused in neuroCombatFromTraining's words")

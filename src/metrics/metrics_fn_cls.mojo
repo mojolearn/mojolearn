@@ -1011,6 +1011,7 @@ def _confusion(a: FnWords, q: FnWords) raises -> Int:
             unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=dst),
                           src=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=arena.base() + 4 * got[1]),
                           count=2 * k * k)
+        _ = arena^
         return res.mint()
     var entry = fn_companion(a, FA_CLUSTER, "cluster label-pair table")
     var ra = res.matrix("matrix", MEMBER_I64 if norm == 0 else MEMBER_F32, k, k)

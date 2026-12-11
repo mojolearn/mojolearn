@@ -431,6 +431,7 @@ def test_mgh_read_write() raises:
     var nii = _base("from_mgh.nii")
     mi_write_labels(Int(labels.unsafe_ptr()), 2, shape, m.header, m.affine, m.spacing, m.order, m.voxel_shape, nii,
                     String("int16"))
+    _ = labels^
     var n = nifti_open(nii)
     var nv = nifti_volume(n, 2, False)
     _require(nv.affine[3] == 8.0 and nv.affine[7] == 15.5 and nv.affine[0] == 2.0,
@@ -1037,6 +1038,7 @@ def test_afni_read() raises:
     var nii = _base("from_afni.nii")
     mi_write_labels(Int(labels.unsafe_ptr()), 2, shape, v.header, v.affine, v.spacing, v.order, v.voxel_shape, nii,
                     String("int16"))
+    _ = labels^
     var n = nifti_open(nii)
     var nv = nifti_volume(n, 2, False)
     _require(nv.affine[0] == -2.0 and nv.affine[7] == -20.0 and nv.affine[11] == 30.0,

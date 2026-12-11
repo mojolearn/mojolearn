@@ -284,6 +284,7 @@ def test_array_contiguous_copies_any_layout() raises:
         array_contiguous(Int(desc.unsafe_ptr()), Int(out.unsafe_ptr()), 20)
     except error:
         refused = String(error).find("needs 24 bytes") >= 0
+    _ = out^
     require(refused, "a short dst was not refused in words")
     _ = len(stored)  # read through the descriptors above
     _ = len(desc)

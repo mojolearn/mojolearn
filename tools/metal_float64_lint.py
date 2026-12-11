@@ -31,6 +31,8 @@ PARALLEL: files are parsed across --jobs worker processes (default the host's co
 breadth-first pass over the merged index and takes milliseconds).
 """
 import argparse
+import ast
+from functools import lru_cache
 import concurrent.futures
 import os
 import re
@@ -49,8 +51,6 @@ _CALL = re.compile(r"(?<![\w])([A-Za-z_]\w*)\s*[\[(]")
 _F64 = re.compile(r"\bFloat64\b|\bfloat64\b")
 _COMPTIME_IF = re.compile(r"^([ \t]*)(comptime[ \t]+if|elif)[ \t]+(.*):[ \t]*$")
 _ELSE = re.compile(r"^([ \t]*)else[ \t]*:[ \t]*$")
-_APPLE = re.compile(r"apple|APPLE|metal|METAL|Metal|Apple")
-_OTHER = re.compile(r"nvidia|NVIDIA|amd|AMD|cuda|CUDA|\bhip\b|HIP|sm_\d|gfx\d")
 _ALLOW_LINE = re.compile(r"^([^:#\s]+):(\w+)\s+#\s*(SAFE-[A-Z-]+):\s*\S")
 #: Names too generic to follow by name (they are std methods far more often than ours).
 _NOT_FOLLOWED = frozenset(("__init__", "__del__", "__copyinit__", "__moveinit__", "__getitem__", "__setitem__",
@@ -90,51 +90,66 @@ def _balance(line):
     return line.count("(") + line.count("[") - line.count(")") - line.count("]")
 
 
-#: A compile-time test that the device has float64 (false on every Apple GPU).
-_HAS_F64 = re.compile(r"^(not[ \t]+)?device_has_float64\(\)$")
-
-
 _ALIAS = re.compile(r"^comptime[ \t]+(\w+)[ \t]*(?::[^=\n]*)?=[ \t]*([^\n]+)$", re.M)
 
 
+_APPLE_VALUES = {"TARGET_HAS_APPLE_GPU": True, "is_apple_gpu": True, "TARGET_HAS_NVIDIA_GPU": False,
+                 "TARGET_HAS_AMD_GPU": False, "is_nvidia_gpu": False, "is_amd_gpu": False, "device_has_float64": False}
+
+
+@lru_cache(maxsize=4096)
+def _condition(expr):
+    try:
+        return ast.parse(expr, mode="eval").body
+    except SyntaxError:
+        return None
+
+
+def _on_apple(node, names):
+    """True or False only when the expression proves it. A route name is not a target test."""
+    if isinstance(node, ast.Name):
+        return _APPLE_VALUES.get(node.id, names.get(node.id))
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.args and not node.keywords:
+        return _APPLE_VALUES.get(node.func.id)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+        v = _on_apple(node.operand, names)
+        return None if v is None else not v
+    if isinstance(node, ast.BoolOp):
+        values = [_on_apple(term, names) for term in node.values]
+        decisive = isinstance(node.op, ast.Or)
+        if decisive in values:
+            return decisive
+        return None if None in values else not decisive
+    if (isinstance(node, ast.Compare) and len(node.ops) == 1 and isinstance(node.left, ast.Name)
+            and node.left.id == "TARGET_COLUMN" and isinstance(node.comparators[0], ast.Name)):
+        column = node.comparators[0].id
+        if column in {"COLUMN_APPLE", "COLUMN_NVIDIA", "COLUMN_AMD", "COLUMN_HOST"}:
+            if isinstance(node.ops[0], ast.Eq):
+                return column == "COLUMN_APPLE"
+            if isinstance(node.ops[0], ast.NotEq):
+                return column != "COLUMN_APPLE"
+    return None
+
+
 def aliases(files):
-    """{name: expression} of every module-level `comptime NAME = <expr>` that names an Apple test, so a guard
-    `comptime if NAME:` is judged by its expression (isolation_forest's IDN_IF_SCORES_F64 = not TARGET_HAS_APPLE_GPU)."""
-    out = {}
+    """Target tests known from unambiguous module-level declarations, including multiline expressions."""
+    known = {}
     for _path, text in files:
         for m in _ALIAS.finditer(text):
-            expr = m.group(2).split("#")[0].strip()
-            if _APPLE.search(expr) or _HAS_F64.match(expr):
-                out[m.group(1)] = expr
-    return out
-
-
-def _expand(cond, names):
-    c = cond.strip()
-    neg = re.match(r"^not[ \t]+(\w+)$", c)
-    if neg and neg.group(1) in names:
-        inner = names[neg.group(1)]
-        return inner[4:].strip() if inner.startswith("not ") else "not " + inner
-    return names.get(c, c)
-
-
-def cannot_be_apple(cond, names=None):
-    """True when a `comptime if` condition is false on every Apple target (as far as its text shows)."""
-    c = _expand(cond, names or {})
-    f = _HAS_F64.match(c)
-    if f:
-        return not f.group(1)
-    if re.match(r"^not\b", c) and _APPLE.search(c) and " or " not in c:
-        return True
-    return bool(_OTHER.search(c)) and not _APPLE.search(c) and " or " not in c and not c.startswith("not")
-
-
-def is_apple_test(cond, names=None):
-    c = _expand(cond, names or {})
-    f = _HAS_F64.match(c)
-    if f:
-        return bool(f.group(1))
-    return bool(_APPLE.search(c)) and not c.startswith("not") and " or " not in c
+            name, expr = m.group(1), m.group(2).split("#")[0].strip()
+            depth, pos = (_balance(expr) if expr.startswith("(") else 0), m.end()
+            while depth > 0 and pos < len(text):
+                end = text.find("\n", pos + 1)
+                if end < 0:
+                    end = len(text)
+                term = text[pos + 1:end].split("#")[0].strip()
+                expr += " " + term
+                depth += _balance(term)
+                pos = end
+            value = (_on_apple(_condition(expr), {}) if any(word in expr for word in _APPLE_VALUES)
+                     or "TARGET_COLUMN" in expr else None)
+            known[name] = value if name not in known or known[name] == value else None
+    return {name: value for name, value in known.items() if value is not None}
 
 
 _FROM = re.compile(r"^[ \t]*from[ \t]+(\.*[A-Za-z_][\w.]*|\.+)[ \t]+import[ \t]+(\([^)]*\)|[^\n]+)", re.M)
@@ -210,8 +225,10 @@ def parse(job):
         e = _ELSE.match(line)
         if m and (m.group(2) != "elif" or ind in pending_else):
             cond = m.group(3)
-            guard.append((ind, cannot_be_apple(cond, names), is_apple_test(cond, names)))
-            pending_else.pop(ind, None)
+            prior = pending_else.pop(ind, None)
+            taken = m.group(2) == "elif" and prior[2]
+            value = _on_apple(_condition(cond), names)
+            guard.append((ind, taken or value is False, taken or value is True))
             continue
         if e and ind in pending_else:
             g = pending_else.pop(ind)

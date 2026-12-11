@@ -40,6 +40,9 @@ the independent units are the portfolios of a batch (an efficient frontier's tar
 A structured product (the scenario rows are -r_t, -1 and one unit: O(T n) per product, threads over the scenarios)
 is PROPOSED NEXT in the lane's RESULT.
 """
+from std.memory import bitcast
+from std.sys.info import is_apple_gpu
+from core.d64_words import dfrom_f32, dfrom_int, dmul, dsub, dceil_int
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan
 from optimize.linalg_body import PF, PI, opt_abs, opt_max, opt_dot
 from optimize.lp_body import opt_pdlp_problem, opt_pdlp_scratch, LP_INF
@@ -58,6 +61,7 @@ from portfolio.words import (
 #: PDLP's schedule and defaults for the formed program (Google PDLP's names; bindings/mojolearn/optimize.py
 #: linprog(method='pdlp') documents the same defaults): termination and restart checks every 64 iterations, 10 Ruiz
 #: passes, step 0.9, restart thresholds 0.2 / 0.8 / 0.36, primal weight smoothing 0.5.
+comptime PF_VAR_RANK_TOL_BITS = bitcast[DType.uint64](Float64(1e-6))
 comptime PF_PDLP_CHECK = 64
 comptime PF_PDLP_SCALING = 10
 comptime PF_PDLP_STEP = 0.9
@@ -163,10 +167,15 @@ def pf_var_rank(beta: Float32, T: Int) -> Int:
     beta T is formed in float64 from the float32 beta the column holds, less 1e-6, so a product that is an integer
     up to rounding (0.95 x 100) takes that integer (the lower end of the minimisers when beta T is an integer: the
     CVaR is the same at every minimiser)."""
-    var bt = Float64(beta) * Float64(T) - 1e-6
-    var m = Int(bt)
-    if Float64(m) < bt:
-        m += 1
+    var m: Int
+    comptime if is_apple_gpu():
+        # One rank per portfolio. T counts allocated scenarios, and beta is a binary32 value.
+        m = dceil_int(dsub(dmul(dfrom_f32(beta), dfrom_int(T)), PF_VAR_RANK_TOL_BITS))
+    else:
+        var bt = Float64(beta) * Float64(T) - 1e-6
+        m = Int(bt)
+        if Float64(m) < bt:
+            m += 1
     if m < 1:
         m = 1
     if m > T:

@@ -117,6 +117,7 @@ def test_a_host_tensor_is_the_strided_array_of_its_values() raises:
     # a byte offset moves the data word only
     _tensor(managed, Int(values.unsafe_ptr()), 1, 0, 1, 2, 32, Int(shape.unsafe_ptr()), 0, 4)
     dlpack_describe(Int(managed.unsafe_ptr()), 0, Int(desc.unsafe_ptr()), Int(info.unsafe_ptr()))
+    _ = info^
     require(Int(desc[0]) == Int(values.unsafe_ptr()) + 4, "the byte offset is added to the data word")
     _ = len(values)
     _ = len(shape)
@@ -135,9 +136,11 @@ def test_element_strides_become_byte_strides_and_convert_as_strided() raises:
     var desc = List[Int64](length=22, fill=Int64(0))
     var info = List[Int64](length=4, fill=Int64(0))
     dlpack_describe(Int(managed.unsafe_ptr()), 0, Int(desc.unsafe_ptr()), Int(info.unsafe_ptr()))
+    _ = info^
     require(Int(desc[14]) == 16 and Int(desc[6]) == 3, "2 elements of 8 bytes: a 16-byte stride")
     var held = List[UInt64]()
     var a = admission_array(Int(desc.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, 2, "y", False, True, held)
+    _ = desc^
     var p = _F32P(unsafe_from_address=a.address)
     require(a.copied and a.dtype == MEMBER_F32 and p[0] == 1.0 and p[1] == 3.0 and p[2] == 5.0,
             "converted once to float32, the strided rule")

@@ -242,6 +242,15 @@ def upload_buffer_into[dt: DType](ctx: DeviceContext, mut dst: DeviceBuffer[dt],
     ctx.synchronize()
 
 
+def roundtrip_host_buffers[dt: DType](
+    ctx: DeviceContext, mut dev: DeviceBuffer[dt], src: HostBuffer[dt], mut dst: HostBuffer[dt]
+) raises:
+    """Upload and read back on the same queue. Both host buffers are borrowed through the one drain."""
+    ctx.enqueue_copy(dst_buf=dev, src_buf=src)
+    ctx.enqueue_copy(dst_buf=dst, src_buf=dev)
+    ctx.synchronize()
+
+
 # --- the queue left undrained: the caller holds what is returned ------------
 
 

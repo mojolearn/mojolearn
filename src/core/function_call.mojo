@@ -2160,8 +2160,7 @@ def function_text_labels_split(plan: FunctionPlan, keys: List[String], values: L
                 var bytes = values[k].texts[t].as_bytes()
                 var length = len(bytes)
                 if length > 0:
-                    unsafe_memcpy(dest=dst + at, src=MutPointer[UInt8, MutUntrackedOrigin](
-                        unsafe_from_address=Int(bytes.unsafe_ptr())), count=length)
+                    unsafe_memcpy(dest=dst + at, src=bytes.unsafe_ptr(), count=length)
                 dst[at + length] = UInt8(0)
                 at += length + 1
             n = len(values[k].texts)
@@ -2907,15 +2906,13 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                                 + lay.texts[t].param + ", not both")
             _put_int(packed.words, lay.texts[t].given_slot, lay.texts[t].given_value)
         if k >= 0 and values[k].kind == SCHEMA_VALUE_TEXT:
-            var bytes = values[k].text.as_bytes()  # the caller's value: alive for the call
-            text_at = Int(bytes.unsafe_ptr())
-            text_length = len(bytes)
+            text_at = Int(values[k].text.unsafe_ptr())
+            text_length = values[k].text.byte_length()
             if text_at == 0:
                 text_at = Int(empty_text.unsafe_ptr())
         elif k < 0 and e.params[j].default_value.kind == SCHEMA_VALUE_TEXT:
-            var bytes = e.params[j].default_value.text.as_bytes()  # the plan's default: alive for the process
-            text_at = Int(bytes.unsafe_ptr())
-            text_length = len(bytes)
+            text_at = Int(e.params[j].default_value.text.unsafe_ptr())
+            text_length = e.params[j].default_value.text.byte_length()
             if text_at == 0:
                 text_at = Int(empty_text.unsafe_ptr())
         if descriptor:
@@ -3127,6 +3124,7 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     _ = addresses
     _ = len(held.buffers)
     _ = len(packed.aux)
+    _ = len(values)  # supplied text may be borrowed by the call
     _ = len(key_bytes)
     _ = len(tables)
     _ = len(blocks)

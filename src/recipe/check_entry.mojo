@@ -503,6 +503,7 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
     var version_buf = List[UInt8](length=version_len[0] + 1, fill=0)
     _ = library.get_function[Int]("mojolearn_core_version")(Int(version_buf.unsafe_ptr()), version_len[0] + 1,
                                                           Int(version_len.unsafe_ptr()))
+    _ = version_len^
     var other_version = unsafe_string_from_utf8_cstr(version_buf.unsafe_ptr())
     _ = version_buf
     # the hand-over of this state: fitted-model, its model file, else the state itself in the mojolearn-meta-1 form (lane
@@ -814,6 +815,7 @@ def _check_fitted(a: _IntP, q: _IntP, handle: Int, head0: String) raises -> Stri
     var version_buf = List[UInt8](length=version_len[0] + 1, fill=0)
     _ = library.get_function[Int]("mojolearn_core_version")(Int(version_buf.unsafe_ptr()), version_len[0] + 1,
                                                           Int(version_len.unsafe_ptr()))
+    _ = version_len^
     var other_version = unsafe_string_from_utf8_cstr(version_buf.unsafe_ptr())
     _ = version_buf
     var handles = List[Int](length=2, fill=0)  # the other library's (family, state)
@@ -1066,6 +1068,7 @@ def _check_admit(a: _IntP, q: _IntP, handle: Int, op: Int, query: Int, array_nam
     var version_buf = List[UInt8](length=version_len[0] + 1, fill=0)
     _ = library.get_function[Int]("mojolearn_core_version")(Int(version_buf.unsafe_ptr()), version_len[0] + 1,
                                                           Int(version_len.unsafe_ptr()))
+    _ = version_len^
     var other_version = unsafe_string_from_utf8_cstr(version_buf.unsafe_ptr())
     _ = version_buf
     var n = meta_handover_save_into(entry[].plan, entry[].record, entry[].state, 0, 0)

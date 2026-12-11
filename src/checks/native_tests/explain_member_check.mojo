@@ -44,6 +44,7 @@ def test_tree_shap_values_add_up_to_the_prediction() raises:
         member_state_fit(entry, fit, 0, 8, 2, List[String](), List[SchemaValue]())
         # lane fix-trees-meta (native checks 193a89cbe1: "Input y contains NaN or infinity (RandomForestRegressor)"):
         # y's last named use was its address above, so Mojo freed it before the fit read it (AGENTS.md part 6)
+        _ = len(shapes)
         _ = len(y)
         var model = SchemaValue(SCHEMA_VALUE_ESTIMATOR, Float64(rf), Int64(rf), String(""))
         model.handles.append(Int64(rf))
@@ -78,7 +79,6 @@ def test_tree_shap_values_add_up_to_the_prediction() raises:
         _ = len(ranks)
         _ = len(dtypes)
         _ = len(shape)
-        _ = len(shapes)
         require(len(out) == 1 and out[0].rows == 8 and out[0].cols == 2, "shap_values is (8, 2)")
         var phi = _F32P(unsafe_from_address=Int(out[0].data.unsafe_ptr()))
         # expected_value (block FAMILY, float32 [k])

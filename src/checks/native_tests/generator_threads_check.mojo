@@ -38,6 +38,7 @@ from std.ffi import c_int, external_call
 from std.os import abort
 from std.sys.info import size_of
 from std.testing import TestSuite
+from checks.native_tests.kit import roundtrip_host_buffers
 from checks.native_tests.testsuite_cases import require
 from core.member_abi import (
     MemberCall, MemberRef, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_FAMILY_QUERY,
@@ -198,23 +199,25 @@ def _split_once() -> Int64:
 
 def _ctx_round(seed: Int) raises -> Bool:
     """One round of CPU context work on the shared process context (a host-context family's kind of work): a buffer
-    made, the words copied in, synchronized, copied out, freed; True when they came back equal."""
+    made, the words copied in and back, the queue drained, the buffers freed; True when the words agree."""
     var ctx = process_ctx["MojolearnGeneratorThreadsCheckContextV1"]()
-    var src = List[Float32](length=_CTX_WORDS, fill=Float32(0.0))
-    for i in range(_CTX_WORDS):  # small-loop: the round's words
-        src[i] = Float32(seed * 7 + i)
-    var back = List[Float32](length=_CTX_WORDS, fill=Float32(-1.0))
+    var src = ctx.enqueue_create_host_buffer[DType.float32](_CTX_WORDS)
+    var back = ctx.enqueue_create_host_buffer[DType.float32](_CTX_WORDS)
     var buf = ctx.enqueue_create_buffer[DType.float32](_CTX_WORDS)
-    ctx.enqueue_copy(dst_buf=buf, src_ptr=src.unsafe_ptr())
     ctx.synchronize()
-    ctx.enqueue_copy(dst_ptr=back.unsafe_ptr(), src_buf=buf)
-    ctx.synchronize()
+    var words = src.unsafe_ptr()
+    var received = back.unsafe_ptr()
+    for i in range(_CTX_WORDS):  # small-loop: the round's words
+        words[i] = Float32(seed * 7 + i)
+        received[i] = Float32(-1.0)
+    roundtrip_host_buffers(ctx, buf, src, back)
     _ = buf^
     var same = True
     for i in range(_CTX_WORDS):  # small-loop: the round's words, compared once
-        if back[i].to_bits() != src[i].to_bits():
+        if received[i].to_bits() != words[i].to_bits():
             same = False
-    _ = len(src)  # read by the copy above
+    _ = src^
+    _ = back^
     return same
 
 

@@ -22,6 +22,7 @@ def _matrix(rank: Int, rows: Int, cols: Int, dtype: Int) raises:
     desc[15] = Int64(4)
     var held = List[UInt64]()
     var got = admission_array(Int(desc.unsafe_ptr()), 1 << MEMBER_F32, ADMIT_RANK_2, String("X"), False, True, held)
+    _ = desc^
     admitted_rows_shape(got.rows, got.cols, String("TSNE"))
     require(got.rows == rows and got.cols == cols and got.dtype == MEMBER_F32,
             "admission changed the matrix shape or dtype")

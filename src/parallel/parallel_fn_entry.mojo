@@ -1346,8 +1346,6 @@ def _cv_scored(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[Int], sco
     cq[8] = q[16]
     cq[23] = 1
     var r = _Request(_IntP(unsafe_from_address=Int(ca.unsafe_ptr())), _IntP(unsafe_from_address=Int(cq.unsafe_ptr())))
-    _ = len(ca)
-    _ = len(cq)
     var k = len(folds.test)
     var n_dev = len(devices)
     var r_at = Int(MutPointer(to=r))
@@ -1404,6 +1402,8 @@ def _cv_scored(a: _IntP, q: _IntP, mut folds: MselSides, devices: List[Int], sco
 
     par_dispatch(_unit, n_dev)
     _ = r.n  # read through r_at by the units: alive past the dispatch
+    _ = ca^
+    _ = cq^
     _ = len(devices)
 
 
