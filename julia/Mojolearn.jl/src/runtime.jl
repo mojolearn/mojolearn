@@ -2664,16 +2664,8 @@ function _present(m::Estimator, h::Int64, name::String, dicts::Bool = false)
                                                                                            models : [models]))
 end
 
-function _compose(m::Estimator, spec)
-    fields, params = spec
-    names = Symbol[first(p) for p in fields]
-    vals = Any[attribute(m, last(p)) for p in fields]
-    for p in params
-        push!(names, first(p))
-        push!(vals, get_params(m, last(p)))
-    end
-    return NamedTuple{Tuple(names)}(Tuple(vals))
-end
+#   (lane adopt-jl-lean, core-forms B1: `_compose`, a composed object (monitor_) built from 1 + 2k reads by the
+#   manifest's "compose", is deleted: the core answers its FIELDS, `_present`)
 
 # One fitted attribute, laid out by the core's PRESENTED FORM (ABI 14, lane adapters2; core-labels-out rows 8, 9:
 # mojolearn_estimator_attribute_form): form[1 .. 6] = kind (MOJOLEARN_PRESENT_*), rank, three extents, dtype (classes_
