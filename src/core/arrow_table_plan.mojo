@@ -462,7 +462,9 @@ def arrow_fixed_list_strided(name: String, descriptor: Int, mut words: List[Int6
     var a = _AT_I64P(unsafe_from_address=Int(w[4]))
     if Int(s[_AT_SCHEMA_RELEASE]) == 0 or Int(a[_AT_ARRAY_RELEASE]) == 0:
         raise Error("TypeError: mojolearn: " + what + "'s Arrow export is already released")
-    if size != cols or Int(a[_AT_ARRAY_LENGTH]) != rows:
+    # (the table may count the list as its one column, as an adapter that does not read formats says it, or as its N
+    # columns; the matrix is rows x N either way)
+    if (size != cols and cols != 1) or Int(a[_AT_ARRAY_LENGTH]) != rows:
         raise Error("ValueError: mojolearn core: " + what + " of " + String(Int(a[_AT_ARRAY_LENGTH])) + " rows of "
                     + String(size) + " values where its table says " + String(rows) + " x " + String(cols))
     if Int(s[4]) != 1 or Int(a[4]) != 1:
@@ -486,6 +488,8 @@ def arrow_fixed_list_strided(name: String, descriptor: Int, mut words: List[Int6
         raise Error("ValueError: mojolearn: " + what + " holds a missing row or value (or does not count its nulls): "
                     + "give the matrix as a struct of columns, where a missing float is NaN")
     var values = Int(child_buffers[1])
+    if values == 0 and rows * size > 0:
+        raise Error("TypeError: mojolearn: " + what + " without its values buffer")
     var offset = Int(c[_AT_ARRAY_OFFSET]) + Int(a[_AT_ARRAY_OFFSET]) * size
     words = List[Int64](length=22, fill=Int64(0))
     words[0] = Int64(values + offset * format.itemsize)
