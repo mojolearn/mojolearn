@@ -5810,6 +5810,7 @@ class _Estimator:
         out = None
         dst, dst_rows, dst_cols, dst_dtype = None, 0, 0, 0
         rc = 0
+        notes = ()
         with d["_lock"]:
             h = self._live()
             form = None
@@ -5822,6 +5823,12 @@ class _Estimator:
             if form is not None and form[7] == _W["CALL_FORM_RESULT"]:
                 # TEXT labels: the core writes the LABELS into a RESULT field (no dst holds text; nothing mapped here)
                 out = self._result_call(h, slot.op, x, ya, wa, named, slot.fit_output)
+            elif slot.result_object is not None:
+                # lane adopt-py (core-forms B2): a fit that answers a result object (STL's DecomposeResult) is ONE
+                # mojolearn_member_call_named with a RESULT asked: the core reads the object's attributes after the fit
+                # into its fields (by their Python names); wrapped here in the object's class. Was: the plain fit, then
+                # one attribute read per field (`_result_object`, deleted)
+                out, rc, notes = self._result_object_fit(h, slot, x, ya, wa, named)
             else:
                 rc = _member_fit(d["_family"], h, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
                                  ya.dtype, wa.addr, wa.rows, wa.dtype, classes, flags, slot.fit_output, dst, dst_rows,
@@ -5831,6 +5838,7 @@ class _Estimator:
             self._fit_done()
             # (wire6 W6-2: rc MOJOLEARN_NOTICED is success with warnings to read, the partial step's channel)
             found = self._call_notices(h, rc)
+        _warn(notes, 3)  # (a result object's fit: the warnings its RESULT carried)
         _warn(found, 3)  # (the user's line: _warn <- _fit <- the method <- the user)
         return self if out is None else out
 
@@ -5915,6 +5923,34 @@ class _Estimator:
                 _result_free(result.value)
         self._warn_noticed(h, rc, 4)  # (the user's line: _result_call <- _apply / _fit <- the method)
         return out
+
+    def _result_object_fit(self, h, slot, x, ya, wa, named):
+        """Lane adopt-py (core-forms B2): a fit whose method answers a result object, as ONE mojolearn_member_call_named
+        (op FIT, MOJOLEARN_CALL_NOTICES, no dst, a RESULT asked): the core fits and then writes the object's fields
+        (each attribute by its Python name, as presented; "@result_class" its class) into the RESULT, read here by the
+        one nested reader and wrapped in the object's class (`slot.result_object`, made once at import). Returns (the
+        object, rc, the RESULT's warnings). The RESULT is freed on every path. Called under the estimator's lock."""
+        n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (named or _EMPTY).c()
+        value = c_double(0.0)
+        result = c_int64(0)
+        rc = _member_call_named(self.__dict__["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr,
+                                ya.rows, ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers,
+                                integers, texts, tuples, handles, 0, None, None, None, None, None, 0, None, None, None,
+                                None, CALL_NOTICES, byref(value), byref(result))
+        text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
+        fields, notes = {}, ()
+        try:
+            if text is not None:
+                raise _exception(text)
+            if result.value:
+                notes = _result_warnings(result.value)
+                fields = _result_value(result.value)
+        finally:
+            if result.value:
+                _result_free(result.value)
+        cls, names = slot.result_object
+        fields = fields if isinstance(fields, dict) else {}
+        return cls(**{name: fields.get(name) for name, _key, _rank, _want in names}), rc, notes
 
     def _warn_constructed(self, stacklevel):
         """Lane old-python-core r2 F9: the warnings a construction left (its state's mask answered MOJOLEARN_CALL_NOTICES:

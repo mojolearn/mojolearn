@@ -1618,8 +1618,8 @@ def method_lines(e, m):
     w_arg = input_python_names(m, "sample_weight")[0]
     call = "self.%s(%s, %s, %s, %s, %s%s)" % (runtime, slot, x_arg, y_arg if takes_y else "None",
                                              w_arg if takes_w else "None", given, extra)
-    if m.get("result_object"):
-        call = "self._result_object(%s, %s)" % (slot, call)
+    # (lane adopt-py, core-forms B2: a result object's fit answers it in ONE call, `_fit` -> `_result_object_fit`; the
+    # wrapper `self._result_object(slot, call)`, one attribute read per field after the fit, is no longer emitted)
     sd = m.get("python_state_dict") if isinstance(m.get("python_state_dict"), dict) else None
     if sd and form == "named":
         # parity-nn W-NN16 (lane parity): the answer as Python's one state dict (export_state / state_dict)
