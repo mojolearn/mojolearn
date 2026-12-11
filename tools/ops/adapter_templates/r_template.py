@@ -836,10 +836,9 @@ def mapped_names(estimators):
 
 def estimator_data(e):
     # (r_key: a reserved word or a name R cannot read bare is quoted; lane adapter-fix)
-    # (lane wiring-rows, plan "bools_mask": TotalCountNormalizer's columns) "integers|bools_mask" added: R/model.R
-    # `.ml_values` sends a logical vector as INTEGERS | MOJOLEARN_VALUE_BOOLS and an integer vector as INTEGERS
-    values = ", ".join("%s = %s" % (r_key(p["name"]), json.dumps(
-        p["value"] + ("|integers|bools_mask" if p.get("bools_mask") else ""))) for p in e["params"])
+    # (lane adopt-r-matlab, core-forms B5: the "values" table of each parameter's value type is no longer emitted: R's
+    # `.ml_values` sends every container untyped and the core reads it by the parameter's stated type; get_params is
+    # the core's whole answer, so no runtime reads the parameter names from here either)
     methods = ", ".join(method_data(m) for m in e["offered_methods"])
     attrs = ", ".join(json.dumps(a["name"]) for a in e["attributes"])
     # ABI 7: the devices and numeric modes its family has kernels for (the manifest's)
@@ -856,9 +855,9 @@ def estimator_data(e):
     if e["result_class_name"]:
         # lane wire-gen (G0): Python's results class whose instance is this fitted estimator (GEEResults): its R class
         family += ", result_r_class = %s" % json.dumps("mojolearn_" + snake(e["result_class_name"]))
-    return ("  %s = list(r_class = %s, role = %s, %s%s,\n    values = c(%s),\n    methods = list(%s),\n"
+    return ("  %s = list(r_class = %s, role = %s, %s%s,\n    methods = list(%s),\n"
             "    attributes = c(%s)%s%s)" % (r_key(e["name"]), json.dumps("mojolearn_" + snake(e["name"])),
-                                             json.dumps(e["role"]), served, family, values, methods, attrs,
+                                             json.dumps(e["role"]), served, family, methods, attrs,
                                              readings_data(e), attribute_forms(e)))
 
 
@@ -1138,9 +1137,9 @@ def functions_r(plans):
             # adapters4 (genfix4 G4-1): an output of one RESULT field per key (a named list; src glue `by_key`)
             extra += ", by_key = c(%s)" % ", ".join(json.dumps(n) for n in f["by_key_outputs"])
         extra += function_forms_r(f)
-        rows.append("  %s = list(arrays = c(%s), values = c(%s), outputs = c(%s)%s)" % (
+        # (lane adopt-r-matlab, core-forms B5: no "values" table of the params' value types: R's `.ml_values` reads none)
+        rows.append("  %s = list(arrays = c(%s), outputs = c(%s)%s)" % (
             json.dumps(f["path"]), ", ".join(json.dumps(a["name"]) for a in f["arrays"]),
-            ", ".join("%s = %s" % (r_key(p["name"]), json.dumps(p["value"])) for p in f["params"]),
             ", ".join("%s = %s" % (r_key(o["name"]), json.dumps(o["kind"])) for o in f["outputs"]),
             extra))
     out += [",\n".join(rows), ")", ""]

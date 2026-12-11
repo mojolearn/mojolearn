@@ -190,8 +190,11 @@ centers <- function(model, ...) UseMethod("centers")
 .ml_is_pair <- function(v) is.list(v) && length(v) == 2L && is.character(v[[1L]]) && length(v[[1L]]) == 1L &&
   (.ml_is_model(v[[2L]]) || identical(v[[2L]], "drop") || identical(v[[2L]], "passthrough"))
 
-.ml_values <- function(estimator, params, types = .ml_spec(estimator)$values,
-                       readings = .ml_spec(estimator)$readings) {
+# A reserved keyword of texts this runtime adds itself (X's column names as "feature_names_by_name", partial_fit's text
+# classes): a list of texts even of one (`.ml_values` sends it as TEXTS), no parameter's type reading it.
+.ml_texts <- function(x) structure(as.character(x), class = "mojolearn_texts")
+
+.ml_values <- function(estimator, params, readings = .ml_spec(estimator)$readings) {
   # POSITIONS GIVEN IN (orchestrator decision, audit-a3-r; lane wiring-core: no adapter shifts an index): a parameter
   # whose integers are positions (the manifest's "positions": a GBDT's categorical_features column indices) is sent AS
   # GIVEN, from 1, and the core takes it from the base: a construction's by "__index_base__", set_params' and a method's
@@ -294,104 +297,49 @@ centers <- function(model, ...) UseMethod("centers")
         next
       }
     }
-    parts <- if (is.null(types) || is.na(types[key])) character(0) else strsplit(types[[key]], "|", fixed = TRUE)[[1L]]
-    if (inherits(v, "integer64")) {
-      # bit64's int64: the double vector holds the int64's bits (its NA is refused by the glue). One element: an int;
-      # several (or a matrix): ABI 10's INTEGERS, the exact int64 elements as they are (row-major for a matrix)
-      if (length(v) != 1L || !is.null(dim(v))) {
-        if (!is.null(dim(v)) && length(dim(v)) != 2L) {
-          stop(sprintf("%s: an integer64 parameter is a vector or a matrix", key), call. = FALSE)
-        }
-        # (lane thin8-g2: a matrix goes as R holds it, column-major, DESCRIBED by the glue with
-        # MOJOLEARN_VALUE_STRIDED 64; the core converts it once. Deleted: the row-major copy, t().)
-        kinds[i] <- if (is.null(dim(v))) .ml_value_kinds[["integers"]] else
-          bitwOr(as.integer(.ml_value_kinds[["integers"]]), 64L)
-        words <- unclass(v)
-        tuples[[i]] <- if (is.null(dim(v))) as.vector(words) else words
-        numbers[i] <- if (is.null(dim(v))) 0 else ncol(v)
-        bits[i] <- TRUE
-        next
-      }
+    if (inherits(v, "integer64") && length(v) == 1L && is.null(dim(v))) {
+      # bit64's int64 (one element): an INT, its exact bits (its NA is refused by the glue)
       kinds[i] <- .ml_value_kinds[["int"]]
       integers[i] <- unclass(v)
       bits[i] <- TRUE
       next
     }
-    if (is.logical(v) && is.null(dim(v)) && "bools_mask" %in% parts) {
-      # lane wiring-rows (plan "bools_mask": TotalCountNormalizer's columns): a logical vector is a boolean mask, its
-      # 0 / 1 as INTEGERS marked MOJOLEARN_VALUE_BOOLS (128); never positions (no BASE1); R's NA refused by the glue
-      kinds[i] <- bitwOr(as.integer(.ml_value_kinds[["integers"]]), 128L)
-      tuples[[i]] <- as.integer(v)
-      numbers[i] <- 0
-      next
-    }
-    if (is.double(v) && !inherits(v, "integer64") && is.null(dim(v)) && "bools_mask" %in% parts) {
-      # (lane wiring-rows) R's doubles c(1, 3) are column positions: INTEGERS, DESCRIBED as R holds them (the glue's
-      # rank-1 mojolearn_strided, MOJOLEARN_VALUE_STRIDED 64); the core reads each as its whole number and refuses a
-      # fraction in its words (lane core12; lane del-g2 deleted the whole-double test and the as.integer copy here)
-      kinds[i] <- bitwOr(as.integer(.ml_value_kinds[["integers"]]), 64L)
-      tuples[[i]] <- v
-      numbers[i] <- 0
-      next
-    }
-    if (is.integer(v) && !is.factor(v) && (length(v) != 1L || !is.null(dim(v))) &&
-        any(c("array", "list", "tuple", "integers") %in% parts)) {
-      # ABI 10 (decision (c)): INTEGERS STAY INTEGERS: an R integer vector (or matrix) of other than one element is the
-      # exact int64 list the core keeps beside its float64 view (a GBDT's index list, naive Bayes classes); row-major
-      if (!is.null(dim(v)) && length(dim(v)) != 2L) {
-        stop(sprintf("%s: an integer parameter is a vector or a matrix", key), call. = FALSE)
-      }
-      # (lane thin8-g2: a matrix as R holds it, DESCRIBED by the glue: MOJOLEARN_VALUE_STRIDED; no t() copy. Lane
-      # del-g2, core12: a vector too, rank 1, the core converting it once: the glue no longer widens it)
-      kinds[i] <- bitwOr(as.integer(.ml_value_kinds[["integers"]]), 64L)
-      tuples[[i]] <- if (is.null(dim(v))) as.vector(v) else v
-      numbers[i] <- if (is.null(dim(v))) 0 else ncol(v)
-      next
-    }
-    if (is.character(v) && is.null(dim(v)) && (length(v) != 1L || "texts" %in% parts)) {
-      # (lane W2-GEN: one text where the value takes texts, get_feature_names_out's input_features, is a list of one)
-      # ABI 10 (decision (c)): a LIST OF TEXTS (Harmony's reference values, a categories list, a partial_fit's text
-      # classes): the values as they are (the glue packs them once; R's NA refused there); the core checks the kind
-      kinds[i] <- .ml_value_kinds[["texts"]]
-      tuples[[i]] <- as.vector(v)
-      next
-    }
-    if ("array" %in% parts && is.numeric(v) && (!is.null(dim(v)) || length(v) != 1L)) {
-      # ABI 8: an ARRAY (a matrix: its elements row-major and its column count; a vector: columns 0)
-      if (!is.null(dim(v)) && length(dim(v)) != 2L) {
-        stop(sprintf("%s: an array parameter is a matrix or a vector, not of %d dimensions", key, length(dim(v))),
-             call. = FALSE)
-      }
-      # (lane thin8-g2, mrun-g2's R gap: a MATRIX goes as R holds it, column-major doubles or int32, DESCRIBED by the
-      # glue with MOJOLEARN_VALUE_STRIDED 64; the core converts it once. Deleted: the row-major double copy, t().)
-      kinds[i] <- if (is.null(dim(v))) .ml_value_kinds[["array"]] else
-        bitwOr(as.integer(.ml_value_kinds[["array"]]), 64L)
-      tuples[[i]] <- if (is.null(dim(v))) as.double(v) else v
-      numbers[i] <- if (is.null(dim(v))) 0 else ncol(v)
-      integers[i] <- length(v)
-      next
-    }
-    if ("dict" %in% parts && (is.list(v) || (is.numeric(v) && !is.null(names(v))))) {
-      # a named list or a named numeric vector given to a dict parameter is ONE TREE whose root is a dict node
-      # (`.ml_tree`: each name a key node, then its value node); the core reads it as the DICT value and refuses an
-      # unnamed entry's or a non-number value in its words (lane core12; lane del-g2 deleted the "named list of single
-      # numbers" refusal and the joined-keys packing here). (An empty one keeps its dict root: names character(0).)
-      x <- if (is.list(v)) v else as.list(v)
-      if (length(x) == 0L) names(x) <- character(0)
-      t <- .ml_tree(key, x)
+    if (is.numeric(v) && !is.null(names(v)) && is.null(dim(v)) && !inherits(v, "integer64")) {
+      # a named numeric vector is a mapping (R's names are its keys): ONE TREE whose root is a dict node (`.ml_tree`:
+      # each name a key node, then its value node); the core reads it as the DICT value and refuses it in the
+      # parameter's words where the type takes none (lane core12; lane adopt-r-matlab: no longer chosen by the value type)
+      t <- .ml_tree(key, as.list(v))
       kinds[i] <- .ml_kind("tree", 16L)
       tuples[[i]] <- list(t$words, t$numbers, t$texts)
       integers[i] <- length(t$numbers)
-      if (length(t$states) > 0L) {
-        handles[[i]] <- t$states
-        keep(t$states, t$models)
-      }
       next
     }
-    if (("tuple" %in% parts || "list" %in% parts) && is.numeric(v) && is.null(dim(v)) && length(v) != 1L) {
-      kinds[i] <- .ml_value_kinds[["tuple"]]
-      tuples[[i]] <- as.double(v)
+    if ((is.numeric(v) || is.logical(v)) && !is.factor(v) && (length(v) != 1L || !is.null(dim(v)))) {
+      # lane adopt-r-matlab (core-forms B5): ONE NUMERIC CONTAINER, UNTYPED: a vector or a matrix as R holds it (doubles,
+      # R integers with their NA, R's logicals as BOOL32, a bit64::integer64's exact words) described by the glue as one
+      # mojolearn_strided (MOJOLEARN_VALUE_NUMBERS | MOJOLEARN_VALUE_STRIDED | MOJOLEARN_VALUE_UNTYPED); the CORE reads
+      # it by the parameter's stated type: a mask (INTEGERS | BOOLS) from logicals, exact INTEGERS from integers, an
+      # ARRAY (rank 1 a vector, rank 2 a matrix), a tuple / list's NUMBERS, positions as whole numbers, refused in the
+      # parameter's words otherwise. (Deleted: the manifest's value type read here to choose ARRAY, NUMBERS, INTEGERS
+      # or a BOOLS mask, the bools_mask / integers / array / tuple branches.) A rank above 2 is no parameter value.
+      if (!is.null(dim(v)) && length(dim(v)) != 2L) {
+        stop(sprintf("%s: a numeric parameter is a vector or a matrix, not of %d dimensions", key, length(dim(v))),
+             call. = FALSE)
+      }
+      kinds[i] <- bitwOr(as.integer(.ml_value_kinds[["tuple"]]), 64L + 1024L)
+      tuples[[i]] <- if (inherits(v, "integer64")) unclass(v) else v
+      bits[i] <- inherits(v, "integer64")
+      numbers[i] <- if (is.null(dim(v))) 0 else ncol(v)
       integers[i] <- length(v)
+      next
+    }
+    if (is.character(v) && is.null(dim(v)) && (length(v) != 1L || inherits(v, "mojolearn_texts"))) {
+      # ABI 10 (decision (c)): a LIST OF TEXTS (Harmony's reference values, a categories list, a partial_fit's text
+      # classes): the values as they are (the glue packs them once; R's NA refused there); the core checks the kind. A
+      # reserved keyword of texts this runtime adds itself (feature_names_by_name, partial_fit's classes) is marked
+      # "mojolearn_texts" (`.ml_texts`): a list even of one, as no parameter type reads it
+      kinds[i] <- .ml_value_kinds[["texts"]]
+      tuples[[i]] <- as.vector(unclass(v))
       next
     }
     if (is.list(v) && !is.data.frame(v)) {
@@ -423,7 +371,9 @@ centers <- function(model, ...) UseMethod("centers")
       numbers[i] <- if (v) 1 else 0
       integers[i] <- numbers[i]
     } else if (is.character(v)) {
-      kinds[i] <- .ml_value_kinds[["str"]]
+      # (lane adopt-r-matlab, core-forms B5: ONE text, UNTYPED: the core makes it a list of one where the parameter's
+      # type takes texts and not a str, get_feature_names_out's input_features; was the manifest's value type read here)
+      kinds[i] <- bitwOr(as.integer(.ml_value_kinds[["str"]]), 1024L)
       texts[i] <- v
     } else if (is.integer(v)) {
       kinds[i] <- .ml_value_kinds[["int"]]
@@ -961,8 +911,7 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
   if (!is.null(y)) y <- .ml_y(y)
   kw <- NULL
   if (length(given) > 0L) {
-    v <- .ml_values(model$estimator, given, if (is.null(meth$params)) character(0) else meth$params,
-                    readings = rich$readings)
+    v <- .ml_values(model$estimator, given, readings = rich$readings)
     kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
   }
   outs <- rich$outputs
@@ -1183,24 +1132,24 @@ is_live <- function(model) {
   extra <- list(...)
   # partial_fit's `classes` (ABI 10: the labels of the first call travel as the keyword `classes`: numbers as an
   # array, R integers or bit64::integer64 as INTEGERS, characters as TEXTS)
-  if (!is.null(.classes)) extra <- c(extra, list(classes = if (is.factor(.classes)) as.character(.classes) else .classes))
+  # (lane adopt-r-matlab, core-forms B5: text classes marked a list even of one, `.ml_texts`; numbers go untyped)
+  if (!is.null(.classes)) {
+    extra <- c(extra, list(classes = if (is.factor(.classes) || is.character(.classes)) .ml_texts(.classes)
+                                     else .classes))
+  }
   # X's column names as the core's reserved TEXTS keyword "feature_names_by_name" (ABI 14 row 32; lane adapters2;
   # adapters3, wire6 W6-1: R's convention, matched by name and reordered, never warned; "feature_names_in" is Python's):
   # the fit keeps them and the core matches a later call's X by name, in R's rule and words (R/frames.R)
-  if (!is.null(.names)) extra <- c(extra, list(feature_names_by_name = .names))
+  if (!is.null(.names)) extra <- c(extra, list(feature_names_by_name = .ml_texts(.names)))
   if (length(extra) == 0L) return(NULL)
   nm <- names(extra)
   if (is.null(nm) || any(nm == "")) {
     stop(sprintf("%s() takes X, y and sample_weight positionally; give the others by name", method), call. = FALSE)
   }
-  meth <- .ml_spec(model$estimator)$methods[[method]]
-  types <- meth$params
-  if (is.null(types)) types <- .ml_spec(model$estimator)$methods[["fit"]]$params
-  if (is.null(types) || is.na(types["classes"])) types <- c(if (is.null(types)) character(0) else types,
-                                                            classes = "array|list")
-  types <- c(types, feature_names_by_name = "texts")
-  # (the method's own position keywords go from 1, unmarked: the core takes them from the state's base, lane last-g2)
-  v <- .ml_values(model$estimator, extra, types)
+  # (the method's own position keywords go from 1, unmarked: the core takes them from the state's base, lane last-g2.
+  # Lane adopt-r-matlab, core-forms B5: no value type is read here; deleted: the fit method's types merged with
+  # classes "array|list" and feature_names_by_name "texts")
+  v <- .ml_values(model$estimator, extra)
   # (lane thin8-g2: the nested models' states too, the 8th part: a fit given models as keywords goes through
   # mojolearn_member_call_named, the entry that carries handles; mojolearn_member_fit takes the first 7)
   unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
@@ -1491,7 +1440,7 @@ is_live <- function(model) {
   # words; a method whose X is not in the fit's feature space (R/frames.R `.ml_positional_methods`) is taken by position
   if (!is.null(model$feature_names) && !is.null(X) && !isS4(X) && length(dim(X)) == 2L && !is.null(colnames(X)) &&
       !(method %in% .ml_positional_methods)) {
-    keywords <- c(keywords, list(feature_names_by_name = colnames(X)))
+    keywords <- c(keywords, list(feature_names_by_name = .ml_texts(colnames(X))))
   }
   if (!is.null(y)) y <- .ml_y(y)  # as R holds it: the core reads it in the form its fit took (lane adapters2)
   # ABI 8 (lane PASS2-WIRE): score's sample_weight, handed to the core (the weighted accuracy or R^2)
@@ -1559,8 +1508,7 @@ is_live <- function(model) {
   meth <- .ml_spec(model$estimator)$methods[[method]]
   kw <- NULL
   if (length(keywords) > 0L) {
-    types <- if (is.null(meth$params)) character(0) else meth$params
-    v <- .ml_values(model$estimator, keywords, types, readings = NULL)
+    v <- .ml_values(model$estimator, keywords, readings = NULL)
     kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
   }
   flags <- (if (m[[7L]] >= 0L) m[[7L]] + 1 else 0) + steps * 65536
@@ -1591,12 +1539,10 @@ is_live <- function(model) {
     if (is.null(nm) || any(nm == "")) {
       stop(sprintf("%s() takes its keywords by name", method), call. = FALSE)
     }
-    types <- meth$params
-    # op NAMES: input_features is a list of texts, one name included (the template's call "names")
-    if (call == "names") types <- c(if (is.null(types)) character(0) else types[names(types) != "input_features"],
-                                    input_features = "texts|None")
-    types <- c(types, feature_names_by_name = "texts")  # (the reserved names keyword, `.ml_apply`)
-    v <- .ml_values(model$estimator, keywords, if (is.null(types)) character(0) else types, readings = NULL)
+    # (lane adopt-r-matlab, core-forms B5: no value type read here: one text goes untyped and the core makes it a list
+    # of one where the parameter takes texts, get_feature_names_out's input_features (was the "names" call's own
+    # "texts|None" type); the reserved names keyword is marked by `.ml_apply`, `.ml_texts`)
+    v <- .ml_values(model$estimator, keywords, readings = NULL)
     kw <- unname(v[c("keys", "kinds", "numbers", "integers", "bits", "texts", "tuples", "handles")])
   }
   form <- m[[4L]]
@@ -2171,8 +2117,7 @@ print.mojolearn_model <- function(x, ...) {
   # twice)
   given <- c(values, extra, list(`__index_base__` = 1L))
   info <- .ml_fn_spec(path)
-  types <- info$values
-  v <- .ml_values(path, given, if (is.null(types)) character(0) else types, readings = NULL)
+  v <- .ml_values(path, given, readings = NULL)
   # lane W2-GEN (feature 9): an ARRAY LIST argument is an R list of arrays: its key once per item, in order (a
   # "named" list: each item keyed "<list>.<name>" by the list's names); the case replay may give the repeated keys
   # itself (a list of arrays of one name each)

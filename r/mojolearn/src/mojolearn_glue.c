@@ -887,7 +887,12 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
         out->handles[i] = NULL;
         if ((kind & MOJOLEARN_VALUE_STRIDED) != 0 &&
             ((kind & ~(int64_t)MOJOLEARN_VALUE_STRIDED) == MOJOLEARN_VALUE_ARRAY ||
-             (kind & ~(int64_t)MOJOLEARN_VALUE_STRIDED) == MOJOLEARN_VALUE_INTEGERS)) {
+             (kind & ~(int64_t)MOJOLEARN_VALUE_STRIDED) == MOJOLEARN_VALUE_INTEGERS ||
+             (kind & ~(int64_t)MOJOLEARN_VALUE_STRIDED) == MOJOLEARN_VALUE_NUMBERS)) {
+            /* lane adopt-r-matlab (core-forms B5): R/model.R `.ml_values` sends EVERY numeric or logical vector / matrix
+             * value this way, as NUMBERS | STRIDED | UNTYPED (MOJOLEARN_VALUE_UNTYPED rides in the kind word given to
+             * the core): the core chooses ARRAY / NUMBERS / INTEGERS / a BOOLS mask by the parameter's stated type. R's
+             * logical is described as MOJOLEARN_DTYPE_BOOL32 (its 4-byte storage), so the core sees a bool array. */
             /* lane thin8-g2 (mrun-g2: R's ARRAY / INTEGERS matrix values were copied row-major by R/model.R): the
              * matrix AS R HOLDS IT, one mojolearn_strided (rank 2, column-major byte strides) of R's doubles, int32
              * (MOJOLEARN_STRIDED_INT_NA: the core reads NA as NaN and refuses it where it takes whole numbers) or
@@ -898,17 +903,20 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
             /* lane del-g2 (core12: an INTEGERS value given float64 is read element by element as whole numbers): a
              * VECTOR (no dim) is described too, rank 1 (R/model.R's bools_mask positions, R's doubles as they are) */
             int vector = Rf_isNull(dim);
-            if ((TYPEOF(tv) != REALSXP && TYPEOF(tv) != INTSXP) ||
+            if ((TYPEOF(tv) != REALSXP && TYPEOF(tv) != INTSXP && TYPEOF(tv) != LGLSXP) ||
                 (!vector && (TYPEOF(dim) != INTSXP || XLENGTH(dim) != 2))) {
-                Rf_error("mojolearn: %s: a described value is a double or integer vector or matrix", out->keys[i]);
+                Rf_error("mojolearn: %s: a described value is a double, integer or logical vector or matrix",
+                         out->keys[i]);
             }
-            int ints = TYPEOF(tv) == INTSXP;
+            int ints = TYPEOF(tv) == INTSXP, bools = TYPEOF(tv) == LGLSXP;
             int64_t ext[2] = {vector ? (int64_t)XLENGTH(tv) : INTEGER(dim)[0], vector ? 1 : INTEGER(dim)[1]};
-            mojolearn_strided *d = ml_strided(ints ? (const void *)INTEGER(tv) : (const void *)REAL(tv),
+            mojolearn_strided *d = ml_strided(ints ? (const void *)INTEGER(tv)
+                                                   : bools ? (const void *)LOGICAL(tv) : (const void *)REAL(tv),
                                               ints ? MOJOLEARN_DTYPE_I32
+                                                   : bools ? MOJOLEARN_DTYPE_BOOL32
                                                    : (LOGICAL(bits)[i] == TRUE ? MOJOLEARN_DTYPE_I64 : MOJOLEARN_DTYPE_F64),
                                               ints ? MOJOLEARN_STRIDED_INT_NA : 0, vector ? 1 : 2, ext,
-                                              ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
+                                              (ints || bools) ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
             out->tuples[i] = (const double *)(const void *)d;
             out->integers[i] = (int64_t)XLENGTH(tv);
             continue;

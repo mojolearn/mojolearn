@@ -600,7 +600,7 @@ mc_get_param <- function(on, key) {
 mc_make <- function(c, cls, construct, framework = NULL) {
   if (!is.null(framework)) {
     params <- mc_construct(c, construct)
-    v <- mojolearn:::.ml_values("", params, types = NULL, readings = NULL)
+    v <- mojolearn:::.ml_values("", params, readings = NULL)
     state <- mojolearn:::.ml_classed(.Call(mojolearn:::C_ml_new_framework, framework$framework, framework$model,
                                            framework$mode, v$keys, v$kinds, v$numbers, v$integers, v$bits, v$texts,
                                            v$tuples))

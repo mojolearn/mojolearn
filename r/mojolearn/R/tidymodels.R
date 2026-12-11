@@ -72,7 +72,7 @@ mojolearn_parsnip_fit <- function(x, y, parsnip_model, parsnip_mode, ...) {
   }
   # ABI 14 (row 33; lane adapters2): the core makes the state from parsnip's description (its arguments by parsnip's
   # names and set_engine()'s by the estimator's, as given: no type sorting here) and names its class
-  v <- .ml_values("", list(...), types = NULL, readings = NULL)
+  v <- .ml_values("", list(...), readings = NULL)
   state <- .ml_classed(.Call(C_ml_new_framework, "parsnip", parsnip_model, parsnip_mode, v$keys, v$kinds, v$numbers,
                              v$integers, v$bits, v$texts, v$tuples))
   cls <- .ml_state_class(state)
