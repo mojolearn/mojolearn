@@ -1322,11 +1322,8 @@ _input_block(name::String, data) = Pair{String,Any}[name => a for a in
 # (lane thin8-g2, core8 g2 #5: `tuple_texts`, a list of tuples as "\x1f"-joined TEXTS, is deleted: a list of tuples is
 # a nested value, ONE TREE (`_pack!`'s last branch), which the core decodes.)
 
-# lane adapt2 (lack-b3 W-DICT, attribute "dict_keys"): the float64 values read, by the manifest's keys in order.
-function _dict_attribute(values, keys::Vector{String})
-    v = values === nothing ? Float64[] : vec(values)
-    return Dict{String,Float64}(keys[i] => Float64(v[i]) for i in 1:min(length(keys), length(v)))
-end
+# (lane adopt-jl-lean, core-forms B1: `_dict_attribute`, a float vector zipped with the manifest's "dict_keys", is
+# deleted: the core answers a mapping container itself (lane thin7-core) and no class marks dict_keys today)
 
 # A record value for digest(value) (a Python object of the class `class` with these fields): the TREE's RECORD node
 # (`_pack_tree!` with `leaves`). Any Julia struct is a record of its type's name and fields too.
