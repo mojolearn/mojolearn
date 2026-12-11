@@ -573,11 +573,13 @@ def _train(slot: _SlotP, call: _CallP, partial: Bool) raises:
     slot[].fitted = True
 
 
-def _forward(slot: _SlotP, call: _CallP, proba2: Bool, width: Int, dst: Int) raises:
-    """MLP_PREDICT of x into `dst` (rows x width float32)."""
-    var estimator = _name(slot[].classifier)
+def _require_fitted(slot: _SlotP, estimator: String) raises:
     if not slot[].fitted:
         raise Error("NotFittedError: this " + estimator + " member is not fitted yet")
+
+
+def _forward(slot: _SlotP, call: _CallP, proba2: Bool, width: Int, dst: Int, estimator: String) raises:
+    """MLP_PREDICT of x into `dst` (rows x width float32), after checking the fitted state."""
     _dense(call[].x, MEMBER_F32, "X", estimator)
     var features = Int(slot[].scalars[7])
     if call[].x.cols != features:
@@ -603,13 +605,14 @@ def _forward(slot: _SlotP, call: _CallP, proba2: Bool, width: Int, dst: Int) rai
 
 def _predict(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot[].classifier)
+    _require_fitted(slot, estimator)
     var rows = seq_rows_count(call)
-    var outputs = Int(slot[].scalars[5]) if slot[].fitted else 0
+    var outputs = Int(slot[].scalars[5])
     if not slot[].classifier:
         _dense(call[].dst, MEMBER_F32, "the prediction buffer", estimator)
         if call[].dst.rows != rows or call[].dst.cols != outputs:
             raise Error("ValueError: the prediction buffer holds one row of outputs per row of X")
-        _forward(slot, call, False, outputs, call[].dst.data)
+        _forward(slot, call, False, outputs, call[].dst.data, estimator)
         return
     # An int64 code buffer (the public door's, wave 4c) takes the codes
     # straight from the threshold / argmax, as the door's own predict did;
@@ -619,7 +622,7 @@ def _predict(slot: _SlotP, call: _CallP) raises:
     if call[].dst.rows != rows or call[].dst.cols != 1:
         raise Error("ValueError: the class-code buffer holds one code per row of X")
     var scores = List[Float32](length=rows * max(outputs, 1), fill=0.0)
-    _forward(slot, call, False, outputs, Int(scores.unsafe_ptr()))
+    _forward(slot, call, False, outputs, Int(scores.unsafe_ptr()), estimator)
     var codes = List[Int64](length=0 if wide else rows, fill=0)
     var codes_at = call[].dst.data if wide else Int(codes.unsafe_ptr())
     if outputs == 1:
@@ -636,25 +639,26 @@ def _predict(slot: _SlotP, call: _CallP) raises:
 
 def _proba(slot: _SlotP, call: _CallP) raises:
     var estimator = _name(slot[].classifier)
+    _require_fitted(slot, estimator)
     if not slot[].classifier:
         # The regressor's raw forward, as the old public door's
         # `mlp_predict_proba` op computed it for any MLP (the class itself
         # publishes no predict_proba): two columns [1 - p, p] for one
         # output, else one column per output.
-        var n_outputs = Int(slot[].scalars[5]) if slot[].fitted else 0
+        var n_outputs = Int(slot[].scalars[5])
         var width = 2 if n_outputs == 1 else n_outputs
         _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
         if call[].dst.rows != seq_rows_count(call) or call[].dst.cols != width:
             raise Error("ValueError: the probability buffer holds one row of outputs per row of X")
-        _forward(slot, call, n_outputs == 1, width, call[].dst.data)
+        _forward(slot, call, n_outputs == 1, width, call[].dst.data, estimator)
         return
-    var classes = Int(slot[].scalars[6]) if slot[].fitted else 0
+    var classes = Int(slot[].scalars[6])
     _dense(call[].dst, MEMBER_F32, "the probability buffer", estimator)
     if call[].dst.rows != seq_rows_count(call) or call[].dst.cols != classes:
         raise Error("ValueError: the probability buffer holds one row of class probabilities per row of X")
     # A one-output net writes the two-column probability [1 - p, p].
     var outputs = Int(slot[].scalars[5])
-    _forward(slot, call, outputs == 1, classes, call[].dst.data)
+    _forward(slot, call, outputs == 1, classes, call[].dst.data, estimator)
 
 
 def _score(slot: _SlotP, call: _CallP) raises:
@@ -665,6 +669,7 @@ def _score(slot: _SlotP, call: _CallP) raises:
     var route = call[].route
     if not route.has_third:
         raise Error("ImportError: mojolearn: the MLPRegressor member's score needs the R^2 entry on its route")
+    _require_fitted(slot, estimator)
     _dense(call[].y, MEMBER_F32, "y", estimator)
     var rows = seq_rows_count(call)
     var outputs = Int(slot[].scalars[5]) if slot[].fitted else 0
@@ -679,7 +684,7 @@ def _score(slot: _SlotP, call: _CallP) raises:
     var y_fold = seq_rows_target(call, call[].y, 1)
     var y_at = Int(y_fold.unsafe_ptr()) if indexed else call[].y.data
     var prediction = List[Float32](length=rows, fill=0.0)
-    _forward(slot, call, False, 1, Int(prediction.unsafe_ptr()))
+    _forward(slot, call, False, 1, Int(prediction.unsafe_ptr()), estimator)
     xseq_run_vector_finite(y_at, rows, "y_true")
     xseq_run_vector_finite(Int(prediction.unsafe_ptr()), rows, "y_pred")
     var value = List[Float64](length=1, fill=0.0)
