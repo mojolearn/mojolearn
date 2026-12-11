@@ -8425,6 +8425,37 @@ def mojolearn_result_read(result: Int, form: Int, words: Int, n_fields: Int, nam
         return _refused(String(error))
 
 
+def _minted_read(rc: Int, result: Int, form: Int, words: Int, n_fields: Int, names: Int, names_cap: Int) -> Int:
+    """The read of the RESULT a minting entry just wrote at `result` (mojolearn_result_read's answer), when it
+    succeeded; its refusal otherwise, untouched. Once per call."""
+    if rc != CAPI_OK:
+        return rc
+    var handle = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=result)[0])
+    return mojolearn_result_read(handle, form, words, n_fields, names, names_cap)
+
+
+@export
+def mojolearn_estimator_present_read(state: Int, name: Int, result: Int, form: Int, words: Int, n_fields: Int,
+                                     names: Int, names_cap: Int) abi("C") -> Int:
+    """Lane fields-form: mojolearn_estimator_present and mojolearn_result_read of its RESULT in ONE call (an attribute's
+    answer read whole in one C call where the two made two; capi/mojolearn_core.h). Any thread rules as present's."""
+    if form == 0:
+        return _arguments("mojolearn_estimator_present_read: form must not be NULL")
+    return _minted_read(mojolearn_estimator_present(state, name, result), result, form, words, n_fields, names,
+                        names_cap)
+
+
+@export
+def mojolearn_estimator_get_params_read(state: Int, deep: Int, result: Int, form: Int, words: Int, n_fields: Int,
+                                        names: Int, names_cap: Int) abi("C") -> Int:
+    """Lane fields-form: mojolearn_estimator_get_params and mojolearn_result_read of its RESULT in ONE call
+    (capi/mojolearn_core.h)."""
+    if form == 0:
+        return _arguments("mojolearn_estimator_get_params_read: form must not be NULL")
+    return _minted_read(mojolearn_estimator_get_params(state, deep, result), result, form, words, n_fields, names,
+                        names_cap)
+
+
 @export
 def mojolearn_result_notice(result: Int, index: Int, category: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
     """ABI 11 (THE ONE LIST row 2, audit-p3-f1b): warning `index` of a RESULT, read from its reserved fields "notices" /

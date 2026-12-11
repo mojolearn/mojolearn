@@ -351,7 +351,8 @@ extern "C" {
  * before: bits change above 2^53 only; a signed column keeps the strided int64 X's rounding, through float64).
  * Lane fields-form (2026-12-11; same bump, signatures unchanged: ABI 15 has not shipped): new entry
  * mojolearn_result_read (a whole RESULT in one call: its form words, then the directory of its public and '@' form
- * fields when the caller's capacity holds them; MOJOLEARN_RESULT_READ_WORDS 8). */
+ * fields when the caller's capacity holds them; MOJOLEARN_RESULT_READ_WORDS 8), mojolearn_estimator_present_read and
+ * mojolearn_estimator_get_params_read (the answer and its read in one call). */
 /* 14 (2026-12-07, lane wire5-core: THE MOVE LANES' LOGIC BEHIND THE C INTERFACE, ONE BUMP for every addition;
  * docs/plans/WIRE_MOVE_CONTRACT.md). Every ABI 13 signature is unchanged. New entries: mojolearn_estimator_new_with_block
  * (construction, array block and construct fit in one call), mojolearn_state_save / mojolearn_state_load (THE STATE
@@ -2481,6 +2482,18 @@ int64_t mojolearn_result_fields(int64_t result, int64_t *words, int64_t n_fields
 #define MOJOLEARN_RESULT_READ_WORDS 8
 int64_t mojolearn_result_read(int64_t result, int64_t *form, int64_t *words, int64_t n_fields, char *names,
                               int64_t names_cap);
+
+/* ABI 15 (lane fields-form, 2026-12-11; same bump, additions): AN ANSWER AND ITS READ IN ONE CALL, for the two reads
+ * whose answer is a small RESULT on every attribute or parameter read: mojolearn_estimator_present (an attribute's
+ * whole answer) and mojolearn_estimator_get_params, each followed by mojolearn_result_read of the RESULT it wrote, so
+ * a param attribute, a text attribute or get_params of a few parameters is ONE C call. Arguments: the entry's, then
+ * mojolearn_result_read's (form NULL refused). A refused answer writes *result 0 and returns its refusal (nothing
+ * read); an answer written: *result holds the RESULT (the caller frees it, also when the read's capacity was short:
+ * form[6] 0, call mojolearn_result_read once more). Thread rules: the entry's. */
+int64_t mojolearn_estimator_present_read(int64_t state, const char *name, int64_t *result, int64_t *form,
+                                         int64_t *words, int64_t n_fields, char *names, int64_t names_cap);
+int64_t mojolearn_estimator_get_params_read(int64_t state, int64_t deep, int64_t *result, int64_t *form,
+                                            int64_t *words, int64_t n_fields, char *names, int64_t names_cap);
 
 /* ABI 15 (thin-core audit of lane adapters-thin, its remainder 4; same bump, no signature changed): A C-ORDER COPY OF A
  * DESCRIBED ARRAY. The elements of the array `src` describes (data, dtype, rank 0 .. 8, extents, byte strides of any
