@@ -159,7 +159,7 @@ if [ "${CAPI_ADAPTER_TESTS:-1}" = 1 ] && [[ ",$TARGETS," == *,host,* ]] && [[ ",
         SMOKE_NOTE="after the libraries ($([ "${CAPI_MOJO_SMOKE_BESIDE:-1}" = 1 ] || echo 'CAPI_MOJO_SMOKE_BESIDE=0; ')peak estimate $(( SMOKE_KB / GIB )) GiB + 2 x $(( unit_kb / GIB )) GiB units against $(( BUDGET_KB / GIB )) GiB, form $FORM)"
     fi
 fi
-smoke_start() {  # the compile in its own process group, holding the build lock's descriptor 7 (header above)
+smoke_start() {  # the compile in its own session (setsid), holding the build lock's descriptor 7 (header above)
     mkdir -p "$(dirname "$SMOKE_BIN")"
     setsid bash -c 'cd "$2" && . "$1" && mojo_smoke_build "$3"; rc=$?; mojo_smoke_record_peak "$3"; rm -f "$4"; exit $rc' \
         _ "$TOOLS/tools/ops/mojo_smoke_lib.sh" "$WT" "$SMOKE_BIN" "$BASE/ledger/$TAG-mojo-smoke" \
@@ -295,7 +295,8 @@ sched_loop
 if [ "$SMOKE" = 1 ]; then
     if [ "$(cat "$RES/rc/capi-host-identical" 2> /dev/null)" != 0 ]; then
         # no CPU library, so no adapter tests to run the smoke: its compile is not worth the lock
-        if smoke_running; then kill -- "-$SMOKE_PID" 2> /dev/null; say "Mojo smoke compile stopped: capi-host-identical did not build"; fi
+        # (by its session: setsid made one, and GNU timeout inside it leads a process group of its own)
+        if smoke_running; then pkill -TERM -s "$SMOKE_PID" 2> /dev/null; say "Mojo smoke compile stopped: capi-host-identical did not build"; fi
         SMOKE_NOTE="stopped or not started: capi-host-identical did not build"
     elif [ -z "$SMOKE_PID" ]; then
         smoke_start

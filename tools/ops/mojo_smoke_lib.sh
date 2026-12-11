@@ -26,13 +26,15 @@ mojo_smoke_build() {
     s=$(date +%s)
     rm -f "$out" "$out.done"
     if flags=$(bash tools/ops/capi_build.sh --target host --mode identical --print-flags); then
-        # $flags is the column's flag line, split into words on purpose (bash)
+        # $flags is the column's flag line, split into words on purpose (bash). A deadline (MOJO_SMOKE_TIMEOUT, default
+        # 10800 s, the adapters' AT_MOJO_TIMEOUT) so a hung compile cannot hold the build lock until the waiters give up
         # shellcheck disable=SC2086
         if [ -x /usr/bin/time ]; then
-            /usr/bin/time -v -o "$out.time" env MOJOLEARN_COMPILE_JOBS=1 \
+            /usr/bin/time -v -o "$out.time" timeout -k 30 "${MOJO_SMOKE_TIMEOUT:-10800}" env MOJOLEARN_COMPILE_JOBS=1 \
                 pixi run mojo build -j 1 $flags -I src -I . -o "$out" "$MOJO_SMOKE_SRC"
         else
-            env MOJOLEARN_COMPILE_JOBS=1 pixi run mojo build -j 1 $flags -I src -I . -o "$out" "$MOJO_SMOKE_SRC"
+            timeout -k 30 "${MOJO_SMOKE_TIMEOUT:-10800}" env MOJOLEARN_COMPILE_JOBS=1 \
+                pixi run mojo build -j 1 $flags -I src -I . -o "$out" "$MOJO_SMOKE_SRC"
         fi
         rc=$?
     else
