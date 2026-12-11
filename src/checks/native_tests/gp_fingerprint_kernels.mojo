@@ -118,6 +118,7 @@ def test_dense_equals_bits() raises:
             var got = gp_fp_value(_ptr(dense), i, _ptr(dense), j, d, False, Float32(1))
             require(_bits32(got) == _bits32(want), "dense 0/1 Tanimoto differs from the bit Tanimoto at " + String(i) + ", " + String(j))
     _ = packed
+    _ = dense^  # (lane cxc-checks, 2026-12-11) the last gp_fp_value reads it through _ptr's address
 
 
 def test_matrix_diag_gradient() raises:
