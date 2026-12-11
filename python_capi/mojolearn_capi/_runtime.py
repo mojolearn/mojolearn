@@ -3540,6 +3540,12 @@ def _answer_library(obj):
     return root if root in _FROM_DLPACK else None
 
 
+def _answered(value, root):
+    """A method's answer in the caller's array library (`_same_type`) when its first array argument chose one, else as
+    it is: one compare for every other call."""
+    return value if root is None else _same_type(value, root)
+
+
 def _same_type(value, root):
     """`value` with every NumPy array / Array in it (itself, or the items of a tuple / list of outputs) made the
     caller's library's array by its own from_dlpack (no copy). Driver loop over the call's outputs only."""
@@ -5995,25 +6001,21 @@ class _Estimator:
         return _x_in(X, xdtype=slot.xdtype)
 
     def _apply(self, slot, X, y, w, kw, inputs=None):
-        """One call of a fitted estimator by slot (`_apply_body`), its arrays answered in the caller's array library
-        when X (else y) is a PyTorch / CuPy / JAX / TensorFlow / MAX array (`_same_type`, lane interchange: the
-        scikit-learn array-API convention, through DLPack, no copy); NumPy and every other input as before."""
-        root = _answer_library(X if X is not None else y)
-        out = self._apply_body(slot, X, y, w, kw, inputs)
-        return out if root is None else _same_type(out, root)
-
-    def _apply_body(self, slot, X, y, w, kw, inputs=None):
         """One call of a fitted estimator by slot: a rows output sized by mojolearn_member_outputs and written by
         the core into the array returned, or SCORE's one number. `inputs`: the array-valued inputs sent as named
-        values (`_with_inputs`)."""
+        values (`_with_inputs`). Lane interchange: its arrays answered in the caller's array library when X (else y)
+        is a PyTorch / CuPy / JAX / TensorFlow / MAX array (`_answered`: the scikit-learn array-API convention,
+        through DLPack, no copy); NumPy and every other input as before. (Audit interchange: applied at each return,
+        never in a wrapper: a wrapper frame moved every warning's `stacklevel` off the user's line.)"""
+        root = _answer_library(X if X is not None else y)
         _usable(slot)
         d = self.__dict__
         if slot.sparse_out and _sparse_layout(X) is not None:
-            return self._sparse_call(slot, X, kw)
+            return _answered(self._sparse_call(slot, X, kw), root)
         if isinstance(X, _Ragged):
             # lane thin3-core (row 31): a ragged X's items go as the call's ARRAY LIST, answered in a RESULT (the joined
             # X's sizes are the core's); one isinstance test for every other call
-            return self._named(slot, X, None, w, kw, inputs)
+            return _answered(self._named(slot, X, None, w, kw, inputs), root)
         # audit runtime-decisions: X given as its columns (`_Columns`: NonlinearMixedEffects.predict(ID, TIME)) goes as
         # named arrays the core stacks; the call's rows for the output's sizing are a column's length (a shape read)
         X, y, cols_x, cols_y = _columns_apart(X, y)
@@ -6049,7 +6051,7 @@ class _Estimator:
                     or (form[7] == CALL_FORM_KEYWORDS and kw)):
                 # (lane adapters-thin, row 1: MOJOLEARN_CALL_FORM_LIST, a fit of several outputs: the core answers one
                 # array per output in the RESULT; the list is read as the RESULT says, nothing cut here)
-                return self._result_call(h, slot.op, x, ya, _NO_IN, named, slot.flags)
+                return _answered(self._result_call(h, slot.op, x, ya, _NO_IN, named, slot.flags), root)
             rows, cols, code, rank = form[0], form[1], form[2], form[3]
             # (lane thin4-core, D1 a: the 17-word form's answer rank and extents in X's terms, words 8 .. 16: the dst is
             # allocated in X's shape, the same C-order bytes; a rank-0 answer is Python's scalar)
@@ -6058,7 +6060,7 @@ class _Estimator:
             self._call(slot, h, x, ya, _NO_IN, named, dst, rows, cols, code, None, rank == 1, block=block)
             if shaped and form[8] == 0:
                 return out.item() if hasattr(out, "item") else out[()]
-        return out
+        return _answered(out, root)
 
     def _label_sets(self, slot, y):
         """THE LABEL SETS (lane api-fix, from mlb-fix's FOR api-fix; plan `label_sets`: MultiLabelBinarizer fit /
@@ -6171,20 +6173,17 @@ class _Estimator:
     # ---- lane wire-gen (ABI 13; wire-core contract A3): the admit form, array blocks, state outputs
 
     def _admit(self, slot, values, defaults, specs, arrays=(), into=None):
-        """`_admit_body`, its arrays answered in the library of the first array of `arrays` when it is a PyTorch /
-        CuPy / JAX / TensorFlow / MAX array (`_same_type`, lane interchange); every other call as before."""
-        root = _answer_library(_first_array(arrays))
-        out = self._admit_body(slot, values, defaults, specs, arrays, into)
-        return out if root is None else _same_type(out, root)
-
-    def _admit_body(self, slot, values, defaults, specs, arrays=(), into=None):
         """A method run by a typed core admission (C59; the manifest's "call": "admit"): mojolearn_member_call_named
         with no X, the method's VALUES in its params' order (keywords NULL: values after the last one given are left
         out, so the core's default holds for them), its ARRAY BLOCK (`arrays`: the caller's values in the declared
         order, or a dict for named arrays), one dst per tensor / int output (one int64) and state output (two int64:
         family, handle), a RESULT for data / tensors outputs and the call's `*value` for a scalar. `specs`: each
         param's (key bytes, value type, reading). Returns the method's outputs as Python's: one itself, several a
-        tuple, none the estimator ("self") or None."""
+        tuple, none the estimator ("self") or None. Lane interchange: its arrays answered in the library of the first
+        array of `arrays` when it is a PyTorch / CuPy / JAX / TensorFlow / MAX array (`_answered`); every other call
+        as before. (Audit interchange: at the return, never in a wrapper frame, which moved `_block_call`'s warnings
+        off the user's line.)"""
+        root = _answer_library(_first_array(arrays))
         _usable(slot)
         d = self.__dict__
         last = -1
@@ -6196,7 +6195,8 @@ class _Estimator:
             key, vtype, reading = specs[k]
             _pack_value(named, key, values[k], vtype, reading)
         n, _keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
-        return self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep, into=into)
+        return _answered(self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep,
+                                          into=into), root)
 
     def _block_call(self, slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep, x=None,
                     keywords=None, into=None):
@@ -7556,7 +7556,9 @@ def _function_call_body(f, arrays, values, outs=()):
         if result.value:
             _result_free(result.value)
     del keep, ins, held
-    _warn(notes, 3)
+    # audit interchange: 4, the user's line: _function_call_body <- _function_call (the lane's same-type frame) <- the
+    # public function <- the user (was 3 before that frame came; the one caller of this body is `_function_call`)
+    _warn(notes, 4)
     if per_key:
         return keyed
     if f.states or f.texts:
