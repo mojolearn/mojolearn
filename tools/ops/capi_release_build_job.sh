@@ -217,14 +217,19 @@ if [ "$PACK" = 1 ]; then
                 # THE CPU COLUMN (CAPI_VERIFY=full, the release's one verification; lane changed-only, 2026-12-10: was
                 # the installed smoke's `verify --full`, one process over every lane, every release). Now the column
                 # tool every other column uses, tools/ops/core_verify_column.sh, over the SHIPPED bytes (the core
-                # wheel's mojolearn/lib/ unpacked, as the GPU gates do) with the keys capi_build.sh wrote beside the
-                # built library: a unit UNCHANGED against this box's record of the column or the last recorded
+                # wheel's mojolearn/lib/ unpacked, as the GPU gates do) with the SHIPPED keys capi_wheel.py pack wrote
+                # into dist/unit-keys/ (audit changed-only, D3: the built keys in libs/ name bytes pack rewrote with
+                # patchelf, so they never bound the unpacked libraries and nothing was ever reused): a unit UNCHANGED
+                # against this box's record of the column or the last recorded
                 # release's (tools/release_changed.py: keys bound to these bytes, the same bytes as the prior, a passed
                 # whole record) is taken, every other unit runs; CAPI_RECORD_ALL=1 runs every unit. --allow-owed: lanes
                 # with no recorded reference yet (exit 5) pass, this run is the one tools/release_capi.py records them
-                # from; a DIFFERS, an UNSTABLE or REFUSED lane, a crash, the tamper test, the catalog or the time budget
-                # failing is red. Its record stays on the box for the next run and leaves with the results.
+                # from; a DIFFERS, an UNSTABLE or REFUSED lane, a crash, the tamper test or the catalog failing is red
+                # (a lane over the time budget is recorded and printed, never red: slow is not broken). Its record
+                # stays on the box for the next run and leaves with the results.
                 CRC=-
+                # the shipped keys leave with the wheels (tools/release_capi.py keys_bundle reads them from the fetch)
+                printf '%s\n' 'dist/unit-keys/*' >> "$RES/persist-keep.txt"
                 if [ "${CAPI_VERIFY:-quick}" = full ]; then
                     CV="$RES/core-verify"; rm -rf "$CV/lib" "$CV/cpu"; mkdir -p "$CV"
                     printf '%s\n' 'core-verify/cpu/core-verify.json' 'core-verify/cpu/column.record.json.gz' \
@@ -235,7 +240,7 @@ if [ "$PACK" = 1 ]; then
                             < <(python3 tools/release_changed.py priors --column cpu 2> /dev/null)
                     fi
                     if python3 tools/release_core_columns.py unpack --wheels "$RES/dist" --match 'mojolearn_core-*.whl' \
-                            --out "$CV/lib" --keys-from "$RES/libs" > "$RES/logs/cpu-column-unpack.log" 2>&1; then
+                            --out "$CV/lib" --keys-from "$RES/dist/unit-keys" > "$RES/logs/cpu-column-unpack.log" 2>&1; then
                         PYTHON="$ENV_DIR/bin/python3" bash tools/ops/core_verify_column.sh --target host --mode identical \
                             --allow-owed --lib-dir "$CV/lib" ${reuse[@]+"${reuse[@]}"} "$CV/cpu" > "$RES/logs/cpu-column.log" 2>&1
                         CRC=$?

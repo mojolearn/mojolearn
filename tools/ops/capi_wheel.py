@@ -512,6 +512,78 @@ def write_wheel(out, project, version, tag, files, meta_text, entry_points):
     return path
 
 
+#: the keys format tools/ops/capi_split.py writes (KEYS_FORMAT) and tools/release_changed.py binds
+KEYS_FORMAT = "mojolearn.verify-unit-keys.v2"
+#: where pack writes the shipped keys, under --out (a directory: every reader of the wheels globs *.whl in --out)
+SHIPPED_KEYS_DIR = "unit-keys"
+
+
+def write_shipped_keys(libs, out, per_project, projects):
+    """THE SHIPPED KEYS (audit changed-only, D3; the call site in `pack` says why): for every lib*.unit-keys.json the
+    build wrote in LIBS whose front this pack shipped, OUT/unit-keys/<same name> with "libraries" and each unit's
+    "library_sha256" the sha256 of the SHIPPED (relocated) bytes, the built ones kept as "built_libraries" /
+    "built_library_sha256", "runtime" the other libraries of mojolearn/lib/ that ship with the front (the core or full
+    wheel's and the front's own project's), and "shipped_by". Nothing is written for a keys file that is not v2, whose
+    front did not ship, or whose built files no longer have the keyed bytes (then the column only records every unit).
+    Returns the count written. Serial by nature: a few keys files; the libraries' bytes are already in memory."""
+    shipped, runtime_of = {}, {}
+    base = projects[0][0]
+    for project, (role, files) in per_project.items():
+        names = []
+        for arc, data in files.items():
+            if not arc.startswith(LIBDIR + "/"):
+                continue
+            name = arc[len(LIBDIR) + 1:]
+            shipped[name] = sha256_bytes(data)
+            if not (LIB_RE.match(name) or UNIT_RE.match(name) or name.startswith(SELECT_LIB)
+                    or name.startswith("libMojolearnMath.") or name.endswith(".json")):
+                names.append(name)
+        runtime_of[project] = names
+    project_of = {name: project for project, (_role, files) in per_project.items()
+                  for name in (a[len(LIBDIR) + 1:] for a in files if a.startswith(LIBDIR + "/"))}
+    dest = Path(out) / SHIPPED_KEYS_DIR
+    n = 0
+    for keys_path in sorted(Path(libs).glob("lib*.unit-keys.json")):
+        try:
+            doc = json.loads(keys_path.read_text())
+        except (OSError, ValueError):
+            continue
+        front = doc.get("library") if isinstance(doc, dict) else None
+        if doc.get("schema") != KEYS_FORMAT or front not in shipped:
+            continue
+        built = dict(doc.get("libraries") or {})
+        units = doc.get("units") or {}
+        keyed = dict(built)
+        for row in units.values():
+            if isinstance(row, dict) and row.get("file"):
+                keyed[row["file"]] = row.get("library_sha256", "-")
+        # the chain: what is relocated is what was keyed (a library rebuilt after its keys breaks it: no keys shipped)
+        if any(not s or s == "-" or not (Path(libs) / f).is_file() or sha256_file(Path(libs) / f) != s
+               for f, s in keyed.items()):
+            continue
+        if any(f not in shipped for f in keyed):
+            continue
+        out_doc = dict(doc)
+        out_doc["built_libraries"] = built
+        out_doc["libraries"] = {f: shipped[f] for f in built}
+        new_units = {}
+        for u, row in units.items():
+            row = dict(row) if isinstance(row, dict) else row
+            if isinstance(row, dict) and row.get("file"):
+                row["built_library_sha256"] = row.get("library_sha256")
+                row["library_sha256"] = shipped[row["file"]]
+            new_units[u] = row
+        out_doc["units"] = new_units
+        mine = sorted(set(runtime_of.get(base, [])) | set(runtime_of.get(project_of.get(front, base), [])))
+        out_doc["runtime"] = {name: shipped[name] for name in mine}
+        out_doc["shipped_by"] = "tools/ops/capi_wheel.py pack"
+        dest.mkdir(parents=True, exist_ok=True)
+        (dest / keys_path.name).write_text(json.dumps(out_doc, indent=1, sort_keys=True) + "\n")
+        n += 1
+    print("capi_wheel: %d shipped keys files -> %s" % (n, dest))
+    return n
+
+
 def pack(args):
     platform = args.platform
     libs = Path(args.libs).resolve()
@@ -627,6 +699,17 @@ def pack(args):
         # listed there too: the selector skips a listed library whose file is not installed)
         per_project[PROJECTS[platform][0][0]][1][LIBDIR + "/" + COLUMNS_FILE] = \
             columns_text(version, platform, columns).encode()
+        # THE SHIPPED KEYS (audit changed-only, 2026-12-10, D3): `relocate` REWRITES every library it ships (patchelf
+        # --set-rpath $ORIGIN on Linux whenever the built RUNPATH is not exactly $ORIGIN, which a build tree's never is:
+        # host_math.py appends $ORIGIN to the pixi environment's path; install_name_tool + an ad-hoc codesign on macOS),
+        # so the keys tools/ops/capi_build.sh wrote beside a built library name bytes no wheel carries, and a column run
+        # over the unpacked wheels (the CPU column, the GPU gates) could never bind them: no unit was ever reused. Here,
+        # after the last rewrite, each built library's keys are written again as SHIPPED KEYS (out/unit-keys/), naming
+        # the shipped bytes, only when the chain holds: every file the build keyed still has its built sha256 in --libs
+        # (the bytes relocated are the bytes keyed). The built digests are kept beside ("built_libraries", per unit
+        # "built_library_sha256"), and "runtime" names the Mojo runtime and codec libraries shipped with the front (the
+        # loaded runtime is an input of every lane: tools/release_changed.py compares it with the prior's).
+        write_shipped_keys(libs, out, per_project, PROJECTS[platform])
         extras = {k: v for k, v in meta.get("optional-dependencies", {}).items()}
         script = CONSOLE_SCRIPTS
 
