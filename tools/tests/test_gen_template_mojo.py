@@ -89,15 +89,73 @@ def test_names_returns_the_string_list_with_its_text_keyword():
     assert '.texts(String("names"))' in text
 
 
-def test_result_object_struct_and_its_reader():
-    attrs = [{"name": n, "dtype": "F64", "rank": 1, "shape": "[n]", "doc": n + "."} for n in ("observed", "trend")]
-    fit = method(result_object={"class": "DecomposeResult", "attributes": ["observed", "trend"]})
-    text = render(manifest([estimator(methods=[fit], attributes=attrs)]))[OUT]
+RESULT_OBJECT = {"class": "DecomposeResult", "attributes": ["observed", "trend"]}
+
+
+def result_attrs(dtype="F64"):
+    return [{"name": n, "dtype": dtype, "rank": 1, "shape": "[n]", "doc": n + "."} for n in ("observed", "trend")]
+
+
+def test_result_fit_returns_its_struct_from_the_fits_own_result():
+    # lane mojo-fit-result (core-forms B2; Andrew, 2026-12-11): a fit whose schema states a result object returns it,
+    # typed, built from the fit's own RESULT in the one call the fit makes; the fitted-state accessors stay; the
+    # after-fit reader (one attribute read per field) is gone
+    fit = method(result_object=RESULT_OBJECT)
+    text = render(manifest([estimator(methods=[fit], attributes=result_attrs())]))[OUT]
     assert "struct DecomposeResult(Movable):" in text
     assert "    def __init__(out self, var observed: List[Float64], var trend: List[Float64]):" in text
-    assert "    def decompose_result(self) raises -> DecomposeResult:" in text
-    assert ('return DecomposeResult(self.member.attribute_as_f64(String("observed")), '
-            'self.member.attribute_as_f64(String("trend")))') in text
+    assert "    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises -> DecomposeResult:" in text
+    assert ('        var answer = self.member.fit_result(f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), '
+            '0, List[String](), List[SchemaValue]())') in text
+    assert '        return DecomposeResult(answer.f64(String("observed")), answer.f64(String("trend")))' in text
+    assert "def decompose_result(" not in text and "attribute_as_f64(String(\"observed\"))" not in text
+    assert "    def observed(self) raises -> List[Float64]:" in text and "    def trend(self) raises" in text
+    assert "self.member.fit(" not in text.split("struct T(")[1]
+
+
+def test_xless_result_fit_takes_its_keywords_and_returns_the_struct():
+    # STL.fit: no X (the series is the constructor's), Python's positional keywords; was LEFT "a method without X"
+    params = [{"name": n, "value": "int|None", "default": None, "keyword_only": False, "stage": "fit", "doc": n + "."}
+              for n in ("inner_iter", "outer_iter")]
+    fit = method(inputs=[], positional=[], params=params, python_positional=["inner_iter", "outer_iter"],
+                 result_object=RESULT_OBJECT)
+    text = render(manifest([estimator("STL", methods=[fit], attributes=result_attrs("F32"))]))[OUT]
+    assert ("    def fit(mut self, inner_iter: Optional[Int] = None, outer_iter: Optional[Int] = None) raises -> "
+            "DecomposeResult:") in text
+    assert '            fit_keys.append(String("inner_iter"))' in text
+    assert "            fit_values.append(named_int(outer_iter.value()))" in text
+    assert ("        var answer = self.member.fit_result(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, fit_keys, "
+            "fit_values)") in text
+    assert '        return DecomposeResult(answer.f64(String("observed")), answer.f64(String("trend")))' in text
+    assert "a method without X" not in text
+    assert "    def observed(self) raises -> List[Float32]:" in text
+
+
+def test_result_fit_of_class_codes_sends_the_count_and_text_labels_packed():
+    y = {"name": "y", "dtype": "I32", "shape": "[n]", "optional": False, "class_codes": True, "labels": True}
+    fit = method(inputs=[x_input(), y], positional=["X", "y"], result_object=RESULT_OBJECT)
+    text = render(manifest([estimator(role="classifier", methods=[fit], attributes=result_attrs())]))[OUT]
+    assert ("    def fit(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> "
+            "DecomposeResult:") in text
+    assert ('        if classes > 0:\n            fit_keys.append(String("__classes__"))\n'
+            '            fit_values.append(named_int(classes))') in text
+    assert "    def fit(mut self, x: List[Float32], y: List[String], rows: Int, cols: Int) raises -> DecomposeResult:" in text
+    assert "        var packed = text_labels(y)" in text
+    assert ('        var answer = self.member.fit_result(f32_matrix(x, rows, cols, "X"), text_matrix(packed, len(y)), '
+            'MemberMatrix(), 0, List[String](), List[SchemaValue]())') in text
+    assert "    text_labels, text_matrix," in text
+
+
+def test_result_fit_with_an_unreadable_field_is_left():
+    # a field Mojo cannot read: the plain fit (returning nothing) with the object LEFT; X-less: no form at all
+    attrs = result_attrs()
+    attrs[1] = dict(attrs[1], dtype="C64")
+    text = render(manifest([estimator(methods=[method(result_object=RESULT_OBJECT)], attributes=attrs)]))[OUT]
+    assert "T.fit: its result object DecomposeResult:" in text
+    assert "    def fit(mut self, x: List[Float32], rows: Int, cols: Int) raises:" in text
+    xless = method(inputs=[], positional=[], result_object=RESULT_OBJECT)
+    text = render(manifest([estimator(methods=[xless], attributes=attrs)]))[OUT]
+    assert "T.fit: its result object DecomposeResult:" in text and "    def fit(" not in text.split("struct T(")[1]
 
 
 def test_composed_object_reads_one_present():
