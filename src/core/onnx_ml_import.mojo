@@ -32,7 +32,8 @@ are Mojolearn's own arithmetic, the same bits on every device in `identical`):
   Scaler                            StandardScaler (mean_ = offset, scale_ = 1 / scale: exact when 1 / scale is a
                                     float32, or from the export's own scale_ words; built by the one load tail, the
                                     class having no model file format of its own)
-  Normalizer                        Normalizer (norm MAX / L1 / L2; n_features_in_ the input's static width)
+  Normalizer                        Normalizer (norm L1 / L2; n_features_in_ the input's static width). norm MAX is
+                                    refused: ONNX divides by max(X), Normalizer(norm='max') by max(|X|)
   around them: Cast, Identity, ZipMap (the probabilities stay a tensor), Normalizer L1 after a LOGISTIC binary
   LinearClassifier (the identity on its two probabilities), Div of a tree classifier's scores by the tree count
 
@@ -477,6 +478,13 @@ def _around(buf: List[UInt8], g: RawGraph, model: Int) raises -> _Around:
             continue
         ref n = g.nodes[i]
         if _default_domain(n):
+            if n.op == "Cast" and len(m.inputs) > 0 and len(n.outputs) > 0 and n.outputs[0] == m.inputs[0]:
+                # audit onnx-port: a Cast feeding the model is part of what the model computes: to float or double
+                # maps (a double row is the input rule's case), a Cast to an integer type truncates X: refused
+                var to = _a_int(n, String("to"), 0)
+                if to != ONNX_FLOAT and to != 11:
+                    raise _refuse(n, "casts the model's input to ONNX type " + String(to) + ", not float or double")
+                continue
             if n.op == "Cast" or n.op == "Identity" or n.op == "Constant":
                 continue
             if n.op == "Div" and m.op == "TreeEnsembleClassifier" and len(m.outputs) > 1 and len(n.inputs) == 2 and (
@@ -493,6 +501,11 @@ def _around(buf: List[UInt8], g: RawGraph, model: Int) raises -> _Around:
             if n.op == "ZipMap":
                 continue
             if n.op == "Normalizer" and m.op == "LinearClassifier":
+                # audit onnx-port: only the classifier's own probabilities (an L1 over X before the classifier is a
+                # pipeline step, which would otherwise be dropped silently)
+                if len(n.inputs) < 1 or len(m.outputs) < 2 or n.inputs[0] != m.outputs[1]:
+                    raise _refuse(n, "is not applied to the classifier's probabilities; a Normalizer before a model "
+                        + "is a pipeline of several ONNX-ML models, which is not imported as one estimator")
                 if _a_text(buf, n, String("norm"), String("MAX")) != "L1":
                     raise _refuse(n, "a Normalizer after the classifier maps only as norm 'L1'")
                 out.l1 = True
@@ -1319,16 +1332,19 @@ def _expect(n: RawNode, expected: String, est: String) raises:
 
 
 def _normalizer_load(buf: List[UInt8], n: RawNode, expected: String, width: Int) raises -> ArchiveLoad:
-    """ONNX Normalizer (norm MAX, L1 or L2) as Normalizer(norm='max' / 'l1' / 'l2'): the same function, row by row.
+    """ONNX Normalizer (norm L1 or L2) as Normalizer(norm='l1' / 'l2'): the same function, row by row (MAX refused).
     Its n_features_in_ is the input's static width (refused in words when the input has none)."""
     _expect(n, expected, String("Normalizer"))
     var norm = _a_text(buf, n, String("norm"), String("MAX"))
-    var word = String("max")
+    var word = String("l2")
     if norm == "L1":
         word = String("l1")
-    elif norm == "L2":
-        word = String("l2")
-    elif norm != "MAX":
+    elif norm == "MAX":
+        # audit onnx-port: ONNX MAX is X / max(X) (the row's largest value, ONNX-ML Normalizer); Normalizer(norm='max')
+        # is X / max(|X|): they differ on every row whose largest magnitude is negative. No exact form: refused
+        raise _refuse(n, "norm MAX divides by the row's largest value, Normalizer(norm='max') by its largest "
+            + "magnitude: no exact Mojolearn form (L1 and L2 map)")
+    elif norm != "L2":
         raise _refuse(n, "norm " + norm + " is not MAX, L1 or L2")
     if width < 1:
         raise _refuse(n, "its input has no static width, which is the Normalizer's n_features_in_")
