@@ -6780,6 +6780,18 @@ impl Nesting {
 /// elements as a list / tuple of numbers (the grammar's leaf rule: a copy of a few words).
 fn nest(items: Vec<(String, FunctionOutput)>, nesting: &Nesting, prefix: &str) -> Vec<(String, FunctionOutput)> {
     let mut groups: Vec<(String, Option<FunctionOutput>, Vec<(String, FunctionOutput)>)> = Vec::new();
+    // ABI 15 (audit core-forms, lane adopt-rust-mojo): an EMPTY mapping (MOJOLEARN_NESTING_MAPPING, count 0) has no
+    // field of its own: each such path directly under `prefix` is a group of no children (a Map of nothing below), in
+    // the nesting's order, before the fields' groups (a scan of the few listed paths per level)
+    for (p, &form) in nesting.paths.iter().zip(&nesting.forms) {
+        if form != sys::MOJOLEARN_NESTING_MAPPING {
+            continue;
+        }
+        let seg = if prefix.is_empty() { Some(p.as_str()) } else { p.strip_prefix(prefix).and_then(|r| r.strip_prefix('.')) };
+        if let Some(seg) = seg.filter(|s| !s.is_empty() && !s.contains('.')) {
+            groups.push((seg.to_owned(), None, Vec::new()));
+        }
+    }
     for (name, field) in items {
         let (head, rest) = match name.split_once('.') {
             Some((h, r)) => (h.to_owned(), Some(r.to_owned())),
@@ -6802,7 +6814,9 @@ fn nest(items: Vec<(String, FunctionOutput)>, nesting: &Nesting, prefix: &str) -
         let path = if prefix.is_empty() { key.clone() } else { format!("{prefix}.{key}") };
         let (form, count) = nesting.form_of(&path);
         let listed = form == sys::MOJOLEARN_NESTING_LIST || form == sys::MOJOLEARN_NESTING_TUPLE;
-        let value = if children.is_empty() {
+        let value = if children.is_empty() && leaf.is_none() && form == sys::MOJOLEARN_NESTING_MAPPING {
+            FunctionOutput::Map(Outputs::default()) // an empty mapping (never a list of it, never None)
+        } else if children.is_empty() {
             let leaf = leaf.unwrap_or(FunctionOutput::None);
             let spread: Option<Vec<FunctionOutput>> = match &leaf {
                 FunctionOutput::Array(a) if listed && a.shape.len() == 1 => {
@@ -6836,9 +6850,28 @@ fn nest(items: Vec<(String, FunctionOutput)>, nesting: &Nesting, prefix: &str) -
                 FunctionOutput::Map(Outputs { items: inner, warnings: Vec::new() })
             }
         };
-        out.push((key, value));
+        out.push((key_segment(key), value));
     }
     out
+}
+
+/// A path segment as the key it stands for (ABI 15, header "THE KEY SEGMENTS"; audit core-forms: a segment the core
+/// writes from a CALLER'S KEY, a dict parameter's or a grid candidate's): "%T" / "%F" / "%N" Python's True / False /
+/// None, then a "%r" (a float's repr), "%i" (a negative int) or "%s" (a text that would read as a number, or empty)
+/// mark dropped, then "%2E" -> '.' and "%25" -> '%'. A segment with no '%' (every name the core writes itself, every
+/// list index) is the key as it is: no copy beyond the move.
+fn key_segment(seg: String) -> String {
+    if !seg.contains('%') {
+        return seg;
+    }
+    match seg.as_str() {
+        "%T" => return "True".to_owned(),
+        "%F" => return "False".to_owned(),
+        "%N" => return "None".to_owned(),
+        _ => {}
+    }
+    let body = ["%r", "%i", "%s"].iter().find_map(|m| seg.strip_prefix(*m)).unwrap_or(&seg);
+    body.replace("%2E", ".").replace("%25", "%")
 }
 
 /// THE ONE NESTED READER as a value (lane adapters-thin, K1: a container attribute's RESULT, read whole): the form
@@ -7944,6 +7977,21 @@ mod forms_tests {
         assert_eq!(out.list("parts").map(<[FunctionOutput]>::len), Some(2));
         assert!(matches!(out.map("a").and_then(|m| m.get("b")), Some(FunctionOutput::Scalar(_))));
         assert!(matches!(out.get("betas"), Some(FunctionOutput::Tuple(v)) if v.len() == 2));
+    }
+
+    #[test]
+    fn key_segments_and_an_empty_mapping() {
+        // ABI 15 (audit core-forms; lane adopt-rust-mojo): a caller's key travels encoded; an empty dict is listed
+        // MOJOLEARN_NESTING_MAPPING with no field of its own
+        let seg = |s: &str| key_segment(s.to_owned());
+        assert_eq!((seg("alpha"), seg("%s0"), seg("%s"), seg("%i-1")), ("alpha".into(), "0".into(), String::new(), "-1".into()));
+        assert_eq!((seg("%r0%2E5"), seg("a%2Eb%25"), seg("%T"), seg("%F"), seg("%N")),
+                   ("0.5".into(), "a.b%".into(), "True".into(), "False".into(), "None".into()));
+        let items = vec![("p.%sk".to_owned(), FunctionOutput::Scalar(1.0))];
+        let nesting = Nesting { paths: vec!["q".into()], forms: vec![sys::MOJOLEARN_NESTING_MAPPING], counts: vec![0] };
+        let out = Outputs { items: nest(items, &nesting, ""), warnings: Vec::new() };
+        assert!(matches!(out.map("q"), Some(m) if m.is_empty()), "an empty mapping, not None");
+        assert!(matches!(out.map("p").and_then(|m| m.get("k")), Some(FunctionOutput::Scalar(_))));
     }
 
     #[test]
