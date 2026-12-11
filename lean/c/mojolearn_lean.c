@@ -2574,6 +2574,31 @@ static int64_t ml_call_form(const ml_est *e, int64_t op, int64_t flags, const ml
                                y->cols, y->dtype, n_kw, form);
 }
 
+/* THE ONE MEMBER CALL (lane adopt-jl-lean; audit of behind-c-b (6): the Lean C file made its
+ * mojolearn_member_call_named in five places, each with the refusal and notice test): x / y / w as `ml_input_set`
+ * described them (`zero_absent`: an absent one's dtype word 0, as the rich form sends it), the named values `pk`, the
+ * array block (`na` entries), the dst block (`nd` outputs), `flags`, `value` (a SCORE's number) and `result` (a RESULT
+ * asked). Its warnings are written once when the call left some, or (`notices`) when the kind's mask says a fit leaves
+ * them. NULL, or the refusal text. One call; nothing allocated. */
+static const char *ml_member_call(ml_est *e, int64_t op, const ml_input *x, const ml_input *y, const ml_input *w,
+                                  int zero_absent, const ml_pack *pk, int64_t na, const char *const *akeys,
+                                  const void *const *adata, const int64_t *aranks, const int64_t *const *ashapes,
+                                  const int64_t *adtypes, int64_t nd, void *const *dsts, const int64_t *dranks,
+                                  const int64_t *const *dshapes, const int64_t *ddtypes, int64_t flags, double *value,
+                                  int64_t *result, int notices) {
+    int64_t rc = ml_member_call_named(e->family, e->state, op, x->ptr, x->rows, x->cols,
+                                      zero_absent && !x->given ? 0 : x->dtype, y->ptr, y->rows, y->cols,
+                                      zero_absent && !y->given ? 0 : y->dtype, w->ptr, w->rows,
+                                      zero_absent && !w->given ? 0 : w->dtype, pk->n, pk->keys, pk->kinds, pk->numbers,
+                                      pk->integers, pk->texts, pk->tuples, pk->handles, na, na ? akeys : NULL,
+                                      na ? adata : NULL, na ? aranks : NULL, na ? ashapes : NULL, na ? adtypes : NULL,
+                                      nd, nd ? dsts : NULL, nd ? dranks : NULL, nd ? dshapes : NULL,
+                                      nd ? ddtypes : NULL, flags, value, result);
+    if (rc != 0 && rc != MOJOLEARN_NOTICED) return ml_core_text("mojolearn_member_call_named", rc);
+    if (rc == MOJOLEARN_NOTICED || notices) ml_notices(e, 0);
+    return NULL;
+}
+
 /* lane thin5-g3: an answer of rank 0 in X's terms (one value of a vector X, form[8] 0) is the Lean scalar of its one
  * element; any other answer the NDArray as allocated (consumed either way). */
 static lean_object *ml_x_answer(lean_object *nd, int64_t rank, int64_t code, const void *dst) {
@@ -2680,15 +2705,9 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
         }
         if (to_result) {
             /* a fit whose output only a RESULT holds (the header: call_named op FIT, the query field its fit_output) */
-            rc = ml_member_call_named(e->family, e->state, MOJOLEARN_OP_FIT, x.ptr, x.rows, x.cols, x.dtype, y.ptr,
-                                      y.rows, y.cols, y.dtype, w.ptr, w.rows, w.dtype, pk.n, pk.keys, pk.kinds,
-                                      pk.numbers, pk.integers, pk.texts, pk.tuples, pk.handles, 0, NULL, NULL, NULL,
-                                      NULL, NULL, 0, NULL, NULL, NULL, NULL, fflags, NULL, &result);
-            if (rc != 0 && rc != MOJOLEARN_NOTICED) {
-                why = ml_core_text("mojolearn_member_call_named", rc);
-                goto done;
-            }
-            if (rc == MOJOLEARN_NOTICED || (e->mask & MOJOLEARN_CAN_NOTICES)) ml_notices(e, 0);
+            why = ml_member_call(e, MOJOLEARN_OP_FIT, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL,
+                                 NULL, NULL, NULL, fflags, NULL, &result, (e->mask & MOJOLEARN_CAN_NOTICES) != 0);
+            if (why != NULL) goto done;
             answer = result ? ml_result_read(result, 1) : ml_v_none();
             if (answer == NULL) why = t_err;
         } else {
@@ -2709,18 +2728,14 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
             int64_t fshape[3] = {form[3] < 1 ? form[0] : form[4], form[5], form[6]};
             void *fdsts[1] = {dst};
             const int64_t *fshapes[1] = {fshape};
-            rc = ml_member_call_named(e->family, e->state, s.op, x.ptr, x.rows, x.cols, x.dtype, y.ptr, y.rows,
-                                      y.cols, y.dtype, w.ptr, w.rows, w.dtype, pk.n, pk.keys, pk.kinds, pk.numbers,
-                                      pk.integers, pk.texts, pk.tuples, pk.handles, 0, NULL, NULL, NULL, NULL,
-                                      NULL, nd ? 1 : 0, nd ? fdsts : NULL, nd ? &frank : NULL,
-                                      nd ? fshapes : NULL, nd ? &fdtype : NULL, fflags, NULL, NULL);
-            if (rc != 0 && rc != MOJOLEARN_NOTICED) {
+            why = ml_member_call(e, s.op, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, nd ? 1 : 0, fdsts,
+                                 &frank, fshapes, &fdtype, fflags, NULL, NULL,
+                                 !partial && (e->mask & MOJOLEARN_CAN_NOTICES) != 0);
+            if (why != NULL) {
                 if (nd) lean_dec(nd);
-                why = ml_core_text("mojolearn_member_call_named", rc);
                 goto done;
             }
-            if (rc == MOJOLEARN_NOTICED || (!partial && (e->mask & MOJOLEARN_CAN_NOTICES))) ml_notices(e, 0);
-            answer = nd ? ml_x_answer(nd, form[8], form[2], dst) : ml_v_none();
+            answer =nd ? ml_x_answer(nd, form[8], form[2], dst) : ml_v_none();
             if (answer == NULL) why = ml_fail("%s: a one-value answer of dtype %lld", mname, (long long)form[2]);
         }
         goto done;
@@ -2812,24 +2827,16 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
             }
         }
     }
-    if (nl > 0) {
-        rc = ml_member_call_named(e->family, e->state, s.op, x.ptr, x.rows, x.cols, x.dtype, y.ptr, y.rows, y.cols,
-                                  y.dtype, w.ptr, w.rows, w.dtype, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers,
-                                  pk.texts, pk.tuples, pk.handles, 0, NULL, NULL, NULL, NULL, NULL, nl, ldsts, lranks,
-                                  lshapes, ldtypes, flags, NULL, NULL);
-    } else {
-        rc = ml_member_call_named(e->family, e->state, s.op, x.ptr, x.rows, x.cols, x.dtype, y.ptr, y.rows, y.cols,
-                                  y.dtype, w.ptr, w.rows, w.dtype, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers,
-                                  pk.texts, pk.tuples, pk.handles, 0, NULL, NULL, NULL, NULL, NULL, nd ? 1 : 0,
-                                  nd ? dsts : NULL, nd ? &drank : NULL, nd ? dshapes : NULL, nd ? &ddtype : NULL,
-                                  flags, scalar ? &value : NULL, (scalar || to_result) ? &result : NULL);
-    }
-    if (rc != 0 && rc != MOJOLEARN_NOTICED) {
+    /* (lane adopt-jl-lean: THE LIST FORM's outputs or the one dst, through the one member call) */
+    why = nl > 0 ? ml_member_call(e, s.op, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, nl, ldsts, lranks,
+                                  lshapes, ldtypes, flags, NULL, NULL, 0)
+                 : ml_member_call(e, s.op, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, nd ? 1 : 0, dsts,
+                                  &drank, dshapes, &ddtype, flags, scalar ? &value : NULL,
+                                  (scalar || to_result) ? &result : NULL, 0);
+    if (why != NULL) {
         if (nd) lean_dec(nd);
-        why = ml_core_text("mojolearn_member_call_named", rc);
         goto done;
     }
-    if (rc == MOJOLEARN_NOTICED) ml_notices(e, 0);
     if (nl > 0) {
         lean_object *list = ml_empty_array();
         for (int64_t j = 0; j < nl; j++) {  /* small-loop(the fit's outputs) */
@@ -2961,18 +2968,11 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
     int64_t na = (int64_t)blk.n;
     ml_enter(e);
     entered = 1;
-    int64_t rc = ml_member_call_named(e->family, e->state, s.op, x.ptr, x.rows, x.cols, x.given ? x.dtype : 0, y.ptr,
-                                      y.rows, y.cols, y.given ? y.dtype : 0, w.ptr, w.rows, w.given ? w.dtype : 0, pk.n,
-                                      pk.keys, pk.kinds, pk.numbers, pk.integers, pk.texts, pk.tuples, pk.handles, na,
-                                      na ? blk.keys : NULL, na ? blk.ptrs : NULL, na ? blk.ranks : NULL,
-                                      na ? blk.shapes : NULL, na ? blk.dtypes : NULL, any_dst ? (int64_t)no : 0,
-                                      any_dst ? dsts : NULL, any_dst ? dranks : NULL, any_dst ? dshapes : NULL,
-                                      any_dst ? ddtypes : NULL, flags, &value, want ? &result : NULL);
-    if (rc != 0 && rc != MOJOLEARN_NOTICED) {
-        why = ml_core_text("mojolearn_member_call_named", rc);
-        goto done;
-    }
-    if (rc == MOJOLEARN_NOTICED) ml_notices(e, 0);
+    /* (lane adopt-jl-lean: through the one member call; an absent input's dtype word 0, as this form sent it) */
+    why = ml_member_call(e, s.op, &x, &y, &w, 1, &pk, na, blk.keys, blk.ptrs, blk.ranks, blk.shapes, blk.dtypes,
+                         any_dst ? (int64_t)no : 0, dsts, dranks, dshapes, ddtypes, flags, &value,
+                         want ? &result : NULL, 0);
+    if (why != NULL) goto done;
     if (no == 0) {
         /* (lane mrun-g3) NO OUTPUTS NAMED: a call by name that does not know its outputs (Runtime.callRich with #[]
          * outputs: the conformance runner's member cases, any dynamic caller of a method taking an array block)
