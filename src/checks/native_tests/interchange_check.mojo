@@ -12,7 +12,8 @@ INTERFACE"): core/dlpack_in.mojo, core/interchange_out.mojo and the zero-copy re
                     device are refused; a versioned tensor of major 2 is refused; READ_ONLY answers not writable
   dlpack free       the deleter is called exactly once
   arrow in          one null-free float64 chunk given as a y is read in place (the buffer's own address); with a null it
-                    is written (the null NaN); a fixed-size list "+w:3" is the rows x 3 strided matrix, by pointer
+                    is written (the null NaN); a fixed-size list "+w:3" is the rows x 3 strided matrix, by pointer;
+                    (audit) an int64 / uint64 Arrow X column's float32 word is the strided X's of that dtype
   out, result       a RESULT field handed out as DLPack: the tensor's data IS the field's bytes; the handle stays
                     readable after the deleter; as Arrow: "+w:3" over the same bytes, child length rows x 3, both
                     releases leave the result readable; the handle's free and the exports' releases in either order
@@ -32,6 +33,10 @@ from core.admission_array import admission_array, ADMIT_ACCEPT_CORE_REALS, ADMIT
 from core.arrow_table_plan import table_numeric_array, ARROW_TABLE_COLUMN_ARROW
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_release, result_copy
 from core.member_abi import MEMBER_F32, MEMBER_F64
+# audit interchange: the integer table X words against each strided dtype's cast
+from core.admission_table import table_admit
+from core.classical_cast import classical_f32_bits
+from core.cast_in import cast_f32_bits, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED
 
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
@@ -252,6 +257,51 @@ def test_one_clean_arrow_chunk_is_read_in_place() raises:
     _ = len(validity)
     _ = len(held)
     _ = len(held2)
+
+
+def _integer_x_word(letter: UInt8, raw: UInt64) raises -> UInt32:
+    """The float32 word the table X admission writes for ONE 8-byte integer Arrow column of `letter` ("l" int64, "L"
+    uint64) holding `raw` (and a second row 3)."""
+    var values: List[UInt64] = [raw, 3]
+    var format: List[UInt8] = [letter, 0]
+    var buffers: List[Int64] = [0, Int64(Int(values.unsafe_ptr()))]
+    var schema = List[Int64](length=9, fill=Int64(0))
+    schema[0] = Int64(Int(format.unsafe_ptr()))
+    schema[7] = 1
+    var array = List[Int64](length=10, fill=Int64(0))
+    array[0] = 2
+    array[3] = 2
+    array[5] = Int64(Int(buffers.unsafe_ptr()))
+    array[8] = 1
+    var table = List[Int64]()
+    var pieces = List[Int64]()
+    var t = _arrow_table(table, pieces, Int(array.unsafe_ptr()), Int(schema.unsafe_ptr()), 2, 1)
+    var held = List[UInt64]()
+    var x = table_admit("X", t, held)
+    var word = _U32P(unsafe_from_address=x.dense)[]
+    _ = len(values)
+    _ = len(format)
+    _ = len(buffers)
+    _ = len(schema)
+    _ = len(array)
+    _ = len(table)
+    _ = len(pieces)
+    _ = len(held)
+    return word
+
+
+def test_arrow_integer_x_rounds_as_the_strided_x_of_its_dtype() raises:
+    # audit interchange (one rule per input dtype, whatever the container): 2^53 + 2^29 + 1 rounds to 2^53 through
+    # float64 (two ties to even) and to 2^53 + 2^30 in one rounding. A SIGNED column is cast as a strided int64 X is (the
+    # member's classical float32 words, through float64); a uint64 column as a strided uint64 X is (`cast_f32_bits`,
+    # once: the strided admission converts it)
+    var v = UInt64(9007199791611905)
+    var signed = _integer_x_word(108, v)  # "l": int64
+    require(signed == classical_f32_bits(v, CAST_KIND_SIGNED, 8) and signed == UInt32(0x5A000000),
+            "an int64 Arrow X column: the strided int64 X's word (through float64)")
+    var unsigned = _integer_x_word(76, v)  # "L": uint64
+    require(unsigned == cast_f32_bits(v, CAST_KIND_UNSIGNED, 8) and unsigned == UInt32(0x5A000001),
+            "a uint64 Arrow X column: the strided uint64 X's word (one rounding)")
 
 
 def test_a_fixed_size_list_is_the_strided_matrix() raises:
