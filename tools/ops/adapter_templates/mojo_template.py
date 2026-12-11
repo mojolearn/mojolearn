@@ -36,6 +36,8 @@ import re
 
 from adapter_templates import names
 from adapter_templates import plan
+# lane mojo-link-c: the one header reader (its parse_header) for mojo_api/capi_extern.mojo (`extern_text`)
+from adapter_templates import rust_template
 
 LANG = "mojo"
 
@@ -2332,13 +2334,13 @@ def render(manifest, conformance, function_conformance=None):
         # (lane matlab-mojo, the names rule as Rust: was devices / modes, the name of DistributedIVFIndex's and
         # ParallelByteLanguageModelTrainer's own `devices` attribute, whose accessor then met this static method)
         out += ["", "    @staticmethod", "    def kernel_devices() -> List[String]:",
-                '        """The devices this estimator\'s family has kernels for (the manifest\'s); a binary runs one '
-                'column: the CPU with -D MOJOLEARN_COLUMN_CPU, else its accelerator target\'s GPU."""',
+                '        """The devices this estimator\'s family has kernels for (the manifest\'s); a program runs on the '
+                'column of the core library it links: the CPU library, or one GPU target\'s."""',
                 "        var names: List[String] = [%s]" % ", ".join(json.dumps(d) for d in e["devices"]),
                 "        return names^",
                 "", "    @staticmethod", "    def kernel_modes() -> List[String]:",
-                '        """The numeric modes its family has kernels for (the manifest\'s); a binary runs its compiled '
-                'mode."""',
+                '        """The numeric modes its family has kernels for (the manifest\'s); a program runs the mode of '
+                'the core library it links."""',
                 "        var names: List[String] = [%s]" % ", ".join(json.dumps(m) for m in e["modes"]),
                 "        return names^"]
     head = ["# SPDX-License-Identifier: Apache-2.0",
@@ -2356,13 +2358,13 @@ def render(manifest, conformance, function_conformance=None):
     head += [line.replace('"""', "'''") for line in plan.header_lines(left, "")]
     head += ['"""',
              "from std.collections import Optional",
-             "from core.member_abi import (",
-             "    MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,",
+             # lane mojo-link-c: the header's words (mojo_api/capi_extern.mojo) and the adapter's own values and word
+             # tables (mojo_api/values.mojo); nothing of the core is imported (the program links the built library)
+             "from mojo_api.capi_extern import (",
+             "    MEMBER_F32, MEMBER_F64, MEMBER_I32, SCHEMA_OP_NAMES, MEMBER_CLASSES_LABELS, MEMBER_CLASSES_GIVEN,",
              "    %s," % ", ".join("MEMBER_OP_" + op for op in ops),
              ")",
-             "from core.member_schema_types import SchemaValue, SCHEMA_OP_NAMES",
-             "from core.member_used import member_used_mode_name, member_used_vendor_name",
-             "from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_CLASSES_GIVEN",
+             "from mojo_api.values import MemberMatrix, SchemaValue, member_used_mode_name, member_used_vendor_name",
              "from mojo_api.member import (",
              "    Member, MemberWords, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,",
              "    text_values,",
@@ -2399,6 +2401,7 @@ def render(manifest, conformance, function_conformance=None):
     verify = verify_text(plans["verify"])
     if verify:
         files[VERIFY_OUT] = verify  # ABI 12 (lane CORE-VERIFY)
+    files[EXTERN_OUT] = extern_text()  # lane mojo-link-c: the binding to the built library
     # (audit matlab-mojo, as rust_template's: every parameter a generated def names is sent or is written unnamed)
     for path in files:
         no_unused_parameters(path, files[path])
@@ -2524,6 +2527,157 @@ def no_unused_parameters(path, text):
     return text
 
 
+# ---- THE BINDING TO THE BUILT LIBRARY (lane mojo-link-c, 2026-12-11)
+
+#: mojo_api/capi_extern.mojo: the C entries the Mojo adapter calls and the header words it names, written from the two
+#: headers by rust_template.parse_header (the one header reader). The Mojo adapter links libmojolearn_core like every
+#: other language (src/mojo_api/LINKING.md); a Mojo program imports nothing of the core and compiles none of it.
+EXTERN_OUT = "src/mojo_api/capi_extern.mojo"
+#: The C entries the adapter calls (its runtime mojo_api/capi_pack.mojo, member.mojo, functions.mojo, the generated
+#: verify and the tests), in the order written. Each must be declared by the headers, or generation stops.
+EXTERN_CALLS = (
+    "mojolearn_core_abi_version", "mojolearn_core_schema_hash", "mojolearn_core_column", "mojolearn_core_last_error",
+    "mojolearn_core_last_error_result",
+    "mojolearn_member_new", "mojolearn_member_free", "mojolearn_member_held", "mojolearn_member_call_named",
+    "mojolearn_member_call_form", "mojolearn_member_outputs", "mojolearn_member_list_counts", "mojolearn_member_export",
+    "mojolearn_member_shape", "mojolearn_member_digest", "mojolearn_member_training_digest", "mojolearn_member_used",
+    "mojolearn_model_save", "mojolearn_model_load_as", "mojolearn_model_format",
+    "mojolearn_state_save", "mojolearn_state_load", "mojolearn_state_class",
+    "mojolearn_estimator_new_with_handles", "mojolearn_estimator_new_with_block", "mojolearn_estimator_new_framework",
+    "mojolearn_estimator_describe", "mojolearn_estimator_method", "mojolearn_estimator_method_output",
+    "mojolearn_estimator_class", "mojolearn_estimator_clone", "mojolearn_estimator_model_format",
+    "mojolearn_estimator_closed_text", "mojolearn_estimator_attribute", "mojolearn_estimator_attribute_items",
+    "mojolearn_estimator_attribute_item", "mojolearn_estimator_attribute_shape_n", "mojolearn_estimator_attribute_form",
+    "mojolearn_estimator_set_attribute", "mojolearn_estimator_result", "mojolearn_estimator_present_read",
+    "mojolearn_estimator_set_params", "mojolearn_estimator_get_param", "mojolearn_estimator_get_param_sizes",
+    "mojolearn_estimator_get_param_items", "mojolearn_estimator_get_param_times", "mojolearn_estimator_get_param_tree",
+    "mojolearn_estimator_get_params_read", "mojolearn_estimator_notice",
+    "mojolearn_result_get", "mojolearn_result_shape", "mojolearn_result_count", "mojolearn_result_name",
+    "mojolearn_result_notice", "mojolearn_result_read", "mojolearn_result_free",
+    "mojolearn_function_find", "mojolearn_function_describe", "mojolearn_function_output", "mojolearn_function_call",
+    "mojolearn_verify_run", "mojolearn_verify_coverage",
+)
+#: (the adapter's word, the header's #define): every dtype, operation, value-kind, layout, table, column and notice word
+#: the adapter names, written with the header's value (no number copied by hand). The adapter keeps its words (the
+#: generated structs and the public Mojo API name them); the header names the value.
+EXTERN_WORDS = (
+    ("CAPI_ABI_VERSION", "MOJOLEARN_CORE_ABI_VERSION"), ("CAPI_SCHEMA_HASH", "MOJOLEARN_SCHEMA_HASH"),
+    ("MEMBER_F32", "MOJOLEARN_DTYPE_F32"), ("MEMBER_F64", "MOJOLEARN_DTYPE_F64"), ("MEMBER_I32", "MOJOLEARN_DTYPE_I32"),
+    ("MEMBER_I64", "MOJOLEARN_DTYPE_I64"), ("MEMBER_U8", "MOJOLEARN_DTYPE_U8"), ("CAPI_DTYPE_TEXT", "MOJOLEARN_DTYPE_TEXT"),
+    ("MEMBER_F16", "MOJOLEARN_DTYPE_F16"), ("MEMBER_BF16", "MOJOLEARN_DTYPE_BF16"), ("MEMBER_U32", "MOJOLEARN_DTYPE_U32"),
+    ("MEMBER_I8", "MOJOLEARN_DTYPE_I8"), ("MEMBER_C64", "MOJOLEARN_DTYPE_C64"), ("MEMBER_C128", "MOJOLEARN_DTYPE_C128"),
+    ("MEMBER_ESTIMATOR", "MOJOLEARN_DTYPE_ESTIMATOR"), ("CAPI_DTYPE_NONE_WORD", "MOJOLEARN_DTYPE_NONE"),
+    ("MEMBER_DATETIME_NS", "MOJOLEARN_DTYPE_DATETIME_NS"), ("MEMBER_BOOL", "MOJOLEARN_DTYPE_BOOL"),
+    ("MEMBER_I16", "MOJOLEARN_DTYPE_I16"), ("MEMBER_U16", "MOJOLEARN_DTYPE_U16"), ("MEMBER_U64", "MOJOLEARN_DTYPE_U64"),
+    ("MEMBER_DATETIME", "MOJOLEARN_DTYPE_DATETIME"), ("MEMBER_DATETIME_F64", "MOJOLEARN_DTYPE_DATETIME_F64"),
+    ("MEMBER_BOOL32", "MOJOLEARN_DTYPE_BOOL32"),
+    ("MEMBER_OP_FIT", "MOJOLEARN_OP_FIT"), ("MEMBER_OP_PREDICT", "MOJOLEARN_OP_PREDICT"),
+    ("MEMBER_OP_PREDICT_PROBA", "MOJOLEARN_OP_PREDICT_PROBA"), ("MEMBER_OP_DECISION", "MOJOLEARN_OP_DECISION"),
+    ("MEMBER_OP_SCORE", "MOJOLEARN_OP_SCORE"), ("MEMBER_OP_TRANSFORM", "MOJOLEARN_OP_TRANSFORM"),
+    ("MEMBER_OP_INVERSE_TRANSFORM", "MOJOLEARN_OP_INVERSE_TRANSFORM"), ("MEMBER_OP_PARTIAL_FIT", "MOJOLEARN_OP_PARTIAL_FIT"),
+    ("MEMBER_OP_PREDICT_STD", "MOJOLEARN_OP_PREDICT_STD"), ("MEMBER_OP_SCORE_SAMPLES", "MOJOLEARN_OP_SCORE_SAMPLES"),
+    ("SCHEMA_OP_NAMES", "MOJOLEARN_OP_NAMES"),
+    ("MEMBER_CLASSES_LABELS", "MOJOLEARN_CLASSES_LABELS"), ("MEMBER_CLASSES_GIVEN", "MOJOLEARN_CLASSES_GIVEN"),
+    ("SCHEMA_VALUE_INT", "MOJOLEARN_VALUE_INT"), ("SCHEMA_VALUE_FLOAT", "MOJOLEARN_VALUE_FLOAT"),
+    ("SCHEMA_VALUE_BOOL", "MOJOLEARN_VALUE_BOOL"), ("SCHEMA_VALUE_TEXT", "MOJOLEARN_VALUE_TEXT"),
+    ("SCHEMA_VALUE_NONE", "MOJOLEARN_VALUE_NONE"), ("SCHEMA_VALUE_NUMBERS", "MOJOLEARN_VALUE_NUMBERS"),
+    ("SCHEMA_VALUE_ARRAY", "MOJOLEARN_VALUE_ARRAY"), ("SCHEMA_VALUE_DICT", "MOJOLEARN_VALUE_DICT"),
+    ("SCHEMA_VALUE_ESTIMATOR", "MOJOLEARN_VALUE_ESTIMATOR"), ("SCHEMA_VALUE_ESTIMATOR_LIST", "MOJOLEARN_VALUE_ESTIMATOR_LIST"),
+    ("SCHEMA_VALUE_DATETIMES", "MOJOLEARN_VALUE_DATETIMES"), ("SCHEMA_VALUE_CALLABLE", "MOJOLEARN_VALUE_CALLABLE"),
+    ("SCHEMA_VALUE_BYTES", "MOJOLEARN_VALUE_BYTES"), ("SCHEMA_VALUE_TREE", "MOJOLEARN_VALUE_TREE"),
+    ("CAPI_VALUE_INTEGERS", "MOJOLEARN_VALUE_INTEGERS"), ("CAPI_VALUE_TEXTS", "MOJOLEARN_VALUE_TEXTS"),
+    ("CAPI_VALUE_LENT", "MOJOLEARN_VALUE_LENT"), ("CAPI_VALUE_STRIDED", "MOJOLEARN_VALUE_STRIDED"),
+    ("CAPI_VALUE_BOOLS", "MOJOLEARN_VALUE_BOOLS"),
+    ("TREE_LIST", "MOJOLEARN_TREE_LIST"), ("TREE_TUPLE", "MOJOLEARN_TREE_TUPLE"), ("TREE_DICT", "MOJOLEARN_TREE_DICT"),
+    ("TREE_ARRAY", "MOJOLEARN_TREE_ARRAY"), ("TREE_BYTES", "MOJOLEARN_TREE_BYTES"), ("TREE_BIGINT", "MOJOLEARN_TREE_BIGINT"),
+    ("TREE_RECORD", "MOJOLEARN_TREE_RECORD"), ("TREE_OTHER", "MOJOLEARN_TREE_OTHER"),
+    ("TABLE_X", "MOJOLEARN_X_TABLE"), ("TABLE_WORDS", "MOJOLEARN_TABLE_WORDS"),
+    ("TABLE_COLUMN_WORDS", "MOJOLEARN_COLUMN_WORDS"), ("TABLE_COLUMN_NUMBERS", "MOJOLEARN_COLUMN_NUMBERS"),
+    ("TABLE_COLUMN_CELLS", "MOJOLEARN_COLUMN_CELLS"), ("TABLE_COLUMN_CODES", "MOJOLEARN_COLUMN_CODES"),
+    ("TABLE_CELL_NONE", "MOJOLEARN_CELL_NONE"), ("TABLE_CELL_TEXT", "MOJOLEARN_CELL_TEXT"),
+    ("MEMBER_LAYOUT_SPARSE", "MOJOLEARN_LAYOUT_SPARSE"), ("ADMIT_STRIDED_WORDS", "MOJOLEARN_STRIDED_WORDS"),
+    ("CAPI_NOTICED", "MOJOLEARN_NOTICED"), ("CAPI_CALL_KEEP_FORM", "MOJOLEARN_CALL_KEEP_FORM"),
+    ("CAPI_SIZE_FIT_OUTPUT", "MOJOLEARN_SIZE_FIT_OUTPUT"), ("CAPI_ITEMS_REFUSE", "MOJOLEARN_ITEMS_REFUSE"),
+    ("CAPI_COLS_ZERO_WIDTH", "MOJOLEARN_COLS_ZERO_WIDTH"), ("CAPI_DEVICE_DEFAULT", "MOJOLEARN_DEVICE_DEFAULT"),
+    ("CAPI_STEPS_SHIFT", "MOJOLEARN_X_STEPS_SHIFT"), ("CAPI_PRESENT_NONE", "MOJOLEARN_PRESENT_NONE"),
+    ("CAPI_RESULT_FIELD_WORDS", "MOJOLEARN_RESULT_FIELD_WORDS"), ("CAPI_RESULT_READ_WORDS", "MOJOLEARN_RESULT_READ_WORDS"),
+    ("CAPI_TEXT_NA", "MOJOLEARN_TEXT_NA"),
+    ("SCHEMA_INPUT_X", "MOJOLEARN_INPUT_X"), ("SCHEMA_INPUT_Y", "MOJOLEARN_INPUT_Y"),
+    ("SCHEMA_INPUT_Y_CODES", "MOJOLEARN_INPUT_Y_CODES"), ("SCHEMA_INPUT_NO_X", "MOJOLEARN_INPUT_NO_X"),
+    ("SCHEMA_INPUT_X3", "MOJOLEARN_INPUT_X3"), ("SCHEMA_OUTPUT_RESULT", "MOJOLEARN_OUTPUT_RESULT"),
+    ("DEVICE_GPU", "MOJOLEARN_DEVICE_GPU"), ("DEVICE_CPU", "MOJOLEARN_DEVICE_CPU"),
+    ("VENDOR_CPU", "MOJOLEARN_VENDOR_CPU"), ("VENDOR_METAL", "MOJOLEARN_VENDOR_METAL"),
+    ("VENDOR_CUDA", "MOJOLEARN_VENDOR_CUDA"), ("VENDOR_HIP", "MOJOLEARN_VENDOR_HIP"),
+    ("MODE_FAST", "MOJOLEARN_MODE_FAST"), ("MODE_IDENTICAL", "MOJOLEARN_MODE_IDENTICAL"),
+    ("MEMBER_FAMILY_FFT", "MOJOLEARN_FAMILY_FFT"),
+    ("NOTICE_CATEGORY_USER", "MOJOLEARN_NOTICE_CATEGORY_USER"),
+    ("NOTICE_CATEGORY_RUNTIME", "MOJOLEARN_NOTICE_CATEGORY_RUNTIME"),
+    ("NOTICE_CATEGORY_UNDEFINED_METRIC", "MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC"),
+    ("NOTICE_CATEGORY_DATA_CONVERSION", "MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION"),
+    ("NOTICE_CATEGORY_DEPRECATION", "MOJOLEARN_NOTICE_CATEGORY_DEPRECATION"),
+    ("NOTICE_CATEGORY_COMPLEX", "MOJOLEARN_NOTICE_CATEGORY_COMPLEX"),
+    ("NOTICE_CATEGORY_NUMERIC_SPEED", "MOJOLEARN_NOTICE_CATEGORY_NUMERIC_SPEED"),
+    ("NOTICE_CATEGORY_FIT_FAILED", "MOJOLEARN_NOTICE_CATEGORY_FIT_FAILED"),
+)
+#: the header parameter types (rust_template.c_param's) as Mojo words: an int64_t and every pointer is an Int (a
+#: pointer passed as its address), a double a Float64
+_EXTERN_SCALARS = {"i64": "Int", "f64": "Float64"}
+
+
+def _extern_param(name, ctype, where):
+    """One C parameter as `name: MojoType` (a Mojo keyword name takes a trailing `_`)."""
+    if ctype.startswith("*"):
+        mtype = "Int"
+    elif ctype in _EXTERN_SCALARS:
+        mtype = _EXTERN_SCALARS[ctype]
+    else:
+        raise rust_template.TemplateError("%s: parameter %s of C type %s has no Mojo word" % (where, name, ctype))
+    return ("%s_" % name if name in MOJO_RESERVED else name), mtype
+
+
+def extern_text():
+    """mojo_api/capi_extern.mojo from capi/mojolearn_core.h and capi/mojolearn_estimators.h: the EXTERN_WORDS as
+    `comptime` words with the header's values, and per EXTERN_CALLS entry one `@always_inline` wrapper of
+    `external_call` of the exported symbol (bound by the dynamic linker once, at load: no lookup per call). Generation
+    stops in words when a named entry or #define is not in the headers, or a #define is not an integer."""
+    functions, defines = {}, {}
+    for path in (rust_template.CORE_H, rust_template.ESTIMATORS_H):
+        found, words, _ = rust_template.parse_header(path)
+        functions.update((name, params) for name, params, _ in found)
+        defines.update((name, (form, value)) for form, name, value, _ in words)
+    out = ["# SPDX-License-Identifier: Apache-2.0",
+           "# GENERATED by tools/ops/gen_adapters.py --lang mojo from capi/mojolearn_core.h and capi/mojolearn_estimators.h;"
+           " do not edit.",
+           '"""THE MOJO ADAPTER\'S BINDING TO THE BUILT C LIBRARY (lane mojo-link-c): every C entry the Mojo API calls, as a',
+           "thin wrapper of `external_call` of the symbol libmojolearn_core exports (the column's library the program links:",
+           "src/mojo_api/LINKING.md), and every header word the Mojo API names, with the header's value. An int64_t and a",
+           "pointer (its address) are Int words. The dynamic linker binds each symbol once, at load: a call is one direct",
+           "call of the library's entry, nothing looked up per call. No module of the core is imported or compiled here.",
+           "Regenerate with python3 tools/ops/gen_adapters.py --lang mojo.",
+           '"""',
+           "from std.ffi import external_call",
+           ""]
+    for word, define in EXTERN_WORDS:
+        form, value = defines.get(define, (None, None))
+        seen = {define}
+        while form == "alias" and value not in seen:
+            seen.add(value)
+            form, value = defines.get(value, (None, None))
+        if form != "int":
+            raise rust_template.TemplateError("mojo_template: %s (the adapter's %s) is no integer #define of the "
+                                              "headers" % (define, word))
+        out.append("comptime %s = %d  # %s" % (word, value, define))
+    for name in EXTERN_CALLS:
+        if name not in functions:
+            raise rust_template.TemplateError("mojo_template: the Mojo adapter calls %s, which the headers do not "
+                                              "declare" % name)
+        params = [_extern_param(p, t, name) for p, t in functions[name]]
+        out += ["", "", "@always_inline",
+                "def %s(%s) -> Int:" % (name, ", ".join("%s: %s" % p for p in params)),
+                '    return external_call["%s", Int](%s)' % (name, ", ".join(p for p, _ in params))]
+    return "\n".join(out) + "\n"
+
+
 #: ABI 12 (lane CORE-VERIFY): the Mojo adapter's verify (lane mojo-over-c: through the C entries mojolearn_verify_run /
 #: _coverage, called in process, its RESULT read by mojo_api/capi_pack.mojo)
 VERIFY_OUT = "src/mojo_api/verify_generated.mojo"
@@ -2546,15 +2700,14 @@ def verify_text(verify):
     out = ["# SPDX-License-Identifier: Apache-2.0",
            "# GENERATED by tools/ops/gen_adapters.py --lang mojo from capi/mojolearn_api.json; do not edit.",
            '"""THE CORE VERIFY FOR MOJO (ABI 12, lane CORE-VERIFY): `verify(tamper)` runs every lane of the core verify',
-           "on this binary's column through the C entry (mojolearn_verify_run, called in process: mojo_api/member.mojo",
-           "module note) and answers one row per lane; `verify_coverage()` (mojolearn_verify_coverage) lists which",
+           "on the column of the linked core library through the C entry (mojolearn_verify_run, mojo_api/capi_extern.mojo)",
+           "and answers one row per lane; `verify_coverage()` (mojolearn_verify_coverage) lists which",
            "estimators and functions it covers. The core compares and hashes; this reads the report's RESULT by name",
            "(mojo_api/capi_pack.mojo). THREADS: the core takes the process-wide lock for the whole run.",
            "Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang mojo.",
            '"""',
-           "from capi.mojolearn_core_capi import mojolearn_core_abi_version, mojolearn_verify_run, "
-           "mojolearn_verify_coverage",
-           "from mojo_api.capi_pack import capi_check, result_text_bytes, result_i64, result_free",
+           "from mojo_api.capi_extern import mojolearn_verify_run, mojolearn_verify_coverage",
+           "from mojo_api.capi_pack import capi_check, capi_handshake, result_text_bytes, result_i64, result_free",
            "from mojo_api.member import text_values", "",
            "comptime VERIFY_TAMPER = %d" % verify["tamper"],
            "#: capi/mojolearn_core.h MOJOLEARN_VERIFY_ALL (every lane)",
@@ -2595,7 +2748,7 @@ def verify_text(verify):
                     "    var handle = Int(made[0])"]
         else:
             out += ["def %s(tamper: Bool = False) raises -> List[%s]:" % (func, struct), '    """%s"""' % doc,
-                    "    _ = mojolearn_core_abi_version()  # the C handshake: the core's once-per-process setup",
+                    "    capi_handshake()  # the C handshake: the linked library's ABI and schema, the core's setup",
                     "    var made = Array[Int64, 1](fill=Int64(0))",
                     "    capi_check(mojolearn_verify_run(VERIFY_ALL, VERIFY_TAMPER if tamper else 0, "
                     "Int(made.unsafe_ptr())))",
