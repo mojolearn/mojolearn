@@ -5380,6 +5380,11 @@ def _put_or_skip(address: Int, value: Int):
         _put(address, value)
 
 
+#: capi MOJOLEARN_INPUT_ROWS_INDEPENDENT (lane core-forms, T1): the bit mojolearn_estimator_method ors into *inputs for
+#: a method whose SchemaMethod.rows_independent is set (above every SCHEMA_INPUT_* bit, which end at 32768)
+comptime _INPUT_ROWS_INDEPENDENT = 65536
+
+
 @export
 def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf: Int, name_cap: Int, count: Int,
                                op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
@@ -5403,7 +5408,9 @@ def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf
         _put_or_skip(count, len(e.methods))
         _put_or_skip(op, m.op)
         _put_or_skip(fit_output, m.fit_output)
-        _put_or_skip(inputs, m.inputs)
+        # lane core-forms (T1): MOJOLEARN_INPUT_ROWS_INDEPENDENT or-ed in where the schema states each output row is a
+        # function of its own input row and the fitted state alone (a new bit: every reader tests bits, none changes)
+        _put_or_skip(inputs, m.inputs | (_INPUT_ROWS_INDEPENDENT if m.rows_independent else 0))
         _put_or_skip(output, m.output)
         _put_or_skip(output_dtype, m.output_dtype)
         _put_or_skip(role, m.role)

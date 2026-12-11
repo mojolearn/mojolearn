@@ -1476,6 +1476,18 @@ struct SchemaMethod(Copyable, Movable):
     var out_given_at: List[Int]
     var out_given_param: List[String]
     var out_given_text: List[String]
+    # lane core-forms (B2; was Julia `_result_object`, R `.ml_result_object`, Go / C++ result_object records: one
+    # attribute read per field after the call): the method answers Python's result object (STL.fit's DecomposeResult):
+    # its class and the attributes it holds, read after the call by the core into the call's RESULT (capi
+    # mojolearn_member_call_named; mojolearn_member_call_form answers MOJOLEARN_CALL_FORM_RESULT for it). Empty for every
+    # other method. GEN: the method's "result_object" {"class", "attributes"}
+    var result_object_class: String
+    var result_object_attributes: List[String]
+    # lane core-forms (T1; the triton audit's ask, behind-c-CORE-ENTRIES.md): every output ROW of this method is a
+    # function of its own input row and the fitted state alone, so the answer for two X stacked is the two answers
+    # stacked, bit for bit (a serving batch may join requests into one call). False unless the schema states it for
+    # the algorithm (a wrong true gives wrong answers). GEN: the method's "rows_independent": true
+    var rows_independent: Bool
     # lane thin4-core (D1 f; was python_capi `_shaped`'s key): a method answered as the PAIR (first, {name: value})
     # (schema "answer_pair"; core/member_result.mojo `member_result_pair_dict`): the first output's name ("" none: one
     # length test per RESULT call) and the outputs of the dict, in its key order
@@ -1604,6 +1616,9 @@ struct SchemaMethod(Copyable, Movable):
         self.per_output = String("")
         self.out_given_at = List[Int]()
         self.out_given_param = List[String]()
+        self.result_object_class = String("")
+        self.result_object_attributes = List[String]()
+        self.rows_independent = False
         self.out_given_text = List[String]()
         self.pair_first = String("")
         self.pair_dict = List[String]()

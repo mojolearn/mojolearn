@@ -1258,6 +1258,12 @@ typedef struct mojolearn_device_array {
  * (MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION; scikit-learn's column_or_1d). SCHEMA_INPUT_Y_VECTOR in
  * core/member_schema_types.mojo. */
 #define MOJOLEARN_INPUT_Y_VECTOR 32768
+/* ABI 15 (lane core-forms, T1; same bump): EACH OUTPUT ROW DEPENDS ON ITS OWN INPUT ROW AND THE FITTED STATE ALONE: the
+ * answer for two X stacked is the two answers stacked, bit for bit, so a serving front-end may join several requests'
+ * rows into one call. Set only where the schema states it for the algorithm (the manifest's method key
+ * "rows_independent"); a method without it (a signal filter along the rows, a forecast over a horizon, anything that
+ * reads other rows) is called once per request. A row-count output (MOJOLEARN_OUTPUT_ROWS) says nothing of it. */
+#define MOJOLEARN_INPUT_ROWS_INDEPENDENT 65536
 /* Its output: the estimator itself (fit), rows x mojolearn_member_outputs columns of the output dtype, or one
  * double (mojolearn_member_call's *value: score). */
 #define MOJOLEARN_OUTPUT_SELF 0

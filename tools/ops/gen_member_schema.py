@@ -737,6 +737,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # position (audit-p3-n-mixbayes R2-F, audit-a3-python SN3), a nested dict result built from fields
                # "a__b" (R2-J), the Python result object a method returns (STL's DecomposeResult: its attributes)
                "size_square", "python_name", "python_positional", "nested_result", "result_object",
+               # lane core-forms (T1): each output row is a function of its own input row and the fitted state alone
+               # (SchemaMethod.rows_independent; the manifest's "rows_independent"; a serving batch may join requests)
+               "rows_independent",
                # parity-classic W2 (lane parity): Python's second name of an optional input ({"Y": "y"}:
                # _PLS.transform(X, y=None, Y=None), Y the deprecated alias of y; the input's own name wins when both
                # are given, as the old door chose); manifest only: Python takes it `Y=None` at its python_positional
@@ -2866,6 +2869,11 @@ def check_method(e, m, where):
                 or not isinstance(ro.get("attributes"), list) or not ro["attributes"]
                 or not all(x in attrs for x in ro["attributes"])):
             problem(w, "result_object is {\"class\": <Python class>, \"attributes\": [attributes of %s]}" % e.get("name"))
+    if "rows_independent" in m and (m["rows_independent"] is not True or m.get("op") not in (
+            "PREDICT", "PREDICT_PROBA", "DECISION", "TRANSFORM", "INVERSE_TRANSFORM", "PREDICT_STD", "SCORE_SAMPLES")):
+        # lane core-forms (T1): stated true only, on a per-row call (a fit, a score or a names call has no row answers)
+        problem(w, "rows_independent is true, on a PREDICT / PREDICT_PROBA / DECISION / TRANSFORM / INVERSE_TRANSFORM / "
+                   "PREDICT_STD / SCORE_SAMPLES method")
     if "positions" in m and (m["positions"] is not True or not isinstance(m.get("output"), str)
                              or not OUTPUT_RE.match(m["output"]) or m["output"].startswith(("F32", "F64"))):
         problem(w, "positions takes true, on a method whose one integer \"output\" holds positions (an \"outputs\" "
@@ -5834,6 +5842,17 @@ def method_pass3_lines(e, m, k, texts):
         name = "FIT" if m["name"] == "fit" else _what(m["name"])
         out.append("    m%d.missing_y = %s" % (k, texts.add("SCHEMA_TEXT_%s_%s_MISSING_Y" % (c_name(e["name"]), name),
                                                             text)))
+    if isinstance(m.get("result_object"), dict):
+        # lane core-forms (B2): Python's result object, read by the core after the call into its RESULT
+        # (SchemaMethod.result_object_class / _attributes); was each adapter's attribute reads after the call
+        ro = m["result_object"]
+        out.append("    m%d.result_object_class = String(%s)" % (k, mojo_str(ro.get("class", ""))))
+        for attr in ro.get("attributes") or []:
+            out.append("    m%d.result_object_attributes.append(String(%s))" % (k, mojo_str(attr)))
+    if m.get("rows_independent") is True:
+        # lane core-forms (T1): each output row depends on its own input row and the fitted state alone
+        # (SchemaMethod.rows_independent; capi MOJOLEARN_METHOD_ROWS_INDEPENDENT)
+        out.append("    m%d.rows_independent = True" % k)
     return out
 
 
@@ -6611,6 +6630,9 @@ def manifest_method(m):
         # W2-GEN: the Python result object the method returns (STL fit's DecomposeResult): its attributes' reads
         out["result_object"] = {"class": m["result_object"]["class"],
                                 "attributes": list(m["result_object"]["attributes"])}
+    # lane core-forms (T1): every method states its row independence (false unless the schema says true), so a
+    # serving front-end joins a batch's requests into one call only where the answer cannot change
+    out["rows_independent"] = m.get("rows_independent") is True
     if "query" in m:
         out["query"] = m["query"]
     if m.get("score", "member") != "member":
