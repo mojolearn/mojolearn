@@ -131,7 +131,9 @@ RUNTIME_NAMES = {
     "attributeItems", "attributeTexts",
     "dictOf", "outputForm", "applyForms", "valueF32Kind", "timesUnitNS", "wholeOf", "partOf",
     # lane adapters-thin (THE CORE FORMS: the one nested reader, the list form, digest's tree)
-    "attributeNested", "callList", "digestTree", "treeLeaf", "resultNesting", "readNesting", "nestOutputs",
+    "attributeNested", "callList", "digestTree", "treeLeaf", "resultNesting", "nestOutputs",
+    # lane fields-form (runtime.go: THE ONE READ OF A RESULT, mojolearn_result_read; readNesting became its method)
+    "resultRead", "readResultRaw", "readResult", "readAs", "shapedField", "readFields", "readNames", "fieldWords",
     "listedOutput", "xStrided", "inResult", "Windows", "newWindows", "countOf",
     # lane go-api (runtime_params.go: THE TYPED PARAMETER STRUCT again, brief go-typed; lane thin6-g1's exported
     # ParamTable / ParamRow / ParamKind and its ParamX kinds are unexported: the generated struct is the table)
