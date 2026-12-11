@@ -87,7 +87,7 @@ def test_workers_cap(monkeypatch):
 
 
 def test_front_door_table_names_existing_tools():
-    assert set(ev.TESTS) == {"xlang", "custom-models", "multi-gpu"}
+    assert set(ev.TESTS) == {"xlang", "custom-models", "multi-gpu", "tree-import", "dlpack"}
     for name, t in ev.TESTS.items():
         assert (ROOT / t["tool"]).is_file(), name
         assert t["record"].startswith("verification/records/"), name

@@ -3,6 +3,7 @@
 The DLPack case is one ordered producer/consumer transaction on one GPU stream.
 """
 import argparse
+from contextlib import nullcontext
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 from importlib import metadata
@@ -39,7 +40,7 @@ def words(a):
     return dict(dtype=a.dtype.str, shape=list(a.shape), sha256=hashlib.sha256(a.tobytes()).hexdigest())
 
 
-def tree(ml, name, row, device):
+def tree(ml, name, row, vendor):
     import numpy as np
     case = json.loads((FIXTURES / "cases.json").read_text())[name]
     path = FIXTURES / case["model"]
@@ -47,10 +48,15 @@ def tree(ml, name, row, device):
     expected = np.asarray(case["raw_margin"], dtype=np.float64)
     row.update(model_sha256=er.sha256_file(path), input=words(x), producer_version=case["producer"],
                expected=words(expected), rtol=1e-5, atol=1e-6)
-    with ml.ImportedTreeModel(model_file=str(path), numeric_mode="identical", device=device) as model:
+    model = ml.ImportedTreeModel(model_file=str(path), numeric_mode="identical",
+                                 device="cpu" if vendor == "cpu" else "gpu")
+    with model if hasattr(model, "__enter__") else nullcontext(model):
         if model.format_ != name:
             raise ValueError(f"model identified as {model.format_}")
         actual = np.asarray(model.predict(x, output_margin=True))
+        row.update(vendor=model.vendor_used(), numeric_mode=model.numeric_mode_used())
+        if row["vendor"] != vendor or row["numeric_mode"] != "identical":
+            raise ValueError("estimator used a different device or numerical mode")
     row["output"] = words(actual)
     if actual.dtype != np.float32 or actual.shape != expected.shape:
         raise ValueError(f"unexpected prediction layout: {actual.dtype} {actual.shape}")
@@ -70,8 +76,7 @@ def dlpack(ml, row, vendor):
     x = np.fromfile(data, dtype="<f4").reshape(1, 3, 32, 32)
     row.update(model_sha256=er.sha256_file(model), input=words(x), gpu=torch.cuda.get_device_name(0))
     with ml.import_model(str(model), device="gpu", numeric_mode="identical") as program:
-        key = program.inputs[0][0]
-        host = program.run({key: x})
+        host = program.run({"x": x})
         stream = torch.cuda.Stream(device=0)
         with torch.cuda.stream(stream):
             # Produce the final input on this stream. No host synchronization between write and consumer.
@@ -97,6 +102,7 @@ def run(args):
     cases = TREE_CASES if name == "tree-import" else ("nondefault-stream",)
     info = {}
     rows = []
+    installed_info = None
     if name == "dlpack" and VENDORS[args.device] not in ("cuda", "hip"):
         print(f"SUMMARY dlpack {column}: not applicable; requires CUDA or ROCm")
         return 0
@@ -113,20 +119,30 @@ def run(args):
         import mojolearn as ml
         if Path(ml.__file__).resolve() != Path(dist.locate_file("mojolearn/__init__.py")).resolve():
             raise RuntimeError("imported module is outside the installed distribution")
-        actual = ml.column()
-        info["loaded_column"] = actual
-        if actual["library"] != core or actual["numeric_mode"] != "identical" or actual["vendor"] != VENDORS[args.device]:
-            raise RuntimeError(f"requested column differs from loaded column: {actual}")
-        from mojolearn import _runtime
-        lib = Path(_runtime._LIB._name).resolve()
+        vendor = VENDORS[args.device]
+        if hasattr(ml, "column"):
+            actual = ml.column()
+            info["loaded_column"] = actual
+            if actual["library"] != core or actual["numeric_mode"] != "identical" or actual["vendor"] != vendor:
+                raise RuntimeError(f"requested column differs from loaded column: {actual}")
+            from mojolearn import _runtime
+            lib = Path(_runtime._LIB._name).resolve()
+        elif name == "tree-import":
+            # The pre-C-ABI wheel selects the backend per estimator. Keep its artifact digest and
+            # check vendor_used()/numeric_mode_used() after each actual prediction.
+            installed_info = dict(version=dist.version, sha256=info["wheel_sha256"], kind="installed wheel")
+            if not info["wheel_sha256"]:
+                installed_info["record_sha256"] = hashlib.sha256(dist.read_text("RECORD").encode()).hexdigest()
+        else:
+            raise RuntimeError("the installed package has no C-ABI GPU tensor input column")
 
         def check(case):
             row = dict(case=case)
             try:
                 if name == "tree-import":
-                    tree(ml, case, row, actual["device"])
+                    tree(ml, case, row, vendor)
                 else:
-                    dlpack(ml, row, actual["vendor"])
+                    dlpack(ml, row, vendor)
                 row["status"] = "passed"
             except Exception as e:
                 row.update(status="failed", error=f"{type(e).__name__}: {e}")
@@ -137,7 +153,7 @@ def run(args):
     except Exception as e:
         info["setup_error"] = f"{type(e).__name__}: {e}"
         rows = [dict(case=c, status="not_run") for c in cases]
-    record = er.stamp(name, args.device, "identical", lib, rtdir, started)
+    record = er.stamp(name, args.device, "identical", lib, rtdir, started, installed_info=installed_info)
     passed = all(row["status"] == "passed" for row in rows) and not record["library"].get("load_error")
     record.update(info, schema="mojolearn.interop-evidence.v1", build_commit=args.build_commit,
                   cases=rows, status="passed" if passed else "incomplete" if "setup_error" in info else "failed")

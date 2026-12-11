@@ -263,14 +263,15 @@ def workers(units):
 # ---- the stamp and the record
 
 
-def stamp(tool, device, mode, library, rtdir, started=None):
+def stamp(tool, device, mode, library, rtdir, started=None, *, installed_info=None):
     """The fields every evidence record carries: the tool and its argv, when it started and finished (`date`), the
     commit and its dirty flag, the device and its column label (`column`: cpu-aarch64 / cpu-x86_64 on the CPU) and
     mode, the host, OS, CPU and its architecture (`arch`), the GPU models, count and driver, the
     cores, and the library (`library_info`: version, interface version `abi_version`, schema hash, SHA-256). A tool
     adds its own fields to the dict it gets."""
     gpu = gpu_probe(device)
-    info = library_info(library, rtdir)
+    # Pre-C-ABI wheels identify their native modules through the installed package.
+    info = library_info(library, rtdir) if installed_info is None else installed_info
     return dict(tool=tool, argv=list(sys.argv), started=started or now(), date=now(), commit=git("rev-parse", "HEAD"),
                 dirty=dirty(), device=device, column=column(device), mode=mode, host=socket.gethostname(),
                 os=platform.platform(), cpu=cpu_model(), arch=arch(), gpu=gpu["models"], gpu_count=gpu["count"], driver=gpu["driver"],
