@@ -1069,9 +1069,8 @@ def function_spec(f):
     if handles:
         # lane forms-b round 2 ("handle_family" + "given_param"): a scalar I64 output that is a state handle, answered
         # as a model (the caller's own object when it is the handle the caller gave as that param; 0: [])
-        by_key += ", 'handle_names', {%s}, 'handle_families', [%s], 'handle_given', {%s}" % (
-            m_cellstr([o["name"] for o in handles]), ", ".join("%d" % int(o["handle_family"]) for o in handles),
-            m_cellstr([o.get("given_param") or "" for o in handles]))
+        by_key += ", 'handle_names', {%s}, 'handle_families', [%s]" % (
+            m_cellstr([o["name"] for o in handles]), ", ".join("%d" % int(o["handle_family"]) for o in handles))
     parts = [a for a in f["arrays"] if a["part_of"]]
     if parts:
         # lane forms-b (parity-large-a W-b, "part_of"): a whole argument given as a record (a struct) is sent as these

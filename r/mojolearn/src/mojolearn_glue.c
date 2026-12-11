@@ -1670,7 +1670,22 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
     ml_dir d = {0, 0, NULL, NULL};
     if (result != 0) {
         ml_result_dir(result, form, &d);
-        int64_t pk = ml_dir_find(&d, "@present");
+        int64_t pk = -1;
+        for (int64_t i = d.count; i < d.listed; i++) {
+            const char *field = ml_dir_name(&d, i);
+            if (!strcmp(field, "@present")) pk = i;
+            else if (!strncmp(field, "@given.", 7)) {
+                /* Keep the core's parameter name in the slot. R resolves the
+                 * original object before adopting any newly owned handle. */
+                const int64_t *w = d.words + ML_FW * i;
+                for (int64_t k = 0; k < n_out; k++) {
+                    if (!strcmp(oname[k], field + 7)) {
+                        SET_VECTOR_ELT(out, k, Rf_mkString((const char *)(intptr_t)w[12]));
+                        break;
+                    }
+                }
+            }
+        }
         if (pk >= 0) {
             const int64_t *pw = d.words + ML_FW * pk;
             int64_t pn = pw[11] < n_out ? pw[11] : n_out;
@@ -1688,6 +1703,7 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
         }
         if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) {
             double x = values[scalar++];
+            if (TYPEOF(VECTOR_ELT(out, k)) == STRSXP) continue;  /* caller's model */
             /* thin6-g2 (thin6-core M3): a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL, value word 0 / 1: R's
              * logical by that dtype word (model.R's "bools" map of the manifest's list is deleted) */
             if (sdtypes[k] == MOJOLEARN_DTYPE_BOOL) SET_VECTOR_ELT(out, (R_xlen_t)k, Rf_ScalarLogical(x != 0.0));

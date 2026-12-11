@@ -2190,15 +2190,17 @@ print.mojolearn_model <- function(x, ...) {
   # the "bools" map of 0 / 1 to TRUE / FALSE is deleted)
   for (k in intersect(names(out), names(info$handles))) {
     h <- out[[k]]
+    if (is.character(h)) {
+      mine <- given[[h]]
+      if (!.ml_is_model(mine)) stop(sprintf("missing caller model for %s", h), call. = FALSE)
+      out[[k]] <- mine
+      next
+    }
     if (!is.numeric(h) || length(h) == 0L) next
     h <- as.vector(h)[[1L]]
     hf <- info$handles[[k]]
-    mine <- if (is.null(hf$given)) NULL else given[[hf$given]]
     if (h == 0) {
       out[k] <- list(NULL)
-    } else if (.ml_is_model(mine) && !is.null(mine$state) && isTRUE(.Call(C_ml_is_live, mine$state)) &&
-               .Call(C_ml_state_word, mine$state) == h) {
-      out[[k]] <- mine
     } else {
       s <- .Call(C_ml_adopt_state, hf$family, h, "")
       out[[k]] <- .ml_new_state_model(s, NULL)

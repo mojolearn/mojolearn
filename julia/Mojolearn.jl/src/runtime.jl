@@ -3366,16 +3366,25 @@ _Function(path; lists = String[], named = String[], positions = String[], positi
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of),
               String[x for x in by_key], String[x for x in sizes],
-              Dict{String,Tuple{Int64,String}}(handles), String[x for x in state_rows])
+              Dict{String,Tuple{Int64,String}}(name => (spec[1], isempty(spec[2]) ? "" : "@given." * name)
+                                               for (name, spec) in handles), String[x for x in state_rows])
 
 # lane wiring-core (parity-main G18 W4): a handle a function answers as the caller's own model when it is the one given
 # as that param, `nothing` for 0, else a NEW model of the class the core names (the caller owns it)
-function _answered_model(f::_Function, name::String, v, values::NamedTuple)
-    (fam, gp) = f.handles[name]
+function _answered_model(f::_Function, name::String, v, values::NamedTuple, rd)
+    fam, mark = f.handles[name]
+    if rd !== nothing
+        if !isempty(mark) && haskey(rd.index, mark)
+            param = Symbol(_one_text(_read_field(rd, mark)))
+            mine = get(values, param, nothing)
+            mine isa AbstractEstimator || throw(ArgumentError("missing caller model for $param"))
+            return mine
+        end
+        # A newly owned handle is int64. The scalar return word is float64.
+        haskey(rd.index, name) && (v = _read_field(rd, name))
+    end
     h = Int64(v isa AbstractArray ? first(v) : v)
     h == 0 && return nothing
-    mine = isempty(gp) ? nothing : get(values, Symbol(gp), nothing)
-    mine isa AbstractEstimator && _live(mine) == h && return mine
     return _model(Estimator{Symbol(_state_class_name(h))}, h, fam, Pair{Symbol,Any}[])
 end
 
@@ -3741,7 +3750,7 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                 end
                 # lane wiring-core (parity-main G14 W3): a scalar I64 flag as a Bool
                 haskey(f.handles, f.out_names[k]) && outputs[k] !== nothing &&
-                    (outputs[k] = _answered_model(f, f.out_names[k], outputs[k], values))
+                    (outputs[k] = _answered_model(f, f.out_names[k], outputs[k], values, rd))
             end
         finally
             result[] != 0 && ccall(_fp_result_free[], Int64, (Int64,), result[])

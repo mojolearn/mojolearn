@@ -1,4 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
+test_that("check_cv returns its caller's splitter object", {
+  fresh <- model_selection$check_cv(2L)$cv
+  expect_identical(model_selection$check_cv(fresh)$cv, fresh)
+  invisible(gc())
+  expect_identical(model_selection$check_cv(fresh)$cv, fresh)
+})
+
 test_that("1,000 models created and dropped are freed by their finalizers", {
   x <- smoke_scaler_x()
   for (k in seq_len(1000L)) {

@@ -1095,6 +1095,8 @@ end
         @info "LabelEncoder.transform is not offered at this schema"
     end
     if offers(:KFold, "split")
+        fresh = Mojolearn.ModelSelection.check_cv(cv = 2)
+        @test Mojolearn.ModelSelection.check_cv(cv = fresh) === fresh
         # a splitter (no fit): Base.split extended for its type. The core answers its (train, test) pairs, one per split
         # (the core's container, decided 2026-12-09; lane r8-jrlo: was the flat train / train_ends / test / test_ends
         # fields read by name, which the core no longer answers), positions from 1: every row is tested once

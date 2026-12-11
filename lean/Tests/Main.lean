@@ -2309,6 +2309,13 @@ def main (args : List String) : IO UInt32 := do
     IO.println "Lean tests: passed 0 failed 1 skipped 0"
     return 1
   if shard == 1 then
+    runOne t "check_cv keeps its caller's state live" do
+      let fresh ← Mojolearn.ModelSelection.checkCv (.given (.int 2))
+      let .estimator owner := fresh | throw (IO.userError "check_cv did not make a splitter")
+      for _ in [0:2] do
+        let .estimator e ← Mojolearn.ModelSelection.checkCv (.given fresh)
+          | throw (IO.userError "check_cv did not return a splitter")
+        check (Runtime.stateHandle e == Runtime.stateHandle owner) "check_cv returned a different state"
     runOne t "load: the generated files and the case file are of the library's schema" do
       Mojolearn.load
       let path ← Runtime.load

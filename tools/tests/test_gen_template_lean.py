@@ -389,7 +389,7 @@ def test_round2_function_output_keys():
     text = "\n".join(ln.function_text(functions[0], 0))
     # (lane thin3-g3: the core answers the states as (family, handle) rows; no families output is named)
     assert ('(Runtime.functionStates (#["estimator"] : Array String) '
-            '(#[("splitter", 37, "cv")] : Array (String × Int64 × String)) (Runtime.given #[("cv", cv)] kwargs) =<< '
+            '(#[("splitter", 37, "")] : Array (String × Int64 × String)) #[] =<< '
             'Runtime.function 0 "model_selection.cross_validate"') in text
     # (lane thin6-g3: no boolsOf wrap; the core answers the flag as BOOL, thin6-core M3)
     assert "Runtime.boolsOf" not in text
