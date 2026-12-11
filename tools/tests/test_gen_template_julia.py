@@ -209,10 +209,19 @@ def test_public_name_positional_keywords_and_result_object():
               result_object={"class": "DecomposeResult", "attributes": ["observed", "trend"]})
     text = estimators_text(manifest([estimator(methods=[run, method("predict")])]))
     assert "function run! end" in text
+    # (lane adopt-jl-lean, core-forms B2: the fit's RESULT is the result object, src/runtime.jl `_fit!`: no wrap)
     assert ("run!(model::Est, X, y = nothing, rng_key = _UNSET; kwargs...) = "
-            "_result_object(model, _M_Est_fit, _fit!(model, _M_Est_fit, X, y, nothing, "
-            "_with_positional(kwargs, (rng_key = rng_key,))))") in text
+            "_fit!(model, _M_Est_fit, X, y, nothing, _with_positional(kwargs, (rng_key = rng_key,)))") in text
+    assert "_result_object(" not in text
     assert 'result_object = String["observed", "trend"]' in text
+
+
+def test_grid_candidates_mark_the_slot():
+    """lane adopt-jl-lean (core-forms B3): a method the manifest marks "grid_candidates" reads its RESULT as the
+    candidates' values (src/runtime.jl `_candidates`): its slot says grid = true; no other slot does."""
+    grid = method("__getitem__", op="TRANSFORM", grid_candidates="one")
+    assert "grid = true" in jt.slot_keywords({"name": "Est"}, grid)
+    assert "grid = true" not in jt.slot_keywords({"name": "Est"}, method("predict"))
 
 
 def test_positional_keywords_after_the_head_are_offered():
