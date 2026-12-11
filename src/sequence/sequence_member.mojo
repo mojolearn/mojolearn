@@ -141,7 +141,6 @@ narrowing of int64 codes to int32 is split across the host pool
 (`host_narrow_codes_i32`). The draws, the training and the forward are the
 image's own parallel kernels.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
 from core.native_descriptor_call import native_descriptor_call
@@ -165,7 +164,7 @@ from core.host_parallel import host_narrow_codes_i32
 from training.mlp_member import _entropy_seed
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from sequence.xseq_marshal import xseq_codes_f32
 from sequence.perf3_seq_resident_words import seq_resident_owner_died
 from sequence.xseq_native_common_run import xseq_stream_child_seed
@@ -237,8 +236,6 @@ comptime _TOKEN_BASE = 1 << 41
 
 
 struct SequenceMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
     var classifier: Bool
     var fitted: Bool
     var words: List[Float64]
@@ -256,8 +253,10 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
     # The streamed fit's saved source part then its position words.
     var stream: List[Int64]
     # The device-resident fitted block: owner word = this slot's address,
-    # `token` names the current `params`; `stamp` never resets; `named`: a
-    # predict named the block, so FREE posts the owner's death.
+    # `token` names the current `params`; `stamp` counts every params change
+    # from the state's seed (`_mint`: the handle's generation << 32, so a
+    # later occupant of this address never repeats an earlier one's token);
+    # `named`: a predict named the block, so FREE posts the owner's death.
     var stamp: Int
     var token: Int
     var named: Bool
@@ -291,8 +290,6 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
     var answer_slots: Int
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.classifier = False
         self.fitted = False
         self.words = List[Float64]()
@@ -322,100 +319,46 @@ struct SequenceMemberSlot(Copyable, Movable, Defaultable):
         self.answer_slots = 0
 
 
-struct SequenceMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[SequenceMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[SequenceMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as
+# SequenceMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals, same family word). FREE posts a named owner's death BEFORE the release (sequence/sequential_member.mojo's
+# order: posting after it could kill a new occupant's blocks at the reused address), then the state is freed after
+# the unlock. `stamp` no longer runs on across occupants of one cell (each state starts from a default one): `_mint`
+# seeds it from the handle's generation, so tokens stay unique per owner address. V9 / 9: the slot moved (generation
+# / live from the slot to the store's cell; the store became MemberStoreTable[SequenceMemberSlot]).
 # V3 (audit XC, wave 6): SequenceMemberSlot gained `loop`, `opt`, `stream`, `vcurve` this wave (THE RULE,
 # core/shared_slot.mojo). V4 (lane fam2-g): it gained `dirs`. V5 (lane cfix-g, 2026-12-06): `loop_ms`.
 # V6 (lane P3 M-MLPSEQ, 2026-12-06): `curve_used`, `v_epochs`, `best`, `seq_out`. V7 (lane SFIX-RESTORE,
 # 2026-12-06): `form`. V8 (hand-numbers, 2026-12-08): lane lack-b2's `answer_seq` .. `answer_slots` (the query
 # answers), which moved neither.
-comptime _STORE = SharedSlot[SequenceMemberStore, "MojolearnSequenceMemberStoreV8", 8]
+comptime _STORE = MemberStore[SequenceMemberSlot, "MojolearnSequenceMemberStoreV9", 9, "recurrent", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[SequenceMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk never grows, so the address stays valid.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[SequenceMemberSlot]()
+#: a state's first resident-block stamp is its handle's generation shifted here (`_mint`): below 2^32 params changes
+#: per state, a later occupant of the same cell (a higher generation) never repeats an earlier occupant's token
+comptime _STAMP_SHIFT = 32
 
 
 def _mint(var words: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live recurrent member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[SequenceMemberSlot](length=_CHUNK, fill=SequenceMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].classifier = words[0] == 1.0
-        slot[].fitted = False
-        slot[].dirs = 1
-        slot[].words = words^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
+    """A new state of these NEW words, built outside the store's lock, then minted; its resident-block stamp seeded
+    from the handle's generation (THE STORE note). Once per construction: one more lookup than before, at NEW only."""
+    var state = SequenceMemberSlot()
+    state.classifier = words[0] == 1.0
+    state.words = words^
+    var handle = _STORE.mint(state^)
+    _SlotP(unsafe_from_address=_STORE.lookup(handle))[].stamp = (handle // _INDEX_SPAN) << _STAMP_SHIFT
+    return handle
 
 
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a stale or foreign handle is
-    refused, never read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].fitted = False
-            slot[].words = List[Float64]()
-            slot[].params = List[Float32]()
-            slot[].curve = List[Float32]()
-            slot[].scalars = List[Float64]()
-            slot[].vcurve = List[Float32]()
-            slot[].opt = List[Float32]()
-            slot[].loop = List[Int64]()
-            slot[].token = 0
-            slot[].dirs = 1
-            slot[].curve_used = -1
-            slot[].v_epochs = -1
-            slot[].seq_out = False
-            if slot[].named:
-                slot[].named = False
-                seq_resident_owner_died(address)
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+def _free(handle: Int) raises:
+    """FREE: a named owner's death posted first (the device store drops its block at its next call), then the state
+    swapped out under the store's lock and freed after the unlock (THE STORE note)."""
+    var dying = _SlotP(unsafe_from_address=_STORE.lookup(handle))
+    if dying[].named:
+        dying[].named = False
+        seq_resident_owner_died(Int(dying))
+    _ = _STORE.release(handle)
 
 
 def _name(slot: _SlotP) -> String:
@@ -2128,7 +2071,7 @@ def _outputs(call: _CallP) raises:
     var classes = call[].classes
     var per = 1
     if call[].state != 0:
-        var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+        var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
         classifier = slot[].classifier
         if slot[].fitted:
             outputs = Int(slot[].scalars[3])
@@ -2210,7 +2153,7 @@ def _sequence_member(operation: Int, address: Int) raises -> Int:
             if call[].param_count == _WORDS and call[].params:
                 return _capabilities(_F64P(unsafe_from_address=call[].params)[0] == 1.0) | rows_bits
             return _capabilities(False) | _capabilities(True) | rows_bits
-        var probe = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+        var probe = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
         return _capabilities(probe[].classifier) | rows_bits
     if operation == MEMBER_OP_NEW:
         _new(call)
@@ -2219,10 +2162,10 @@ def _sequence_member(operation: Int, address: Int) raises -> Int:
         _outputs(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _free(call[].state)
         call[].state = 0
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     var options = (call[].flags & MEMBER_FIT_OPTIONS) != 0
     if operation == MEMBER_OP_FIT:
         if options and _c_form(call):
