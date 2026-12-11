@@ -731,20 +731,21 @@ const XS = case_x(FIXTURES["shared"])
 end
 
 @testset "errors: the core's text and its class word" begin
-    e = MojolearnError("ValueError: n_clusters=0 should be >= 1")
+    # (lane adopt-jl-lean, behind-c B8: the refusal's kind, message, field lines and "@problem" lines are the core's
+    # parse, mojolearn_core_last_error_result, read by `_core_error`; the text constructor and its parse are deleted)
+    e = MojolearnError(:ValueError, "ValueError: n_clusters=0 should be >= 1")
     @test e.kind === :ValueError
     @test sprint(showerror, e) == "ValueError: n_clusters=0 should be >= 1"
-    @test MojolearnError("no class word").kind === :Error
-    # a refusal's field lines (core/refusal_fields.mojo): off the message, offered as fields
-    f = MojolearnError("UnsupportedModel: no reader\n  line two\n@source: /m/a.onnx")
-    @test f.kind === :UnsupportedModel && f.text == "UnsupportedModel: no reader\n  line two"
-    @test f.source == "/m/a.onnx" && f.fields == Dict("source" => "/m/a.onnx")
     @test isempty(e.fields) && isempty(e.problems)
-    # (lane thin9-g2, core10 M2) an import refused construct by construct: its "@problem" lines in graph order
-    p = MojolearnError("ValueError: 2 nodes of m.onnx cannot be imported:\n  a (Foo): no lowering\n  w: a dtype\n" *
-                       "@problem: a\tFoo\tno lowering\n@problem: w\t\ta dtype\n@source: m.onnx")
-    @test p.problems == [("a", "Foo", "no lowering"), ("w", nothing, "a dtype")] && p.source == "m.onnx"
-    @test !haskey(p.fields, "problem")
+    # B8b: a closed model's words come as a refusal the core classes
+    k = KMeans(n_clusters = 2)
+    close(k)
+    closed = try
+        predict(k, XS)
+    catch err
+        err
+    end
+    @test closed isa MojolearnError && closed.kind === :RuntimeError && occursin("closed", closed.text)
     @test_throws MojolearnError KMeans(n_clusters = 2, bogus_name = 1)   # the core's TypeError words
     err = try
         KMeans(n_clusters = 2, bogus_name = 1)

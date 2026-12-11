@@ -440,10 +440,8 @@ struct MojolearnError <: Exception
 end
 MojolearnError(kind::Symbol, text::AbstractString) =
     MojolearnError(kind, String(text), Dict{String,String}(), Tuple{String,Union{Nothing,String},String}[])
-function MojolearnError(text::AbstractString)
-    message, fields, problems = _refusal_fields(String(text))
-    return MojolearnError(_error_kind(message), message, fields, problems)
-end
+# (a method's or function's refusal before the package's load resolved it)
+const _NOT_LOADED = MojolearnError(:Error, "mojolearn: the package is not loaded")
 Base.showerror(io::IO, e::MojolearnError) = print(io, e.text)
 function Base.getproperty(e::MojolearnError, s::Symbol)
     (s === :kind || s === :text || s === :fields || s === :problems) && return getfield(e, s)
@@ -502,7 +500,34 @@ function _core_text(what::AbstractString, rc::Int64)
     end
 end
 
-@inline _check(what::AbstractString, rc::Int64) = rc == 0 ? nothing : throw(MojolearnError(_core_text(what, rc)))
+# THE REFUSAL AS THE CORE PARSED IT (lane adopt-jl-lean, behind-c B8: mojolearn_core_last_error_result; was the parse of
+# the text here, `MojolearnError(text)` / `_refusal_fields` / `_error_kind`): the calling thread's last refusal as a
+# RESULT ("kind" the class word, "message" the text before its field lines, "text", one field per "@<name>" line,
+# "problems" a LIST of (name, op, why) TUPLEs), read by the one nested reader and freed. Called right after the failing
+# call, in the same task with no yield in between, so on the same thread; finalizers are held off while the RESULT is
+# asked (a finalizer's mojolearn_member_free on this thread could replace the refusal). The failure path only.
+function _core_error(what::AbstractString, rc::Int64)
+    r = Ref{Int64}(0)
+    GC.enable_finalizers(false)
+    asked = try
+        ccall(_fp_core_last_error_result[], Int64, (Ptr{Int64},), r)
+    finally
+        GC.enable_finalizers(true)
+    end
+    (asked != 0 || r[] == 0) && return MojolearnError(:Error, "mojolearn core: $what failed (code $rc) with no error text")
+    try
+        v = _result_tree(r[], _result_names(r[]), _result_form(r[])[3] == 1)
+        fields = Dict{String,String}(String(k) => String(x) for (k, x) in pairs(v)
+                                     if !(k in (:kind, :message, :text, :problems)))
+        problems = Tuple{String,Union{Nothing,String},String}[
+            (String(p[1]), p[2] === nothing ? nothing : String(p[2]), String(p[3])) for p in get(v, :problems, ())]
+        return MojolearnError(Symbol(v.kind), String(v.message), fields, problems)
+    finally
+        ccall(_fp_result_free[], Int64, (Int64,), r[])
+    end
+end
+
+@inline _check(what::AbstractString, rc::Int64) = rc == 0 ? nothing : throw(_core_error(what, rc))
 
 # THE TEXT BUFFER PROTOCOL ("length, then bytes"), read in ONE place (lane thin9-g2, py-thin's `_text_answer`: it
 # replaces the hand copies in the notices, the state class, the version, model_format, the RESULT's field names and
@@ -700,11 +725,12 @@ function _live(m::Estimator)
     h = m.handle
     if h == 0
         # lane del-g2 (core12): the core's words for a closed model of this class (its schema's, else "RuntimeError:
-        # this <Class> has been closed"), read on this refusal path only; deleted: the adapter's own ValueError words
-        name = _estimator_name(m)
-        throw(MojolearnError(_text_answer("estimator_closed_text") do buf, cap, len
-            ccall(_fp_estimator_closed_text[], Int64, (Cstring, Ptr{UInt8}, Int64, Ptr{Int64}), name, buf, cap, len)
-        end))
+        # this <Class> has been closed"), read on this refusal path only; deleted: the adapter's own ValueError words.
+        # Lane adopt-jl-lean (core-forms B8b): asked AS A REFUSAL (buf NULL, cap -1), so the core classes it and
+        # `_core_error` reads its kind and message (was: the text read back and classed here)
+        rc = ccall(_fp_estimator_closed_text[], Int64, (Cstring, Ptr{UInt8}, Int64, Ptr{Int64}), _estimator_name(m),
+                   C_NULL, Int64(-1), C_NULL)
+        throw(_core_error("estimator_closed_text", rc))
     elseif m.session != _SESSION[]
         throw(MojolearnError(:ValueError, "ValueError: this $(_estimator_name(m)) was made in another process: its " *
                                           "native state lives in the process that made it; use save_state / " *
@@ -1879,7 +1905,7 @@ mutable struct _Method
     output_dtype::Int64
     role::Int64
     query::Int64
-    refused::Union{Nothing,String}  # the core's words when it did not describe the method
+    refused::Union{Nothing,MojolearnError}  # the core's refusal when it did not describe the method
     # lane W2-GEN (generated from the manifest, offer.call_form): :result (every output kept in a RESULT, n_dst 0),
     # :names (op NAMES: the RESULT's TEXT field "names"), :core (the form the core's method answer gives), :self (the
     # model from an operation that is not a fit, thin6-g2b)
@@ -1910,7 +1936,7 @@ end
 _Method(estimator, name, shape, types; call::Symbol = :core,
         position_params = String[], result_object = String[],
         rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], grid::Bool = false) =
-    _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
+    _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, _NOT_LOADED, call,
             String[p for p in position_params],
             String[a for a in result_object], rich, sparse_out, rich_kw, String[a for a in array_kw], grid)
 
@@ -2153,7 +2179,7 @@ function _resolve!(s::_Method)
                 Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
                s.estimator, s.name, 0, C_NULL, 0, C_NULL, op, fo, inputs, output, od, role, query)
     if rc != 0
-        s.refused = _core_text("estimator_method", rc)
+        s.refused = _core_error("estimator_method", rc)
         return s
     end
     s.op, s.fit_output, s.inputs, s.output = op[], fo[], inputs[], output[]
@@ -2162,7 +2188,7 @@ function _resolve!(s::_Method)
     return s
 end
 
-@inline _usable(s) = s.refused === nothing || throw(MojolearnError(s.refused))
+@inline _usable(s) = s.refused === nothing || throw(s.refused)
 @inline _has(mask::Int64, bit::Integer) = (mask & bit) != 0
 
 # THE PRESENTED FORM of the coming call (lane behind-c-b, E2: mojolearn_member_call_form, asked with THE CALL'S OWN
@@ -3308,7 +3334,7 @@ mutable struct _Function
     id::Int64
     out_names::Vector{String}
     out_kinds::Vector{Int64}
-    refused::Union{Nothing,String}
+    refused::Union{Nothing,MojolearnError}
     # lane W2-GEN (generated from the manifest): the ARRAY LIST arguments (a Vector of arrays: the key once per item;
     # "named": a Dict / NamedTuple / Pairs of arrays, each keyed "<list>.<name>"), the outputs and values that are
     # positions, and the out= values (value name => output name: the caller's array is that output's dst)
@@ -3339,7 +3365,7 @@ end
 _Function(path, types; lists = String[], named = String[], positions = String[], position_params = String[],
           dst_of = Dict{String,String}(), by_key = String[], sizes = String[],
           handles = Dict{String,Tuple{Int64,String}}(), state_rows = String[]) =
-    _Function(path, types, -1, String[], Int64[], "mojolearn: the package is not loaded",
+    _Function(path, types, -1, String[], Int64[], _NOT_LOADED,
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of),
               String[x for x in by_key], String[x for x in sizes],
@@ -3418,12 +3444,12 @@ _function_output(id, k, buf, len, kind, dtype, rank) =
 function _resolve!(f::_Function)
     id = Ref{Int64}(-1)
     rc = ccall(_fp_function_find[], Int64, (Cstring, Ptr{Int64}), f.path, id)
-    rc != 0 && (f.refused = _core_text("function_find", rc); return f)
+    rc != 0 && (f.refused = _core_error("function_find", rc); return f)
     np, na, no, dev, mo, flags = (Ref{Int64}(0) for _ in 1:6)
     rc = ccall(_fp_function_describe[], Int64,
                (Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
                id[], np, na, no, dev, mo, flags)
-    rc != 0 && (f.refused = _core_text("function_describe", rc); return f)
+    rc != 0 && (f.refused = _core_error("function_describe", rc); return f)
     names, kinds = String[], Int64[]
     for k in 0:no[]-1
         buf = Vector{UInt8}(undef, _TEXT_FIRST)
@@ -3435,7 +3461,7 @@ function _resolve!(f::_Function)
             resize!(buf, len[] + 1)
             rc = _function_output(id[], k, buf, len, kind, dtype, rank)
         end
-        rc != 0 && (f.refused = _core_text("function_output", rc); return f)
+        rc != 0 && (f.refused = _core_error("function_output", rc); return f)
         push!(names, String(resize!(buf, len[])))
         push!(kinds, kind[])
     end
