@@ -40,6 +40,11 @@ def _hash_kernel[HAS_KEYS: Bool](n: Int32, d: Int32, n_cat: Int32, raw: _F32P, k
         col += min(Int(n_cat), 65535)
 
 
+def _numeric_hash_kernel(n: Int32, d: Int32, n_cat: Int32, raw: _F32P, columns: _I32P,
+                         hashes: _U32P, first_bad: _I32P):
+    _hash_kernel[False](n, d, n_cat, raw, raw.bitcast[UInt64](), columns, hashes, first_bad)
+
+
 struct CatBoostBatchHashes(Movable):
     var values: DeviceBuffer[DType.uint32]
     var error_rows: DeviceBuffer[DType.int32]
@@ -67,9 +72,8 @@ struct CatBoostBatchHashes(Movable):
         enqueue_fill(ctx, self.error_rows, _NO_ERROR)
         var blocks = ((n + _TPB - 1) // _TPB, min(count, 65535), 1)
         if used == 0:
-            # The specialization never reads the keys argument.
-            ctx.enqueue_function[_hash_kernel[False]](
-                Int32(n), Int32(d), Int32(count), raw.unsafe_ptr(), raw.unsafe_ptr().bitcast[UInt64](),
+            ctx.enqueue_function[_numeric_hash_kernel](
+                Int32(n), Int32(d), Int32(count), raw.unsafe_ptr(),
                 numeric_columns.unsafe_ptr(), self.values.unsafe_ptr(), self.error_rows.unsafe_ptr(),
                 grid_dim=blocks, block_dim=(_TPB, 1, 1),
             )

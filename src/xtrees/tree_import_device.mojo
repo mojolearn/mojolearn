@@ -406,6 +406,7 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
             var batch = cb.features.project(ctx, x_addr, n, d, keys_addr, info_addr, keyed)
             var width = cb.width
             _catboost_predict_device(ctx, fo, batch.x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dst_addr, n, width, kind, t0, t1)
+            batch.check_categories(cb.features.categories, n)
             _ = batch^
         else:
             var raw = ctx.enqueue_create_buffer[DType.float32](n * d)
