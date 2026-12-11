@@ -83,7 +83,7 @@
 #define ML_FORM_KEY 19
 typedef struct {
     int64_t key[ML_FORM_KEY];
-    uint64_t gen;
+    uint64_t own, gen; /* (audit predict-cache: the model's own count and g_ml_form_gen it was asked at) */
     int64_t form[MOJOLEARN_X_FORM_WORDS];
 } ml_kept_form;
 
@@ -95,7 +95,19 @@ typedef struct {
        keeps none. R calls this glue from one thread, one .Call at a time: no lock */
     int n_forms, next_form;
     ml_kept_form forms[ML_FORM_SLOTS];
+    /* audit predict-cache: its OWN count of calls that may change its state (a fit, a partial step, any other op, any
+       call with a query word, set_params, set_attribute) */
+    uint64_t form_own;
 } ml_handle;
+
+/* AUDIT predict-cache, THE RULE: a kept form is used while BOTH counts are the ones it was asked at: its model's own
+ * (ml_handle.form_own) and this process-wide one, bumped only by a function call (which may fit the models it is
+ * given). Nothing else reaches a state through another model: a meta-estimator CLONES the nested models it is given
+ * when it is made (capi/mojolearn_core.h MOJOLEARN_VALUE_ESTIMATOR) and the states an attribute hands back are new
+ * states. (Was one process-wide count bumped by every fit of any model. Defined here, before its first use in
+ * ml_function_call_body: the lane defined it after that use.) */
+static uint64_t g_ml_form_gen = 0;
+static void ml_state_may_change(void) { g_ml_form_gen++; }
 
 /* ---- errors ------------------------------------------------------------------------------------ */
 
@@ -1929,13 +1941,6 @@ static void ml_keywords_of(SEXP keywords, R_xlen_t parts, ml_named *kw) {
     if (parts == 8) ml_handles_of(VECTOR_ELT(keywords, 7), kw);
 }
 
-/* lane predict-cache: the count of this glue's calls that may change a state (a fit, a partial step, any other op, any
- * call with a query word, set_params, set_attribute, a function call, which may fit the models it is given): a kept
- * form is used only while the count is the one it was asked at. Process-wide, since a nested state another model holds
- * may be fitted through that one. */
-static uint64_t g_ml_form_gen = 0;
-static void ml_state_may_change(void) { g_ml_form_gen++; }
-
 /* A PLAIN call (lane predict-cache): an op that changes no state (predict, predict_proba, decision, score, transform,
  * inverse_transform, predict_std, score_samples, names) with no query word. Every method that changes its state outside
  * a fit carries a query word (a decode session's step / decode / forward / sync_state / close, a layer verb:
@@ -1961,8 +1966,9 @@ static int64_t ml_member_call_rc(ml_handle *h, int64_t op, const ml_inputs *in, 
         arrays ? (const void *const *)ab->data : NULL, arrays ? ab->ranks : NULL, arrays ? ab->shapes : NULL,
         arrays ? ab->dtypes : NULL, n_dst, n_dst > 0 ? dsts : NULL, n_dst > 0 ? dranks : NULL,
         n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, value, result);
-    /* lane predict-cache: a call that may change a state marks the kept forms stale (two compares for a plain one) */
-    if (!ml_plain_call(op, flags)) ml_state_may_change();
+    /* lane predict-cache: a call that may change its state marks its kept forms stale (two compares for a plain one;
+       audit predict-cache: its own count, not every model's) */
+    if (!ml_plain_call(op, flags)) h->form_own++;
     if (rc == MOJOLEARN_NOTICED) {
         g_ml_noticed = 1;
         return 0;
@@ -2000,11 +2006,11 @@ static int ml_form_key(int64_t op, int64_t flags, int64_t n_kw, const ml_inputs 
 static int ml_formed(ml_handle *h, int64_t op, int64_t flags, const ml_inputs *in, int64_t n_kw, int64_t *form) {
     int64_t key[ML_FORM_KEY] = {0};
     int keyed = ml_form_key(op, flags, n_kw, in, key);
-    uint64_t gen = g_ml_form_gen;
+    uint64_t gen = g_ml_form_gen, own = h->form_own;
     if (keyed) {
         for (int i = 0; i < h->n_forms; i++) {  /* small-loop(the model's few kept forms) */
             ml_kept_form *e = &h->forms[i];
-            if (e->gen == gen && memcmp(e->key, key, sizeof key) == 0) {
+            if (e->own == own && e->gen == gen && memcmp(e->key, key, sizeof key) == 0) {
                 memcpy(form, e->form, sizeof e->form);
                 return 1;
             }
@@ -2022,6 +2028,7 @@ static int ml_formed(ml_handle *h, int64_t op, int64_t flags, const ml_inputs *i
             h->next_form = (h->next_form + 1) % ML_FORM_SLOTS;
         }
         memcpy(h->forms[slot].key, key, sizeof key);
+        h->forms[slot].own = own;
         h->forms[slot].gen = gen;
         memcpy(h->forms[slot].form, form, sizeof h->forms[slot].form);
     }
@@ -3064,7 +3071,7 @@ SEXP ml_set_attribute(SEXP state, SEXP name, SEXP value) {
         dtype |= MOJOLEARN_LAYOUT_COLUMN_MAJOR;
     }
     const void *src = TYPEOF(value) == REALSXP ? (const void *)REAL(value) : (const void *)INTEGER(value);
-    ml_state_may_change();  /* (lane predict-cache: the kept forms go stale, ml_formed) */
+    h->form_own++;  /* (lane predict-cache: its kept forms go stale, ml_formed) */
     ML_CHECK("estimator_set_attribute",
              mojolearn_estimator_set_attribute(h->estimator, h->state, attribute, src, rows, cols, dtype));
     return R_NilValue;
@@ -3238,6 +3245,7 @@ static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator) {
     h->state = state;
     h->n_forms = 0;  /* (lane predict-cache: no kept form yet, ml_formed) */
     h->next_form = 0;
+    h->form_own = 0;
     /* lane wiring-core (no adapter shifts an index): R counts from 1; the library adds the base to this state's position
      * outputs (attributes, method outputs, get_params). Every model R holds is adopted here, once. */
     (void)mojolearn_estimator_index_base(state, 1);
@@ -3317,7 +3325,7 @@ SEXP ml_set_params(SEXP state, SEXP keys, SEXP kinds, SEXP numbers, SEXP integer
     ml_named v;
     ml_named_of(keys, kinds, numbers, integers, bits, texts, tuples, 1, &v);
     ml_handles_of(handles, &v);
-    ml_state_may_change();  /* (lane predict-cache: the kept forms go stale, ml_formed) */
+    h->form_own++;  /* (lane predict-cache: its kept forms go stale, ml_formed) */
     ML_CHECK("estimator_set_params", mojolearn_estimator_set_params(h->state, v.n, v.keys, v.kinds, v.numbers,
                                                                     v.integers, v.texts, v.tuples, v.handles));
     ml_keep_lent(state, &v, handles, 0); /* ABI 11: the new LENT values join the ones the state already holds */
