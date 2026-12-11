@@ -7880,15 +7880,9 @@ pub(crate) fn count_of(outputs: &Outputs, name: &str) -> i64 {
     }
 }
 
-/// Python's dict(zip(keys, values)) as Rust's ordered pairs: a STATE attribute keyed by another (plan "keyed_states":
-/// CauseSpecificCoxFitter.fitters_ by causes_; contract K4 "Kept"), the two reads, one value per key.
-#[allow(dead_code)]
-pub(crate) fn dict_of<K, V>(keys: Vec<K>, values: Vec<V>) -> Result<Vec<(K, V)>> {
-    if keys.len() != values.len() {
-        return Err(Error::adapter("RuntimeError", format!("a dict of {} keys and {} values", keys.len(), values.len())));
-    }
-    Ok(keys.into_iter().zip(values).collect())
-}
+// (Deleted, lane adopt-rust-mojo B1: `dict_of`, the pairing of a keyed state attribute's keys read with its states
+// read (CauseSpecificCoxFitter.fitters_ by causes_): the core answers them paired, mojolearn_estimator_present's
+// NAMED_STATES, Estimator::present_named; its count check is the core's.)
 
 /// One function output's form (generated): NEW states the core answers as int64 rows (family, handle) (`state_rows`:
 /// state_family; lane thin3-g1, rows 16-17: its families output is a `sizes` one), one handle of family
@@ -8077,12 +8071,6 @@ mod forms_tests {
                    (sys::MOJOLEARN_DTYPE_F32, 2, 8, 8, 32, 4));
         assert_eq!(d.data, state.as_ptr().cast::<c_void>());
         assert!(Value::float32(SharedF32::new(vec![0.0; 3]), 2).is_err());
-    }
-
-    #[test]
-    fn the_keyed_dict() {
-        assert_eq!(dict_of(vec![1i64, 2], vec!["a", "b"]).unwrap(), vec![(1, "a"), (2, "b")]);
-        assert!(dict_of(vec![1i64], vec!["a", "b"]).is_err());
     }
 
     #[test]
