@@ -451,17 +451,8 @@ def cb_category_hashes(categories: List[Int32], x_addr: Int, n: Int, d: Int, key
     return out^
 
 
-def cb_project_cell(u: Int, n: Int, d: Int, raw_width: Int, width: Int, x: _F32P, hashes: _U32P,
-                    descriptors: _I32P, words: _U64P) -> Float32:
-    """One independent prepared cell, shared by host tasks and the GPU launch."""
-    var r = u // width
-    var col = u % width
-    if col < raw_width:
-        return x[unsafe_offset=r * d + col]
-    var at = Int(descriptors[unsafe_offset=col - raw_width])
-    if words[unsafe_offset=at] == UInt64(_ONEHOT):
-        var c = Int(words[unsafe_offset=at + 1])
-        return Float32(1) if hashes[unsafe_offset=c * n + r] == UInt32(words[unsafe_offset=at + 2]) else Float32(0)
+@always_inline
+def _cb_lookup_ctr(at: Int, r: Int, n: Int, d: Int, x: _F32P, hashes: _U32P, words: _U64P) -> Float32:
     var first_bucket = Int(words[unsafe_offset=at + 1])
     var mask = words[unsafe_offset=at + 2]
     var hash = UInt64(0)
@@ -481,7 +472,7 @@ def cb_project_cell(u: Int, n: Int, d: Int, raw_width: Int, width: Int, x: _F32P
         hash = calc_hash(hash, part)
         p += 3
     var bucket = hash & mask
-    while True:  # probe the saved hash table; load factor at most one half
+    for _ in range(Int(mask) + 1):  # probe at most once per saved bucket
         var offset = first_bucket + Int(bucket) * 2
         var result = words[unsafe_offset=offset + 1]
         if result == 0:
@@ -489,6 +480,22 @@ def cb_project_cell(u: Int, n: Int, d: Int, raw_width: Int, width: Int, x: _F32P
         if words[unsafe_offset=offset] == hash:
             return _word_fp(result)
         bucket = (bucket + 1) & mask
+    return _word_fp(words[unsafe_offset=at + 3])
+
+
+@always_inline
+def cb_project_cell(u: Int, n: Int, d: Int, raw_width: Int, width: Int, x: _F32P, hashes: _U32P,
+                    descriptors: _I32P, words: _U64P) -> Float32:
+    """One independent prepared cell, shared by host tasks and the GPU launch."""
+    var r = u // width
+    var col = u % width
+    if col < raw_width:
+        return x[unsafe_offset=r * d + col]
+    var at = Int(descriptors[unsafe_offset=col - raw_width])
+    if words[unsafe_offset=at] == UInt64(_ONEHOT):
+        var c = Int(words[unsafe_offset=at + 1])
+        return Float32(1) if hashes[unsafe_offset=c * n + r] == UInt32(words[unsafe_offset=at + 2]) else Float32(0)
+    return _cb_lookup_ctr(at, r, n, d, x, hashes, words)
 
 
 def cb_project_host(plan: CatBoostFeatures, x_addr: Int, n: Int, d: Int, keys_addr: Int,
