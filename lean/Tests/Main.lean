@@ -1136,6 +1136,13 @@ partial def mcLookup (v : Value) (path : String) : Option Value :=
       match path.splitOn "." with
       | head :: rest@(_ :: _) => (fs.find? (·.1 == head)).bind fun (_, x) => mcLookup x (".".intercalate rest)
       | _ => Option.none
+  -- a result object (Value.record: Python's dataclass of named fields, npde's npde_tests) and a text-keyed map are
+  -- walked by their field names as Value.fields is (was: "no output npde_tests.n", the RESULT field the C runner reads)
+  | .record _ fs => mcLookup (.fields fs) path
+  | .map kvs =>
+    mcLookup (.fields (kvs.filterMap fun (k, x) => match k with
+      | .text s => some (s, x)
+      | _ => Option.none)) path
   -- a list's / tuple's item by its 0-based number (CONFORMANCE_MEMBER_CASES.md section 5, "Names of nested outputs":
   -- a method's list output "<output>.<j>", a RESULT read of a list "<j>")
   | .list items | .tuple items =>
