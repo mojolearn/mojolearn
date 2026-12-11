@@ -1007,13 +1007,15 @@ KEY_FRONT_SKIP = ("core/verify_table.mojo",)
 #: BYTES" for the split FRONT, and its proof: (1) the module is one comptime StaticString and nothing else (checked
 #: below: its text, less comments and the docstring, is that one line); (2) its ONLY importer in the staged tree is the
 #: C root capi/mojolearn_core_capi.mojo (checked below over every staged module; the units' roots never import the C
-#: root), so no unit compiles it and a unit's key and bytes never see it; (3) the C root uses it in exactly two places,
-#: the answer of mojolearn_core_version and the handshake's publication into the process slot every other reader reads
-#: (core/package_version_read.mojo); (4) every other input of the front (its whole closure but this module and the
+#: root), so no unit compiles it and a unit's key and bytes never see it; (3) the C root uses it in exactly three
+#: places, the answer of mojolearn_core_version, the handshake's publication into the process slot every other reader
+#: reads (core/package_version_read.mojo) and the version probe's refusal of the library's own word
+#: (mojolearn_core_version_probe); (4) every other input of the front (its whole closure but this module and the
 #: verify index, the flags, the toolchain, the build steps and environment, the C compiler) stays in every unit's key.
 #: So two fronts whose keys are equal differ at most by the version text, and a lane's answer can move with it only
 #: where its digest covers bytes that embed the version (tools/release_changed.py: such a unit is CHANGED across a
-#: version unless the keys say it is `version_free`). When (1) or (2) fails the module is keyed like any other.
+#: version unless THE VERSION PROBE's fact holds every lane of it free). When (1) or (2) fails the module is keyed like
+#: any other.
 KEY_VERSION_MODULE = "core/package_version.mojo"
 KEY_VERSION_IMPORTER = ROOT_MODULE
 _VERSION_IMPORT_RE = re.compile(r"^\s*(?:from\s+core\.package_version\s+import|import\s+core\.package_version\b)", re.M)
@@ -1140,7 +1142,8 @@ def verify_keys(m, target, mode, flags=None):
     equal keys ran the same source with the same compiler and flags against the same references: the operator may
     reuse the earlier verdict (tools/release_changed.py decides it, with the bytes under test bound to these keys).
     Staged once; the closure walks (the front's and one per unit) run side by side on a thread pool sized from the
-    cores (lane changed-only). Returns {unit: {"key", "modules", "reaches"}}."""
+    cores (lane changed-only). Returns {unit: {"key", "source_key", "modules", "reaches", "front_less_version"}}
+    (`source_key`: the key's inputs that do not depend on the column, for the version probe's fact only)."""
     tree = Path(tempfile.mkdtemp(prefix="capi_split_keys_"))
     try:
         roots = stage(m, tree)
@@ -1160,6 +1163,17 @@ def verify_keys(m, target, mode, flags=None):
             walked = dict(zip([n for n, _ in roots], pool.map(
                 lambda nr: _closure_digest(tree, nr[1], front_skip if nr[0] == "front" else ()), roots)))
         front_digest, _n = walked["front"]
+        # THE SOURCE KEY's common part (lane reuse-probe, 2026-12-11; tools/release_changed.py THE VERSION PROBE): what
+        # the key holds that does not depend on the column (the front's closure less the version and the index, the
+        # toolchain pin, the build steps), so the CPU column's version-probe fact can be bound to a GPU column's unit
+        # in `identical`. Never a reuse key itself: the key (below) adds the target, mode, flags, environment and C
+        # compiler.
+        source_common = hashlib.sha256()
+        source_common.update(b"front\0" + front_digest.encode())
+        for rel in KEY_TOOLCHAIN + KEY_BUILD:
+            p = REPO / rel
+            source_common.update(b"file\0" + rel.encode() + b"\0" + (
+                hashlib.sha256(_pin_bytes(rel, p.read_bytes())).digest() if p.is_file() else b"-"))
         common = hashlib.sha256()
         common.update(b"front\0" + front_digest.encode())
         common.update(b"column\0" + target.encode() + b"\0" + mode.encode())
@@ -1202,9 +1216,17 @@ def verify_keys(m, target, mode, flags=None):
             reached = _reached_units(name, class_unit, digests)
             for other in sorted(reached):
                 h.update(b"reach\0" + other.encode() + b"\0" + digests[other][0].encode())
+            # the unit's SOURCE key (above): the same unit inputs over the column-free common part
+            s = hashlib.sha256()
+            s.update(source_common.digest())
+            s.update(b"unit\0" + name.encode() + b"\0" + digest.encode())
+            s.update(b"refs\0" + (hashlib.sha256(refs.read_bytes()).digest() if refs.is_file() else b"-"))
+            s.update(b"table\0" + (hashlib.sha256(table.read_bytes()).digest() if table.is_file() else b"-"))
+            for other in sorted(reached):
+                s.update(b"reach\0" + other.encode() + b"\0" + digests[other][0].encode())
             # audit changed-only (D1): whether the front was keyed without the version's literal (KEY_VERSION_MODULE)
-            out[name] = {"key": h.hexdigest(), "modules": modules, "reaches": sorted(reached),
-                         "front_less_version": KEY_VERSION_MODULE in front_skip}
+            out[name] = {"key": h.hexdigest(), "source_key": s.hexdigest(), "modules": modules,
+                         "reaches": sorted(reached), "front_less_version": KEY_VERSION_MODULE in front_skip}
         return out
     finally:
         shutil.rmtree(tree, ignore_errors=True)
