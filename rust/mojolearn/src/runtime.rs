@@ -736,16 +736,8 @@ impl<'a> View<'a> {
         self.dtype & !sys::MOJOLEARN_LAYOUT_COLUMN_MAJOR
     }
 
-    /// adapters3 (wire6 W6-7): the element word of a y for mojolearn_member_output_form: a described (strided) y's
-    /// element dtype in the low byte BESIDE MOJOLEARN_LAYOUT_STRIDED, any other y's `element`. A lookup.
-    fn y_element(&self) -> i64 {
-        if self.dtype & sys::MOJOLEARN_LAYOUT_STRIDED != 0 && !self.data.is_null() {
-            // SAFETY: a strided View's data is the address of a live mojolearn_strided it borrows (StridedView).
-            let element = unsafe { (*self.data.cast::<sys::mojolearn_strided>()).dtype };
-            return (element & 255) | sys::MOJOLEARN_LAYOUT_STRIDED;
-        }
-        self.element()
-    }
+    // (Deleted, lane behind-c-a E2: `y_element`, a described y's element word for the sizing ask: the core reads it,
+    // mojolearn_member_call_form.)
 
     /// X AS THE CALL PASSES IT (lane adapters-thin, row 22): a sequence batch (rank 3, n x t x f row-major) is ONE
     /// `mojolearn_strided` descriptor of rank 3 (MOJOLEARN_LAYOUT_STRIDED), which the core reads as n rows of t * f
@@ -1378,25 +1370,8 @@ impl<'a> Target<'a> {
         Target::Codes { codes, classes }
     }
 
-    /// y's columns, as the `targets` word of mojolearn_member_output_form (exact: a view's extents fit int64).
-    fn targets(&self) -> i64 {
-        match self {
-            Target::Numeric(v) => v.cols,
-            Target::Text(_) | Target::Codes { .. } => 1,
-        }
-    }
-
-    /// y's dtype word for mojolearn_member_output_form (ABI 14): its element word, MOJOLEARN_LAYOUT_Y_MATRIX for a
-    /// dense matrix y, the fit's own rule (lane adapters-thin, row 21: one y word for the fit and the sizing ask; the
-    /// "several columns" rule is deleted). A lookup, no decision.
-    fn word(&self) -> i64 {
-        match self {
-            Target::Numeric(v) if v.matrix && !v.data.is_null() => v.y_element() | sys::MOJOLEARN_LAYOUT_Y_MATRIX,
-            Target::Numeric(v) => v.y_element(),
-            Target::Text(_) => sys::MOJOLEARN_DTYPE_TEXT,
-            Target::Codes { .. } => sys::MOJOLEARN_DTYPE_I32,
-        }
-    }
+    // (Deleted, lane behind-c-a E2: `targets` and `word`, y's columns and dtype word for the sizing ask: the ask is
+    // mojolearn_member_call_form with y as the call passes it, and the core reads both.)
 }
 
 impl<'a> From<&'a PackedText> for Target<'a> {
@@ -2559,11 +2534,8 @@ fn weights_of(options: Option<&Options<'_>>) -> (*const c_void, i64, i64) {
     options.map_or((ptr::null(), 0, 0), Options::weights)
 }
 
-/// True when the options carry arrays for the call's ARRAY BLOCK: a fit's keyword arrays ([`Options::keyword_array`])
-/// or a method's named arrays ([`Options::array`]). Two length tests.
-fn has_block(options: Option<&Options<'_>>) -> bool {
-    options.is_some_and(|o| !o.arrays.is_empty() || !o.refs.is_empty())
-}
+// (Deleted, lane behind-c-a E1: `has_block`, the test that chose mojolearn_member_call_named over mojolearn_member_fit /
+// _call for a call with an array block: every call is the one named call, which takes the block.)
 
 /// THE CALL'S ARRAY BLOCK (audit of lane rust-offered: a named array was DROPPED by every call path but the dynamic
 /// one: fit_spec sent only the keyword arrays, call_raw and mojolearn_member_fit no block at all, named_handle only the
@@ -2970,17 +2942,8 @@ impl<'v> Packed<'v> {
     fn handles(&self) -> *const *const i64 {
         or_null(&self.handles)
     }
-    /// lane thin8-g1 (core8 / capi-root2): a value that travels only through the calls taking `handles` (ESTIMATOR,
-    /// ESTIMATOR_LIST, TENSORS, BYTES, TREE), so a fit or a partial step goes through mojolearn_member_call_named
-    /// (mojolearn_member_fit has no `handles`). A scan of the few keywords, once per fit.
-    fn takes_handles(&self) -> bool {
-        self.kinds.iter().any(|k| {
-            let kind = k & 127;
-            (sys::MOJOLEARN_VALUE_ESTIMATOR..=sys::MOJOLEARN_VALUE_TENSORS).contains(&kind)
-                || kind == sys::MOJOLEARN_VALUE_BYTES
-                || kind == sys::MOJOLEARN_VALUE_TREE
-        })
-    }
+    // (Deleted, lane behind-c-a E1: `takes_handles`, the scan of the keywords' kinds that sent a fit holding
+    // ESTIMATOR / TREE / BYTES values to mojolearn_member_call_named: every fit is that call.)
 }
 
 // ---- methods: what the core answers for a name, resolved once -----------------------------------------------------
@@ -3365,7 +3328,7 @@ impl Drop for ResultHandle {
     }
 }
 
-/// An output's presented form (mojolearn_member_output_form, ABI 14).
+/// An output's presented form (mojolearn_member_call_form, lane behind-c-a E2).
 #[derive(Clone, Copy, Debug)]
 struct OutForm {
     rows: usize,
@@ -3373,10 +3336,9 @@ struct OutForm {
     dtype: i64,
     #[allow(dead_code)] // the rank the core presents (a matrix and a vector are both rows x cols here)
     rank: i64,
+    /// MOJOLEARN_CALL_FORM_RESULT (a keyword-sized answer asked with keywords included: the core forms it so; deleted,
+    /// lane behind-c-a E2: `keyword_sized`, this runtime's own test of MOJOLEARN_CALL_FORM_KEYWORDS)
     via_result: bool,
-    /// audit of lane fix-round2b (MOJOLEARN_CALL_FORM_KEYWORDS): an answer the call's keywords size (the spherical
-    /// transforms' pairs=true); rows / cols / dtype are the answer WITHOUT keywords
-    keyword_sized: bool,
 }
 
 /// The labels a RESULT answers (ABI 14: TEXT labels the core wrote as the labels themselves, or numbers): its first
@@ -3939,147 +3901,69 @@ impl Estimator {
         }
     }
 
+    /// THE FIT (lane behind-c-a, E1): every fit and partial step is ONE mojolearn_member_call_named (op FIT or
+    /// PARTIAL_FIT; the keywords, Target::codes' count as "__classes__", the call's array block; the fit output's dst
+    /// when `out` holds one, its operation in the flags' query field), asking its warnings (MOJOLEARN_CALL_NOTICES) with
+    /// a matrix y marked (YArg::fit_dtype). (Deleted: the choice among mojolearn_member_fit, `fit_arrays` and the named
+    /// call by `Packed::takes_handles` and `has_block`; the core takes every form through the one entry.)
     fn fit_raw(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>, out: OutBuf) -> Result<()> {
-        let partial = info.op == sys::MOJOLEARN_OP_PARTIAL_FIT;
         let yarg = Estimator::y_arg(y)?;
         let (w, w_len, w_dtype) = weights_of(options);
-        let packed = match options {
+        let mut packed = match options {
             Some(o) => Packed::params(&o.keywords)?,
             None => Packed::empty(),
         };
-        if out.data.is_null() && packed.takes_handles() {
-            // lane thin8-g1 (core8 / capi-root2): a fit or a partial step whose keywords hold ESTIMATOR / TREE / BYTES
-            // values (they travel through `handles`): ONE mojolearn_member_call_named, which takes both ops
-            if let Some(o) = options {
-                return self.fit_arrays(info, x, yarg, o, packed);
-            }
-        }
-        // ABI 15: a whole fit (and a partial step) asks for its warnings (MOJOLEARN_CALL_NOTICES; MOJOLEARN_NOTICED read
-        // by collect_warnings) and marks a matrix y (YArg::fit_dtype)
-        let flags = (if partial { sys::MOJOLEARN_OP_PARTIAL_FIT } else { 0 }) | sys::MOJOLEARN_CALL_NOTICES;
+        packed.classes(yarg.classes); // lane del-g1 (core12): Target::codes' count (the reserved "__classes__")
+        // the keyword arrays and the method's named arrays (ArrayBlock, the one block builder; empty without options)
+        let block = ArrayBlock::of(options)?;
+        let op = if info.op == sys::MOJOLEARN_OP_PARTIAL_FIT { sys::MOJOLEARN_OP_PARTIAL_FIT } else { sys::MOJOLEARN_OP_FIT };
+        let query = if out.data.is_null() { 0 } else { info.fit_output & sys::MOJOLEARN_QUERY_MASK };
+        let flags = query | sys::MOJOLEARN_CALL_NOTICES;
         let y_dtype = yarg.fit_dtype();
         let xp = x.pass();
         self.noticed.set(false);
-        let fit_output = if out.data.is_null() { 0 } else { info.fit_output };
+        let n_dst: i64 = if out.data.is_null() { 0 } else { 1 };
+        let dsts = [out.data];
+        let ranks = [2i64];
+        let extents = [out.rows, out.cols];
+        let shapes = [extents.as_ptr()];
+        let dtypes = [out.dtype];
         let (family, state) = (self.family, self.state);
         // a fit keyword may pass a nested estimator: its use lock is held with this state's
         let rc = self.locked(&packed.nested, || {
             // SAFETY: a live handle of `family` (this value owns it); x, y and the weights point at caller slices
-            // holding rows x cols (weights_len) elements of their dtype words, "BORROWED FOR THE CALL ONLY: the library
-            // keeps no pointer into it after the call returns" (header "OWNERSHIP AND LIFETIME"); y NULL / 0 rows is
-            // "none"; dst is NULL with fit_output 0 or a buffer of exactly dst_rows x dst_cols elements of dst_dtype
-            // ("written during the call only"); the keywords are `packed`'s n arrays ("each array may be NULL when
-            // n_keywords is 0").
+            // holding rows x cols (weights_len) elements of their dtype words, "BORROWED FOR THE CALL ONLY" (header
+            // "OWNERSHIP AND LIFETIME"); y NULL / 0 rows is "none"; the keywords are `packed`'s n arrays; the array
+            // block the options' borrowed arrays (`block`, alive past the call); n_dst 0, or 1 buffer of exactly
+            // out.rows x out.cols elements of out.dtype described by the one-element rank, shape and dtype arrays above
+            // (alive past the call); value and result NULL (a fit keeps no RESULT here).
             unsafe {
-                sys::mojolearn_member_fit(
-                    family,
-                    state,
-                    xp.data(),
-                    x.rows,
-                    x.cols,
-                    xp.dtype(),
-                    yarg.data,
-                    yarg.rows,
-                    yarg.cols,
-                    y_dtype,
-                    w,
-                    w_len,
-                    w_dtype,
-                    yarg.classes,
-                    flags,
-                    fit_output,
-                    out.data,
-                    out.rows,
-                    out.cols,
-                    out.dtype,
-                    packed.n(),
-                    packed.keys(),
-                    packed.kinds(),
-                    packed.numbers(),
-                    packed.integers(),
-                    packed.texts(),
-                    packed.tuples(),
+                sys::mojolearn_member_call_named(
+                    family, state, op, xp.data(), x.rows, x.cols, xp.dtype(), yarg.data, yarg.rows, yarg.cols,
+                    y_dtype, w, w_len, w_dtype, packed.n(), packed.keys(), packed.kinds(), packed.numbers(),
+                    packed.integers(), packed.texts(), packed.tuples(), packed.handles(), block.n(),
+                    or_null(&block.key_ptrs), or_null(&block.ptrs), or_null(&block.ranks), or_null(&block.shapes),
+                    or_null(&block.dtypes), n_dst, dsts.as_ptr(), ranks.as_ptr(), shapes.as_ptr(), dtypes.as_ptr(),
+                    flags, ptr::null_mut(), ptr::null_mut(),
                 )
             }
         });
-        self.check_noticed("member_fit", rc)?;
+        drop(block); // (alive past the call: its pointers are read during it)
+        self.check_noticed("member_call_named", rc)?;
         self.collect_warnings()
     }
 
     pub(crate) fn fit_spec(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<()> {
-        if let Some(o) = options {
-            // (audit of lane rust-offered: a method's named arrays, Options::array, too: mojolearn_member_fit has no
-            // array block, so a fit given them (AgglomerativeClustering's connectivity, UMAP's graph) dropped them)
-            if has_block(Some(o)) {
-                let yarg = Estimator::y_arg(y)?;
-                let packed = Packed::params(&o.keywords)?;
-                return self.fit_arrays(info, x, yarg, o, packed);
-            }
-        }
         self.fit_raw(info, x, y, options, OutBuf::none())
     }
 
-    /// lane wire-gen2 (lack-a2 W9 / W10; contract A3.1 (b)): a fit given keyword arrays, through
-    /// mojolearn_member_call_named with op FIT: the arrays in the array block under their keyword (a tuple's items in
-    /// order), the keywords as named values, no RESULT (the plain fit). lane thin8-g1: also a fit or a partial step
-    /// whose keywords hold handle values (fit_raw); a partial step's flags carry no query (the op says it).
-    fn fit_arrays(&mut self, info: MethodInfo, x: View<'_>, yarg: YArg, options: &Options<'_>, mut packed: Packed<'_>) -> Result<()> {
-        packed.classes(yarg.classes); // lane del-g1 (core12): Target::codes' count, as member_fit's `classes`
-        let (w, w_len, w_dtype) = options.weights();
-        // the keyword arrays and (audit of lane rust-offered) the method's named arrays, Options::array, which this fit
-        // dropped: ArrayBlock, the one block builder (the rank rule of a keyword array moved there unchanged)
-        let block = ArrayBlock::of(Some(options))?;
-        // ABI 15: the fit asks for its warnings and marks a matrix y, as fit_raw (lane thin8-g1: no query word: a
-        // partial step through call_named is told by its op, and the core refuses a query beside it)
-        let flags = sys::MOJOLEARN_CALL_NOTICES;
-        let y_dtype = yarg.fit_dtype();
-        let xp = x.pass();
-        self.noticed.set(false);
-        let (family, state) = (self.family, self.state);
-        let rc = self.locked(&packed.nested, || {
-            // SAFETY: as named_raw; the array block's five arrays hold n entries each, pointing at the caller's
-            // borrowed views and into `block`, all alive past the call; no dst; value and result NULL (a plain fit
-            // keeps no RESULT: lack-a2 W9).
-            unsafe {
-                sys::mojolearn_member_call_named(
-                    family, state, info.op, xp.data(), x.rows, x.cols, xp.dtype(), yarg.data, yarg.rows, yarg.cols,
-                    y_dtype, w, w_len, w_dtype, packed.n(), packed.keys(), packed.kinds(), packed.numbers(),
-                    packed.integers(), packed.texts(), packed.tuples(), packed.handles(), block.n(),
-                    or_null(&block.key_ptrs), or_null(&block.ptrs), or_null(&block.ranks), or_null(&block.shapes),
-                    or_null(&block.dtypes), 0, ptr::null(), ptr::null(), ptr::null(), ptr::null(), flags,
-                    ptr::null_mut(), ptr::null_mut(),
-                )
-            }
-        });
-        self.check_noticed("member_call_named", rc)?;
-        drop(block); // (alive past the call: its pointers are read during it)
-        self.collect_warnings()
-    }
-
-    /// The presented form of a fit's output, asked BEFORE the fit (mojolearn_member_output_form with op = the fit's
-    /// fit_output and MOJOLEARN_SIZE_FIT_OUTPUT: the core answers from the constructor settings and THIS input's rows /
-    /// features and y's dtype word, whether the state is fitted or not); a member that cannot answer refuses in its
-    /// words.
-    fn fit_output_form(&self, info: &MethodInfo, x: &View<'_>, y: Option<&Target<'_>>) -> Result<OutForm> {
-        let flags = sys::MOJOLEARN_SIZE_FIT_OUTPUT;
-        let mut y_word = y.map_or(-1, Target::word);
-        if let Some(Target::Numeric(v)) = y {
-            if v.dtype == sys::MOJOLEARN_X_TABLE && !v.data.is_null() {
-                // lane arrow-y: a Table given as y holds no dtype in its word, and the sizing entries refuse that
-                // word: the core answers the y word the fit keeps (mojolearn_member_y_word; it refuses in words a
-                // table that is not of Arrow number columns). Once per sizing, a table y only
-                let mut word = 0i64;
-                // SAFETY: v.data the address of a live mojolearn_table the View borrows; word one writable i64.
-                check("member_y_word", unsafe { sys::mojolearn_member_y_word(v.data, v.dtype, &mut word) })?;
-                y_word = word;
-            }
-        }
-        self.output_form(info.fit_output, flags, x, y.map_or(0, Target::targets), y_word)
-    }
-
-    fn fit_output_size(&self, info: &MethodInfo, x: &View<'_>, y: Option<&Target<'_>>) -> Result<(usize, usize)> {
-        let f = self.fit_output_form(info, x, y)?;
-        Ok((f.rows, f.cols))
+    /// The presented form of a fit's output, asked BEFORE the fit with the fit's own arguments (lane behind-c-a, E2:
+    /// mojolearn_member_call_form with op FIT and the fit output in the query field: the core makes the fit-output ask,
+    /// a table y's word included). (Deleted: this runtime's op / MOJOLEARN_SIZE_FIT_OUTPUT translation and its
+    /// mojolearn_member_y_word call for a table y.)
+    fn fit_output_form(&self, info: &MethodInfo, x: &View<'_>, y: Option<&Target<'_>>, options: Option<&Options<'_>>) -> Result<OutForm> {
+        let yarg = Estimator::y_arg(y.copied())?;
+        self.call_form(sys::MOJOLEARN_OP_FIT, info.fit_output & sys::MOJOLEARN_QUERY_MASK, x, &yarg, options)
     }
 
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
@@ -4090,11 +3974,11 @@ impl Estimator {
         y: Option<Target<'_>>,
         options: Option<&Options<'_>>,
     ) -> Result<Matrix<T>> {
-        if has_block(options) {
-            // (audit of lane rust-offered: mojolearn_member_fit has no array block, so a fit output given named or
-            // keyword arrays (UMAP.fit_transform's graph) dropped them): ONE mojolearn_member_call_named with op FIT,
-            // the fit output's query and n_dst 0, the output kept in the RESULT by the core (header "ANY fit_output
-            // ... asked here with n_dst 0 and result not NULL"), read once in T by the core (result_matrix)
+        let f = self.fit_output_form(&info, &x, y.as_ref(), options)?;
+        if f.via_result {
+            // MOJOLEARN_CALL_FORM_RESULT (a width only the fit decides, ...): ONE mojolearn_member_call_named with op
+            // FIT, the fit output's query and n_dst 0, the output kept in the RESULT by the core (header "ANY
+            // fit_output ... asked here with n_dst 0 and result not NULL"), read once in T by the core (result_matrix)
             let yarg = Estimator::y_arg(y)?;
             let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
             self.noticed.set(false);
@@ -4102,7 +3986,7 @@ impl Estimator {
             self.collect_warnings()?;
             return result_matrix::<T>(result.0);
         }
-        let (rows, cols) = self.fit_output_size(&info, &x, y.as_ref())?;
+        let (rows, cols) = (f.rows, f.cols);
         let mut data = zeroed::<T>(product(rows, cols)?, "the fit's output")?;
         let out = OutBuf::of(&mut data, rows, cols, T::DTYPE);
         self.fit_raw(info, x, y, options, out)?;
@@ -4113,10 +3997,9 @@ impl Estimator {
     pub(crate) fn fit_labels(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<Labels> {
         // ABI 14 (lane adapters2; core-labels-out rows 5, 7): the labels in the form the core presents: TEXT labels in a
         // RESULT field (the labels themselves), numbers in the fit's own dtype. (Deleted: the dtype chosen from y's
-        // form here, the class-index map through classes_.) Audit of lane rust-offered: a fit given named or keyword
-        // arrays (AgglomerativeClustering.fit_predict's connectivity) goes through the RESULT too (mojolearn_member_fit
-        // has no array block: they were dropped); no sizing asked for it.
-        let form = if has_block(options) { None } else { Some(self.fit_output_form(&info, &x, y.as_ref())?) };
+        // form here, the class-index map through classes_.) Lane behind-c-a (E1, E2): a fit given named or keyword
+        // arrays is sized and called as any other (the one call takes its block; deleted: its RESULT detour).
+        let form = Some(self.fit_output_form(&info, &x, y.as_ref(), options)?);
         let Some(f) = form.filter(|f| !f.via_result) else {
             let yarg = Estimator::y_arg(y)?;
             // (the fit asks for its warnings: MOJOLEARN_CALL_NOTICES, ABI 15)
@@ -4190,81 +4073,48 @@ impl Estimator {
 
     // ---- calls ---------------------------------------------------------------------------------------------------
 
-    /// THE PRESENTED FORM of operation `op`'s output (ABI 14, lane adapters2; core-labels-out rows 5, 7:
-    /// mojolearn_member_output_form) for this X, with the call's `flags` (its query + 1), y's `targets` columns and y's
-    /// dtype word (-1 none): rows, columns, dtype (a class-coded output of a fit on numeric labels: the labels' own),
-    /// rank and whether the core answers it in a RESULT field (TEXT labels). A form the core cannot give is refused in
-    /// its words. Nothing is guessed here. (Deleted: the two-call protocol's member_outputs ask.)
-    fn output_form(&self, op: i64, flags: i64, x: &View<'_>, targets: i64, y_word: i64) -> Result<OutForm> {
-        // lane thin5-g1 (after thin4-core D1 a): an X that travels as a strided descriptor (a sequence batch, View::pass;
-        // a StridedView of any rank) is asked through mojolearn_member_output_form_x with the descriptor the call
-        // passes, so the core reads its steps, width and the method's X form itself; any other X by its rows and
-        // columns. (Deleted: View::sizing_steps, the MOJOLEARN_X_STEPS(t) word of the sizing ask.)
+    /// THE PRESENTED FORM of the coming call's output (lane behind-c-a, E2: mojolearn_member_call_form), asked with the
+    /// call's own op, flags, X, y and keyword count: rows, columns, dtype (a class-coded output of a fit on numeric
+    /// labels: the labels' own), rank and whether the core answers it in a RESULT field (TEXT labels, a keyword-sized
+    /// answer asked with keywords, a zero-width answer). A form the core cannot give is refused in its words. (Deleted:
+    /// this runtime's choice between mojolearn_member_output_form and _output_form_x by a strided X, its targets and y
+    /// word, and its test of MOJOLEARN_CALL_FORM_KEYWORDS against the call's keywords: the core makes the ask.)
+    fn call_form(&self, op: i64, flags: i64, x: &View<'_>, y: &YArg, options: Option<&Options<'_>>) -> Result<OutForm> {
         let mut form = [0i64; sys::MOJOLEARN_X_FORM_WORDS as usize];
         let (family, state) = (self.family, self.state);
         let xp = x.pass();
-        let (xd, xt) = (xp.data(), xp.dtype());
-        let rc = if xt & sys::MOJOLEARN_LAYOUT_STRIDED != 0 && !xd.is_null() {
-            self.locked(&[], || {
-                // SAFETY: a live handle; xd the address of a live mojolearn_strided (xp's own descriptor, or the one
-                // a StridedView borrows), alive past the call; form MOJOLEARN_X_FORM_WORDS writable words.
-                unsafe { sys::mojolearn_member_output_form_x(family, state, op, flags, xd, xt, targets, y_word, form.as_mut_ptr()) }
-            })
-        } else {
-            self.locked(&[], || {
-                // SAFETY: a live handle; form at least 8 writable words (the header's form[8]).
-                unsafe {
-                    sys::mojolearn_member_output_form(family, state, op, flags, x.rows, x.cols, targets, y_word, form.as_mut_ptr())
-                }
-            })
-        };
-        check("member_output_form", rc)?;
+        // y's word as the call passes it: a fit's with MOJOLEARN_LAYOUT_Y_MATRIX for a matrix y (YArg::fit_dtype)
+        let y_dtype = if op == sys::MOJOLEARN_OP_FIT { y.fit_dtype() } else { y.dtype };
+        let n_keywords = options.map_or(0, |o| o.keywords.len()) as i64; // a handful: exact
+        let rc = self.locked(&[], || {
+            // SAFETY: a live handle; x and y as the call passes them (pointers to the caller's elements or to live
+            // descriptors xp / the views borrow, alive past the call); form MOJOLEARN_X_FORM_WORDS writable words.
+            unsafe {
+                sys::mojolearn_member_call_form(family, state, op, flags, xp.data(), x.rows, x.cols, xp.dtype(), y.data,
+                                                y.rows, y.cols, y_dtype, n_keywords, form.as_mut_ptr())
+            }
+        });
+        check("member_call_form", rc)?;
         Ok(OutForm {
             rows: whole(form[0], "an output's rows")?,
             cols: whole(form[1], "an output's columns")?,
             dtype: form[2],
             rank: form[3],
             via_result: form[7] == sys::MOJOLEARN_CALL_FORM_RESULT,
-            keyword_sized: form[7] == sys::MOJOLEARN_CALL_FORM_KEYWORDS,
         })
     }
 
-    /// The two-call protocol's (rows, cols, dtype) of an output, from its presented form.
-    fn output_size(&self, op: i64, flags: i64, x: &View<'_>, targets: i64) -> Result<(usize, usize, i64)> {
-        let f = self.output_form(op, flags, x, targets, -1)?;
-        Ok((f.rows, f.cols, f.dtype))
-    }
-
-    /// One call: member_call, or member_call_named when the options carry keywords.
-    fn call_raw(&self, info: &MethodInfo, x: &View<'_>, y: &YArg, out: &OutBuf, options: Option<&Options<'_>>, value: *mut f64) -> Result<()> {
+    /// ONE CALL (lane behind-c-a, E1): every call is mojolearn_member_call_named, with `extra` or-ed into the call's
+    /// flags (MOJOLEARN_CALL_CHECK_DST for a caller's dst). (Deleted: the choice of mojolearn_member_call by "no
+    /// keywords, X given, no block, no zero width".)
+    fn call_raw(&self, info: &MethodInfo, x: &View<'_>, y: &YArg, out: &OutBuf, options: Option<&Options<'_>>, value: *mut f64, extra: i64) -> Result<()> {
         let (w, w_len, w_dtype) = weights_of(options);
-        let (family, state, op, flags) = (self.family, self.state, info.op, info.flags());
+        let (family, state, op, flags) = (self.family, self.state, info.op, info.flags() | extra);
         let xp = x.pass();
-        // a method without X goes through mojolearn_member_call_named ("A method without X ... takes x NULL"); one
-        // pointer test more for every call
         // parity-api (2026-12-09): a ZERO-WIDTH output (rows x 0, scikit-learn's (n, 0): the presented form's cols 0, which no
-        // other output of this crate has) has no dst a C call can express (a dst of cols 0 is a vector): it goes through
-        // mojolearn_member_call_named with no dst, which checks the state and X and keeps a rows x 0 RESULT field (freed
-        // below). One compare for every other call
+        // other output of this crate has) has no dst a C call can express (a dst of cols 0 is a vector): it is called
+        // with no dst, which checks the state and X and keeps a rows x 0 RESULT field (freed below). One compare
         let zero_width = out.rows > 0 && out.cols == 0 && value.is_null();
-        // (audit of lane rust-offered: a method's named arrays, Options::array (Sequential.predict's graph_weight), go
-        // in the named call's array block; mojolearn_member_call has none, and this call dropped them)
-        let named = options.is_some_and(|o| !o.keywords.is_empty()) || x.data.is_null() || zero_width || has_block(options);
-        if !named {
-            let rc = self.locked(&[], || {
-                // SAFETY: a live handle; x, y and the weights point at slices of rows x cols elements of their dtype
-                // words, borrowed for the call only (header "OWNERSHIP AND LIFETIME"; y and weights NULL / 0 for every
-                // op but SCORE); dst NULL with 0 x 0 (SCORE) or exactly dst_rows x dst_cols elements of dst_dtype,
-                // written by the call; value NULL ("value may be NULL for every other op") or a live f64 for SCORE.
-                unsafe {
-                    sys::mojolearn_member_call(
-                        family, state, op, xp.data(), x.rows, x.cols, xp.dtype(), y.data, y.rows, y.cols, y.dtype, w,
-                        w_len, w_dtype, out.data, out.rows, out.cols, out.dtype, flags, value,
-                    )
-                }
-            });
-            return check("member_call", rc);
-        }
         let packed = match options {
             Some(o) => Packed::params(&o.keywords)?,
             None => Packed::empty(),
@@ -4279,7 +4129,8 @@ impl Estimator {
         let mut result = 0i64;
         // a method keyword may pass a nested estimator: its use lock is held with this state's
         let rc = self.locked(&packed.nested, || {
-            // SAFETY: as member_call above ("op, x, y, weights, flags and value as mojolearn_member_call"); the
+            // SAFETY: a live handle; x, y and the weights point at slices of rows x cols elements of their dtype words,
+            // borrowed for the call only (header "OWNERSHIP AND LIFETIME"); value NULL or a live f64 for SCORE; the
             // keywords are `packed`'s n arrays; the array block the options' borrowed arrays (`block`, alive past the
             // call; n 0 and every pointer NULL without arrays: "n_arrays must be 0 for every other method"); n_dst (0
             // or 1) buffers described by the one-element rank, shape and dtype arrays above, the shape pointing at
@@ -4330,16 +4181,18 @@ impl Estimator {
         check("member_call_named", rc)
     }
 
-    /// The call's output size: the two-call protocol's ask with the call's own flags (its query + 1).
-    fn call_size(&self, info: &MethodInfo, x: &View<'_>) -> Result<(usize, usize, i64)> {
-        self.output_size(info.op, info.flags(), x, 0)
-    }
-
     pub(crate) fn call_rows<T: Element>(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<Matrix<T>> {
-        let (rows, cols, _) = self.call_size(&info, &x)?;
+        let f = self.call_form(info.op, info.flags(), &x, &YArg::none(), options)?;
+        if f.via_result && f.cols > 0 {
+            // MOJOLEARN_CALL_FORM_RESULT (a keyword-sized answer asked with keywords): the one named call with no dst,
+            // its first field read once in T by the core (result_matrix); a zero-width answer is the call below
+            let result = self.named_handle(info.op, info.flags(), &x, &YArg::none(), options, ptr::null_mut())?;
+            return result_matrix::<T>(result.0);
+        }
+        let (rows, cols) = (f.rows, f.cols);
         let mut data = zeroed::<T>(product(rows, cols)?, "the call's output")?;
         let out = OutBuf::of(&mut data, rows, cols, T::DTYPE);
-        self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())?;
+        self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), 0)?;
         Ok(Matrix { data, rows, cols })
     }
 
@@ -4348,10 +4201,11 @@ impl Estimator {
     /// dtype the core writes (an F16 one as its bytes, [`NdArray::dtype`] says which). Never a fixed float32.
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
     pub(crate) fn call_rows_any(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<NdArray> {
-        let f = self.output_form(info.op, info.flags(), &x, 0, -1)?;
-        if f.keyword_sized && options.is_some_and(|o| !o.keywords.is_empty()) {
-            // lane fix-round2b, audit: an answer the call's keywords size (MOJOLEARN_CALL_FORM_KEYWORDS: the spherical
-            // transforms' pairs=true, float32 pairs) asked WITH keywords: the one named call with no dst, its first array
+        let f = self.call_form(info.op, info.flags(), &x, &YArg::none(), options)?;
+        if f.via_result && f.cols > 0 {
+            // lane fix-round2b, audit: an answer the call's keywords size (the spherical transforms' pairs=true, float32
+            // pairs) asked WITH keywords, which the core forms MOJOLEARN_CALL_FORM_RESULT (E2: deleted, this runtime's test
+            // of MOJOLEARN_CALL_FORM_KEYWORDS against the keywords): the one named call with no dst, its first array
             // field as the core shaped it, moved out. Without keywords the dst below, written by the core (no copy)
             let outputs = self.named_raw(info.op, info.flags(), &x, &YArg::none(), options, ptr::null_mut())?;
             return array_of(outputs);
@@ -4359,27 +4213,18 @@ impl Estimator {
         let (rows, cols, dtype) = (f.rows, f.cols, f.dtype);
         let (data, p) = alloc_output(dtype, product(rows, cols)?)?;
         let out = OutBuf { data: p, rows: rows as i64, cols: cols as i64, dtype };
-        self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())?;
+        self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), 0)?;
         Ok(NdArray { shape: vec![rows, cols], data, dtype })
     }
 
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn call_into<T: Element>(&self, info: MethodInfo, x: View<'_>, dst: MatrixViewMut<'_, T>, options: Option<&Options<'_>>) -> Result<()> {
-        let f = self.output_form(info.op, info.flags(), &x, 0, -1)?;
-        let (rows, cols) = (f.rows, f.cols);
-        // lane fix-round2b, audit: an answer the call's keywords size (MOJOLEARN_CALL_FORM_KEYWORDS: pairs=true writes
-        // twice the columns the keyword-free form answers), asked with keywords, is not sized here: the core checks the
-        // caller's dst in its own words and writes straight into it
-        let keyworded = options.is_some_and(|o| !o.keywords.is_empty());
-        if !(f.keyword_sized && keyworded) && (dst.rows != rows || dst.cols != cols) {
-            return Err(Error::adapter(
-                "ValueError",
-                format!("{}: the output is {rows} x {cols}, and dst is {} x {}", self.name(), dst.rows, dst.cols),
-            ));
-        }
+        // lane behind-c-a (E1): ONE call with MOJOLEARN_CALL_CHECK_DST: the core sizes the answer and refuses a dst of
+        // other extents in its words before anything is written (a keyword-sized answer by its keywords). (Deleted: the
+        // sizing ask before the call and this runtime's extent check and its refusal text: two C calls are one.)
         let dtype = T::DTYPE | layout_bit(dst.layout);
         let out = OutBuf::of(dst.data, dst.rows, dst.cols, dtype);
-        self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())
+        self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), sys::MOJOLEARN_CALL_CHECK_DST)
     }
 
     /// THE LIST FORM's typed companion (the generated `<method>_outputs`; lane thin3-g1: capi/mojolearn_core.h "THE LIST
@@ -4407,7 +4252,7 @@ impl Estimator {
         if t > CAP {
             return Err(Error::adapter("ValueError", format!("{}: this fit has {t} outputs; one call writes at most {CAP}", self.name())));
         }
-        let f = self.output_form(op, flags, &x, 0, -1)?;
+        let f = self.call_form(op, flags, &x, &YArg::none(), options)?;
         if f.dtype != T::DTYPE {
             // (thin4-g1 D1(b): converted, as before thin3-g1, never refused) the RESULT form of the same call (n_dst 0):
             // its t fields "<output>.<j>" each read once by mojolearn_result_get, which converts to T in the core
@@ -4515,7 +4360,7 @@ impl Estimator {
         // ABI 14 (lane adapters2; core-labels-out rows 5, 7): the labels in the form the core presents: TEXT labels in a
         // RESULT field (the labels themselves), numbers in the fit's own dtype, class codes int32. (Deleted: the label
         // state this crate kept and the class-index map through classes_.)
-        let f = self.output_form(info.op, info.flags(), &x, 0, -1)?;
+        let f = self.call_form(info.op, info.flags(), &x, &YArg::none(), options)?;
         if f.via_result {
             let mut value = f64::NAN;
             let outputs = self.named_raw(info.op, info.flags(), &x, &YArg::none(), options, &mut value)?;
@@ -4526,19 +4371,19 @@ impl Estimator {
             sys::MOJOLEARN_DTYPE_I64 => {
                 let mut data = zeroed::<i64>(n, "the predicted labels")?;
                 let out = OutBuf::of(&mut data, f.rows, f.cols, sys::MOJOLEARN_DTYPE_I64);
-                self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())?;
+                self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), 0)?;
                 Ok(Labels::I64(data))
             }
             sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_F64 => {
                 let mut data = zeroed::<f64>(n, "the predicted labels")?;
                 let out = OutBuf::of(&mut data, f.rows, f.cols, sys::MOJOLEARN_DTYPE_F64);
-                self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())?;
+                self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), 0)?;
                 Ok(Labels::F64(data))
             }
             _ => {
                 let mut data = zeroed::<i32>(n, "the predicted labels")?;
                 let out = OutBuf::of(&mut data, f.rows, f.cols, sys::MOJOLEARN_DTYPE_I32);
-                self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut())?;
+                self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), 0)?;
                 Ok(Labels::Codes(data))
             }
         }
@@ -4561,7 +4406,7 @@ impl Estimator {
     pub(crate) fn call_scalar(&self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<f64> {
         let yarg = Estimator::call_y(y)?;
         let mut value = f64::NAN;
-        self.call_raw(&info, &x, &yarg, &OutBuf::none(), options, &mut value)?;
+        self.call_raw(&info, &x, &yarg, &OutBuf::none(), options, &mut value, 0)?;
         Ok(value)
     }
 
@@ -4569,10 +4414,12 @@ impl Estimator {
     /// sized by the two-call protocol, as [`Estimator::call_rows`].
     pub(crate) fn call_rows_y<T: Element>(&self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<Matrix<T>> {
         let yarg = Estimator::call_y(y)?;
-        let (rows, cols, _) = self.output_size(info.op, info.flags(), &x, yarg.cols)?;
+        // (lane behind-c-a, E2: y as the call passes it; the core takes its columns as the targets)
+        let f = self.call_form(info.op, info.flags(), &x, &yarg, options)?;
+        let (rows, cols) = (f.rows, f.cols);
         let mut data = zeroed::<T>(product(rows, cols)?, "the call's output")?;
         let out = OutBuf::of(&mut data, rows, cols, T::DTYPE);
-        self.call_raw(&info, &x, &yarg, &out, options, ptr::null_mut())?;
+        self.call_raw(&info, &x, &yarg, &out, options, ptr::null_mut(), 0)?;
         Ok(Matrix { data, rows, cols })
     }
 
@@ -5049,7 +4896,7 @@ impl Estimator {
         // MOJOLEARN_ARRAY_INOUT; the core decides whether to write it)
         let view = View { data: out.data.cast_const(), rows: out.rows, cols: out.cols, dtype: dtype | sys::MOJOLEARN_ARRAY_INOUT,
                           steps: 0, matrix: false, _borrow: PhantomData };
-        self.call_raw(&info, &view, &YArg::none(), &out, Some(options), ptr::null_mut())
+        self.call_raw(&info, &view, &YArg::none(), &out, Some(options), ptr::null_mut(), 0)
     }
 
     // ---- attributes ----------------------------------------------------------------------------------------------

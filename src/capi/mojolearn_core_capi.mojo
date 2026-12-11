@@ -1750,7 +1750,8 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
         return _refused(String(error))
 
 
-def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, call: MemberCall) raises:
+def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, call: MemberCall,
+                        keyworded: Bool = False) raises:
     """Lane core12 (last-g1 (c); was C++ `call_into`'s mojolearn_member_output_form ask + extent check and Go's out=
     count check): under MOJOLEARN_CALL_CHECK_DST, the answer's extents sized by the core (`member_present_output_into`,
     the form entry's own body: the member's OUTPUTS of this X) and a dst of other rows x cols refused before anything
@@ -1764,6 +1765,10 @@ def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, 
                                call.x.rows if call.x.given() else 0, call.x.cols if call.x.given() else 0,
                                call.y.cols if call.y.given() else 0, -1, Int(form.unsafe_ptr()))
     if form[7] == Int64(PRESENT_CALL_RESULT):
+        return
+    if keyworded and form[7] == Int64(PRESENT_CALL_KEYWORDS):
+        # lane behind-c-a (E1): a keyword-sized answer (pairs=True) asked WITH keywords is not the keyword-free form's
+        # extents: the call's own refusal of a dst its keywords do not fit stands (header MOJOLEARN_CALL_FORM_KEYWORDS)
         return
     var rows = Int(form[0])
     var cols = max(Int(form[1]), 1)
@@ -2936,7 +2941,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 if check_dst:
                     # lane behind-c-a (E1): the caller's MOJOLEARN_CALL_CHECK_DST, as mojolearn_member_call takes it (was
                     # each adapter's own extent check of its `*_into` dst). One Bool test for every other call
-                    _dst_extents_refuse(entry, op, query - 1 if query > 0 else -1, steps, call)
+                    _dst_extents_refuse(entry, op, query - 1 if query > 0 else -1, steps, call, n_keywords > 0)
                 member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)
