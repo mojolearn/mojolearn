@@ -13,6 +13,23 @@
 // triton-inference-server/core, common and backend repositories at r24.12, fetched by triton/CMakeLists.txt) and the
 // core's ABI 15 (MOJOLEARN_CORE_ABI_VERSION, compared at TRITONBACKEND_Initialize).
 //
+// NOT YET COMPILED (audit triton, 2026-12-10). Every TRITONBACKEND_* / TRITONSERVER_* call below was checked for one
+// consistent use at every call site (argument count and types, every Triton object released or handed back on every
+// path, every error either returned or sent in a response, never both). The calls MOST LIKELY TO DIFFER in r24.12, to
+// look at first when the first build fails:
+//   1. TRITONBACKEND_BackendAttributeAddPreferredInstanceGroup(attrs, kind, count, const uint64_t *device_ids,
+//      id_count) (TRITONBACKEND_GetBackendAttribute): written from memory of API 1.10+.
+//   2. The TritonJson helpers of triton/common (ModelStateCreate, ReadIo): Value::Find(name) with no out-value,
+//      MemberAsInt(name, int64_t *), IndexAsInt(i, int64_t *), IndexAsObject, MemberAsObject, Members(vector *),
+//      Parse(const char *, size_t).
+//   3. ModelConfigDataTypeToTritonServerDataType(const std::string &) of backend_common.h (ReadIo).
+//   4. TRITONBACKEND_InputProperties with NULL for outputs not wanted (Collect, Execute's statistics).
+//   5. The argument order of TRITONBACKEND_ModelInstanceReportStatistics (instance, request, success, exec start,
+//      compute start, compute end, exec end) and ..._ReportBatchStatistics (instance, batch size, the same four).
+//   6. TRITONBACKEND_InputBuffer / TRITONBACKEND_OutputBuffer: memory type and id are in/out (the preference given,
+//      the actual placement answered); CMake: the target names triton-core-serverapi, triton-core-backendapi,
+//      triton-core-serverstub, triton-backend-utils and cmake_minimum_required of the fetched repositories.
+//
 // WHAT A MODEL IS (triton/README.md): a model repository entry whose config.pbtxt says backend: "mojolearn" and names
 //   either a METHOD of a saved model (parameters model_file, model_format, method) or a FUNCTION of the core
 //   (parameter function). Each model INSTANCE loads its own state from the file's bytes (one state per instance).
