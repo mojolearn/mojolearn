@@ -998,7 +998,8 @@ func caseInline(ic caseNode) (out functionInlineCase, err error) {
 			out, err = functionInlineCase{}, w
 		}
 	}()
-	c := functionInlineCase{source: ic.field("source").text(), refusal: ic.field("refusal").text()}
+	c := functionInlineCase{source: ic.field("source").text(), refusal: ic.field("refusal").text(),
+		column: ic.field("column").text()}
 	for _, v := range ic.field("values").items {
 		val, err := caseFunctionValue(v)
 		if err != nil {
