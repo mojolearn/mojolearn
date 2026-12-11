@@ -2655,6 +2655,60 @@ def _function_call_dense(plan: FunctionPlan, keys: List[String], values: List[Sc
     return _call_body(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present)
 
 
+def function_check_head(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], given_at: List[Int],
+                        mut read: SchemaGiven, mut read_done: Bool, mut at: SchemaAt) raises:
+    """THE CALL's step 2 (`_call_body`), shared with the sizing question (core/function_route.mojo
+    `_function_sizes_of`, lane r8-cpp-rust: it ran the entry's size call before these checks, so a call sized first
+    met the entry's words, multitaper_jackknife's "NW must be less than M/2.", where the call says the schema's alpha
+    bound): the device, then the params read before any array. A stage no param is checked at is skipped (audit
+    P3-F0-AUDIT, Care: every `schema_check_at` re-matches every key and copies every value; the lane ran all five).
+    Once per call (or sizing question)."""
+    ref e = plan.params
+    var device = _device_of(plan, given_at, values)
+    var device_refusal = member_route_device_refusal(device)
+    if device_refusal.byte_length() > 0:
+        raise Error(device_refusal)
+    # lane fix-metrics (C smoke 3dea21538d, conv_c fn956 fbeta_score): a device word the reader refuses ('tpu', 0,
+    # 'GPU') is refused FIRST, in the device param's own words, before any other param's check, as the old package
+    # did (fbeta_score(y_true, y_pred, beta=None, device='tpu') said "device must be 'gpu', 'cpu' or None"; the stage
+    # checks below go in param order and said beta's words first). The refusal path only: a served word ('gpu',
+    # 'cpu'), None or no device costs the one compare of `device` and the given index already read.
+    if device == DEVICE_INSTALL and plan.device_param >= 0:
+        var device_at = given_at[plan.device_param]
+        if device_at >= 0 and values[device_at].kind != SCHEMA_VALUE_NONE:
+            schema_check_param(e, keys, values, plan.device_param, True, at)
+    # the named values matched to the params ONCE per call, at the first stage that checks any (lane LOOP-SPINE:
+    # each `schema_check_at` matched every key and copied every value again, up to five times a call)
+    if (plan.stages & (1 << SCHEMA_STAGE_CONSTRUCT)) != 0:
+        _read_once(read, read_done, e, keys, values)
+        schema_check_missing(e, read)
+        schema_check_given(e, read, SCHEMA_STAGE_CONSTRUCT, True, at)
+    if (plan.stages & (1 << SCHEMA_STAGE_FIT)) != 0:
+        _read_once(read, read_done, e, keys, values)
+        schema_check_given(e, read, SCHEMA_STAGE_FIT, True, at)
+
+
+def function_check_shaped(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], view_of: List[Int],
+                          arrays: List[FunctionView], mut read: SchemaGiven, mut read_done: Bool,
+                          mut at: SchemaAt) raises:
+    """THE CALL's step 3 after the shapes are bound (`_call_body`; shared with the sizing question, lane r8-cpp-rust):
+    the first given array is the stages' X (its rows and columns), then the FIT_X and FIT_XY params. Once per call (or
+    sizing question); no data is read."""
+    ref e = plan.params
+    ref lay = plan.layout
+    for i in range(len(lay.arrays)):  # small-loop(the arrays: the first given one is the stages' X)
+        if view_of[i] >= 0:
+            at.n_samples = arrays[view_of[i]].rows
+            at.n_features = arrays[view_of[i]].cols if arrays[view_of[i]].cols > 0 else 1
+            break
+    if (plan.stages & (1 << SCHEMA_STAGE_FIT_X)) != 0:
+        _read_once(read, read_done, e, keys, values)
+        schema_check_given(e, read, SCHEMA_STAGE_FIT_X, True, at)
+    if (plan.stages & (1 << SCHEMA_STAGE_FIT_XY)) != 0:
+        _read_once(read, read_done, e, keys, values)
+        schema_check_given(e, read, SCHEMA_STAGE_FIT_XY, True, at)
+
+
 def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue], array_keys: List[String],
                arrays: List[FunctionView], dsts: List[FunctionView], values_out: Int, n_values: Int,
                present: Int) raises -> Int:
@@ -2679,47 +2733,15 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays)
     var items = function_admit_lists(plan, array_keys)
     function_list_none_items(plan, items, arrays)  # lane core11 (R7): a None item, in the list's words
-    # 2. the device, then the params read before any array. A stage no param is checked at is skipped (audit
-    # P3-F0-AUDIT, Care: every `schema_check_at` re-matches every key and copies every value; the lane ran all five)
-    var device = _device_of(plan, given_at, values)
-    var device_refusal = member_route_device_refusal(device)
-    if device_refusal.byte_length() > 0:
-        raise Error(device_refusal)
+    # 2. the device, then the params read before any array (`function_check_head`)
     var at = SchemaAt()
-    # lane fix-metrics (C smoke 3dea21538d, conv_c fn956 fbeta_score): a device word the reader refuses ('tpu', 0,
-    # 'GPU') is refused FIRST, in the device param's own words, before any other param's check, as the old package
-    # did (fbeta_score(y_true, y_pred, beta=None, device='tpu') said "device must be 'gpu', 'cpu' or None"; the stage
-    # checks below go in param order and said beta's words first). The refusal path only: a served word ('gpu',
-    # 'cpu'), None or no device costs the one compare of `device` and the given index already read.
-    if device == DEVICE_INSTALL and plan.device_param >= 0:
-        var device_at = given_at[plan.device_param]
-        if device_at >= 0 and values[device_at].kind != SCHEMA_VALUE_NONE:
-            schema_check_param(e, keys, values, plan.device_param, True, at)
-    # the named values matched to the params ONCE per call, at the first stage that checks any (lane LOOP-SPINE:
-    # each `schema_check_at` matched every key and copied every value again, up to five times a call)
     var read = SchemaGiven()
     var read_done = False
-    if (plan.stages & (1 << SCHEMA_STAGE_CONSTRUCT)) != 0:
-        _read_once(read, read_done, e, keys, values)
-        schema_check_missing(e, read)
-        schema_check_given(e, read, SCHEMA_STAGE_CONSTRUCT, True, at)
-    if (plan.stages & (1 << SCHEMA_STAGE_FIT)) != 0:
-        _read_once(read, read_done, e, keys, values)
-        schema_check_given(e, read, SCHEMA_STAGE_FIT, True, at)
-    # 3. the shapes
+    function_check_head(plan, keys, values, given_at, read, read_done, at)
+    # 3. the shapes, then the params read on them (`function_check_shaped`)
     var dims = function_bind_dims(plan, view_of, arrays)
     function_bind_lists(plan, items, arrays, dims)
-    for i in range(len(lay.arrays)):  # small-loop(the arrays: the first given one is the stages' X)
-        if view_of[i] >= 0:
-            at.n_samples = arrays[view_of[i]].rows
-            at.n_features = arrays[view_of[i]].cols if arrays[view_of[i]].cols > 0 else 1
-            break
-    if (plan.stages & (1 << SCHEMA_STAGE_FIT_X)) != 0:
-        _read_once(read, read_done, e, keys, values)
-        schema_check_given(e, read, SCHEMA_STAGE_FIT_X, True, at)
-    if (plan.stages & (1 << SCHEMA_STAGE_FIT_XY)) != 0:
-        _read_once(read, read_done, e, keys, values)
-        schema_check_given(e, read, SCHEMA_STAGE_FIT_XY, True, at)
+    function_check_shaped(plan, keys, values, view_of, arrays, read, read_done, at)
     # 4. the contents
     var held = _admit_contents(plan, view_of, items, arrays)
     if (plan.stages & (1 << SCHEMA_STAGE_FIT_DATA)) != 0:
