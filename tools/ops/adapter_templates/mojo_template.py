@@ -684,6 +684,14 @@ def _method_blocks(m, fit_params):
     """The method's forms as separate blocks (`method_text`)."""
     if m.get("label_sets"):
         return label_sets_blocks(m)
+    if result_fit_xless(m):
+        # lane mojo-fit-result: an X-less result fit (STL.fit) is ONE form, its keywords only (no data, no table)
+        kw_pos, kw_args, kw_body = keyword_args(m, fit_params)
+        if not (kw_pos or kw_args):
+            kw_body = []
+        head = kw_pos + (["*"] + kw_args if kw_args else [])
+        return [result_fit_lines(m, head, result_fit_doc(m, []), kw_body, "MemberMatrix()", "MemberMatrix()",
+                                 "MemberMatrix()", "0", False)]
     takes_weights = any(i["name"] == "sample_weight" for i in m["inputs"])
     takes_labels = any(i["name"] == "y" and i.get("labels") for i in m["inputs"])
     # TEXT labels (lane A2-R, ABI 9 amended): a fit (no fit output) and a score take them; a partial fit takes class
@@ -764,6 +772,11 @@ def _method_variant(m, weighted, labels, fit_params):
                                              "self" if form == "self" else (m["output_dtype"] + (
                                                  m["output_shape"] or "")), mojo_forms_doc(m))
     if m["op"] == "FIT" and m["fit_output"] is None:
+        if m.get("result_read"):
+            # lane mojo-fit-result (core-forms B2): the fit returns Python's result object from its own RESULT
+            return result_fit_lines(m, args, result_fit_doc(m, [
+                i["name"] for i in m["inputs"] if (weighted or i["name"] != "sample_weight")
+                and i["name"] not in plan.KEYWORD_INPUTS]), kw_body, x_view, y_view, w_view, classes, labels)
         if labels == TEXT:
             # text labels: packed once and encoded by the core; classes_ read once after the fit (Member.fit_text)
             return (["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc] + kw_body +
@@ -972,6 +985,77 @@ def record_reader_text(method, cls, read, doc, pre=()):
     `record_fields`' `via` names)."""
     return (["    def %s(self) raises -> %s:" % (method, cls), '        """%s"""' % doc] + list(pre)
             + ["        return %s(%s)" % (cls, ", ".join(expr for _, _, expr in read))])
+
+
+def result_fit(m):
+    """Lane mojo-fit-result (core-forms B2; Andrew, 2026-12-11): True for a fit (no fit output) whose schema states a
+    result object (STL.fit's DecomposeResult). Every form of such a fit RETURNS the object as a generated typed struct
+    (`result_fit_read`), built from the fit's own RESULT (`Member.fit_result`, the one call the fit makes: the core
+    keeps the object's fields in it); the fitted-state accessors stay. A caller may ignore the return."""
+    return m["op"] == "FIT" and m.get("fit_output") is None and bool(m.get("result_object_given"))
+
+
+def result_fit_xless(m):
+    """A result fit (`result_fit`) that takes no X (STL.fit: the series is the constructor's): offered as ONE form
+    whose arguments are the fit's keywords (`result_fit_lines` with no data), its inputs only the keyword inputs
+    `keyword_args` sends (plan.KEYWORD_INPUTS)."""
+    return result_fit(m) and all(i["name"] in plan.KEYWORD_INPUTS for i in m["inputs"])
+
+
+def result_fit_read(m, attrs, records):
+    """(struct name, its reads) of a result fit's object: each field the RESULT field of its Python name, read from the
+    fit's answer (`record_fields` with `via` "answer"), the struct declared once into `records`. Raises ValueError for
+    a field Mojo cannot read (the caller LEFTs it)."""
+    cls = mojo_name(m["result_object_class"] or "Result", "type")
+    read = record_fields([(x, ("attr", x)) for x in m["result_object_attributes"]], attrs, "answer")
+    record_struct_text(records, cls, read)
+    return cls, read
+
+
+def result_fit_plan(m, attrs, records):
+    """(the method plan its text is written from, a LEFT reason or None) of an offered method (render, identifiers):
+    a result fit (`result_fit`) carries its object's reads (`result_read`); one whose object has a field with no read
+    is written as the plain fit returning nothing, its object LEFT, or, X-less (no plain form), not written (None)."""
+    if not result_fit(m):
+        return m, None
+    try:
+        return dict(m, result_read=result_fit_read(m, attrs, records)), None
+    except ValueError as why:
+        cls = mojo_name(m["result_object_class"] or "Result", "type")
+        return (None if result_fit_xless(m) else m), "its result object %s: %s" % (cls, why)
+
+
+def result_fit_lines(m, head_args, doc, kw_body, x_view, y_view, w_view, classes, labels):
+    """A result fit's form (`result_fit`): its keywords and, with class codes (`classes` the argument, > 0), the fit
+    entry's reserved "__classes__" keyword (as `Member.fit` sends it); ONE `Member.fit_result` (op FIT, no fit output,
+    the RESULT kept); the struct from that answer. TEXT labels are packed once and handed as given (`Member.fit_text`'s
+    form). `m["result_read"]`: (struct name, reads) from `result_fit_read`."""
+    cls, read = m["result_read"]
+    body = list(kw_body)
+    if classes == "classes":
+        if not body:
+            body = ["        var fit_keys = List[String]()", "        var fit_values = List[SchemaValue]()"]
+        body += ["        if classes > 0:", '            fit_keys.append(String("__classes__"))',
+                 "            fit_values.append(named_int(classes))"]
+    keys, values = ("fit_keys", "fit_values") if body else ("List[String]()", "List[SchemaValue]()")
+    if labels == TEXT:
+        body.append("        var packed = text_labels(y)")
+        y_view = "text_matrix(packed, len(y))"
+    body.append("        var answer = self.member.fit_result(%s, %s, %s, 0, %s, %s)" % (
+        x_view, y_view, w_view, keys, values))
+    if labels == TEXT:
+        body.append("        _ = len(packed)  # (read through y's view above: alive past the fit, AGENTS.md part 6)")
+    return (["    def %s(mut self%s) raises -> %s:" % (m["name"], "".join(", " + a for a in head_args), cls), doc] + body
+            + ["        return %s(%s)" % (cls, ", ".join(expr for _, _, expr in read))])
+
+
+def result_fit_doc(m, inputs):
+    """The doc line of a result fit's form."""
+    cls = m["result_read"][0]
+    return ('        """`%s`: %s -> Python\'s %s (%s), from the fit\'s own RESULT; the fitted-state accessors read the '
+            'same values. The return may be ignored.%s"""' % (
+                m["name"], ", ".join(inputs) or "its keywords", cls, ", ".join(m["result_object_attributes"]),
+                mojo_forms_doc(m)))
 
 
 def snake(name):
@@ -1694,6 +1778,12 @@ def mojo_offered(plans):
                 # Member.call_label_sets (label_sets_blocks), never the X-less named form below
                 keep.append(m)
                 continue
+            if result_fit_xless(m):
+                # lane mojo-fit-result (core-forms B2): an X-less fit that answers Python's result object (STL.fit's
+                # DecomposeResult) is a method form returning it (_method_blocks); was LEFT ("a method without X")
+                left += method_left(e, m, fit_params)
+                keep.append(m)
+                continue
             named = named_reason(m) is None and (m["call_form"] in ("names", "result") and
                                                  m["output_form"] in ("result", "scalar", "rows") or
                                                  not any(i["name"] == "X" for i in m["inputs"]))
@@ -2073,29 +2163,22 @@ def render(manifest, conformance, function_conformance=None):
                     "MemberMatrix()))" % (sname, json.dumps(e["name"]), "array_keys" if named else "List[String]()")]
         fit_params = next((m.get("params", []) for m in e["methods"] if m["name"] == "fit"), [])
         for m in e["offered_methods"]:
-            out.append("")
             # ABI 11: the method's PUBLIC name (offer.public_name: MCMC's fit is Python's run), a protocol's own
             # (mojo_field: a public name that is a Mojo word, `read`, `match`, ..., takes "_value"; lane adapter-fix)
             # (lane adapter-split-key: the estimator's name for a split method's refusal text, plan.split_refusal)
             # (lane adapter-names: method_ident, mojo_name of kind method; a renamed method's docs give its core name)
             mname = method_ident(m)
-            out += core_name_docs(method_text(dict(m, name=mname, estimator_name=e["name"]),
-                                              fit_params, tables=bool(e.get("text_x"))), m["public"],
-                                  mojo_name(m["public"], "method"))
-            if m["result_object_given"]:
-                # ABI 11 (STL fit's DecomposeResult): Python's fit returns the object; here it is read after the fit
-                ro_attrs = m["result_object_attributes"]
-                cls = mojo_name(m["result_object_class"] or "Result", "type")
-                try:
-                    read = record_fields([(x, ("attr", x)) for x in ro_attrs], attrs)
-                    record_struct_text(records, cls, read)
-                except ValueError as why:
-                    left.append((e["name"], m["name"], "its result object %s: %s" % (cls, why)))
+            # lane mojo-fit-result (core-forms B2; Andrew, 2026-12-11): a fit whose schema states a result object
+            # returns it, typed, from its own RESULT (was: a separate `<snake class>()` reader of the fitted state
+            # after the fit, k attribute reads; that reader is gone with this)
+            m_text, why = result_fit_plan(dict(m, name=mname, estimator_name=e["name"]), attrs, records)
+            if why:
+                left.append((e["name"], m["name"], why))
+                if m_text is None:
                     continue
-                out.append("")
-                out += record_reader_text(mojo_name(snake(cls), "method"), cls, read,
-                                          "Python's %s of the last %s: the fitted state's %s, "
-                                          "read once." % (cls, m["public"], ", ".join(ro_attrs)))
+            out.append("")
+            out += core_name_docs(method_text(m_text, fit_params, tables=bool(e.get("text_x"))), m["public"],
+                                  mojo_name(m["public"], "method"))
         for m in e.get("named_methods", []):
             out.append("")
             out += core_name_docs(named_method_text(m), m["public"], mojo_name(m["public"], "method"))
@@ -2199,6 +2282,8 @@ def render(manifest, conformance, function_conformance=None):
              "from mojo_api.member import (",
              "    Member, MemberWords, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,",
              "    text_values,",
+             # lane mojo-fit-result: a result fit's TEXT labels form packs them once (result_fit_lines)
+             "    text_labels, text_matrix,",
              "    apply_int32, apply_float64, query_float32, query_float64, query_int32,",
              # lane thin3-g3: THE LIST FORM IN PLACE (a <method>_outputs companion)
              "    list_float32, list_float64,",
@@ -2539,8 +2624,11 @@ def identifiers(plans):
         fit_params = next((m.get("params", []) for m in e["methods"] if m["name"] == "fit"), [])
         for m in e["offered_methods"]:
             mname = method_ident(m)
-            lines = method_text(dict(m, name=mname, estimator_name=e["name"]), fit_params,
-                                tables=bool(e.get("text_x")))
+            # (lane mojo-fit-result: a result fit's text as render writes it; an X-less one with no read not written)
+            m_text, _ = result_fit_plan(dict(m, name=mname, estimator_name=e["name"]), attrs, records)
+            if m_text is None:
+                continue
+            lines = method_text(m_text, fit_params, tables=bool(e.get("text_x")))
             # (audit matlab-mojo: each row under the method's CORE name, so two core methods of one Python name
             # (`forward` / `forward_tensor`) that would give one Mojo name are a collision the check reports; keyed by
             # the public name they were one core name and passed)
@@ -2548,14 +2636,6 @@ def identifiers(plans):
                 yield row
             if m["sparse_output"] in ("same", "csr") and m["call_form"] != "admit":
                 yield scope, "method", "%s (%s_sparse)" % (m["public"], mname), mname + "_sparse"
-            if m["result_object_given"]:
-                cls = mojo_name(m["result_object_class"] or "Result", "type")
-                try:
-                    read = record_fields([(x, ("attr", x)) for x in m["result_object_attributes"]], attrs)
-                    record_struct_text(records, cls, read)
-                except ValueError:
-                    continue
-                yield scope, "method", "%s (reader of %s)" % (m["public"], cls), mojo_name(snake(cls), "method")
         for m in e.get("named_methods", []):
             for row in _member_rows(scope, m["name"], method_ident(m), named_method_text(m), "method"):
                 yield row
