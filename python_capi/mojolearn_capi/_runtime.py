@@ -1700,6 +1700,22 @@ def _y_in(y):
 # ---- outputs
 
 
+# memoryview.cast cannot describe a zero extent. CPython copies the dimensions
+# from a Py_buffer. Keep its empty storage and format strings alive for exported views.
+_empty_array_byte = ctypes.c_char()
+_empty_array_formats = {code: fmt.encode("ascii") for code, fmt in _FORMAT.items()}
+_memoryview_from_buffer = ctypes.pythonapi.PyMemoryView_FromBuffer
+_memoryview_from_buffer.argtypes = (POINTER(_BufferHold._PyBuffer),)
+_memoryview_from_buffer.restype = ctypes.py_object
+
+
+def _empty_array_view(code, shape):
+    dimensions = (ctypes.c_ssize_t * len(shape))(*shape)
+    descriptor = _BufferHold._PyBuffer(buf=ctypes.addressof(_empty_array_byte), itemsize=_ITEM[code],
+                                       ndim=len(shape), format=_empty_array_formats[code], shape=dimensions)
+    return _memoryview_from_buffer(byref(descriptor))
+
+
 class Array:
     """A dense array the core wrote, returned when numpy is not installed: a buffer with `__array_interface__`
     (`numpy.asarray(a)` is a view, no copy), `shape`, `dtype`, `tolist()`, `tobytes()`, indexing through its
@@ -1744,11 +1760,8 @@ class Array:
         self.shape = tuple(shape)
         code = _CODE_OF_TYPESTR[typestr]
         count = math.prod(self.shape)
-        # (lane fix-py, round5 test_empty_arrays_convert_and_numpy_writes_through: memoryview.cast refuses a shape
-        # holding a zero; an empty Array's view is the empty one-dimensional view of its format, its shape kept in
-        # `shape`, which __array_interface__ answers)
         self._view = (memoryview(raw)[:_ITEM[code] * count].cast(_FORMAT[code], self.shape) if count else
-                      memoryview(raw)[:0].cast(_FORMAT[code]))
+                      _empty_array_view(code, self.shape))
 
     # ---- construction and inspection without numpy (lane old-python-core r2 F3; the old package's
     # bindings/mojolearn/_array.py:175). Layout and small reductions over a returned array, for callers without numpy:
