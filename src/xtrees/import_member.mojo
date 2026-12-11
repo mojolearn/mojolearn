@@ -361,6 +361,10 @@ def _outputs(call: _Call) raises:
     var a = _ask(slot, call, d)
     call[].out_cols = a.width
     call[].out_dtype = MEMBER_I32 if a.leaf else MEMBER_F32
+    # The RESULT reader takes the public vector rank from this same sizing call.
+    # A leaf matrix keeps its tree axis even when the file contains only one tree.
+    if a.width == 1 and not (a.leaf or a.contribs or a.interactions or a.lgb or _flag(call, _O_STRICT, False)):
+        call[].dst.steps = -1
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].x.rows > 0:
         call[].dst.rows = call[].x.rows
 

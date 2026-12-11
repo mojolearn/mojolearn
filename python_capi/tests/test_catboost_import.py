@@ -24,6 +24,9 @@ def test_catboost_path_and_text_with_mixed_features():
         leaves = from_text.predict(matrix, pred_leaf=True)
         assert margins.shape == (len(rows),)
         assert leaves.shape == (len(rows), from_text.n_trees_)
+        strict = from_path.predict(rows, output_margin=True, strict_shape=True)
+        assert strict.shape == (len(rows), 1)
+        np.testing.assert_array_equal(strict[:, 0], margins)
         assert margins.dtype == np.float32
         assert leaves.dtype == np.int32
         np.testing.assert_array_equal(from_path.predict(rows, pred_leaf=True), leaves)

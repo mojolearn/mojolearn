@@ -3177,7 +3177,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), dropped)
         _ = len(none)  # lent as call.dst above
         var name_e = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
-        kept.append(ResultArray(name_e^, dtype, 2, 0, ask.out_cols, List[UInt8]()))
+        var vector = ask.dst.steps == -1 and ask.out_cols == 1
+        kept.append(ResultArray(name_e^, dtype, 1 if vector else 2, 0, 0 if vector else ask.out_cols, List[UInt8]()))
         return
     var cols = ask.out_cols
     var first = List[UInt8](length=max(rows * cols * member_dtype_bytes(dtype), 8), fill=UInt8(0))
@@ -3210,7 +3211,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     elif text_coded:
         kept.append(member_result_text_labels(name0^, record.labels, Int(first.unsafe_ptr()), MEMBER_I32, rows, cols))
         _ = len(first)  # read through its address above
-    elif rank0 == 1 and cols == 1:
+    elif cols == 1 and (rank0 == 1 or ask.dst.steps == -1):
         kept.append(ResultArray(name0^, dtype, 1, rows, 0, first^))
     else:
         kept.append(ResultArray(name0^, dtype, 2, rows, cols, first^))

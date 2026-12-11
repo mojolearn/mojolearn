@@ -821,7 +821,7 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                "python_answer",
                # lane parity-wiring round 2: a series-major "[s,h]" output presented (h,) by the core when one series
                # of a 1-D y was fitted (SCHEMA_SHAPE_FORM_SERIES_BY_Y; parity-main G11 W5, G15 W5)
-               "squeeze_series",
+               "squeeze_series", "squeeze_single_output",
                # lane runtime-decisions (was wiring-core's manifest-only "python_rank3"): a rows x (s * o) answer the
                # CORE presents at rank 3 (rows, s, o) for every adapter (SCHEMA_SHAPE_FORM_STAGES): {"count": k} or
                # {"param": <construction param counting the stages>}
@@ -5941,6 +5941,8 @@ def output_shape_form(m):
     shape, more axes, or no rows output (nothing written: the core's UNSET rule, "a matrix unless one column"). 6 for
     a method with "staged_by" (lane runtime-decisions: SCHEMA_SHAPE_FORM_STAGES, the rows x (s * o) answer at rank
     3)."""
+    if m.get("squeeze_single_output"):
+        return 0  # A plain prediction is a vector for one output, a matrix for multiple outputs.
     if isinstance(m.get("staged_by"), dict):
         return 6
     found = OUTPUT_RE.match(str(m.get("output"))) if isinstance(m.get("output"), str) else None
