@@ -121,8 +121,11 @@ count). The supplied estimator's settings are the NAMED value as for every META 
 FOREIGN CHILD); its step states are always this library's (the owner makes their plan on this library's route), so a
 FOREIGN mark under an imputer is refused. The loaded imputer transforms with the same bits as the saved one.
 
-NOT SERVED (refused in words): a nested state whose blocks live on the device (the walk copies host views); a param
-grid value that is an estimator.
+A NESTED STATE ON THE DEVICE (lane r8-core; was NOT SERVED): a block its walk answers in device memory is taken again
+by name from its member, whose plain EXPORT answers host words (a GPU column's nested estimator downloads its state
+as its own save does: `_host_block`).
+
+NOT SERVED (refused in words): a param grid value that is an estimator.
 
 COPIES (Care): the save copies each exported block ONCE, straight into the growing file (as the plain save's ZIP
 framing copies each member once), plus the kept file into the caller's buffer at the copy call (the two-call protocol);
@@ -1341,6 +1344,13 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int) raise
                 w.close(at)
             continue
         var block = exported.dst
+        if block.rows > 0 and block.home != MEMBER_HOME_HOST:
+            # lane r8-core (iterimp-save audit doubt: a nested state whose block lives on the device, a GPU column's
+            # supplied estimator, was refused here): the nested estimator's own save downloads it, as a plain
+            # estimator's save on a GPU column does: its EXPORT of the block by name with no device flag answers host
+            # words (core/member_abi.mojo WHERE THE WORDS LIVE; a device-only block comes down once,
+            # decomposition/xdecomp_member.mojo `_export_mani`). One compare for every host block
+            block = _host_block(plan, state, exported.block)
         w.word(_FORM_RAW)
         _save_view(w, block, plan, exported.block)
 
@@ -1383,16 +1393,32 @@ def _shown(plan: MemberPlan) raises -> String:
     return name^
 
 
+def _host_block(plan: MemberPlan, state: Int, name: Int) raises -> MemberMatrix:
+    """Block `name` of a nested `state` as HOST words (lane r8-core): the member's EXPORT by name with no flag, which
+    the ABI answers on the host, downloading a device-only block (core/member_abi.mojo WHERE THE WORDS LIVE). A member
+    that still answers device words breaks that rule: refused as the member's defect, never as a GPU request. Only on
+    a block an export answered on the device; once per such block per save."""
+    var again = member_call_of(plan, state)
+    again.block = name
+    again.flags = 0
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, again)
+    if again.dst.rows > 0 and again.dst.home != MEMBER_HOME_HOST:
+        raise Error("RuntimeError: mojolearn core C API: block " + String(name) + " of a nested " + _shown(plan)
+            + " is answered in device memory by an export with no device flag (member ABI: such an export answers "
+            + "host words)")
+    return again.dst
+
+
 def _save_view(mut w: _Writer, block: MemberMatrix, plan: MemberPlan, name: Int) raises:
-    """A RAW block: rows, cols, dtype and its rows x cols elements row-major, copied once from the member's view (a
-    dense view in one copy; a strided one row by row)."""
+    """A RAW block: rows, cols, dtype and its rows x cols elements row-major, copied once from the member's host view
+    (a dense view in one copy; a strided one row by row). A device view was brought to the host by `_host_block`."""
     var rows = block.rows if block.rows > 0 else 0
     var cols = block.cols if block.cols > 0 else 0
     var eb = member_dtype_bytes(block.dtype)
     var count = rows * cols
     if count > 0 and block.home != MEMBER_HOME_HOST:
-        raise Error("NotImplementedError: mojolearn core C API: block " + String(name) + " of a nested "
-            + _shown(plan) + " lives on the device; the model file copies host blocks")
+        raise Error("RuntimeError: mojolearn core C API: block " + String(name) + " of a nested " + _shown(plan)
+            + " reached the file writer in device memory (`_host_block` brings it to the host first)")
     if count > 0 and (eb == 0 or block.data == 0):
         raise Error("RuntimeError: mojolearn core C API: block " + String(name) + " of a nested " + _shown(plan)
             + " has no element bytes (dtype " + String(block.dtype) + ")")
