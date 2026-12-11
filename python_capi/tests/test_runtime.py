@@ -626,7 +626,20 @@ def test_parameter_grid_is_a_sequence_of_dicts():
     assert every[0] == {"a": 1, "b": "x"} and every[1] == {"a": 1, "b": "y"}  # keys sorted, rightmost fastest
     assert every[-1] == {"a": 2, "b": "z"}
     assert g[0] == every[0] and g[-1] == every[-1]
-    assert all(v is orig for v, orig in ((every[0]["b"], g.param_grid["b"][0]),))  # the caller's own values
+    # lane adopt-py (core-forms B3): the core answers each candidate's VALUES (was: positions mapped onto the caller's
+    # lists here); a value keeps its Python type
+    assert type(every[0]["a"]) is int and type(every[0]["b"]) is str
+    assert [type(c) for c in every] == [dict] * 6
+
+
+def test_parameter_grid_answers_an_estimator_candidate_as_the_callers_object():
+    # core-forms B3 / AUDIT ADDENDA: an estimator candidate is the handle GIVEN (MOJOLEARN_DTYPE_ESTIMATOR), read back
+    # as the caller's own object (`_note_nested` walks the grid's candidate lists)
+    cls, ridge = need("ParameterGrid"), need("Ridge")
+    a, b = ridge(alpha=1.0), ridge(alpha=2.0)
+    g = cls({"estimator": [a, b]})
+    got = [c["estimator"] for c in g]
+    assert got[0] is a and got[1] is b and g[1]["estimator"] is b
 
 
 def test_partial_fit_takes_classes():

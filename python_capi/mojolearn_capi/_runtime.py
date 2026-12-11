@@ -3037,12 +3037,40 @@ def _delivered_block(value, key):
     return value, None
 
 
+#: capi/mojolearn_core.h MOJOLEARN_NESTING_MAPPING (ABI 15, audit core-forms): an empty mapping at a "@nesting" path
+_NESTING_MAPPING = _W.get("NESTING_MAPPING", 3)
+#: THE KEY SEGMENTS' whole-segment marks (capi/mojolearn_core.h beside MOJOLEARN_NESTING_MAPPING)
+_SEGMENT_MARKS = {"%T": True, "%F": False, "%N": None}
+
+
+def _segment(p):
+    """One path segment of a RESULT field name as the Python key it encodes (capi/mojolearn_core.h THE KEY SEGMENTS, in
+    the header's order): "%T" / "%F" / "%N" True / False / None; "%r<repr>" a float; "%i<digits>" a negative int;
+    "%s<text>" a text (empty or all digits); then "%2E" -> '.' and "%25" -> '%'; a segment of ASCII decimal digits
+    alone an int. A name the core writes itself holds no '%': one membership test and one digit test then. Layout
+    only (lane adopt-py: was `int(p) if p.isdigit() else p`)."""
+    if "%" in p:
+        if p in _SEGMENT_MARKS:
+            return _SEGMENT_MARKS[p]
+        head, rest = p[:2], p[2:]
+        if head == "%r":
+            return float(rest.replace("%2E", ".").replace("%25", "%"))
+        if head == "%i":
+            return int(rest)
+        if head == "%s":
+            return rest.replace("%2E", ".").replace("%25", "%")
+        return p.replace("%2E", ".").replace("%25", "%")
+    return int(p) if p.isdigit() and p.isascii() else p
+
+
 def _nest_flat(fields):
     """python_result "flat_dict" (nn2b2 W2): the RESULT fields' dotted names as Python's nested dict (a digit segment an
     int key: torch's state['state'][0]['exp_avg']), each field as the core shaped it (a rank-0 field a number). ABI 14
     (core-state row 13): the core DECLARES which nodes are lists or tuples and their item counts ("@nesting" paths,
     "@nesting_forms" MOJOLEARN_NESTING_LIST / _TUPLE, "@nesting_counts"); a "" path is the whole value. (Deleted: the
-    rank-1-is-a-list and one-element-is-a-number guesses.) Layout only."""
+    rank-1-is-a-list and one-element-is-a-number guesses.) Layout only. Lane adopt-py (core-forms AUDIT ADDENDA):
+    each segment decoded by THE KEY SEGMENTS (`_segment`: a caller's dict key may hold '.', be negative, a float, a
+    bool or None), and MOJOLEARN_NESTING_MAPPING (count 0) an empty dict (was read as a list)."""
     out = {}
     for name, v in fields.items():  # driver-loop: over the RESULT's fields (once per call)
         if name.startswith("@"):
@@ -3050,9 +3078,8 @@ def _nest_flat(fields):
         node = out
         parts = name.split(".")
         for p in parts[:-1]:
-            node = node.setdefault(int(p) if p.isdigit() else p, {})
-        leaf = parts[-1]
-        node[int(leaf) if leaf.isdigit() else leaf] = v
+            node = node.setdefault(_segment(p), {})
+        node[_segment(parts[-1])] = v
     paths = fields.get("@nesting")
     if paths is None:
         return out
@@ -3066,8 +3093,16 @@ def _nest_flat(fields):
         parent, key = None, None
         node = out
         for p in (path.split(".") if path else ()):  # driver-loop: over the path's segments
-            parent, key = node, (int(p) if p.isdigit() else p)
-            node = node.get(key, {}) if isinstance(node, dict) else node[key]
+            parent, key = node, _segment(p)
+            # (setdefault: a container whose only entry is an empty mapping has no field of its own to make it)
+            node = node.setdefault(key, {}) if isinstance(node, dict) else node[key]
+        if int(form) == _NESTING_MAPPING:
+            # an EMPTY mapping at this path (it has no field of its own): Python's {}
+            if parent is None:
+                out = {}
+            else:
+                parent[key] = {}
+            continue
         if not isinstance(node, dict) and hasattr(node, "tolist"):
             # a LEAF (an array field listed as a list / tuple): its elements as Python numbers, as the grammar states
             # (lane thin6-core: was numpy scalars; Python's own tuple / list of ints / floats, the old `_contain`'s)
@@ -4330,12 +4365,15 @@ class _Method:
                  # adapters3 (wire6 W6-3): a RESULT method of python_result "flat_dict" that is no admission
                  # (Sequential.layers): every field read, the dotted names and @nesting as Python's value (_nest_flat)
                  # (lane py-thin, core10 M3: "xform" deleted: every call given X is sized from its descriptor)
-                 "flat")
+                 "flat",
+                 # lane adopt-py (core-forms B3): a grid's __iter__ / __getitem__ (the manifest's "grid_candidates"):
+                 # the core answers each candidate's values
+                 "grid")
 
     def __init__(self, estimator, name, shape, outputs=(), protocol=None, output_key=None, x_optional=False,
                  read_all=False, nested=None, result_object=None, xdtype=None, admit=False, arrays=(),
                  arrays_named=False, out_specs=(), texts=None, states=None, sparse_out=False,
-                 array_kw=None, absent=(), flat=False):
+                 array_kw=None, absent=(), flat=False, grid=False):
         """`outputs`: the names of a RESULT method's output fields, in the manifest's order; `protocol`: 'len',
         'iter', 'getitem' or 'call' for a method offered as Python's protocol; `output_key`: the key the old surface
         returns the output under (a dict of one entry); `x_optional`: X may be left out (a splitter's split).
@@ -4373,6 +4411,7 @@ class _Method:
         self.array_kw = dict(array_kw or {})
         self.absent = frozenset(absent)
         self.flat = flat
+        self.grid = grid
         # several outputs come back as one named tuple (tuple unpacking and attribute access), made once here
         self.result_type = (collections.namedtuple("%s_%s_result" % (estimator, name.strip("_")), self.outputs,
                                                    rename=True) if len(self.outputs) > 1 else None)
@@ -4484,28 +4523,23 @@ def _as_class(value, name):
 
 def _note_nested(nested, values):
     """{state handle: the Python estimator} of the estimators these values pass (one, a list, (name, estimator)
-    pairs), so a parameter the core answers as a handle reads back as the object the caller gave. Layout only."""
+    pairs, a grid's candidate lists, any nested dict / list / tuple), so a value the core answers as a handle (a
+    MOJOLEARN_DTYPE_ESTIMATOR field: get_params, a grid candidate) reads back as the object the caller gave. Layout
+    only: a driver loop over the values' structure, never their array elements."""
     # (lane fix-py: by type(), EXACT-TYPE ADMISSION: a value's `__class__` property never runs; was isinstance(),
-    # which ran it at every construction before the core refused the value)
-    for v in values:
-        items = v if (type(v) is list or type(v) is tuple) else (v,)
-        for it in items:
-            est = it[1] if type(it) is tuple and len(it) == 2 else it
-            if issubclass(type(est), _Estimator) and est.__dict__.get("_handle"):
-                nested[est.__dict__["_handle"]] = est
-
-
-def _grid_entries(given, grid_params):
-    """The candidate lists of the grid params given, in the order the core numbers a grid's entries (dict by dict,
-    key by key): the caller's own values that a grid's candidate positions are mapped back onto (`_grid_candidates`;
-    layout, no check: ABI 14, core-params row 18, the core checks the grid's shape in its words). None: no grid."""
-    out = []
-    for name, grid in given:
-        if name in grid_params:
-            for g in ((grid,) if issubclass(type(grid), dict) else (grid if _is_seq(grid) else ())):
-                if issubclass(type(g), dict):
-                    out.extend(g.items())
-    return out or None
+    # which ran it at every construction before the core refused the value. Lane adopt-py (B3): the walk goes into
+    # dicts and nested sequences, so a grid's estimator candidates are noted too; `_grid_entries`, the caller's
+    # candidate lists kept to map the core's positions back, is deleted: the core answers the values)
+    stack = list(values)
+    while stack:  # driver-loop: over the values' containers and leaves (their structure)
+        v = stack.pop()
+        t = type(v)
+        if t is list or t is tuple:
+            stack.extend(v)
+        elif t is dict:
+            stack.extend(dict.values(v))
+        elif issubclass(t, _Estimator) and v.__dict__.get("_handle"):
+            nested[v.__dict__["_handle"]] = v
 
 
 def _wrap_state(family, state, cls=None, fitted=True, lent=None):
@@ -5424,7 +5458,6 @@ class _Estimator:
             # mask the construction already asks carries the bit, so no other construction pays a read. The user's line:
             # _make <- _construct <- __init__)
             self._warn_constructed(4)
-        self.__dict__["_grid_entries"] = _grid_entries(given, cls._GRID_PARAMS)
         _note_nested(self.__dict__["_nested"], [v for _n, v in given])
 
     def _adopt(self, family, state, fitted=False, lent=None):
@@ -5438,8 +5471,7 @@ class _Estimator:
         lent = {} if lent is None else lent
         fin = weakref.finalize(self, _free, family, state, lent)
         fin.atexit = False  # at exit the process takes the core's table with it; no C call into a closing runtime
-        d.update(_handle=state, _family=family, _finalizer=fin, _fitted=fitted, _cached=[], _grid_entries=None,
-                 _lent=lent, _nested={})
+        d.update(_handle=state, _family=family, _finalizer=fin, _fitted=fitted, _cached=[], _lent=lent, _nested={})
         self._read_mask()
         if "_lock" not in d:
             d["_lock"] = threading.RLock()  # one state, one thread (the core takes the process-wide lock itself)
@@ -5568,9 +5600,6 @@ class _Estimator:
             for name in d["_cached"]:  # a fitted attribute may read a setting (scikit-learn reads them at fit)
                 d.pop(name, None)
             d["_cached"] = []
-        entries = _grid_entries(sent, self._GRID_PARAMS)
-        if entries is not None:
-            d["_grid_entries"] = entries
         _note_nested(d["_nested"], [v for _k, v in sent])
         # the state's kind may change with a setting (its notice words with it): read once per set_params
         self._read_mask()
@@ -6147,6 +6176,10 @@ class _Estimator:
                     notes = _result_warnings(result.value)
                 if not result.value:
                     fields = {}
+                elif slot.grid:
+                    # lane adopt-py (B3): a grid's candidates as values, every field the RESULT gives; an estimator
+                    # candidate (MOJOLEARN_DTYPE_ESTIMATOR, the handle given) as the caller's own object (`_nested`)
+                    fields = _result_fields(result.value, given=d["_nested"])
                 elif slot.read_all or slot.nested or slot.flat or raw:
                     # the names the RESULT gives (mojolearn_result_count / _name), in its order, with the core's
                     # nesting words when it is nested (lane adapters-thin: `_result_fields`)
@@ -6520,9 +6553,13 @@ class _Estimator:
     def _shape_result(self, slot, fields, value):
         """The Python form of a RESULT: a grid's candidates as dicts of the caller's own values, a splitter's folds as
         (train, test) pairs, one output as itself, several as a named tuple (attribute and position access)."""
-        if slot.protocol in ("iter", "getitem"):
-            dicts = self._grid_candidates(fields)
-            return dicts[0] if slot.protocol == "getitem" else iter(dicts)
+        if slot.grid:
+            # lane adopt-py (core-forms B3): the core answers each candidate as its VALUES (getitem: one field per
+            # parameter name; iter: "<i>.<name>" in a LIST), an estimator candidate the handle given (read back as the
+            # caller's object by `_named`); read by the one nested reader. `_grid_candidates` (the positions mapped onto
+            # the caller's lists) is deleted
+            made = _nest_flat(fields)
+            return made if slot.protocol == "getitem" else iter(made if isinstance(made, list) else ())
         if slot.nested:
             # result[a][b] (the manifest's "nested_result"; audit-p3-n-mixbayes R2-J): lane adapters-thin (row 10), the
             # core answers the fields by DOTTED names ("a.b"), read by the one nested reader (`_nest_flat`); the split
@@ -6545,22 +6582,6 @@ class _Estimator:
         else:
             out = slot.result_type(*(fields.get(name) for name in slot.outputs))
         return {slot.output_key: out} if slot.output_key else out
-
-    def _grid_candidates(self, fields):
-        """Each candidate of a grid as {key: value} (scikit-learn's ParameterGrid form): the core answers positions
-        (per grid entry the position of its value, -1 for another dict's entry; "choices" rank 2 for one candidate
-        too) and the entries' key order ("order": each dict in order, its keys sorted), mapped here onto the candidate
-        lists the caller gave (an index lookup per entry; the values stay the caller's). (lane py-thin, core10 M11: the
-        key sort and the rank guess deleted.)"""
-        entries = self.__dict__.get("_grid_entries") or []
-        choices = fields.get("choices")
-        order = fields.get("order")
-        rows = choices.tolist() if choices is not None else []
-        order = order.tolist() if order is not None else []
-        out = []
-        for row in rows:  # driver-loop: over the candidates the caller iterates (a dict built per candidate)
-            out.append({entries[j][0]: entries[j][1][row[j]] for j in order if row[j] >= 0})
-        return out
 
     def _call(self, slot, h, x, ya, wa, named, dst, rows, cols, code, value, vector=False, block=None):
         """mojolearn_member_call, or mojolearn_member_call_named when a keyword is given (the core checks it and
@@ -6928,7 +6949,9 @@ class _Estimator:
             if name in d:
                 od[name] = d[name]
         od["_extra"] = dict(d["_extra"]) if d.get("_extra") else None
-        od["_grid_entries"] = d.get("_grid_entries")
+        # lane adopt-py (B3): the handles the clone's state carries as given (a grid's estimator candidates: the core
+        # carries the grid) read back as the caller's objects, as `_grid_entries` (deleted) made them
+        od["_nested"].update(d["_nested"])
         kind = _output_kind(self)
         if kind:  # scikit-learn's clone keeps set_output's choice
             _output_to(obj, kind)
@@ -7803,15 +7826,25 @@ def _present_of(result, n):
     return buf.raw
 
 
-def _result_field(result, name):
+def _result_field(result, name, given=None):
     """A field kept in a RESULT, copied once into its language array (row-major, the extents result_shape gives);
     a rank-0 field as a Python number; a TEXT field (ABI 10: get_feature_names_out's names) as an array of str
-    (scikit-learn's object array; a list without numpy)."""
+    (scikit-learn's object array; a list without numpy). An ESTIMATOR field (MOJOLEARN_DTYPE_ESTIMATOR: a handle the
+    caller GAVE, never a new state: get_params, a grid candidate, a present answer's param) is the caller's own object
+    for it (`given`, {handle: object}), else the handle (lane adopt-py, core-forms B1 / B3 / B4)."""
     key = name.encode("utf-8")
     rows, cols, dtype = c_int64(), c_int64(), c_int64()
     rc = _result_get(result, key, None, 0, -1, byref(rows), byref(cols), byref(dtype))
     if rc:
         _raise("result_get", rc)
+    if dtype.value == DTYPE_ESTIMATOR:
+        n = max(rows.value * max(cols.value, 1), 1)
+        cells = (c_int64 * n)()
+        rc = _result_get(result, key, ctypes.addressof(cells), 8 * n, -1, byref(rows), byref(cols), byref(dtype))
+        if rc:
+            _raise("result_get", rc)
+        made = [(given or {}).get(h, h) for h in cells]  # driver-loop: over the field's handles (one, or a few)
+        return made[0] if n == 1 else made
     if dtype.value == DTYPE_TEXT:
         n = cols.value  # its byte count, every NUL included
         buf = ctypes.create_string_buffer(max(n, 1))
@@ -7892,25 +7925,25 @@ def _result_form(result):
     return form[0], form[1], bool(form[2])
 
 
-def _result_value(result, read=None):
+def _result_value(result, read=None, given=None):
     """THE ONE NESTED RESULT READER (lane adapters-thin, rows 3, 10-15, 20): a RESULT as the core says it is. VALUE: the
     one public field; CSR: a SparseOutput of its four fields; FIELDS (and every other form a caller has not taken first):
     the public fields by name, nested by their dotted names and the core's "@nesting" words (`_nest_flat`). `read`: the
     (form, count, nested) the caller already asked (thin-core audit: one form call per RESULT, never two). Layout
-    only: one read per field."""
+    only: one read per field. `given`: {handle: the caller's object} for its ESTIMATOR fields (`_result_field`)."""
     form, count, nested = read if read is not None else _result_form(result)
     if form == _W["RESULT_FORM_VALUE"] and count:
-        return _result_field(result, _result_names(result, 1)[0])
+        return _result_field(result, _result_names(result, 1)[0], given)
     if form == RESULT_FORM_CSR:
         # (the CSR record Python presented: its three arrays, its shape as a tuple, format "csr")
         shape = _result_field(result, "shape")
         return types.SimpleNamespace(indptr=_result_field(result, "indptr"), indices=_result_field(result, "indices"),
                                      data=_result_field(result, "data"), shape=tuple(int(e) for e in shape),
                                      format="csr")
-    return _nest_flat(_result_fields(result, (form, count, nested)))
+    return _nest_flat(_result_fields(result, (form, count, nested), given=given))
 
 
-def _result_fields(result, read=None, under=None):
+def _result_fields(result, read=None, under=None, given=None):
     """{name: value} of a RESULT's public fields in its order, with the core's three nesting fields ("@nesting",
     "@nesting_forms", "@nesting_counts", read by name) when the RESULT is nested (mojolearn_result_form), for
     `_nest_flat`. Lane adapters-thin: no name filter (the core lists public fields only). `read`: the (form, count,
@@ -7919,7 +7952,7 @@ def _result_fields(result, read=None, under=None):
     "<under>.<...>": `_nested_output`; lane py-thin, its own copy of this reader merged here)."""
     _form, count, nested = read if read is not None else _result_form(result)
     head = None if under is None else under + "."
-    fields = {n: _result_field(result, n) for n in _result_names(result, count)
+    fields = {n: _result_field(result, n, given) for n in _result_names(result, count)
               if head is None or n == under or n.startswith(head)}
     if nested:
         for n in ("@nesting", "@nesting_forms", "@nesting_counts"):

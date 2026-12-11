@@ -1420,7 +1420,10 @@ def method_lines(e, m):
     keyword-only with their defaults (a required one without), its docstring, the runtime call with its slot."""
     if m.get("label_sets"):
         return label_sets_lines(e, m)
-    if m.get("protocol") in ("len", "iter", "getitem"):
+    # lane adopt-py: only a GRID's __getitem__ (the method's "grid_candidates") is the candidate protocol; any other
+    # __getitem__ (HFConfig's admission, WaveletPacket's node) is an ordinary method under the dunder name (`def_name`):
+    # it was laid out as a grid read and raised on every call (`_grid_candidates` of a RESULT without "choices")
+    if m.get("protocol") in ("len", "iter") or (m.get("protocol") == "getitem" and m.get("grid_candidates")):
         return protocol_lines(e, m)
     if method_form(m) in ("admit", "arrays", "fit_arrays"):
         return block_method_lines(e, m)
@@ -2062,6 +2065,10 @@ def slot_lines(e, m):
         extra.append("flat=True")
     if m.get("protocol"):
         extra.append("protocol=%r" % m["protocol"])
+    if m.get("grid_candidates"):
+        # lane adopt-py (core-forms B3): the core answers a grid's candidates as their values (`_named` reads every
+        # field, an estimator candidate the caller's object; `_shape_result` nests them)
+        extra.append("grid=True")
     if m.get("output_key"):
         extra.append("output_key=%r" % m["output_key"])
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
