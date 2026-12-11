@@ -718,6 +718,16 @@ def protocol_methods(e):
     return out
 
 
+def _text_keyed(e, name):
+    """Whether the offered method `name` of estimator `e` is a __getitem__ that is no grid's and takes one TEXT key
+    (the manifest's param value "str"): audit adopt-py, `protocol_text`."""
+    for m in e["offered_methods"]:
+        if m["name"] == name and m.get("protocol") == "getitem" and not m.get("grid_candidates"):
+            ps = m.get("params") or []
+            return len(ps) == 1 and [t for t in str(ps[0].get("value") or "").split("|") if t != "None"] == ["str"]
+    return False
+
+
 def protocol_text(e):
     """The S3 methods of the estimator's R class for its protocol methods (R/model.R `.ml_apply`, `.ml_getitem`)."""
     cls = "mojolearn_" + snake(e["name"])
@@ -730,6 +740,15 @@ def protocol_text(e):
         elif generic == "$":
             # Python's __call__ (protocol "call"): x$call(...) calls it; every other name is the model's own field
             out.append("`$.%s` <- function(x, name) .ml_dollar(x, name, %s)" % (cls, json.dumps(name)))
+        elif _text_keyed(e, name):
+            # audit adopt-py (the Python template's getitem bug, in this layout too): a __getitem__ that is no grid's
+            # and takes a TEXT key (WaveletPacket[["ad"]]) calls its method with the key; `.ml_getitem` answers a
+            # character i as the object's own field, so the node was never reached. A name the object holds as its
+            # own field keeps that field (the runtime's own reads)
+            out.append("`[[.%s` <- function(x, i, ...) if (is.character(i) && length(i) == 1L && "
+                       "is.null(.subset2(x, i))) .ml_apply(x, %s, NULL, keywords = stats::setNames(list(i), %s)) "
+                       "else .ml_getitem(x, %s, %s, i)" % (cls, json.dumps(name), json.dumps(first or "ind"),
+                                                           json.dumps(name), json.dumps(first or "ind")))
         else:
             out.append("`[[.%s` <- function(x, i, ...) .ml_getitem(x, %s, %s, i)" % (cls, json.dumps(name),
                                                                                     json.dumps(first or "ind")))

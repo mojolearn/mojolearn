@@ -82,13 +82,14 @@ and the training state. Across processes, save the model and load it back before
 
 Every estimator method and every function takes PyTorch tensors, JAX arrays and TensorFlow tensors as
 they are, and MAX buffers once `mojolearn.adapters.max` is imported. An array in host memory is read
-where it lies, through DLPack, without a copy. A JAX, TensorFlow or MAX array on a GPU is first copied
-to host memory by its own library (JAX and TensorFlow through NumPy, MAX through `Buffer.to(CPU())`).
-A PyTorch or CuPy array on a GPU is refused with a message; copy it to the host first (`x.cpu()`,
-`x.get()`).
+where it lies, through DLPack, without a copy. A PyTorch, CuPy, JAX, TensorFlow or MAX array on a GPU
+is first copied to host memory once by its own library (PyTorch through `x.cpu()`, CuPy through
+`cupy.asnumpy`, JAX and TensorFlow through NumPy, MAX through `Buffer.to(CPU())`). The answer is that
+library's array in host memory; a CuPy answer is copied back to the GPU by CuPy.
 
-When the first array argument of a call is a PyTorch, JAX, TensorFlow or MAX array, the arrays the
-call returns are arrays of that library, over Mojolearn's output memory without a copy:
+When the first array argument of a call is a PyTorch, CuPy, JAX, TensorFlow or MAX array, the arrays
+the call returns are arrays of that library, over Mojolearn's output memory without a copy (CuPy's
+copied to the GPU):
 
 - the methods that return arrays: `predict`, `predict_proba`, `predict_log_proba`,
   `decision_function`, `transform`, `fit_transform`, `inverse_transform`, `score_samples`,

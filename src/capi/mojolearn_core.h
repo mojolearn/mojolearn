@@ -2428,13 +2428,34 @@ int64_t mojolearn_result_name(int64_t result, int64_t index, char *buf, int64_t 
  * the core wrote in "@form", else MOJOLEARN_RESULT_FORM_VALUE for exactly one public field of a RESULT that is not
  * nested (a nested RESULT of one field, a container of one item, is _FIELDS: its structure stands) and _FIELDS otherwise;
  * the public field count (mojolearn_result_count's); 1 when the RESULT is NESTED (it holds "@nesting": read the three
- * nesting fields by name and build the value by the grammar beside MOJOLEARN_NESTING_LIST), else 0; 0 reserved).
+ * nesting fields by name and build the value by the grammar beside MOJOLEARN_NESTING_LIST), else 0; the bytes of the
+ * public field names, each NUL-ended: the `names` buffer mojolearn_result_fields fills (audit adopt-py; was 0 reserved)).
  * VALUE: the answer is the one field itself (rank 0 a number, a rank-0 TEXT one string, MOJOLEARN_DTYPE_NONE the
  * language's none / absent, else an array); FIELDS: a mapping of the public fields by name (dotted names nested by the
  * grammar); STATE / STATES / NAMED_STATES: as mojolearn_estimator_result says; CSR: a sparse matrix. A dynamic
  * language answers the form; a typed wrapper whose return type is fixed reads its fields by name. Any thread; one read
  * of the RESULT's few names (no copy). */
 int64_t mojolearn_result_form(int64_t result, int64_t *form);
+
+/* ABI 15 (audit adopt-py, 2026-12-11; same bump, an addition: ABI 15 has not shipped): THE DIRECTORY OF A RESULT, ONE
+ * call for every public field (mojolearn_result_name's order), so a k-field answer is mojolearn_result_form and this,
+ * not a name, size, shape and copy call per field. words[MOJOLEARN_RESULT_FIELD_WORDS * i + j], field i:
+ *   j 0       the end of its name in `names` (the byte offset just past its NUL; field 0's name starts at 0)
+ *   j 1, 2    its dtype word and rank (mojolearn_result_get's *dtype, mojolearn_result_shape's *rank)
+ *   j 3 .. 10 its eight extents (mojolearn_result_shape's; the unused ones 0; a zero-width field (rows, 0))
+ *   j 11      the bytes a read AS STORED copies (mojolearn_result_get with dst_dtype -1: a TEXT field its NUL-ended
+ *             values, else the element count times the element size)
+ *   j 12      the ADDRESS of those bytes, row-major as stored (0 when there are none), readable until
+ *             mojolearn_result_free: a caller copies them itself (memcpy) where it reads the field as stored, and reads
+ *             any other form (another dtype, column-major, two planes) with mojolearn_result_get
+ *   j 13      1 for a zero-width field (MOJOLEARN_COLS_ZERO_WIDTH), else 0
+ * `names`: every public name NUL-ended back to back (mojolearn_result_form's word 3 bytes). *names_length (may be
+ * NULL) is answered first, always; words and names both NULL ask it alone. n_fields below the public field count or
+ * names_cap below the names' bytes is refused in words and nothing is written. The '@' form fields and the notices
+ * are not listed (read them by name). Any thread (RESULT HANDLES). */
+#define MOJOLEARN_RESULT_FIELD_WORDS 14
+int64_t mojolearn_result_fields(int64_t result, int64_t *words, int64_t n_fields, char *names, int64_t names_cap,
+                                int64_t *names_length);
 
 /* ABI 15 (thin-core audit of lane adapters-thin, its remainder 4; same bump, no signature changed): A C-ORDER COPY OF A
  * DESCRIBED ARRAY. The elements of the array `src` describes (data, dtype, rank 0 .. 8, extents, byte strides of any

@@ -1316,9 +1316,14 @@ def named_method_text(m):
     taken = named_method_names(m)
     if m.get("protocol") == "getitem":
         first = m["params"][0]["name"] if m.get("params") else "ind"
-        args.append("%s: Int" % mojo_arg(first, taken))
+        # audit adopt-py (the Python template's getitem bug, in this layout too): the key in ITS stated type: a text
+        # key (WaveletPacket[path]) a String sent as text; an index (a grid's ind) an Int. Was Int for every
+        # __getitem__, so a node path could not be given
+        value = str((m["params"][0].get("value") if m.get("params") else None) or "int")
+        texts = [t for t in value.split("|") if t != "None"] == ["str"]
+        args.append("%s: %s" % (mojo_arg(first, taken), "String" if texts else "Int"))
         body += ["        keys.append(String(%s))" % json.dumps(first),
-                 "        values.append(named_int(%s))" % mojo_arg(first, taken)]
+                 "        values.append(%s(%s))" % ("named_text" if texts else "named_int", mojo_arg(first, taken))]
     else:
         kw = []
         for q in m.get("params", []):

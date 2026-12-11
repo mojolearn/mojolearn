@@ -132,6 +132,8 @@ REQUIRED_ENTRIES = ("mojolearn_core_version", "mojolearn_core_citation", "mojole
                     "mojolearn_estimator_get_param_times",
                     # ABI 15 (lane adapters-thin): a RESULT's form in one call (every adapter's one nested reader)
                     "mojolearn_result_form",
+                    # ABI 15 (audit adopt-py): a RESULT's whole directory in one call (every adapter's one reader)
+                    "mojolearn_result_fields",
                     # ABI 15 (lane interchange; audit: the Python runtime declares these at import, the Rust / Go /
                     # C++ / Julia runtimes call them): DLPack and the Arrow C data interface
                     "mojolearn_dlpack_describe", "mojolearn_dlpack_free", "mojolearn_arrow_release",

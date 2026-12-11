@@ -1348,11 +1348,15 @@ _KNOWN_WORDS = frozenset((
     "function", "result", "states", "training_digest", "get_param", "framework", "ctor", "make_only", "at", "row",
     "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than", "at_most",
     "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus",
-    "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex"))
-#: audit core-forms (2026-12-10): the words of src/capi/tests/member_cases_core_forms.json, SKIPPED with the reason until
-#: Python's adoption lane teaches each one
-_CORE_FORMS_PENDING = frozenset(("present", "get_params", "closed", "items_refuse", "state_save", "state_load",
-                                 "attribute_cm", "named_fit"))
+    "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex",
+    # lane adopt-py: the words of src/capi/tests/member_cases_core_forms.json (`_core_form_call`; named_fit: the fit's
+    # result object, `_answer_fields`)
+    "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm", "named_fit"))
+#: audit core-forms (2026-12-10): the core-forms words still SKIPPED with the reason (lane adopt-py taught all eight)
+_CORE_FORMS_PENDING = frozenset()
+#: lane adopt-py: the ops `_core_form_call` makes
+_CORE_FORM_OPS = frozenset(("present", "get_params", "closed", "items_refuse", "state_save", "state_load",
+                            "attribute_cm"))
 #: the bytes of one stored element (a complex dtype: one part, its words are its parts) (conformance_cases.py
 #: DTYPE_BYTES; mc_element_bytes); ESTIMATOR: a state handle, int64
 _DTYPE_BYTES = {"F32": 4, "F64": 8, "I32": 4, "I64": 8, "U8": 1, "BF16": 2, "U32": 4, "I8": 1, "C64": 4, "C128": 8,
@@ -2349,7 +2353,7 @@ class _MemberCase:
         self.call, self.op = k, call.get("op") or "?"
         op, as_name = call.get("op"), call.get("as") or None
         obj = None
-        if op not in ("make", "load", "function"):
+        if op not in ("make", "load", "function", "state_load"):
             obj = self.state(call.get("on") or "$self")
         refusal = self.refusal_here(call.get("refusal"))
         error, fields, state, blob = None, None, None, None
@@ -2401,6 +2405,9 @@ class _MemberCase:
                 fields = {"digest": obj.fitted_training_digest()}  # version 2 (mojolearn_member_training_digest)
             elif op == "get_param":
                 fields = _core_get_param(obj, call["name"])  # version 2
+            elif op in _CORE_FORM_OPS:
+                # lane adopt-py (core-forms-ADOPT.md): the core's whole answers through the adapter's own readers
+                fields, state, blob = _core_form_call(self, obj, call)
             else:
                 raise _Broken("an op %r this runner does not know" % op)
         except (_Broken, _Skipped):
@@ -2621,6 +2628,75 @@ def _core_get_param(obj, key):
                    handle=float(handle.value), text=text)
 
 
+def _core_form_call(case, obj, call):
+    """Lane adopt-py (core-forms-ADOPT.md; the C runner's member_cases_run.h ops): one core-forms call through the
+    adapter's own readers of the core's answers. Returns (fields, state, blob).
+      present       the attribute's ANSWER (mojolearn_estimator_present, `_read_result(present=True)`): a value as
+                    {name: value}, a composed object's fields as they are
+      get_params    get_params(deep) whole (mojolearn_estimator_get_params, `_core_params`)
+      closed        the class's closed words AS A REFUSAL (closed_text buf NULL, cap -1) read in their parts
+                    (mojolearn_core_last_error_result, `_text_of_error`): kind, message (the class word kept), text
+      items_refuse  mojolearn_estimator_attribute_items with MOJOLEARN_ITEMS_REFUSE: the core's refusal raised
+      state_save    the state blob (`state_bytes`) and the class it holds (mojolearn_state_class), its length
+      state_load    a state from an earlier blob with NO class expected, wrapped in the class it names
+      attribute_cm  the attribute read COLUMN-MAJOR (float64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR, any rank), turned back to
+                    row-major here so it compares with a row-major read
+    Test tooling: the bindings are read as the C runner reads them."""
+    op, name = call.get("op"), call.get("name") or ""
+    if op == "present":
+        value = obj._read_result(name.encode("utf-8"), present=True)
+        return (_Fields(value) if isinstance(value, dict) else _Fields({name: value})), None, None
+    if op == "get_params":
+        return _Fields(obj._core_params(name == "deep")), None, None
+    if op == "closed":
+        rc = rt._estimator_closed_text(obj._NAME_B, None, -1, None)
+        refusal = rt._text_of_error("estimator_closed_text", rc)
+        return _Fields(kind=refusal.kind, message=refusal.body, text=refusal.text), None, None
+    if op == "items_refuse":
+        items = rt.c_int64(-2)  # MOJOLEARN_ITEMS_REFUSE
+        with obj._lock:
+            rc = rt._C["mojolearn_estimator_attribute_items"](obj._NAME_B, obj._live(), name.encode("utf-8"),
+                                                               rt.byref(items))
+            if rc:
+                rt._raise("estimator_attribute_items", rc)
+        return _Fields(items=float(items.value)), None, None
+    if op == "state_save":
+        blob = obj.state_bytes()
+        src = rt.ctypes.create_string_buffer(blob, max(len(blob), 1))
+        cls = rt._text_answer(rt._C["mojolearn_state_class"], "state_class", (rt.ctypes.addressof(src), len(blob)))
+        return _Fields({"class": cls, "length": float(len(blob))}), None, blob
+    if op == "state_load":
+        on = call.get("on")
+        if on in case.skipped_names:
+            raise _Skipped("it uses %s, which a skipped call makes" % on)
+        blob = case.blobs.get(on)
+        if blob is None:
+            raise _Broken("state_load %s: no saved blob (the save refused, or never made)" % on)
+        src = rt.ctypes.create_string_buffer(blob, max(len(blob), 1))
+        family, state = rt.c_int64(-1), rt.c_int64(0)
+        rc = rt._state_load(rt.ctypes.addressof(src), len(blob), rt.DEVICE_DEFAULT, None, rt.byref(family),
+                            rt.byref(state))
+        if rc:
+            rt._raise("state_load", rc)
+        return None, rt._wrap_state(family.value, state.value), None
+    # attribute_cm
+    key = name.encode("utf-8")
+    with obj._lock:
+        h = obj._live()
+        rk, full = rt.c_int64(), (rt.c_int64 * 8)()
+        rc = rt._attribute_shape_n(obj._NAME_B, h, key, rt.byref(rk), full, 8)
+        if rc:
+            rt._raise("attribute_shape_n", rc)
+        shape = tuple(full[j] for j in range(rk.value))
+        out = np.zeros(int(np.prod(shape)) if shape else 1, dtype=np.float64)
+        rows, cols, dtype = rt.c_int64(), rt.c_int64(), rt.c_int64()
+        rc = rt._attribute(obj._NAME_B, h, key, out.ctypes.data, out.nbytes, rt.DTYPE_F64 | rt.LAYOUT_COLUMN_MAJOR,
+                           rt.byref(rows), rt.byref(cols), rt.byref(dtype))
+        if rc:
+            rt._raise("attribute", rc)
+    return _Fields({name: out.reshape(shape[::-1]).transpose() if shape else out[0]}), None, None
+
+
 def _slot_of_method(cls_name, method):
     """The generated method slot of `cls_name.method` (its output names), or None."""
     slot = getattr(gen, "_M_%s_%s" % (cls_name, method), None)
@@ -2651,6 +2727,9 @@ def _answer_fields(obj, method, returned):
         fields = _Fields(zip(names if len(names) == len(returned) else returned._fields, returned))
     elif isinstance(returned, rt._ResultObject):
         fields = _Fields(_result_object_fields(returned))  # (a field the call did not answer is none: `absent`)
+        # lane adopt-py (core-forms B2, case word named_fit): the object's class, as the core names it in the fit's
+        # RESULT ("@result_class")
+        fields["@result_class"] = type(returned).__name__
     elif isinstance(returned, tuple) and len(names) == len(returned) and len(names) > 1:
         fields = _Fields(zip(names, returned))
     elif isinstance(returned, dict) and names and set(returned) <= set(names):

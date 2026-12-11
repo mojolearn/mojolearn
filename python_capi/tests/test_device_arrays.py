@@ -16,6 +16,7 @@ What the core reads (the words, the bits) is in the native check core/checks nat
 PARALLEL PLAN: every test is independent; `pytest -n <cores>` splits them.
 """
 import ctypes
+import sys
 
 import pytest
 
@@ -250,3 +251,26 @@ def test_a_pytorch_host_tensor_gives_the_numpy_bytes_and_a_tensor_back():
     assert got.numpy().tobytes() == np.asarray(want).tobytes()
     g = torch.from_numpy(x.copy()).requires_grad_(True)  # a tensor that requires grad: its detached view is read
     assert ml.Ridge().fit(g, yt).predict(g).numpy().tobytes() == np.asarray(want).tobytes()
+
+
+def test_pytorch_and_cupy_device_arrays_are_served_through_their_own_host_copy():
+    # lane adopt-py (a GPU refusal is a defect): a PyTorch CUDA / ROCm tensor and a CuPy array are served as JAX's,
+    # TensorFlow's and MAX's are: ONE host copy their own library makes (PyTorch `.detach().cpu()`, `cupy.asnumpy`),
+    # one core call, the answer in the caller's library; the prediction bytes are the NumPy input's
+    assert "torch" in rt._HOST_FORMS and "cupy" in rt._HOST_FORMS
+    assert "torch" in rt._HOST_FORM_SAME_LIBRARY and "cupy" not in rt._HOST_FORM_SAME_LIBRARY
+    x = np.arange(24, dtype=np.float32).reshape(8, 3) / np.float32(8)
+    y = (x @ np.array([1.0, -2.0, 0.5], dtype=np.float32)).astype(np.float32)
+    want = np.asarray(ml.Ridge().fit(x, y).predict(x)).tobytes()
+    torch = sys.modules.get("torch")
+    if torch is not None and torch.cuda.is_available():
+        xt, yt = torch.from_numpy(x).cuda(), torch.from_numpy(y).cuda()
+        got = ml.Ridge().fit(xt, yt).predict(xt)
+        assert isinstance(got, torch.Tensor) and got.cpu().numpy().tobytes() == want
+        assert got.device == xt.device  # (audit adopt-py: the answer on the input's device, moved there by torch)
+    cupy = sys.modules.get("cupy")
+    if cupy is not None:
+        xc, yc = cupy.asarray(x), cupy.asarray(y)
+        got = ml.Ridge().fit(xc, yc).predict(xc)
+        assert isinstance(got, cupy.ndarray) and cupy.asnumpy(got).tobytes() == want
+        assert got.device == xc.device  # (audit adopt-py: on the input's device)

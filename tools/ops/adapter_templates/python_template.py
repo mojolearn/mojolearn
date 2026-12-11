@@ -1420,7 +1420,10 @@ def method_lines(e, m):
     keyword-only with their defaults (a required one without), its docstring, the runtime call with its slot."""
     if m.get("label_sets"):
         return label_sets_lines(e, m)
-    if m.get("protocol") in ("len", "iter", "getitem"):
+    # lane adopt-py: only a GRID's __getitem__ (the method's "grid_candidates") is the candidate protocol; any other
+    # __getitem__ (HFConfig's admission, WaveletPacket's node) is an ordinary method under the dunder name (`def_name`):
+    # it was laid out as a grid read and raised on every call (`_grid_candidates` of a RESULT without "choices")
+    if m.get("protocol") in ("len", "iter") or (m.get("protocol") == "getitem" and m.get("grid_candidates")):
         return protocol_lines(e, m)
     if method_form(m) in ("admit", "arrays", "fit_arrays"):
         return block_method_lines(e, m)
@@ -1615,8 +1618,8 @@ def method_lines(e, m):
     w_arg = input_python_names(m, "sample_weight")[0]
     call = "self.%s(%s, %s, %s, %s, %s%s)" % (runtime, slot, x_arg, y_arg if takes_y else "None",
                                              w_arg if takes_w else "None", given, extra)
-    if m.get("result_object"):
-        call = "self._result_object(%s, %s)" % (slot, call)
+    # (lane adopt-py, core-forms B2: a result object's fit answers it in ONE call, `_fit` -> `_result_object_fit`; the
+    # wrapper `self._result_object(slot, call)`, one attribute read per field after the fit, is no longer emitted)
     sd = m.get("python_state_dict") if isinstance(m.get("python_state_dict"), dict) else None
     if sd and form == "named":
         # parity-nn W-NN16 (lane parity): the answer as Python's one state dict (export_state / state_dict)
@@ -2062,6 +2065,10 @@ def slot_lines(e, m):
         extra.append("flat=True")
     if m.get("protocol"):
         extra.append("protocol=%r" % m["protocol"])
+    if m.get("grid_candidates"):
+        # lane adopt-py (core-forms B3): the core answers a grid's candidates as their values (`_named` reads every
+        # field, an estimator candidate the caller's object; `_shape_result` nests them)
+        extra.append("grid=True")
     if m.get("output_key"):
         extra.append("output_key=%r" % m["output_key"])
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
@@ -2518,11 +2525,10 @@ def _class_body(e):
                 # read, merged into `_ResultAttribute`)
                 out.append("    %s = _ResultAttribute(%r, %r)" % (a["name"], a["name"], doc))
             elif a["compose_given"]:
-                fields, cparams = compose_fields(a, by_attribute)
-                # misc-b W5: the object's own Python class (seqmc.ConvergenceMonitor), laid out in the modules too
-                out.append("    %s = _Compose(%r, %s, %s, %r, %r)" % (a["name"], a["name"], py_value(fields),
-                                                                      py_value(cparams), doc,
-                                                                      a["compose"]["class"]))
+                # misc-b W5: the object's own Python class (seqmc.ConvergenceMonitor), laid out in the modules too.
+                # Lane adopt-py (core-forms B1): the core composes the fields (mojolearn_estimator_present); the field
+                # and parameter tables are no longer emitted (`compose_fields` still checks them, line above)
+                out.append("    %s = _Compose(%r, %r, %r)" % (a["name"], a["name"], doc, a["compose"]["class"]))
             else:
                 rank, want = attribute_entry(a)
                 out.append("    %s = _Attribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want, doc))
@@ -2543,8 +2549,12 @@ def _class_body(e):
                         head, a["name"], expr, pc["container"], tuple(pc["item_types"]), pc["keys_from"],
                         (", item_keys=%r" % (tuple(pc["item_keys"]),) if pc.get("item_keys") else ""))
                 else:
-                    out[-1] = "%s = _Contained(%r, %s, 'dict', %r, False, %r)" % (
-                        head, a["name"], expr, tuple(a.get("item_types") or ()), keyed)
+                    # lane adopt-py (core-forms B1): keyed states are the core's answer (mojolearn_estimator_present:
+                    # the states named by the key attribute's values, NAMED_STATES); only the keys' Python type is
+                    # stated here (their stated item type: int(cause)). Was `_Contained(..., 'dict', ..., keys_from)`,
+                    # two reads zipped here
+                    out[-1] = "%s = _KeyedAttribute(%r, %r, %r)" % (
+                        head, a["name"], tuple(a.get("item_types") or ()), doc)
             # (Deleted, lane thin4-core D1 d: the "split_fields" wrapper `_SplitFields`; the core cuts the RESULT
             # attribute's values by its lengths into the list, SchemaAttribute.split_values / split_lengths)
             # (Deleted, lane leftovers-b: the "spelling_of" wrapper `_SpellingOf`; the core answers the parameter as
@@ -2682,7 +2692,7 @@ def _estimators_lines(plans):
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
-            "                       _held_of, _Contained,",  # (lane thin6-core: `_contain` deleted, the core's)
+            "                       _held_of, _Contained, _KeyedAttribute,",  # (lane thin6-core: `_contain` deleted, the core's)
             # lane wiring-core: a method's Python answer forms (lane thin4-core D1 a / f: the rank forms and `_shaped`
             # are the core's)
             "                       _answer_form, _kw_given,",
@@ -3117,11 +3127,8 @@ def function_lines(f, def_name=None):
     states = {o["name"]: o.get("kind_name") for o in f["outputs"] if o.get("kind") == "state"}
     if states:
         extra.append("states=%s" % py_value(states))
-    follows = {o["name"]: o["dtype_follows"] for o in f["outputs"] if isinstance(o.get("dtype_follows"), str)}
-    if follows:
-        # adapters3 (wire6 W6-6, fast-kernels2 W2): an output allocated in the named input's dtype when that is float64
-        # (linalg.matmul's product)
-        extra.append("follows=%s" % py_value(follows))
+    # (Deleted, lane adopt-py (behind-c-a E4): the "follows" table, an output allocated in a named input's dtype; the
+    # core answers that dtype in mojolearn_function_call_form)
     if f["by_key_outputs"]:
         # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements), a dict
         extra.append("by_key=%s" % py_value(tuple(f["by_key_outputs"])))
