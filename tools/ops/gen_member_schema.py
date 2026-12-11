@@ -5520,10 +5520,13 @@ def estimator_lines(i, e, texts, hooks, finishes):
 #: SCHEMA_CONTAINER_*; tools/ops/adapter_templates/plan.py CORE_CONTAINERS), and the item type codes (SCHEMA_ITEM_*)
 CONTAINER_CODES = {"tuple": 1, "list": 2, "csr": 3,
                    # lane thin4-core (D1 e; was python_capi `_contain_more` / `_Contained`): SCHEMA_CONTAINER_RECORDS ..
-                   # _ROWS_TUPLE. ("labels_dict" stays the adapter's map of two reads, as a state "dict": its keys are
-                   # the labels' values, which the RESULT's dotted names cannot carry for float / negative labels)
+                   # _ROWS_TUPLE
                    "records": 4, "named": 5, "ragged": 6, "rows_tuple": 7,
-                   "mapping": 8}  # lane thin7-core (item 1): SCHEMA_CONTAINER_MAPPING
+                   "mapping": 8,  # lane thin7-core (item 1): SCHEMA_CONTAINER_MAPPING
+                   # lane core-asks (item 3; was python_capi `_contain_more` / `_Contained`): SCHEMA_CONTAINER_LABELS_DICT,
+                   # {label: the read} over the "keys_from" labels, written with THE KEY SEGMENTS (a float, negative or
+                   # text label is a key segment, so the RESULT carries every label value)
+                   "labels_dict": 9}
 ITEM_TYPE_CODES = {"int": 0, "float": 1, "bool": 2, "str": 3}
 
 
@@ -5551,10 +5554,11 @@ def container_lines(e, a, k):
             # lane thin7-core (item 1): item k's type follows this construction parameter ("" none)
             param = (a.get("item_types_of") or {}).get(key, "")
             out.append("    a%d.item_types_of.append(String(%s))" % (k, mojo_str(param)))
-    if a.get("container") == "ragged":
+    if a.get("container") in ("ragged", "labels_dict"):
+        # (lane core-asks, item 3: a labels_dict's keys_from is its labels attribute, read by the core)
         if a.get("keys_from") not in names:
-            raise SchemaError("%s.%s: a ragged container's keys_from names an attribute of the estimator"
-                              % (e["name"], a["name"]))
+            raise SchemaError("%s.%s: a %s container's keys_from names an attribute of the estimator"
+                              % (e["name"], a["name"], a["container"]))
         out.append("    a%d.keys_from_at = %d" % (k, names.index(a["keys_from"])))  # lane thin4-core: its ends
     shape = a.get("csr_shape") or []
     for field, src in zip(("csr_rows_at", "csr_cols_at"), shape):
