@@ -3773,7 +3773,7 @@ function _result_tree(r::Int64, names::Vector{String}, nested::Bool; dicts::Bool
         end
         push!(node, String(parts[end]) => _result_field(r, n; times = times))
     end
-    return _finish(nested ? _nesting!(r, root) : root, dicts)
+    return _finish(nested ? _nesting!(r, root; typed = dicts) : root, dicts)
 end
 
 # A handle the caller GAVE (a MOJOLEARN_DTYPE_ESTIMATOR field): mapped to the caller's own model by `_given`.
@@ -3838,7 +3838,10 @@ end
 
 _items_of(x) = x === nothing ? Any[] : x isa AbstractArray ? Any[e for e in vec(x)] : Any[x]
 
-function _nesting!(r::Int64, root)
+# `typed` (a caller's own values: get_params, a grid candidate; audit adopt-jl-lean): a LIST / TUPLE whose items are ONE
+# numeric field keeps the dtype the core answered (Vector{Float64} / Vector{Int64}, or a Tuple of them), as the per-key
+# get_params read gave it; was made a Vector{Any} of its elements. No copy (`vec` of a Vector is itself).
+function _nesting!(r::Int64, root; typed::Bool = false)
     paths = _items_of(_result_field(r, "@nesting"))
     forms = _items_of(_result_field(r, "@nesting_forms"))
     counts = _items_of(_result_field(r, "@nesting_counts"))
@@ -3860,6 +3863,7 @@ function _nesting!(r::Int64, root)
         else
             # a container's items by position (an item with no field an empty mapping); a leaf field's elements
             items = node isa Vector{Pair{String,Any}} ? Any[_node_at(node, string(i)) for i in 0:n-1] :
+                    (typed && node isa AbstractArray{<:Real}) ? vec(node) :
                     node isa AbstractArray ? Any[e for e in vec(node)] : Any[node]
             made = form == _NESTING_TUPLE ? Tuple(items) : items
         end
