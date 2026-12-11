@@ -25313,6 +25313,52 @@ pub mod neuralops {
 
 }
 
+/// The public module `exporters`.
+pub mod exporters {
+    /// The public module `onnx`.
+    pub mod onnx {
+        #[allow(unused_imports)]
+        use crate::runtime::{ArrayElement, ArrayRef, FunctionCall, FunctionCell, Outputs, Result, Value};
+        #[allow(unused_imports)]
+        use crate::runtime::TreeArg;
+        #[allow(unused_imports)]
+        use crate::runtime::{record_part, OutputForm};
+
+        /// Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier and DecisionTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic.
+        ///
+        /// Its outputs: `length` (scalar). Optional arguments through [`Write`].
+        pub fn write<'a>(estimator: impl Into<Value>, path: &str) -> Write<'a> {
+            let mut call = FunctionCall::new();
+            call.value(c"estimator", estimator.into());
+            call.value(c"path", Value::Text(path.to_owned()));
+            Write { call }
+        }
+
+        /// The call of [`write`]: its optional arguments, then [`Write::call`].
+        #[must_use]
+        pub struct Write<'a> {
+            call: FunctionCall<'a>,
+        }
+
+        impl<'a> Write<'a> {
+            /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+            pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.call.keyword(name, value.into());
+                self
+            }
+
+            /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+            pub fn call(self) -> Result<Outputs> {
+                self.call.run(&F_WRITE)
+            }
+        }
+
+        static F_WRITE: FunctionCell = FunctionCell::new(c"exporters.onnx.write");
+
+    }
+
+}
+
 /// The public module `importers`.
 pub mod importers {
     #[allow(unused_imports)]

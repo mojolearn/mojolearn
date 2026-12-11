@@ -749,7 +749,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "797717098526421607"
+.ml_schema_hash <- "708660634707873339"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -7806,6 +7806,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "neuralops.spectral_conv2d_backward" = list(arrays = c("grad_out", "x", "weight"), values = c(device = "str|None"), outputs = c(grad_x = "data", grad_weight = "data")),
   "neuralops.deeponet" = list(arrays = c("u", "y", "branch_weights", "branch_biases", "trunk_weights", "trunk_biases"), values = c(bias = "int|float", activation = "str", device = "str|None"), outputs = c(out = "data"), lists = c("branch_weights", "branch_biases", "trunk_weights", "trunk_biases")),
   "neuralops.deeponet_backward" = list(arrays = c("grad_out", "u", "y", "branch_weights", "branch_biases", "trunk_weights", "trunk_biases"), values = c(bias = "int|float", activation = "str", device = "str|None"), outputs = c(branch_weights = "data", branch_biases = "data", trunk_weights = "data", trunk_biases = "data", grad_bias = "data"), lists = c("branch_weights", "branch_biases", "trunk_weights", "trunk_biases"), nested = c("branch_weights", "branch_biases", "trunk_weights", "trunk_biases")),
+  "exporters.onnx.write" = list(arrays = c(), values = c(estimator = "estimator", path = "str"), outputs = c(length = "scalar")),
   "import_model" = list(arrays = c(), values = c(source = "estimator|str", shapes = "dict|None", numeric_mode = "str|None", device = "str|None"), outputs = c(program = "state"), states = c("program" = "ImportedProgram")),
   "importers.supported_ops" = list(arrays = c(), values = c(), outputs = c(op = "data", subset = "data", count = "data")),
   "importers.onnx.read" = list(arrays = c(), values = c(path = "str", binding = "int|float|bool|str|None|tuple|list|dict"), outputs = c(graph = "state"), states = c("graph" = "GraphIR")),
@@ -8053,6 +8054,7 @@ medimg <- new.env(parent = emptyenv())
 metrics <- new.env(parent = emptyenv())
 model_selection <- new.env(parent = emptyenv())
 neuralops <- new.env(parent = emptyenv())
+exporters_onnx <- new.env(parent = emptyenv())
 importers <- new.env(parent = emptyenv())
 importers_onnx <- new.env(parent = emptyenv())
 ops <- new.env(parent = emptyenv())
@@ -9105,6 +9107,9 @@ neuralops$deeponet <- function(u, y, branch_weights, branch_biases, trunk_weight
 # The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient.
 neuralops$deeponet_backward <- function(grad_out, u, y, branch_weights, branch_biases, trunk_weights, trunk_biases, bias = 0.0, ..., activation = "relu", device = NULL) .ml_function_call("neuralops.deeponet_backward", list(grad_out = grad_out, u = u, y = y, branch_weights = branch_weights, branch_biases = branch_biases, trunk_weights = trunk_weights, trunk_biases = trunk_biases), list(bias = bias, activation = activation, device = device)[c(!missing(bias), !missing(activation), !missing(device))], list(...))
 
+# Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier and DecisionTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic.
+exporters_onnx$write <- function(estimator, path, ...) .ml_function_call("exporters.onnx.write", list(), list(estimator = estimator, path = path)[c(!missing(estimator), !missing(path))], list(...))
+
 # Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
 import_model <- function(source, ..., shapes = NULL, numeric_mode = NULL, device = NULL) .ml_function_call("import_model", list(), list(source = source, shapes = shapes, numeric_mode = numeric_mode, device = device)[c(!missing(source), !missing(shapes), !missing(numeric_mode), !missing(device))], list(...))
 
@@ -9842,6 +9847,7 @@ lockEnvironment(medimg, bindings = TRUE)
 lockEnvironment(metrics, bindings = TRUE)
 lockEnvironment(model_selection, bindings = TRUE)
 lockEnvironment(neuralops, bindings = TRUE)
+lockEnvironment(exporters_onnx, bindings = TRUE)
 lockEnvironment(importers, bindings = TRUE)
 lockEnvironment(importers_onnx, bindings = TRUE)
 lockEnvironment(ops, bindings = TRUE)
