@@ -52,8 +52,8 @@ from capi_wheel import LIBDIR, LIB_RE, RUNTIME_ROOTS, UNIT_RE  # noqa: E402
 
 #: the CPU column's library (the Linux runner's smoke loads it; capi_build.sh's host name)
 CORE_LIB = "libmojolearn_core.so"
-#: the archive's one directory: the workflow finds libmojolearn_core.so in it and points CORE_LIB_DIR and
-#: MOJOLEARN_RUNTIME_LIB_DIR there
+#: the archive's one directory: adapter-tests.yml finds libmojolearn_core.so in it (verify-smoke.yml no longer takes
+#: the archive: audit reuse-probe, 2026-12-11)
 ARCHIVE_DIR = "core-lib"
 WORKFLOW = "verify-smoke.yml"
 FAST_TRIAL_WORKFLOW = "fast-trial.yml"
@@ -281,8 +281,9 @@ def main(argv=None):
     ap.add_argument("--wheel-dir", required=True, help="the measurement build's Linux wheels: <c12>/dist/linux of "
                     "tools/release_capi.py candidate (or the old candidate's <commit12>/linux/final)")
     ap.add_argument("--core-lib-dir", default=None,
-                    help="verify-smoke: take libmojolearn_core.so and its Mojo runtime libraries from DIR, not from the "
-                         "core wheel's mojolearn/lib/")
+                    help="the adapter tests' archive: take libmojolearn_core.so, its units and its Mojo runtime "
+                         "libraries from DIR, not from the core wheel's mojolearn/lib/ (the verify smoke itself runs "
+                         "on the installed wheel)")
     ap.add_argument("--ref", default="", help="pushed branch holding the workflow (default: this checkout's branch)")
     ap.add_argument("--commit", default="", help="the wheel's source commit (default: candidate.json)")
     ap.add_argument("--dry-run", action="store_true")
