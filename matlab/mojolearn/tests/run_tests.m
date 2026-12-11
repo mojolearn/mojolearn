@@ -422,6 +422,14 @@ if exist('OCTAVE_VERSION', 'builtin') == 0
 end
 end
 
+function tf = model_is_live(m)
+if exist('OCTAVE_VERSION', 'builtin')
+    tf = m.is_live();
+else
+    tf = isvalid(m) && m.is_live();
+end
+end
+
 function test_free_once()
 m = kmeans();
 h = m.Handle;
@@ -429,7 +437,7 @@ f = m.Family;
 check(h ~= 0, 'a new model has no state');
 mojolearn.Model.gateway('class', h);  % live: answers its class
 delete(m);
-check(~isvalid(m), 'the model is valid after delete');
+check(~model_is_live(m), 'the model is valid after delete');
 mojolearn.Model.gateway('free', h, f);  % a second free of the same handle: nothing, never an error
 expect_error(@() mojolearn.Model.gateway('class', h), '');  % the core refuses the freed handle in words
 end
@@ -2771,7 +2779,7 @@ slots = c('slots');
 names = keys(slots);
 for k = 1:numel(names)
     s = slots(names{k});
-    if isstruct(s) && strcmp(s.kind, 'state') && isa(s.model, 'mojolearn.Model') && isvalid(s.model)
+    if isstruct(s) && strcmp(s.kind, 'state') && isa(s.model, 'mojolearn.Model') && model_is_live(s.model)
         delete(s.model);
     end
 end
@@ -2781,7 +2789,7 @@ end
 % (version 2: a RESULT's models no call took as a state)
 owned = c('owned');
 for k = 1:numel(owned)
-    if isa(owned{k}, 'mojolearn.Model') && isvalid(owned{k})
+    if isa(owned{k}, 'mojolearn.Model') && model_is_live(owned{k})
         delete(owned{k});
     end
 end
