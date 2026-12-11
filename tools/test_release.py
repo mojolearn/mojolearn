@@ -131,7 +131,7 @@ def test_the_ledger_fails_when_columns_disagree(tmp_path):
 # ---------------------------------------------------------------- release_capi build-linux reads the CPU column back
 def fake_build(tmp_path, monkeypatch, verify_doc):
     """A Release of VERSION frozen at COMMIT whose build-linux job is green on the CPU box, its results (one wheel, its
-    SHA256SUMS and, when VERIFY_DOC is given, the CPU column's verify-mojolearn_core.json) fetched by a fake run."""
+    SHA256SUMS and, when VERIFY_DOC is given, the CPU column's core-verify/cpu/core-verify.json) fetched by a fake run."""
     monkeypatch.setattr(RC, "EVIDENCE", tmp_path / "evidence")
     wheel_src = tmp_path / "box" / "mojolearn_core-%s-py3-none-manylinux_2_28_x86_64.whl" % VERSION
     wheel_src.parent.mkdir(parents=True)
@@ -149,7 +149,8 @@ def fake_build(tmp_path, monkeypatch, verify_doc):
             (dist / wheel_src.name).write_bytes(wheel_src.read_bytes())
             (dist / "SHA256SUMS").write_text("%s  %s\n" % (RC.sha256(wheel_src), wheel_src.name))
             if verify_doc is not None:
-                put(dest / "res" / "smoke" / "verify-mojolearn_core.json", verify_doc)
+                # lane changed-only: the CPU column is tools/ops/core_verify_column.sh's merged document
+                put(dest / "res" / "core-verify" / "cpu" / "core-verify.json", verify_doc)
         return 0
     monkeypatch.setattr(RC, "run", run)
     r = RC.Release(argparse.Namespace(version=VERSION, modes="", macos_libs="", publish=None, only="", redo="",
