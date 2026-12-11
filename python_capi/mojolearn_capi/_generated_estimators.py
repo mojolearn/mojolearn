@@ -1851,13 +1851,13 @@ _DOC_LINES = (
     '        The mean model output over data, one per output.',
     '        npermutations : int, default=10',
     '            Random feature permutations per row; at least 1.',
-    'A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn.',
+    'A tree ensemble imported from an XGBoost JSON, CatBoost JSON or LightGBM text model.',
     '    model_file : str or None, default=None',
     '        Path of the saved model (read by the core).',
     '    model_str : str or None, default=None',
-    "        The model's text (XGBoost JSON or LightGBM text).",
+    "        The model's text (XGBoost JSON, CatBoost JSON or LightGBM text).",
     "    format : str, default='auto'",
-    '        \'auto\', \'xgboost\' or \'lightgbm\'. One of: "auto", "xgboost", "lightgbm".',
+    '        \'auto\', \'xgboost\', \'lightgbm\' or \'catboost\'. One of: "auto", "xgboost", "lightgbm", "catboost".',
     '        Numeric mode for this estimator; None uses the library\'s. One of: "fast", "identical". Kernels exist for:',
     '        identical, fast; the loaded library runs one of them (mojolearn.column()).',
     '        Where predictions run. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of',
@@ -1871,7 +1871,7 @@ _DOC_LINES = (
     '    objective_ : scalar',
     '        The objective the model was trained with, as the source library names it.',
     '    format_ : scalar',
-    "        The model's format: 'xgboost' or 'lightgbm'.",
+    "        The model's format: 'xgboost', 'lightgbm' or 'catboost'.",
     '    feature_names : array of shape [d]',
     '        The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when',
     '        none were given).',
@@ -14412,7 +14412,7 @@ class ImportedTreeModel(_Estimator):
     n_iterations_ = _Attribute('n_iterations_', 0, 3, 'Number of boosting iterations.')
     n_classes_ = _Attribute('n_classes_', 0, 3, 'Number of classes, for a classifier objective only.')
     objective_ = _Attribute('objective_', 0, -1, 'The objective the model was trained with, as the source library names it.')
-    format_ = _Attribute('format_', 0, -1, "The model's format: 'xgboost' or 'lightgbm'.")
+    format_ = _Attribute('format_', 0, -1, "The model's format: 'xgboost', 'lightgbm' or 'catboost'.")
     feature_names = _Attribute('feature_names', 1, -1, 'The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when none were given).')
     classes_ = _Attribute('classes_', 1, -1, 'The class labels 0 .. n_classes_ - 1, for a classifier objective only.')
 _set_docs(ImportedTreeModel, (('predict', (470, 471, 1, 50, 51, 52, 53, 1803, 1804, 1805, 1806, 1807, 1808, 1809, 1810, 1811, 1812, 1813, 1814, 1815, 1816, 1817, 1818, 1819, 1820, 1821, 1822, 1755, 1823, 1824, 1825, 1826, 1827, 1828, 1829, 1755, 1, 56, 57, 1165), 8),), _doc)

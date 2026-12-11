@@ -24,7 +24,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_TREES_LANE_COUNT = 448
+comptime VERIFY_TREES_LANE_COUNT = 451
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -6104,6 +6104,50 @@ def _lane_357() raises -> VerifyLane:
 
 
 def _lane_358() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-import-catboost"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
+    lane.estimator = String("ImportedTreeModel")
+    lane.fit_method = String("")
+    _kt(lane.keys, lane.values, String("model_str"), String("{\"features_info\":{\"float_features\":[{\"borders\":[0],\"feature_index\":0,\"flat_feature_index\":0,\"has_nans\":false,\"feature_id\":\"x\",\"nan_value_treatment\":\"AsFalse\"}]},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-0.5,1.25],\"leaf_weights\":[2,2],\"splits\":[{\"border\":0,\"float_feature_index\":0,\"split_index\":0,\"split_type\":\"FloatFeature\"}]}],\"scale_and_bias\":[2,[0.25]]}"))
+    lane.call_method = String("predict")
+    lane.call_input = 1
+    lane.batch = True
+    lane.expect_values = [Float64(-0.75), Float64(-0.75), Float64(2.75), Float64(-0.75), Float64(-0.75), Float64(2.75), Float64(2.75), Float64(2.75), Float64(2.75), Float64(2.75), Float64(2.75), Float64(2.75)]
+    lane.expect_atol = Float64(0.0)
+    return lane^
+
+
+def _lane_359() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-import-catboost-onehot"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
+    lane.estimator = String("ImportedTreeModel")
+    lane.fit_method = String("")
+    _kt(lane.keys, lane.values, String("model_str"), String("{\"features_info\":{\"categorical_features\":[{\"feature_index\":0,\"flat_feature_index\":0,\"feature_id\":\"type\",\"values\":[-1438285038]}]},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-0.5,1.25],\"leaf_weights\":[3,1],\"splits\":[{\"cat_feature_index\":0,\"value\":-1438285038,\"split_index\":0,\"split_type\":\"OneHotFeature\"}]}],\"scale_and_bias\":[1,[0]]}"))
+    _kt(lane.keys, lane.values, String("format"), String("catboost"))
+    var call_0 = VerifyCall(String("predict"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(4), Int64(1)]), verify_hex_bytes(String("00000000000000c00000803f00000000"))))
+    call_0.digest = True
+    lane.calls.append(call_0^)
+    lane.digest_call = 0
+    lane.expect_values = [Float64(1.25), Float64(-0.5), Float64(-0.5), Float64(1.25)]
+    lane.expect_atol = Float64(0.0)
+    return lane^
+
+
+def _lane_360() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.trees-import-catboost-combination"), VERIFY_KIND_ESTIMATOR, String(""), False, 3, 0)
+    lane.estimator = String("ImportedTreeModel")
+    lane.fit_method = String("")
+    _kt(lane.keys, lane.values, String("model_str"), String("{\"features_info\":{\"categorical_features\":[{\"feature_id\":\"a\",\"feature_index\":0,\"flat_feature_index\":0},{\"feature_id\":\"b\",\"feature_index\":1,\"flat_feature_index\":1}],\"ctrs\":[{\"identifier\":\"{\\\"identifier\\\":[{\\\"cat_feature_index\\\":0,\\\"combination_element\\\":\\\"cat_feature_value\\\"},{\\\"cat_feature_index\\\":1,\\\"combination_element\\\":\\\"cat_feature_value\\\"}],\\\"type\\\":\\\"Counter\\\"}\",\"elements\":[{\"cat_feature_index\":0,\"combination_element\":\"cat_feature_value\"},{\"cat_feature_index\":1,\"combination_element\":\"cat_feature_value\"}],\"ctr_type\":\"Counter\",\"prior_numerator\":0,\"prior_denomerator\":1,\"shift\":0,\"scale\":1,\"target_border_idx\":0,\"borders\":[0.5]}]},\"ctr_data\":{\"{\\\"identifier\\\":[{\\\"cat_feature_index\\\":0,\\\"combination_element\\\":\\\"cat_feature_value\\\"},{\\\"cat_feature_index\\\":1,\\\"combination_element\\\":\\\"cat_feature_value\\\"}],\\\"type\\\":\\\"Counter\\\"}\":{\"hash_map\":[\"10996328837346912332\",4],\"hash_stride\":2,\"counter_denominator\":4}},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-1,1],\"leaf_weights\":[2,2],\"splits\":[{\"border\":0.5,\"ctr_target_border_idx\":0,\"split_index\":0,\"split_type\":\"OnlineCtr\"}]}],\"scale_and_bias\":[1,[0]]}"))
+    var call_0 = VerifyCall(String("predict"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(4), Int64(2)]), verify_hex_bytes(String("0000000000000000000000000000803f000000c0000000000000000000000000"))))
+    call_0.digest = True
+    lane.calls.append(call_0^)
+    lane.digest_call = 0
+    lane.expect_values = [Float64(1.0), Float64(-1.0), Float64(-1.0), Float64(1.0)]
+    lane.expect_atol = Float64(0.0)
+    return lane^
+
+
+def _lane_361() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-shap-interactions"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("RandomForestClassifier"))
     _ki(make_0.keys, make_0.values, String("n_estimators"), 3)
@@ -6123,7 +6167,7 @@ def _lane_358() raises -> VerifyLane:
     return lane^
 
 
-def _lane_359() raises -> VerifyLane:
+def _lane_362() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-shap-gbdt"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("GradientBoosting"))
     _ki(make_0.keys, make_0.values, String("n_estimators"), 4)
@@ -6142,7 +6186,7 @@ def _lane_359() raises -> VerifyLane:
     return lane^
 
 
-def _lane_360() raises -> VerifyLane:
+def _lane_363() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.gbdt-monotone"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GradientBoosting")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -6163,7 +6207,7 @@ def _lane_360() raises -> VerifyLane:
     return lane^
 
 
-def _lane_361() raises -> VerifyLane:
+def _lane_364() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.gbdt-monotone.lossguide_logloss"), VERIFY_KIND_ESTIMATOR, String(""), False, 6, 0)
     lane.estimator = String("GradientBoosting")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -6185,7 +6229,7 @@ def _lane_361() raises -> VerifyLane:
     return lane^
 
 
-def _lane_362() raises -> VerifyLane:
+def _lane_365() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.gbdt-monotone.penalty"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GradientBoosting")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -6207,7 +6251,7 @@ def _lane_362() raises -> VerifyLane:
     return lane^
 
 
-def _lane_363() raises -> VerifyLane:
+def _lane_366() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.gbdt-interaction"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GradientBoosting")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -6231,7 +6275,7 @@ def _lane_363() raises -> VerifyLane:
     return lane^
 
 
-def _lane_364() raises -> VerifyLane:
+def _lane_367() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.gbdt-reg-alpha"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GradientBoosting")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -6254,7 +6298,7 @@ def _lane_364() raises -> VerifyLane:
     return lane^
 
 
-def _lane_365() raises -> VerifyLane:
+def _lane_368() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.gbdt-reg-alpha.lossguide_logloss"), VERIFY_KIND_ESTIMATOR, String(""), False, 6, 0)
     lane.estimator = String("GradientBoosting")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -6278,7 +6322,7 @@ def _lane_365() raises -> VerifyLane:
     return lane^
 
 
-def _lane_366() raises -> VerifyLane:
+def _lane_369() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.gbdt-max-delta-step"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GradientBoosting")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -6302,7 +6346,7 @@ def _lane_366() raises -> VerifyLane:
     return lane^
 
 
-def _lane_367() raises -> VerifyLane:
+def _lane_370() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.gbdt-max-delta-step.gradient3"), VERIFY_KIND_ESTIMATOR, String(""), False, 6, 0)
     lane.estimator = String("GradientBoosting")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -6327,7 +6371,7 @@ def _lane_367() raises -> VerifyLane:
     return lane^
 
 
-def _lane_368() raises -> VerifyLane:
+def _lane_371() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.gbdt-scale-pos-weight"), VERIFY_KIND_ESTIMATOR, String(""), False, 6, 0)
     lane.estimator = String("GradientBoosting")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -6354,7 +6398,7 @@ def _lane_368() raises -> VerifyLane:
     return lane^
 
 
-def _lane_369() raises -> VerifyLane:
+def _lane_372() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.gbdt-scale-pos-weight.class_weights"), VERIFY_KIND_ESTIMATOR, String(""), False, 6, 0)
     lane.estimator = String("GradientBoosting")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -6382,7 +6426,7 @@ def _lane_369() raises -> VerifyLane:
     return lane^
 
 
-def _lane_370() raises -> VerifyLane:
+def _lane_373() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.dt-proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeClassifier")
     lane.fit_method = String("")
@@ -6401,7 +6445,7 @@ def _lane_370() raises -> VerifyLane:
     return lane^
 
 
-def _lane_371() raises -> VerifyLane:
+def _lane_374() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.dt-stump"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeClassifier")
     lane.fit_method = String("")
@@ -6420,7 +6464,7 @@ def _lane_371() raises -> VerifyLane:
     return lane^
 
 
-def _lane_372() raises -> VerifyLane:
+def _lane_375() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.dt-deep"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeClassifier")
     lane.fit_method = String("")
@@ -6437,7 +6481,7 @@ def _lane_372() raises -> VerifyLane:
     return lane^
 
 
-def _lane_373() raises -> VerifyLane:
+def _lane_376() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.dt-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeClassifier")
     lane.fit_method = String("")
@@ -6456,7 +6500,7 @@ def _lane_373() raises -> VerifyLane:
     return lane^
 
 
-def _lane_374() raises -> VerifyLane:
+def _lane_377() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.dt-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeClassifier")
     lane.fit_method = String("")
@@ -6475,7 +6519,7 @@ def _lane_374() raises -> VerifyLane:
     return lane^
 
 
-def _lane_375() raises -> VerifyLane:
+def _lane_378() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.rf-proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     lane.fit_method = String("")
@@ -6496,7 +6540,7 @@ def _lane_375() raises -> VerifyLane:
     return lane^
 
 
-def _lane_376() raises -> VerifyLane:
+def _lane_379() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.rf-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     lane.fit_method = String("")
@@ -6516,7 +6560,7 @@ def _lane_376() raises -> VerifyLane:
     return lane^
 
 
-def _lane_377() raises -> VerifyLane:
+def _lane_380() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.rf-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     lane.fit_method = String("")
@@ -6537,7 +6581,7 @@ def _lane_377() raises -> VerifyLane:
     return lane^
 
 
-def _lane_378() raises -> VerifyLane:
+def _lane_381() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.rf-deep"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     lane.fit_method = String("")
@@ -6556,7 +6600,7 @@ def _lane_378() raises -> VerifyLane:
     return lane^
 
 
-def _lane_379() raises -> VerifyLane:
+def _lane_382() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.rf-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     lane.fit_method = String("")
@@ -6577,7 +6621,7 @@ def _lane_379() raises -> VerifyLane:
     return lane^
 
 
-def _lane_380() raises -> VerifyLane:
+def _lane_383() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.rf-noboot-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     lane.fit_method = String("")
@@ -6600,7 +6644,7 @@ def _lane_380() raises -> VerifyLane:
     return lane^
 
 
-def _lane_381() raises -> VerifyLane:
+def _lane_384() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.rf-oob-refused"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     lane.fit_method = String("")
@@ -6618,7 +6662,7 @@ def _lane_381() raises -> VerifyLane:
     return lane^
 
 
-def _lane_382() raises -> VerifyLane:
+def _lane_385() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.dt-score-refused"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeClassifier")
     lane.fit_method = String("")
@@ -6637,7 +6681,7 @@ def _lane_382() raises -> VerifyLane:
     return lane^
 
 
-def _lane_383() raises -> VerifyLane:
+def _lane_386() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.rf-score-refused"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     lane.fit_method = String("")
@@ -6658,7 +6702,7 @@ def _lane_383() raises -> VerifyLane:
     return lane^
 
 
-def _lane_384() raises -> VerifyLane:
+def _lane_387() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.et-proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ExtraTreesClassifier")
     lane.fit_method = String("")
@@ -6679,7 +6723,7 @@ def _lane_384() raises -> VerifyLane:
     return lane^
 
 
-def _lane_385() raises -> VerifyLane:
+def _lane_388() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.et-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ExtraTreesClassifier")
     lane.fit_method = String("")
@@ -6699,7 +6743,7 @@ def _lane_385() raises -> VerifyLane:
     return lane^
 
 
-def _lane_386() raises -> VerifyLane:
+def _lane_389() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.et-entropy-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ExtraTreesClassifier")
     lane.fit_method = String("")
@@ -6722,7 +6766,7 @@ def _lane_386() raises -> VerifyLane:
     return lane^
 
 
-def _lane_387() raises -> VerifyLane:
+def _lane_390() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.dt-random-proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeClassifier")
     lane.fit_method = String("")
@@ -6742,7 +6786,7 @@ def _lane_387() raises -> VerifyLane:
     return lane^
 
 
-def _lane_388() raises -> VerifyLane:
+def _lane_391() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.et-wide-proba"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ExtraTreesClassifier")
     lane.fit_method = String("")
@@ -6762,7 +6806,7 @@ def _lane_388() raises -> VerifyLane:
     return lane^
 
 
-def _lane_389() raises -> VerifyLane:
+def _lane_392() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.et-planes-refused"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ExtraTreesClassifier")
     lane.fit_method = String("")
@@ -6778,7 +6822,7 @@ def _lane_389() raises -> VerifyLane:
     return lane^
 
 
-def _lane_390() raises -> VerifyLane:
+def _lane_393() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.etr-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ExtraTreesRegressor")
     lane.fit_method = String("")
@@ -6799,7 +6843,7 @@ def _lane_390() raises -> VerifyLane:
     return lane^
 
 
-def _lane_391() raises -> VerifyLane:
+def _lane_394() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.etr-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ExtraTreesRegressor")
     lane.fit_method = String("")
@@ -6820,7 +6864,7 @@ def _lane_391() raises -> VerifyLane:
     return lane^
 
 
-def _lane_392() raises -> VerifyLane:
+def _lane_395() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.etr-poisson"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ExtraTreesRegressor")
     lane.fit_method = String("")
@@ -6841,7 +6885,7 @@ def _lane_392() raises -> VerifyLane:
     return lane^
 
 
-def _lane_393() raises -> VerifyLane:
+def _lane_396() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.etr-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ExtraTreesRegressor")
     lane.fit_method = String("")
@@ -6862,7 +6906,7 @@ def _lane_393() raises -> VerifyLane:
     return lane^
 
 
-def _lane_394() raises -> VerifyLane:
+def _lane_397() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.dtr-random-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeRegressor")
     lane.fit_method = String("")
@@ -6882,7 +6926,7 @@ def _lane_394() raises -> VerifyLane:
     return lane^
 
 
-def _lane_395() raises -> VerifyLane:
+def _lane_398() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.dtr-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeRegressor")
     lane.fit_method = String("")
@@ -6901,7 +6945,7 @@ def _lane_395() raises -> VerifyLane:
     return lane^
 
 
-def _lane_396() raises -> VerifyLane:
+def _lane_399() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.dtr-stump"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeRegressor")
     lane.fit_method = String("")
@@ -6919,7 +6963,7 @@ def _lane_396() raises -> VerifyLane:
     return lane^
 
 
-def _lane_397() raises -> VerifyLane:
+def _lane_400() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.dtr-deep"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeRegressor")
     lane.fit_method = String("")
@@ -6936,7 +6980,7 @@ def _lane_397() raises -> VerifyLane:
     return lane^
 
 
-def _lane_398() raises -> VerifyLane:
+def _lane_401() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.dtr-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeRegressor")
     lane.fit_method = String("")
@@ -6955,7 +6999,7 @@ def _lane_398() raises -> VerifyLane:
     return lane^
 
 
-def _lane_399() raises -> VerifyLane:
+def _lane_402() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.dtr-score"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeRegressor")
     lane.fit_method = String("")
@@ -6974,7 +7018,7 @@ def _lane_399() raises -> VerifyLane:
     return lane^
 
 
-def _lane_400() raises -> VerifyLane:
+def _lane_403() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.rfr-predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestRegressor")
     lane.fit_method = String("")
@@ -6995,7 +7039,7 @@ def _lane_400() raises -> VerifyLane:
     return lane^
 
 
-def _lane_401() raises -> VerifyLane:
+def _lane_404() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.rfr-noboot-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestRegressor")
     lane.fit_method = String("")
@@ -7017,7 +7061,7 @@ def _lane_401() raises -> VerifyLane:
     return lane^
 
 
-def _lane_402() raises -> VerifyLane:
+def _lane_405() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.rfr-poisson"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestRegressor")
     lane.fit_method = String("")
@@ -7038,7 +7082,7 @@ def _lane_402() raises -> VerifyLane:
     return lane^
 
 
-def _lane_403() raises -> VerifyLane:
+def _lane_406() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.rfr-oob"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestRegressor")
     lane.fit_method = String("")
@@ -7056,7 +7100,7 @@ def _lane_403() raises -> VerifyLane:
     return lane^
 
 
-def _lane_404() raises -> VerifyLane:
+def _lane_407() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.rf-oob"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     lane.fit_method = String("")
@@ -7074,7 +7118,7 @@ def _lane_404() raises -> VerifyLane:
     return lane^
 
 
-def _lane_405() raises -> VerifyLane:
+def _lane_408() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.dt-cw-balanced"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeClassifier")
     lane.fit_method = String("")
@@ -7093,7 +7137,7 @@ def _lane_405() raises -> VerifyLane:
     return lane^
 
 
-def _lane_406() raises -> VerifyLane:
+def _lane_409() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.rf-cw-dicts"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     lane.fit_method = String("")
@@ -7115,7 +7159,7 @@ def _lane_406() raises -> VerifyLane:
     return lane^
 
 
-def _lane_407() raises -> VerifyLane:
+def _lane_410() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.rf-cw-dict-refused"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     lane.fit_method = String("")
@@ -7133,7 +7177,7 @@ def _lane_407() raises -> VerifyLane:
     return lane^
 
 
-def _lane_408() raises -> VerifyLane:
+def _lane_411() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.trees-multi.dt-cw-list-refused"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeClassifier")
     lane.fit_method = String("")
@@ -7149,7 +7193,7 @@ def _lane_408() raises -> VerifyLane:
     return lane^
 
 
-def _lane_409() raises -> VerifyLane:
+def _lane_412() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.GradientBoosting.logloss"), VERIFY_KIND_ESTIMATOR, String(""), False, 6, 0)
     lane.estimator = String("GradientBoosting")
     _ki(lane.keys, lane.values, String("n_estimators"), 8)
@@ -7158,7 +7202,7 @@ def _lane_409() raises -> VerifyLane:
     return lane^
 
 
-def _lane_410() raises -> VerifyLane:
+def _lane_413() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.GradientBoosting.logloss_predict_classes"), VERIFY_KIND_ESTIMATOR, String(""), False, 6, 0)
     lane.estimator = String("GradientBoosting")
     _ki(lane.keys, lane.values, String("n_estimators"), 8)
@@ -7170,7 +7214,7 @@ def _lane_410() raises -> VerifyLane:
     return lane^
 
 
-def _lane_411() raises -> VerifyLane:
+def _lane_414() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.DecisionTreeClassifier.apply"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeClassifier")
     lane.call_method = String("apply")
@@ -7180,7 +7224,7 @@ def _lane_411() raises -> VerifyLane:
     return lane^
 
 
-def _lane_412() raises -> VerifyLane:
+def _lane_415() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.DecisionTreeClassifier.predict_with_leaves"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeClassifier")
     lane.call_method = String("predict_with_leaves")
@@ -7190,7 +7234,7 @@ def _lane_412() raises -> VerifyLane:
     return lane^
 
 
-def _lane_413() raises -> VerifyLane:
+def _lane_416() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.DecisionTreeClassifier.staged_predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeClassifier")
     lane.call_method = String("staged_predict")
@@ -7200,7 +7244,7 @@ def _lane_413() raises -> VerifyLane:
     return lane^
 
 
-def _lane_414() raises -> VerifyLane:
+def _lane_417() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.DecisionTreeRegressor.apply"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeRegressor")
     lane.call_method = String("apply")
@@ -7210,7 +7254,7 @@ def _lane_414() raises -> VerifyLane:
     return lane^
 
 
-def _lane_415() raises -> VerifyLane:
+def _lane_418() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.DecisionTreeRegressor.predict_with_leaves"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeRegressor")
     lane.call_method = String("predict_with_leaves")
@@ -7220,7 +7264,7 @@ def _lane_415() raises -> VerifyLane:
     return lane^
 
 
-def _lane_416() raises -> VerifyLane:
+def _lane_419() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.DecisionTreeRegressor.staged_predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeRegressor")
     lane.call_method = String("staged_predict")
@@ -7230,7 +7274,7 @@ def _lane_416() raises -> VerifyLane:
     return lane^
 
 
-def _lane_417() raises -> VerifyLane:
+def _lane_420() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.DecisionTreeRegressor.get_depth"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("DecisionTreeRegressor")
     lane.call_method = String("get_depth")
@@ -7239,7 +7283,7 @@ def _lane_417() raises -> VerifyLane:
     return lane^
 
 
-def _lane_418() raises -> VerifyLane:
+def _lane_421() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExtraTreesClassifier.apply"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ExtraTreesClassifier")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -7250,7 +7294,7 @@ def _lane_418() raises -> VerifyLane:
     return lane^
 
 
-def _lane_419() raises -> VerifyLane:
+def _lane_422() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExtraTreesClassifier.predict_with_leaves"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ExtraTreesClassifier")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -7261,7 +7305,7 @@ def _lane_419() raises -> VerifyLane:
     return lane^
 
 
-def _lane_420() raises -> VerifyLane:
+def _lane_423() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExtraTreesClassifier.staged_predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ExtraTreesClassifier")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -7272,7 +7316,7 @@ def _lane_420() raises -> VerifyLane:
     return lane^
 
 
-def _lane_421() raises -> VerifyLane:
+def _lane_424() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExtraTreesRegressor.apply"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ExtraTreesRegressor")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -7283,7 +7327,7 @@ def _lane_421() raises -> VerifyLane:
     return lane^
 
 
-def _lane_422() raises -> VerifyLane:
+def _lane_425() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExtraTreesRegressor.predict_with_leaves"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ExtraTreesRegressor")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -7294,7 +7338,7 @@ def _lane_422() raises -> VerifyLane:
     return lane^
 
 
-def _lane_423() raises -> VerifyLane:
+def _lane_426() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExtraTreesRegressor.staged_predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("ExtraTreesRegressor")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -7305,7 +7349,7 @@ def _lane_423() raises -> VerifyLane:
     return lane^
 
 
-def _lane_424() raises -> VerifyLane:
+def _lane_427() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.RandomForestClassifier.apply"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -7316,7 +7360,7 @@ def _lane_424() raises -> VerifyLane:
     return lane^
 
 
-def _lane_425() raises -> VerifyLane:
+def _lane_428() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.RandomForestClassifier.predict_with_leaves"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -7327,7 +7371,7 @@ def _lane_425() raises -> VerifyLane:
     return lane^
 
 
-def _lane_426() raises -> VerifyLane:
+def _lane_429() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.RandomForestClassifier.staged_predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -7338,7 +7382,7 @@ def _lane_426() raises -> VerifyLane:
     return lane^
 
 
-def _lane_427() raises -> VerifyLane:
+def _lane_430() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.RandomForestRegressor.apply"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestRegressor")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -7349,7 +7393,7 @@ def _lane_427() raises -> VerifyLane:
     return lane^
 
 
-def _lane_428() raises -> VerifyLane:
+def _lane_431() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.RandomForestRegressor.predict_with_leaves"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestRegressor")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -7360,7 +7404,7 @@ def _lane_428() raises -> VerifyLane:
     return lane^
 
 
-def _lane_429() raises -> VerifyLane:
+def _lane_432() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.RandomForestRegressor.staged_predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestRegressor")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -7371,7 +7415,7 @@ def _lane_429() raises -> VerifyLane:
     return lane^
 
 
-def _lane_430() raises -> VerifyLane:
+def _lane_433() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.GradientBoosting.get_leaf_values"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GradientBoosting")
     _ki(lane.keys, lane.values, String("n_estimators"), 8)
@@ -7381,7 +7425,7 @@ def _lane_430() raises -> VerifyLane:
     return lane^
 
 
-def _lane_431() raises -> VerifyLane:
+def _lane_434() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.GradientBoosting.get_tree_leaf_counts"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("GradientBoosting")
     _ki(lane.keys, lane.values, String("n_estimators"), 8)
@@ -7391,7 +7435,7 @@ def _lane_431() raises -> VerifyLane:
     return lane^
 
 
-def _lane_432() raises -> VerifyLane:
+def _lane_435() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.OrderedRMSE.get_leaf_values"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OrderedRMSE")
     _ki(lane.keys, lane.values, String("n_estimators"), 10)
@@ -7403,7 +7447,7 @@ def _lane_432() raises -> VerifyLane:
     return lane^
 
 
-def _lane_433() raises -> VerifyLane:
+def _lane_436() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.OrderedRMSE.get_tree_leaf_counts"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OrderedRMSE")
     _ki(lane.keys, lane.values, String("n_estimators"), 10)
@@ -7415,7 +7459,7 @@ def _lane_433() raises -> VerifyLane:
     return lane^
 
 
-def _lane_434() raises -> VerifyLane:
+def _lane_437() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExperimentalTwoLevelFeatureFreq.get_leaf_values"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("ExperimentalTwoLevelFeatureFreq")
     _kv(lane.keys, lane.values, String("sources"), SchemaValue(_f64([0.0, 1.0])))
@@ -7425,7 +7469,7 @@ def _lane_434() raises -> VerifyLane:
     return lane^
 
 
-def _lane_435() raises -> VerifyLane:
+def _lane_438() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExperimentalTwoLevelFeatureFreq.get_tree_leaf_counts"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("ExperimentalTwoLevelFeatureFreq")
     _kv(lane.keys, lane.values, String("sources"), SchemaValue(_f64([0.0, 1.0])))
@@ -7435,7 +7479,7 @@ def _lane_435() raises -> VerifyLane:
     return lane^
 
 
-def _lane_436() raises -> VerifyLane:
+def _lane_439() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.IsolationForest.decision_function"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("IsolationForest")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -7446,7 +7490,7 @@ def _lane_436() raises -> VerifyLane:
     return lane^
 
 
-def _lane_437() raises -> VerifyLane:
+def _lane_440() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.TreeExplainer.shap_interaction_values"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     var make_0 = VerifyMake(String("RandomForestRegressor"))
     _ki(make_0.keys, make_0.values, String("n_estimators"), 3)
@@ -7466,7 +7510,7 @@ def _lane_437() raises -> VerifyLane:
     return lane^
 
 
-def _lane_438() raises -> VerifyLane:
+def _lane_441() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.OrderedRMSE.predict_proba.refused"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OrderedRMSE")
     _ki(lane.keys, lane.values, String("n_estimators"), 10)
@@ -7478,7 +7522,7 @@ def _lane_438() raises -> VerifyLane:
     return lane^
 
 
-def _lane_439() raises -> VerifyLane:
+def _lane_442() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.OrderedRMSE.predict_classes.refused"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("OrderedRMSE")
     _ki(lane.keys, lane.values, String("n_estimators"), 10)
@@ -7490,7 +7534,7 @@ def _lane_439() raises -> VerifyLane:
     return lane^
 
 
-def _lane_440() raises -> VerifyLane:
+def _lane_443() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExperimentalTwoLevelFeatureFreq.predict_proba.refused"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("ExperimentalTwoLevelFeatureFreq")
     _kv(lane.keys, lane.values, String("sources"), SchemaValue(_f64([0.0, 1.0])))
@@ -7500,7 +7544,7 @@ def _lane_440() raises -> VerifyLane:
     return lane^
 
 
-def _lane_441() raises -> VerifyLane:
+def _lane_444() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.api.ExperimentalTwoLevelFeatureFreq.predict_classes.refused"), VERIFY_KIND_ESTIMATOR, String(""), False, 1, 0)
     lane.estimator = String("ExperimentalTwoLevelFeatureFreq")
     _kv(lane.keys, lane.values, String("sources"), SchemaValue(_f64([0.0, 1.0])))
@@ -7510,7 +7554,7 @@ def _lane_441() raises -> VerifyLane:
     return lane^
 
 
-def _lane_442() raises -> VerifyLane:
+def _lane_445() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.cover2.host-forest.from-file"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestRegressor")
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
@@ -7531,7 +7575,7 @@ def _lane_442() raises -> VerifyLane:
     return lane^
 
 
-def _lane_443() raises -> VerifyLane:
+def _lane_446() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.cover2.host-gbdt.from-file"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.cpu_column = True
     lane.estimator = String("GradientBoosting")
@@ -7551,7 +7595,7 @@ def _lane_443() raises -> VerifyLane:
     return lane^
 
 
-def _lane_444() raises -> VerifyLane:
+def _lane_447() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.onnx-ext.forest.predict"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     lane.fit_method = String("")
@@ -7576,7 +7620,7 @@ def _lane_444() raises -> VerifyLane:
     return lane^
 
 
-def _lane_445() raises -> VerifyLane:
+def _lane_448() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.onnx-ext.forest.write-load"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
     lane.estimator = String("RandomForestClassifier")
     lane.fit_method = String("")
@@ -7613,7 +7657,7 @@ def _lane_445() raises -> VerifyLane:
     return lane^
 
 
-def _lane_446() raises -> VerifyLane:
+def _lane_449() raises -> VerifyLane:
     var lane = VerifyLane(String("ensemble.catboost_auto_learning_rate"), VERIFY_KIND_FUNCTION, String(""), False)
     _kt(lane.keys, lane.values, String("loss"), String("Logloss"))
     _ki(lane.keys, lane.values, String("n_rows"), 10000)
@@ -7623,7 +7667,7 @@ def _lane_446() raises -> VerifyLane:
     return lane^
 
 
-def _lane_447() raises -> VerifyLane:
+def _lane_450() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.fn-catboost-auto-learning-rate"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.function_path = String("ensemble.catboost_auto_learning_rate")
     _kt(lane.keys, lane.values, String("loss"), String("RMSE"))
@@ -8558,6 +8602,16 @@ def _lanes_6(at: Int) raises -> VerifyLane:
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the trees table")
 
 
+def _lanes_7(at: Int) raises -> VerifyLane:
+    if at == 448:
+        return _lane_448()
+    if at == 449:
+        return _lane_449()
+    if at == 450:
+        return _lane_450()
+    raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the trees table")
+
+
 def verify_trees_lane(at: Int) raises -> VerifyLane:
     """Lane `at` of this table with its inputs (its reference is the front's), built fresh (its own lists)."""
     if at >= 0 and at < 64:
@@ -8574,7 +8628,9 @@ def verify_trees_lane(at: Int) raises -> VerifyLane:
         return _lanes_5(at)
     if at >= 0 and at < 448:
         return _lanes_6(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 448 lanes of the trees table")
+    if at >= 0 and at < 451:
+        return _lanes_7(at)
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 451 lanes of the trees table")
 
 
 def verify_trees_answer(aa: Int, na: Int) raises:

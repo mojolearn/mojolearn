@@ -45,7 +45,7 @@ from core.cast_in import cast_f32_bits, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED  # 
 from core.classical_cast import classical_f32_bits  # audit interchange: a signed column as a strided int64 X is cast
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_I8, MEMBER_U8, MEMBER_U32
 from core.member_abi import MemberCall, MemberMatrix  # lane forms-c: `table_call_in`, the one body of the call's table
-from core.member_families import MEMBER_FAMILY_GBDT
+from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_EXPLAIN
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.category_map import (
@@ -941,13 +941,13 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
     return TableAdmitted(dense, keys, info, rows, cols, keyed, first_keyed)
 
 
-def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64]) raises:
+def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kind: Int = -1) raises:
     """THE TABLE X of a call, ONE body for every caller (lane forms-c: the C boundary, capi/mojolearn_core_capi.mojo
     `_strided_in`, and the Mojo API's in-process Member, mojo_api/member.mojo, called it each with its own copy): an X
     whose dtype carries TABLE_X admitted once by `table_admit` into `held` (the dense float32 X, the keyed columns'
     keys and info rows, kept alive by the caller past the member call), `call.x` the dense X and `call.x_text` /
-    `x_text_info` the keys, which only the Gbdt member reads (`family`): any other family is refused in words when the
-    table holds a column that is not numbers. The caller has tested the bit (one test for every other call)."""
+    `x_text_info` the keys used by GradientBoosting and imported CatBoost ensembles. Other models require
+    numerical columns. The caller has tested the bit (one test for every other call)."""
     var descriptor = call.x.data
     var listed = List[Int64]()
     var strided = arrow_fixed_list_strided("X", descriptor, listed)
@@ -970,7 +970,10 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64]) rai
         call.x = MemberMatrix(a.address, a.rows, a.cols, a.dtype)
         return
     var t = table_admit("X", descriptor, held)
-    if t.keyed > 0 and family != MEMBER_FAMILY_GBDT:
+    # ImportedTreeModel (EXPLAIN kind 3) resolves its model format at load.
+    # Its predict entry checks the column roles against the loaded model.
+    var takes_keys = family == MEMBER_FAMILY_GBDT or (family == MEMBER_FAMILY_EXPLAIN and kind == 3)
+    if t.keyed > 0 and not takes_keys:
         # lane caps-behind-c (the old preprocessing doors' categorical and nullable exports, e8b04101e1^
         # bindings/prep_category_pyapi_unpack.mojo / prep_transform_pyapi_unpack.mojo, x_prep/prep_boundary_impl.mojo):
         # a keyed column whose every value is a number (a Categorical of numbers, object cells of numbers and

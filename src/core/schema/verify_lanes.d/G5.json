@@ -667,6 +667,24 @@
      "estimator": "ImportedTreeModel", "construct": {"model_str": "tree\nversion=v4\nnum_class=1\nnum_tree_per_iteration=1\nlabel_index=0\nmax_feature_idx=2\nobjective=regression\n\nTree=0\nnum_leaves=2\nnum_cat=0\nsplit_feature=0\nthreshold=5.0000000000000009\ndecision_type=2\nleft_child=-1\nright_child=-2\nleaf_value=0.25 -0.5\nis_linear=0\nshrinkage=0.1\n\nend of trees\n", "format": "lightgbm"},
      "fit": false, "fixture": "shared", "call": {"method": "predict", "input": "x"}},
 
+    {"lane": "identity.trees-import-catboost", "profile": "identity",
+     "note": "Automatic detection of a symmetric CatBoost JSON tree. The one-feature fixture includes inputs equal to the split border; scoring applies the model scale and bias.",
+     "expect": {"values": [-0.75, -0.75, 2.75, -0.75, -0.75, 2.75, 2.75, 2.75, 2.75, 2.75, 2.75, 2.75], "atol": 0},
+     "estimator": "ImportedTreeModel", "construct": {"model_str": "{\"features_info\":{\"float_features\":[{\"borders\":[0],\"feature_index\":0,\"flat_feature_index\":0,\"has_nans\":false,\"feature_id\":\"x\",\"nan_value_treatment\":\"AsFalse\"}]},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-0.5,1.25],\"leaf_weights\":[2,2],\"splits\":[{\"border\":0,\"float_feature_index\":0,\"split_index\":0,\"split_type\":\"FloatFeature\"}]}],\"scale_and_bias\":[2,[0.25]]}"},
+     "fit": false, "fixture": "one_feature", "call": {"method": "predict", "input": "x"}},
+
+    {"lane": "identity.trees-import-catboost-onehot", "profile": "identity",
+     "note": "CatBoost one-hot equality on integer categories. The model stores the signed CatBoost hash of the text '0'. Prediction digests include zero, a negative category, and another unseen category.",
+     "expect": {"values": [1.25, -0.5, -0.5, 1.25], "atol": 0},
+     "estimator": "ImportedTreeModel", "construct": {"model_str": "{\"features_info\":{\"categorical_features\":[{\"feature_index\":0,\"flat_feature_index\":0,\"feature_id\":\"type\",\"values\":[-1438285038]}]},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-0.5,1.25],\"leaf_weights\":[3,1],\"splits\":[{\"cat_feature_index\":0,\"value\":-1438285038,\"split_index\":0,\"split_type\":\"OneHotFeature\"}]}],\"scale_and_bias\":[1,[0]]}", "format": "catboost"},
+     "fit": false, "fixture": "one_feature", "calls": [{"method":"predict", "arrays":[{"key":"X","dtype":"F32","shape":[4,1],"data":[0,-2,1,0]}], "digest":true}]},
+
+    {"lane": "identity.trees-import-catboost-combination", "profile": "identity",
+     "note": "CatBoost Counter projection over two integer categories. Only (0,0) matches the stored CatBoost combination hash. Unseen combinations use the saved Counter prior.",
+     "expect": {"values": [1, -1, -1, 1], "atol": 0},
+     "estimator": "ImportedTreeModel", "construct": {"model_str": "{\"features_info\":{\"categorical_features\":[{\"feature_id\":\"a\",\"feature_index\":0,\"flat_feature_index\":0},{\"feature_id\":\"b\",\"feature_index\":1,\"flat_feature_index\":1}],\"ctrs\":[{\"identifier\":\"{\\\"identifier\\\":[{\\\"cat_feature_index\\\":0,\\\"combination_element\\\":\\\"cat_feature_value\\\"},{\\\"cat_feature_index\\\":1,\\\"combination_element\\\":\\\"cat_feature_value\\\"}],\\\"type\\\":\\\"Counter\\\"}\",\"elements\":[{\"cat_feature_index\":0,\"combination_element\":\"cat_feature_value\"},{\"cat_feature_index\":1,\"combination_element\":\"cat_feature_value\"}],\"ctr_type\":\"Counter\",\"prior_numerator\":0,\"prior_denomerator\":1,\"shift\":0,\"scale\":1,\"target_border_idx\":0,\"borders\":[0.5]}]},\"ctr_data\":{\"{\\\"identifier\\\":[{\\\"cat_feature_index\\\":0,\\\"combination_element\\\":\\\"cat_feature_value\\\"},{\\\"cat_feature_index\\\":1,\\\"combination_element\\\":\\\"cat_feature_value\\\"}],\\\"type\\\":\\\"Counter\\\"}\":{\"hash_map\":[\"10996328837346912332\",4],\"hash_stride\":2,\"counter_denominator\":4}},\"model_info\":{\"params\":{\"loss_function\":{\"type\":\"RMSE\",\"params\":{}}}},\"oblivious_trees\":[{\"leaf_values\":[-1,1],\"leaf_weights\":[2,2],\"splits\":[{\"border\":0.5,\"ctr_target_border_idx\":0,\"split_index\":0,\"split_type\":\"OnlineCtr\"}]}],\"scale_and_bias\":[1,[0]]}"},
+     "fit": false, "fixture": "one_feature", "calls": [{"method":"predict", "arrays":[{"key":"X","dtype":"F32","shape":[4,2],"data":[0,0,0,1,-2,0,0,0]}], "digest":true}]},
+
     {"lane": "identity.trees-shap-interactions", "old_case": "trees.py:trees-shap-interactions", "profile": "identity",
      "note": "TreeExplainer.shap_interaction_values over a RandomForestClassifier(n_estimators=3, max_depth=5, random_state=7) with background data; the interaction values of the fixture digested.",
      "estimator": "TreeExplainer", "make": [{"estimator": "RandomForestClassifier", "construct": {"n_estimators": 3, "max_depth": 5, "random_state": 7}, "fit": true}], "refs": {"model": 0},

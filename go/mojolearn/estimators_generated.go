@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 204094383815827558
+const schemaHash int64 = 169141209515605079
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -5720,7 +5720,7 @@ func (e *PermutationExplainer) ExpectedValue() ([]float64, error) {
 
 var permutationExplainerInfo = &estimatorInfo{name: "PermutationExplainer", params: paramsOf[PermutationExplainerParams], wrap: wrapAs[PermutationExplainer], fit: nil, methods: []*methodInfo{permutationExplainerShapValuesMethod}, attributes: []string{"expected_value", "n_outputs_", "n_features_in_"}}
 
-// ImportedTreeModel is A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn.
+// ImportedTreeModel is A tree ensemble imported from an XGBoost JSON, CatBoost JSON or LightGBM text model.
 //
 // Make it with NewImportedTreeModel; its parameters are the fields of ImportedTreeModelParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewImportedTreeModel checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreImportedTreeModel makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ImportedTreeModel (no LoadImportedTreeModel): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's ImportedTreeModelPredictArgs.
 //
@@ -5735,8 +5735,8 @@ type ImportedTreeModel struct {
 }
 type ImportedTreeModelParams struct {
 	ModelFile   Opt[string] `ml:"model_file"`   // Path of the saved model (read by the core). Default: None.
-	ModelStr    Opt[string] `ml:"model_str"`    // The model's text (XGBoost JSON or LightGBM text). Default: None.
-	Format      Opt[string] `ml:"format"`       // 'auto', 'xgboost' or 'lightgbm'. One of 'auto', 'xgboost', 'lightgbm'. Default: 'auto'.
+	ModelStr    Opt[string] `ml:"model_str"`    // The model's text (XGBoost JSON, CatBoost JSON or LightGBM text). Default: None.
+	Format      Opt[string] `ml:"format"`       // 'auto', 'xgboost', 'lightgbm' or 'catboost'. One of 'auto', 'xgboost', 'lightgbm', 'catboost'. Default: 'auto'.
 	NumericMode Opt[string] `ml:"numeric_mode"` // Numeric mode for this estimator; None uses the library's. One of 'fast', 'identical'. Default: None.
 	Device      Opt[string] `ml:"device"`       // Where predictions run. One of 'gpu', 'cpu'. Default: None.
 }
@@ -5779,7 +5779,7 @@ func (e *ImportedTreeModel) Objective() (string, error) {
 	return attributeText(e.base(), "objective_")
 }
 
-// Format returns the fitted attribute format_: The model's format: 'xgboost' or 'lightgbm'.
+// Format returns the fitted attribute format_: The model's format: 'xgboost', 'lightgbm' or 'catboost'.
 func (e *ImportedTreeModel) Format() (string, error) { return attributeText(e.base(), "format_") }
 
 // FeatureNames returns the fitted attribute feature_names: The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when none were given).

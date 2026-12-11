@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 204094383815827558;
+pub const SCHEMA_HASH: i64 = 169141209515605079;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -4017,7 +4017,7 @@ impl PermutationExplainer {
 }
 
 crate::runtime::estimator_type! {
-    /// A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn.
+    /// A tree ensemble imported from an XGBoost JSON, CatBoost JSON or LightGBM text model.
     ///
     /// The X of `predict` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     ImportedTreeModel,
@@ -4028,8 +4028,8 @@ crate::runtime::estimator_type! {
 impl ImportedTreeModelBuilder {
     crate::runtime::setters! {
         #[doc = " Path of the saved model (read by the core). Python default: `None`."] model_file(Option<&str>) c"model_file" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " The model's text (XGBoost JSON or LightGBM text). Python default: `None`."] model_str(Option<&str>) c"model_str" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " 'auto', 'xgboost' or 'lightgbm'. Python default: `'auto'`."] format(&str) c"format" => |value| Value::Text(value.to_owned());
+        #[doc = " The model's text (XGBoost JSON, CatBoost JSON or LightGBM text). Python default: `None`."] model_str(Option<&str>) c"model_str" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " 'auto', 'xgboost', 'lightgbm' or 'catboost'. Python default: `'auto'`."] format(&str) c"format" => |value| Value::Text(value.to_owned());
         #[doc = " Numeric mode for this estimator; None uses the library's. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Where predictions run. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
@@ -4049,7 +4049,7 @@ impl ImportedTreeModel {
         #[doc = " Number of boosting iterations (`scalar`, I64)."] ro n_iterations_() -> i64 = attribute_i64(c"n_iterations_");
         #[doc = " Number of classes, for a classifier objective only (`scalar`, I64)."] ro n_classes_() -> i64 = attribute_i64(c"n_classes_");
         #[doc = " The objective the model was trained with, as the source library names it (`scalar`, text)."] ro objective_() -> Vec<String> = attribute_text(c"objective_");
-        #[doc = " The model's format: 'xgboost' or 'lightgbm' (`scalar`, text)."] ro format_() -> Vec<String> = attribute_text(c"format_");
+        #[doc = " The model's format: 'xgboost', 'lightgbm' or 'catboost' (`scalar`, text)."] ro format_() -> Vec<String> = attribute_text(c"format_");
         #[doc = " The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when none were given) (`[d]`, text)."] ro feature_names() -> Vec<String> = attribute_text(c"feature_names");
         #[doc = " The class labels 0 .. n_classes_ - 1, for a classifier objective only (`[c]`, I64)."] ro classes_() -> Matrix<i64> = attribute_matrix(c"classes_");
     }

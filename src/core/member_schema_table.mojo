@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 204094383815827558
+comptime SCHEMA_HASH = 169141209515605079
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_FM_FIT_FLAGS_C = 1048576
@@ -961,7 +961,7 @@ comptime _T460: StaticString = "NotImplementedError: {@E} supports the identity 
 comptime _T461: StaticString = "NotImplementedError: KernelExplainer supports the identity and logit links, by name"
 comptime _T462: StaticString = "RuntimeError: this ImportedTreeModel has been closed"
 comptime _T463: StaticString = "TypeError: {@E} {@P} must be a str"
-comptime _T464: StaticString = "ValueError: ImportedTreeModel format must be 'auto', 'xgboost' or 'lightgbm', got {repr}"
+comptime _T464: StaticString = "ValueError: ImportedTreeModel format must be 'auto', 'xgboost', 'lightgbm' or 'catboost', got {repr}"
 comptime _T465: StaticString = "TypeError: {@E}.predict {@P} must be a pair (begin, end)"
 comptime _T466: StaticString = "TypeError: ImportedTreeModel.predict iteration_range must be a pair (begin, end)"
 comptime _T467: StaticString = "TypeError: ImportedTreeModel.iteration_range must be an int"
@@ -16860,6 +16860,8 @@ def _estimator_75() -> SchemaEstimator:
     p2.codes.append(1.0)
     p2.spellings.append("lightgbm")
     p2.codes.append(2.0)
+    p2.spellings.append("catboost")
+    p2.codes.append(4.0)
     p2.enum_text = String(_T464)
     e.params.append(p2^)
     # numeric_mode

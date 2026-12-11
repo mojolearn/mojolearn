@@ -2670,7 +2670,7 @@ mojolearn_model_file PermutationExplainer "PermutationExplainer"
 
 end PermutationExplainer
 
-/-- A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn.
+/-- A tree ensemble imported from an XGBoost JSON, CatBoost JSON or LightGBM text model.
 
 Make it with `ImportedTreeModel.new`. Methods: `predict`. Fitted attributes: `nFeaturesIn_`, `nOutputs_`, `nTrees_`, `nIterations_`, `nClasses_`, `objective_`, `format_`, `featureNames`, `classes_`. -/
 mojolearn_model ImportedTreeModel
@@ -2681,9 +2681,9 @@ namespace ImportedTreeModel
 structure Params where
   /-- Path of the saved model (read by the core). Default: `none`. -/
   modelFile : Arg := .unset
-  /-- The model's text (XGBoost JSON or LightGBM text). Default: `none`. -/
+  /-- The model's text (XGBoost JSON, CatBoost JSON or LightGBM text). Default: `none`. -/
   modelStr : Arg := .unset
-  /-- 'auto', 'xgboost' or 'lightgbm'. One of: "auto", "xgboost", "lightgbm". Default: `"auto"`. -/
+  /-- 'auto', 'xgboost', 'lightgbm' or 'catboost'. One of: "auto", "xgboost", "lightgbm", "catboost". Default: `"auto"`. -/
   format : Arg := .unset
   /-- Numeric mode for this estimator; None uses the library's. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
@@ -2696,7 +2696,7 @@ def Params.toArgs (p : Params) : Array (String × Arg) :=
 
 mojolearn_new ImportedTreeModel "ImportedTreeModel"
 
-/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
+/-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. `X` may be a `Table`: numbers, texts and categorical codes by column (`cat_features`). -/
 def predict (m : ImportedTreeModel) (X : NDArray) (outputMargin : Arg := .unset) (predLeaf : Arg := .unset) (iterationRange : Arg := .unset) (rawScore : Arg := .unset) (startIteration : Arg := .unset) (numIteration : Arg := .unset) (missing : Arg := .unset) (predContribs : Arg := .unset) (predInteractions : Arg := .unset) (approxContribs : Arg := .unset) (predContrib : Arg := .unset) (validateFeatures : Arg := .unset) (strictShape : Arg := .unset) (training : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 277 "predict" (Option.some X) Option.none Option.none (Runtime.given #[("output_margin", outputMargin), ("pred_leaf", predLeaf), ("iteration_range", iterationRange), ("raw_score", rawScore), ("start_iteration", startIteration), ("num_iteration", numIteration), ("missing", missing), ("pred_contribs", predContribs), ("pred_interactions", predInteractions), ("approx_contribs", approxContribs), ("pred_contrib", predContrib), ("validate_features", validateFeatures), ("strict_shape", strictShape), ("training", training)] kwargs)
 
@@ -2718,7 +2718,7 @@ def nClasses_ (m : ImportedTreeModel) : IO Value := Runtime.attr m.model "n_clas
 /-- The objective the model was trained with, as the source library names it. (Python's `objective_`, shape scalar.) -/
 def objective_ (m : ImportedTreeModel) : IO Value := Runtime.attr m.model "objective_"
 
-/-- The model's format: 'xgboost' or 'lightgbm'. (Python's `format_`, shape scalar.) -/
+/-- The model's format: 'xgboost', 'lightgbm' or 'catboost'. (Python's `format_`, shape scalar.) -/
 def format_ (m : ImportedTreeModel) : IO Value := Runtime.attr m.model "format_"
 
 /-- The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when none were given). (Python's `feature_names`, shape [d].) -/

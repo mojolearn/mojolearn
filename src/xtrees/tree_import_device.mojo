@@ -25,9 +25,11 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.registry_lock import RegistryLock, RegistryHold
-from std.memory import ArcPointer
+from std.memory import ArcPointer, bitcast
+from xtrees.catboost_predict import U64P, catboost_margin_unit, catboost_leaf_unit
+from xtrees.catboost_features_device import CatBoostDeviceFeatures
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
-from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_IDENTITY, IMP_OBJ_ARGMAX, IMP_FORMAT_LIGHTGBM
+from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_IDENTITY, IMP_OBJ_ARGMAX, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_CATBOOST
 from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_margin_ff_unit, imp_margin_ff_linear_unit, imp_transform_unit, imp_leaf_unit
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, imp_check_range
 
@@ -145,6 +147,39 @@ def _up_u32(ctx: DeviceContext, src: List[UInt32]) raises -> DeviceBuffer[DType.
     return b^
 
 
+def _catboost_margin_kernel(units: Int32, d: Int32, k: Int32, t0: Int32, t1: Int32, x: F32P, off: I32P,
+                            feat: I32P, thr: F32P, left: I32P, right: I32P, flags: I32P, leaves: U64P,
+                            scale: UInt64, bias: U64P, dst: F32P):
+    var u = _uid()
+    if u < Int(units):
+        catboost_margin_unit(u, Int(d), Int(k), Int(t0), Int(t1), x, off, feat, thr, left, right, flags,
+                             leaves, scale, bias, dst)
+
+
+def _catboost_leaf_kernel(units: Int32, d: Int32, count: Int32, t0: Int32, k: Int32, x: F32P, off: I32P,
+                          feat: I32P, thr: F32P, left: I32P, right: I32P, flags: I32P, leaf_id: I32P, dst: I32P):
+    var u = _uid()
+    if u < Int(units):
+        catboost_leaf_unit(u, Int(d), Int(count), Int(t0), Int(k), x, off, feat, thr, left, right, flags, leaf_id, dst)
+
+
+struct _CatBoostDevice(Movable):
+    var features: CatBoostDeviceFeatures
+    var width: Int
+    var leaves: DeviceBuffer[DType.uint64]
+    var scale: UInt64
+    var bias: DeviceBuffer[DType.uint64]
+
+    def __init__(out self, ctx: DeviceContext, f: ImportedForest) raises:
+        self.features = CatBoostDeviceFeatures(ctx, f.catboost_features)
+        self.width = f.prediction_width()
+        self.scale = bitcast[DType.uint64](f.catboost_scale)
+        self.leaves = ctx.enqueue_create_buffer[DType.uint64](len(f.catboost_leaf_bits))
+        self.bias = ctx.enqueue_create_buffer[DType.uint64](len(f.catboost_bias))
+        ctx.enqueue_copy(dst_buf=self.leaves, src_ptr=U64P(unsafe_from_address=Int(f.catboost_leaf_bits.unsafe_ptr())))
+        ctx.enqueue_copy(dst_buf=self.bias, src_ptr=U64P(unsafe_from_address=Int(f.catboost_bias.unsafe_ptr())))
+
+
 struct _DeviceForest(Movable):
     var id: Int
     var n_trees: Int
@@ -188,6 +223,7 @@ struct _DeviceForest(Movable):
     #: lane shap-gbdt-1: a GradientBoosting forest's NaN-refused features, kept on the host (empty for every
     #: imported model); TreeExplainer's prepare uploads them once per explainer
     var nan_refuse: List[Int32]
+    var catboost: Optional[_CatBoostDevice]
 
     def __init__(out self, ctx: DeviceContext, id: Int, f: ImportedForest) raises:
         """Uploads every array of `f` (enqueued; the caller synchronizes
@@ -215,6 +251,9 @@ struct _DeviceForest(Movable):
         self.cat_off = _up_i32(ctx, f.cat_off)
         self.cat_len = _up_i32(ctx, f.cat_len)
         self.cats = _up_u32(ctx, f.cats)
+        self.catboost = None
+        if f.format == IMP_FORMAT_CATBOOST:
+            self.catboost = _CatBoostDevice(ctx, f)
         self.format = f.format
         self.n_nodes = f.n_nodes()
         self.value_lo = _up_f32(ctx, f.value_lo)
@@ -311,21 +350,67 @@ def import_release(handle: Int) raises:
     _ = released^
 
 
+def _catboost_predict_device(ctx: DeviceContext, fo: _DeviceForest, cb: _CatBoostDevice, x: F32P,
+                             dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int) raises:
+    var k = fo.n_groups
+    if kind == IMP_KIND_LEAF:
+        var count = (t1 - t0) // k
+        var dl = ctx.enqueue_create_buffer[DType.int32](n * count)
+        ctx.enqueue_function[_catboost_leaf_kernel](
+            Int32(n * count), Int32(d), Int32(count), Int32(t0), Int32(k), x, fo.off.unsafe_ptr(),
+            fo.feat.unsafe_ptr(), fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(),
+            fo.flags.unsafe_ptr(), fo.leaf_id.unsafe_ptr(), dl.unsafe_ptr(), grid_dim=_grid(n * count), block_dim=TPB)
+        ctx.enqueue_copy(dst_ptr=I32P(unsafe_from_address=dst_addr), src_buf=dl)
+        ctx.synchronize()
+        _ = dl^
+        return
+    var dm = ctx.enqueue_create_buffer[DType.float32](n * k)
+    ctx.enqueue_function[_catboost_margin_kernel](
+        Int32(n * k), Int32(d), Int32(k), Int32(t0), Int32(t1), x, fo.off.unsafe_ptr(), fo.feat.unsafe_ptr(),
+        fo.thr.unsafe_ptr(), fo.left.unsafe_ptr(), fo.right.unsafe_ptr(), fo.flags.unsafe_ptr(),
+        cb.leaves.unsafe_ptr(), cb.scale, cb.bias.unsafe_ptr(), dm.unsafe_ptr(), grid_dim=_grid(n * k), block_dim=TPB)
+    if kind == IMP_KIND_MARGIN or fo.objective == IMP_OBJ_IDENTITY:
+        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=dm)
+        ctx.synchronize()
+    else:
+        var width = 1 if fo.objective == IMP_OBJ_ARGMAX else k
+        var output = ctx.enqueue_create_buffer[DType.float32](n * width)
+        ctx.enqueue_function[transform_kernel](
+            Int32(n), Int32(k), Int32(fo.objective), fo.scale, dm.unsafe_ptr(), output.unsafe_ptr(),
+            grid_dim=_grid(n), block_dim=TPB)
+        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst_addr), src_buf=output)
+        ctx.synchronize()
+        _ = output^
+    _ = dm^
+
+
 def import_predict(handle: Int, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int,
-                   missing: Float32, missing_set: Bool) raises:
+                   missing: Float32, missing_set: Bool, keys_addr: Int = 0, info_addr: Int = 0, keyed: Int = 0) raises:
     """xtrees/tree_import_host.mojo `import_predict` on the device: the same
     units, the same outputs."""
     var lease = import_device_lease(handle)
-    _predict_on(lease[], x_addr, dst_addr, n, d, kind, t0, t1, missing, missing_set)
+    _predict_on(lease[], x_addr, dst_addr, n, d, kind, t0, t1, missing, missing_set, keys_addr, info_addr, keyed)
     _ = lease^  # the buffers live through the launches and the result's copy
 
 
 def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int,
-                missing: Float32, missing_set: Bool) raises:
+                missing: Float32, missing_set: Bool, keys_addr: Int = 0, info_addr: Int = 0, keyed: Int = 0) raises:
     imp_check_range(fo.n_trees, fo.per_iter, fo.n_features, n, d, kind, t0, t1)
     if n == 0:
         return
     var ctx = _ctx()
+    if fo.catboost:
+        ref cb = fo.catboost.value()
+        if cb.width != fo.n_features or keyed:
+            var batch = cb.features.project(ctx, x_addr, n, d, keys_addr, info_addr, keyed)
+            _catboost_predict_device(ctx, fo, cb, batch.x.unsafe_ptr(), dst_addr, n, cb.width, kind, t0, t1)
+            _ = batch^
+        else:
+            var raw = ctx.enqueue_create_buffer[DType.float32](n * d)
+            ctx.enqueue_copy(dst_buf=raw, src_ptr=F32P(unsafe_from_address=x_addr))
+            _catboost_predict_device(ctx, fo, cb, raw.unsafe_ptr(), dst_addr, n, d, kind, t0, t1)
+            _ = raw^
+        return
     var dx = ctx.enqueue_create_buffer[DType.float32](n * d)
     ctx.enqueue_copy(dst_buf=dx, src_ptr=F32P(unsafe_from_address=x_addr))
     var ms = Int32(1) if missing_set else Int32(0)
