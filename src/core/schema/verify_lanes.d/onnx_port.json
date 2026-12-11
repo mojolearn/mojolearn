@@ -11,18 +11,18 @@
              {"function": "import_model", "values": [{"key": "source", "ref": "$graph"}], "as": "$program"},
              {"on": "$program", "method": "run", "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [2, 2], "data": [0.25, -0.5, 0.75, 0.125]}]}]},
   {"lane": "identity.onnx-ext.forest.predict", "old_case": "lane onnx-ext: the twin of identity.onnx-ext.forest.write-load (the forest's own predictions)", "profile": "identity",
-   "note": "RandomForestClassifier (4 trees, depth 3, seed 0) fitted on the shared fixture's class codes, then predict and predict_proba on the fixture digested (chained): the forest's own answers, which the written-and-loaded forest must equal (same_as). The tamper moves the fit's first X word.",
-   "estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "max_depth": 3, "random_state": 0}, "fixture": "shared", "fit": false,
-   "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "codes"}]},
-             {"method": "predict", "digest": true, "arrays": [{"key": "X", "from": "x"}]},
-             {"method": "predict_proba", "digest": true, "arrays": [{"key": "X", "from": "x"}]}]},
+   "note": "Four trees see every training row. The three class codes occupy distinct bands strictly inside (0,1). Predict digests all three bands. The marked predict_proba probes zero, so its first word becomes the positive integer bump (1 through 255): every tree moves from the first band to the last and the class probabilities change.",
+   "estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "max_depth": 3, "random_state": 0, "bootstrap": false}, "fixture": "shared", "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 1], "data": [0.125, 0.125, 0.1875, 0.1875, 0.4375, 0.4375, 0.5, 0.5, 0.8125, 0.8125, 0.875, 0.875]}, {"key": "y", "dtype": "I32", "shape": [12], "data": [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]}]},
+             {"method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 0.4375, 0.875, 1]}]},
+             {"method": "predict_proba", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [0]}]}]},
   {"lane": "identity.onnx-ext.forest.write-load", "old_case": "lane onnx-ext: exporters.onnx.write of a classical forest, then the model load of the ONNX file", "profile": "identity",
-   "note": "identity.onnx-ext.forest.predict's forest, written by exporters.onnx.write into the scratch directory (TreeEnsembleClassifier and a Div by the tree count, ai.onnx.ml opset 3), the file loaded by the C library's model load as a RandomForestClassifier (a LOAD call: mojolearn_model_load_as's body reads the ONNX-ML format, core/onnx_ml_import.mojo), the loaded forest's predict and predict_proba on the fixture digested (chained): equal to the forest's own (same_as), so a write or a load that misplaces a split, rounds a threshold or a leaf, or reorders the classes fails. The tamper moves the fit's first X word.",
-   "estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "max_depth": 3, "random_state": 0}, "fixture": "shared", "fit": false, "same_as": "identity.onnx-ext.forest.predict",
-   "calls": [{"method": "fit", "tamper": true, "arrays": [{"key": "X", "from": "x"}, {"key": "y", "from": "codes"}]},
+   "note": "The twin forest is written by exporters.onnx.write, loaded as a RandomForestClassifier, and asked for the same labels and probabilities. same_as checks the complete chain. The marked all-zero predict_proba probe crosses every learned split for any challenge bump.",
+   "estimator": "RandomForestClassifier", "construct": {"n_estimators": 4, "max_depth": 3, "random_state": 0, "bootstrap": false}, "fixture": "shared", "fit": false, "same_as": "identity.onnx-ext.forest.predict",
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [12, 1], "data": [0.125, 0.125, 0.1875, 0.1875, 0.4375, 0.4375, 0.5, 0.5, 0.8125, 0.8125, 0.875, 0.875]}, {"key": "y", "dtype": "I32", "shape": [12], "data": [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]}]},
              {"function": "exporters.onnx.write", "values": [{"key": "estimator", "ref": "lane"}, {"key": "path", "kind": "str", "text": "{verify_dir}/onnx-ext-forest.onnx"}]},
              {"load": "{verify_dir}/onnx-ext-forest.onnx", "class": "RandomForestClassifier", "as": "$loaded"},
-             {"on": "$loaded", "method": "predict", "digest": true, "arrays": [{"key": "X", "from": "x"}]},
-             {"on": "$loaded", "method": "predict_proba", "digest": true, "arrays": [{"key": "X", "from": "x"}]}]}
+             {"on": "$loaded", "method": "predict", "digest": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 0.4375, 0.875, 1]}]},
+             {"on": "$loaded", "method": "predict_proba", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [0]}]}]}
  ]
 }
