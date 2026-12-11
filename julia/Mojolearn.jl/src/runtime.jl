@@ -458,22 +458,8 @@ Base.propertynames(e::MojolearnError, private::Bool = false) =
 # (lane adopt-jl-lean, behind-c B8 / B8b: `_error_kind`, the class word read off a refusal's text, is deleted: the
 # core answers it as "kind")
 
-# The calling thread's refusal text (the C library keeps it per thread). Called right after the failing call, in the
-# same task with no yield in between, so on the same thread. Finalizers are held off on this task while it is read:
-# the buffer's allocation may collect, and a finalizer's mojolearn_member_free on this thread between the size and
-# the copy would replace the text if it were refused (the failure path only; a success pays nothing).
-function _core_text(what::AbstractString, rc::Int64)
-    GC.enable_finalizers(false)
-    try
-        len = ccall(_fp_core_last_error[], Int64, (Ptr{UInt8}, Int64), C_NULL, 0)
-        len <= 0 && return "mojolearn core: $what failed (code $rc) with no error text"
-        buf = Vector{UInt8}(undef, len + 1)
-        ccall(_fp_core_last_error[], Int64, (Ptr{UInt8}, Int64), buf, len + 1)
-        return String(resize!(buf, len))
-    finally
-        GC.enable_finalizers(true)
-    end
-end
+# (lane adopt-jl-lean, behind-c B8: `_core_text`, the refusal's text read for the parse here, is deleted: `_core_error`
+# reads the core's parse)
 
 # THE REFUSAL AS THE CORE PARSED IT (lane adopt-jl-lean, behind-c B8: mojolearn_core_last_error_result; was the parse of
 # the text here, `MojolearnError(text)` / `_refusal_fields` / `_error_kind`): the calling thread's last refusal as a
