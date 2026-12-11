@@ -98,7 +98,9 @@ from core.member_families import MEMBER_FAMILY_NN_SCVI
 from core.member_abi import MEMBER_BLOCK_FAMILY
 from core.scvi_file_format import SCVI_FILE_FORMAT  # a words module (lane untangle-front; was autograd.scvi_schema)
 # lane onnx-port: an ONNX-ML model is a model file format (translated into its estimator's file, then the one reader)
-from core.onnx_ml_import import onnx_ml_sniff, onnx_ml_is_model, onnx_ml_model_file, ONNX_ML_FORMAT
+from core.onnx_ml_import import (
+    onnx_ml_sniff, onnx_ml_is_model, onnx_ml_translate, ONNX_ML_FORMAT, ONNX_ML_FILE, ONNX_ML_LOAD,
+)
 
 #: the MLCKPT01 container's tag as mojolearn_model_format answers it (training/CHECKPOINT_FORMAT.md: its magic)
 comptime ARCHIVE_SEQUENTIAL_TAG = "MLCKPT01"
@@ -359,10 +361,15 @@ def archive_model_load_class(bytes: Int, length: Int, device: Int, expected: Str
     Mojolearn model file of its estimator, which the one reader below loads (the member's IMPORT, its own kernels);
     any other file costs one byte test here."""
     var onnx = List[UInt8]()
-    if onnx_ml_model_file(bytes, length, expected, onnx):
+    var direct = ArchiveLoad(String(""))
+    var form = onnx_ml_translate(bytes, length, expected, onnx, direct)
+    if form == ONNX_ML_FILE:
         var made = _archive_model_load_bytes(Int(onnx.unsafe_ptr()), len(onnx), device)
         _ = len(onnx)  # read by the load above through its address: alive past it (AGENTS.md part 6)
         return made^
+    if form == ONNX_ML_LOAD:
+        # an estimator with no model file format (Normalizer, StandardScaler from Scaler): the one tail makes it
+        return archive_load_state(direct^, device)
     return _archive_model_load_bytes(bytes, length, device)
 
 

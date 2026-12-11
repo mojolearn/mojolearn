@@ -56,6 +56,7 @@ from core.onnx_proto_writer import (
 from core.onnx_ml_import import (
     ONNX_ML_DOMAIN, ONNX_META_ESTIMATOR, ONNX_META_PARAMS, ONNX_META_MODE, ONNX_META_CLASSES_DTYPE,
     ONNX_META_INTERCEPTS, ONNX_META_FIT_INTERCEPT, ONNX_META_ALPHA, ONNX_META_FOREST, ONNX_META_CLASS_CODES,
+    ONNX_META_SCALE, ONNX_META_WITH_MEAN, ONNX_META_WITH_STD,
 )
 from core.archive_member_common import ARCHIVE_CLASS_CODES
 
@@ -63,7 +64,7 @@ comptime ONNX_EXPORT_IR_VERSION = 8
 comptime ONNX_EXPORT_OPSET = 13
 comptime ONNX_EXPORT_ML_OPSET = 3
 comptime _PRODUCER = "mojolearn"
-comptime _WRITTEN = "RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier, DecisionTreeRegressor, LinearRegression, Ridge, LogisticRegression, Sequential"
+comptime _WRITTEN = "RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier, DecisionTreeRegressor, LinearRegression, Ridge, LogisticRegression, StandardScaler, Sequential"
 
 
 def _refuse(est: String, what: String) -> Error:
@@ -93,7 +94,8 @@ def onnx_ml_export_state(handle: Int) raises -> List[UInt8]:
 def _written(name: String) -> Bool:
     return (name == "RandomForestClassifier" or name == "RandomForestRegressor" or name == "ExtraTreesClassifier"
             or name == "ExtraTreesRegressor" or name == "DecisionTreeClassifier" or name == "DecisionTreeRegressor"
-            or name == "LinearRegression" or name == "Ridge" or name == "LogisticRegression" or name == "Sequential")
+            or name == "LinearRegression" or name == "Ridge" or name == "LogisticRegression" or name == "Sequential"
+            or name == "StandardScaler")
 
 
 def onnx_ml_from_model_file(file: List[UInt8]) raises -> List[UInt8]:
@@ -109,6 +111,8 @@ def onnx_ml_from_model_file(file: List[UInt8]) raises -> List[UInt8]:
         out = _linear(members, est)
     elif tag == "mojolearn-logistic-1":
         out = _logistic(members, est)
+    elif tag == "mojolearn-scaler-1" and est == "StandardScaler":
+        out = _standard_scaler(members, est)
     else:
         raise _refuse(est, "(model file " + tag + ") has no ONNX-ML form in this version (written: "
             + String(_WRITTEN) + ")")
@@ -436,4 +440,46 @@ def _logistic(members: List[NativeArchiveDecoded], est: String) raises -> List[U
     var outs = List[List[UInt8]]()
     outs.append(onnx_value_info(String("label"), _label_type(labels), [-1]))
     outs.append(onnx_value_info(String("probabilities"), ONNX_DT_FLOAT, [-1, k]))
+    return _model_bytes(nodes, List[List[UInt8]](), inputs, outs, keys, vals, est)
+
+
+# ---- StandardScaler
+
+
+def _standard_scaler(members: List[NativeArchiveDecoded], est: String) raises -> List[UInt8]:
+    """StandardScaler as ONNX Scaler: offset = mean_ (0 without centering), scale = 1 / scale_ rounded to float32 (1
+    without scaling); the exact scale_ words, with_mean and with_std go in the metadata, so the import restores the
+    same scaler (core/onnx_ml_import.mojo `_scaler_load`)."""
+    ref meta = members[_at(members, String("meta"), est)]
+    var d = archive_i64(meta, 0)
+    var with_mean = archive_i64(meta, 2) != 0
+    var with_std = archive_i64(meta, 3) != 0
+    if d < 1:
+        raise _refuse(est, "model file holds no feature")
+    var mean_at = native_archive_field_index(members, String("mean"))
+    var scale_at = native_archive_field_index(members, String("scale"))
+    var offset = List[Float32](capacity=d)
+    var scale = List[Float32](capacity=d)
+    var words = String("")
+    for j in range(d):  # cpu-route: model file writing (one value per feature, once per export)
+        var m = Float32(archive_f32(members[mean_at], j)) if with_mean and mean_at >= 0 else Float32(0)
+        var s = Float32(archive_f32(members[scale_at], j)) if with_std and scale_at >= 0 else Float32(1)
+        offset.append(m)
+        scale.append(Float32(1.0 / Float64(s)))
+        words += (String(",") if j > 0 else String("")) + _hex(UInt64(bitcast[DType.uint32](s)))
+    var attrs = List[OnnxAttr]()
+    attrs.append(OnnxAttr.of_floats(String("offset"), offset^))
+    attrs.append(OnnxAttr.of_floats(String("scale"), scale^))
+    var keys: List[String] = [String(ONNX_META_ESTIMATOR), String(ONNX_META_SCALE), String(ONNX_META_WITH_MEAN),
+                              String(ONNX_META_WITH_STD), String(ONNX_META_MODE)]
+    var vals: List[String] = [est.copy(), words^, String("1") if with_mean else String("0"),
+                              String("1") if with_std else String("0"), _mode(members)]
+    var nodes = List[List[UInt8]]()
+    var ins: List[String] = ["X"]
+    var outn: List[String] = ["variable"]
+    nodes.append(onnx_node(String("Scaler"), String(ONNX_ML_DOMAIN), String("scaler"), ins, outn, attrs))
+    var inputs = List[List[UInt8]]()
+    inputs.append(onnx_value_info(String("X"), ONNX_DT_FLOAT, [-1, d]))
+    var outs = List[List[UInt8]]()
+    outs.append(onnx_value_info(String("variable"), ONNX_DT_FLOAT, [-1, d]))
     return _model_bytes(nodes, List[List[UInt8]](), inputs, outs, keys, vals, est)

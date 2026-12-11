@@ -18,6 +18,8 @@ ONNX-ML, core/onnx_ml_import.mojo reads an ONNX-ML file as a model file of mojol
     post_transform SOFTMAX, a second model node
   6 a SUM ensemble whose folded leaf (2 * 0.1f plus base 1e-8f) is not a float32: refused in `identical` naming
     `fast`, loaded in `fast`
+  7 StandardScaler written as Scaler and loaded back transforms to the same bits (its scale_ words travel in the
+    metadata); an ONNX Normalizer (norm L1) loads as Normalizer(norm='l1') and transforms as one made directly
 
 The bits a round trip keeps are the file arrays' own (the same kernels read the same words on every column). The
 expected values of cases 4 and 6 are written here from the trees' definitions. One call at a time (the Mojo API's
@@ -29,14 +31,14 @@ from checks.native_tests.testsuite_cases import check_cases_serial, require
 from checks.native_tests.parity_a_public import blobs_x, blobs_codes, blobs_codes3, same_f32, same_i32, same_f64, expect_words
 from mojo_api.member import Member
 from mojo_api.estimators_generated import (
-    RandomForestRegressor, RandomForestClassifier, LinearRegression, LogisticRegression,
+    RandomForestRegressor, RandomForestClassifier, LinearRegression, LogisticRegression, StandardScaler, Normalizer,
 )
 from core.onnx_ml_export import onnx_ml_from_model_file
 from core.onnx_proto_writer import (
     OnnxAttr, onnx_node, onnx_value_info, onnx_graph, onnx_model, ONNX_DT_FLOAT, ONNX_DT_INT64,
 )
 
-comptime CASES = 7
+comptime CASES = 8
 
 
 def _y_line(x: List[Float32]) -> List[Float32]:
@@ -197,6 +199,24 @@ def _inexact_sum() raises:
         require(problem.byte_length() == 0, "fast refused the inexact SUM ensemble: " + problem)
 
 
+def _scaler_and_normalizer() raises:
+    var x = blobs_x()
+    var sc = StandardScaler()
+    sc.fit(x, 12, 2)
+    var want = sc.transform(x, 12, 2)
+    var back = StandardScaler.load(onnx_ml_from_model_file(sc.save()))
+    require(same_f32(back.transform(x, 12, 2), want), "the loaded StandardScaler transforms to other bits")
+    # an ONNX Normalizer (norm L1) loads as Normalizer(norm='l1'): the same transform as one made directly
+    var attrs = List[OnnxAttr]()
+    attrs.append(OnnxAttr.of_text(String("norm"), String("L1")))
+    var outputs: List[String] = ["variable"]
+    var loaded = Normalizer(wrapped=Member.load(_model(String("Normalizer"), attrs^, outputs, False)))
+    var direct = Normalizer(String("l1"))
+    direct.fit(x, 12, 2)
+    require(same_f32(loaded.transform(x, 12, 2), direct.transform(x, 12, 2)),
+            "the ONNX Normalizer transforms to other bits than Normalizer(norm='l1')")
+
+
 def test_onnx_ml_roundtrip() raises:
     def run_case(which: Int) raises:
         if which == 0:
@@ -211,8 +231,10 @@ def test_onnx_ml_roundtrip() raises:
             _hand_written()
         elif which == 5:
             _refusals()
-        else:
+        elif which == 6:
             _inexact_sum()
+        else:
+            _scaler_and_normalizer()
     check_cases_serial("onnx_ml", CASES, run_case)
 
 

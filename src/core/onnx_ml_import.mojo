@@ -29,6 +29,10 @@ are Mojolearn's own arithmetic, the same bits on every device in `identical`):
   LinearClassifier                  LogisticRegression: two classes as one row with post_transform LOGISTIC, or two
                                     rows (-w, w) with LOGISTIC (skl2onnx's form, optionally followed by Normalizer L1),
                                     or two rows with SOFTMAX (w = row1 - row0); more classes as k rows with SOFTMAX
+  Scaler                            StandardScaler (mean_ = offset, scale_ = 1 / scale: exact when 1 / scale is a
+                                    float32, or from the export's own scale_ words; built by the one load tail, the
+                                    class having no model file format of its own)
+  Normalizer                        Normalizer (norm MAX / L1 / L2; n_features_in_ the input's static width)
   around them: Cast, Identity, ZipMap (the probabilities stay a tensor), Normalizer L1 after a LOGISTIC binary
   LinearClassifier (the identity on its two probabilities), Div of a tree classifier's scores by the tree count
 
@@ -59,8 +63,8 @@ THE CONTRACT (core/onnx_ml_export.mojo writes the other direction): a model impo
 Apple, NVIDIA and AMD GPUs in `identical` (it IS the estimator's fitted state); an ONNX model whose arithmetic
 `identical` cannot honour (above) is refused in `identical` with the words naming `fast` as the alternative, never
 silently approximated. Not mapped in this version (refused in words naming the operator): SVMClassifier,
-SVMRegressor, Scaler, Normalizer (alone), Imputer, OneHotEncoder, LabelEncoder, Binarizer, and every other ONNX-ML
-operator; a graph of several model nodes (a pipeline).
+SVMRegressor, Imputer, OneHotEncoder, LabelEncoder, Binarizer, and every other ONNX-ML operator; a graph of several
+model nodes (a pipeline).
 
 Cost: once per load (the file parsed once, the model file built once, then the one load); nothing per row or per call.
 """
@@ -78,6 +82,10 @@ from core.native_archive_writer import (
     archive_f64_words, archive_i32_words,
 )
 from core.archive_member_common import archive_zip_bytes, archive_i64_vector, ARCHIVE_CLASS_CODES
+from core.archive_member_common import (
+    ArchiveLoad, archive_block_f64, archive_block_f32, archive_value_text, archive_value_bool,
+)
+from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
 
 #: the format tag mojolearn_model_format answers for an ONNX file
 comptime ONNX_ML_FORMAT = "onnx"
@@ -103,6 +111,7 @@ def _mark_codes(mut file: List[NativeArchiveMember], meta: _Meta):
         archive_add_named(file, archive_i64_vector(String(ARCHIVE_CLASS_CODES), List[Int](length=1, fill=1)))
 
 comptime _IDENTICAL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+comptime _IMPORTED = "TreeEnsembleRegressor, TreeEnsembleClassifier, TreeEnsemble, LinearRegressor, LinearClassifier, Scaler, Normalizer"
 
 comptime _MODE_LEQ = 0
 comptime _MODE_LT = 1
@@ -147,26 +156,33 @@ def onnx_ml_is_model(bytes: Int, length: Int) -> Bool:
     return ok
 
 
-def onnx_ml_model_file(bytes: Int, length: Int, expected: String, mut file: List[UInt8]) raises -> Bool:
-    """True with `file` the Mojolearn model file of the ONNX-ML model in `bytes[0 .. length)` (borrowed for the call),
-    built for class `expected` when given (a class's own `load`; "" any); False when the bytes are not an ONNX model
-    (the caller reads them as before, with its own refusals). An ONNX model that does not map is refused in words."""
+#: what `onnx_ml_translate` answers
+comptime ONNX_ML_NOT = 0   # not an ONNX model: the caller reads the bytes as before
+comptime ONNX_ML_FILE = 1  # `file` is the Mojolearn model file of the estimator (the one reader loads it)
+comptime ONNX_ML_LOAD = 2  # `load` is the estimator's load (no model file format: archive_load_state makes it)
+
+
+def onnx_ml_translate(bytes: Int, length: Int, expected: String, mut file: List[UInt8],
+                      mut load: ArchiveLoad) raises -> Int:
+    """The ONNX-ML model in `bytes[0 .. length)` (borrowed for the call) for class `expected` when given (a class's
+    own `load`; "" any): ONNX_ML_FILE with `file` the Mojolearn model file of its estimator, ONNX_ML_LOAD with `load`
+    the load of an estimator that has no model file format, ONNX_ML_NOT when the bytes are not an ONNX model (the
+    caller reads them as before, with its own refusals). An ONNX model that does not map is refused in words."""
     if not onnx_ml_sniff(bytes, length):
-        return False
+        return ONNX_ML_NOT
     var buf = _bytes_of(bytes, length)
     var m: RawModel
     try:
         m = onnx_raw_model(buf)
     except:
-        return False  # not a protobuf message: the model file readers refuse it in their words
+        return ONNX_ML_NOT  # not a protobuf message: the model file readers refuse it in their words
     if not m.has_graph or len(m.graph) == 0:
-        return False
+        return ONNX_ML_NOT
     var keys = List[String]()
     var values = List[String]()
     onnx_model_metadata(buf, keys, values)
     var meta = _Meta(keys^, values^)
-    file = _translate(buf, m.graph[0], meta, expected)
-    return True
+    return _translate(buf, m.graph[0], meta, expected, file, load)
 
 
 # ---- refusals
@@ -380,7 +396,7 @@ def _model_op(n: RawNode) -> Bool:
     if n.domain != ONNX_ML_DOMAIN:
         return False
     return (n.op == "TreeEnsembleRegressor" or n.op == "TreeEnsembleClassifier" or n.op == "TreeEnsemble"
-            or n.op == "LinearRegressor" or n.op == "LinearClassifier")
+            or n.op == "LinearRegressor" or n.op == "LinearClassifier" or n.op == "Scaler" or n.op == "Normalizer")
 
 
 def _default_domain(n: RawNode) -> Bool:
@@ -482,29 +498,42 @@ def _around(buf: List[UInt8], g: RawGraph, model: Int) raises -> _Around:
                 raise _refuse(n, "is a second model node: a pipeline of several ONNX-ML models is not imported as "
                     + "one estimator; import each model on its own")
             raise _refuse(n, "this ai.onnx.ml operator has no Mojolearn import in this version (the models imported: "
-                + "TreeEnsembleRegressor, TreeEnsembleClassifier, TreeEnsemble, LinearRegressor, LinearClassifier)")
+                + String(_IMPORTED) + ")")
         raise _refuse(n, "is in the domain '" + n.domain + "', which a classical model import does not read")
     return out^
 
 
-def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String) raises -> List[UInt8]:
-    """The Mojolearn model file of the graph's one model node (module note)."""
+def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String, mut file: List[UInt8],
+              mut load: ArchiveLoad) raises -> Int:
+    """The graph's one model node as the Mojolearn model file of its estimator (`file`, ONNX_ML_FILE), or, for an
+    estimator with no model file format (Normalizer, Scaler as StandardScaler), as the load the one tail makes
+    (`load`, ONNX_ML_LOAD; core/archive_member_common.mojo `archive_load_state`). A Normalizer is the model node only
+    when no other model node is there (after a LinearClassifier it is that classifier's post-processing)."""
     var model = -1
+    var normalizer = -1
     for i in range(len(g.nodes)):  # small-loop(the graph's nodes: a few)
         if _model_op(g.nodes[i]):
+            if g.nodes[i].op == "Normalizer":
+                if normalizer >= 0:
+                    raise _refuse(g.nodes[i], "is a second Normalizer")
+                normalizer = i
+                continue
             if model >= 0:
                 raise _refuse(g.nodes[i], "is a second model node: a pipeline of several ONNX-ML models is not "
                     + "imported as one estimator; import each model on its own")
             model = i
     if model < 0:
+        model = normalizer
+    elif normalizer >= 0 and g.nodes[model].op != "LinearClassifier":
+        raise _refuse(g.nodes[normalizer], "is a second model node: a pipeline of several ONNX-ML models is not "
+            + "imported as one estimator; import each model on its own")
+    if model < 0:
         for i in range(len(g.nodes)):  # small-loop(the graph's nodes: a few)
             if g.nodes[i].domain == ONNX_ML_DOMAIN and g.nodes[i].op != "ZipMap":
                 raise _refuse(g.nodes[i], "this ai.onnx.ml operator has no Mojolearn import in this version (the "
-                    + "models imported: TreeEnsembleRegressor, TreeEnsembleClassifier, TreeEnsemble, LinearRegressor, "
-                    + "LinearClassifier)")
-        raise Error("ValueError: mojolearn: the ONNX model holds no ai.onnx.ml model node Mojolearn imports "
-            + "(TreeEnsembleRegressor, TreeEnsembleClassifier, TreeEnsemble, LinearRegressor, LinearClassifier); a "
-            + "neural network graph imports with import_model")
+                    + "models imported: " + String(_IMPORTED) + ")")
+        raise Error("ValueError: mojolearn: the ONNX model holds no ai.onnx.ml model node Mojolearn imports ("
+            + String(_IMPORTED) + "); a neural network graph imports with import_model")
     var around = _around(buf, g, model)
     ref n = g.nodes[model]
     if len(n.inputs) < 1:
@@ -513,6 +542,12 @@ def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String) rai
         _inexact(n, "its input X is not float32 (Mojolearn's estimators read float32 X, so a double row is rounded "
             + "before the model reads it)")
     var width = _input_width(g, n.inputs[0])
+    if n.op == "Normalizer":
+        load = _normalizer_load(buf, n, expected, width)
+        return ONNX_ML_LOAD
+    if n.op == "Scaler":
+        load = _scaler_load(buf, n, meta, expected, width)
+        return ONNX_ML_LOAD
     var members: List[NativeArchiveMember]
     if n.op == "TreeEnsembleRegressor" or n.op == "TreeEnsembleClassifier" or n.op == "TreeEnsemble":
         members = _forest_file(buf, n, meta, expected, width, around)
@@ -520,7 +555,8 @@ def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String) rai
         members = _linear_file(buf, n, meta, expected, width)
     else:
         members = _logistic_file(buf, n, meta, expected, width, around)
-    return archive_zip_bytes(members)
+    file = archive_zip_bytes(members)
+    return ONNX_ML_FILE
 
 
 def _mode_text(meta: _Meta) -> String:
@@ -1230,3 +1266,123 @@ def _antisymmetric(coef: List[Float64], features: Int) -> Bool:
         if coef[j] != -coef[features + j]:
             return False
     return True
+
+
+# ---- the preprocessing models with no model file format: the load the one tail makes (ONNX_ML_LOAD)
+
+#: the StandardScaler member's count kind "one native int" (preprocessing/scaler_core.mojo SCALER_SEEN_INT: the
+#: member's own word, restated: the floor imports no family module)
+comptime _SCALER_SEEN_INT = 0
+#: metadata of a written StandardScaler (core/onnx_ml_export.mojo): its exact scale_ words (8 hex digits each, as
+#: float32 bits) and its with_mean / with_std
+comptime ONNX_META_SCALE = "mojolearn.scale"
+comptime ONNX_META_WITH_MEAN = "mojolearn.with_mean"
+comptime ONNX_META_WITH_STD = "mojolearn.with_std"
+
+
+def _expect(n: RawNode, expected: String, est: String) raises:
+    if expected.byte_length() > 0 and expected != est:
+        raise Error("TypeError: the model file holds a " + est + ", not a " + expected + ": load it as a " + est
+            + " (its own class's load, or the load of any class)")
+
+
+def _normalizer_load(buf: List[UInt8], n: RawNode, expected: String, width: Int) raises -> ArchiveLoad:
+    """ONNX Normalizer (norm MAX, L1 or L2) as Normalizer(norm='max' / 'l1' / 'l2'): the same function, row by row.
+    Its n_features_in_ is the input's static width (refused in words when the input has none)."""
+    _expect(n, expected, String("Normalizer"))
+    var norm = _a_text(buf, n, String("norm"), String("MAX"))
+    var word = String("max")
+    if norm == "L1":
+        word = String("l1")
+    elif norm == "L2":
+        word = String("l2")
+    elif norm != "MAX":
+        raise _refuse(n, "norm " + norm + " is not MAX, L1 or L2")
+    if width < 1:
+        raise _refuse(n, "its input has no static width, which is the Normalizer's n_features_in_")
+    var load = ArchiveLoad(String("Normalizer"))
+    load.mode = -1  # the library's own (the file carries none)
+    load.put(String("norm"), archive_value_text(word))
+    var scalars: List[Float64] = [Float64(width)]
+    load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    load.fitted_shape(width, width, 0)
+    return load^
+
+
+def _scaler_load(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, width: Int) raises -> ArchiveLoad:
+    """ONNX Scaler, y = (x - offset) * scale, as StandardScaler, y = (x - mean_) / scale_: mean_ = offset and scale_ =
+    1 / scale, exact when every 1 / scale is a float32 (a power of two; or the export's own scale_ words, which it
+    restores from the metadata); any other scale is refused in `identical` and rounded in `fast`. A scale of 0 is
+    refused. offset / scale of one value broadcast over the input's width. var_ and n_samples_seen_ are not in the
+    file: the loaded scaler refuses them in words, as a loaded model lacks what its file does not hold."""
+    _expect(n, expected, String("StandardScaler"))
+    var offset = List[Float64]()
+    var scale = List[Float64]()
+    _ = _a_reals(buf, n, String("offset"), offset)
+    _ = _a_reals(buf, n, String("scale"), scale)
+    var d = width
+    if d < 1:
+        d = max(len(offset), len(scale))
+    if d < 1:
+        raise _refuse(n, "has no offset, no scale and no static input width")
+    if (len(offset) != 1 and len(offset) != d and len(offset) != 0) or (len(scale) != 1 and len(scale) != d
+            and len(scale) != 0):
+        raise _refuse(n, "offset and scale hold one value or one value per feature (" + String(d) + ")")
+    _f32_values(n, offset, String("offset"))
+    _f32_values(n, scale, String("scale"))
+    var saved = meta.get(String(ONNX_META_SCALE))
+    var words = saved.split(",")  # slices of `saved`, which outlives them
+    var restore = len(words) == d
+    var mean = List[Float64](length=d, fill=0.0)
+    var std = List[Float64](length=d, fill=1.0)
+    var with_mean = meta.get(String(ONNX_META_WITH_MEAN)) == "1"
+    var with_std = meta.get(String(ONNX_META_WITH_STD)) == "1"
+    for j in range(d):  # cpu-route: model file parsing (one value per feature, once per import)
+        var o = Float64(0.0)
+        if len(offset) == 1:
+            o = offset[0]
+        elif len(offset) > 0:
+            o = offset[j]
+        var s = Float64(1.0)
+        if len(scale) == 1:
+            s = scale[0]
+        elif len(scale) > 0:
+            s = scale[j]
+        if s == 0.0 or s != s:
+            raise _refuse(n, "scale " + String(s) + " has no StandardScaler form (its scale_ would be 1 / " + String(s)
+                + ")")
+        mean[j] = o
+        var r = 1.0 / s
+        if restore:
+            var bits = _hex64(String(words[j]))
+            var exact_s = Float64(bitcast[DType.float32](UInt32(bits & 0xFFFFFFFF)))
+            if Float64(Float32(1.0 / exact_s)) == s:
+                r = exact_s  # the export's own scale_ word: its reciprocal is the ONNX value
+        if not _is_f32(r):
+            _inexact(n, "1 / scale (" + String(s) + ") is not a float32; StandardScaler divides by scale_")
+        std[j] = Float64(Float32(r))
+        with_mean = with_mean or o != 0.0
+        with_std = with_std or std[j] != 1.0
+    var load = ArchiveLoad(String("StandardScaler"))
+    load.mode = -1  # the library's own unless the export says
+    var saved_mode = meta.get(String(ONNX_META_MODE))
+    if saved_mode == "identical":
+        load.mode = 1
+    elif saved_mode == "fast":
+        load.mode = 0
+    load.put(String("with_mean"), archive_value_bool(with_mean))
+    load.put(String("with_std"), archive_value_bool(with_std))
+    var scalars: List[Float64] = [Float64(d), Float64(_SCALER_SEEN_INT), 0.0]
+    load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    # the stats block (glm/archive_member_linear.mojo `archive_load_standard`): mean_, var_ (scale_ squared: the
+    # attribute is refused below), scale_ rows, float32
+    var stats = List[Float64](length=3 * d, fill=0.0)
+    for j in range(d):  # cpu-route: model file parsing (one value per feature, once per import)
+        stats[j] = mean[j]
+        stats[d + j] = Float64(Float32(std[j]) * Float32(std[j]))
+        stats[2 * d + j] = std[j]
+    load.block(archive_block_f32(MEMBER_BLOCK_FAMILY, stats, 3, d))
+    load.not_held(String("var_"))
+    load.not_held(String("n_samples_seen_"))
+    load.fitted_shape(d, d, 0)
+    return load^
