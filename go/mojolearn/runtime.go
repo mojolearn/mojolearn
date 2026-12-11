@@ -3598,6 +3598,13 @@ func (m *Model) attribute(name string) (Array, error) {
 		return nil, err
 	}
 	kind, rank, dt := form[0], int(form[1]), form[5]
+	if kind == C.MOJOLEARN_PRESENT_RESULT && DType(dt) == Text {
+		// audit r8-go-py (round 8 KeywordLabelsTargets: ExtraTreesClassifier / GaussianProcessClassifier classes_ of
+		// a fit on text, "an output of dtype 5 has no Go matrix type"): a CONTAINER attribute's form is
+		// PRESENT_RESULT (read nested by attributeNested), while the plain read stays served (core/
+		// member_container_result.mojo): its TEXT values are read as every TEXT attribute is, as Labels
+		kind = C.MOJOLEARN_PRESENT_TEXTS
+	}
 	switch kind {
 	case C.MOJOLEARN_PRESENT_NONE:
 		return nil, nil
