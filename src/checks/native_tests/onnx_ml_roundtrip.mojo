@@ -42,7 +42,7 @@ from mojo_api.estimators_generated import (
     RandomForestRegressor, RandomForestClassifier, LinearRegression, LogisticRegression, StandardScaler, Normalizer,
     SimpleImputer, OneHotEncoder, LabelEncoder,
 )
-from checks.native_tests.parity_b_common import pb_load, pb_free, pb_call_y, f64s, Kw, same_values, fl, shown
+from checks.native_tests.parity_b_common import pb_load, pb_save, pb_free, pb_call_y, f64s, Kw, same_values, fl, shown
 from core.onnx_ml_export import onnx_ml_from_model_file
 from core.onnx_proto_writer import (
     OnnxAttr, onnx_node, onnx_value_info, onnx_graph, onnx_model, ONNX_DT_FLOAT, ONNX_DT_INT64,
@@ -380,11 +380,21 @@ def _label_encoder_file(default_code: Int, given: Bool) raises -> List[UInt8]:
 
 
 def _label_codes(onnx: List[UInt8], y: List[Float32], want: List[Float64], what: String) raises:
-    """The imported LabelEncoder's transform of `y` (through the C library's load and call) equals `want`."""
+    """The imported LabelEncoder's transform of `y` (through the C library's load and call) equals `want`, and so does
+    the same encoder's after a round trip through Mojolearn's own save and load (audit onnx-ext: the imported default
+    code is a scalars word of the saved state, so a saved imported encoder keeps answering it)."""
     var h = pb_load(onnx)
     try:
         var got = f64s(pb_call_y(h, String("transform"), List[Float32](), 0, 0, y, Kw())[0])
         require(same_values(got, want), "the imported LabelEncoder (" + what + ") transforms to " + shown(got))
+        var saved = pb_save(h)
+        var again = pb_load(saved)
+        try:
+            var got2 = f64s(pb_call_y(again, String("transform"), List[Float32](), 0, 0, y, Kw())[0])
+            require(same_values(got2, want), "the imported LabelEncoder (" + what + ") saved and loaded transforms to "
+                + shown(got2))
+        finally:
+            pb_free(again)
     finally:
         pb_free(h)
 
