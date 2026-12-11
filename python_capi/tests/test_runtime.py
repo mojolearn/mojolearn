@@ -537,7 +537,8 @@ def test_get_param_items():
 
 def test_a_dict_param_is_sent_and_read_as_one_tree():
     # lane final-adapt: every dict goes as ONE TREE (the core decodes a flat dict of numbers as its DICT) and a DICT or
-    # nested value is read back whole through mojolearn_estimator_get_param_tree, a whole numeric key as an int
+    # nested value is read back whole (lane adopt-py: from the one mojolearn_estimator_get_params RESULT, its keys by
+    # THE KEY SEGMENTS), a whole numeric key as an int
     named = rt._pack(rt._Named(), b"class_weight", {0: 1.0, 1: 2.0}, "dict")
     assert named.kinds[0] == rt._TREE_KIND
     m = need("LogisticRegression")(class_weight={0: 1.0, 1: 2.0})
@@ -892,3 +893,14 @@ def test_an_optimizer_steps_its_held_params_in_place():
     opt.step([np.asarray([0.25, 0.5, -0.5], np.float32)])
     assert p.tolist() == [0.375, -1.25, 0.5]
     assert opt.momentum == 0.0
+
+
+def test_the_nested_reader_decodes_the_key_segments_and_an_empty_mapping():
+    # lane adopt-py (core-forms AUDIT ADDENDA, capi/mojolearn_core.h THE KEY SEGMENTS): a caller's dict key holding
+    # '.', '%', digits as text, a negative int, a float, True / False / None reads back as that key; an empty dict is
+    # MOJOLEARN_NESTING_MAPPING (count 0), never a list
+    fields = {"d.a%2Eb": 1.0, "d.%s7": 2.0, "d.%i-1": 3.0, "d.%r0%2E5": 4.0, "d.%T": 5.0, "d.%N": 6.0, "d.3": 7.0,
+              "d.x%25y": 8.0, "@nesting": ["e", "f.g"], "@nesting_forms": [3, 3], "@nesting_counts": [0, 0]}
+    got = rt._nest_flat(fields)
+    assert got["d"] == {"a.b": 1.0, "7": 2.0, -1: 3.0, 0.5: 4.0, True: 5.0, None: 6.0, 3: 7.0, "x%y": 8.0}
+    assert got["e"] == {} and got["f"] == {"g": {}}
