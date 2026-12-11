@@ -378,3 +378,4 @@ def test_twelve_outside_threads() raises:
 def main() raises:
     var suite = TestSuite()
     suite.test[test_twelve_outside_threads]()
+    suite^.run()
