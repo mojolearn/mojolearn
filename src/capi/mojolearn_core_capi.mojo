@@ -1889,6 +1889,8 @@ def _member_dst(k: Int, dsts: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: 
     if data != 0 and (dtype & ADMIT_LAYOUT_STRIDED) != 0:
         # lane core12 (last-g2 FOR core 5): output k given as a writable strided descriptor (its rank / shape words
         # unread): rank 0 .. 2, C- or F-dense, its dtype the descriptor's (`_dst_described`). One bit test otherwise
+        if dtype < 0:
+            raise Error("ValueError: mojolearn core C API: output " + String(k) + " requires a concrete dtype")
         return _dst_described(data, "mojolearn_member_call_named: output " + String(k))
     # interface version 13 (lane wire-core; contract A3.2): output 0 may be rank 3 ([n, t, f], written as n rows of t * f:
     # a conformal predict_interval, an explainer's shap_values, a neural block's forward); an admit method's outputs

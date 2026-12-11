@@ -329,6 +329,7 @@ def _cholesky_member(operation: Int, address: Int) raises -> Int:
         # B, or for a query, it stays unsized. Once per call, no state read
         if call[].flags == MEMBER_OP_PREDICT and call[].x.cols >= 1:
             call[].out_cols = call[].x.cols
+            call[].out_dtype = MEMBER_F32
             call[].classes = 0
             return 0
         if call[].flags == MEMBER_OP_PREDICT and call[].x.rows >= 1:
