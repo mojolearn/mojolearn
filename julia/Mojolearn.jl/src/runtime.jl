@@ -69,6 +69,7 @@ const _DTYPE_U64 = Int64(19)
 const _DTYPE_DATETIME = Int64(20)
 # (lane behind-c-b, E1: `_CLASSES_GIVEN`, mojolearn_member_fit's classes word, deleted: every fit is one
 # mojolearn_member_call_named, which routes y as given)
+const _CALL_FORM_DST = Int64(0)             # call_form: a dst the caller lends (MOJOLEARN_CALL_FORM_DST)
 const _CALL_FORM_RESULT = Int64(1)          # call_form: no dst, the output is the RESULT's field
 # ABI 15 (lane adapters-thin, THE LIST FORM): no dst, the RESULT holds one array per output of the fit (a LIST)
 const _CALL_FORM_LIST = Int64(2)
