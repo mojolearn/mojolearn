@@ -121,6 +121,11 @@ def f5_field(var name: String, dtype: Int, shape: List[Int], zeroed: Bool) -> Re
     var field = ResultArray(name^, dtype, rank, rows, cols, data^)
     if rank > 2:
         field.shape = shape.copy()
+    # core-owed-b (NONDETERMINISM, linprog case 10: con / eqlin_marginals of a batch with no equality rows, (B, 0)): a
+    # field of rank 2 or more with a zero trailing extent holds NO element and is marked so (core/result_store.mojo
+    # `zero_width`, as core/member_result.mojo marks its own); unmarked, `cols` 0 read as a vector of `rows`, so every
+    # read copied B elements from the 8-byte placeholder (uninitialised memory past it: other bits each call)
+    field.zero_width = rank >= 2 and cols == 0
     return field^
 
 
