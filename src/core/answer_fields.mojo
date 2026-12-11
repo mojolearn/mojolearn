@@ -1,0 +1,425 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE CORE'S ANSWERS AS RESULT FIELDS (lane core-forms, 2026-12-10; ~/mojolearn-evidence/briefs-20261210/
+behind-c-CORE-ENTRIES.md B1, B3, B4). Every adapter assembled these answers itself from several C reads and the
+manifest: get_params() one get_param per key and a per-kind decode (Julia `get_params`, R `.ml_param_values`, MATLAB
+`get_params`, Lean `getParams`, Go / Rust / C++ the same loop); an attribute's presented value (Julia
+`_attribute_value` / `_read_present` / `_read_item`, R, MATLAB, Lean, the Mojo API); a grid candidate's values (Julia
+`_grid_candidate`). Here the core writes each answer ONCE as fields of the one RESULT grammar every adapter's ONE
+nested reader already reads (core/result_store.mojo THE NESTING OF A DOTTED RESULT): a field's name is its path, a
+LIST / TUPLE is listed in "@nesting", a rank-0 field a scalar, an ESTIMATOR field (dtype 13) a handle as given.
+
+  answer_value_fields(value, at, as_tuple, fields, nesting)    a named value (get_params()[key], a grid candidate's
+                                                               value) as the fields at path `at`
+  answer_attribute_fields(plan, record, state, e, which, base, at, fields, nesting)
+                                                               a fitted attribute's PRESENTED value (its
+                                                               core/member_present.mojo form) at path `at`
+  answer_join(at, part)                                        a child's path
+
+Cost: once per public read (one get_params, one attribute answer), over the value's few parts; the one copy of an
+array part is the copy the adapter's own read made (one, never two). Nothing per row or per step. Serial by nature:
+one small value in order.
+"""
+from core.result_store import ResultArray, ResultNesting, RESULT_DTYPE_TEXT
+from core.member_abi import (
+    MemberPlan, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_BOOL, MEMBER_NONE,
+    MEMBER_DATETIME_NS, member_dtype_bytes,
+)
+from core.member_schema_state import MemberSchemaRecord
+from core.member_schema_types import (
+    SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
+    SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE, SCHEMA_VALUE_OBJECT,
+    SCHEMA_VALUE_BYTES, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
+)
+from core.member_param_tree import (
+    SCHEMA_VALUE_TREE, TREE_LIST, TREE_TUPLE, TREE_DICT, TREE_ARRAY, TREE_RECORD, tree_kind, tree_count, tree_word,
+)
+from core.member_lent import lent_len, lent_f64_ptr
+from core.member_schema_text import schema_float_repr
+from core.member_schema_run import schema_attribute_read, schema_attribute_item, schema_attribute_copy
+from core.member_present import (
+    member_present_attribute, PRESENT_ARRAY, PRESENT_SCALAR, PRESENT_TEXTS, PRESENT_BOOL, PRESENT_LIST, PRESENT_NONE,
+    PRESENT_OPTIONAL,
+)
+from core.index_base import index_base_add
+
+#: an ESTIMATOR field: one int64 handle a reader maps to its own model (capi MOJOLEARN_DTYPE_ESTIMATOR; the same word
+#: core/member_result.mojo `_DTYPE_ESTIMATOR` restates)
+comptime ANSWER_DTYPE_ESTIMATOR = 13
+
+
+def answer_join(at: String, part: String) -> String:
+    """The path of `part` inside the container at `at` ("" the root: the part alone)."""
+    if at.byte_length() == 0:
+        return part.copy()
+    return at + "." + part
+
+
+def _text_bytes(text: String) -> List[UInt8]:
+    """`text`'s UTF-8 bytes and a NUL (one TEXT value)."""
+    var src = text.as_bytes()
+    var bytes = List[UInt8](capacity=len(src) + 1)
+    for b in range(len(src)):  # small-loop(the bytes of one short text)
+        bytes.append(src[b])
+    bytes.append(UInt8(0))
+    return bytes^
+
+
+def answer_text(var name: String, text: String) -> ResultArray:
+    """A rank-0 TEXT field of one value."""
+    return ResultArray(name^, RESULT_DTYPE_TEXT, 0, 1, 0, _text_bytes(text))
+
+
+def answer_texts(var name: String, items: List[String]) -> ResultArray:
+    """A rank-1 TEXT field of len(items) NUL-ended values."""
+    var bytes = List[UInt8]()
+    for k in range(len(items)):  # small-loop(the value's texts, once per read)
+        var src = items[k].as_bytes()
+        for b in range(len(src)):  # small-loop(one text's bytes)
+            bytes.append(src[b])
+        bytes.append(UInt8(0))
+    return ResultArray(name^, RESULT_DTYPE_TEXT, 1, len(items), 0, bytes^)
+
+
+def answer_none(var name: String) -> ResultArray:
+    """Python's None (MOJOLEARN_DTYPE_NONE: no element)."""
+    return ResultArray(name^, MEMBER_NONE, 0, 0, 0, List[UInt8]())
+
+
+def answer_i64(var name: String, value: Int64, dtype: Int = MEMBER_I64) -> ResultArray:
+    """A rank-0 int64 field (`dtype` ANSWER_DTYPE_ESTIMATOR for a handle)."""
+    var bytes = List[UInt8](length=8, fill=UInt8(0))
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = value
+    return ResultArray(name^, dtype, 0, 1, 0, bytes^)
+
+
+def answer_f64(var name: String, value: Float64) -> ResultArray:
+    """A rank-0 float64 field."""
+    var bytes = List[UInt8](length=8, fill=UInt8(0))
+    MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = value
+    return ResultArray(name^, MEMBER_F64, 0, 1, 0, bytes^)
+
+
+def answer_bool(var name: String, value: Bool) -> ResultArray:
+    """A rank-0 BOOL field (one byte, 0 false)."""
+    var bytes = List[UInt8](length=1, fill=UInt8(1) if value else UInt8(0))
+    return ResultArray(name^, MEMBER_BOOL, 0, 1, 0, bytes^)
+
+
+def _shaped(var field: ResultArray, rank: Int, e0: Int, e1: Int, e2: Int) -> ResultArray:
+    """`field`'s rank and extents in the store's terms (rank 0: 1 x 0; 1: e0 x 0; 2: e0 x e1; 3: e0 x e1 * e2 with
+    every extent in `shape`)."""
+    field.rank = rank
+    if rank == 0:
+        field.rows = 1
+        field.cols = 0
+    elif rank == 1:
+        field.rows = e0
+        field.cols = 0
+    elif rank == 2:
+        field.rows = e0
+        field.cols = e1
+    else:
+        field.rows = e0
+        field.cols = e1 * e2
+        field.shape = [e0, e1, e2]
+    return field^
+
+
+def _key_text(value: SchemaValue, j: Int) raises -> String:
+    """A DICT node's key as a path segment: a TEXT as given, an INT as its decimal digits, a whole FLOAT as its digits,
+    any other FLOAT as Python's repr, a BOOL True / False (the readers turn a segment of digits into an integer key)."""
+    var kind = tree_kind(value, j)
+    if kind == SCHEMA_VALUE_TEXT:
+        return value.texts[j].copy()
+    if kind == SCHEMA_VALUE_INT:
+        return String(tree_word(value, j))
+    if kind == SCHEMA_VALUE_BOOL:
+        return String("True") if value.numbers[j] != 0.0 else String("False")
+    if kind == SCHEMA_VALUE_FLOAT:
+        return _number_key(value.numbers[j])
+    raise Error("TypeError: mojolearn core: a dict key of node kind " + String(kind) + " is no key the RESULT carries")
+
+
+def _number_key(x: Float64) -> String:
+    """A numeric key: its decimal digits when whole, else Python's repr."""
+    if x == x and x > -9.0e18 and x < 9.0e18 and Float64(Int64(x)) == x:
+        return String(Int64(x))
+    return schema_float_repr(x)
+
+
+def _tree_leaf(value: SchemaValue, j: Int, var at: String) raises -> ResultArray:
+    """TREE node j (a leaf) as one field at `at`."""
+    var kind = tree_kind(value, j)
+    if kind == SCHEMA_VALUE_NONE:
+        return answer_none(at^)
+    if kind == SCHEMA_VALUE_INT:
+        return answer_i64(at^, tree_word(value, j))
+    if kind == SCHEMA_VALUE_FLOAT:
+        return answer_f64(at^, value.numbers[j])
+    if kind == SCHEMA_VALUE_BOOL:
+        return answer_bool(at^, value.numbers[j] != 0.0)
+    if kind == SCHEMA_VALUE_ESTIMATOR:
+        return answer_i64(at^, tree_word(value, j), ANSWER_DTYPE_ESTIMATOR)
+    if kind == TREE_ARRAY:
+        return answer_i64(at^, tree_word(value, j))  # (its position in the call's array block, as get_param_tree)
+    # a TEXT and the digest-only leaves (bytes, a big int, any other value: their text) as text
+    return answer_text(at^, value.texts[j])
+
+
+def _tree_fields(value: SchemaValue, at: String, mut fields: List[ResultArray], mut nesting: ResultNesting) raises:
+    """A TREE value (core/member_param_tree.mojo: n nodes pre-order) as fields under `at`: a LIST / TUPLE listed in
+    "@nesting" with its items "<path>.<i>", a DICT / RECORD a mapping of its entries "<path>.<key>", each leaf one
+    field. An explicit stack of the open containers (no recursion: AGENTS.md part 6); once per read, over its nodes."""
+    var n = len(value.numbers)
+    if n == 0:
+        fields.append(answer_none(at.copy()))
+        return
+    var paths = List[String]()   # the open containers' paths
+    var dicts = List[Bool]()     # whether each is a mapping (its children are key, value pairs)
+    var left = List[Int]()       # the children (entries) each still owes
+    var nexts = List[Int]()      # a sequence's next item index
+    var j = 0
+    var here = at.copy()
+    while j < n:  # small-loop(the nodes of one nested value, once per read)
+        var kind = tree_kind(value, j)
+        var count = tree_count(value, j)
+        if kind == TREE_LIST or kind == TREE_TUPLE:
+            if kind == TREE_TUPLE:
+                nesting.as_tuple(here, count)
+            else:
+                nesting.as_list(here, count)
+            paths.append(here.copy())
+            dicts.append(False)
+            left.append(count)
+            nexts.append(0)
+        elif kind == TREE_DICT or kind == TREE_RECORD:
+            paths.append(here.copy())
+            dicts.append(True)
+            left.append(count)
+            nexts.append(0)
+        else:
+            fields.append(_tree_leaf(value, j, here.copy()))
+        j += 1
+        # the next node's path: the innermost container that still owes a child
+        while len(left) > 0 and left[len(left) - 1] == 0:  # small-loop(the containers this node closed)
+            _ = paths.pop()
+            _ = dicts.pop()
+            _ = left.pop()
+            _ = nexts.pop()
+        if len(left) == 0:
+            break
+        var top = len(left) - 1
+        left[top] -= 1
+        if dicts[top]:
+            if j >= n:
+                raise Error("ValueError: mojolearn core: a TREE value's dict entry has no key node")
+            here = answer_join(paths[top], _key_text(value, j))
+            j += 1
+        else:
+            here = answer_join(paths[top], String(nexts[top]))
+            nexts[top] += 1
+
+
+def answer_value_fields(value: SchemaValue, at: String, as_tuple: Bool, mut fields: List[ResultArray],
+                        mut nesting: ResultNesting) raises:
+    """A NAMED VALUE (as the reader keeps it: get_params()[key], a grid candidate) as the fields at path `at` (B4's
+    form): INT an int64 rank 0, FLOAT float64 rank 0, BOOL a BOOL rank 0, TEXT a TEXT rank 0 (a TEXTS value a TEXT rank
+    1), None MOJOLEARN_DTYPE_NONE, NUMBERS a float64 rank 1 (an INTEGERS one int64) listed in "@nesting" as a TUPLE when
+    `as_tuple` (the parameter's stated type is a tuple) else a LIST, ARRAY float64 (INTEGERS int64) rank 1 / 2,
+    DATETIMES a DATETIME_NS rank 1 / 2, a DICT a mapping of its entries, a TREE its nested fields, an ESTIMATOR an
+    ESTIMATOR field (the handle GIVEN), an ESTIMATOR_LIST a LIST of them ((name, handle) TUPLEs when named; 'drop' /
+    'passthrough' as their TEXT). Once per value."""
+    var kind = value.kind
+    if kind == SCHEMA_VALUE_TREE:
+        _tree_fields(value, at, fields, nesting)
+        return
+    if kind == SCHEMA_VALUE_NONE:
+        fields.append(answer_none(at.copy()))
+        return
+    if kind == SCHEMA_VALUE_INT:
+        fields.append(answer_i64(at.copy(), value.integer))
+        return
+    if kind == SCHEMA_VALUE_FLOAT:
+        fields.append(answer_f64(at.copy(), value.number))
+        return
+    if kind == SCHEMA_VALUE_BOOL:
+        fields.append(answer_bool(at.copy(), value.integer != 0))
+        return
+    if kind == SCHEMA_VALUE_TEXT:
+        if len(value.texts) > 0:
+            fields.append(answer_texts(at.copy(), value.texts))
+        else:
+            fields.append(answer_text(at.copy(), value.text))
+        return
+    if kind == SCHEMA_VALUE_BYTES:
+        fields.append(answer_texts(at.copy(), value.texts))  # (each item's raw bytes, NUL-ended)
+        return
+    if kind == SCHEMA_VALUE_CALLABLE or kind == SCHEMA_VALUE_OBJECT:
+        fields.append(answer_text(at.copy(), value.text))  # (its repr / its type's description, as given)
+        return
+    if kind == SCHEMA_VALUE_ESTIMATOR:
+        var h = value.handles[0] if len(value.handles) > 0 else value.integer
+        fields.append(answer_i64(at.copy(), h, ANSWER_DTYPE_ESTIMATOR))
+        return
+    if kind == SCHEMA_VALUE_ESTIMATOR_LIST:
+        var count = len(value.handles)
+        var named = len(value.keys) == count and count > 0
+        nesting.as_list(at, count)
+        for i in range(count):  # small-loop(the list's estimators, once per read)
+            var item = answer_join(at, String(i))
+            var h = value.handles[i]
+            var leaf = item.copy()
+            if named:
+                nesting.as_tuple(item, 2)
+                fields.append(answer_text(answer_join(item, String("0")), value.keys[i]))
+                leaf = answer_join(item, String("1"))
+            if h == Int64(SCHEMA_HANDLE_DROP):
+                fields.append(answer_text(leaf^, String("drop")))
+            elif h == Int64(SCHEMA_HANDLE_PASSTHROUGH):
+                fields.append(answer_text(leaf^, String("passthrough")))
+            else:
+                fields.append(answer_i64(leaf^, h, ANSWER_DTYPE_ESTIMATOR))
+        return
+    if kind == SCHEMA_VALUE_DICT:
+        var text_keys = len(value.keys) > 0
+        var n = len(value.keys) if text_keys else len(value.numbers) // 2
+        var off = 0 if text_keys else n  # where the values start in `numbers`
+        var texted = len(value.texts) == n
+        var src = lent_f64_ptr(value)
+        for k in range(n):  # small-loop(the dict's entries, once per read)
+            var key = value.keys[k].copy() if text_keys else _number_key(src[k])
+            var path = answer_join(at, key)
+            if texted and value.texts[k].byte_length() > 0:
+                fields.append(answer_text(path^, value.texts[k]))
+            else:
+                fields.append(answer_f64(path^, src[off + k]))
+        _ = len(value.numbers)  # read through `src` above
+        return
+    if kind == SCHEMA_VALUE_NUMBERS or kind == SCHEMA_VALUE_ARRAY or kind == SCHEMA_VALUE_DATETIMES:
+        var exact = len(value.exact) > 0
+        var n = len(value.exact) if exact else lent_len(value)
+        var dtype = MEMBER_DATETIME_NS if kind == SCHEMA_VALUE_DATETIMES else (MEMBER_I64 if exact else MEMBER_F64)
+        var bytes = List[UInt8](length=8 * n, fill=UInt8(0))
+        if exact:
+            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
+            for k in range(n):  # small-loop(the value's elements, once per read)
+                dst[k] = value.exact[k]
+        elif kind == SCHEMA_VALUE_DATETIMES:
+            var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
+            for k in range(n):  # small-loop(the value's date-times, once per read)
+                dst[k] = Int64(Int(value.numbers[k]))
+        else:
+            var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
+            var src = lent_f64_ptr(value)  # the caller's memory for a LENT view, else the value's own numbers
+            for k in range(n):  # small-loop(the value's elements, once per read)
+                dst[k] = src[k]
+            _ = len(value.numbers)  # read through `src` above
+        var cols = value.cols if kind != SCHEMA_VALUE_NUMBERS else 0
+        var field = ResultArray(at.copy(), dtype, 1, n, 0, bytes^)
+        if cols > 0:
+            field = _shaped(field^, 2, n // cols, cols, 0)
+        elif kind == SCHEMA_VALUE_NUMBERS:
+            # a list / tuple of numbers: a LEAF listed in "@nesting" (core/result_store.mojo: its elements as a list /
+            # tuple of numbers), never an array
+            if as_tuple:
+                nesting.as_tuple(at, n)
+            else:
+                nesting.as_list(at, n)
+        fields.append(field^)
+        return
+    raise Error("TypeError: mojolearn core: a value of kind " + String(kind) + " has no RESULT form")
+
+
+def _scalar_dtype(code: Int) -> Int:
+    """A presented scalar's dtype: int64 for an integer read, float64 for any other (Julia `_read_present`)."""
+    if code == MEMBER_I32 or code == MEMBER_I64 or code == MEMBER_U8 or code == MEMBER_U32 or code == MEMBER_I8:
+        return MEMBER_I64
+    return MEMBER_F64
+
+
+def _read_field(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, which: Int,
+                item: Int, var at: String, kind: Int, rank: Int, e0: Int, e1: Int, e2: Int, code: Int,
+                base: Int) raises -> ResultArray:
+    """One read (the attribute, or its item `item` >= 0) as ONE field of its presented kind: TEXTS a TEXT rank 1 of its
+    values as stored; BOOL the bytes as BOOL; SCALAR one int64 / float64; ARRAY `code` at `rank` with the extents
+    (positions in the state's index base `base`). One copy, into the field's own bytes."""
+    var attr = (schema_attribute_read(plan, record, state, e, which) if item < 0
+                else schema_attribute_item(plan, record, state, e, which, item))
+    if attr.none:
+        return answer_none(at^)
+    if kind == PRESENT_TEXTS or attr.text:
+        var raw = List[UInt8](length=attr.bytes(), fill=UInt8(0))
+        if len(raw) > 0:
+            schema_attribute_copy(attr, Int(raw.unsafe_ptr()), len(raw), -1)
+        var values = 0
+        for b in range(len(raw)):  # small-loop(the text read's bytes, once per read)
+            if raw[b] == 0:
+                values += 1
+        if len(raw) > 0 and raw[len(raw) - 1] != 0:
+            raw.append(UInt8(0))
+            values += 1
+        return ResultArray(at^, RESULT_DTYPE_TEXT, 1, values, 0, raw^)
+    if kind == PRESENT_SCALAR or rank == 0:
+        var dtype = _scalar_dtype(code)
+        var one = List[UInt8](length=8, fill=UInt8(0))
+        schema_attribute_copy(attr, Int(one.unsafe_ptr()), 8, dtype)
+        if base != 0 and e.attributes[which].positions:
+            index_base_add(Int(one.unsafe_ptr()), 1, dtype, base)
+        return ResultArray(at^, dtype, 0, 1, 0, one^)
+    var count = e0 * (e1 if rank >= 2 else 1) * (e2 if rank >= 3 else 1)
+    if kind == PRESENT_BOOL:
+        var flags = List[UInt8](length=count, fill=UInt8(0))
+        if count > 0:
+            schema_attribute_copy(attr, Int(flags.unsafe_ptr()), count, MEMBER_BOOL)
+        return _shaped(ResultArray(at^, MEMBER_BOOL, rank, 0, 0, flags^), rank, e0, e1, e2)
+    var width = member_dtype_bytes(code)
+    var data = List[UInt8](length=count * width, fill=UInt8(0))
+    if count > 0:
+        schema_attribute_copy(attr, Int(data.unsafe_ptr()), len(data), code)
+        if base != 0 and e.attributes[which].positions:
+            index_base_add(Int(data.unsafe_ptr()), count, code, base)
+    return _shaped(ResultArray(at^, code, rank, 0, 0, data^), rank, e0, e1, e2)
+
+
+def answer_attribute_fields(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                            which: Int, base: Int, at: String, mut fields: List[ResultArray],
+                            mut nesting: ResultNesting) raises:
+    """Fitted attribute `which` AS PRESENTED (core/member_present.mojo `member_present_attribute`: the form every
+    adapter read before laying the value out, Julia `_attribute_value` / `_read_present` / `_read_item`) at path `at`:
+    None; a list (PRESENT_LIST) LISTed with each item "<at>.<i>" (an item None, a TEXT item one text or its texts, a U8
+    item booleans, else a vector for one row and a matrix otherwise); an optional list of int64 items (None by item); a
+    TEXT read a TEXT rank 1; booleans; a scalar int64 / float64; an array of the presented rank, extents and dtype.
+    A state / container attribute is not this function's (the caller answers it as mojolearn_estimator_result does).
+    Once per read."""
+    var form = member_present_attribute(plan, record, state, e, which)
+    var kind = form[0]
+    if kind == PRESENT_NONE:
+        fields.append(answer_none(at.copy()))
+        return
+    if kind == PRESENT_LIST or kind == PRESENT_OPTIONAL:
+        var n = form[2]
+        nesting.as_list(at, n)
+        for i in range(n):  # small-loop(the list attribute's items, once per read)
+            var path = answer_join(at, String(i))
+            var item = schema_attribute_item(plan, record, state, e, which, i)
+            if item.none or item.dtype == MEMBER_NONE:
+                fields.append(answer_none(path^))
+            elif kind == PRESENT_OPTIONAL:
+                fields.append(_read_field(plan, record, state, e, which, i, path^, PRESENT_SCALAR, 0, 0, 0, 0,
+                                          MEMBER_I64, base))
+            elif item.text:
+                var texts = _read_field(plan, record, state, e, which, i, path^, PRESENT_TEXTS, 1, 0, 0, 0,
+                                        RESULT_DTYPE_TEXT, base)
+                if texts.rows == 1:
+                    texts.rank = 0  # (one text: the text itself, as Julia's `_read_item`)
+                fields.append(texts^)
+            else:
+                var r = 1 if item.rows == 1 else 2
+                var e0 = item.cols if item.rows == 1 else item.rows
+                var item_kind = PRESENT_BOOL if item.dtype == MEMBER_U8 else PRESENT_ARRAY
+                fields.append(_read_field(plan, record, state, e, which, i, path^, item_kind, r, e0, item.cols, 0,
+                                          item.dtype, base))
+        return
+    fields.append(_read_field(plan, record, state, e, which, -1, at.copy(), kind, form[1], form[2], form[3], form[4],
+                              form[5], base))
