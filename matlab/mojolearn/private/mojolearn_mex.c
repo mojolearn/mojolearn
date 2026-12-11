@@ -2871,20 +2871,35 @@ static void ml_call_form(int64_t family, int64_t state, int64_t op, int64_t flag
                                               ycols, y_dtype, n_kw, form));
 }
 
+/* The rank the dst is described at: the member's presented rank (form[3]), except that a rank-1 answer of more than
+ * one native column (one code per time step, one class code per output) is described as the rows x cols the member
+ * writes (into `ml_form_output`'s column, as the Python, Lean and R adapters describe it); a rank-1 descriptor reads
+ * as one column and the core refuses it. */
+static int64_t ml_dst_rank(const int64_t *form) {
+    return form[3] == 1 && form[1] <= 1 ? 1 : 2;
+}
+
+/* The MATLAB array of a presented form's first output. A rank-1 answer of several native columns (form[3] 1, form[1]
+ * above 1) is the core's ONE vector of form[4] (= rows x cols, the core's word) values in its row-major order
+ * (core/member_present.mojo `member_present_rank_words`), as the Python, Julia and Lean adapters return it: MATLAB's
+ * column of form[4] elements, the dst described as the rows x cols the member writes in C order (the column-major bit
+ * cleared; a column's bytes are the same in either order), so its elements read in the core's order with no copy or
+ * reorder here. (audit cxb: the first audit returned a column-major rows x cols matrix there.) Every other form:
+ * `ml_output`'s rows x cols. */
+static mxArray *ml_form_output(const int64_t *form, int64_t rows, int64_t cols, int64_t dtype, int64_t fallback,
+                               int64_t *dst_dtype) {
+    if (!(form[3] == 1 && form[1] > 1)) return ml_output(rows, cols, dtype, fallback, dst_dtype);
+    mxArray *out = ml_output(form[4], 1, dtype, fallback, dst_dtype);
+    *dst_dtype &= ~(int64_t)MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+    return out;
+}
+
 /* thin5-g2 (MATLAB's presentation of an answer in X's terms, a method stating an x form: the method data's 'xform'): 1
  * when the answer is one MATLAB dst of form[0] x form[1] written as before (rank 0 or 1: a vector of one row or one
  * column, whose bytes are the same in either order; rank 2 at the member's own rows x cols), 0 when it is read from the
  * call's RESULT, which the core lays out in X's terms and `ml_formed` reads at any rank (an array of rank 3 .. 8, a
  * matrix of another shape, a RESULT form). Nothing reshaped here; no core call (lane behind-c-b: the ask is
  * `ml_call_form`'s). */
-/* The rank the dst is described at: the member's presented rank (form[3]), except that a rank-1 answer of more than
- * one native column (one code per time step, one class code per output) is described as the rows x cols matrix the
- * member writes and `ml_output` allocates (as Python's and Lean's adapters describe it); a rank-1 descriptor reads as
- * one column and the core refuses it. */
-static int64_t ml_dst_rank(const int64_t *form) {
-    return form[3] == 1 && form[1] <= 1 ? 1 : 2;
-}
-
 static int ml_x_terms_dst(const int64_t *form) {
     if (ML_RESULT_FORMED(form[7])) return 0;
     if (form[8] <= 1) return form[0] <= 1 || form[1] <= 1;
@@ -3096,7 +3111,7 @@ static void cmd_fit(ML_ARGS) {
         extent[0] = form[0];
         extent[1] = form[1];
         drank = ml_dst_rank(form);
-        plhs[0] = ml_output(form[0], form[1], form[2], MOJOLEARN_DTYPE_F64, &dst_dtype);
+        plhs[0] = ml_form_output(form, form[0], form[1], form[2], MOJOLEARN_DTYPE_F64, &dst_dtype);
         dst = mxGetData(plhs[0]);
     } else {
         plhs[0] = mxCreateDoubleMatrix(0, 0, mxREAL);
@@ -3155,7 +3170,7 @@ static void cmd_call(ML_ARGS) {
         return;
     }
     int64_t out_rows = form[0], out_cols = form[1];
-    plhs[0] = ml_output(out_rows, out_cols, form[2], MOJOLEARN_DTYPE_F32, &dst_dtype);
+    plhs[0] = ml_form_output(form, out_rows, out_cols, form[2], MOJOLEARN_DTYPE_F32, &dst_dtype);
     if (by_x && form[8] <= 1) ml_x_vector_dims(plhs[0]);  /* (the core's rank in X's terms: a column) */
     /* lane behind-c-b (E1): the call and its one dst through mojolearn_member_call_named (was mojolearn_member_call: a
        call with no keyword, one dst and no RESULT runs its body at its cost) */
@@ -3251,7 +3266,11 @@ static void cmd_call_named(ML_ARGS) {
             int64_t dt = (int64_t)mxGetPr(prhs[12])[k];
             /* the first output's rank is the core's presented one; a second one's the caller's */
             int64_t rank = k == 0 ? ml_dst_rank(form) : ((int64_t)mxGetPr(prhs[13])[k] == 2 ? 2 : 1);
-            mxArray *obj = ml_output(orows, rank == 2 ? ocols : 1, dt < 0 ? odt : dt, MOJOLEARN_DTYPE_F32, &ddtypes[k]);
+            /* (output 0 of a rank-1 answer of several native columns: the core's one vector, `ml_form_output`) */
+            mxArray *obj = k == 0 ? ml_form_output(form, orows, rank == 2 ? ocols : 1, dt < 0 ? odt : dt,
+                                                   MOJOLEARN_DTYPE_F32, &ddtypes[k])
+                                  : ml_output(orows, rank == 2 ? ocols : 1, dt < 0 ? odt : dt, MOJOLEARN_DTYPE_F32,
+                                              &ddtypes[k]);
             /* (thin5-g2: the first output in X's terms of rank 0 or 1 is MATLAB's column, the dims only) */
             if (k == 0 && by_x && form[8] <= 1) ml_x_vector_dims(obj);
             dsts[k] = mxGetData(obj);
