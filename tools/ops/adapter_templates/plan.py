@@ -1419,9 +1419,9 @@ def estimator_plan(e):
         "result_class_name": rc.get("name") if isinstance(rc, dict) else None,
         "kwargs": e.get("kwargs"),
         "model_format": e.get("model_format"),
-        # lane forms-c: the estimator's family reads a table's text and categorical columns (TABLE_FORM "families");
-        # any other family takes a table of numbers only (the core refuses a text column in words)
-        "text_x": e.get("family", "") in TABLE_FORM["families"],
+        # Imported CatBoost models may also read categorical columns. The other
+        # EXPLAIN estimators retain their existing input forms.
+        "text_x": e.get("family", "") in TABLE_FORM["families"] or name == "ImportedTreeModel",
     })
 
 
