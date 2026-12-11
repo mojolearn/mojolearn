@@ -119,6 +119,43 @@ class MetalFloat64Lint(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("still_reachable", (CONV_HEAD + guarded).splitlines()[found[0][1] - 1])
 
+    def test_elif_chain_after_a_positive_apple_test(self):
+        # core/d64_words.mojo dexp / dlog / dmul: `comptime if is_apple_gpu(): <words> elif is_gpu(): <f64> else:
+        # <host f64>`. The exemptions of _dev_exp64, _dev_log64, identical_exp64, identical_log64 and pinned_mul_f64
+        # were retired (823678f922) on this rule: after a test that is True on Apple, no elif and no else compiles.
+        chain = AFTER.replace("    var margin = 2 + (osize >> 20)\n",
+                              "    comptime if is_apple_gpu():\n        var u = Float32(scale)\n"
+                              "    elif FAST and is_gpu():\n        var n = Float64(scale)\n"
+                              "    elif is_gpu():\n        var d = Float64(scale)\n"
+                              "    else:\n        var h = Float64(scale)\n"
+                              "    var margin = 2 + (osize >> 20)\n")
+        found, _ = lint.scan(tree(chain), jobs=1)
+        self.assertEqual(found, [])
+        # an undecided first test decides nothing: the elif body and the else stay reachable on Apple
+        open_chain = AFTER.replace("    var margin = 2 + (osize >> 20)\n",
+                                   "    comptime if FAST:\n        var u = Float32(scale)\n"
+                                   "    elif is_gpu():\n        var d = Float64(scale)\n"
+                                   "    else:\n        var h = Float64(scale)\n"
+                                   "    var margin = 2 + (osize >> 20)\n")
+        found, _ = lint.scan(tree(open_chain), jobs=1)
+        self.assertEqual(len(found), 2)
+        # an elif True on Apple after an undecided test: its own body is reachable, the else after it is not
+        late = AFTER.replace("    var margin = 2 + (osize >> 20)\n",
+                             "    comptime if FAST:\n        var u = Float32(scale)\n"
+                             "    elif TARGET_HAS_APPLE_GPU:\n        var a = Float64(scale)\n"
+                             "    else:\n        var h = Float64(scale)\n"
+                             "    var margin = 2 + (osize >> 20)\n")
+        found, _ = lint.scan(tree(late), jobs=1)
+        self.assertEqual(len(found), 1)
+        self.assertIn("var a = Float64", (CONV_HEAD + late).splitlines()[found[0][1] - 1])
+        # an `or` with a term True on Apple is reachable on Apple (never read as a non-Apple guard)
+        either = AFTER.replace("    var margin = 2 + (osize >> 20)\n",
+                               "    comptime if TARGET_HAS_NVIDIA_GPU or TARGET_HAS_APPLE_GPU:\n"
+                               "        var e = Float64(scale)\n"
+                               "    var margin = 2 + (osize >> 20)\n")
+        found, _ = lint.scan(tree(either), jobs=1)
+        self.assertEqual(len(found), 1)
+
     def test_float64_argument_of_a_reached_function_is_flagged(self):
         sig = AFTER.replace("def up_candidates(i: Int, osize: Int, scale: Float32)",
                             "def up_candidates(\n    i: Int, osize: Int, scale: Float64,\n)")

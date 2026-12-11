@@ -120,6 +120,9 @@ def _on_apple(node, names):
         if decisive in values:
             return decisive
         return None if None in values else not decisive
+    # TARGET_COLUMN (checks/kernel_matrix.mojo) is COLUMN_APPLE on a shipped Apple build, which passes no
+    # MOJOLEARN_COLUMN_* define. A column-invariance build (`-D MOJOLEARN_COLUMN_AMD` on whatever device is attached,
+    # tools/check_column_invariance.sh) breaks that link; it is a dev tool, never shipped, so out of this lint's scope.
     if (isinstance(node, ast.Compare) and len(node.ops) == 1 and isinstance(node.left, ast.Name)
             and node.left.id == "TARGET_COLUMN" and isinstance(node.comparators[0], ast.Name)):
         column = node.comparators[0].id
