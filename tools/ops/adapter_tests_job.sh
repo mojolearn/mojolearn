@@ -20,6 +20,8 @@
 #                           (its <bin>.done holds "rc=<n> secs=<s>" when that compile is over); the mojo unit then
 #                           compiles nothing and takes no lock (see `mojo` below)
 #       AT_MOJO_SMOKE_LOG   that compile's log, whose tail the mojo unit prints when the compile failed
+#       AT_MOJO_SMOKE_PID   that compile's process: the mojo unit stops waiting (and reports red) when it is gone with no
+#                           .done; the wait is outside the unit's AT_MOJO_TIMEOUT, which bounds the run only
 #       AT_BLOCKING         0 (default): THE GATE REPORTS. Each adapter's verdict is in SUMMARY.md and the job exits 0
 #                           whatever the adapters did (red adapters are known on 2026-12-10). 1: any red adapter makes
 #                           the job exit 1. HOW IT BECOMES BLOCKING: once a run shows every adapter green, the
@@ -157,6 +159,21 @@ LEDGER=${CPU_CHECKS_HOME:-/root/cpu-checks}/ledger   # tools/ops/box_mem_sched.s
 TAG=at-$(basename "$RES")
 MOJO_BIN=${AT_MOJO_SMOKE_BIN:-}
 MOJO_LOG=${AT_MOJO_SMOKE_LOG:-}
+MOJO_PID=${AT_MOJO_SMOKE_PID:-}   # that compile's process (the build job's smoke session), when the caller gives it
+mojo_wait_compile() {  # the caller's compile (AT_MOJO_SMOKE_BIN): wait for its .done OUTSIDE the unit's deadline
+    # (audit lane cxb-checks, 2026-12-11). Inside it, a compile that ran near its own 3-hour deadline left the binary no
+    # time to run, and a compile stopped or killed before writing .done (its job cancelled, the CPU library failed) was
+    # waited on for the whole MOJO_TIMEOUT and reported as a hang. The wait ends when .done appears, when the compile's
+    # process is gone (the unit then reports it red: no result), or as a backstop after the compile's own deadline.
+    local w=0 max=$(( ${MOJO_SMOKE_TIMEOUT:-10800} + 300 ))
+    while [ ! -f "$MOJO_BIN.done" ] && [ "$w" -lt "$max" ]; do
+        if [[ "$MOJO_PID" =~ ^[0-9]+$ ]] && ! kill -0 "$MOJO_PID" 2> /dev/null; then
+            sleep 2; break   # (its last write, if any, has landed)
+        fi
+        sleep 10; w=$(( w + 10 ))
+    done
+    echo "waited ${w}s for the caller's Mojo smoke compile"
+}
 unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
     case "$1" in
         c)
@@ -175,9 +192,11 @@ unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
         matlab) echo "octave --no-gui --quiet --eval \"addpath('matlab/mojolearn/tests'); exit(run_tests())\"" ;;
         mojo)
             if [ -n "$MOJO_BIN" ]; then
-                # compiled by the caller inside its locked build phase (header): wait for that compile, then run it;
-                # the unit's deadline (MOJO_TIMEOUT) bounds the wait
-                echo "while [ ! -f '$MOJO_BIN.done' ]; do sleep 10; done; echo \"the caller's compile: \$(cat '$MOJO_BIN.done')\";" \
+                # compiled by the caller inside its locked build phase (header): mojo_wait_compile waited for it before
+                # the unit's deadline started; no .done means the compile ended without a result
+                echo "[ -f '$MOJO_BIN.done' ] || { echo 'error: the Mojo smoke compile ended without a result (stopped, killed or past its deadline; ${MOJO_LOG:-the caller has its log})';" \
+                     "${MOJO_LOG:+tail -n 40 '$MOJO_LOG';} exit 1; };" \
+                     "echo \"the caller's compile: \$(cat '$MOJO_BIN.done')\";" \
                      "grep -q '^rc=0 ' '$MOJO_BIN.done' || { echo 'error: the Mojo smoke did not compile (${MOJO_LOG:-the caller has its log})';" \
                      "${MOJO_LOG:+tail -n 40 '$MOJO_LOG';} exit 1; }; '$MOJO_BIN'"
             else
@@ -204,6 +223,7 @@ for a in "${AS[@]}"; do
         s=$(date +%s)
         # GNU timeout makes itself the leader of a new process group and stops the whole group at the deadline
         t=$TIMEOUT; [ "$a" = mojo ] && t=$MOJO_TIMEOUT
+        [ "$a" = mojo ] && [ -n "$MOJO_BIN" ] && mojo_wait_compile
         timeout -k 30 "$t" bash -c "$cmd" < /dev/null
         echo $? > "$RES/rc/$a"
         echo $(( $(date +%s) - s )) > "$RES/seconds/$a"
