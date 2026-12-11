@@ -124,6 +124,7 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
           MODE: ${{ matrix.mode }}
+          KEY: ${{ matrix.key }}
         run: |
           set -o pipefail
           # THE SPLIT LIBRARY (lane cicd-eval, 2026-12-10): the split build has landed (26 units, 2026-12-10), as the
@@ -137,11 +138,19 @@ jobs:
             pixi run -e default bash tools/ops/capi_build.sh --split --target "$TARGET" --mode "$MODE" --out-dir out/lib 2>&1 | tee out/build.log
           fi
           ls -l out/lib
+          # lane changed-only (2026-12-10): this library's units.json, under a name of its own (every matrix job writes
+          # one; the pack job merges them), travels with the libraries and the keys capi_build.sh wrote beside it
+          # (lib*.unit-keys.json): the Apple column of the release binds them to these bytes and takes a unit unchanged
+          # against a prior record (tools/release_changed.py); without them every unit is recorded
+          [ ! -f out/lib/units.json ] || cp out/lib/units.json "out/lib/units-$KEY.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: apple-lib-${{ matrix.key }}
           retention-days: 3
-          path: out/lib/*.dylib
+          path: |
+            out/lib/*.dylib
+            out/lib/*.unit-keys.json
+            out/lib/units-*.json
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
@@ -181,11 +190,23 @@ jobs:
           MODES: ${{ needs.guard.outputs.modes }}
         run: |
           set -euo pipefail
+          # lane changed-only (2026-12-10): one units.json for the directory, the rows (and fronts) of every build's
+          # units-<key>.json (capi_split.py writes one per out directory; each matrix job had its own)
+          pixi run -e default python3 -c 'import glob, json; parts = [json.load(open(p)) for p in sorted(glob.glob("libs/units-*.json"))]; parts and open("libs/units.json", "w").write(json.dumps({"schema": parts[0].get("schema"), "fronts": {k: v for d in parts for k, v in (d.get("fronts") or {}).items()}, "units": sorted((r for d in parts for r in d.get("units") or []), key=lambda r: r.get("file", ""))}, indent=1) + "\n")'
+          rm -f libs/units-*.json
           ls -l libs
           pixi run -e default python3 tools/ops/capi_wheel.py columns libs
           pixi run -e default python3 tools/ops/capi_wheel.py pack --platform macos --libs libs --out out/wheel \
               --runtime-dir "$PWD/.pixi/envs/default/lib" --modes "$MODES"
           pixi run -e default python3 tools/ops/capi_wheel.py audit out/wheel/*.whl --json out/wheel/audit.json
+      # the libraries as one directory (units.json merged, the keys beside each library): what the release's Apple
+      # column takes as --macos-libs (tools/release_capi.py smoke-macos; lane changed-only)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: apple-libs
+          retention-days: 3
+          path: libs/
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
