@@ -1950,6 +1950,10 @@ comptime SCHEMA_CONTAINER_ROWS_TUPLE = 7  # a rank-2 read as the tuple of its ro
 # lane thin7-core (item 1; was the "dict_keys" attribute every adapter mapped by hand): a vector read's elements as ONE
 # mapping over item_keys (element k under key k; item k's type by item_types_of / item_types); no values: an empty one
 comptime SCHEMA_CONTAINER_MAPPING = 8
+# lane core-asks (item 3; was python_capi `_contain_more` / `_Contained`, Python's only container left): the read as
+# ONE MAPPING over the label VALUES the attribute `keys_from_at` holds (classes_), each key's field the whole read, the
+# first label left out for two labels (LogisticRegressionCV.scores_: {label: the table})
+comptime SCHEMA_CONTAINER_LABELS_DICT = 9
 #: SchemaParam.untyped_parts (lane core-forms, B5; tools/ops/gen_member_schema.py UNTYPED_PARTS): the container words of a
 #: parameter's stated value type an UNTYPED container is read by
 comptime SCHEMA_UNTYPED_ARRAY = 1
