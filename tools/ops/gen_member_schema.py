@@ -7116,7 +7116,7 @@ def manifest_estimators(estimators):
         # THE ONE SOURCE an adapter's method descriptor reads. cpp_template rebuilt the mask from the inputs by a
         # second rule that missed MOJOLEARN_INPUT_Y_VECTOR (32768) and MOJOLEARN_INPUT_SPARSE (4096): round 8, 395 of
         # the C++ "generated words are not the core's" lines.
-        for mm, words in zip(entry["methods"], e["_methods"]):
+        for mm, words in zip(entry["methods"], e.get("_methods") or ()):
             if words is not None:
                 mm["inputs_word"] = words[2]
         # lane wire-gen2: an admit method's keyword with no doc of its own takes the one core/schema/layout/
