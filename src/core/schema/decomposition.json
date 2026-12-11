@@ -61,7 +61,6 @@
         },
         {
           "name": "power_iteration_normalizer", "type": "enum", "default": "auto",
-          "read_when": {"param": "svd_solver", "in": ["randomized"]},
           "spellings": {"auto": 0, "QR": 1, "LU": 2, "none": 3},
           "enum_text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'",
           "kind_texts": ["power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"],
@@ -70,14 +69,13 @@
         },
         {
           "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 8}, "low_bits": 32,
-          "read_when": {"param": "svd_solver", "in": ["randomized"]},
+          "note": "core-owed-a (2026-12-11): this and the other randomized-solver params (power_iteration_normalizer, n_oversamples, the power iterations) are read and refused by their kind on EVERY solver, as scikit-learn validates them; they had read_when {solver in [randomized]}, so a non-integer or a hooked object was accepted unread under the exact solver. Their words are read by the member only on the randomized routes (decomposition/decomposition_member.mojo), so an exact fit is unchanged.",
           "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""],
           "stage": "fit_data", "value": "int|None",
           "doc": "Seed for 'randomized'; None means seed 0."
         },
         {
           "name": "n_oversamples", "type": "number", "truncate": true, "default": 10, "pack": {"word": 6},
-          "read_when": {"param": "svd_solver", "in": ["randomized"]},
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "min": {"value": 0, "inclusive": true, "text": "n_oversamples must be nonnegative"},
           "stage": "fit_data", "value": "int",
@@ -85,7 +83,6 @@
         },
         {
           "name": "iterated_power", "type": "enum", "default": "auto", "pack": {"word": 7},
-          "read_when": {"param": "svd_solver", "in": ["randomized"]},
           "spellings": {"auto": -1},
           "enum_text": "ValueError: invalid literal for int() with base 10: {repr}",
           "kind_texts": ["", "", "", "", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
@@ -177,7 +174,6 @@
         },
         {
           "name": "power_iteration_normalizer", "type": "enum", "default": "auto",
-          "read_when": {"param": "algorithm", "in": ["randomized"]},
           "spellings": {"auto": 0, "QR": 1, "LU": 2, "none": 3},
           "enum_text": "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'",
           "kind_texts": ["power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'", "", "power_iteration_normalizer must be 'auto', 'QR', 'LU' or 'none'"],
@@ -186,7 +182,6 @@
         },
         {
           "name": "n_iter", "type": "union", "default": 5,
-          "read_when": {"param": "algorithm", "in": ["randomized"]},
           "forms": [
             {"accept": "spelling", "spellings": {"auto": -1}, "enum_text": "ValueError: invalid literal for int() with base 10: {repr}", "words": {"3": 0, "7": "code"}},
             {"accept": "int", "words": {"3": 1, "7": "value"}}
@@ -198,14 +193,13 @@
         },
         {
           "name": "n_oversamples", "type": "number", "truncate": true, "default": 10, "pack": {"word": 6},
-          "read_when": {"param": "algorithm", "in": ["randomized"]},
           "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
           "stage": "fit_data", "value": "int",
           "doc": "Extra random vectors for 'randomized'."
         },
         {
           "name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 8}, "low_bits": 32,
-          "read_when": {"param": "algorithm", "in": ["randomized"]},
+          "note": "core-owed-a (2026-12-11): this and the other randomized-solver params (power_iteration_normalizer, n_oversamples, the power iterations) are read and refused by their kind on EVERY solver, as scikit-learn validates them; they had read_when {solver in [randomized]}, so a non-integer or a hooked object was accepted unread under the exact solver. Their words are read by the member only on the randomized routes (decomposition/decomposition_member.mojo), so an exact fit is unchanged.",
           "kind_texts": ["", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", "TypeError: random_state must be None or an int (the counter-based RNG takes an integer seed)", ""],
           "stage": "fit_data", "value": "int|None",
           "doc": "Seed for 'randomized'."
