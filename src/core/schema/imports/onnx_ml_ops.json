@@ -11,6 +11,6 @@
   {"op": "Normalizer", "estimator": "Normalizer", "subset": "norm L1 or L2 (MAX divides by the row's largest value, not its largest magnitude: refused); an input of static width"},
   {"op": "Imputer", "estimator": "SimpleImputer", "subset": "imputed_value_floats (one, or one per feature) and replaced_value_float (NaN: missing_values None); a float32 input"},
   {"op": "OneHotEncoder", "estimator": "OneHotEncoder", "subset": "cats_int64s strictly increasing and below 2**24 in magnitude, the same for every column; zeros 1 (handle_unknown 'ignore') or 0 ('error'); an int64 or int32 input [N] or [N, C]; output [N, C * K]"},
-  {"op": "LabelEncoder", "estimator": "LabelEncoder", "subset": "keys_int64s, keys_floats or keys_strings strictly increasing, to values_int64s 0 .. K-1; an unseen label is refused in LabelEncoder's words"}
+  {"op": "LabelEncoder", "estimator": "LabelEncoder", "subset": "keys_int64s, keys_floats or keys_strings strictly increasing, to values_int64s 0 .. K-1; a label outside the keys answers the file's default_int64 (-1 when absent), as ONNX does (an int32 value)"}
  ]
 }

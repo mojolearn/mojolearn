@@ -40,8 +40,9 @@ are Mojolearn's own arithmetic, the same bits on every device in `identical`):
                                     below 2**24 in magnitude) for every column, zeros 1 'ignore' / 0 'error'; output
                                     [N, C * K] (ONNX's [N, C, K] row-major); cats_strings and a float input refused
   LabelEncoder                      LabelEncoder: keys_int64s / keys_floats / keys_strings (increasing) to
-                                    values_int64s 0 .. K-1; an unseen label is refused in LabelEncoder's words where
-                                    ONNX answers default_int64; other value maps and the tensor forms refused
+                                    values_int64s 0 .. K-1; an unseen label answers the file's default_int64 (-1 when
+                                    absent), as ONNX does (the imported state's default code); other value maps and
+                                    the tensor forms refused
   around them: Cast, Identity, ZipMap (the probabilities stay a tensor), Normalizer L1 after a LOGISTIC binary
   LinearClassifier (the identity on its two probabilities), Div of a tree classifier's scores by the tree count
 
@@ -1603,8 +1604,9 @@ def _onehot_load(buf: List[UInt8], g: RawGraph, n: RawNode, expected: String) ra
 def _label_encoder_load(buf: List[UInt8], n: RawNode, expected: String) raises -> ArchiveLoad:
     """ONNX LabelEncoder from keys (keys_int64s, keys_floats or keys_strings, strictly increasing) to values_int64s
     0 .. K-1 in that order, as LabelEncoder with classes_ the keys: transform answers each known label's code, the
-    same integers. A label outside the keys, which ONNX maps to default_int64, is refused in LabelEncoder's words (its
-    transform refuses an unseen label): never another answer. Refused in words: values that are not the codes 0 ..
+    same integers, and a label outside the keys the file's default_int64 (ONNX's -1 when absent), as ONNX does (lane
+    onnx-ext: the imported state's default code word; a LabelEncoder fitted here still refuses an unseen label in
+    scikit-learn's words). A default outside int32 is refused. Refused in words: values that are not the codes 0 ..
     K-1 in key order (that map is no LabelEncoder transform), string or float values, the tensor forms
     (keys_tensor / values_tensor / default_tensor), keys out of order."""
     _expect(n, expected, String("LabelEncoder"))
@@ -1649,11 +1651,17 @@ def _label_encoder_load(buf: List[UInt8], n: RawNode, expected: String) raises -
                 raise _refuse(n, "its keys are not strictly increasing; LabelEncoder keeps classes_ sorted")
     if len(kreals) > 0 and kreals[0] != kreals[0]:
         raise _refuse(n, "a key is NaN")
+    # lane onnx-ext (Andrew, 2026-12-11: "an imported model must predict what the file says"): ONNX answers
+    # default_int64 (-1 when the attribute is absent) for a label outside the keys; the imported state carries it
+    # (x_prep/prep_member.mojo PREP_LABEL_C_DEFAULT_WORD) and its transform answers it. The codes are int32 words.
+    var default_code = _a_int(n, String("default_int64"), -1)
+    if default_code < -2147483648 or default_code > 2147483647:
+        raise _refuse(n, "default_int64 " + String(default_code) + " is outside int32, LabelEncoder's code words")
     var load = ArchiveLoad(String("LabelEncoder"))
     load.mode = -1  # the library's own (the file carries none)
-    # the C form's walk (x_prep/prep_member.mojo `_fit_label_c`): [K, PREP_LABEL_C_FORM, neg_label 0, pos_label 1];
-    # its classes are the record's (restored below), no class block
-    var scalars: List[Float64] = [Float64(k), Float64(_PREP_LABEL_C_FORM), 0.0, 1.0]
+    # the C form's walk (x_prep/prep_member.mojo `_fit_label_c`): [K, PREP_LABEL_C_FORM, neg_label 0, pos_label 1],
+    # then the imported default code (word 4); its classes are the record's (restored below), no class block
+    var scalars: List[Float64] = [Float64(k), Float64(_PREP_LABEL_C_FORM), 0.0, 1.0, Float64(default_code)]
     load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
     if len(kints) > 0:
         load.labels_i64(kints)

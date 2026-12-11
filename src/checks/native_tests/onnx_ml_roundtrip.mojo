@@ -25,8 +25,9 @@ ONNX-ML, core/onnx_ml_import.mojo reads an ONNX-ML file as a model file of mojol
     predict_proba and predict as worked by hand
   10 a hand-written three-class SOFTMAX LinearClassifier: each row's most likely class as worked by hand
   11 a hand-written Scaler: (x - offset) * scale as worked by hand
-  12 a hand-written Imputer, OneHotEncoder (int64 input) and LabelEncoder; Normalizer MAX refused; a threshold 0.0 of
-    a foreign file refused in `identical` (the subnormal band), loaded in `fast`
+  12 a hand-written Imputer, OneHotEncoder (int64 input) and LabelEncoder (lane onnx-ext: an unseen label answers the
+    file's default_int64, -1 when absent); Normalizer MAX refused; a threshold 0.0 of a foreign file refused in
+    `identical` (the subnormal band), loaded in `fast`
 
 The bits a round trip keeps are the file arrays' own (the same kernels read the same words on every column). The
 expected values of cases 4 and 6 are written here from the trees' definitions. One call at a time (the Mojo API's
@@ -41,6 +42,7 @@ from mojo_api.estimators_generated import (
     RandomForestRegressor, RandomForestClassifier, LinearRegression, LogisticRegression, StandardScaler, Normalizer,
     SimpleImputer, OneHotEncoder, LabelEncoder,
 )
+from checks.native_tests.parity_b_common import pb_load, pb_free, pb_call_y, f64s, Kw, same_values, fl, shown
 from core.onnx_ml_export import onnx_ml_from_model_file
 from core.onnx_proto_writer import (
     OnnxAttr, onnx_node, onnx_value_info, onnx_graph, onnx_model, ONNX_DT_FLOAT, ONNX_DT_INT64,
@@ -363,6 +365,30 @@ def _hand_scaler() raises:
         + "(x - offset) * scale")
 
 
+def _label_encoder_file(default_code: Int, given: Bool) raises -> List[UInt8]:
+    """lane onnx-ext: an ONNX LabelEncoder keys (10, 20, 30) -> values (0, 1, 2) over an int64 input, with
+    default_int64 `default_code` when `given` (else the attribute is absent: ONNX's -1)."""
+    var la = List[OnnxAttr]()
+    var keys: List[Int] = [10, 20, 30]
+    var codes: List[Int] = [0, 1, 2]
+    la.append(OnnxAttr.of_ints(String("keys_int64s"), keys^))
+    la.append(OnnxAttr.of_ints(String("values_int64s"), codes^))
+    if given:
+        la.append(OnnxAttr.of_int(String("default_int64"), default_code))
+    var outputs: List[String] = ["variable"]
+    return _model_in(String("LabelEncoder"), la^, outputs, ONNX_DT_INT64)
+
+
+def _label_codes(onnx: List[UInt8], y: List[Float32], want: List[Float64], what: String) raises:
+    """The imported LabelEncoder's transform of `y` (through the C library's load and call) equals `want`."""
+    var h = pb_load(onnx)
+    try:
+        var got = f64s(pb_call_y(h, String("transform"), List[Float32](), 0, 0, y, Kw())[0])
+        require(same_values(got, want), "the imported LabelEncoder (" + what + ") transforms to " + shown(got))
+    finally:
+        pb_free(h)
+
+
 def _hand_preprocessors() raises:
     # Imputer: replaced_value_float NaN, imputed (7, -1): [[NaN, 2], [3, NaN]] -> [[7, 2], [3, -1]]
     var nan = Float32(0.0) / Float32(0.0)
@@ -394,6 +420,12 @@ def _hand_preprocessors() raises:
     var le = LabelEncoder(wrapped=Member.load(_model_in(String("LabelEncoder"), la^, outputs, ONNX_DT_INT64)))
     var want_classes: List[Float64] = [10.0, 20.0, 30.0]
     require(same_f64(le.classes_(), want_classes), "the hand-written LabelEncoder's classes_ are not 10, 20, 30")
+    # lane onnx-ext: an imported LabelEncoder answers what the file says for a label outside its keys: ONNX's
+    # default_int64, -1 when the file gives none (above) and the given value when it does (7 below); a LabelEncoder
+    # fitted here still refuses an unseen label (checks/native_tests/parity_b_prep2_suite.mojo `check_label_encoder`)
+    var seen_and_unseen: List[Float32] = [20.0, 99.0, 10.0]
+    _label_codes(_label_encoder_file(-1, False), seen_and_unseen, fl(1.0, -1.0, 0.0), "no default_int64")
+    _label_codes(_label_encoder_file(7, True), seen_and_unseen, fl(1.0, 7.0, 0.0), "default_int64 7")
     # refusals: ONNX Normalizer MAX (max(X), not Normalizer's max(|X|)); a threshold 0.0 (the subnormal band) in a
     # file Mojolearn did not write is refused in `identical` (the identical forest flushes a subnormal x to 0)
     var na = List[OnnxAttr]()
