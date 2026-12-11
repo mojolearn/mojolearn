@@ -3308,11 +3308,10 @@ mutable struct _Function
     # (thin3-g2: `follows`, the input an output's float64 dtype followed, is gone: mojolearn_function_output_dtypes)
     # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements): a Dict of them
     by_key::Vector{String}
-    # ABI 15 (lane adapters-thin, K3; plan output "nested"): the outputs the core answers NESTED in the RESULT (a
-    # "split_by" output cut by the core into "<out>.<j>", a "list" / "per_item" output's "<out>.<i>"), read by name with
-    # the one nested reader; and the sizes outputs the core cuts by and leaves out (plan "sizes_outputs": never offered).
-    # (Deleted: `splits`, `split_ends`, `split_offsets`, `_per_item_fields`: the cut and the "<list>_<name>_<i>" parsing.)
-    nested::Vector{String}
+    # ABI 15 (lane adapters-thin, K3; plan output "sizes_outputs"): the sizes outputs the core cuts by, never offered.
+    # (Deleted: `splits`, `split_ends`, `split_offsets`, `_per_item_fields`: the cut and the "<list>_<name>_<i>" parsing;
+    # lane behind-c-b, E4: `nested`, the outputs the core answers nested in the RESULT: every output the core forms
+    # MOJOLEARN_CALL_FORM_RESULT is read by name or, when no field has its name, by the one nested reader.)
     sizes::Vector{String}
     # (thin6-g2: `bools`, the scalar I64 outputs made Bool by the manifest's list, is deleted: the core answers them
     # as MOJOLEARN_DTYPE_BOOL, thin6-core M3)
@@ -3322,20 +3321,17 @@ mutable struct _Function
     # thin3-g2 (thin2-core rows 16-17, plan `state_rows_outputs`): the outputs of NEW state handles the core answers as
     # int64 (family, handle) rows, n x 2 (cross_validate's estimator); their families output is not in the RESULT
     state_rows::Vector{String}
-    # thin3-g2 (thin2-core row 32): the text outputs ("utf8" / "json" / "json_tuple": one TEXT value, a String; "bool":
-    # MOJOLEARN_DTYPE_BOOL), kept in the RESULT (no dst) so the core answers them in that form
-    texts::Vector{String}
+    # (lane behind-c-b, E4: `texts`, the text outputs kept in the RESULT so the core answers them as one TEXT / BOOL
+    # value, deleted: mojolearn_function_call_form forms them MOJOLEARN_CALL_FORM_RESULT itself)
 end
 _Function(path, types; lists = String[], named = String[], positions = String[], position_params = String[],
-          dst_of = Dict{String,String}(), by_key = String[],
-          nested = String[], sizes = String[],
-          handles = Dict{String,Tuple{Int64,String}}(), state_rows = String[], texts = String[]) =
+          dst_of = Dict{String,String}(), by_key = String[], sizes = String[],
+          handles = Dict{String,Tuple{Int64,String}}(), state_rows = String[]) =
     _Function(path, types, -1, String[], Int64[], "mojolearn: the package is not loaded",
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of),
-              String[x for x in by_key], String[x for x in nested], String[x for x in sizes],
-              Dict{String,Tuple{Int64,String}}(handles), String[x for x in state_rows],
-              String[x for x in texts])
+              String[x for x in by_key], String[x for x in sizes],
+              Dict{String,Tuple{Int64,String}}(handles), String[x for x in state_rows])
 
 # lane wiring-core (parity-main G18 W4): a handle a function answers as the caller's own model when it is the one given
 # as that param, `nothing` for 0, else a NEW model of the class the core names (the caller owns it)
@@ -3591,7 +3587,7 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
         end
     end
     no = length(f.out_names)
-    sranks, sdtypes = zeros(Int64, no), zeros(Int64, no)
+    sranks, sdtypes, sforms = zeros(Int64, no), zeros(Int64, no), zeros(Int64, no)
     sshapes = zeros(Int64, max(no, 1) * _RANK_MAX)
     dsts = Any[nothing for _ in 1:no]
     dranks, ddtypes = zeros(Int64, no), zeros(Int64, no)
@@ -3609,28 +3605,24 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             dp = Ptr{Cvoid}[_data_ptr(d) for d in adata]
             sp = Ptr{Int64}[pointer(s) for s in ashapes]
             GC.@preserve kp dp sp sshapes begin _with_named(v) do n, keys, kinds, numbers, integers, texts, tuples, handles
-                rc = ccall(_fp_function_outputs[], Int64,
+                # lane behind-c-b (E4, mojolearn_function_call_form): every output sized AND formed for these values and
+                # arrays in one call: its rank, extents and dtype (an output whose dtype follows an input array answered
+                # in it) and its form: MOJOLEARN_CALL_FORM_DST (a dst to allocate), _RESULT (read from the RESULT by
+                # name), _NONE (absent for these values), _SCALAR (a number, its slot in `values_out`). (Deleted: the
+                # mojolearn_function_outputs and mojolearn_function_output_dtypes calls, and the per-output dst rule
+                # here: kind, rank -1, extents known, nested, sizes, text outputs.)
+                rc = ccall(_fp_function_call_form[], Int64,
                            (Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64}, Ptr{Int64}, Ptr{Ptr{UInt8}},
                             Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Ptr{Int64}},
-                            Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
+                            Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
                            f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, length(akeys), kp, aranks,
-                           sp, sranks, sshapes, sdtypes)
-                _check("function_outputs", rc)
-                # thin3-g2 (thin2-core row 18): an output whose dtype follows an input array (matmul's product of a
-                # float64 `a`) is set by the core from the arrays' dtype words; one call, at once for a function without
-                # one. (Deleted: the generated `follows` and its float64 rule here.)
-                _check("function_output_dtypes", ccall(_fp_function_output_dtypes[], Int64,
-                                                       (Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Int64, Ptr{Int64}),
-                                                       f.id, length(akeys), kp, adtypes, no, sdtypes))
-                # an ARRAY output of rank 0 .. 8 whose size is known now: written by the core into its Julia array
+                           sp, adtypes, sranks, sshapes, sdtypes, sforms)
+                _check("function_call_form", rc)
+                # an output the core forms MOJOLEARN_CALL_FORM_DST: written by the core into its Julia array (a dtype
+                # Julia has no array type for, `_IO_DTYPES`, is read from the RESULT; a by-key output is its fields)
                 for k in 1:no
                     s = view(sshapes, (k - 1) * _RANK_MAX + 1:k * _RANK_MAX)
-                    # (rank -1: an ENTRY-MADE output, shaped by the entry and kept in the RESULT; a per-item output's
-                    # dtype -1: its items are RESULT fields)
-                    # (lane adapters-thin K3: a nested output and a sizes output are RESULT fields: no dst)
-                    if f.out_kinds[k] == _OUTPUT_KIND_ARRAY && sranks[k] >= 0 && sdtypes[k] in _IO_DTYPES &&
-                       all(>=(0), s[1:sranks[k]]) && !(f.out_names[k] in f.by_key) &&
-                       !(f.out_names[k] in f.nested) && !(f.out_names[k] in f.sizes) && !(f.out_names[k] in f.texts)
+                    if sforms[k] == _CALL_FORM_DST && sdtypes[k] in _IO_DTYPES && !(f.out_names[k] in f.by_key)
                         given = get(given_dst, f.out_names[k], nothing)
                         if given === nothing
                             dsts[k], ddtypes[k] = _function_dst(sdtypes[k], sranks[k], s)
@@ -3666,24 +3658,24 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             # the RESULT's fields by name, once (ABI 11: an entry-made output, a per-item output's items, warnings)
             fields = r == 0 ? String[] : _result_names(r)
             r == 0 || append!(notes, _result_notices(r))
-            # (lane adapters-thin K3: the nested outputs by name, from one nested read of the RESULT)
-            # (thin-g2 audit: the dotted fields only, the nested outputs' items: every other output is read once below,
-            # not copied a second time here)
-            tree = r == 0 || isempty(f.nested) ? nothing : _result_by_name(r, filter(n -> occursin('.', n), fields))
-            present = _result_present(r)
+            # (lane adapters-thin K3: a nested output by name, from ONE nested read of the RESULT's dotted fields (a cut,
+            # a list's items), made the first time an output has no field of its own name; every other output is read
+            # once below, not copied a second time)
+            tree = nothing
             scalar = 0
             for k in 1:no
                 name = f.out_names[k]
                 if f.out_kinds[k] == _OUTPUT_KIND_SCALAR
                     scalar += 1
-                    # lane thin8-g2 (core8 "@present"): an output absent for these values is `nothing`, as the core
-                    # says (its scalar's NaN and an absent dst's bytes are not read)
-                    present !== nothing && present[k] == 0 && continue
+                    # an output absent for these values is `nothing`, as the core forms it (MOJOLEARN_CALL_FORM_NONE: its
+                    # scalar's NaN and an absent dst's bytes are not read; lane behind-c-b, E4: was the RESULT's
+                    # "@present" read after the call, `_result_present`)
+                    sforms[k] == _CALL_FORM_NONE && continue
                     # (thin6-core M3: a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL; its value word 0 / 1 is a
                     # Bool by that dtype word, no manifest list: thin6-g2 deleted `f.bools`)
                     sdtypes[k] >= 0 && (outputs[k] = sdtypes[k] == _DTYPE_BOOL ? values_out[scalar] != 0 :
                                                      values_out[scalar])
-                elseif present !== nothing && present[k] == 0
+                elseif sforms[k] == _CALL_FORM_NONE
                     # (an absent array output: `nothing`)
                 elseif dsts[k] !== nothing
                     given = get(given_dst, name, nothing)
@@ -3692,13 +3684,13 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                     # adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank:
                     # every RESULT field no other output names
                     outputs[k] = Dict{String,Any}(x => _result_field(r, x) for x in fields if !(x in f.out_names))
-                elseif tree !== nothing && name in f.nested
-                    # a nested output (a cut, a list's items): its value by name (absent for these values: nothing)
-                    outputs[k] = get(tree, name, nothing)
                 elseif name in fields
-                    # kept in the RESULT (a data-sized or entry-made output); an output absent for these values has no
-                    # field and stays nothing
+                    # kept in the RESULT (a data-sized, entry-made or text output)
                     outputs[k] = _result_field(r, name)
+                elseif r != 0
+                    # a nested output (a cut, a list's items): its value by name (absent for these values: nothing)
+                    tree === nothing && (tree = _result_by_name(r, filter(n -> occursin('.', n), fields)))
+                    outputs[k] = get(tree, name, nothing)
                 end
                 # lane wiring-core (parity-main G14 W3): a scalar I64 flag as a Bool
                 haskey(f.handles, f.out_names[k]) && outputs[k] !== nothing &&
@@ -3879,17 +3871,9 @@ function _result_names(r::Int64)
     return names
 end
 
-# lane thin8-g2 (core8; capi/mojolearn_core.h mojolearn_function_call "@present"): which visible outputs exist for a
-# call's values: the RESULT's uint8 "@present" field, one byte per output in mojolearn_function_output's order, kept by
-# the core only when one is absent (then a RESULT is always minted). Read by name: a RESULT without the field (its shape
-# refused) has every output; `nothing` then. Once per call that kept a RESULT; no value is guessed from a NaN.
-function _result_present(r::Int64)
-    r == 0 && return nothing
-    rank, shape = Ref{Int64}(0), zeros(Int64, _RANK_MAX)
-    ccall(_fp_result_shape[], Int64, (Int64, Cstring, Ptr{Int64}, Ptr{Int64}), r, "@present", rank, shape) == 0 ||
-        return nothing
-    return _items_of(_result_field(r, "@present"))
-end
+# (lane behind-c-b, E4: `_result_present`, the RESULT's "@present" field read after a function call, deleted:
+# mojolearn_function_call_form answers an absent output MOJOLEARN_CALL_FORM_NONE before the call; two C calls fewer for a
+# call that kept a RESULT)
 
 # Values the core packs back to back, each NUL-ended (a TEXT field, attribute or item), as Strings (`buf` is taken).
 _split_texts(buf::Vector{UInt8}) = String[String(t) for t in split(String(buf), '\0'; keepempty = true)][1:end-1]

@@ -1605,19 +1605,12 @@ def function_slot(f):
     if f["by_key_outputs"]:
         # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements): a Dict
         kws.append("by_key = %s" % jl_strings(f["by_key_outputs"]))
-    nested = [o["name"] for o in f["outputs"] if o["nested"]]
-    if nested:
-        # lane adapters-thin (K3, plan output "nested"): the outputs the core answers nested in the RESULT (a cut, a
-        # list's items), read by name with the one nested reader (runtime `_result_by_name`); nothing is cut here
-        kws.append("nested = %s" % jl_strings(nested))
+    # (lane behind-c-b, E4: no `nested`: an output the core forms MOJOLEARN_CALL_FORM_RESULT with no field of its name is
+    # read nested by the runtime, `_function_call`; no `texts` below: mojolearn_function_call_form forms text outputs)
     if f["sizes_outputs"]:
         # the outputs the core cuts by and leaves out of the RESULT (plan "sizes_outputs"): never offered
         kws.append("sizes = %s" % jl_strings(f["sizes_outputs"]))
     # (thin6-g2: no "bools": a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL by the core, thin6-core M3)
-    if f["text_outputs"]:
-        # thin3-g2 (thin2-core row 32): the text outputs kept in the RESULT (no dst): the core answers each as one TEXT
-        # value ("utf8" / "json" / "json_tuple") or as BOOL ("bool")
-        kws.append("texts = %s" % jl_strings([n for n, _ in f["text_outputs"]]))
     if f["state_rows_outputs"]:
         # thin3-g2 (thin2-core rows 16-17, plan `state_rows_outputs`): an output of NEW state handles the core answers
         # as (family, handle) rows, as models (its families output is no longer in the RESULT)
