@@ -2257,7 +2257,10 @@ int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index,
  *     a function's WARNINGS are on its RESULT (mojolearn_result_notice).
  *   - A function that returns an estimator in Python (pharmacometrics.from_nmtran, model_selection.check_cv /
  *     get_scorer) answers a NEW state handle (int64, dtype MOJOLEARN_DTYPE_ESTIMATOR) the caller owns and frees with
- *     mojolearn_member_free; its class by mojolearn_estimator_class.
+ *     mojolearn_member_free; its class by mojolearn_estimator_class. ABI 15 (lane core-forms, R17): where that output
+ *     is the very handle the caller GAVE (check_cv given a splitter, get_scorer given a scorer, a tokenizer passed
+ *     through), the RESULT also holds "@given.<output>" (TEXT rank 0, the parameter's name): the adapter answers the
+ *     caller's own object for it and owns nothing new (no adapter scans its values to tell).
  *   - check(X, method=, fit=) of the existing Python package (decision (s), audit-p3-f9 design): ONE driver, written once
  *     in the adapter templates until the core loads its sibling library: refuse unless both loaded libraries answer
  *     identical (mojolearn_core_column); mojolearn_model_save on the GPU library, mojolearn_model_load on the CPU one;

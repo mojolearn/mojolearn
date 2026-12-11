@@ -113,6 +113,9 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NONE,  # lane thin5-core (D3): a per-key call's var_names None
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
 )
+from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR  # lane core-forms (R17): the given handle
+#: lane core-forms (R17): the "@given.<output>" field's dtype (core/result_store.mojo RESULT_DTYPE_TEXT)
+comptime _GIVEN_TEXT_DTYPE = 5
 from core.result_store import (
     ResultArray, result_mint, result_item_bytes, RESULT_LAYOUT_COLUMN_MAJOR, result_at, result_notices_append,
 )
@@ -499,6 +502,10 @@ struct FunctionOutputSpec(Copyable, Movable):
     # these outputs' values (core/function_digest.mojo): an optimize result's digest_ / training_digest_. Empty for
     # every other output
     var digest_of: List[String]
+    # lane core-forms (R17; was Rust `apply_forms`' given-handle test, Go `applyForms` / `answeredModel` (G8), C++: a
+    # scan of the call's values to tell the caller's own handle from a new state): the parameter whose handle this
+    # state output may return unchanged (check_cv's cv, get_scorer's scoring); "" none. GEN: the output's "given_param"
+    var given_param: String
     # lane core11 (api-fix FOR core10 3; schema "one_item_itself" on a per_item output): ONE item of the list given
     # unnamed is answered as itself (the field "<output>"), not a LIST of one: resample(X) as scikit-learn's
     var one_item_itself: Bool
@@ -575,6 +582,7 @@ struct FunctionOutputSpec(Copyable, Movable):
         self.none_value = 0
         self.entry_may_omit = False
         self.digest_of = List[String]()
+        self.given_param = String("")
         self.one_item_itself = False
         self.list_items = False
         self.split_by = -1
@@ -663,6 +671,9 @@ struct FunctionLayout(Movable):
     var has_entry_omit: Bool
     # lane core11: some output is a digest the call writes after the entry (FunctionOutputSpec.digest_of)
     var has_digest: Bool
+    # lane core-forms (R17): some output is a state handle that may be the one the caller GAVE (FunctionOutputSpec
+    # .given_param): the call marks it ("@given.<output>")
+    var has_given: Bool
     # audit-p3-f6b SN-SIZE, "sizes": {"address": k}: the entry's size call decides the dims it alone knows
     var sizes_slot: Int
     # audit-p3-f2b S-DICT, "aux_keys": a DICT value lent by address with its TEXT keys joined by "\x1f" at address
@@ -721,6 +732,7 @@ struct FunctionLayout(Movable):
         self.has_none_word = False
         self.has_entry_omit = False
         self.has_digest = False
+        self.has_given = False
         self.sizes_slot = -1
         self.aux_keys_index = List[Int]()
         self.aux_keys_slot = List[Int]()
@@ -3277,6 +3289,8 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 # the kept path below, so a flag output is hashed in its answered form ("text": "bool" -> |b1) on both
                 # paths (was: |u1 here, |b1 below), before the notices are joined
                 _digest_outputs(lay, minted[].arrays)
+            if lay.has_given:
+                _given_marks(lay, keys, values, minted[].arrays)  # lane core-forms (R17): one Bool otherwise
             result_notices_append(minted[].arrays, notice_texts, notice_categories)
             minted[].reindex()  # lane adapters-thin: the public fields and the form of the joined RESULT
             return word
@@ -3284,10 +3298,43 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
         _nest_outputs(plan, items, kept)  # lane adapters-thin (rows 2, 20): one Bool test for every other function
     if lay.has_digest:
         _digest_outputs(lay, kept)  # lane core11: the digest outputs (one Bool test for every other function)
+    if lay.has_given:
+        _given_marks(lay, keys, values, kept)  # lane core-forms (R17): one Bool test for every other function
     result_notices_append(kept, notice_texts, notice_categories)
     if len(kept) == 0:
         return 0
     return result_mint(plan.id, kept^)
+
+
+def _given_marks(lay: FunctionLayout, keys: List[String], values: List[SchemaValue],
+                 mut fields: List[ResultArray]) raises:
+    """THE GIVEN HANDLE MARKED (lane core-forms, R17; was Rust `apply_forms`' scan of the call's values, Go
+    `applyForms` / `answeredModel` (G8), C++'s twin): for each state output with a FunctionOutputSpec.given_param, when
+    its int64 handle is the ESTIMATOR handle the caller gave as that parameter (check_cv given a splitter, get_scorer
+    given a scorer), the field "@given.<output>" (TEXT rank 0: the parameter's name) says so: the adapter answers the
+    caller's own object and owns nothing new. Nothing for a new state. Once per call of such a function; a scan of
+    the call's few values."""
+    for i in range(len(lay.outputs)):  # small-loop(the function's outputs)
+        ref o = lay.outputs[i]
+        if o.given_param.byte_length() == 0:
+            continue
+        var at = _field_at(fields, o.name)
+        if at < 0 or fields[at].dtype != MEMBER_I64 or fields[at].count() < 1:
+            continue
+        var handle = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(fields[at].data.unsafe_ptr()))[0]
+        for k in range(len(keys)):  # small-loop(the call's named values)
+            if keys[k] != o.given_param or values[k].kind != SCHEMA_VALUE_ESTIMATOR:
+                continue
+            var given = values[k].handles[0] if len(values[k].handles) > 0 else values[k].integer
+            if given == handle:
+                var name = String("@given.") + o.name
+                var text = o.given_param.as_bytes()
+                var bytes = List[UInt8](capacity=len(text) + 1)
+                for b in range(len(text)):  # small-loop(the parameter name's bytes)
+                    bytes.append(text[b])
+                bytes.append(UInt8(0))
+                fields.append(ResultArray(name^, _GIVEN_TEXT_DTYPE, 0, 1, 0, bytes^))
+            break
 
 
 def _digest_outputs(lay: FunctionLayout, mut fields: List[ResultArray]) raises:
