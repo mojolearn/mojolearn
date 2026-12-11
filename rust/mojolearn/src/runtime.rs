@@ -6904,7 +6904,8 @@ impl ResultRead {
         self.entry(name).map(|e| self.bytes_in(&e))
     }
 
-    /// A TEXT word field ("@handles", "@names", "@result_class", "@given.<output>"), as [`text_field_raw`] answers it.
+    /// A TEXT word field ("@handles", "@names", "@result_class", "@given.<output>", a refusal's parts): None when the
+    /// read does not list it or it is not TEXT, Some(None) for a None field, Some(Some(text)) its first text.
     fn text_word(&self, name: &str) -> Option<Option<String>> {
         let e = self.entry(name)?;
         if e.dtype == sys::MOJOLEARN_DTYPE_NONE {
@@ -7332,28 +7333,9 @@ fn read_warnings(
 /// One field of a RESULT: a TEXT field (ABI 10, decision (a): *rows values, *cols its byte count, copied as stored) as
 /// its texts, a field whose value is Python's None (ABI 11, MOJOLEARN_DTYPE_NONE: nothing to copy) as None (the output
 /// is then absent, [`Outputs::get`] answers None), every other as an array.
-/// lane thin8-g1 (core8): WHICH VISIBLE OUTPUTS EXIST for a function call's values, as the call found them: the
-/// RESULT's form field "@present" (uint8, one byte per visible output in the function's order, 1 exists / 0 absent),
-/// which the core writes only when one is absent (empty: every output exists). Read by name once per call that kept a
-/// RESULT; an absent scalar is told from a real NaN by it, never guessed.
-fn present_of(result: i64) -> Result<Vec<u8>> {
-    let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
-    // SAFETY: dst NULL sizes the field; a RESULT without the field refuses (nothing written): every output exists.
-    let rc = unsafe { sys::mojolearn_result_get(result, c"@present".as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) };
-    if rc != 0 {
-        return Ok(Vec::new());
-    }
-    let mut bytes = zeroed::<u8>(product(whole(rows, "@present's rows")?, whole(cols.max(1), "@present's count")?)?, "@present")?;
-    if !bytes.is_empty() {
-        let cap = word(bytes.len(), "@present's bytes")?;
-        // SAFETY: bytes holds `cap` writable bytes, the field's size as just answered, read as uint8.
-        let rc = unsafe {
-            sys::mojolearn_result_get(result, c"@present".as_ptr(), bytes.as_mut_ptr().cast::<c_void>(), cap, sys::MOJOLEARN_DTYPE_U8, &mut rows, &mut cols, &mut dtype)
-        };
-        check("result_get", rc)?;
-    }
-    Ok(bytes)
-}
+// (Deleted, lane fields-form: `present_of`, the "@present" probe by a sizing and a copy call. The function call reads
+// it from its RESULT's one read: the uint8 form field (one byte per visible output, 1 exists / 0 absent; absent: every
+// output exists), its stored bytes.)
 
 // (Deleted, lane fields-form: `form_word`, a TEXT form word ("@handles", "@names", "@result_class", "@given.<output>")
 // by a sizing and a copy call; each is a form field of the RESULT's one read, ResultRead::text_word.)
