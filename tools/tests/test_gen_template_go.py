@@ -135,7 +135,7 @@ def test_the_constructor_takes_one_typed_parameter_struct():
           {"name": "seed", "value": "int|None", "default": None, "keyword_only": True, "stage": "construct",
            "doc": "Seed."}]
     text = render(manifest([estimator(params=ps)]))[ESTIMATORS]
-    assert ("type T struct {\n\t*Model\n\tcloner[T]\n\tfitX\n}\ntype TParams struct {\n"
+    assert ("type T struct {\n\t*Model\n\tcloner[T]\n}\ntype TParams struct {\n"
             "\tAlpha Opt[float64] `ml:\"alpha\"` // Strength. Default: 1.0.\n"
             "\tSeed  Opt[int]     `ml:\"seed\"`  // Seed. Default: None.\n}\n\nfunc (e *T) bind(") in text
     assert "ParamTable" not in text and "Set(name, v) gives one by name" in text
@@ -147,10 +147,11 @@ def test_the_constructor_takes_one_typed_parameter_struct():
     assert "NewT checks the parameters given now" in text and "RestoreT makes it again" in text
     # lane g1-size2 (THE MIXINS): bind fills the struct; no base, Clone or SetParams of the type's own (the embedded
     # Model's SetParams reads info.params, the struct's packed form)
-    assert "func (e *T) bind(m *Model) {\n\t*e = T{m, cloner[T]{m}, fitX{m, tFitMethod}}\n}" in text
+    assert "func (e *T) bind(m *Model) {\n\t*e = T{m, cloner[T]{m}}\n}" in text
     assert "params: paramsOf[TParams], wrap: wrapAs[T], fit: tFitMethod" in text
-    for gone in ("func (e *T) SetParams(", "func (e *T) base()", "func (e *T) Clone()", "func (e *T) Fit("):
+    for gone in ("func (e *T) SetParams(", "func (e *T) base()", "func (e *T) Clone()"):
         assert gone not in text, gone
+    assert "func (e *T) Fit(x Array, opts ...CallOption) error {\n\tif e == nil {" in text
     assert "func TAlpha(" not in text and "func TSeedNone(" not in text
     # a required parameter stays New's typed argument, before the struct
     req = dict(ps[0], name="n", value="int", required=True, default=None)

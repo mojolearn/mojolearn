@@ -33,7 +33,6 @@ const PackageVersion = "0.9.1"
 type IVFPQIndex struct {
 	*Model
 	cloner[IVFPQIndex]
-	fitX
 	nFeaturesInScalar[int64]
 }
 type IVFPQIndexParams struct {
@@ -47,7 +46,7 @@ type IVFPQIndexParams struct {
 }
 
 func (e *IVFPQIndex) bind(m *Model) {
-	*e = IVFPQIndex{m, cloner[IVFPQIndex]{m}, fitX{m, iVFPQIndexFitMethod}, nFeaturesInScalar[int64]{m}}
+	*e = IVFPQIndex{m, cloner[IVFPQIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewIVFPQIndex makes a IVFPQIndex from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -58,6 +57,17 @@ func NewIVFPQIndex(nLists int, nProbes int, p IVFPQIndexParams, more ...Option) 
 var RestoreIVFPQIndex = restoreOf[IVFPQIndex](iVFPQIndexInfo)
 var LoadIVFPQIndex = loadOf[IVFPQIndex](iVFPQIndexInfo)
 var LoadIVFPQIndexFile = loadFileOf[IVFPQIndex](iVFPQIndexInfo)
+
+var iVFPQIndexFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *IVFPQIndex) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(iVFPQIndexFitMethod, x, nil, opts)
+	return err
+}
 
 var iVFPQIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
@@ -121,8 +131,6 @@ func (e *IVFPQIndex) PqBits() (int64, error) { return attributeScalar[int64](e.b
 // PqLen returns the fitted attribute pq_len_: Length of each sub-vector (the ceiling of n_features / pq_dim).
 func (e *IVFPQIndex) PqLen() (int64, error) { return attributeScalar[int64](e.base(), "pq_len_") }
 
-var iVFPQIndexFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-
 var iVFPQIndexInfo = &estimatorInfo{name: "IVFPQIndex", params: paramsOf[IVFPQIndexParams], wrap: wrapAs[IVFPQIndex], fit: iVFPQIndexFitMethod, methods: []*methodInfo{iVFPQIndexFitMethod, iVFPQIndexSearchMethod}, attributes: []string{"n_features_in_", "centers_", "list_offsets_", "list_indices_", "codebooks_", "codes_", "n_candidates_", "n_rows_", "n_lists_", "pq_dim_", "pq_bits_", "pq_len_"}}
 
 // IVFSQIndex is Approximate nearest-neighbor index with inverted lists and scalar-quantized rows (IVF-SQ).
@@ -133,7 +141,6 @@ var iVFPQIndexInfo = &estimatorInfo{name: "IVFPQIndex", params: paramsOf[IVFPQIn
 type IVFSQIndex struct {
 	*Model
 	cloner[IVFSQIndex]
-	fitX
 	nFeaturesInScalar[int64]
 }
 type IVFSQIndexParams struct {
@@ -145,7 +152,7 @@ type IVFSQIndexParams struct {
 }
 
 func (e *IVFSQIndex) bind(m *Model) {
-	*e = IVFSQIndex{m, cloner[IVFSQIndex]{m}, fitX{m, iVFSQIndexFitMethod}, nFeaturesInScalar[int64]{m}}
+	*e = IVFSQIndex{m, cloner[IVFSQIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewIVFSQIndex makes a IVFSQIndex from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -156,6 +163,17 @@ func NewIVFSQIndex(nLists int, nProbes int, p IVFSQIndexParams, more ...Option) 
 var RestoreIVFSQIndex = restoreOf[IVFSQIndex](iVFSQIndexInfo)
 var LoadIVFSQIndex = loadOf[IVFSQIndex](iVFSQIndexInfo)
 var LoadIVFSQIndexFile = loadFileOf[IVFSQIndex](iVFSQIndexInfo)
+
+var iVFSQIndexFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *IVFSQIndex) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(iVFSQIndexFitMethod, x, nil, opts)
+	return err
+}
 
 var iVFSQIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
@@ -215,8 +233,6 @@ func (e *IVFSQIndex) NRows() (int64, error) { return attributeScalar[int64](e.ba
 // NLists returns the fitted attribute n_lists_: The fitted value of `n_lists`.
 func (e *IVFSQIndex) NLists() (int64, error) { return attributeScalar[int64](e.base(), "n_lists_") }
 
-var iVFSQIndexFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-
 var iVFSQIndexInfo = &estimatorInfo{name: "IVFSQIndex", params: paramsOf[IVFSQIndexParams], wrap: wrapAs[IVFSQIndex], fit: iVFSQIndexFitMethod, methods: []*methodInfo{iVFSQIndexFitMethod, iVFSQIndexSearchMethod}, attributes: []string{"n_features_in_", "centers_", "list_offsets_", "list_indices_", "codes_", "sq_vmin_", "sq_delta_", "n_candidates_", "n_rows_", "n_lists_"}}
 
 // IVFRaBitQIndex is Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ).
@@ -227,7 +243,6 @@ var iVFSQIndexInfo = &estimatorInfo{name: "IVFSQIndex", params: paramsOf[IVFSQIn
 type IVFRaBitQIndex struct {
 	*Model
 	cloner[IVFRaBitQIndex]
-	fitX
 	nFeaturesInScalar[int64]
 }
 type IVFRaBitQIndexParams struct {
@@ -238,7 +253,7 @@ type IVFRaBitQIndexParams struct {
 }
 
 func (e *IVFRaBitQIndex) bind(m *Model) {
-	*e = IVFRaBitQIndex{m, cloner[IVFRaBitQIndex]{m}, fitX{m, iVFRaBitQIndexFitMethod}, nFeaturesInScalar[int64]{m}}
+	*e = IVFRaBitQIndex{m, cloner[IVFRaBitQIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewIVFRaBitQIndex makes a IVFRaBitQIndex from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -249,6 +264,17 @@ func NewIVFRaBitQIndex(nLists int, nProbes int, p IVFRaBitQIndexParams, more ...
 var RestoreIVFRaBitQIndex = restoreOf[IVFRaBitQIndex](iVFRaBitQIndexInfo)
 var LoadIVFRaBitQIndex = loadOf[IVFRaBitQIndex](iVFRaBitQIndexInfo)
 var LoadIVFRaBitQIndexFile = loadFileOf[IVFRaBitQIndex](iVFRaBitQIndexInfo)
+
+var iVFRaBitQIndexFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *IVFRaBitQIndex) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(iVFRaBitQIndexFitMethod, x, nil, opts)
+	return err
+}
 
 var iVFRaBitQIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
@@ -315,8 +341,6 @@ func (e *IVFRaBitQIndex) NLists() (int64, error) {
 // Seed returns the fitted attribute seed_: The seed of the fit's random rotation.
 func (e *IVFRaBitQIndex) Seed() (int64, error) { return attributeScalar[int64](e.base(), "seed_") }
 
-var iVFRaBitQIndexFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-
 var iVFRaBitQIndexInfo = &estimatorInfo{name: "IVFRaBitQIndex", params: paramsOf[IVFRaBitQIndexParams], wrap: wrapAs[IVFRaBitQIndex], fit: iVFRaBitQIndexFitMethod, methods: []*methodInfo{iVFRaBitQIndexFitMethod, iVFRaBitQIndexSearchMethod}, attributes: []string{"n_features_in_", "centers_", "list_offsets_", "list_indices_", "codes_", "norms_", "ip_factors_", "n_candidates_", "n_rows_", "n_lists_", "seed_"}}
 
 // CagraIndex is Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA).
@@ -327,7 +351,6 @@ var iVFRaBitQIndexInfo = &estimatorInfo{name: "IVFRaBitQIndex", params: paramsOf
 type CagraIndex struct {
 	*Model
 	cloner[CagraIndex]
-	fitX
 	nFeaturesInScalar[int64]
 }
 type CagraIndexParams struct {
@@ -343,13 +366,24 @@ type CagraIndexParams struct {
 }
 
 func (e *CagraIndex) bind(m *Model) {
-	*e = CagraIndex{m, cloner[CagraIndex]{m}, fitX{m, cagraIndexFitMethod}, nFeaturesInScalar[int64]{m}}
+	*e = CagraIndex{m, cloner[CagraIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewCagraIndex = newOf[CagraIndex, CagraIndexParams](cagraIndexInfo)
 var RestoreCagraIndex = restoreOf[CagraIndex](cagraIndexInfo)
 var LoadCagraIndex = loadOf[CagraIndex](cagraIndexInfo)
 var LoadCagraIndexFile = loadFileOf[CagraIndex](cagraIndexInfo)
+
+var cagraIndexFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *CagraIndex) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(cagraIndexFitMethod, x, nil, opts)
+	return err
+}
 
 var cagraIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
@@ -385,8 +419,6 @@ func (e *CagraIndex) NRows() (int64, error) { return attributeScalar[int64](e.ba
 func (e *CagraIndex) GraphDegree() (int64, error) {
 	return attributeScalar[int64](e.base(), "graph_degree_")
 }
-
-var cagraIndexFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 var cagraIndexInfo = &estimatorInfo{name: "CagraIndex", params: paramsOf[CagraIndexParams], wrap: wrapAs[CagraIndex], fit: cagraIndexFitMethod, methods: []*methodInfo{cagraIndexFitMethod, cagraIndexSearchMethod}, attributes: []string{"n_features_in_", "dataset_", "graph_", "n_rows_", "graph_degree_"}}
 
@@ -727,13 +759,12 @@ var nUTSInfo = &estimatorInfo{name: "NUTS", params: paramsOf[NUTSParams], wrap: 
 
 // CoxTimeVaryingFitter is Cox proportional hazards regression with time-varying covariates on (start, stop] intervals (lifelines' CoxTimeVaryingFitter).
 //
-// Make it with NewCoxTimeVaryingFitter; its parameters are the fields of CoxTimeVaryingFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCoxTimeVaryingFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCoxTimeVaryingFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CoxTimeVaryingFitter (no LoadCoxTimeVaryingFitter): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's CoxTimeVaryingFitterFitArgs.
+// Make it with NewCoxTimeVaryingFitter; its parameters are the fields of CoxTimeVaryingFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCoxTimeVaryingFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCoxTimeVaryingFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CoxTimeVaryingFitter (no LoadCoxTimeVaryingFitter): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Fit, PredictPartialHazard, PredictLogPartialHazard may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CoxTimeVaryingFitter struct {
 	*Model
 	cloner[CoxTimeVaryingFitter]
-	fitX
 	nFeaturesInScalar[int64]
 	nSamplesScalar[int64]
 }
@@ -765,11 +796,22 @@ type CoxTimeVaryingFitterFitArgs struct {
 }
 
 func (e *CoxTimeVaryingFitter) bind(m *Model) {
-	*e = CoxTimeVaryingFitter{m, cloner[CoxTimeVaryingFitter]{m}, fitX{m, coxTimeVaryingFitterFitMethod}, nFeaturesInScalar[int64]{m}, nSamplesScalar[int64]{m}}
+	*e = CoxTimeVaryingFitter{m, cloner[CoxTimeVaryingFitter]{m}, nFeaturesInScalar[int64]{m}, nSamplesScalar[int64]{m}}
 }
 
 var NewCoxTimeVaryingFitter = newOf[CoxTimeVaryingFitter, CoxTimeVaryingFitterParams](coxTimeVaryingFitterInfo)
 var RestoreCoxTimeVaryingFitter = restoreOf[CoxTimeVaryingFitter](coxTimeVaryingFitterInfo)
+
+var coxTimeVaryingFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[CoxTimeVaryingFitterFitArgs]}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: Args(CoxTimeVaryingFitterFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *CoxTimeVaryingFitter) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(coxTimeVaryingFitterFitMethod, x, nil, opts)
+	return err
+}
 
 var coxTimeVaryingFitterPredictPartialHazardMethod = &methodInfo{name: "predict_partial_hazard", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -930,8 +972,6 @@ func (e *CoxTimeVaryingFitter) Strata() ([]float64, error) {
 	return attributeVector[float64](e.base(), "strata_")
 }
 
-var coxTimeVaryingFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[CoxTimeVaryingFitterFitArgs]}
-
 var coxTimeVaryingFitterInfo = &estimatorInfo{name: "CoxTimeVaryingFitter", params: paramsOf[CoxTimeVaryingFitterParams], wrap: wrapAs[CoxTimeVaryingFitter], fit: coxTimeVaryingFitterFitMethod, methods: []*methodInfo{coxTimeVaryingFitterFitMethod, coxTimeVaryingFitterPredictPartialHazardMethod, coxTimeVaryingFitterPredictLogPartialHazardMethod}, attributes: []string{"n_features_in_", "n_samples_", "n_subjects_", "log_likelihood_", "log_likelihood_null_", "n_events_", "iterations_", "converged_", "concordance_index_", "AIC_partial_", "log_likelihood_ratio_test_statistic_", "log_likelihood_ratio_test_p_value_", "params_", "hazard_ratios_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary_z_", "summary_p_", "summary_log2p_", "summary_exp_coef_lower_", "summary_exp_coef_upper_", "baseline_timeline_", "baseline_cumulative_hazard_", "baseline_survival_", "baseline_hazard_", "norm_mean_", "norm_std_", "score_", "covariate_columns_", "strata_"}}
 
 // ComBat is ComBat harmonization of multisite feature matrices: removes site (batch) location and scale effects while keeping the effects of the covariates given (neuroCombat), fitted on training subjects and applied to held-out ones.
@@ -942,7 +982,6 @@ var coxTimeVaryingFitterInfo = &estimatorInfo{name: "CoxTimeVaryingFitter", para
 type ComBat struct {
 	*Model
 	cloner[ComBat]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	nIterScalar[int64]
@@ -959,7 +998,7 @@ type ComBatParams struct {
 }
 
 func (e *ComBat) bind(m *Model) {
-	*e = ComBat{m, cloner[ComBat]{m}, fitX{m, comBatFitMethod}, fitTransformerX[*Matrix[float32]]{m, comBatFitTransformMethod}, transformer[*Matrix[float32]]{m, comBatTransformMethod}, nIterScalar[int64]{m}}
+	*e = ComBat{m, cloner[ComBat]{m}, fitTransformerX[*Matrix[float32]]{m, comBatFitTransformMethod}, transformer[*Matrix[float32]]{m, comBatTransformMethod}, nIterScalar[int64]{m}}
 }
 
 // NewComBat makes a ComBat from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -968,6 +1007,17 @@ func NewComBat(batchCol int, p ComBatParams, more ...Option) (*ComBat, error) {
 }
 
 var RestoreComBat = restoreOf[ComBat](comBatInfo)
+
+var comBatFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ComBat) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(comBatFitMethod, x, nil, opts)
+	return err
+}
 
 // NFeatures returns the fitted attribute n_features_: Number of harmonized features (the table's columns without a role).
 func (e *ComBat) NFeatures() (int64, error) {
@@ -1068,7 +1118,6 @@ func (e *ComBat) ModMean() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "mod_mean_")
 }
 
-var comBatFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var comBatFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var comBatTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -1082,7 +1131,6 @@ var comBatInfo = &estimatorInfo{name: "ComBat", params: paramsOf[ComBatParams], 
 type LogisticRegressionPropensityModel struct {
 	*Model
 	cloner[LogisticRegressionPropensityModel]
-	fitXY
 	coefVector[float32]
 	interceptScalar[float64]
 	nIterScalar[int64]
@@ -1099,11 +1147,22 @@ type LogisticRegressionPropensityModelParams struct {
 }
 
 func (e *LogisticRegressionPropensityModel) bind(m *Model) {
-	*e = LogisticRegressionPropensityModel{m, cloner[LogisticRegressionPropensityModel]{m}, fitXY{m, logisticRegressionPropensityModelFitMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = LogisticRegressionPropensityModel{m, cloner[LogisticRegressionPropensityModel]{m}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLogisticRegressionPropensityModel = newOf[LogisticRegressionPropensityModel, LogisticRegressionPropensityModelParams](logisticRegressionPropensityModelInfo)
 var RestoreLogisticRegressionPropensityModel = restoreOf[LogisticRegressionPropensityModel](logisticRegressionPropensityModelInfo)
+
+var logisticRegressionPropensityModelFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LogisticRegressionPropensityModel) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(logisticRegressionPropensityModelFitMethod, x, y, opts)
+	return err
+}
 
 var logisticRegressionPropensityModelPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: true}
 
@@ -1119,19 +1178,16 @@ func (e *LogisticRegressionPropensityModel) FitPredict(x, y Array, opts ...CallO
 	return e.base().callResult(logisticRegressionPropensityModelFitPredictMethod, x, y, opts)
 }
 
-var logisticRegressionPropensityModelFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
-
 var logisticRegressionPropensityModelInfo = &estimatorInfo{name: "LogisticRegressionPropensityModel", params: paramsOf[LogisticRegressionPropensityModelParams], wrap: wrapAs[LogisticRegressionPropensityModel], fit: logisticRegressionPropensityModelFitMethod, methods: []*methodInfo{logisticRegressionPropensityModelFitMethod, logisticRegressionPropensityModelPredictMethod, logisticRegressionPropensityModelFitPredictMethod}, attributes: []string{"coef_", "intercept_", "n_iter_", "n_features_in_"}}
 
 // IPWEstimator is Inverse probability weighting estimate of an average treatment effect (ATE or ATT), with its influence-function standard error.
 //
-// Make it with NewIPWEstimator; its parameters are the fields of IPWEstimatorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIPWEstimator checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIPWEstimator makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve IPWEstimator (no LoadIPWEstimator): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's IPWEstimatorFitArgs.
+// Make it with NewIPWEstimator; its parameters are the fields of IPWEstimatorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewIPWEstimator checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreIPWEstimator makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve IPWEstimator (no LoadIPWEstimator): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Fit, EstimateAte may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type IPWEstimator struct {
 	*Model
 	cloner[IPWEstimator]
-	fitXY
 	nIterScalar[int64]
 }
 type IPWEstimatorParams struct {
@@ -1156,11 +1212,22 @@ type IPWEstimatorConfIntArgs struct {
 }
 
 func (e *IPWEstimator) bind(m *Model) {
-	*e = IPWEstimator{m, cloner[IPWEstimator]{m}, fitXY{m, iPWEstimatorFitMethod}, nIterScalar[int64]{m}}
+	*e = IPWEstimator{m, cloner[IPWEstimator]{m}, nIterScalar[int64]{m}}
 }
 
 var NewIPWEstimator = newOf[IPWEstimator, IPWEstimatorParams](iPWEstimatorInfo)
 var RestoreIPWEstimator = restoreOf[IPWEstimator](iPWEstimatorInfo)
+
+var iPWEstimatorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[IPWEstimatorFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(IPWEstimatorFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *IPWEstimator) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(iPWEstimatorFitMethod, x, y, opts)
+	return err
+}
 
 var iPWEstimatorEstimateAteMethod = &methodInfo{name: "estimate_ate", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: true, args: argsOf[IPWEstimatorEstimateAteArgs]}
 
@@ -1223,8 +1290,6 @@ func (e *IPWEstimator) TrimBounds() (Output, error) {
 	return attributeNested(e.base(), "trim_bounds_")
 }
 
-var iPWEstimatorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[IPWEstimatorFitArgs]}
-
 var iPWEstimatorInfo = &estimatorInfo{name: "IPWEstimator", params: paramsOf[IPWEstimatorParams], wrap: wrapAs[IPWEstimator], fit: iPWEstimatorFitMethod, methods: []*methodInfo{iPWEstimatorFitMethod, iPWEstimatorEstimateAteMethod, iPWEstimatorConfIntMethod}, attributes: []string{"effect_", "stderr_", "pvalue_", "mu1_", "mu0_", "n_kept_", "n_iter_", "propensity_", "weights_", "kept_", "conf_int_", "trim_bounds_"}}
 
 // DRLearner is Doubly robust (AIPW) learner with cross-fitting for a binary treatment; its final CATE model is the least-squares regression of the pseudo-outcome on X (econml's DRLearner).
@@ -1285,6 +1350,9 @@ var dRLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query
 
 // Fit fits the model (a second call refits it) on y and X (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(DRLearnerFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *DRLearner) Fit(y, x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
 	_, err := e.base().fit(dRLearnerFitMethod, x, y, opts)
 	return err
 }
@@ -1497,6 +1565,9 @@ var sLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query:
 
 // Fit fits the model (a second call refits it) on y and X (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(SLearnerFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *SLearner) Fit(y, x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
 	_, err := e.base().fit(sLearnerFitMethod, x, y, opts)
 	return err
 }
@@ -1569,6 +1640,9 @@ var tLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query:
 
 // Fit fits the model (a second call refits it) on y and X (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(TLearnerFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *TLearner) Fit(y, x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
 	_, err := e.base().fit(tLearnerFitMethod, x, y, opts)
 	return err
 }
@@ -1643,6 +1717,9 @@ var xLearnerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query:
 
 // Fit fits the model (a second call refits it) on y and X (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(XLearnerFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *XLearner) Fit(y, x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
 	_, err := e.base().fit(xLearnerFitMethod, x, y, opts)
 	return err
 }
@@ -1683,7 +1760,6 @@ var xLearnerInfo = &estimatorInfo{name: "XLearner", params: paramsOf[XLearnerPar
 type ElasticNet struct {
 	*Model
 	cloner[ElasticNet]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -1708,13 +1784,24 @@ type ElasticNetParams struct {
 }
 
 func (e *ElasticNet) bind(m *Model) {
-	*e = ElasticNet{m, cloner[ElasticNet]{m}, fitXY{m, elasticNetFitMethod}, predictor[*Matrix[float32]]{m, elasticNetPredictMethod}, scorerXY{m, elasticNetScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = ElasticNet{m, cloner[ElasticNet]{m}, predictor[*Matrix[float32]]{m, elasticNetPredictMethod}, scorerXY{m, elasticNetScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewElasticNet = newOf[ElasticNet, ElasticNetParams](elasticNetInfo)
 var RestoreElasticNet = restoreOf[ElasticNet](elasticNetInfo)
 var LoadElasticNet = loadOf[ElasticNet](elasticNetInfo)
 var LoadElasticNetFile = loadFileOf[ElasticNet](elasticNetInfo)
+
+var elasticNetFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ElasticNet) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(elasticNetFitMethod, x, y, opts)
+	return err
+}
 
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32.
 func (e *ElasticNet) InputCopied() (uint8, error) {
@@ -1726,7 +1813,6 @@ func (e *ElasticNet) FortranCopied() (uint8, error) {
 	return attributeScalar[uint8](e.base(), "fortran_copied_")
 }
 
-var elasticNetFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var elasticNetPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var elasticNetScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -1740,7 +1826,6 @@ var elasticNetInfo = &estimatorInfo{name: "ElasticNet", params: paramsOf[Elastic
 type Lasso struct {
 	*Model
 	cloner[Lasso]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -1764,13 +1849,24 @@ type LassoParams struct {
 }
 
 func (e *Lasso) bind(m *Model) {
-	*e = Lasso{m, cloner[Lasso]{m}, fitXY{m, lassoFitMethod}, predictor[*Matrix[float32]]{m, lassoPredictMethod}, scorerXY{m, lassoScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = Lasso{m, cloner[Lasso]{m}, predictor[*Matrix[float32]]{m, lassoPredictMethod}, scorerXY{m, lassoScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLasso = newOf[Lasso, LassoParams](lassoInfo)
 var RestoreLasso = restoreOf[Lasso](lassoInfo)
 var LoadLasso = loadOf[Lasso](lassoInfo)
 var LoadLassoFile = loadFileOf[Lasso](lassoInfo)
+
+var lassoFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Lasso) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(lassoFitMethod, x, y, opts)
+	return err
+}
 
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32.
 func (e *Lasso) InputCopied() (uint8, error) {
@@ -1782,7 +1878,6 @@ func (e *Lasso) FortranCopied() (uint8, error) {
 	return attributeScalar[uint8](e.base(), "fortran_copied_")
 }
 
-var lassoFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var lassoPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var lassoScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -1796,7 +1891,6 @@ var lassoInfo = &estimatorInfo{name: "Lasso", params: paramsOf[LassoParams], wra
 type Cholesky struct {
 	*Model
 	cloner[Cholesky]
-	fitX
 }
 type CholeskyParams struct {
 	Jitter      Opt[float64] `ml:"jitter"`       // Ridge added to the diagonal before factoring; None uses the profile's fixed ridge, 0.0 adds none. Default: None.
@@ -1805,13 +1899,24 @@ type CholeskyParams struct {
 }
 
 func (e *Cholesky) bind(m *Model) {
-	*e = Cholesky{m, cloner[Cholesky]{m}, fitX{m, choleskyFitMethod}}
+	*e = Cholesky{m, cloner[Cholesky]{m}}
 }
 
 var NewCholesky = newOf[Cholesky, CholeskyParams](choleskyInfo)
 var RestoreCholesky = restoreOf[Cholesky](choleskyInfo)
 var LoadCholesky = loadOf[Cholesky](choleskyInfo)
 var LoadCholeskyFile = loadFileOf[Cholesky](choleskyInfo)
+
+var choleskyFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Cholesky) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(choleskyFitMethod, x, nil, opts)
+	return err
+}
 
 var choleskySolveMethod = &methodInfo{name: "solve", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -1849,8 +1954,6 @@ func (e *Cholesky) Jitter() (float64, error) {
 	return attributeScalar[float64](e.base(), "jitter_")
 }
 
-var choleskyFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-
 var choleskyInfo = &estimatorInfo{name: "Cholesky", params: paramsOf[CholeskyParams], wrap: wrapAs[Cholesky], fit: choleskyFitMethod, methods: []*methodInfo{choleskyFitMethod, choleskySolveMethod, choleskyProfileJitterMethod}, attributes: []string{"L_", "n_", "info_", "nb_", "logdet_", "jitter_"}}
 
 // CNNClassifier is A small convolutional image classifier with the scikit-learn interface.
@@ -1861,7 +1964,6 @@ var choleskyInfo = &estimatorInfo{name: "Cholesky", params: paramsOf[CholeskyPar
 type CNNClassifier struct {
 	*Model
 	cloner[CNNClassifier]
-	fitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
 	classesAttr
@@ -1889,7 +1991,7 @@ type CNNClassifierParams struct {
 }
 
 func (e *CNNClassifier) bind(m *Model) {
-	*e = CNNClassifier{m, cloner[CNNClassifier]{m}, fitXY{m, cNNClassifierFitMethod}, predictor[Array]{m, cNNClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, cNNClassifierPredictProbaMethod}, classesAttr{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = CNNClassifier{m, cloner[CNNClassifier]{m}, predictor[Array]{m, cNNClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, cNNClassifierPredictProbaMethod}, classesAttr{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewCNNClassifier makes a CNNClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -1898,6 +2000,17 @@ func NewCNNClassifier(inputShape []float64, p CNNClassifierParams, more ...Optio
 }
 
 var RestoreCNNClassifier = restoreOf[CNNClassifier](cNNClassifierInfo)
+
+var cNNClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *CNNClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(cNNClassifierFitMethod, x, y, opts)
+	return err
+}
 
 // LossCurve returns the fitted attribute loss_curve_: The mean loss of every epoch. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *CNNClassifier) LossCurve() (Output, error) {
@@ -1915,7 +2028,6 @@ func (e *CNNClassifier) WeightShapes() (Output, error) {
 // Weights returns the fitted attribute weights: Every trained array, in layer order: [w0, b0, w1, b1, ...], each as its row-major values. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *CNNClassifier) Weights() (Output, error) { return attributeNested(e.base(), "weights") }
 
-var cNNClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var cNNClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var cNNClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -2720,7 +2832,6 @@ var frankCopulaInfo = &estimatorInfo{name: "FrankCopula", params: paramsOf[Frank
 type EmpiricalCovariance struct {
 	*Model
 	cloner[EmpiricalCovariance]
-	fitX
 	scorerX
 	nFeaturesInScalar[int64]
 }
@@ -2737,11 +2848,22 @@ type EmpiricalCovarianceErrorNormArgs struct {
 }
 
 func (e *EmpiricalCovariance) bind(m *Model) {
-	*e = EmpiricalCovariance{m, cloner[EmpiricalCovariance]{m}, fitX{m, empiricalCovarianceFitMethod}, scorerX{m, empiricalCovarianceScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = EmpiricalCovariance{m, cloner[EmpiricalCovariance]{m}, scorerX{m, empiricalCovarianceScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewEmpiricalCovariance = newOf[EmpiricalCovariance, EmpiricalCovarianceParams](empiricalCovarianceInfo)
 var RestoreEmpiricalCovariance = restoreOf[EmpiricalCovariance](empiricalCovarianceInfo)
+
+var empiricalCovarianceFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *EmpiricalCovariance) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(empiricalCovarianceFitMethod, x, nil, opts)
+	return err
+}
 
 var empiricalCovarianceMahalanobisMethod = &methodInfo{name: "mahalanobis", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -2789,7 +2911,6 @@ func (e *EmpiricalCovariance) PrecisionPinv() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "precision_pinv_")
 }
 
-var empiricalCovarianceFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var empiricalCovarianceScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 var empiricalCovarianceInfo = &estimatorInfo{name: "EmpiricalCovariance", params: paramsOf[EmpiricalCovarianceParams], wrap: wrapAs[EmpiricalCovariance], fit: empiricalCovarianceFitMethod, methods: []*methodInfo{empiricalCovarianceFitMethod, empiricalCovarianceScoreMethod, empiricalCovarianceMahalanobisMethod, empiricalCovarianceErrorNormMethod, empiricalCovarianceGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "covariance_eigenvalues_", "precision_pinv_", "n_features_in_"}}
@@ -2802,7 +2923,6 @@ var empiricalCovarianceInfo = &estimatorInfo{name: "EmpiricalCovariance", params
 type ShrunkCovariance struct {
 	*Model
 	cloner[ShrunkCovariance]
-	fitX
 	scorerX
 	nFeaturesInScalar[int64]
 }
@@ -2820,11 +2940,22 @@ type ShrunkCovarianceErrorNormArgs struct {
 }
 
 func (e *ShrunkCovariance) bind(m *Model) {
-	*e = ShrunkCovariance{m, cloner[ShrunkCovariance]{m}, fitX{m, shrunkCovarianceFitMethod}, scorerX{m, shrunkCovarianceScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = ShrunkCovariance{m, cloner[ShrunkCovariance]{m}, scorerX{m, shrunkCovarianceScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewShrunkCovariance = newOf[ShrunkCovariance, ShrunkCovarianceParams](shrunkCovarianceInfo)
 var RestoreShrunkCovariance = restoreOf[ShrunkCovariance](shrunkCovarianceInfo)
+
+var shrunkCovarianceFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ShrunkCovariance) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(shrunkCovarianceFitMethod, x, nil, opts)
+	return err
+}
 
 var shrunkCovarianceMahalanobisMethod = &methodInfo{name: "mahalanobis", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -2872,7 +3003,6 @@ func (e *ShrunkCovariance) PrecisionPinv() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "precision_pinv_")
 }
 
-var shrunkCovarianceFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var shrunkCovarianceScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 var shrunkCovarianceInfo = &estimatorInfo{name: "ShrunkCovariance", params: paramsOf[ShrunkCovarianceParams], wrap: wrapAs[ShrunkCovariance], fit: shrunkCovarianceFitMethod, methods: []*methodInfo{shrunkCovarianceFitMethod, shrunkCovarianceScoreMethod, shrunkCovarianceMahalanobisMethod, shrunkCovarianceErrorNormMethod, shrunkCovarianceGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "covariance_eigenvalues_", "precision_pinv_", "n_features_in_"}}
@@ -2885,7 +3015,6 @@ var shrunkCovarianceInfo = &estimatorInfo{name: "ShrunkCovariance", params: para
 type LedoitWolf struct {
 	*Model
 	cloner[LedoitWolf]
-	fitX
 	scorerX
 	nFeaturesInScalar[int64]
 }
@@ -2903,11 +3032,22 @@ type LedoitWolfErrorNormArgs struct {
 }
 
 func (e *LedoitWolf) bind(m *Model) {
-	*e = LedoitWolf{m, cloner[LedoitWolf]{m}, fitX{m, ledoitWolfFitMethod}, scorerX{m, ledoitWolfScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = LedoitWolf{m, cloner[LedoitWolf]{m}, scorerX{m, ledoitWolfScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLedoitWolf = newOf[LedoitWolf, LedoitWolfParams](ledoitWolfInfo)
 var RestoreLedoitWolf = restoreOf[LedoitWolf](ledoitWolfInfo)
+
+var ledoitWolfFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LedoitWolf) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(ledoitWolfFitMethod, x, nil, opts)
+	return err
+}
 
 var ledoitWolfMahalanobisMethod = &methodInfo{name: "mahalanobis", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -2960,7 +3100,6 @@ func (e *LedoitWolf) Shrinkage() (float64, error) {
 	return attributeScalar[float64](e.base(), "shrinkage_")
 }
 
-var ledoitWolfFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var ledoitWolfScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 var ledoitWolfInfo = &estimatorInfo{name: "LedoitWolf", params: paramsOf[LedoitWolfParams], wrap: wrapAs[LedoitWolf], fit: ledoitWolfFitMethod, methods: []*methodInfo{ledoitWolfFitMethod, ledoitWolfScoreMethod, ledoitWolfMahalanobisMethod, ledoitWolfErrorNormMethod, ledoitWolfGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "covariance_eigenvalues_", "precision_pinv_", "shrinkage_", "n_features_in_"}}
@@ -2973,7 +3112,6 @@ var ledoitWolfInfo = &estimatorInfo{name: "LedoitWolf", params: paramsOf[LedoitW
 type OAS struct {
 	*Model
 	cloner[OAS]
-	fitX
 	scorerX
 	nFeaturesInScalar[int64]
 }
@@ -2990,11 +3128,22 @@ type OASErrorNormArgs struct {
 }
 
 func (e *OAS) bind(m *Model) {
-	*e = OAS{m, cloner[OAS]{m}, fitX{m, oASFitMethod}, scorerX{m, oASScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = OAS{m, cloner[OAS]{m}, scorerX{m, oASScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewOAS = newOf[OAS, OASParams](oASInfo)
 var RestoreOAS = restoreOf[OAS](oASInfo)
+
+var oASFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *OAS) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(oASFitMethod, x, nil, opts)
+	return err
+}
 
 var oASMahalanobisMethod = &methodInfo{name: "mahalanobis", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -3047,7 +3196,6 @@ func (e *OAS) Shrinkage() (float64, error) {
 	return attributeScalar[float64](e.base(), "shrinkage_")
 }
 
-var oASFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var oASScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 var oASInfo = &estimatorInfo{name: "OAS", params: paramsOf[OASParams], wrap: wrapAs[OAS], fit: oASFitMethod, methods: []*methodInfo{oASFitMethod, oASScoreMethod, oASMahalanobisMethod, oASErrorNormMethod, oASGetPrecisionMethod}, attributes: []string{"location_", "covariance_", "precision_", "covariance_eigenvalues_", "precision_pinv_", "shrinkage_", "n_features_in_"}}
@@ -3547,7 +3695,6 @@ var workerInfo = &estimatorInfo{name: "Worker", params: paramsOf[WorkerParams], 
 type CSP struct {
 	*Model
 	cloner[CSP]
-	fitXY
 	transformer[*Matrix[float32]]
 	fitTransformerXY[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -3569,11 +3716,22 @@ type CSPParams struct {
 }
 
 func (e *CSP) bind(m *Model) {
-	*e = CSP{m, cloner[CSP]{m}, fitXY{m, cSPFitMethod}, transformer[*Matrix[float32]]{m, cSPTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, cSPFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, cSPInverseTransformMethod}, meanVector[float32]{m}, classesAttr{m}}
+	*e = CSP{m, cloner[CSP]{m}, transformer[*Matrix[float32]]{m, cSPTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, cSPFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, cSPInverseTransformMethod}, meanVector[float32]{m}, classesAttr{m}}
 }
 
 var NewCSP = newOf[CSP, CSPParams](cSPInfo)
 var RestoreCSP = restoreOf[CSP](cSPInfo)
+
+var cSPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *CSP) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(cSPFitMethod, x, y, opts)
+	return err
+}
 
 // Filters returns the fitted attribute filters_: The spatial filters, one per row (rank r rows of the channels), ordered by component_order.
 func (e *CSP) Filters() (*Matrix[float32], error) {
@@ -3596,7 +3754,6 @@ func (e *CSP) Eigenvalues() ([]float32, error) {
 // Rank returns the fitted attribute rank_: The data rank the decomposition used (the number of filters). A Mojolearn addition.
 func (e *CSP) Rank() (int64, error) { return attributeScalar[int64](e.base(), "rank_") }
 
-var cSPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var cSPTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var cSPFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var cSPInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -3611,7 +3768,6 @@ var cSPInfo = &estimatorInfo{name: "CSP", params: paramsOf[CSPParams], wrap: wra
 type SPoC struct {
 	*Model
 	cloner[SPoC]
-	fitXY
 	transformer[*Matrix[float32]]
 	fitTransformerXY[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -3629,11 +3785,22 @@ type SPoCParams struct {
 }
 
 func (e *SPoC) bind(m *Model) {
-	*e = SPoC{m, cloner[SPoC]{m}, fitXY{m, sPoCFitMethod}, transformer[*Matrix[float32]]{m, sPoCTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, sPoCFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sPoCInverseTransformMethod}, meanVector[float32]{m}}
+	*e = SPoC{m, cloner[SPoC]{m}, transformer[*Matrix[float32]]{m, sPoCTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, sPoCFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sPoCInverseTransformMethod}, meanVector[float32]{m}}
 }
 
 var NewSPoC = newOf[SPoC, SPoCParams](sPoCInfo)
 var RestoreSPoC = restoreOf[SPoC](sPoCInfo)
+
+var sPoCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SPoC) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(sPoCFitMethod, x, y, opts)
+	return err
+}
 
 // Filters returns the fitted attribute filters_: The spatial filters, one per row, ordered by |eigenvalue| descending.
 func (e *SPoC) Filters() (*Matrix[float32], error) {
@@ -3653,7 +3820,6 @@ func (e *SPoC) Eigenvalues() ([]float32, error) {
 	return attributeVector[float32](e.base(), "eigenvalues_")
 }
 
-var sPoCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var sPoCTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sPoCFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var sPoCInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -3668,7 +3834,6 @@ var sPoCInfo = &estimatorInfo{name: "SPoC", params: paramsOf[SPoCParams], wrap: 
 type Xdawn struct {
 	*Model
 	cloner[Xdawn]
-	fitXY
 	transformer[*Matrix[float32]]
 	fitTransformerXY[*Matrix[float32]]
 	classesAttr
@@ -3683,11 +3848,22 @@ type XdawnParams struct {
 }
 
 func (e *Xdawn) bind(m *Model) {
-	*e = Xdawn{m, cloner[Xdawn]{m}, fitXY{m, xdawnFitMethod}, transformer[*Matrix[float32]]{m, xdawnTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, xdawnFitTransformMethod}, classesAttr{m}}
+	*e = Xdawn{m, cloner[Xdawn]{m}, transformer[*Matrix[float32]]{m, xdawnTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, xdawnFitTransformMethod}, classesAttr{m}}
 }
 
 var NewXdawn = newOf[Xdawn, XdawnParams](xdawnInfo)
 var RestoreXdawn = restoreOf[Xdawn](xdawnInfo)
+
+var xdawnFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Xdawn) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(xdawnFitMethod, x, y, opts)
+	return err
+}
 
 // Filters returns the fitted attribute filters_: The spatial filters, one per row: every class's nfilter filters, classes in label order.
 func (e *Xdawn) Filters() (*Matrix[float32], error) {
@@ -3704,7 +3880,6 @@ func (e *Xdawn) Evokeds() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "evokeds_")
 }
 
-var xdawnFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var xdawnTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var xdawnFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
@@ -3718,7 +3893,6 @@ var xdawnInfo = &estimatorInfo{name: "Xdawn", params: paramsOf[XdawnParams], wra
 type DARTRegressor struct {
 	*Model
 	cloner[DARTRegressor]
-	fitXY
 	predictor[*Matrix[float64]]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -3750,11 +3924,22 @@ type DARTRegressorParams struct {
 }
 
 func (e *DARTRegressor) bind(m *Model) {
-	*e = DARTRegressor{m, cloner[DARTRegressor]{m}, fitXY{m, dARTRegressorFitMethod}, predictor[*Matrix[float64]]{m, dARTRegressorPredictMethod}, scorerXY{m, dARTRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = DARTRegressor{m, cloner[DARTRegressor]{m}, predictor[*Matrix[float64]]{m, dARTRegressorPredictMethod}, scorerXY{m, dARTRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewDARTRegressor = newOf[DARTRegressor, DARTRegressorParams](dARTRegressorInfo)
 var RestoreDARTRegressor = restoreOf[DARTRegressor](dARTRegressorInfo)
+
+var dARTRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DARTRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(dARTRegressorFitMethod, x, y, opts)
+	return err
+}
 
 // Offsets returns the fitted attribute _offsets: The members' tree offsets (int32).
 func (e *DARTRegressor) Offsets() ([]int32, error) {
@@ -3806,7 +3991,6 @@ func (e *DARTRegressor) TreeWeights() (Output, error) {
 	return attributeNested(e.base(), "tree_weights_")
 }
 
-var dARTRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var dARTRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var dARTRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -3820,7 +4004,6 @@ var dARTRegressorInfo = &estimatorInfo{name: "DARTRegressor", params: paramsOf[D
 type DARTClassifier struct {
 	*Model
 	cloner[DARTClassifier]
-	fitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float64]]
 	decider[*Matrix[float64]]
@@ -3856,11 +4039,22 @@ type DARTClassifierParams struct {
 }
 
 func (e *DARTClassifier) bind(m *Model) {
-	*e = DARTClassifier{m, cloner[DARTClassifier]{m}, fitXY{m, dARTClassifierFitMethod}, predictor[Array]{m, dARTClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, dARTClassifierPredictProbaMethod}, decider[*Matrix[float64]]{m, dARTClassifierDecisionFunctionMethod}, scorerXY{m, dARTClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}, classesAttr{m}}
+	*e = DARTClassifier{m, cloner[DARTClassifier]{m}, predictor[Array]{m, dARTClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, dARTClassifierPredictProbaMethod}, decider[*Matrix[float64]]{m, dARTClassifierDecisionFunctionMethod}, scorerXY{m, dARTClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}, classesAttr{m}}
 }
 
 var NewDARTClassifier = newOf[DARTClassifier, DARTClassifierParams](dARTClassifierInfo)
 var RestoreDARTClassifier = restoreOf[DARTClassifier](dARTClassifierInfo)
+
+var dARTClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DARTClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(dARTClassifierFitMethod, x, y, opts)
+	return err
+}
 
 // Offsets returns the fitted attribute _offsets: The members' tree offsets (int32).
 func (e *DARTClassifier) Offsets() ([]int32, error) {
@@ -3912,7 +4106,6 @@ func (e *DARTClassifier) TreeWeights() (Output, error) {
 	return attributeNested(e.base(), "tree_weights_")
 }
 
-var dARTClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var dARTClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var dARTClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var dARTClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -3928,7 +4121,6 @@ var dARTClassifierInfo = &estimatorInfo{name: "DARTClassifier", params: paramsOf
 type PCA struct {
 	*Model
 	cloner[PCA]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -3957,13 +4149,24 @@ type PCAGetFeatureNamesOutArgs struct {
 }
 
 func (e *PCA) bind(m *Model) {
-	*e = PCA{m, cloner[PCA]{m}, fitX{m, pCAFitMethod}, transformer[*Matrix[float32]]{m, pCATransformMethod}, fitTransformerX[*Matrix[float32]]{m, pCAFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, pCAInverseTransformMethod}, namer{m, pCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = PCA{m, cloner[PCA]{m}, transformer[*Matrix[float32]]{m, pCATransformMethod}, fitTransformerX[*Matrix[float32]]{m, pCAFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, pCAInverseTransformMethod}, namer{m, pCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPCA = newOf[PCA, PCAParams](pCAInfo)
 var RestorePCA = restoreOf[PCA](pCAInfo)
 var LoadPCA = loadOf[PCA](pCAInfo)
 var LoadPCAFile = loadFileOf[PCA](pCAInfo)
+
+var pCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PCA) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(pCAFitMethod, x, nil, opts)
+	return err
+}
 
 // InputCopied returns the fitted attribute input_copied_: Whether X had to be copied to C-order float32.
 func (e *PCA) InputCopied() (uint8, error) {
@@ -3990,7 +4193,6 @@ func (e *PCA) NoiseVariance() (float64, error) {
 	return attributeScalar[float64](e.base(), "noise_variance_")
 }
 
-var pCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var pCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var pCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var pCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -4006,7 +4208,6 @@ var pCAInfo = &estimatorInfo{name: "PCA", params: paramsOf[PCAParams], wrap: wra
 type TruncatedSVD struct {
 	*Model
 	cloner[TruncatedSVD]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -4031,13 +4232,24 @@ type TruncatedSVDGetFeatureNamesOutArgs struct {
 }
 
 func (e *TruncatedSVD) bind(m *Model) {
-	*e = TruncatedSVD{m, cloner[TruncatedSVD]{m}, fitX{m, truncatedSVDFitMethod}, transformer[*Matrix[float32]]{m, truncatedSVDTransformMethod}, fitTransformerX[*Matrix[float32]]{m, truncatedSVDFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, truncatedSVDInverseTransformMethod}, namer{m, truncatedSVDGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = TruncatedSVD{m, cloner[TruncatedSVD]{m}, transformer[*Matrix[float32]]{m, truncatedSVDTransformMethod}, fitTransformerX[*Matrix[float32]]{m, truncatedSVDFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, truncatedSVDInverseTransformMethod}, namer{m, truncatedSVDGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewTruncatedSVD = newOf[TruncatedSVD, TruncatedSVDParams](truncatedSVDInfo)
 var RestoreTruncatedSVD = restoreOf[TruncatedSVD](truncatedSVDInfo)
 var LoadTruncatedSVD = loadOf[TruncatedSVD](truncatedSVDInfo)
 var LoadTruncatedSVDFile = loadFileOf[TruncatedSVD](truncatedSVDInfo)
+
+var truncatedSVDFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *TruncatedSVD) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(truncatedSVDFitMethod, x, nil, opts)
+	return err
+}
 
 // InputCopied returns the fitted attribute input_copied_: Whether X had to be copied to C-order float32.
 func (e *TruncatedSVD) InputCopied() (uint8, error) {
@@ -4059,7 +4271,6 @@ func (e *TruncatedSVD) SingularValues() ([]float32, error) {
 	return attributeVector[float32](e.base(), "singular_values_")
 }
 
-var truncatedSVDFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var truncatedSVDTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var truncatedSVDFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var truncatedSVDInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -4075,7 +4286,6 @@ var truncatedSVDInfo = &estimatorInfo{name: "TruncatedSVD", params: paramsOf[Tru
 type KernelDensity struct {
 	*Model
 	cloner[KernelDensity]
-	fitX
 	sampleScorer[*Matrix[float32]]
 	scorerX
 	nFeaturesInScalar[int64]
@@ -4099,13 +4309,24 @@ type KernelDensitySampleArgs struct {
 }
 
 func (e *KernelDensity) bind(m *Model) {
-	*e = KernelDensity{m, cloner[KernelDensity]{m}, fitX{m, kernelDensityFitMethod}, sampleScorer[*Matrix[float32]]{m, kernelDensityScoreSamplesMethod}, scorerX{m, kernelDensityScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = KernelDensity{m, cloner[KernelDensity]{m}, sampleScorer[*Matrix[float32]]{m, kernelDensityScoreSamplesMethod}, scorerX{m, kernelDensityScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKernelDensity = newOf[KernelDensity, KernelDensityParams](kernelDensityInfo)
 var RestoreKernelDensity = restoreOf[KernelDensity](kernelDensityInfo)
 var LoadKernelDensity = loadOf[KernelDensity](kernelDensityInfo)
 var LoadKernelDensityFile = loadFileOf[KernelDensity](kernelDensityInfo)
+
+var kernelDensityFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KernelDensity) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(kernelDensityFitMethod, x, nil, opts)
+	return err
+}
 
 var kernelDensitySampleMethod = &methodInfo{name: "sample", op: opPredict, fitOutput: 0, query: 70, takesY: false, noX: true, result: true, args: argsOf[KernelDensitySampleArgs]}
 
@@ -4129,7 +4350,6 @@ func (e *KernelDensity) SampleWeight() ([]float32, error) {
 	return attributeVector[float32](e.base(), "_sample_weight")
 }
 
-var kernelDensityFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kernelDensityScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kernelDensityScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -4143,7 +4363,6 @@ var kernelDensityInfo = &estimatorInfo{name: "KernelDensity", params: paramsOf[K
 type DBSCAN struct {
 	*Model
 	cloner[DBSCAN]
-	fitX
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
 	labelsVector[int32]
@@ -4164,13 +4383,24 @@ type DBSCANParams struct {
 }
 
 func (e *DBSCAN) bind(m *Model) {
-	*e = DBSCAN{m, cloner[DBSCAN]{m}, fitX{m, dBSCANFitMethod}, fitPredictorX[*Matrix[int32]]{m, dBSCANFitPredictMethod}, predictor[*Matrix[int32]]{m, dBSCANPredictMethod}, labelsVector[int32]{m}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = DBSCAN{m, cloner[DBSCAN]{m}, fitPredictorX[*Matrix[int32]]{m, dBSCANFitPredictMethod}, predictor[*Matrix[int32]]{m, dBSCANPredictMethod}, labelsVector[int32]{m}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewDBSCAN = newOf[DBSCAN, DBSCANParams](dBSCANInfo)
 var RestoreDBSCAN = restoreOf[DBSCAN](dBSCANInfo)
 var LoadDBSCAN = loadOf[DBSCAN](dBSCANInfo)
 var LoadDBSCANFile = loadFileOf[DBSCAN](dBSCANInfo)
+
+var dBSCANFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DBSCAN) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(dBSCANFitMethod, x, nil, opts)
+	return err
+}
 
 // CoreSampleIndices returns the fitted attribute core_sample_indices_: Row index of each core sample. Positions are 0-based; a negative one is none.
 func (e *DBSCAN) CoreSampleIndices() ([]int32, error) {
@@ -4182,7 +4412,6 @@ func (e *DBSCAN) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_samples_fit_")
 }
 
-var dBSCANFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var dBSCANFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var dBSCANPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -4196,7 +4425,6 @@ var dBSCANInfo = &estimatorInfo{name: "DBSCAN", params: paramsOf[DBSCANParams], 
 type LinearDiscriminantAnalysis struct {
 	*Model
 	cloner[LinearDiscriminantAnalysis]
-	fitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
 	logProbaPredictor[*Matrix[float32]]
@@ -4225,11 +4453,22 @@ type LinearDiscriminantAnalysisGetFeatureNamesOutArgs struct {
 }
 
 func (e *LinearDiscriminantAnalysis) bind(m *Model) {
-	*e = LinearDiscriminantAnalysis{m, cloner[LinearDiscriminantAnalysis]{m}, fitXY{m, linearDiscriminantAnalysisFitMethod}, predictor[Array]{m, linearDiscriminantAnalysisPredictMethod}, probaPredictor[*Matrix[float32]]{m, linearDiscriminantAnalysisPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, linearDiscriminantAnalysisPredictLogProbaMethod}, decider[*Matrix[float32]]{m, linearDiscriminantAnalysisDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, linearDiscriminantAnalysisTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, linearDiscriminantAnalysisFitTransformMethod}, scorerXY{m, linearDiscriminantAnalysisScoreMethod}, namer{m, linearDiscriminantAnalysisGetFeatureNamesOutMethod}, classesAttr{m}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nFeaturesInScalar[int64]{m}}
+	*e = LinearDiscriminantAnalysis{m, cloner[LinearDiscriminantAnalysis]{m}, predictor[Array]{m, linearDiscriminantAnalysisPredictMethod}, probaPredictor[*Matrix[float32]]{m, linearDiscriminantAnalysisPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, linearDiscriminantAnalysisPredictLogProbaMethod}, decider[*Matrix[float32]]{m, linearDiscriminantAnalysisDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, linearDiscriminantAnalysisTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, linearDiscriminantAnalysisFitTransformMethod}, scorerXY{m, linearDiscriminantAnalysisScoreMethod}, namer{m, linearDiscriminantAnalysisGetFeatureNamesOutMethod}, classesAttr{m}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLinearDiscriminantAnalysis = newOf[LinearDiscriminantAnalysis, LinearDiscriminantAnalysisParams](linearDiscriminantAnalysisInfo)
 var RestoreLinearDiscriminantAnalysis = restoreOf[LinearDiscriminantAnalysis](linearDiscriminantAnalysisInfo)
+
+var linearDiscriminantAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LinearDiscriminantAnalysis) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(linearDiscriminantAnalysisFitMethod, x, y, opts)
+	return err
+}
 
 var linearDiscriminantAnalysisPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
@@ -4288,7 +4527,6 @@ func (e *LinearDiscriminantAnalysis) Inter() ([]float32, error) {
 	return attributeVector[float32](e.base(), "_inter")
 }
 
-var linearDiscriminantAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var linearDiscriminantAnalysisPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var linearDiscriminantAnalysisPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var linearDiscriminantAnalysisPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
@@ -4308,7 +4546,6 @@ var linearDiscriminantAnalysisInfo = &estimatorInfo{name: "LinearDiscriminantAna
 type QuadraticDiscriminantAnalysis struct {
 	*Model
 	cloner[QuadraticDiscriminantAnalysis]
-	fitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
 	logProbaPredictor[*Matrix[float32]]
@@ -4329,11 +4566,22 @@ type QuadraticDiscriminantAnalysisParams struct {
 }
 
 func (e *QuadraticDiscriminantAnalysis) bind(m *Model) {
-	*e = QuadraticDiscriminantAnalysis{m, cloner[QuadraticDiscriminantAnalysis]{m}, fitXY{m, quadraticDiscriminantAnalysisFitMethod}, predictor[Array]{m, quadraticDiscriminantAnalysisPredictMethod}, probaPredictor[*Matrix[float32]]{m, quadraticDiscriminantAnalysisPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, quadraticDiscriminantAnalysisPredictLogProbaMethod}, decider[*Matrix[float32]]{m, quadraticDiscriminantAnalysisDecisionFunctionMethod}, scorerXY{m, quadraticDiscriminantAnalysisScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = QuadraticDiscriminantAnalysis{m, cloner[QuadraticDiscriminantAnalysis]{m}, predictor[Array]{m, quadraticDiscriminantAnalysisPredictMethod}, probaPredictor[*Matrix[float32]]{m, quadraticDiscriminantAnalysisPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, quadraticDiscriminantAnalysisPredictLogProbaMethod}, decider[*Matrix[float32]]{m, quadraticDiscriminantAnalysisDecisionFunctionMethod}, scorerXY{m, quadraticDiscriminantAnalysisScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewQuadraticDiscriminantAnalysis = newOf[QuadraticDiscriminantAnalysis, QuadraticDiscriminantAnalysisParams](quadraticDiscriminantAnalysisInfo)
 var RestoreQuadraticDiscriminantAnalysis = restoreOf[QuadraticDiscriminantAnalysis](quadraticDiscriminantAnalysisInfo)
+
+var quadraticDiscriminantAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *QuadraticDiscriminantAnalysis) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(quadraticDiscriminantAnalysisFitMethod, x, y, opts)
+	return err
+}
 
 var quadraticDiscriminantAnalysisPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
@@ -4382,7 +4630,6 @@ func (e *QuadraticDiscriminantAnalysis) Logc() ([]float32, error) {
 	return attributeVector[float32](e.base(), "_logc")
 }
 
-var quadraticDiscriminantAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var quadraticDiscriminantAnalysisPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var quadraticDiscriminantAnalysisPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var quadraticDiscriminantAnalysisPredictLogProbaMethod = &methodInfo{name: "predict_log_proba", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: false}
@@ -4399,7 +4646,6 @@ var quadraticDiscriminantAnalysisInfo = &estimatorInfo{name: "QuadraticDiscrimin
 type BaggingClassifier struct {
 	*Model
 	cloner[BaggingClassifier]
-	fitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float64]]
 	scorerXY
@@ -4425,13 +4671,24 @@ type BaggingClassifierParams struct {
 }
 
 func (e *BaggingClassifier) bind(m *Model) {
-	*e = BaggingClassifier{m, cloner[BaggingClassifier]{m}, fitXY{m, baggingClassifierFitMethod}, predictor[Array]{m, baggingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, baggingClassifierPredictProbaMethod}, scorerXY{m, baggingClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = BaggingClassifier{m, cloner[BaggingClassifier]{m}, predictor[Array]{m, baggingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, baggingClassifierPredictProbaMethod}, scorerXY{m, baggingClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewBaggingClassifier = newOf[BaggingClassifier, BaggingClassifierParams](baggingClassifierInfo)
 var RestoreBaggingClassifier = restoreOf[BaggingClassifier](baggingClassifierInfo)
 var LoadBaggingClassifier = loadOf[BaggingClassifier](baggingClassifierInfo)
 var LoadBaggingClassifierFile = loadFileOf[BaggingClassifier](baggingClassifierInfo)
+
+var baggingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *BaggingClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(baggingClassifierFitMethod, x, y, opts)
+	return err
+}
 
 var baggingClassifierSetEstimatorsMethod = &methodInfo{name: "set_estimators", op: opPredict, fitOutput: 0, query: 40, takesY: false, noX: true, result: false}
 
@@ -4462,7 +4719,6 @@ func (e *BaggingClassifier) EstimatorsFeatures() (Output, error) {
 	return attributeNested(e.base(), "estimators_features_")
 }
 
-var baggingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var baggingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var baggingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var baggingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -4477,7 +4733,6 @@ var baggingClassifierInfo = &estimatorInfo{name: "BaggingClassifier", params: pa
 type BaggingRegressor struct {
 	*Model
 	cloner[BaggingRegressor]
-	fitXY
 	predictor[*Matrix[float64]]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -4500,13 +4755,24 @@ type BaggingRegressorParams struct {
 }
 
 func (e *BaggingRegressor) bind(m *Model) {
-	*e = BaggingRegressor{m, cloner[BaggingRegressor]{m}, fitXY{m, baggingRegressorFitMethod}, predictor[*Matrix[float64]]{m, baggingRegressorPredictMethod}, scorerXY{m, baggingRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = BaggingRegressor{m, cloner[BaggingRegressor]{m}, predictor[*Matrix[float64]]{m, baggingRegressorPredictMethod}, scorerXY{m, baggingRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewBaggingRegressor = newOf[BaggingRegressor, BaggingRegressorParams](baggingRegressorInfo)
 var RestoreBaggingRegressor = restoreOf[BaggingRegressor](baggingRegressorInfo)
 var LoadBaggingRegressor = loadOf[BaggingRegressor](baggingRegressorInfo)
 var LoadBaggingRegressorFile = loadFileOf[BaggingRegressor](baggingRegressorInfo)
+
+var baggingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *BaggingRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(baggingRegressorFitMethod, x, y, opts)
+	return err
+}
 
 var baggingRegressorSetEstimatorsMethod = &methodInfo{name: "set_estimators", op: opPredict, fitOutput: 0, query: 40, takesY: false, noX: true, result: false}
 
@@ -4537,7 +4803,6 @@ func (e *BaggingRegressor) EstimatorsFeatures() (Output, error) {
 	return attributeNested(e.base(), "estimators_features_")
 }
 
-var baggingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var baggingRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var baggingRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -4551,7 +4816,6 @@ var baggingRegressorInfo = &estimatorInfo{name: "BaggingRegressor", params: para
 type AdaBoostClassifier struct {
 	*Model
 	cloner[AdaBoostClassifier]
-	fitXY
 	decider[*Matrix[float64]]
 	probaPredictor[*Matrix[float64]]
 	predictor[Array]
@@ -4572,13 +4836,24 @@ type AdaBoostClassifierParams struct {
 }
 
 func (e *AdaBoostClassifier) bind(m *Model) {
-	*e = AdaBoostClassifier{m, cloner[AdaBoostClassifier]{m}, fitXY{m, adaBoostClassifierFitMethod}, decider[*Matrix[float64]]{m, adaBoostClassifierDecisionFunctionMethod}, probaPredictor[*Matrix[float64]]{m, adaBoostClassifierPredictProbaMethod}, predictor[Array]{m, adaBoostClassifierPredictMethod}, scorerXY{m, adaBoostClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = AdaBoostClassifier{m, cloner[AdaBoostClassifier]{m}, decider[*Matrix[float64]]{m, adaBoostClassifierDecisionFunctionMethod}, probaPredictor[*Matrix[float64]]{m, adaBoostClassifierPredictProbaMethod}, predictor[Array]{m, adaBoostClassifierPredictMethod}, scorerXY{m, adaBoostClassifierScoreMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewAdaBoostClassifier = newOf[AdaBoostClassifier, AdaBoostClassifierParams](adaBoostClassifierInfo)
 var RestoreAdaBoostClassifier = restoreOf[AdaBoostClassifier](adaBoostClassifierInfo)
 var LoadAdaBoostClassifier = loadOf[AdaBoostClassifier](adaBoostClassifierInfo)
 var LoadAdaBoostClassifierFile = loadFileOf[AdaBoostClassifier](adaBoostClassifierInfo)
+
+var adaBoostClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *AdaBoostClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(adaBoostClassifierFitMethod, x, y, opts)
+	return err
+}
 
 // EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *AdaBoostClassifier) EstimatorWeights() (Output, error) {
@@ -4595,7 +4870,6 @@ func (e *AdaBoostClassifier) Estimators() (Outputs, error) {
 	return e.base().AttributeResult("estimators_")
 }
 
-var adaBoostClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var adaBoostClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var adaBoostClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var adaBoostClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -4611,7 +4885,6 @@ var adaBoostClassifierInfo = &estimatorInfo{name: "AdaBoostClassifier", params: 
 type AdaBoostRegressor struct {
 	*Model
 	cloner[AdaBoostRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -4628,13 +4901,24 @@ type AdaBoostRegressorParams struct {
 }
 
 func (e *AdaBoostRegressor) bind(m *Model) {
-	*e = AdaBoostRegressor{m, cloner[AdaBoostRegressor]{m}, fitXY{m, adaBoostRegressorFitMethod}, predictor[*Matrix[float32]]{m, adaBoostRegressorPredictMethod}, scorerXY{m, adaBoostRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = AdaBoostRegressor{m, cloner[AdaBoostRegressor]{m}, predictor[*Matrix[float32]]{m, adaBoostRegressorPredictMethod}, scorerXY{m, adaBoostRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewAdaBoostRegressor = newOf[AdaBoostRegressor, AdaBoostRegressorParams](adaBoostRegressorInfo)
 var RestoreAdaBoostRegressor = restoreOf[AdaBoostRegressor](adaBoostRegressorInfo)
 var LoadAdaBoostRegressor = loadOf[AdaBoostRegressor](adaBoostRegressorInfo)
 var LoadAdaBoostRegressorFile = loadFileOf[AdaBoostRegressor](adaBoostRegressorInfo)
+
+var adaBoostRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *AdaBoostRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(adaBoostRegressorFitMethod, x, y, opts)
+	return err
+}
 
 // EstimatorWeights returns the fitted attribute estimator_weights_: Weight of each member. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *AdaBoostRegressor) EstimatorWeights() (Output, error) {
@@ -4651,7 +4935,6 @@ func (e *AdaBoostRegressor) Estimators() (Outputs, error) {
 	return e.base().AttributeResult("estimators_")
 }
 
-var adaBoostRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var adaBoostRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var adaBoostRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -4659,13 +4942,12 @@ var adaBoostRegressorInfo = &estimatorInfo{name: "AdaBoostRegressor", params: pa
 
 // GridSearchCV is Exhaustive search over a parameter grid by cross-validation.
 //
-// Make it with NewGridSearchCV; its parameters are the fields of GridSearchCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreGridSearchCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGridSearchCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGridSearchCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's GridSearchCVFitArgs.
+// Make it with NewGridSearchCV; its parameters are the fields of GridSearchCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreGridSearchCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGridSearchCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGridSearchCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, PredictProba, DecisionFunction, Transform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GridSearchCV struct {
 	*Model
 	cloner[GridSearchCV]
-	fitXY
 	predictor[*Matrix[float32]]
 	probaPredictor[*Matrix[float64]]
 	decider[*Matrix[float64]]
@@ -4690,7 +4972,7 @@ type GridSearchCVFitArgs struct {
 }
 
 func (e *GridSearchCV) bind(m *Model) {
-	*e = GridSearchCV{m, cloner[GridSearchCV]{m}, fitXY{m, gridSearchCVFitMethod}, predictor[*Matrix[float32]]{m, gridSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, gridSearchCVPredictProbaMethod}, decider[*Matrix[float64]]{m, gridSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, gridSearchCVTransformMethod}, scorerXY{m, gridSearchCVScoreMethod}, classesAttr{m}}
+	*e = GridSearchCV{m, cloner[GridSearchCV]{m}, predictor[*Matrix[float32]]{m, gridSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, gridSearchCVPredictProbaMethod}, decider[*Matrix[float64]]{m, gridSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, gridSearchCVTransformMethod}, scorerXY{m, gridSearchCVScoreMethod}, classesAttr{m}}
 }
 
 // NewGridSearchCV makes a GridSearchCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -4701,6 +4983,17 @@ func NewGridSearchCV(estimator Estimator, p GridSearchCVParams, more ...Option) 
 var RestoreGridSearchCV = restoreOf[GridSearchCV](gridSearchCVInfo)
 var LoadGridSearchCV = loadOf[GridSearchCV](gridSearchCVInfo)
 var LoadGridSearchCVFile = loadFileOf[GridSearchCV](gridSearchCVInfo)
+
+var gridSearchCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GridSearchCVFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Its keyword options: Args(GridSearchCVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GridSearchCV) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(gridSearchCVFitMethod, x, y, opts)
+	return err
+}
 
 // CvResults returns the fitted attribute cv_results_: The per-candidate scores, ranks and parameters. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *GridSearchCV) CvResults() (Outputs, error) {
@@ -4738,7 +5031,6 @@ func (e *GridSearchCV) BestEstimator() (Outputs, error) {
 // Scorer returns the fitted attribute scorer_: The scorer(s) used. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *GridSearchCV) Scorer() (Outputs, error) { return e.base().AttributeResult("scorer_") }
 
-var gridSearchCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GridSearchCVFitArgs]}
 var gridSearchCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gridSearchCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gridSearchCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -4749,13 +5041,12 @@ var gridSearchCVInfo = &estimatorInfo{name: "GridSearchCV", params: paramsOf[Gri
 
 // RandomizedSearchCV is Randomized search over parameter lists by cross-validation.
 //
-// Make it with NewRandomizedSearchCV; its parameters are the fields of RandomizedSearchCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreRandomizedSearchCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomizedSearchCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomizedSearchCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's RandomizedSearchCVFitArgs.
+// Make it with NewRandomizedSearchCV; its parameters are the fields of RandomizedSearchCVParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). RestoreRandomizedSearchCV makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomizedSearchCV makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomizedSearchCVFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
 // The X of Fit, Predict, PredictProba, DecisionFunction, Transform, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RandomizedSearchCV struct {
 	*Model
 	cloner[RandomizedSearchCV]
-	fitXY
 	predictor[*Matrix[float32]]
 	probaPredictor[*Matrix[float64]]
 	decider[*Matrix[float64]]
@@ -4782,7 +5073,7 @@ type RandomizedSearchCVFitArgs struct {
 }
 
 func (e *RandomizedSearchCV) bind(m *Model) {
-	*e = RandomizedSearchCV{m, cloner[RandomizedSearchCV]{m}, fitXY{m, randomizedSearchCVFitMethod}, predictor[*Matrix[float32]]{m, randomizedSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, randomizedSearchCVPredictProbaMethod}, decider[*Matrix[float64]]{m, randomizedSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, randomizedSearchCVTransformMethod}, scorerXY{m, randomizedSearchCVScoreMethod}, classesAttr{m}}
+	*e = RandomizedSearchCV{m, cloner[RandomizedSearchCV]{m}, predictor[*Matrix[float32]]{m, randomizedSearchCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, randomizedSearchCVPredictProbaMethod}, decider[*Matrix[float64]]{m, randomizedSearchCVDecisionFunctionMethod}, transformer[*Matrix[float32]]{m, randomizedSearchCVTransformMethod}, scorerXY{m, randomizedSearchCVScoreMethod}, classesAttr{m}}
 }
 
 // NewRandomizedSearchCV makes a RandomizedSearchCV from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -4793,6 +5084,17 @@ func NewRandomizedSearchCV(estimator Estimator, p RandomizedSearchCVParams, more
 var RestoreRandomizedSearchCV = restoreOf[RandomizedSearchCV](randomizedSearchCVInfo)
 var LoadRandomizedSearchCV = loadOf[RandomizedSearchCV](randomizedSearchCVInfo)
 var LoadRandomizedSearchCVFile = loadFileOf[RandomizedSearchCV](randomizedSearchCVInfo)
+
+var randomizedSearchCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RandomizedSearchCVFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. Its keyword options: Args(RandomizedSearchCVFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RandomizedSearchCV) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(randomizedSearchCVFitMethod, x, y, opts)
+	return err
+}
 
 // CvResults returns the fitted attribute cv_results_: The per-candidate scores, ranks and parameters. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *RandomizedSearchCV) CvResults() (Outputs, error) {
@@ -4834,7 +5136,6 @@ func (e *RandomizedSearchCV) Scorer() (Outputs, error) {
 	return e.base().AttributeResult("scorer_")
 }
 
-var randomizedSearchCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RandomizedSearchCVFitArgs]}
 var randomizedSearchCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomizedSearchCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomizedSearchCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -4893,6 +5194,9 @@ var rFEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, 
 
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(RFEFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. Keyword(name, v) passes a fit keyword of the estimator given as estimator (Python's **fit_params): the core forwards it and refuses an unknown name in that estimator's words.
 func (e *RFE) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
 	_, err := e.base().fit(rFEFitMethod, x, y, opts)
 	return err
 }
@@ -4950,7 +5254,6 @@ var rFEInfo = &estimatorInfo{name: "RFE", params: paramsOf[RFEParams], wrap: wra
 type IterativeImputer struct {
 	*Model
 	cloner[IterativeImputer]
-	fitXY
 	transformer[*Matrix[float32]]
 	namer
 	fitTransformerXY[*Matrix[float32]]
@@ -4981,13 +5284,24 @@ type IterativeImputerGetFeatureNamesOutArgs struct {
 }
 
 func (e *IterativeImputer) bind(m *Model) {
-	*e = IterativeImputer{m, cloner[IterativeImputer]{m}, fitXY{m, iterativeImputerFitMethod}, transformer[*Matrix[float32]]{m, iterativeImputerTransformMethod}, namer{m, iterativeImputerGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float32]]{m, iterativeImputerFitTransformMethod}, nFeaturesInScalar[int64]{m}, nIterScalar[int64]{m}}
+	*e = IterativeImputer{m, cloner[IterativeImputer]{m}, transformer[*Matrix[float32]]{m, iterativeImputerTransformMethod}, namer{m, iterativeImputerGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float32]]{m, iterativeImputerFitTransformMethod}, nFeaturesInScalar[int64]{m}, nIterScalar[int64]{m}}
 }
 
 var NewIterativeImputer = newOf[IterativeImputer, IterativeImputerParams](iterativeImputerInfo)
 var RestoreIterativeImputer = restoreOf[IterativeImputer](iterativeImputerInfo)
 var LoadIterativeImputer = loadOf[IterativeImputer](iterativeImputerInfo)
 var LoadIterativeImputerFile = loadFileOf[IterativeImputer](iterativeImputerInfo)
+
+var iterativeImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *IterativeImputer) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(iterativeImputerFitMethod, x, y, opts)
+	return err
+}
 
 // NFeaturesWithMissing returns the fitted attribute n_features_with_missing_: Number of features with missing values in fit.
 func (e *IterativeImputer) NFeaturesWithMissing() (int64, error) {
@@ -5019,7 +5333,6 @@ func (e *IterativeImputer) NumericMode() (string, error) {
 	return attributeText(e.base(), "numeric_mode_")
 }
 
-var iterativeImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var iterativeImputerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var iterativeImputerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[IterativeImputerGetFeatureNamesOutArgs]}
 var iterativeImputerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
@@ -5034,7 +5347,6 @@ var iterativeImputerInfo = &estimatorInfo{name: "IterativeImputer", params: para
 type VotingClassifier struct {
 	*Model
 	cloner[VotingClassifier]
-	fitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float64]]
 	scorerXY
@@ -5059,7 +5371,7 @@ type VotingClassifierGetFeatureNamesOutArgs struct {
 }
 
 func (e *VotingClassifier) bind(m *Model) {
-	*e = VotingClassifier{m, cloner[VotingClassifier]{m}, fitXY{m, votingClassifierFitMethod}, predictor[Array]{m, votingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, votingClassifierPredictProbaMethod}, scorerXY{m, votingClassifierScoreMethod}, transformer[*Matrix[float64]]{m, votingClassifierTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, votingClassifierFitTransformMethod}, namer{m, votingClassifierGetFeatureNamesOutMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = VotingClassifier{m, cloner[VotingClassifier]{m}, predictor[Array]{m, votingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, votingClassifierPredictProbaMethod}, scorerXY{m, votingClassifierScoreMethod}, transformer[*Matrix[float64]]{m, votingClassifierTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, votingClassifierFitTransformMethod}, namer{m, votingClassifierGetFeatureNamesOutMethod}, classesAttr{m}, nClassesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewVotingClassifier makes a VotingClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -5070,6 +5382,17 @@ func NewVotingClassifier(estimators []ListItem, p VotingClassifierParams, more .
 var RestoreVotingClassifier = restoreOf[VotingClassifier](votingClassifierInfo)
 var LoadVotingClassifier = loadOf[VotingClassifier](votingClassifierInfo)
 var LoadVotingClassifierFile = loadFileOf[VotingClassifier](votingClassifierInfo)
+
+var votingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *VotingClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(votingClassifierFitMethod, x, y, opts)
+	return err
+}
 
 // Estimators returns the fitted attribute estimators_: The fitted clones, in order (fitted on integer class codes). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *VotingClassifier) Estimators() (Outputs, error) {
@@ -5086,7 +5409,6 @@ func (e *VotingClassifier) VoteForm() ([]float64, error) {
 	return attributeVector[float64](e.base(), "_vote_form")
 }
 
-var votingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var votingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var votingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var votingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -5104,7 +5426,6 @@ var votingClassifierInfo = &estimatorInfo{name: "VotingClassifier", params: para
 type VotingRegressor struct {
 	*Model
 	cloner[VotingRegressor]
-	fitXY
 	predictor[*Matrix[float64]]
 	scorerXY
 	transformer[*Matrix[float64]]
@@ -5124,7 +5445,7 @@ type VotingRegressorGetFeatureNamesOutArgs struct {
 }
 
 func (e *VotingRegressor) bind(m *Model) {
-	*e = VotingRegressor{m, cloner[VotingRegressor]{m}, fitXY{m, votingRegressorFitMethod}, predictor[*Matrix[float64]]{m, votingRegressorPredictMethod}, scorerXY{m, votingRegressorScoreMethod}, transformer[*Matrix[float64]]{m, votingRegressorTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, votingRegressorFitTransformMethod}, namer{m, votingRegressorGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = VotingRegressor{m, cloner[VotingRegressor]{m}, predictor[*Matrix[float64]]{m, votingRegressorPredictMethod}, scorerXY{m, votingRegressorScoreMethod}, transformer[*Matrix[float64]]{m, votingRegressorTransformMethod}, fitTransformerXY[*Matrix[float64]]{m, votingRegressorFitTransformMethod}, namer{m, votingRegressorGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewVotingRegressor makes a VotingRegressor from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -5135,6 +5456,17 @@ func NewVotingRegressor(estimators []ListItem, p VotingRegressorParams, more ...
 var RestoreVotingRegressor = restoreOf[VotingRegressor](votingRegressorInfo)
 var LoadVotingRegressor = loadOf[VotingRegressor](votingRegressorInfo)
 var LoadVotingRegressorFile = loadFileOf[VotingRegressor](votingRegressorInfo)
+
+var votingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *VotingRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(votingRegressorFitMethod, x, y, opts)
+	return err
+}
 
 // Estimators returns the fitted attribute estimators_: The fitted clones, in order. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *VotingRegressor) Estimators() (Outputs, error) {
@@ -5151,7 +5483,6 @@ func (e *VotingRegressor) VoteForm() ([]float64, error) {
 	return attributeVector[float64](e.base(), "_vote_form")
 }
 
-var votingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var votingRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var votingRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var votingRegressorTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -5168,7 +5499,6 @@ var votingRegressorInfo = &estimatorInfo{name: "VotingRegressor", params: params
 type StackingClassifier struct {
 	*Model
 	cloner[StackingClassifier]
-	fitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float64]]
 	scorerXY
@@ -5193,7 +5523,7 @@ type StackingClassifierGetFeatureNamesOutArgs struct {
 }
 
 func (e *StackingClassifier) bind(m *Model) {
-	*e = StackingClassifier{m, cloner[StackingClassifier]{m}, fitXY{m, stackingClassifierFitMethod}, predictor[Array]{m, stackingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, stackingClassifierPredictProbaMethod}, scorerXY{m, stackingClassifierScoreMethod}, transformer[*Matrix[float64]]{m, stackingClassifierTransformMethod}, namer{m, stackingClassifierGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float64]]{m, stackingClassifierFitTransformMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = StackingClassifier{m, cloner[StackingClassifier]{m}, predictor[Array]{m, stackingClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, stackingClassifierPredictProbaMethod}, scorerXY{m, stackingClassifierScoreMethod}, transformer[*Matrix[float64]]{m, stackingClassifierTransformMethod}, namer{m, stackingClassifierGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float64]]{m, stackingClassifierFitTransformMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewStackingClassifier makes a StackingClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -5204,6 +5534,17 @@ func NewStackingClassifier(estimators []ListItem, p StackingClassifierParams, mo
 var RestoreStackingClassifier = restoreOf[StackingClassifier](stackingClassifierInfo)
 var LoadStackingClassifier = loadOf[StackingClassifier](stackingClassifierInfo)
 var LoadStackingClassifierFile = loadFileOf[StackingClassifier](stackingClassifierInfo)
+
+var stackingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *StackingClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(stackingClassifierFitMethod, x, y, opts)
+	return err
+}
 
 // Estimators returns the fitted attribute estimators_: The members refitted on all rows (fitted on integer class codes). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *StackingClassifier) Estimators() (Outputs, error) {
@@ -5230,7 +5571,6 @@ func (e *StackingClassifier) VoteForm() ([]float64, error) {
 	return attributeVector[float64](e.base(), "_vote_form")
 }
 
-var stackingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var stackingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var stackingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var stackingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -5248,7 +5588,6 @@ var stackingClassifierInfo = &estimatorInfo{name: "StackingClassifier", params: 
 type StackingRegressor struct {
 	*Model
 	cloner[StackingRegressor]
-	fitXY
 	predictor[*Matrix[float64]]
 	scorerXY
 	transformer[*Matrix[float64]]
@@ -5270,7 +5609,7 @@ type StackingRegressorGetFeatureNamesOutArgs struct {
 }
 
 func (e *StackingRegressor) bind(m *Model) {
-	*e = StackingRegressor{m, cloner[StackingRegressor]{m}, fitXY{m, stackingRegressorFitMethod}, predictor[*Matrix[float64]]{m, stackingRegressorPredictMethod}, scorerXY{m, stackingRegressorScoreMethod}, transformer[*Matrix[float64]]{m, stackingRegressorTransformMethod}, namer{m, stackingRegressorGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float64]]{m, stackingRegressorFitTransformMethod}, nFeaturesInScalar[int64]{m}}
+	*e = StackingRegressor{m, cloner[StackingRegressor]{m}, predictor[*Matrix[float64]]{m, stackingRegressorPredictMethod}, scorerXY{m, stackingRegressorScoreMethod}, transformer[*Matrix[float64]]{m, stackingRegressorTransformMethod}, namer{m, stackingRegressorGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float64]]{m, stackingRegressorFitTransformMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewStackingRegressor makes a StackingRegressor from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -5281,6 +5620,17 @@ func NewStackingRegressor(estimators []ListItem, p StackingRegressorParams, more
 var RestoreStackingRegressor = restoreOf[StackingRegressor](stackingRegressorInfo)
 var LoadStackingRegressor = loadOf[StackingRegressor](stackingRegressorInfo)
 var LoadStackingRegressorFile = loadFileOf[StackingRegressor](stackingRegressorInfo)
+
+var stackingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *StackingRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(stackingRegressorFitMethod, x, y, opts)
+	return err
+}
 
 // Estimators returns the fitted attribute estimators_: The members refitted on all rows. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *StackingRegressor) Estimators() (Outputs, error) {
@@ -5307,7 +5657,6 @@ func (e *StackingRegressor) VoteForm() ([]float64, error) {
 	return attributeVector[float64](e.base(), "_vote_form")
 }
 
-var stackingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var stackingRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var stackingRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var stackingRegressorTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -5324,7 +5673,6 @@ var stackingRegressorInfo = &estimatorInfo{name: "StackingRegressor", params: pa
 type OneVsRestClassifier struct {
 	*Model
 	cloner[OneVsRestClassifier]
-	fitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float64]]
 	scorerXY
@@ -5339,7 +5687,7 @@ type OneVsRestClassifierParams struct {
 }
 
 func (e *OneVsRestClassifier) bind(m *Model) {
-	*e = OneVsRestClassifier{m, cloner[OneVsRestClassifier]{m}, fitXY{m, oneVsRestClassifierFitMethod}, predictor[Array]{m, oneVsRestClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, oneVsRestClassifierPredictProbaMethod}, scorerXY{m, oneVsRestClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = OneVsRestClassifier{m, cloner[OneVsRestClassifier]{m}, predictor[Array]{m, oneVsRestClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, oneVsRestClassifierPredictProbaMethod}, scorerXY{m, oneVsRestClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewOneVsRestClassifier makes a OneVsRestClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -5351,12 +5699,22 @@ var RestoreOneVsRestClassifier = restoreOf[OneVsRestClassifier](oneVsRestClassif
 var LoadOneVsRestClassifier = loadOf[OneVsRestClassifier](oneVsRestClassifierInfo)
 var LoadOneVsRestClassifierFile = loadFileOf[OneVsRestClassifier](oneVsRestClassifierInfo)
 
+var oneVsRestClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *OneVsRestClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(oneVsRestClassifierFitMethod, x, y, opts)
+	return err
+}
+
 // Estimators returns the fitted attribute estimators_: The fitted clones, one per class (one in total for two classes). Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *OneVsRestClassifier) Estimators() (Outputs, error) {
 	return e.base().AttributeResult("estimators_")
 }
 
-var oneVsRestClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var oneVsRestClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var oneVsRestClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var oneVsRestClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -5371,7 +5729,6 @@ var oneVsRestClassifierInfo = &estimatorInfo{name: "OneVsRestClassifier", params
 type CalibratedClassifierCV struct {
 	*Model
 	cloner[CalibratedClassifierCV]
-	fitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float64]]
 	scorerXY
@@ -5389,13 +5746,24 @@ type CalibratedClassifierCVParams struct {
 }
 
 func (e *CalibratedClassifierCV) bind(m *Model) {
-	*e = CalibratedClassifierCV{m, cloner[CalibratedClassifierCV]{m}, fitXY{m, calibratedClassifierCVFitMethod}, predictor[Array]{m, calibratedClassifierCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, calibratedClassifierCVPredictProbaMethod}, scorerXY{m, calibratedClassifierCVScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = CalibratedClassifierCV{m, cloner[CalibratedClassifierCV]{m}, predictor[Array]{m, calibratedClassifierCVPredictMethod}, probaPredictor[*Matrix[float64]]{m, calibratedClassifierCVPredictProbaMethod}, scorerXY{m, calibratedClassifierCVScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewCalibratedClassifierCV = newOf[CalibratedClassifierCV, CalibratedClassifierCVParams](calibratedClassifierCVInfo)
 var RestoreCalibratedClassifierCV = restoreOf[CalibratedClassifierCV](calibratedClassifierCVInfo)
 var LoadCalibratedClassifierCV = loadOf[CalibratedClassifierCV](calibratedClassifierCVInfo)
 var LoadCalibratedClassifierCVFile = loadFileOf[CalibratedClassifierCV](calibratedClassifierCVInfo)
+
+var calibratedClassifierCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *CalibratedClassifierCV) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(calibratedClassifierCVFitMethod, x, y, opts)
+	return err
+}
 
 // CalibratedClassifiers returns the fitted attribute calibrated_classifiers_: One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *CalibratedClassifierCV) CalibratedClassifiers() (Outputs, error) {
@@ -5407,7 +5775,6 @@ func (e *CalibratedClassifierCV) Calibrators() ([]float64, error) {
 	return attributeVector[float64](e.base(), "calibrators_")
 }
 
-var calibratedClassifierCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var calibratedClassifierCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var calibratedClassifierCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var calibratedClassifierCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -5422,7 +5789,6 @@ var calibratedClassifierCVInfo = &estimatorInfo{name: "CalibratedClassifierCV", 
 type MultiOutputRegressor struct {
 	*Model
 	cloner[MultiOutputRegressor]
-	fitXY
 	predictor[*Matrix[float64]]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -5434,7 +5800,7 @@ type MultiOutputRegressorParams struct {
 }
 
 func (e *MultiOutputRegressor) bind(m *Model) {
-	*e = MultiOutputRegressor{m, cloner[MultiOutputRegressor]{m}, fitXY{m, multiOutputRegressorFitMethod}, predictor[*Matrix[float64]]{m, multiOutputRegressorPredictMethod}, scorerXY{m, multiOutputRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = MultiOutputRegressor{m, cloner[MultiOutputRegressor]{m}, predictor[*Matrix[float64]]{m, multiOutputRegressorPredictMethod}, scorerXY{m, multiOutputRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewMultiOutputRegressor makes a MultiOutputRegressor from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -5446,12 +5812,22 @@ var RestoreMultiOutputRegressor = restoreOf[MultiOutputRegressor](multiOutputReg
 var LoadMultiOutputRegressor = loadOf[MultiOutputRegressor](multiOutputRegressorInfo)
 var LoadMultiOutputRegressorFile = loadFileOf[MultiOutputRegressor](multiOutputRegressorInfo)
 
+var multiOutputRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MultiOutputRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(multiOutputRegressorFitMethod, x, y, opts)
+	return err
+}
+
 // Estimators returns the fitted attribute estimators_: One fitted clone per column of y. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *MultiOutputRegressor) Estimators() (Outputs, error) {
 	return e.base().AttributeResult("estimators_")
 }
 
-var multiOutputRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var multiOutputRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var multiOutputRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -5465,7 +5841,6 @@ var multiOutputRegressorInfo = &estimatorInfo{name: "MultiOutputRegressor", para
 type MultiOutputClassifier struct {
 	*Model
 	cloner[MultiOutputClassifier]
-	fitXY
 	predictor[*Matrix[int64]]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -5477,7 +5852,7 @@ type MultiOutputClassifierParams struct {
 }
 
 func (e *MultiOutputClassifier) bind(m *Model) {
-	*e = MultiOutputClassifier{m, cloner[MultiOutputClassifier]{m}, fitXY{m, multiOutputClassifierFitMethod}, predictor[*Matrix[int64]]{m, multiOutputClassifierPredictMethod}, scorerXY{m, multiOutputClassifierScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = MultiOutputClassifier{m, cloner[MultiOutputClassifier]{m}, predictor[*Matrix[int64]]{m, multiOutputClassifierPredictMethod}, scorerXY{m, multiOutputClassifierScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewMultiOutputClassifier makes a MultiOutputClassifier from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -5488,6 +5863,17 @@ func NewMultiOutputClassifier(estimator Estimator, p MultiOutputClassifierParams
 var RestoreMultiOutputClassifier = restoreOf[MultiOutputClassifier](multiOutputClassifierInfo)
 var LoadMultiOutputClassifier = loadOf[MultiOutputClassifier](multiOutputClassifierInfo)
 var LoadMultiOutputClassifierFile = loadFileOf[MultiOutputClassifier](multiOutputClassifierInfo)
+
+var multiOutputClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MultiOutputClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(multiOutputClassifierFitMethod, x, y, opts)
+	return err
+}
 
 var multiOutputClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -5516,7 +5902,6 @@ func (e *MultiOutputClassifier) NClassesPerOutput() ([]int64, error) {
 	return attributeVector[int64](e.base(), "n_classes_per_output_")
 }
 
-var multiOutputClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var multiOutputClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var multiOutputClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -5804,7 +6189,6 @@ var importedTreeModelInfo = &estimatorInfo{name: "ImportedTreeModel", params: pa
 type ExtraTreesClassifier struct {
 	*Model
 	cloner[ExtraTreesClassifier]
-	fitXY
 	predictor[Array]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -5836,13 +6220,24 @@ type ExtraTreesClassifierParams struct {
 }
 
 func (e *ExtraTreesClassifier) bind(m *Model) {
-	*e = ExtraTreesClassifier{m, cloner[ExtraTreesClassifier]{m}, fitXY{m, extraTreesClassifierFitMethod}, predictor[Array]{m, extraTreesClassifierPredictMethod}, scorerXY{m, extraTreesClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = ExtraTreesClassifier{m, cloner[ExtraTreesClassifier]{m}, predictor[Array]{m, extraTreesClassifierPredictMethod}, scorerXY{m, extraTreesClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewExtraTreesClassifier = newOf[ExtraTreesClassifier, ExtraTreesClassifierParams](extraTreesClassifierInfo)
 var RestoreExtraTreesClassifier = restoreOf[ExtraTreesClassifier](extraTreesClassifierInfo)
 var LoadExtraTreesClassifier = loadOf[ExtraTreesClassifier](extraTreesClassifierInfo)
 var LoadExtraTreesClassifierFile = loadFileOf[ExtraTreesClassifier](extraTreesClassifierInfo)
+
+var extraTreesClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreesClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(extraTreesClassifierFitMethod, x, y, opts)
+	return err
+}
 
 var extraTreesClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -5932,7 +6327,6 @@ func (e *ExtraTreesClassifier) NClassesPerOutput() ([]int64, error) {
 	return attributeVector[int64](e.base(), "n_classes_per_output_")
 }
 
-var extraTreesClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var extraTreesClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var extraTreesClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -5946,7 +6340,6 @@ var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", para
 type ExtraTreesRegressor struct {
 	*Model
 	cloner[ExtraTreesRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -5977,13 +6370,24 @@ type ExtraTreesRegressorParams struct {
 }
 
 func (e *ExtraTreesRegressor) bind(m *Model) {
-	*e = ExtraTreesRegressor{m, cloner[ExtraTreesRegressor]{m}, fitXY{m, extraTreesRegressorFitMethod}, predictor[*Matrix[float32]]{m, extraTreesRegressorPredictMethod}, scorerXY{m, extraTreesRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = ExtraTreesRegressor{m, cloner[ExtraTreesRegressor]{m}, predictor[*Matrix[float32]]{m, extraTreesRegressorPredictMethod}, scorerXY{m, extraTreesRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewExtraTreesRegressor = newOf[ExtraTreesRegressor, ExtraTreesRegressorParams](extraTreesRegressorInfo)
 var RestoreExtraTreesRegressor = restoreOf[ExtraTreesRegressor](extraTreesRegressorInfo)
 var LoadExtraTreesRegressor = loadOf[ExtraTreesRegressor](extraTreesRegressorInfo)
 var LoadExtraTreesRegressorFile = loadFileOf[ExtraTreesRegressor](extraTreesRegressorInfo)
+
+var extraTreesRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExtraTreesRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(extraTreesRegressorFitMethod, x, y, opts)
+	return err
+}
 
 var extraTreesRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
 
@@ -6046,7 +6450,6 @@ func (e *ExtraTreesRegressor) InferenceEngine() (string, error) {
 	return attributeText(e.base(), "inference_engine_")
 }
 
-var extraTreesRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var extraTreesRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var extraTreesRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -6314,7 +6717,6 @@ var inverseRealVectorSHTInfo = &estimatorInfo{name: "InverseRealVectorSHT", para
 type ARIMA struct {
 	*Model
 	cloner[ARIMA]
-	fitY
 	nIterVector[int32]
 }
 type ARIMAParams struct {
@@ -6337,13 +6739,24 @@ type ARIMAPredictArgs struct {
 }
 
 func (e *ARIMA) bind(m *Model) {
-	*e = ARIMA{m, cloner[ARIMA]{m}, fitY{m, aRIMAFitMethod}, nIterVector[int32]{m}}
+	*e = ARIMA{m, cloner[ARIMA]{m}, nIterVector[int32]{m}}
 }
 
 var NewARIMA = newOf[ARIMA, ARIMAParams](aRIMAInfo)
 var RestoreARIMA = restoreOf[ARIMA](aRIMAInfo)
 var LoadARIMA = loadOf[ARIMA](aRIMAInfo)
 var LoadARIMAFile = loadFileOf[ARIMA](aRIMAInfo)
+
+var aRIMAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: ARIMAFitExog.
+func (e *ARIMA) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(aRIMAFitMethod, nil, y, opts)
+	return err
+}
 
 // ARIMAFitExog gives exog (Python's exog=: a matrix of one row per row of the call's data).
 func ARIMAFitExog(m *Matrix[float64]) CallOption { return Keyword("exog", MatrixValue(m)) }
@@ -6445,8 +6858,6 @@ func (e *ARIMA) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](e.base(), "input_copied_")
 }
 
-var aRIMAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
-
 var aRIMAInfo = &estimatorInfo{name: "ARIMA", params: paramsOf[ARIMAParams], wrap: wrapAs[ARIMA], fit: aRIMAFitMethod, methods: []*methodInfo{aRIMAFitMethod, aRIMAForecastMethod, aRIMAPredictMethod}, attributes: []string{"y_", "exog_", "params_", "x_", "x0_", "llf_", "n_iter_", "retcode_", "aic_", "bic_", "n_exog_", "n_obs_", "batch_size_", "complexity_", "fx_", "mu_", "beta_", "ar_", "ma_", "sar_", "sma_", "sigma2_", "k_", "input_copied_"}}
 
 // AutoTheta is Automatic theta model selection.
@@ -6455,7 +6866,6 @@ var aRIMAInfo = &estimatorInfo{name: "ARIMA", params: paramsOf[ARIMAParams], wra
 type AutoTheta struct {
 	*Model
 	cloner[AutoTheta]
-	fitY
 }
 type AutoThetaParams struct {
 	SeasonLength      Opt[int]     `ml:"season_length"`      // Number of observations per season. Default: 1.
@@ -6478,11 +6888,22 @@ type AutoThetaForecastArgs struct {
 }
 
 func (e *AutoTheta) bind(m *Model) {
-	*e = AutoTheta{m, cloner[AutoTheta]{m}, fitY{m, autoThetaFitMethod}}
+	*e = AutoTheta{m, cloner[AutoTheta]{m}}
 }
 
 var NewAutoTheta = newOf[AutoTheta, AutoThetaParams](autoThetaInfo)
 var RestoreAutoTheta = restoreOf[AutoTheta](autoThetaInfo)
+
+var autoThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *AutoTheta) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(autoThetaFitMethod, nil, y, opts)
+	return err
+}
 
 var autoThetaPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[AutoThetaPredictArgs]}
 
@@ -6509,8 +6930,6 @@ func (e *AutoTheta) Info() (*Matrix[float32], error) {
 // ModelAttr returns the fitted attribute model_: The theta model used for each series.
 func (e *AutoTheta) ModelAttr() ([]string, error) { return attributeTexts(e.base(), "model_") }
 
-var autoThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
-
 var autoThetaInfo = &estimatorInfo{name: "AutoTheta", params: paramsOf[AutoThetaParams], wrap: wrapAs[AutoTheta], fit: autoThetaFitMethod, methods: []*methodInfo{autoThetaFitMethod, autoThetaPredictMethod, autoThetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
 
 // Theta is The standard theta model (STM).
@@ -6519,7 +6938,6 @@ var autoThetaInfo = &estimatorInfo{name: "AutoTheta", params: paramsOf[AutoTheta
 type Theta struct {
 	*Model
 	cloner[Theta]
-	fitY
 }
 type ThetaParams struct {
 	SeasonLength      Opt[int]     `ml:"season_length"`      // Number of observations per season. Default: 1.
@@ -6542,11 +6960,22 @@ type ThetaForecastArgs struct {
 }
 
 func (e *Theta) bind(m *Model) {
-	*e = Theta{m, cloner[Theta]{m}, fitY{m, thetaFitMethod}}
+	*e = Theta{m, cloner[Theta]{m}}
 }
 
 var NewTheta = newOf[Theta, ThetaParams](thetaInfo)
 var RestoreTheta = restoreOf[Theta](thetaInfo)
+
+var thetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *Theta) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(thetaFitMethod, nil, y, opts)
+	return err
+}
 
 var thetaPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[ThetaPredictArgs]}
 
@@ -6571,8 +7000,6 @@ func (e *Theta) Info() (*Matrix[float32], error) { return attributeAs[float32](e
 // ModelAttr returns the fitted attribute model_: The theta model used for each series.
 func (e *Theta) ModelAttr() ([]string, error) { return attributeTexts(e.base(), "model_") }
 
-var thetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
-
 var thetaInfo = &estimatorInfo{name: "Theta", params: paramsOf[ThetaParams], wrap: wrapAs[Theta], fit: thetaFitMethod, methods: []*methodInfo{thetaFitMethod, thetaPredictMethod, thetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
 
 // OptimizedTheta is The optimized theta model (OTM).
@@ -6581,7 +7008,6 @@ var thetaInfo = &estimatorInfo{name: "Theta", params: paramsOf[ThetaParams], wra
 type OptimizedTheta struct {
 	*Model
 	cloner[OptimizedTheta]
-	fitY
 }
 type OptimizedThetaParams struct {
 	SeasonLength      Opt[int]     `ml:"season_length"`      // Number of observations per season. Default: 1.
@@ -6604,11 +7030,22 @@ type OptimizedThetaForecastArgs struct {
 }
 
 func (e *OptimizedTheta) bind(m *Model) {
-	*e = OptimizedTheta{m, cloner[OptimizedTheta]{m}, fitY{m, optimizedThetaFitMethod}}
+	*e = OptimizedTheta{m, cloner[OptimizedTheta]{m}}
 }
 
 var NewOptimizedTheta = newOf[OptimizedTheta, OptimizedThetaParams](optimizedThetaInfo)
 var RestoreOptimizedTheta = restoreOf[OptimizedTheta](optimizedThetaInfo)
+
+var optimizedThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *OptimizedTheta) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(optimizedThetaFitMethod, nil, y, opts)
+	return err
+}
 
 var optimizedThetaPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[OptimizedThetaPredictArgs]}
 
@@ -6637,8 +7074,6 @@ func (e *OptimizedTheta) Info() (*Matrix[float32], error) {
 // ModelAttr returns the fitted attribute model_: The theta model used for each series.
 func (e *OptimizedTheta) ModelAttr() ([]string, error) { return attributeTexts(e.base(), "model_") }
 
-var optimizedThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
-
 var optimizedThetaInfo = &estimatorInfo{name: "OptimizedTheta", params: paramsOf[OptimizedThetaParams], wrap: wrapAs[OptimizedTheta], fit: optimizedThetaFitMethod, methods: []*methodInfo{optimizedThetaFitMethod, optimizedThetaPredictMethod, optimizedThetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
 
 // DynamicTheta is The dynamic standard theta model (DSTM).
@@ -6647,7 +7082,6 @@ var optimizedThetaInfo = &estimatorInfo{name: "OptimizedTheta", params: paramsOf
 type DynamicTheta struct {
 	*Model
 	cloner[DynamicTheta]
-	fitY
 }
 type DynamicThetaParams struct {
 	SeasonLength      Opt[int]     `ml:"season_length"`      // Number of observations per season. Default: 1.
@@ -6670,11 +7104,22 @@ type DynamicThetaForecastArgs struct {
 }
 
 func (e *DynamicTheta) bind(m *Model) {
-	*e = DynamicTheta{m, cloner[DynamicTheta]{m}, fitY{m, dynamicThetaFitMethod}}
+	*e = DynamicTheta{m, cloner[DynamicTheta]{m}}
 }
 
 var NewDynamicTheta = newOf[DynamicTheta, DynamicThetaParams](dynamicThetaInfo)
 var RestoreDynamicTheta = restoreOf[DynamicTheta](dynamicThetaInfo)
+
+var dynamicThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *DynamicTheta) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(dynamicThetaFitMethod, nil, y, opts)
+	return err
+}
 
 var dynamicThetaPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[DynamicThetaPredictArgs]}
 
@@ -6701,8 +7146,6 @@ func (e *DynamicTheta) Info() (*Matrix[float32], error) {
 // ModelAttr returns the fitted attribute model_: The theta model used for each series.
 func (e *DynamicTheta) ModelAttr() ([]string, error) { return attributeTexts(e.base(), "model_") }
 
-var dynamicThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
-
 var dynamicThetaInfo = &estimatorInfo{name: "DynamicTheta", params: paramsOf[DynamicThetaParams], wrap: wrapAs[DynamicTheta], fit: dynamicThetaFitMethod, methods: []*methodInfo{dynamicThetaFitMethod, dynamicThetaPredictMethod, dynamicThetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
 
 // DynamicOptimizedTheta is The dynamic optimized theta model (DOTM).
@@ -6711,7 +7154,6 @@ var dynamicThetaInfo = &estimatorInfo{name: "DynamicTheta", params: paramsOf[Dyn
 type DynamicOptimizedTheta struct {
 	*Model
 	cloner[DynamicOptimizedTheta]
-	fitY
 }
 type DynamicOptimizedThetaParams struct {
 	SeasonLength      Opt[int]     `ml:"season_length"`      // Number of observations per season. Default: 1.
@@ -6734,11 +7176,22 @@ type DynamicOptimizedThetaForecastArgs struct {
 }
 
 func (e *DynamicOptimizedTheta) bind(m *Model) {
-	*e = DynamicOptimizedTheta{m, cloner[DynamicOptimizedTheta]{m}, fitY{m, dynamicOptimizedThetaFitMethod}}
+	*e = DynamicOptimizedTheta{m, cloner[DynamicOptimizedTheta]{m}}
 }
 
 var NewDynamicOptimizedTheta = newOf[DynamicOptimizedTheta, DynamicOptimizedThetaParams](dynamicOptimizedThetaInfo)
 var RestoreDynamicOptimizedTheta = restoreOf[DynamicOptimizedTheta](dynamicOptimizedThetaInfo)
+
+var dynamicOptimizedThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *DynamicOptimizedTheta) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(dynamicOptimizedThetaFitMethod, nil, y, opts)
+	return err
+}
 
 var dynamicOptimizedThetaPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[DynamicOptimizedThetaPredictArgs]}
 
@@ -6769,8 +7222,6 @@ func (e *DynamicOptimizedTheta) ModelAttr() ([]string, error) {
 	return attributeTexts(e.base(), "model_")
 }
 
-var dynamicOptimizedThetaFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
-
 var dynamicOptimizedThetaInfo = &estimatorInfo{name: "DynamicOptimizedTheta", params: paramsOf[DynamicOptimizedThetaParams], wrap: wrapAs[DynamicOptimizedTheta], fit: dynamicOptimizedThetaFitMethod, methods: []*methodInfo{dynamicOptimizedThetaFitMethod, dynamicOptimizedThetaPredictMethod, dynamicOptimizedThetaForecastMethod}, attributes: []string{"y_", "info_", "model_"}}
 
 // ETS is Exponential smoothing (ETS) with a fixed model.
@@ -6779,7 +7230,6 @@ var dynamicOptimizedThetaInfo = &estimatorInfo{name: "DynamicOptimizedTheta", pa
 type ETS struct {
 	*Model
 	cloner[ETS]
-	fitY
 }
 type ETSParams struct {
 	SeasonLength Opt[int]     `ml:"season_length"` // Number of observations per season; must be greater than 1 for a seasonal model and at most 58. Default: 1.
@@ -6803,11 +7253,22 @@ type ETSForecastArgs struct {
 }
 
 func (e *ETS) bind(m *Model) {
-	*e = ETS{m, cloner[ETS]{m}, fitY{m, eTSFitMethod}}
+	*e = ETS{m, cloner[ETS]{m}}
 }
 
 var NewETS = newOf[ETS, ETSParams](eTSInfo)
 var RestoreETS = restoreOf[ETS](eTSInfo)
+
+var eTSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *ETS) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(eTSFitMethod, nil, y, opts)
+	return err
+}
 
 var eTSPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[ETSPredictArgs]}
 
@@ -6834,8 +7295,6 @@ func (e *ETS) SeasonalStates() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "seasonal_states_")
 }
 
-var eTSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
-
 var eTSInfo = &estimatorInfo{name: "ETS", params: paramsOf[ETSParams], wrap: wrapAs[ETS], fit: eTSFitMethod, methods: []*methodInfo{eTSFitMethod, eTSPredictMethod, eTSForecastMethod}, attributes: []string{"y_", "info_", "seasonal_states_"}}
 
 // DampedETS is Holt's damped additive trend model, ETS(A,Ad,N).
@@ -6844,7 +7303,6 @@ var eTSInfo = &estimatorInfo{name: "ETS", params: paramsOf[ETSParams], wrap: wra
 type DampedETS struct {
 	*Model
 	cloner[DampedETS]
-	fitY
 }
 type DampedETSParams struct {
 	SeasonLength Opt[int]     `ml:"season_length"` // Number of observations per season (no season is fitted). Default: 1.
@@ -6866,11 +7324,22 @@ type DampedETSForecastArgs struct {
 }
 
 func (e *DampedETS) bind(m *Model) {
-	*e = DampedETS{m, cloner[DampedETS]{m}, fitY{m, dampedETSFitMethod}}
+	*e = DampedETS{m, cloner[DampedETS]{m}}
 }
 
 var NewDampedETS = newOf[DampedETS, DampedETSParams](dampedETSInfo)
 var RestoreDampedETS = restoreOf[DampedETS](dampedETSInfo)
+
+var dampedETSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *DampedETS) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(dampedETSFitMethod, nil, y, opts)
+	return err
+}
 
 var dampedETSPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[DampedETSPredictArgs]}
 
@@ -6899,8 +7368,6 @@ func (e *DampedETS) SeasonalStates() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "seasonal_states_")
 }
 
-var dampedETSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
-
 var dampedETSInfo = &estimatorInfo{name: "DampedETS", params: paramsOf[DampedETSParams], wrap: wrapAs[DampedETS], fit: dampedETSFitMethod, methods: []*methodInfo{dampedETSFitMethod, dampedETSPredictMethod, dampedETSForecastMethod}, attributes: []string{"y_", "info_", "seasonal_states_"}}
 
 // CrostonClassic is Croston's method for intermittent demand.
@@ -6909,7 +7376,6 @@ var dampedETSInfo = &estimatorInfo{name: "DampedETS", params: paramsOf[DampedETS
 type CrostonClassic struct {
 	*Model
 	cloner[CrostonClassic]
-	fitY
 	meanVector[float32]
 }
 type CrostonClassicParams struct {
@@ -6927,11 +7393,22 @@ type CrostonClassicForecastArgs struct {
 }
 
 func (e *CrostonClassic) bind(m *Model) {
-	*e = CrostonClassic{m, cloner[CrostonClassic]{m}, fitY{m, crostonClassicFitMethod}, meanVector[float32]{m}}
+	*e = CrostonClassic{m, cloner[CrostonClassic]{m}, meanVector[float32]{m}}
 }
 
 var NewCrostonClassic = newOf[CrostonClassic, CrostonClassicParams](crostonClassicInfo)
 var RestoreCrostonClassic = restoreOf[CrostonClassic](crostonClassicInfo)
+
+var crostonClassicFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *CrostonClassic) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(crostonClassicFitMethod, nil, y, opts)
+	return err
+}
 
 var crostonClassicPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[CrostonClassicPredictArgs]}
 
@@ -6947,8 +7424,6 @@ func (e *CrostonClassic) Forecast(y Array, opts ...CallOption) (Outputs, error) 
 	return e.base().callResult(crostonClassicForecastMethod, nil, y, opts)
 }
 
-var crostonClassicFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
-
 var crostonClassicInfo = &estimatorInfo{name: "CrostonClassic", params: paramsOf[CrostonClassicParams], wrap: wrapAs[CrostonClassic], fit: crostonClassicFitMethod, methods: []*methodInfo{crostonClassicFitMethod, crostonClassicPredictMethod, crostonClassicForecastMethod}, attributes: []string{"mean_"}}
 
 // CrostonOptimized is Croston's method with optimized smoothing parameters.
@@ -6957,7 +7432,6 @@ var crostonClassicInfo = &estimatorInfo{name: "CrostonClassic", params: paramsOf
 type CrostonOptimized struct {
 	*Model
 	cloner[CrostonOptimized]
-	fitY
 	meanVector[float32]
 }
 type CrostonOptimizedParams struct {
@@ -6975,11 +7449,22 @@ type CrostonOptimizedForecastArgs struct {
 }
 
 func (e *CrostonOptimized) bind(m *Model) {
-	*e = CrostonOptimized{m, cloner[CrostonOptimized]{m}, fitY{m, crostonOptimizedFitMethod}, meanVector[float32]{m}}
+	*e = CrostonOptimized{m, cloner[CrostonOptimized]{m}, meanVector[float32]{m}}
 }
 
 var NewCrostonOptimized = newOf[CrostonOptimized, CrostonOptimizedParams](crostonOptimizedInfo)
 var RestoreCrostonOptimized = restoreOf[CrostonOptimized](crostonOptimizedInfo)
+
+var crostonOptimizedFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *CrostonOptimized) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(crostonOptimizedFitMethod, nil, y, opts)
+	return err
+}
 
 var crostonOptimizedPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[CrostonOptimizedPredictArgs]}
 
@@ -6995,8 +7480,6 @@ func (e *CrostonOptimized) Forecast(y Array, opts ...CallOption) (Outputs, error
 	return e.base().callResult(crostonOptimizedForecastMethod, nil, y, opts)
 }
 
-var crostonOptimizedFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
-
 var crostonOptimizedInfo = &estimatorInfo{name: "CrostonOptimized", params: paramsOf[CrostonOptimizedParams], wrap: wrapAs[CrostonOptimized], fit: crostonOptimizedFitMethod, methods: []*methodInfo{crostonOptimizedFitMethod, crostonOptimizedPredictMethod, crostonOptimizedForecastMethod}, attributes: []string{"mean_"}}
 
 // CrostonSBA is Syntetos-Boylan approximation (SBA) of Croston's method.
@@ -7005,7 +7488,6 @@ var crostonOptimizedInfo = &estimatorInfo{name: "CrostonOptimized", params: para
 type CrostonSBA struct {
 	*Model
 	cloner[CrostonSBA]
-	fitY
 	meanVector[float32]
 }
 type CrostonSBAParams struct {
@@ -7023,11 +7505,22 @@ type CrostonSBAForecastArgs struct {
 }
 
 func (e *CrostonSBA) bind(m *Model) {
-	*e = CrostonSBA{m, cloner[CrostonSBA]{m}, fitY{m, crostonSBAFitMethod}, meanVector[float32]{m}}
+	*e = CrostonSBA{m, cloner[CrostonSBA]{m}, meanVector[float32]{m}}
 }
 
 var NewCrostonSBA = newOf[CrostonSBA, CrostonSBAParams](crostonSBAInfo)
 var RestoreCrostonSBA = restoreOf[CrostonSBA](crostonSBAInfo)
+
+var crostonSBAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several).
+func (e *CrostonSBA) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(crostonSBAFitMethod, nil, y, opts)
+	return err
+}
 
 var crostonSBAPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[CrostonSBAPredictArgs]}
 
@@ -7043,17 +7536,14 @@ func (e *CrostonSBA) Forecast(y Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callResult(crostonSBAForecastMethod, nil, y, opts)
 }
 
-var crostonSBAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
-
 var crostonSBAInfo = &estimatorInfo{name: "CrostonSBA", params: paramsOf[CrostonSBAParams], wrap: wrapAs[CrostonSBA], fit: crostonSBAFitMethod, methods: []*methodInfo{crostonSBAFitMethod, crostonSBAPredictMethod, crostonSBAForecastMethod}, attributes: []string{"mean_"}}
 
 // GARCH is GARCH(p, o, q) conditional volatility model with normal or Student's t errors.
 //
-// Make it with NewGARCH; its parameters are the fields of GARCHParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGARCH checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGARCH makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GARCH (no LoadGARCH): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's GARCHFitArgs.
+// Make it with NewGARCH; its parameters are the fields of GARCHParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGARCH checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGARCH makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GARCH (no LoadGARCH): its MarshalBinary and WriteFile are refused in the core's words.
 type GARCH struct {
 	*Model
 	cloner[GARCH]
-	fitY
 	nIterVector[int64]
 }
 type GARCHParams struct {
@@ -7083,11 +7573,22 @@ type GARCHSimulateArgs struct {
 }
 
 func (e *GARCH) bind(m *Model) {
-	*e = GARCH{m, cloner[GARCH]{m}, fitY{m, gARCHFitMethod}, nIterVector[int64]{m}}
+	*e = GARCH{m, cloner[GARCH]{m}, nIterVector[int64]{m}}
 }
 
 var NewGARCH = newOf[GARCH, GARCHParams](gARCHInfo)
 var RestoreGARCH = restoreOf[GARCH](gARCHInfo)
+
+var gARCHFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false, args: argsOf[GARCHFitArgs]}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(GARCHFitArgs{...}), or Arg(name, v) by name.
+func (e *GARCH) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(gARCHFitMethod, nil, y, opts)
+	return err
+}
 
 var gARCHForecastMethod = &methodInfo{name: "forecast", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[GARCHForecastArgs]}
 
@@ -7136,8 +7637,6 @@ func (e *GARCH) ForecastAttr() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "forecast_")
 }
 
-var gARCHFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false, args: argsOf[GARCHFitArgs]}
-
 var gARCHInfo = &estimatorInfo{name: "GARCH", params: paramsOf[GARCHParams], wrap: wrapAs[GARCH], fit: gARCHFitMethod, methods: []*methodInfo{gARCHFitMethod, gARCHForecastMethod, gARCHSimulateMethod}, attributes: []string{"params_", "conditional_volatility_", "loglikelihood_", "n_iter_", "y_", "forecast_"}}
 
 // VAR is Vector autoregression estimated by OLS.
@@ -7179,6 +7678,9 @@ var vARFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, 
 
 // Fit fits the model (a second call refits it) (the Python method fit). Its keyword options: Args(VARFitArgs{...}), or Arg(name, v) by name.
 func (e *VAR) Fit(opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
 	_, err := e.base().fit(vARFitMethod, nil, nil, opts)
 	return err
 }
@@ -7393,6 +7895,9 @@ var exponentialSmoothingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutpu
 
 // Fit fits the model (a second call refits it) (the Python method fit).
 func (e *ExponentialSmoothing) Fit(opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
 	_, err := e.base().fit(exponentialSmoothingFitMethod, nil, nil, opts)
 	return err
 }
@@ -7547,6 +8052,9 @@ var autoARIMAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query
 
 // Fit fits the model (a second call refits it) (the Python method fit). Its keyword options: Args(AutoARIMAFitArgs{...}), or Arg(name, v) by name.
 func (e *AutoARIMA) Fit(opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
 	_, err := e.base().fit(autoARIMAFitMethod, nil, nil, opts)
 	return err
 }
@@ -7590,13 +8098,12 @@ var autoARIMAInfo = &estimatorInfo{name: "AutoARIMA", params: paramsOf[AutoARIMA
 
 // ProphetForecaster is Prophet-style additive or multiplicative forecaster with linear growth.
 //
-// Make it with NewProphetForecaster; its parameters are the fields of ProphetForecasterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewProphetForecaster checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreProphetForecaster makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ProphetForecaster (no LoadProphetForecaster): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's ProphetForecasterFitArgs; Predict's ProphetForecasterPredictArgs.
+// Make it with NewProphetForecaster; its parameters are the fields of ProphetForecasterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewProphetForecaster checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreProphetForecaster makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ProphetForecaster (no LoadProphetForecaster): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's ProphetForecasterPredictArgs.
 //
 // The X of Fit, Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ProphetForecaster struct {
 	*Model
 	cloner[ProphetForecaster]
-	fitXY
 	predictor[*Matrix[float32]]
 	nIterVector[int64]
 }
@@ -7627,11 +8134,22 @@ type ProphetForecasterAddSeasonalityArgs struct {
 }
 
 func (e *ProphetForecaster) bind(m *Model) {
-	*e = ProphetForecaster{m, cloner[ProphetForecaster]{m}, fitXY{m, prophetForecasterFitMethod}, predictor[*Matrix[float32]]{m, prophetForecasterPredictMethod}, nIterVector[int64]{m}}
+	*e = ProphetForecaster{m, cloner[ProphetForecaster]{m}, predictor[*Matrix[float32]]{m, prophetForecasterPredictMethod}, nIterVector[int64]{m}}
 }
 
 var NewProphetForecaster = newOf[ProphetForecaster, ProphetForecasterParams](prophetForecasterInfo)
 var RestoreProphetForecaster = restoreOf[ProphetForecaster](prophetForecasterInfo)
+
+var prophetForecasterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[ProphetForecasterFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(ProphetForecasterFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ProphetForecaster) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(prophetForecasterFitMethod, x, y, opts)
+	return err
+}
 
 // AddSeasonality runs the Python method add_seasonality. Its keyword options: Args(ProphetForecasterAddSeasonalityArgs{...}), or Arg(name, v) by name; it returns the model itself (Python's `return self`).
 func (e *ProphetForecaster) AddSeasonality(name string, period float64, fourierOrder int, opts ...CallOption) (*ProphetForecaster, error) {
@@ -7683,7 +8201,6 @@ func (e *ProphetForecaster) TScale() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_scale_")
 }
 
-var prophetForecasterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[ProphetForecasterFitArgs]}
 var prophetForecasterPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[ProphetForecasterPredictArgs]}
 var prophetForecasterAddSeasonalityMethod = &methodInfo{name: "add_seasonality", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: false, args: argsOf[ProphetForecasterAddSeasonalityArgs], self: true}
 
@@ -7691,13 +8208,12 @@ var prophetForecasterInfo = &estimatorInfo{name: "ProphetForecaster", params: pa
 
 // RandomForestClassifier is Random forest classifier with cuML's defaults.
 //
-// Make it with NewRandomForestClassifier; its parameters are the fields of RandomForestClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomForestClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomForestClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomForestClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomForestClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-randomforest-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's RandomForestClassifierFitArgs.
+// Make it with NewRandomForestClassifier; its parameters are the fields of RandomForestClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomForestClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomForestClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomForestClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomForestClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-randomforest-1.
 //
 // The X of Fit, Predict, PredictProba, Score, Apply, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RandomForestClassifier struct {
 	*Model
 	cloner[RandomForestClassifier]
-	fitXY
 	predictor[Array]
 	scorerXY
 	fitLoopAttr
@@ -7737,13 +8253,24 @@ type RandomForestClassifierFitArgs struct {
 }
 
 func (e *RandomForestClassifier) bind(m *Model) {
-	*e = RandomForestClassifier{m, cloner[RandomForestClassifier]{m}, fitXY{m, randomForestClassifierFitMethod}, predictor[Array]{m, randomForestClassifierPredictMethod}, scorerXY{m, randomForestClassifierScoreMethod}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
+	*e = RandomForestClassifier{m, cloner[RandomForestClassifier]{m}, predictor[Array]{m, randomForestClassifierPredictMethod}, scorerXY{m, randomForestClassifierScoreMethod}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
 
 var NewRandomForestClassifier = newOf[RandomForestClassifier, RandomForestClassifierParams](randomForestClassifierInfo)
 var RestoreRandomForestClassifier = restoreOf[RandomForestClassifier](randomForestClassifierInfo)
 var LoadRandomForestClassifier = loadOf[RandomForestClassifier](randomForestClassifierInfo)
 var LoadRandomForestClassifierFile = loadFileOf[RandomForestClassifier](randomForestClassifierInfo)
+
+var randomForestClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RandomForestClassifierFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(RandomForestClassifierFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RandomForestClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(randomForestClassifierFitMethod, x, y, opts)
+	return err
+}
 
 var randomForestClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -7843,7 +8370,6 @@ func (e *RandomForestClassifier) OobDecisionFunction() (*Matrix[float64], error)
 	return attributeAs[float64](e.base(), "oob_decision_function_")
 }
 
-var randomForestClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RandomForestClassifierFitArgs]}
 var randomForestClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomForestClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -7851,13 +8377,12 @@ var randomForestClassifierInfo = &estimatorInfo{name: "RandomForestClassifier", 
 
 // RandomForestRegressor is Random forest regressor with cuML's defaults.
 //
-// Make it with NewRandomForestRegressor; its parameters are the fields of RandomForestRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomForestRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomForestRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomForestRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomForestRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-randomforest-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's RandomForestRegressorFitArgs.
+// Make it with NewRandomForestRegressor; its parameters are the fields of RandomForestRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomForestRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomForestRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadRandomForestRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadRandomForestRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-randomforest-1.
 //
 // The X of Fit, Predict, Score, Apply, StagedPredict, PredictWithLeaves may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RandomForestRegressor struct {
 	*Model
 	cloner[RandomForestRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	fitLoopAttr
@@ -7895,13 +8420,24 @@ type RandomForestRegressorFitArgs struct {
 }
 
 func (e *RandomForestRegressor) bind(m *Model) {
-	*e = RandomForestRegressor{m, cloner[RandomForestRegressor]{m}, fitXY{m, randomForestRegressorFitMethod}, predictor[*Matrix[float32]]{m, randomForestRegressorPredictMethod}, scorerXY{m, randomForestRegressorScoreMethod}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = RandomForestRegressor{m, cloner[RandomForestRegressor]{m}, predictor[*Matrix[float32]]{m, randomForestRegressorPredictMethod}, scorerXY{m, randomForestRegressorScoreMethod}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRandomForestRegressor = newOf[RandomForestRegressor, RandomForestRegressorParams](randomForestRegressorInfo)
 var RestoreRandomForestRegressor = restoreOf[RandomForestRegressor](randomForestRegressorInfo)
 var LoadRandomForestRegressor = loadOf[RandomForestRegressor](randomForestRegressorInfo)
 var LoadRandomForestRegressorFile = loadFileOf[RandomForestRegressor](randomForestRegressorInfo)
+
+var randomForestRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RandomForestRegressorFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(RandomForestRegressorFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RandomForestRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(randomForestRegressorFitMethod, x, y, opts)
+	return err
+}
 
 var randomForestRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
 
@@ -7979,7 +8515,6 @@ func (e *RandomForestRegressor) OobPrediction() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "oob_prediction_")
 }
 
-var randomForestRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RandomForestRegressorFitArgs]}
 var randomForestRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomForestRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -7987,13 +8522,12 @@ var randomForestRegressorInfo = &estimatorInfo{name: "RandomForestRegressor", pa
 
 // GradientBoosting is Gradient-boosted decision trees with CatBoost's GPU defaults.
 //
-// Make it with NewGradientBoosting; its parameters are the fields of GradientBoostingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGradientBoosting checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with Set or With too. RestoreGradientBoosting makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGradientBoosting makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGradientBoostingFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's GradientBoostingFitArgs.
+// Make it with NewGradientBoosting; its parameters are the fields of GradientBoostingParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGradientBoosting checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with Set or With too. RestoreGradientBoosting makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGradientBoosting makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGradientBoostingFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1.
 //
 // The X of Fit, Predict, PredictProba, PredictClasses may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GradientBoosting struct {
 	*Model
 	cloner[GradientBoosting]
-	fitXY
 	predictor[*Matrix[float32]]
 	probaPredictor[*Matrix[float64]]
 	nFeaturesInScalar[int64]
@@ -8064,13 +8598,24 @@ type GradientBoostingFitArgs struct {
 }
 
 func (e *GradientBoosting) bind(m *Model) {
-	*e = GradientBoosting{m, cloner[GradientBoosting]{m}, fitXY{m, gradientBoostingFitMethod}, predictor[*Matrix[float32]]{m, gradientBoostingPredictMethod}, probaPredictor[*Matrix[float64]]{m, gradientBoostingPredictProbaMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = GradientBoosting{m, cloner[GradientBoosting]{m}, predictor[*Matrix[float32]]{m, gradientBoostingPredictMethod}, probaPredictor[*Matrix[float64]]{m, gradientBoostingPredictProbaMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewGradientBoosting = newOf[GradientBoosting, GradientBoostingParams](gradientBoostingInfo)
 var RestoreGradientBoosting = restoreOf[GradientBoosting](gradientBoostingInfo)
 var LoadGradientBoosting = loadOf[GradientBoosting](gradientBoostingInfo)
 var LoadGradientBoostingFile = loadFileOf[GradientBoosting](gradientBoostingInfo)
+
+var gradientBoostingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GradientBoostingFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(GradientBoostingFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GradientBoosting) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(gradientBoostingFitMethod, x, y, opts)
+	return err
+}
 
 var gradientBoostingPredictClassesMethod = &methodInfo{name: "predict_classes", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
@@ -8136,7 +8681,6 @@ func (e *GradientBoosting) BoostingType() (string, error) {
 // ModelAttr returns the fitted attribute model_: The fitted model text.
 func (e *GradientBoosting) ModelAttr() (string, error) { return attributeText(e.base(), "model_") }
 
-var gradientBoostingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GradientBoostingFitArgs]}
 var gradientBoostingPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gradientBoostingPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -8144,13 +8688,12 @@ var gradientBoostingInfo = &estimatorInfo{name: "GradientBoosting", params: para
 
 // GradientBoostingClassifier is Binary gradient-boosted tree classifier with a scikit-learn interface.
 //
-// Make it with NewGradientBoostingClassifier; its parameters are the fields of GradientBoostingClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGradientBoostingClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with Set or With too. RestoreGradientBoostingClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGradientBoostingClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGradientBoostingClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's GradientBoostingClassifierFitArgs.
+// Make it with NewGradientBoostingClassifier; its parameters are the fields of GradientBoostingClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGradientBoostingClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with Set or With too. RestoreGradientBoostingClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGradientBoostingClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGradientBoostingClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1.
 //
 // The X of Fit, Predict, PredictProba, DecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GradientBoostingClassifier struct {
 	*Model
 	cloner[GradientBoostingClassifier]
-	fitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
 	decider[*Matrix[float32]]
@@ -8209,13 +8752,24 @@ type GradientBoostingClassifierFitArgs struct {
 }
 
 func (e *GradientBoostingClassifier) bind(m *Model) {
-	*e = GradientBoostingClassifier{m, cloner[GradientBoostingClassifier]{m}, fitXY{m, gradientBoostingClassifierFitMethod}, predictor[Array]{m, gradientBoostingClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, gradientBoostingClassifierPredictProbaMethod}, decider[*Matrix[float32]]{m, gradientBoostingClassifierDecisionFunctionMethod}, scorerXY{m, gradientBoostingClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}, classesAttr{m}, fitLoopAttr{m}}
+	*e = GradientBoostingClassifier{m, cloner[GradientBoostingClassifier]{m}, predictor[Array]{m, gradientBoostingClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, gradientBoostingClassifierPredictProbaMethod}, decider[*Matrix[float32]]{m, gradientBoostingClassifierDecisionFunctionMethod}, scorerXY{m, gradientBoostingClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, nClassesScalar[int64]{m}, classesAttr{m}, fitLoopAttr{m}}
 }
 
 var NewGradientBoostingClassifier = newOf[GradientBoostingClassifier, GradientBoostingClassifierParams](gradientBoostingClassifierInfo)
 var RestoreGradientBoostingClassifier = restoreOf[GradientBoostingClassifier](gradientBoostingClassifierInfo)
 var LoadGradientBoostingClassifier = loadOf[GradientBoostingClassifier](gradientBoostingClassifierInfo)
 var LoadGradientBoostingClassifierFile = loadFileOf[GradientBoostingClassifier](gradientBoostingClassifierInfo)
+
+var gradientBoostingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GradientBoostingClassifierFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(GradientBoostingClassifierFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GradientBoostingClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(gradientBoostingClassifierFitMethod, x, y, opts)
+	return err
+}
 
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
 func (e *GradientBoostingClassifier) FeatureImportances() ([]float64, error) {
@@ -8257,7 +8811,6 @@ func (e *GradientBoostingClassifier) ModelAttr() (string, error) {
 	return attributeText(e.base(), "model_")
 }
 
-var gradientBoostingClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GradientBoostingClassifierFitArgs]}
 var gradientBoostingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gradientBoostingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gradientBoostingClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -8267,13 +8820,12 @@ var gradientBoostingClassifierInfo = &estimatorInfo{name: "GradientBoostingClass
 
 // GradientBoostingRegressor is Gradient-boosted tree regressor with a scikit-learn interface.
 //
-// Make it with NewGradientBoostingRegressor; its parameters are the fields of GradientBoostingRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGradientBoostingRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with Set or With too. RestoreGradientBoostingRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGradientBoostingRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGradientBoostingRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's GradientBoostingRegressorFitArgs.
+// Make it with NewGradientBoostingRegressor; its parameters are the fields of GradientBoostingRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGradientBoostingRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). Any other keyword Python's **kwargs takes (an alias name) is given with Set or With too. RestoreGradientBoostingRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadGradientBoostingRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadGradientBoostingRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1.
 //
 // The X of Fit, Predict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GradientBoostingRegressor struct {
 	*Model
 	cloner[GradientBoostingRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -8328,13 +8880,24 @@ type GradientBoostingRegressorFitArgs struct {
 }
 
 func (e *GradientBoostingRegressor) bind(m *Model) {
-	*e = GradientBoostingRegressor{m, cloner[GradientBoostingRegressor]{m}, fitXY{m, gradientBoostingRegressorFitMethod}, predictor[*Matrix[float32]]{m, gradientBoostingRegressorPredictMethod}, scorerXY{m, gradientBoostingRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = GradientBoostingRegressor{m, cloner[GradientBoostingRegressor]{m}, predictor[*Matrix[float32]]{m, gradientBoostingRegressorPredictMethod}, scorerXY{m, gradientBoostingRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewGradientBoostingRegressor = newOf[GradientBoostingRegressor, GradientBoostingRegressorParams](gradientBoostingRegressorInfo)
 var RestoreGradientBoostingRegressor = restoreOf[GradientBoostingRegressor](gradientBoostingRegressorInfo)
 var LoadGradientBoostingRegressor = loadOf[GradientBoostingRegressor](gradientBoostingRegressorInfo)
 var LoadGradientBoostingRegressorFile = loadFileOf[GradientBoostingRegressor](gradientBoostingRegressorInfo)
+
+var gradientBoostingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GradientBoostingRegressorFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(GradientBoostingRegressorFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GradientBoostingRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(gradientBoostingRegressorFitMethod, x, y, opts)
+	return err
+}
 
 // FeatureImportances returns the fitted attribute feature_importances_: The impurity-based feature importances of the fitted model.
 func (e *GradientBoostingRegressor) FeatureImportances() ([]float64, error) {
@@ -8376,7 +8939,6 @@ func (e *GradientBoostingRegressor) ModelAttr() (string, error) {
 	return attributeText(e.base(), "model_")
 }
 
-var gradientBoostingRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GradientBoostingRegressorFitArgs]}
 var gradientBoostingRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gradientBoostingRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -8384,13 +8946,12 @@ var gradientBoostingRegressorInfo = &estimatorInfo{name: "GradientBoostingRegres
 
 // OrderedRMSE is Ordered-boosting RMSE regressor with an explicit row permutation.
 //
-// Make it with NewOrderedRMSE; its parameters are the fields of OrderedRMSEParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOrderedRMSE checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOrderedRMSE makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadOrderedRMSE makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadOrderedRMSEFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's OrderedRMSEFitArgs.
+// Make it with NewOrderedRMSE; its parameters are the fields of OrderedRMSEParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewOrderedRMSE checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreOrderedRMSE makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadOrderedRMSE makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadOrderedRMSEFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-gbdt-1.
 //
 // The X of Fit, Predict, PredictProba, PredictClasses may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type OrderedRMSE struct {
 	*Model
 	cloner[OrderedRMSE]
-	fitXY
 	predictor[*Matrix[float32]]
 	probaPredictor[*Matrix[float64]]
 	nFeaturesInScalar[int64]
@@ -8409,13 +8970,24 @@ type OrderedRMSEFitArgs struct {
 }
 
 func (e *OrderedRMSE) bind(m *Model) {
-	*e = OrderedRMSE{m, cloner[OrderedRMSE]{m}, fitXY{m, orderedRMSEFitMethod}, predictor[*Matrix[float32]]{m, orderedRMSEPredictMethod}, probaPredictor[*Matrix[float64]]{m, orderedRMSEPredictProbaMethod}, nFeaturesInScalar[int64]{m}}
+	*e = OrderedRMSE{m, cloner[OrderedRMSE]{m}, predictor[*Matrix[float32]]{m, orderedRMSEPredictMethod}, probaPredictor[*Matrix[float64]]{m, orderedRMSEPredictProbaMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewOrderedRMSE = newOf[OrderedRMSE, OrderedRMSEParams](orderedRMSEInfo)
 var RestoreOrderedRMSE = restoreOf[OrderedRMSE](orderedRMSEInfo)
 var LoadOrderedRMSE = loadOf[OrderedRMSE](orderedRMSEInfo)
 var LoadOrderedRMSEFile = loadFileOf[OrderedRMSE](orderedRMSEInfo)
+
+var orderedRMSEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[OrderedRMSEFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(OrderedRMSEFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *OrderedRMSE) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(orderedRMSEFitMethod, x, y, opts)
+	return err
+}
 
 var orderedRMSEPredictClassesMethod = &methodInfo{name: "predict_classes", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
@@ -8472,7 +9044,6 @@ func (e *OrderedRMSE) TestLossCurve() (Array, error) { return nil, nil }
 // ModelAttr returns the fitted attribute model_: The fitted model text.
 func (e *OrderedRMSE) ModelAttr() (string, error) { return attributeText(e.base(), "model_") }
 
-var orderedRMSEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[OrderedRMSEFitArgs]}
 var orderedRMSEPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var orderedRMSEPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -8486,7 +9057,6 @@ var orderedRMSEInfo = &estimatorInfo{name: "OrderedRMSE", params: paramsOf[Order
 type ExperimentalTwoLevelFeatureFreq struct {
 	*Model
 	cloner[ExperimentalTwoLevelFeatureFreq]
-	fitXY
 	predictor[*Matrix[float32]]
 	probaPredictor[*Matrix[float64]]
 	nFeaturesInScalar[int64]
@@ -8500,7 +9070,7 @@ type ExperimentalTwoLevelFeatureFreqParams struct {
 }
 
 func (e *ExperimentalTwoLevelFeatureFreq) bind(m *Model) {
-	*e = ExperimentalTwoLevelFeatureFreq{m, cloner[ExperimentalTwoLevelFeatureFreq]{m}, fitXY{m, experimentalTwoLevelFeatureFreqFitMethod}, predictor[*Matrix[float32]]{m, experimentalTwoLevelFeatureFreqPredictMethod}, probaPredictor[*Matrix[float64]]{m, experimentalTwoLevelFeatureFreqPredictProbaMethod}, nFeaturesInScalar[int64]{m}}
+	*e = ExperimentalTwoLevelFeatureFreq{m, cloner[ExperimentalTwoLevelFeatureFreq]{m}, predictor[*Matrix[float32]]{m, experimentalTwoLevelFeatureFreqPredictMethod}, probaPredictor[*Matrix[float64]]{m, experimentalTwoLevelFeatureFreqPredictProbaMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewExperimentalTwoLevelFeatureFreq makes a ExperimentalTwoLevelFeatureFreq from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -8511,6 +9081,17 @@ func NewExperimentalTwoLevelFeatureFreq(sources Value, p ExperimentalTwoLevelFea
 var RestoreExperimentalTwoLevelFeatureFreq = restoreOf[ExperimentalTwoLevelFeatureFreq](experimentalTwoLevelFeatureFreqInfo)
 var LoadExperimentalTwoLevelFeatureFreq = loadOf[ExperimentalTwoLevelFeatureFreq](experimentalTwoLevelFeatureFreqInfo)
 var LoadExperimentalTwoLevelFeatureFreqFile = loadFileOf[ExperimentalTwoLevelFeatureFreq](experimentalTwoLevelFeatureFreqInfo)
+
+var experimentalTwoLevelFeatureFreqFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExperimentalTwoLevelFeatureFreq) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(experimentalTwoLevelFeatureFreqFitMethod, x, y, opts)
+	return err
+}
 
 var experimentalTwoLevelFeatureFreqPredictClassesMethod = &methodInfo{name: "predict_classes", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: false}
 
@@ -8573,7 +9154,6 @@ func (e *ExperimentalTwoLevelFeatureFreq) ModelAttr() (string, error) {
 	return attributeText(e.base(), "model_")
 }
 
-var experimentalTwoLevelFeatureFreqFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var experimentalTwoLevelFeatureFreqPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var experimentalTwoLevelFeatureFreqPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -8651,7 +9231,6 @@ var hostGBDTInfo = &estimatorInfo{name: "HostGBDT", params: paramsOf[HostGBDTPar
 type VariogramModel struct {
 	*Model
 	cloner[VariogramModel]
-	fitXY
 	nIterScalar[int64]
 }
 type VariogramModelParams struct {
@@ -8666,11 +9245,22 @@ type VariogramModelParams struct {
 }
 
 func (e *VariogramModel) bind(m *Model) {
-	*e = VariogramModel{m, cloner[VariogramModel]{m}, fitXY{m, variogramModelFitMethod}, nIterScalar[int64]{m}}
+	*e = VariogramModel{m, cloner[VariogramModel]{m}, nIterScalar[int64]{m}}
 }
 
 var NewVariogramModel = newOf[VariogramModel, VariogramModelParams](variogramModelInfo)
 var RestoreVariogramModel = restoreOf[VariogramModel](variogramModelInfo)
+
+var variogramModelFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *VariogramModel) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(variogramModelFitMethod, x, y, opts)
+	return err
+}
 
 var variogramModelVariogramMethod = &methodInfo{name: "variogram", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -8714,8 +9304,6 @@ func (e *VariogramModel) VariogramModelParameters() ([]float32, error) {
 	return attributeVector[float32](e.base(), "variogram_model_parameters_")
 }
 
-var variogramModelFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
-
 var variogramModelInfo = &estimatorInfo{name: "VariogramModel", params: paramsOf[VariogramModelParams], wrap: wrapAs[VariogramModel], fit: variogramModelFitMethod, methods: []*methodInfo{variogramModelFitMethod, variogramModelVariogramMethod, variogramModelCovarianceMethod}, attributes: []string{"psill_", "range_", "nugget_", "sill_", "n_iter_", "converged_", "variogram_model_parameters_"}}
 
 // SimpleKriging is Simple kriging in two dimensions: kriging with a known mean, with PyKrige's OrdinaryKriging interface.
@@ -8726,7 +9314,6 @@ var variogramModelInfo = &estimatorInfo{name: "VariogramModel", params: paramsOf
 type SimpleKriging struct {
 	*Model
 	cloner[SimpleKriging]
-	fitXY
 	nIterScalar[int64]
 }
 type SimpleKrigingParams struct {
@@ -8757,7 +9344,7 @@ type SimpleKrigingExecuteArgs struct {
 }
 
 func (e *SimpleKriging) bind(m *Model) {
-	*e = SimpleKriging{m, cloner[SimpleKriging]{m}, fitXY{m, simpleKrigingFitMethod}, nIterScalar[int64]{m}}
+	*e = SimpleKriging{m, cloner[SimpleKriging]{m}, nIterScalar[int64]{m}}
 }
 
 // NewSimpleKriging makes a SimpleKriging from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -8766,6 +9353,17 @@ func NewSimpleKriging(x Value, y Value, z Value, p SimpleKrigingParams, more ...
 }
 
 var RestoreSimpleKriging = restoreOf[SimpleKriging](simpleKrigingInfo)
+
+var simpleKrigingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SimpleKriging) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(simpleKrigingFitMethod, x, y, opts)
+	return err
+}
 
 var simpleKrigingExecuteMethod = &methodInfo{name: "execute", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SimpleKrigingExecuteArgs]}
 
@@ -8815,8 +9413,6 @@ func (e *SimpleKriging) Z() ([]float32, error) { return attributeVector[float32]
 // Converged returns the fitted attribute converged_: Whether the variogram fit's stopping test held (set only when variogram_parameters is None).
 func (e *SimpleKriging) Converged() (bool, error) { return attributeBool(e.base(), "converged_") }
 
-var simpleKrigingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
-
 var simpleKrigingInfo = &estimatorInfo{name: "SimpleKriging", params: paramsOf[SimpleKrigingParams], wrap: wrapAs[SimpleKriging], fit: simpleKrigingFitMethod, methods: []*methodInfo{simpleKrigingFitMethod, simpleKrigingExecuteMethod}, attributes: []string{"lags", "semivariance", "variogram_model_parameters", "XCENTER", "YCENTER", "X_ADJUSTED", "Y_ADJUSTED", "Z", "n_iter_", "converged_"}}
 
 // OrdinaryKriging is Ordinary kriging in two dimensions, as PyKrige's OrdinaryKriging.
@@ -8827,7 +9423,6 @@ var simpleKrigingInfo = &estimatorInfo{name: "SimpleKriging", params: paramsOf[S
 type OrdinaryKriging struct {
 	*Model
 	cloner[OrdinaryKriging]
-	fitXY
 	nIterScalar[int64]
 }
 type OrdinaryKrigingParams struct {
@@ -8857,7 +9452,7 @@ type OrdinaryKrigingExecuteArgs struct {
 }
 
 func (e *OrdinaryKriging) bind(m *Model) {
-	*e = OrdinaryKriging{m, cloner[OrdinaryKriging]{m}, fitXY{m, ordinaryKrigingFitMethod}, nIterScalar[int64]{m}}
+	*e = OrdinaryKriging{m, cloner[OrdinaryKriging]{m}, nIterScalar[int64]{m}}
 }
 
 // NewOrdinaryKriging makes a OrdinaryKriging from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -8866,6 +9461,17 @@ func NewOrdinaryKriging(x Value, y Value, z Value, p OrdinaryKrigingParams, more
 }
 
 var RestoreOrdinaryKriging = restoreOf[OrdinaryKriging](ordinaryKrigingInfo)
+
+var ordinaryKrigingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *OrdinaryKriging) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(ordinaryKrigingFitMethod, x, y, opts)
+	return err
+}
 
 var ordinaryKrigingExecuteMethod = &methodInfo{name: "execute", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[OrdinaryKrigingExecuteArgs]}
 
@@ -8915,8 +9521,6 @@ func (e *OrdinaryKriging) Z() ([]float32, error) { return attributeVector[float3
 // Converged returns the fitted attribute converged_: Whether the variogram fit's stopping test held (set only when variogram_parameters is None).
 func (e *OrdinaryKriging) Converged() (bool, error) { return attributeBool(e.base(), "converged_") }
 
-var ordinaryKrigingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
-
 var ordinaryKrigingInfo = &estimatorInfo{name: "OrdinaryKriging", params: paramsOf[OrdinaryKrigingParams], wrap: wrapAs[OrdinaryKriging], fit: ordinaryKrigingFitMethod, methods: []*methodInfo{ordinaryKrigingFitMethod, ordinaryKrigingExecuteMethod}, attributes: []string{"lags", "semivariance", "variogram_model_parameters", "XCENTER", "YCENTER", "X_ADJUSTED", "Y_ADJUSTED", "Z", "n_iter_", "converged_"}}
 
 // UniversalKriging is Universal kriging in two dimensions, as PyKrige's UniversalKriging: ordinary kriging with drift terms.
@@ -8927,7 +9531,6 @@ var ordinaryKrigingInfo = &estimatorInfo{name: "OrdinaryKriging", params: params
 type UniversalKriging struct {
 	*Model
 	cloner[UniversalKriging]
-	fitXY
 	nIterScalar[int64]
 }
 type UniversalKrigingParams struct {
@@ -8962,7 +9565,7 @@ type UniversalKrigingExecuteArgs struct {
 }
 
 func (e *UniversalKriging) bind(m *Model) {
-	*e = UniversalKriging{m, cloner[UniversalKriging]{m}, fitXY{m, universalKrigingFitMethod}, nIterScalar[int64]{m}}
+	*e = UniversalKriging{m, cloner[UniversalKriging]{m}, nIterScalar[int64]{m}}
 }
 
 // NewUniversalKriging makes a UniversalKriging from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -8971,6 +9574,17 @@ func NewUniversalKriging(x Value, y Value, z Value, p UniversalKrigingParams, mo
 }
 
 var RestoreUniversalKriging = restoreOf[UniversalKriging](universalKrigingInfo)
+
+var universalKrigingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *UniversalKriging) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(universalKrigingFitMethod, x, y, opts)
+	return err
+}
 
 var universalKrigingExecuteMethod = &methodInfo{name: "execute", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[UniversalKrigingExecuteArgs]}
 
@@ -9022,8 +9636,6 @@ func (e *UniversalKriging) Converged() (bool, error) {
 	return attributeBool(e.base(), "converged_")
 }
 
-var universalKrigingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
-
 var universalKrigingInfo = &estimatorInfo{name: "UniversalKriging", params: paramsOf[UniversalKrigingParams], wrap: wrapAs[UniversalKriging], fit: universalKrigingFitMethod, methods: []*methodInfo{universalKrigingFitMethod, universalKrigingExecuteMethod}, attributes: []string{"lags", "semivariance", "variogram_model_parameters", "XCENTER", "YCENTER", "X_ADJUSTED", "Y_ADJUSTED", "Z", "n_iter_", "converged_"}}
 
 // OrdinaryKriging3D is Ordinary kriging in three dimensions, as PyKrige's OrdinaryKriging3D.
@@ -9034,7 +9646,6 @@ var universalKrigingInfo = &estimatorInfo{name: "UniversalKriging", params: para
 type OrdinaryKriging3D struct {
 	*Model
 	cloner[OrdinaryKriging3D]
-	fitXY
 	nIterScalar[int64]
 }
 type OrdinaryKriging3DParams struct {
@@ -9066,7 +9677,7 @@ type OrdinaryKriging3DExecuteArgs struct {
 }
 
 func (e *OrdinaryKriging3D) bind(m *Model) {
-	*e = OrdinaryKriging3D{m, cloner[OrdinaryKriging3D]{m}, fitXY{m, ordinaryKriging3DFitMethod}, nIterScalar[int64]{m}}
+	*e = OrdinaryKriging3D{m, cloner[OrdinaryKriging3D]{m}, nIterScalar[int64]{m}}
 }
 
 // NewOrdinaryKriging3D makes a OrdinaryKriging3D from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -9075,6 +9686,17 @@ func NewOrdinaryKriging3D(x Value, y Value, z Value, val Value, p OrdinaryKrigin
 }
 
 var RestoreOrdinaryKriging3D = restoreOf[OrdinaryKriging3D](ordinaryKriging3DInfo)
+
+var ordinaryKriging3DFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *OrdinaryKriging3D) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(ordinaryKriging3DFitMethod, x, y, opts)
+	return err
+}
 
 var ordinaryKriging3DExecuteMethod = &methodInfo{name: "execute", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[OrdinaryKriging3DExecuteArgs]}
 
@@ -9133,8 +9755,6 @@ func (e *OrdinaryKriging3D) Converged() (bool, error) {
 	return attributeBool(e.base(), "converged_")
 }
 
-var ordinaryKriging3DFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
-
 var ordinaryKriging3DInfo = &estimatorInfo{name: "OrdinaryKriging3D", params: paramsOf[OrdinaryKriging3DParams], wrap: wrapAs[OrdinaryKriging3D], fit: ordinaryKriging3DFitMethod, methods: []*methodInfo{ordinaryKriging3DFitMethod, ordinaryKriging3DExecuteMethod}, attributes: []string{"lags", "semivariance", "variogram_model_parameters", "XCENTER", "YCENTER", "X_ADJUSTED", "Y_ADJUSTED", "Z_ADJUSTED", "VALUES", "n_iter_", "converged_"}}
 
 // GaussianProcessRegressor is Exact Gaussian process regression on the GPU.
@@ -9145,7 +9765,6 @@ var ordinaryKriging3DInfo = &estimatorInfo{name: "OrdinaryKriging3D", params: pa
 type GaussianProcessRegressor struct {
 	*Model
 	cloner[GaussianProcessRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -9173,13 +9792,24 @@ type GaussianProcessRegressorLogMarginalLikelihoodArgs struct {
 }
 
 func (e *GaussianProcessRegressor) bind(m *Model) {
-	*e = GaussianProcessRegressor{m, cloner[GaussianProcessRegressor]{m}, fitXY{m, gaussianProcessRegressorFitMethod}, predictor[*Matrix[float32]]{m, gaussianProcessRegressorPredictMethod}, scorerXY{m, gaussianProcessRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = GaussianProcessRegressor{m, cloner[GaussianProcessRegressor]{m}, predictor[*Matrix[float32]]{m, gaussianProcessRegressorPredictMethod}, scorerXY{m, gaussianProcessRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGaussianProcessRegressor = newOf[GaussianProcessRegressor, GaussianProcessRegressorParams](gaussianProcessRegressorInfo)
 var RestoreGaussianProcessRegressor = restoreOf[GaussianProcessRegressor](gaussianProcessRegressorInfo)
 var LoadGaussianProcessRegressor = loadOf[GaussianProcessRegressor](gaussianProcessRegressorInfo)
 var LoadGaussianProcessRegressorFile = loadFileOf[GaussianProcessRegressor](gaussianProcessRegressorInfo)
+
+var gaussianProcessRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GaussianProcessRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(gaussianProcessRegressorFitMethod, x, y, opts)
+	return err
+}
 
 var gaussianProcessRegressorPredictStdMethod = &methodInfo{name: "predict_std", op: opPredictStd, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, outputs: []string{"std", "mean"}}
 
@@ -9304,7 +9934,6 @@ func (e *GaussianProcessRegressor) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](e.base(), "input_copied_")
 }
 
-var gaussianProcessRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var gaussianProcessRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gaussianProcessRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -9318,7 +9947,6 @@ var gaussianProcessRegressorInfo = &estimatorInfo{name: "GaussianProcessRegresso
 type GaussianProcessClassifier struct {
 	*Model
 	cloner[GaussianProcessClassifier]
-	fitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float64]]
 	scorerXY
@@ -9346,13 +9974,24 @@ type GaussianProcessClassifierLogMarginalLikelihoodArgs struct {
 }
 
 func (e *GaussianProcessClassifier) bind(m *Model) {
-	*e = GaussianProcessClassifier{m, cloner[GaussianProcessClassifier]{m}, fitXY{m, gaussianProcessClassifierFitMethod}, predictor[Array]{m, gaussianProcessClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, gaussianProcessClassifierPredictProbaMethod}, scorerXY{m, gaussianProcessClassifierScoreMethod}, nClassesScalar[int64]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = GaussianProcessClassifier{m, cloner[GaussianProcessClassifier]{m}, predictor[Array]{m, gaussianProcessClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, gaussianProcessClassifierPredictProbaMethod}, scorerXY{m, gaussianProcessClassifierScoreMethod}, nClassesScalar[int64]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGaussianProcessClassifier = newOf[GaussianProcessClassifier, GaussianProcessClassifierParams](gaussianProcessClassifierInfo)
 var RestoreGaussianProcessClassifier = restoreOf[GaussianProcessClassifier](gaussianProcessClassifierInfo)
 var LoadGaussianProcessClassifier = loadOf[GaussianProcessClassifier](gaussianProcessClassifierInfo)
 var LoadGaussianProcessClassifierFile = loadFileOf[GaussianProcessClassifier](gaussianProcessClassifierInfo)
+
+var gaussianProcessClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GaussianProcessClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(gaussianProcessClassifierFitMethod, x, y, opts)
+	return err
+}
 
 var gaussianProcessClassifierLatentMeanAndVarianceMethod = &methodInfo{name: "latent_mean_and_variance", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: true, outputs: []string{"mean", "var"}}
 
@@ -9433,7 +10072,6 @@ func (e *GaussianProcessClassifier) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](e.base(), "input_copied_")
 }
 
-var gaussianProcessClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var gaussianProcessClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gaussianProcessClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gaussianProcessClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -9713,7 +10351,6 @@ var productInfo = &estimatorInfo{name: "Product", wrap: wrapAs[Product], fit: ni
 type PageRank struct {
 	*Model
 	cloner[PageRank]
-	fitXY
 	nIterScalar[int64]
 }
 type PageRankParams struct {
@@ -9729,18 +10366,27 @@ type PageRankParams struct {
 }
 
 func (e *PageRank) bind(m *Model) {
-	*e = PageRank{m, cloner[PageRank]{m}, fitXY{m, pageRankFitMethod}, nIterScalar[int64]{m}}
+	*e = PageRank{m, cloner[PageRank]{m}, nIterScalar[int64]{m}}
 }
 
 var NewPageRank = newOf[PageRank, PageRankParams](pageRankInfo)
 var RestorePageRank = restoreOf[PageRank](pageRankInfo)
 
+var pageRankFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PageRank) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(pageRankFitMethod, x, y, opts)
+	return err
+}
+
 // Pagerank returns the fitted attribute pagerank_: PageRank score of each node.
 func (e *PageRank) Pagerank() ([]float32, error) {
 	return attributeVector[float32](e.base(), "pagerank_")
 }
-
-var pageRankFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
 var pageRankInfo = &estimatorInfo{name: "PageRank", params: paramsOf[PageRankParams], wrap: wrapAs[PageRank], fit: pageRankFitMethod, methods: []*methodInfo{pageRankFitMethod}, attributes: []string{"pagerank_", "n_iter_"}}
 
@@ -9752,7 +10398,6 @@ var pageRankInfo = &estimatorInfo{name: "PageRank", params: paramsOf[PageRankPar
 type Louvain struct {
 	*Model
 	cloner[Louvain]
-	fitXY
 	fitPredictorXY[*Matrix[int32]]
 	labelsVector[int32]
 }
@@ -9767,11 +10412,22 @@ type LouvainParams struct {
 }
 
 func (e *Louvain) bind(m *Model) {
-	*e = Louvain{m, cloner[Louvain]{m}, fitXY{m, louvainFitMethod}, fitPredictorXY[*Matrix[int32]]{m, louvainFitPredictMethod}, labelsVector[int32]{m}}
+	*e = Louvain{m, cloner[Louvain]{m}, fitPredictorXY[*Matrix[int32]]{m, louvainFitPredictMethod}, labelsVector[int32]{m}}
 }
 
 var NewLouvain = newOf[Louvain, LouvainParams](louvainInfo)
 var RestoreLouvain = restoreOf[Louvain](louvainInfo)
+
+var louvainFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Louvain) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(louvainFitMethod, x, y, opts)
+	return err
+}
 
 // NCommunities returns the fitted attribute n_communities_: Number of communities.
 func (e *Louvain) NCommunities() (int64, error) {
@@ -9786,7 +10442,6 @@ func (e *Louvain) Modularity() (float64, error) {
 // NLevels returns the fitted attribute n_levels_: Number of levels run.
 func (e *Louvain) NLevels() (int64, error) { return attributeScalar[int64](e.base(), "n_levels_") }
 
-var louvainFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var louvainFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
 
 var louvainInfo = &estimatorInfo{name: "Louvain", params: paramsOf[LouvainParams], wrap: wrapAs[Louvain], fit: louvainFitMethod, methods: []*methodInfo{louvainFitMethod, louvainFitPredictMethod}, attributes: []string{"labels_", "n_communities_", "modularity_", "n_levels_"}}
@@ -9799,7 +10454,6 @@ var louvainInfo = &estimatorInfo{name: "Louvain", params: paramsOf[LouvainParams
 type Leiden struct {
 	*Model
 	cloner[Leiden]
-	fitXY
 	fitPredictorXY[*Matrix[int32]]
 	labelsVector[int32]
 }
@@ -9816,11 +10470,22 @@ type LeidenParams struct {
 }
 
 func (e *Leiden) bind(m *Model) {
-	*e = Leiden{m, cloner[Leiden]{m}, fitXY{m, leidenFitMethod}, fitPredictorXY[*Matrix[int32]]{m, leidenFitPredictMethod}, labelsVector[int32]{m}}
+	*e = Leiden{m, cloner[Leiden]{m}, fitPredictorXY[*Matrix[int32]]{m, leidenFitPredictMethod}, labelsVector[int32]{m}}
 }
 
 var NewLeiden = newOf[Leiden, LeidenParams](leidenInfo)
 var RestoreLeiden = restoreOf[Leiden](leidenInfo)
+
+var leidenFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Leiden) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(leidenFitMethod, x, y, opts)
+	return err
+}
 
 // NCommunities returns the fitted attribute n_communities_: Number of communities.
 func (e *Leiden) NCommunities() (int64, error) {
@@ -9837,7 +10502,6 @@ func (e *Leiden) NIterations() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_iterations_")
 }
 
-var leidenFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var leidenFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
 
 var leidenInfo = &estimatorInfo{name: "Leiden", params: paramsOf[LeidenParams], wrap: wrapAs[Leiden], fit: leidenFitMethod, methods: []*methodInfo{leidenFitMethod, leidenFitPredictMethod}, attributes: []string{"labels_", "n_communities_", "quality_", "n_iterations_"}}
@@ -9850,7 +10514,6 @@ var leidenInfo = &estimatorInfo{name: "Leiden", params: paramsOf[LeidenParams], 
 type PAGA struct {
 	*Model
 	cloner[PAGA]
-	fitXY
 }
 type PAGAParams struct {
 	Model       Opt[string] `ml:"model"`        // The PAGA connectivity model. One of 'v1.2'. Default: 'v1.2'.
@@ -9859,11 +10522,22 @@ type PAGAParams struct {
 }
 
 func (e *PAGA) bind(m *Model) {
-	*e = PAGA{m, cloner[PAGA]{m}, fitXY{m, pAGAFitMethod}}
+	*e = PAGA{m, cloner[PAGA]{m}}
 }
 
 var NewPAGA = newOf[PAGA, PAGAParams](pAGAInfo)
 var RestorePAGA = restoreOf[PAGA](pAGAInfo)
+
+var pAGAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PAGA) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(pAGAFitMethod, x, y, opts)
+	return err
+}
 
 // Connectivities returns the fitted attribute connectivities_: Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty. Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *PAGA) Connectivities() (Output, error) {
@@ -9883,8 +10557,6 @@ func (e *PAGA) GroupSizes() ([]int32, error) {
 // NGroups returns the fitted attribute n_groups_: Number of groups: the largest label plus one.
 func (e *PAGA) NGroups() (int64, error) { return attributeScalar[int64](e.base(), "n_groups_") }
 
-var pAGAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
-
 var pAGAInfo = &estimatorInfo{name: "PAGA", params: paramsOf[PAGAParams], wrap: wrapAs[PAGA], fit: pAGAFitMethod, methods: []*methodInfo{pAGAFitMethod}, attributes: []string{"connectivities_", "connectivities_tree_", "group_sizes_", "n_groups_"}}
 
 // PhenoGraph is PhenoGraph clustering of single-cell or cytometry data.
@@ -9895,7 +10567,6 @@ var pAGAInfo = &estimatorInfo{name: "PAGA", params: paramsOf[PAGAParams], wrap: 
 type PhenoGraph struct {
 	*Model
 	cloner[PhenoGraph]
-	fitXY
 	fitPredictorXY[*Matrix[int32]]
 	labelsVector[int32]
 }
@@ -9921,11 +10592,22 @@ type PhenoGraphParams struct {
 }
 
 func (e *PhenoGraph) bind(m *Model) {
-	*e = PhenoGraph{m, cloner[PhenoGraph]{m}, fitXY{m, phenoGraphFitMethod}, fitPredictorXY[*Matrix[int32]]{m, phenoGraphFitPredictMethod}, labelsVector[int32]{m}}
+	*e = PhenoGraph{m, cloner[PhenoGraph]{m}, fitPredictorXY[*Matrix[int32]]{m, phenoGraphFitPredictMethod}, labelsVector[int32]{m}}
 }
 
 var NewPhenoGraph = newOf[PhenoGraph, PhenoGraphParams](phenoGraphInfo)
 var RestorePhenoGraph = restoreOf[PhenoGraph](phenoGraphInfo)
+
+var phenoGraphFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PhenoGraph) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(phenoGraphFitMethod, x, y, opts)
+	return err
+}
 
 // NCommunities returns the fitted attribute n_communities_: Number of communities kept (labelled 0 and up).
 func (e *PhenoGraph) NCommunities() (int64, error) {
@@ -9943,7 +10625,6 @@ func (e *PhenoGraph) NIterations() (int64, error) {
 // Graph returns the fitted attribute graph_: The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row. Python's csr as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *PhenoGraph) Graph() (Output, error) { return attributeNested(e.base(), "graph_") }
 
-var phenoGraphFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var phenoGraphFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
 
 var phenoGraphInfo = &estimatorInfo{name: "PhenoGraph", params: paramsOf[PhenoGraphParams], wrap: wrapAs[PhenoGraph], fit: phenoGraphFitMethod, methods: []*methodInfo{phenoGraphFitMethod, phenoGraphFitPredictMethod}, attributes: []string{"labels_", "n_communities_", "Q_", "n_iterations_", "graph_"}}
@@ -9956,7 +10637,6 @@ var phenoGraphInfo = &estimatorInfo{name: "PhenoGraph", params: paramsOf[PhenoGr
 type HDBSCAN struct {
 	*Model
 	cloner[HDBSCAN]
-	fitXY
 	fitPredictorXY[*Matrix[int32]]
 	labelsVector[int32]
 	nFeaturesInScalar[int64]
@@ -9987,13 +10667,24 @@ type HDBSCANAllPointsMembershipVectorsArgs struct {
 }
 
 func (e *HDBSCAN) bind(m *Model) {
-	*e = HDBSCAN{m, cloner[HDBSCAN]{m}, fitXY{m, hDBSCANFitMethod}, fitPredictorXY[*Matrix[int32]]{m, hDBSCANFitPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
+	*e = HDBSCAN{m, cloner[HDBSCAN]{m}, fitPredictorXY[*Matrix[int32]]{m, hDBSCANFitPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewHDBSCAN = newOf[HDBSCAN, HDBSCANParams](hDBSCANInfo)
 var RestoreHDBSCAN = restoreOf[HDBSCAN](hDBSCANInfo)
 var LoadHDBSCAN = loadOf[HDBSCAN](hDBSCANInfo)
 var LoadHDBSCANFile = loadFileOf[HDBSCAN](hDBSCANInfo)
+
+var hDBSCANFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *HDBSCAN) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(hDBSCANFitMethod, x, y, opts)
+	return err
+}
 
 var hDBSCANApproximatePredictMethod = &methodInfo{name: "approximate_predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, outputs: []string{"labels", "probabilities"}, args: argsOf[HDBSCANApproximatePredictArgs]}
 
@@ -10096,20 +10787,18 @@ func (e *HDBSCAN) IndexIntoChildren() ([]int32, error) {
 	return attributeVector[int32](e.base(), "index_into_children_")
 }
 
-var hDBSCANFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var hDBSCANFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: true, noX: false, result: false}
 
 var hDBSCANInfo = &estimatorInfo{name: "HDBSCAN", params: paramsOf[HDBSCANParams], wrap: wrapAs[HDBSCAN], fit: hDBSCANFitMethod, methods: []*methodInfo{hDBSCANFitMethod, hDBSCANFitPredictMethod, hDBSCANApproximatePredictMethod, hDBSCANMembershipVectorMethod, hDBSCANAllPointsMembershipVectorsMethod}, attributes: []string{"labels_", "core_distances_", "probabilities_", "n_clusters_", "n_outliers_", "n_boruvka_rounds_", "n_condensed_clusters_", "n_features_in_", "_raw_data", "condensed_parents_", "condensed_lambdas_", "exemplars_", "deaths_", "selected_clusters_", "exemplar_label_offsets_", "index_into_children_"}}
 
 // AgglomerativeClustering is Hierarchical clustering by merging the closest pairs of clusters.
 //
-// Make it with NewAgglomerativeClustering; its parameters are the fields of AgglomerativeClusteringParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAgglomerativeClustering checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAgglomerativeClustering makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAgglomerativeClustering makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAgglomerativeClusteringFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-agglomerative-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's arrays by name KeywordArrays("connectivity", a); FitPredict's arrays by name KeywordArrays("connectivity", a).
+// Make it with NewAgglomerativeClustering; its parameters are the fields of AgglomerativeClusteringParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAgglomerativeClustering checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAgglomerativeClustering makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAgglomerativeClustering makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAgglomerativeClusteringFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-agglomerative-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): FitPredict's arrays by name KeywordArrays("connectivity", a).
 //
 // The X of Fit, FitPredict, Predict may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type AgglomerativeClustering struct {
 	*Model
 	cloner[AgglomerativeClustering]
-	fitX
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
 	labelsVector[int32]
@@ -10129,13 +10818,24 @@ type AgglomerativeClusteringParams struct {
 }
 
 func (e *AgglomerativeClustering) bind(m *Model) {
-	*e = AgglomerativeClustering{m, cloner[AgglomerativeClustering]{m}, fitX{m, agglomerativeClusteringFitMethod}, fitPredictorX[*Matrix[int32]]{m, agglomerativeClusteringFitPredictMethod}, predictor[*Matrix[int32]]{m, agglomerativeClusteringPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
+	*e = AgglomerativeClustering{m, cloner[AgglomerativeClustering]{m}, fitPredictorX[*Matrix[int32]]{m, agglomerativeClusteringFitPredictMethod}, predictor[*Matrix[int32]]{m, agglomerativeClusteringPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewAgglomerativeClustering = newOf[AgglomerativeClustering, AgglomerativeClusteringParams](agglomerativeClusteringInfo)
 var RestoreAgglomerativeClustering = restoreOf[AgglomerativeClustering](agglomerativeClusteringInfo)
 var LoadAgglomerativeClustering = loadOf[AgglomerativeClustering](agglomerativeClusteringInfo)
 var LoadAgglomerativeClusteringFile = loadFileOf[AgglomerativeClustering](agglomerativeClusteringInfo)
+
+var agglomerativeClusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: KeywordArrays("connectivity", a). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *AgglomerativeClustering) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(agglomerativeClusteringFitMethod, x, nil, opts)
+	return err
+}
 
 // Children returns the fitted attribute children_: The merges, one per row. Positions are 0-based; a negative one is none.
 func (e *AgglomerativeClustering) Children() (*Matrix[int32], error) {
@@ -10172,7 +10872,6 @@ func (e *AgglomerativeClustering) NLeaves() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_leaves_")
 }
 
-var agglomerativeClusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var agglomerativeClusteringFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var agglomerativeClusteringPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -10186,7 +10885,6 @@ var agglomerativeClusteringInfo = &estimatorInfo{name: "AgglomerativeClustering"
 type IsolationForest struct {
 	*Model
 	cloner[IsolationForest]
-	fitX
 	sampleScorer[*Matrix[float64]]
 	decider[*Matrix[float64]]
 	predictor[*Matrix[int32]]
@@ -10211,13 +10909,24 @@ type IsolationForestParams struct {
 }
 
 func (e *IsolationForest) bind(m *Model) {
-	*e = IsolationForest{m, cloner[IsolationForest]{m}, fitX{m, isolationForestFitMethod}, sampleScorer[*Matrix[float64]]{m, isolationForestScoreSamplesMethod}, decider[*Matrix[float64]]{m, isolationForestDecisionFunctionMethod}, predictor[*Matrix[int32]]{m, isolationForestPredictMethod}, fitPredictorX[*Matrix[int32]]{m, isolationForestFitPredictMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = IsolationForest{m, cloner[IsolationForest]{m}, sampleScorer[*Matrix[float64]]{m, isolationForestScoreSamplesMethod}, decider[*Matrix[float64]]{m, isolationForestDecisionFunctionMethod}, predictor[*Matrix[int32]]{m, isolationForestPredictMethod}, fitPredictorX[*Matrix[int32]]{m, isolationForestFitPredictMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewIsolationForest = newOf[IsolationForest, IsolationForestParams](isolationForestInfo)
 var RestoreIsolationForest = restoreOf[IsolationForest](isolationForestInfo)
 var LoadIsolationForest = loadOf[IsolationForest](isolationForestInfo)
 var LoadIsolationForestFile = loadFileOf[IsolationForest](isolationForestInfo)
+
+var isolationForestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *IsolationForest) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(isolationForestFitMethod, x, nil, opts)
+	return err
+}
 
 // Offsets returns the fitted attribute _offsets: Each tree's first node (trees + 1 values, int32).
 func (e *IsolationForest) Offsets() ([]int32, error) {
@@ -10254,7 +10963,6 @@ func (e *IsolationForest) MaxSamples() (int64, error) {
 	return attributeScalar[int64](e.base(), "max_samples_")
 }
 
-var isolationForestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var isolationForestScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var isolationForestDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var isolationForestPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -10270,7 +10978,6 @@ var isolationForestInfo = &estimatorInfo{name: "IsolationForest", params: params
 type Nystroem struct {
 	*Model
 	cloner[Nystroem]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
@@ -10293,13 +11000,24 @@ type NystroemGetFeatureNamesOutArgs struct {
 }
 
 func (e *Nystroem) bind(m *Model) {
-	*e = Nystroem{m, cloner[Nystroem]{m}, fitX{m, nystroemFitMethod}, transformer[*Matrix[float32]]{m, nystroemTransformMethod}, fitTransformerX[*Matrix[float32]]{m, nystroemFitTransformMethod}, namer{m, nystroemGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nFeaturesInScalar[int64]{m}}
+	*e = Nystroem{m, cloner[Nystroem]{m}, transformer[*Matrix[float32]]{m, nystroemTransformMethod}, fitTransformerX[*Matrix[float32]]{m, nystroemFitTransformMethod}, namer{m, nystroemGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewNystroem = newOf[Nystroem, NystroemParams](nystroemInfo)
 var RestoreNystroem = restoreOf[Nystroem](nystroemInfo)
 var LoadNystroem = loadOf[Nystroem](nystroemInfo)
 var LoadNystroemFile = loadFileOf[Nystroem](nystroemInfo)
+
+var nystroemFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Nystroem) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(nystroemFitMethod, x, nil, opts)
+	return err
+}
 
 // ComponentIndices returns the fitted attribute component_indices_: Indices of the basis rows in the training data. Positions are 0-based; a negative one is none.
 func (e *Nystroem) ComponentIndices() ([]int32, error) {
@@ -10324,7 +11042,6 @@ func (e *Nystroem) Eigenvectors() (*Matrix[float32], error) {
 // Sweeps returns the fitted attribute sweeps_: Number of Jacobi sweeps the eigensolver ran.
 func (e *Nystroem) Sweeps() (int64, error) { return attributeScalar[int64](e.base(), "sweeps_") }
 
-var nystroemFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var nystroemTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var nystroemFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var nystroemGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[NystroemGetFeatureNamesOutArgs]}
@@ -10339,7 +11056,6 @@ var nystroemInfo = &estimatorInfo{name: "Nystroem", params: paramsOf[NystroemPar
 type RBFSampler struct {
 	*Model
 	cloner[RBFSampler]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
@@ -10357,13 +11073,24 @@ type RBFSamplerGetFeatureNamesOutArgs struct {
 }
 
 func (e *RBFSampler) bind(m *Model) {
-	*e = RBFSampler{m, cloner[RBFSampler]{m}, fitX{m, rBFSamplerFitMethod}, transformer[*Matrix[float32]]{m, rBFSamplerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, rBFSamplerFitTransformMethod}, namer{m, rBFSamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = RBFSampler{m, cloner[RBFSampler]{m}, transformer[*Matrix[float32]]{m, rBFSamplerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, rBFSamplerFitTransformMethod}, namer{m, rBFSamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRBFSampler = newOf[RBFSampler, RBFSamplerParams](rBFSamplerInfo)
 var RestoreRBFSampler = restoreOf[RBFSampler](rBFSamplerInfo)
 var LoadRBFSampler = loadOf[RBFSampler](rBFSamplerInfo)
 var LoadRBFSamplerFile = loadFileOf[RBFSampler](rBFSamplerInfo)
+
+var rBFSamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RBFSampler) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(rBFSamplerFitMethod, x, nil, opts)
+	return err
+}
 
 // RandomWeights returns the fitted attribute random_weights_: The random projection weights.
 func (e *RBFSampler) RandomWeights() (*Matrix[float32], error) {
@@ -10385,7 +11112,6 @@ func (e *RBFSampler) Scale() (float64, error) {
 	return attributeScalar[float64](e.base(), "scale_")
 }
 
-var rBFSamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var rBFSamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var rBFSamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var rBFSamplerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[RBFSamplerGetFeatureNamesOutArgs]}
@@ -10400,7 +11126,6 @@ var rBFSamplerInfo = &estimatorInfo{name: "RBFSampler", params: paramsOf[RBFSamp
 type KernelRidge struct {
 	*Model
 	cloner[KernelRidge]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -10416,13 +11141,24 @@ type KernelRidgeParams struct {
 }
 
 func (e *KernelRidge) bind(m *Model) {
-	*e = KernelRidge{m, cloner[KernelRidge]{m}, fitXY{m, kernelRidgeFitMethod}, predictor[*Matrix[float32]]{m, kernelRidgePredictMethod}, scorerXY{m, kernelRidgeScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = KernelRidge{m, cloner[KernelRidge]{m}, predictor[*Matrix[float32]]{m, kernelRidgePredictMethod}, scorerXY{m, kernelRidgeScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKernelRidge = newOf[KernelRidge, KernelRidgeParams](kernelRidgeInfo)
 var RestoreKernelRidge = restoreOf[KernelRidge](kernelRidgeInfo)
 var LoadKernelRidge = loadOf[KernelRidge](kernelRidgeInfo)
 var LoadKernelRidgeFile = loadFileOf[KernelRidge](kernelRidgeInfo)
+
+var kernelRidgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KernelRidge) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(kernelRidgeFitMethod, x, y, opts)
+	return err
+}
 
 // DualCoef returns the fitted attribute dual_coef_: Dual coefficients, 1-D when y was 1-D.
 func (e *KernelRidge) DualCoef() (*Matrix[float32], error) {
@@ -10442,7 +11178,6 @@ func (e *KernelRidge) NTargets() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_targets_")
 }
 
-var kernelRidgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var kernelRidgePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kernelRidgeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -10456,7 +11191,6 @@ var kernelRidgeInfo = &estimatorInfo{name: "KernelRidge", params: paramsOf[Kerne
 type SVC struct {
 	*Model
 	cloner[SVC]
-	fitXY
 	decider[*Matrix[float32]]
 	predictor[Array]
 	probaPredictor[*Matrix[float64]]
@@ -10489,13 +11223,24 @@ type SVCParams struct {
 }
 
 func (e *SVC) bind(m *Model) {
-	*e = SVC{m, cloner[SVC]{m}, fitXY{m, sVCFitMethod}, decider[*Matrix[float32]]{m, sVCDecisionFunctionMethod}, predictor[Array]{m, sVCPredictMethod}, probaPredictor[*Matrix[float64]]{m, sVCPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, sVCPredictLogProbaMethod}, scorerXY{m, sVCScoreMethod}, classesAttr{m}, interceptVector[float32]{m}, coefMatrix[float32]{m}, nIterVector[int32]{m}, nFeaturesInScalar[int64]{m}}
+	*e = SVC{m, cloner[SVC]{m}, decider[*Matrix[float32]]{m, sVCDecisionFunctionMethod}, predictor[Array]{m, sVCPredictMethod}, probaPredictor[*Matrix[float64]]{m, sVCPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, sVCPredictLogProbaMethod}, scorerXY{m, sVCScoreMethod}, classesAttr{m}, interceptVector[float32]{m}, coefMatrix[float32]{m}, nIterVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSVC = newOf[SVC, SVCParams](sVCInfo)
 var RestoreSVC = restoreOf[SVC](sVCInfo)
 var LoadSVC = loadOf[SVC](sVCInfo)
 var LoadSVCFile = loadFileOf[SVC](sVCInfo)
+
+var sVCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SVC) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(sVCFitMethod, x, y, opts)
+	return err
+}
 
 // Support returns the fitted attribute support_: Indices of the support vectors in the training data. Positions are 0-based; a negative one is none.
 func (e *SVC) Support() ([]int32, error) { return attributeVector[int32](e.base(), "support_") }
@@ -10522,7 +11267,6 @@ func (e *SVC) ProbB() ([]float64, error) { return attributeVector[float64](e.bas
 // Gamma returns the fitted attribute _gamma: The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
 func (e *SVC) Gamma() (float64, error) { return attributeScalar[float64](e.base(), "_gamma") }
 
-var sVCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var sVCDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sVCPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sVCPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -10539,7 +11283,6 @@ var sVCInfo = &estimatorInfo{name: "SVC", params: paramsOf[SVCParams], wrap: wra
 type SVR struct {
 	*Model
 	cloner[SVR]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	interceptVector[float32]
@@ -10564,13 +11307,24 @@ type SVRParams struct {
 }
 
 func (e *SVR) bind(m *Model) {
-	*e = SVR{m, cloner[SVR]{m}, fitXY{m, sVRFitMethod}, predictor[*Matrix[float32]]{m, sVRPredictMethod}, scorerXY{m, sVRScoreMethod}, interceptVector[float32]{m}, coefMatrix[float32]{m}, nIterScalar[int32]{m}, nFeaturesInScalar[int64]{m}}
+	*e = SVR{m, cloner[SVR]{m}, predictor[*Matrix[float32]]{m, sVRPredictMethod}, scorerXY{m, sVRScoreMethod}, interceptVector[float32]{m}, coefMatrix[float32]{m}, nIterScalar[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSVR = newOf[SVR, SVRParams](sVRInfo)
 var RestoreSVR = restoreOf[SVR](sVRInfo)
 var LoadSVR = loadOf[SVR](sVRInfo)
 var LoadSVRFile = loadFileOf[SVR](sVRInfo)
+
+var sVRFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SVR) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(sVRFitMethod, x, y, opts)
+	return err
+}
 
 // Support returns the fitted attribute support_: Indices of the support vectors in the training data. Positions are 0-based; a negative one is none.
 func (e *SVR) Support() ([]int32, error) { return attributeVector[int32](e.base(), "support_") }
@@ -10591,7 +11345,6 @@ func (e *SVR) NSupport() (int32, error) { return attributeScalar[int32](e.base()
 // Gamma returns the fitted attribute _gamma: The kernel coefficient the fit used (gamma='scale' and 'auto' resolved).
 func (e *SVR) Gamma() (float64, error) { return attributeScalar[float64](e.base(), "_gamma") }
 
-var sVRFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var sVRPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sVRScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -10605,7 +11358,6 @@ var sVRInfo = &estimatorInfo{name: "SVR", params: paramsOf[SVRParams], wrap: wra
 type KMeans struct {
 	*Model
 	cloner[KMeans]
-	fitX
 	predictor[*Matrix[int32]]
 	fitPredictorX[*Matrix[int32]]
 	transformer[*Matrix[float32]]
@@ -10637,13 +11389,24 @@ type KMeansGetFeatureNamesOutArgs struct {
 }
 
 func (e *KMeans) bind(m *Model) {
-	*e = KMeans{m, cloner[KMeans]{m}, fitX{m, kMeansFitMethod}, predictor[*Matrix[int32]]{m, kMeansPredictMethod}, fitPredictorX[*Matrix[int32]]{m, kMeansFitPredictMethod}, transformer[*Matrix[float32]]{m, kMeansTransformMethod}, fitTransformerX[*Matrix[float32]]{m, kMeansFitTransformMethod}, scorerX{m, kMeansScoreMethod}, namer{m, kMeansGetFeatureNamesOutMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = KMeans{m, cloner[KMeans]{m}, predictor[*Matrix[int32]]{m, kMeansPredictMethod}, fitPredictorX[*Matrix[int32]]{m, kMeansFitPredictMethod}, transformer[*Matrix[float32]]{m, kMeansTransformMethod}, fitTransformerX[*Matrix[float32]]{m, kMeansFitTransformMethod}, scorerX{m, kMeansScoreMethod}, namer{m, kMeansGetFeatureNamesOutMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKMeans = newOf[KMeans, KMeansParams](kMeansInfo)
 var RestoreKMeans = restoreOf[KMeans](kMeansInfo)
 var LoadKMeans = loadOf[KMeans](kMeansInfo)
 var LoadKMeansFile = loadFileOf[KMeans](kMeansInfo)
+
+var kMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KMeans) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(kMeansFitMethod, x, nil, opts)
+	return err
+}
 
 // ClusterCenters returns the fitted attribute cluster_centers_: The fitted centers.
 func (e *KMeans) ClusterCenters() (*Matrix[float32], error) {
@@ -10665,7 +11428,6 @@ func (e *KMeans) WeightScale() (float64, error) {
 	return attributeScalar[float64](e.base(), "weight_scale_")
 }
 
-var kMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kMeansPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kMeansFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var kMeansTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -10683,7 +11445,6 @@ var kMeansInfo = &estimatorInfo{name: "KMeans", params: paramsOf[KMeansParams], 
 type LinearRegression struct {
 	*Model
 	cloner[LinearRegression]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -10697,7 +11458,7 @@ type LinearRegressionParams struct {
 }
 
 func (e *LinearRegression) bind(m *Model) {
-	*e = LinearRegression{m, cloner[LinearRegression]{m}, fitXY{m, linearRegressionFitMethod}, predictor[*Matrix[float32]]{m, linearRegressionPredictMethod}, scorerXY{m, linearRegressionScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = LinearRegression{m, cloner[LinearRegression]{m}, predictor[*Matrix[float32]]{m, linearRegressionPredictMethod}, scorerXY{m, linearRegressionScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLinearRegression = newOf[LinearRegression, LinearRegressionParams](linearRegressionInfo)
@@ -10705,12 +11466,22 @@ var RestoreLinearRegression = restoreOf[LinearRegression](linearRegressionInfo)
 var LoadLinearRegression = loadOf[LinearRegression](linearRegressionInfo)
 var LoadLinearRegressionFile = loadFileOf[LinearRegression](linearRegressionInfo)
 
+var linearRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LinearRegression) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(linearRegressionFitMethod, x, y, opts)
+	return err
+}
+
 // InputCopied returns the fitted attribute input_copied_: Whether `fit` had to copy `X` to float32 C order.
 func (e *LinearRegression) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](e.base(), "input_copied_")
 }
 
-var linearRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var linearRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var linearRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -10724,7 +11495,6 @@ var linearRegressionInfo = &estimatorInfo{name: "LinearRegression", params: para
 type Ridge struct {
 	*Model
 	cloner[Ridge]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefMatrix[float32]
@@ -10741,13 +11511,24 @@ type RidgeParams struct {
 }
 
 func (e *Ridge) bind(m *Model) {
-	*e = Ridge{m, cloner[Ridge]{m}, fitXY{m, ridgeFitMethod}, predictor[*Matrix[float32]]{m, ridgePredictMethod}, scorerXY{m, ridgeScoreMethod}, coefMatrix[float32]{m}, interceptVector[float64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = Ridge{m, cloner[Ridge]{m}, predictor[*Matrix[float32]]{m, ridgePredictMethod}, scorerXY{m, ridgeScoreMethod}, coefMatrix[float32]{m}, interceptVector[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRidge = newOf[Ridge, RidgeParams](ridgeInfo)
 var RestoreRidge = restoreOf[Ridge](ridgeInfo)
 var LoadRidge = loadOf[Ridge](ridgeInfo)
 var LoadRidgeFile = loadFileOf[Ridge](ridgeInfo)
+
+var ridgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Ridge) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(ridgeFitMethod, x, y, opts)
+	return err
+}
 
 // Solver returns the fitted attribute solver_: The solver used, always 'eig'.
 func (e *Ridge) Solver() (string, error) { return attributeText(e.base(), "solver_") }
@@ -10757,7 +11538,6 @@ func (e *Ridge) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](e.base(), "input_copied_")
 }
 
-var ridgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var ridgePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var ridgeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -10771,7 +11551,6 @@ var ridgeInfo = &estimatorInfo{name: "Ridge", params: paramsOf[RidgeParams], wra
 type LinearSVC struct {
 	*Model
 	cloner[LinearSVC]
-	fitXY
 	decider[*Matrix[float32]]
 	predictor[Array]
 	scorerXY
@@ -10798,11 +11577,22 @@ type LinearSVCParams struct {
 }
 
 func (e *LinearSVC) bind(m *Model) {
-	*e = LinearSVC{m, cloner[LinearSVC]{m}, fitXY{m, linearSVCFitMethod}, decider[*Matrix[float32]]{m, linearSVCDecisionFunctionMethod}, predictor[Array]{m, linearSVCPredictMethod}, scorerXY{m, linearSVCScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = LinearSVC{m, cloner[LinearSVC]{m}, decider[*Matrix[float32]]{m, linearSVCDecisionFunctionMethod}, predictor[Array]{m, linearSVCPredictMethod}, scorerXY{m, linearSVCScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLinearSVC = newOf[LinearSVC, LinearSVCParams](linearSVCInfo)
 var RestoreLinearSVC = restoreOf[LinearSVC](linearSVCInfo)
+
+var linearSVCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LinearSVC) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(linearSVCFitMethod, x, y, opts)
+	return err
+}
 
 // Objective returns the fitted attribute objective_: The final objective value of each machine (one for two classes, one per class for more).
 func (e *LinearSVC) Objective() ([]float64, error) {
@@ -10819,7 +11609,6 @@ func (e *LinearSVC) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](e.base(), "input_copied_")
 }
 
-var linearSVCFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var linearSVCDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var linearSVCPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var linearSVCScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -10834,7 +11623,6 @@ var linearSVCInfo = &estimatorInfo{name: "LinearSVC", params: paramsOf[LinearSVC
 type LinearSVR struct {
 	*Model
 	cloner[LinearSVR]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -10859,11 +11647,22 @@ type LinearSVRParams struct {
 }
 
 func (e *LinearSVR) bind(m *Model) {
-	*e = LinearSVR{m, cloner[LinearSVR]{m}, fitXY{m, linearSVRFitMethod}, predictor[*Matrix[float32]]{m, linearSVRPredictMethod}, scorerXY{m, linearSVRScoreMethod}, coefVector[float32]{m}, interceptScalar[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = LinearSVR{m, cloner[LinearSVR]{m}, predictor[*Matrix[float32]]{m, linearSVRPredictMethod}, scorerXY{m, linearSVRScoreMethod}, coefVector[float32]{m}, interceptScalar[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLinearSVR = newOf[LinearSVR, LinearSVRParams](linearSVRInfo)
 var RestoreLinearSVR = restoreOf[LinearSVR](linearSVRInfo)
+
+var linearSVRFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LinearSVR) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(linearSVRFitMethod, x, y, opts)
+	return err
+}
 
 // Objective returns the fitted attribute objective_: The final value of the minimized objective.
 func (e *LinearSVR) Objective() (float64, error) {
@@ -10878,7 +11677,6 @@ func (e *LinearSVR) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](e.base(), "input_copied_")
 }
 
-var linearSVRFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var linearSVRPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var linearSVRScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -13632,7 +14430,6 @@ var tokenBatchesInfo = &estimatorInfo{name: "TokenBatches", wrap: wrapAs[TokenBa
 type LogisticRegression struct {
 	*Model
 	cloner[LogisticRegression]
-	fitXY
 	decider[*Matrix[float32]]
 	predictor[Array]
 	probaPredictor[*Matrix[float64]]
@@ -13659,13 +14456,24 @@ type LogisticRegressionParams struct {
 }
 
 func (e *LogisticRegression) bind(m *Model) {
-	*e = LogisticRegression{m, cloner[LogisticRegression]{m}, fitXY{m, logisticRegressionFitMethod}, decider[*Matrix[float32]]{m, logisticRegressionDecisionFunctionMethod}, predictor[Array]{m, logisticRegressionPredictMethod}, probaPredictor[*Matrix[float64]]{m, logisticRegressionPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, logisticRegressionPredictLogProbaMethod}, scorerXY{m, logisticRegressionScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = LogisticRegression{m, cloner[LogisticRegression]{m}, decider[*Matrix[float32]]{m, logisticRegressionDecisionFunctionMethod}, predictor[Array]{m, logisticRegressionPredictMethod}, probaPredictor[*Matrix[float64]]{m, logisticRegressionPredictProbaMethod}, logProbaPredictor[*Matrix[float64]]{m, logisticRegressionPredictLogProbaMethod}, scorerXY{m, logisticRegressionScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLogisticRegression = newOf[LogisticRegression, LogisticRegressionParams](logisticRegressionInfo)
 var RestoreLogisticRegression = restoreOf[LogisticRegression](logisticRegressionInfo)
 var LoadLogisticRegression = loadOf[LogisticRegression](logisticRegressionInfo)
 var LoadLogisticRegressionFile = loadFileOf[LogisticRegression](logisticRegressionInfo)
+
+var logisticRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LogisticRegression) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(logisticRegressionFitMethod, x, y, opts)
+	return err
+}
 
 // Objective returns the fitted attribute objective_: The final value of the minimized objective.
 func (e *LogisticRegression) Objective() (float64, error) {
@@ -13682,7 +14490,6 @@ func (e *LogisticRegression) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](e.base(), "input_copied_")
 }
 
-var logisticRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var logisticRegressionDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var logisticRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var logisticRegressionPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -13699,7 +14506,6 @@ var logisticRegressionInfo = &estimatorInfo{name: "LogisticRegression", params: 
 type QNRegressor struct {
 	*Model
 	cloner[QNRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -13724,11 +14530,22 @@ type QNRegressorParams struct {
 }
 
 func (e *QNRegressor) bind(m *Model) {
-	*e = QNRegressor{m, cloner[QNRegressor]{m}, fitXY{m, qNRegressorFitMethod}, predictor[*Matrix[float32]]{m, qNRegressorPredictMethod}, scorerXY{m, qNRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = QNRegressor{m, cloner[QNRegressor]{m}, predictor[*Matrix[float32]]{m, qNRegressorPredictMethod}, scorerXY{m, qNRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewQNRegressor = newOf[QNRegressor, QNRegressorParams](qNRegressorInfo)
 var RestoreQNRegressor = restoreOf[QNRegressor](qNRegressorInfo)
+
+var qNRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *QNRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(qNRegressorFitMethod, x, y, opts)
+	return err
+}
 
 // Objective returns the fitted attribute objective_: The final value of the minimized objective.
 func (e *QNRegressor) Objective() (float64, error) {
@@ -13745,7 +14562,6 @@ func (e *QNRegressor) InputCopied() (uint8, error) {
 	return attributeScalar[uint8](e.base(), "input_copied_")
 }
 
-var qNRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var qNRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var qNRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -13753,13 +14569,12 @@ var qNRegressorInfo = &estimatorInfo{name: "QNRegressor", params: paramsOf[QNReg
 
 // UMAP is Uniform Manifold Approximation and Projection (UMAP) embedding.
 //
-// Make it with NewUMAP; its parameters are the fields of UMAPParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewUMAP checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreUMAP makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadUMAP makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadUMAPFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-umap-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's arrays by name KeywordArrays("graph", a); FitTransform's arrays by name KeywordArrays("graph", a); GetFeatureNamesOut's UMAPGetFeatureNamesOutArgs.
+// Make it with NewUMAP; its parameters are the fields of UMAPParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewUMAP checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreUMAP makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadUMAP makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadUMAPFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-umap-1. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): FitTransform's arrays by name KeywordArrays("graph", a); GetFeatureNamesOut's UMAPGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type UMAP struct {
 	*Model
 	cloner[UMAP]
-	fitXY
 	fitTransformerXY[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	namer
@@ -13796,13 +14611,24 @@ type UMAPGetFeatureNamesOutArgs struct {
 }
 
 func (e *UMAP) bind(m *Model) {
-	*e = UMAP{m, cloner[UMAP]{m}, fitXY{m, uMAPFitMethod}, fitTransformerXY[*Matrix[float32]]{m, uMAPFitTransformMethod}, transformer[*Matrix[float32]]{m, uMAPTransformMethod}, namer{m, uMAPGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = UMAP{m, cloner[UMAP]{m}, fitTransformerXY[*Matrix[float32]]{m, uMAPFitTransformMethod}, transformer[*Matrix[float32]]{m, uMAPTransformMethod}, namer{m, uMAPGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewUMAP = newOf[UMAP, UMAPParams](uMAPInfo)
 var RestoreUMAP = restoreOf[UMAP](uMAPInfo)
 var LoadUMAP = loadOf[UMAP](uMAPInfo)
 var LoadUMAPFile = loadFileOf[UMAP](uMAPInfo)
+
+var uMAPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: KeywordArrays("graph", a). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *UMAP) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(uMAPFitMethod, x, y, opts)
+	return err
+}
 
 // Embedding returns the fitted attribute embedding_: The embedding of the training rows.
 func (e *UMAP) Embedding() (*Matrix[float32], error) {
@@ -13833,7 +14659,6 @@ func (e *UMAP) InputCopied() (uint8, error) {
 // Graph returns the fitted attribute graph_: The fuzzy simplicial set of the training rows in CSR form (indptr, indices, data). Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *UMAP) Graph() (Output, error) { return attributeNested(e.base(), "graph_") }
 
-var uMAPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var uMAPFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var uMAPTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var uMAPGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[UMAPGetFeatureNamesOutArgs]}
@@ -13895,6 +14720,9 @@ var gEEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, 
 
 // Fit fits the model (a second call refits it) (the Python method fit). Its keyword options: Args(GEEFitArgs{...}), or Arg(name, v) by name.
 func (e *GEE) Fit(opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
 	_, err := e.base().fit(gEEFitMethod, nil, nil, opts)
 	return err
 }
@@ -14048,6 +14876,9 @@ var mixedLMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: 
 
 // Fit fits the model (a second call refits it) (the Python method fit). Its keyword options: Args(MixedLMFitArgs{...}), or Arg(name, v) by name.
 func (e *MixedLM) Fit(opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
 	_, err := e.base().fit(mixedLMFitMethod, nil, nil, opts)
 	return err
 }
@@ -14220,6 +15051,9 @@ var mixedGLMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query:
 
 // Fit fits the model (a second call refits it) (the Python method fit). Its keyword options: Args(MixedGLMFitArgs{...}), or Arg(name, v) by name.
 func (e *MixedGLM) Fit(opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
 	_, err := e.base().fit(mixedGLMFitMethod, nil, nil, opts)
 	return err
 }
@@ -14476,7 +15310,6 @@ var autoregressiveInfo = &estimatorInfo{name: "Autoregressive", params: paramsOf
 type GaussianMixture struct {
 	*Model
 	cloner[GaussianMixture]
-	fitX
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
 	probaPredictor[*Matrix[float32]]
@@ -14506,13 +15339,24 @@ type GaussianMixtureSampleArgs struct {
 }
 
 func (e *GaussianMixture) bind(m *Model) {
-	*e = GaussianMixture{m, cloner[GaussianMixture]{m}, fitX{m, gaussianMixtureFitMethod}, fitPredictorX[*Matrix[int32]]{m, gaussianMixtureFitPredictMethod}, predictor[*Matrix[int32]]{m, gaussianMixturePredictMethod}, probaPredictor[*Matrix[float32]]{m, gaussianMixturePredictProbaMethod}, sampleScorer[*Matrix[float32]]{m, gaussianMixtureScoreSamplesMethod}, scorerX{m, gaussianMixtureScoreMethod}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = GaussianMixture{m, cloner[GaussianMixture]{m}, fitPredictorX[*Matrix[int32]]{m, gaussianMixtureFitPredictMethod}, predictor[*Matrix[int32]]{m, gaussianMixturePredictMethod}, probaPredictor[*Matrix[float32]]{m, gaussianMixturePredictProbaMethod}, sampleScorer[*Matrix[float32]]{m, gaussianMixtureScoreSamplesMethod}, scorerX{m, gaussianMixtureScoreMethod}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGaussianMixture = newOf[GaussianMixture, GaussianMixtureParams](gaussianMixtureInfo)
 var RestoreGaussianMixture = restoreOf[GaussianMixture](gaussianMixtureInfo)
 var LoadGaussianMixture = loadOf[GaussianMixture](gaussianMixtureInfo)
 var LoadGaussianMixtureFile = loadFileOf[GaussianMixture](gaussianMixtureInfo)
+
+var gaussianMixtureFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GaussianMixture) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(gaussianMixtureFitMethod, x, nil, opts)
+	return err
+}
 
 var gaussianMixtureBicMethod = &methodInfo{name: "bic", op: opScore, fitOutput: 0, query: 71, takesY: false, noX: false, result: false}
 
@@ -14583,7 +15427,6 @@ func (e *GaussianMixture) LowerBound() (float64, error) {
 	return attributeScalar[float64](e.base(), "lower_bound_")
 }
 
-var gaussianMixtureFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gaussianMixtureFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var gaussianMixturePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gaussianMixturePredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -14600,7 +15443,6 @@ var gaussianMixtureInfo = &estimatorInfo{name: "GaussianMixture", params: params
 type MLPRegressor struct {
 	*Model
 	cloner[MLPRegressor]
-	fitXY
 	partialFitXY
 	predictor[*Matrix[float32]]
 	scorerXY
@@ -14638,11 +15480,22 @@ type MLPRegressorParams struct {
 }
 
 func (e *MLPRegressor) bind(m *Model) {
-	*e = MLPRegressor{m, cloner[MLPRegressor]{m}, fitXY{m, mLPRegressorFitMethod}, partialFitXY{m, mLPRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, mLPRegressorPredictMethod}, scorerXY{m, mLPRegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = MLPRegressor{m, cloner[MLPRegressor]{m}, partialFitXY{m, mLPRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, mLPRegressorPredictMethod}, scorerXY{m, mLPRegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMLPRegressor = newOf[MLPRegressor, MLPRegressorParams](mLPRegressorInfo)
 var RestoreMLPRegressor = restoreOf[MLPRegressor](mLPRegressorInfo)
+
+var mLPRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MLPRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(mLPRegressorFitMethod, x, y, opts)
+	return err
+}
 
 // Loss returns the fitted attribute loss_: Loss of the last epoch.
 func (e *MLPRegressor) Loss() (float64, error) {
@@ -14680,7 +15533,6 @@ func (e *MLPRegressor) OutActivation() (string, error) {
 	return attributeText(e.base(), "out_activation_")
 }
 
-var mLPRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var mLPRegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var mLPRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var mLPRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -14695,7 +15547,6 @@ var mLPRegressorInfo = &estimatorInfo{name: "MLPRegressor", params: paramsOf[MLP
 type MLPClassifier struct {
 	*Model
 	cloner[MLPClassifier]
-	fitXY
 	partialFitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
@@ -14735,11 +15586,22 @@ type MLPClassifierParams struct {
 }
 
 func (e *MLPClassifier) bind(m *Model) {
-	*e = MLPClassifier{m, cloner[MLPClassifier]{m}, fitXY{m, mLPClassifierFitMethod}, partialFitXY{m, mLPClassifierPartialFitMethod}, predictor[Array]{m, mLPClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, mLPClassifierPredictProbaMethod}, scorerXY{m, mLPClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = MLPClassifier{m, cloner[MLPClassifier]{m}, partialFitXY{m, mLPClassifierPartialFitMethod}, predictor[Array]{m, mLPClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, mLPClassifierPredictProbaMethod}, scorerXY{m, mLPClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMLPClassifier = newOf[MLPClassifier, MLPClassifierParams](mLPClassifierInfo)
 var RestoreMLPClassifier = restoreOf[MLPClassifier](mLPClassifierInfo)
+
+var mLPClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MLPClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(mLPClassifierFitMethod, x, y, opts)
+	return err
+}
 
 // Loss returns the fitted attribute loss_: Loss of the last epoch.
 func (e *MLPClassifier) Loss() (float64, error) {
@@ -14777,7 +15639,6 @@ func (e *MLPClassifier) OutActivation() (string, error) {
 	return attributeText(e.base(), "out_activation_")
 }
 
-var mLPClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var mLPClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var mLPClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var mLPClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -14793,7 +15654,6 @@ var mLPClassifierInfo = &estimatorInfo{name: "MLPClassifier", params: paramsOf[M
 type GaussianNB struct {
 	*Model
 	cloner[GaussianNB]
-	fitXY
 	partialFitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
@@ -14810,11 +15670,22 @@ type GaussianNBParams struct {
 }
 
 func (e *GaussianNB) bind(m *Model) {
-	*e = GaussianNB{m, cloner[GaussianNB]{m}, fitXY{m, gaussianNBFitMethod}, partialFitXY{m, gaussianNBPartialFitMethod}, predictor[Array]{m, gaussianNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, gaussianNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, gaussianNBPredictLogProbaMethod}, scorerXY{m, gaussianNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = GaussianNB{m, cloner[GaussianNB]{m}, partialFitXY{m, gaussianNBPartialFitMethod}, predictor[Array]{m, gaussianNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, gaussianNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, gaussianNBPredictLogProbaMethod}, scorerXY{m, gaussianNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGaussianNB = newOf[GaussianNB, GaussianNBParams](gaussianNBInfo)
 var RestoreGaussianNB = restoreOf[GaussianNB](gaussianNBInfo)
+
+var gaussianNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GaussianNB) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(gaussianNBFitMethod, x, y, opts)
+	return err
+}
 
 var gaussianNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
@@ -14858,7 +15729,6 @@ func (e *GaussianNB) NumericMode() (string, error) {
 	return attributeText(e.base(), "numeric_mode_")
 }
 
-var gaussianNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var gaussianNBPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var gaussianNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gaussianNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -14875,7 +15745,6 @@ var gaussianNBInfo = &estimatorInfo{name: "GaussianNB", params: paramsOf[Gaussia
 type MultinomialNB struct {
 	*Model
 	cloner[MultinomialNB]
-	fitXY
 	partialFitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
@@ -14893,11 +15762,22 @@ type MultinomialNBParams struct {
 }
 
 func (e *MultinomialNB) bind(m *Model) {
-	*e = MultinomialNB{m, cloner[MultinomialNB]{m}, fitXY{m, multinomialNBFitMethod}, partialFitXY{m, multinomialNBPartialFitMethod}, predictor[Array]{m, multinomialNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, multinomialNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, multinomialNBPredictLogProbaMethod}, scorerXY{m, multinomialNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = MultinomialNB{m, cloner[MultinomialNB]{m}, partialFitXY{m, multinomialNBPartialFitMethod}, predictor[Array]{m, multinomialNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, multinomialNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, multinomialNBPredictLogProbaMethod}, scorerXY{m, multinomialNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMultinomialNB = newOf[MultinomialNB, MultinomialNBParams](multinomialNBInfo)
 var RestoreMultinomialNB = restoreOf[MultinomialNB](multinomialNBInfo)
+
+var multinomialNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MultinomialNB) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(multinomialNBFitMethod, x, y, opts)
+	return err
+}
 
 var multinomialNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
@@ -14931,7 +15811,6 @@ func (e *MultinomialNB) NumericMode() (string, error) {
 	return attributeText(e.base(), "numeric_mode_")
 }
 
-var multinomialNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var multinomialNBPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var multinomialNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var multinomialNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -14948,7 +15827,6 @@ var multinomialNBInfo = &estimatorInfo{name: "MultinomialNB", params: paramsOf[M
 type BernoulliNB struct {
 	*Model
 	cloner[BernoulliNB]
-	fitXY
 	partialFitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
@@ -14967,11 +15845,22 @@ type BernoulliNBParams struct {
 }
 
 func (e *BernoulliNB) bind(m *Model) {
-	*e = BernoulliNB{m, cloner[BernoulliNB]{m}, fitXY{m, bernoulliNBFitMethod}, partialFitXY{m, bernoulliNBPartialFitMethod}, predictor[Array]{m, bernoulliNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, bernoulliNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, bernoulliNBPredictLogProbaMethod}, scorerXY{m, bernoulliNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = BernoulliNB{m, cloner[BernoulliNB]{m}, partialFitXY{m, bernoulliNBPartialFitMethod}, predictor[Array]{m, bernoulliNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, bernoulliNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, bernoulliNBPredictLogProbaMethod}, scorerXY{m, bernoulliNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewBernoulliNB = newOf[BernoulliNB, BernoulliNBParams](bernoulliNBInfo)
 var RestoreBernoulliNB = restoreOf[BernoulliNB](bernoulliNBInfo)
+
+var bernoulliNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *BernoulliNB) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(bernoulliNBFitMethod, x, y, opts)
+	return err
+}
 
 var bernoulliNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
@@ -15013,7 +15902,6 @@ func (e *BernoulliNB) NumericMode() (string, error) {
 	return attributeText(e.base(), "numeric_mode_")
 }
 
-var bernoulliNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var bernoulliNBPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var bernoulliNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var bernoulliNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -15030,7 +15918,6 @@ var bernoulliNBInfo = &estimatorInfo{name: "BernoulliNB", params: paramsOf[Berno
 type ComplementNB struct {
 	*Model
 	cloner[ComplementNB]
-	fitXY
 	partialFitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
@@ -15049,11 +15936,22 @@ type ComplementNBParams struct {
 }
 
 func (e *ComplementNB) bind(m *Model) {
-	*e = ComplementNB{m, cloner[ComplementNB]{m}, fitXY{m, complementNBFitMethod}, partialFitXY{m, complementNBPartialFitMethod}, predictor[Array]{m, complementNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, complementNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, complementNBPredictLogProbaMethod}, scorerXY{m, complementNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = ComplementNB{m, cloner[ComplementNB]{m}, partialFitXY{m, complementNBPartialFitMethod}, predictor[Array]{m, complementNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, complementNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, complementNBPredictLogProbaMethod}, scorerXY{m, complementNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewComplementNB = newOf[ComplementNB, ComplementNBParams](complementNBInfo)
 var RestoreComplementNB = restoreOf[ComplementNB](complementNBInfo)
+
+var complementNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ComplementNB) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(complementNBFitMethod, x, y, opts)
+	return err
+}
 
 var complementNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
@@ -15087,7 +15985,6 @@ func (e *ComplementNB) NumericMode() (string, error) {
 	return attributeText(e.base(), "numeric_mode_")
 }
 
-var complementNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var complementNBPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var complementNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var complementNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -15104,7 +16001,6 @@ var complementNBInfo = &estimatorInfo{name: "ComplementNB", params: paramsOf[Com
 type CategoricalNB struct {
 	*Model
 	cloner[CategoricalNB]
-	fitXY
 	partialFitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
@@ -15123,11 +16019,22 @@ type CategoricalNBParams struct {
 }
 
 func (e *CategoricalNB) bind(m *Model) {
-	*e = CategoricalNB{m, cloner[CategoricalNB]{m}, fitXY{m, categoricalNBFitMethod}, partialFitXY{m, categoricalNBPartialFitMethod}, predictor[Array]{m, categoricalNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, categoricalNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, categoricalNBPredictLogProbaMethod}, scorerXY{m, categoricalNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = CategoricalNB{m, cloner[CategoricalNB]{m}, partialFitXY{m, categoricalNBPartialFitMethod}, predictor[Array]{m, categoricalNBPredictMethod}, probaPredictor[*Matrix[float32]]{m, categoricalNBPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, categoricalNBPredictLogProbaMethod}, scorerXY{m, categoricalNBScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewCategoricalNB = newOf[CategoricalNB, CategoricalNBParams](categoricalNBInfo)
 var RestoreCategoricalNB = restoreOf[CategoricalNB](categoricalNBInfo)
+
+var categoricalNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *CategoricalNB) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(categoricalNBFitMethod, x, y, opts)
+	return err
+}
 
 var categoricalNBPredictJointLogProbaMethod = &methodInfo{name: "predict_joint_log_proba", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
@@ -15166,7 +16073,6 @@ func (e *CategoricalNB) NumericMode() (string, error) {
 	return attributeText(e.base(), "numeric_mode_")
 }
 
-var categoricalNBFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var categoricalNBPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var categoricalNBPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var categoricalNBPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -15183,7 +16089,6 @@ var categoricalNBInfo = &estimatorInfo{name: "CategoricalNB", params: paramsOf[C
 type NearestNeighbors struct {
 	*Model
 	cloner[NearestNeighbors]
-	fitX
 	nFeaturesInScalar[int64]
 }
 type NearestNeighborsParams struct {
@@ -15213,13 +16118,24 @@ type NearestNeighborsRadiusNeighborsGraphArgs struct {
 }
 
 func (e *NearestNeighbors) bind(m *Model) {
-	*e = NearestNeighbors{m, cloner[NearestNeighbors]{m}, fitX{m, nearestNeighborsFitMethod}, nFeaturesInScalar[int64]{m}}
+	*e = NearestNeighbors{m, cloner[NearestNeighbors]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewNearestNeighbors = newOf[NearestNeighbors, NearestNeighborsParams](nearestNeighborsInfo)
 var RestoreNearestNeighbors = restoreOf[NearestNeighbors](nearestNeighborsInfo)
 var LoadNearestNeighbors = loadOf[NearestNeighbors](nearestNeighborsInfo)
 var LoadNearestNeighborsFile = loadFileOf[NearestNeighbors](nearestNeighborsInfo)
+
+var nearestNeighborsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *NearestNeighbors) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(nearestNeighborsFitMethod, x, nil, opts)
+	return err
+}
 
 var nearestNeighborsKneighborsMethod = &methodInfo{name: "kneighbors", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}, args: argsOf[NearestNeighborsKneighborsArgs]}
 
@@ -15272,8 +16188,6 @@ func (e *NearestNeighbors) NCandidateDistances() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_candidate_distances_")
 }
 
-var nearestNeighborsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-
 var nearestNeighborsInfo = &estimatorInfo{name: "NearestNeighbors", params: paramsOf[NearestNeighborsParams], wrap: wrapAs[NearestNeighbors], fit: nearestNeighborsFitMethod, methods: []*methodInfo{nearestNeighborsFitMethod, nearestNeighborsKneighborsMethod, nearestNeighborsRadiusNeighborsMethod, nearestNeighborsRadiusNeighborsGraphMethod}, attributes: []string{"n_samples_fit_", "_fit_X", "n_features_in_", "used_query_tile_", "n_candidate_distances_"}}
 
 // KNeighborsClassifier is Classifier that votes among the k nearest training points.
@@ -15284,7 +16198,6 @@ var nearestNeighborsInfo = &estimatorInfo{name: "NearestNeighbors", params: para
 type KNeighborsClassifier struct {
 	*Model
 	cloner[KNeighborsClassifier]
-	fitXY
 	predictor[Array]
 	scorerXY
 	classesAttr
@@ -15317,13 +16230,24 @@ type KNeighborsClassifierRadiusNeighborsGraphArgs struct {
 }
 
 func (e *KNeighborsClassifier) bind(m *Model) {
-	*e = KNeighborsClassifier{m, cloner[KNeighborsClassifier]{m}, fitXY{m, kNeighborsClassifierFitMethod}, predictor[Array]{m, kNeighborsClassifierPredictMethod}, scorerXY{m, kNeighborsClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = KNeighborsClassifier{m, cloner[KNeighborsClassifier]{m}, predictor[Array]{m, kNeighborsClassifierPredictMethod}, scorerXY{m, kNeighborsClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKNeighborsClassifier = newOf[KNeighborsClassifier, KNeighborsClassifierParams](kNeighborsClassifierInfo)
 var RestoreKNeighborsClassifier = restoreOf[KNeighborsClassifier](kNeighborsClassifierInfo)
 var LoadKNeighborsClassifier = loadOf[KNeighborsClassifier](kNeighborsClassifierInfo)
 var LoadKNeighborsClassifierFile = loadFileOf[KNeighborsClassifier](kNeighborsClassifierInfo)
+
+var kNeighborsClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KNeighborsClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(kNeighborsClassifierFitMethod, x, y, opts)
+	return err
+}
 
 var kNeighborsClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -15401,7 +16325,6 @@ func (e *KNeighborsClassifier) NClassesPerOutput() ([]int64, error) {
 	return attributeVector[int64](e.base(), "n_classes_per_output_")
 }
 
-var kNeighborsClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var kNeighborsClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kNeighborsClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -15415,7 +16338,6 @@ var kNeighborsClassifierInfo = &estimatorInfo{name: "KNeighborsClassifier", para
 type KNeighborsRegressor struct {
 	*Model
 	cloner[KNeighborsRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -15447,13 +16369,24 @@ type KNeighborsRegressorRadiusNeighborsGraphArgs struct {
 }
 
 func (e *KNeighborsRegressor) bind(m *Model) {
-	*e = KNeighborsRegressor{m, cloner[KNeighborsRegressor]{m}, fitXY{m, kNeighborsRegressorFitMethod}, predictor[*Matrix[float32]]{m, kNeighborsRegressorPredictMethod}, scorerXY{m, kNeighborsRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = KNeighborsRegressor{m, cloner[KNeighborsRegressor]{m}, predictor[*Matrix[float32]]{m, kNeighborsRegressorPredictMethod}, scorerXY{m, kNeighborsRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKNeighborsRegressor = newOf[KNeighborsRegressor, KNeighborsRegressorParams](kNeighborsRegressorInfo)
 var RestoreKNeighborsRegressor = restoreOf[KNeighborsRegressor](kNeighborsRegressorInfo)
 var LoadKNeighborsRegressor = loadOf[KNeighborsRegressor](kNeighborsRegressorInfo)
 var LoadKNeighborsRegressorFile = loadFileOf[KNeighborsRegressor](kNeighborsRegressorInfo)
+
+var kNeighborsRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KNeighborsRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(kNeighborsRegressorFitMethod, x, y, opts)
+	return err
+}
 
 var kNeighborsRegressorKneighborsMethod = &methodInfo{name: "kneighbors", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}, args: argsOf[KNeighborsRegressorKneighborsArgs]}
 
@@ -15514,7 +16447,6 @@ func (e *KNeighborsRegressor) Outputs2d() (bool, error) {
 	return attributeBool(e.base(), "outputs_2d_")
 }
 
-var kNeighborsRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var kNeighborsRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kNeighborsRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -15528,7 +16460,6 @@ var kNeighborsRegressorInfo = &estimatorInfo{name: "KNeighborsRegressor", params
 type RadiusNeighbors struct {
 	*Model
 	cloner[RadiusNeighbors]
-	fitX
 	nFeaturesInScalar[int64]
 }
 type RadiusNeighborsParams struct {
@@ -15545,13 +16476,24 @@ type RadiusNeighborsRadiusNeighborsArgs struct {
 }
 
 func (e *RadiusNeighbors) bind(m *Model) {
-	*e = RadiusNeighbors{m, cloner[RadiusNeighbors]{m}, fitX{m, radiusNeighborsFitMethod}, nFeaturesInScalar[int64]{m}}
+	*e = RadiusNeighbors{m, cloner[RadiusNeighbors]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRadiusNeighbors = newOf[RadiusNeighbors, RadiusNeighborsParams](radiusNeighborsInfo)
 var RestoreRadiusNeighbors = restoreOf[RadiusNeighbors](radiusNeighborsInfo)
 var LoadRadiusNeighbors = loadOf[RadiusNeighbors](radiusNeighborsInfo)
 var LoadRadiusNeighborsFile = loadFileOf[RadiusNeighbors](radiusNeighborsInfo)
+
+var radiusNeighborsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RadiusNeighbors) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(radiusNeighborsFitMethod, x, nil, opts)
+	return err
+}
 
 var radiusNeighborsRadiusNeighborsMethod = &methodInfo{name: "radius_neighbors", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: false, result: true, args: argsOf[RadiusNeighborsRadiusNeighborsArgs]}
 
@@ -15570,8 +16512,6 @@ func (e *RadiusNeighbors) FitX() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "_fit_X")
 }
 
-var radiusNeighborsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-
 var radiusNeighborsInfo = &estimatorInfo{name: "RadiusNeighbors", params: paramsOf[RadiusNeighborsParams], wrap: wrapAs[RadiusNeighbors], fit: radiusNeighborsFitMethod, methods: []*methodInfo{radiusNeighborsFitMethod, radiusNeighborsRadiusNeighborsMethod}, attributes: []string{"n_samples_fit_", "_fit_X", "n_features_in_"}}
 
 // RadiusNeighborsClassifier is Classifier that votes among the training points within a radius.
@@ -15582,7 +16522,6 @@ var radiusNeighborsInfo = &estimatorInfo{name: "RadiusNeighbors", params: params
 type RadiusNeighborsClassifier struct {
 	*Model
 	cloner[RadiusNeighborsClassifier]
-	fitXY
 	predictor[Array]
 	scorerXY
 	classesAttr
@@ -15612,11 +16551,22 @@ type RadiusNeighborsClassifierRadiusNeighborsGraphArgs struct {
 }
 
 func (e *RadiusNeighborsClassifier) bind(m *Model) {
-	*e = RadiusNeighborsClassifier{m, cloner[RadiusNeighborsClassifier]{m}, fitXY{m, radiusNeighborsClassifierFitMethod}, predictor[Array]{m, radiusNeighborsClassifierPredictMethod}, scorerXY{m, radiusNeighborsClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = RadiusNeighborsClassifier{m, cloner[RadiusNeighborsClassifier]{m}, predictor[Array]{m, radiusNeighborsClassifierPredictMethod}, scorerXY{m, radiusNeighborsClassifierScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRadiusNeighborsClassifier = newOf[RadiusNeighborsClassifier, RadiusNeighborsClassifierParams](radiusNeighborsClassifierInfo)
 var RestoreRadiusNeighborsClassifier = restoreOf[RadiusNeighborsClassifier](radiusNeighborsClassifierInfo)
+
+var radiusNeighborsClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RadiusNeighborsClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(radiusNeighborsClassifierFitMethod, x, y, opts)
+	return err
+}
 
 var radiusNeighborsClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -15682,7 +16632,6 @@ func (e *RadiusNeighborsClassifier) OutlierLabel() (Array, error) {
 	return e.base().Attribute("outlier_label_")
 }
 
-var radiusNeighborsClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var radiusNeighborsClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var radiusNeighborsClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -15696,7 +16645,6 @@ var radiusNeighborsClassifierInfo = &estimatorInfo{name: "RadiusNeighborsClassif
 type RadiusNeighborsRegressor struct {
 	*Model
 	cloner[RadiusNeighborsRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -15724,11 +16672,22 @@ type RadiusNeighborsRegressorRadiusNeighborsGraphArgs struct {
 }
 
 func (e *RadiusNeighborsRegressor) bind(m *Model) {
-	*e = RadiusNeighborsRegressor{m, cloner[RadiusNeighborsRegressor]{m}, fitXY{m, radiusNeighborsRegressorFitMethod}, predictor[*Matrix[float32]]{m, radiusNeighborsRegressorPredictMethod}, scorerXY{m, radiusNeighborsRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = RadiusNeighborsRegressor{m, cloner[RadiusNeighborsRegressor]{m}, predictor[*Matrix[float32]]{m, radiusNeighborsRegressorPredictMethod}, scorerXY{m, radiusNeighborsRegressorScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRadiusNeighborsRegressor = newOf[RadiusNeighborsRegressor, RadiusNeighborsRegressorParams](radiusNeighborsRegressorInfo)
 var RestoreRadiusNeighborsRegressor = restoreOf[RadiusNeighborsRegressor](radiusNeighborsRegressorInfo)
+
+var radiusNeighborsRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RadiusNeighborsRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(radiusNeighborsRegressorFitMethod, x, y, opts)
+	return err
+}
 
 var radiusNeighborsRegressorRadiusNeighborsMethod = &methodInfo{name: "radius_neighbors", op: opPredict, fitOutput: 0, query: 8, takesY: false, noX: false, result: true, args: argsOf[RadiusNeighborsRegressorRadiusNeighborsArgs]}
 
@@ -15772,7 +16731,6 @@ func (e *RadiusNeighborsRegressor) Outputs2d() (bool, error) {
 	return attributeBool(e.base(), "outputs_2d_")
 }
 
-var radiusNeighborsRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var radiusNeighborsRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var radiusNeighborsRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -15786,7 +16744,6 @@ var radiusNeighborsRegressorInfo = &estimatorInfo{name: "RadiusNeighborsRegresso
 type IVFIndex struct {
 	*Model
 	cloner[IVFIndex]
-	fitX
 	nFeaturesInScalar[int64]
 }
 type IVFIndexParams struct {
@@ -15798,7 +16755,7 @@ type IVFIndexParams struct {
 }
 
 func (e *IVFIndex) bind(m *Model) {
-	*e = IVFIndex{m, cloner[IVFIndex]{m}, fitX{m, iVFIndexFitMethod}, nFeaturesInScalar[int64]{m}}
+	*e = IVFIndex{m, cloner[IVFIndex]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewIVFIndex makes a IVFIndex from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -15809,6 +16766,17 @@ func NewIVFIndex(nLists int, nProbes int, p IVFIndexParams, more ...Option) (*IV
 var RestoreIVFIndex = restoreOf[IVFIndex](iVFIndexInfo)
 var LoadIVFIndex = loadOf[IVFIndex](iVFIndexInfo)
 var LoadIVFIndexFile = loadFileOf[IVFIndex](iVFIndexInfo)
+
+var iVFIndexFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *IVFIndex) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(iVFIndexFitMethod, x, nil, opts)
+	return err
+}
 
 var iVFIndexSearchMethod = &methodInfo{name: "search", op: opPredict, fitOutput: 0, query: 5, takesY: false, noX: false, result: true, outputs: []string{"distances", "indices"}}
 
@@ -15881,19 +16849,16 @@ func (e *IVFIndex) ExtendLabels() ([]int32, error) {
 	return attributeVector[int32](e.base(), "extend_labels_")
 }
 
-var iVFIndexFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-
 var iVFIndexInfo = &estimatorInfo{name: "IVFIndex", params: paramsOf[IVFIndexParams], wrap: wrapAs[IVFIndex], fit: iVFIndexFitMethod, methods: []*methodInfo{iVFIndexFitMethod, iVFIndexSearchMethod, iVFIndexExtendMethod}, attributes: []string{"n_features_in_", "centers_", "center_norms_", "list_offsets_", "list_indices_", "list_data_", "n_rows_", "n_lists_", "metric_code_", "n_candidates_", "extend_labels_"}}
 
 // NonlinearMixedEffects is Population nonlinear mixed-effects model fitted by maximum likelihood (NONMEM-style estimation).
 //
-// Make it with NewNonlinearMixedEffects; its parameters are the fields of NonlinearMixedEffectsParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNonlinearMixedEffects checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNonlinearMixedEffects makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve NonlinearMixedEffects (no LoadNonlinearMixedEffects): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's NonlinearMixedEffectsFitArgs; Predict's NonlinearMixedEffectsPredictArgs.
+// Make it with NewNonlinearMixedEffects; its parameters are the fields of NonlinearMixedEffectsParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNonlinearMixedEffects checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNonlinearMixedEffects makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve NonlinearMixedEffects (no LoadNonlinearMixedEffects): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's NonlinearMixedEffectsPredictArgs.
 //
 // The X of Fit, Predict, Simulate may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type NonlinearMixedEffects struct {
 	*Model
 	cloner[NonlinearMixedEffects]
-	fitXY
 	predictor[*Matrix[float32]]
 	nIterScalar[int64]
 }
@@ -15979,11 +16944,22 @@ type NonlinearMixedEffectsSimulateArgs struct {
 }
 
 func (e *NonlinearMixedEffects) bind(m *Model) {
-	*e = NonlinearMixedEffects{m, cloner[NonlinearMixedEffects]{m}, fitXY{m, nonlinearMixedEffectsFitMethod}, predictor[*Matrix[float32]]{m, nonlinearMixedEffectsPredictMethod}, nIterScalar[int64]{m}}
+	*e = NonlinearMixedEffects{m, cloner[NonlinearMixedEffects]{m}, predictor[*Matrix[float32]]{m, nonlinearMixedEffectsPredictMethod}, nIterScalar[int64]{m}}
 }
 
 var NewNonlinearMixedEffects = newOf[NonlinearMixedEffects, NonlinearMixedEffectsParams](nonlinearMixedEffectsInfo)
 var RestoreNonlinearMixedEffects = restoreOf[NonlinearMixedEffects](nonlinearMixedEffectsInfo)
+
+var nonlinearMixedEffectsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[NonlinearMixedEffectsFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(NonlinearMixedEffectsFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *NonlinearMixedEffects) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(nonlinearMixedEffectsFitMethod, x, y, opts)
+	return err
+}
 
 var nonlinearMixedEffectsSimulateMethod = &methodInfo{name: "simulate", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: false, result: false, args: argsOf[NonlinearMixedEffectsSimulateArgs]}
 
@@ -16269,7 +17245,6 @@ func (e *NonlinearMixedEffects) NmtranSpec() (JSON, error) {
 	return attributeJSON(e.base(), "nmtran_spec_")
 }
 
-var nonlinearMixedEffectsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[NonlinearMixedEffectsFitArgs]}
 var nonlinearMixedEffectsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[NonlinearMixedEffectsPredictArgs]}
 
 var nonlinearMixedEffectsInfo = &estimatorInfo{name: "NonlinearMixedEffects", params: paramsOf[NonlinearMixedEffectsParams], wrap: wrapAs[NonlinearMixedEffects], fit: nonlinearMixedEffectsFitMethod, methods: []*methodInfo{nonlinearMixedEffectsFitMethod, nonlinearMixedEffectsPredictMethod, nonlinearMixedEffectsSimulateMethod, nonlinearMixedEffectsToNmtranMethod}, attributes: []string{"theta_", "theta_se_", "covariate_theta_", "covariate_theta_se_", "omega_", "phi_", "omega_se_", "sigma_", "sigma_se_", "covariance_", "correlation_", "covariance_eigenvalues_", "gradient_", "eta_shrinkage_", "eta_shrinkage_vr_", "ebv_shrinkage_", "ebv_shrinkage_vr_", "eta_", "subject_ids_", "pred_", "ipred_", "iwres_", "cwres_", "covariance_lin_", "se_lin_", "cond_mean_eta_", "cond_var_eta_", "history_", "covariance_message_", "covariance_ok_", "condition_number_", "ofv_", "loglik_", "aic_", "bic_", "n_iter_", "n_evaluations_", "converged_", "n_subjects_", "n_observations_", "eps_shrinkage_", "eps_shrinkage_vr_", "loglik_is_", "loglik_lin_", "ofv_lin_", "covariance_lin_ok_", "nm_theta_", "nm_theta_se_", "nm_omega_", "nm_omega_se_", "nm_sigma_", "nm_sigma_se_", "nm_parameter_names_", "nm_bounds_message_", "nmtran_spec_"}}
@@ -24128,13 +25103,12 @@ var warmupCosineLRInfo = &estimatorInfo{name: "WarmupCosineLR", params: paramsOf
 
 // SCVI is scVI: a variational autoencoder for single-cell RNA counts, as scvi.model.SCVI.
 //
-// Make it with NewSCVI; its parameters are the fields of SCVIParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSCVI checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSCVI makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SCVI (no LoadSCVI): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's arrays by name KeywordArrays("batch", a), KeywordArrays("labels", a); FitTransform's arrays by name KeywordArrays("batch", a), KeywordArrays("labels", a).
+// Make it with NewSCVI; its parameters are the fields of SCVIParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSCVI checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSCVI makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve SCVI (no LoadSCVI): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): FitTransform's arrays by name KeywordArrays("batch", a), KeywordArrays("labels", a).
 //
 // The X of Fit, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type SCVI struct {
 	*Model
 	cloner[SCVI]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	nFeaturesInScalar[int64]
 }
@@ -24228,11 +25202,22 @@ type SCVISaveArgs struct {
 }
 
 func (e *SCVI) bind(m *Model) {
-	*e = SCVI{m, cloner[SCVI]{m}, fitX{m, sCVIFitMethod}, fitTransformerX[*Matrix[float32]]{m, sCVIFitTransformMethod}, nFeaturesInScalar[int64]{m}}
+	*e = SCVI{m, cloner[SCVI]{m}, fitTransformerX[*Matrix[float32]]{m, sCVIFitTransformMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSCVI = newOf[SCVI, SCVIParams](sCVIInfo)
 var RestoreSCVI = restoreOf[SCVI](sCVIInfo)
+
+var sCVIFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: KeywordArrays("batch", a), KeywordArrays("labels", a). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SCVI) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(sCVIFitMethod, x, nil, opts)
+	return err
+}
 
 var sCVIGetLatentRepresentationMethod = &methodInfo{name: "get_latent_representation", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: true, result: false, args: argsOf[SCVIGetLatentRepresentationArgs]}
 
@@ -24356,20 +25341,18 @@ func (e *SCVI) ValidationCurve() ([]float32, error) {
 	return attributeVector[float32](e.base(), "validation_curve_")
 }
 
-var sCVIFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sCVIFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
 var sCVIInfo = &estimatorInfo{name: "SCVI", params: paramsOf[SCVIParams], wrap: wrapAs[SCVI], fit: sCVIFitMethod, methods: []*methodInfo{sCVIFitMethod, sCVIFitTransformMethod, sCVIGetLatentRepresentationMethod, sCVIGetNormalizedExpressionMethod, sCVIPosteriorPredictiveSampleMethod, sCVIGetElboMethod, sCVIGetReconstructionErrorMethod, sCVIGetMarginalLlMethod, sCVIGetStateMethod, sCVISetStateMethod, sCVISaveMethod}, attributes: []string{"params_", "n_genes_", "n_batch_", "n_labels_", "n_epochs_", "n_features_in_", "loss_curve_", "validation_curve_"}}
 
 // Sequential is A feed-forward model built layer by layer: add layers with the layer methods, choose the loss and optimizer with compile, then fit.
 //
-// Make it with NewSequential; its parameters are the fields of SequentialParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSequential checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSequential makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSequential makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSequentialFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is MLCKPT01. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's SequentialFitArgs; Fit's arrays by name KeywordArrays("lengths", a), KeywordArrays("target_lengths", a), KeywordArrays("graph", a), KeywordArrays("graph_weight", a), KeywordArrays("validation_data", a); Predict's SequentialPredictArgs; Predict's arrays by name KeywordArrays("lengths", a), KeywordArrays("graph", a), KeywordArrays("graph_weight", a); PredictProba's SequentialPredictProbaArgs; PredictProba's arrays by name KeywordArrays("lengths", a), KeywordArrays("graph", a), KeywordArrays("graph_weight", a).
+// Make it with NewSequential; its parameters are the fields of SequentialParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewSequential checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreSequential makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadSequential makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadSequentialFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is MLCKPT01. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Predict's SequentialPredictArgs; Predict's arrays by name KeywordArrays("lengths", a), KeywordArrays("graph", a), KeywordArrays("graph_weight", a); PredictProba's SequentialPredictProbaArgs; PredictProba's arrays by name KeywordArrays("lengths", a), KeywordArrays("graph", a), KeywordArrays("graph_weight", a).
 //
 // The X of Fit, Predict, PredictProba may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type Sequential struct {
 	*Model
 	cloner[Sequential]
-	fitXY
 	predictor[Array]
 	probaPredictor[Array]
 	classesAttr
@@ -24850,7 +25833,7 @@ type SequentialSlidingWindowInferenceArgs struct {
 }
 
 func (e *Sequential) bind(m *Model) {
-	*e = Sequential{m, cloner[Sequential]{m}, fitXY{m, sequentialFitMethod}, predictor[Array]{m, sequentialPredictMethod}, probaPredictor[Array]{m, sequentialPredictProbaMethod}, classesAttr{m}, fitLoopAttr{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}, nOutputsScalar[int64]{m}}
+	*e = Sequential{m, cloner[Sequential]{m}, predictor[Array]{m, sequentialPredictMethod}, probaPredictor[Array]{m, sequentialPredictProbaMethod}, classesAttr{m}, fitLoopAttr{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}, nOutputsScalar[int64]{m}}
 }
 
 var NewSequential = newOf[Sequential, SequentialParams](sequentialInfo)
@@ -25435,6 +26418,17 @@ func (e *Sequential) Compile(opts ...CallOption) (*Sequential, error) {
 	return selfOr(e, e.base().callSelf(sequentialCompileMethod, nil, nil, opts))
 }
 
+var sequentialFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[SequentialFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(SequentialFitArgs{...}), or Arg(name, v) by name, KeywordArrays("lengths", a), KeywordArrays("target_lengths", a), KeywordArrays("graph", a), KeywordArrays("graph_weight", a), KeywordArrays("validation_data", a). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Sequential) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(sequentialFitMethod, x, y, opts)
+	return err
+}
+
 // Add runs the Python method add; it returns the model itself (Python's `return self`).
 func (e *Sequential) Add(kind Value, opts ...CallOption) (*Sequential, error) {
 	return selfOr(e, e.base().callSelf(sequentialAddMethod, nil, nil, append([]CallOption{Keyword("kind", kind)}, opts...)))
@@ -25819,7 +26813,6 @@ var sequentialUpsampleMethod = &methodInfo{name: "upsample", op: opTransform, fi
 var sequentialPixelShuffleMethod = &methodInfo{name: "pixel_shuffle", op: opTransform, fitOutput: 0, query: 105, takesY: false, noX: true, result: false, self: true}
 var sequentialPixelUnshuffleMethod = &methodInfo{name: "pixel_unshuffle", op: opTransform, fitOutput: 0, query: 106, takesY: false, noX: true, result: false, self: true}
 var sequentialCompileMethod = &methodInfo{name: "compile", op: opTransform, fitOutput: 0, query: 108, takesY: false, noX: true, result: false, args: argsOf[SequentialCompileArgs], self: true}
-var sequentialFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[SequentialFitArgs]}
 var sequentialPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[SequentialPredictArgs]}
 var sequentialPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[SequentialPredictProbaArgs]}
 var sequentialAddMethod = &methodInfo{name: "add", op: opTransform, fitOutput: 0, query: 109, takesY: false, noX: true, result: false, self: true}
@@ -30896,7 +31889,6 @@ var distributedIVFIndexInfo = &estimatorInfo{name: "DistributedIVFIndex", wrap: 
 type PLSRegression struct {
 	*Model
 	cloner[PLSRegression]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	namer
@@ -30925,11 +31917,22 @@ type PLSRegressionGetFeatureNamesOutArgs struct {
 }
 
 func (e *PLSRegression) bind(m *Model) {
-	*e = PLSRegression{m, cloner[PLSRegression]{m}, fitXY{m, pLSRegressionFitMethod}, predictor[*Matrix[float32]]{m, pLSRegressionPredictMethod}, scorerXY{m, pLSRegressionScoreMethod}, namer{m, pLSRegressionGetFeatureNamesOutMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = PLSRegression{m, cloner[PLSRegression]{m}, predictor[*Matrix[float32]]{m, pLSRegressionPredictMethod}, scorerXY{m, pLSRegressionScoreMethod}, namer{m, pLSRegressionGetFeatureNamesOutMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPLSRegression = newOf[PLSRegression, PLSRegressionParams](pLSRegressionInfo)
 var RestorePLSRegression = restoreOf[PLSRegression](pLSRegressionInfo)
+
+var pLSRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PLSRegression) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(pLSRegressionFitMethod, x, y, opts)
+	return err
+}
 
 var pLSRegressionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true, outputs: []string{"x_scores", "y_scores"}, args: argsOf[PLSRegressionTransformArgs]}
 
@@ -31027,7 +32030,6 @@ func (e *PLSRegression) YScores() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "y_scores_")
 }
 
-var pLSRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var pLSRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[PLSRegressionPredictArgs]}
 var pLSRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var pLSRegressionGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[PLSRegressionGetFeatureNamesOutArgs]}
@@ -31042,7 +32044,6 @@ var pLSRegressionInfo = &estimatorInfo{name: "PLSRegression", params: paramsOf[P
 type PLSCanonical struct {
 	*Model
 	cloner[PLSCanonical]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	namer
@@ -31072,11 +32073,22 @@ type PLSCanonicalGetFeatureNamesOutArgs struct {
 }
 
 func (e *PLSCanonical) bind(m *Model) {
-	*e = PLSCanonical{m, cloner[PLSCanonical]{m}, fitXY{m, pLSCanonicalFitMethod}, predictor[*Matrix[float32]]{m, pLSCanonicalPredictMethod}, scorerXY{m, pLSCanonicalScoreMethod}, namer{m, pLSCanonicalGetFeatureNamesOutMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = PLSCanonical{m, cloner[PLSCanonical]{m}, predictor[*Matrix[float32]]{m, pLSCanonicalPredictMethod}, scorerXY{m, pLSCanonicalScoreMethod}, namer{m, pLSCanonicalGetFeatureNamesOutMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPLSCanonical = newOf[PLSCanonical, PLSCanonicalParams](pLSCanonicalInfo)
 var RestorePLSCanonical = restoreOf[PLSCanonical](pLSCanonicalInfo)
+
+var pLSCanonicalFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PLSCanonical) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(pLSCanonicalFitMethod, x, y, opts)
+	return err
+}
 
 var pLSCanonicalTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true, outputs: []string{"x_scores", "y_scores"}, args: argsOf[PLSCanonicalTransformArgs]}
 
@@ -31164,7 +32176,6 @@ func (e *PLSCanonical) YRotations() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "y_rotations_")
 }
 
-var pLSCanonicalFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var pLSCanonicalPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[PLSCanonicalPredictArgs]}
 var pLSCanonicalScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var pLSCanonicalGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[PLSCanonicalGetFeatureNamesOutArgs]}
@@ -31179,7 +32190,6 @@ var pLSCanonicalInfo = &estimatorInfo{name: "PLSCanonical", params: paramsOf[PLS
 type CCA struct {
 	*Model
 	cloner[CCA]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	namer
@@ -31208,11 +32218,22 @@ type CCAGetFeatureNamesOutArgs struct {
 }
 
 func (e *CCA) bind(m *Model) {
-	*e = CCA{m, cloner[CCA]{m}, fitXY{m, cCAFitMethod}, predictor[*Matrix[float32]]{m, cCAPredictMethod}, scorerXY{m, cCAScoreMethod}, namer{m, cCAGetFeatureNamesOutMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = CCA{m, cloner[CCA]{m}, predictor[*Matrix[float32]]{m, cCAPredictMethod}, scorerXY{m, cCAScoreMethod}, namer{m, cCAGetFeatureNamesOutMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterVector[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewCCA = newOf[CCA, CCAParams](cCAInfo)
 var RestoreCCA = restoreOf[CCA](cCAInfo)
+
+var cCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *CCA) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(cCAFitMethod, x, y, opts)
+	return err
+}
 
 var cCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: true, outputs: []string{"x_scores", "y_scores"}, args: argsOf[CCATransformArgs]}
 
@@ -31294,7 +32315,6 @@ func (e *CCA) YRotations() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "y_rotations_")
 }
 
-var cCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var cCAPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[CCAPredictArgs]}
 var cCAScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var cCAGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[CCAGetFeatureNamesOutArgs]}
@@ -31309,7 +32329,6 @@ var cCAInfo = &estimatorInfo{name: "CCA", params: paramsOf[CCAParams], wrap: wra
 type RobustScaler struct {
 	*Model
 	cloner[RobustScaler]
-	fitXY
 	transformer[*Matrix[float32]]
 	fitTransformerXY[*Matrix[float32]]
 	namer
@@ -31329,11 +32348,22 @@ type RobustScalerGetFeatureNamesOutArgs struct {
 }
 
 func (e *RobustScaler) bind(m *Model) {
-	*e = RobustScaler{m, cloner[RobustScaler]{m}, fitXY{m, robustScalerFitMethod}, transformer[*Matrix[float32]]{m, robustScalerTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, robustScalerFitTransformMethod}, namer{m, robustScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = RobustScaler{m, cloner[RobustScaler]{m}, transformer[*Matrix[float32]]{m, robustScalerTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, robustScalerFitTransformMethod}, namer{m, robustScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRobustScaler = newOf[RobustScaler, RobustScalerParams](robustScalerInfo)
 var RestoreRobustScaler = restoreOf[RobustScaler](robustScalerInfo)
+
+var robustScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RobustScaler) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(robustScalerFitMethod, x, y, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *RobustScaler) NumericMode() (string, error) {
@@ -31350,7 +32380,6 @@ func (e *RobustScaler) Scale() ([]float32, error) {
 	return attributeVector[float32](e.base(), "scale_")
 }
 
-var robustScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var robustScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var robustScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var robustScalerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[RobustScalerGetFeatureNamesOutArgs]}
@@ -31365,7 +32394,6 @@ var robustScalerInfo = &estimatorInfo{name: "RobustScaler", params: paramsOf[Rob
 type MaxAbsScaler struct {
 	*Model
 	cloner[MaxAbsScaler]
-	fitXY
 	transformer[*Matrix[float32]]
 	fitTransformerXY[*Matrix[float32]]
 	namer
@@ -31381,11 +32409,22 @@ type MaxAbsScalerGetFeatureNamesOutArgs struct {
 }
 
 func (e *MaxAbsScaler) bind(m *Model) {
-	*e = MaxAbsScaler{m, cloner[MaxAbsScaler]{m}, fitXY{m, maxAbsScalerFitMethod}, transformer[*Matrix[float32]]{m, maxAbsScalerTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, maxAbsScalerFitTransformMethod}, namer{m, maxAbsScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = MaxAbsScaler{m, cloner[MaxAbsScaler]{m}, transformer[*Matrix[float32]]{m, maxAbsScalerTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, maxAbsScalerFitTransformMethod}, namer{m, maxAbsScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMaxAbsScaler = newOf[MaxAbsScaler, MaxAbsScalerParams](maxAbsScalerInfo)
 var RestoreMaxAbsScaler = restoreOf[MaxAbsScaler](maxAbsScalerInfo)
+
+var maxAbsScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MaxAbsScaler) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(maxAbsScalerFitMethod, x, y, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *MaxAbsScaler) NumericMode() (string, error) {
@@ -31407,7 +32446,6 @@ func (e *MaxAbsScaler) Scale() ([]float32, error) {
 	return attributeVector[float32](e.base(), "scale_")
 }
 
-var maxAbsScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var maxAbsScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var maxAbsScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var maxAbsScalerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[MaxAbsScalerGetFeatureNamesOutArgs]}
@@ -31422,7 +32460,6 @@ var maxAbsScalerInfo = &estimatorInfo{name: "MaxAbsScaler", params: paramsOf[Max
 type Binarizer struct {
 	*Model
 	cloner[Binarizer]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
@@ -31441,18 +32478,28 @@ type BinarizerGetFeatureNamesOutArgs struct {
 }
 
 func (e *Binarizer) bind(m *Model) {
-	*e = Binarizer{m, cloner[Binarizer]{m}, fitX{m, binarizerFitMethod}, transformer[*Matrix[float32]]{m, binarizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, binarizerFitTransformMethod}, namer{m, binarizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = Binarizer{m, cloner[Binarizer]{m}, transformer[*Matrix[float32]]{m, binarizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, binarizerFitTransformMethod}, namer{m, binarizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewBinarizer = newOf[Binarizer, BinarizerParams](binarizerInfo)
 var RestoreBinarizer = restoreOf[Binarizer](binarizerInfo)
+
+var binarizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Binarizer) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(binarizerFitMethod, x, nil, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *Binarizer) NumericMode() (string, error) {
 	return attributeText(e.base(), "numeric_mode_")
 }
 
-var binarizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var binarizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[BinarizerTransformArgs]}
 var binarizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var binarizerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[BinarizerGetFeatureNamesOutArgs]}
@@ -31467,7 +32514,6 @@ var binarizerInfo = &estimatorInfo{name: "Binarizer", params: paramsOf[Binarizer
 type Normalizer struct {
 	*Model
 	cloner[Normalizer]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
@@ -31486,18 +32532,28 @@ type NormalizerGetFeatureNamesOutArgs struct {
 }
 
 func (e *Normalizer) bind(m *Model) {
-	*e = Normalizer{m, cloner[Normalizer]{m}, fitX{m, normalizerFitMethod}, transformer[*Matrix[float32]]{m, normalizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, normalizerFitTransformMethod}, namer{m, normalizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = Normalizer{m, cloner[Normalizer]{m}, transformer[*Matrix[float32]]{m, normalizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, normalizerFitTransformMethod}, namer{m, normalizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewNormalizer = newOf[Normalizer, NormalizerParams](normalizerInfo)
 var RestoreNormalizer = restoreOf[Normalizer](normalizerInfo)
+
+var normalizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Normalizer) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(normalizerFitMethod, x, nil, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *Normalizer) NumericMode() (string, error) {
 	return attributeText(e.base(), "numeric_mode_")
 }
 
-var normalizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var normalizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[NormalizerTransformArgs]}
 var normalizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var normalizerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[NormalizerGetFeatureNamesOutArgs]}
@@ -31512,7 +32568,6 @@ var normalizerInfo = &estimatorInfo{name: "Normalizer", params: paramsOf[Normali
 type PolynomialFeatures struct {
 	*Model
 	cloner[PolynomialFeatures]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
@@ -31530,11 +32585,22 @@ type PolynomialFeaturesGetFeatureNamesOutArgs struct {
 }
 
 func (e *PolynomialFeatures) bind(m *Model) {
-	*e = PolynomialFeatures{m, cloner[PolynomialFeatures]{m}, fitX{m, polynomialFeaturesFitMethod}, transformer[*Matrix[float32]]{m, polynomialFeaturesTransformMethod}, fitTransformerX[*Matrix[float32]]{m, polynomialFeaturesFitTransformMethod}, namer{m, polynomialFeaturesGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = PolynomialFeatures{m, cloner[PolynomialFeatures]{m}, transformer[*Matrix[float32]]{m, polynomialFeaturesTransformMethod}, fitTransformerX[*Matrix[float32]]{m, polynomialFeaturesFitTransformMethod}, namer{m, polynomialFeaturesGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPolynomialFeatures = newOf[PolynomialFeatures, PolynomialFeaturesParams](polynomialFeaturesInfo)
 var RestorePolynomialFeatures = restoreOf[PolynomialFeatures](polynomialFeaturesInfo)
+
+var polynomialFeaturesFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PolynomialFeatures) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(polynomialFeaturesFitMethod, x, nil, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *PolynomialFeatures) NumericMode() (string, error) {
@@ -31551,7 +32617,6 @@ func (e *PolynomialFeatures) Powers() (*Matrix[int64], error) {
 	return attributeAs[int64](e.base(), "powers_")
 }
 
-var polynomialFeaturesFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var polynomialFeaturesTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var polynomialFeaturesFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var polynomialFeaturesGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[PolynomialFeaturesGetFeatureNamesOutArgs]}
@@ -31566,7 +32631,6 @@ var polynomialFeaturesInfo = &estimatorInfo{name: "PolynomialFeatures", params: 
 type QuantileTransformer struct {
 	*Model
 	cloner[QuantileTransformer]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -31587,11 +32651,22 @@ type QuantileTransformerGetFeatureNamesOutArgs struct {
 }
 
 func (e *QuantileTransformer) bind(m *Model) {
-	*e = QuantileTransformer{m, cloner[QuantileTransformer]{m}, fitX{m, quantileTransformerFitMethod}, transformer[*Matrix[float32]]{m, quantileTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, quantileTransformerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, quantileTransformerInverseTransformMethod}, namer{m, quantileTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = QuantileTransformer{m, cloner[QuantileTransformer]{m}, transformer[*Matrix[float32]]{m, quantileTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, quantileTransformerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, quantileTransformerInverseTransformMethod}, namer{m, quantileTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewQuantileTransformer = newOf[QuantileTransformer, QuantileTransformerParams](quantileTransformerInfo)
 var RestoreQuantileTransformer = restoreOf[QuantileTransformer](quantileTransformerInfo)
+
+var quantileTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *QuantileTransformer) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(quantileTransformerFitMethod, x, nil, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *QuantileTransformer) NumericMode() (string, error) {
@@ -31618,7 +32693,6 @@ func (e *QuantileTransformer) QuantilesByColumn() ([]float32, error) {
 	return attributeVector[float32](e.base(), "quantiles_by_column_")
 }
 
-var quantileTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var quantileTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var quantileTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var quantileTransformerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -31634,7 +32708,6 @@ var quantileTransformerInfo = &estimatorInfo{name: "QuantileTransformer", params
 type PowerTransformer struct {
 	*Model
 	cloner[PowerTransformer]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -31652,11 +32725,22 @@ type PowerTransformerGetFeatureNamesOutArgs struct {
 }
 
 func (e *PowerTransformer) bind(m *Model) {
-	*e = PowerTransformer{m, cloner[PowerTransformer]{m}, fitX{m, powerTransformerFitMethod}, transformer[*Matrix[float32]]{m, powerTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, powerTransformerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, powerTransformerInverseTransformMethod}, namer{m, powerTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = PowerTransformer{m, cloner[PowerTransformer]{m}, transformer[*Matrix[float32]]{m, powerTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, powerTransformerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, powerTransformerInverseTransformMethod}, namer{m, powerTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPowerTransformer = newOf[PowerTransformer, PowerTransformerParams](powerTransformerInfo)
 var RestorePowerTransformer = restoreOf[PowerTransformer](powerTransformerInfo)
+
+var powerTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PowerTransformer) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(powerTransformerFitMethod, x, nil, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *PowerTransformer) NumericMode() (string, error) {
@@ -31688,7 +32772,6 @@ func (e *PowerTransformer) AnchorKind() ([]float32, error) {
 	return attributeVector[float32](e.base(), "anchor_kind_")
 }
 
-var powerTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var powerTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var powerTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var powerTransformerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -31704,7 +32787,6 @@ var powerTransformerInfo = &estimatorInfo{name: "PowerTransformer", params: para
 type SimpleImputer struct {
 	*Model
 	cloner[SimpleImputer]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
@@ -31724,11 +32806,22 @@ type SimpleImputerGetFeatureNamesOutArgs struct {
 }
 
 func (e *SimpleImputer) bind(m *Model) {
-	*e = SimpleImputer{m, cloner[SimpleImputer]{m}, fitX{m, simpleImputerFitMethod}, transformer[*Matrix[float32]]{m, simpleImputerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, simpleImputerFitTransformMethod}, namer{m, simpleImputerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = SimpleImputer{m, cloner[SimpleImputer]{m}, transformer[*Matrix[float32]]{m, simpleImputerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, simpleImputerFitTransformMethod}, namer{m, simpleImputerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSimpleImputer = newOf[SimpleImputer, SimpleImputerParams](simpleImputerInfo)
 var RestoreSimpleImputer = restoreOf[SimpleImputer](simpleImputerInfo)
+
+var simpleImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SimpleImputer) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(simpleImputerFitMethod, x, nil, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *SimpleImputer) NumericMode() (string, error) {
@@ -31755,7 +32848,6 @@ func (e *SimpleImputer) IndicatorFeatures() ([]float32, error) {
 	return attributeVector[float32](e.base(), "indicator_features_")
 }
 
-var simpleImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var simpleImputerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var simpleImputerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var simpleImputerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SimpleImputerGetFeatureNamesOutArgs]}
@@ -31770,7 +32862,6 @@ var simpleImputerInfo = &estimatorInfo{name: "SimpleImputer", params: paramsOf[S
 type KBinsDiscretizer struct {
 	*Model
 	cloner[KBinsDiscretizer]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -31792,11 +32883,22 @@ type KBinsDiscretizerGetFeatureNamesOutArgs struct {
 }
 
 func (e *KBinsDiscretizer) bind(m *Model) {
-	*e = KBinsDiscretizer{m, cloner[KBinsDiscretizer]{m}, fitX{m, kBinsDiscretizerFitMethod}, transformer[*Matrix[float32]]{m, kBinsDiscretizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, kBinsDiscretizerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, kBinsDiscretizerInverseTransformMethod}, namer{m, kBinsDiscretizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = KBinsDiscretizer{m, cloner[KBinsDiscretizer]{m}, transformer[*Matrix[float32]]{m, kBinsDiscretizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, kBinsDiscretizerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, kBinsDiscretizerInverseTransformMethod}, namer{m, kBinsDiscretizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKBinsDiscretizer = newOf[KBinsDiscretizer, KBinsDiscretizerParams](kBinsDiscretizerInfo)
 var RestoreKBinsDiscretizer = restoreOf[KBinsDiscretizer](kBinsDiscretizerInfo)
+
+var kBinsDiscretizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KBinsDiscretizer) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(kBinsDiscretizerFitMethod, x, nil, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *KBinsDiscretizer) NumericMode() (string, error) {
@@ -31813,7 +32915,6 @@ func (e *KBinsDiscretizer) BinEdges() (Output, error) {
 	return attributeNested(e.base(), "bin_edges_")
 }
 
-var kBinsDiscretizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kBinsDiscretizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kBinsDiscretizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var kBinsDiscretizerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -31829,7 +32930,6 @@ var kBinsDiscretizerInfo = &estimatorInfo{name: "KBinsDiscretizer", params: para
 type SplineTransformer struct {
 	*Model
 	cloner[SplineTransformer]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
@@ -31851,11 +32951,22 @@ type SplineTransformerGetFeatureNamesOutArgs struct {
 }
 
 func (e *SplineTransformer) bind(m *Model) {
-	*e = SplineTransformer{m, cloner[SplineTransformer]{m}, fitX{m, splineTransformerFitMethod}, transformer[*Matrix[float32]]{m, splineTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, splineTransformerFitTransformMethod}, namer{m, splineTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = SplineTransformer{m, cloner[SplineTransformer]{m}, transformer[*Matrix[float32]]{m, splineTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, splineTransformerFitTransformMethod}, namer{m, splineTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSplineTransformer = newOf[SplineTransformer, SplineTransformerParams](splineTransformerInfo)
 var RestoreSplineTransformer = restoreOf[SplineTransformer](splineTransformerInfo)
+
+var splineTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SplineTransformer) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(splineTransformerFitMethod, x, nil, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *SplineTransformer) NumericMode() (string, error) {
@@ -31872,7 +32983,6 @@ func (e *SplineTransformer) Bsplines() (Output, error) {
 	return attributeNested(e.base(), "bsplines_")
 }
 
-var splineTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var splineTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var splineTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var splineTransformerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SplineTransformerGetFeatureNamesOutArgs]}
@@ -31887,7 +32997,6 @@ var splineTransformerInfo = &estimatorInfo{name: "SplineTransformer", params: pa
 type OrdinalEncoder struct {
 	*Model
 	cloner[OrdinalEncoder]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -31909,11 +33018,22 @@ type OrdinalEncoderGetFeatureNamesOutArgs struct {
 }
 
 func (e *OrdinalEncoder) bind(m *Model) {
-	*e = OrdinalEncoder{m, cloner[OrdinalEncoder]{m}, fitX{m, ordinalEncoderFitMethod}, transformer[*Matrix[float32]]{m, ordinalEncoderTransformMethod}, fitTransformerX[*Matrix[float32]]{m, ordinalEncoderFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, ordinalEncoderInverseTransformMethod}, namer{m, ordinalEncoderGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = OrdinalEncoder{m, cloner[OrdinalEncoder]{m}, transformer[*Matrix[float32]]{m, ordinalEncoderTransformMethod}, fitTransformerX[*Matrix[float32]]{m, ordinalEncoderFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, ordinalEncoderInverseTransformMethod}, namer{m, ordinalEncoderGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewOrdinalEncoder = newOf[OrdinalEncoder, OrdinalEncoderParams](ordinalEncoderInfo)
 var RestoreOrdinalEncoder = restoreOf[OrdinalEncoder](ordinalEncoderInfo)
+
+var ordinalEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *OrdinalEncoder) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(ordinalEncoderFitMethod, x, nil, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *OrdinalEncoder) NumericMode() (string, error) {
@@ -31935,7 +33055,6 @@ func (e *OrdinalEncoder) InfrequentFlags() ([]float32, error) {
 	return attributeVector[float32](e.base(), "infrequent_flags_")
 }
 
-var ordinalEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var ordinalEncoderTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var ordinalEncoderFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var ordinalEncoderInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -31951,7 +33070,6 @@ var ordinalEncoderInfo = &estimatorInfo{name: "OrdinalEncoder", params: paramsOf
 type OneHotEncoder struct {
 	*Model
 	cloner[OneHotEncoder]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -31974,11 +33092,22 @@ type OneHotEncoderGetFeatureNamesOutArgs struct {
 }
 
 func (e *OneHotEncoder) bind(m *Model) {
-	*e = OneHotEncoder{m, cloner[OneHotEncoder]{m}, fitX{m, oneHotEncoderFitMethod}, transformer[*Matrix[float32]]{m, oneHotEncoderTransformMethod}, fitTransformerX[*Matrix[float32]]{m, oneHotEncoderFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, oneHotEncoderInverseTransformMethod}, namer{m, oneHotEncoderGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = OneHotEncoder{m, cloner[OneHotEncoder]{m}, transformer[*Matrix[float32]]{m, oneHotEncoderTransformMethod}, fitTransformerX[*Matrix[float32]]{m, oneHotEncoderFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, oneHotEncoderInverseTransformMethod}, namer{m, oneHotEncoderGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewOneHotEncoder = newOf[OneHotEncoder, OneHotEncoderParams](oneHotEncoderInfo)
 var RestoreOneHotEncoder = restoreOf[OneHotEncoder](oneHotEncoderInfo)
+
+var oneHotEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *OneHotEncoder) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(oneHotEncoderFitMethod, x, nil, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *OneHotEncoder) NumericMode() (string, error) {
@@ -32003,7 +33132,6 @@ func (e *OneHotEncoder) InfrequentFlags() ([]float32, error) {
 	return attributeVector[float32](e.base(), "infrequent_flags_")
 }
 
-var oneHotEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var oneHotEncoderTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var oneHotEncoderFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var oneHotEncoderInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -32019,7 +33147,6 @@ var oneHotEncoderInfo = &estimatorInfo{name: "OneHotEncoder", params: paramsOf[O
 type TargetEncoder struct {
 	*Model
 	cloner[TargetEncoder]
-	fitXY
 	transformer[*Matrix[float32]]
 	fitTransformerXY[*Matrix[float32]]
 	namer
@@ -32040,11 +33167,22 @@ type TargetEncoderGetFeatureNamesOutArgs struct {
 }
 
 func (e *TargetEncoder) bind(m *Model) {
-	*e = TargetEncoder{m, cloner[TargetEncoder]{m}, fitXY{m, targetEncoderFitMethod}, transformer[*Matrix[float32]]{m, targetEncoderTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, targetEncoderFitTransformMethod}, namer{m, targetEncoderGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
+	*e = TargetEncoder{m, cloner[TargetEncoder]{m}, transformer[*Matrix[float32]]{m, targetEncoderTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, targetEncoderFitTransformMethod}, namer{m, targetEncoderGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}}
 }
 
 var NewTargetEncoder = newOf[TargetEncoder, TargetEncoderParams](targetEncoderInfo)
 var RestoreTargetEncoder = restoreOf[TargetEncoder](targetEncoderInfo)
+
+var targetEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *TargetEncoder) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(targetEncoderFitMethod, x, y, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *TargetEncoder) NumericMode() (string, error) {
@@ -32071,7 +33209,6 @@ func (e *TargetEncoder) Encodings() (Output, error) {
 	return attributeNested(e.base(), "encodings_")
 }
 
-var targetEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var targetEncoderTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var targetEncoderFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var targetEncoderGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[TargetEncoderGetFeatureNamesOutArgs]}
@@ -32086,7 +33223,6 @@ var targetEncoderInfo = &estimatorInfo{name: "TargetEncoder", params: paramsOf[T
 type Log1pTransformer struct {
 	*Model
 	cloner[Log1pTransformer]
-	fitX
 	transformer[Array]
 	fitTransformerX[*Matrix[float32]]
 	namer
@@ -32101,18 +33237,28 @@ type Log1pTransformerGetFeatureNamesOutArgs struct {
 }
 
 func (e *Log1pTransformer) bind(m *Model) {
-	*e = Log1pTransformer{m, cloner[Log1pTransformer]{m}, fitX{m, log1pTransformerFitMethod}, transformer[Array]{m, log1pTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, log1pTransformerFitTransformMethod}, namer{m, log1pTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = Log1pTransformer{m, cloner[Log1pTransformer]{m}, transformer[Array]{m, log1pTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, log1pTransformerFitTransformMethod}, namer{m, log1pTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLog1pTransformer = newOf[Log1pTransformer, Log1pTransformerParams](log1pTransformerInfo)
 var RestoreLog1pTransformer = restoreOf[Log1pTransformer](log1pTransformerInfo)
+
+var log1pTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Log1pTransformer) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(log1pTransformerFitMethod, x, nil, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *Log1pTransformer) NumericMode() (string, error) {
 	return attributeText(e.base(), "numeric_mode_")
 }
 
-var log1pTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 var log1pTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 var log1pTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 var log1pTransformerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[Log1pTransformerGetFeatureNamesOutArgs]}
@@ -32127,7 +33273,6 @@ var log1pTransformerInfo = &estimatorInfo{name: "Log1pTransformer", params: para
 type ArcsinhTransformer struct {
 	*Model
 	cloner[ArcsinhTransformer]
-	fitX
 	transformer[Array]
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[Array]
@@ -32143,18 +33288,28 @@ type ArcsinhTransformerGetFeatureNamesOutArgs struct {
 }
 
 func (e *ArcsinhTransformer) bind(m *Model) {
-	*e = ArcsinhTransformer{m, cloner[ArcsinhTransformer]{m}, fitX{m, arcsinhTransformerFitMethod}, transformer[Array]{m, arcsinhTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, arcsinhTransformerFitTransformMethod}, inverseTransformer[Array]{m, arcsinhTransformerInverseTransformMethod}, namer{m, arcsinhTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = ArcsinhTransformer{m, cloner[ArcsinhTransformer]{m}, transformer[Array]{m, arcsinhTransformerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, arcsinhTransformerFitTransformMethod}, inverseTransformer[Array]{m, arcsinhTransformerInverseTransformMethod}, namer{m, arcsinhTransformerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewArcsinhTransformer = newOf[ArcsinhTransformer, ArcsinhTransformerParams](arcsinhTransformerInfo)
 var RestoreArcsinhTransformer = restoreOf[ArcsinhTransformer](arcsinhTransformerInfo)
+
+var arcsinhTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ArcsinhTransformer) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(arcsinhTransformerFitMethod, x, nil, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *ArcsinhTransformer) NumericMode() (string, error) {
 	return attributeText(e.base(), "numeric_mode_")
 }
 
-var arcsinhTransformerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 var arcsinhTransformerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 var arcsinhTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 var arcsinhTransformerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
@@ -32170,7 +33325,6 @@ var arcsinhTransformerInfo = &estimatorInfo{name: "ArcsinhTransformer", params: 
 type TotalCountNormalizer struct {
 	*Model
 	cloner[TotalCountNormalizer]
-	fitX
 	transformer[Array]
 	fitTransformerX[*Matrix[float32]]
 	namer
@@ -32188,11 +33342,22 @@ type TotalCountNormalizerGetFeatureNamesOutArgs struct {
 }
 
 func (e *TotalCountNormalizer) bind(m *Model) {
-	*e = TotalCountNormalizer{m, cloner[TotalCountNormalizer]{m}, fitX{m, totalCountNormalizerFitMethod}, transformer[Array]{m, totalCountNormalizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, totalCountNormalizerFitTransformMethod}, namer{m, totalCountNormalizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = TotalCountNormalizer{m, cloner[TotalCountNormalizer]{m}, transformer[Array]{m, totalCountNormalizerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, totalCountNormalizerFitTransformMethod}, namer{m, totalCountNormalizerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewTotalCountNormalizer = newOf[TotalCountNormalizer, TotalCountNormalizerParams](totalCountNormalizerInfo)
 var RestoreTotalCountNormalizer = restoreOf[TotalCountNormalizer](totalCountNormalizerInfo)
+
+var totalCountNormalizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *TotalCountNormalizer) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(totalCountNormalizerFitMethod, x, nil, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *TotalCountNormalizer) NumericMode() (string, error) {
@@ -32209,7 +33374,6 @@ func (e *TotalCountNormalizer) Excluded() ([]float32, error) {
 	return attributeVector[float32](e.base(), "excluded_")
 }
 
-var totalCountNormalizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 var totalCountNormalizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 var totalCountNormalizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 var totalCountNormalizerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[TotalCountNormalizerGetFeatureNamesOutArgs]}
@@ -32224,7 +33388,6 @@ var totalCountNormalizerInfo = &estimatorInfo{name: "TotalCountNormalizer", para
 type ClippedStandardScaler struct {
 	*Model
 	cloner[ClippedStandardScaler]
-	fitX
 	transformer[Array]
 	fitTransformerX[*Matrix[float32]]
 	namer
@@ -32241,11 +33404,22 @@ type ClippedStandardScalerGetFeatureNamesOutArgs struct {
 }
 
 func (e *ClippedStandardScaler) bind(m *Model) {
-	*e = ClippedStandardScaler{m, cloner[ClippedStandardScaler]{m}, fitX{m, clippedStandardScalerFitMethod}, transformer[Array]{m, clippedStandardScalerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, clippedStandardScalerFitTransformMethod}, namer{m, clippedStandardScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, meanVector[float32]{m}}
+	*e = ClippedStandardScaler{m, cloner[ClippedStandardScaler]{m}, transformer[Array]{m, clippedStandardScalerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, clippedStandardScalerFitTransformMethod}, namer{m, clippedStandardScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, meanVector[float32]{m}}
 }
 
 var NewClippedStandardScaler = newOf[ClippedStandardScaler, ClippedStandardScalerParams](clippedStandardScalerInfo)
 var RestoreClippedStandardScaler = restoreOf[ClippedStandardScaler](clippedStandardScalerInfo)
+
+var clippedStandardScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ClippedStandardScaler) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(clippedStandardScalerFitMethod, x, nil, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *ClippedStandardScaler) NumericMode() (string, error) {
@@ -32272,7 +33446,6 @@ func (e *ClippedStandardScaler) Var() ([]float32, error) {
 	return attributeVector[float32](e.base(), "var_")
 }
 
-var clippedStandardScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 var clippedStandardScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 var clippedStandardScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 var clippedStandardScalerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[ClippedStandardScalerGetFeatureNamesOutArgs]}
@@ -32287,7 +33460,6 @@ var clippedStandardScalerInfo = &estimatorInfo{name: "ClippedStandardScaler", pa
 type RegressOut struct {
 	*Model
 	cloner[RegressOut]
-	fitXY
 	fitTransformerXY[*Matrix[float32]]
 	namer
 	nFeaturesInScalar[int64]
@@ -32302,11 +33474,22 @@ type RegressOutGetFeatureNamesOutArgs struct {
 }
 
 func (e *RegressOut) bind(m *Model) {
-	*e = RegressOut{m, cloner[RegressOut]{m}, fitXY{m, regressOutFitMethod}, fitTransformerXY[*Matrix[float32]]{m, regressOutFitTransformMethod}, namer{m, regressOutGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, meanVector[float32]{m}, coefMatrix[float32]{m}}
+	*e = RegressOut{m, cloner[RegressOut]{m}, fitTransformerXY[*Matrix[float32]]{m, regressOutFitTransformMethod}, namer{m, regressOutGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, meanVector[float32]{m}, coefMatrix[float32]{m}}
 }
 
 var NewRegressOut = newOf[RegressOut, RegressOutParams](regressOutInfo)
 var RestoreRegressOut = restoreOf[RegressOut](regressOutInfo)
+
+var regressOutFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RegressOut) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(regressOutFitMethod, x, y, opts)
+	return err
+}
 
 var regressOutTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -32335,7 +33518,6 @@ func (e *RegressOut) CovariateScale() ([]float32, error) {
 	return attributeVector[float32](e.base(), "covariate_scale_")
 }
 
-var regressOutFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var regressOutFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var regressOutGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[RegressOutGetFeatureNamesOutArgs]}
 
@@ -32349,7 +33531,6 @@ var regressOutInfo = &estimatorInfo{name: "RegressOut", params: paramsOf[Regress
 type HighlyVariableGenes struct {
 	*Model
 	cloner[HighlyVariableGenes]
-	fitXY
 	transformer[Array]
 	fitTransformerXY[*Matrix[float32]]
 	namer
@@ -32371,11 +33552,22 @@ type HighlyVariableGenesGetFeatureNamesOutArgs struct {
 }
 
 func (e *HighlyVariableGenes) bind(m *Model) {
-	*e = HighlyVariableGenes{m, cloner[HighlyVariableGenes]{m}, fitXY{m, highlyVariableGenesFitMethod}, transformer[Array]{m, highlyVariableGenesTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, highlyVariableGenesFitTransformMethod}, namer{m, highlyVariableGenesGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = HighlyVariableGenes{m, cloner[HighlyVariableGenes]{m}, transformer[Array]{m, highlyVariableGenesTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, highlyVariableGenesFitTransformMethod}, namer{m, highlyVariableGenesGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewHighlyVariableGenes = newOf[HighlyVariableGenes, HighlyVariableGenesParams](highlyVariableGenesInfo)
 var RestoreHighlyVariableGenes = restoreOf[HighlyVariableGenes](highlyVariableGenesInfo)
+
+var highlyVariableGenesFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *HighlyVariableGenes) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(highlyVariableGenesFitMethod, x, y, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *HighlyVariableGenes) NumericMode() (string, error) {
@@ -32427,7 +33619,6 @@ func (e *HighlyVariableGenes) HighlyVariableNbatches() ([]int32, error) {
 	return attributeVector[int32](e.base(), "highly_variable_nbatches_")
 }
 
-var highlyVariableGenesFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var highlyVariableGenesTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 var highlyVariableGenesFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false, sparseSame: true}
 var highlyVariableGenesGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[HighlyVariableGenesGetFeatureNamesOutArgs]}
@@ -32440,7 +33631,6 @@ var highlyVariableGenesInfo = &estimatorInfo{name: "HighlyVariableGenes", params
 type LabelEncoder struct {
 	*Model
 	cloner[LabelEncoder]
-	fitY
 	classesAttr
 }
 type LabelEncoderParams struct {
@@ -32448,11 +33638,22 @@ type LabelEncoderParams struct {
 }
 
 func (e *LabelEncoder) bind(m *Model) {
-	*e = LabelEncoder{m, cloner[LabelEncoder]{m}, fitY{m, labelEncoderFitMethod}, classesAttr{m}}
+	*e = LabelEncoder{m, cloner[LabelEncoder]{m}, classesAttr{m}}
 }
 
 var NewLabelEncoder = newOf[LabelEncoder, LabelEncoderParams](labelEncoderInfo)
 var RestoreLabelEncoder = restoreOf[LabelEncoder](labelEncoderInfo)
+
+var labelEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+func (e *LabelEncoder) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(labelEncoderFitMethod, nil, y, opts)
+	return err
+}
 
 var labelEncoderTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: true, result: true}
 
@@ -32480,8 +33681,6 @@ func (e *LabelEncoder) NumericMode() (string, error) {
 	return attributeText(e.base(), "numeric_mode_")
 }
 
-var labelEncoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
-
 var labelEncoderInfo = &estimatorInfo{name: "LabelEncoder", params: paramsOf[LabelEncoderParams], wrap: wrapAs[LabelEncoder], fit: labelEncoderFitMethod, methods: []*methodInfo{labelEncoderFitMethod, labelEncoderTransformMethod, labelEncoderFitTransformMethod, labelEncoderInverseTransformMethod}, attributes: []string{"numeric_mode_", "classes_"}}
 
 // LabelBinarizer is Binarize labels in a one-vs-all fashion.
@@ -32492,7 +33691,6 @@ var labelEncoderInfo = &estimatorInfo{name: "LabelEncoder", params: paramsOf[Lab
 type LabelBinarizer struct {
 	*Model
 	cloner[LabelBinarizer]
-	fitY
 	inverseTransformer[Array]
 	classesAttr
 }
@@ -32507,11 +33705,22 @@ type LabelBinarizerInverseTransformArgs struct {
 }
 
 func (e *LabelBinarizer) bind(m *Model) {
-	*e = LabelBinarizer{m, cloner[LabelBinarizer]{m}, fitY{m, labelBinarizerFitMethod}, inverseTransformer[Array]{m, labelBinarizerInverseTransformMethod}, classesAttr{m}}
+	*e = LabelBinarizer{m, cloner[LabelBinarizer]{m}, inverseTransformer[Array]{m, labelBinarizerInverseTransformMethod}, classesAttr{m}}
 }
 
 var NewLabelBinarizer = newOf[LabelBinarizer, LabelBinarizerParams](labelBinarizerInfo)
 var RestoreLabelBinarizer = restoreOf[LabelBinarizer](labelBinarizerInfo)
+
+var labelBinarizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_.
+func (e *LabelBinarizer) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(labelBinarizerFitMethod, nil, y, opts)
+	return err
+}
 
 var labelBinarizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: true, result: true}
 
@@ -32535,7 +33744,6 @@ func (e *LabelBinarizer) NumericMode() (string, error) {
 // YType returns the fitted attribute y_type_: `'binary'` for at most two classes, `'multiclass'` for more, `'multilabel-indicator'` for a 2-D indicator y.
 func (e *LabelBinarizer) YType() (string, error) { return attributeText(e.base(), "y_type_") }
 
-var labelBinarizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 var labelBinarizerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[LabelBinarizerInverseTransformArgs]}
 
 var labelBinarizerInfo = &estimatorInfo{name: "LabelBinarizer", params: paramsOf[LabelBinarizerParams], wrap: wrapAs[LabelBinarizer], fit: labelBinarizerFitMethod, methods: []*methodInfo{labelBinarizerFitMethod, labelBinarizerTransformMethod, labelBinarizerFitTransformMethod, labelBinarizerInverseTransformMethod}, attributes: []string{"numeric_mode_", "classes_", "y_type_"}}
@@ -32609,7 +33817,6 @@ var multiLabelBinarizerInfo = &estimatorInfo{name: "MultiLabelBinarizer", params
 type Scrublet struct {
 	*Model
 	cloner[Scrublet]
-	fitX
 	fitPredictorX[*Matrix[int32]]
 	nFeaturesInScalar[int64]
 }
@@ -32627,11 +33834,22 @@ type ScrubletParams struct {
 }
 
 func (e *Scrublet) bind(m *Model) {
-	*e = Scrublet{m, cloner[Scrublet]{m}, fitX{m, scrubletFitMethod}, fitPredictorX[*Matrix[int32]]{m, scrubletFitPredictMethod}, nFeaturesInScalar[int64]{m}}
+	*e = Scrublet{m, cloner[Scrublet]{m}, fitPredictorX[*Matrix[int32]]{m, scrubletFitPredictMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewScrublet = newOf[Scrublet, ScrubletParams](scrubletInfo)
 var RestoreScrublet = restoreOf[Scrublet](scrubletInfo)
+
+var scrubletFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Scrublet) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(scrubletFitMethod, x, nil, opts)
+	return err
+}
 
 // NumericMode returns the fitted attribute numeric_mode_: The numeric mode used by the fit.
 func (e *Scrublet) NumericMode() (string, error) { return attributeText(e.base(), "numeric_mode_") }
@@ -32696,7 +33914,6 @@ func (e *Scrublet) PredictedDoublets() ([]int32, error) {
 	return attributeVector[int32](e.base(), "predicted_doublets_")
 }
 
-var scrubletFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var scrubletFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
 var scrubletInfo = &estimatorInfo{name: "Scrublet", params: paramsOf[ScrubletParams], wrap: wrapAs[Scrublet], fit: scrubletFitMethod, methods: []*methodInfo{scrubletFitMethod, scrubletFitPredictMethod}, attributes: []string{"numeric_mode_", "n_features_in_", "threshold_", "detected_doublet_rate_", "detectable_doublet_fraction_", "overall_doublet_rate_", "n_neighbors_", "doublet_scores_", "doublet_errors_", "doublet_scores_sim_", "doublet_errors_sim_", "z_scores_", "doublet_parents_", "predicted_doublets_"}}
@@ -33002,7 +34219,6 @@ var haltonInfo = &estimatorInfo{name: "Halton", params: paramsOf[HaltonParams], 
 type StandardScaler struct {
 	*Model
 	cloner[StandardScaler]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -33029,13 +34245,24 @@ type StandardScalerGetFeatureNamesOutArgs struct {
 }
 
 func (e *StandardScaler) bind(m *Model) {
-	*e = StandardScaler{m, cloner[StandardScaler]{m}, fitX{m, standardScalerFitMethod}, transformer[*Matrix[float32]]{m, standardScalerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, standardScalerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, standardScalerInverseTransformMethod}, partialFitX{m, standardScalerPartialFitMethod}, namer{m, standardScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, meanVector[float32]{m}}
+	*e = StandardScaler{m, cloner[StandardScaler]{m}, transformer[*Matrix[float32]]{m, standardScalerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, standardScalerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, standardScalerInverseTransformMethod}, partialFitX{m, standardScalerPartialFitMethod}, namer{m, standardScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}, meanVector[float32]{m}}
 }
 
 var NewStandardScaler = newOf[StandardScaler, StandardScalerParams](standardScalerInfo)
 var RestoreStandardScaler = restoreOf[StandardScaler](standardScalerInfo)
 var LoadStandardScaler = loadOf[StandardScaler](standardScalerInfo)
 var LoadStandardScalerFile = loadFileOf[StandardScaler](standardScalerInfo)
+
+var standardScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *StandardScaler) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(standardScalerFitMethod, x, nil, opts)
+	return err
+}
 
 // Var returns the fitted attribute var_: Per-feature variance; None when `with_std=False`.
 func (e *StandardScaler) Var() ([]float32, error) {
@@ -33057,7 +34284,6 @@ func (e *StandardScaler) NumericMode() (string, error) {
 	return attributeText(e.base(), "numeric_mode_")
 }
 
-var standardScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var standardScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[StandardScalerTransformArgs]}
 var standardScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var standardScalerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[StandardScalerInverseTransformArgs]}
@@ -33074,7 +34300,6 @@ var standardScalerInfo = &estimatorInfo{name: "StandardScaler", params: paramsOf
 type MinMaxScaler struct {
 	*Model
 	cloner[MinMaxScaler]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -33094,13 +34319,24 @@ type MinMaxScalerGetFeatureNamesOutArgs struct {
 }
 
 func (e *MinMaxScaler) bind(m *Model) {
-	*e = MinMaxScaler{m, cloner[MinMaxScaler]{m}, fitX{m, minMaxScalerFitMethod}, transformer[*Matrix[float32]]{m, minMaxScalerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, minMaxScalerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, minMaxScalerInverseTransformMethod}, partialFitX{m, minMaxScalerPartialFitMethod}, namer{m, minMaxScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = MinMaxScaler{m, cloner[MinMaxScaler]{m}, transformer[*Matrix[float32]]{m, minMaxScalerTransformMethod}, fitTransformerX[*Matrix[float32]]{m, minMaxScalerFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, minMaxScalerInverseTransformMethod}, partialFitX{m, minMaxScalerPartialFitMethod}, namer{m, minMaxScalerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMinMaxScaler = newOf[MinMaxScaler, MinMaxScalerParams](minMaxScalerInfo)
 var RestoreMinMaxScaler = restoreOf[MinMaxScaler](minMaxScalerInfo)
 var LoadMinMaxScaler = loadOf[MinMaxScaler](minMaxScalerInfo)
 var LoadMinMaxScalerFile = loadFileOf[MinMaxScaler](minMaxScalerInfo)
+
+var minMaxScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MinMaxScaler) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(minMaxScalerFitMethod, x, nil, opts)
+	return err
+}
 
 // NSamplesSeen returns the fitted attribute n_samples_seen_: Number of rows processed.
 func (e *MinMaxScaler) NSamplesSeen() (int64, error) {
@@ -33145,7 +34381,6 @@ func (e *MinMaxScaler) NumericMode() (string, error) {
 	return attributeText(e.base(), "numeric_mode_")
 }
 
-var minMaxScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var minMaxScalerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var minMaxScalerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var minMaxScalerInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -33209,7 +34444,6 @@ var makeScorerInfo = &estimatorInfo{name: "make_scorer", params: paramsOf[MakeSc
 type VarianceThreshold struct {
 	*Model
 	cloner[VarianceThreshold]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	namer
@@ -33227,11 +34461,22 @@ type VarianceThresholdGetFeatureNamesOutArgs struct {
 }
 
 func (e *VarianceThreshold) bind(m *Model) {
-	*e = VarianceThreshold{m, cloner[VarianceThreshold]{m}, fitX{m, varianceThresholdFitMethod}, transformer[*Matrix[float32]]{m, varianceThresholdTransformMethod}, fitTransformerX[*Matrix[float32]]{m, varianceThresholdFitTransformMethod}, namer{m, varianceThresholdGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = VarianceThreshold{m, cloner[VarianceThreshold]{m}, transformer[*Matrix[float32]]{m, varianceThresholdTransformMethod}, fitTransformerX[*Matrix[float32]]{m, varianceThresholdFitTransformMethod}, namer{m, varianceThresholdGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewVarianceThreshold = newOf[VarianceThreshold, VarianceThresholdParams](varianceThresholdInfo)
 var RestoreVarianceThreshold = restoreOf[VarianceThreshold](varianceThresholdInfo)
+
+var varianceThresholdFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *VarianceThreshold) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(varianceThresholdFitMethod, x, nil, opts)
+	return err
+}
 
 var varianceThresholdGetSupportMethod = &methodInfo{name: "get_support", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[VarianceThresholdGetSupportArgs]}
 
@@ -33250,7 +34495,6 @@ func (e *VarianceThreshold) Variances() ([]float32, error) {
 	return attributeVector[float32](e.base(), "variances_")
 }
 
-var varianceThresholdFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var varianceThresholdTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var varianceThresholdFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var varianceThresholdGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[VarianceThresholdGetFeatureNamesOutArgs]}
@@ -33265,7 +34509,6 @@ var varianceThresholdInfo = &estimatorInfo{name: "VarianceThreshold", params: pa
 type SelectKBest struct {
 	*Model
 	cloner[SelectKBest]
-	fitXY
 	transformer[*Matrix[float32]]
 	fitTransformerXY[*Matrix[float32]]
 	namer
@@ -33284,11 +34527,22 @@ type SelectKBestGetFeatureNamesOutArgs struct {
 }
 
 func (e *SelectKBest) bind(m *Model) {
-	*e = SelectKBest{m, cloner[SelectKBest]{m}, fitXY{m, selectKBestFitMethod}, transformer[*Matrix[float32]]{m, selectKBestTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, selectKBestFitTransformMethod}, namer{m, selectKBestGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = SelectKBest{m, cloner[SelectKBest]{m}, transformer[*Matrix[float32]]{m, selectKBestTransformMethod}, fitTransformerXY[*Matrix[float32]]{m, selectKBestFitTransformMethod}, namer{m, selectKBestGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSelectKBest = newOf[SelectKBest, SelectKBestParams](selectKBestInfo)
 var RestoreSelectKBest = restoreOf[SelectKBest](selectKBestInfo)
+
+var selectKBestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SelectKBest) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(selectKBestFitMethod, x, y, opts)
+	return err
+}
 
 var selectKBestGetSupportMethod = &methodInfo{name: "get_support", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[SelectKBestGetSupportArgs]}
 
@@ -33317,7 +34571,6 @@ func (e *SelectKBest) SupportMask() ([]float32, error) {
 	return attributeVector[float32](e.base(), "_support_mask")
 }
 
-var selectKBestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var selectKBestTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var selectKBestFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var selectKBestGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SelectKBestGetFeatureNamesOutArgs]}
@@ -33326,13 +34579,12 @@ var selectKBestInfo = &estimatorInfo{name: "SelectKBest", params: paramsOf[Selec
 
 // CategoricalHMM is Hidden Markov model with categorical (discrete) emissions.
 //
-// Make it with NewCategoricalHMM; its parameters are the fields of CategoricalHMMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCategoricalHMM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCategoricalHMM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CategoricalHMM (no LoadCategoricalHMM): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's CategoricalHMMFitArgs; Score's CategoricalHMMScoreArgs; PredictProba's CategoricalHMMPredictProbaArgs; Predict's CategoricalHMMPredictArgs.
+// Make it with NewCategoricalHMM; its parameters are the fields of CategoricalHMMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCategoricalHMM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCategoricalHMM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CategoricalHMM (no LoadCategoricalHMM): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Score's CategoricalHMMScoreArgs; PredictProba's CategoricalHMMPredictProbaArgs; Predict's CategoricalHMMPredictArgs.
 //
 // The X of Fit, Score, ScoreSamples, PredictProba, Predict, Decode may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CategoricalHMM struct {
 	*Model
 	cloner[CategoricalHMM]
-	fitX
 	scorerX
 	probaPredictor[*Matrix[float64]]
 	predictor[*Matrix[int64]]
@@ -33374,11 +34626,22 @@ type CategoricalHMMDecodeArgs struct {
 }
 
 func (e *CategoricalHMM) bind(m *Model) {
-	*e = CategoricalHMM{m, cloner[CategoricalHMM]{m}, fitX{m, categoricalHMMFitMethod}, scorerX{m, categoricalHMMScoreMethod}, probaPredictor[*Matrix[float64]]{m, categoricalHMMPredictProbaMethod}, predictor[*Matrix[int64]]{m, categoricalHMMPredictMethod}}
+	*e = CategoricalHMM{m, cloner[CategoricalHMM]{m}, scorerX{m, categoricalHMMScoreMethod}, probaPredictor[*Matrix[float64]]{m, categoricalHMMPredictProbaMethod}, predictor[*Matrix[int64]]{m, categoricalHMMPredictMethod}}
 }
 
 var NewCategoricalHMM = newOf[CategoricalHMM, CategoricalHMMParams](categoricalHMMInfo)
 var RestoreCategoricalHMM = restoreOf[CategoricalHMM](categoricalHMMInfo)
+
+var categoricalHMMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[CategoricalHMMFitArgs]}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: Args(CategoricalHMMFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *CategoricalHMM) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(categoricalHMMFitMethod, x, nil, opts)
+	return err
+}
 
 var categoricalHMMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, outputs: []string{"log_prob", "posteriors"}, args: argsOf[CategoricalHMMScoreSamplesArgs]}
 
@@ -33471,7 +34734,6 @@ func (e *CategoricalHMM) Monitor() (*ConvergenceMonitor, error) {
 	return e.categoricalHMMConvergenceMonitorOf()
 }
 
-var categoricalHMMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[CategoricalHMMFitArgs]}
 var categoricalHMMScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[CategoricalHMMScoreArgs]}
 var categoricalHMMPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[CategoricalHMMPredictProbaArgs]}
 var categoricalHMMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[CategoricalHMMPredictArgs]}
@@ -33480,13 +34742,12 @@ var categoricalHMMInfo = &estimatorInfo{name: "CategoricalHMM", params: paramsOf
 
 // GaussianHMM is Hidden Markov model with Gaussian emissions (diagonal or spherical covariances).
 //
-// Make it with NewGaussianHMM; its parameters are the fields of GaussianHMMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGaussianHMM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGaussianHMM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GaussianHMM (no LoadGaussianHMM): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's GaussianHMMFitArgs; Score's GaussianHMMScoreArgs; PredictProba's GaussianHMMPredictProbaArgs; Predict's GaussianHMMPredictArgs.
+// Make it with NewGaussianHMM; its parameters are the fields of GaussianHMMParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGaussianHMM checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGaussianHMM makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GaussianHMM (no LoadGaussianHMM): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Score's GaussianHMMScoreArgs; PredictProba's GaussianHMMPredictProbaArgs; Predict's GaussianHMMPredictArgs.
 //
 // The X of Fit, Score, ScoreSamples, PredictProba, Predict, Decode may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GaussianHMM struct {
 	*Model
 	cloner[GaussianHMM]
-	fitX
 	scorerX
 	probaPredictor[*Matrix[float64]]
 	predictor[*Matrix[int64]]
@@ -33532,11 +34793,22 @@ type GaussianHMMDecodeArgs struct {
 }
 
 func (e *GaussianHMM) bind(m *Model) {
-	*e = GaussianHMM{m, cloner[GaussianHMM]{m}, fitX{m, gaussianHMMFitMethod}, scorerX{m, gaussianHMMScoreMethod}, probaPredictor[*Matrix[float64]]{m, gaussianHMMPredictProbaMethod}, predictor[*Matrix[int64]]{m, gaussianHMMPredictMethod}}
+	*e = GaussianHMM{m, cloner[GaussianHMM]{m}, scorerX{m, gaussianHMMScoreMethod}, probaPredictor[*Matrix[float64]]{m, gaussianHMMPredictProbaMethod}, predictor[*Matrix[int64]]{m, gaussianHMMPredictMethod}}
 }
 
 var NewGaussianHMM = newOf[GaussianHMM, GaussianHMMParams](gaussianHMMInfo)
 var RestoreGaussianHMM = restoreOf[GaussianHMM](gaussianHMMInfo)
+
+var gaussianHMMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[GaussianHMMFitArgs]}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: Args(GaussianHMMFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GaussianHMM) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(gaussianHMMFitMethod, x, nil, opts)
+	return err
+}
 
 var gaussianHMMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, outputs: []string{"log_prob", "posteriors"}, args: argsOf[GaussianHMMScoreSamplesArgs]}
 
@@ -33629,7 +34901,6 @@ func (e *GaussianHMM) Monitor() (*ConvergenceMonitor, error) {
 	return e.gaussianHMMConvergenceMonitorOf()
 }
 
-var gaussianHMMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[GaussianHMMFitArgs]}
 var gaussianHMMScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[GaussianHMMScoreArgs]}
 var gaussianHMMPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[GaussianHMMPredictProbaArgs]}
 var gaussianHMMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[GaussianHMMPredictArgs]}
@@ -33836,13 +35107,12 @@ var userStateSpaceInfo = &estimatorInfo{name: "UserStateSpace", params: paramsOf
 
 // LSTMRegressor is LSTM sequence regressor: recurrent layers under a linear head.
 //
-// Make it with NewLSTMRegressor; its parameters are the fields of LSTMRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLSTMRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLSTMRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LSTMRegressor (no LoadLSTMRegressor): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's LSTMRegressorFitArgs; Fit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); PartialFit's LSTMRegressorPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's LSTMRegressorPredictArgs; Score's LSTMRegressorScoreArgs.
+// Make it with NewLSTMRegressor; its parameters are the fields of LSTMRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLSTMRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLSTMRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LSTMRegressor (no LoadLSTMRegressor): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's LSTMRegressorPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's LSTMRegressorPredictArgs; Score's LSTMRegressorScoreArgs.
 //
 // The X of Fit, PartialFit, Predict, Score, HiddenSequence, Step may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LSTMRegressor struct {
 	*Model
 	cloner[LSTMRegressor]
-	fitXY
 	partialFitXY
 	predictor[*Matrix[float32]]
 	scorerXY
@@ -33906,11 +35176,22 @@ type LSTMRegressorStepArgs struct {
 }
 
 func (e *LSTMRegressor) bind(m *Model) {
-	*e = LSTMRegressor{m, cloner[LSTMRegressor]{m}, fitXY{m, lSTMRegressorFitMethod}, partialFitXY{m, lSTMRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, lSTMRegressorPredictMethod}, scorerXY{m, lSTMRegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = LSTMRegressor{m, cloner[LSTMRegressor]{m}, partialFitXY{m, lSTMRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, lSTMRegressorPredictMethod}, scorerXY{m, lSTMRegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLSTMRegressor = newOf[LSTMRegressor, LSTMRegressorParams](lSTMRegressorInfo)
 var RestoreLSTMRegressor = restoreOf[LSTMRegressor](lSTMRegressorInfo)
+
+var lSTMRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LSTMRegressorFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(LSTMRegressorFitArgs{...}), or Arg(name, v) by name, KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LSTMRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(lSTMRegressorFitMethod, x, y, opts)
+	return err
+}
 
 var lSTMRegressorHiddenSequenceMethod = &methodInfo{name: "hidden_sequence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[LSTMRegressorHiddenSequenceArgs]}
 
@@ -33963,7 +35244,6 @@ func (e *LSTMRegressor) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-var lSTMRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LSTMRegressorFitArgs]}
 var lSTMRegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LSTMRegressorPartialFitArgs]}
 var lSTMRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[LSTMRegressorPredictArgs]}
 var lSTMRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LSTMRegressorScoreArgs]}
@@ -33973,13 +35253,12 @@ var lSTMRegressorInfo = &estimatorInfo{name: "LSTMRegressor", params: paramsOf[L
 
 // LSTMClassifier is LSTM sequence classifier: recurrent layers under a linear head.
 //
-// Make it with NewLSTMClassifier; its parameters are the fields of LSTMClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLSTMClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLSTMClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LSTMClassifier (no LoadLSTMClassifier): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's LSTMClassifierFitArgs; Fit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); PartialFit's LSTMClassifierPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's LSTMClassifierPredictArgs; PredictProba's LSTMClassifierPredictProbaArgs; Score's LSTMClassifierScoreArgs.
+// Make it with NewLSTMClassifier; its parameters are the fields of LSTMClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLSTMClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLSTMClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LSTMClassifier (no LoadLSTMClassifier): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's LSTMClassifierPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's LSTMClassifierPredictArgs; PredictProba's LSTMClassifierPredictProbaArgs; Score's LSTMClassifierScoreArgs.
 //
 // The X of Fit, PartialFit, Predict, PredictProba, Score, HiddenSequence, Step may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LSTMClassifier struct {
 	*Model
 	cloner[LSTMClassifier]
-	fitXY
 	partialFitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
@@ -34050,11 +35329,22 @@ type LSTMClassifierStepArgs struct {
 }
 
 func (e *LSTMClassifier) bind(m *Model) {
-	*e = LSTMClassifier{m, cloner[LSTMClassifier]{m}, fitXY{m, lSTMClassifierFitMethod}, partialFitXY{m, lSTMClassifierPartialFitMethod}, predictor[Array]{m, lSTMClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, lSTMClassifierPredictProbaMethod}, scorerXY{m, lSTMClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = LSTMClassifier{m, cloner[LSTMClassifier]{m}, partialFitXY{m, lSTMClassifierPartialFitMethod}, predictor[Array]{m, lSTMClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, lSTMClassifierPredictProbaMethod}, scorerXY{m, lSTMClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLSTMClassifier = newOf[LSTMClassifier, LSTMClassifierParams](lSTMClassifierInfo)
 var RestoreLSTMClassifier = restoreOf[LSTMClassifier](lSTMClassifierInfo)
+
+var lSTMClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LSTMClassifierFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(LSTMClassifierFitArgs{...}), or Arg(name, v) by name, KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LSTMClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(lSTMClassifierFitMethod, x, y, opts)
+	return err
+}
 
 var lSTMClassifierHiddenSequenceMethod = &methodInfo{name: "hidden_sequence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[LSTMClassifierHiddenSequenceArgs]}
 
@@ -34107,7 +35397,6 @@ func (e *LSTMClassifier) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-var lSTMClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LSTMClassifierFitArgs]}
 var lSTMClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LSTMClassifierPartialFitArgs]}
 var lSTMClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[LSTMClassifierPredictArgs]}
 var lSTMClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[LSTMClassifierPredictProbaArgs]}
@@ -34118,13 +35407,12 @@ var lSTMClassifierInfo = &estimatorInfo{name: "LSTMClassifier", params: paramsOf
 
 // GRURegressor is GRU sequence regressor: recurrent layers under a linear head.
 //
-// Make it with NewGRURegressor; its parameters are the fields of GRURegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGRURegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGRURegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GRURegressor (no LoadGRURegressor): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's GRURegressorFitArgs; Fit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); PartialFit's GRURegressorPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's GRURegressorPredictArgs; Score's GRURegressorScoreArgs.
+// Make it with NewGRURegressor; its parameters are the fields of GRURegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGRURegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGRURegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GRURegressor (no LoadGRURegressor): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's GRURegressorPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's GRURegressorPredictArgs; Score's GRURegressorScoreArgs.
 //
 // The X of Fit, PartialFit, Predict, Score, HiddenSequence, Step may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GRURegressor struct {
 	*Model
 	cloner[GRURegressor]
-	fitXY
 	partialFitXY
 	predictor[*Matrix[float32]]
 	scorerXY
@@ -34188,11 +35476,22 @@ type GRURegressorStepArgs struct {
 }
 
 func (e *GRURegressor) bind(m *Model) {
-	*e = GRURegressor{m, cloner[GRURegressor]{m}, fitXY{m, gRURegressorFitMethod}, partialFitXY{m, gRURegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, gRURegressorPredictMethod}, scorerXY{m, gRURegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = GRURegressor{m, cloner[GRURegressor]{m}, partialFitXY{m, gRURegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, gRURegressorPredictMethod}, scorerXY{m, gRURegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGRURegressor = newOf[GRURegressor, GRURegressorParams](gRURegressorInfo)
 var RestoreGRURegressor = restoreOf[GRURegressor](gRURegressorInfo)
+
+var gRURegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GRURegressorFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(GRURegressorFitArgs{...}), or Arg(name, v) by name, KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GRURegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(gRURegressorFitMethod, x, y, opts)
+	return err
+}
 
 var gRURegressorHiddenSequenceMethod = &methodInfo{name: "hidden_sequence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[GRURegressorHiddenSequenceArgs]}
 
@@ -34245,7 +35544,6 @@ func (e *GRURegressor) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-var gRURegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GRURegressorFitArgs]}
 var gRURegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GRURegressorPartialFitArgs]}
 var gRURegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[GRURegressorPredictArgs]}
 var gRURegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GRURegressorScoreArgs]}
@@ -34255,13 +35553,12 @@ var gRURegressorInfo = &estimatorInfo{name: "GRURegressor", params: paramsOf[GRU
 
 // GRUClassifier is GRU sequence classifier: recurrent layers under a linear head.
 //
-// Make it with NewGRUClassifier; its parameters are the fields of GRUClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGRUClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGRUClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GRUClassifier (no LoadGRUClassifier): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's GRUClassifierFitArgs; Fit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); PartialFit's GRUClassifierPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's GRUClassifierPredictArgs; PredictProba's GRUClassifierPredictProbaArgs; Score's GRUClassifierScoreArgs.
+// Make it with NewGRUClassifier; its parameters are the fields of GRUClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewGRUClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreGRUClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve GRUClassifier (no LoadGRUClassifier): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's GRUClassifierPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's GRUClassifierPredictArgs; PredictProba's GRUClassifierPredictProbaArgs; Score's GRUClassifierScoreArgs.
 //
 // The X of Fit, PartialFit, Predict, PredictProba, Score, HiddenSequence, Step may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type GRUClassifier struct {
 	*Model
 	cloner[GRUClassifier]
-	fitXY
 	partialFitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
@@ -34332,11 +35629,22 @@ type GRUClassifierStepArgs struct {
 }
 
 func (e *GRUClassifier) bind(m *Model) {
-	*e = GRUClassifier{m, cloner[GRUClassifier]{m}, fitXY{m, gRUClassifierFitMethod}, partialFitXY{m, gRUClassifierPartialFitMethod}, predictor[Array]{m, gRUClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, gRUClassifierPredictProbaMethod}, scorerXY{m, gRUClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = GRUClassifier{m, cloner[GRUClassifier]{m}, partialFitXY{m, gRUClassifierPartialFitMethod}, predictor[Array]{m, gRUClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, gRUClassifierPredictProbaMethod}, scorerXY{m, gRUClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGRUClassifier = newOf[GRUClassifier, GRUClassifierParams](gRUClassifierInfo)
 var RestoreGRUClassifier = restoreOf[GRUClassifier](gRUClassifierInfo)
+
+var gRUClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GRUClassifierFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(GRUClassifierFitArgs{...}), or Arg(name, v) by name, KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GRUClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(gRUClassifierFitMethod, x, y, opts)
+	return err
+}
 
 var gRUClassifierHiddenSequenceMethod = &methodInfo{name: "hidden_sequence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[GRUClassifierHiddenSequenceArgs]}
 
@@ -34389,7 +35697,6 @@ func (e *GRUClassifier) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-var gRUClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GRUClassifierFitArgs]}
 var gRUClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[GRUClassifierPartialFitArgs]}
 var gRUClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[GRUClassifierPredictArgs]}
 var gRUClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[GRUClassifierPredictProbaArgs]}
@@ -34400,13 +35707,12 @@ var gRUClassifierInfo = &estimatorInfo{name: "GRUClassifier", params: paramsOf[G
 
 // RNNRegressor is Elman RNN sequence regressor: recurrent layers under a linear head.
 //
-// Make it with NewRNNRegressor; its parameters are the fields of RNNRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRNNRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRNNRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RNNRegressor (no LoadRNNRegressor): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's RNNRegressorFitArgs; Fit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); PartialFit's RNNRegressorPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's RNNRegressorPredictArgs; Score's RNNRegressorScoreArgs.
+// Make it with NewRNNRegressor; its parameters are the fields of RNNRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRNNRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRNNRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RNNRegressor (no LoadRNNRegressor): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's RNNRegressorPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's RNNRegressorPredictArgs; Score's RNNRegressorScoreArgs.
 //
 // The X of Fit, PartialFit, Predict, Score, HiddenSequence, Step may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RNNRegressor struct {
 	*Model
 	cloner[RNNRegressor]
-	fitXY
 	partialFitXY
 	predictor[*Matrix[float32]]
 	scorerXY
@@ -34470,11 +35776,22 @@ type RNNRegressorStepArgs struct {
 }
 
 func (e *RNNRegressor) bind(m *Model) {
-	*e = RNNRegressor{m, cloner[RNNRegressor]{m}, fitXY{m, rNNRegressorFitMethod}, partialFitXY{m, rNNRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, rNNRegressorPredictMethod}, scorerXY{m, rNNRegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = RNNRegressor{m, cloner[RNNRegressor]{m}, partialFitXY{m, rNNRegressorPartialFitMethod}, predictor[*Matrix[float32]]{m, rNNRegressorPredictMethod}, scorerXY{m, rNNRegressorScoreMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRNNRegressor = newOf[RNNRegressor, RNNRegressorParams](rNNRegressorInfo)
 var RestoreRNNRegressor = restoreOf[RNNRegressor](rNNRegressorInfo)
+
+var rNNRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RNNRegressorFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. Its keyword options: Args(RNNRegressorFitArgs{...}), or Arg(name, v) by name, KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RNNRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(rNNRegressorFitMethod, x, y, opts)
+	return err
+}
 
 var rNNRegressorHiddenSequenceMethod = &methodInfo{name: "hidden_sequence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[RNNRegressorHiddenSequenceArgs]}
 
@@ -34527,7 +35844,6 @@ func (e *RNNRegressor) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-var rNNRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RNNRegressorFitArgs]}
 var rNNRegressorPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RNNRegressorPartialFitArgs]}
 var rNNRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[RNNRegressorPredictArgs]}
 var rNNRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RNNRegressorScoreArgs]}
@@ -34537,13 +35853,12 @@ var rNNRegressorInfo = &estimatorInfo{name: "RNNRegressor", params: paramsOf[RNN
 
 // RNNClassifier is Elman RNN sequence classifier: recurrent layers under a linear head.
 //
-// Make it with NewRNNClassifier; its parameters are the fields of RNNClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRNNClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRNNClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RNNClassifier (no LoadRNNClassifier): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's RNNClassifierFitArgs; Fit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); PartialFit's RNNClassifierPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's RNNClassifierPredictArgs; PredictProba's RNNClassifierPredictProbaArgs; Score's RNNClassifierScoreArgs.
+// Make it with NewRNNClassifier; its parameters are the fields of RNNClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRNNClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRNNClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RNNClassifier (no LoadRNNClassifier): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): PartialFit's RNNClassifierPartialFitArgs; PartialFit's arrays by name KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a); Predict's RNNClassifierPredictArgs; PredictProba's RNNClassifierPredictProbaArgs; Score's RNNClassifierScoreArgs.
 //
 // The X of Fit, PartialFit, Predict, PredictProba, Score, HiddenSequence, Step may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RNNClassifier struct {
 	*Model
 	cloner[RNNClassifier]
-	fitXY
 	partialFitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
@@ -34614,11 +35929,22 @@ type RNNClassifierStepArgs struct {
 }
 
 func (e *RNNClassifier) bind(m *Model) {
-	*e = RNNClassifier{m, cloner[RNNClassifier]{m}, fitXY{m, rNNClassifierFitMethod}, partialFitXY{m, rNNClassifierPartialFitMethod}, predictor[Array]{m, rNNClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, rNNClassifierPredictProbaMethod}, scorerXY{m, rNNClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = RNNClassifier{m, cloner[RNNClassifier]{m}, partialFitXY{m, rNNClassifierPartialFitMethod}, predictor[Array]{m, rNNClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, rNNClassifierPredictProbaMethod}, scorerXY{m, rNNClassifierScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nOutputsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRNNClassifier = newOf[RNNClassifier, RNNClassifierParams](rNNClassifierInfo)
 var RestoreRNNClassifier = restoreOf[RNNClassifier](rNNClassifierInfo)
+
+var rNNClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RNNClassifierFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(RNNClassifierFitArgs{...}), or Arg(name, v) by name, KeywordArrays("lengths", a), KeywordArrays("h_0", a), KeywordArrays("c_0", a), KeywordArrays("validation_data", a). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RNNClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(rNNClassifierFitMethod, x, y, opts)
+	return err
+}
 
 var rNNClassifierHiddenSequenceMethod = &methodInfo{name: "hidden_sequence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[RNNClassifierHiddenSequenceArgs]}
 
@@ -34671,7 +35997,6 @@ func (e *RNNClassifier) BestEpoch() (int64, error) {
 	return attributeScalar[int64](e.base(), "best_epoch_")
 }
 
-var rNNClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RNNClassifierFitArgs]}
 var rNNClassifierPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RNNClassifierPartialFitArgs]}
 var rNNClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[RNNClassifierPredictArgs]}
 var rNNClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[RNNClassifierPredictProbaArgs]}
@@ -34688,7 +36013,6 @@ var rNNClassifierInfo = &estimatorInfo{name: "RNNClassifier", params: paramsOf[R
 type SGDClassifier struct {
 	*Model
 	cloner[SGDClassifier]
-	fitXY
 	decider[*Matrix[float32]]
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
@@ -34727,16 +36051,26 @@ type SGDClassifierParams struct {
 }
 
 func (e *SGDClassifier) bind(m *Model) {
-	*e = SGDClassifier{m, cloner[SGDClassifier]{m}, fitXY{m, sGDClassifierFitMethod}, decider[*Matrix[float32]]{m, sGDClassifierDecisionFunctionMethod}, predictor[Array]{m, sGDClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, sGDClassifierPredictProbaMethod}, scorerXY{m, sGDClassifierScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = SGDClassifier{m, cloner[SGDClassifier]{m}, decider[*Matrix[float32]]{m, sGDClassifierDecisionFunctionMethod}, predictor[Array]{m, sGDClassifierPredictMethod}, probaPredictor[*Matrix[float32]]{m, sGDClassifierPredictProbaMethod}, scorerXY{m, sGDClassifierScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSGDClassifier = newOf[SGDClassifier, SGDClassifierParams](sGDClassifierInfo)
 var RestoreSGDClassifier = restoreOf[SGDClassifier](sGDClassifierInfo)
 
+var sGDClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SGDClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(sGDClassifierFitMethod, x, y, opts)
+	return err
+}
+
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *SGDClassifier) T() (float64, error) { return attributeScalar[float64](e.base(), "t_") }
 
-var sGDClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var sGDClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -34752,7 +36086,6 @@ var sGDClassifierInfo = &estimatorInfo{name: "SGDClassifier", params: paramsOf[S
 type SGDRegressor struct {
 	*Model
 	cloner[SGDRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -34786,16 +36119,26 @@ type SGDRegressorParams struct {
 }
 
 func (e *SGDRegressor) bind(m *Model) {
-	*e = SGDRegressor{m, cloner[SGDRegressor]{m}, fitXY{m, sGDRegressorFitMethod}, predictor[*Matrix[float32]]{m, sGDRegressorPredictMethod}, scorerXY{m, sGDRegressorScoreMethod}, coefVector[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = SGDRegressor{m, cloner[SGDRegressor]{m}, predictor[*Matrix[float32]]{m, sGDRegressorPredictMethod}, scorerXY{m, sGDRegressorScoreMethod}, coefVector[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSGDRegressor = newOf[SGDRegressor, SGDRegressorParams](sGDRegressorInfo)
 var RestoreSGDRegressor = restoreOf[SGDRegressor](sGDRegressorInfo)
 
+var sGDRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SGDRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(sGDRegressorFitMethod, x, y, opts)
+	return err
+}
+
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *SGDRegressor) T() (float64, error) { return attributeScalar[float64](e.base(), "t_") }
 
-var sGDRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var sGDRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -34809,7 +36152,6 @@ var sGDRegressorInfo = &estimatorInfo{name: "SGDRegressor", params: paramsOf[SGD
 type Perceptron struct {
 	*Model
 	cloner[Perceptron]
-	fitXY
 	decider[*Matrix[float32]]
 	predictor[Array]
 	scorerXY
@@ -34843,16 +36185,26 @@ type PerceptronParams struct {
 }
 
 func (e *Perceptron) bind(m *Model) {
-	*e = Perceptron{m, cloner[Perceptron]{m}, fitXY{m, perceptronFitMethod}, decider[*Matrix[float32]]{m, perceptronDecisionFunctionMethod}, predictor[Array]{m, perceptronPredictMethod}, scorerXY{m, perceptronScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = Perceptron{m, cloner[Perceptron]{m}, decider[*Matrix[float32]]{m, perceptronDecisionFunctionMethod}, predictor[Array]{m, perceptronPredictMethod}, scorerXY{m, perceptronScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPerceptron = newOf[Perceptron, PerceptronParams](perceptronInfo)
 var RestorePerceptron = restoreOf[Perceptron](perceptronInfo)
 
+var perceptronFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Perceptron) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(perceptronFitMethod, x, y, opts)
+	return err
+}
+
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *Perceptron) T() (float64, error) { return attributeScalar[float64](e.base(), "t_") }
 
-var perceptronFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var perceptronDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var perceptronPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var perceptronScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -34867,7 +36219,6 @@ var perceptronInfo = &estimatorInfo{name: "Perceptron", params: paramsOf[Percept
 type PassiveAggressiveClassifier struct {
 	*Model
 	cloner[PassiveAggressiveClassifier]
-	fitXY
 	decider[*Matrix[float32]]
 	predictor[Array]
 	scorerXY
@@ -34900,18 +36251,28 @@ type PassiveAggressiveClassifierParams struct {
 }
 
 func (e *PassiveAggressiveClassifier) bind(m *Model) {
-	*e = PassiveAggressiveClassifier{m, cloner[PassiveAggressiveClassifier]{m}, fitXY{m, passiveAggressiveClassifierFitMethod}, decider[*Matrix[float32]]{m, passiveAggressiveClassifierDecisionFunctionMethod}, predictor[Array]{m, passiveAggressiveClassifierPredictMethod}, scorerXY{m, passiveAggressiveClassifierScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = PassiveAggressiveClassifier{m, cloner[PassiveAggressiveClassifier]{m}, decider[*Matrix[float32]]{m, passiveAggressiveClassifierDecisionFunctionMethod}, predictor[Array]{m, passiveAggressiveClassifierPredictMethod}, scorerXY{m, passiveAggressiveClassifierScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPassiveAggressiveClassifier = newOf[PassiveAggressiveClassifier, PassiveAggressiveClassifierParams](passiveAggressiveClassifierInfo)
 var RestorePassiveAggressiveClassifier = restoreOf[PassiveAggressiveClassifier](passiveAggressiveClassifierInfo)
+
+var passiveAggressiveClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PassiveAggressiveClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(passiveAggressiveClassifierFitMethod, x, y, opts)
+	return err
+}
 
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *PassiveAggressiveClassifier) T() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_")
 }
 
-var passiveAggressiveClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var passiveAggressiveClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var passiveAggressiveClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var passiveAggressiveClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -34926,7 +36287,6 @@ var passiveAggressiveClassifierInfo = &estimatorInfo{name: "PassiveAggressiveCla
 type PassiveAggressiveRegressor struct {
 	*Model
 	cloner[PassiveAggressiveRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -34956,18 +36316,28 @@ type PassiveAggressiveRegressorParams struct {
 }
 
 func (e *PassiveAggressiveRegressor) bind(m *Model) {
-	*e = PassiveAggressiveRegressor{m, cloner[PassiveAggressiveRegressor]{m}, fitXY{m, passiveAggressiveRegressorFitMethod}, predictor[*Matrix[float32]]{m, passiveAggressiveRegressorPredictMethod}, scorerXY{m, passiveAggressiveRegressorScoreMethod}, coefVector[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = PassiveAggressiveRegressor{m, cloner[PassiveAggressiveRegressor]{m}, predictor[*Matrix[float32]]{m, passiveAggressiveRegressorPredictMethod}, scorerXY{m, passiveAggressiveRegressorScoreMethod}, coefVector[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPassiveAggressiveRegressor = newOf[PassiveAggressiveRegressor, PassiveAggressiveRegressorParams](passiveAggressiveRegressorInfo)
 var RestorePassiveAggressiveRegressor = restoreOf[PassiveAggressiveRegressor](passiveAggressiveRegressorInfo)
+
+var passiveAggressiveRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PassiveAggressiveRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(passiveAggressiveRegressorFitMethod, x, y, opts)
+	return err
+}
 
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *PassiveAggressiveRegressor) T() (float64, error) {
 	return attributeScalar[float64](e.base(), "t_")
 }
 
-var passiveAggressiveRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var passiveAggressiveRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var passiveAggressiveRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -34981,7 +36351,6 @@ var passiveAggressiveRegressorInfo = &estimatorInfo{name: "PassiveAggressiveRegr
 type SGDOneClassSVM struct {
 	*Model
 	cloner[SGDOneClassSVM]
-	fitX
 	decider[*Matrix[float32]]
 	sampleScorer[*Matrix[float32]]
 	predictor[*Matrix[int32]]
@@ -35008,11 +36377,22 @@ type SGDOneClassSVMParams struct {
 }
 
 func (e *SGDOneClassSVM) bind(m *Model) {
-	*e = SGDOneClassSVM{m, cloner[SGDOneClassSVM]{m}, fitX{m, sGDOneClassSVMFitMethod}, decider[*Matrix[float32]]{m, sGDOneClassSVMDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, sGDOneClassSVMScoreSamplesMethod}, predictor[*Matrix[int32]]{m, sGDOneClassSVMPredictMethod}, coefVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = SGDOneClassSVM{m, cloner[SGDOneClassSVM]{m}, decider[*Matrix[float32]]{m, sGDOneClassSVMDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, sGDOneClassSVMScoreSamplesMethod}, predictor[*Matrix[int32]]{m, sGDOneClassSVMPredictMethod}, coefVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSGDOneClassSVM = newOf[SGDOneClassSVM, SGDOneClassSVMParams](sGDOneClassSVMInfo)
 var RestoreSGDOneClassSVM = restoreOf[SGDOneClassSVM](sGDOneClassSVMInfo)
+
+var sGDOneClassSVMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SGDOneClassSVM) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(sGDOneClassSVMFitMethod, x, nil, opts)
+	return err
+}
 
 // Offset returns the fitted attribute offset_: The offset of the decision function.
 func (e *SGDOneClassSVM) Offset() ([]float32, error) {
@@ -35022,7 +36402,6 @@ func (e *SGDOneClassSVM) Offset() ([]float32, error) {
 // T returns the fitted attribute t_: The number of weight updates performed.
 func (e *SGDOneClassSVM) T() (float64, error) { return attributeScalar[float64](e.base(), "t_") }
 
-var sGDOneClassSVMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDOneClassSVMDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDOneClassSVMScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sGDOneClassSVMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -35037,7 +36416,6 @@ var sGDOneClassSVMInfo = &estimatorInfo{name: "SGDOneClassSVM", params: paramsOf
 type Pelt struct {
 	*Model
 	cloner[Pelt]
-	fitX
 }
 type PeltParams struct {
 	Model      Opt[string] `ml:"model"`       // The segment cost: 'l2', the sum of squared deviations from the segment's mean. Default: 'l2'.
@@ -35055,11 +36433,22 @@ type PeltFitPredictArgs struct {
 }
 
 func (e *Pelt) bind(m *Model) {
-	*e = Pelt{m, cloner[Pelt]{m}, fitX{m, peltFitMethod}}
+	*e = Pelt{m, cloner[Pelt]{m}}
 }
 
 var NewPelt = newOf[Pelt, PeltParams](peltInfo)
 var RestorePelt = restoreOf[Pelt](peltInfo)
+
+var peltFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Pelt) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(peltFitMethod, x, nil, opts)
+	return err
+}
 
 var peltPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[PeltPredictArgs]}
 
@@ -35079,8 +36468,6 @@ func (e *Pelt) FitPredict(x Array, opts ...CallOption) (Outputs, error) {
 func (e *Pelt) Signal() (*Matrix[float64], error) {
 	return attributeAs[float64](e.base(), "_signal")
 }
-
-var peltFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 var peltInfo = &estimatorInfo{name: "Pelt", params: paramsOf[PeltParams], wrap: wrapAs[Pelt], fit: peltFitMethod, methods: []*methodInfo{peltFitMethod, peltPredictMethod, peltFitPredictMethod}, attributes: []string{"_signal"}}
 
@@ -35187,7 +36574,6 @@ var waveletPacketInfo = &estimatorInfo{name: "WaveletPacket", params: paramsOf[W
 type SpectralClustering struct {
 	*Model
 	cloner[SpectralClustering]
-	fitX
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
 	labelsVector[int32]
@@ -35214,13 +36600,24 @@ type SpectralClusteringParams struct {
 }
 
 func (e *SpectralClustering) bind(m *Model) {
-	*e = SpectralClustering{m, cloner[SpectralClustering]{m}, fitX{m, spectralClusteringFitMethod}, fitPredictorX[*Matrix[int32]]{m, spectralClusteringFitPredictMethod}, predictor[*Matrix[int32]]{m, spectralClusteringPredictMethod}, labelsVector[int32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = SpectralClustering{m, cloner[SpectralClustering]{m}, fitPredictorX[*Matrix[int32]]{m, spectralClusteringFitPredictMethod}, predictor[*Matrix[int32]]{m, spectralClusteringPredictMethod}, labelsVector[int32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSpectralClustering = newOf[SpectralClustering, SpectralClusteringParams](spectralClusteringInfo)
 var RestoreSpectralClustering = restoreOf[SpectralClustering](spectralClusteringInfo)
 var LoadSpectralClustering = loadOf[SpectralClustering](spectralClusteringInfo)
 var LoadSpectralClusteringFile = loadFileOf[SpectralClustering](spectralClusteringInfo)
+
+var spectralClusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SpectralClustering) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(spectralClusteringFitMethod, x, nil, opts)
+	return err
+}
 
 // Embedding returns the fitted attribute embedding_: The spectral embedding of the training rows.
 func (e *SpectralClustering) Embedding() (*Matrix[float32], error) {
@@ -35262,7 +36659,6 @@ func (e *SpectralClustering) AffinityMatrix() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "affinity_matrix_")
 }
 
-var spectralClusteringFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var spectralClusteringFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var spectralClusteringPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -35276,7 +36672,6 @@ var spectralClusteringInfo = &estimatorInfo{name: "SpectralClustering", params: 
 type SpectralEmbedding struct {
 	*Model
 	cloner[SpectralEmbedding]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	nFeaturesInScalar[int64]
 }
@@ -35293,11 +36688,22 @@ type SpectralEmbeddingParams struct {
 }
 
 func (e *SpectralEmbedding) bind(m *Model) {
-	*e = SpectralEmbedding{m, cloner[SpectralEmbedding]{m}, fitX{m, spectralEmbeddingFitMethod}, fitTransformerX[*Matrix[float32]]{m, spectralEmbeddingFitTransformMethod}, nFeaturesInScalar[int64]{m}}
+	*e = SpectralEmbedding{m, cloner[SpectralEmbedding]{m}, fitTransformerX[*Matrix[float32]]{m, spectralEmbeddingFitTransformMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSpectralEmbedding = newOf[SpectralEmbedding, SpectralEmbeddingParams](spectralEmbeddingInfo)
 var RestoreSpectralEmbedding = restoreOf[SpectralEmbedding](spectralEmbeddingInfo)
+
+var spectralEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SpectralEmbedding) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(spectralEmbeddingFitMethod, x, nil, opts)
+	return err
+}
 
 // Embedding returns the fitted attribute embedding_: The spectral embedding of the training rows.
 func (e *SpectralEmbedding) Embedding() (*Matrix[float32], error) {
@@ -35319,7 +36725,6 @@ func (e *SpectralEmbedding) Gamma() (float64, error) {
 	return attributeScalar[float64](e.base(), "gamma_")
 }
 
-var spectralEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var spectralEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
 var spectralEmbeddingInfo = &estimatorInfo{name: "SpectralEmbedding", params: paramsOf[SpectralEmbeddingParams], wrap: wrapAs[SpectralEmbedding], fit: spectralEmbeddingFitMethod, methods: []*methodInfo{spectralEmbeddingFitMethod, spectralEmbeddingFitTransformMethod}, attributes: []string{"embedding_", "affinity_matrix_", "n_neighbors_", "gamma_", "n_features_in_"}}
@@ -35332,7 +36737,6 @@ var spectralEmbeddingInfo = &estimatorInfo{name: "SpectralEmbedding", params: pa
 type DiffusionMap struct {
 	*Model
 	cloner[DiffusionMap]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	nFeaturesInScalar[int64]
 }
@@ -35347,11 +36751,22 @@ type DiffusionMapPseudotimeArgs struct {
 }
 
 func (e *DiffusionMap) bind(m *Model) {
-	*e = DiffusionMap{m, cloner[DiffusionMap]{m}, fitX{m, diffusionMapFitMethod}, fitTransformerX[*Matrix[float32]]{m, diffusionMapFitTransformMethod}, nFeaturesInScalar[int64]{m}}
+	*e = DiffusionMap{m, cloner[DiffusionMap]{m}, fitTransformerX[*Matrix[float32]]{m, diffusionMapFitTransformMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewDiffusionMap = newOf[DiffusionMap, DiffusionMapParams](diffusionMapInfo)
 var RestoreDiffusionMap = restoreOf[DiffusionMap](diffusionMapInfo)
+
+var diffusionMapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DiffusionMap) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(diffusionMapFitMethod, x, nil, opts)
+	return err
+}
 
 var diffusionMapPseudotimeMethod = &methodInfo{name: "pseudotime", op: opPredict, fitOutput: 0, query: 80, takesY: false, noX: true, result: true, args: argsOf[DiffusionMapPseudotimeArgs]}
 
@@ -35370,7 +36785,6 @@ func (e *DiffusionMap) Eigenvalues() ([]float32, error) {
 	return attributeVector[float32](e.base(), "eigenvalues_")
 }
 
-var diffusionMapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var diffusionMapFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 
 var diffusionMapInfo = &estimatorInfo{name: "DiffusionMap", params: paramsOf[DiffusionMapParams], wrap: wrapAs[DiffusionMap], fit: diffusionMapFitMethod, methods: []*methodInfo{diffusionMapFitMethod, diffusionMapFitTransformMethod, diffusionMapPseudotimeMethod}, attributes: []string{"embedding_", "eigenvalues_", "n_features_in_"}}
@@ -36464,6 +37878,9 @@ var unobservedComponentsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutpu
 
 // Fit fits the model (a second call refits it) (the Python method fit). Its keyword options: Args(UnobservedComponentsFitArgs{...}), or Arg(name, v) by name.
 func (e *UnobservedComponents) Fit(opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
 	_, err := e.base().fit(unobservedComponentsFitMethod, nil, nil, opts)
 	return err
 }
@@ -36525,13 +37942,12 @@ var unobservedComponentsInfo = &estimatorInfo{name: "UnobservedComponents", para
 
 // KaplanMeierFitter is Kaplan-Meier estimate of a survival function, with Greenwood's variance and a pointwise band (lifelines' KaplanMeierFitter).
 //
-// Make it with NewKaplanMeierFitter; its parameters are the fields of KaplanMeierFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKaplanMeierFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKaplanMeierFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve KaplanMeierFitter (no LoadKaplanMeierFitter): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's KaplanMeierFitterFitArgs.
+// Make it with NewKaplanMeierFitter; its parameters are the fields of KaplanMeierFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKaplanMeierFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKaplanMeierFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve KaplanMeierFitter (no LoadKaplanMeierFitter): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Predict, SurvivalFunctionAtTimes, CumulativeDensityAtTimes, Percentile, AtRiskCounts may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type KaplanMeierFitter struct {
 	*Model
 	cloner[KaplanMeierFitter]
-	fitY
 	alphaScalar[float64]
 	nSamplesScalar[int64]
 }
@@ -36572,11 +37988,22 @@ type KaplanMeierFitterCumulativeDensityAtTimesArgs struct {
 }
 
 func (e *KaplanMeierFitter) bind(m *Model) {
-	*e = KaplanMeierFitter{m, cloner[KaplanMeierFitter]{m}, fitY{m, kaplanMeierFitterFitMethod}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}}
+	*e = KaplanMeierFitter{m, cloner[KaplanMeierFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}}
 }
 
 var NewKaplanMeierFitter = newOf[KaplanMeierFitter, KaplanMeierFitterParams](kaplanMeierFitterInfo)
 var RestoreKaplanMeierFitter = restoreOf[KaplanMeierFitter](kaplanMeierFitterInfo)
+
+var kaplanMeierFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false, args: argsOf[KaplanMeierFitterFitArgs]}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(KaplanMeierFitterFitArgs{...}), or Arg(name, v) by name.
+func (e *KaplanMeierFitter) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(kaplanMeierFitterFitMethod, nil, y, opts)
+	return err
+}
 
 var kaplanMeierFitterFitRightCensoringMethod = &methodInfo{name: "fit_right_censoring", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false, args: argsOf[KaplanMeierFitterFitRightCensoringArgs]}
 
@@ -36689,19 +38116,16 @@ func (e *KaplanMeierFitter) CiLabels() (Output, error) {
 	return attributeNested(e.base(), "ci_labels_")
 }
 
-var kaplanMeierFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false, args: argsOf[KaplanMeierFitterFitArgs]}
-
 var kaplanMeierFitterInfo = &estimatorInfo{name: "KaplanMeierFitter", params: paramsOf[KaplanMeierFitterParams], wrap: wrapAs[KaplanMeierFitter], fit: kaplanMeierFitterFitMethod, methods: []*methodInfo{kaplanMeierFitterFitMethod, kaplanMeierFitterFitRightCensoringMethod, kaplanMeierFitterPredictMethod, kaplanMeierFitterSurvivalFunctionAtTimesMethod, kaplanMeierFitterCumulativeDensityAtTimesMethod, kaplanMeierFitterPercentileMethod, kaplanMeierFitterAtRiskCountsMethod}, attributes: []string{"timeline_", "timeline", "survival_function_", "cumulative_density_", "variance_", "confidence_interval_", "confidence_interval_survival_function_", "confidence_interval_cumulative_density_", "event_table_", "event_table", "median_confidence_interval_", "median_survival_time_", "alpha_", "n_samples_", "label_", "ci_labels_"}}
 
 // CoxPHFitter is Cox proportional hazards regression (lifelines' CoxPHFitter): Newton-Raphson on the standardized covariates, Breslow's baseline.
 //
-// Make it with NewCoxPHFitter; its parameters are the fields of CoxPHFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCoxPHFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCoxPHFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CoxPHFitter (no LoadCoxPHFitter): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's CoxPHFitterFitArgs.
+// Make it with NewCoxPHFitter; its parameters are the fields of CoxPHFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCoxPHFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCoxPHFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CoxPHFitter (no LoadCoxPHFitter): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Fit, PredictPartialHazard, PredictLogPartialHazard, PredictCumulativeHazard, PredictSurvivalFunction, PredictMedian, PredictPercentile, PredictExpectation may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CoxPHFitter struct {
 	*Model
 	cloner[CoxPHFitter]
-	fitXY
 	nSamplesScalar[int64]
 	nFeaturesInScalar[int64]
 	alphaScalar[float64]
@@ -36757,11 +38181,22 @@ type CoxPHFitterPredictExpectationArgs struct {
 }
 
 func (e *CoxPHFitter) bind(m *Model) {
-	*e = CoxPHFitter{m, cloner[CoxPHFitter]{m}, fitXY{m, coxPHFitterFitMethod}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, alphaScalar[float64]{m}}
+	*e = CoxPHFitter{m, cloner[CoxPHFitter]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, alphaScalar[float64]{m}}
 }
 
 var NewCoxPHFitter = newOf[CoxPHFitter, CoxPHFitterParams](coxPHFitterInfo)
 var RestoreCoxPHFitter = restoreOf[CoxPHFitter](coxPHFitterInfo)
+
+var coxPHFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[CoxPHFitterFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(CoxPHFitterFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *CoxPHFitter) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(coxPHFitterFitMethod, x, y, opts)
+	return err
+}
 
 var coxPHFitterPredictPartialHazardMethod = &methodInfo{name: "predict_partial_hazard", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, args: argsOf[CoxPHFitterPredictPartialHazardArgs]}
 
@@ -36940,19 +38375,16 @@ func (e *CoxPHFitter) NEvents() (int64, error) {
 // Robust returns the fitted attribute robust_: Whether the standard errors are the robust (sandwich) ones.
 func (e *CoxPHFitter) Robust() (bool, error) { return attributeBool(e.base(), "robust_") }
 
-var coxPHFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[CoxPHFitterFitArgs]}
-
 var coxPHFitterInfo = &estimatorInfo{name: "CoxPHFitter", params: paramsOf[CoxPHFitterParams], wrap: wrapAs[CoxPHFitter], fit: coxPHFitterFitMethod, methods: []*methodInfo{coxPHFitterFitMethod, coxPHFitterPredictPartialHazardMethod, coxPHFitterPredictLogPartialHazardMethod, coxPHFitterPredictCumulativeHazardMethod, coxPHFitterPredictSurvivalFunctionMethod, coxPHFitterPredictMedianMethod, coxPHFitterPredictPercentileMethod, coxPHFitterPredictExpectationMethod, coxPHFitterLogLikelihoodRatioTestMethod}, attributes: []string{"params_", "hazard_ratios_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary", "baseline_timeline_", "baseline_hazard_", "baseline_cumulative_hazard_", "baseline_survival_", "timeline_", "strata_", "norm_mean_", "norm_std_", "score_", "log_likelihood_", "log_likelihood_null_", "_ll_answer", "_ll_null_answer", "AIC_partial_", "concordance_index_", "iterations_", "converged_", "n_samples_", "n_features_in_", "n_events_", "alpha_", "robust_"}}
 
 // AalenJohansenFitter is Aalen-Johansen estimate of the cumulative incidence of one cause among competing risks (lifelines' AalenJohansenFitter).
 //
-// Make it with NewAalenJohansenFitter; its parameters are the fields of AalenJohansenFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAalenJohansenFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAalenJohansenFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve AalenJohansenFitter (no LoadAalenJohansenFitter): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's AalenJohansenFitterFitArgs.
+// Make it with NewAalenJohansenFitter; its parameters are the fields of AalenJohansenFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAalenJohansenFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAalenJohansenFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve AalenJohansenFitter (no LoadAalenJohansenFitter): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of CumulativeDensityAtTimes may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type AalenJohansenFitter struct {
 	*Model
 	cloner[AalenJohansenFitter]
-	fitY
 	alphaScalar[float64]
 	nSamplesScalar[int64]
 }
@@ -36978,11 +38410,22 @@ type AalenJohansenFitterCumulativeDensityAtTimesArgs struct {
 }
 
 func (e *AalenJohansenFitter) bind(m *Model) {
-	*e = AalenJohansenFitter{m, cloner[AalenJohansenFitter]{m}, fitY{m, aalenJohansenFitterFitMethod}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}}
+	*e = AalenJohansenFitter{m, cloner[AalenJohansenFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}}
 }
 
 var NewAalenJohansenFitter = newOf[AalenJohansenFitter, AalenJohansenFitterParams](aalenJohansenFitterInfo)
 var RestoreAalenJohansenFitter = restoreOf[AalenJohansenFitter](aalenJohansenFitterInfo)
+
+var aalenJohansenFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false, args: argsOf[AalenJohansenFitterFitArgs]}
+
+// Fit fits the model (a second call refits it) on y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(AalenJohansenFitterFitArgs{...}), or Arg(name, v) by name.
+func (e *AalenJohansenFitter) Fit(y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(aalenJohansenFitterFitMethod, nil, y, opts)
+	return err
+}
 
 var aalenJohansenFitterCumulativeDensityAtTimesMethod = &methodInfo{name: "cumulative_density_at_times", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[AalenJohansenFitterCumulativeDensityAtTimesArgs]}
 
@@ -37039,19 +38482,16 @@ func (e *AalenJohansenFitter) CiLabels() ([]string, error) {
 	return attributeTexts(e.base(), "ci_labels_")
 }
 
-var aalenJohansenFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false, args: argsOf[AalenJohansenFitterFitArgs]}
-
 var aalenJohansenFitterInfo = &estimatorInfo{name: "AalenJohansenFitter", params: paramsOf[AalenJohansenFitterParams], wrap: wrapAs[AalenJohansenFitter], fit: aalenJohansenFitterFitMethod, methods: []*methodInfo{aalenJohansenFitterFitMethod, aalenJohansenFitterCumulativeDensityAtTimesMethod}, attributes: []string{"timeline_", "timeline", "cumulative_density_", "variance_", "confidence_interval_", "event_table_", "event_table", "event_of_interest_", "alpha_", "n_samples_", "label_", "ci_labels_"}}
 
 // FineGrayFitter is Fine-Gray proportional subdistribution hazards regression for one cause among competing risks.
 //
-// Make it with NewFineGrayFitter; its parameters are the fields of FineGrayFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFineGrayFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFineGrayFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve FineGrayFitter (no LoadFineGrayFitter): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's FineGrayFitterFitArgs.
+// Make it with NewFineGrayFitter; its parameters are the fields of FineGrayFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewFineGrayFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreFineGrayFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve FineGrayFitter (no LoadFineGrayFitter): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Fit, PredictCumulativeIncidence may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type FineGrayFitter struct {
 	*Model
 	cloner[FineGrayFitter]
-	fitXY
 	nSamplesScalar[int64]
 	nFeaturesInScalar[int64]
 	alphaScalar[float64]
@@ -37075,11 +38515,22 @@ type FineGrayFitterPredictCumulativeIncidenceArgs struct {
 }
 
 func (e *FineGrayFitter) bind(m *Model) {
-	*e = FineGrayFitter{m, cloner[FineGrayFitter]{m}, fitXY{m, fineGrayFitterFitMethod}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, alphaScalar[float64]{m}}
+	*e = FineGrayFitter{m, cloner[FineGrayFitter]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}, alphaScalar[float64]{m}}
 }
 
 var NewFineGrayFitter = newOf[FineGrayFitter, FineGrayFitterParams](fineGrayFitterInfo)
 var RestoreFineGrayFitter = restoreOf[FineGrayFitter](fineGrayFitterInfo)
+
+var fineGrayFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[FineGrayFitterFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(FineGrayFitterFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *FineGrayFitter) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(fineGrayFitterFitMethod, x, y, opts)
+	return err
+}
 
 var fineGrayFitterPredictCumulativeIncidenceMethod = &methodInfo{name: "predict_cumulative_incidence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[FineGrayFitterPredictCumulativeIncidenceArgs]}
 
@@ -37214,19 +38665,16 @@ func (e *FineGrayFitter) CensoringJumps() (int64, error) {
 	return attributeScalar[int64](e.base(), "censoring_jumps_")
 }
 
-var fineGrayFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[FineGrayFitterFitArgs]}
-
 var fineGrayFitterInfo = &estimatorInfo{name: "FineGrayFitter", params: paramsOf[FineGrayFitterParams], wrap: wrapAs[FineGrayFitter], fit: fineGrayFitterFitMethod, methods: []*methodInfo{fineGrayFitterFitMethod, fineGrayFitterPredictCumulativeIncidenceMethod}, attributes: []string{"params_", "hazard_ratios_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary", "baseline_timeline_", "baseline_hazard_", "baseline_cumulative_hazard_", "baseline_survival_", "timeline_", "strata_", "norm_mean_", "norm_std_", "score_", "causes_", "log_likelihood_", "log_likelihood_null_", "AIC_partial_", "iterations_", "converged_", "n_samples_", "n_features_in_", "n_events_", "alpha_", "robust_", "n_rows_", "event_of_interest_", "censoring_jumps_"}}
 
 // CauseSpecificCoxFitter is Cause-specific Cox proportional hazards models for competing risks: one Cox model per cause.
 //
-// Make it with NewCauseSpecificCoxFitter; its parameters are the fields of CauseSpecificCoxFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCauseSpecificCoxFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCauseSpecificCoxFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CauseSpecificCoxFitter (no LoadCauseSpecificCoxFitter): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's CauseSpecificCoxFitterFitArgs.
+// Make it with NewCauseSpecificCoxFitter; its parameters are the fields of CauseSpecificCoxFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewCauseSpecificCoxFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreCauseSpecificCoxFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve CauseSpecificCoxFitter (no LoadCauseSpecificCoxFitter): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Fit, PredictCumulativeIncidence may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type CauseSpecificCoxFitter struct {
 	*Model
 	cloner[CauseSpecificCoxFitter]
-	fitXY
 	nSamplesScalar[int64]
 	nFeaturesInScalar[int64]
 }
@@ -37250,11 +38698,22 @@ type CauseSpecificCoxFitterPredictCumulativeIncidenceArgs struct {
 }
 
 func (e *CauseSpecificCoxFitter) bind(m *Model) {
-	*e = CauseSpecificCoxFitter{m, cloner[CauseSpecificCoxFitter]{m}, fitXY{m, causeSpecificCoxFitterFitMethod}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = CauseSpecificCoxFitter{m, cloner[CauseSpecificCoxFitter]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewCauseSpecificCoxFitter = newOf[CauseSpecificCoxFitter, CauseSpecificCoxFitterParams](causeSpecificCoxFitterInfo)
 var RestoreCauseSpecificCoxFitter = restoreOf[CauseSpecificCoxFitter](causeSpecificCoxFitterInfo)
+
+var causeSpecificCoxFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[CauseSpecificCoxFitterFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(CauseSpecificCoxFitterFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *CauseSpecificCoxFitter) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(causeSpecificCoxFitterFitMethod, x, y, opts)
+	return err
+}
 
 var causeSpecificCoxFitterPredictCumulativeIncidenceMethod = &methodInfo{name: "predict_cumulative_incidence", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[CauseSpecificCoxFitterPredictCumulativeIncidenceArgs]}
 
@@ -37283,19 +38742,16 @@ func (e *CauseSpecificCoxFitter) Fitters() (map[int64]Estimator, error) {
 	return keyedStates[int64](e.base(), "fitters_")
 }
 
-var causeSpecificCoxFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[CauseSpecificCoxFitterFitArgs]}
-
 var causeSpecificCoxFitterInfo = &estimatorInfo{name: "CauseSpecificCoxFitter", params: paramsOf[CauseSpecificCoxFitterParams], wrap: wrapAs[CauseSpecificCoxFitter], fit: causeSpecificCoxFitterFitMethod, methods: []*methodInfo{causeSpecificCoxFitterFitMethod, causeSpecificCoxFitterPredictCumulativeIncidenceMethod}, attributes: []string{"causes_", "params_", "standard_errors_", "n_samples_", "n_features_in_", "fitters_"}}
 
 // WeibullAFTFitter is Weibull accelerated failure time regression.
 //
-// Make it with NewWeibullAFTFitter; its parameters are the fields of WeibullAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewWeibullAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreWeibullAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve WeibullAFTFitter (no LoadWeibullAFTFitter): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's WeibullAFTFitterFitArgs.
+// Make it with NewWeibullAFTFitter; its parameters are the fields of WeibullAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewWeibullAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreWeibullAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve WeibullAFTFitter (no LoadWeibullAFTFitter): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Fit, PredictSurvivalFunction, PredictCumulativeHazard, PredictPercentile, PredictMedian, PredictExpectation may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type WeibullAFTFitter struct {
 	*Model
 	cloner[WeibullAFTFitter]
-	fitXY
 	alphaScalar[float64]
 	nSamplesScalar[int64]
 	nFeaturesInScalar[int64]
@@ -37326,11 +38782,22 @@ type WeibullAFTFitterPredictPercentileArgs struct {
 }
 
 func (e *WeibullAFTFitter) bind(m *Model) {
-	*e = WeibullAFTFitter{m, cloner[WeibullAFTFitter]{m}, fitXY{m, weibullAFTFitterFitMethod}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = WeibullAFTFitter{m, cloner[WeibullAFTFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewWeibullAFTFitter = newOf[WeibullAFTFitter, WeibullAFTFitterParams](weibullAFTFitterInfo)
 var RestoreWeibullAFTFitter = restoreOf[WeibullAFTFitter](weibullAFTFitterInfo)
+
+var weibullAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[WeibullAFTFitterFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(WeibullAFTFitterFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *WeibullAFTFitter) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(weibullAFTFitterFitMethod, x, y, opts)
+	return err
+}
 
 var weibullAFTFitterPredictSurvivalFunctionMethod = &methodInfo{name: "predict_survival_function", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[WeibullAFTFitterPredictSurvivalFunctionArgs]}
 
@@ -37442,19 +38909,16 @@ func (e *WeibullAFTFitter) ParamNames() ([]string, error) {
 	return attributeTexts(e.base(), "param_names_")
 }
 
-var weibullAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[WeibullAFTFitterFitArgs]}
-
 var weibullAFTFitterInfo = &estimatorInfo{name: "WeibullAFTFitter", params: paramsOf[WeibullAFTFitterParams], wrap: wrapAs[WeibullAFTFitter], fit: weibullAFTFitterFitMethod, methods: []*methodInfo{weibullAFTFitterFitMethod, weibullAFTFitterPredictSurvivalFunctionMethod, weibullAFTFitterPredictCumulativeHazardMethod, weibullAFTFitterPredictPercentileMethod, weibullAFTFitterPredictMedianMethod, weibullAFTFitterPredictExpectationMethod}, attributes: []string{"params_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary", "score_", "norm_mean_", "norm_std_", "timeline_", "log_likelihood_", "AIC_", "BIC_", "iterations_", "converged_", "alpha_", "n_samples_", "n_features_in_", "param_names_"}}
 
 // ExponentialAFTFitter is Exponential accelerated failure time regression (the Weibull model with its shape fixed at 1).
 //
-// Make it with NewExponentialAFTFitter; its parameters are the fields of ExponentialAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExponentialAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExponentialAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ExponentialAFTFitter (no LoadExponentialAFTFitter): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's ExponentialAFTFitterFitArgs.
+// Make it with NewExponentialAFTFitter; its parameters are the fields of ExponentialAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewExponentialAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreExponentialAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve ExponentialAFTFitter (no LoadExponentialAFTFitter): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Fit, PredictSurvivalFunction, PredictCumulativeHazard, PredictPercentile, PredictMedian, PredictExpectation may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type ExponentialAFTFitter struct {
 	*Model
 	cloner[ExponentialAFTFitter]
-	fitXY
 	alphaScalar[float64]
 	nSamplesScalar[int64]
 	nFeaturesInScalar[int64]
@@ -37485,11 +38949,22 @@ type ExponentialAFTFitterPredictPercentileArgs struct {
 }
 
 func (e *ExponentialAFTFitter) bind(m *Model) {
-	*e = ExponentialAFTFitter{m, cloner[ExponentialAFTFitter]{m}, fitXY{m, exponentialAFTFitterFitMethod}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = ExponentialAFTFitter{m, cloner[ExponentialAFTFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewExponentialAFTFitter = newOf[ExponentialAFTFitter, ExponentialAFTFitterParams](exponentialAFTFitterInfo)
 var RestoreExponentialAFTFitter = restoreOf[ExponentialAFTFitter](exponentialAFTFitterInfo)
+
+var exponentialAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[ExponentialAFTFitterFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(ExponentialAFTFitterFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ExponentialAFTFitter) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(exponentialAFTFitterFitMethod, x, y, opts)
+	return err
+}
 
 var exponentialAFTFitterPredictSurvivalFunctionMethod = &methodInfo{name: "predict_survival_function", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[ExponentialAFTFitterPredictSurvivalFunctionArgs]}
 
@@ -37601,19 +39076,16 @@ func (e *ExponentialAFTFitter) ParamNames() ([]string, error) {
 	return attributeTexts(e.base(), "param_names_")
 }
 
-var exponentialAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[ExponentialAFTFitterFitArgs]}
-
 var exponentialAFTFitterInfo = &estimatorInfo{name: "ExponentialAFTFitter", params: paramsOf[ExponentialAFTFitterParams], wrap: wrapAs[ExponentialAFTFitter], fit: exponentialAFTFitterFitMethod, methods: []*methodInfo{exponentialAFTFitterFitMethod, exponentialAFTFitterPredictSurvivalFunctionMethod, exponentialAFTFitterPredictCumulativeHazardMethod, exponentialAFTFitterPredictPercentileMethod, exponentialAFTFitterPredictMedianMethod, exponentialAFTFitterPredictExpectationMethod}, attributes: []string{"params_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary", "score_", "norm_mean_", "norm_std_", "timeline_", "log_likelihood_", "AIC_", "BIC_", "iterations_", "converged_", "alpha_", "n_samples_", "n_features_in_", "param_names_"}}
 
 // LogNormalAFTFitter is Log-normal accelerated failure time regression.
 //
-// Make it with NewLogNormalAFTFitter; its parameters are the fields of LogNormalAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLogNormalAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLogNormalAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LogNormalAFTFitter (no LoadLogNormalAFTFitter): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's LogNormalAFTFitterFitArgs.
+// Make it with NewLogNormalAFTFitter; its parameters are the fields of LogNormalAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLogNormalAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLogNormalAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LogNormalAFTFitter (no LoadLogNormalAFTFitter): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Fit, PredictSurvivalFunction, PredictCumulativeHazard, PredictPercentile, PredictMedian, PredictExpectation may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LogNormalAFTFitter struct {
 	*Model
 	cloner[LogNormalAFTFitter]
-	fitXY
 	alphaScalar[float64]
 	nSamplesScalar[int64]
 	nFeaturesInScalar[int64]
@@ -37644,11 +39116,22 @@ type LogNormalAFTFitterPredictPercentileArgs struct {
 }
 
 func (e *LogNormalAFTFitter) bind(m *Model) {
-	*e = LogNormalAFTFitter{m, cloner[LogNormalAFTFitter]{m}, fitXY{m, logNormalAFTFitterFitMethod}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = LogNormalAFTFitter{m, cloner[LogNormalAFTFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLogNormalAFTFitter = newOf[LogNormalAFTFitter, LogNormalAFTFitterParams](logNormalAFTFitterInfo)
 var RestoreLogNormalAFTFitter = restoreOf[LogNormalAFTFitter](logNormalAFTFitterInfo)
+
+var logNormalAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LogNormalAFTFitterFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(LogNormalAFTFitterFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LogNormalAFTFitter) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(logNormalAFTFitterFitMethod, x, y, opts)
+	return err
+}
 
 var logNormalAFTFitterPredictSurvivalFunctionMethod = &methodInfo{name: "predict_survival_function", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[LogNormalAFTFitterPredictSurvivalFunctionArgs]}
 
@@ -37760,19 +39243,16 @@ func (e *LogNormalAFTFitter) ParamNames() ([]string, error) {
 	return attributeTexts(e.base(), "param_names_")
 }
 
-var logNormalAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LogNormalAFTFitterFitArgs]}
-
 var logNormalAFTFitterInfo = &estimatorInfo{name: "LogNormalAFTFitter", params: paramsOf[LogNormalAFTFitterParams], wrap: wrapAs[LogNormalAFTFitter], fit: logNormalAFTFitterFitMethod, methods: []*methodInfo{logNormalAFTFitterFitMethod, logNormalAFTFitterPredictSurvivalFunctionMethod, logNormalAFTFitterPredictCumulativeHazardMethod, logNormalAFTFitterPredictPercentileMethod, logNormalAFTFitterPredictMedianMethod, logNormalAFTFitterPredictExpectationMethod}, attributes: []string{"params_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary", "score_", "norm_mean_", "norm_std_", "timeline_", "log_likelihood_", "AIC_", "BIC_", "iterations_", "converged_", "alpha_", "n_samples_", "n_features_in_", "param_names_"}}
 
 // LogLogisticAFTFitter is Log-logistic accelerated failure time regression.
 //
-// Make it with NewLogLogisticAFTFitter; its parameters are the fields of LogLogisticAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLogLogisticAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLogLogisticAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LogLogisticAFTFitter (no LoadLogLogisticAFTFitter): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's LogLogisticAFTFitterFitArgs.
+// Make it with NewLogLogisticAFTFitter; its parameters are the fields of LogLogisticAFTFitterParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewLogLogisticAFTFitter checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreLogLogisticAFTFitter makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve LogLogisticAFTFitter (no LoadLogLogisticAFTFitter): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Fit, PredictSurvivalFunction, PredictCumulativeHazard, PredictPercentile, PredictMedian, PredictExpectation may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type LogLogisticAFTFitter struct {
 	*Model
 	cloner[LogLogisticAFTFitter]
-	fitXY
 	alphaScalar[float64]
 	nSamplesScalar[int64]
 	nFeaturesInScalar[int64]
@@ -37803,11 +39283,22 @@ type LogLogisticAFTFitterPredictPercentileArgs struct {
 }
 
 func (e *LogLogisticAFTFitter) bind(m *Model) {
-	*e = LogLogisticAFTFitter{m, cloner[LogLogisticAFTFitter]{m}, fitXY{m, logLogisticAFTFitterFitMethod}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = LogLogisticAFTFitter{m, cloner[LogLogisticAFTFitter]{m}, alphaScalar[float64]{m}, nSamplesScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLogLogisticAFTFitter = newOf[LogLogisticAFTFitter, LogLogisticAFTFitterParams](logLogisticAFTFitterInfo)
 var RestoreLogLogisticAFTFitter = restoreOf[LogLogisticAFTFitter](logLogisticAFTFitterInfo)
+
+var logLogisticAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LogLogisticAFTFitterFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(LogLogisticAFTFitterFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LogLogisticAFTFitter) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(logLogisticAFTFitterFitMethod, x, y, opts)
+	return err
+}
 
 var logLogisticAFTFitterPredictSurvivalFunctionMethod = &methodInfo{name: "predict_survival_function", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: false, result: true, args: argsOf[LogLogisticAFTFitterPredictSurvivalFunctionArgs]}
 
@@ -37919,19 +39410,16 @@ func (e *LogLogisticAFTFitter) ParamNames() ([]string, error) {
 	return attributeTexts(e.base(), "param_names_")
 }
 
-var logLogisticAFTFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[LogLogisticAFTFitterFitArgs]}
-
 var logLogisticAFTFitterInfo = &estimatorInfo{name: "LogLogisticAFTFitter", params: paramsOf[LogLogisticAFTFitterParams], wrap: wrapAs[LogLogisticAFTFitter], fit: logLogisticAFTFitterFitMethod, methods: []*methodInfo{logLogisticAFTFitterFitMethod, logLogisticAFTFitterPredictSurvivalFunctionMethod, logLogisticAFTFitterPredictCumulativeHazardMethod, logLogisticAFTFitterPredictPercentileMethod, logLogisticAFTFitterPredictMedianMethod, logLogisticAFTFitterPredictExpectationMethod}, attributes: []string{"params_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary", "score_", "norm_mean_", "norm_std_", "timeline_", "log_likelihood_", "AIC_", "BIC_", "iterations_", "converged_", "alpha_", "n_samples_", "n_features_in_", "param_names_"}}
 
 // RandomSurvivalForest is A random survival forest: survival trees grown with the log-rank splitting rule (scikit-survival's RandomSurvivalForest).
 //
-// Make it with NewRandomSurvivalForest; its parameters are the fields of RandomSurvivalForestParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomSurvivalForest checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomSurvivalForest makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RandomSurvivalForest (no LoadRandomSurvivalForest): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's RandomSurvivalForestFitArgs.
+// Make it with NewRandomSurvivalForest; its parameters are the fields of RandomSurvivalForestParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewRandomSurvivalForest checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreRandomSurvivalForest makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve RandomSurvivalForest (no LoadRandomSurvivalForest): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Fit, Predict, PredictCumulativeHazardFunction, PredictSurvivalFunction may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type RandomSurvivalForest struct {
 	*Model
 	cloner[RandomSurvivalForest]
-	fitXY
 	nFeaturesInScalar[int64]
 }
 type RandomSurvivalForestParams struct {
@@ -37964,11 +39452,22 @@ type RandomSurvivalForestPredictSurvivalFunctionArgs struct {
 }
 
 func (e *RandomSurvivalForest) bind(m *Model) {
-	*e = RandomSurvivalForest{m, cloner[RandomSurvivalForest]{m}, fitXY{m, randomSurvivalForestFitMethod}, nFeaturesInScalar[int64]{m}}
+	*e = RandomSurvivalForest{m, cloner[RandomSurvivalForest]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRandomSurvivalForest = newOf[RandomSurvivalForest, RandomSurvivalForestParams](randomSurvivalForestInfo)
 var RestoreRandomSurvivalForest = restoreOf[RandomSurvivalForest](randomSurvivalForestInfo)
+
+var randomSurvivalForestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RandomSurvivalForestFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(RandomSurvivalForestFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RandomSurvivalForest) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(randomSurvivalForestFitMethod, x, y, opts)
+	return err
+}
 
 var randomSurvivalForestPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, args: argsOf[RandomSurvivalForestPredictArgs]}
 
@@ -38021,8 +39520,6 @@ func (e *RandomSurvivalForest) Curves() ([]float32, error) {
 	return attributeVector[float32](e.base(), "_curves")
 }
 
-var randomSurvivalForestFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[RandomSurvivalForestFitArgs]}
-
 var randomSurvivalForestInfo = &estimatorInfo{name: "RandomSurvivalForest", params: paramsOf[RandomSurvivalForestParams], wrap: wrapAs[RandomSurvivalForest], fit: randomSurvivalForestFitMethod, methods: []*methodInfo{randomSurvivalForestFitMethod, randomSurvivalForestPredictMethod, randomSurvivalForestPredictCumulativeHazardFunctionMethod, randomSurvivalForestPredictSurvivalFunctionMethod}, attributes: []string{"unique_times_", "_offsets", "_colid", "_quesval", "_left", "_curves", "n_features_in_"}}
 
 // DecisionTreeClassifier is A single classification tree (CART).
@@ -38033,7 +39530,6 @@ var randomSurvivalForestInfo = &estimatorInfo{name: "RandomSurvivalForest", para
 type DecisionTreeClassifier struct {
 	*Model
 	cloner[DecisionTreeClassifier]
-	fitXY
 	predictor[Array]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -38061,13 +39557,24 @@ type DecisionTreeClassifierParams struct {
 }
 
 func (e *DecisionTreeClassifier) bind(m *Model) {
-	*e = DecisionTreeClassifier{m, cloner[DecisionTreeClassifier]{m}, fitXY{m, decisionTreeClassifierFitMethod}, predictor[Array]{m, decisionTreeClassifierPredictMethod}, scorerXY{m, decisionTreeClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}, fitLoopAttr{m}}
+	*e = DecisionTreeClassifier{m, cloner[DecisionTreeClassifier]{m}, predictor[Array]{m, decisionTreeClassifierPredictMethod}, scorerXY{m, decisionTreeClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, classesAttr{m}, fitLoopAttr{m}}
 }
 
 var NewDecisionTreeClassifier = newOf[DecisionTreeClassifier, DecisionTreeClassifierParams](decisionTreeClassifierInfo)
 var RestoreDecisionTreeClassifier = restoreOf[DecisionTreeClassifier](decisionTreeClassifierInfo)
 var LoadDecisionTreeClassifier = loadOf[DecisionTreeClassifier](decisionTreeClassifierInfo)
 var LoadDecisionTreeClassifierFile = loadFileOf[DecisionTreeClassifier](decisionTreeClassifierInfo)
+
+var decisionTreeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DecisionTreeClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(decisionTreeClassifierFitMethod, x, y, opts)
+	return err
+}
 
 var decisionTreeClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -38181,7 +39688,6 @@ func (e *DecisionTreeClassifier) OobDecisionFunction() (*Matrix[float64], error)
 	return attributeAs[float64](e.base(), "oob_decision_function_")
 }
 
-var decisionTreeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var decisionTreeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var decisionTreeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -38195,7 +39701,6 @@ var decisionTreeClassifierInfo = &estimatorInfo{name: "DecisionTreeClassifier", 
 type DecisionTreeRegressor struct {
 	*Model
 	cloner[DecisionTreeRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -38221,13 +39726,24 @@ type DecisionTreeRegressorParams struct {
 }
 
 func (e *DecisionTreeRegressor) bind(m *Model) {
-	*e = DecisionTreeRegressor{m, cloner[DecisionTreeRegressor]{m}, fitXY{m, decisionTreeRegressorFitMethod}, predictor[*Matrix[float32]]{m, decisionTreeRegressorPredictMethod}, scorerXY{m, decisionTreeRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
+	*e = DecisionTreeRegressor{m, cloner[DecisionTreeRegressor]{m}, predictor[*Matrix[float32]]{m, decisionTreeRegressorPredictMethod}, scorerXY{m, decisionTreeRegressorScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewDecisionTreeRegressor = newOf[DecisionTreeRegressor, DecisionTreeRegressorParams](decisionTreeRegressorInfo)
 var RestoreDecisionTreeRegressor = restoreOf[DecisionTreeRegressor](decisionTreeRegressorInfo)
 var LoadDecisionTreeRegressor = loadOf[DecisionTreeRegressor](decisionTreeRegressorInfo)
 var LoadDecisionTreeRegressorFile = loadFileOf[DecisionTreeRegressor](decisionTreeRegressorInfo)
+
+var decisionTreeRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DecisionTreeRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(decisionTreeRegressorFitMethod, x, y, opts)
+	return err
+}
 
 var decisionTreeRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
 
@@ -38319,7 +39835,6 @@ func (e *DecisionTreeRegressor) OobPrediction() ([]float64, error) {
 	return attributeVector[float64](e.base(), "oob_prediction_")
 }
 
-var decisionTreeRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var decisionTreeRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var decisionTreeRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -38333,7 +39848,6 @@ var decisionTreeRegressorInfo = &estimatorInfo{name: "DecisionTreeRegressor", pa
 type RandomTreesEmbedding struct {
 	*Model
 	cloner[RandomTreesEmbedding]
-	fitXY
 	transformer[*Matrix[float64]]
 	namer
 	nFeaturesInScalar[int64]
@@ -38359,11 +39873,22 @@ type RandomTreesEmbeddingGetFeatureNamesOutArgs struct {
 }
 
 func (e *RandomTreesEmbedding) bind(m *Model) {
-	*e = RandomTreesEmbedding{m, cloner[RandomTreesEmbedding]{m}, fitXY{m, randomTreesEmbeddingFitMethod}, transformer[*Matrix[float64]]{m, randomTreesEmbeddingTransformMethod}, namer{m, randomTreesEmbeddingGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = RandomTreesEmbedding{m, cloner[RandomTreesEmbedding]{m}, transformer[*Matrix[float64]]{m, randomTreesEmbeddingTransformMethod}, namer{m, randomTreesEmbeddingGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRandomTreesEmbedding = newOf[RandomTreesEmbedding, RandomTreesEmbeddingParams](randomTreesEmbeddingInfo)
 var RestoreRandomTreesEmbedding = restoreOf[RandomTreesEmbedding](randomTreesEmbeddingInfo)
+
+var randomTreesEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RandomTreesEmbedding) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(randomTreesEmbeddingFitMethod, x, y, opts)
+	return err
+}
 
 var randomTreesEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: true}
 
@@ -38429,7 +39954,6 @@ func (e *RandomTreesEmbedding) Forest() ([]Estimator, error) {
 	return e.base().TypedEstimators("forest_")
 }
 
-var randomTreesEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var randomTreesEmbeddingTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var randomTreesEmbeddingGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[RandomTreesEmbeddingGetFeatureNamesOutArgs]}
 
@@ -38496,7 +40020,6 @@ var hostForestInfo = &estimatorInfo{name: "HostForest", params: paramsOf[HostFor
 type TSNE struct {
 	*Model
 	cloner[TSNE]
-	fitXY
 	fitTransformerXY[*Matrix[float32]]
 	nIterScalar[int64]
 	fitLoopAttr
@@ -38518,11 +40041,22 @@ type TSNEParams struct {
 }
 
 func (e *TSNE) bind(m *Model) {
-	*e = TSNE{m, cloner[TSNE]{m}, fitXY{m, tSNEFitMethod}, fitTransformerXY[*Matrix[float32]]{m, tSNEFitTransformMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = TSNE{m, cloner[TSNE]{m}, fitTransformerXY[*Matrix[float32]]{m, tSNEFitTransformMethod}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewTSNE = newOf[TSNE, TSNEParams](tSNEInfo)
 var RestoreTSNE = restoreOf[TSNE](tSNEInfo)
+
+var tSNEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *TSNE) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(tSNEFitMethod, x, y, opts)
+	return err
+}
 
 // Embedding returns the fitted attribute embedding_: The embedding of the training rows.
 func (e *TSNE) Embedding() (*Matrix[float32], error) {
@@ -38539,7 +40073,6 @@ func (e *TSNE) LearningRate() (float64, error) {
 	return attributeScalar[float64](e.base(), "learning_rate_")
 }
 
-var tSNEFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var tSNEFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
 var tSNEInfo = &estimatorInfo{name: "TSNE", params: paramsOf[TSNEParams], wrap: wrapAs[TSNE], fit: tSNEFitMethod, methods: []*methodInfo{tSNEFitMethod, tSNEFitTransformMethod}, attributes: []string{"embedding_", "kl_divergence_", "learning_rate_", "n_iter_", "fit_loop_", "n_features_in_"}}
@@ -38552,7 +40085,6 @@ var tSNEInfo = &estimatorInfo{name: "TSNE", params: paramsOf[TSNEParams], wrap: 
 type MiniBatchKMeans struct {
 	*Model
 	cloner[MiniBatchKMeans]
-	fitX
 	partialFitX
 	namer
 	fitPredictorX[*Matrix[int32]]
@@ -38586,11 +40118,22 @@ type MiniBatchKMeansGetFeatureNamesOutArgs struct {
 }
 
 func (e *MiniBatchKMeans) bind(m *Model) {
-	*e = MiniBatchKMeans{m, cloner[MiniBatchKMeans]{m}, fitX{m, miniBatchKMeansFitMethod}, partialFitX{m, miniBatchKMeansPartialFitMethod}, namer{m, miniBatchKMeansGetFeatureNamesOutMethod}, fitPredictorX[*Matrix[int32]]{m, miniBatchKMeansFitPredictMethod}, fitTransformerX[*Matrix[float32]]{m, miniBatchKMeansFitTransformMethod}, predictor[*Matrix[int32]]{m, miniBatchKMeansPredictMethod}, transformer[*Matrix[float32]]{m, miniBatchKMeansTransformMethod}, scorerX{m, miniBatchKMeansScoreMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = MiniBatchKMeans{m, cloner[MiniBatchKMeans]{m}, partialFitX{m, miniBatchKMeansPartialFitMethod}, namer{m, miniBatchKMeansGetFeatureNamesOutMethod}, fitPredictorX[*Matrix[int32]]{m, miniBatchKMeansFitPredictMethod}, fitTransformerX[*Matrix[float32]]{m, miniBatchKMeansFitTransformMethod}, predictor[*Matrix[int32]]{m, miniBatchKMeansPredictMethod}, transformer[*Matrix[float32]]{m, miniBatchKMeansTransformMethod}, scorerX{m, miniBatchKMeansScoreMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMiniBatchKMeans = newOf[MiniBatchKMeans, MiniBatchKMeansParams](miniBatchKMeansInfo)
 var RestoreMiniBatchKMeans = restoreOf[MiniBatchKMeans](miniBatchKMeansInfo)
+
+var miniBatchKMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MiniBatchKMeans) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(miniBatchKMeansFitMethod, x, nil, opts)
+	return err
+}
 
 // ClusterCenters returns the fitted attribute cluster_centers_: Cluster centers.
 func (e *MiniBatchKMeans) ClusterCenters() (*Matrix[float32], error) {
@@ -38612,7 +40155,6 @@ func (e *MiniBatchKMeans) NSteps() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_steps_")
 }
 
-var miniBatchKMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var miniBatchKMeansPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var miniBatchKMeansGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[MiniBatchKMeansGetFeatureNamesOutArgs]}
 var miniBatchKMeansFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
@@ -38631,7 +40173,6 @@ var miniBatchKMeansInfo = &estimatorInfo{name: "MiniBatchKMeans", params: params
 type BisectingKMeans struct {
 	*Model
 	cloner[BisectingKMeans]
-	fitX
 	fitPredictorX[*Matrix[int32]]
 	fitTransformerX[*Matrix[float32]]
 	predictor[*Matrix[int32]]
@@ -38660,11 +40201,22 @@ type BisectingKMeansGetFeatureNamesOutArgs struct {
 }
 
 func (e *BisectingKMeans) bind(m *Model) {
-	*e = BisectingKMeans{m, cloner[BisectingKMeans]{m}, fitX{m, bisectingKMeansFitMethod}, fitPredictorX[*Matrix[int32]]{m, bisectingKMeansFitPredictMethod}, fitTransformerX[*Matrix[float32]]{m, bisectingKMeansFitTransformMethod}, predictor[*Matrix[int32]]{m, bisectingKMeansPredictMethod}, transformer[*Matrix[float32]]{m, bisectingKMeansTransformMethod}, scorerX{m, bisectingKMeansScoreMethod}, namer{m, bisectingKMeansGetFeatureNamesOutMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
+	*e = BisectingKMeans{m, cloner[BisectingKMeans]{m}, fitPredictorX[*Matrix[int32]]{m, bisectingKMeansFitPredictMethod}, fitTransformerX[*Matrix[float32]]{m, bisectingKMeansFitTransformMethod}, predictor[*Matrix[int32]]{m, bisectingKMeansPredictMethod}, transformer[*Matrix[float32]]{m, bisectingKMeansTransformMethod}, scorerX{m, bisectingKMeansScoreMethod}, namer{m, bisectingKMeansGetFeatureNamesOutMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewBisectingKMeans = newOf[BisectingKMeans, BisectingKMeansParams](bisectingKMeansInfo)
 var RestoreBisectingKMeans = restoreOf[BisectingKMeans](bisectingKMeansInfo)
+
+var bisectingKMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *BisectingKMeans) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(bisectingKMeansFitMethod, x, nil, opts)
+	return err
+}
 
 // ClusterCenters returns the fitted attribute cluster_centers_: Leaf cluster centers.
 func (e *BisectingKMeans) ClusterCenters() (*Matrix[float32], error) {
@@ -38686,7 +40238,6 @@ func (e *BisectingKMeans) TreeCenters() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "tree_centers_")
 }
 
-var bisectingKMeansFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var bisectingKMeansFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var bisectingKMeansFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var bisectingKMeansPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -38704,7 +40255,6 @@ var bisectingKMeansInfo = &estimatorInfo{name: "BisectingKMeans", params: params
 type MeanShift struct {
 	*Model
 	cloner[MeanShift]
-	fitX
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
 	labelsVector[int32]
@@ -38724,11 +40274,22 @@ type MeanShiftParams struct {
 }
 
 func (e *MeanShift) bind(m *Model) {
-	*e = MeanShift{m, cloner[MeanShift]{m}, fitX{m, meanShiftFitMethod}, fitPredictorX[*Matrix[int32]]{m, meanShiftFitPredictMethod}, predictor[*Matrix[int32]]{m, meanShiftPredictMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = MeanShift{m, cloner[MeanShift]{m}, fitPredictorX[*Matrix[int32]]{m, meanShiftFitPredictMethod}, predictor[*Matrix[int32]]{m, meanShiftPredictMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMeanShift = newOf[MeanShift, MeanShiftParams](meanShiftInfo)
 var RestoreMeanShift = restoreOf[MeanShift](meanShiftInfo)
+
+var meanShiftFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MeanShift) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(meanShiftFitMethod, x, nil, opts)
+	return err
+}
 
 // ClusterCenters returns the fitted attribute cluster_centers_: The centers found.
 func (e *MeanShift) ClusterCenters() (*Matrix[float32], error) {
@@ -38740,7 +40301,6 @@ func (e *MeanShift) Bandwidth() (float64, error) {
 	return attributeScalar[float64](e.base(), "bandwidth_")
 }
 
-var meanShiftFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var meanShiftFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var meanShiftPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -38754,7 +40314,6 @@ var meanShiftInfo = &estimatorInfo{name: "MeanShift", params: paramsOf[MeanShift
 type OPTICS struct {
 	*Model
 	cloner[OPTICS]
-	fitX
 	fitPredictorX[*Matrix[int32]]
 	labelsVector[int32]
 	nFeaturesInScalar[int64]
@@ -38779,11 +40338,22 @@ type OPTICSParams struct {
 }
 
 func (e *OPTICS) bind(m *Model) {
-	*e = OPTICS{m, cloner[OPTICS]{m}, fitX{m, oPTICSFitMethod}, fitPredictorX[*Matrix[int32]]{m, oPTICSFitPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
+	*e = OPTICS{m, cloner[OPTICS]{m}, fitPredictorX[*Matrix[int32]]{m, oPTICSFitPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewOPTICS = newOf[OPTICS, OPTICSParams](oPTICSInfo)
 var RestoreOPTICS = restoreOf[OPTICS](oPTICSInfo)
+
+var oPTICSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *OPTICS) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(oPTICSFitMethod, x, nil, opts)
+	return err
+}
 
 // CoreDistances returns the fitted attribute core_distances_: Distance at which each row becomes a core point.
 func (e *OPTICS) CoreDistances() ([]float32, error) {
@@ -38810,7 +40380,6 @@ func (e *OPTICS) ClusterHierarchy() (*Matrix[int32], error) {
 	return attributeAs[int32](e.base(), "cluster_hierarchy_")
 }
 
-var oPTICSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var oPTICSFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 
 var oPTICSInfo = &estimatorInfo{name: "OPTICS", params: paramsOf[OPTICSParams], wrap: wrapAs[OPTICS], fit: oPTICSFitMethod, methods: []*methodInfo{oPTICSFitMethod, oPTICSFitPredictMethod}, attributes: []string{"labels_", "core_distances_", "reachability_", "ordering_", "predecessor_", "cluster_hierarchy_", "n_features_in_"}}
@@ -38823,7 +40392,6 @@ var oPTICSInfo = &estimatorInfo{name: "OPTICS", params: paramsOf[OPTICSParams], 
 type AffinityPropagation struct {
 	*Model
 	cloner[AffinityPropagation]
-	fitX
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
 	labelsVector[int32]
@@ -38844,11 +40412,22 @@ type AffinityPropagationParams struct {
 }
 
 func (e *AffinityPropagation) bind(m *Model) {
-	*e = AffinityPropagation{m, cloner[AffinityPropagation]{m}, fitX{m, affinityPropagationFitMethod}, fitPredictorX[*Matrix[int32]]{m, affinityPropagationFitPredictMethod}, predictor[*Matrix[int32]]{m, affinityPropagationPredictMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = AffinityPropagation{m, cloner[AffinityPropagation]{m}, fitPredictorX[*Matrix[int32]]{m, affinityPropagationFitPredictMethod}, predictor[*Matrix[int32]]{m, affinityPropagationPredictMethod}, labelsVector[int32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewAffinityPropagation = newOf[AffinityPropagation, AffinityPropagationParams](affinityPropagationInfo)
 var RestoreAffinityPropagation = restoreOf[AffinityPropagation](affinityPropagationInfo)
+
+var affinityPropagationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *AffinityPropagation) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(affinityPropagationFitMethod, x, nil, opts)
+	return err
+}
 
 // ClusterCenters returns the fitted attribute cluster_centers_: The exemplars' rows (empty with affinity='precomputed').
 func (e *AffinityPropagation) ClusterCenters() (*Matrix[float32], error) {
@@ -38870,7 +40449,6 @@ func (e *AffinityPropagation) MessageDiag() ([]float32, error) {
 	return attributeVector[float32](e.base(), "message_diag_")
 }
 
-var affinityPropagationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var affinityPropagationFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var affinityPropagationPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -38884,7 +40462,6 @@ var affinityPropagationInfo = &estimatorInfo{name: "AffinityPropagation", params
 type BayesianGaussianMixture struct {
 	*Model
 	cloner[BayesianGaussianMixture]
-	fitX
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
 	probaPredictor[*Matrix[float32]]
@@ -38917,11 +40494,22 @@ type BayesianGaussianMixtureParams struct {
 }
 
 func (e *BayesianGaussianMixture) bind(m *Model) {
-	*e = BayesianGaussianMixture{m, cloner[BayesianGaussianMixture]{m}, fitX{m, bayesianGaussianMixtureFitMethod}, fitPredictorX[*Matrix[int32]]{m, bayesianGaussianMixtureFitPredictMethod}, predictor[*Matrix[int32]]{m, bayesianGaussianMixturePredictMethod}, probaPredictor[*Matrix[float32]]{m, bayesianGaussianMixturePredictProbaMethod}, sampleScorer[*Matrix[float32]]{m, bayesianGaussianMixtureScoreSamplesMethod}, scorerX{m, bayesianGaussianMixtureScoreMethod}, nIterScalar[int64]{m}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
+	*e = BayesianGaussianMixture{m, cloner[BayesianGaussianMixture]{m}, fitPredictorX[*Matrix[int32]]{m, bayesianGaussianMixtureFitPredictMethod}, predictor[*Matrix[int32]]{m, bayesianGaussianMixturePredictMethod}, probaPredictor[*Matrix[float32]]{m, bayesianGaussianMixturePredictProbaMethod}, sampleScorer[*Matrix[float32]]{m, bayesianGaussianMixtureScoreSamplesMethod}, scorerX{m, bayesianGaussianMixtureScoreMethod}, nIterScalar[int64]{m}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewBayesianGaussianMixture = newOf[BayesianGaussianMixture, BayesianGaussianMixtureParams](bayesianGaussianMixtureInfo)
 var RestoreBayesianGaussianMixture = restoreOf[BayesianGaussianMixture](bayesianGaussianMixtureInfo)
+
+var bayesianGaussianMixtureFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *BayesianGaussianMixture) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(bayesianGaussianMixtureFitMethod, x, nil, opts)
+	return err
+}
 
 // Weights returns the fitted attribute weights_: Weight of each component.
 func (e *BayesianGaussianMixture) Weights() ([]float32, error) {
@@ -38998,7 +40586,6 @@ func (e *BayesianGaussianMixture) Converged() (bool, error) {
 	return attributeBool(e.base(), "converged_")
 }
 
-var bayesianGaussianMixtureFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var bayesianGaussianMixtureFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var bayesianGaussianMixturePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var bayesianGaussianMixturePredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -39015,7 +40602,6 @@ var bayesianGaussianMixtureInfo = &estimatorInfo{name: "BayesianGaussianMixture"
 type Harmony struct {
 	*Model
 	cloner[Harmony]
-	fitXY
 	fitTransformerXY[*Matrix[float32]]
 	nIterScalar[int64]
 	nFeaturesInScalar[int64]
@@ -39039,11 +40625,22 @@ type HarmonyParams struct {
 }
 
 func (e *Harmony) bind(m *Model) {
-	*e = Harmony{m, cloner[Harmony]{m}, fitXY{m, harmonyFitMethod}, fitTransformerXY[*Matrix[float32]]{m, harmonyFitTransformMethod}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = Harmony{m, cloner[Harmony]{m}, fitTransformerXY[*Matrix[float32]]{m, harmonyFitTransformMethod}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewHarmony = newOf[Harmony, HarmonyParams](harmonyInfo)
 var RestoreHarmony = restoreOf[Harmony](harmonyInfo)
+
+var harmonyFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Harmony) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(harmonyFitMethod, x, y, opts)
+	return err
+}
 
 // Embedding returns the fitted attribute embedding_: The batch-corrected embedding.
 func (e *Harmony) Embedding() (*Matrix[float32], error) {
@@ -39069,7 +40666,6 @@ func (e *Harmony) NClusters() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_clusters_")
 }
 
-var harmonyFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var harmonyFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
 var harmonyInfo = &estimatorInfo{name: "Harmony", params: paramsOf[HarmonyParams], wrap: wrapAs[Harmony], fit: harmonyFitMethod, methods: []*methodInfo{harmonyFitMethod, harmonyFitTransformMethod}, attributes: []string{"embedding_", "R_", "cluster_centers_", "objective_", "n_iter_", "converged_", "n_clusters_", "n_features_in_"}}
@@ -39082,7 +40678,6 @@ var harmonyInfo = &estimatorInfo{name: "Harmony", params: paramsOf[HarmonyParams
 type SelfOrganizingMap struct {
 	*Model
 	cloner[SelfOrganizingMap]
-	fitX
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
 	labelsVector[int32]
@@ -39110,11 +40705,22 @@ type SelfOrganizingMapParams struct {
 }
 
 func (e *SelfOrganizingMap) bind(m *Model) {
-	*e = SelfOrganizingMap{m, cloner[SelfOrganizingMap]{m}, fitX{m, selfOrganizingMapFitMethod}, fitPredictorX[*Matrix[int32]]{m, selfOrganizingMapFitPredictMethod}, predictor[*Matrix[int32]]{m, selfOrganizingMapPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
+	*e = SelfOrganizingMap{m, cloner[SelfOrganizingMap]{m}, fitPredictorX[*Matrix[int32]]{m, selfOrganizingMapFitPredictMethod}, predictor[*Matrix[int32]]{m, selfOrganizingMapPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSelfOrganizingMap = newOf[SelfOrganizingMap, SelfOrganizingMapParams](selfOrganizingMapInfo)
 var RestoreSelfOrganizingMap = restoreOf[SelfOrganizingMap](selfOrganizingMapInfo)
+
+var selfOrganizingMapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SelfOrganizingMap) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(selfOrganizingMapFitMethod, x, nil, opts)
+	return err
+}
 
 // Codes returns the fitted attribute codes_: The trained codes.
 func (e *SelfOrganizingMap) Codes() (*Matrix[float32], error) {
@@ -39136,7 +40742,6 @@ func (e *SelfOrganizingMap) Radius() (float64, error) {
 	return attributeScalar[float64](e.base(), "radius_")
 }
 
-var selfOrganizingMapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var selfOrganizingMapFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var selfOrganizingMapPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -39150,7 +40755,6 @@ var selfOrganizingMapInfo = &estimatorInfo{name: "SelfOrganizingMap", params: pa
 type FlowSOM struct {
 	*Model
 	cloner[FlowSOM]
-	fitX
 	fitPredictorX[*Matrix[int32]]
 	predictor[*Matrix[int32]]
 	labelsVector[int32]
@@ -39182,11 +40786,22 @@ type FlowSOMParams struct {
 }
 
 func (e *FlowSOM) bind(m *Model) {
-	*e = FlowSOM{m, cloner[FlowSOM]{m}, fitX{m, flowSOMFitMethod}, fitPredictorX[*Matrix[int32]]{m, flowSOMFitPredictMethod}, predictor[*Matrix[int32]]{m, flowSOMPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
+	*e = FlowSOM{m, cloner[FlowSOM]{m}, fitPredictorX[*Matrix[int32]]{m, flowSOMFitPredictMethod}, predictor[*Matrix[int32]]{m, flowSOMPredictMethod}, labelsVector[int32]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewFlowSOM = newOf[FlowSOM, FlowSOMParams](flowSOMInfo)
 var RestoreFlowSOM = restoreOf[FlowSOM](flowSOMInfo)
+
+var flowSOMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *FlowSOM) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(flowSOMFitMethod, x, nil, opts)
+	return err
+}
 
 // Codes returns the fitted attribute codes_: The trained codes.
 func (e *FlowSOM) Codes() (*Matrix[float32], error) {
@@ -39236,7 +40851,6 @@ func (e *FlowSOM) NClusters() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_clusters_")
 }
 
-var flowSOMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var flowSOMFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var flowSOMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
@@ -39250,7 +40864,6 @@ var flowSOMInfo = &estimatorInfo{name: "FlowSOM", params: paramsOf[FlowSOMParams
 type IncrementalPCA struct {
 	*Model
 	cloner[IncrementalPCA]
-	fitX
 	partialFitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
@@ -39274,11 +40887,22 @@ type IncrementalPCAGetFeatureNamesOutArgs struct {
 }
 
 func (e *IncrementalPCA) bind(m *Model) {
-	*e = IncrementalPCA{m, cloner[IncrementalPCA]{m}, fitX{m, incrementalPCAFitMethod}, partialFitX{m, incrementalPCAPartialFitMethod}, transformer[*Matrix[float32]]{m, incrementalPCATransformMethod}, fitTransformerX[*Matrix[float32]]{m, incrementalPCAFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, incrementalPCAInverseTransformMethod}, namer{m, incrementalPCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = IncrementalPCA{m, cloner[IncrementalPCA]{m}, partialFitX{m, incrementalPCAPartialFitMethod}, transformer[*Matrix[float32]]{m, incrementalPCATransformMethod}, fitTransformerX[*Matrix[float32]]{m, incrementalPCAFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, incrementalPCAInverseTransformMethod}, namer{m, incrementalPCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewIncrementalPCA = newOf[IncrementalPCA, IncrementalPCAParams](incrementalPCAInfo)
 var RestoreIncrementalPCA = restoreOf[IncrementalPCA](incrementalPCAInfo)
+
+var incrementalPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *IncrementalPCA) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(incrementalPCAFitMethod, x, nil, opts)
+	return err
+}
 
 // SingularValues returns the fitted attribute singular_values_: Singular values of each component.
 func (e *IncrementalPCA) SingularValues() ([]float32, error) {
@@ -39315,7 +40939,6 @@ func (e *IncrementalPCA) BatchSize() (int64, error) {
 	return attributeScalar[int64](e.base(), "batch_size_")
 }
 
-var incrementalPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var incrementalPCAPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var incrementalPCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var incrementalPCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
@@ -39326,13 +40949,12 @@ var incrementalPCAInfo = &estimatorInfo{name: "IncrementalPCA", params: paramsOf
 
 // NMF is Non-negative matrix factorization `X ~ W @ H`.
 //
-// Make it with NewNMF; its parameters are the fields of NMFParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNMF checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNMF makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve NMF (no LoadNMF): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's NMFFitArgs; FitTransform's NMFFitTransformArgs; GetFeatureNamesOut's NMFGetFeatureNamesOutArgs.
+// Make it with NewNMF; its parameters are the fields of NMFParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewNMF checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreNMF makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve NMF (no LoadNMF): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): FitTransform's NMFFitTransformArgs; GetFeatureNamesOut's NMFGetFeatureNamesOutArgs.
 //
 // The X of Fit, FitTransform, Transform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type NMF struct {
 	*Model
 	cloner[NMF]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -39372,18 +40994,28 @@ type NMFGetFeatureNamesOutArgs struct {
 }
 
 func (e *NMF) bind(m *Model) {
-	*e = NMF{m, cloner[NMF]{m}, fitX{m, nMFFitMethod}, fitTransformerX[*Matrix[float32]]{m, nMFFitTransformMethod}, transformer[*Matrix[float32]]{m, nMFTransformMethod}, inverseTransformer[*Matrix[float32]]{m, nMFInverseTransformMethod}, namer{m, nMFGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = NMF{m, cloner[NMF]{m}, fitTransformerX[*Matrix[float32]]{m, nMFFitTransformMethod}, transformer[*Matrix[float32]]{m, nMFTransformMethod}, inverseTransformer[*Matrix[float32]]{m, nMFInverseTransformMethod}, namer{m, nMFGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewNMF = newOf[NMF, NMFParams](nMFInfo)
 var RestoreNMF = restoreOf[NMF](nMFInfo)
+
+var nMFFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[NMFFitArgs]}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: Args(NMFFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *NMF) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(nMFFitMethod, x, nil, opts)
+	return err
+}
 
 // ReconstructionErr returns the fitted attribute reconstruction_err_: The beta divergence between X and W @ H.
 func (e *NMF) ReconstructionErr() (float64, error) {
 	return attributeScalar[float64](e.base(), "reconstruction_err_")
 }
 
-var nMFFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[NMFFitArgs]}
 var nMFFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, args: argsOf[NMFFitTransformArgs]}
 var nMFTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var nMFInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -39399,7 +41031,6 @@ var nMFInfo = &estimatorInfo{name: "NMF", params: paramsOf[NMFParams], wrap: wra
 type GaussianRandomProjection struct {
 	*Model
 	cloner[GaussianRandomProjection]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -39421,18 +41052,28 @@ type GaussianRandomProjectionGetFeatureNamesOutArgs struct {
 }
 
 func (e *GaussianRandomProjection) bind(m *Model) {
-	*e = GaussianRandomProjection{m, cloner[GaussianRandomProjection]{m}, fitX{m, gaussianRandomProjectionFitMethod}, transformer[*Matrix[float32]]{m, gaussianRandomProjectionTransformMethod}, fitTransformerX[*Matrix[float32]]{m, gaussianRandomProjectionFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, gaussianRandomProjectionInverseTransformMethod}, namer{m, gaussianRandomProjectionGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = GaussianRandomProjection{m, cloner[GaussianRandomProjection]{m}, transformer[*Matrix[float32]]{m, gaussianRandomProjectionTransformMethod}, fitTransformerX[*Matrix[float32]]{m, gaussianRandomProjectionFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, gaussianRandomProjectionInverseTransformMethod}, namer{m, gaussianRandomProjectionGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGaussianRandomProjection = newOf[GaussianRandomProjection, GaussianRandomProjectionParams](gaussianRandomProjectionInfo)
 var RestoreGaussianRandomProjection = restoreOf[GaussianRandomProjection](gaussianRandomProjectionInfo)
+
+var gaussianRandomProjectionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GaussianRandomProjection) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(gaussianRandomProjectionFitMethod, x, nil, opts)
+	return err
+}
 
 // InverseComponents returns the fitted attribute inverse_components_: Pseudo-inverse of the components (with `compute_inverse_components`).
 func (e *GaussianRandomProjection) InverseComponents() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "inverse_components_")
 }
 
-var gaussianRandomProjectionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gaussianRandomProjectionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gaussianRandomProjectionFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var gaussianRandomProjectionInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -39448,7 +41089,6 @@ var gaussianRandomProjectionInfo = &estimatorInfo{name: "GaussianRandomProjectio
 type SparseRandomProjection struct {
 	*Model
 	cloner[SparseRandomProjection]
-	fitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -39472,11 +41112,22 @@ type SparseRandomProjectionGetFeatureNamesOutArgs struct {
 }
 
 func (e *SparseRandomProjection) bind(m *Model) {
-	*e = SparseRandomProjection{m, cloner[SparseRandomProjection]{m}, fitX{m, sparseRandomProjectionFitMethod}, transformer[*Matrix[float32]]{m, sparseRandomProjectionTransformMethod}, fitTransformerX[*Matrix[float32]]{m, sparseRandomProjectionFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sparseRandomProjectionInverseTransformMethod}, namer{m, sparseRandomProjectionGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = SparseRandomProjection{m, cloner[SparseRandomProjection]{m}, transformer[*Matrix[float32]]{m, sparseRandomProjectionTransformMethod}, fitTransformerX[*Matrix[float32]]{m, sparseRandomProjectionFitTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sparseRandomProjectionInverseTransformMethod}, namer{m, sparseRandomProjectionGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSparseRandomProjection = newOf[SparseRandomProjection, SparseRandomProjectionParams](sparseRandomProjectionInfo)
 var RestoreSparseRandomProjection = restoreOf[SparseRandomProjection](sparseRandomProjectionInfo)
+
+var sparseRandomProjectionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SparseRandomProjection) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(sparseRandomProjectionFitMethod, x, nil, opts)
+	return err
+}
 
 // InverseComponents returns the fitted attribute inverse_components_: Pseudo-inverse of the components (with `compute_inverse_components`).
 func (e *SparseRandomProjection) InverseComponents() (*Matrix[float32], error) {
@@ -39488,7 +41139,6 @@ func (e *SparseRandomProjection) Density() (float64, error) {
 	return attributeScalar[float64](e.base(), "density_")
 }
 
-var sparseRandomProjectionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sparseRandomProjectionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sparseRandomProjectionFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var sparseRandomProjectionInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -39504,7 +41154,6 @@ var sparseRandomProjectionInfo = &estimatorInfo{name: "SparseRandomProjection", 
 type FastICA struct {
 	*Model
 	cloner[FastICA]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -39540,11 +41189,22 @@ type FastICAGetFeatureNamesOutArgs struct {
 }
 
 func (e *FastICA) bind(m *Model) {
-	*e = FastICA{m, cloner[FastICA]{m}, fitX{m, fastICAFitMethod}, fitTransformerX[*Matrix[float32]]{m, fastICAFitTransformMethod}, transformer[*Matrix[float32]]{m, fastICATransformMethod}, inverseTransformer[*Matrix[float32]]{m, fastICAInverseTransformMethod}, namer{m, fastICAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = FastICA{m, cloner[FastICA]{m}, fitTransformerX[*Matrix[float32]]{m, fastICAFitTransformMethod}, transformer[*Matrix[float32]]{m, fastICATransformMethod}, inverseTransformer[*Matrix[float32]]{m, fastICAInverseTransformMethod}, namer{m, fastICAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewFastICA = newOf[FastICA, FastICAParams](fastICAInfo)
 var RestoreFastICA = restoreOf[FastICA](fastICAInfo)
+
+var fastICAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *FastICA) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(fastICAFitMethod, x, nil, opts)
+	return err
+}
 
 // Mixing returns the fitted attribute mixing_: The pseudo-inverse of `components_`.
 func (e *FastICA) Mixing() (*Matrix[float32], error) {
@@ -39556,7 +41216,6 @@ func (e *FastICA) Whitening() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "whitening_")
 }
 
-var fastICAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var fastICAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var fastICATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[FastICATransformArgs]}
 var fastICAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[FastICAInverseTransformArgs]}
@@ -39572,7 +41231,6 @@ var fastICAInfo = &estimatorInfo{name: "FastICA", params: paramsOf[FastICAParams
 type FactorAnalysis struct {
 	*Model
 	cloner[FactorAnalysis]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	sampleScorer[*Matrix[float32]]
@@ -39602,11 +41260,22 @@ type FactorAnalysisGetFeatureNamesOutArgs struct {
 }
 
 func (e *FactorAnalysis) bind(m *Model) {
-	*e = FactorAnalysis{m, cloner[FactorAnalysis]{m}, fitX{m, factorAnalysisFitMethod}, fitTransformerX[*Matrix[float32]]{m, factorAnalysisFitTransformMethod}, transformer[*Matrix[float32]]{m, factorAnalysisTransformMethod}, sampleScorer[*Matrix[float32]]{m, factorAnalysisScoreSamplesMethod}, scorerX{m, factorAnalysisScoreMethod}, namer{m, factorAnalysisGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = FactorAnalysis{m, cloner[FactorAnalysis]{m}, fitTransformerX[*Matrix[float32]]{m, factorAnalysisFitTransformMethod}, transformer[*Matrix[float32]]{m, factorAnalysisTransformMethod}, sampleScorer[*Matrix[float32]]{m, factorAnalysisScoreSamplesMethod}, scorerX{m, factorAnalysisScoreMethod}, namer{m, factorAnalysisGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewFactorAnalysis = newOf[FactorAnalysis, FactorAnalysisParams](factorAnalysisInfo)
 var RestoreFactorAnalysis = restoreOf[FactorAnalysis](factorAnalysisInfo)
+
+var factorAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *FactorAnalysis) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(factorAnalysisFitMethod, x, nil, opts)
+	return err
+}
 
 var factorAnalysisGetCovarianceMethod = &methodInfo{name: "get_covariance", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: true, result: true}
 
@@ -39632,7 +41301,6 @@ func (e *FactorAnalysis) Loglike() ([]float64, error) {
 	return attributeVector[float64](e.base(), "loglike_")
 }
 
-var factorAnalysisFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var factorAnalysisFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var factorAnalysisTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var factorAnalysisScoreSamplesMethod = &methodInfo{name: "score_samples", op: opScoreSamples, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -39649,7 +41317,6 @@ var factorAnalysisInfo = &estimatorInfo{name: "FactorAnalysis", params: paramsOf
 type DictionaryLearning struct {
 	*Model
 	cloner[DictionaryLearning]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -39685,18 +41352,28 @@ type DictionaryLearningGetFeatureNamesOutArgs struct {
 }
 
 func (e *DictionaryLearning) bind(m *Model) {
-	*e = DictionaryLearning{m, cloner[DictionaryLearning]{m}, fitX{m, dictionaryLearningFitMethod}, fitTransformerX[*Matrix[float32]]{m, dictionaryLearningFitTransformMethod}, transformer[*Matrix[float32]]{m, dictionaryLearningTransformMethod}, inverseTransformer[*Matrix[float32]]{m, dictionaryLearningInverseTransformMethod}, namer{m, dictionaryLearningGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = DictionaryLearning{m, cloner[DictionaryLearning]{m}, fitTransformerX[*Matrix[float32]]{m, dictionaryLearningFitTransformMethod}, transformer[*Matrix[float32]]{m, dictionaryLearningTransformMethod}, inverseTransformer[*Matrix[float32]]{m, dictionaryLearningInverseTransformMethod}, namer{m, dictionaryLearningGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewDictionaryLearning = newOf[DictionaryLearning, DictionaryLearningParams](dictionaryLearningInfo)
 var RestoreDictionaryLearning = restoreOf[DictionaryLearning](dictionaryLearningInfo)
+
+var dictionaryLearningFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *DictionaryLearning) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(dictionaryLearningFitMethod, x, nil, opts)
+	return err
+}
 
 // Error returns the fitted attribute error_: Objective value at each iteration (a list).
 func (e *DictionaryLearning) Error() ([]float64, error) {
 	return attributeVector[float64](e.base(), "error_")
 }
 
-var dictionaryLearningFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var dictionaryLearningFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var dictionaryLearningTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var dictionaryLearningInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -39712,7 +41389,6 @@ var dictionaryLearningInfo = &estimatorInfo{name: "DictionaryLearning", params: 
 type MiniBatchDictionaryLearning struct {
 	*Model
 	cloner[MiniBatchDictionaryLearning]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -39750,18 +41426,28 @@ type MiniBatchDictionaryLearningGetFeatureNamesOutArgs struct {
 }
 
 func (e *MiniBatchDictionaryLearning) bind(m *Model) {
-	*e = MiniBatchDictionaryLearning{m, cloner[MiniBatchDictionaryLearning]{m}, fitX{m, miniBatchDictionaryLearningFitMethod}, fitTransformerX[*Matrix[float32]]{m, miniBatchDictionaryLearningFitTransformMethod}, transformer[*Matrix[float32]]{m, miniBatchDictionaryLearningTransformMethod}, inverseTransformer[*Matrix[float32]]{m, miniBatchDictionaryLearningInverseTransformMethod}, namer{m, miniBatchDictionaryLearningGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = MiniBatchDictionaryLearning{m, cloner[MiniBatchDictionaryLearning]{m}, fitTransformerX[*Matrix[float32]]{m, miniBatchDictionaryLearningFitTransformMethod}, transformer[*Matrix[float32]]{m, miniBatchDictionaryLearningTransformMethod}, inverseTransformer[*Matrix[float32]]{m, miniBatchDictionaryLearningInverseTransformMethod}, namer{m, miniBatchDictionaryLearningGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMiniBatchDictionaryLearning = newOf[MiniBatchDictionaryLearning, MiniBatchDictionaryLearningParams](miniBatchDictionaryLearningInfo)
 var RestoreMiniBatchDictionaryLearning = restoreOf[MiniBatchDictionaryLearning](miniBatchDictionaryLearningInfo)
+
+var miniBatchDictionaryLearningFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MiniBatchDictionaryLearning) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(miniBatchDictionaryLearningFitMethod, x, nil, opts)
+	return err
+}
 
 // NSteps returns the fitted attribute n_steps_: Number of mini-batches processed.
 func (e *MiniBatchDictionaryLearning) NSteps() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_steps_")
 }
 
-var miniBatchDictionaryLearningFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var miniBatchDictionaryLearningFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var miniBatchDictionaryLearningTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var miniBatchDictionaryLearningInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -39777,7 +41463,6 @@ var miniBatchDictionaryLearningInfo = &estimatorInfo{name: "MiniBatchDictionaryL
 type SparseCoder struct {
 	*Model
 	cloner[SparseCoder]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -39802,7 +41487,7 @@ type SparseCoderGetFeatureNamesOutArgs struct {
 }
 
 func (e *SparseCoder) bind(m *Model) {
-	*e = SparseCoder{m, cloner[SparseCoder]{m}, fitX{m, sparseCoderFitMethod}, fitTransformerX[*Matrix[float32]]{m, sparseCoderFitTransformMethod}, transformer[*Matrix[float32]]{m, sparseCoderTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sparseCoderInverseTransformMethod}, namer{m, sparseCoderGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = SparseCoder{m, cloner[SparseCoder]{m}, fitTransformerX[*Matrix[float32]]{m, sparseCoderFitTransformMethod}, transformer[*Matrix[float32]]{m, sparseCoderTransformMethod}, inverseTransformer[*Matrix[float32]]{m, sparseCoderInverseTransformMethod}, namer{m, sparseCoderGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nComponentsScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 // NewSparseCoder makes a SparseCoder from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
@@ -39813,6 +41498,16 @@ func NewSparseCoder(dictionary *Matrix[float64], p SparseCoderParams, more ...Op
 var RestoreSparseCoder = restoreOf[SparseCoder](sparseCoderInfo)
 
 var sparseCoderFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SparseCoder) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(sparseCoderFitMethod, x, nil, opts)
+	return err
+}
+
 var sparseCoderFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var sparseCoderTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sparseCoderInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -39828,7 +41523,6 @@ var sparseCoderInfo = &estimatorInfo{name: "SparseCoder", params: paramsOf[Spars
 type SparsePCA struct {
 	*Model
 	cloner[SparsePCA]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -39859,18 +41553,28 @@ type SparsePCAGetFeatureNamesOutArgs struct {
 }
 
 func (e *SparsePCA) bind(m *Model) {
-	*e = SparsePCA{m, cloner[SparsePCA]{m}, fitX{m, sparsePCAFitMethod}, fitTransformerX[*Matrix[float32]]{m, sparsePCAFitTransformMethod}, transformer[*Matrix[float32]]{m, sparsePCATransformMethod}, inverseTransformer[*Matrix[float32]]{m, sparsePCAInverseTransformMethod}, namer{m, sparsePCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = SparsePCA{m, cloner[SparsePCA]{m}, fitTransformerX[*Matrix[float32]]{m, sparsePCAFitTransformMethod}, transformer[*Matrix[float32]]{m, sparsePCATransformMethod}, inverseTransformer[*Matrix[float32]]{m, sparsePCAInverseTransformMethod}, namer{m, sparsePCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSparsePCA = newOf[SparsePCA, SparsePCAParams](sparsePCAInfo)
 var RestoreSparsePCA = restoreOf[SparsePCA](sparsePCAInfo)
+
+var sparsePCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SparsePCA) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(sparsePCAFitMethod, x, nil, opts)
+	return err
+}
 
 // Error returns the fitted attribute error_: Objective value at each iteration (a list).
 func (e *SparsePCA) Error() ([]float64, error) {
 	return attributeVector[float64](e.base(), "error_")
 }
 
-var sparsePCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sparsePCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var sparsePCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sparsePCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -39886,7 +41590,6 @@ var sparsePCAInfo = &estimatorInfo{name: "SparsePCA", params: paramsOf[SparsePCA
 type MiniBatchSparsePCA struct {
 	*Model
 	cloner[MiniBatchSparsePCA]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	inverseTransformer[*Matrix[float32]]
@@ -39919,13 +41622,23 @@ type MiniBatchSparsePCAGetFeatureNamesOutArgs struct {
 }
 
 func (e *MiniBatchSparsePCA) bind(m *Model) {
-	*e = MiniBatchSparsePCA{m, cloner[MiniBatchSparsePCA]{m}, fitX{m, miniBatchSparsePCAFitMethod}, fitTransformerX[*Matrix[float32]]{m, miniBatchSparsePCAFitTransformMethod}, transformer[*Matrix[float32]]{m, miniBatchSparsePCATransformMethod}, inverseTransformer[*Matrix[float32]]{m, miniBatchSparsePCAInverseTransformMethod}, namer{m, miniBatchSparsePCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = MiniBatchSparsePCA{m, cloner[MiniBatchSparsePCA]{m}, fitTransformerX[*Matrix[float32]]{m, miniBatchSparsePCAFitTransformMethod}, transformer[*Matrix[float32]]{m, miniBatchSparsePCATransformMethod}, inverseTransformer[*Matrix[float32]]{m, miniBatchSparsePCAInverseTransformMethod}, namer{m, miniBatchSparsePCAGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, meanVector[float32]{m}, nComponentsScalar[int64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMiniBatchSparsePCA = newOf[MiniBatchSparsePCA, MiniBatchSparsePCAParams](miniBatchSparsePCAInfo)
 var RestoreMiniBatchSparsePCA = restoreOf[MiniBatchSparsePCA](miniBatchSparsePCAInfo)
 
 var miniBatchSparsePCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MiniBatchSparsePCA) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(miniBatchSparsePCAFitMethod, x, nil, opts)
+	return err
+}
+
 var miniBatchSparsePCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var miniBatchSparsePCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var miniBatchSparsePCAInverseTransformMethod = &methodInfo{name: "inverse_transform", op: opInverseTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -39941,7 +41654,6 @@ var miniBatchSparsePCAInfo = &estimatorInfo{name: "MiniBatchSparsePCA", params: 
 type MinCovDet struct {
 	*Model
 	cloner[MinCovDet]
-	fitX
 	scorerX
 	nFeaturesInScalar[int64]
 }
@@ -39955,11 +41667,22 @@ type MinCovDetParams struct {
 }
 
 func (e *MinCovDet) bind(m *Model) {
-	*e = MinCovDet{m, cloner[MinCovDet]{m}, fitX{m, minCovDetFitMethod}, scorerX{m, minCovDetScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = MinCovDet{m, cloner[MinCovDet]{m}, scorerX{m, minCovDetScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMinCovDet = newOf[MinCovDet, MinCovDetParams](minCovDetInfo)
 var RestoreMinCovDet = restoreOf[MinCovDet](minCovDetInfo)
+
+var minCovDetFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MinCovDet) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(minCovDetFitMethod, x, nil, opts)
+	return err
+}
 
 var minCovDetMahalanobisMethod = &methodInfo{name: "mahalanobis", op: opScoreSamples, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
@@ -40011,7 +41734,6 @@ func (e *MinCovDet) RawSupport() ([]bool, error) {
 // Support returns the fitted attribute support_: The rows of the support (a mask: True in, False out).
 func (e *MinCovDet) Support() ([]bool, error) { return attributeBoolVector(e.base(), "support_") }
 
-var minCovDetFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var minCovDetScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 
 var minCovDetInfo = &estimatorInfo{name: "MinCovDet", params: paramsOf[MinCovDetParams], wrap: wrapAs[MinCovDet], fit: minCovDetFitMethod, methods: []*methodInfo{minCovDetFitMethod, minCovDetScoreMethod, minCovDetMahalanobisMethod, minCovDetGetPrecisionMethod}, attributes: []string{"location_", "precision_", "raw_location_", "raw_covariance_", "covariance_", "dist_", "raw_support_", "support_", "n_features_in_"}}
@@ -40024,7 +41746,6 @@ var minCovDetInfo = &estimatorInfo{name: "MinCovDet", params: paramsOf[MinCovDet
 type EllipticEnvelope struct {
 	*Model
 	cloner[EllipticEnvelope]
-	fitX
 	predictor[*Matrix[int32]]
 	fitPredictorX[*Matrix[int32]]
 	decider[*Matrix[float32]]
@@ -40043,11 +41764,22 @@ type EllipticEnvelopeParams struct {
 }
 
 func (e *EllipticEnvelope) bind(m *Model) {
-	*e = EllipticEnvelope{m, cloner[EllipticEnvelope]{m}, fitX{m, ellipticEnvelopeFitMethod}, predictor[*Matrix[int32]]{m, ellipticEnvelopePredictMethod}, fitPredictorX[*Matrix[int32]]{m, ellipticEnvelopeFitPredictMethod}, decider[*Matrix[float32]]{m, ellipticEnvelopeDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, ellipticEnvelopeScoreSamplesMethod}, scorerXY{m, ellipticEnvelopeScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = EllipticEnvelope{m, cloner[EllipticEnvelope]{m}, predictor[*Matrix[int32]]{m, ellipticEnvelopePredictMethod}, fitPredictorX[*Matrix[int32]]{m, ellipticEnvelopeFitPredictMethod}, decider[*Matrix[float32]]{m, ellipticEnvelopeDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, ellipticEnvelopeScoreSamplesMethod}, scorerXY{m, ellipticEnvelopeScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewEllipticEnvelope = newOf[EllipticEnvelope, EllipticEnvelopeParams](ellipticEnvelopeInfo)
 var RestoreEllipticEnvelope = restoreOf[EllipticEnvelope](ellipticEnvelopeInfo)
+
+var ellipticEnvelopeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *EllipticEnvelope) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(ellipticEnvelopeFitMethod, x, nil, opts)
+	return err
+}
 
 var ellipticEnvelopeMahalanobisMethod = &methodInfo{name: "mahalanobis", op: opScoreSamples, fitOutput: 0, query: 2, takesY: false, noX: false, result: false}
 
@@ -40108,7 +41840,6 @@ func (e *EllipticEnvelope) Offset() (float64, error) {
 	return attributeScalar[float64](e.base(), "offset_")
 }
 
-var ellipticEnvelopeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var ellipticEnvelopePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var ellipticEnvelopeFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var ellipticEnvelopeDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -40125,7 +41856,6 @@ var ellipticEnvelopeInfo = &estimatorInfo{name: "EllipticEnvelope", params: para
 type LatentDirichletAllocation struct {
 	*Model
 	cloner[LatentDirichletAllocation]
-	fitX
 	partialFitX
 	transformer[*Matrix[float32]]
 	fitTransformerX[*Matrix[float32]]
@@ -40169,11 +41899,22 @@ type LatentDirichletAllocationGetFeatureNamesOutArgs struct {
 }
 
 func (e *LatentDirichletAllocation) bind(m *Model) {
-	*e = LatentDirichletAllocation{m, cloner[LatentDirichletAllocation]{m}, fitX{m, latentDirichletAllocationFitMethod}, partialFitX{m, latentDirichletAllocationPartialFitMethod}, transformer[*Matrix[float32]]{m, latentDirichletAllocationTransformMethod}, fitTransformerX[*Matrix[float32]]{m, latentDirichletAllocationFitTransformMethod}, scorerX{m, latentDirichletAllocationScoreMethod}, namer{m, latentDirichletAllocationGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = LatentDirichletAllocation{m, cloner[LatentDirichletAllocation]{m}, partialFitX{m, latentDirichletAllocationPartialFitMethod}, transformer[*Matrix[float32]]{m, latentDirichletAllocationTransformMethod}, fitTransformerX[*Matrix[float32]]{m, latentDirichletAllocationFitTransformMethod}, scorerX{m, latentDirichletAllocationScoreMethod}, namer{m, latentDirichletAllocationGetFeatureNamesOutMethod}, componentsMatrix[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLatentDirichletAllocation = newOf[LatentDirichletAllocation, LatentDirichletAllocationParams](latentDirichletAllocationInfo)
 var RestoreLatentDirichletAllocation = restoreOf[LatentDirichletAllocation](latentDirichletAllocationInfo)
+
+var latentDirichletAllocationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LatentDirichletAllocation) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(latentDirichletAllocationFitMethod, x, nil, opts)
+	return err
+}
 
 var latentDirichletAllocationPerplexityMethod = &methodInfo{name: "perplexity", op: opScore, fitOutput: 0, query: 1, takesY: false, noX: false, result: false, args: argsOf[LatentDirichletAllocationPerplexityArgs]}
 
@@ -40207,7 +41948,6 @@ func (e *LatentDirichletAllocation) TopicWordPrior() (float64, error) {
 	return attributeScalar[float64](e.base(), "topic_word_prior_")
 }
 
-var latentDirichletAllocationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var latentDirichletAllocationPartialFitMethod = &methodInfo{name: "partial_fit", op: opPartialFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var latentDirichletAllocationTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[LatentDirichletAllocationTransformArgs]}
 var latentDirichletAllocationFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, args: argsOf[LatentDirichletAllocationFitTransformArgs]}
@@ -40224,7 +41964,6 @@ var latentDirichletAllocationInfo = &estimatorInfo{name: "LatentDirichletAllocat
 type Isomap struct {
 	*Model
 	cloner[Isomap]
-	fitXY
 	fitTransformerXY[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	namer
@@ -40251,11 +41990,22 @@ type IsomapGetFeatureNamesOutArgs struct {
 }
 
 func (e *Isomap) bind(m *Model) {
-	*e = Isomap{m, cloner[Isomap]{m}, fitXY{m, isomapFitMethod}, fitTransformerXY[*Matrix[float32]]{m, isomapFitTransformMethod}, transformer[*Matrix[float32]]{m, isomapTransformMethod}, namer{m, isomapGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = Isomap{m, cloner[Isomap]{m}, fitTransformerXY[*Matrix[float32]]{m, isomapFitTransformMethod}, transformer[*Matrix[float32]]{m, isomapTransformMethod}, namer{m, isomapGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewIsomap = newOf[Isomap, IsomapParams](isomapInfo)
 var RestoreIsomap = restoreOf[Isomap](isomapInfo)
+
+var isomapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Isomap) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(isomapFitMethod, x, y, opts)
+	return err
+}
 
 var isomapReconstructionErrorMethod = &methodInfo{name: "reconstruction_error", op: opScore, fitOutput: 0, query: 1, takesY: false, noX: true, result: false}
 
@@ -40307,7 +42057,6 @@ func (e *Isomap) NConnectedComponents() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_connected_components_")
 }
 
-var isomapFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var isomapFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var isomapTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var isomapGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[IsomapGetFeatureNamesOutArgs]}
@@ -40322,7 +42071,6 @@ var isomapInfo = &estimatorInfo{name: "Isomap", params: paramsOf[IsomapParams], 
 type LocallyLinearEmbedding struct {
 	*Model
 	cloner[LocallyLinearEmbedding]
-	fitXY
 	fitTransformerXY[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	namer
@@ -40349,11 +42097,22 @@ type LocallyLinearEmbeddingGetFeatureNamesOutArgs struct {
 }
 
 func (e *LocallyLinearEmbedding) bind(m *Model) {
-	*e = LocallyLinearEmbedding{m, cloner[LocallyLinearEmbedding]{m}, fitXY{m, locallyLinearEmbeddingFitMethod}, fitTransformerXY[*Matrix[float32]]{m, locallyLinearEmbeddingFitTransformMethod}, transformer[*Matrix[float32]]{m, locallyLinearEmbeddingTransformMethod}, namer{m, locallyLinearEmbeddingGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = LocallyLinearEmbedding{m, cloner[LocallyLinearEmbedding]{m}, fitTransformerXY[*Matrix[float32]]{m, locallyLinearEmbeddingFitTransformMethod}, transformer[*Matrix[float32]]{m, locallyLinearEmbeddingTransformMethod}, namer{m, locallyLinearEmbeddingGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLocallyLinearEmbedding = newOf[LocallyLinearEmbedding, LocallyLinearEmbeddingParams](locallyLinearEmbeddingInfo)
 var RestoreLocallyLinearEmbedding = restoreOf[LocallyLinearEmbedding](locallyLinearEmbeddingInfo)
+
+var locallyLinearEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LocallyLinearEmbedding) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(locallyLinearEmbeddingFitMethod, x, y, opts)
+	return err
+}
 
 // Embedding returns the fitted attribute embedding_: The embedding of the training rows.
 func (e *LocallyLinearEmbedding) Embedding() (*Matrix[float32], error) {
@@ -40370,7 +42129,6 @@ func (e *LocallyLinearEmbedding) FitX() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "fit_X_")
 }
 
-var locallyLinearEmbeddingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var locallyLinearEmbeddingFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var locallyLinearEmbeddingTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var locallyLinearEmbeddingGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[LocallyLinearEmbeddingGetFeatureNamesOutArgs]}
@@ -40379,13 +42137,12 @@ var locallyLinearEmbeddingInfo = &estimatorInfo{name: "LocallyLinearEmbedding", 
 
 // MDS is Multidimensional scaling by SMACOF.
 //
-// Make it with NewMDS; its parameters are the fields of MDSParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMDS checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMDS makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MDS (no LoadMDS): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's MDSFitArgs; FitTransform's MDSFitTransformArgs.
+// Make it with NewMDS; its parameters are the fields of MDSParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMDS checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMDS makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MDS (no LoadMDS): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): FitTransform's MDSFitTransformArgs.
 //
 // The X of Fit, FitTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MDS struct {
 	*Model
 	cloner[MDS]
-	fitXY
 	fitTransformerXY[*Matrix[float32]]
 	nIterScalar[int64]
 	nFeaturesInScalar[int64]
@@ -40414,11 +42171,22 @@ type MDSFitTransformArgs struct {
 }
 
 func (e *MDS) bind(m *Model) {
-	*e = MDS{m, cloner[MDS]{m}, fitXY{m, mDSFitMethod}, fitTransformerXY[*Matrix[float32]]{m, mDSFitTransformMethod}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = MDS{m, cloner[MDS]{m}, fitTransformerXY[*Matrix[float32]]{m, mDSFitTransformMethod}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewMDS = newOf[MDS, MDSParams](mDSInfo)
 var RestoreMDS = restoreOf[MDS](mDSInfo)
+
+var mDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[MDSFitArgs]}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). Its keyword options: Args(MDSFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *MDS) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(mDSFitMethod, x, y, opts)
+	return err
+}
 
 // DissimilarityMatrix returns the fitted attribute dissimilarity_matrix_: Pairwise dissimilarities of the training rows.
 func (e *MDS) DissimilarityMatrix() (*Matrix[float32], error) {
@@ -40433,7 +42201,6 @@ func (e *MDS) Embedding() (*Matrix[float32], error) {
 // Stress returns the fitted attribute stress_: Final value of the stress.
 func (e *MDS) Stress() (float64, error) { return attributeScalar[float64](e.base(), "stress_") }
 
-var mDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[MDSFitArgs]}
 var mDSFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false, args: argsOf[MDSFitTransformArgs]}
 
 var mDSInfo = &estimatorInfo{name: "MDS", params: paramsOf[MDSParams], wrap: wrapAs[MDS], fit: mDSFitMethod, methods: []*methodInfo{mDSFitMethod, mDSFitTransformMethod}, attributes: []string{"dissimilarity_matrix_", "embedding_", "stress_", "n_iter_", "n_features_in_"}}
@@ -40446,7 +42213,6 @@ var mDSInfo = &estimatorInfo{name: "MDS", params: paramsOf[MDSParams], wrap: wra
 type ClassicalMDS struct {
 	*Model
 	cloner[ClassicalMDS]
-	fitXY
 	fitTransformerXY[*Matrix[float32]]
 	nFeaturesInScalar[int64]
 }
@@ -40459,11 +42225,22 @@ type ClassicalMDSParams struct {
 }
 
 func (e *ClassicalMDS) bind(m *Model) {
-	*e = ClassicalMDS{m, cloner[ClassicalMDS]{m}, fitXY{m, classicalMDSFitMethod}, fitTransformerXY[*Matrix[float32]]{m, classicalMDSFitTransformMethod}, nFeaturesInScalar[int64]{m}}
+	*e = ClassicalMDS{m, cloner[ClassicalMDS]{m}, fitTransformerXY[*Matrix[float32]]{m, classicalMDSFitTransformMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewClassicalMDS = newOf[ClassicalMDS, ClassicalMDSParams](classicalMDSInfo)
 var RestoreClassicalMDS = restoreOf[ClassicalMDS](classicalMDSInfo)
+
+var classicalMDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ClassicalMDS) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(classicalMDSFitMethod, x, y, opts)
+	return err
+}
 
 // DissimilarityMatrix returns the fitted attribute dissimilarity_matrix_: Pairwise dissimilarities of the training rows.
 func (e *ClassicalMDS) DissimilarityMatrix() (*Matrix[float32], error) {
@@ -40480,20 +42257,18 @@ func (e *ClassicalMDS) Embedding() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "embedding_")
 }
 
-var classicalMDSFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var classicalMDSFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 
 var classicalMDSInfo = &estimatorInfo{name: "ClassicalMDS", params: paramsOf[ClassicalMDSParams], wrap: wrapAs[ClassicalMDS], fit: classicalMDSFitMethod, methods: []*methodInfo{classicalMDSFitMethod, classicalMDSFitTransformMethod}, attributes: []string{"dissimilarity_matrix_", "eigenvalues_", "embedding_", "n_features_in_"}}
 
 // AlternatingLeastSquares is Implicit-feedback matrix factorization by alternating least squares.
 //
-// Make it with NewAlternatingLeastSquares; its parameters are the fields of AlternatingLeastSquaresParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAlternatingLeastSquares checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAlternatingLeastSquares makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve AlternatingLeastSquares (no LoadAlternatingLeastSquares): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Args(s) (or Arg(name, v) by name): Fit's AlternatingLeastSquaresFitArgs.
+// Make it with NewAlternatingLeastSquares; its parameters are the fields of AlternatingLeastSquaresParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAlternatingLeastSquares checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAlternatingLeastSquares makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve AlternatingLeastSquares (no LoadAlternatingLeastSquares): its MarshalBinary and WriteFile are refused in the core's words.
 //
 // The X of Fit may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type AlternatingLeastSquares struct {
 	*Model
 	cloner[AlternatingLeastSquares]
-	fitX
 	fitLoopAttr
 }
 type AlternatingLeastSquaresParams struct {
@@ -40523,11 +42298,22 @@ type AlternatingLeastSquaresSimilarItemsArgs struct {
 }
 
 func (e *AlternatingLeastSquares) bind(m *Model) {
-	*e = AlternatingLeastSquares{m, cloner[AlternatingLeastSquares]{m}, fitX{m, alternatingLeastSquaresFitMethod}, fitLoopAttr{m}}
+	*e = AlternatingLeastSquares{m, cloner[AlternatingLeastSquares]{m}, fitLoopAttr{m}}
 }
 
 var NewAlternatingLeastSquares = newOf[AlternatingLeastSquares, AlternatingLeastSquaresParams](alternatingLeastSquaresInfo)
 var RestoreAlternatingLeastSquares = restoreOf[AlternatingLeastSquares](alternatingLeastSquaresInfo)
+
+var alternatingLeastSquaresFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[AlternatingLeastSquaresFitArgs]}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). Its keyword options: Args(AlternatingLeastSquaresFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *AlternatingLeastSquares) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(alternatingLeastSquaresFitMethod, x, nil, opts)
+	return err
+}
 
 var alternatingLeastSquaresRecommendMethod = &methodInfo{name: "recommend", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: true, args: argsOf[AlternatingLeastSquaresRecommendArgs]}
 
@@ -40568,8 +42354,6 @@ func (e *AlternatingLeastSquares) TrainingLoss() ([]float64, error) {
 	return attributeVector[float64](e.base(), "training_loss_")
 }
 
-var alternatingLeastSquaresFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[AlternatingLeastSquaresFitArgs]}
-
 var alternatingLeastSquaresInfo = &estimatorInfo{name: "AlternatingLeastSquares", params: paramsOf[AlternatingLeastSquaresParams], wrap: wrapAs[AlternatingLeastSquares], fit: alternatingLeastSquaresFitMethod, methods: []*methodInfo{alternatingLeastSquaresFitMethod, alternatingLeastSquaresRecommendMethod, alternatingLeastSquaresSimilarItemsMethod}, attributes: []string{"user_factors", "user_factors_", "item_factors", "item_factors_", "training_loss_", "fit_loop_"}}
 
 // PoissonRegressor is Generalized linear model with a Poisson distribution and a log link.
@@ -40580,7 +42364,6 @@ var alternatingLeastSquaresInfo = &estimatorInfo{name: "AlternatingLeastSquares"
 type PoissonRegressor struct {
 	*Model
 	cloner[PoissonRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -40601,13 +42384,23 @@ type PoissonRegressorParams struct {
 }
 
 func (e *PoissonRegressor) bind(m *Model) {
-	*e = PoissonRegressor{m, cloner[PoissonRegressor]{m}, fitXY{m, poissonRegressorFitMethod}, predictor[*Matrix[float32]]{m, poissonRegressorPredictMethod}, scorerXY{m, poissonRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = PoissonRegressor{m, cloner[PoissonRegressor]{m}, predictor[*Matrix[float32]]{m, poissonRegressorPredictMethod}, scorerXY{m, poissonRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPoissonRegressor = newOf[PoissonRegressor, PoissonRegressorParams](poissonRegressorInfo)
 var RestorePoissonRegressor = restoreOf[PoissonRegressor](poissonRegressorInfo)
 
 var poissonRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PoissonRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(poissonRegressorFitMethod, x, y, opts)
+	return err
+}
+
 var poissonRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var poissonRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -40621,7 +42414,6 @@ var poissonRegressorInfo = &estimatorInfo{name: "PoissonRegressor", params: para
 type GammaRegressor struct {
 	*Model
 	cloner[GammaRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -40642,13 +42434,23 @@ type GammaRegressorParams struct {
 }
 
 func (e *GammaRegressor) bind(m *Model) {
-	*e = GammaRegressor{m, cloner[GammaRegressor]{m}, fitXY{m, gammaRegressorFitMethod}, predictor[*Matrix[float32]]{m, gammaRegressorPredictMethod}, scorerXY{m, gammaRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = GammaRegressor{m, cloner[GammaRegressor]{m}, predictor[*Matrix[float32]]{m, gammaRegressorPredictMethod}, scorerXY{m, gammaRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewGammaRegressor = newOf[GammaRegressor, GammaRegressorParams](gammaRegressorInfo)
 var RestoreGammaRegressor = restoreOf[GammaRegressor](gammaRegressorInfo)
 
 var gammaRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *GammaRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(gammaRegressorFitMethod, x, y, opts)
+	return err
+}
+
 var gammaRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var gammaRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -40662,7 +42464,6 @@ var gammaRegressorInfo = &estimatorInfo{name: "GammaRegressor", params: paramsOf
 type TweedieRegressor struct {
 	*Model
 	cloner[TweedieRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -40685,13 +42486,23 @@ type TweedieRegressorParams struct {
 }
 
 func (e *TweedieRegressor) bind(m *Model) {
-	*e = TweedieRegressor{m, cloner[TweedieRegressor]{m}, fitXY{m, tweedieRegressorFitMethod}, predictor[*Matrix[float32]]{m, tweedieRegressorPredictMethod}, scorerXY{m, tweedieRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = TweedieRegressor{m, cloner[TweedieRegressor]{m}, predictor[*Matrix[float32]]{m, tweedieRegressorPredictMethod}, scorerXY{m, tweedieRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewTweedieRegressor = newOf[TweedieRegressor, TweedieRegressorParams](tweedieRegressorInfo)
 var RestoreTweedieRegressor = restoreOf[TweedieRegressor](tweedieRegressorInfo)
 
 var tweedieRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *TweedieRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(tweedieRegressorFitMethod, x, y, opts)
+	return err
+}
+
 var tweedieRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var tweedieRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -40705,7 +42516,6 @@ var tweedieRegressorInfo = &estimatorInfo{name: "TweedieRegressor", params: para
 type HuberRegressor struct {
 	*Model
 	cloner[HuberRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -40725,11 +42535,22 @@ type HuberRegressorParams struct {
 }
 
 func (e *HuberRegressor) bind(m *Model) {
-	*e = HuberRegressor{m, cloner[HuberRegressor]{m}, fitXY{m, huberRegressorFitMethod}, predictor[*Matrix[float32]]{m, huberRegressorPredictMethod}, scorerXY{m, huberRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = HuberRegressor{m, cloner[HuberRegressor]{m}, predictor[*Matrix[float32]]{m, huberRegressorPredictMethod}, scorerXY{m, huberRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewHuberRegressor = newOf[HuberRegressor, HuberRegressorParams](huberRegressorInfo)
 var RestoreHuberRegressor = restoreOf[HuberRegressor](huberRegressorInfo)
+
+var huberRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *HuberRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(huberRegressorFitMethod, x, y, opts)
+	return err
+}
 
 // Scale returns the fitted attribute scale_: The fitted scale of the residuals.
 func (e *HuberRegressor) Scale() (float64, error) {
@@ -40741,7 +42562,6 @@ func (e *HuberRegressor) Outliers() ([]bool, error) {
 	return attributeBoolVector(e.base(), "outliers_")
 }
 
-var huberRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var huberRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var huberRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -40755,7 +42575,6 @@ var huberRegressorInfo = &estimatorInfo{name: "HuberRegressor", params: paramsOf
 type BayesianRidge struct {
 	*Model
 	cloner[BayesianRidge]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -40785,11 +42604,22 @@ type BayesianRidgePredictArgs struct {
 }
 
 func (e *BayesianRidge) bind(m *Model) {
-	*e = BayesianRidge{m, cloner[BayesianRidge]{m}, fitXY{m, bayesianRidgeFitMethod}, predictor[*Matrix[float32]]{m, bayesianRidgePredictMethod}, scorerXY{m, bayesianRidgeScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = BayesianRidge{m, cloner[BayesianRidge]{m}, predictor[*Matrix[float32]]{m, bayesianRidgePredictMethod}, scorerXY{m, bayesianRidgeScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewBayesianRidge = newOf[BayesianRidge, BayesianRidgeParams](bayesianRidgeInfo)
 var RestoreBayesianRidge = restoreOf[BayesianRidge](bayesianRidgeInfo)
+
+var bayesianRidgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *BayesianRidge) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(bayesianRidgeFitMethod, x, y, opts)
+	return err
+}
 
 var bayesianRidgePredictStdMethod = &methodInfo{name: "predict_std", op: opPredictStd, fitOutput: 0, query: -1, takesY: false, noX: false, result: true, outputs: []string{"y_std", "y_mean"}}
 
@@ -40833,7 +42663,6 @@ func (e *BayesianRidge) XScale() ([]float32, error) {
 	return attributeVector[float32](e.base(), "X_scale_")
 }
 
-var bayesianRidgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var bayesianRidgePredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, args: argsOf[BayesianRidgePredictArgs]}
 var bayesianRidgeScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -40847,7 +42676,6 @@ var bayesianRidgeInfo = &estimatorInfo{name: "BayesianRidge", params: paramsOf[B
 type ARDRegression struct {
 	*Model
 	cloner[ARDRegression]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -40873,11 +42701,22 @@ type ARDRegressionParams struct {
 }
 
 func (e *ARDRegression) bind(m *Model) {
-	*e = ARDRegression{m, cloner[ARDRegression]{m}, fitXY{m, aRDRegressionFitMethod}, predictor[*Matrix[float32]]{m, aRDRegressionPredictMethod}, scorerXY{m, aRDRegressionScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = ARDRegression{m, cloner[ARDRegression]{m}, predictor[*Matrix[float32]]{m, aRDRegressionPredictMethod}, scorerXY{m, aRDRegressionScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewARDRegression = newOf[ARDRegression, ARDRegressionParams](aRDRegressionInfo)
 var RestoreARDRegression = restoreOf[ARDRegression](aRDRegressionInfo)
+
+var aRDRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ARDRegression) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(aRDRegressionFitMethod, x, y, opts)
+	return err
+}
 
 // Lambda returns the fitted attribute lambda_: The estimated precision of each weight.
 func (e *ARDRegression) Lambda() ([]float32, error) {
@@ -40899,7 +42738,6 @@ func (e *ARDRegression) XScale() ([]float32, error) {
 	return attributeVector[float32](e.base(), "X_scale_")
 }
 
-var aRDRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var aRDRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var aRDRegressionScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -40913,7 +42751,6 @@ var aRDRegressionInfo = &estimatorInfo{name: "ARDRegression", params: paramsOf[A
 type Lars struct {
 	*Model
 	cloner[Lars]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -40937,16 +42774,26 @@ type LarsParams struct {
 }
 
 func (e *Lars) bind(m *Model) {
-	*e = Lars{m, cloner[Lars]{m}, fitXY{m, larsFitMethod}, predictor[*Matrix[float32]]{m, larsPredictMethod}, scorerXY{m, larsScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, alphaScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = Lars{m, cloner[Lars]{m}, predictor[*Matrix[float32]]{m, larsPredictMethod}, scorerXY{m, larsScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, alphaScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLars = newOf[Lars, LarsParams](larsInfo)
 var RestoreLars = restoreOf[Lars](larsInfo)
 
+var larsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *Lars) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(larsFitMethod, x, y, opts)
+	return err
+}
+
 // Active returns the fitted attribute active_: The active features, in the order the path took them. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *Lars) Active() (Output, error) { return attributeNested(e.base(), "active_") }
 
-var larsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var larsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var larsScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -40960,7 +42807,6 @@ var larsInfo = &estimatorInfo{name: "Lars", params: paramsOf[LarsParams], wrap: 
 type LassoLars struct {
 	*Model
 	cloner[LassoLars]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -40986,16 +42832,26 @@ type LassoLarsParams struct {
 }
 
 func (e *LassoLars) bind(m *Model) {
-	*e = LassoLars{m, cloner[LassoLars]{m}, fitXY{m, lassoLarsFitMethod}, predictor[*Matrix[float32]]{m, lassoLarsPredictMethod}, scorerXY{m, lassoLarsScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, alphaScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = LassoLars{m, cloner[LassoLars]{m}, predictor[*Matrix[float32]]{m, lassoLarsPredictMethod}, scorerXY{m, lassoLarsScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, alphaScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLassoLars = newOf[LassoLars, LassoLarsParams](lassoLarsInfo)
 var RestoreLassoLars = restoreOf[LassoLars](lassoLarsInfo)
 
+var lassoLarsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LassoLars) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(lassoLarsFitMethod, x, y, opts)
+	return err
+}
+
 // Active returns the fitted attribute active_: The active features, in the order the path took them. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *LassoLars) Active() (Output, error) { return attributeNested(e.base(), "active_") }
 
-var lassoLarsFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var lassoLarsPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var lassoLarsScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -41009,7 +42865,6 @@ var lassoLarsInfo = &estimatorInfo{name: "LassoLars", params: paramsOf[LassoLars
 type QuantileRegressor struct {
 	*Model
 	cloner[QuantileRegressor]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -41030,13 +42885,23 @@ type QuantileRegressorParams struct {
 }
 
 func (e *QuantileRegressor) bind(m *Model) {
-	*e = QuantileRegressor{m, cloner[QuantileRegressor]{m}, fitXY{m, quantileRegressorFitMethod}, predictor[*Matrix[float32]]{m, quantileRegressorPredictMethod}, scorerXY{m, quantileRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = QuantileRegressor{m, cloner[QuantileRegressor]{m}, predictor[*Matrix[float32]]{m, quantileRegressorPredictMethod}, scorerXY{m, quantileRegressorScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewQuantileRegressor = newOf[QuantileRegressor, QuantileRegressorParams](quantileRegressorInfo)
 var RestoreQuantileRegressor = restoreOf[QuantileRegressor](quantileRegressorInfo)
 
 var quantileRegressorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *QuantileRegressor) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(quantileRegressorFitMethod, x, y, opts)
+	return err
+}
+
 var quantileRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var quantileRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -41050,7 +42915,6 @@ var quantileRegressorInfo = &estimatorInfo{name: "QuantileRegressor", params: pa
 type RidgeClassifier struct {
 	*Model
 	cloner[RidgeClassifier]
-	fitXY
 	decider[*Matrix[float32]]
 	predictor[Array]
 	scorerXY
@@ -41074,13 +42938,23 @@ type RidgeClassifierParams struct {
 }
 
 func (e *RidgeClassifier) bind(m *Model) {
-	*e = RidgeClassifier{m, cloner[RidgeClassifier]{m}, fitXY{m, ridgeClassifierFitMethod}, decider[*Matrix[float32]]{m, ridgeClassifierDecisionFunctionMethod}, predictor[Array]{m, ridgeClassifierPredictMethod}, scorerXY{m, ridgeClassifierScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = RidgeClassifier{m, cloner[RidgeClassifier]{m}, decider[*Matrix[float32]]{m, ridgeClassifierDecisionFunctionMethod}, predictor[Array]{m, ridgeClassifierPredictMethod}, scorerXY{m, ridgeClassifierScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRidgeClassifier = newOf[RidgeClassifier, RidgeClassifierParams](ridgeClassifierInfo)
 var RestoreRidgeClassifier = restoreOf[RidgeClassifier](ridgeClassifierInfo)
 
 var ridgeClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RidgeClassifier) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(ridgeClassifierFitMethod, x, y, opts)
+	return err
+}
+
 var ridgeClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var ridgeClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var ridgeClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -41095,7 +42969,6 @@ var ridgeClassifierInfo = &estimatorInfo{name: "RidgeClassifier", params: params
 type RidgeCV struct {
 	*Model
 	cloner[RidgeCV]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -41116,11 +42989,22 @@ type RidgeCVParams struct {
 }
 
 func (e *RidgeCV) bind(m *Model) {
-	*e = RidgeCV{m, cloner[RidgeCV]{m}, fitXY{m, ridgeCVFitMethod}, predictor[*Matrix[float32]]{m, ridgeCVPredictMethod}, scorerXY{m, ridgeCVScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = RidgeCV{m, cloner[RidgeCV]{m}, predictor[*Matrix[float32]]{m, ridgeCVPredictMethod}, scorerXY{m, ridgeCVScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewRidgeCV = newOf[RidgeCV, RidgeCVParams](ridgeCVInfo)
 var RestoreRidgeCV = restoreOf[RidgeCV](ridgeCVInfo)
+
+var ridgeCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *RidgeCV) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(ridgeCVFitMethod, x, y, opts)
+	return err
+}
 
 // BestScore returns the fitted attribute best_score_: The cross-validated score of the chosen alpha.
 func (e *RidgeCV) BestScore() (float64, error) {
@@ -41132,7 +43016,6 @@ func (e *RidgeCV) CvResults() ([]float32, error) {
 	return attributeVector[float32](e.base(), "cv_results_")
 }
 
-var ridgeCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var ridgeCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var ridgeCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -41146,7 +43029,6 @@ var ridgeCVInfo = &estimatorInfo{name: "RidgeCV", params: paramsOf[RidgeCVParams
 type LassoCV struct {
 	*Model
 	cloner[LassoCV]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -41175,11 +43057,22 @@ type LassoCVParams struct {
 }
 
 func (e *LassoCV) bind(m *Model) {
-	*e = LassoCV{m, cloner[LassoCV]{m}, fitXY{m, lassoCVFitMethod}, predictor[*Matrix[float32]]{m, lassoCVPredictMethod}, scorerXY{m, lassoCVScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = LassoCV{m, cloner[LassoCV]{m}, predictor[*Matrix[float32]]{m, lassoCVPredictMethod}, scorerXY{m, lassoCVScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLassoCV = newOf[LassoCV, LassoCVParams](lassoCVInfo)
 var RestoreLassoCV = restoreOf[LassoCV](lassoCVInfo)
+
+var lassoCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LassoCV) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(lassoCVFitMethod, x, y, opts)
+	return err
+}
 
 // Alphas returns the fitted attribute alphas_: The alphas of the path.
 func (e *LassoCV) Alphas() ([]float32, error) {
@@ -41191,7 +43084,6 @@ func (e *LassoCV) MsePath() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "mse_path_")
 }
 
-var lassoCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var lassoCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var lassoCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -41205,7 +43097,6 @@ var lassoCVInfo = &estimatorInfo{name: "LassoCV", params: paramsOf[LassoCVParams
 type ElasticNetCV struct {
 	*Model
 	cloner[ElasticNetCV]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	coefVector[float32]
@@ -41235,11 +43126,22 @@ type ElasticNetCVParams struct {
 }
 
 func (e *ElasticNetCV) bind(m *Model) {
-	*e = ElasticNetCV{m, cloner[ElasticNetCV]{m}, fitXY{m, elasticNetCVFitMethod}, predictor[*Matrix[float32]]{m, elasticNetCVPredictMethod}, scorerXY{m, elasticNetCVScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = ElasticNetCV{m, cloner[ElasticNetCV]{m}, predictor[*Matrix[float32]]{m, elasticNetCVPredictMethod}, scorerXY{m, elasticNetCVScoreMethod}, coefVector[float32]{m}, interceptScalar[float64]{m}, alphaScalar[float64]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewElasticNetCV = newOf[ElasticNetCV, ElasticNetCVParams](elasticNetCVInfo)
 var RestoreElasticNetCV = restoreOf[ElasticNetCV](elasticNetCVInfo)
+
+var elasticNetCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *ElasticNetCV) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(elasticNetCVFitMethod, x, y, opts)
+	return err
+}
 
 // L1Ratio returns the fitted attribute l1_ratio_: The chosen l1 share (the grid entry nearest the best).
 func (e *ElasticNetCV) L1Ratio() (float64, error) {
@@ -41256,7 +43158,6 @@ func (e *ElasticNetCV) MsePath() (*Tensor[float32], error) {
 	return attributeTensor[float32](e.base(), "mse_path_")
 }
 
-var elasticNetCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var elasticNetCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var elasticNetCVScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
@@ -41270,7 +43171,6 @@ var elasticNetCVInfo = &estimatorInfo{name: "ElasticNetCV", params: paramsOf[Ela
 type LogisticRegressionCV struct {
 	*Model
 	cloner[LogisticRegressionCV]
-	fitXY
 	decider[*Matrix[float32]]
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
@@ -41303,11 +43203,22 @@ type LogisticRegressionCVParams struct {
 }
 
 func (e *LogisticRegressionCV) bind(m *Model) {
-	*e = LogisticRegressionCV{m, cloner[LogisticRegressionCV]{m}, fitXY{m, logisticRegressionCVFitMethod}, decider[*Matrix[float32]]{m, logisticRegressionCVDecisionFunctionMethod}, predictor[Array]{m, logisticRegressionCVPredictMethod}, probaPredictor[*Matrix[float32]]{m, logisticRegressionCVPredictProbaMethod}, scorerXY{m, logisticRegressionCVScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = LogisticRegressionCV{m, cloner[LogisticRegressionCV]{m}, decider[*Matrix[float32]]{m, logisticRegressionCVDecisionFunctionMethod}, predictor[Array]{m, logisticRegressionCVPredictMethod}, probaPredictor[*Matrix[float32]]{m, logisticRegressionCVPredictProbaMethod}, scorerXY{m, logisticRegressionCVScoreMethod}, coefMatrix[float32]{m}, interceptVector[float32]{m}, nIterScalar[int64]{m}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLogisticRegressionCV = newOf[LogisticRegressionCV, LogisticRegressionCVParams](logisticRegressionCVInfo)
 var RestoreLogisticRegressionCV = restoreOf[LogisticRegressionCV](logisticRegressionCVInfo)
+
+var logisticRegressionCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LogisticRegressionCV) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(logisticRegressionCVFitMethod, x, y, opts)
+	return err
+}
 
 // C returns the fitted attribute C_: The chosen C (the Cs entry nearest the best), once per row of `coef_`.
 func (e *LogisticRegressionCV) C() ([]float64, error) {
@@ -41322,7 +43233,6 @@ func (e *LogisticRegressionCV) Scores() (Output, error) {
 // Cs returns the fitted attribute Cs_: The grid of C values searched. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *LogisticRegressionCV) Cs() (Output, error) { return attributeNested(e.base(), "Cs_") }
 
-var logisticRegressionCVFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var logisticRegressionCVDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var logisticRegressionCVPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var logisticRegressionCVPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -41338,7 +43248,6 @@ var logisticRegressionCVInfo = &estimatorInfo{name: "LogisticRegressionCV", para
 type IsotonicRegression struct {
 	*Model
 	cloner[IsotonicRegression]
-	fitXY
 	predictor[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	namer
@@ -41358,11 +43267,22 @@ type IsotonicRegressionGetFeatureNamesOutArgs struct {
 }
 
 func (e *IsotonicRegression) bind(m *Model) {
-	*e = IsotonicRegression{m, cloner[IsotonicRegression]{m}, fitXY{m, isotonicRegressionFitMethod}, predictor[*Matrix[float32]]{m, isotonicRegressionPredictMethod}, transformer[*Matrix[float32]]{m, isotonicRegressionTransformMethod}, namer{m, isotonicRegressionGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float32]]{m, isotonicRegressionFitTransformMethod}, scorerXY{m, isotonicRegressionScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = IsotonicRegression{m, cloner[IsotonicRegression]{m}, predictor[*Matrix[float32]]{m, isotonicRegressionPredictMethod}, transformer[*Matrix[float32]]{m, isotonicRegressionTransformMethod}, namer{m, isotonicRegressionGetFeatureNamesOutMethod}, fitTransformerXY[*Matrix[float32]]{m, isotonicRegressionFitTransformMethod}, scorerXY{m, isotonicRegressionScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewIsotonicRegression = newOf[IsotonicRegression, IsotonicRegressionParams](isotonicRegressionInfo)
 var RestoreIsotonicRegression = restoreOf[IsotonicRegression](isotonicRegressionInfo)
+
+var isotonicRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *IsotonicRegression) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(isotonicRegressionFitMethod, x, y, opts)
+	return err
+}
 
 // Increasing returns the fitted attribute increasing_: The fitted direction: True increasing, False decreasing.
 func (e *IsotonicRegression) Increasing() (bool, error) {
@@ -41389,7 +43309,6 @@ func (e *IsotonicRegression) YThresholds() ([]float32, error) {
 	return attributeVector[float32](e.base(), "y_thresholds_")
 }
 
-var isotonicRegressionFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var isotonicRegressionPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var isotonicRegressionTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var isotonicRegressionGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[IsotonicRegressionGetFeatureNamesOutArgs]}
@@ -41406,7 +43325,6 @@ var isotonicRegressionInfo = &estimatorInfo{name: "IsotonicRegression", params: 
 type NearestCentroid struct {
 	*Model
 	cloner[NearestCentroid]
-	fitXY
 	predictor[Array]
 	decider[*Matrix[float32]]
 	probaPredictor[*Matrix[float32]]
@@ -41423,11 +43341,22 @@ type NearestCentroidParams struct {
 }
 
 func (e *NearestCentroid) bind(m *Model) {
-	*e = NearestCentroid{m, cloner[NearestCentroid]{m}, fitXY{m, nearestCentroidFitMethod}, predictor[Array]{m, nearestCentroidPredictMethod}, decider[*Matrix[float32]]{m, nearestCentroidDecisionFunctionMethod}, probaPredictor[*Matrix[float32]]{m, nearestCentroidPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, nearestCentroidPredictLogProbaMethod}, scorerXY{m, nearestCentroidScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = NearestCentroid{m, cloner[NearestCentroid]{m}, predictor[Array]{m, nearestCentroidPredictMethod}, decider[*Matrix[float32]]{m, nearestCentroidDecisionFunctionMethod}, probaPredictor[*Matrix[float32]]{m, nearestCentroidPredictProbaMethod}, logProbaPredictor[*Matrix[float32]]{m, nearestCentroidPredictLogProbaMethod}, scorerXY{m, nearestCentroidScoreMethod}, classesAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewNearestCentroid = newOf[NearestCentroid, NearestCentroidParams](nearestCentroidInfo)
 var RestoreNearestCentroid = restoreOf[NearestCentroid](nearestCentroidInfo)
+
+var nearestCentroidFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *NearestCentroid) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(nearestCentroidFitMethod, x, y, opts)
+	return err
+}
 
 // Centroids returns the fitted attribute centroids_: Centroid of each class.
 func (e *NearestCentroid) Centroids() (*Matrix[float32], error) {
@@ -41449,7 +43378,6 @@ func (e *NearestCentroid) ClassPrior() ([]float64, error) {
 	return attributeVector[float64](e.base(), "class_prior_")
 }
 
-var nearestCentroidFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var nearestCentroidPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var nearestCentroidDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var nearestCentroidPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -41466,7 +43394,6 @@ var nearestCentroidInfo = &estimatorInfo{name: "NearestCentroid", params: params
 type LocalOutlierFactor struct {
 	*Model
 	cloner[LocalOutlierFactor]
-	fitX
 	fitPredictorX[*Matrix[int64]]
 	predictor[*Matrix[int64]]
 	decider[*Matrix[float32]]
@@ -41487,11 +43414,22 @@ type LocalOutlierFactorParams struct {
 }
 
 func (e *LocalOutlierFactor) bind(m *Model) {
-	*e = LocalOutlierFactor{m, cloner[LocalOutlierFactor]{m}, fitX{m, localOutlierFactorFitMethod}, fitPredictorX[*Matrix[int64]]{m, localOutlierFactorFitPredictMethod}, predictor[*Matrix[int64]]{m, localOutlierFactorPredictMethod}, decider[*Matrix[float32]]{m, localOutlierFactorDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, localOutlierFactorScoreSamplesMethod}, nFeaturesInScalar[int64]{m}}
+	*e = LocalOutlierFactor{m, cloner[LocalOutlierFactor]{m}, fitPredictorX[*Matrix[int64]]{m, localOutlierFactorFitPredictMethod}, predictor[*Matrix[int64]]{m, localOutlierFactorPredictMethod}, decider[*Matrix[float32]]{m, localOutlierFactorDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, localOutlierFactorScoreSamplesMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLocalOutlierFactor = newOf[LocalOutlierFactor, LocalOutlierFactorParams](localOutlierFactorInfo)
 var RestoreLocalOutlierFactor = restoreOf[LocalOutlierFactor](localOutlierFactorInfo)
+
+var localOutlierFactorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LocalOutlierFactor) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(localOutlierFactorFitMethod, x, nil, opts)
+	return err
+}
 
 // NegativeOutlierFactor returns the fitted attribute negative_outlier_factor_: Opposite of the local outlier factor of each training row (higher is more normal).
 func (e *LocalOutlierFactor) NegativeOutlierFactor() ([]float32, error) {
@@ -41528,7 +43466,6 @@ func (e *LocalOutlierFactor) NSamplesFit() (int64, error) {
 	return attributeScalar[int64](e.base(), "n_samples_fit_")
 }
 
-var localOutlierFactorFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var localOutlierFactorFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var localOutlierFactorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var localOutlierFactorDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -41544,7 +43481,6 @@ var localOutlierFactorInfo = &estimatorInfo{name: "LocalOutlierFactor", params: 
 type OneClassSVM struct {
 	*Model
 	cloner[OneClassSVM]
-	fitX
 	fitPredictorX[*Matrix[int64]]
 	predictor[*Matrix[int64]]
 	decider[*Matrix[float32]]
@@ -41568,11 +43504,22 @@ type OneClassSVMParams struct {
 }
 
 func (e *OneClassSVM) bind(m *Model) {
-	*e = OneClassSVM{m, cloner[OneClassSVM]{m}, fitX{m, oneClassSVMFitMethod}, fitPredictorX[*Matrix[int64]]{m, oneClassSVMFitPredictMethod}, predictor[*Matrix[int64]]{m, oneClassSVMPredictMethod}, decider[*Matrix[float32]]{m, oneClassSVMDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, oneClassSVMScoreSamplesMethod}, interceptVector[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
+	*e = OneClassSVM{m, cloner[OneClassSVM]{m}, fitPredictorX[*Matrix[int64]]{m, oneClassSVMFitPredictMethod}, predictor[*Matrix[int64]]{m, oneClassSVMPredictMethod}, decider[*Matrix[float32]]{m, oneClassSVMDecisionFunctionMethod}, sampleScorer[*Matrix[float32]]{m, oneClassSVMScoreSamplesMethod}, interceptVector[float32]{m}, nIterScalar[int64]{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewOneClassSVM = newOf[OneClassSVM, OneClassSVMParams](oneClassSVMInfo)
 var RestoreOneClassSVM = restoreOf[OneClassSVM](oneClassSVMInfo)
+
+var oneClassSVMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). SampleWeight gives one weight per row. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *OneClassSVM) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(oneClassSVMFitMethod, x, nil, opts)
+	return err
+}
 
 // Support returns the fitted attribute support_: Indices of the support vectors. Positions are 0-based; a negative one is none.
 func (e *OneClassSVM) Support() ([]int32, error) {
@@ -41604,7 +43551,6 @@ func (e *OneClassSVM) FitStatus() (int64, error) {
 	return attributeScalar[int64](e.base(), "fit_status_")
 }
 
-var oneClassSVMFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var oneClassSVMFitPredictMethod = &methodInfo{name: "fit_predict", op: opFit, fitOutput: opPredict, query: -1, takesY: false, noX: false, result: false}
 var oneClassSVMPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var oneClassSVMDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -41620,7 +43566,6 @@ var oneClassSVMInfo = &estimatorInfo{name: "OneClassSVM", params: paramsOf[OneCl
 type KernelPCA struct {
 	*Model
 	cloner[KernelPCA]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	namer
@@ -41654,11 +43599,22 @@ type KernelPCAGetFeatureNamesOutArgs struct {
 }
 
 func (e *KernelPCA) bind(m *Model) {
-	*e = KernelPCA{m, cloner[KernelPCA]{m}, fitX{m, kernelPCAFitMethod}, fitTransformerX[*Matrix[float32]]{m, kernelPCAFitTransformMethod}, transformer[*Matrix[float32]]{m, kernelPCATransformMethod}, namer{m, kernelPCAGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = KernelPCA{m, cloner[KernelPCA]{m}, fitTransformerX[*Matrix[float32]]{m, kernelPCAFitTransformMethod}, transformer[*Matrix[float32]]{m, kernelPCATransformMethod}, namer{m, kernelPCAGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKernelPCA = newOf[KernelPCA, KernelPCAParams](kernelPCAInfo)
 var RestoreKernelPCA = restoreOf[KernelPCA](kernelPCAInfo)
+
+var kernelPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KernelPCA) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(kernelPCAFitMethod, x, nil, opts)
+	return err
+}
 
 // Eigenvalues returns the fitted attribute eigenvalues_: Eigenvalues of the centered kernel matrix, in decreasing order.
 func (e *KernelPCA) Eigenvalues() ([]float32, error) {
@@ -41685,7 +43641,6 @@ func (e *KernelPCA) KFitAll() (float32, error) {
 	return attributeScalar[float32](e.base(), "K_fit_all_")
 }
 
-var kernelPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kernelPCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, args: argsOf[KernelPCAFitTransformArgs]}
 var kernelPCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kernelPCAGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[KernelPCAGetFeatureNamesOutArgs]}
@@ -41700,7 +43655,6 @@ var kernelPCAInfo = &estimatorInfo{name: "KernelPCA", params: paramsOf[KernelPCA
 type PolynomialCountSketch struct {
 	*Model
 	cloner[PolynomialCountSketch]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	namer
@@ -41719,11 +43673,22 @@ type PolynomialCountSketchGetFeatureNamesOutArgs struct {
 }
 
 func (e *PolynomialCountSketch) bind(m *Model) {
-	*e = PolynomialCountSketch{m, cloner[PolynomialCountSketch]{m}, fitX{m, polynomialCountSketchFitMethod}, fitTransformerX[*Matrix[float32]]{m, polynomialCountSketchFitTransformMethod}, transformer[*Matrix[float32]]{m, polynomialCountSketchTransformMethod}, namer{m, polynomialCountSketchGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = PolynomialCountSketch{m, cloner[PolynomialCountSketch]{m}, fitTransformerX[*Matrix[float32]]{m, polynomialCountSketchFitTransformMethod}, transformer[*Matrix[float32]]{m, polynomialCountSketchTransformMethod}, namer{m, polynomialCountSketchGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewPolynomialCountSketch = newOf[PolynomialCountSketch, PolynomialCountSketchParams](polynomialCountSketchInfo)
 var RestorePolynomialCountSketch = restoreOf[PolynomialCountSketch](polynomialCountSketchInfo)
+
+var polynomialCountSketchFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *PolynomialCountSketch) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(polynomialCountSketchFitMethod, x, nil, opts)
+	return err
+}
 
 // IndexHash returns the fitted attribute indexHash_: Hash indices of each degree, over the features and the constant column.
 func (e *PolynomialCountSketch) IndexHash() (*Matrix[int32], error) {
@@ -41735,7 +43700,6 @@ func (e *PolynomialCountSketch) BitHash() (*Matrix[int32], error) {
 	return attributeAs[int32](e.base(), "bitHash_")
 }
 
-var polynomialCountSketchFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var polynomialCountSketchFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var polynomialCountSketchTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var polynomialCountSketchGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[PolynomialCountSketchGetFeatureNamesOutArgs]}
@@ -41750,7 +43714,6 @@ var polynomialCountSketchInfo = &estimatorInfo{name: "PolynomialCountSketch", pa
 type AdditiveChi2Sampler struct {
 	*Model
 	cloner[AdditiveChi2Sampler]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	transformer[Array]
 	namer
@@ -41767,13 +43730,23 @@ type AdditiveChi2SamplerGetFeatureNamesOutArgs struct {
 }
 
 func (e *AdditiveChi2Sampler) bind(m *Model) {
-	*e = AdditiveChi2Sampler{m, cloner[AdditiveChi2Sampler]{m}, fitX{m, additiveChi2SamplerFitMethod}, fitTransformerX[*Matrix[float32]]{m, additiveChi2SamplerFitTransformMethod}, transformer[Array]{m, additiveChi2SamplerTransformMethod}, namer{m, additiveChi2SamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = AdditiveChi2Sampler{m, cloner[AdditiveChi2Sampler]{m}, fitTransformerX[*Matrix[float32]]{m, additiveChi2SamplerFitTransformMethod}, transformer[Array]{m, additiveChi2SamplerTransformMethod}, namer{m, additiveChi2SamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewAdditiveChi2Sampler = newOf[AdditiveChi2Sampler, AdditiveChi2SamplerParams](additiveChi2SamplerInfo)
 var RestoreAdditiveChi2Sampler = restoreOf[AdditiveChi2Sampler](additiveChi2SamplerInfo)
 
 var additiveChi2SamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *AdditiveChi2Sampler) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(additiveChi2SamplerFitMethod, x, nil, opts)
+	return err
+}
+
 var additiveChi2SamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 var additiveChi2SamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false, sparseSame: true}
 var additiveChi2SamplerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[AdditiveChi2SamplerGetFeatureNamesOutArgs]}
@@ -41788,7 +43761,6 @@ var additiveChi2SamplerInfo = &estimatorInfo{name: "AdditiveChi2Sampler", params
 type SkewedChi2Sampler struct {
 	*Model
 	cloner[SkewedChi2Sampler]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	namer
@@ -41806,11 +43778,22 @@ type SkewedChi2SamplerGetFeatureNamesOutArgs struct {
 }
 
 func (e *SkewedChi2Sampler) bind(m *Model) {
-	*e = SkewedChi2Sampler{m, cloner[SkewedChi2Sampler]{m}, fitX{m, skewedChi2SamplerFitMethod}, fitTransformerX[*Matrix[float32]]{m, skewedChi2SamplerFitTransformMethod}, transformer[*Matrix[float32]]{m, skewedChi2SamplerTransformMethod}, namer{m, skewedChi2SamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = SkewedChi2Sampler{m, cloner[SkewedChi2Sampler]{m}, fitTransformerX[*Matrix[float32]]{m, skewedChi2SamplerFitTransformMethod}, transformer[*Matrix[float32]]{m, skewedChi2SamplerTransformMethod}, namer{m, skewedChi2SamplerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSkewedChi2Sampler = newOf[SkewedChi2Sampler, SkewedChi2SamplerParams](skewedChi2SamplerInfo)
 var RestoreSkewedChi2Sampler = restoreOf[SkewedChi2Sampler](skewedChi2SamplerInfo)
+
+var skewedChi2SamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SkewedChi2Sampler) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(skewedChi2SamplerFitMethod, x, nil, opts)
+	return err
+}
 
 // RandomWeights returns the fitted attribute random_weights_: Random projection weights.
 func (e *SkewedChi2Sampler) RandomWeights() (*Matrix[float32], error) {
@@ -41822,7 +43805,6 @@ func (e *SkewedChi2Sampler) RandomOffset() ([]float32, error) {
 	return attributeVector[float32](e.base(), "random_offset_")
 }
 
-var skewedChi2SamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var skewedChi2SamplerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var skewedChi2SamplerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var skewedChi2SamplerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[SkewedChi2SamplerGetFeatureNamesOutArgs]}
@@ -41837,7 +43819,6 @@ var skewedChi2SamplerInfo = &estimatorInfo{name: "SkewedChi2Sampler", params: pa
 type LabelPropagation struct {
 	*Model
 	cloner[LabelPropagation]
-	fitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
 	scorerXY
@@ -41858,11 +43839,22 @@ type LabelPropagationParams struct {
 }
 
 func (e *LabelPropagation) bind(m *Model) {
-	*e = LabelPropagation{m, cloner[LabelPropagation]{m}, fitXY{m, labelPropagationFitMethod}, predictor[Array]{m, labelPropagationPredictMethod}, probaPredictor[*Matrix[float32]]{m, labelPropagationPredictProbaMethod}, scorerXY{m, labelPropagationScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = LabelPropagation{m, cloner[LabelPropagation]{m}, predictor[Array]{m, labelPropagationPredictMethod}, probaPredictor[*Matrix[float32]]{m, labelPropagationPredictProbaMethod}, scorerXY{m, labelPropagationScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLabelPropagation = newOf[LabelPropagation, LabelPropagationParams](labelPropagationInfo)
 var RestoreLabelPropagation = restoreOf[LabelPropagation](labelPropagationInfo)
+
+var labelPropagationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LabelPropagation) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(labelPropagationFitMethod, x, y, opts)
+	return err
+}
 
 // X returns the fitted attribute X_: The training rows.
 func (e *LabelPropagation) X() (*Matrix[float32], error) {
@@ -41879,7 +43871,6 @@ func (e *LabelPropagation) Transduction() (Array, error) {
 	return e.base().Attribute("transduction_")
 }
 
-var labelPropagationFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var labelPropagationPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var labelPropagationPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var labelPropagationScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -41894,7 +43885,6 @@ var labelPropagationInfo = &estimatorInfo{name: "LabelPropagation", params: para
 type LabelSpreading struct {
 	*Model
 	cloner[LabelSpreading]
-	fitXY
 	predictor[Array]
 	probaPredictor[*Matrix[float32]]
 	scorerXY
@@ -41916,11 +43906,22 @@ type LabelSpreadingParams struct {
 }
 
 func (e *LabelSpreading) bind(m *Model) {
-	*e = LabelSpreading{m, cloner[LabelSpreading]{m}, fitXY{m, labelSpreadingFitMethod}, predictor[Array]{m, labelSpreadingPredictMethod}, probaPredictor[*Matrix[float32]]{m, labelSpreadingPredictProbaMethod}, scorerXY{m, labelSpreadingScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
+	*e = LabelSpreading{m, cloner[LabelSpreading]{m}, predictor[Array]{m, labelSpreadingPredictMethod}, probaPredictor[*Matrix[float32]]{m, labelSpreadingPredictProbaMethod}, scorerXY{m, labelSpreadingScoreMethod}, classesAttr{m}, nIterScalar[int64]{m}, fitLoopAttr{m}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewLabelSpreading = newOf[LabelSpreading, LabelSpreadingParams](labelSpreadingInfo)
 var RestoreLabelSpreading = restoreOf[LabelSpreading](labelSpreadingInfo)
+
+var labelSpreadingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LabelSpreading) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(labelSpreadingFitMethod, x, y, opts)
+	return err
+}
 
 // X returns the fitted attribute X_: The training rows.
 func (e *LabelSpreading) X() (*Matrix[float32], error) {
@@ -41937,7 +43938,6 @@ func (e *LabelSpreading) Transduction() (Array, error) {
 	return e.base().Attribute("transduction_")
 }
 
-var labelSpreadingFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var labelSpreadingPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var labelSpreadingPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var labelSpreadingScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -41952,7 +43952,6 @@ var labelSpreadingInfo = &estimatorInfo{name: "LabelSpreading", params: paramsOf
 type KNNImputer struct {
 	*Model
 	cloner[KNNImputer]
-	fitX
 	fitTransformerX[*Matrix[float32]]
 	transformer[*Matrix[float32]]
 	namer
@@ -41973,11 +43972,22 @@ type KNNImputerGetFeatureNamesOutArgs struct {
 }
 
 func (e *KNNImputer) bind(m *Model) {
-	*e = KNNImputer{m, cloner[KNNImputer]{m}, fitX{m, kNNImputerFitMethod}, fitTransformerX[*Matrix[float32]]{m, kNNImputerFitTransformMethod}, transformer[*Matrix[float32]]{m, kNNImputerTransformMethod}, namer{m, kNNImputerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
+	*e = KNNImputer{m, cloner[KNNImputer]{m}, fitTransformerX[*Matrix[float32]]{m, kNNImputerFitTransformMethod}, transformer[*Matrix[float32]]{m, kNNImputerTransformMethod}, namer{m, kNNImputerGetFeatureNamesOutMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewKNNImputer = newOf[KNNImputer, KNNImputerParams](kNNImputerInfo)
 var RestoreKNNImputer = restoreOf[KNNImputer](kNNImputerInfo)
+
+var kNNImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X (the Python method fit). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *KNNImputer) Fit(x Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(kNNImputerFitMethod, x, nil, opts)
+	return err
+}
 
 // FitX returns the fitted attribute _fit_X: The training rows (scikit-learn's private _fit_X).
 func (e *KNNImputer) FitX() (*Matrix[float32], error) {
@@ -41994,7 +44004,6 @@ func (e *KNNImputer) MissingFeatures() ([]int32, error) {
 	return attributeVector[int32](e.base(), "_missing_features")
 }
 
-var kNNImputerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kNNImputerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
 var kNNImputerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kNNImputerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[KNNImputerGetFeatureNamesOutArgs]}
@@ -42009,7 +44018,6 @@ var kNNImputerInfo = &estimatorInfo{name: "KNNImputer", params: paramsOf[KNNImpu
 type SVGP struct {
 	*Model
 	cloner[SVGP]
-	fitXY
 	predictor[*Matrix[float32]]
 	scorerXY
 	nFeaturesInScalar[int64]
@@ -42026,11 +44034,22 @@ type SVGPParams struct {
 }
 
 func (e *SVGP) bind(m *Model) {
-	*e = SVGP{m, cloner[SVGP]{m}, fitXY{m, sVGPFitMethod}, predictor[*Matrix[float32]]{m, sVGPPredictMethod}, scorerXY{m, sVGPScoreMethod}, nFeaturesInScalar[int64]{m}}
+	*e = SVGP{m, cloner[SVGP]{m}, predictor[*Matrix[float32]]{m, sVGPPredictMethod}, scorerXY{m, sVGPScoreMethod}, nFeaturesInScalar[int64]{m}}
 }
 
 var NewSVGP = newOf[SVGP, SVGPParams](sVGPInfo)
 var RestoreSVGP = restoreOf[SVGP](sVGPInfo)
+
+var sVGPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+
+// Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the targets (one column per target where the estimator takes several). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *SVGP) Fit(x, y Array, opts ...CallOption) error {
+	if e == nil {
+		return nilModel()
+	}
+	_, err := e.base().fit(sVGPFitMethod, x, y, opts)
+	return err
+}
 
 var sVGPPredictFMethod = &methodInfo{name: "predict_f", op: opPredict, fitOutput: 0, query: 104, takesY: false, noX: false, result: true, outputs: []string{"mean", "var"}}
 
@@ -42089,7 +44108,6 @@ func (e *SVGP) Elbo() (float64, error) { return attributeScalar[float64](e.base(
 // Precision returns the fitted attribute precision_: Arithmetic of the fit: 'float-float'.
 func (e *SVGP) Precision() (string, error) { return attributeText(e.base(), "precision_") }
 
-var sVGPFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var sVGPPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var sVGPScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 

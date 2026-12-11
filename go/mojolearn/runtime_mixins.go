@@ -31,47 +31,6 @@ func (c cloner[E]) Clone() (*E, error) {
 
 // ---- fits ------------------------------------------------------------------------------------------------------
 
-// fitX is a Fit on X (Python's y ignored or absent).
-type fitX struct {
-	m  *Model
-	md *methodInfo
-}
-
-// Fit fits the model on X (a second call refits it), the Python method fit. SampleWeight gives one weight per row
-// where the method takes sample_weight; the keywords are Args(<Type>FitArgs{...}) (Arg(name, v) gives one by name).
-func (f fitX) Fit(x Array, opts ...CallOption) error {
-	_, err := f.m.fit(f.md, x, nil, opts)
-	return err
-}
-
-// fitXY is a Fit on X and y.
-type fitXY struct {
-	m  *Model
-	md *methodInfo
-}
-
-// Fit fits the model on X and y (a second call refits it), the Python method fit. y holds the targets, or the class
-// labels of a classifier (numbers of any of the four element types, or Labels: the core encodes them and keeps
-// classes_). SampleWeight gives one weight per row where the method takes sample_weight; the keywords are
-// Args(<Type>FitArgs{...}) (Arg(name, v) gives one by name).
-func (f fitXY) Fit(x, y Array, opts ...CallOption) error {
-	_, err := f.m.fit(f.md, x, y, opts)
-	return err
-}
-
-// fitY is a Fit on y alone (a forecaster's series, a label transformer's labels).
-type fitY struct {
-	m  *Model
-	md *methodInfo
-}
-
-// Fit fits the model on y (a second call refits it), the Python method fit; the keywords are Args(<Type>FitArgs{...})
-// (Arg(name, v) gives one by name).
-func (f fitY) Fit(y Array, opts ...CallOption) error {
-	_, err := f.m.fit(f.md, nil, y, opts)
-	return err
-}
-
 // partialFitX is a PartialFit on X.
 type partialFitX struct {
 	m  *Model
