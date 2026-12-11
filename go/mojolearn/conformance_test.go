@@ -852,6 +852,15 @@ func TestFunctionConformance(t *testing.T) {
 				}
 			}
 			if good == nil {
+				for _, ic := range fc.cases {
+					if strings.Contains(ic.refusal, "has no kernel on this library's column") {
+						// a function this column does not serve (its case: the column refusal) answers that refusal
+						// to every call, first (core/function_call.mojo step 0, the sizing likewise): its keywords
+						// are not reached on this library (the gpuOnlyHere rule of the estimator cases)
+						t.Skipf("%s is not served on this column (%s): the unknown keyword and the stated refusal "+
+							"are a serving column's", fc.path, ic.refusal)
+					}
+				}
 				if fc.requiredArrays < 0 {
 					// (lane thin-g1, Layer 3: the count is the core's, read once here)
 					n, err := fc.fn.requiredArrays()
