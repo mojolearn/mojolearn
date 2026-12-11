@@ -1725,8 +1725,11 @@ attribute <- function(model, name) {
   # this function's manifest dispatch, `.ml_compose`'s 1 + 2k reads, the keyed answer's two reads and its naming, the
   # glue's ml_attribute_raw / ml_attribute_result / ml_attribute_states.)
   param <- identical(answer$form, "param")
+  bytes <- !is.null(info$texts[[name]]) || name %in% info$raggeds
   state <- if (param) .ml_used_state(model) else .state(model)
-  r <- .ml_classed(.Call(C_ml_present, state, name))
+  # (mode: 1 the construction's value, whose nested estimator is the handle R gave; 2 a byte text or byte strings, R's
+  # raw; every other answer's estimators are NEW states, adopted)
+  r <- .ml_classed(.Call(C_ml_present, state, name, (if (param) 1L else 0L) + (if (bytes) 2L else 0L)))
   if (is.null(attr(r, "ml_form"))) return(.ml_attribute_models(model, r))
   out <- .ml_result_value(r)
   if (param) {
@@ -1735,7 +1738,6 @@ attribute <- function(model, name) {
     if (is.list(out) && identical(names(out), name)) out <- out[[1L]]
     return(.ml_given(stats::setNames(list(out), name), state, model$params)[[1L]])
   }
-  if (is.list(out) && !is.null(names(out))) out <- .ml_given(out, state, list())
   # (a text's form is R's to present: "json" parsed when jsonlite is installed, `.ml_text_value`)
   if (!is.null(info$texts[[name]])) out <- .ml_text_value(out, info$texts[[name]])
   out

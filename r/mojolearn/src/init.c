@@ -22,7 +22,7 @@ SEXP ml_call(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_call_named(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_call_rich(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 SEXP ml_attribute(SEXP, SEXP);
-SEXP ml_present(SEXP, SEXP);
+SEXP ml_present(SEXP, SEXP, SEXP);
 SEXP ml_get_params(SEXP, SEXP);
 SEXP ml_state_class(SEXP);
 SEXP ml_attribute_items(SEXP, SEXP);
@@ -64,7 +64,7 @@ static const R_CallMethodDef call_methods[] = {
     {"ml_call_named", (DL_FUNC)&ml_call_named, 11},
     {"ml_call_rich", (DL_FUNC)&ml_call_rich, 13},
     {"ml_attribute", (DL_FUNC)&ml_attribute, 2},
-    {"ml_present", (DL_FUNC)&ml_present, 2},
+    {"ml_present", (DL_FUNC)&ml_present, 3},
     {"ml_get_params", (DL_FUNC)&ml_get_params, 2},
     {"ml_state_class", (DL_FUNC)&ml_state_class, 1},
     {"ml_attribute_items", (DL_FUNC)&ml_attribute_items, 2},

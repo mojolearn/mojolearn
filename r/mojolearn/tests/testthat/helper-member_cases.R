@@ -574,7 +574,7 @@ mc_result <- function(on, name) {
   # each state wrapped as `.ml_attribute_models` wraps it. Was: one NaN per state and no family)
   # (lane adopt-r-matlab, core-forms B1: the glue's present, whose answer of states holds the same handles and families;
   # was its attribute_states, deleted)
-  r <- mojolearn:::.ml_classed(.Call(mojolearn:::C_ml_present, mojolearn:::.state(on$model), name))
+  r <- mojolearn:::.ml_classed(.Call(mojolearn:::C_ml_present, mojolearn:::.state(on$model), name, 0L))
   if (!is.null(attr(r, "ml_form"))) stop(sprintf("%s is not a handle-valued attribute: its answer holds no states", name))
   models <- lapply(r$states, function(state) {
     cls <- mojolearn:::.ml_state_class(state)
@@ -592,7 +592,7 @@ mc_result <- function(on, name) {
 # reader (an answer of states: the models, as `result` reads them); the RESULT's paths are its fields
 mc_present <- function(on, name) {
   state <- mojolearn:::.state(on$model)
-  r <- .Call(mojolearn:::C_ml_present, state, name)
+  r <- .Call(mojolearn:::C_ml_present, state, name, 0L)
   if (is.null(attr(r, "ml_form"))) return(list(kind = "answer", value = mojolearn:::.ml_attribute_models(on$model, r)))
   value <- mojolearn:::.ml_result_value(r)
   if (is.list(value) && !is.null(names(value))) return(list(kind = "answer", value = value))

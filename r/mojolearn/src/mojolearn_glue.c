@@ -1079,6 +1079,7 @@ static SEXP ml_result_list(int64_t result, int how); /* below, with the RESULT f
 #define ML_LIST_INTS 1   /* ml_result_list: a container attribute's int items R integers */
 #define ML_LIST_DOTTED 2 /* ml_result_list: only the dotted fields (a function's nested outputs' items) */
 #define ML_LIST_GIVEN 4  /* ml_result_list: an ESTIMATOR field is a handle the caller gave (ml_result_field_as) */
+#define ML_LIST_BYTES 8  /* ml_result_list: a uint8 field of rank 0 / 1 is a byte string, R's raw (ml_result_field_as) */
 static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator); /* below, with the handle-valued attributes */
 
 /* ABI 9: the nested estimators of named values (R/model.R `.ml_values`' `handles`: a list of one entry per value,
@@ -2162,7 +2163,7 @@ static SEXP ml_result_field_as(int64_t result, const char *name, int how) {
     if (dtype == MOJOLEARN_DTYPE_I64 && ints && rank <= 2) {
         return ml_result_int64(result, name, rank, shape, rows * (cols > 0 ? cols : 1));
     }
-    if (dtype == MOJOLEARN_DTYPE_U8 && (how & ML_LIST_GIVEN) && rank <= 1) {
+    if (dtype == MOJOLEARN_DTYPE_U8 && (how & ML_LIST_BYTES) && rank <= 1) {
         /* (lane adopt-r-matlab, B1: an attribute's bytes, a byte string of a "ragged" list or a "uint8" text, as R's raw
          * vector, as ml_attribute_raw read them: copied as stored) */
         return ml_result_raw(result, name);
@@ -2838,13 +2839,17 @@ static SEXP ml_result_models(int64_t result, int64_t form, SEXP parent) {
 /* lane adopt-r-matlab (core-forms B1): EVERY ATTRIBUTE ANSWER THE CORE ASSEMBLES (mojolearn_estimator_present: a class
  * constant, the construction's value, a composed object such as monitor_, keyed states, a U8 text, a list of byte
  * strings, a container / meta-estimator / handle-valued attribute): ONE core call, its RESULT read by the one nested
- * reader (ML_LIST_INTS: int items R integers; ML_LIST_GIVEN: a nested estimator the handle the caller gave), or, for
- * an answer of states, the adopted states (ml_result_models). R/model.R `attribute`. (Replaces: the manifest dispatch of
+ * reader (ML_LIST_INTS: int items R integers), or, for an answer of states, the adopted states (ml_result_models).
+ * `mode` (R/model.R `attribute` knows which answer it asked for): 1 the construction's value, whose nested estimator is
+ * the handle the caller GAVE (ML_LIST_GIVEN; any other answer's ESTIMATOR field is a NEW state, adopted as before), 2 a
+ * byte text or a list of byte strings, its uint8 fields R's raw (ML_LIST_BYTES). (Replaces: the manifest dispatch of
  * R/model.R `attribute`, `.ml_compose`, and this glue's ml_attribute_result, ml_attribute_states, ml_attribute_raw;
  * `.ml_text_value` stays: a "json" text parsed by jsonlite is R's presentation, and function outputs use it too.) */
-SEXP ml_present(SEXP state, SEXP name) {
+SEXP ml_present(SEXP state, SEXP name, SEXP mode_) {
     ml_handle *h = ml_live(state);
     const char *attribute = ml_string(name, "attribute");
+    int mode = Rf_asInteger(mode_);
+    int how = ML_LIST_INTS | ((mode & 1) ? ML_LIST_GIVEN : 0) | ((mode & 2) ? ML_LIST_BYTES : 0);
     int64_t result = 0;
     ML_CHECK("estimator_present", mojolearn_estimator_present(h->state, attribute, &result));
     SEXP held = ml_result_hold(result);
@@ -2854,7 +2859,7 @@ SEXP ml_present(SEXP state, SEXP name) {
     int states = form[0] == MOJOLEARN_RESULT_FORM_STATE || form[0] == MOJOLEARN_RESULT_FORM_STATES ||
                  form[0] == MOJOLEARN_RESULT_FORM_NAMED_STATES;
     SEXP out = PROTECT(states ? ml_result_models(result, form[0], state)
-                              : ml_result_list_formed(result, ML_LIST_INTS | ML_LIST_GIVEN, form));
+                              : ml_result_list_formed(result, how, form));
     ml_result_release(held);
     UNPROTECT(2);
     return out;
