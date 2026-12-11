@@ -1111,6 +1111,65 @@ pub const MOJOLEARN_RESULT_FORM_CSR: i64 = 5;
 pub const MOJOLEARN_CALL_FORM_NONE: i64 = 4;
 /// `#define MOJOLEARN_CALL_FORM_SCALAR` of the header.
 pub const MOJOLEARN_CALL_FORM_SCALAR: i64 = 5;
+/// ABI 15 (lane interchange, 2026-12-10; same bump, no signature changed: ABI 15 has not shipped): DLPACK AND THE
+/// ARROW C DATA INTERFACE, IN AND OUT, NO COPY (core/dlpack_in.mojo, core/interchange_out.mojo, core/arrow_table_plan.mojo).
+/// They are THE way a framework's array or a dataframe's columns cross the boundary; no second path is kept beside them.
+///
+/// IN, DLPACK. mojolearn_dlpack_describe reads a `DLManagedTensor *` (flags 0: DLPack 0.x, the "dltensor" capsule) or a
+/// `DLManagedTensorVersioned *` (MOJOLEARN_DLPACK_VERSIONED: DLPack 1.x, "dltensor_versioned"; a major version other
+/// than 1 is refused) into the 22 int64 words at `descriptor`, which the caller passes where any array goes (x, y,
+/// sample_weight, an array block, a function's array, a table's NUMBERS piece, a named value) with info[0] as its dtype
+/// word: a HOST tensor (kDLCPU, kDLCUDAHost, kDLROCMHost) becomes a `mojolearn_strided` (info[0]
+/// MOJOLEARN_LAYOUT_STRIDED: the one host admission then takes it by pointer when dense in a dtype the argument takes and
+/// converts it once otherwise, the SAME BITS as the same values given as any strided array); a CUDA / ROCm tensor
+/// (kDLCUDA, kDLCUDAManaged, kDLROCM) becomes a `mojolearn_device_array` (info[0] MOJOLEARN_LAYOUT_DEVICE | its dtype:
+/// read device to device where a method takes device arrays, refused in words everywhere else: a device array is
+/// never copied to the host by the core). info[1] is 1 when the tensor may be written in place (not READ_ONLY), info[2]
+/// its rank. Refused in words: a rank above 8, a NULL shape, a negative extent, a vector type (lanes > 1), float8 /
+/// float6 / float4 and opaque types, a NULL data pointer of a non-empty tensor, kDLMetal (an Apple GPU array is copied
+/// to the host by its owner) and any other device. DLPack carries no byte order: elements are native. Strides count
+/// elements (NULL: compact C order); the byte offset is added to data.
+/// OWNERSHIP: the core NEVER takes ownership of a managed tensor; describing it and every call reading the descriptor
+/// BORROW it for that call. The caller (the DLPack consumer) keeps it alive until the call returns, then calls its
+/// deleter EXACTLY ONCE: itself, or through mojolearn_dlpack_free (for a language that cannot call a C function
+/// pointer). Python never does: an unconsumed capsule's own destructor calls the deleter.
+///
+/// IN, ARROW. An Arrow array goes as the table it is (`mojolearn_table` of MOJOLEARN_COLUMN_ARROW pieces, data the
+/// `struct ArrowArray *`, aux the `struct ArrowSchema *`, one piece per chunk, MOJOLEARN_X_TABLE in the dtype word):
+/// as X, y, sample_weight, an array block's entry, a function's array, a fit's keyword array. ONE null-free chunk of
+/// one integer or floating column (no validity bitmap, or null_count 0) is read BY POINTER where the reader takes its
+/// dtype (a one-column X of float32, int32 or int64: by the strided X rule); a FIXED-SIZE LIST "+w:N" of integers or floats (a matrix in one
+/// buffer, one chunk, no null) is the rows x N strided matrix it is, by pointer where its dtype is taken. Any other
+/// Arrow input is written ONCE as before (several chunks, a null: NaN in a floating column, refused in an integer or
+/// boolean one; booleans, which are bits; several columns, whose buffers are apart). Strings and dictionaries: X of
+/// GradientBoosting's cat_features (keys), refused in words elsewhere. Release: the core never calls `release` of a
+/// table piece (borrowed for the call, as every descriptor); the caller releases each struct once after the call,
+/// itself or through mojolearn_arrow_release.
+///
+/// OUT. mojolearn_result_dlpack / _arrow hand a RESULT field out over its own bytes (no copy): the result's bytes stay
+/// until mojolearn_result_free AND every export of it are released (the export holds the result; the handle stays
+/// readable; a versioned DLPack export is READ_ONLY). mojolearn_dlpack_lend / _arrow_lend hand the caller's own array
+/// (a `mojolearn_strided`) out the same way; `release` (a `void (*)(void *)`, given as a pointer) is called with
+/// `context` EXACTLY ONCE, when the last export of it is released, never on a refusal (the caller still owns its array
+/// then). DLPack out: kDLCPU, explicit element strides; TEXT, date-time and 4-byte logical arrays are refused (read
+/// them with mojolearn_result_get). Arrow out: rank 0 / 1 a primitive array, rank 2 a fixed-size list "+w:<cols>" of
+/// the rows; a TEXT field utf8 (large_utf8 past 2^31 - 1 bytes) over its own bytes; no validity bitmap; refused: rank
+/// above 2, a strided lend, booleans (bits), complex, bfloat16, date-time. Every deleter / release may run on any
+/// thread. No public RESULT field lives on a device: a Program run's device outputs are the caller's own device arrays,
+/// written device to device.
+/// LIFETIME AND THREADS (audit interchange): the holders of a result's bytes (its handle, each export) are counted with
+/// one atomic word; an export takes its hold under the result store's lock, so a mojolearn_result_free on another
+/// thread either comes after the hold (the bytes stay until the export's last release) or before it (the export is
+/// refused: the handle is dead). Whichever holder goes last frees the bytes, once. An Arrow struct's release marks it
+/// released (release NULL): releasing a released struct does nothing (the Arrow rule). A DLPack deleter frees its
+/// managed tensor: DLPack lets a consumer call it exactly once, and a second call reads freed memory (as with any
+/// producer). The deleters and releases are functions of this library: it must stay loaded while any export of it is
+/// alive (Python never unloads it; a C caller that dlclose()s it first leaves the consumer a dangling callback).
+pub const MOJOLEARN_DLPACK_VERSIONED: i64 = 1;
+/// `#define MOJOLEARN_DLPACK_READ_ONLY` of the header.
+pub const MOJOLEARN_DLPACK_READ_ONLY: i64 = 2;
+/// `#define MOJOLEARN_DLPACK_INFO_WORDS` of the header.
+pub const MOJOLEARN_DLPACK_INFO_WORDS: i64 = 4;
 /// ---- THE CORE VERIFY (ABI 12, lane CORE-VERIFY; core/core_verify.mojo) ------------------------------------------------
 ///
 /// The verify of this library's bits, INSIDE the core. ONE LANE per served estimator (its conformance case: the schema's
@@ -1152,7 +1211,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 28931714916545822;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 797717098526421607;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -7261,11 +7320,15 @@ extern "C" {
     /// that does not exist for these values answers rank 0 and dtype -1. An output the ENTRY makes answers rank -1 (its rank
     /// and extents known after the call) with its dtype, which is -1 when the entry also decides the dtype per call (the
     /// schema's "dtype": "entry": accuracy_score's score, the confusion matrices): rank -1 with dtype -1 EXISTS and is read
-    /// from the RESULT; only rank >= 0 with dtype -1 is absent. An entry output the entry writes for some calls only (the
+    /// from the RESULT; only rank >= 0 with dtype -1 is absent. An array output the call keeps in the RESULT and takes no
+    /// dst for (a result object's field, an item list, one cut by or cutting another) answers rank -1 too. An entry output the entry writes for some calls only (the
     /// schema's and the manifest's "entry_omits": lfilter / sosfilt zf without zi, rank_genes_groups pts_rest, lu_factor's a
     /// for a plain pair) cannot be told absent before the call: it is sized rank -1 and, when the entry left it out, is 0 in
     /// the RESULT's "@present" (mojolearn_function_call); every adapter reads it absent there, as the language's
-    /// None / nil / missing. No data is read.
+    /// None / nil / missing. A function this library does not run is refused in the words mojolearn_function_call says,
+    /// before any argument is admitted, or, where the call would be forwarded to the library beside this one (a CPU-only
+    /// function asked of a GPU library, a function with no fast kernel asked of a fast library), answered by that library.
+    /// No data is read.
     pub fn mojolearn_function_outputs(function: i64, n: i64, keys: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64, n_arrays: i64, array_keys: *const *const c_char, ranks: *const i64, shapes: *const *const i64, dst_ranks: *mut i64, dst_shapes: *mut i64, dst_dtypes: *mut i64) -> i64;
     /// THE DTYPE AN OUTPUT FOLLOWS (lane thin2-core): mojolearn_function_outputs sizes from the shapes alone; then this
     /// call, given the arrays' keys and their dtype words (as mojolearn_function_call takes them), sets dst_dtypes[k] of
@@ -7335,6 +7398,20 @@ extern "C" {
     /// refused in words and nothing is written. A language's own array type made from a column-major, strided or read-only
     /// buffer (the Python Array.from_buffer without NumPy) calls it; no adapter walks strides. Any thread.
     pub fn mojolearn_array_contiguous(src: *const mojolearn_strided, dst: *mut c_void, dst_bytes: i64) -> i64;
+    /// `mojolearn_dlpack_describe` of the header.
+    pub fn mojolearn_dlpack_describe(managed: *const c_void, flags: i64, descriptor: *mut i64, info: *mut i64) -> i64;
+    /// `mojolearn_dlpack_free` of the header.
+    pub fn mojolearn_dlpack_free(managed: *mut c_void, flags: i64) -> i64;
+    /// `mojolearn_arrow_release` of the header.
+    pub fn mojolearn_arrow_release(array: *mut c_void, schema: *mut c_void) -> i64;
+    /// `mojolearn_result_dlpack` of the header.
+    pub fn mojolearn_result_dlpack(result: i64, name: *const c_char, flags: i64, managed: *mut i64) -> i64;
+    /// `mojolearn_result_arrow` of the header.
+    pub fn mojolearn_result_arrow(result: i64, name: *const c_char, array: *mut c_void, schema: *mut c_void) -> i64;
+    /// `mojolearn_dlpack_lend` of the header.
+    pub fn mojolearn_dlpack_lend(descriptor: *const mojolearn_strided, flags: i64, release: *mut c_void, context: *mut c_void, managed: *mut i64) -> i64;
+    /// `mojolearn_arrow_lend` of the header.
+    pub fn mojolearn_arrow_lend(descriptor: *const mojolearn_strided, release: *mut c_void, context: *mut c_void, array: *mut c_void, schema: *mut c_void) -> i64;
     /// ABI 11 (THE ONE LIST row 2, audit-p3-f1b): the WARNINGS a RESULT carries (a function call's, a method's), in the
     /// order Python raises them: notice `index` (0, 1, ...) into buf (UTF-8 with its NUL; the text buffer protocol: *length
     /// first, always; a buffer too short refused, nothing written; buf NULL asks the length) and *category
