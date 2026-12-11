@@ -5887,16 +5887,24 @@ def untyped_rule_of(p):
 
 
 #: lane core-forms (B5): core/member_schema_types.mojo SCHEMA_UNTYPED_* by the value type's word
-UNTYPED_PARTS = {"array": 1, "list": 2, "tuple": 4, "integers": 8, "bools_mask": 16, "texts": 32, "str": 64}
+UNTYPED_PARTS = {"array": 1, "list": 2, "tuple": 4, "integers": 8, "bools_mask": 16, "texts": 32, "str": 64,
+                 # lane core-asks (item 2; was python_capi `_pack`'s reads of these words): SCHEMA_UNTYPED_BYTES,
+                 # _FUNCTION_NAME ("callable_by_name": true), _TYPE_NAME ("type_as_name": true), _DICT
+                 "bytes": 128, "callable_by_name": 256, "type_as_name": 512, "dict": 1024}
 
 
 def untyped_parts_of(p):
     """The container words of a param's stated value type (its "value" split on "|"), as R's `.ml_values` and MATLAB's
     `ml_value_of` read them; a "bools_mask" param also takes "integers" and "bools_mask" (the words both templates add:
-    r_template.py `estimator_data`, matlab_template.py `value_type`)."""
+    r_template.py `estimator_data`, matlab_template.py `value_type`). Lane core-asks (item 2): a param marked
+    "callable_by_name" / "type_as_name" takes a function's / a type's name (the words python_template.py
+    `special_types` added for Python's `_pack`). Functions' params too (gen_function_schema.py calls `mojo_param`)."""
     words = set(str(p.get("value", "")).split("|"))
     if p.get("bools_mask"):
         words |= {"integers", "bools_mask"}
+    for mark in ("callable_by_name", "type_as_name"):
+        if p.get(mark) is True:
+            words.add(mark)
     return sum(bit for word, bit in UNTYPED_PARTS.items() if word in words)
 
 
