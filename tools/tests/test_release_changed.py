@@ -327,6 +327,14 @@ def test_a_prior_of_another_version_is_taken_only_on_the_version_probes_fact(tre
     # a front keyed WITH the version on one side: nothing is taken across it, whatever the fact says
     edit_keys(prior / "unit-keys.json", lambda d: d["units"]["c"].update(front_less_version=False))
     assert decide(lib, [prior])["changed"] == UNITS
+    # (audit reuse-probe: kept from the replaced version_free test) a prior whose own document is not of its keys'
+    # version is never taken, even with a free fact
+    docs = {u: unit_doc(u, version=OLD) for u in UNITS}
+    docs["c"] = unit_doc("c", version="0.9.0")
+    prior3 = old_prior(tmp_path, lib, name="prior3", docs=docs)
+    keys3 = json.loads((prior3 / "unit-keys.json").read_text())
+    (prior3 / "version-probe.json").write_text(json.dumps(fact(keys3, {"c": free("c")})))
+    assert "c" in decide(lib, [prior3])["changed"]
 
 
 def test_a_version_bearing_or_unknown_lane_keeps_its_unit_changed(tree, tmp_path):
