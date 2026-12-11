@@ -2753,15 +2753,8 @@ _state_class_name(h::Int64) = Symbol(_text_answer("estimator_class") do buf, cap
     ccall(_fp_estimator_class[], Int64, (Int64, Ptr{UInt8}, Int64, Ptr{Int64}), h, buf, cap, len)
 end)
 
-# lane wire-gen (ABI 13): an attribute's (or item's) bytes AS STORED (a text, a byte string), one copy
-function _raw_attribute(m::Estimator, est::String, h::Int64, name::AbstractString, item::Integer)
-    rows, cols, dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
-    _attribute_copy(est, h, name, item, C_NULL, 0, -1, rows, cols, dtype)
-    n = dtype[] == _DTYPE_TEXT ? rows[] * cols[] : rows[] * cols[] * _elem(dtype[])
-    buf = Vector{UInt8}(undef, n)
-    GC.@preserve buf n > 0 && _attribute_copy(est, h, name, item, pointer(buf), n, -1, rows, cols, dtype)
-    return buf
-end
+#   (lane adopt-jl-lean, core-forms B1: `_raw_attribute`, an attribute's or item's bytes as stored (a text, a byte
+#   string), is deleted: the core answers them in the present RESULT)
 
 #   (lane adopt-jl-lean, core-forms B1: `_text_value`, a byte attribute decoded by the manifest's text form (NULs cut,
 #   bool bytes), is deleted: the core answers the text (TEXT rank 0) or the BOOL / U8 field, `_present`)
