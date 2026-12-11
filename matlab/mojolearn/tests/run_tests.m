@@ -367,7 +367,7 @@ opt.step({single([0.25 0.5 -0.5])});
 p = opt.held_params();
 check(isequal(p{1}, single([0.375 -1.25 0.5])), 'the held params stepped: %s', mat2str(p{1}));
 check(isequal(opt.momentum, 0), 'a construction value read back');
-c = mojolearn.ConstantLR();
+c = mojolearn.ConstantLR('peak_lr', 0.1);
 check(strcmp(c.kind, 'constant'), 'the class''s constant');
 end
 
