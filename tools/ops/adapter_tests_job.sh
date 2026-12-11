@@ -39,7 +39,7 @@
 #   r       R CMD INSTALL r/mojolearn into a library of this job; testthat::test_dir(r/mojolearn/tests/testthat)
 #   lean    cd lean; lake test (the toolchain of lean/lean-toolchain, through elan)
 #   matlab  octave: run_tests() of matlab/mojolearn/tests (MATLAB itself is not on a box)
-#   mojo    src/mojo_api/tests/conformance_runner.mojo compiled with the column's flags (capi_build.sh --print-flags),
+#   mojo    mojo_api_smoke.mojo, which runs the typed API checks and the shared conformance cases, compiled with the host flags,
 #           then run: the Mojo adapter over the one case file. It compiles the core: it takes the box's build lock
 #           (${CPU_CHECKS_HOME:-/root/cpu-checks}/build.lock, one build at a time on the box) and one compiler thread
 #
@@ -157,8 +157,8 @@ unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
         matlab) echo "octave --no-gui --quiet --eval \"addpath('matlab/mojolearn/tests'); exit(run_tests())\"" ;;
         mojo)
             echo "flags=\$(bash tools/ops/capi_build.sh --target host --mode identical --print-flags) || exit 2;" \
-                 "flock -w ${BUILD_LOCK_WAIT:-21600} -E 75 '$LOCK' env MOJOLEARN_COMPILE_JOBS=1 pixi run mojo build -j 1 \$flags -I src -I . -o '$W/mojo_conformance_runner'" \
-                 "src/mojo_api/tests/conformance_runner.mojo && '$W/mojo_conformance_runner'" ;;
+                 "flock -w ${BUILD_LOCK_WAIT:-21600} -E 75 '$LOCK' env MOJOLEARN_COMPILE_JOBS=1 pixi run mojo build -j 1 \$flags -I src -I . -o '$W/mojo_api_smoke'" \
+                 "src/mojo_api/tests/mojo_api_smoke.mojo && '$W/mojo_api_smoke'" ;;
         *) echo "echo 'unknown adapter $1'; exit 2" ;;
     esac
 }
