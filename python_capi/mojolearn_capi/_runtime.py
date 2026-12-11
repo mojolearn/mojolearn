@@ -6254,9 +6254,13 @@ class _Estimator:
                 # (lane adopt-py, E2: every form has the 17 words; X's terms decide the scalar answer only for a
                 # described X, as before)
                 shaped = x.addr is not None and bool(x.dtype & LAYOUT_STRIDED)
-                out, dst = _empty(code, form[9:9 + form[8]] if shaped else form[4:4 + rank])
-                # A public vector can hold all time steps of a native rows-by-steps destination.
+                # A public vector can hold all time steps of a native rows-by-steps destination: a rank-1 answer of
+                # several native columns is described as the rows x cols dst the member writes. Without X's terms its
+                # storage is those rows x cols (the member's rank-1 extents name its rows only: a dst of form[4]
+                # elements would be written past its end).
                 vector_dst = rank == 1 and cols <= 1
+                out, dst = _empty(code, form[9:9 + form[8]] if shaped else
+                                  form[4:4 + rank] if vector_dst or rank != 1 else (rows, cols))
                 refused = self._call(slot, h, x, ya, _NO_IN, packed, dst, rows, cols, code, None, vector_dst, block=block,
                                      kept=-form[16] if kept else 0)
                 if refused is None:
