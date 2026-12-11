@@ -157,7 +157,7 @@ RUNTIME_NAMES = {
     # refusal's problems, a framework's model, a dict with text values
     "answerBytes", "readWarnings", "describe", "tensorStrided", "Problem", "NewFramework", "MixedDict",
     # lane adopt-go-cpp: the one C call and its words, the core's refusal RESULT, the core forms' readers
-    "invoke", "callScratch", "dstBlock", "oneDst", "listDsts", "callMethod", "resultText", "refusalText",
+    "invoke", "callScratch", "dstBlock", "oneDst", "listDsts", "callMethod", "refusalText",
     "stateClass", "EstimatorRefs", "decodeSegment", "emptyMappings", "placeEmpty", "keyedStates", "readAnswer",
     "attributeColumnMajor", "closedError", "wantKind", "valueUntypedNumbers", "untypedNumbers", "resultMatrix",
     "resultVector",

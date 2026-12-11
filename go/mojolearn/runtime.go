@@ -729,25 +729,8 @@ func lastError(what string, rc int64) *Error {
 	return e
 }
 
-// resultText is a TEXT field of a RESULT (a refusal's, lastError; a function's "@given.<output>"), "" when it holds
-// none or its read is refused: its size, then its bytes, up to its first NUL (a TEXT of rank 0 is one string). Plain C
-// calls, no refusal read of its own.
-func resultText(result C.int64_t, name string) string {
-	cname := C.CString(name)
-	defer C.free(unsafe.Pointer(cname))
-	var rows, cols, dt C.int64_t
-	if C.mojolearn_result_get(result, cname, nil, 0, -1, &rows, &cols, &dt) != 0 || DType(dt) != Text || cols <= 0 {
-		return ""
-	}
-	buf := make([]byte, int(cols))
-	if C.mojolearn_result_get(result, cname, unsafe.Pointer(&buf[0]), cols, -1, &rows, &cols, &dt) != 0 {
-		return ""
-	}
-	if n := strings.IndexByte(string(buf), 0); n >= 0 {
-		buf = buf[:n]
-	}
-	return string(buf)
-}
+// (Deleted, lane fields-form: resultText, a TEXT field by a sizing and a copy call (a malloc and a free of its name
+// each read); every caller reads resultRead.text from its RESULT's one read.)
 
 // refusalText is a text by THE TEXT BUFFER PROTOCOL for lastError's reads (answerBytes' rule, with no refusal read
 // of its own): "" when the core refuses it.
