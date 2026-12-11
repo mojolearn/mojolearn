@@ -1356,7 +1356,6 @@ typedef struct {
 
 static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab);
 static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP raw_fields, SEXP by_key);
-static const char *ml_result_name_at(int64_t result, int64_t index); /* below, with the RESULT fields */
 static SEXP ml_result_raw(int64_t result, const char *name);
 
 /* (lane wire-gen: `raw_fields` the outputs kept in the RESULT read as raw bytes: a "uint8" output; character(0) none.
@@ -2422,15 +2421,8 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
     return obj;
 }
 
-/* The name of field `index` of a result (THE TEXT BUFFER PROTOCOL: asked into ML_NAME_CAP bytes, again at its length
- * when longer), R_alloc'd. */
-static const char *ml_result_name_at(int64_t result, int64_t index) {
-    char *name = NULL;
-    int64_t length = 0, rc = 0;
-    ML_TEXT_READ(rc, name, length, ML_NAME_CAP, mojolearn_result_name(result, index, ML_TB, ML_TC, &length));
-    if (rc != 0) ml_raise_core_freeing("result_name", rc, result);
-    return name;
-}
+/* (Deleted, audit adopt-r-matlab: ml_result_name_at, a field's name by index through mojolearn_result_name: every
+ * reader takes the names from the directory, ml_dir_name.) */
 
 /* EVERY PUBLIC field of a result as a named list (ml_result_field each; ABI 15, lane adapters-thin K1: the core leaves
  * out the '@' fields and the notices, no name is filtered here) with THE FORM the core answers (mojolearn_result_form)
