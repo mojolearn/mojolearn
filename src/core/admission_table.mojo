@@ -42,6 +42,7 @@ from core.admission_array import (
 from core.admission_array import ADMIT_RANK_2  # lane interchange: a one-buffer Arrow X (`table_call_in`)
 from core.arrow_table_plan import arrow_fixed_list_strided, arrow_column_strided  # lane interchange
 from core.cast_in import cast_f32_bits, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED  # lane interchange: `_arrow_numbers`
+from core.classical_cast import classical_f32_bits  # audit interchange: a signed column as a strided int64 X is cast
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_I8, MEMBER_U8, MEMBER_U32
 from core.member_abi import MemberCall, MemberMatrix  # lane forms-c: `table_call_in`, the one body of the call's table
 from core.member_families import MEMBER_FAMILY_GBDT
@@ -568,9 +569,12 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
             elif kind == _ARROW_F16:
                 v = Float32(MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=values)[at])
             elif kind == _ARROW_SIGNED:
-                # lane interchange (bits change, integers beyond 2^53 only): rounded ONCE to float32 by the core's
-                # cast (core/cast_in.mojo `cast_f32_bits`), as a strided int64 X is (core/admission_array.mojo
-                # `_real_word`); was rounded twice, through float64. Same values below 2^53 (exact in float64)
+                # audit interchange (one rule per input dtype, whatever the container): a SIGNED integer column is
+                # rounded as a strided int64 / int32 X is: that X is taken by pointer (ADMIT_ACCEPT_CORE_REALS) and
+                # cast by the member's classical float32 words (core/member_host_door.mojo `member_host_cast` ->
+                # core/admitted_input.mojo -> core/classical_cast.mojo `classical_f32_bits`: through float64, the
+                # rounding kept with integer logic). The lane's single rounding (`cast_f32_bits`) made a table X
+                # differ from the strided X above 2^53, where the two agreed before; restored here, no bits change
                 var w = Int64(0)
                 if width == 1:
                     w = Int64(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=values)[at])
@@ -580,7 +584,7 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
                     w = Int64(_I32P(unsafe_from_address=values)[at])
                 else:
                     w = _I64P(unsafe_from_address=values)[at]
-                v = bitcast[DType.float32](cast_f32_bits(bitcast[DType.uint64](w), CAST_KIND_SIGNED, 8))
+                v = bitcast[DType.float32](classical_f32_bits(bitcast[DType.uint64](w), CAST_KIND_SIGNED, 8))
             else:
                 var u = UInt64(0)
                 if width == 1:
@@ -591,7 +595,10 @@ def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, 
                     u = UInt64(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=values)[at])
                 else:
                     u = _U64P(unsafe_from_address=values)[at]
-                v = bitcast[DType.float32](cast_f32_bits(u, CAST_KIND_UNSIGNED, 8))  # (lane interchange: one rounding)
+                # lane interchange (bits change, uint64 above 2^53 only): rounded ONCE (`cast_f32_bits`), as a strided
+                # uint64 X is (not a core real: converted to float32 by core/admission_array.mojo `_real_word`); was
+                # twice, through float64. (A uint64 above 2^63 is served here as before; the strided X refuses it.)
+                v = bitcast[DType.float32](cast_f32_bits(u, CAST_KIND_UNSIGNED, 8))
             dp[r * stride] = v
             if keyed:
                 kp[r] = category_key_f32(v)
@@ -943,7 +950,16 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64]) rai
     table holds a column that is not numbers. The caller has tested the bit (one test for every other call)."""
     var descriptor = call.x.data
     var listed = List[Int64]()
-    if arrow_fixed_list_strided("X", descriptor, listed) or arrow_column_strided(descriptor, listed):
+    var strided = arrow_fixed_list_strided("X", descriptor, listed)
+    if not strided and arrow_column_strided(descriptor, listed):
+        # audit interchange (no refusal on a path that served): one column goes by the strided admission only in a
+        # dtype it takes BY POINTER (float32, int32, int64: the zero-copy this route is for, the member's cast the
+        # strided X's). A float64 or uint64 column stays on `table_admit` (one copy, as before): through the strided
+        # route a float64 value beyond float32's range and a uint64 above 2^63 were REFUSED, where the table served
+        # them (float32 infinity; the value rounded). (A fixed-size list was refused before: it takes the strided rule.)
+        var d = Int(listed[1])
+        strided = d == MEMBER_F32 or d == MEMBER_I32 or d == MEMBER_I64
+    if strided:
         # lane interchange (DLPack and Arrow at the C boundary): an X that is ONE Arrow fixed-size list of numbers (a
         # matrix in one buffer) or ONE null-free Arrow number column is the strided matrix it is, admitted by the one
         # strided admission as a strided X is (capi `_strided_in`: core reals by pointer, any other dtype converted once
