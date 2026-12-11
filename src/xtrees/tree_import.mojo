@@ -1212,9 +1212,10 @@ def catboost_load(doc: JsonDoc) raises -> ImportedForest:
     """CatBoost's JSON export of symmetric and nonsymmetric tree ensembles."""
     var f = ImportedForest()
     f.format = IMP_FORMAT_CATBOOST
-    f.catboost_features = build_catboost_features(doc)
-    f.n_features = f.catboost_features.raw_width
-    f.feature_names = f.catboost_features.feature_names
+    var features = build_catboost_features(doc)
+    f.n_features = features.raw_width
+    swap(f.feature_names, features.feature_names)
+    f.catboost_features = features^
     f.has_cat = f.prediction_width() > f.n_features
     var trees = doc.get(0, "oblivious_trees")
     var symmetric = trees >= 0
