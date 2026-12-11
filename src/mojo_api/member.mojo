@@ -2001,6 +2001,21 @@ struct Member(Movable):
         return out^
 
     @staticmethod
+    def state_class(bytes: List[UInt8]) raises -> String:
+        """The class a state blob holds, read FROM THE BLOB by the core (lane adopt-rust-mojo R15: mojolearn_state_class,
+        the text buffer protocol: its length, then exactly that buffer); bytes that are no blob refused in the core's
+        words. With it a blob alone is restored into its own class (`state_load(bytes, "")`)."""
+        _ = mojolearn_core_abi_version()  # the C handshake
+        var length = Array[Int64, 1](fill=Int64(0))
+        var data = Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0
+        capi_check(mojolearn_state_class(data, len(bytes), 0, 0, Int(length.unsafe_ptr())))
+        var n = Int(length[0])
+        var buf = List[UInt8](length=n + 1, fill=0)
+        capi_check(mojolearn_state_class(data, len(bytes), Int(buf.unsafe_ptr()), n + 1, Int(length.unsafe_ptr())))
+        _ = len(bytes)  # read by both calls above: alive past them (AGENTS.md part 6)
+        return text_of(buf, n)
+
+    @staticmethod
     def state_load(bytes: List[UInt8], expected: String) raises -> Member:
         """The Member a state blob holds (mojolearn_state_load): `expected` the class restored into ("" any); another
         class or another library build refused in the core's words."""
