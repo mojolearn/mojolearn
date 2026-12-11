@@ -74,10 +74,27 @@
 
 #define ML_NAME_CAP 128
 
+/* THE KEPT FORMS (lane predict-cache, Andrew 2026-12-11; the model is Go's `presentedForm`, audit adopt-go-cpp): a PLAIN
+ * call's presented form (ml_plain_call; no y, X a strided descriptor) kept on its model by its key (ML_FORM_KEY words:
+ * op, flags, the keyword count, X's dtype word, rows and cols, then the descriptor's words 1 .. 13: element dtype, rank,
+ * unit, flags, count and the eight extents; never its strides or data pointer) and the generation it was asked at
+ * (g_ml_form_gen). At most ML_FORM_SLOTS per model, the oldest replaced first. */
+#define ML_FORM_SLOTS 8
+#define ML_FORM_KEY 19
+typedef struct {
+    int64_t key[ML_FORM_KEY];
+    uint64_t gen;
+    int64_t form[MOJOLEARN_X_FORM_WORDS];
+} ml_kept_form;
+
 typedef struct {
     int64_t family;
     int64_t state;
     char estimator[ML_NAME_CAP];
+    /* lane predict-cache: its plain calls' presented forms (ml_formed); a new handle (made, adopted, cloned, loaded)
+       keeps none. R calls this glue from one thread, one .Call at a time: no lock */
+    int n_forms, next_form;
+    ml_kept_form forms[ML_FORM_SLOTS];
 } ml_handle;
 
 /* ---- errors ------------------------------------------------------------------------------------ */
@@ -1645,6 +1662,9 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
     }
     double *values = (double *)ml_alloc(n_out > 0 ? n_out : 1, sizeof(double));
     int64_t result = 0;
+    /* lane predict-cache: a function may fit or change the models it is given: the kept forms go stale (ml_formed; R
+       runs one .Call at a time, so marking them before the call is the same as after) */
+    ml_state_may_change();
     ML_CHECK("function_call", mojolearn_function_call(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
                                                       v.tuples, v.handles, na, akeys, adata, aranks, ashapes, adtypes,
                                                       n_out,
@@ -1913,17 +1933,108 @@ static void ml_keywords_of(SEXP keywords, R_xlen_t parts, ml_named *kw) {
     if (parts == 8) ml_handles_of(VECTOR_ELT(keywords, 7), kw);
 }
 
-static void ml_member_call(ml_handle *h, int64_t op, const ml_inputs *in, const ml_named *kw, const ml_arrays *ab,
-                           int64_t n_dst, void *const *dsts, const int64_t *dranks, const int64_t *const *dshapes,
-                           const int64_t *ddtypes, int64_t flags, double *value, int64_t *result) {
+/* lane predict-cache: the count of this glue's calls that may change a state (a fit, a partial step, any other op, any
+ * call with a query word, set_params, set_attribute, a function call, which may fit the models it is given): a kept
+ * form is used only while the count is the one it was asked at. Process-wide, since a nested state another model holds
+ * may be fitted through that one. */
+static uint64_t g_ml_form_gen = 0;
+static void ml_state_may_change(void) { g_ml_form_gen++; }
+
+/* A PLAIN call (lane predict-cache): an op that changes no state (predict, predict_proba, decision, score, transform,
+ * inverse_transform, predict_std, score_samples, names) with no query word. Every method that changes its state outside
+ * a fit carries a query word (a decode session's step / decode / forward / sync_state / close, a layer verb:
+ * core/schema/*.json), so a plain call never changes its own form. Two compares. */
+static int ml_plain_call(int64_t op, int64_t flags) {
+    if ((flags & (int64_t)MOJOLEARN_QUERY_MASK) != 0) return 0;
+    return op == MOJOLEARN_OP_PREDICT || op == MOJOLEARN_OP_PREDICT_PROBA || op == MOJOLEARN_OP_DECISION ||
+           op == MOJOLEARN_OP_SCORE || op == MOJOLEARN_OP_TRANSFORM || op == MOJOLEARN_OP_INVERSE_TRANSFORM ||
+           op == MOJOLEARN_OP_PREDICT_STD || op == MOJOLEARN_OP_SCORE_SAMPLES || op == MOJOLEARN_OP_NAMES;
+}
+
+/* The ONE mojolearn_member_call_named, its answer returned (MOJOLEARN_NOTICED recorded in g_ml_noticed and answered 0;
+ * any other nonzero answer is the refusal, raised by the caller: ml_member_call, or a kept form's retry, ml_call). */
+static int64_t ml_member_call_rc(ml_handle *h, int64_t op, const ml_inputs *in, const ml_named *kw,
+                                 const ml_arrays *ab, int64_t n_dst, void *const *dsts, const int64_t *dranks,
+                                 const int64_t *const *dshapes, const int64_t *ddtypes, int64_t flags, double *value,
+                                 int64_t *result) {
     int arrays = ab != NULL && ab->n > 0;
-    ML_CHECK_N("member_call_named", mojolearn_member_call_named(
+    int64_t rc = mojolearn_member_call_named(
         h->family, h->state, op, in->x, in->rows, in->cols, in->x_dtype, in->y, in->ny, in->ycols, in->y_dtype, in->w,
         in->nw, in->w_dtype, kw->n, kw->n > 0 ? kw->keys : NULL, kw->kinds, kw->numbers, kw->integers, kw->texts,
         kw->tuples, kw->handles, arrays ? ab->n : 0, arrays ? ab->keys : NULL,
         arrays ? (const void *const *)ab->data : NULL, arrays ? ab->ranks : NULL, arrays ? ab->shapes : NULL,
         arrays ? ab->dtypes : NULL, n_dst, n_dst > 0 ? dsts : NULL, n_dst > 0 ? dranks : NULL,
-        n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, value, result));
+        n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, value, result);
+    /* lane predict-cache: a call that may change a state marks the kept forms stale (two compares for a plain one) */
+    if (!ml_plain_call(op, flags)) ml_state_may_change();
+    if (rc == MOJOLEARN_NOTICED) {
+        g_ml_noticed = 1;
+        return 0;
+    }
+    return rc;
+}
+
+static void ml_member_call(ml_handle *h, int64_t op, const ml_inputs *in, const ml_named *kw, const ml_arrays *ab,
+                           int64_t n_dst, void *const *dsts, const int64_t *dranks, const int64_t *const *dshapes,
+                           const int64_t *ddtypes, int64_t flags, double *value, int64_t *result) {
+    int64_t rc = ml_member_call_rc(h, op, in, kw, ab, n_dst, dsts, dranks, dshapes, ddtypes, flags, value, result);
+    if (rc != 0) ml_raise_core("member_call_named", rc);
+}
+
+/* lane predict-cache: the key of a plain call's form (ML_FORM_KEY words), 0 for a call whose form is never kept (a
+ * fit, a query word, y given, no X, a sparse or table X). */
+static int ml_form_key(int64_t op, int64_t flags, int64_t n_kw, const ml_inputs *in, int64_t *key) {
+    if (!ml_plain_call(op, flags) || in->x == NULL || in->y != NULL || in->x_dtype != MOJOLEARN_LAYOUT_STRIDED) return 0;
+    const int64_t *w = (const int64_t *)in->x;  /* the mojolearn_strided's 22 words; word 0 its data pointer */
+    key[0] = op;
+    key[1] = flags;
+    key[2] = n_kw;
+    key[3] = in->x_dtype;
+    key[4] = in->rows;
+    key[5] = in->cols;
+    memcpy(key + 6, w + 1, (ML_FORM_KEY - 6) * sizeof(int64_t));
+    return 1;
+}
+
+/* THE FORM OF A CALL, KEPT OR ASKED (lane predict-cache): a plain call's form from the model's kept forms while
+ * g_ml_form_gen is the one it was asked at (1: the call then passes MOJOLEARN_CALL_CHECK_DST, so the core sizes the
+ * answer inside the one call and refuses a dst of other extents before anything is written, src/capi/
+ * mojolearn_core_capi.mojo `_dst_extents_refuse`); else asked (`ml_call_form`, raising its refusal) and kept when
+ * keyed (0). A steady predict is ONE C call (was two). */
+static int ml_formed(ml_handle *h, int64_t op, int64_t flags, const ml_inputs *in, int64_t n_kw, int64_t *form) {
+    int64_t key[ML_FORM_KEY];
+    int keyed = ml_form_key(op, flags, n_kw, in, key);
+    uint64_t gen = g_ml_form_gen;
+    if (keyed) {
+        for (int i = 0; i < h->n_forms; i++) {  /* small-loop(the model's few kept forms) */
+            ml_kept_form *e = &h->forms[i];
+            if (e->gen == gen && memcmp(e->key, key, sizeof key) == 0) {
+                memcpy(form, e->form, sizeof e->form);
+                return 1;
+            }
+        }
+    }
+    ml_call_form(h, op, flags, in->x, in->rows, in->cols, in->x_dtype, in->y, in->ny, in->ycols, in->y_dtype, n_kw, form);
+    if (keyed) {
+        int slot = -1;
+        for (int i = 0; i < h->n_forms; i++) {  /* small-loop(a stale form of the same key: replaced in place) */
+            if (memcmp(h->forms[i].key, key, sizeof key) == 0) slot = i;
+        }
+        if (slot < 0 && h->n_forms < ML_FORM_SLOTS) slot = h->n_forms++;
+        if (slot < 0) {
+            slot = h->next_form;
+            h->next_form = (h->next_form + 1) % ML_FORM_SLOTS;
+        }
+        memcpy(h->forms[slot].key, key, sizeof key);
+        h->forms[slot].gen = gen;
+        memcpy(h->forms[slot].form, form, sizeof h->forms[slot].form);
+    }
+    return 0;
+}
+
+static void ml_forget_forms(ml_handle *h) {
+    h->n_forms = 0;
+    h->next_form = 0;
 }
 
 SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keywords, SEXP flags_) {
@@ -2012,38 +2123,54 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
        form: the labels in the fit's y dtype, or the TEXT labels in a RESULT field (CALL_FORM_RESULT). Lane behind-c-b
        (E2): asked with this call's own arguments (`ml_call_form`; a method without X is sized by y by the core) */
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
-    ml_call_form(h, op, flags, in.x, in.rows, in.cols, in.x_dtype, in.y, in.ny, in.ycols, in.y_dtype, 0, form);
+    /* lane predict-cache: a plain call's form kept on the model (ml_formed: 1 kept, its call made with CHECK_DST) */
+    int kept = ml_formed(h, op, flags, &in, 0, form);
     /* thin5-g2: a method stating an x form presents its answer in X's terms (`ml_x_terms_dst`; lane last-g2: a matrix X
        too, now described like every X; a sparse or table X as before); every other method as before (one compare) */
     int xform = Rf_asLogical(xform_) == TRUE && in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
-    int to_dst = xform ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
-    if (!to_dst) {
-        double value = 0.0;
-        int64_t result = 0;
-        ml_member_call(h, op, &in, &kw, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, &result);
-        SEXP first = PROTECT(ml_first_field(result));
-        ml_mark_noticed(first);
+    for (;;) {  /* (at most twice: a kept form refused, then the form asked again; lane predict-cache) */
+        int to_dst = xform ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
+        if (!to_dst) {
+            double value = 0.0;
+            int64_t result = 0;
+            ml_member_call(h, op, &in, &kw, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, &result);
+            SEXP first = PROTECT(ml_first_field(result));
+            ml_mark_noticed(first);
+            UNPROTECT(1);
+            return first;
+        }
+        int64_t out_rows = form[0], out_cols = form[1], out_dtype = form[2];
+        void *dst = NULL;
+        int64_t dst_dtype = 0;
+        SEXP out = ml_result(out_rows, out_cols, out_dtype, &dst_dtype, &dst);
+        /* the core's rank: a vector (an answer in X's terms of rank 0 or 1 too: R's number is a vector of one) */
+        int64_t drank = 2;
+        if (xform ? form[8] <= 1 : form[3] == 1) {
+            Rf_setAttrib(out, R_DimSymbol, R_NilValue);
+            drank = form[3] == 1 ? 1 : 2;  /* (the core writes out_rows x out_cols; R shows a vector) */
+        }
+        int64_t extent[2] = {out_rows, out_cols};
+        const int64_t *dshape = extent;
+        /* lane behind-c-b (E1): the call and its one dst through mojolearn_member_call_named (was mojolearn_member_call:
+           a call with no keyword, one dst and no RESULT runs its body at its cost) */
+        if (kept) {
+            /* lane predict-cache: a kept form's call; refused, the model's kept forms are dropped and the form asked
+               again (its refusal raised, as the uncached call's), then the call made again (its refusal raised) */
+            int64_t rc = ml_member_call_rc(h, op, &in, &kw, NULL, 1, (void *const *)&dst, &drank, &dshape, &dst_dtype,
+                                           flags | MOJOLEARN_CALL_CHECK_DST, NULL, NULL);
+            if (rc != 0) {
+                UNPROTECT(1);
+                ml_forget_forms(h);
+                kept = ml_formed(h, op, flags, &in, 0, form);
+                continue;
+            }
+        } else {
+            ml_member_call(h, op, &in, &kw, NULL, 1, (void *const *)&dst, &drank, &dshape, &dst_dtype, flags, NULL, NULL);
+        }
+        ml_mark_noticed(out);
         UNPROTECT(1);
-        return first;
+        return out;
     }
-    int64_t out_rows = form[0], out_cols = form[1], out_dtype = form[2];
-    void *dst = NULL;
-    int64_t dst_dtype = 0;
-    SEXP out = ml_result(out_rows, out_cols, out_dtype, &dst_dtype, &dst);
-    /* the core's rank: a vector (an answer in X's terms of rank 0 or 1 too: R's number is a vector of one) */
-    int64_t drank = 2;
-    if (xform ? form[8] <= 1 : form[3] == 1) {
-        Rf_setAttrib(out, R_DimSymbol, R_NilValue);
-        drank = form[3] == 1 ? 1 : 2;  /* (the core writes out_rows x out_cols; R shows a vector) */
-    }
-    int64_t extent[2] = {out_rows, out_cols};
-    const int64_t *dshape = extent;
-    /* lane behind-c-b (E1): the call and its one dst through mojolearn_member_call_named (was mojolearn_member_call:
-       a call with no keyword, one dst and no RESULT runs its body at its cost) */
-    ml_member_call(h, op, &in, &kw, NULL, 1, (void *const *)&dst, &drank, &dshape, &dst_dtype, flags, NULL, NULL);
-    ml_mark_noticed(out);
-    UNPROTECT(1);
-    return out;
 }
 
 /* ---- RESULT fields (mojolearn_result_*; a method's or a function's outputs kept by the core) ---------------- */
@@ -2544,16 +2671,24 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
     int given = (wr & 4) != 0;
     int xform = (wr & 2) != 0 && in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
+    int64_t asked_dst = n_dst;  /* (lane predict-cache: the caller's dst count, again for a kept form's retry) */
+    int asked_want = want;
+    int kept = 0;  /* lane predict-cache: the form kept on the model (ml_formed), its call made with CHECK_DST */
+  formed:
+    n_dst = asked_dst;
+    want = asked_want;
     if (n_dst > 0) {
         /* ABI 14 (lane adapters2): the PRESENTED form; an output the core presents in a RESULT field (TEXT labels; an
            answer this call's keywords size) is read from the RESULT, no dst. Lane behind-c-b (E2): asked with this
-           call's own arguments and keyword count (`ml_call_form`). thin5-g2: a method stating an x form given a vector
-           or an array, an answer no R dst holds as written read from the RESULT (laid out by the core in X's terms) */
-        ml_call_form(h, op, flags, in.x, in.rows, in.cols, in.x_dtype, in.y, in.ny, in.ycols, in.y_dtype, kw.n, form);
+           call's own arguments and keyword count (`ml_call_form`; lane predict-cache: kept for a plain call,
+           `ml_formed`). thin5-g2: a method stating an x form given a vector or an array, an answer no R dst holds as
+           written read from the RESULT (laid out by the core in X's terms) */
+        kept = ml_formed(h, op, flags, &in, kw.n, form);
         int to_dst = xform ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
         if (!to_dst) {
             n_dst = 0;
             want = 1;
+            kept = 0;  /* (a RESULT call writes no dst: nothing to check) */
         }
     }
     static const char *names[] = {"outputs", "value", "fields"};
@@ -2585,8 +2720,22 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
     double value = 0.0;
     int64_t result = 0;
     g_ml_noticed = 0;  /* (adapters3, wire6 W6-2: the call asks for its warnings, MOJOLEARN_CALL_NOTICES) */
-    ml_member_call(h, op, &in, &kw, NULL, n_dst, (void *const *)dsts, dranks, dshapes, ddtypes, flags, &value,
-                   want ? &result : NULL);
+    if (kept) {
+        /* lane predict-cache: a kept form's call; refused, the model's kept forms are dropped and the form asked again
+           (its refusal raised, as the uncached call's), then the call made again (its refusal raised). A RESULT it
+           kept before its refusal is freed first */
+        int64_t rc = ml_member_call_rc(h, op, &in, &kw, NULL, n_dst, (void *const *)dsts, dranks, dshapes, ddtypes,
+                                       flags | MOJOLEARN_CALL_CHECK_DST, &value, want ? &result : NULL);
+        if (rc != 0) {
+            ml_result_drop(result);
+            UNPROTECT(1);
+            ml_forget_forms(h);
+            goto formed;
+        }
+    } else {
+        ml_member_call(h, op, &in, &kw, NULL, n_dst, (void *const *)dsts, dranks, dshapes, ddtypes, flags, &value,
+                       want ? &result : NULL);
+    }
     if (result != 0) SET_VECTOR_ELT(out, 2, ml_result_fields_as(result, given ? (ML_LIST_INTS | ML_LIST_GIVEN) : 0));
     SET_VECTOR_ELT(out, 1, Rf_ScalarReal(value));
     ml_mark_noticed(out);
@@ -2919,6 +3068,7 @@ SEXP ml_set_attribute(SEXP state, SEXP name, SEXP value) {
         dtype |= MOJOLEARN_LAYOUT_COLUMN_MAJOR;
     }
     const void *src = TYPEOF(value) == REALSXP ? (const void *)REAL(value) : (const void *)INTEGER(value);
+    ml_state_may_change();  /* (lane predict-cache: the kept forms go stale, ml_formed) */
     ML_CHECK("estimator_set_attribute",
              mojolearn_estimator_set_attribute(h->estimator, h->state, attribute, src, rows, cols, dtype));
     return R_NilValue;
@@ -3090,6 +3240,8 @@ static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator) {
     }
     h->family = family;
     h->state = state;
+    h->n_forms = 0;  /* (lane predict-cache: no kept form yet, ml_formed) */
+    h->next_form = 0;
     /* lane wiring-core (no adapter shifts an index): R counts from 1; the library adds the base to this state's position
      * outputs (attributes, method outputs, get_params). Every model R holds is adopted here, once. */
     (void)mojolearn_estimator_index_base(state, 1);
@@ -3169,6 +3321,7 @@ SEXP ml_set_params(SEXP state, SEXP keys, SEXP kinds, SEXP numbers, SEXP integer
     ml_named v;
     ml_named_of(keys, kinds, numbers, integers, bits, texts, tuples, 1, &v);
     ml_handles_of(handles, &v);
+    ml_state_may_change();  /* (lane predict-cache: the kept forms go stale, ml_formed) */
     ML_CHECK("estimator_set_params", mojolearn_estimator_set_params(h->state, v.n, v.keys, v.kinds, v.numbers,
                                                                     v.integers, v.texts, v.tuples, v.handles));
     ml_keep_lent(state, &v, handles, 0); /* ABI 11: the new LENT values join the ones the state already holds */
