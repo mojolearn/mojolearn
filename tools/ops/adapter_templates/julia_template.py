@@ -484,7 +484,7 @@ def rich_literal(m, keyword_arrays=False):
     if keyword_arrays:
         # (lane adapt2: an admit method's order is Python's, block_signature's: the plan's admit orders)
         order = m["keyword_admit_order"] if m["call"] == "admit" else m["rich_positional_order"]
-        block = [(a, a["block_dtypes"]) for a in m["keyword_arrays"]]  # (adapters4: the plan's four core reals)
+        block = m["keyword_arrays"]
         listed = m["form_outputs"]
     else:
         # (adapters4, difference 2 closed: the shared rich slots, plan "rich_positional_order"; before
@@ -493,14 +493,14 @@ def rich_literal(m, keyword_arrays=False):
         # vector of the samples' label sets (`fit!(model, [[1, 2], [3]])`), the plan's `positional`; each set goes as a
         # block entry "y" (runtime.jl `_call_rich`: a declared array's value before the call's y))
         order = m["positional"] if m["label_sets"] else m["rich_positional_order"]
-        block = [(a, a["block_dtypes"]) for a in m["arrays"]]
+        block = m["arrays"]
         listed = m["outputs"] or m["form_outputs"]
-    held = [a["name"] for a, _ in block if a["held"]]
+    held = [a["name"] for a in block if a["held"]]
     # adapters4 (genfix4 G4-2, plan "held_by"): array => the param whose model's held arrays it is
-    held_by = [(a["name"], a["held_by"]) for a, _ in block if a["held_by"]]
-    arr = ["(%s, %s, %s, %s)" % (jl_string(a["name"]), jl_strings(dtypes),
+    held_by = [(a["name"], a["held_by"]) for a in block if a["held_by"]]
+    arr = ["(%s, %s, %s, %s)" % (jl_string(a["name"]), "true" if a.get("role") == "inout" else "false",
                                  "true" if a["optional"] else "false", "true" if a["variadic"] else "false")
-           for a, dtypes in block]
+           for a in block]
     # (thin3-g2, thin2-core row 32: no text form per output: the core answers a "utf8" / "json" output as one TEXT
     # value and a "bool" one as BOOL in the RESULT)
     outs = ["(%s, :%s, %s, %s)" % (jl_string(o["name"]), o["kind_word"],
@@ -519,7 +519,7 @@ def rich_literal(m, keyword_arrays=False):
                                                           for k, v in held_by))
     if unused:
         tail.append(jl_strings(unused))
-    return "_Rich(%s, Tuple{String,Vector{String},Bool,Bool}[%s], %s, Tuple{String,Symbol,String,Bool}[%s], :%s, " \
+    return "_Rich(%s, Tuple{String,Bool,Bool,Bool}[%s], %s, Tuple{String,Symbol,String,Bool}[%s], :%s, " \
            "%s, Dict{String,String}(%s)%s)" % (
                jl_strings(order), ", ".join(arr), "true" if m["arrays_named"] else "false", ", ".join(outs),
                m["x_dtype"] or "core", "true" if m["ragged"] else "false",

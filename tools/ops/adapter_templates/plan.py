@@ -1683,8 +1683,7 @@ def positional_refusal_text(refusal, language):
 def buffer_method_reason(mp, rules):
     """THE BUFFER RUNTIME'S OFFER RULE (a runtime that writes a method's one sized output into the caller's buffer, or
     reads every output of a RESULT, and passes the inputs of `rules["inputs"]`; the Julia runtime): why it has no form
-    for the method plan, or None. `rules["language"]` names the language in the words. A rich method is offered unless
-    the core writes one of its arrays in place (row-major float32, which a column-major array is not); a method of
+    for the method plan, or None. `rules["language"]` names the language in the words. A rich method passes writable arrays by pointer. A method of
     several outputs not read from a RESULT, a scalar input, an input no argument carries, a positional order the head
     rule cannot express, class-code y, a y outside fit / SCORE / TRANSFORM, the model from a non-fit, one number from a
     non-SCORE, a rows output of more than two axes or another dtype, another output form: not offered."""
@@ -1692,10 +1691,6 @@ def buffer_method_reason(mp, rules):
     if mp["c_pending"]:
         return "C path: %s" % mp["c_pending"]
     if mp["rich"]:
-        # lane wire-gen (ABI 13): an array the core writes in place must be float32 ROW-major (MOJOLEARN_ARRAY_INOUT)
-        inout = [a["name"] for a in mp["arrays"] if a["role"] == "inout"]
-        if inout:
-            return "writes %s in place as row-major float32: a %s array is column-major" % (", ".join(inout), language)
         return None
     form = mp["output_form"]
     outputs = mp["outputs"]

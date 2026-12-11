@@ -464,7 +464,6 @@ def test_label_sets_are_one_positional_vector_of_block_entries_y():
     mp = jt.plan.method_plan(tr)
     assert mp["label_sets"] and mp["rich"]
     lit = jt.rich_literal(mp)
-    assert lit.startswith('_Rich(String["y"], Tuple{String,Vector{String},Bool,Bool}[("y", String["F32", "F64", '
-                          '"I32", "I64", "TEXT"], false, true)]')
+    assert lit.startswith('_Rich(String["y"], Tuple{String,Bool,Bool,Bool}[("y", false, false, true)]')
     text = estimators_text(manifest([estimator(methods=[f, tr])]))
     assert "_M_Est_transform = _Method(" in text and 'rich = _Rich(' in text

@@ -1232,7 +1232,9 @@ same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64
     step(opt, [g])
     @test p == Float32[0.375, -1.25, 0.5]
     @test opt.momentum == 0.0
-    @test ConstantLR().kind == "constant"
+    @test_throws ArgumentError step(opt, [view(g, 1:2:3)])
+    @test p == Float32[0.375, -1.25, 0.5]
+    @test ConstantLR(peak_lr = 0.1).kind == "constant"
 end
 
 @testset "the public functions' conformance cases (inline: values, arrays, expectations)" begin

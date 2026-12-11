@@ -1963,7 +1963,7 @@ _sparse_answer(X, fields) = fields
 # `aliases` (an input's Python name => its schema name).
 struct _Rich
     order::Vector{String}
-    arrays::Vector{Tuple{String,Vector{String},Bool,Bool}}
+    arrays::Vector{Tuple{String,Bool,Bool,Bool}}  # name, writable, optional, variadic
     arrays_named::Bool
     outputs::Vector{Tuple{String,Symbol,String,Bool}}  # (name, kind, class, when; thin3-g2: no text form, the core's)
     x_dtype::Symbol
@@ -1989,7 +1989,18 @@ _Rich(order, arrays, arrays_named, outputs, x_dtype, ragged, aliases, held, held
 # only is cast once by the core when given in another dtype or layout; nothing is narrowed here).
 # lane forms-c: a table (a NamedTuple of columns) as MOJOLEARN_X_TABLE (`_table_block`: a fit's eval_set X; the core
 # refuses it in words as any other array)
-_rich_array(a, dtypes::Vector{String}, key::String) = a isa NamedTuple ? _table_block(a, key) : _function_array(a, key)
+_rich_array(a, key::String) = a isa NamedTuple ? _table_block(a, key) : _function_array(a, key)
+
+# The core writes straight into the caller's row-major Float32 storage.
+function _writable_array(a, key::String)
+    if a isa Vector{Float32}
+        return (a, Int64(1), Int64[length(a)], _DTYPE_F32 | _ARRAY_INOUT)
+    elseif a isa PermutedDimsArray{Float32} && parent(a) isa Array && ndims(a) <= _RANK_MAX &&
+           typeof(a).parameters[3] == Tuple(ndims(a):-1:1)
+        return (parent(a), Int64(ndims(a)), Int64[size(a)...], _DTYPE_F32 | _ARRAY_INOUT)
+    end
+    throw(ArgumentError("$key must provide writable row-major Float32 storage"))
+end
 
 # THE RICH CALL of `s` on `m` (mojolearn_member_call_named with the array block and the dst block): `args` the Julia
 # call's positional arguments (Python's positions in order; more go to a *args array list), `kwargs` the keywords.
@@ -2042,20 +2053,21 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     # the array block: the declared arrays in order (an absent optional one is not given), a variadic list last; an
     # "arrays_named" Dict / NamedTuple keeps the caller's names
     akeys, adata, aranks, ashapes, adtypes = String[], Any[], Int64[], Vector{Int64}[], Int64[]
-    function push_array!(key::String, a, dtypes)
-        data, rank, shape, dtype = _rich_array(a, dtypes, key)
+    function push_array!(key::String, a, describe::F) where {F}
+        data, rank, shape, dtype = describe(a, key)
         push!(akeys, key); push!(adata, data); push!(aranks, rank); push!(ashapes, shape); push!(adtypes, dtype)
     end
     if ragged !== nothing
         for item in ragged  # (one block entry per item: the caller's own vector where it is one)
-            push_array!("X", item, String[])
+            push_array!("X", item, _rich_array)
         end
     end
-    for (name, dtypes, optional, variadic) in r.arrays
+    for (name, writable, optional, variadic) in r.arrays
+        describe = writable ? _writable_array : _rich_array
         if name in r.held
             # lane adapt2 (nn2b2 W1): the construction's held arrays, in the declared place
             for item in getfield(m, :held)
-                push_array!(name, item, dtypes)
+                push_array!(name, item, describe)
             end
             continue
         end
@@ -2065,7 +2077,7 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
             owner = get(given, r.held_by[name], nothing)
             if owner isa Estimator
                 for item in getfield(owner, :held)
-                    push_array!(name, item, dtypes)
+                    push_array!(name, item, describe)
                 end
             end
             continue
@@ -2076,29 +2088,29 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
             # fit_params_arrays = Dict("sample_weight" => w)) goes under the caller's keys, as R's and C++'s do; it went
             # through `collect` as Pairs under the list's own name, and the core found no entry by the caller's key
             for (key, item) in pairs(a)
-                push_array!(String(key), item, dtypes)
+                push_array!(String(key), item, describe)
             end
             for item in extra
-                push_array!(name, item, dtypes)
+                push_array!(name, item, describe)
             end
         elseif variadic
             items = a === nothing ? extra : vcat(collect(Any, a), extra)
             for item in items
-                push_array!(name, item, dtypes)
+                push_array!(name, item, describe)
             end
         elseif a !== nothing
             if r.arrays_named && (a isa AbstractDict || a isa NamedTuple)
                 for (key, item) in pairs(a)
-                    push_array!(String(key), item, dtypes)
+                    push_array!(String(key), item, describe)
                 end
             elseif a isa Tuple || (a isa AbstractVector && !isempty(a) && all(e -> e isa Tuple, a))
                 # lane wire-gen2 (lack-a2 W10): a tuple keyword (eval_set = (X_val, y_val)) or a vector of them: each
                 # array under the repeated key, in order
                 for item in (a isa Tuple ? a : Iterators.flatten(a))
-                    push_array!(name, item, dtypes)
+                    push_array!(name, item, describe)
                 end
             else
-                push_array!(name, a, dtypes)
+                push_array!(name, a, describe)
             end
         elseif !optional && name != "X" && name != "sample_weight"
             # lane fix-julia-r audit (fix-cpp-args finding, as C++ / Rust / Go): a REQUIRED declared array not given
