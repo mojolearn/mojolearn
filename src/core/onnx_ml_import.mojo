@@ -117,15 +117,34 @@ def onnx_ml_sniff(bytes: Int, length: Int) -> Bool:
             or b == 0x72)
 
 
+def _bytes_of(bytes: Int, length: Int) -> List[UInt8]:
+    """A copy of `bytes[0 .. length)` (the reader parses a List; once per load)."""
+    var buf = List[UInt8](length=length, fill=UInt8(0))
+    if length > 0:
+        unsafe_memcpy(dest=buf.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bytes),
+                      count=length)
+    return buf^
+
+
+def onnx_ml_is_model(bytes: Int, length: Int) -> Bool:
+    """The bytes parse as an ONNX ModelProto with a graph (mojolearn_model_format's "onnx"). Once per ask."""
+    var buf = _bytes_of(bytes, length)
+    var ok = False
+    try:
+        var m = onnx_raw_model(buf)
+        ok = m.has_graph and len(m.graph) > 0
+    except:
+        ok = False
+    return ok
+
+
 def onnx_ml_model_file(bytes: Int, length: Int, expected: String, mut file: List[UInt8]) raises -> Bool:
     """True with `file` the Mojolearn model file of the ONNX-ML model in `bytes[0 .. length)` (borrowed for the call),
     built for class `expected` when given (a class's own `load`; "" any); False when the bytes are not an ONNX model
     (the caller reads them as before, with its own refusals). An ONNX model that does not map is refused in words."""
     if not onnx_ml_sniff(bytes, length):
         return False
-    var buf = List[UInt8](length=length, fill=UInt8(0))
-    unsafe_memcpy(dest=buf.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bytes),
-                  count=length)
+    var buf = _bytes_of(bytes, length)
     var m: RawModel
     try:
         m = onnx_raw_model(buf)

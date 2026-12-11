@@ -34,6 +34,10 @@ core's reader and writer already take by parameter: the two `-parallel-groves-1`
     state's read and write, no fit); radius-1, ivf-flat-1, cagra-2, ivf-pq-1, ivf-rabitq-1 and ivf-sq-1 (lane
     lack-b2, core/archive_member_neighbors.mojo)
   and (lane nn-graph2) embedding-1 (core/archive_member_embedding.mojo: Embedding, family 64 kind 16)
+  and (lane onnx-port) "onnx" (load only, core/onnx_ml_import.mojo): an ONNX-ML model of one TreeEnsemble* /
+    LinearRegressor / LinearClassifier node, translated into the Mojolearn file of its estimator (RandomForest*,
+    DecisionTree*, ExtraTrees*, LinearRegression, Ridge, LogisticRegression) and loaded by the one reader below; the
+    other direction is core/onnx_ml_export.mojo (the function exporters.onnx.write)
   and (lane verify-in-core round 3, P3-MF) module-1 (core/archive_member_module.mojo: Mamba1Block, Mamba2Block,
     Mamba3Block, TransformerBlock, Conv1d, Conv2d, BatchNorm1d, BatchNorm2d, BasicBlock and the six recurrent
     estimators by IMPORT of their blocks; GCNConv, SAGEConv and MoEBlock by their load_state_dict)
@@ -93,6 +97,8 @@ from core.seam_neural import seam_scvi_publish_late
 from core.member_families import MEMBER_FAMILY_NN_SCVI
 from core.member_abi import MEMBER_BLOCK_FAMILY
 from core.scvi_file_format import SCVI_FILE_FORMAT  # a words module (lane untangle-front; was autograd.scvi_schema)
+# lane onnx-port: an ONNX-ML model is a model file format (translated into its estimator's file, then the one reader)
+from core.onnx_ml_import import onnx_ml_sniff, onnx_ml_is_model, onnx_ml_model_file, ONNX_ML_FORMAT
 
 #: the MLCKPT01 container's tag as mojolearn_model_format answers it (training/CHECKPOINT_FORMAT.md: its magic)
 comptime ARCHIVE_SEQUENTIAL_TAG = "MLCKPT01"
@@ -226,6 +232,8 @@ def archive_model_format(bytes: Int, length: Int) raises -> String:
         return String(_BYTE_LM_FORMAT)  # lane LM2 (W5): a JSON checkpoint is no zip archive
     if _is_mlckpt(bytes, length):
         return String(ARCHIVE_SEQUENTIAL_TAG)
+    if onnx_ml_sniff(bytes, length) and onnx_ml_is_model(bytes, length):
+        return String(ONNX_ML_FORMAT)  # lane onnx-port: an ONNX model (core/onnx_ml_import.mojo); one byte test else
     var members = archive_members_of(bytes, length)
     var tag = archive_saved_text(members, String("format"))
     _ = members
@@ -342,6 +350,24 @@ def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNam
     block is copied in by its member's IMPORT), made on `device` (MOJOLEARN_DEVICE_*, as mojolearn_member_new takes
     it). The format's reader refuses a file in its words and order (a path's place in them taken by "mojolearn: the
     model bytes"). The caller (the C entry) mints the state's handle from the result, as a construction by name does."""
+    return archive_model_load_class(bytes, length, device, String(""))
+
+
+def archive_model_load_class(bytes: Int, length: Int, device: Int, expected: String) raises -> MemberNamed:
+    """`archive_model_load`, an ONNX model built as class `expected` when it names one ("" any; a class's own load:
+    mojolearn_model_load_as). Lane onnx-port: an ONNX-ML model (core/onnx_ml_import.mojo) is translated into the
+    Mojolearn model file of its estimator, which the one reader below loads (the member's IMPORT, its own kernels);
+    any other file costs one byte test here."""
+    var onnx = List[UInt8]()
+    if onnx_ml_model_file(bytes, length, expected, onnx):
+        var made = _archive_model_load_bytes(Int(onnx.unsafe_ptr()), len(onnx), device)
+        _ = len(onnx)  # read by the load above through its address: alive past it (AGENTS.md part 6)
+        return made^
+    return _archive_model_load_bytes(bytes, length, device)
+
+
+def _archive_model_load_bytes(bytes: Int, length: Int, device: Int) raises -> MemberNamed:
+    """The load of a Mojolearn model file (`archive_model_load`'s body before lane onnx-port, unchanged)."""
     if seam_byte_lm_model_format_is(bytes, length):
         # lane LM2 (W5; applied by lane wire-core): a byte-LM JSON checkpoint makes a SmallByteLanguageModelTrainer on
         # this library's column (its route resolved once), its record the class's by name with no values
