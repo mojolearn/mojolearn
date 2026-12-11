@@ -267,8 +267,10 @@ def test_pytorch_and_cupy_device_arrays_are_served_through_their_own_host_copy()
         xt, yt = torch.from_numpy(x).cuda(), torch.from_numpy(y).cuda()
         got = ml.Ridge().fit(xt, yt).predict(xt)
         assert isinstance(got, torch.Tensor) and got.cpu().numpy().tobytes() == want
+        assert got.device == xt.device  # (audit adopt-py: the answer on the input's device, moved there by torch)
     cupy = sys.modules.get("cupy")
     if cupy is not None:
         xc, yc = cupy.asarray(x), cupy.asarray(y)
         got = ml.Ridge().fit(xc, yc).predict(xc)
         assert isinstance(got, cupy.ndarray) and cupy.asnumpy(got).tobytes() == want
+        assert got.device == xc.device  # (audit adopt-py: on the input's device)

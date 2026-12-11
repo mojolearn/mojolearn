@@ -3624,7 +3624,30 @@ def _answer_library(obj):
     if obj is None:
         return None
     root = _device_framework(type(obj))
+    if root == "torch" or root == "cupy":
+        # audit adopt-py (item 3): a DEVICE input (served through its library's one host copy, `_HOST_FORMS`) is
+        # answered on ITS device, moved there by its own library (PyTorch `.to(device)`, CuPy `cupy.asarray` under the
+        # input's device), as the same-type rule promises; was a host tensor for a CUDA input, and a CuPy answer on
+        # the current device. The input's exact type was admitted (`_device_framework`), so reading its `device` runs
+        # no caller code. One attribute read per call of these two libraries only
+        device = obj.device
+        if root == "torch" and device.type != "cpu":
+            return _DeviceAnswer(lambda a: sys.modules["torch"].from_dlpack(a).to(device))
+        if root == "cupy":
+            def to_device(a):
+                with device:
+                    return sys.modules["cupy"].asarray(a)
+            return _DeviceAnswer(to_device)
     return root if root in _FROM_DLPACK else None
+
+
+class _DeviceAnswer:
+    """`_answer_library`'s answer for a device input (audit adopt-py, item 3): the one library call that puts a host
+    answer on the input's device. Read by `_same_type` in place of `_FROM_DLPACK[root]`."""
+    __slots__ = ("convert",)
+
+    def __init__(self, convert):
+        self.convert = convert
 
 
 def _answered(value, root):
@@ -3636,7 +3659,7 @@ def _answered(value, root):
 def _same_type(value, root):
     """`value` with every NumPy array / Array in it (itself, or the items of a tuple / list of outputs) made the
     caller's library's array by its own from_dlpack (no copy). Driver loop over the call's outputs only."""
-    convert = _FROM_DLPACK[root]
+    convert = root.convert if type(root) is _DeviceAnswer else _FROM_DLPACK[root]
 
     def one(a):
         t = type(a)
