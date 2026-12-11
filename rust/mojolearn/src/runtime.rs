@@ -4610,12 +4610,16 @@ impl Estimator {
     /// A FIT method whose outputs are a RESULT (ABI 10: RandomTreesEmbedding's fit_transform, its width known only
     /// after the fit): mojolearn_member_call_named with op MOJOLEARN_OP_FIT and the method's fit_output as the flags'
     /// query field; the fit is kept by the core as mojolearn_member_fit keeps it.
+    /// Lane adopt-rust-mojo (B2): also a FIT / PARTIAL_FIT answering Python's RESULT OBJECT (STL.fit's DecomposeResult):
+    /// the core reads its fields after the fit into the call's RESULT (mojolearn_member_call_form answers RESULT for
+    /// it), so the generated struct moves them out of these outputs (no attribute read after the call).
     pub(crate) fn fit_result(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<Outputs> {
         let yarg = Estimator::y_arg(y)?;
         // (the fit asks for its warnings: MOJOLEARN_CALL_NOTICES, ABI 15)
         let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
         self.noticed.set(false);
-        let outputs = self.named_raw(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, options, ptr::null_mut())?;
+        let op = if info.op == sys::MOJOLEARN_OP_PARTIAL_FIT { sys::MOJOLEARN_OP_PARTIAL_FIT } else { sys::MOJOLEARN_OP_FIT };
+        let outputs = self.named_raw(op, flags, &x, &yarg, options, ptr::null_mut())?;
         self.collect_warnings()?;
         Ok(outputs)
     }
