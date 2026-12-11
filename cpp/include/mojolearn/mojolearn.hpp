@@ -2644,6 +2644,16 @@ public:
 
     /// Moves output k's array out.
     AnyArray take(std::size_t k) { return std::move(entries_.at(k).array); }
+    /// The entry named `name`, moved out (lane adopt-go-cpp, core-forms B2: a fit's result object built from its
+    /// RESULT's fields); an entry of that name that is not present when the answer holds none.
+    Entry take_entry(std::string_view name) {
+        for (Entry &e : entries_) {  // small-loop(the answer's few fields)
+            if (e.name == name) return std::move(e);
+        }
+        Entry absent;
+        absent.name = std::string(name);
+        return absent;
+    }
     /// Output k's ONE TEXT value, moved out (lane thin3-g1, row 32: a U8 output of UTF-8 / JSON text, which the core
     /// answers as one TEXT value); empty when the output is absent.
     std::string take_text(std::size_t k) {

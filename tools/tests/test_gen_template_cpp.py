@@ -107,7 +107,10 @@ def test_result_object_struct():
     m = fit(result_object={"class": "DecomposeResult", "attributes": ["observed", "trend"]})
     text = header(estimator([m]))
     assert "struct DecomposeResult {" in text and "Outputs::Entry observed;" in text
-    assert 'return DecomposeResult{stored_attribute("observed"), stored_attribute("trend")};' in text
+    # lane adopt-go-cpp (core-forms B2): the fit's one call answers the result object in its RESULT, each field moved out
+    assert "Outputs answer = call_result(" in text
+    assert 'return DecomposeResult{answer.take_entry("observed"), answer.take_entry("trend")};' in text
+    assert 'stored_attribute("observed")' not in text
 
 
 def test_attributes_none_compose_state_stored():

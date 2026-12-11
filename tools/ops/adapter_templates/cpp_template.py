@@ -1187,9 +1187,16 @@ def _method_body(e, cls, m, form, names, name):
                    % (shown_name, shown, m["result_object"].get("class"), labels_doc if labels_y else ""))
         out += keyword_doc(m)
         out.append("    %s %s(%s) {" % (struct, name, params))
-        out.append("        fit_with(%s, %s, %s, %s, keywords, %s%s);" % (
-            lit, X, yy, w, "MOJOLEARN_OP_PARTIAL_FIT" if form == "partial_fit" else "0", extra))
-        out.append("        return %s{%s};" % (struct, reads))
+        if form == "fit":
+            # lane adopt-go-cpp (core-forms B2): the fit's ONE call answers the result object in its RESULT (call_result:
+            # mojolearn_member_call_form's RESULT for a result-object fit), each field moved out by name; was the fit,
+            # then one stored_attribute read per field
+            attrs = m["result_object"]["attributes"]
+            out.append("        Outputs answer = call_result(%s, %s, %s, %s, keywords%s);" % (lit, X, yy, w, extra))
+            out.append("        return %s{%s};" % (struct, ", ".join("answer.take_entry(%s)" % cstr(a) for a in attrs)))
+        else:
+            out.append("        fit_with(%s, %s, %s, %s, keywords, MOJOLEARN_OP_PARTIAL_FIT%s);" % (lit, X, yy, w, extra))
+            out.append("        return %s{%s};" % (struct, reads))
         out.append("    }")
         return out
     if form == "fit":
