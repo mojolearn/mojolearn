@@ -81,7 +81,7 @@ def archive_module_class(name: String) -> Bool:
     return (name == "Mamba1Block" or name == "Mamba2Block" or name == "Mamba3Block" or name == "TransformerBlock"
             or name == "Conv1d" or name == "Conv2d" or name == "BatchNorm1d" or name == "BatchNorm2d"
             or name == "BasicBlock" or name == "LSTMRegressor" or name == "LSTMClassifier" or name == "GRURegressor"
-            or name == "GRUClassifier" or name == "RNNRegressor" or name == "RNNClassifier" or _delivers(name))
+            or name == "GRUClassifier" or name == "RNNRegressor" or name == "RNNClassifier" or name == "LabelEncoder" or _delivers(name))
 
 
 def _delivers(name: String) -> Bool:
@@ -89,9 +89,9 @@ def _delivers(name: String) -> Bool:
     return name == "GCNConv" or name == "SAGEConv" or name == "MoEBlock"
 
 
-def _classifier(name: String) -> Bool:
-    """A served class that keeps class labels (the recurrent classifiers)."""
-    return name == "LSTMClassifier" or name == "GRUClassifier" or name == "RNNClassifier"
+def _saves_labels(name: String) -> Bool:
+    """These models keep their class values in the owner record, separately from their fitted blocks."""
+    return name == "LSTMClassifier" or name == "GRUClassifier" or name == "RNNClassifier" or name == "LabelEncoder"
 
 
 def _numbered(prefix: String, i: Int) -> String:
@@ -453,7 +453,7 @@ def _save_import(plan: MemberPlan, record: MemberSchemaRecord, state: Int, est: 
         raise Error("RuntimeError: mojolearn core: " + est + " exports " + String(len(ids)) + " blocks; the module "
             + "file numbers at most 999")
     members.append(archive_i64_vector(String("blocks"), ids))
-    if _classifier(est):
+    if _saves_labels(est):
         members.append(archive_classes_member(plan, record, state, String("classes")))
     members.append(archive_string(String("estimator"), est))
     if len(record.fitted_shape) == 3:
@@ -586,7 +586,7 @@ def archive_load_module(members: List[NativeArchiveDecoded], saved: String) rais
         if len(shape) != 2:
             raise Error("ValueError: mojolearn: the model bytes' '" + members[b].name + "' is not a matrix")
         load.block(archive_block_of(archive_i64(members[at], i), members[b], shape[0], shape[1]))
-    var c = _find(members, String("classes"))
+    var c = _need(members, String("classes")) if saved == "LabelEncoder" else _find(members, String("classes"))
     if c >= 0:
         archive_load_classes(load, members[c])
         load.classes = load.labels_count
