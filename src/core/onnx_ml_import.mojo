@@ -1,0 +1,1190 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""CLASSICAL ONNX IMPORT (ONNX-ML, domain `ai.onnx.ml`; lane onnx-port, 2026-12-10): an `.onnx` file whose graph is one
+ONNX-ML model node is a MODEL FILE FORMAT of the C library. `mojolearn_model_load` / `_load_as` (every language's
+`load` and `load_model`) read it: this module translates the ONNX model into the Mojolearn model file of the matching
+estimator (the same members the estimator's own `save` writes, built by the ONE writer core/native_archive_writer.mojo
+/ native_archive_write.mojo), and core/archive_member_entry.mojo loads those bytes through the ONE reader and the
+estimator's own load body and IMPORT (the member's import path, as a model file load does). So the imported model is
+the estimator's own fitted state and runs its own tuned kernels (the forest traversal, the linear and logistic
+predictions): there is no graph interpreter beside them.
+
+ONE READER: the file is parsed by core/onnx_model_proto.mojo (`onnx_raw_model`), the parse the neural graph reader
+uses; nothing here reads protobuf.
+
+WHAT MAPS (exactly: the imported model computes the ONNX operator's function in real arithmetic; its float32 words
+are Mojolearn's own arithmetic, the same bits on every device in `identical`):
+
+  ONNX node (ai.onnx.ml)            estimator (the class the load names, else the metadata's, else the default)
+  TreeEnsembleRegressor (v1, v3)    RandomForestRegressor (DecisionTreeRegressor for one tree; ExtraTreesRegressor
+                                    when asked by name): one target, aggregate AVERAGE or SUM, post_transform NONE
+  TreeEnsembleClassifier (v1, v3)   RandomForestClassifier (DecisionTreeClassifier for one tree; ExtraTreesClassifier
+                                    when asked): a score per class at every leaf, post_transform NONE; class labels
+                                    int64 or str, strictly increasing; a following Div of the scores by the tree count
+                                    (the form Mojolearn's export writes) reads as the forest's average
+  TreeEnsemble (v5)                 RandomForestRegressor / DecisionTreeRegressor: n_targets 1, aggregate AVERAGE (0)
+                                    or SUM (1), post_transform NONE (0), no BRANCH_MEMBER
+  LinearRegressor                   LinearRegression (Ridge when asked by name), any number of targets,
+                                    post_transform NONE
+  LinearClassifier                  LogisticRegression: two classes as one row with post_transform LOGISTIC, or two
+                                    rows (-w, w) with LOGISTIC (skl2onnx's form, optionally followed by Normalizer L1),
+                                    or two rows with SOFTMAX (w = row1 - row0); more classes as k rows with SOFTMAX
+  around them: Cast, Identity, ZipMap (the probabilities stay a tensor), Normalizer L1 after a LOGISTIC binary
+  LinearClassifier (the identity on its two probabilities), Div of a tree classifier's scores by the tree count
+
+PER ATTRIBUTE (honoured; refused in words naming the node and the attribute):
+  nodes_modes        BRANCH_LEQ and BRANCH_LT as the forest's `x <= t` with t the largest float32 not above (LEQ) or
+                     below (LT) the ONNX value: exact for every float32 input; BRANCH_GTE / BRANCH_GT as the
+                     complementary test with the two children swapped; BRANCH_EQ, BRANCH_NEQ, BRANCH_MEMBER refused
+  nodes_values       float or double (`*_as_tensor`): any finite value maps exactly for a float32 input (above); a
+                     non-finite threshold is refused in `identical` (in `fast`: clamped to the float32 range)
+  missing tracks     a NaN input takes the forest's NaN branch (a positive NaN goes right, Mojolearn's rule): exact for
+                     LEQ / LT with missing_value_tracks_true 0 and GTE / GT with 1; the other pairs are refused in
+                     `identical` (in `fast`: the NaN rows follow Mojolearn's rule)
+  aggregate_function AVERAGE as the forest's average; SUM as the average of leaves scaled by the tree count (exact
+                     when every scaled leaf is a float32; else refused in `identical`, rounded in `fast`); MIN / MAX
+                     refused
+  base_values        folded into every leaf (exact when every folded leaf is a float32; else as SUM's scaled leaves)
+  post_transform     NONE for the trees and LinearRegressor; LOGISTIC / SOFTMAX for LinearClassifier as listed;
+                     SOFTMAX_ZERO and PROBIT refused
+  class labels       classlabels_int64s / classlabels_strings (strictly increasing: Mojolearn keeps classes_ sorted);
+                     the binary single-score tree form (one class id for two labels: ONNX Runtime's binary rule) refused
+  weights            target / class weights: float or double; a value that is not a float32 refused in `identical`
+  the input          float32 X: exact. A double input (or no float32 Cast in front) is refused in `identical`: the
+                     estimators read float32 X, so rounding a double row could move a comparison; in `fast` it loads
+  metadata_props     `mojolearn.*` keys the export writes (the estimator, its params text, the float64 intercepts,
+                     the class dtype, ExtraTrees' fitted words) restore what ONNX cannot hold; any other key is ignored
+
+THE CONTRACT (core/onnx_ml_export.mojo writes the other direction): a model imported here predicts the same bits on
+Apple, NVIDIA and AMD GPUs in `identical` (it IS the estimator's fitted state); an ONNX model whose arithmetic
+`identical` cannot honour (above) is refused in `identical` with the words naming `fast` as the alternative, never
+silently approximated. Not mapped in this version (refused in words naming the operator): SVMClassifier,
+SVMRegressor, Scaler, Normalizer (alone), Imputer, OneHotEncoder, LabelEncoder, Binarizer, and every other ONNX-ML
+operator; a graph of several model nodes (a pipeline).
+
+Cost: once per load (the file parsed once, the model file built once, then the one load); nothing per row or per call.
+"""
+from std.memory import bitcast, unsafe_memcpy
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+from core.onnx_model_proto import (
+    RawModel, RawGraph, RawNode, RawAttr, RawTensor, onnx_raw_model, onnx_text, onnx_tensor_reals,
+    onnx_tensor_ints, onnx_model_metadata, ONNX_FLOAT,
+)
+from core.native_archive_write import (
+    NativeArchiveMember, archive_string, archive_owned, archive_unicode, archive_uint, archive_linear_members,
+)
+from core.native_archive_writer import (
+    native_archive_forest_members, native_archive_logistic_members, archive_add_named, archive_i64_words,
+    archive_f64_words, archive_i32_words,
+)
+from core.archive_member_common import archive_zip_bytes
+
+#: the format tag mojolearn_model_format answers for an ONNX file
+comptime ONNX_ML_FORMAT = "onnx"
+comptime ONNX_ML_DOMAIN = "ai.onnx.ml"
+
+#: metadata_props keys the export writes (core/onnx_ml_export.mojo) and this import reads
+comptime ONNX_META_ESTIMATOR = "mojolearn.estimator"
+comptime ONNX_META_PARAMS = "mojolearn.params"
+comptime ONNX_META_MODE = "mojolearn.numeric_mode"
+comptime ONNX_META_CLASSES_DTYPE = "mojolearn.classes_dtype"
+comptime ONNX_META_INTERCEPTS = "mojolearn.intercepts"
+comptime ONNX_META_FIT_INTERCEPT = "mojolearn.fit_intercept"
+comptime ONNX_META_ALPHA = "mojolearn.alpha"
+comptime ONNX_META_FOREST = "mojolearn.forest_meta"
+
+comptime _IDENTICAL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+
+comptime _MODE_LEQ = 0
+comptime _MODE_LT = 1
+comptime _MODE_GTE = 2
+comptime _MODE_GT = 3
+
+comptime _F32_MAX = 3.4028234663852886e38
+
+
+# ---- the sniff and the entry
+
+
+def onnx_ml_sniff(bytes: Int, length: Int) -> Bool:
+    """The first byte is a ModelProto field key (ir_version 0x08, producer_name 0x12, producer_version 0x1A, domain
+    0x22, model_version 0x28, doc_string 0x32, graph 0x3A, opset_import 0x42, metadata_props 0x72): no Mojolearn
+    model file begins so (a ZIP 'P', MLCKPT01 'M', a JSON checkpoint '{'). One compare chain, once per load."""
+    if length < 2 or bytes == 0:
+        return False
+    var b = Int(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bytes)[0])
+    return (b == 0x08 or b == 0x12 or b == 0x1A or b == 0x22 or b == 0x28 or b == 0x32 or b == 0x3A or b == 0x42
+            or b == 0x72)
+
+
+def onnx_ml_model_file(bytes: Int, length: Int, expected: String, mut file: List[UInt8]) raises -> Bool:
+    """True with `file` the Mojolearn model file of the ONNX-ML model in `bytes[0 .. length)` (borrowed for the call),
+    built for class `expected` when given (a class's own `load`; "" any); False when the bytes are not an ONNX model
+    (the caller reads them as before, with its own refusals). An ONNX model that does not map is refused in words."""
+    if not onnx_ml_sniff(bytes, length):
+        return False
+    var buf = List[UInt8](length=length, fill=UInt8(0))
+    unsafe_memcpy(dest=buf.unsafe_ptr(), src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bytes),
+                  count=length)
+    var m: RawModel
+    try:
+        m = onnx_raw_model(buf)
+    except:
+        return False  # not a protobuf message: the model file readers refuse it in their words
+    if not m.has_graph or len(m.graph) == 0:
+        return False
+    var keys = List[String]()
+    var values = List[String]()
+    onnx_model_metadata(buf, keys, values)
+    var meta = _Meta(keys^, values^)
+    file = _translate(buf, m.graph[0], meta, expected)
+    return True
+
+
+# ---- refusals
+
+
+def _where(n: RawNode) -> String:
+    var name = n.name.copy() if n.name.byte_length() > 0 else String("(unnamed)")
+    return "the ONNX model's node '" + name + "' (" + n.op + ")"
+
+
+def _refuse(n: RawNode, what: String) -> Error:
+    return Error("ValueError: mojolearn: " + _where(n) + ": " + what)
+
+
+def _inexact(n: RawNode, what: String) raises:
+    """`what` has no exact form in Mojolearn's model: refused in `identical`, taken (rounded as stated) in `fast`."""
+    comptime if _IDENTICAL:
+        raise Error("ValueError: mojolearn: " + _where(n) + ": " + what + "; numeric_mode 'identical' refuses a model "
+            + "it cannot compute exactly: load it with numeric_mode 'fast' (the fast library), which rounds it to "
+            + "float32")
+
+
+# ---- metadata
+
+
+struct _Meta(Movable):
+    var keys: List[String]
+    var values: List[String]
+
+    def __init__(out self, var keys: List[String], var values: List[String]):
+        self.keys = keys^
+        self.values = values^
+
+    def get(self, key: String) -> String:
+        """The value of `key` ("" when absent; the last one wins, as protobuf maps)."""
+        var found = String("")
+        for i in range(len(self.keys)):  # small-loop(the metadata entries: a few)
+            if self.keys[i] == key:
+                found = self.values[i].copy()
+        return found^
+
+
+# ---- attributes
+
+
+def _attr_at(n: RawNode, name: String) -> Int:
+    var at = -1
+    for i in range(len(n.attrs)):  # small-loop(a node's attributes)
+        if n.attrs[i].name == name:
+            at = i
+    return at
+
+
+def _a_int(n: RawNode, name: String, default: Int) -> Int:
+    var at = _attr_at(n, name)
+    if at < 0 or not n.attrs[at].has_i:
+        return default
+    return n.attrs[at].i
+
+
+def _a_text(buf: List[UInt8], n: RawNode, name: String, default: String) raises -> String:
+    var at = _attr_at(n, name)
+    if at < 0 or not n.attrs[at].has_s:
+        return default.copy()
+    return onnx_text(buf, n.attrs[at].s_off, n.attrs[at].s_n)
+
+
+def _a_ints(buf: List[UInt8], n: RawNode, name: String, mut dst: List[Int]) raises -> Bool:
+    """An INTS attribute (or an integer TENSOR attribute of that name) into `dst`; False when absent."""
+    var at = _attr_at(n, name)
+    if at < 0:
+        return False
+    if len(n.attrs[at].t) > 0:
+        onnx_tensor_ints(buf, n.attrs[at].t[0], name, dst)
+        return True
+    for k in range(len(n.attrs[at].ints)):  # cpu-route: model file parsing (one attribute's values, once per import)
+        dst.append(n.attrs[at].ints[k])
+    return True
+
+
+def _a_reals(buf: List[UInt8], n: RawNode, name: String, mut dst: List[Float64]) raises -> Bool:
+    """A FLOATS attribute `name`, or its `<name>_as_tensor` TENSOR (float or double), into `dst` as float64 (exact);
+    False when neither is given. Both given is refused (ONNX allows one)."""
+    var at = _attr_at(n, name)
+    var tat = _attr_at(n, name + "_as_tensor")
+    if at >= 0 and tat >= 0:
+        raise _refuse(n, "both " + name + " and " + name + "_as_tensor are given")
+    if tat >= 0:
+        if len(n.attrs[tat].t) == 0:
+            raise _refuse(n, name + "_as_tensor holds no tensor")
+        onnx_tensor_reals(buf, n.attrs[tat].t[0], name + "_as_tensor", dst)
+        return True
+    if at < 0:
+        return False
+    if len(n.attrs[at].t) > 0:
+        onnx_tensor_reals(buf, n.attrs[at].t[0], name, dst)
+        return True
+    for k in range(len(n.attrs[at].floats)):  # cpu-route: model file parsing (one attribute's values, once per import)
+        dst.append(Float64(n.attrs[at].floats[k]))
+    return True
+
+
+def _a_texts(buf: List[UInt8], n: RawNode, name: String, mut dst: List[String]) raises -> Bool:
+    var at = _attr_at(n, name)
+    if at < 0:
+        return False
+    for k in range(len(n.attrs[at].str_off)):  # cpu-route: model file parsing (one attribute's strings)
+        dst.append(onnx_text(buf, n.attrs[at].str_off[k], n.attrs[at].str_n[k]))
+    return True
+
+
+def _a_tensor_reals(buf: List[UInt8], n: RawNode, name: String, mut dst: List[Float64]) raises -> Bool:
+    """A TENSOR attribute `name` (TreeEnsemble v5's nodes_splits, leaf_weights) as float64 values."""
+    var at = _attr_at(n, name)
+    if at < 0:
+        return False
+    if len(n.attrs[at].t) == 0:
+        raise _refuse(n, name + " holds no tensor")
+    onnx_tensor_reals(buf, n.attrs[at].t[0], name, dst)
+    return True
+
+
+# ---- float32 words
+
+
+def _is_f32(v: Float64) -> Bool:
+    """`v` is a finite float32 value."""
+    if v != v:
+        return False
+    if v > _F32_MAX or v < -_F32_MAX:
+        return False
+    return Float64(Float32(v)) == v
+
+
+def _next_down(f: Float32) -> Float32:
+    """The float32 just below `f` (finite `f`)."""
+    if f == Float32(0):
+        return bitcast[DType.float32](UInt32(0x80000001))  # the negative smallest subnormal
+    var bits = bitcast[DType.uint32](f)
+    if f > Float32(0):
+        return bitcast[DType.float32](bits - UInt32(1))
+    return bitcast[DType.float32](bits + UInt32(1))
+
+
+def _down32(v: Float64) -> Float32:
+    """The largest float32 not above `v` (`v` finite)."""
+    var f = Float32(v)
+    if Float64(f) > v:
+        f = _next_down(f)
+    return f
+
+
+def _below32(v: Float64) -> Float32:
+    """The largest float32 strictly below `v` (`v` finite)."""
+    var f = _down32(v)
+    if Float64(f) == v:
+        f = _next_down(f)
+    return f
+
+
+def _pow2(e: Int) -> Float64:
+    """2**e as a float64 for -1022 <= e <= 1023 (0 below, inf above)."""
+    if e < -1022:
+        return 0.0
+    if e > 1023:
+        return Float64(1.0) / Float64(0.0)
+    return bitcast[DType.float64](UInt64(e + 1023) << UInt64(52))
+
+
+def _scaled(w: Float64, scale: Int, mut exact: Bool) -> Float64:
+    """scale * w for a float32 value `w` and a count `scale` >= 1, as float64: exact when the product has at most 53
+    significant bits (an integer product of the 24-bit significand), else the rounded product with `exact` False."""
+    if scale == 1 or w == 0.0:
+        return w
+    if not _is_f32(w):
+        exact = False
+        return w * Float64(scale)
+    var bits = bitcast[DType.uint32](Float32(w))
+    var e = Int((bits >> UInt32(23)) & UInt32(0xFF))
+    var m = Int(bits & UInt32(0x7FFFFF))
+    if e == 0:
+        e = 1  # a subnormal: no implicit bit
+    else:
+        m += 1 << 23
+    var p = m * scale  # < 2**24 * 2**31: fits an Int
+    var shift = e - 150  # w = m * 2**(e - 127 - 23)
+    while p > 0 and p % 2 == 0:  # small-loop(at most 55 bits)
+        p //= 2
+        shift += 1
+    if p >= (1 << 53):
+        exact = False
+        return w * Float64(scale)
+    var value = Float64(p) * _pow2(shift)
+    return -value if (bits & UInt32(0x80000000)) != 0 else value
+
+
+def _sum2(a: Float64, b: Float64, mut exact: Bool) -> Float64:
+    """a + b as float64, `exact` False when the sum rounded (Knuth's two-sum error term is not 0)."""
+    var s = a + b
+    var bb = s - a
+    var err = (a - (s - bb)) + (b - bb)
+    if err != 0.0:
+        exact = False
+    return s
+
+
+# ---- the graph around the model node
+
+
+def _model_op(n: RawNode) -> Bool:
+    if n.domain != ONNX_ML_DOMAIN:
+        return False
+    return (n.op == "TreeEnsembleRegressor" or n.op == "TreeEnsembleClassifier" or n.op == "TreeEnsemble"
+            or n.op == "LinearRegressor" or n.op == "LinearClassifier")
+
+
+def _default_domain(n: RawNode) -> Bool:
+    return n.domain.byte_length() == 0 or n.domain == "ai.onnx"
+
+
+def _input_is_f32(g: RawGraph, name: String) -> Bool:
+    """The model node's X is float32: a graph input of elem_type FLOAT, or a Cast to FLOAT."""
+    for i in range(len(g.inputs)):  # small-loop(the graph's inputs)
+        if g.inputs[i].name == name:
+            return g.inputs[i].has_type and g.inputs[i].elem_type == ONNX_FLOAT
+    for i in range(len(g.nodes)):  # small-loop(the graph's nodes: a few)
+        ref n = g.nodes[i]
+        if _default_domain(n) and n.op == "Cast" and len(n.outputs) > 0 and n.outputs[0] == name:
+            return _a_int(n, String("to"), 0) == ONNX_FLOAT
+    return False
+
+
+def _input_width(g: RawGraph, name: String) -> Int:
+    """The static last extent of the graph input `name` (-1 when not static or not a graph input)."""
+    for i in range(len(g.inputs)):  # small-loop(the graph's inputs)
+        if g.inputs[i].name == name:
+            ref vi = g.inputs[i]
+            var r = len(vi.dim_kind)
+            if r >= 1 and vi.dim_kind[r - 1] == 1:
+                return vi.dim_val[r - 1]
+    return -1
+
+
+def _const_scalar(g: RawGraph, buf: List[UInt8], name: String, mut value: Float64) raises -> Bool:
+    """`name` is an initializer (or a Constant node's output) of one float or double value: True with it."""
+    for i in range(len(g.inits)):  # small-loop(the graph's initializers: a few)
+        if g.inits[i].name == name:
+            var vals = List[Float64]()
+            onnx_tensor_reals(buf, g.inits[i], name, vals)
+            if len(vals) != 1:
+                return False
+            value = vals[0]
+            return True
+    for i in range(len(g.nodes)):  # small-loop(the graph's nodes: a few)
+        ref n = g.nodes[i]
+        if _default_domain(n) and n.op == "Constant" and len(n.outputs) > 0 and n.outputs[0] == name:
+            var at = _attr_at(n, String("value"))
+            if at >= 0 and len(n.attrs[at].t) > 0:
+                var vals = List[Float64]()
+                onnx_tensor_reals(buf, n.attrs[at].t[0], name, vals)
+                if len(vals) != 1:
+                    return False
+                value = vals[0]
+                return True
+            var fat = _attr_at(n, String("value_float"))
+            if fat >= 0 and n.attrs[fat].has_f:
+                value = Float64(n.attrs[fat].f)
+                return True
+    return False
+
+
+struct _Around(Movable):
+    """What the nodes around the model node say: the tree classifier's Div by the tree count (its divisor, 0: none),
+    a Normalizer L1 after a LinearClassifier."""
+    var divisor: Float64
+    var l1: Bool
+
+    def __init__(out self):
+        self.divisor = 0.0
+        self.l1 = False
+
+
+def _around(buf: List[UInt8], g: RawGraph, model: Int) raises -> _Around:
+    """Every node but the model node must be a node that maps (module note), else refused naming it."""
+    var out = _Around()
+    ref m = g.nodes[model]
+    for i in range(len(g.nodes)):  # small-loop(the graph's nodes: a few)
+        if i == model:
+            continue
+        ref n = g.nodes[i]
+        if _default_domain(n):
+            if n.op == "Cast" or n.op == "Identity" or n.op == "Constant":
+                continue
+            if n.op == "Div" and m.op == "TreeEnsembleClassifier" and len(m.outputs) > 1 and len(n.inputs) == 2 and (
+                    n.inputs[0] == m.outputs[1]):
+                var d = 0.0
+                if not _const_scalar(g, buf, n.inputs[1], d):
+                    raise _refuse(n, "divides the scores by a value that is not one constant")
+                out.divisor = d
+                continue
+            raise _refuse(n, "is not a node Mojolearn maps around a classical model (Cast, Identity, ZipMap, and a "
+                + "Normalizer L1 or a Div by the tree count as the export writes them); a neural network imports "
+                + "with import_model")
+        if n.domain == ONNX_ML_DOMAIN:
+            if n.op == "ZipMap":
+                continue
+            if n.op == "Normalizer" and m.op == "LinearClassifier":
+                if _a_text(buf, n, String("norm"), String("MAX")) != "L1":
+                    raise _refuse(n, "a Normalizer after the classifier maps only as norm 'L1'")
+                out.l1 = True
+                continue
+            if _model_op(n):
+                raise _refuse(n, "is a second model node: a pipeline of several ONNX-ML models is not imported as "
+                    + "one estimator; import each model on its own")
+            raise _refuse(n, "this ai.onnx.ml operator has no Mojolearn import in this version (the models imported: "
+                + "TreeEnsembleRegressor, TreeEnsembleClassifier, TreeEnsemble, LinearRegressor, LinearClassifier)")
+        raise _refuse(n, "is in the domain '" + n.domain + "', which a classical model import does not read")
+    return out^
+
+
+def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String) raises -> List[UInt8]:
+    """The Mojolearn model file of the graph's one model node (module note)."""
+    var model = -1
+    for i in range(len(g.nodes)):  # small-loop(the graph's nodes: a few)
+        if _model_op(g.nodes[i]):
+            if model >= 0:
+                raise _refuse(g.nodes[i], "is a second model node: a pipeline of several ONNX-ML models is not "
+                    + "imported as one estimator; import each model on its own")
+            model = i
+    if model < 0:
+        raise Error("ValueError: mojolearn: the ONNX model holds no ai.onnx.ml model node Mojolearn imports "
+            + "(TreeEnsembleRegressor, TreeEnsembleClassifier, TreeEnsemble, LinearRegressor, LinearClassifier); a "
+            + "neural network graph imports with import_model")
+    var around = _around(buf, g, model)
+    ref n = g.nodes[model]
+    if len(n.inputs) < 1:
+        raise _refuse(n, "has no input")
+    if not _input_is_f32(g, n.inputs[0]):
+        _inexact(n, "its input X is not float32 (Mojolearn's estimators read float32 X, so a double row is rounded "
+            + "before the model reads it)")
+    var width = _input_width(g, n.inputs[0])
+    var members: List[NativeArchiveMember]
+    if n.op == "TreeEnsembleRegressor" or n.op == "TreeEnsembleClassifier" or n.op == "TreeEnsemble":
+        members = _forest_file(buf, n, meta, expected, width, around)
+    elif n.op == "LinearRegressor":
+        members = _linear_file(buf, n, meta, expected, width)
+    else:
+        members = _logistic_file(buf, n, meta, expected, width, around)
+    return archive_zip_bytes(members)
+
+
+def _mode_text(meta: _Meta) -> String:
+    """The saved numeric mode: the export's, else this library's own."""
+    var saved = meta.get(String(ONNX_META_MODE))
+    if saved == "fast" or saved == "identical":
+        return saved^
+    comptime if _IDENTICAL:
+        return String("identical")
+    else:
+        return String("fast")
+
+
+# ---- trees
+
+
+struct _Trees(Movable):
+    """The trees as references: an internal node i (feature, threshold, mode, missing track, true / false child) or a
+    leaf j (k values); a child or a root is `2 * index + 1` for a leaf, `2 * index` for an internal node."""
+    var feat: List[Int]
+    var thr: List[Float64]
+    var mode: List[Int]
+    var track: List[Int]
+    var yes: List[Int]
+    var no: List[Int]
+    var leaves: List[Float64]
+    var leaf_count: Int
+    var roots: List[Int]
+    var k: Int
+
+    def __init__(out self, k: Int):
+        self.feat = List[Int]()
+        self.thr = List[Float64]()
+        self.mode = List[Int]()
+        self.track = List[Int]()
+        self.yes = List[Int]()
+        self.no = List[Int]()
+        self.leaves = List[Float64]()
+        self.leaf_count = 0
+        self.roots = List[Int]()
+        self.k = k
+
+    def leaf(mut self) -> Int:
+        """A new leaf of k zero values; its reference."""
+        for _ in range(self.k):  # small-loop(a leaf's values)
+            self.leaves.append(0.0)
+        self.leaf_count += 1
+        return 2 * (self.leaf_count - 1) + 1
+
+
+def _mode_word(n: RawNode, text: String) raises -> Int:
+    if text == "BRANCH_LEQ":
+        return _MODE_LEQ
+    if text == "BRANCH_LT":
+        return _MODE_LT
+    if text == "BRANCH_GTE":
+        return _MODE_GTE
+    if text == "BRANCH_GT":
+        return _MODE_GT
+    raise _refuse(n, "nodes_modes " + text + " has no Mojolearn form (the forest tests x <= t: BRANCH_LEQ, "
+        + "BRANCH_LT, BRANCH_GTE and BRANCH_GT map)")
+
+
+def _key(n: RawNode, tree: Int, node: Int) raises -> Int:
+    if tree < 0 or node < 0 or tree > 2147483647 or node > 2147483647:
+        raise _refuse(n, "a tree or node id outside 0 .. 2**31 - 1")
+    return (tree << 32) | node
+
+
+def _legacy_trees(buf: List[UInt8], n: RawNode, classifier: Bool, k: Int) raises -> _Trees:
+    """TreeEnsembleRegressor / TreeEnsembleClassifier (ai.onnx.ml v1 / v3) as references, trees in ascending tree id
+    (the export writes tree t with id t, so a round trip keeps the order of the forest's sum)."""
+    var tree_ids = List[Int]()
+    var node_ids = List[Int]()
+    var feats = List[Int]()
+    var values = List[Float64]()
+    var modes = List[String]()
+    var yes_ids = List[Int]()
+    var no_ids = List[Int]()
+    var tracks = List[Int]()
+    if not _a_ints(buf, n, String("nodes_treeids"), tree_ids) or not _a_ints(buf, n, String("nodes_nodeids"), node_ids):
+        raise _refuse(n, "has no nodes_treeids / nodes_nodeids")
+    var count = len(tree_ids)
+    _ = _a_ints(buf, n, String("nodes_featureids"), feats)
+    _ = _a_reals(buf, n, String("nodes_values"), values)
+    _ = _a_texts(buf, n, String("nodes_modes"), modes)
+    _ = _a_ints(buf, n, String("nodes_truenodeids"), yes_ids)
+    _ = _a_ints(buf, n, String("nodes_falsenodeids"), no_ids)
+    _ = _a_ints(buf, n, String("nodes_missing_value_tracks_true"), tracks)
+    if (len(node_ids) != count or len(feats) != count or len(values) != count or len(modes) != count
+            or len(yes_ids) != count or len(no_ids) != count or (len(tracks) != 0 and len(tracks) != count)):
+        raise _refuse(n, "its nodes_* attributes are not all of one length")
+    var trees = _Trees(k)
+    var slot = Dict[Int, Int]()  # (tree, node) -> reference
+    var ordered = List[Int]()    # the distinct tree ids, ascending
+    for i in range(count):  # cpu-route: model file parsing (the nodes, once per import)
+        var key = _key(n, tree_ids[i], node_ids[i])
+        if slot.get(key):
+            raise _refuse(n, "names node " + String(node_ids[i]) + " of tree " + String(tree_ids[i]) + " twice")
+        if modes[i] == "LEAF":
+            slot[key] = trees.leaf()
+        else:
+            var mode = _mode_word(n, modes[i])
+            trees.feat.append(feats[i])
+            trees.thr.append(values[i])
+            trees.mode.append(mode)
+            trees.track.append(tracks[i] if len(tracks) > 0 else 0)
+            trees.yes.append(-1)
+            trees.no.append(-1)
+            slot[key] = 2 * (len(trees.feat) - 1)
+        var seen = False
+        for t in range(len(ordered)):  # small-loop(the distinct tree ids seen so far)
+            if ordered[t] == tree_ids[i]:
+                seen = True
+                break
+        if not seen:
+            ordered.append(tree_ids[i])
+    # the children, and which nodes are children (a tree's root is its one node no node names as a child)
+    var child = Dict[Int, Bool]()
+    for i in range(count):  # cpu-route: model file parsing (the nodes, once per import)
+        if modes[i] == "LEAF":
+            continue
+        var at = slot.get(_key(n, tree_ids[i], node_ids[i])).value() // 2
+        var y = slot.get(_key(n, tree_ids[i], yes_ids[i]))
+        var f = slot.get(_key(n, tree_ids[i], no_ids[i]))
+        if not y or not f:
+            raise _refuse(n, "node " + String(node_ids[i]) + " of tree " + String(tree_ids[i]) + " names a child "
+                + "that is not a node of its tree")
+        trees.yes[at] = y.value()
+        trees.no[at] = f.value()
+        child[_key(n, tree_ids[i], yes_ids[i])] = True
+        child[_key(n, tree_ids[i], no_ids[i])] = True
+    sort_ints(ordered)
+    for t in range(len(ordered)):  # small-loop(the trees)
+        var root = -1
+        for i in range(count):  # cpu-route: model file parsing (the nodes of every tree, once per import)
+            if tree_ids[i] != ordered[t]:
+                continue
+            var key = _key(n, tree_ids[i], node_ids[i])
+            if child.get(key):
+                continue
+            if root >= 0:
+                raise _refuse(n, "tree " + String(ordered[t]) + " has more than one root")
+            root = slot.get(key).value()
+        if root < 0:
+            raise _refuse(n, "tree " + String(ordered[t]) + " has no root (its children form a cycle)")
+        trees.roots.append(root)
+    # the leaf weights: (tree, node, target or class, weight), summed per leaf as ONNX sums them
+    var w_tree = List[Int]()
+    var w_node = List[Int]()
+    var w_id = List[Int]()
+    var w_val = List[Float64]()
+    var stem = String("class_") if classifier else String("target_")
+    _ = _a_ints(buf, n, stem + "treeids", w_tree)
+    _ = _a_ints(buf, n, stem + "nodeids", w_node)
+    _ = _a_ints(buf, n, stem + "ids", w_id)
+    _ = _a_reals(buf, n, stem + "weights", w_val)
+    if len(w_node) != len(w_tree) or len(w_id) != len(w_tree) or len(w_val) != len(w_tree):
+        raise _refuse(n, "its " + stem + "* attributes are not all of one length")
+    for i in range(len(w_tree)):  # cpu-route: model file parsing (the leaf weights, once per import)
+        var ref_ = slot.get(_key(n, w_tree[i], w_node[i]))
+        if not ref_:
+            raise _refuse(n, "a weight names node " + String(w_node[i]) + " of tree " + String(w_tree[i])
+                + ", which is not a node")
+        var r = ref_.value()
+        if r % 2 == 0:
+            raise _refuse(n, "a weight names node " + String(w_node[i]) + " of tree " + String(w_tree[i])
+                + ", which is not a leaf")
+        if w_id[i] < 0 or w_id[i] >= k:
+            raise _refuse(n, "a weight names " + ("class " if classifier else "target ") + String(w_id[i])
+                + " of " + String(k))
+        var at = (r // 2) * k + w_id[i]
+        var exact = True
+        trees.leaves[at] = _sum2(trees.leaves[at], w_val[i], exact)
+        if not exact:
+            _inexact(n, "two weights of one leaf sum to a value float64 rounds")
+    return trees^
+
+
+def _v5_trees(buf: List[UInt8], n: RawNode) raises -> _Trees:
+    """TreeEnsemble (ai.onnx.ml v5): internal nodes and leaves by index, trees from tree_roots; one target."""
+    var feats = List[Int]()
+    var splits = List[Float64]()
+    var modes = List[Int]()
+    var yes_ids = List[Int]()
+    var yes_leaf = List[Int]()
+    var no_ids = List[Int]()
+    var no_leaf = List[Int]()
+    var tracks = List[Int]()
+    var targets = List[Int]()
+    var weights = List[Float64]()
+    var roots = List[Int]()
+    _ = _a_ints(buf, n, String("nodes_featureids"), feats)
+    _ = _a_tensor_reals(buf, n, String("nodes_splits"), splits)
+    _ = _a_ints(buf, n, String("nodes_modes"), modes)
+    _ = _a_ints(buf, n, String("nodes_truenodeids"), yes_ids)
+    _ = _a_ints(buf, n, String("nodes_trueleafs"), yes_leaf)
+    _ = _a_ints(buf, n, String("nodes_falsenodeids"), no_ids)
+    _ = _a_ints(buf, n, String("nodes_falseleafs"), no_leaf)
+    _ = _a_ints(buf, n, String("nodes_missing_value_tracks_true"), tracks)
+    _ = _a_ints(buf, n, String("leaf_targetids"), targets)
+    _ = _a_tensor_reals(buf, n, String("leaf_weights"), weights)
+    _ = _a_ints(buf, n, String("tree_roots"), roots)
+    var count = len(feats)
+    if (len(splits) != count or len(yes_ids) != count or len(no_ids) != count or len(yes_leaf) != count
+            or len(no_leaf) != count or (len(modes) != 0 and len(modes) != count)
+            or (len(tracks) != 0 and len(tracks) != count)):
+        raise _refuse(n, "its nodes_* attributes are not all of one length")
+    if len(targets) != len(weights):
+        raise _refuse(n, "leaf_targetids and leaf_weights are not of one length")
+    var trees = _Trees(1)
+    for j in range(len(weights)):  # cpu-route: model file parsing (the leaves, once per import)
+        if targets[j] != 0:
+            raise _refuse(n, "a leaf of target " + String(targets[j]) + ": Mojolearn's forest regressors predict "
+                + "one target")
+        _ = trees.leaf()
+        trees.leaves[j] = weights[j]
+    for i in range(count):  # cpu-route: model file parsing (the nodes, once per import)
+        var mode = modes[i] if len(modes) > 0 else 0
+        if mode > _MODE_GT or mode < 0:
+            raise _refuse(n, "nodes_modes " + String(mode) + " (BRANCH_EQ, BRANCH_NEQ or BRANCH_MEMBER) has no "
+                + "Mojolearn form (the forest tests x <= t)")
+        trees.feat.append(feats[i])
+        trees.thr.append(splits[i])
+        trees.mode.append(mode)
+        trees.track.append(tracks[i] if len(tracks) > 0 else 0)
+        var y = yes_ids[i]
+        var f = no_ids[i]
+        var y_leaf = yes_leaf[i] != 0
+        var f_leaf = no_leaf[i] != 0
+        if y < 0 or f < 0 or (y_leaf and y >= len(weights)) or (not y_leaf and y >= count) or (
+                f_leaf and f >= len(weights)) or (not f_leaf and f >= count):
+            raise _refuse(n, "node " + String(i) + " names a child out of range")
+        trees.yes.append(2 * y + 1 if y_leaf else 2 * y)
+        trees.no.append(2 * f + 1 if f_leaf else 2 * f)
+    for t in range(len(roots)):  # small-loop(the trees)
+        if roots[t] < 0 or roots[t] >= count:
+            raise _refuse(n, "tree_roots names node " + String(roots[t]) + " of " + String(count))
+        trees.roots.append(2 * roots[t])
+    return trees^
+
+
+struct _Layout(Movable):
+    """The forest file's arrays (xtrees/archive_member_trees.mojo: offsets, colid, quesval, left_child, leaves)."""
+    var offsets: List[Int]
+    var colid: List[Int]
+    var quesval: List[Float64]
+    var left: List[Int]
+    var leaves: List[Float64]
+    var depth: Int
+
+    def __init__(out self):
+        self.offsets = List[Int]()
+        self.colid = List[Int]()
+        self.quesval = List[Float64]()
+        self.left = List[Int]()
+        self.leaves = List[Float64]()
+        self.depth = 0
+
+
+def _layout(n: RawNode, trees: _Trees, scale: Int, base: List[Float64], features: Int) raises -> _Layout:
+    """Each tree laid out breadth-first as the forest holds it (a node's children side by side, the left one the
+    `x <= t` branch), every threshold as its float32 test (module note), every leaf value `scale * w + base`
+    (float32). A child named twice is laid out twice (a shared subtree), a loop refused by the node bound."""
+    var out = _Layout()
+    var bound = 1 << 26
+    out.offsets.append(0)
+    var k = trees.k
+    for t in range(len(trees.roots)):  # driver-loop: over the trees, once per import
+        var slots: List[Int] = [trees.roots[t]]
+        var level: List[Int] = [0]
+        var i = 0
+        while i < len(slots):  # cpu-route: model file parsing (one tree's nodes, once per import)
+            if len(out.colid) + len(slots) > bound:
+                raise _refuse(n, "its trees hold more than " + String(bound) + " nodes laid out (shared children or "
+                    + "a loop)")
+            var r = slots[i]
+            var d = level[i]
+            out.depth = max(out.depth, d)
+            if r % 2 == 1:
+                out.colid.append(0)
+                out.quesval.append(0.0)
+                out.left.append(-1)
+                var leaf = r // 2
+                for c in range(k):  # small-loop(a leaf's values)
+                    var exact = True
+                    var v = _scaled(trees.leaves[leaf * k + c], scale, exact)
+                    if len(base) > 0 and base[c] != 0.0:
+                        v = _sum2(v, base[c], exact)
+                    if not _is_f32(v):
+                        exact = False
+                    if not exact:
+                        _inexact(n, "a leaf value (" + String(trees.leaves[leaf * k + c]) + " scaled by "
+                            + String(scale) + (" plus its base value" if len(base) > 0 else "") + ") is not a float32")
+                    out.leaves.append(Float64(Float32(v)))
+            else:
+                var node = r // 2
+                var f = trees.feat[node]
+                if f < 0 or f >= features:
+                    raise _refuse(n, "a node reads feature " + String(f) + " of " + String(features))
+                var v = trees.thr[node]
+                var mode = trees.mode[node]
+                if v != v:
+                    raise _refuse(n, "a threshold is NaN")
+                if v > _F32_MAX or v < -_F32_MAX:
+                    _inexact(n, "a threshold (" + String(v) + ") is outside the float32 range")
+                    v = _F32_MAX if v > 0.0 else -_F32_MAX
+                var swap = mode == _MODE_GTE or mode == _MODE_GT
+                var t32 = _down32(v) if (mode == _MODE_LEQ or mode == _MODE_GT) else _below32(v)
+                if Float64(t32) < -_F32_MAX:
+                    _inexact(n, "a threshold (" + String(trees.thr[node]) + ") has no float32 test")
+                    t32 = Float32(-_F32_MAX)
+                # a NaN goes right in the forest (the false branch of LEQ / LT, the true branch of GTE / GT)
+                if (trees.track[node] != 0) != swap:
+                    _inexact(n, "missing_value_tracks_true " + String(trees.track[node]) + " with this node's mode "
+                        + "sends a NaN the other way than the forest does")
+                out.colid.append(f)
+                out.quesval.append(Float64(t32))
+                out.left.append(len(slots))  # the tree-local index of the pair appended next
+                for _ in range(k):  # small-loop(an internal node's unused leaf values)
+                    out.leaves.append(0.0)
+                if swap:
+                    slots.append(trees.no[node])
+                    slots.append(trees.yes[node])
+                else:
+                    slots.append(trees.yes[node])
+                    slots.append(trees.no[node])
+                level.append(d + 1)
+                level.append(d + 1)
+            i += 1
+        out.offsets.append(out.offsets[len(out.offsets) - 1] + len(slots))
+    return out^
+
+
+def sort_ints(mut v: List[Int]):
+    """Ascending insertion sort (a forest's tree ids: few hundred at most; once per import)."""
+    for i in range(1, len(v)):  # small-loop(the tree ids)
+        var x = v[i]
+        var j = i - 1
+        while j >= 0 and v[j] > x:  # small-loop(the tree ids)
+            v[j + 1] = v[j]
+            j -= 1
+        v[j + 1] = x
+
+
+def _forest_class(n: RawNode, meta: _Meta, expected: String, classifier: Bool, trees: Int) raises -> String:
+    """The class the forest loads as: `expected` (a class's own load), else the export's class, else DecisionTree*
+    for one tree and RandomForest* otherwise; a class of another kind refused."""
+    var kind = String("Classifier") if classifier else String("Regressor")
+    var family: List[String] = ["RandomForest" + kind, "ExtraTrees" + kind, "DecisionTree" + kind]
+    var wanted = expected.copy() if expected.byte_length() > 0 else meta.get(String(ONNX_META_ESTIMATOR))
+    if wanted.byte_length() > 0:
+        for i in range(len(family)):  # small-loop(three classes)
+            if family[i] == wanted:
+                if i == 2 and trees != 1:
+                    raise _refuse(n, "holds " + String(trees) + " trees; a " + wanted + " holds one")
+                return wanted^
+        if expected.byte_length() > 0:
+            raise Error("TypeError: the model file holds a tree ensemble " + kind.lower() + ", not a " + expected
+                + ": load it as a RandomForest" + kind + " (its own class's load, or the load of any class)")
+    if trees == 1:
+        return family[2].copy()
+    return family[0].copy()
+
+
+def _labels(buf: List[UInt8], n: RawNode, mut ints: List[Int], mut texts: List[String]) raises -> Int:
+    """classlabels_int64s or classlabels_strings (one of them), strictly increasing; their count."""
+    var has_i = _a_ints(buf, n, String("classlabels_int64s"), ints)
+    var has_s = _a_texts(buf, n, String("classlabels_strings"), texts)
+    if has_i and has_s and len(ints) > 0 and len(texts) > 0:
+        raise _refuse(n, "gives both classlabels_int64s and classlabels_strings")
+    var k = len(ints) if len(ints) > 0 else len(texts)
+    if k < 2:
+        raise _refuse(n, "has fewer than two class labels")
+    for c in range(1, k):  # small-loop(the classes)
+        var up = ints[c] > ints[c - 1] if len(ints) > 0 else texts[c] > texts[c - 1]
+        if not up:
+            raise _refuse(n, "its class labels are not strictly increasing; Mojolearn keeps classes_ sorted, and "
+                + "reordering the scores would change which class wins a tie")
+    return k
+
+
+def _classes_member(meta: _Meta, ints: List[Int], texts: List[String]) -> NativeArchiveMember:
+    """The file's class table: int64 labels (float64 when the export says the fit's labels were real), else str."""
+    if len(ints) > 0:
+        if meta.get(String(ONNX_META_CLASSES_DTYPE)) == "float64":
+            var reals = List[Float64]()
+            for c in range(len(ints)):  # small-loop(the classes)
+                reals.append(Float64(ints[c]))
+            return archive_f64_words(String("classes"), reals)
+        return archive_i64_words(String("classes"), ints)
+    var points = List[List[UInt32]]()
+    for c in range(len(texts)):  # small-loop(the classes)
+        var one = List[UInt32]()
+        for point in texts[c].codepoints():  # small-loop(one class name's code points)
+            one.append(UInt32(Int(point)))
+        points.append(one^)
+    return archive_unicode(String("classes"), points)
+
+
+def _forest_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, width: Int,
+                 around: _Around) raises -> List[NativeArchiveMember]:
+    var classifier = n.op == "TreeEnsembleClassifier"
+    var ints = List[Int]()
+    var texts = List[String]()
+    var k = 1
+    if classifier:
+        k = _labels(buf, n, ints, texts)
+    var trees: _Trees
+    var scale_sum = False
+    if n.op == "TreeEnsemble":
+        if _a_int(n, String("n_targets"), 1) != 1:
+            raise _refuse(n, "n_targets " + String(_a_int(n, String("n_targets"), 1)) + ": Mojolearn's forest "
+                + "regressors predict one target (a TreeEnsemble classifier, one target per class, is not mapped)")
+        var agg = _a_int(n, String("aggregate_function"), 1)
+        if agg != 0 and agg != 1:
+            raise _refuse(n, "aggregate_function " + String(agg) + " (MIN or MAX) has no forest form")
+        scale_sum = agg == 1
+        if _a_int(n, String("post_transform"), 0) != 0:
+            raise _refuse(n, "post_transform " + String(_a_int(n, String("post_transform"), 0)) + ": the forest "
+                + "applies no link (NONE maps)")
+        if _attr_at(n, String("membership_values")) >= 0:
+            var mv = List[Float64]()
+            _ = _a_tensor_reals(buf, n, String("membership_values"), mv)
+            if len(mv) > 0:
+                raise _refuse(n, "membership_values (BRANCH_MEMBER) have no forest form")
+        trees = _v5_trees(buf, n)
+    else:
+        var post = _a_text(buf, n, String("post_transform"), String("NONE"))
+        if post != "NONE":
+            raise _refuse(n, "post_transform " + post + ": the forest applies no link (NONE maps)")
+        if classifier:
+            scale_sum = True  # TreeEnsembleClassifier sums its trees
+        else:
+            if _a_int(n, String("n_targets"), 1) != 1:
+                raise _refuse(n, "n_targets " + String(_a_int(n, String("n_targets"), 1)) + ": Mojolearn's forest "
+                    + "regressors predict one target")
+            var agg = _a_text(buf, n, String("aggregate_function"), String("SUM"))
+            if agg != "SUM" and agg != "AVERAGE":
+                raise _refuse(n, "aggregate_function " + agg + " has no forest form (AVERAGE and SUM map)")
+            scale_sum = agg == "SUM"
+        trees = _legacy_trees(buf, n, classifier, k)
+    var count = len(trees.roots)
+    if count < 1:
+        raise _refuse(n, "holds no tree")
+    # base_values, one per target or class (the classifier's binary single-score form refused)
+    var base = List[Float64]()
+    _ = _a_reals(buf, n, String("base_values"), base)
+    if len(base) != 0 and len(base) != k:
+        raise _refuse(n, "base_values holds " + String(len(base)) + " values for " + String(k)
+            + (" classes" if classifier else " target"))
+    if classifier and k == 2:
+        var ids = List[Int]()
+        _ = _a_ints(buf, n, String("class_ids"), ids)
+        var one = True
+        for i in range(len(ids)):  # cpu-route: model file parsing (the class ids, once per import)
+            one = one and ids[i] == ids[0]
+        if one:
+            raise _refuse(n, "the binary single-score form (one class id for two labels) follows ONNX Runtime's "
+                + "binary rule, which has no forest form: write a score for each class")
+    # the scale of the leaves: the forest averages its trees; ONNX SUM is the average of the leaves times the count
+    var scale = count if scale_sum else 1
+    if around.divisor != 0.0:
+        if not classifier or around.divisor != Float64(count):
+            raise _refuse(n, "its scores are divided by " + String(around.divisor) + ", not by its tree count "
+                + String(count))
+        scale = 1
+        for c in range(len(base)):  # small-loop(the classes)
+            if base[c] != 0.0:
+                raise _refuse(n, "base_values with a Div by the tree count has no forest form")
+    var features = width
+    for i in range(len(trees.feat)):  # cpu-route: model file parsing (the nodes, once per import)
+        features = max(features, trees.feat[i] + 1)
+    if features < 1:
+        features = 1
+    var lay = _layout(n, trees, scale, base, features)
+    var est = _forest_class(n, meta, expected, classifier, count)
+    var extra = est.startswith("ExtraTrees")
+    var meta_words: List[Int] = [features, count, k]
+    if extra:
+        var forest_words = meta.get(String(ONNX_META_FOREST))
+        var saved = forest_words.split(",")  # slices of forest_words, which outlives them
+        if len(saved) == 6 and meta.get(String(ONNX_META_ESTIMATOR)) == est:
+            for w in range(3, 6):  # small-loop(ExtraTrees' three fitted words)
+                meta_words.append(atol(String(saved[w])))
+        else:
+            # not in the file: the depth the trees reach as both depth words, every feature as max_features
+            meta_words.append(lay.depth)
+            meta_words.append(lay.depth)
+            meta_words.append(features)
+    var admitted = List[NativeArchiveMember]()
+    if classifier:
+        admitted.append(_classes_member(meta, ints, texts))
+    admitted.append(archive_i32_words(String("colid"), lay.colid))
+    admitted.append(_f32_member(String("leaves"), lay.leaves, [len(lay.leaves)]))
+    admitted.append(archive_i32_words(String("left_child"), lay.left))
+    admitted.append(archive_i32_words(String("offsets"), lay.offsets))
+    admitted.append(_f32_member(String("quesval"), lay.quesval, [len(lay.quesval)]))
+    var file = native_archive_forest_members(admitted^, est, extra, False, meta_words)
+    var params = String("")
+    if meta.get(String(ONNX_META_ESTIMATOR)) == est:
+        params = meta.get(String(ONNX_META_PARAMS))
+    elif not est.startswith("DecisionTree"):
+        params = "n_estimators\ti\t" + String(count) + "\n"
+    archive_add_named(file, archive_string(String("params"), params))
+    return file^
+
+
+def _f32_member(name: String, values: List[Float64], var shape: List[Int]) -> NativeArchiveMember:
+    """A `<f4` member of float32 values (each value already a float32, widened), C order."""
+    var bytes = List[UInt8](capacity=4 * len(values))
+    for i in range(len(values)):  # cpu-route: model file writing (one member's values, once per import)
+        archive_uint(bytes, UInt64(bitcast[DType.uint32](Float32(values[i]))), 4)
+    return archive_owned(name, "<f4", shape^, 4, bytes^)
+
+
+# ---- linear models
+
+
+def _f32_values(n: RawNode, values: List[Float64], what: String) raises:
+    for i in range(len(values)):  # cpu-route: model file parsing (one attribute's values, once per import)
+        if not _is_f32(values[i]):
+            _inexact(n, what + " holds " + String(values[i]) + ", which is not a float32")
+
+
+def _meta_intercepts(meta: _Meta, onnx: List[Float64]) -> List[Float64]:
+    """The export's float64 intercepts (bits as 16 hex digits, comma-separated) when each rounds to the ONNX
+    float32 intercept, else the ONNX values themselves."""
+    var saved = meta.get(String(ONNX_META_INTERCEPTS))
+    if saved.byte_length() == 0:
+        return onnx.copy()
+    var parts = saved.split(",")
+    if len(parts) != len(onnx):
+        return onnx.copy()
+    var out = List[Float64]()
+    for i in range(len(parts)):  # small-loop(the targets)
+        var word = _hex64(String(parts[i]))
+        var v = bitcast[DType.float64](UInt64(word))
+        if Float64(Float32(v)) != onnx[i]:
+            return onnx.copy()
+        out.append(v)
+    return out^
+
+
+def _hex64(text: String) -> Int:
+    """16 hexadecimal digits as a 64-bit word (0 for any other text)."""
+    var b = text.as_bytes()
+    if len(b) != 16:
+        return 0
+    var word = UInt64(0)
+    for i in range(16):  # small-loop(16 digits)
+        var c = Int(b[i])
+        var d = 0
+        if c >= 48 and c <= 57:
+            d = c - 48
+        elif c >= 97 and c <= 102:
+            d = c - 87
+        elif c >= 65 and c <= 70:
+            d = c - 55
+        else:
+            return 0
+        word = (word << UInt64(4)) | UInt64(d)
+    return Int(bitcast[DType.int64](word))
+
+
+def _linear_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String,
+                 width: Int) raises -> List[NativeArchiveMember]:
+    var coef = List[Float64]()
+    var bias = List[Float64]()
+    _ = _a_reals(buf, n, String("coefficients"), coef)
+    _ = _a_reals(buf, n, String("intercepts"), bias)
+    var post = _a_text(buf, n, String("post_transform"), String("NONE"))
+    if post != "NONE":
+        raise _refuse(n, "post_transform " + post + ": a linear regression applies no link (NONE maps)")
+    var targets = _a_int(n, String("targets"), 1)
+    if targets < 1 or len(coef) == 0 or len(coef) % targets != 0:
+        raise _refuse(n, "its " + String(len(coef)) + " coefficients do not divide into " + String(targets)
+            + " targets")
+    var features = len(coef) // targets
+    if width >= 0 and width != features:
+        raise _refuse(n, "reads " + String(width) + " features with " + String(features) + " coefficients a target")
+    if len(bias) == 0:
+        bias = List[Float64](length=targets, fill=0.0)
+    if len(bias) != targets:
+        raise _refuse(n, "holds " + String(len(bias)) + " intercepts for " + String(targets) + " targets")
+    _f32_values(n, coef, String("coefficients"))
+    var est = String("LinearRegression")
+    var wanted = expected.copy() if expected.byte_length() > 0 else meta.get(String(ONNX_META_ESTIMATOR))
+    if wanted == "Ridge":
+        est = String("Ridge")
+    elif wanted.byte_length() > 0 and wanted != "LinearRegression" and expected.byte_length() > 0:
+        raise Error("TypeError: the model file holds a linear regression, not a " + expected
+            + ": load it as a LinearRegression (its own class's load, or the load of any class)")
+    var intercepts = _meta_intercepts(meta, bias)
+    var fit_intercept = meta.get(String(ONNX_META_FIT_INTERCEPT)) == "1"
+    for t in range(targets):  # small-loop(the targets)
+        fit_intercept = fit_intercept or intercepts[t] != 0.0
+    var alpha = 1.0
+    var saved_alpha = meta.get(String(ONNX_META_ALPHA))
+    if est == "Ridge" and saved_alpha.byte_length() == 16:
+        alpha = bitcast[DType.float64](UInt64(_hex64(saved_alpha)))
+    var shape: List[Int] = [features]
+    if targets > 1:
+        shape = [targets, features]
+    var member = _f32_member(String("coef"), coef, shape^)
+    return archive_linear_members(member^, est, _mode_text(meta), features, intercepts, fit_intercept,
+                                  est == "Ridge", alpha)
+
+
+def _logistic_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, width: Int,
+                   around: _Around) raises -> List[NativeArchiveMember]:
+    if expected.byte_length() > 0 and expected != "LogisticRegression":
+        raise Error("TypeError: the model file holds a linear classifier, not a " + expected
+            + ": load it as a LogisticRegression (its own class's load, or the load of any class)")
+    var ints = List[Int]()
+    var texts = List[String]()
+    var k = _labels(buf, n, ints, texts)
+    var coef = List[Float64]()
+    var bias = List[Float64]()
+    _ = _a_reals(buf, n, String("coefficients"), coef)
+    _ = _a_reals(buf, n, String("intercepts"), bias)
+    var post = _a_text(buf, n, String("post_transform"), String("NONE"))
+    var rows = len(bias) if len(bias) > 0 else (k if k > 2 else (2 if len(coef) % 2 == 0 and _antisymmetric(
+        coef, len(coef) // 2) else 1))
+    if rows < 1 or len(coef) == 0 or len(coef) % rows != 0:
+        raise _refuse(n, "its " + String(len(coef)) + " coefficients do not divide into " + String(rows) + " rows")
+    var features = len(coef) // rows
+    if width >= 0 and width != features:
+        raise _refuse(n, "reads " + String(width) + " features with " + String(features) + " coefficients a row")
+    if len(bias) == 0:
+        bias = List[Float64](length=rows, fill=0.0)
+    _f32_values(n, coef, String("coefficients"))
+    _f32_values(n, bias, String("intercepts"))
+    var targets = 1 if k == 2 else k
+    var w_rows = List[Float64]()   # targets x features
+    var w_bias = List[Float64]()   # targets
+    if k == 2:
+        if post == "LOGISTIC" and rows == 1:
+            w_rows = coef.copy()
+            w_bias = bias.copy()
+        elif post == "LOGISTIC" and rows == 2:
+            if not _antisymmetric(coef, features) or bias[0] != -bias[1]:
+                raise _refuse(n, "two LOGISTIC rows map only as (-w, w) with intercepts (-b, b): each row's own "
+                    + "sigmoid is not a two-class probability")
+            for j in range(features):  # small-loop(the features)
+                w_rows.append(coef[features + j])
+            w_bias.append(bias[1])
+        elif post == "SOFTMAX" and rows == 2:
+            for j in range(features):  # small-loop(the features)
+                var exact_d = True
+                var d = _sum2(coef[features + j], -coef[j], exact_d)
+                if not exact_d or not _is_f32(d):
+                    _inexact(n, "the softmax of two rows is the sigmoid of their difference, which is not a float32")
+                w_rows.append(Float64(Float32(d)))
+            var exact_b = True
+            var b = _sum2(bias[1], -bias[0], exact_b)
+            if not exact_b or not _is_f32(b):
+                _inexact(n, "the difference of the two intercepts is not a float32")
+            w_bias.append(Float64(Float32(b)))
+        else:
+            raise _refuse(n, "post_transform " + post + " with " + String(rows) + " rows for two classes: "
+                + "LogisticRegression's probabilities are the sigmoid (LOGISTIC, one row or (-w, w); SOFTMAX, two rows)")
+        if around.l1 and post != "LOGISTIC":
+            raise _refuse(n, "a Normalizer L1 follows only the LOGISTIC binary form")
+    else:
+        if post != "SOFTMAX" or rows != k:
+            raise _refuse(n, "post_transform " + post + " with " + String(rows) + " rows for " + String(k)
+                + " classes: LogisticRegression is multinomial (SOFTMAX over one row per class); one-vs-rest "
+                + "(LOGISTIC) has no Mojolearn form")
+        if around.l1:
+            raise _refuse(n, "a Normalizer L1 after a SOFTMAX classifier has no LogisticRegression form")
+        w_rows = coef.copy()
+        w_bias = bias.copy()
+    var fit_intercept = meta.get(String(ONNX_META_FIT_INTERCEPT)) == "1"
+    for t in range(targets):  # small-loop(the targets)
+        fit_intercept = fit_intercept or w_bias[t] != 0.0
+    # the solver's weight block `_w` (glm/logistic_model_state.mojo): w[t + targets * j], then the intercepts
+    var params = features + (1 if fit_intercept else 0)
+    var w = List[Float64](length=params * targets, fill=0.0)
+    for t in range(targets):  # small-loop(the targets)
+        for j in range(features):  # cpu-route: model file parsing (one row's coefficients, once per import)
+            w[t + targets * j] = w_rows[t * features + j]
+        if fit_intercept:
+            w[features * targets + t] = w_bias[t]
+    var admitted = List[NativeArchiveMember]()
+    admitted.append(_classes_member(meta, ints, texts))
+    admitted.append(_f32_member(String("w"), w, [len(w)]))
+    var meta_words: List[Int] = [features, 1 if fit_intercept else 0]
+    return native_archive_logistic_members(admitted^, String("LogisticRegression"), _mode_text(meta) == "fast",
+                                           meta_words)
+
+
+def _antisymmetric(coef: List[Float64], features: Int) -> Bool:
+    """Two rows of `features` values with row 0 == -row 1, value by value."""
+    if features < 1 or len(coef) != 2 * features:
+        return False
+    for j in range(features):  # small-loop(the features)
+        if coef[j] != -coef[features + j]:
+            return False
+    return True

@@ -412,6 +412,21 @@ comptime ONNX_STRING = 8
 comptime ONNX_DOUBLE = 11
 
 
+def onnx_model_metadata(buf: List[UInt8], mut keys: List[String], mut values: List[String]) raises:
+    """ModelProto.metadata_props (field 14, StringStringEntryProto): every (key, value) in file order. The one other
+    top-level field the classical importer reads (the exporter writes its exact words there: core/onnx_ml_export.mojo);
+    walked once per import."""
+    var it = PbFields(0, len(buf))
+    var g = PbField.empty()
+    while it.next(buf, g):  # cpu-route: model file parsing (message fields)
+        if g.num == 14 and g.wt == PB_LEN:
+            var k = String("")
+            var v = String("")
+            _string_entry(buf, g, k, v)
+            keys.append(k^)
+            values.append(v^)
+
+
 def onnx_text(buf: List[UInt8], off: Int, n: Int) raises -> String:
     """The UTF-8 text in buf[off, off + n), strictly decoded (an attribute string, a class label)."""
     return pb_utf8(buf, off, n, False)
