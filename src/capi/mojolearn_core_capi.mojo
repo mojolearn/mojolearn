@@ -3378,6 +3378,12 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
             # a described y: its element dtype in the low byte beside MOJOLEARN_LAYOUT_STRIDED (the descriptor's word 1)
             var yw = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=y)
             y_word = (Int(yw[1]) & 255) | ADMIT_LAYOUT_STRIDED | (y_dtype & MEMBER_Y_MATRIX)
+            if Int(yw[2]) == 2:
+                # audit of lane behind-c-b: a strided y says its rank itself (header MOJOLEARN_LAYOUT_Y_MATRIX), as the
+                # call reads it (`_strided_in`): a rank-2 descriptor is a matrix y, so the fit-output ask sizes the
+                # "[n,t]" output a matrix. Julia and Lean describe every y and no longer send the bit (their `_y_word` /
+                # `ydt` moved here); one compare
+                y_word |= MEMBER_Y_MATRIX
     except error:
         return _refused(String(error))
     var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
