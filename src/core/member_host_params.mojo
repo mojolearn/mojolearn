@@ -753,6 +753,14 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
         classes = shape[2]
     except:
         fitted = False
+    # lane r8-core (smoke round 8, iterimp_save.conformal_set_params_keeps_its_held_estimator: predict_interval after
+    # set_params refused "call conformalize first"): a conformal class's fit and conformalize are PREDICT-op methods
+    # (core/schema/conformal.json), so the door's `_fit_steps` never keeps a fitted shape for it and the shape read
+    # above always refused: the new state was made unfitted and its walk (estimator_, conformity scores, quantiles,
+    # the conformalized word) was never carried. Its fit lives in the member, as the save rule already says
+    # (core/member_meta_archive.mojo `_held_family`, `meta_archive_save`): its walk is always carried (an unfitted one
+    # walks its empty words). One compare per set_params; nothing for any other family
+    var held = plan.family == MEMBER_FAMILY_CONFORMAL
     var merged_keys = base_keys^
     var merged_values = base_values^
     for i in range(len(given_keys)):  # small-loop(the given parameters, once per call)
@@ -766,7 +774,7 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             merged_keys.append(given_keys[i].copy())
             merged_values.append(given_values[i].copy())
     var made = _made_with_grids(record.index, merged_keys, merged_values, grid_keys, grid_values)
-    if fitted:
+    if fitted or held:
         # the fit goes with the state: the new state imports every fitted block of the old one. Where the member refuses
         # the carry (the values change what its blocks mean), the new state WAITS for the next fit and the old one keeps
         # its fit (lane core-params, row 16: was the Python adapter's `_check_values` + pending names + `_replace_state`)
@@ -789,7 +797,7 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             made.record.labels = record.labels.copy()
             made.record.fitted_shape = record.fitted_shape.copy()
             made.record.call_refusal = record.call_refusal.copy()
-            made.record.fitted = True
+            made.record.fitted = True if fitted else record.fitted  # r8-core: a held walk keeps the record's word
             _keep_available(made.record, record)
         except error:
             _carry_release(plan, state, made.plan, made.state)
