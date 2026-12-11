@@ -22,6 +22,7 @@
 #             The one body is autograd/optim.mojo clip_grad_word, which the session's clip (op_agh_opt_scaled,
 #             fused there into op_opt's launch) calls too (lane p090n-loss2: nno_clip_word, its second copy, is gone).
 from sequence.ops import FP, Args, add, fma3, ld, lerp, mul, st, sub
+from std.sys.info import is_apple_gpu
 from checks.numerics import ftz, identical_div, identical_sqrt
 from autograd.optim import clip_grad_word
 # lane mixed-precision (2026-12-07): autocast's casts and the GradScaler's unscale, gated step and update
@@ -201,7 +202,11 @@ def apply_amp_gated[OP: Int](t: Int, a: Args):
         if not _amp_skipped(a):
             op_af_apply(t, a)
     elif OP == OP_AMP_PREPARE64:
-        op_amp_prepare64(t, a)
+        # The scaler refuses this specialization on Metal before launch.
+        comptime if not is_apple_gpu():
+            op_amp_prepare64(t, a)
+        else:
+            comptime assert OP != OP_AMP_PREPARE64, "the binary64 scaler prepare cannot run on Metal"
 
 
 @always_inline
