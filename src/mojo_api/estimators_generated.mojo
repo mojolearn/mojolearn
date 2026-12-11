@@ -88,7 +88,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RNNClassifier.score: takes y, sample_weight: the Mojo call_named wrapper passes X only
    RNNClassifier.hidden_sequence: takes X of shape [n,t,f]
    RNNClassifier.step: takes X of shape [n,t,f]
-   MCMC.fit: a method without X: Mojo's method forms take X (List[Float32])
    MCMC.draws_x_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    MCMC.draws_coef_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    MCMC.draws_intercept_: a text attribute (or one whose dtype the read decides): no Member accessor for it
@@ -137,7 +136,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    ShrunkCovariance.error_norm: a scalar query: no Member call for it
    LedoitWolf.error_norm: a scalar query: no Member call for it
    OAS.error_norm: a scalar query: no Member call for it
-   BatchFeed.fit: a method without X: Mojo's method forms take X (List[Float32])
    BaggingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    BaggingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
    AdaBoostClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Member reader of its fields here yet
@@ -186,51 +184,36 @@ One public call is one member operation (serial by nature; the member's RUN is p
    InverseRealSHT.__call__: takes X of dtype C64: Mojo's X is List[Float32] (no datetime or complex form in Member)
    RealVectorSHT.__call__: an output of dtype C64 has no Mojo form here
    InverseRealVectorSHT.__call__: takes X of dtype C64: Mojo's X is List[Float32] (no datetime or complex form in Member)
-   ARIMA.fit: a method without X: Mojo's method forms take X (List[Float32])
    ARIMA.forecast: call form "result" (outputs sized by the data or the keywords): takes exog: the Mojo call_named wrapper passes X only
    ARIMA.predict: call form "result" (outputs sized by the data or the keywords): takes exog: the Mojo call_named wrapper passes X only
-   AutoTheta.fit: a method without X: Mojo's method forms take X (List[Float32])
    AutoTheta.predict: its keywords level have no Mojo form here (the core's defaults hold)
    AutoTheta.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    AutoTheta.model_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   Theta.fit: a method without X: Mojo's method forms take X (List[Float32])
    Theta.predict: its keywords level have no Mojo form here (the core's defaults hold)
    Theta.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    Theta.model_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   OptimizedTheta.fit: a method without X: Mojo's method forms take X (List[Float32])
    OptimizedTheta.predict: its keywords level have no Mojo form here (the core's defaults hold)
    OptimizedTheta.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    OptimizedTheta.model_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   DynamicTheta.fit: a method without X: Mojo's method forms take X (List[Float32])
    DynamicTheta.predict: its keywords level have no Mojo form here (the core's defaults hold)
    DynamicTheta.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    DynamicTheta.model_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   DynamicOptimizedTheta.fit: a method without X: Mojo's method forms take X (List[Float32])
    DynamicOptimizedTheta.predict: its keywords level have no Mojo form here (the core's defaults hold)
    DynamicOptimizedTheta.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    DynamicOptimizedTheta.model_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   ETS.fit: a method without X: Mojo's method forms take X (List[Float32])
    ETS.predict: its keywords level have no Mojo form here (the core's defaults hold)
    ETS.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
-   DampedETS.fit: a method without X: Mojo's method forms take X (List[Float32])
    DampedETS.predict: its keywords level have no Mojo form here (the core's defaults hold)
    DampedETS.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
-   CrostonClassic.fit: a method without X: Mojo's method forms take X (List[Float32])
    CrostonClassic.predict: its keywords level have no Mojo form here (the core's defaults hold)
    CrostonClassic.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
-   CrostonOptimized.fit: a method without X: Mojo's method forms take X (List[Float32])
    CrostonOptimized.predict: its keywords level have no Mojo form here (the core's defaults hold)
    CrostonOptimized.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
-   CrostonSBA.fit: a method without X: Mojo's method forms take X (List[Float32])
    CrostonSBA.predict: its keywords level have no Mojo form here (the core's defaults hold)
    CrostonSBA.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
-   GARCH.fit: a method without X: Mojo's method forms take X (List[Float32])
-   VAR.fit: a method without X: Mojo's method forms take X (List[Float32])
+   VAR.fit: the keywords ic have no Mojo form here
    VAR.forecast: its keywords steps are not offered (the core's defaults hold)
-   STL.fit: a method without X: Mojo's method forms take X (List[Float32])
-   ExponentialSmoothing.fit: a method without X: Mojo's method forms take X (List[Float32])
    AutoARIMA.search: a method without X: Mojo's method forms take X (List[Float32])
-   AutoARIMA.fit: a method without X: Mojo's method forms take X (List[Float32])
    AutoARIMA.predict: its keywords level have no Mojo form here (the core's defaults hold)
    AutoARIMA.forecast: its keywords level have no Mojo form here (the core's defaults hold)
    GradientBoosting.predict_classes: an output of dtype I64 has no Mojo form here
@@ -279,13 +262,10 @@ One public call is one member operation (serial by nature; the member's RUN is p
    BpeVocabularyTrainer.train: call form "result" (vocabulary): takes y: the Mojo call_named wrapper passes X only
    TokenBatches.data_schedule: its keywords extra have no Mojo form here (the core's defaults hold)
    LogisticRegression.predict: an output of dtype I64 has no Mojo form here
-   GEE.fit: a method without X: Mojo's method forms take X (List[Float32])
    GEE.predict: its keywords exog, offset, exposure have no Mojo form here (the core's defaults hold)
    GEE.groups_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   MixedLM.fit: a method without X: Mojo's method forms take X (List[Float32])
    MixedLM.predict: its keywords exog, offset, exposure have no Mojo form here (the core's defaults hold)
    MixedLM.groups_: a text attribute (or one whose dtype the read decides): no Member accessor for it
-   MixedGLM.fit: a method without X: Mojo's method forms take X (List[Float32])
    MixedGLM.predict: its keywords exog, offset, exposure have no Mojo form here (the core's defaults hold)
    MixedGLM.groups_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    GaussianMixture.bic: a scalar query: no Member call for it
@@ -455,11 +435,9 @@ One public call is one member operation (serial by nature; the member's RUN is p
    CCA.fit_transform: call form "result" (x_scores, y_scores): takes y: the Mojo call_named wrapper passes X only
    Binarizer.transform: its keywords copy are not offered (the core's defaults hold)
    Normalizer.transform: its keywords copy are not offered (the core's defaults hold)
-   LabelEncoder.fit: a method without X: Mojo's method forms take X (List[Float32])
    LabelEncoder.transform: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    LabelEncoder.fit_transform: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    LabelEncoder.inverse_transform: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
-   LabelBinarizer.fit: a method without X: Mojo's method forms take X (List[Float32])
    LabelBinarizer.transform: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    LabelBinarizer.fit_transform: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    LabelBinarizer.inverse_transform: its keywords threshold are not offered (the core's defaults hold)
@@ -519,11 +497,9 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RepeatedStratifiedKFold.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
    RepeatedStratifiedKFold.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
    KalmanFilter.filter_information: its keywords initial_information_vector, initial_information_matrix have no Mojo form here (the core's defaults hold)
-   UnobservedComponents.fit: a method without X: Mojo's method forms take X (List[Float32])
+   UnobservedComponents.fit: the keywords callback have no Mojo form here
    UnobservedComponents.param_names: a text attribute (or one whose dtype the read decides): no Member accessor for it
    UnobservedComponents.model: the estimator itself (misc-b W5): the struct is that object
-   KaplanMeierFitter.fit: a method without X: Mojo's method forms take X (List[Float32])
-   KaplanMeierFitter.fit_right_censoring: a method without X: Mojo's method forms take X (List[Float32])
    KaplanMeierFitter.ci_labels_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    CoxPHFitter.fit: the keywords fit_options have no Mojo form here
    CoxPHFitter.predict_partial_hazard: its keywords strata have no Mojo form here (the core's defaults hold)
@@ -533,7 +509,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    CoxPHFitter.predict_median: its keywords strata have no Mojo form here (the core's defaults hold)
    CoxPHFitter.predict_percentile: its keywords strata have no Mojo form here (the core's defaults hold)
    CoxPHFitter.predict_expectation: its keywords strata have no Mojo form here (the core's defaults hold)
-   AalenJohansenFitter.fit: a method without X: Mojo's method forms take X (List[Float32])
    AalenJohansenFitter.ci_labels_: a text attribute (or one whose dtype the read decides): no Member accessor for it
    FineGrayFitter.fit: the keywords fit_options have no Mojo form here
    CauseSpecificCoxFitter.fit: the keywords fit_options have no Mojo form here
@@ -913,6 +888,7 @@ from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_CLASSES_GIVEN
 from mojo_api.member import (
     Member, MemberWords, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,
     text_values,
+    text_labels, text_matrix,
     apply_int32, apply_float64, query_float32, query_float64, query_int32,
     list_float32, list_float64,
     named_bool, named_int, named_float, named_text, named_opt_int, named_opt_float, named_opt_text, put,
@@ -979,8 +955,25 @@ trait MojolearnModelFile(MojolearnModel):
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
 
 
+struct DecomposeResult(Movable):
+    """Python's DecomposeResult object: each field read once from the core's answer (float64 row-major) or its parameters (get_param)."""
+
+    var observed: List[Float64]
+    var seasonal: List[Float64]
+    var trend: List[Float64]
+    var resid: List[Float64]
+    var weights: List[Float64]
+
+    def __init__(out self, var observed: List[Float64], var seasonal: List[Float64], var trend: List[Float64], var resid: List[Float64], var weights: List[Float64]):
+        self.observed = observed^
+        self.seasonal = seasonal^
+        self.trend = trend^
+        self.resid = resid^
+        self.weights = weights^
+
+
 struct ConvergenceMonitor(Movable):
-    """Python's ConvergenceMonitor object: each field read once from the fitted state (float64 row-major) or its parameters (get_param)."""
+    """Python's ConvergenceMonitor object: each field read once from the core's answer (float64 row-major) or its parameters (get_param)."""
 
     var history: List[Float64]
     var iter: List[Float64]
@@ -1396,6 +1389,21 @@ struct MCMC(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    def run(mut self, rng_key: Optional[Int] = None, *, extra_fields: Optional[Value] = None, init_params: Optional[Value] = None) raises:
+        """`run`: its keywords -> self (the data is the constructor's)."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if rng_key:
+            fit_keys.append(String("rng_key"))
+            fit_values.append(named_int(rng_key.value()))
+        if extra_fields:
+            fit_keys.append(String("extra_fields"))
+            fit_values.append(extra_fields.value().named())
+        if init_params:
+            fit_keys.append(String("init_params"))
+            fit_values.append(init_params.value().named())
+        self.member.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
 
     def get_samples(mut self, *, group_by_chain: Optional[Bool] = None) raises -> NamedOutputs:
         """`get_samples` (the Python method get_samples) through the core's call_named: its RESULT's fields by name."""
@@ -4382,6 +4390,10 @@ struct BatchFeed(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    def fit(mut self) raises:
+        """`fit`: its keywords -> self (the data is the constructor's)."""
+        self.member.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0)
 
     def __call__(mut self, *, step: Optional[Int] = None, shard: Optional[Int] = None) raises -> NamedOutputs:
         """`__call__` (the Python method call) through the core's call_named: its RESULT's fields by name."""
@@ -8870,6 +8882,15 @@ struct ARIMA(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("ARIMA")
 
+    def fit(mut self, y: List[Float32], rows: Int, cols: Int, *, exog: Optional[List[Float64]] = None, exog_cols: Int = 0) raises:
+        """`fit`: y, exog -> self."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if exog:
+            fit_keys.append(String("exog"))
+            fit_values.append(named_array(exog.value(), exog_cols))
+        self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
     def y_(self) raises -> List[Float32]:
         """The fitted series, one row per series (shape [s,o], F32)."""
         return self.member.attribute_f32(String("y_"))
@@ -9005,6 +9026,10 @@ struct AutoTheta(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: y -> self."""
+        self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -9060,6 +9085,10 @@ struct Theta(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: y -> self."""
+        self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
@@ -9117,6 +9146,10 @@ struct OptimizedTheta(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: y -> self."""
+        self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -9172,6 +9205,10 @@ struct DynamicTheta(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: y -> self."""
+        self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
@@ -9229,6 +9266,10 @@ struct DynamicOptimizedTheta(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: y -> self."""
+        self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -9285,6 +9326,10 @@ struct ETS(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: y -> self."""
+        self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
@@ -9345,6 +9390,10 @@ struct DampedETS(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: y -> self."""
+        self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -9399,6 +9448,10 @@ struct CrostonClassic(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: y -> self."""
+        self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -9445,6 +9498,10 @@ struct CrostonOptimized(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: y -> self."""
+        self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
         var keys = List[String]()
@@ -9490,6 +9547,10 @@ struct CrostonSBA(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    def fit(mut self, y: List[Float32], rows: Int, cols: Int) raises:
+        """`fit`: y -> self."""
+        self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
 
     def predict(mut self, *, h: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
@@ -9542,6 +9603,15 @@ struct GARCH(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    def fit(mut self, y: List[Float32], rows: Int, cols: Int, horizon: Optional[Int] = None) raises:
+        """`fit`: y -> self."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if horizon:
+            fit_keys.append(String("horizon"))
+            fit_values.append(named_int(horizon.value()))
+        self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def forecast(mut self, *, horizon: Optional[Int] = None, method: Optional[String] = None, simulations: Optional[Int] = None, seed: Optional[Int] = None) raises -> NamedOutputs:
         """`forecast` (the Python method forecast): its outputs (forecast) by name, kept in the core's RESULT."""
@@ -9637,6 +9707,21 @@ struct VAR(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    def fit(mut self, maxlags: Optional[Int] = None, method: Optional[String] = None, trend: Optional[String] = None) raises:
+        """`fit`: its keywords -> self (the data is the constructor's)."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if maxlags:
+            fit_keys.append(String("maxlags"))
+            fit_values.append(named_int(maxlags.value()))
+        if method:
+            fit_keys.append(String("method"))
+            fit_values.append(named_text(method.value()))
+        if trend:
+            fit_keys.append(String("trend"))
+            fit_values.append(named_text(trend.value()))
+        self.member.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
+
     def forecast(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`forecast`: X -> F32[t,k]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
@@ -9730,6 +9815,19 @@ struct STL(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    def fit(mut self, inner_iter: Optional[Int] = None, outer_iter: Optional[Int] = None) raises -> DecomposeResult:
+        """`fit`: its keywords -> Python's DecomposeResult (observed, seasonal, trend, resid, weights), from the fit's own RESULT; the fitted-state accessors read the same values. The return may be ignored."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if inner_iter:
+            fit_keys.append(String("inner_iter"))
+            fit_values.append(named_int(inner_iter.value()))
+        if outer_iter:
+            fit_keys.append(String("outer_iter"))
+            fit_values.append(named_int(outer_iter.value()))
+        var answer = self.member.fit_result(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
+        return DecomposeResult(answer.f64(String("observed")), answer.f64(String("seasonal")), answer.f64(String("trend")), answer.f64(String("resid")), answer.f64(String("weights")))
+
     def observed(self) raises -> List[Float32]:
         """The input series (DecomposeResult.observed) (shape [s,o], F32)."""
         return self.member.attribute_f32(String("observed"))
@@ -9796,6 +9894,10 @@ struct ExponentialSmoothing(MojolearnModelFile, Movable):
     @staticmethod
     def class_name() -> String:
         return String("ExponentialSmoothing")
+
+    def fit(mut self) raises:
+        """`fit`: its keywords -> self (the data is the constructor's)."""
+        self.member.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0)
 
     def predict(mut self, *, start: Optional[Int] = None, end: Optional[Int] = None, index: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
@@ -9928,6 +10030,24 @@ struct AutoARIMA(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    def fit(mut self, h: Optional[Float64] = None, maxiter: Optional[Int] = None, method: Optional[String] = None, truncate: Optional[Int] = None) raises:
+        """`fit`: its keywords -> self (the data is the constructor's)."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if h:
+            fit_keys.append(String("h"))
+            fit_values.append(named_float(h.value()))
+        if maxiter:
+            fit_keys.append(String("maxiter"))
+            fit_values.append(named_int(maxiter.value()))
+        if method:
+            fit_keys.append(String("method"))
+            fit_values.append(named_text(method.value()))
+        if truncate:
+            fit_keys.append(String("truncate"))
+            fit_values.append(named_int(truncate.value()))
+        self.member.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
 
     def predict(mut self, *, start: Optional[Int] = None, end: Optional[Int] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
@@ -17491,6 +17611,39 @@ struct GEE(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    def fit(mut self, maxiter: Optional[Int] = None, ctol: Optional[Float64] = None, start_params: Optional[List[Float64]] = None, params_niter: Optional[Int] = None, first_dep_update: Optional[Int] = None, cov_type: Optional[String] = None, ddof_scale: Optional[Int] = None, scaling_factor: Optional[Float64] = None, scale: Optional[Value] = None) raises:
+        """`fit`: its keywords -> self (the data is the constructor's)."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if maxiter:
+            fit_keys.append(String("maxiter"))
+            fit_values.append(named_int(maxiter.value()))
+        if ctol:
+            fit_keys.append(String("ctol"))
+            fit_values.append(named_float(ctol.value()))
+        if start_params:
+            fit_keys.append(String("start_params"))
+            fit_values.append(named_array(start_params.value(), 0))
+        if params_niter:
+            fit_keys.append(String("params_niter"))
+            fit_values.append(named_int(params_niter.value()))
+        if first_dep_update:
+            fit_keys.append(String("first_dep_update"))
+            fit_values.append(named_int(first_dep_update.value()))
+        if cov_type:
+            fit_keys.append(String("cov_type"))
+            fit_values.append(named_text(cov_type.value()))
+        if ddof_scale:
+            fit_keys.append(String("ddof_scale"))
+            fit_values.append(named_int(ddof_scale.value()))
+        if scaling_factor:
+            fit_keys.append(String("scaling_factor"))
+            fit_values.append(named_float(scaling_factor.value()))
+        if scale:
+            fit_keys.append(String("scale"))
+            fit_values.append(scale.value().named())
+        self.member.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
+
     def conf_int(mut self, *, alpha: Optional[Float64] = None) raises -> NamedOutputs:
         """`conf_int` (the Python method conf_int) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -17623,6 +17776,48 @@ struct MixedLM(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    def fit(mut self, start_params: Optional[Value] = None, reml: Optional[Bool] = None, niter_sa: Optional[Int] = None, do_cg: Optional[Bool] = None, fe_pen: Optional[Value] = None, cov_pen: Optional[Value] = None, free: Optional[Value] = None, full_output: Optional[Bool] = None, method: Optional[String] = None, *, maxiter: Optional[Int] = None, xatol: Optional[Float64] = None, fatol: Optional[Float64] = None) raises:
+        """`fit`: its keywords -> self (the data is the constructor's)."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if start_params:
+            fit_keys.append(String("start_params"))
+            fit_values.append(start_params.value().named())
+        if reml:
+            fit_keys.append(String("reml"))
+            fit_values.append(named_bool(reml.value()))
+        if niter_sa:
+            fit_keys.append(String("niter_sa"))
+            fit_values.append(named_int(niter_sa.value()))
+        if do_cg:
+            fit_keys.append(String("do_cg"))
+            fit_values.append(named_bool(do_cg.value()))
+        if fe_pen:
+            fit_keys.append(String("fe_pen"))
+            fit_values.append(fe_pen.value().named())
+        if cov_pen:
+            fit_keys.append(String("cov_pen"))
+            fit_values.append(cov_pen.value().named())
+        if free:
+            fit_keys.append(String("free"))
+            fit_values.append(free.value().named())
+        if full_output:
+            fit_keys.append(String("full_output"))
+            fit_values.append(named_bool(full_output.value()))
+        if method:
+            fit_keys.append(String("method"))
+            fit_values.append(named_text(method.value()))
+        if maxiter:
+            fit_keys.append(String("maxiter"))
+            fit_values.append(named_int(maxiter.value()))
+        if xatol:
+            fit_keys.append(String("xatol"))
+            fit_values.append(named_float(xatol.value()))
+        if fatol:
+            fit_keys.append(String("fatol"))
+            fit_values.append(named_float(fatol.value()))
+        self.member.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
 
     def conf_int(mut self, *, alpha: Optional[Float64] = None) raises -> NamedOutputs:
         """`conf_int` (the Python method conf_int) through the core's call_named: its RESULT's fields by name."""
@@ -17786,6 +17981,24 @@ struct MixedGLM(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    def fit(mut self, method: Optional[String] = None, *, maxiter: Optional[Int] = None, xatol: Optional[Float64] = None, fatol: Optional[Float64] = None) raises:
+        """`fit`: its keywords -> self (the data is the constructor's)."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if method:
+            fit_keys.append(String("method"))
+            fit_values.append(named_text(method.value()))
+        if maxiter:
+            fit_keys.append(String("maxiter"))
+            fit_values.append(named_int(maxiter.value()))
+        if xatol:
+            fit_keys.append(String("xatol"))
+            fit_values.append(named_float(xatol.value()))
+        if fatol:
+            fit_keys.append(String("fatol"))
+            fit_values.append(named_float(fatol.value()))
+        self.member.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
 
     def conf_int(mut self, *, alpha: Optional[Float64] = None) raises -> NamedOutputs:
         """`conf_int` (the Python method conf_int) through the core's call_named: its RESULT's fields by name."""
@@ -38142,6 +38355,18 @@ struct LabelEncoder(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    def fit(mut self, y: List[Int32], classes: Int) raises:
+        """`fit`: y -> self."""
+        self.member.fit(MemberMatrix(), i32_matrix(y, len(y), "y"), MemberMatrix(), classes)
+
+    def fit(mut self, y: List[Float64]) raises:
+        """`fit`: y -> self."""
+        self.member.fit(MemberMatrix(), labels_matrix(y, len(y), "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def fit(mut self, y: List[String]) raises:
+        """`fit`: y -> self."""
+        self.member.fit_text(MemberMatrix(), y, MemberMatrix(), List[String](), List[SchemaValue]())
+
     def numeric_mode_(self) raises -> String:
         """The numeric mode used by the fit (UTF-8 text)."""
         return self.member.attribute_text(String("numeric_mode_"))
@@ -38149,6 +38374,10 @@ struct LabelEncoder(MojolearnModel, Movable):
     def classes_(self) raises -> List[Float64]:
         """Sorted distinct labels (shape [k], the labels' dtype; as float64)."""
         return self.member.attribute_as_f64(String("classes_"))
+
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -38185,6 +38414,18 @@ struct LabelBinarizer(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    def fit(mut self, y: List[Int32], classes: Int) raises:
+        """`fit`: y -> self."""
+        self.member.fit(MemberMatrix(), i32_matrix(y, len(y), "y"), MemberMatrix(), classes)
+
+    def fit(mut self, y: List[Float64]) raises:
+        """`fit`: y -> self."""
+        self.member.fit(MemberMatrix(), labels_matrix(y, len(y), "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
+
+    def fit(mut self, y: List[String]) raises:
+        """`fit`: y -> self."""
+        self.member.fit_text(MemberMatrix(), y, MemberMatrix(), List[String](), List[SchemaValue]())
+
     def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`inverse_transform`: X -> labels[n]."""
         return apply_float64(self.member, MEMBER_OP_INVERSE_TRANSFORM, x, rows, cols)
@@ -38200,6 +38441,10 @@ struct LabelBinarizer(MojolearnModel, Movable):
     def y_type_(self) raises -> String:
         """``'binary'`` for at most two classes, ``'multiclass'`` for more, ``'multilabel-indicator'`` for a 2-D indicator y (UTF-8 text)."""
         return self.member.attribute_text(String("y_type_"))
+
+    def classes_text(self) raises -> List[String]:
+        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
+        return text_values(self.member.attribute("classes_"))
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -42343,6 +42588,24 @@ struct UnobservedComponents(MojolearnModel, Movable):
     def core_words(self) -> MemberWords:
         return self.member.words()
 
+    def fit(mut self, start_params: Optional[List[Float64]] = None, method: Optional[String] = None, maxiter: Optional[Int] = None, disp: Optional[Bool] = None) raises:
+        """`fit`: its keywords -> self (the data is the constructor's)."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if start_params:
+            fit_keys.append(String("start_params"))
+            fit_values.append(named_array(start_params.value(), 0))
+        if method:
+            fit_keys.append(String("method"))
+            fit_values.append(named_text(method.value()))
+        if maxiter:
+            fit_keys.append(String("maxiter"))
+            fit_values.append(named_int(maxiter.value()))
+        if disp:
+            fit_keys.append(String("disp"))
+            fit_values.append(named_bool(disp.value()))
+        self.member.fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, fit_keys, fit_values)
+
     def params(self) raises -> List[Float32]:
         """The fitted variances per series, in the order of param_names ((n_params,) in Python for one series) (shape [s,k], F32)."""
         return self.member.attribute_f32(String("params"))
@@ -42413,6 +42676,60 @@ struct KaplanMeierFitter(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    def fit(mut self, y: List[Float32], event_observed: Optional[List[Float64]] = None, timeline: Optional[List[Float64]] = None, entry: Optional[List[Float64]] = None, label: Optional[String] = None, alpha: Optional[Float64] = None, ci_labels: Optional[List[Float64]] = None, weights: Optional[List[Float64]] = None) raises:
+        """`fit`: y -> self."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if event_observed:
+            fit_keys.append(String("event_observed"))
+            fit_values.append(named_array(event_observed.value(), 0))
+        if timeline:
+            fit_keys.append(String("timeline"))
+            fit_values.append(named_array(timeline.value(), 0))
+        if entry:
+            fit_keys.append(String("entry"))
+            fit_values.append(named_array(entry.value(), 0))
+        if label:
+            fit_keys.append(String("label"))
+            fit_values.append(named_text(label.value()))
+        if alpha:
+            fit_keys.append(String("alpha"))
+            fit_values.append(named_float(alpha.value()))
+        if ci_labels:
+            fit_keys.append(String("ci_labels"))
+            fit_values.append(named_array(ci_labels.value(), 0))
+        if weights:
+            fit_keys.append(String("weights"))
+            fit_values.append(named_array(weights.value(), 0))
+        self.member.fit(MemberMatrix(), f32_matrix(y, len(y), 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def fit_right_censoring(mut self, y: List[Float32], event_observed: Optional[List[Float64]] = None, timeline: Optional[List[Float64]] = None, entry: Optional[List[Float64]] = None, label: Optional[String] = None, alpha: Optional[Float64] = None, ci_labels: Optional[List[Float64]] = None, weights: Optional[List[Float64]] = None) raises:
+        """`fit_right_censoring`: y -> self."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if event_observed:
+            fit_keys.append(String("event_observed"))
+            fit_values.append(named_array(event_observed.value(), 0))
+        if timeline:
+            fit_keys.append(String("timeline"))
+            fit_values.append(named_array(timeline.value(), 0))
+        if entry:
+            fit_keys.append(String("entry"))
+            fit_values.append(named_array(entry.value(), 0))
+        if label:
+            fit_keys.append(String("label"))
+            fit_values.append(named_text(label.value()))
+        if alpha:
+            fit_keys.append(String("alpha"))
+            fit_values.append(named_float(alpha.value()))
+        if ci_labels:
+            fit_keys.append(String("ci_labels"))
+            fit_values.append(named_array(ci_labels.value(), 0))
+        if weights:
+            fit_keys.append(String("weights"))
+            fit_values.append(named_array(weights.value(), 0))
+        self.member.fit(MemberMatrix(), f32_matrix(y, len(y), 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def predict(mut self, x: List[Float32], rows: Int, cols: Int, *, interpolate: Optional[Bool] = None) raises -> NamedOutputs:
         """`predict` (the Python method predict) through the core's call_named: its RESULT's fields by name."""
@@ -42803,6 +43120,36 @@ struct AalenJohansenFitter(MojolearnModel, Movable):
 
     def core_words(self) -> MemberWords:
         return self.member.words()
+
+    def fit(mut self, y: List[Float32], event_observed: Optional[List[Float64]] = None, event_of_interest: Optional[Int] = None, timeline: Optional[List[Float64]] = None, entry: Optional[List[Float64]] = None, label: Optional[String] = None, alpha: Optional[Float64] = None, ci_labels: Optional[List[Float64]] = None, weights: Optional[List[Float64]] = None) raises:
+        """`fit`: y -> self."""
+        var fit_keys = List[String]()
+        var fit_values = List[SchemaValue]()
+        if event_observed:
+            fit_keys.append(String("event_observed"))
+            fit_values.append(named_array(event_observed.value(), 0))
+        if event_of_interest:
+            fit_keys.append(String("event_of_interest"))
+            fit_values.append(named_int(event_of_interest.value()))
+        if timeline:
+            fit_keys.append(String("timeline"))
+            fit_values.append(named_array(timeline.value(), 0))
+        if entry:
+            fit_keys.append(String("entry"))
+            fit_values.append(named_array(entry.value(), 0))
+        if label:
+            fit_keys.append(String("label"))
+            fit_values.append(named_text(label.value()))
+        if alpha:
+            fit_keys.append(String("alpha"))
+            fit_values.append(named_float(alpha.value()))
+        if ci_labels:
+            fit_keys.append(String("ci_labels"))
+            fit_values.append(named_array(ci_labels.value(), 0))
+        if weights:
+            fit_keys.append(String("weights"))
+            fit_values.append(named_array(weights.value(), 0))
+        self.member.fit(MemberMatrix(), f32_matrix(y, len(y), 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def cumulative_density_at_times(mut self, x: List[Float32], rows: Int, cols: Int, *, label: Optional[String] = None) raises -> NamedOutputs:
         """`cumulative_density_at_times` (the Python method cumulative_density_at_times) through the core's call_named: its RESULT's fields by name."""
