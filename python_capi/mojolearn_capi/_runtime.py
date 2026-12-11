@@ -7913,8 +7913,8 @@ _DST_CODES = frozenset((DTYPE_F32, DTYPE_F64, DTYPE_I32, DTYPE_I64, DTYPE_U8, DT
 # (lane adapters-thin: `_RESERVED_FIELDS` deleted: mojolearn_result_count / _name list the public fields only)
 #: capi/mojolearn_core.h MOJOLEARN_CALL_FORM_LIST / MOJOLEARN_RESULT_FORM_CSR (lane adapters-thin)
 CALL_FORM_LIST = 2
-#: capi/mojolearn_core.h MOJOLEARN_CALL_FORM_KEYWORDS (audit of lane fix-round2b): a dst without keywords, a RESULT with
-CALL_FORM_KEYWORDS = 3
+# (Deleted, lane adopt-py (behind-c-a E2): CALL_FORM_KEYWORDS, tested here with the call's keywords; the core answers a
+# keyworded KEYWORDS form as a RESULT, mojolearn_member_call_form)
 RESULT_FORM_CSR = 5
 PRESENT_RESULT = 9
 
