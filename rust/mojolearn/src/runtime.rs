@@ -164,31 +164,43 @@ impl Error {
     }
 }
 
-/// One TEXT field of a refusal's RESULT (mojolearn_core_last_error_result), read RAW: None when the RESULT holds no
-/// such field, Some(None) for a None field (an import problem's op for a value). No `check` here: this runs while an
-/// [`Error`] is being built, so a read that fails is an absent part, never a second refusal read (no recursion).
-fn refusal_field(result: i64, name: &CStr) -> Option<Option<String>> {
+/// THE ONE READER OF A TEXT WORD FIELD of a RESULT, RAW (no `check`, so the refusal reader may use it: no recursion
+/// through [`core_error`]): Ok(None) when the RESULT holds no such field or it is not TEXT, Ok(Some(None)) for a None
+/// field (an import problem's op for a value), Ok(Some(Some(text))) its first text; Err(rc) when the copy after a good
+/// sizing fails. Two RESULT reads: the sizing (*cols the byte count, ABI 10 decision (a)) and one copy. (Audit
+/// adopt-rust-mojo: [`refusal_field`] and [`form_word`] were two copies of this read; both are this one now.)
+fn text_field_raw(result: i64, name: &CStr) -> std::result::Result<Option<Option<String>>, i64> {
     let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
     // SAFETY: a live result handle; dst NULL sizes the field (a RESULT without it refuses, nothing written).
     let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) };
     if rc != 0 {
-        return None;
+        return Ok(None);
     }
     if dtype == sys::MOJOLEARN_DTYPE_NONE {
-        return Some(None);
+        return Ok(Some(None));
     }
-    // (a TEXT field: *cols its byte count, ABI 10 decision (a))
-    let mut bytes = zeroed::<u8>(usize::try_from(cols).ok()?, "a refusal's field").ok()?;
+    if dtype != sys::MOJOLEARN_DTYPE_TEXT {
+        return Ok(None);
+    }
+    let Some(mut bytes) = usize::try_from(cols).ok().and_then(|n| zeroed::<u8>(n, "a text field").ok()) else {
+        return Ok(None);
+    };
     if !bytes.is_empty() {
-        // SAFETY: bytes holds `cols` writable bytes, the field's size as just answered; copied as stored.
+        // SAFETY: bytes holds `cols` writable bytes, the field's byte count as just answered; copied as stored.
         let rc = unsafe {
             sys::mojolearn_result_get(result, name.as_ptr(), bytes.as_mut_ptr().cast::<c_void>(), cols, -1, &mut rows, &mut cols, &mut dtype)
         };
         if rc != 0 {
-            return None;
+            return Err(rc);
         }
     }
-    Some(Some(texts_of(&bytes).into_iter().next().unwrap_or_default()))
+    Ok(Some(texts_of(&bytes).into_iter().next()))
+}
+
+/// One TEXT field of a refusal's RESULT (mojolearn_core_last_error_result): [`text_field_raw`], a failed read an absent
+/// part (this runs while an [`Error`] is being built: never a second refusal read).
+fn refusal_field(result: i64, name: &CStr) -> Option<Option<String>> {
+    text_field_raw(result, name).unwrap_or(None)
 }
 
 /// The public field names of a refusal's RESULT, in its order, read RAW as [`refusal_field`] reads (a failed read ends
@@ -7125,24 +7137,13 @@ fn present_of(result: i64) -> Result<Vec<u8>> {
 /// each state; lane rust-offered), or None when the RESULT holds no such field (asked by its size first, as
 /// [`present_of`] asks "@present").
 fn form_word(result: i64, name: &CStr) -> Result<Option<String>> {
-    let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
-    // SAFETY: dst NULL sizes the field; a RESULT without the field refuses (nothing written).
-    let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) };
-    if rc != 0 || dtype != sys::MOJOLEARN_DTYPE_TEXT {
-        return Ok(None);
+    // (lane adopt-rust-mojo: the sizing, then ONE copy (was read_field: four RESULT reads per word, now two;
+    // "@given.<output>" is read once per handle output); audit adopt-rust-mojo: the one raw TEXT-word read, shared with
+    // the refusal reader, a failed copy refused here)
+    match text_field_raw(result, name) {
+        Ok(word) => Ok(word.flatten()),
+        Err(rc) => Err(core_error("result_get", rc)),
     }
-    // (lane adopt-rust-mojo: the size just answered is the text's byte count: ONE copy, no second sizing and no shape
-    // read (was read_field: four RESULT reads per word, now two; "@given.<output>" is read once per handle output))
-    let mut bytes = zeroed::<u8>(whole(cols, "a text field's bytes")?, "a text field")?;
-    if !bytes.is_empty() {
-        let cap = word(bytes.len(), "a text field's bytes")?;
-        // SAFETY: bytes holds `cap` writable bytes, the field's byte count as just answered; copied as stored.
-        let rc = unsafe {
-            sys::mojolearn_result_get(result, name.as_ptr(), bytes.as_mut_ptr().cast::<c_void>(), cap, -1, &mut rows, &mut cols, &mut dtype)
-        };
-        check("result_get", rc)?;
-    }
-    Ok(texts_of(&bytes).into_iter().next())
 }
 
 fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {
