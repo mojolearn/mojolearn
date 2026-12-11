@@ -28,6 +28,9 @@ ONNX-ML, core/onnx_ml_import.mojo reads an ONNX-ML file as a model file of mojol
   12 a hand-written Imputer, OneHotEncoder (int64 input) and LabelEncoder (lane onnx-ext: an unseen label answers the
     file's default_int64, -1 when absent); Normalizer MAX refused; a threshold 0.0 of a foreign file refused in
     `identical` (the subnormal band), loaded in `fast`
+  (audit onnx-ext) 13 a hand-written Scaler in front of a TreeEnsembleClassifier (a scikit-learn Pipeline of a
+    StandardScaler and a forest as skl2onnx writes it): the Scaler folded exactly into the tree's tests (a positive
+    and a negative scale, rows on and one float32 past each folded test), predict and predict_proba as worked by hand
 
 The bits a round trip keeps are the file arrays' own (the same kernels read the same words on every column). The
 expected values of cases 4 and 6 are written here from the trees' definitions. One call at a time (the Mojo API's
@@ -48,7 +51,7 @@ from core.onnx_proto_writer import (
     OnnxAttr, onnx_node, onnx_value_info, onnx_graph, onnx_model, ONNX_DT_FLOAT, ONNX_DT_INT64,
 )
 
-comptime CASES = 13
+comptime CASES = 14
 
 
 def _y_line(x: List[Float32]) -> List[Float32]:
@@ -449,6 +452,71 @@ def _hand_preprocessors() raises:
         require(band.byte_length() == 0, "fast refused a threshold 0.0: " + band)
 
 
+def _hand_scaler_forest() raises:
+    # audit onnx-ext: a Scaler in front of a tree ensemble (skl2onnx's Pipeline(StandardScaler, forest)), folded EXACTLY
+    # into the tree's float32 tests (core/onnx_ml_import.mojo, section "a Scaler in front of a tree ensemble").
+    # Scaler offset (0.5, 0), scale (2, -1): y0 = (x0 - 0.5) * 2, y1 = -x1. One tree, labels 0 1 2:
+    #   node 0: y0 <= 0.25 (BRANCH_LEQ) -> leaf 1 {c0 1}, else node 2
+    #   node 2: y1 <= -0.5 (BRANCH_LEQ) -> leaf 3 {c1 1}, else leaf 4 {c2 1}
+    # y0 <= 0.25 is x0 <= 0.625 (each step exact); y1 <= -0.5 is x1 >= 0.5 (scale < 0: an up-set, the children swapped):
+    #   (0.625, 0)                y0 0.25 <= 0.25:                          class 0
+    #   (0.62500006, 0.5)         y0 0.25000012 > 0.25; y1 -0.5 <= -0.5:    class 1
+    #   (0.62500006, 0.49999997)  y1 -0.49999997 > -0.5:                    class 2
+    #   (1, 1)                    y0 1; y1 -1:                              class 1
+    var sa = List[OnnxAttr]()
+    var off: List[Float32] = [0.5, 0.0]
+    var sc: List[Float32] = [2.0, -1.0]
+    sa.append(OnnxAttr.of_floats(String("offset"), off^))
+    sa.append(OnnxAttr.of_floats(String("scale"), sc^))
+    var a = List[OnnxAttr]()
+    var t: List[Int] = [0, 0, 0, 0, 0]
+    var nd: List[Int] = [0, 1, 2, 3, 4]
+    var f: List[Int] = [0, 0, 1, 0, 0]
+    var v: List[Float32] = [0.25, 0.0, -0.5, 0.0, 0.0]
+    var m: List[String] = ["BRANCH_LEQ", "LEAF", "BRANCH_LEQ", "LEAF", "LEAF"]
+    var yes: List[Int] = [1, 0, 3, 0, 0]
+    var no: List[Int] = [2, 0, 4, 0, 0]
+    a.append(OnnxAttr.of_ints(String("nodes_treeids"), t^))
+    a.append(OnnxAttr.of_ints(String("nodes_nodeids"), nd^))
+    a.append(OnnxAttr.of_ints(String("nodes_featureids"), f^))
+    a.append(OnnxAttr.of_floats(String("nodes_values"), v^))
+    a.append(OnnxAttr.of_texts(String("nodes_modes"), m^))
+    a.append(OnnxAttr.of_ints(String("nodes_truenodeids"), yes^))
+    a.append(OnnxAttr.of_ints(String("nodes_falsenodeids"), no^))
+    var ct: List[Int] = [0, 0, 0]
+    var cn: List[Int] = [1, 3, 4]
+    var ci: List[Int] = [0, 1, 2]
+    var cw: List[Float32] = [1.0, 1.0, 1.0]
+    a.append(OnnxAttr.of_ints(String("class_treeids"), ct^))
+    a.append(OnnxAttr.of_ints(String("class_nodeids"), cn^))
+    a.append(OnnxAttr.of_ints(String("class_ids"), ci^))
+    a.append(OnnxAttr.of_floats(String("class_weights"), cw^))
+    var labels: List[Int] = [0, 1, 2]
+    a.append(OnnxAttr.of_ints(String("classlabels_int64s"), labels^))
+    a.append(OnnxAttr.of_text(String("post_transform"), String("NONE")))
+    var nodes = List[List[UInt8]]()
+    var x_in: List[String] = ["X"]
+    var scaled: List[String] = ["scaled"]
+    var outputs: List[String] = ["label", "scores"]
+    nodes.append(onnx_node(String("Scaler"), String("ai.onnx.ml"), String("s"), x_in, scaled, sa))
+    nodes.append(onnx_node(String("TreeEnsembleClassifier"), String("ai.onnx.ml"), String("m"), scaled, outputs, a))
+    var inputs = List[List[UInt8]]()
+    inputs.append(onnx_value_info(String("X"), ONNX_DT_FLOAT, [-1, 2]))
+    var outs = List[List[UInt8]]()
+    outs.append(onnx_value_info(String("scores"), ONNX_DT_FLOAT, [-1, 3]))
+    var graph = onnx_graph(String("check"), nodes, List[List[UInt8]](), inputs, outs)
+    var domains: List[String] = ["", "ai.onnx.ml"]
+    var versions: List[Int] = [13, 3]
+    var onnx = onnx_model(8, domains, versions, String("check"), String("1"), graph, List[String](), List[String]())
+    var rf = RandomForestClassifier.load(onnx)
+    var x: List[Float32] = [0.625, 0.0, 0.62500006, 0.5, 0.62500006, 0.49999997, 1.0, 1.0]
+    var want_c: List[Int32] = [0, 1, 2, 1]
+    var want_p: List[Float32] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0]
+    require(same_i32(rf.predict(x, 4, 2), want_c), "the Scaler folded into the tree predicts other classes (want 0, 1, "
+        + "2, 1)")
+    require(same_f32(rf.predict_proba(x, 4, 2), want_p), "the Scaler folded into the tree gives other probabilities")
+
+
 def test_onnx_ml_roundtrip() raises:
     def run_case(which: Int) raises:
         if which == 0:
@@ -475,8 +543,10 @@ def test_onnx_ml_roundtrip() raises:
             _hand_linear_classifier()
         elif which == 11:
             _hand_scaler()
-        else:
+        elif which == 12:
             _hand_preprocessors()
+        else:
+            _hand_scaler_forest()
     check_cases_serial("onnx_ml", CASES, run_case)
 
 
