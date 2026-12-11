@@ -65,7 +65,7 @@ state is worker_states[row, k] for workers[k]). log_path appends each row as the
 spaces, ASCII), so the log file is the same bytes but for the timing values.
 
 SECOND BINARY: compiled into the C library only (the route rows of core/member_route_rows_p1c.mojo). Its state store is
-a process slot by name, `MojolearnCrossVendorMemberStoreV1`: a second C library in the process has its own store and
+a process slot by name, `MojolearnCrossVendorMemberStoreV3`: a second C library in the process has its own store and
 handles (a handle of the other library is refused by the generation check of its own store). The core RUN functions
 it calls keep no state of their own; the base fold entry it calls keeps the device context slot of the GPU column
 (core/parallel_base_entry_device.mojo CORE_DEVCTX_SLOT, a process slot each library resolves by name).
@@ -76,7 +76,7 @@ new Array too). A coordinator step is the door's step: the row's blocks are appe
 its row dict once per step), nothing per element; the sockets are opened once per run. The member entry holds no
 device-work lock (its route's work word is 0): a run waits on the network for its whole length, as the door's does.
 """
-from std.memory import alloc, unsafe_memcpy
+from std.memory import unsafe_memcpy
 from std.math import isfinite
 from std.atomic import Atomic, Ordering
 from core.member_abi import MEMBER_GIL_FREE
@@ -103,7 +103,7 @@ from core.member_schema_types import SCHEMA_DTYPE_TEXT
 from core.member_schema_text import schema_float_repr
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.entry_table import EntryRef
 from core.cluster_member_words import member_words_byte_slots, member_words_take_text
 from core.native_json_value import (
@@ -359,7 +359,7 @@ def _sorted_order(keys: List[String]) -> List[Int]:
 # ---------------------------------------------------------------- the state store
 
 
-struct CrossSlot(Movable):
+struct CrossSlot(Movable, Defaultable):
     var kind: Int
     var feed: CrossFeed
     var feed_data: List[Int32]
@@ -379,6 +379,10 @@ struct CrossSlot(Movable):
     var cell: Int
     var text: List[UInt8]
     var ints: List[Int64]
+
+    def __init__(out self):
+        """An empty state (kind -1: no kind; the store's free cells hold one)."""
+        self = Self(-1)
 
     def __init__(out self, kind: Int):
         self.kind = kind
@@ -401,78 +405,32 @@ struct CrossSlot(Movable):
         self.scalars = List[Float64](length=4, fill=0.0)
 
 
-struct CrossStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var addresses: List[Int]
-    var generations: List[Int]
-    var free: List[Int]
+#: the store's cells per chunk: a cross-vendor process holds a few states (a Coordinator, its Workers, their feeds,
+#: rate tables and trainers), so a chunk is kept small (16 cells allocated at once)
+comptime _CHUNK = 16
 
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.addresses = List[Int]()
-        self.generations = List[Int]()
-        self.free = List[Int]()
-
-
-comptime _STORE = SharedSlot[CrossStore, "MojolearnCrossVendorMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
+# THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as CrossStore /
+# _mint / the lookup of cross_vendor_slot (same lock, same handle words, same refusals, same family word). A state
+# lives in its store cell, which never moves while the state lives (a chunk is allocated once and never grown), so the
+# address of a Coordinator's `bound_port` stays valid while it lives, as the old heap-held slot's did (the store-
+# rollout lane's obstacle "a cell move breaks it" does not hold: a cell moves only at mint, in, and at release, out).
+# FREE's state comes back from the release and its trainer / worker cell is freed from it after the unlock (as
+# before); there is no per-state heap allocation any more. V3 / 3: the store became
+# MemberStoreTable[CrossSlot] (was: heap slots addressed from a list); V2 / 2: lane concurrency.
+comptime _STORE = MemberStore[CrossSlot, "MojolearnCrossVendorMemberStoreV3", 3, "CROSS_VENDOR", _CHUNK, _INDEX_SPAN]
 comptime CrossSlotPtr = MutPointer[CrossSlot, MutUntrackedOrigin]
 
 
-def _mint(var slot_in: CrossSlot) raises -> Int:
-    """A new state's handle; the slot is heap-held, so its address never moves while it lives."""
-    var p = alloc[CrossSlot](1)
-    p.unsafe_write(slot_in^)
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if len(store[].addresses) >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live CROSS_VENDOR member states")
-            store[].addresses.append(0)
-            store[].generations.append(0)
-            index = len(store[].addresses) - 1
-        store[].generations[index] += 1
-        store[].addresses[index] = Int(p)
-        return store[].generations[index] * _INDEX_SPAN + index + 1
-    except error:
-        p.unsafe_deinit_pointee()
-        p.free()
-        raise error^
-    finally:
-        shared_slot_unlock(lock)
-
-
-def cross_vendor_slot(handle: Int, release: Bool) raises -> CrossSlotPtr:
-    """The slot of a live handle; a released, foreign or made-up handle is refused (never a stale read). With
-    `release`, the slot leaves the store and the caller destroys it."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= len(store[].addresses):
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = store[].addresses[index]
-        if address == 0 or store[].generations[index] != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            store[].addresses[index] = 0
-            store[].free.append(index)
-        return CrossSlotPtr(unsafe_from_address=address)
-    finally:
-        shared_slot_unlock(lock)
+def cross_vendor_slot(handle: Int) raises -> CrossSlotPtr:
+    """The state of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
+    return CrossSlotPtr(unsafe_from_address=_STORE.lookup(handle))
 
 
 def cross_vendor_port_word(handle: Int) raises -> Int:
     """The address of a live Coordinator's `bound_port` word (core/core_verify.mojo `_peer_port` polls it with acquire
-    loads). The slot is heap-held, so the address stays valid while the state lives. Once per loopback lane run (the
-    front's call is core/seam_cross_vendor.mojo `seam_cross_vendor_port_word`)."""
-    var slot = cross_vendor_slot(handle, False)
+    loads). The state's store cell never moves while it lives, so the address stays valid while the state lives. Once
+    per loopback lane run (the front's call is core/seam_cross_vendor.mojo `seam_cross_vendor_port_word`)."""
+    var slot = cross_vendor_slot(handle)
     return Int(UnsafePointer(to=slot[].bound_port))
 
 
@@ -1003,7 +961,7 @@ struct _Tail:
 
 def _slot_kind(handle: Int, kind: Int, refusal: String) raises -> CrossSlotPtr:
     """A family-77 state this one names (a Worker's BatchFeed, LearningRateTable or trainer), of `kind`."""
-    var p = cross_vendor_slot(handle, False)
+    var p = cross_vendor_slot(handle)
     if p[].kind != kind:
         raise Error(refusal)
     return p
@@ -1249,9 +1207,9 @@ def _new(call: _CallPtr) raises:
     var cell = slot.cell
     var kept_kind = slot.kind
     try:
-        call[].state = _mint(slot^)
+        call[].state = _STORE.mint(slot^)
     except error:
-        # _mint destroyed the slot: its cell goes with it
+        # a refused mint (too many live states) destroyed the state: its cell goes with it
         if kept_kind == CROSS_KIND_TRAINER:
             cross_trainer_free(cell)
         elif kept_kind == CROSS_KIND_WORKER:
@@ -1260,14 +1218,14 @@ def _new(call: _CallPtr) raises:
 
 
 def _release(handle: Int) raises:
-    var p = cross_vendor_slot(handle, True)
-    if p[].kind == CROSS_KIND_TRAINER:
-        cross_trainer_free(p[].cell)
-    elif p[].kind == CROSS_KIND_WORKER:
-        cross_worker_free(p[].cell)
-    p[].cell = 0
-    p.unsafe_deinit_pointee()
-    p.free()
+    """FREE: the state swapped out under the store's lock; its trainer / worker cell freed from it after the unlock,
+    then the state dropped."""
+    var gone = _STORE.release(handle)
+    if gone.kind == CROSS_KIND_TRAINER:
+        cross_trainer_free(gone.cell)
+    elif gone.kind == CROSS_KIND_WORKER:
+        cross_worker_free(gone.cell)
+    gone.cell = 0
 
 
 def _cross_vendor_member(operation: Int, address: Int) raises -> Int:
@@ -1284,7 +1242,7 @@ def _cross_vendor_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_OUTPUTS:
         raise Error("NotImplementedError: mojolearn core: a CROSS_VENDOR member's outputs are data-sized: call the "
                     + "method with mojolearn_member_call_named and read its RESULT")
-    var slot = cross_vendor_slot(call[].state, False)
+    var slot = cross_vendor_slot(call[].state)
     var kind = slot[].kind
     if operation == MEMBER_OP_EXPORT:
         _export(slot, call)

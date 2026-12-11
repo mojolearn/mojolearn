@@ -930,7 +930,7 @@ def _pow(value: int) -> str:
 # --- shared slots -----------------------------------------------------------------------------
 SLOT_TSV = os.path.join("tools", "ops", "hand_numbers_slots.tsv")
 #: generic slot tables recorded per instantiation site (collect_slots, PER-SITE GENERIC STORES)
-PER_SITE_SLOT_TABLES = {"MemberStoreTable"}
+PER_SITE_SLOT_TABLES = {"MemberStoreTable", "MemberStoreFixedTable"}
 
 
 def struct_layout(name: str, structs: dict[str, list[tuple[str, list[str]]]], depth: int = 0,
@@ -1131,15 +1131,26 @@ def collect_slots(root: str, scans: list[FileScan], by_name: dict[str, list[Cons
             return None
 
         out = []
-        for path, args, _fwd in find_sites(oname):
+        for path, args, fwd in find_sites(oname):
             if pidx >= len(args) or path not in by_path:
                 continue
             site_scan = by_path[path]
             arg_base = re.split(r"[\[ ,]", args[pidx].strip())[0]
             nexpr = site_arg(name_expr, args)
             vexpr = site_arg(version_expr, args)
-            names = sorted(set(strings_of(nexpr, site_scan))) if nexpr else strings_of(name_expr, scan)
-            version = int_of(vexpr, site_scan) if vexpr else int_of(version_expr, scan)
+            # (lane stores-rest, 2026-12-11) a site whose name or version is itself a parameter of the generic it sits
+            # in (`MemberStore[ForestMemberSlot, Self.name, 11, ...]` in `struct _ForestStore[name: StaticString]`,
+            # ensemble/forest_member_run.mojo: one body, three families' stores) is resolved at that generic's sites,
+            # as `at_sites` resolves the older generic declarations: one row, every name it is instantiated with
+            if nexpr and nexpr in fwd:
+                names = sorted(set(at_sites(("fwd",) + fwd[nexpr], strings_of)))
+            else:
+                names = sorted(set(strings_of(nexpr, site_scan))) if nexpr else strings_of(name_expr, scan)
+            if vexpr and vexpr in fwd:
+                found = sorted(set(at_sites(("fwd",) + fwd[vexpr], int_of)))
+                version = found[0] if len(found) == 1 else None
+            else:
+                version = int_of(vexpr, site_scan) if vexpr else int_of(version_expr, scan)
             layout = struct_layout(base, structs) + "||" + struct_layout(arg_base, structs)
             digest = hashlib.sha256(layout.encode()).hexdigest()[:16]
             row = {"path": rel(root, path), "line": line, "type": f"{base}[{arg_base}]", "names": names,

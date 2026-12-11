@@ -18,8 +18,9 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 
 # V8 (hand-numbers, 2026-12-08): ForestMemberStore's layout moved again (lane lack-a2's forest blocks, version 8;
-# the name had stayed V7). V7: lane fix-slots (lanes M-TREES items 3 / 4).
-comptime _STORE_NAME: StaticString = "MojolearnForestMemberStoreV10"
+# the name had stayed V7). V7: lane fix-slots (lanes M-TREES items 3 / 4). V11 (lane stores-rest, 2026-12-11): the
+# store became core/member_store.mojo's MemberStoreTable[ForestMemberSlot] (ensemble/forest_member_run.mojo).
+comptime _STORE_NAME: StaticString = "MojolearnForestMemberStoreV11"
 
 
 def forest_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

@@ -1952,7 +1952,7 @@ def _peer_port(server: Int, stop_at: Int) raises -> Int:
     """The port the Coordinator `server` (its CROSS_VENDOR handle) listens on once its run bound it (`bound_port`, -1
     before; stored with a release by core/cross_vendor_member.mojo `_coordinator_run`), polled each millisecond with an
     acquire load; refused when the run failed first (the word at `stop_at` turned nonzero) or after _PEER_WAIT_NS."""
-    # the slot is heap-held: the word's address never moves while the state lives (one seam call per lane run)
+    # the state's store cell never moves while the state lives, so neither does the word (one seam call per lane run)
     var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=seam_cross_vendor_port_word(server))
     var stop = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=stop_at)
     var start = perf_counter_ns()

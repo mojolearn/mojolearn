@@ -4,8 +4,7 @@
 process whichever image reads it) and its mint and lookup, moved UNCHANGED out of autograd/session_member.mojo (which
 imports them back), so a layer that reads a session tensor (autograd/session_tensor_io.mojo: NnLayer, NnOptim,
 NnGenerator, once per call) resolves the handle without compiling the session member. A LEAF: no tape, no executor."""
-from std.sys.info import size_of
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.batch_source_spec import BatchSourceSpec  # lane untangle-nn: the spec's words only, not the reader
 from autograd.program_array_position import ProgramArrayPosition
 from autograd.program_export_words import ProgramExport  # rt4r2-rest: SessionSlot.exported (untangle-nn: the words only)
@@ -15,8 +14,6 @@ comptime _INDEX_SPAN = 16777216
 
 
 struct SessionSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
     var kind: Int
     # Session (kind 0): the session's id and OpsSession address (0: closed), its record flag, the scratch lists;
     # an ImportedProgram (kind 2) keeps in `ints` its outputs declared int32 (1 each; set once by import_model)
@@ -76,8 +73,6 @@ struct SessionSlot(Copyable, Movable, Defaultable):
     var exported: ProgramExport
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = 0
         self.sid = 0
         self.addr = 0
@@ -116,71 +111,14 @@ struct SessionSlot(Copyable, Movable, Defaultable):
         self.exported = ProgramExport()
 
 
-struct SessionMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[SessionSlot]]
-    var free: List[Int]
-    var count: Int
+#: a released, foreign or made-up handle's refusal, in this family's own words (the store's `gone` parameter)
+comptime _SESSION_GONE = "ValueError: this neural session state was released or never created"
 
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[SessionSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[SessionMemberStore, "MojolearnNnSessionMemberStoreV3", 3]  # name and version change together (lane concurrency, THE RULE); V3 rt4r2-rest: exported
+# THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as
+# SessionMemberStore / _slot_address / _mint / _lookup (same lock, same handle words, the same refusal words through
+# `gone`, the same family word). Callers (autograd/session_member.mojo, autograd/session_tensor_io.mojo) call
+# `_STORE.mint` / `.lookup` / `.release`; a released state is now dropped after the store's unlock (was: under it).
+# V4 / 4: the slot moved (generation / live from the slot to the store's cell; the store became
+# MemberStoreTable[SessionSlot]); V3 rt4r2-rest: exported; name and version change together (lane concurrency).
+comptime _STORE = MemberStore[SessionSlot, "MojolearnNnSessionMemberStoreV4", 4, "neural session", _CHUNK, _INDEX_SPAN, _SESSION_GONE]
 comptime _SlotPtr = MutPointer[SessionSlot, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[SessionSlot]()
-
-
-def _mint(var value: SessionSlot) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live neural session member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[SessionSlot](length=_CHUNK, fill=SessionSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        var generation = slot[].generation + 1
-        slot[] = value^
-        slot[].generation = generation
-        slot[].live = True
-        return generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle (a released, foreign or made-up handle is refused)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("ValueError: this neural session state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("ValueError: this neural session state was released or never created")
-        if release:
-            var generation = slot[].generation
-            slot[] = SessionSlot()
-            slot[].generation = generation
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)

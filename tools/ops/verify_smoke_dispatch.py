@@ -17,10 +17,12 @@ pack, fail soft: the smoke reports and gates nothing. Prints `VERIFY-SMOKE dispa
 (lane verify-in-core, 2026-12-08: the census skip rule and --census / --no-census went with the frames census,
 tools/ops/python_frames_census.py, which ran the old package's verify fixtures.)
 
-THE BUILD'S C LIBRARY (lane verify-in-core round 3, sub-lane S3). The smoke's core-verify step runs the core verify on
-the build's CPU column (tools/ops/wheel_verify_smoke.sh, CORE_LIB_DIR), so the dispatch also uploads a .tar.gz of that
-library with its Mojo runtime libraries, the same presigned-R2 way as the wheel, and passes core_lib_url /
-core_lib_sha256. Where it comes from: the measurement build's core wheel itself (tools/release_capi.py candidate packs
+THE BUILD'S C LIBRARY (lane verify-in-core round 3, sub-lane S3). adapter-tests.yml runs every language adapter's tests
+over the build's CPU column, so the dispatch also uploads a .tar.gz of that library with its Mojo runtime libraries
+(and, for the split library, its family units: every shared library of the core wheel's mojolearn/lib/), the same
+presigned-R2 way as the wheel, and passes core_lib_url / core_lib_sha256 to that workflow. (lane reuse-probe,
+2026-12-11: verify-smoke.yml no longer takes it: the smoke's core verify runs on the INSTALLED wheel's library.) Where
+it comes from: the measurement build's core wheel itself (tools/release_capi.py candidate packs
 it on the CPU box, tools/ops/capi_release_build_job.sh -> tools/ops/capi_wheel.py pack): its mojolearn/lib/ holds
 libmojolearn_core.so exactly as built, with its runtime closure (libKGENCompilerRTShared, libAsyncRTMojoBindings, the
 archive codecs) and RUNPATH $ORIGIN, so the directory loads as it is. --core-lib-dir DIR takes them from a directory
@@ -46,12 +48,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 # the wheel layout's one source: where the libraries sit in the wheel, the core library names, the runtime roots
-from capi_wheel import LIBDIR, LIB_RE, RUNTIME_ROOTS  # noqa: E402
+from capi_wheel import LIBDIR, LIB_RE, RUNTIME_ROOTS, UNIT_RE  # noqa: E402
 
 #: the CPU column's library (the Linux runner's smoke loads it; capi_build.sh's host name)
 CORE_LIB = "libmojolearn_core.so"
-#: the archive's one directory: the workflow finds libmojolearn_core.so in it and points CORE_LIB_DIR and
-#: MOJOLEARN_RUNTIME_LIB_DIR there
+#: the archive's one directory: adapter-tests.yml finds libmojolearn_core.so in it (verify-smoke.yml no longer takes
+#: the archive: audit reuse-probe, 2026-12-11)
 ARCHIVE_DIR = "core-lib"
 WORKFLOW = "verify-smoke.yml"
 FAST_TRIAL_WORKFLOW = "fast-trial.yml"
@@ -100,17 +102,20 @@ def _shared_library(name):
 
 def core_lib_members(wheel=None, lib_dir=None):
     """{file name: bytes} of the CPU column's library and its runtime libraries: the core wheel's mojolearn/lib/ (every
-    shared library there: the core, its runtime closure, the library choice), or DIR's shared libraries without the GPU
-    columns' (libmojolearn_core_<target>_<mode>, not the smoke's). Refused in words when the core library or a runtime
-    root is missing: the smoke's core-verify step would be red."""
+    shared library there: the core or the split front with its family units, its runtime closure, the library choice),
+    or DIR's shared libraries without the GPU columns' (libmojolearn_core_<target>_<mode> and their units). Refused in
+    words when the core library or a runtime root is missing: the adapter tests would be red."""
     found = {}
     if lib_dir:
         where = Path(lib_dir)
         if not where.is_dir():
             raise SystemExit(f"verify smoke: --core-lib-dir {where} is not a directory")
         for p in sorted(where.iterdir()):
-            m = LIB_RE.match(p.name)
-            if p.is_file() and _shared_library(p.name) and not (m and m.group(1)):
+            lm, um = LIB_RE.match(p.name), UNIT_RE.match(p.name)
+            # (lane reuse-probe: a GPU column's family units, libmojolearn_unit_<unit>_<target>_<mode>.so, are left out
+            # like its front; the CPU column's units, libmojolearn_unit_<unit>.so, go with their front)
+            gpu = bool(lm and lm.group(1)) or bool(um and um.group(2) != ".so")
+            if p.is_file() and _shared_library(p.name) and not gpu:
                 found[p.name] = p.read_bytes()
         where = str(where)
     else:
@@ -122,8 +127,8 @@ def core_lib_members(wheel=None, lib_dir=None):
                     found[name] = z.read(info)
         where = f"{Path(wheel).name}:{prefix}"
     if CORE_LIB not in found:
-        raise SystemExit(f"verify smoke: {where} holds no {CORE_LIB} (the build's CPU column): the smoke's core-verify "
-                         "step would be red (CORE_LIB_DIR is not set), so nothing is dispatched. Build the C library "
+        raise SystemExit(f"verify smoke: {where} holds no {CORE_LIB} (the build's CPU column): the installed smoke's "
+                         "core-verify step and the adapter tests would be red, so nothing is dispatched. Build the C library "
                          "(tools/release_capi.py candidate packs it into the core wheel) or pass --core-lib-dir")
     missing = [r for r in RUNTIME_ROOTS if r + ".so" not in found]
     if missing:
@@ -209,12 +214,12 @@ def dispatch_fast_trial(wheel_dir, ref="", commit="", families="0xfffffff", exac
     return token
 
 
-def verify_smoke_argv(ref, commit, wheel_name, url, digest, lib_url, lib_digest, token, python=None):
-    """The `gh workflow run verify-smoke.yml` command: the wheel and the build's C library archive (core_lib_url /
-    core_lib_sha256, the workflow's inputs since lane verify-in-core round 1)."""
+def verify_smoke_argv(ref, commit, wheel_name, url, digest, token, python=None):
+    """The `gh workflow run verify-smoke.yml` command: the wheel. (lane reuse-probe, 2026-12-11: the C library
+    archive's inputs core_lib_url / core_lib_sha256 are gone from the workflow: its core verify runs on the INSTALLED
+    wheel's library; the archive is still made and uploaded for adapter-tests.yml.)"""
     argv = ["gh", "workflow", "run", WORKFLOW, "--ref", ref, "-f", f"ref={commit}", "-f", f"wheel_url={url}",
-            "-f", f"wheel_name={wheel_name}", "-f", f"wheel_sha256={digest}", "-f", f"core_lib_url={lib_url}",
-            "-f", f"core_lib_sha256={lib_digest}", "-f", f"token={token}"]
+            "-f", f"wheel_name={wheel_name}", "-f", f"wheel_sha256={digest}", "-f", f"token={token}"]
     if python:   # the workflow's own input (default: the release CPU column's)
         argv += ["-f", f"python={python}"]
     return argv
@@ -239,12 +244,11 @@ def dispatch(wheel_dir, ref="", commit="", dry=False, days=2, python=None, core_
     libs = ", ".join(sorted(members))
     if dry:
         print(f"VERIFY-SMOKE would upload {wheel.name} to R2 {key} and {archive.name} ({libs}) to R2 {lib_key} and run: "
-              + " ".join(verify_smoke_argv(ref, commit, wheel.name, "<presigned>", digest, "<presigned>", lib_digest,
-                                           token, python)))
+              + " ".join(verify_smoke_argv(ref, commit, wheel.name, "<presigned>", digest, token, python)))
         return token
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         url, lib_url = pool.map(lambda item: upload_file(item[0], item[1], days), ((wheel, key), (archive, lib_key)))
-    p = subprocess.run(verify_smoke_argv(ref, commit, wheel.name, url, digest, lib_url, lib_digest, token, python),
+    p = subprocess.run(verify_smoke_argv(ref, commit, wheel.name, url, digest, token, python),
                        cwd=ROOT, capture_output=True, text=True)
     if p.returncode != 0:
         raise SystemExit(f"verify smoke: gh workflow run failed: {(p.stderr or p.stdout).strip()[-400:]}")
@@ -277,8 +281,9 @@ def main(argv=None):
     ap.add_argument("--wheel-dir", required=True, help="the measurement build's Linux wheels: <c12>/dist/linux of "
                     "tools/release_capi.py candidate (or the old candidate's <commit12>/linux/final)")
     ap.add_argument("--core-lib-dir", default=None,
-                    help="verify-smoke: take libmojolearn_core.so and its Mojo runtime libraries from DIR, not from the "
-                         "core wheel's mojolearn/lib/")
+                    help="the adapter tests' archive: take libmojolearn_core.so, its units and its Mojo runtime "
+                         "libraries from DIR, not from the core wheel's mojolearn/lib/ (the verify smoke itself runs "
+                         "on the installed wheel)")
     ap.add_argument("--ref", default="", help="pushed branch holding the workflow (default: this checkout's branch)")
     ap.add_argument("--commit", default="", help="the wheel's source commit (default: candidate.json)")
     ap.add_argument("--dry-run", action="store_true")

@@ -8,7 +8,11 @@
 #   tools/ops/core_verify_column.sh [--target host|metal|sm_80|sm_89|gfx942] [--mode identical|fast]
 #                                   [--lib-dir DIR] [--slow MS] [--allow-owed]
 #                                   [--units a,b] [--unit-timeout SECONDS] [--reuse-unchanged PRIOR]... [--workers N]
-#                                   [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT
+#                                   [--version-probe] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT
+# --version-probe (lane reuse-probe, 2026-12-11): THE VERSION PROBE after the units (below; tools/release_changed.py):
+# each unit that ran is run again with only the version word changed, and version-probe.json says per lane whether
+# its digest moved; the record carries it, and the decider takes a unit across a version only on that fact. The CPU
+# column of a release passes it (tools/ops/capi_release_build_job.sh); it changes no verdict of the column
 # --units a,b: verify only those units' lanes (each its own process; THE COLUMN IN PARTS below); default every unit
 # --reuse-unchanged PRIOR: a unit UNCHANGED against PRIOR (an earlier run's OUT, or a record file of one:
 # tools/release_changed.py decides it; repeatable, the first prior that qualifies is taken) is not run again; without
@@ -53,6 +57,10 @@
 #   reuse-plan.json     tools/release_changed.py's decision: every unit CHANGED (run) or UNCHANGED (taken, from which
 #                       prior), with the reasons and the lanes; reuse-plan.log its printed lines
 #   column.record.json.gz  this run as one record file (tools/release_changed.py pack): what a later run reuses from
+#                       (with version-probe.json inside when the run probed)
+#   version-probe.json  (--version-probe) THE VERSION PROBE's fact: per unit its key, source key and each lane free /
+#                       bearing / unknown; probe/units/<unit>/ the probe's runs, probe/word the word, probe.log the lines;
+#                       units/<unit>/version-fact.json a fact carried from the prior a unit was taken from
 #   unit-mem.tsv        each unit's measured peak kB and seconds (commit as tools/ops/core_verify_unit_mem.tsv: the
 #                       next runs' plan); busy_cores.txt the busy cores sampled while the units ran
 #   tamper.log          `verify --tamper-test`: the core's own check that a moved input word moves the digest
@@ -91,8 +99,10 @@ units_asked=""      # lane verify-parts: --units a,b (default: every unit)
 unit_timeout=3600   # --unit-timeout SECONDS: a unit still running then is stopped and reported failed
 reuse_priors=()     # --reuse-unchanged PRIOR (repeatable): take a unit UNCHANGED against a prior (tools/release_changed.py)
 workers_asked=""    # --workers N: units at once (default: from the cores and the measured memory per unit)
+version_probe=0     # --version-probe: THE VERSION PROBE after the units (below; the CPU column of a release)
 while [ $# -gt 0 ]; do
     case "$1" in
+        --version-probe) version_probe=1; shift ;;
         --units) units_asked=${2:?--units needs a comma list of units}; shift 2 ;;
         --unit-timeout) unit_timeout=${2:?--unit-timeout needs seconds}; shift 2 ;;
         --reuse-unchanged) reuse_priors+=("${2:?--reuse-unchanged needs the OUT directory or record file of an earlier run}"); shift 2 ;;
@@ -114,7 +124,7 @@ done
 # unit started at once) or divide the threads by zero: refused
 [[ "$unit_timeout" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --unit-timeout is a positive number of seconds, got '$unit_timeout'" >&2; exit 2; }
 [ -z "$workers_asked" ] || [[ "$workers_asked" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --workers is a positive count, got '$workers_asked'" >&2; exit 2; }
-[ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--slow MS] [--allow-owed] [--units a,b] [--unit-timeout S] [--reuse-unchanged PRIOR]... [--workers N] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
+[ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--slow MS] [--allow-owed] [--units a,b] [--unit-timeout S] [--reuse-unchanged PRIOR]... [--workers N] [--version-probe] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
 for p in ${reuse_priors[@]+"${reuse_priors[@]}"}; do
     [ -d "$p" ] || [ -f "$p" ] || { echo "core_verify_column: --reuse-unchanged $p is neither a run's OUT directory nor a record file" >&2; exit 2; }
 done
@@ -262,6 +272,47 @@ for u in $units_merged; do
     echo "unit $u rc=$(cat "$out/units/$u/rc" 2>/dev/null || echo none) seconds=$(cat "$out/units/$u/seconds" 2>/dev/null || echo -)$([ -f "$out/units/$u/reused" ] && echo ' reused')" >> "$out/SUMMARY.txt"
 done
 echo "verify rc=$verify_rc core-verify.log (merged from $n_units units; busy cores $( [ -s "$busy_file" ] && busy_of "$busy_file" || echo 'not sampled') of $cores)" >> "$out/SUMMARY.txt"
+# THE VERSION PROBE (--version-probe, the CPU column of a release; lane reuse-probe, 2026-12-11; tools/release_changed.py
+# THE VERSION PROBE). Every unit that passed and carries no fact from its prior (`plan` wrote units/<unit>/version-fact.json
+# for a unit taken with one: content probed once is never probed again) runs ONCE MORE on the same bytes with only the
+# version word replaced (tools/ops/core_verify_probe.py: every number of the version moved, `+versionprobe` added:
+# tools/release_changed.py probe_word), into probe/units/<unit>/; then
+# `probe-fact` compares each lane's digest with this run's and writes version-probe.json (free / bearing / unknown per
+# lane, per unit with its key), which the record below carries. PARALLEL PLAN: the probe's units are the same processes
+# as the column's, side by side with the same workers and threads, busy cores sampled into busy_cores_probe.txt. A probe
+# that fails or is refused changes no verdict of the column: its lanes are `unknown`, so CHANGED on the next version.
+probe_summary=-
+if [ "$version_probe" = 1 ]; then
+    rm -rf "$out/probe"
+    probe_units=$("$PY" "$ROOT/tools/release_changed.py" probe-plan "$out" 2> "$out/probe.log")
+    word=$(cat "$out/probe/word" 2> /dev/null)
+    run_probe_unit() {  # run_probe_unit <unit>: in the background, its directory under OUT/probe/units
+        local u=$1 d="$out/probe/units/$1"
+        mkdir -p "$d"
+        (
+            start=$(date +%s)
+            # shellcheck disable=SC2086
+            ( cd "$out" && env PYTHONPATH="$ROOT/python_capi" MOJOLEARN_LIB_DIR="$libdir" MOJOLEARN_LIB_NAME="$name" \
+                  MOJOLEARN_CPU_THREADS="$threads" $TIMEOUT "$PY" "$ROOT/tools/ops/core_verify_probe.py" --word "$word" \
+                  --units "$u" --json-out "$d/core-verify.json" ) > "$d/core-verify.log" 2>&1 < /dev/null
+            echo $? > "$d/rc"
+            echo $(( $(date +%s) - start )) > "$d/seconds"
+        ) &
+    }
+    probe_busy="$out/busy_cores_probe.txt"; psampler=""
+    if [ -n "$probe_units" ] && [ -n "$word" ]; then
+        if declare -F busy_sampler > /dev/null; then psampler=$(busy_sampler "$probe_busy" 15); fi
+        for u in $probe_units; do
+            while [ "$(jobs -rp | wc -l | tr -d ' ')" -ge "$workers" ]; do sleep 1; done
+            run_probe_unit "$u"
+        done
+        wait
+        [ -z "$psampler" ] || kill "$psampler" 2> /dev/null
+    fi
+    "$PY" "$ROOT/tools/release_changed.py" probe-fact "$out" >> "$out/probe.log" 2>&1
+    probe_summary=$(tail -n 1 "$out/probe.log" 2> /dev/null)
+    echo "$probe_summary; probed $(echo $probe_units | wc -w | tr -d ' ') units (probe.log, probe/units; busy cores $( [ -s "$probe_busy" ] && busy_of "$probe_busy" || echo 'not sampled') of $cores)" >> "$out/SUMMARY.txt"
+fi
 # this run as one record file (lane changed-only): what a later run of this column reuses from (its passed units only,
 # and its keys only when they were bound); a failure to pack changes no verdict
 "$PY" "$ROOT/tools/release_changed.py" pack "$out" "$out/column.record.json.gz" > /dev/null 2>> "$out/reuse-plan.log" \
