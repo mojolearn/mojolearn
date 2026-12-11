@@ -469,23 +469,8 @@ struct ResultRead {
 // (Deleted, lane fields-form: result_text_field, a TEXT field by a sizing and a copy call; every caller reads
 // ResultRead::text from its RESULT's one read.)
 
-/// Field `index`'s name of a RESULT by the text buffer protocol, "" when the read is refused (core_error's reads).
-inline std::string result_field_name(std::int64_t result, std::int64_t index) {
-    char small[128];
-    std::int64_t length = -1;
-    const std::int64_t cap = static_cast<std::int64_t>(sizeof small);
-    if (mojolearn_result_name(result, index, small, cap, &length) == 0 && length >= 0 && length < cap) {
-        return std::string(small, static_cast<std::size_t>(length));
-    }
-    if (length < 0) return std::string();
-    std::string name(static_cast<std::size_t>(length) + 1, '\0');
-    if (mojolearn_result_name(result, index, &name[0], length + 1, &length) != 0 || length < 0 ||
-        static_cast<std::size_t>(length) >= name.size()) {
-        return std::string();
-    }
-    name.resize(static_cast<std::size_t>(length));
-    return name;
-}
+// (Deleted, lane fields-form: result_field_name, core_error's name reader by the text buffer protocol; the names
+// come from the refusal's one read.)
 
 /// THE CALLING THREAD'S LAST REFUSAL AS THE CORE ANSWERS IT (the core keeps it per thread; lane adopt-go-cpp, core-forms
 /// B8: mojolearn_core_last_error_result): kind() its "kind", what() its "message", fields() its other public fields
