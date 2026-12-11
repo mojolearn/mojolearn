@@ -2685,49 +2685,8 @@ _int64_items(x::NamedTuple) = map(_int64_items, x)
 _int64_items(x::AbstractDict) = Dict{Any,Any}(k => _int64_items(e) for (k, e) in x)
 _int64_items(x) = x
 
-# One value in its presented form: the bytes copied once into the Julia value of that shape (a rank-0 value a number;
-# TEXT values a Vector{String}; booleans a Bool / BitArray; an array of rank 1 a Vector, 2 a Matrix, 3 an (n, t, f)
-# view of the row-major words). Layout only.
-function _read_present(est::String, h::Int64, name::AbstractString, item::Integer, kind::Int64,
-                       ext::AbstractVector{Int64}, code::Int64)
-    rows, cols, dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
-    if kind == _PRESENT_TEXTS
-        _attribute_copy(est, h, name, item, C_NULL, 0, -1, rows, cols, dtype)
-        n = rows[] * cols[]
-        buf = Vector{UInt8}(undef, n)
-        GC.@preserve buf n > 0 && _attribute_copy(est, h, name, item, pointer(buf), n, -1, rows, cols, dtype)
-        return _split_texts(buf)
-    end
-    count = prod(ext; init = 1)
-    if kind == _PRESENT_BOOL
-        buf = Vector{UInt8}(undef, count)
-        GC.@preserve buf count > 0 && _attribute_copy(est, h, name, item, pointer(buf), count, _DTYPE_U8, rows, cols,
-                                                      dtype)
-        bits = buf .!= 0x00
-        isempty(ext) && return bits[1]
-        return length(ext) == 1 ? bits : permutedims(reshape(bits, reverse(ext)...), Tuple(length(ext):-1:1))
-    end
-    if kind == _PRESENT_SCALAR || isempty(ext)
-        integer = code in (_DTYPE_I32, _DTYPE_I64, _DTYPE_U8, _DTYPE_U32, _DTYPE_I8)
-        cell = integer ? Int64[0] : Float64[0.0]
-        GC.@preserve cell _attribute_copy(est, h, name, item, pointer(cell), 8, integer ? _DTYPE_I64 : _DTYPE_F64, rows,
-                                          cols, dtype)
-        return cell[1]
-    end
-    T = _io_type(code)
-    if length(ext) == 2 && code in _CORE_CODES
-        out = Matrix{T}(undef, ext[1], ext[2])
-        count > 0 && GC.@preserve out _attribute_copy(est, h, name, item, pointer(out), sizeof(out),
-                                                      code | _LAYOUT_COLUMN_MAJOR, rows, cols, dtype)
-        return out
-    end
-    # rank 1, or a row-major copy (as stored for a dtype the converting copy does not take) viewed in Julia's order
-    buf = Vector{T}(undef, count)
-    count > 0 && GC.@preserve buf _attribute_copy(est, h, name, item, pointer(buf), sizeof(buf),
-                                                  code in _CORE_CODES ? code : Int64(-1), rows, cols, dtype)
-    length(ext) == 1 && return buf
-    return PermutedDimsArray(reshape(buf, reverse(ext)...), Tuple(length(ext):-1:1))
-end
+#   (lane adopt-jl-lean, core-forms B1: `_read_present`, one attribute (or item) copied by its presented kind, is
+#   deleted: the present RESULT's fields are read by the one nested reader, `_result_field`)
 
 # (lane adapters-thin K2: `_split_outputs`, the counts read after the call and the column cut, deleted: THE LIST FORM is
 # the core's, `_apply` / `_list_or_value`)
