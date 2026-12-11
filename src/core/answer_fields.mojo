@@ -36,7 +36,9 @@ from core.member_param_tree import (
 )
 from core.member_lent import lent_len, lent_f64_ptr
 from core.member_schema_text import schema_float_repr
-from core.member_schema_run import schema_attribute_read, schema_attribute_item, schema_attribute_copy
+from core.member_schema_run import (
+    SchemaAttributeRead, schema_attribute_read, schema_attribute_item, schema_attribute_items, schema_attribute_copy,
+)
 from core.member_present import (
     member_present_attribute, PRESENT_ARRAY, PRESENT_SCALAR, PRESENT_TEXTS, PRESENT_BOOL, PRESENT_LIST, PRESENT_NONE,
     PRESENT_OPTIONAL,
@@ -139,6 +141,98 @@ def _key_text(value: SchemaValue, j: Int) raises -> String:
     if kind == SCHEMA_VALUE_FLOAT:
         return _number_key(value.numbers[j])
     raise Error("TypeError: mojolearn core: a dict key of node kind " + String(kind) + " is no key the RESULT carries")
+
+
+def answer_number_key(x: Float64) -> String:
+    """A numeric key as text (`_number_key`): its decimal digits when whole, else Python's repr. Public for the keyed
+    states of mojolearn_estimator_present."""
+    return _number_key(x)
+
+
+def _raw_bytes(attr: SchemaAttributeRead) raises -> List[UInt8]:
+    """A read's bytes as stored (one copy)."""
+    var raw = List[UInt8](length=attr.bytes(), fill=UInt8(0))
+    if len(raw) > 0:
+        schema_attribute_copy(attr, Int(raw.unsafe_ptr()), len(raw), -1)
+    return raw^
+
+
+def answer_read_texts(attr: SchemaAttributeRead, var name: String) raises -> ResultArray:
+    """A TEXT read (NUL-ended UTF-8 values) as a TEXT rank-1 field of its values, as stored (a tail without its NUL is
+    one more value, NUL-ended here)."""
+    var raw = _raw_bytes(attr)
+    var values = 0
+    for b in range(len(raw)):  # small-loop(the text read's bytes, once per read)
+        if raw[b] == 0:
+            values += 1
+    if len(raw) > 0 and raw[len(raw) - 1] != 0:
+        raw.append(UInt8(0))
+        values += 1
+    return ResultArray(name^, RESULT_DTYPE_TEXT, 1, values, 0, raw^)
+
+
+def answer_read_text_form(attr: SchemaAttributeRead, var name: String, form: Int) raises -> ResultArray:
+    """A U8 read in its stated text form (core/member_schema_types.mojo SCHEMA_TEXT_FORM_*; was Julia `_text_value`, R
+    `.ml_text_value`, MATLAB `text_value`): utf8 / json ONE TEXT rank 0 (the bytes up to the last non-NUL: trailing NULs
+    cut; a JSON text is never parsed), bool a BOOL rank 1 (byte != 0), uint8 the bytes as U8 rank 1. Python's None
+    stays None."""
+    if attr.none:
+        return answer_none(name^)
+    var raw = _raw_bytes(attr)
+    if form == 1 or form == 2:
+        var end = len(raw)
+        while end > 0 and raw[end - 1] == 0:  # small-loop(the trailing NULs of one text)
+            end -= 1
+        raw.resize(end, UInt8(0))
+        raw.append(UInt8(0))
+        return ResultArray(name^, RESULT_DTYPE_TEXT, 0, 1, 0, raw^)
+    if form == 3:
+        for b in range(len(raw)):  # small-loop(the read's bytes, once per read)
+            raw[b] = UInt8(1) if raw[b] != 0 else UInt8(0)
+        var n = len(raw)
+        return ResultArray(name^, MEMBER_BOOL, 1, n, 0, raw^)
+    var count = len(raw)
+    return ResultArray(name^, MEMBER_U8, 1, count, 0, raw^)
+
+
+def answer_ragged_fields(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, which: Int,
+                         at: String, mut fields: List[ResultArray], mut nesting: ResultNesting) raises:
+    """A list of byte strings (SchemaAttribute.ragged_block; was Julia `_raggeds`' item reads) as a LIST at `at` of
+    U8 rank-1 fields, each item's bytes as stored (a NUL among them kept). Once per read, one copy per item."""
+    var n = schema_attribute_items(plan, record, state, e, which)
+    if n < 0:
+        n = 0
+    nesting.as_list(at, n)
+    for i in range(n):  # small-loop(the list's byte strings, once per read)
+        var raw = _raw_bytes(schema_attribute_item(plan, record, state, e, which, i))
+        var count = len(raw)
+        fields.append(ResultArray(answer_join(at, String(i)), MEMBER_U8, 1, count, 0, raw^))
+
+
+def answer_key_texts(attr: SchemaAttributeRead) raises -> List[String]:
+    """A keys read (keyed states' keys_from) as texts: a TEXT read its values, a numeric read each element's digits
+    when whole, else Python's repr (`answer_number_key`). One copy of the read."""
+    var out = List[String]()
+    if attr.none:
+        return out^
+    if attr.text:
+        var raw = _raw_bytes(attr)
+        var start = 0
+        for b in range(len(raw)):  # small-loop(the keys' bytes, once per read)
+            if raw[b] == 0:
+                var span = Span(unsafe_ptr=Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=Int(
+                    raw.unsafe_ptr()) + start), length=b - start)
+                out.append(String(from_utf8=span))
+                start = b + 1
+        _ = len(raw)  # read through its address above
+        return out^
+    var n = attr.rows * max(attr.cols, 1)
+    var values = List[Float64](length=n, fill=0.0)
+    if n > 0:
+        schema_attribute_copy(attr, Int(values.unsafe_ptr()), 8 * n, MEMBER_F64)
+    for k in range(n):  # small-loop(the keys, once per read)
+        out.append(_number_key(values[k]))
+    return out^
 
 
 def _number_key(x: Float64) -> String:
@@ -349,17 +443,7 @@ def _read_field(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sch
     if attr.none:
         return answer_none(at^)
     if kind == PRESENT_TEXTS or attr.text:
-        var raw = List[UInt8](length=attr.bytes(), fill=UInt8(0))
-        if len(raw) > 0:
-            schema_attribute_copy(attr, Int(raw.unsafe_ptr()), len(raw), -1)
-        var values = 0
-        for b in range(len(raw)):  # small-loop(the text read's bytes, once per read)
-            if raw[b] == 0:
-                values += 1
-        if len(raw) > 0 and raw[len(raw) - 1] != 0:
-            raw.append(UInt8(0))
-            values += 1
-        return ResultArray(at^, RESULT_DTYPE_TEXT, 1, values, 0, raw^)
+        return answer_read_texts(attr, at^)
     if kind == PRESENT_SCALAR or rank == 0:
         var dtype = _scalar_dtype(code)
         var one = List[UInt8](length=8, fill=UInt8(0))
@@ -383,7 +467,7 @@ def _read_field(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sch
 
 
 def answer_attribute_fields(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
-                            which: Int, base: Int, at: String, mut fields: List[ResultArray],
+                            which: Int, base: Int, at: String, list_at: String, mut fields: List[ResultArray],
                             mut nesting: ResultNesting) raises:
     """Fitted attribute `which` AS PRESENTED (core/member_present.mojo `member_present_attribute`: the form every
     adapter read before laying the value out, Julia `_attribute_value` / `_read_present` / `_read_item`) at path `at`:
@@ -391,7 +475,8 @@ def answer_attribute_fields(plan: MemberPlan, record: MemberSchemaRecord, state:
     item booleans, else a vector for one row and a matrix otherwise); an optional list of int64 items (None by item); a
     TEXT read a TEXT rank 1; booleans; a scalar int64 / float64; an array of the presented rank, extents and dtype.
     A state / container attribute is not this function's (the caller answers it as mojolearn_estimator_result does).
-    Once per read."""
+    `list_at`: the path a LIST answer is laid out at ("" the RESULT's root, for a top-level read; `at` inside a
+    composed answer). Once per read."""
     var form = member_present_attribute(plan, record, state, e, which)
     var kind = form[0]
     if kind == PRESENT_NONE:
@@ -399,9 +484,9 @@ def answer_attribute_fields(plan: MemberPlan, record: MemberSchemaRecord, state:
         return
     if kind == PRESENT_LIST or kind == PRESENT_OPTIONAL:
         var n = form[2]
-        nesting.as_list(at, n)
+        nesting.as_list(list_at, n)
         for i in range(n):  # small-loop(the list attribute's items, once per read)
-            var path = answer_join(at, String(i))
+            var path = answer_join(list_at, String(i))
             var item = schema_attribute_item(plan, record, state, e, which, i)
             if item.none or item.dtype == MEMBER_NONE:
                 fields.append(answer_none(path^))

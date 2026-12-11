@@ -5486,6 +5486,7 @@ def estimator_lines(i, e, texts, hooks, finishes):
             body.append("    a%d.rank3_kind = %d" % (k, RANK3_KINDS["middle_pow2_of"]))
             body.append("    a%d.rank3_at = %d" % (k, [x["name"] for x in e["attributes"]].index(r3["middle_pow2_of"])))
         body += container_lines(e, a, k)  # lane adapters-thin (rows 3-5): the core's container of the read
+        body += answer_lines(e, a, k)  # lane core-forms (B1): the answer mojolearn_estimator_present writes
         body.append("    e.attributes.append(a%d^)" % k)
     emit_cond_table(out, e)
     out += body
@@ -5540,6 +5541,46 @@ def container_lines(e, a, k):
                 raise SchemaError("%s.%s: csr_shape names %r, no attribute of the estimator" % (e["name"], a["name"],
                                                                                               src))
             out.append("    a%d.%s = %d" % (k, field, names.index(src)))
+    return out
+
+
+#: lane core-forms (B1): SchemaAttribute.text_form by the attribute's "text" key (core/member_schema_types.mojo
+#: SCHEMA_TEXT_FORM_*)
+TEXT_FORMS = {"utf8": 1, "json": 2, "bool": 3, "uint8": 4}
+
+
+def answer_lines(e, a, k):
+    """An attribute's ANSWER fields (lane core-forms, B1; core/member_schema_types.mojo SchemaAttribute.compose_* /
+    text_form / keyed_from_at / answer_param / class_value): the facts every adapter read from the manifest to
+    assemble the answer, now in the core table so mojolearn_estimator_present writes it. Nothing for a plain read."""
+    out = []
+    names = [x["name"] for x in e["attributes"]]
+    cp = a.get("compose")
+    if isinstance(cp, dict):
+        # Python's composed object: its fields (attribute reads) then its params (construction values), in the
+        # manifest's order, as every adapter's compose read them
+        for field, attr in (cp.get("fields") or {}).items():
+            out.append("    a%d.compose_names.append(String(%s))" % (k, mojo_str(field)))
+            out.append("    a%d.compose_sources.append(String(%s))" % (k, mojo_str(attr)))
+            out.append("    a%d.compose_params.append(False)" % k)
+        for field, param in (cp.get("params") or {}).items():
+            out.append("    a%d.compose_names.append(String(%s))" % (k, mojo_str(field)))
+            out.append("    a%d.compose_sources.append(String(%s))" % (k, mojo_str(param)))
+            out.append("    a%d.compose_params.append(True)" % k)
+        if isinstance(cp.get("class"), str):
+            out.append("    a%d.compose_class = String(%s)" % (k, mojo_str(cp["class"])))
+    if a.get("text") in TEXT_FORMS:
+        out.append("    a%d.text_form = %d" % (k, TEXT_FORMS[a["text"]]))
+    if a.get("container") == "dict" and a.get("state") and isinstance(a.get("keys_from"), str):
+        if a["keys_from"] not in names:
+            raise SchemaError("%s.%s: keys_from names %r, no attribute of the estimator" % (e["name"], a["name"],
+                                                                                          a["keys_from"]))
+        out.append("    a%d.keyed_from_at = %d" % (k, names.index(a["keys_from"])))
+    if a.get("param"):
+        out.append("    a%d.answer_param = True" % k)
+    if "class_value" in a:
+        out.append("    a%d.class_value = String(%s)" % (k, mojo_str(str(a["class_value"]))))
+        out.append("    a%d.has_class_value = True" % k)
     return out
 
 

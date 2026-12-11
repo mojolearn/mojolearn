@@ -1814,9 +1814,38 @@ struct SchemaAttribute(Copyable, Movable):
     # index of the list attribute whose item i is THIS list's item i's shape (core/member_schema_run.mojo
     # `schema_attribute_item_shape`); -1 none. GEN: "item_shapes_from" (an attribute name)
     var item_shapes_at: Int
+    # lane core-forms (B1, mojolearn_estimator_present: every attribute ANSWER the manifest assembled, answered by the
+    # core; was Julia `attribute` / `_compose` / `_text_value`, R `.ml_compose` / `.ml_text_value`, MATLAB Model.m
+    # `compose` / `keyed_map` / `text_value`, Lean `containDict`, Go / C++ / Rust compose records and keyed states):
+    #   compose_names / compose_sources / compose_params: Python's composed object (monitor_): field k named
+    #     compose_names[k], the attribute (compose_params[k] False) or construction parameter (True) compose_sources[k];
+    #     compose_class its Python class ("" unstated). GEN: "compose" {"class", "fields", "params"}
+    #   text_form: the U8 bytes' form, SCHEMA_TEXT_FORM_* (0 none). GEN: "text" utf8 / json / bool / uint8
+    #   keyed_from_at: a STATE attribute keyed by another attribute's values (its index; -1 none). GEN: "container"
+    #     "dict" with "state" and "keys_from"
+    #   answer_param: the attribute is the construction's value of the same name (get_params). GEN: "param"
+    #   class_value / has_class_value: the class's constant text. GEN: "class_value"
+    var compose_names: List[String]
+    var compose_sources: List[String]
+    var compose_params: List[Bool]
+    var compose_class: String
+    var text_form: Int
+    var keyed_from_at: Int
+    var answer_param: Bool
+    var class_value: String
+    var has_class_value: Bool
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
+        self.compose_names = List[String]()
+        self.compose_sources = List[String]()
+        self.compose_params = List[Bool]()
+        self.compose_class = String("")
+        self.text_form = 0
+        self.keyed_from_at = -1
+        self.answer_param = False
+        self.class_value = String("")
+        self.has_class_value = False
         self.assignable = False
         self.item_types_of = List[String]()
         self.item_shapes_at = -1
@@ -1889,6 +1918,13 @@ comptime SCHEMA_CONTAINER_ROWS_TUPLE = 7  # a rank-2 read as the tuple of its ro
 # lane thin7-core (item 1; was the "dict_keys" attribute every adapter mapped by hand): a vector read's elements as ONE
 # mapping over item_keys (element k under key k; item k's type by item_types_of / item_types); no values: an empty one
 comptime SCHEMA_CONTAINER_MAPPING = 8
+#: SchemaAttribute.text_form (lane core-forms, B1; tools/ops/gen_member_schema.py TEXT_FORMS): a U8 attribute's bytes
+#: answered as one text (NULs at the end cut; "json" the JSON text itself, never parsed), as booleans, or as the bytes
+comptime SCHEMA_TEXT_FORM_NONE = 0
+comptime SCHEMA_TEXT_FORM_UTF8 = 1
+comptime SCHEMA_TEXT_FORM_JSON = 2
+comptime SCHEMA_TEXT_FORM_BOOL = 3
+comptime SCHEMA_TEXT_FORM_UINT8 = 4
 #: SchemaAttribute.item_types (the manifest's item type names)
 comptime SCHEMA_ITEM_INT = 0
 comptime SCHEMA_ITEM_FLOAT = 1

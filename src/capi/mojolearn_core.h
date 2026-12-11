@@ -2015,6 +2015,21 @@ int64_t mojolearn_estimator_index_base(int64_t state, int64_t base);
  * "data", "indices", "indptr" (each rank 1, as stored) and "shape" (int64 [2]). */
 #define MOJOLEARN_RESULT_FORM_CSR 5
 int64_t mojolearn_estimator_result(int64_t state, const char *name, int64_t *result);
+/* ABI 15 (lane core-forms, B1; same bump): EVERY ATTRIBUTE ANSWER, BY THE CORE, in ONE RESULT (*result; free it with
+ * mojolearn_result_free) the one nested reader reads, for any attribute the manifest marks with an answer and for every
+ * other one: a class constant one TEXT rank 0; the construction's value (the manifest's "param") get_params()[name] as
+ * mojolearn_estimator_get_params writes it; a composed object (the manifest's "compose": monitor_) FIELDS, one per
+ * Python field name (each attribute as presented, each parameter as get_params writes it) and "@result_class" (TEXT) its
+ * class; a state attribute keyed by another (the manifest's "dict" + "keys_from") the NEW states with their families
+ * in the NAMED_STATES form ("@handles", "@names": the names the keys' values, a text as given, a whole number its
+ * digits, any other Python's repr); a U8 text (the manifest's "text") utf8 / json ONE TEXT rank 0, trailing NULs cut
+ * (a JSON text is never parsed), bool a BOOL rank 1; a list of byte strings a LIST of uint8 rank-1 fields; a
+ * container, handle-valued or meta-estimator RESULT attribute what mojolearn_estimator_result answers (its NEW states
+ * the caller frees); any other attribute its PRESENTED value (mojolearn_estimator_attribute_form's form) as one field
+ * named `name`, a list a LIST at the root (an item None MOJOLEARN_DTYPE_NONE, an optional item int64, a scalar int64
+ * for an integer read else float64), positions in the state's index base. Refused in the core's words for an unknown
+ * name. One call where the adapter made two per read (and 1 + 2k for a composed object). */
+int64_t mojolearn_estimator_present(int64_t state, const char *name, int64_t *result);
 
 /* ABI 10 (decision (e)): scikit-learn's clone: a NEW UNFITTED state with the state's parameters (its named values;
  * nested estimators as the core cloned them at construction), *family its member family, *clone its handle (free it
