@@ -668,8 +668,8 @@ DENSE_DTYPE_WORDS = {"F32": 0, "F64": 1, "I32": 2, "I64": 3}
 # attributes whose container only Python presented. The core writes the records / named / ragged / rows_tuple
 # containers nested for every language (core/member_container_result.mojo `_python_forms`, plan CORE_CONTAINERS), so
 # MCMC.last_state, {Byte,}LanguageModelConfig.parameter_shapes and ParallelQueries / ReferenceShardedNeighbors
-# .last_shards_ are read as any container attribute; LogisticRegressionCV.scores_ (labels_dict, Python's own dict over
-# the labels) answers the core's plain read.)
+# .last_shards_ are read as any container attribute; LogisticRegressionCV.scores_ (labels_dict: lane core-asks, the
+# core's mapping over the labels, MOJOLEARN_PRESENT_RESULT) is read the same way.)
 
 
 def method_doc(e, m):

@@ -341,8 +341,8 @@ def test_container_forms_and_rank4_shape():
     assert "CSRRecord" not in text and "attribute_csr" not in text and "split_columns" not in text
     assert "lend_f32," in text and "from std.memory import ArcPointer" in text
     # lane thin5-g3: the core writes the records / named / ragged / rows_tuple containers nested for every language;
-    # each is read from its RESULT by name (no ff270fa293 flat accessor); labels_dict (Python's own dict over the
-    # labels) is the plain read
+    # each is read from its RESULT by name (no ff270fa293 flat accessor); labels_dict (the dict over the labels) is the
+    # core's mapping too (audit core-asks)
     py = [{"name": "scores_", "dtype": "F32", "rank": 2, "shape": "[f,m]", "doc": "S.", "container": "labels_dict",
            "keys_from": "classes_"},
           {"name": "parameter_shapes", "dtype": "I64", "rank": 1, "shape": "[s]", "doc": "P.", "container": "ragged",
@@ -354,8 +354,10 @@ def test_container_forms_and_rank4_shape():
           {"name": "weight_concentration_", "dtype": "F32", "rank": 2, "shape": "[2,k]", "doc": "W.",
            "container": "rows_tuple"}]
     text = render(manifest([estimator(attributes=py)]))[OUT]
-    assert "def scores_(self) raises -> List[Float32]:" in text
-    assert 'return self.member.attribute_f32(String("scores_"))' in text
+    # (audit core-asks, item 3: labels_dict is the core's mapping, read by key as every language reads it)
+    assert "def scores_(self) raises -> NamedOutputs:" in text
+    assert 'return self.member.attribute_result(String("scores_"))' in text
+    assert 'attribute_f32(String("scores_"))' not in text
     assert "def parameter_shapes(self) raises -> List[List[Int]]:" in text
     assert 'var r = self.member.attribute_result(String("parameter_shapes"))' in text
     assert 'row.append(r.int_at(p + "." + String(k)))' in text

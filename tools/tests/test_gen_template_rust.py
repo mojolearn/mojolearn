@@ -263,9 +263,12 @@ def test_core_containers_are_read_nested():
         ap = rs.plan.attribute_plan(a)
         assert rs.container_type(ap) == "FunctionOutput", container
         assert rs.container_body(ap) == ['        self.inner.attribute_nested(c"last_state")'], container
-    # labels_dict stays Python's own presentation: no nested read in Rust
+    # audit core-asks (item 3): labels_dict is the core's mapping over the labels, read nested as every language reads
+    # it (was the plain table in Rust while Python, Julia and Lean answered the map)
     a = {"name": "scores_", "container": "labels_dict", "dtype": "F64", "rank": 1, "shape": "[1]", "doc": "S."}
-    assert rs.container_type(rs.plan.attribute_plan(a)) is None
+    ap = rs.plan.attribute_plan(a)
+    assert rs.container_type(ap) == "FunctionOutput"
+    assert rs.container_body(ap) == ['        self.inner.attribute_nested(c"scores_")']
 
 
 def test_named_value_is_any_value():

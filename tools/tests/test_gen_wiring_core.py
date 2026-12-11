@@ -217,5 +217,5 @@ def test_every_language_reads_the_core_s_containers():
     VALUES, is the core's too (SCHEMA_CONTAINER_LABELS_DICT, its keys written as THE KEY SEGMENTS) and is answered
     through mojolearn_estimator_attribute_form's PRESENT_RESULT; no presentation is Python's own any more."""
     assert not hasattr(plan, "PYTHON_CONTAINERS") and not hasattr(plan, "python_container")
-    for form in ("tuple", "list", "records", "named", "ragged", "rows_tuple"):
+    for form in ("tuple", "list", "records", "named", "ragged", "rows_tuple", "labels_dict"):
         assert form in plan.CORE_CONTAINERS and plan.core_nested({"container": form}), form

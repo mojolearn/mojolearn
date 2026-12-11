@@ -511,7 +511,12 @@ CORE_CONTAINERS = ("tuple", "list", "csr",
                    "records", "named", "ragged", "rows_tuple",
                    # lane thin7-core (item 1; was "dict_keys", each adapter's map): a vector read as one mapping over
                    # its item keys, each item typed by the core ("item_types_of": a param's int-ness)
-                   "mapping")
+                   "mapping",
+                   # audit core-asks (item 3): {label: the read} over another attribute's label VALUES
+                   # (LogisticRegressionCV.scores_, SCHEMA_CONTAINER_LABELS_DICT), its keys THE KEY SEGMENTS: every
+                   # language reads the core's ONE answer, a mapping in its own map type (the typed languages' nested
+                   # reader too; was their plain table while Python, Julia and Lean answered the map)
+                   "labels_dict")
 #: (Deleted, lane core-asks item 3: PYTHON_CONTAINERS, ("labels_dict",). The core answers LogisticRegressionCV.scores_
 #: as {label: the read} itself, its label keys written as THE KEY SEGMENTS: core/member_container_result.mojo
 #: `_labels_dict`, SCHEMA_CONTAINER_LABELS_DICT.)
@@ -566,8 +571,9 @@ PYTHON_ONLY_KEYS = {
     # thin-core audit (test_python_only_keys_are_marked, 2026-12-09): a dict KEYED by another attribute's values is a
     # presentation of two core reads, not a decision: the core answers both reads (the states / the table, and the
     # key attribute) in one order, and nothing is computed from them
-    "keys_from": "a dict keyed by another attribute's values: Python's Python-only containers (ragged "
-                 "parameter_shapes, labels_dict scores_) and its keyed-states dict (fitters_ by causes_); Go, R and "
+    "keys_from": "a dict keyed by another attribute's values: the core's ragged parameter_shapes and labels_dict "
+                 "scores_ (both answered nested by the core for every language: audit core-asks) and the keyed-states "
+                 "dict (fitters_ by causes_); Go, R and "
                  "MATLAB build the same map from the same two core reads, and Julia, Rust, C++, Lean and Mojo answer "
                  "the two reads themselves (fitters_ as the core's list of states in causes_' order)",
     # function keys

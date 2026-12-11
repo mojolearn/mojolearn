@@ -2792,6 +2792,34 @@ struct NestedBuild {
         std::vector<Node> children;
     };
 
+    /// A path segment as the caller's key it encodes (capi/mojolearn_core.h THE KEY SEGMENTS; audit core-asks, the
+    /// same rule as Go's decodeSegment): a whole-segment mark first ("%T" True, "%F" False, "%N" None), then the "%r" /
+    /// "%i" / "%s" prefix dropped, then "%2E" -> '.' and "%25" -> '%'. A segment with no '%' (every name the core
+    /// writes itself, an int key's digits) is answered as it is (one byte search). Once per mapping key.
+    static std::string decode_segment(const std::string &s) {
+        if (s.find('%') == std::string::npos) return s;
+        if (s == "%T") return "True";
+        if (s == "%F") return "False";
+        if (s == "%N") return "None";
+        std::string body = s;
+        if (body.size() >= 2 && body[0] == '%' && (body[1] == 'r' || body[1] == 'i' || body[1] == 's'))
+            body = body.substr(2);
+        std::string out;
+        out.reserve(body.size());
+        for (std::size_t k = 0; k < body.size(); ++k) {  // driver-loop: over one key's bytes
+            if (body.compare(k, 3, "%2E") == 0) {
+                out.push_back('.');
+                k += 2;
+            } else if (body.compare(k, 3, "%25") == 0) {
+                out.push_back('%');
+                k += 2;
+            } else {
+                out.push_back(body[k]);
+            }
+        }
+        return out;
+    }
+
     static Node &child(Node &at, std::string_view key) {
         for (Node &c : at.children) {  // driver-loop: over one container's few items
             if (c.key == key) return c;
@@ -2889,7 +2917,10 @@ struct NestedBuild {
         v.form_ = NestedValue::Form::mapping;
         v.items_.reserve(node.children.size());
         for (Node &c : node.children) {  // driver-loop: over one mapping's keys
-            v.keys_.push_back(c.key);
+            // audit core-asks: the caller's key a segment encodes (THE KEY SEGMENTS), as Go's decodeSegment and
+            // Rust's segment read it (a label key of LogisticRegressionCV.scores_, a dict parameter's key); the path
+            // below keeps the segment as written
+            v.keys_.push_back(decode_segment(c.key));
             v.items_.push_back(build(c, path.empty() ? c.key : path + "." + c.key, nesting));
         }
         return v;
