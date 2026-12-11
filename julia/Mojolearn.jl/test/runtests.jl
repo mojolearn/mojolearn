@@ -982,10 +982,9 @@ end
     # X of rank 3 (samples, steps, features): DESCRIBED as Julia holds it (ABI 14: no permuting copy), n rows of t * f
     A = reshape(Float32.(1:24), 2, 3, 4)                # n 2, t 3, f 4
     a = Mojolearn._described(A, "X")
-    # (lane adapters-thin K7 row 22: `_Arr` has no steps; the sizing ask's MOJOLEARN_X_STEPS(t) is read from the
-    # descriptor, `_steps_word`)
-    @test Mojolearn._steps_word(a) == Int64(3) << 16 && a.rank == 3 && a.rows == 2 && a.cols == 12 && !a.copied &&
-          a.dtype == Mojolearn._LAYOUT_STRIDED
+    # (lane adapters-thin K7 row 22: `_Arr` has no steps; lane behind-c-b, E2: the form ask reads them from the
+    # descriptor too, mojolearn_member_call_form: `_steps_word` deleted)
+    @test a.rank == 3 && a.rows == 2 && a.cols == 12 && !a.copied && a.dtype == Mojolearn._LAYOUT_STRIDED
     @test a.data.words[3] == 3 && a.data.words[7:9] == [2, 3, 4] && a.data.words[15:17] == [4, 8, 24]
     P = PermutedDimsArray(permutedims(A, (3, 2, 1)), (3, 2, 1))
     b = Mojolearn._described(P, "X")
@@ -1346,7 +1345,7 @@ Mojolearn._codes_of(c::_TableTestCat) = (c.refs, c.levels)
     X = (age = age, city = city, color = cat)
     s = Mojolearn._Method("Probe", "fit", :none, Dict{String,String}())
     a = Mojolearn._x_arg(X, s)
-    @test a.dtype == Mojolearn._X_TABLE && a.rows == 3 && a.cols == 3 && Mojolearn._steps_word(a) == 0 && !a.copied
+    @test a.dtype == Mojolearn._X_TABLE && a.rows == 3 && a.cols == 3 && !a.copied
     h = a.data
     @test h isa Mojolearn._TableHold
     GC.@preserve h begin

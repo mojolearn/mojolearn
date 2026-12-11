@@ -351,16 +351,15 @@ def test_x_table_slot_and_doc():
 
 
 def test_x_form_slot():
-    """lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): a method stating an x form carries `xform = true` (its dst is
-    sized by mojolearn_member_output_form_x from a described X, the answer in X's terms); any other method, and a
-    method without X, does not."""
+    """lane behind-c-b (E2, mojolearn_member_call_form): no method slot carries `xform` any more (was lane thin5-g2's
+    `xform = true` for a method stating an x form): the core answers every call's form in X's terms from the call's own
+    arguments, so the runtime asks one entry and chooses nothing by the method's x form."""
     for key in ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows"):
-        assert "xform = true" in jt.slot_keywords({"name": "Est"}, method("pdf", **{key: True})), key
-    assert "xform = true" not in jt.slot_keywords({"name": "Est"}, method("pdf"))
-    assert "xform = true" not in jt.slot_keywords({"name": "Est"}, method("sample", inputs=(), x_any_rank=True))
+        assert "xform" not in jt.slot_keywords({"name": "Est"}, method("pdf", **{key: True})), key
+    assert "xform" not in jt.slot_keywords({"name": "Est"}, method("pdf"))
     runtime = (ROOT / PKG / "src" / "runtime.jl").read_text()
-    assert ":mojolearn_member_output_form_x => _fp_member_output_form_x" in runtime
-    assert "by_x = s.xform && (xa.dtype & _LAYOUT_STRIDED) != 0" in runtime
+    assert ":mojolearn_member_call_form => _fp_member_call_form" in runtime
+    assert "_fp_member_output_form_x" not in runtime and "s.xform" not in runtime
 
 
 def test_never_raises_on_sparse_manifest():

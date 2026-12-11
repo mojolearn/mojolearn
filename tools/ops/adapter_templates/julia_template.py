@@ -1229,14 +1229,11 @@ def slot_keywords(e, m):
     if m["result_object_attributes"]:
         out.append("result_object = %s" % jl_strings(m["result_object_attributes"]))
     # (lane adapters-thin K6: no "nested" keyword: a nested_result RESULT arrives with dotted names, read nested)
-    x = next((i for i in m["inputs"] if i["name"] == "X"), None)
     # (lane last-g2: no `x_dtype`: the runtime describes every X and the core reads the method's dtypes)
     # (lane del-g2, core12: no `x_table`: a table X is always sent as one mojolearn_table (src/runtime.jl `_table_arg`)
     # and the core refuses it in its words for a method that takes X as an array, SchemaMethod.x_table)
-    if x is not None and any(m.get(k) for k in plan.X_FORM_KEYS):
-        # lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): the method states an x form: a described X's dst is sized
-        # by mojolearn_member_output_form_x (src/runtime.jl `_output_form_x`), the answer in X's terms
-        out.append("xform = true")
+    # (lane behind-c-b, E2: no `xform`: mojolearn_member_call_form answers every call's form in X's terms, src/runtime.jl
+    # `_call_form`; the runtime no longer chooses the ask by the method's x form)
     # (ABI 14, lane adapters2: a y goes as the caller holds it and the core routes it by the method's schema: the
     # "y_rows" form of a method without X is gone)
     return out
