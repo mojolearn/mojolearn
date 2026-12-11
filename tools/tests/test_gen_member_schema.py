@@ -1250,7 +1250,7 @@ def test_pass3_r_functions_and_constants():
                  'astro$GM_EARTH <- 398600441800000.0  # G.', 'linalg_fast$EPILOGUES <- list(list(NULL, 0L), '
                  'list("bias", 1L))', 'models_config$POSITION_CEILING <- 8192L  # P.',
                  'lockEnvironment(metrics, bindings = TRUE)',
-                 '"metrics.beta" = list(arrays = c("y_true", "w"), values = c(p = "float"), outputs = c(score = '
+                 '"metrics.beta" = list(arrays = c("y_true", "w"), outputs = c(score = '
                  '"scalar"))'):
         assert want in text, want
     assert "metrics$later" not in text and '"metrics.later"' not in text

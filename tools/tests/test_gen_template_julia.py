@@ -310,8 +310,8 @@ def test_attributes_none_positions_compose_model_file():
     assert "_A_Est" not in text and "_attributes(" not in text
     assert "_positions(::Type" not in text  # thin6-g2: attributes of positions are read as the core writes them
     assert '_position_params(::Type{Estimator{:Est}}) = ("cats",)' in text
-    assert ('"monitor_" => (Pair{Symbol,String}[Symbol("n_iter") => "n_iter_"], '
-            'Pair{Symbol,String}[Symbol("tol") => "tol"])') in text
+    # (lane adopt-jl-lean, core-forms B1: the composed attribute is ONE present read; its field table is not generated)
+    assert '"monitor_" => (Pair{Symbol,String}' not in text
     assert "_model_file(" not in text  # thin6-g2: the core refuses a model file of the class, in its words
 
 

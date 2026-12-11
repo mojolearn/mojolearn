@@ -105,7 +105,8 @@ def test_positions_params_and_keyword_inputs():
     m = method("predict", inputs=("X:F32[n,d]", "exog:F32[n,e]"),
                params=[{"name": "node", "value": "int", "positions": True}])
     data = r_template.method_data(m)
-    assert 'exog = "array"' in data
+    # (lane adopt-r-matlab, core-forms B5: keyword values go untyped; no value-type table is generated)
+    assert 'exog = "array"' not in data
     assert 'position_params = c("node")' in data
     assert r_template.r_method_reason(m) is None
 

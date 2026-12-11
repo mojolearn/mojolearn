@@ -775,6 +775,9 @@ every owed lane, audit, leftover and restore lands in the integration branch fir
 - **One worktree per lane:** `~/mojolearn-wt/<lane>` on branch `lane/<lane>` (`tools/lean_worktree.sh` when old
   evidence is not needed). Commit after every edit and push often. Never `git stash`, rebase, `reset --hard` or
   `checkout --` someone else's edits. Never mutate another agent's worktree.
+- **Do not rewrite history (Andrew, 2026-12-11: "DO NOT DO NOT rewrite history. no rewrite history.").** No rebase,
+  amend of a pushed commit, squash of existing commits, filter-branch or filter-repo, or force push, on any branch,
+  for any reason (commit trailers, messages, large files included). What is already in history stays as it is.
 - **Never `git push --no-verify`.** Run the remaining push hooks normally. The retired runtime source guards
   must not be restored; native correctness and GPU behavior remain requirements.
 - **Nothing in `/private/tmp`** (wiped on reboot). Briefs, notes and scripts live in the worktree or
