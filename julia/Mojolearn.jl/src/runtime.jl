@@ -185,7 +185,6 @@ const _fp_member_digest = Ref{Ptr{Cvoid}}(C_NULL)
 # mojolearn_member_call_named)
 const _fp_member_call_named = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_method = Ref{Ptr{Cvoid}}(C_NULL)
-const _fp_estimator_attribute =Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_new_with_handles = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_set_params = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_get_param = Ref{Ptr{Cvoid}}(C_NULL)
@@ -263,7 +262,6 @@ const _ENTRIES = (
     :mojolearn_member_call_named => _fp_member_call_named,
     :mojolearn_member_call_form => _fp_member_call_form,
     :mojolearn_estimator_method => _fp_estimator_method,
-    :mojolearn_estimator_attribute => _fp_estimator_attribute,
     :mojolearn_estimator_attribute_form => _fp_estimator_attribute_form,
     :mojolearn_estimator_new_with_handles => _fp_estimator_new_with_handles,
     :mojolearn_estimator_new_with_block => _fp_estimator_new_with_block,
