@@ -23,6 +23,7 @@ fails), training/sabotage/fk2_ce_weight_denominator.patch (test_ce_weighted fail
 """
 from std.math import log
 from std.testing import TestSuite
+from checks.native_tests.kit import upload
 from max.gpu.host import DeviceContext
 from checks.native_tests.testsuite_cases import require
 from gemm.gemm_f64_fast import gemm_f64_host
@@ -93,13 +94,10 @@ def test_cd_covariance_form() raises:
     var hx: List[Float32] = [1.0, 1.0, -1.0, -1.0, 1.0, -1.0, 1.0, -1.0]
     var hy: List[Float32] = [3.0, 1.0, -1.0, -3.0]
     var hs: List[Float32] = [4.0, 4.0]
-    var x = ctx.enqueue_create_buffer[DType.float32](8)
-    var y = ctx.enqueue_create_buffer[DType.float32](4)
+    var x = upload[DType.float32](ctx, hx)
+    var y = upload[DType.float32](ctx, hy)
     var coef = ctx.enqueue_create_buffer[DType.float32](2)
-    var squared = ctx.enqueue_create_buffer[DType.float32](2)
-    ctx.enqueue_copy(dst_buf=x, src_ptr=hx.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=y, src_ptr=hy.unsafe_ptr())
-    ctx.enqueue_copy(dst_buf=squared, src_ptr=hs.unsafe_ptr())
+    var squared = upload[DType.float32](ctx, hs)
     ctx.enqueue_memset(coef, Float32(0.0))
     var n_iter = cd_fast_multi_device_fit(plan, ctx, x, 4, 2, y, coef, squared, 10, Float32(2.0), Float32(1e-4))
     var got = List[Float32](length=2, fill=Float32(0.0))
@@ -112,9 +110,6 @@ def test_cd_covariance_form() raises:
     _ = y^
     _ = coef^
     _ = squared^
-    _ = hx^
-    _ = hy^
-    _ = hs^
     _ = got^
 
 
