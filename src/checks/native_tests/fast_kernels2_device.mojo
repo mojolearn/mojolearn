@@ -6,7 +6,8 @@ identical build of this driver runs them too; the routes that reach them are fas
 
 Every expectation is derived by hand from the reference's formula:
 - float64 GEMM: [[1, 2], [3, 4]] . [[5, 6], [7, 8]] = [[19, 22], [43, 50]] (OP_NN), the same with b stored
-  transposed (OP_NT).
+  transposed (OP_NT). On Apple (no float64 in a Metal kernel) gemm_f64_host refuses; that refusal is checked, and the
+  same two products are computed over the binary64 words (core/d64_words.mojo) in a kernel, to the same cells.
 - torch cross_entropy with weight = [1, 2, 3] over zero logits (log_softmax = -log 3 everywhere), targets [0, 2]:
   'mean' (1 + 3) log 3 / (1 + 3) = log 3, 'sum' 4 log 3; with targets [0, 0] and label_smoothing 0.5: each row
   0.5 * 1 * log 3 + 0.5 * (1 + 2 + 3) log 3 / 3 = 1.5 log 3, 'mean' over the target weights' sum 2 gives 1.5 log 3;
@@ -26,6 +27,9 @@ from std.testing import TestSuite
 from checks.native_tests.kit import upload
 from max.gpu.host import DeviceContext
 from checks.native_tests.testsuite_cases import require
+from max.gpu import thread_idx
+from core.accelerator_target import TARGET_HAS_APPLE_GPU
+from core.d64_words import D64_ZERO, dadd, dmul, dv, dw
 from gemm.gemm_f64_fast import gemm_f64_host
 from gemm.contract import OP_NN, OP_NT
 from training.ce_weighted_fast import ce_weighted_fast
@@ -37,18 +41,76 @@ def _near(a: Float64, b: Float64, tol: Float64) -> Bool:
     return abs(a - b) <= tol
 
 
+comptime _W64P = MutPointer[UInt64, MutAnyOrigin]
+
+
+def _gemm_words_2x2(c: _W64P, a: _W64P, b: _W64P, transposed_b: Int32):
+    """One thread per cell of the 2 x 2 product over binary64 words (core/d64_words.mojo: on Apple the soft double,
+    the arithmetic the product's float64 bodies run in a Metal kernel); b row-major, or stored transposed."""
+    var cell = Int(thread_idx.x)
+    if cell < 4:
+        var i = cell // 2
+        var j = cell % 2
+        var acc = D64_ZERO
+        for p in range(2):  # small-loop(the contracted extent, 2)
+            var bw = b[j * 2 + p] if transposed_b != 0 else b[p * 2 + j]
+            acc = dadd(acc, dmul(a[i * 2 + p], bw))
+        c[cell] = acc
+
+
+def _words(values: List[Float64]) -> List[UInt64]:
+    var w = List[UInt64]()
+    for i in range(len(values)):  # small-loop(the four fixture cells)
+        w.append(dw(values[i]))
+    return w^
+
+
 def test_gemm_f64() raises:
     var a: List[Float64] = [1.0, 2.0, 3.0, 4.0]
     var b: List[Float64] = [5.0, 6.0, 7.0, 8.0]
     var bt: List[Float64] = [5.0, 7.0, 6.0, 8.0]
     var c = List[Float64](length=4, fill=0.0)
     var want: List[Float64] = [19.0, 22.0, 43.0, 50.0]
-    gemm_f64_host(Int(c.unsafe_ptr()), Int(a.unsafe_ptr()), Int(b.unsafe_ptr()), 2, 2, 2, OP_NN)
-    for i in range(4):
-        require(c[i] == want[i], "float64 GEMM NN cell " + String(i) + " is " + String(c[i]))
-    gemm_f64_host(Int(c.unsafe_ptr()), Int(a.unsafe_ptr()), Int(bt.unsafe_ptr()), 2, 2, 2, OP_NT)
-    for i in range(4):
-        require(c[i] == want[i], "float64 GEMM NT cell " + String(i) + " is " + String(c[i]))
+    comptime if TARGET_HAS_APPLE_GPU:
+        # Apple (audit lane cxb-checks, 2026-12-11): Metal has no float64 type, so gemm_f64_host refuses before any
+        # launch (gemm/gemm_f64_fast.mojo; the product's matmul keeps its float64 route closed there,
+        # LINALG_FN_F64_OPEN). This column checks that refusal, then the same two products over the binary64 words
+        # the product's float64 bodies use on Apple, in a kernel: the same cells, exactly.
+        var refused = False
+        try:
+            gemm_f64_host(Int(c.unsafe_ptr()), Int(a.unsafe_ptr()), Int(b.unsafe_ptr()), 2, 2, 2, OP_NN)
+        except problem:
+            refused = "native float64" in String(problem)
+        require(refused, "float64 GEMM on Apple did not refuse with its native float64 message")
+        var ctx = DeviceContext()
+        var da = upload[DType.uint64](ctx, _words(a))
+        var db = upload[DType.uint64](ctx, _words(b))
+        var dbt = upload[DType.uint64](ctx, _words(bt))
+        var dc = ctx.enqueue_create_buffer[DType.uint64](4)
+        var got = List[UInt64](length=4, fill=UInt64(0))
+        for which in range(2):  # driver-loop: over the two operand layouts (NN, NT)
+            var src = dbt.unsafe_ptr() if which == 1 else db.unsafe_ptr()
+            ctx.enqueue_function[_gemm_words_2x2](dc.unsafe_ptr(), da.unsafe_ptr(), src, Int32(which),
+                grid_dim=1, block_dim=32)
+            ctx.enqueue_copy(dst_ptr=got.unsafe_ptr(), src_buf=dc)
+            ctx.synchronize()
+            var form = String("NT") if which == 1 else String("NN")
+            for i in range(4):
+                require(dv(got[i]) == want[i], "binary64-word GEMM " + form + " cell " + String(i) + " is "
+                        + String(dv(got[i])))
+        _ = da^
+        _ = db^
+        _ = dbt^
+        _ = dc^
+        _ = got^
+        _ = ctx^
+    else:
+        gemm_f64_host(Int(c.unsafe_ptr()), Int(a.unsafe_ptr()), Int(b.unsafe_ptr()), 2, 2, 2, OP_NN)
+        for i in range(4):
+            require(c[i] == want[i], "float64 GEMM NN cell " + String(i) + " is " + String(c[i]))
+        gemm_f64_host(Int(c.unsafe_ptr()), Int(a.unsafe_ptr()), Int(bt.unsafe_ptr()), 2, 2, 2, OP_NT)
+        for i in range(4):
+            require(c[i] == want[i], "float64 GEMM NT cell " + String(i) + " is " + String(c[i]))
     _ = a^
     _ = b^
     _ = bt^
