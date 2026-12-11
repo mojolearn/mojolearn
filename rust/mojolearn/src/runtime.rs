@@ -5217,6 +5217,117 @@ impl Estimator {
         });
         let result = ResultHandle(result); // freed at the end; its states are this caller's (freeing it does not)
         check("estimator_result", rc)?;
+        self.answer_of(&result, attribute)
+    }
+
+    /// EVERY ATTRIBUTE ANSWER, BY THE CORE (lane adopt-rust-mojo, B1: mojolearn_estimator_present, ABI 15): attribute
+    /// `attribute` of this state as ONE RESULT, read by the one nested reader in the form the core gives it
+    /// ([`AttributeResult`]): a class constant, a construction value as [`Estimator::get_params`] answers it, a composed
+    /// object's fields by their Python names (a [`FunctionOutput::Map`]), keyed states by their keys' texts
+    /// ([`AttributeResult::NamedStates`]), a text form, a container, or the presented value; an estimator a parameter
+    /// holds as [`FunctionOutput::Estimator`]. One C call where a composed object took 1 + 2k.
+    pub fn present(&self, attribute: &str) -> Result<AttributeResult> {
+        let key = c_string(attribute, "an attribute name")?;
+        self.attr_present(&key)
+    }
+
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn attr_present(&self, attribute: &CStr) -> Result<AttributeResult> {
+        let state = self.state;
+        let mut result = 0i64;
+        let rc = self.locked(&[], || {
+            // SAFETY: a live handle; a NUL-terminated name; result a live local ("state, name and result must not be
+            // 0 / NULL").
+            unsafe { sys::mojolearn_estimator_present(state, attribute.as_ptr(), &mut result) }
+        });
+        let result = ResultHandle(result); // freed at the end; its NEW states (keyed ones) are this caller's
+        check("estimator_present", rc)?;
+        self.answer_of(&result, attribute)
+    }
+
+    /// [`Estimator::attr_present`] of an attribute the core answers as a VALUE (a composed object's fields, a text, a
+    /// mapping): the value, read once; any states form refused in words (a generated accessor names a value form).
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn present_value(&self, attribute: &CStr) -> Result<FunctionOutput> {
+        self.attr_present(attribute)?.into_value().ok_or_else(|| {
+            Error::adapter("RuntimeError", format!("mojolearn core answered {}.{} as states, not a value", self.name(), attribute.to_string_lossy()))
+        })
+    }
+
+    /// [`Estimator::present_value`] of a composed object (the manifest's "compose": monitor_): its fields by their
+    /// Python names, moved out one by one by the generated struct.
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn present_fields(&self, attribute: &CStr) -> Result<Outputs> {
+        match self.present_value(attribute)? {
+            FunctionOutput::Map(fields) => Ok(fields),
+            FunctionOutput::None => Ok(Outputs::default()),
+            other => Ok(Outputs { items: vec![(attribute.to_string_lossy().into_owned(), other)], warnings: Vec::new() }),
+        }
+    }
+
+    /// [`Estimator::present_value`] of a text attribute (the manifest's "text" utf8 / json): the ONE text the core
+    /// decoded (trailing NULs cut; a JSON text is never parsed).
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn present_text(&self, attribute: &CStr) -> Result<String> {
+        match self.present_value(attribute)? {
+            FunctionOutput::Text(t) => Ok(t),
+            FunctionOutput::Texts(t) => Ok(t.concat()),
+            _ => Err(Error::adapter("RuntimeError", format!("mojolearn core answered {}.{} not as text", self.name(), attribute.to_string_lossy()))),
+        }
+    }
+
+    /// [`Estimator::attr_present`] of keyed states (the manifest's "dict" + "keys_from": SurvivalX's fitters_ by
+    /// causes_): the NEW states by their keys' texts as the core names them, in order.
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn present_named(&self, attribute: &CStr) -> Result<Vec<(String, Estimator)>> {
+        match self.attr_present(attribute)? {
+            AttributeResult::NamedStates(v) => Ok(v),
+            _ => Err(Error::adapter("RuntimeError", format!("mojolearn core answered {}.{} not as keyed states", self.name(), attribute.to_string_lossy()))),
+        }
+    }
+
+    /// scikit-learn's `get_params(deep)` WHOLE (lane adopt-rust-mojo, B4: mojolearn_estimator_get_params, ABI 15): one
+    /// output per key in the core's order, read by the one nested reader (an int / float / bool / text as its form, a
+    /// tuple or list of numbers as the core lists it, an array, a dict a [`FunctionOutput::Map`], a nested value its
+    /// nested fields); an estimator as the [`StateRef`] this estimator was given ([`FunctionOutput::Estimator`]). One
+    /// C call where a reader of every key made 1 + N (or 1 + 3N); a key whose read the core refuses refuses the call.
+    pub fn get_params(&self, deep: bool) -> Result<Outputs> {
+        let state = self.state;
+        let mut result = 0i64;
+        let rc = self.locked(&[], || {
+            // SAFETY: a live handle; result a live local.
+            unsafe { sys::mojolearn_estimator_get_params(state, i64::from(deep), &mut result) }
+        });
+        let result = ResultHandle(result);
+        check("estimator_get_params", rc)?;
+        let mut out = read_fields_except(result.0, &[], false)?;
+        out.items = out.items.into_iter().map(|(k, v)| (k, self.given_states(v))).collect();
+        Ok(out)
+    }
+
+    /// A value read from a get_params / present RESULT with each ESTIMATOR field (the int64 handles GIVEN, never new
+    /// states: nothing to free) answered as the [`StateRef`] this estimator was given ([`Estimator::nested_ref`]): a
+    /// rank-0 field one [`FunctionOutput::Estimator`], a rank-1 one a list of them; containers walked (a few values).
+    fn given_states(&self, o: FunctionOutput) -> FunctionOutput {
+        match o {
+            FunctionOutput::Array(a) if a.dtype == sys::MOJOLEARN_DTYPE_ESTIMATOR => {
+                let handles = if let ArrayData::I64(h) = &a.data { h.clone() } else { Vec::new() };
+                let mut refs: Vec<FunctionOutput> = handles.iter().map(|&h| FunctionOutput::Estimator(self.nested_ref(h))).collect();
+                if a.shape.is_empty() && refs.len() == 1 { refs.remove(0) } else { FunctionOutput::List(refs) }
+            }
+            FunctionOutput::List(v) => FunctionOutput::List(v.into_iter().map(|x| self.given_states(x)).collect()),
+            FunctionOutput::Tuple(v) => FunctionOutput::Tuple(v.into_iter().map(|x| self.given_states(x)).collect()),
+            FunctionOutput::Map(m) => FunctionOutput::Map(Outputs {
+                items: m.items.into_iter().map(|(k, x)| (k, self.given_states(x))).collect(),
+                warnings: m.warnings,
+            }),
+            other => other,
+        }
+    }
+
+    /// The answer of an attribute RESULT (mojolearn_estimator_result's or mojolearn_estimator_present's) in the form the
+    /// core gives it: a value by the one nested reader, or its NEW states owned by estimators of their classes.
+    fn answer_of(&self, result: &ResultHandle, attribute: &CStr) -> Result<AttributeResult> {
         let mut form = [sys::MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0];
         // SAFETY: a live result handle; form is 4 writable words ("form[4]"); a result read takes no lock.
         let rc = unsafe { sys::mojolearn_result_form(result.0, form.as_mut_ptr()) };
@@ -5227,7 +5338,8 @@ impl Estimator {
         // VALUE / FIELDS for a RESULT without the word)
         match form[0] {
             sys::MOJOLEARN_RESULT_FORM_VALUE | sys::MOJOLEARN_RESULT_FORM_FIELDS | sys::MOJOLEARN_RESULT_FORM_CSR => {
-                return read_nested(result.0).map(AttributeResult::Value);
+                // (an ESTIMATOR field, a present answer's parameter that holds an estimator, as the caller's StateRef)
+                return read_nested(result.0).map(|v| AttributeResult::Value(self.given_states(v)));
             }
             sys::MOJOLEARN_RESULT_FORM_STATE | sys::MOJOLEARN_RESULT_FORM_STATES | sys::MOJOLEARN_RESULT_FORM_NAMED_STATES => {}
             other => {
@@ -6306,6 +6418,10 @@ pub enum FunctionOutput {
     /// lane forms-a round 2 (`given_param`): the handle answered is the one the caller gave as this parameter: its own
     /// object (nothing new is owned).
     Given(String),
+    /// lane adopt-rust-mojo (B4 / B1): an estimator a parameter holds (a MOJOLEARN_DTYPE_ESTIMATOR field of
+    /// [`Estimator::get_params`] / [`Estimator::present`]: the handle GIVEN, never a new state), as the [`StateRef`]
+    /// this estimator was given (its use lock held by every call that passes it on), nothing owned.
+    Estimator(StateRef),
 }
 
 /// NEW state handles a function answered (lane forms-a round 2): (family, handle) pairs, a 0 handle Python's None.
@@ -6580,7 +6696,11 @@ fn alloc_output(dtype: i64, count: usize) -> Result<(ArrayData, *mut c_void)> {
         sys::MOJOLEARN_DTYPE_F64 => ArrayData::F64(zeroed(count, what)?),
         sys::MOJOLEARN_DTYPE_I32 => ArrayData::I32(zeroed(count, what)?),
         // a DATETIME_NS output is int64 nanoseconds ([`NdArray::dtype`] says which)
-        sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_DATETIME_NS => ArrayData::I64(zeroed(count, what)?),
+        // (lane adopt-rust-mojo: an ESTIMATOR field, the int64 handles a get_params / present answer GAVE, held as its
+        // words; Estimator::given_states answers each as the caller's StateRef)
+        sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_DATETIME_NS | sys::MOJOLEARN_DTYPE_ESTIMATOR => {
+            ArrayData::I64(zeroed(count, what)?)
+        }
         // (lane r8-cpp-rust: a BOOL output, one byte 0 / 1 each, as its bytes; [`NdArray::dtype`] says BOOL. It was
         // refused "no Rust form", a request the core serves)
         sys::MOJOLEARN_DTYPE_U8 | sys::MOJOLEARN_DTYPE_TEXT | sys::MOJOLEARN_DTYPE_BOOL => ArrayData::U8(zeroed(count, what)?),
@@ -6610,7 +6730,11 @@ fn alloc_output(dtype: i64, count: usize) -> Result<(ArrayData, *mut c_void)> {
 fn element_size(dtype: i64) -> usize {
     match dtype {
         sys::MOJOLEARN_DTYPE_C128 => 16,
-        sys::MOJOLEARN_DTYPE_F64 | sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_C64 | sys::MOJOLEARN_DTYPE_DATETIME_NS => 8,
+        sys::MOJOLEARN_DTYPE_F64
+        | sys::MOJOLEARN_DTYPE_I64
+        | sys::MOJOLEARN_DTYPE_C64
+        | sys::MOJOLEARN_DTYPE_DATETIME_NS
+        | sys::MOJOLEARN_DTYPE_ESTIMATOR => 8,
         // lane doors-data D1: a classifier's predict / classes_ in its labels' dtype (uint64 8, int16 / uint16 2)
         sys::MOJOLEARN_DTYPE_U64 => 8,
         sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_I32 | sys::MOJOLEARN_DTYPE_U32 | sys::MOJOLEARN_DTYPE_BOOL32 => 4,
