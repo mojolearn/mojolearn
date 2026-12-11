@@ -814,28 +814,50 @@ func TestFunctionConformance(t *testing.T) {
 			for i, ic := range fc.cases {
 				t.Run(fmt.Sprintf("case%d", i), func(t *testing.T) { replayFunctionCase(t, fc, ic) })
 			}
-			// the generic refusals are met after the arrays' keys: a function that requires arrays is called with
-			// its first case's arrays (inline, lane P3-W1B)
+			// the unknown keyword and the schema's refusal, with the arrays AND values of the first case that SUCCEEDS
+			// (cpp/tests/conformance.cpp's rule, the reference among the adapters: a refused case's own values are
+			// refused first, in other words; a required value left out is refused first too). Lane r8-go-py (round 8:
+			// 94 "want the refusal ..., got TypeError: <fn>() missing N required positional arguments"): was the first
+			// case's arrays and no value, so every function with a required scalar refused that first
+			var good *functionInlineCase
+			for i := range fc.cases {
+				if fc.cases[i].refusal == "" {
+					good = &fc.cases[i]
+					break
+				}
+			}
+			if good == nil {
+				if fc.requiredArrays < 0 {
+					// (lane thin-g1, Layer 3: the count is the core's, read once here)
+					n, err := fc.fn.requiredArrays()
+					if err != nil {
+						t.Fatalf("%s: its arrays: %v", fc.path, err)
+					}
+					fc.requiredArrays = n
+				}
+				if fc.requiredArrays > 0 {
+					t.Skipf("%s takes %d arrays and has no succeeding inline case to take them from: the unknown "+
+						"keyword and the stated refusal are not replayed (cpp/tests/conformance.cpp does the same)",
+						fc.path, fc.requiredArrays)
+				}
+			}
 			var arrays []fnArray
-			if fc.requiredArrays < 0 {
-				// (lane thin-g1, Layer 3: the count is the core's, read once here)
-				n, err := fc.fn.requiredArrays()
-				if err != nil {
-					t.Fatalf("%s: its arrays: %v", fc.path, err)
-				}
-				fc.requiredArrays = n
+			var base []Option
+			if good != nil {
+				arrays, base = good.arrays, good.values
 			}
-			if fc.requiredArrays > 0 {
-				if len(fc.cases) == 0 {
-					t.Skipf("%s takes %d arrays and has no inline case to take them from (owes_case)", fc.path,
-						fc.requiredArrays)
-				}
-				arrays = fc.cases[0].arrays
-			}
-			_, err := fc.fn.call(arrays, []Option{With("bogus", Bool(true))})
+			bogus := append(append([]Option{}, base...), With("bogus", Bool(true)))
+			_, err := fc.fn.call(arrays, bogus)
 			expectRefusal(t, err, fc.unknownKeyword)
 			if fc.refusal != nil {
-				_, err := fc.fn.call(arrays, []Option{With(fc.refusal.param, fc.refusal.value)})
+				bad := []Option{}
+				for _, o := range base {
+					if o.key != fc.refusal.param {
+						bad = append(bad, o)
+					}
+				}
+				bad = append(bad, With(fc.refusal.param, fc.refusal.value))
+				_, err := fc.fn.call(arrays, bad)
 				expectRefusal(t, err, fc.refusal.text)
 			}
 		})
