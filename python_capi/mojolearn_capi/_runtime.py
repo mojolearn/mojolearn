@@ -157,6 +157,8 @@ _CALLABLE_KIND = _VALUE.get("callable", 14)
 _TENSORS_KIND = _VALUE.get("tensors", 10)
 _BYTES_KIND = _VALUE.get("bytes", 15)
 VALUE_LENT = getattr(_K, "VALUE_FLAGS", {}).get("lent", 256)
+#: capi MOJOLEARN_VALUE_UNTYPED (ABI 15, core-forms B5): a value the core reads by the parameter's stated type
+VALUE_UNTYPED = getattr(_K, "VALUE_FLAGS", {}).get("untyped", 1024)
 # (lane adapters-thin: LENT_MIN_ELEMENTS deleted; the core alone decides view or copy)
 
 # element size and the numpy / buffer forms of each dtype word. BF16 has no numpy dtype: its elements travel as their
@@ -2497,16 +2499,12 @@ def _bools_mask_value(named, key, x):
         x = _plain_seq(x)
         if not x or not all(id(type(e)) in _BOOL_IDS or id(type(e)) in _INT_IDS for e in x):  # small-loop(a mask)
             return False
-    a = _np.asarray(x)
-    if a.dtype.kind == "b":
-        # (lane thin6-core, item 7: the bool array goes as it is, DESCRIBED (MOJOLEARN_VALUE_STRIDED, dtype BOOL): the
-        # core converts it to its int64 0 / 1 once; was this adapter's astype(int64) copy)
-        _array_value(named, key, _VALUE["integers"] | VALUE_BOOLS, a)
-        return True
-    if a.dtype.kind in ("i", "u"):
-        _array_value(named, key, _VALUE["integers"], a)
-        return True
-    return False
+    # lane adopt-py (core-forms B5): the array goes as it is, DESCRIBED and UNTYPED (MOJOLEARN_VALUE_NUMBERS |
+    # _STRIDED | _UNTYPED): the core reads it by the parameter's stated type (a bool array a mask, INTEGERS | BOOLS; an
+    # integer array indices, INTEGERS; a real array stays the ARRAY its hook refuses in the old package's words). Was
+    # this adapter's choice by the array's dtype kind (bool / integer / other)
+    _array_value(named, key, _VALUE["tuple"] | VALUE_UNTYPED, _np.asarray(x))
+    return True
 
 
 def _pack(named, key, x, vtype):
