@@ -3274,16 +3274,7 @@ struct SavedState
     blob::Vector{UInt8}
 end
 
-# The bytes of one element of a value of `dtype` (THE ONE dtype table; a TEXT value is its bytes; a complex element
-# is its two parts): the size of an attribute read's buffer
-function _elem(dtype::Integer)
-    (dtype == _DTYPE_F64 || dtype == _DTYPE_I64 || dtype == _DTYPE_C64 || dtype == _DTYPE_DATETIME_NS) && return 8
-    dtype == _DTYPE_C128 && return 16
-    # (thin5-g2: MOJOLEARN_DTYPE_BOOL is one byte (the header); it fell to 4 here. BOOL32 (22), R's logical: 4)
-    (dtype == _DTYPE_U8 || dtype == _DTYPE_I8 || dtype == _DTYPE_TEXT || dtype == _DTYPE_BOOL) && return 1
-    (dtype == 6 || dtype == _DTYPE_BF16) && return 2      # F16 / BF16
-    return 4
-end
+# (lane adopt-jl-lean: `_elem`, the element size an attribute's raw read was sized by, is deleted with `_raw_attribute`)
 
 """
     save_state(model) -> SavedState
