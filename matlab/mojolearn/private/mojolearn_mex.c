@@ -4143,11 +4143,27 @@ static void cmd_function_call(ML_ARGS) {
                                                v.handles, (int64_t)na, akeys, adata, aranks, ashapes, adtypes, n_out,
                                                (void *const *)dsts, dranks, dshapes, ddtypes, values, n_out, &result));
     g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
-    /* an output absent for these values (MOJOLEARN_CALL_FORM_NONE, known before the call) is []: its scalar's NaN is
-     * not read (lane behind-c-b, E4: was the RESULT's "@present" read here) */
+    /* an output absent for these values is []: its scalar's NaN and its dst's bytes are not read. Absent BEFORE the call:
+     * MOJOLEARN_CALL_FORM_NONE (lane behind-c-b, E4). Absent only AFTER it (a "none_when_result" scalar: CatBoost's
+     * learning_rate when has_rate is 0; an "entry_omits" array: lfilter's zf without zi): the RESULT's uint8 "@present",
+     * one byte per visible output, kept by the core only when one is absent (audit of lane behind-c-b: restored; a
+     * SCALAR keeps its slot whether it exists or not). Read by name: a RESULT without the field has every output. Once
+     * per call that kept a RESULT. */
+    unsigned char *present = NULL;
+    if (result != 0) {
+        int64_t prank = 0, pshape[ML_RANK_MAX];
+        if (ml_result_shape(result, "@present", &prank, pshape) == 0) {
+            int64_t prows = 0, pcols = 0, pdtype = 0;
+            present = (unsigned char *)mxMalloc(no);
+            memset(present, 1, no);
+            int64_t prc = ml_result_get(result, "@present", present, (int64_t)no, MOJOLEARN_DTYPE_U8, &prows, &pcols,
+                                        &pdtype);
+            if (prc != 0) ml_raise_core_freeing("result_get", prc, result);
+        }
+    }
     int64_t scalar = 0;
     for (int64_t k = 0; k < n_out; k++) {
-        if (sforms[k] == MOJOLEARN_CALL_FORM_NONE) {
+        if (sforms[k] == MOJOLEARN_CALL_FORM_NONE || (present != NULL && present[k] == 0)) {
             if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) scalar++;
             mxArray *unread = mxGetCell(outs, (mwIndex)k);  /* (an absent output's dst, never written: freed once) */
             if (unread != NULL) mxDestroyArray(unread);
