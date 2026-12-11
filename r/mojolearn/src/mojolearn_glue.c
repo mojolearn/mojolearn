@@ -2575,6 +2575,18 @@ SEXP ml_attribute(SEXP state, SEXP name) {
     return ml_attribute_value(h, attribute, -1, rank, extents);
 }
 
+/* lane r8-jrlo (round 8; as Go's AttributeResult and Rust's): an attribute the manifest marks "result" (a
+ * meta-estimator's classes_, cv_results_, best_params_: the core's plain read refuses it in words, "classes_ is a
+ * RESULT: read it with mojolearn_estimator_result") is its RESULT (mojolearn_estimator_result): its fields and form
+ * (ml_result_fields_as, the result freed), read by R/model.R `.ml_result_value` as ml_attribute's RESULT branch is. */
+SEXP ml_attribute_result(SEXP state, SEXP name) {
+    ml_handle *h = ml_live(state);
+    const char *attribute = ml_string(name, "attribute");
+    int64_t result = 0;
+    ML_CHECK("estimator_result", mojolearn_estimator_result(h->state, attribute, &result));
+    return ml_result_fields_as(result, 1);
+}
+
 /* (thin3-g2: ml_attribute_flat, a "container_rows" attribute's flat read, is deleted: such an attribute is the core's
  * nested RESULT, read by ml_attribute's MOJOLEARN_PRESENT_RESULT branch; the same R value, R/model.R) */
 

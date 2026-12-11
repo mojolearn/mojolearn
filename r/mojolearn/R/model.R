@@ -1685,6 +1685,11 @@ attribute <- function(model, name) {
   # Python's monitor_ object (the manifest's "compose"): a list of its attribute reads and parameter values
   if (!is.null(info$composes[[name]])) return(.ml_compose(model, info$composes[[name]]))
   if (name %in% info$states) return(.ml_attribute_models(model, name))
+  # lane r8-jrlo (round 8; as Go's AttributeResult and Rust's): an attribute the manifest marks "result" (the template's
+  # `results`: MultiOutputClassifier's classes_, a search's cv_results_ / best_params_) is read as its RESULT (the glue's
+  # `ml_attribute_result`, mojolearn_estimator_result) by the one nested reader; the plain read refused it ("classes_
+  # is a RESULT: read it with mojolearn_estimator_result"), and with it every predict_proba of such a model
+  if (name %in% info$results) return(.ml_result_value(.ml_classed(.Call(C_ml_attribute_result, .state(model), name))))
   # (an attribute the core presents as NONE comes back from the glue as NULL)
   value <- .ml_classed(.Call(C_ml_attribute, .state(model), name))
   # ABI 15 (lane adapters-thin K4): a container attribute is the core's nested RESULT, read by the one nested reader

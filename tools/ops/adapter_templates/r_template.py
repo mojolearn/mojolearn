@@ -882,6 +882,12 @@ def attribute_forms(e):
     out = ""
     if states:
         out += ",\n    states = c(%s)" % ", ".join(json.dumps(n) for n in states)
+    # lane r8-jrlo (as go_template.py's accessor of a "result" attribute): a meta-estimator's RESULT attribute that is
+    # no state (MultiOutputClassifier's classes_, a search's cv_results_), read by R/model.R `attribute()` through
+    # mojolearn_estimator_result (the glue's `ml_attribute_result`); the plain read refuses it in the core's words
+    results = [a["name"] for a in e["attributes"] if a.get("result") and not a.get("state")]
+    if results:
+        out += ",\n    results = c(%s)" % ", ".join(json.dumps(n) for n in results)
     # lane wire-gen (G2): the model itself ("self"), a byte attribute holding a text ("text"), a list of byte strings
     # ("ragged_lengths"); a "python_method" attribute is read as every attribute (R has no property / method split)
     selves = [a["name"] for a in e["attributes"] if a.get("self")]
