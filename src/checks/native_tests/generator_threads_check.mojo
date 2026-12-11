@@ -1,28 +1,41 @@
 # SPDX-License-Identifier: Apache-2.0
 # native-check: cpu
-"""TWELVE OUTSIDE THREADS, EACH ITS OWN GENERATOR, `uniform(shape=4)` IN A LOOP (lane r8-go-py-audit, 2026-12-10).
+"""TWELVE OUTSIDE THREADS IN THE CORE AT ONCE: GENERATORS, THE CPU CONTEXT AND THE POOL GATE (lane r8-go-py-audit,
+2026-12-10). Reproduces the two failures the Go suite met only with parallel member cases (split CPU library at
+c1ebf4b776; ~/mojolearn-evidence/briefs-20261210/round8/go-crash-probe.txt): a SIGSEGV inside
+`mojolearn_member_call_named` of a Generator (`uniform(shape=4)`, csmoke_b.p3nn2b_generator), and a HANG with 32
+threads inside the core (8 of them in mojolearn_estimator_class, waiting for the process lock). Serially neither
+appears.
 
-THE DEFECT IT GUARDS. Round 8 (split CPU library at c1ebf4b776): the Go suite runs member cases on parallel goroutines
-(several OS threads); it died with SIGSEGV inside `mojolearn_member_call_named` of a Generator (family 68, query 0:
-csmoke_b.p3nn2b_generator `uniform(shape=4)`), while other goroutines were inside the core too. C and Python run the
-cases one at a time and passed. Every draw of a Generator on the CPU column went through
-training/mojolearn_training_host_impl.mojo `neural_rng_host_into`, which made two buffers, copied, synchronized and
-freed them on the ONE process-lifetime CPU context of the slot "MojolearnTrainingHostRngContextV1". The Generator is
-MEMBER_GIL_FREE | MEMBER_STATE_LOCKED (off the process lock); its member route carries the CPU-context work address
-(core/member_work_address.mojo), but any other caller of the same primitive operation 6 (a function or a family
-without that address) took nothing, and the context's queue and allocator are not safe across threads
-(core/device_work_lock.mojo WHY). The fix: the host column draws into the caller's words with no context
-(core/philox_neural.mojo `neural_rng_host_direct`): two draws share nothing.
+THE SEGFAULT'S CAUSE (fixed with this check). Every Generator draw on the CPU column made two buffers, copied,
+synchronized and freed them on the ONE process-lifetime CPU context "MojolearnTrainingHostRngContextV1"
+(training/mojolearn_training_host_impl.mojo `neural_rng_host_into`). The Generator is MEMBER_GIL_FREE |
+MEMBER_STATE_LOCKED (off the process lock); its route holds the CPU context's work address, but every other caller
+of primitive operation 6 (a function plan on the CPU column has work 0) took nothing, and a context's queue and
+allocator are not safe across threads (core/device_work_lock.mojo WHY). Now the host column draws into the caller's
+words with no context (core/philox_neural.mojo `neural_rng_host_direct`).
 
-THE CHECK. Each unit runs on its own pthread (a foreign thread, as a Go, Rust or Julia caller's), makes its own
-Generator through the family's member entry (training/generator_member.mojo `generator_member_v2`), draws
-`uniform(low=0, high=1, shape=(4,))` `_ROUNDS` times and compares every draw's bits with the single-thread reference of
-its seed (made on the main thread before any unit starts), then frees it. Even units hold the CPU context's work
-address (`device_work_at_host`, what the member route gives a Generator), odd units hold none (an unlocked caller of
-the same draw): on the old code they met on the one context at once. It FAILS on a draw that differs, a refused call,
-a unit that did not finish, or (as on the box) by crashing. Serial by nature: none; the point is the concurrency."""
+THE HANG'S LEADING SUSPECT (this check decides it). Work on a CPU DeviceContext (buffers, copies, synchronize) runs
+through the Mojo runtime from the CALLING thread, outside THE POOL GATE (core/device_work_lock.mojo
+`device_work_split_claim`), which admits ONE outside caller's host split to the runtime's pool because several outside
+threads inside it at once hung the process (fix-locks, measured). A host-context family's call (the device-work
+record of the CPU context) and another caller's gated host split are then two outside threads in the runtime at once.
+A thread stuck there while it holds the process lock stops every other entry (estimator_class included).
+
+THE UNITS (unit u runs kind u % 4, `_ROUNDS` rounds; each answer compared with the single-thread reference):
+  0 GEN_HELD   its own Generator through `generator_member_v2`, holding the CPU context's work address (what the member
+               route gives a Generator), uniform(shape=4), bits equal to the single-thread run of its seed;
+  1 GEN_FREE   the same with no work address (an unlocked caller of the same draw: a function's route);
+  2 PLOCK      the process lock held (a call of a kind without GIL_FREE) across a pure host split (the pool gate);
+  3 CPU_CTX    the CPU context's device-work record held (a host-context family's call) across a round of context work:
+               a buffer made, a copy in, a synchronize, a copy out, freed (process_ctx on the host column).
+THE WATCHDOG: every unit done before `_DEADLINE_S`, else it prints each stuck unit's kind, round and stage, the process
+lock's owner and depth words, the CPU context record's owner, depth, lent and guest words and the pool gate's busy
+threads, and aborts. So a deadlock fails here with the step it sits in. A crash fails as the box run did. Serial by
+nature: none; the point is the concurrency."""
 from std.atomic import Atomic, Ordering
 from std.ffi import c_int, external_call
+from std.os import abort
 from std.sys.info import size_of
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
@@ -32,16 +45,69 @@ from core.member_abi import (
 )
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
-from core.device_work_lock import device_work_at_host
+from core.device_work_lock import device_work_at_host, DeviceWorkHold
+from core.process_lock import ProcessLockHold, process_lock_at, process_lock_owned
+from core.host_parallel import host_parallelize, host_split_busy
+from core.neural_context import process_ctx
 from training.generator_member import generator_member_v2
 
 comptime _THREADS = 12
+comptime _KINDS = 4
 comptime _ROUNDS = 64
 comptime _DRAW = 4
 comptime _SEED_BASE = 1000
+comptime _DEADLINE_S = 120
+comptime _SPLIT_ITEMS = 65536
+comptime _CTX_WORDS = 4096
+
+comptime _K_GEN_HELD = 0
+comptime _K_GEN_FREE = 1
+comptime _K_PLOCK = 2
+comptime _K_CPU_CTX = 3
+
+#: a unit's words: its stage, its status (0 running, 1 done, 2 failed), its round
+comptime _STAGE = 0
+comptime _STATUS = 1
+comptime _ROUND = 2
+comptime _UNIT_WORDS = 4
 
 comptime _ThreadMain = def(Int) thin abi("C") -> Int
 comptime _Words = MutPointer[Int64, MutUntrackedOrigin]
+
+
+def _kind_name(kind: Int) -> String:
+    if kind == _K_GEN_HELD:
+        return "GEN_HELD"
+    if kind == _K_GEN_FREE:
+        return "GEN_FREE"
+    if kind == _K_PLOCK:
+        return "PLOCK"
+    return "CPU_CTX"
+
+
+def _stage_name(stage: Int) -> String:
+    if stage == 1:
+        return "generator new"
+    if stage == 2:
+        return "generator draw"
+    if stage == 3:
+        return "generator free"
+    if stage == 4:
+        return "process lock taken"
+    if stage == 5:
+        return "host split under the process lock"
+    if stage == 6:
+        return "CPU context record taken"
+    if stage == 7:
+        return "CPU context work (buffer, copy, synchronize)"
+    return "start"
+
+
+def _stage(w: _Words, stage: Int):
+    Atomic.store[ordering=Ordering.RELEASE](w + _STAGE, Int64(stage))
+
+
+# ---------------------------------------------------------------- the Generator units
 
 
 def _member(work: Int) -> MemberRef:
@@ -89,62 +155,180 @@ def _uniform(member: MemberRef, state: Int, mut into: List[Float32], at: Int) ra
         into[at + k] = src[k]
 
 
-def _draws(member: MemberRef, seed: Int) raises -> List[Float32]:
+def _draws(member: MemberRef, seed: Int, w: _Words) raises -> List[Float32]:
     """One Generator of `seed`, `_ROUNDS` draws of four, freed."""
     var values = List[Float32](length=_ROUNDS * _DRAW, fill=Float32(-7.0))
+    _stage(w, 1)
     var state = _new(member, seed)
     try:
         for r in range(_ROUNDS):  # driver-loop: the draws of one unit
+            Atomic.store[ordering=Ordering.RELEASE](w + _ROUND, Int64(r))
+            _stage(w, 2)
             _uniform(member, state, values, r * _DRAW)
     except problem:
+        _stage(w, 3)
         _free(member, state)
         raise problem^
+    _stage(w, 3)
     _free(member, state)
     return values^
 
 
+# ---------------------------------------------------------------- the lock units
+
+
+def _split_once() -> Int64:
+    """One pure host split: each item writes its own word; the sum of the words is the answer."""
+    var out = List[Int64](length=_SPLIT_ITEMS, fill=Int64(0))
+    var at = Int(out.unsafe_ptr())
+
+    def item(i: Int) {imm at}:
+        var words = _Words(unsafe_from_address=at)
+        var v = Int64(i) * 2654435761
+        for _ in range(64):  # small-loop: a little work per item so the split is worth the pool
+            v = (v * 6364136223846793005 + 1442695040888963407) >> 1
+        words[i] = v & 1023
+
+    host_parallelize(item, _SPLIT_ITEMS, _SPLIT_ITEMS * 64)
+    var total = Int64(0)
+    for i in range(_SPLIT_ITEMS):  # small-loop: the items' words, summed once
+        total += out[i]
+    return total
+
+
+def _ctx_round(seed: Int) raises -> Bool:
+    """One round of CPU context work on the shared process context (a host-context family's kind of work): a buffer
+    made, the words copied in, synchronized, copied out, freed; True when they came back equal."""
+    var ctx = process_ctx["MojolearnGeneratorThreadsCheckContextV1"]()
+    var src = List[Float32](length=_CTX_WORDS, fill=Float32(0.0))
+    for i in range(_CTX_WORDS):  # small-loop: the round's words
+        src[i] = Float32(seed * 7 + i)
+    var back = List[Float32](length=_CTX_WORDS, fill=Float32(-1.0))
+    var buf = ctx.enqueue_create_buffer[DType.float32](_CTX_WORDS)
+    ctx.enqueue_copy(dst_buf=buf, src_ptr=src.unsafe_ptr())
+    ctx.synchronize()
+    ctx.enqueue_copy(dst_ptr=back.unsafe_ptr(), src_buf=buf)
+    ctx.synchronize()
+    _ = buf^
+    var same = True
+    for i in range(_CTX_WORDS):  # small-loop: the round's words, compared once
+        if back[i].to_bits() != src[i].to_bits():
+            same = False
+    _ = len(src)  # read by the copy above
+    return same
+
+
+struct _Refs(Movable):
+    var draws: List[List[Float32]]
+    var split_sum: Int64
+
+    def __init__(out self):
+        self.draws = List[List[Float32]]()
+        self.split_sum = 0
+
+
+def _run_unit(unit: Int, refs_at: Int, w: _Words) raises:
+    var refs = UnsafePointer[_Refs, MutAnyOrigin](unsafe_from_address=refs_at)
+    var kind = unit % _KINDS
+    if kind == _K_GEN_HELD or kind == _K_GEN_FREE:
+        var work = device_work_at_host() if kind == _K_GEN_HELD else 0
+        var got = _draws(_member(work), _SEED_BASE + unit, w)
+        for i in range(len(got)):  # small-loop: the unit's draws, compared once
+            if got[i].to_bits() != refs[].draws[unit][i].to_bits():
+                raise Error("draw word " + String(i) + " differs from the single-thread run")
+        return
+    for r in range(_ROUNDS // 8):  # driver-loop: the rounds of a lock unit
+        Atomic.store[ordering=Ordering.RELEASE](w + _ROUND, Int64(r))
+        if kind == _K_PLOCK:
+            _stage(w, 4)
+            var hold = ProcessLockHold(process_lock_at(), 0)
+            _stage(w, 5)
+            var total = _split_once()
+            hold.give()
+            if total != refs[].split_sum:
+                raise Error("PLOCK: the split's sum differs from the single-thread run")
+        else:
+            _stage(w, 6)
+            var device = DeviceWorkHold(device_work_at_host())
+            _stage(w, 7)
+            var same = _ctx_round(unit * 100 + r)
+            device.give()
+            if not same:
+                raise Error("CPU_CTX: the context's words came back different")
+
+
 struct _Job(Movable):
     var unit: Int
-    var status_at: Int
+    var words_at: Int
     var refs_at: Int
 
-    def __init__(out self, unit: Int, status_at: Int, refs_at: Int):
+    def __init__(out self, unit: Int, words_at: Int, refs_at: Int):
         self.unit = unit
-        self.status_at = status_at
+        self.words_at = words_at
         self.refs_at = refs_at
 
 
 def _thread_main(arg: Int) abi("C") -> Int:
-    """A unit's own pthread: its Generator's draws against the reference of its seed; status 1 done, 2 failed."""
+    """A unit's own pthread (a foreign thread, as a Go caller's): runs the unit, records done or failed."""
     var job = UnsafePointer[_Job, MutAnyOrigin](unsafe_from_address=arg)
-    var status = _Words(unsafe_from_address=job[].status_at)
-    var refs = UnsafePointer[List[List[Float32]], MutAnyOrigin](unsafe_from_address=job[].refs_at)
-    var u = job[].unit
+    var w = _Words(unsafe_from_address=job[].words_at)
     try:
-        var work = device_work_at_host() if u % 2 == 0 else 0
-        var got = _draws(_member(work), _SEED_BASE + u)
-        for i in range(len(got)):  # small-loop: the unit's draws, compared once
-            if got[i].to_bits() != refs[][u][i].to_bits():
-                raise Error("draw word " + String(i) + " differs from the single-thread run")
-        Atomic.store[ordering=Ordering.RELEASE](status, Int64(1))
+        _run_unit(job[].unit, job[].refs_at, w)
+        Atomic.store[ordering=Ordering.RELEASE](w + _STATUS, Int64(1))
     except problem:
-        print("generator_threads: unit", u, "failed:", String(problem))
-        Atomic.store[ordering=Ordering.RELEASE](status, Int64(2))
+        print("generator_threads: unit", job[].unit, _kind_name(job[].unit % _KINDS), "failed:", String(problem))
+        Atomic.store[ordering=Ordering.RELEASE](w + _STATUS, Int64(2))
     return 0
 
 
-def test_generators_on_twelve_threads() raises:
-    """Twelve pthreads, each its own Generator, `uniform(shape=4)` 64 times: every draw equal to the single-thread
-    run of its seed (module note)."""
-    var refs = List[List[Float32]]()
+def _nap():
+    """50 ms (nanosleep: the watchdog's wait between looks; not a lock)."""
+    var request = List[Int64](length=2, fill=Int64(0))
+    var remaining = List[Int64](length=2, fill=Int64(0))
+    request[1] = 50000000
+    _ = external_call["nanosleep", c_int](Int(request.unsafe_ptr()), Int(remaining.unsafe_ptr()))
+    _ = len(request)
+    _ = len(remaining)
+
+
+def _hang_report(words: List[Int64]) -> String:
+    """Every unfinished unit's kind, round and stage; the process lock's and the CPU context record's words; the pool
+    gate's busy threads."""
+    var text = String("generator_threads: HANG after ") + String(_DEADLINE_S) + " s:"
+    for u in range(_THREADS):  # small-loop: the units
+        if words[u * _UNIT_WORDS + _STATUS] == 0:
+            text += "\n  unit " + String(u) + " " + _kind_name(u % _KINDS) + " round "
+            text += String(words[u * _UNIT_WORDS + _ROUND]) + " stage "
+            text += _stage_name(Int(words[u * _UNIT_WORDS + _STAGE]))
+    try:
+        var p = _Words(unsafe_from_address=process_lock_at())
+        text += "\n  process lock: owner " + String(Atomic.load[ordering=Ordering.ACQUIRE](p)) + ", depth " + String(p[1])
+        var d = _Words(unsafe_from_address=device_work_at_host())
+        text += "\n  CPU context record (device 0): owner " + String(Atomic.load[ordering=Ordering.ACQUIRE](d))
+        text += ", depth " + String(d[1]) + ", lent " + String(d[2]) + ", guest " + String(d[3])
+    except:
+        text += "\n  the lock tables could not be read"
+    text += "\n  pool gate busy: " + String(host_split_busy())
+    return text^
+
+
+def test_twelve_outside_threads() raises:
+    """Twelve pthreads, the four unit kinds (module note), every answer equal to the single-thread run; a hang is
+    reported by the watchdog with each stuck unit's step and aborts; the locks and the gate are free afterwards."""
+    var refs = _Refs()
+    var none = List[Int64](length=_UNIT_WORDS, fill=Int64(0))
     for u in range(_THREADS):  # driver-loop: the single-thread references, before any unit starts
-        refs.append(_draws(_member(0), _SEED_BASE + u))
-    require(refs[0][0].to_bits() != Float32(-7.0).to_bits(), "the single-thread draw wrote its words")
-    require(refs[0][0].to_bits() != refs[1][0].to_bits(), "two seeds draw different words")
-    var status = List[Int64](length=_THREADS, fill=Int64(0))
+        refs.draws.append(_draws(_member(0), _SEED_BASE + u, _Words(unsafe_from_address=Int(none.unsafe_ptr()))))
+    refs.split_sum = _split_once()
+    require(_ctx_round(1), "the single-thread CPU context round gave its words back")
+    require(refs.draws[0][0].to_bits() != Float32(-7.0).to_bits(), "the single-thread draw wrote its words")
+    require(refs.draws[0][0].to_bits() != refs.draws[1][0].to_bits(), "two seeds draw different words")
+    var refs_at = Int(UnsafePointer(to=refs))
+    var words = List[Int64](length=_THREADS * _UNIT_WORDS, fill=Int64(0))
+    var base = Int(words.unsafe_ptr())
     var jobs = List[_Job]()
     for u in range(_THREADS):  # driver-loop: the units' jobs, made before any thread starts (the list never moves)
-        jobs.append(_Job(u, Int(status.unsafe_ptr()) + u * 8, Int(UnsafePointer(to=refs))))
+        jobs.append(_Job(u, base + u * _UNIT_WORDS * 8, refs_at))
     var tids = List[Int64](length=_THREADS, fill=Int64(0))
     var start: _ThreadMain = _thread_main
     var code = UnsafePointer(to=start).bitcast[Int]()[]
@@ -153,22 +337,41 @@ def test_generators_on_twelve_threads() raises:
     for u in range(_THREADS):  # driver-loop: one pthread per unit
         var rc = external_call["pthread_create", c_int](Int(tids.unsafe_ptr()) + u * 8, 0, code,
                                                         Int(jobs.unsafe_ptr()) + u * size_of[_Job]())
-        if rc == 0:
+        if rc != 0:
+            Atomic.store[ordering=Ordering.RELEASE](_Words(unsafe_from_address=base + u * _UNIT_WORDS * 8) + _STATUS,
+                                                    Int64(2))
+        else:
             started += 1
+    var waited_ms = 0
+    while True:  # driver-loop: the watchdog's looks, 50 ms apart
+        var done = 0
+        for u in range(_THREADS):  # small-loop: the units' status words
+            if Atomic.load[ordering=Ordering.ACQUIRE](_Words(unsafe_from_address=base + u * _UNIT_WORDS * 8)
+                                                      + _STATUS) != 0:
+                done += 1
+        if done == _THREADS:
+            break
+        if waited_ms >= _DEADLINE_S * 1000:
+            abort(_hang_report(words))
+        _nap()
+        waited_ms += 50
     for u in range(_THREADS):  # driver-loop: join the started threads
         if tids[u] != 0:
             _ = external_call["pthread_join", c_int](Int(tids[u]), 0)
-    var done = 0
+    var failed = 0
     for u in range(_THREADS):  # small-loop: the units' status words
-        if Atomic.load[ordering=Ordering.ACQUIRE](_Words(unsafe_from_address=Int(status.unsafe_ptr()) + u * 8)) == 1:
-            done += 1
+        if words[u * _UNIT_WORDS + _STATUS] != 1:
+            failed += 1
     require(started == _THREADS, "every unit's pthread started (" + String(started) + " of 12)")
-    require(done == _THREADS, String(_THREADS - done) + " of 12 units failed (printed above)")
+    require(failed == 0, String(failed) + " of 12 units failed (printed above)")
+    require(not process_lock_owned(process_lock_at()), "the process lock is free after every unit")
+    require(host_split_busy() == 0, "every host split gave the pool gate back")
     _ = len(jobs)  # read by the threads until the joins
-    _ = len(status)
-    _ = len(refs)
+    _ = len(words)
+    _ = len(none)
+    _ = refs.split_sum  # read by the threads until the joins
 
 
 def main() raises:
     var suite = TestSuite()
-    suite.test[test_generators_on_twelve_threads]()
+    suite.test[test_twelve_outside_threads]()
