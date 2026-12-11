@@ -7,7 +7,7 @@
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]},
                                     {"key": "y", "dtype": "F64", "rows": 6, "cols": 2, "data": [10, 1, 10, 2, 10, 3, 20, 1, 20, 2, 20, 3]}]},
-       {"attribute": "classes_", "expect": [{"of": "0", "values": [10, 20]}, {"of": "1", "values": [1, 2, 3]}]},
+       {"result": "classes_", "expect": [{"of": "0", "values": [10, 20]}, {"of": "1", "values": [1, 2, 3]}]},
        {"attribute": "n_classes_per_output_", "expect": [{"of": "n_classes_per_output_", "values": [2, 3]}]},
        {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}],
         "expect": [{"values": [10, 1, 10, 2, 10, 3, 20, 1, 20, 2, 20, 3]}]}
@@ -18,7 +18,7 @@
      "calls": [
        {"method": "fit", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]},
                                     {"key": "y", "dtype": "I32", "rows": 6, "cols": 2, "data": [0, 0, 0, 2, 0, 0, 1, 2, 1, 0, 1, 2]}]},
-       {"attribute": "classes_", "expect": [{"of": "0", "values": [0, 1]}, {"of": "1", "values": [0, 2]}]},
+       {"result": "classes_", "expect": [{"of": "0", "values": [0, 1]}, {"of": "1", "values": [0, 2]}]},
        {"attribute": "n_classes_per_output_", "expect": [{"of": "n_classes_per_output_", "values": [2, 2]}]},
        {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}],
         "expect": [{"values": [0, 0, 0, 2, 0, 0, 1, 2, 1, 0, 1, 2]}]}
@@ -29,9 +29,19 @@
      "calls": [
        {"method": "fit", "classes": 3, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]},
                                     {"key": "y", "dtype": "I32", "rows": 6, "cols": 2, "data": [0, 0, 0, 1, 0, 2, 1, 0, 1, 1, 1, 2]}]},
-       {"attribute": "classes_", "expect": [{"of": "0", "values": [0, 1]}, {"of": "1", "values": [0, 1, 2]}]},
+       {"result": "classes_", "expect": [{"of": "0", "values": [0, 1]}, {"of": "1", "values": [0, 1, 2]}]},
        {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}],
         "expect": [{"values": [0, 0, 0, 1, 0, 2, 1, 0, 1, 1, 1, 2]}]}
+     ]},
+    {"name": "classes_per_output_tree",
+     "fixture": "lane r8-core: the labelled form of classes_per_output_tree_codes (scikit-learn DecisionTreeClassifier on a 2-D y, sklearn/tree/_classes.py: classes_ a list, np.unique of each column): the labels of classes_per_output_knn; classes_ read as one RESULT of the items \"0\", \"1\" (the spec's rule for a read of one value); every training row is its own pure leaf, so predict answers y",
+     "estimator": "DecisionTreeClassifier", "construct": [{"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]},
+                                    {"key": "y", "dtype": "F64", "rows": 6, "cols": 2, "data": [10, 1, 10, 2, 10, 3, 20, 1, 20, 2, 20, 3]}]},
+       {"result": "classes_", "expect": [{"of": "0", "values": [10, 20]}, {"of": "1", "values": [1, 2, 3]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}],
+        "expect": [{"values": [10, 1, 10, 2, 10, 3, 20, 1, 20, 2, 20, 3]}]}
      ]},
     {"name": "cholesky_solve_b_no_column",
      "fixture": "the old door's refusal (bindings/linalg_native_door.mojo:551-552, cholesky/cholesky_member.mojo `_solve`): a solve whose B has rows and no column (3 x 0) is refused 'B must have at least one column'; it answered 'a Cholesky member has no operation 8' from the RESULT path's sizing (lane owed-core item 4, fix-conv-ab-AUDIT doubt 1). A = the SPD matrix of fam2e_cholesky_solve_residual",
