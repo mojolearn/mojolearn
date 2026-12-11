@@ -9508,6 +9508,21 @@ func NeuralopsDeeponetBackwardDevice(v string) Option { return With("device", St
 // NeuralopsDeeponetBackwardDeviceNone sets device to None.
 func NeuralopsDeeponetBackwardDeviceNone() Option { return With("device", None()) }
 
+var fnExportersOnnxWrite = &function{path: "exporters.onnx.write"}
+
+// ExportersOnnxWrite is exporters.onnx.write: Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier and DecisionTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic.
+// Its options: ExportersOnnxWriteEstimator, ExportersOnnxWritePath.
+// It returns the function's outputs by name: length (scalar).
+func ExportersOnnxWrite(opts ...Option) (Outputs, error) {
+	return fnExportersOnnxWrite.call(nil, opts)
+}
+
+// ExportersOnnxWriteEstimator sets estimator: The fitted estimator to write. Required.
+func ExportersOnnxWriteEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
+
+// ExportersOnnxWritePath sets path: Where the .onnx file is written (created or replaced). Required.
+func ExportersOnnxWritePath(v string) Option { return With("path", Str(v)) }
+
 var fnImportModel = &function{path: "import_model"}
 
 // ImportModel is import_model: Import an exported ONNX model for native inference: an ImportedProgram with input / output descriptors and run / save methods.
@@ -16011,6 +16026,7 @@ var functionsByPath = map[string]*function{
 	"neuralops.spectral_conv2d_backward":                  fnNeuralopsSpectralConv2dBackward,
 	"neuralops.deeponet":                                  fnNeuralopsDeeponet,
 	"neuralops.deeponet_backward":                         fnNeuralopsDeeponetBackward,
+	"exporters.onnx.write":                                fnExportersOnnxWrite,
 	"import_model":                                        fnImportModel,
 	"importers.supported_ops":                             fnImportersSupportedOps,
 	"importers.onnx.read":                                 fnImportersOnnxRead,
