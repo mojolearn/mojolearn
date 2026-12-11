@@ -421,7 +421,9 @@ _state_save = _C["mojolearn_state_save"]
 _state_load = _C["mojolearn_state_load"]
 _model_load_as = _C["mojolearn_model_load_as"]
 _device_word_c = _C["mojolearn_device_word"]
-_output_form = _C["mojolearn_member_output_form"]
+# (Deleted, lane core-asks item 1: `_output_form`, the binding of mojolearn_member_output_form; its last caller,
+# `_columns_form`, went: the Python runtime asks every form with mojolearn_member_call_form / _named. The entry stays
+# for C callers.)
 _member_call_form = _C["mojolearn_member_call_form"]  # lane adopt-py (behind-c-a E2): the form of the coming call
 # lane core-asks (item 1): the same, asked with the call's named values (an input given as its columns)
 _member_call_form_named = _C["mojolearn_member_call_form_named"]
