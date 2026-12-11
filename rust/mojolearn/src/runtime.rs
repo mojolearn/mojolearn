@@ -3411,22 +3411,8 @@ fn result_matrix<T: Element>(result: i64) -> Result<Matrix<T>> {
     let Some(name) = names.first() else {
         return Err(Error::adapter("RuntimeError", "mojolearn core answered no output field"));
     };
-    let (mut r, mut c, mut d) = (0i64, 0i64, 0i64);
-    // SAFETY: a live result handle; dst NULL sizes the field; r, c, d live locals. A result read takes no lock.
-    let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut r, &mut c, &mut d) };
-    check("result_get", rc)?;
-    let (rows, cols) = (whole(r, "an output's rows")?, whole(c, "an output's columns")?.max(1));
-    let mut data = zeroed::<T>(product(rows, cols)?, "the fit's output")?;
-    if !data.is_empty() {
-        let bytes = byte_word(data.len(), size_of::<T>(), "an output's bytes")?;
-        // SAFETY: a live result handle; dst is `bytes` writable bytes (rows x cols elements of T, `data` alive past the
-        // call); the core converts to T::DTYPE once; r, c, d live locals.
-        let rc = unsafe {
-            sys::mojolearn_result_get(result, name.as_ptr(), data.as_mut_ptr().cast::<c_void>(), bytes, T::DTYPE, &mut r, &mut c, &mut d)
-        };
-        check("result_get", rc)?;
-    }
-    Ok(Matrix { data, rows, cols })
+    // (audit of lane behind-c-a: the one typed field reader; deleted, this function's own copy of it)
+    field_matrix::<T>(result, name)?.ok_or_else(|| Error::adapter("RuntimeError", "mojolearn core answered a None output field"))
 }
 
 /// THE DST BLOCK of one call ([`Estimator::invoke`]): n output buffers, each with its rank, shape pointer and dtype,
@@ -6546,13 +6532,23 @@ fn read_fields_except(result: i64, skip: &[(CString, i64)], notices: bool) -> Re
 /// RESULT field `name` in T's dtype, CONVERTED BY THE CORE (mojolearn_result_get's dst dtype: one copy, no loop here),
 /// or None when the RESULT holds no such field or its value is None (asked by its size first, as [`present_of`]).
 fn field_as<T: Element>(result: i64, name: &CStr) -> Result<Option<Vec<T>>> {
+    Ok(field_matrix::<T>(result, name)?.map(|m| m.data))
+}
+
+/// THE ONE TYPED FIELD READER (audit of lane behind-c-a, item 4: was two copies, this and `result_matrix`'s): RESULT
+/// field `name` as a Matrix of T, its rows and columns asked once (a vector rows x 1, a zero-width field rows x 0), then
+/// ONE mojolearn_result_get that converts to T in the core (one copy, no loop here); None when the RESULT holds no such
+/// field or its value is None. A result read takes no lock.
+fn field_matrix<T: Element>(result: i64, name: &CStr) -> Result<Option<Matrix<T>>> {
     let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
     // SAFETY: dst NULL sizes the field; a RESULT without the field refuses (nothing written).
     let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) };
     if rc != 0 || dtype == sys::MOJOLEARN_DTYPE_NONE {
         return Ok(None);
     }
-    let count = if cols == COLS_ZERO_WIDTH { 0 } else { product(whole(rows, "a field's rows")?, whole(cols, "a field's columns")?.max(1))? };
+    let r = whole(rows, "a field's rows")?;
+    let c = if cols == COLS_ZERO_WIDTH { 0 } else { whole(cols, "a field's columns")?.max(1) };
+    let count = product(r, c)?;
     let mut data = zeroed::<T>(count, "a field")?;
     if count > 0 {
         let bytes = byte_word(count, size_of::<T>(), "a field's bytes")?;
@@ -6563,7 +6559,7 @@ fn field_as<T: Element>(result: i64, name: &CStr) -> Result<Option<Vec<T>>> {
         };
         check("result_get", rc)?;
     }
-    Ok(Some(data))
+    Ok(Some(Matrix { data, rows: r, cols: c }))
 }
 
 /// A CSR RESULT as one [`SparseOutput`] (lane behind-c-a): its parts data (float64), indices and indptr (int64) and
