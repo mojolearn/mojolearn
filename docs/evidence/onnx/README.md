@@ -93,7 +93,7 @@ expects it, an unseen label onnxruntime does not map to the default).
   | OneHotEncoder | OneHotEncoder |
   | LabelEncoder (v1, v2) | LabelEncoder |
 
-  Around the model node: Cast, Identity, Constant, ZipMap, a Normalizer L1 after a binary LinearClassifier, a Div
+  Around the model node: Cast, Identity, Constant, ZipMap, a Normalizer L1 on the LinearClassifier’s probabilities, a Div
   of a tree classifier's scores by its tree count, and a Scaler feeding a tree ensemble (folded into its tests).
 - Export: ir_version 8; opsets default 13 and `ai.onnx.ml` 3 for classical models, default 17 for a Sequential; files
   above protobuf's 2 GB limit are refused.

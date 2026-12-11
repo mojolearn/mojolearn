@@ -43,8 +43,8 @@ are Mojolearn's own arithmetic, the same bits on every device in `identical`):
                                     values_int64s 0 .. K-1; an unseen label answers the file's default_int64 (-1 when
                                     absent), as ONNX does (the imported state's default code); other value maps and
                                     the tensor forms refused
-  around them: Cast, Identity, ZipMap (the probabilities stay a tensor), Normalizer L1 after a LOGISTIC binary
-  LinearClassifier (the identity on its two probabilities), Div of a tree classifier's scores by the tree count
+  around them: Cast, Identity, ZipMap (the probabilities stay a tensor), Normalizer L1 on a supported LinearClassifier's
+  probabilities (nonnegative and sum to one), Div of a tree classifier's scores by the tree count
 
 PER ATTRIBUTE (honoured; refused in words naming the node and the attribute):
   nodes_modes        BRANCH_LEQ and BRANCH_LT as the forest's `x <= t` with t the largest float32 not above (LEQ) or
@@ -626,21 +626,10 @@ def _const_scalar(g: RawGraph, buf: List[UInt8], name: String, mut value: Float6
     return False
 
 
-struct _Around(Movable):
-    """What the nodes around the model node say: the tree classifier's Div by the tree count (its divisor, 0: none),
-    a Normalizer L1 after a LinearClassifier."""
-    var divisor: Float64
-    var l1: Bool
-
-    def __init__(out self):
-        self.divisor = 0.0
-        self.l1 = False
-
-
-def _around(buf: List[UInt8], g: RawGraph, model: Int, folded: Int = -1) raises -> _Around:
+def _around(buf: List[UInt8], g: RawGraph, model: Int, folded: Int = -1) raises -> Float64:
     """Every node but the model node must be a node that maps (module note), else refused naming it. `folded` (audit
     onnx-ext): the Scaler folded into the tree ensemble's tests (-1: none), which is part of the model."""
-    var out = _Around()
+    var divisor = 0.0
     ref m = g.nodes[model]
     for i in range(len(g.nodes)):  # small-loop(the graph's nodes: a few)
         if i == model or i == folded:
@@ -663,7 +652,7 @@ def _around(buf: List[UInt8], g: RawGraph, model: Int, folded: Int = -1) raises 
                 var d = 0.0
                 if not _const_scalar(g, buf, n.inputs[1], d):
                     raise _refuse(n, "divides the scores by a value that is not one constant")
-                out.divisor = d
+                divisor = d
                 continue
             raise _refuse(n, "is not a node Mojolearn maps around a classical model (Cast, Identity, ZipMap, and a "
                 + "Normalizer L1 or a Div by the tree count as the export writes them); a neural network imports "
@@ -679,7 +668,8 @@ def _around(buf: List[UInt8], g: RawGraph, model: Int, folded: Int = -1) raises 
                         + "is a pipeline of several ONNX-ML models, which is not imported as one estimator")
                 if _a_text(buf, n, String("norm"), String("MAX")) != "L1":
                     raise _refuse(n, "a Normalizer after the classifier maps only as norm 'L1'")
-                out.l1 = True
+                # All accepted classifier forms produce probabilities. L1 normalization of that
+                # output preserves them to the precision of the probability calculation.
                 continue
             if _model_op(n):
                 raise _refuse(n, "is a second model node: a pipeline of several ONNX-ML models is not imported as "
@@ -687,7 +677,7 @@ def _around(buf: List[UInt8], g: RawGraph, model: Int, folded: Int = -1) raises 
             raise _refuse(n, "this ai.onnx.ml operator has no Mojolearn import in this version (the models imported: "
                 + String(_IMPORTED) + ")")
         raise _refuse(n, "is in the domain '" + n.domain + "', which a classical model import does not read")
-    return out^
+    return divisor
 
 
 def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String, mut file: List[UInt8],
@@ -733,7 +723,7 @@ def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String, mut
                     + "models imported: " + String(_IMPORTED) + ")")
         raise Error("ValueError: mojolearn: the ONNX model holds no ai.onnx.ml model node Mojolearn imports ("
             + String(_IMPORTED) + "); a neural network graph imports with import_model")
-    var around = _around(buf, g, model, folded)
+    var divisor = _around(buf, g, model, folded)
     ref n = g.nodes[model]
     if len(n.inputs) < 1:
         raise _refuse(n, "has no input")
@@ -748,7 +738,7 @@ def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String, mut
                 + "rounded before the model reads it)")
         var sc_width = _input_width(g, sc.inputs[0])
         fold = _fold_scaler(buf, sc, sc_width)
-        var members = _forest_file(buf, n, meta, expected, max(sc_width, len(fold.scale)), around, fold)
+        var members = _forest_file(buf, n, meta, expected, max(sc_width, len(fold.scale)), divisor, fold)
         file = archive_zip_bytes(members)
         return ONNX_ML_FILE
     # audit onnx-port: the two encoders read labels / integer categories, not float32 X (their own input rules)
@@ -773,11 +763,11 @@ def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String, mut
         return ONNX_ML_LOAD
     var members: List[NativeArchiveMember]
     if n.op == "TreeEnsembleRegressor" or n.op == "TreeEnsembleClassifier" or n.op == "TreeEnsemble":
-        members = _forest_file(buf, n, meta, expected, width, around, fold)
+        members = _forest_file(buf, n, meta, expected, width, divisor, fold)
     elif n.op == "LinearRegressor":
         members = _linear_file(buf, n, meta, expected, width)
     else:
-        members = _logistic_file(buf, n, meta, expected, width, around)
+        members = _logistic_file(buf, n, meta, expected, width)
     file = archive_zip_bytes(members)
     return ONNX_ML_FILE
 
@@ -1226,7 +1216,7 @@ def _classes_member(meta: _Meta, ints: List[Int], texts: List[String]) -> Native
 
 
 def _forest_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, width: Int,
-                 around: _Around, fold: _Fold) raises -> List[NativeArchiveMember]:
+                 divisor: Float64, fold: _Fold) raises -> List[NativeArchiveMember]:
     var classifier = n.op == "TreeEnsembleClassifier"
     var ints = List[Int]()
     var texts = List[String]()
@@ -1287,9 +1277,9 @@ def _forest_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, wi
                 + "binary rule, which has no forest form: write a score for each class")
     # the scale of the leaves: the forest averages its trees; ONNX SUM is the average of the leaves times the count
     var scale = count if scale_sum else 1
-    if around.divisor != 0.0:
-        if not classifier or around.divisor != Float64(count):
-            raise _refuse(n, "its scores are divided by " + String(around.divisor) + ", not by its tree count "
+    if divisor != 0.0:
+        if not classifier or divisor != Float64(count):
+            raise _refuse(n, "its scores are divided by " + String(divisor) + ", not by its tree count "
                 + String(count))
         scale = 1
         for c in range(len(base)):  # small-loop(the classes)
@@ -1441,8 +1431,7 @@ def _linear_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String,
                                   est == "Ridge", alpha)
 
 
-def _logistic_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, width: Int,
-                   around: _Around) raises -> List[NativeArchiveMember]:
+def _logistic_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, width: Int) raises -> List[NativeArchiveMember]:
     if expected.byte_length() > 0 and expected != "LogisticRegression":
         raise Error("TypeError: the model file holds a linear classifier, not a " + expected
             + ": load it as a LogisticRegression (its own class's load, or the load of any class)")
@@ -1494,15 +1483,11 @@ def _logistic_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, 
         else:
             raise _refuse(n, "post_transform " + post + " with " + String(rows) + " rows for two classes: "
                 + "LogisticRegression's probabilities are the sigmoid (LOGISTIC, one row or (-w, w); SOFTMAX, two rows)")
-        if around.l1 and post != "LOGISTIC":
-            raise _refuse(n, "a Normalizer L1 follows only the LOGISTIC binary form")
     else:
         if post != "SOFTMAX" or rows != k:
             raise _refuse(n, "post_transform " + post + " with " + String(rows) + " rows for " + String(k)
                 + " classes: LogisticRegression is multinomial (SOFTMAX over one row per class); one-vs-rest "
                 + "(LOGISTIC) has no Mojolearn form")
-        if around.l1:
-            raise _refuse(n, "a Normalizer L1 after a SOFTMAX classifier has no LogisticRegression form")
         w_rows = coef.copy()
         w_bias = bias.copy()
     var fit_intercept = meta.get(String(ONNX_META_FIT_INTERCEPT)) == "1"
