@@ -23,7 +23,7 @@ _spec.loader.exec_module(gen)
 OUTPUTS = (gen.MOJO_OUT, gen.API_OUT, gen.DOC_OUT, gen.RD_OUT)
 #: every file the generator reads or writes (a copy of them is a tree it runs on)
 TREE = ([gen.DATA_DIR + "/" + kind + ".json" for kind in gen.KINDS] + list(OUTPUTS)
-        + [gen.LOWERING, gen.PLANNER, gen.PRETOKENIZE, gen.EXCLUDE])
+        + [gen.LOWERING, gen.PLANNER, gen.PRETOKENIZE, gen.EXCLUDE, gen.CLASSICAL])
 
 
 def _tree(tmp_path):
@@ -125,6 +125,28 @@ def test_drift_a_tokenizer_code(tmp_path, capsys):
     _edit(root, "tokenizers", lambda d: d["patterns"][0].update(code=7))
     rc, out = _check(root, capsys)
     assert rc == 1 and "DRIFT: its PATTERN_* codes" in out, out
+
+
+def test_drift_an_onnx_ml_operator_the_importer_accepts_without_a_row(tmp_path, capsys):
+    # lane onnx-port: core/onnx_ml_import.mojo `_model_op` and onnx_ml_ops.json name the same operators
+    root = _tree(tmp_path)
+    _edit(root, "onnx_ml_ops", lambda d: d.update(ops=[r for r in d["ops"] if r["op"] != "LinearRegressor"]))
+    rc, out = _check(root, capsys)
+    assert rc == 1 and "DRIFT: _model_op accepts LinearRegressor" in out, out
+
+
+def test_drift_an_onnx_ml_row_the_importer_does_not_accept(tmp_path, capsys):
+    root = _tree(tmp_path)
+    _edit(root, "onnx_ml_ops", lambda d: d["ops"].append({"op": "SVMRegressor", "estimator": "SVR", "subset": "x"}))
+    rc, out = _check(root, capsys)
+    assert rc == 1 and "lists SVMRegressor, which _model_op does not accept" in out, out
+
+
+def test_rule_zero_refuses_an_onnx_ml_row_without_its_estimator(tmp_path, capsys):
+    root = _tree(tmp_path)
+    _edit(root, "onnx_ml_ops", lambda d: d["ops"][0].pop("estimator"))
+    rc, out = _check(root, capsys)
+    assert rc == 1 and "lacks the key 'estimator'" in out, out
 
 
 def test_the_page_names_no_excluded_name(tmp_path, capsys):

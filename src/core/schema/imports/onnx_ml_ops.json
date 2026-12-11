@@ -1,0 +1,11 @@
+{
+ "kind": "onnx_ml_ops",
+ "doc": "The ONNX-ML (domain ai.onnx.ml) model operators an .onnx file may hold for a classical model import (core/onnx_ml_import.mojo `_model_op` and its per-attribute table; lane onnx-port, 2026-12-10). Such a file is a model file of mojolearn_model_load: every language's load_model (or the class's own load) reads it as the estimator named here, which then runs its own kernels. `exporters.onnx.write` writes the same operators. Each row: the operator, the estimator it loads as, and the subset it maps exactly; anything outside it is refused in words naming the node (in numeric_mode 'identical', a form Mojolearn cannot compute exactly is refused and named; 'fast' rounds it to float32).",
+ "ops": [
+  {"op": "TreeEnsembleRegressor", "estimator": "RandomForestRegressor (DecisionTreeRegressor for one tree; ExtraTreesRegressor when loaded as one)", "subset": "one target; aggregate_function AVERAGE or SUM; post_transform NONE; base_values; nodes_modes BRANCH_LEQ, BRANCH_LT, BRANCH_GTE, BRANCH_GT; float or double thresholds and weights; a float32 input"},
+  {"op": "TreeEnsembleClassifier", "estimator": "RandomForestClassifier (DecisionTreeClassifier for one tree; ExtraTreesClassifier when loaded as one)", "subset": "a score per class at every leaf; post_transform NONE; class labels int64 or str, strictly increasing; a Div of the scores by the tree count after it; nodes_modes as TreeEnsembleRegressor's; a float32 input"},
+  {"op": "TreeEnsemble", "estimator": "RandomForestRegressor (DecisionTreeRegressor for one tree)", "subset": "n_targets 1; aggregate_function AVERAGE (0) or SUM (1); post_transform NONE (0); nodes_modes 0 to 3; no membership_values"},
+  {"op": "LinearRegressor", "estimator": "LinearRegression (Ridge when loaded as one)", "subset": "any number of targets; post_transform NONE"},
+  {"op": "LinearClassifier", "estimator": "LogisticRegression", "subset": "two classes as one row with post_transform LOGISTIC, as rows (-w, w) with LOGISTIC (a Normalizer L1 after it allowed), or as two rows with SOFTMAX; more classes as one row per class with SOFTMAX; class labels int64 or str, strictly increasing"}
+ ]
+}
