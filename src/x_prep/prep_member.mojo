@@ -5534,6 +5534,9 @@ def _transform_label_text(slot: _Slot, call: _Call) raises:
         first[u] = unseen.rows[u]
     call[].value = Float64(unseen.count)
 comptime _LABEL_UNSEEN = "mojolearn: y contains previously unseen labels"
+#: lane onnx-ext: the C form's unseen-label refusal carries scikit-learn's exception class (ValueError): without the
+#: word every adapter raised its generic core error (Python's MojolearnError, a RuntimeError) for it
+comptime _LABEL_C_UNSEEN_WORD = "ValueError: "
 
 
 def prep_label_fit_layout(kind: Int, n: Int, per: Int, present: Bool, codes: Bool, work_on: Bool,
@@ -6165,7 +6168,7 @@ def _label_c_unseen_text(labels: MemberMatrix, codes_at: Int, n: Int) raises -> 
     var texts = dtype == MEMBER_LABELS_TEXT
     if not labels.given() or labels.rows * labels.cols != n or not (
             texts or dtype == MEMBER_I32 or dtype == MEMBER_I64 or dtype == MEMBER_F32 or dtype == MEMBER_F64):
-        return String(_LABEL_UNSEEN)
+        return String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN)
     var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_at)
     var shown = String("[")
     var count = 0
@@ -6198,7 +6201,7 @@ def _label_c_unseen_text(labels: MemberMatrix, codes_at: Int, n: Int) raises -> 
             shown += schema_float_repr(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=labels.data)[i]))
         else:
             shown += schema_float_repr(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=labels.data)[i])
-    return String(_LABEL_UNSEEN) + ": " + shown + "]"
+    return String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN) + ": " + shown + "]"
 
 
 def _label_c_rows(call: _Call, m: Int, est: String) raises -> List[Float64]:
