@@ -2638,9 +2638,8 @@ def _pack(named, key, x, vtype):
         # (an exact int or NumPy integer: int() runs no Python code; a subclass is refused below, unread)
         i = int(x)
         if not _INT64_MIN <= i <= _INT64_MAX:
-            # a 64-bit seed in [2**63, 2**64): its decimal text, read exactly by the core where a parameter takes it
-            # (the seeds), refused in the parameter's own words elsewhere (lane AUDIT-P3-N-RAND A-1)
-            named.push(key, _STR_KIND, text=str(i).encode("ascii"))
+            # Preserve the integer's origin. The int64 carrier retains its low word and the text its full spelling.
+            named.push(key, _VALUE["int"] | VALUE_UNTYPED, integer=i, text=str(i).encode("ascii"))
         else:
             named.push(key, _VALUE["int"], number=float(i), integer=i)  # exact: the core reads `integers`
     elif tid in _REAL_IDS:

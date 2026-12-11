@@ -842,6 +842,9 @@ pub const MOJOLEARN_LENT_MIN_ELEMENTS: i64 = 64;
 /// and not "dict", else the dict.
 /// a TUPLE WITH None  a TREE whose root is a TUPLE of INT / FLOAT / NONE leaves: where the type takes "tuple", NUMBERS
 /// with MOJOLEARN_NONE_NAN_BITS for each None; else the same TREE with a LIST root.
+/// UNTYPED | INT at the top level carries a language integer outside int64. integers[i] holds
+/// its low 64 bits and texts[i] its decimal spelling. Parameters declaring low_bits consume the
+/// integer word. Other parameters retain their existing reading of the decimal spelling.
 pub const MOJOLEARN_VALUE_UNTYPED: i64 = 1024;
 /// `#define MOJOLEARN_HANDLE_DROP` of the header.
 pub const MOJOLEARN_HANDLE_DROP: i64 = -1;

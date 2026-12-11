@@ -183,11 +183,15 @@ def test_an_integer_subclass_seed_is_refused_before_its_hooks():
     assert calls == []
 
 
-def test_a_python_int_seed_beyond_64_bits_is_admitted():
-    big = 2 ** 70 + 5
-    a = ml.PolynomialCountSketch(n_components=8, random_state=big).fit(_X).transform(_X)
-    b = ml.PolynomialCountSketch(n_components=8, random_state=big).fit(_X).transform(_X)
+@pytest.mark.parametrize("big", [2 ** 70 + 5, -(2 ** 70) + 5])
+def test_a_python_int_seed_beyond_64_bits_is_admitted(big):
+    model = ml.PolynomialCountSketch(n_components=8, random_state=big).fit(_X)
+    assert model.get_params()["random_state"] == big
+    a = model.transform(_X)
+    b = ml.PolynomialCountSketch(n_components=8, random_state=5).fit(_X).transform(_X)
     assert as_bytes(a) == as_bytes(b)
+    with pytest.raises(TypeError):
+        ml.PolynomialCountSketch(n_components=8, random_state=str(big)).fit(_X)
 
 
 # ---- one rounding to float32 (test_list_input_float32.py: checks-b 85-87)

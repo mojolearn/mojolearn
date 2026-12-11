@@ -106480,6 +106480,7 @@ def _estimator_428() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, "", _T2071, _T2071, _T2071, "", _T2071, _T9, _T10, "", "")
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 5
+    p4.low_bits = 32
     p4.none_number = 0.0
     e.params.append(p4^)
     # device

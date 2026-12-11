@@ -97,6 +97,12 @@ def _untyped_container(p: SchemaParam, value: SchemaValue) -> SchemaValue:
             or value.kind == SCHEMA_VALUE_CALLABLE or value.kind == SCHEMA_VALUE_OBJECT):
         return _untyped_python_forms(p, value)
     if value.kind == SCHEMA_VALUE_TEXT:
+        # Only the boundary's wide INT carrier sets number to one on a marked TEXT.
+        if value.number == 1.0:
+            if p.low_bits > 0:
+                var low = Int64(value.cols)
+                return SchemaValue(SCHEMA_VALUE_INT, Float64(low), low, value.text.copy())
+            return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, Int64(0), value.text.copy())
         var out = value.copy()
         out.integer = Int64(0)
         if (parts & SCHEMA_UNTYPED_TEXTS) != 0 and (parts & SCHEMA_UNTYPED_STR) == 0:

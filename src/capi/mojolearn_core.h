@@ -1283,7 +1283,10 @@ typedef struct mojolearn_device_array {
  *                      stage. A dict is a TREE whose root is a DICT: the list of its KEYS where the type takes "array"
  *                      and not "dict", else the dict.
  *   a TUPLE WITH None  a TREE whose root is a TUPLE of INT / FLOAT / NONE leaves: where the type takes "tuple", NUMBERS
- *                      with MOJOLEARN_NONE_NAN_BITS for each None; else the same TREE with a LIST root. */
+ *                      with MOJOLEARN_NONE_NAN_BITS for each None; else the same TREE with a LIST root.
+ * UNTYPED | INT at the top level carries a language integer outside int64. integers[i] holds
+ * its low 64 bits and texts[i] its decimal spelling. Parameters declaring low_bits consume the
+ * integer word. Other parameters retain their existing reading of the decimal spelling. */
 #define MOJOLEARN_VALUE_UNTYPED 1024
 #define MOJOLEARN_HANDLE_DROP -1
 #define MOJOLEARN_HANDLE_PASSTHROUGH -2

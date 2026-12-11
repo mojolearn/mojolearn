@@ -4658,6 +4658,15 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 if untyped_base1:
                     base1_at.append(i)
                 continue
+            if kind == SCHEMA_VALUE_INT:
+                # An integer wider than int64. The schema decides whether this parameter takes its low bits.
+                var spelling = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] if texts != 0 else 0
+                if integers == 0 or spelling == 0 or untyped_base1:
+                    return _Named.refused(what + ": a wide integer needs its low word and decimal spelling")
+                var wide = SchemaValue(SCHEMA_VALUE_TEXT, 1.0, UNTYPED_MARK, _c_text(spelling))
+                wide.cols = Int(integer_words[i])
+                values.append(wide^)
+                continue
             if kind == SCHEMA_VALUE_TEXT:
                 # lane core-forms (B5): ONE text, a TEXTS list of one where the parameter's type takes "texts" and not
                 # "str" (MATLAB's char given to input_features), else the TEXT: the reader decides, marked
@@ -4693,7 +4702,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             else:
                 if kind != SCHEMA_VALUE_FLOAT:
                     return _Named.refused(what + ": " + named[i] + " is UNTYPED (MOJOLEARN_VALUE_UNTYPED) with kind "
-                        + String(kind) + "; the flag marks a FLOAT, a STRIDED NUMBERS, a TEXT, a BYTES, a TREE, a "
+                        + String(kind) + "; the flag marks a wide INT, a FLOAT, a STRIDED NUMBERS, a TEXT, a BYTES, a TREE, a "
                         + "CALLABLE or an OBJECT value only")
                 values.append(SchemaValue(SCHEMA_VALUE_FLOAT, number_words[i], UNTYPED_MARK, String("")))
                 if untyped_base1:
