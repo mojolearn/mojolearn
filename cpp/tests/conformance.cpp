@@ -1004,7 +1004,11 @@ struct CaseArray {
     std::string key;
     std::int64_t rows = 0;
     std::int64_t cols = 0;
-    std::vector<std::int64_t> shape;  // empty: rows x cols (a vector when cols is 0)
+    std::vector<std::int64_t> shape;  // its extents when has_shape (empty: a RANK-0 array, Python's float)
+    // The case states a shape (its "shape" a list, [] included); else rows x cols (a vector when cols is 0). Was
+    // `!shape.empty()`, so a rank-0 array (shape []) went as a (1,) vector: mcrisk / astro answered (1,)-shaped
+    // outputs, pharmadev's dose and portfolio's weight_bounds were refused as arrays.
+    bool has_shape = false;
     std::variant<std::vector<float>, std::vector<double>, std::vector<std::int32_t>, std::vector<std::int64_t>,
                  std::vector<std::uint8_t>, std::vector<std::uint32_t>, std::vector<std::int8_t>,
                  std::vector<std::complex<float>>, std::vector<std::complex<double>>, std::string,
@@ -1016,13 +1020,13 @@ struct CaseArray {
 
     /// The case's extents: its shape, else rows x cols (a vector when cols is 0).
     std::vector<std::int64_t> extents() const {
-        if (!shape.empty()) return shape;
+        if (has_shape) return shape;
         if (cols > 0) return {rows, cols};
         return {rows};
     }
     template <class T>
     Input view(const std::vector<T> &d) const {
-        if (!shape.empty()) return Input::shaped(d.data(), shape);
+        if (has_shape) return Input::shaped(d.data(), shape);
         if (cols > 0) return Input(d.data(), {rows, cols});
         return Input(d.data(), {rows});
     }
@@ -1105,6 +1109,7 @@ bool case_array(const Node &a, CaseArray &out, std::string &why) {
     out.key = a.get("key").text();
     out.rows = a.get("rows").integer();
     out.cols = a.get("cols").integer();
+    out.has_shape = a.get("shape").kind() == 'a';
     for (const Node &e : a.get("shape").items()) out.shape.push_back(e.integer());
     const std::string dtype = a.get("dtype").text();
     const Node data = a.get("data");
@@ -1183,7 +1188,7 @@ bool case_array(const Node &a, CaseArray &out, std::string &why) {
     std::int64_t want = 1;
     if (std::holds_alternative<std::string>(out.data)) {
         want = out.rows;  // a TEXT array: rows values (its cols is the byte width)
-    } else if (!out.shape.empty()) {
+    } else if (out.has_shape) {
         for (std::int64_t e : out.shape) want *= e;
     } else {
         want = out.rows * (out.cols > 0 ? out.cols : 1);

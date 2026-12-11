@@ -1552,6 +1552,14 @@ public:
 
     bool present() const noexcept { return rank_ >= 0; }
     const void *data() const noexcept { return data_; }
+    /// The pointer an ARRAY BLOCK entry takes (capi/mojolearn_core.h: "arrays[i] NULL = an absent optional array"): a
+    /// PRESENT array of no elements (an empty std::vector, whose data() may be NULL: image.resize's (0, 4) image) passes
+    /// a non-NULL address the core never reads, so it is refused as the empty array it is, never taken as absent (was:
+    /// "image must have 1 to 5 dimensions, got 0"). An absent Input() stays NULL. y_given is the same rule for y.
+    const void *block_data() const noexcept {
+        static const double empty = 0.0;
+        return rank_ >= 0 && data_ == nullptr ? static_cast<const void *>(&empty) : data_;
+    }
     std::int64_t rank() const noexcept { return rank_ < 0 ? 0 : rank_; }
     const std::int64_t *shape() const noexcept { return shape_.data(); }
     std::int64_t extent(std::size_t axis) const noexcept { return axis < shape_.size() ? shape_[axis] : 0; }
@@ -2447,7 +2455,7 @@ public:
         shapes_.resize(n);
         for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the caller's keyword arrays (a few)
             keys_[k] = given[k].first.c_str();
-            ptrs_[k] = given[k].second.data();
+            ptrs_[k] = given[k].second.block_data();
             ranks_[k] = given[k].second.rank();
             dtypes_[k] = given[k].second.dtype();
             shapes_[k] = given[k].second.shape();
@@ -2470,14 +2478,14 @@ public:
         shapes_.reserve(total);
         for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the method's declared arrays (a few)
             if (named) keys_.push_back(k < keys.size() ? keys[k].c_str() : "");
-            ptrs_.push_back(arrays[k].present() ? arrays[k].data() : nullptr);
+            ptrs_.push_back(arrays[k].block_data());  // (absent: NULL; present and empty: non-NULL)
             ranks_.push_back(arrays[k].rank());
             dtypes_.push_back(arrays[k].present() ? arrays[k].dtype() : MOJOLEARN_DTYPE_F32);
             shapes_.push_back(arrays[k].shape());
         }
         for (const auto &e : given) {  // driver-loop: over the caller's keyword arrays (a few)
             keys_.push_back(e.first.c_str());
-            ptrs_.push_back(e.second.data());
+            ptrs_.push_back(e.second.block_data());
             ranks_.push_back(e.second.rank());
             dtypes_.push_back(e.second.dtype());
             shapes_.push_back(e.second.shape());
@@ -5809,7 +5817,7 @@ private:
         for (std::size_t i = 0; i < n_arrays; ++i) {
             if (!arrays[i].present()) continue;
             keys.push_back(names[i]);
-            data.push_back(arrays[i].data());
+            data.push_back(arrays[i].block_data());
             ranks.push_back(arrays[i].rank());
             dtypes.push_back(arrays[i].dtype());
             shapes.push_back(arrays[i].shape());
