@@ -3009,20 +3009,26 @@ func (m *Model) sparseCall(md *methodInfo, x *CSR, opts []CallOption) (Array, er
 	// lane behind-c-a: each CSR part read ONCE in the CSR's element type, converted by the core (fieldAs:
 	// mojolearn_result_get's dst dtype); an absent part is X's own. (Deleted: the read of every field in its stored
 	// dtype and float64sOf / int64sOf, this runtime's conversion loops over the elements.)
-	if out.Data, err = fieldAs[float64](result, keyCString("data")); err != nil {
+	// (lane fields-form: the parts from the RESULT's one read, each as stored when in the CSR's type, else converted by
+	// the core by name; was a sizing and a copy call per part)
+	read, err := readResult(result)
+	if err != nil {
 		return nil, err
 	}
-	if v, err := fieldAs[int64](result, keyCString("indices")); err != nil {
+	if out.Data, err = readAs[float64](read, "data"); err != nil {
+		return nil, err
+	}
+	if v, err := readAs[int64](read, "indices"); err != nil {
 		return nil, err
 	} else if v != nil {
 		out.Indices = v
 	}
-	if v, err := fieldAs[int64](result, keyCString("indptr")); err != nil {
+	if v, err := readAs[int64](read, "indptr"); err != nil {
 		return nil, err
 	} else if v != nil {
 		out.Indptr = v
 	}
-	if s, err := fieldAs[int64](result, keyCString("shape")); err != nil {
+	if s, err := readAs[int64](read, "shape"); err != nil {
 		return nil, err
 	} else if len(s) == 2 {
 		out.Rows, out.Cols = int(s[0]), int(s[1])
@@ -6138,11 +6144,15 @@ func verifyColumns(coverage bool, flags int64, fields []string) (map[string]Arra
 		return nil, err
 	}
 	defer func() { C.mojolearn_result_free(result) }()
+	// (lane fields-form: the RESULT's one read, every column copied from it; a field it does not list read by name and
+	// refused in the core's words, as before)
+	read, err := readResult(result)
+	if err != nil {
+		return nil, err
+	}
 	out := make(map[string]Array, len(fields))
 	for _, name := range fields {
-		cname := C.CString(name)
-		a, ferr := resultField(result, name, cname)
-		C.free(unsafe.Pointer(cname))
+		a, ferr := read.field(name)
 		if ferr != nil {
 			return nil, ferr
 		}
