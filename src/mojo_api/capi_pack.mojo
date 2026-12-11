@@ -94,8 +94,8 @@ def c_text(text: String) -> List[UInt8]:
     var n = len(view)
     var out = List[UInt8](length=n + 1, fill=0)
     if n > 0:
-        unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(out.unsafe_ptr())),
-                      src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())), count=n)
+        unsafe_memcpy(dest=out.unsafe_ptr(),
+                      src=view.unsafe_ptr(), count=n)
     return out^
 
 
@@ -213,7 +213,7 @@ struct CNamed(Movable):
             var m = len(view)
             if m > 0:
                 unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
-                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+                              src=view.unsafe_ptr(),
                               count=m)
             at += m + (1 if nul else 0)
         return self._keep_bytes(bytes^)
@@ -477,7 +477,7 @@ struct CKeys(Movable):
             var m = len(view)
             if m > 0:
                 unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at),
-                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+                              src=view.unsafe_ptr(),
                               count=m)
             self.words[i] = at
             at += m + 1

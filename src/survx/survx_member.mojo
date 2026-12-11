@@ -673,6 +673,7 @@ def _cs_fit(slot: _SlotPtr, call: _CallPtr) raises:
                     + ")"))
             var before = surv_cox_pack(inp, runs[c])
             cs_check_fitted(before.ptr(SURV_COX_B_PARAMS), before.ptr(SURV_COX_B_SE), p, who)
+            _ = before^
         raise error^
     _ = len(flags)  # read in place by the request above
     for c in range(k_count):  # driver-loop: over the causes (a handful): each cause's PACK and blocks

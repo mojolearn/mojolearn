@@ -110,7 +110,7 @@ def forms_case() raises:
     var t = sparse_admit_csr32(d3, String("Suite"), True, True, False)
     _same_as_fixture(t, "CSC transposed")
     _require(t.positions(), "a CSC asked with positions keeps them")
-    var tp = _I32P(unsafe_from_address=Int(t.pos.unsafe_ptr()))
+    var tp = t.pos.unsafe_ptr()
     for e in range(_NNZ):  # small-loop(the fixture's entries)
         _require(cv[Int(tp[e])] == v[e], "CSC position " + String(e) + " maps back to its value")
     # COO, rows descending (stored out of order): the summed grouping gives the canonical fixture

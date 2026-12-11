@@ -474,13 +474,13 @@ def sparse_coo_triples(d: SparseDesc, est: String) raises -> SparseCoo32:
     var pa = _index_words(d.pointers, d.pointer_dtype, d.pointer_count(), shift, p_held, est)
     var ia = _index_words(d.indices, d.index_dtype, d.nnz, shift, i_held, est)
     var va = _values_f32(d, held.vals_l)
-    var rows_at = pa
-    var cols_at = ia
     if d.layout == SPARSE_COO:
-        held.rows_l = p_held^
-        held.cols_l = i_held^
         if not _coo_in_shape(pa, ia, d.nnz, d.rows, d.cols):
             raise Error(_coo_bounds_text(est, d.rows, d.cols))
+        held.block[0] = pa
+        held.block[1] = ia
+        held.rows_l = p_held^
+        held.cols_l = i_held^
     else:
         var n_major = d.rows if d.layout == SPARSE_CSR else d.cols
         var n_minor = d.cols if d.layout == SPARSE_CSR else d.rows
@@ -491,18 +491,16 @@ def sparse_coo_triples(d: SparseDesc, est: String) raises -> SparseCoo32:
         if d.nnz > 0:
             sparse_expand_major(n_major, d.nnz, pa, Int(major.unsafe_ptr()))
         if d.layout == SPARSE_CSR:
-            rows_at = Int(major.unsafe_ptr())
-            cols_at = ia
+            held.block[0] = Int(major.unsafe_ptr())
+            held.block[1] = ia
             held.rows_l = major^
             held.cols_l = i_held^
         else:
-            rows_at = ia
-            cols_at = Int(major.unsafe_ptr())
+            held.block[0] = ia
+            held.block[1] = Int(major.unsafe_ptr())
             held.rows_l = i_held^
             held.cols_l = major^
-        _ = len(p_held)  # read through pa above
-    held.block[0] = rows_at
-    held.block[1] = cols_at
+        _ = p_held^  # read through pa during expansion
     held.block[2] = va
     held.block[3] = d.nnz
     return held^

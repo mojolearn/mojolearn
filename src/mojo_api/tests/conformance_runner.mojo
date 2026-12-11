@@ -2376,6 +2376,7 @@ def _mc_function(mut c: MCase, r: CaseRecord, call: Int, path: String) raises ->
                         capi_check(mojolearn_function_output(fid, k, Int(buf.unsafe_ptr()), m + 1, w, w + 8, 0, 0))
                         o.answer.fields.append(_mc_scalar(text_of(buf, m), scalars[s]))
                         s += 1
+                    _ = words^
             o.answer.n_scalar = len(o.answer.fields)
             if handle != 0:
                 var names = result_names(handle)
@@ -3022,6 +3023,7 @@ def _mc_attribute_cm(m: Member, name: String) raises -> MField:
     capi_check(mojolearn_estimator_attribute(Int(cls_c.unsafe_ptr()), m.handle, Int(key.unsafe_ptr()),
                                              Int(cm.unsafe_ptr()), n * 8, MEMBER_F64 | _MC_LAYOUT_COLUMN_MAJOR,
                                              at, at + 8, at + 16))
+    _ = words^
     _ = len(cls_c)
     _ = len(key)
     var f = MField(name.copy())
@@ -3197,6 +3199,7 @@ def _mc_call(mut c: MCase, r: CaseRecord, call: Int) raises:
         var cls_c = c_text(c.states[k].estimator())
         var length = Array[Int64, 1](fill=Int64(0))
         var rc = mojolearn_estimator_closed_text(Int(cls_c.unsafe_ptr()), 0, -1, Int(length.unsafe_ptr()))
+        _ = length^
         _ = len(cls_c)
         if rc == 0:
             _mc_fail(c, "mojolearn_estimator_closed_text(buf NULL, cap -1) answered, not refused")

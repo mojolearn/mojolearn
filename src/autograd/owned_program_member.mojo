@@ -481,6 +481,7 @@ def owned_method(kind: Int, id: Int, query: Int, a: SessionArgs, arrays: Session
             else:
                 g = partition_run_native[DeviceExec, OPS_DEVICE](id, srcs, shapes)
             sink.put_field(_f32_field("output", g.shape, Int(g.words.unsafe_ptr()), len(g.words)))
+            _ = g^
     elif query == OWNED_Q_STATE:
         if distributed_kind:
             var r: DistributedStateView

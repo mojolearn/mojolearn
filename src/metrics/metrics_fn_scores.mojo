@@ -357,6 +357,7 @@ def _roc_auc(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
             res.notice(FN_NOTICE_UNDEFINED_METRIC, _ROC_ONE_CLASS)
     if avg == FN_AVG_NONE:
         res.copy_in("score", MEMBER_F64, arena.base() + 4 * slots.sc, k)
+        _ = arena^
     else:
         _put_score(res, arena.f64(slots.res))
     return res.mint()
