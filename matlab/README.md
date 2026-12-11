@@ -140,10 +140,37 @@ lines after the library's words, with the same identifier.
 
 ## Tests
 
+From the repository root, with the library built (`tools/ops/capi_build.sh`; `build/capi/libmojolearn_core.so`):
+
 ```sh
-octave --no-gui --eval "addpath('matlab/mojolearn/tests'); exit(run_tests())"
-matlab -batch "addpath('matlab/mojolearn/tests'); exit(run_tests())"
+export MOJOLEARN_CAPI_DIR=$PWD/src/capi                       # mojolearn_core.h (the build's -I)
+export MOJOLEARN_LIB_DIR=$PWD/build/capi                      # libmojolearn_core (the MEX's rpath and dlopen)
+export MOJOLEARN_RUNTIME_LIB_DIR=$PWD/.pixi/envs/default/lib  # the two Mojo runtime libraries
+octave --no-gui --eval "warning('off', 'Octave:shadowed-function'); addpath('matlab/mojolearn'); build_mojolearn('-v'); addpath('matlab/mojolearn/tests'); exit(run_tests())"
+matlab -batch "addpath('matlab/mojolearn'); build_mojolearn('-v'); addpath('matlab/mojolearn/tests'); exit(run_tests())"
 ```
+
+The entry is `matlab/mojolearn/tests/run_tests.m`: the `tests` folder must be on the path (running `run_tests` from
+`matlab/mojolearn` without it is "'run_tests' undefined"); `run_tests` adds `matlab/mojolearn` itself. Build the MEX
+explicitly in every fresh checkout or after any change of the header or the generated files: `run_tests` builds it
+only when none exists, and a MEX left from another checkout is refused at load (its schema against the library's).
+Under Octave `build_mojolearn` runs
+
+```sh
+mkoctfile --mex -o matlab/mojolearn/+mojolearn/+internal/mojolearn_mex -I$MOJOLEARN_CAPI_DIR -DML_HAVE_PATHS -DML_OCTAVE \
+  -Wl,--disable-new-dtags -Wl,-rpath,$MOJOLEARN_LIB_DIR -Wl,-rpath,$MOJOLEARN_RUNTIME_LIB_DIR -ldl \
+  matlab/mojolearn/private/mojolearn_mex.c
+```
+
+(on macOS without `--disable-new-dtags` and `-ldl`), after writing `private/mojolearn_mex_paths.h` with the two library
+directories. Nothing links against the core library: the MEX opens it with dlopen when the first model is made.
+
+Octave prints "function .../+mojolearn/+linalg/qr.m shadows a built-in function" (and the same for `+fft/fft`,
+`+linalg/svd`, `+mcrisk/gamma`, `+image/resize`, ...) when the package folder is added to the path. It is harmless: a
+package function is reached only by its full name (`mojolearn.linalg.qr`), in Octave as in MATLAB, so Octave's own `qr`
+is unchanged; Octave's path scan compares bare file names with its built-ins. `run_tests` turns that one warning
+(`Octave:shadowed-function`) off for its run; `warning('off', 'Octave:shadowed-function')` before `addpath` does the
+same in a session.
 
 `run_tests` runs the runtime tests and replays the conformance cases of every estimator and function from the one case
 file every language reads (`src/capi/tests/conformance.cases`; `MOJOLEARN_CASES` names another), and prints

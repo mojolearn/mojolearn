@@ -2584,6 +2584,30 @@ SEXP ml_attribute(SEXP state, SEXP name) {
     return ml_attribute_value(h, attribute, -1, rank, extents);
 }
 
+/* lane r8-jrlo (round 8; as Go's AttributeResult and Rust's): an attribute the manifest marks "result" (a
+ * meta-estimator's classes_, cv_results_, best_params_: the core's plain read refuses it in words, "classes_ is a
+ * RESULT: read it with mojolearn_estimator_result") is its RESULT (mojolearn_estimator_result): its fields and form
+ * (ml_result_fields_as, the result freed), read by R/model.R `.ml_result_value` as ml_attribute's RESULT branch is. */
+SEXP ml_attribute_result(SEXP state, SEXP name) {
+    ml_handle *h = ml_live(state);
+    const char *attribute = ml_string(name, "attribute");
+    int64_t result = 0;
+    ML_CHECK("estimator_result", mojolearn_estimator_result(h->state, attribute, &result));
+    /* (audit r8-jrlo, as Go's AttributeResult: the RESULT's form decides the read; a VALUE / FIELDS / CSR one is read
+     * by the one nested reader, any other form, an estimator-valued one included (R reads those through
+     * `.ml_attribute_models`), is refused in words with the result freed, never read as fields. Once per read.) */
+    int64_t form[4] = {0, 0, 0, 0};
+    int64_t rc = mojolearn_result_form(result, form);
+    if (rc != 0) ml_raise_core_freeing("result_form", rc, result);
+    if (form[0] != MOJOLEARN_RESULT_FORM_VALUE && form[0] != MOJOLEARN_RESULT_FORM_FIELDS &&
+            form[0] != MOJOLEARN_RESULT_FORM_CSR) {
+        (void)mojolearn_result_free(result);
+        Rf_error("TypeError: mojolearn: attribute %s answered a RESULT of form %lld, which this package does not read "
+                 "(MOJOLEARN_RESULT_FORM_*)", attribute, (long long)form[0]);
+    }
+    return ml_result_fields_as(result, 1);
+}
+
 /* (thin3-g2: ml_attribute_flat, a "container_rows" attribute's flat read, is deleted: such an attribute is the core's
  * nested RESULT, read by ml_attribute's MOJOLEARN_PRESENT_RESULT branch; the same R value, R/model.R) */
 

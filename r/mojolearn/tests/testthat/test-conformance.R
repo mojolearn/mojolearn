@@ -42,7 +42,11 @@ case_xy <- function(case, fx) {
   bit <- function(name) mojolearn:::.ml_bit(inputs, mojolearn:::.ml_inputs[[name]])
   y <- if (bit("y_codes")) case_labels(fx) else if (bit("y")) fx$y else NULL
   X <- case_x(fx)
-  if (identical(case$fit_form, "y_only") || (bit("no_x") && !is.null(y))) X <- NULL
+  # (lane r8-jrlo, round 8: an OPTIONAL X, "X:F32[n,d]?", sets NO_X beside X (IPWEstimator, the AFT fitters'
+  # covariates, the recurrent classifiers): the C runner keeps the fixture's X there and drops it only for a fit with
+  # no X input at all (capi_smoke.c case_fit_of); dropping it on NO_X alone made IPWEstimator's fit refuse "X is
+  # required when p is not given")
+  if (identical(case$fit_form, "y_only") || (bit("no_x") && !bit("X") && !is.null(y))) X <- NULL
   if (identical(case$fit_form, "label_counts")) X <- matrix(1, nrow = fx$rows, ncol = 1L)
   if (!is.null(X) && bit("x3")) X <- array(X, dim = c(nrow(X), ncol(X), 1L))
   # lane SFIX-CORE's conformance fit forms (capi/tests/capi_smoke.c case_fit_of; lane audit-w2-gen): "y_column" no X,
@@ -174,7 +178,10 @@ test_that("the ABI 6 cases: an unknown fit keyword, numeric labels in the core, 
       # numeric labels: the core encodes them, predicts them back as numbers and keeps classes_
       labels <- fx$y_codes * 10
       fitted <- case_fit(case, model, X, labels)
-      expect_equal(attribute(fitted, "classes_"), c(0, 10))
+      # (the core's container where its schema declares one, decided 2026-12-09: GaussianProcessClassifier's and
+      # ExtraTreesClassifier's classes_ are "container": "list", an R list of the labels; lane r8-jrlo: compared as a
+      # vector, those two failed)
+      expect_equal(unlist(attribute(fitted, "classes_")), c(0, 10))
       p <- predict(fitted, X)
       expect_type(p, "double")
       expect_true(all(p %in% c(0, 10)))

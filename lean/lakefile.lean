@@ -23,13 +23,27 @@ package mojolearn where
 
 /-- The one C file of the adapter, compiled against Lean's headers and the core's header (Lake 4.29: a custom target
 linked through `moreLinkObjs`; `extern_lib` is deprecated). Building it needs no core library: the core is opened with
-dlopen at run time. -/
+dlopen at run time.
+
+Its trace (lane r8-jrlo, round 8): the shim source, Lean's toolchain, and every file the object's constants come from:
+the core's header and the generated header it includes (`mojolearn_estimators.h`: MOJOLEARN_SCHEMA_HASH, the
+estimators' words; the shim includes no other header of the repository), and the generated Lean constants
+(`schemaHash`, written by the same generator run). Round 8 reused a source tree across two commits: the trace held only the `.c` file, so Lake
+REPLAYED an object built against the older header and the load refused the library ("built from estimator schema ...
+but the adapter's header from schema ..."). Any change to these files now rebuilds the one object (one C file). -/
 target mojolearn_lean_o pkg : FilePath := do
   let oFile := pkg.buildDir / "c" / "mojolearn_lean.o"
   let srcJob ← inputTextFile <| pkg.dir / "c" / "mojolearn_lean.c"
   let capi := pkg.dir / ".." / "src" / "capi"
+  let deps : Array FilePath := #[capi / "mojolearn_core.h", capi / "mojolearn_estimators.h",
+    pkg.dir / "Mojolearn" / "Generated" / "Constants.lean"]
   let weakArgs := #["-I", (← getLeanIncludeDir).toString, "-I", capi.toString]
-  buildO oFile srcJob weakArgs #["-fPIC", "-O2", "-std=c11", "-D_GNU_SOURCE"] "cc" getLeanTrace
+  buildO oFile srcJob weakArgs #["-fPIC", "-O2", "-std=c11", "-D_GNU_SOURCE"] "cc" do
+    let mut trace ← getLeanTrace
+    for dep in deps do  -- (three files, once per build)
+      let depTrace : BuildTrace ← computeTrace (TextFilePath.mk dep)
+      trace := trace.mix depTrace
+    return trace
 
 @[default_target]
 lean_lib Mojolearn where
