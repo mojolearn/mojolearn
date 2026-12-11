@@ -45,6 +45,8 @@ from capi.mojolearn_core_capi import (
     mojolearn_core_last_error, mojolearn_result_get, mojolearn_result_shape, mojolearn_result_count,
     mojolearn_result_name, mojolearn_result_notice, mojolearn_result_free, mojolearn_estimator_notice,
 )
+# lane fields-form: a RESULT's form words and directory in one call (`ResultDir`)
+from capi.mojolearn_core_capi import mojolearn_result_read
 
 #: capi/mojolearn_core.h MOJOLEARN_DTYPE_TEXT (a RESULT field of NUL-ended UTF-8 values)
 comptime CAPI_DTYPE_TEXT = 5
@@ -593,19 +595,210 @@ def result_text_bytes(result: Int, name: String) raises -> List[UInt8]:
 
 
 def result_names(result: Int) raises -> List[String]:
-    """The PUBLIC field names of a RESULT in its order (mojolearn_result_count / _name: no '@' form field, no notice
-    field). Once per read that walks the fields."""
-    var count = Array[Int64, 1](fill=Int64(0))
-    capi_check(mojolearn_result_count(result, Int(count.unsafe_ptr())))
-    var n = Int(count[0])
-    var out = List[String](capacity=n)
-    for k in range(n):  # small-loop(the RESULT's public fields)
-        var t = TextBuffer()
-        capi_check(mojolearn_result_name(result, k, 0, 0, t.length_at()))
-        t.size()
-        capi_check(mojolearn_result_name(result, k, t.at(), t.cap(), 0))
-        out.append(t.text())
+    """The PUBLIC field names of a RESULT in its order (no '@' form field, no notice field): the RESULT's one read
+    (lane fields-form: mojolearn_result_read, one call; was a count call and two name calls per field)."""
+    return ResultDir.read(result).public_names()
+
+
+#: capi/mojolearn_core.h MOJOLEARN_RESULT_FIELD_WORDS / MOJOLEARN_RESULT_READ_WORDS (lane fields-form)
+comptime _FIELD_WORDS = 14
+comptime _READ_WORDS = 8
+comptime _READ_FIELDS = 16  # the first read's capacity: fields
+comptime _READ_NAMES = 1024  # and name bytes
+#: the first read's capacity, for a caller making the read with its answer (the answer-and-read entries)
+comptime RESULT_READ_FIELDS = _READ_FIELDS
+comptime RESULT_READ_NAMES = _READ_NAMES
+comptime RESULT_FIELD_WORDS = _FIELD_WORDS
+
+
+struct ResultDir(Movable):
+    """THE ONE READ OF A RESULT (lane fields-form; capi/mojolearn_core.h mojolearn_result_read): its form words, then the
+    directory of its public fields (in its order) and of its '@' form fields ("@nesting", "@handles", "@present", ...):
+    dtype, rank, extents, the bytes a read as stored copies and their address (readable until the RESULT is freed).
+    ONE call for a RESULT of up to 16 fields and 1024 name bytes, two for a larger one. A field it lists is sized and,
+    where read as stored, copied with no further call; `result` 0 (or a read never made) is an empty directory, every
+    reader then reading by name as before."""
+
+    var result: Int
+    var form: List[Int64]
+    var words: List[Int64]
+    var names: List[String]  # the public fields, then the form fields
+
+    def __init__(out self):
+        self.result = 0
+        self.form = List[Int64](length=_READ_WORDS, fill=Int64(0))
+        self.words = List[Int64]()
+        self.names = List[String]()
+
+    @staticmethod
+    def read(result: Int) raises -> Self:
+        """The read of `result` (one call; 0: the empty directory)."""
+        var d = Self()
+        if result == 0:
+            return d^
+        var words = List[Int64](length=_FIELD_WORDS * _READ_FIELDS, fill=Int64(0))
+        var bytes = List[UInt8](length=_READ_NAMES, fill=0)
+        capi_check(mojolearn_result_read(result, Int(d.form.unsafe_ptr()), Int(words.unsafe_ptr()), _READ_FIELDS,
+                                         Int(bytes.unsafe_ptr()), _READ_NAMES))
+        d.take(result, words^, bytes^)
+        return d^
+
+    def take(mut self, result: Int, var words: List[Int64], var bytes: List[UInt8]) raises:
+        """The directory from a first read already made into `form` (mojolearn_result_read's, or the answer-and-read
+        entries' mojolearn_estimator_present_read / _get_params_read): the second read only when the capacity was
+        short."""
+        if self.form[6] == 0:
+            var listed = Int(self.form[1] + self.form[4])
+            var nb = max(Int(self.form[5]), 1)
+            words = List[Int64](length=_FIELD_WORDS * max(listed, 1), fill=Int64(0))
+            bytes = List[UInt8](length=nb, fill=0)
+            capi_check(mojolearn_result_read(result, Int(self.form.unsafe_ptr()), Int(words.unsafe_ptr()), listed,
+                                             Int(bytes.unsafe_ptr()), nb))
+            if self.form[6] == 0:
+                raise Error("RuntimeError: mojolearn Mojo API: the result answered no directory")
+        var n = Int(self.form[1] + self.form[4])
+        var names = List[String](capacity=n)
+        var start = 0
+        for i in range(n):  # driver-loop: over the RESULT's fields, once per RESULT
+            var end = Int(words[_FIELD_WORDS * i])
+            var piece = List[UInt8](capacity=max(end - 1 - start, 0))
+            for b in range(start, end - 1):  # small-loop(one name's bytes)
+                piece.append(bytes[b])
+            names.append(text_of(piece, len(piece)))
+            start = end
+        self.result = result
+        self.words = words^
+        self.names = names^
+
+    def public_names(self) -> List[String]:
+        """The public field names, in the RESULT's order."""
+        var n = min(Int(self.form[1]), len(self.names))
+        var out = List[String](capacity=n)
+        for k in range(n):  # small-loop(the RESULT's public fields)
+            out.append(self.names[k].copy())
+        return out^
+
+    def index(self, name: String) -> Int:
+        """The index of field `name` (public or form field), -1 when the read does not list it."""
+        for k in range(len(self.names)):  # small-loop(the RESULT's few names)
+            if self.names[k] == name:
+                return k
+        return -1
+
+    @always_inline
+    def word(self, k: Int, j: Int) -> Int:
+        """Directory word j of field k."""
+        return Int(self.words[_FIELD_WORDS * k + j])
+
+    def size(self, k: Int) -> List[Int]:
+        """[rows, cols, dtype] of field k as mojolearn_result_get's sizing answers them (`result_size`): rank 0 one
+        value, a vector cols 0, a matrix rows x cols, rank above 2 its first extent x the rest, a zero-width field cols
+        MOJOLEARN_COLS_ZERO_WIDTH, a TEXT field its values and its byte count."""
+        var dtype = self.word(k, 1)
+        var rank = self.word(k, 2)
+        var rows = 1 if rank == 0 else self.word(k, 3)
+        var cols = 0
+        if self.word(k, 13) != 0:
+            cols = CAPI_COLS_ZERO_WIDTH
+        elif dtype == CAPI_DTYPE_TEXT:
+            cols = self.word(k, 11)
+        elif rank >= 2:
+            cols = 1
+            for a in range(1, min(rank, 8)):  # small-loop(the field's axes: at most 8)
+                cols *= self.word(k, 3 + a)
+        var out: List[Int] = [rows, cols, dtype]
+        return out^
+
+    def shape(self, k: Int) -> List[Int]:
+        """Field k's extents, axis 0 first (`result_shape`)."""
+        var r = min(self.word(k, 2), 8)
+        var out = List[Int](capacity=r)
+        for a in range(r):  # small-loop(the field's axes: at most 8)
+            out.append(self.word(k, 3 + a))
+        return out^
+
+    def copy_into(self, k: Int, dst: Int, n: Int) -> Bool:
+        """Field k's stored bytes into `dst` when they are exactly `n` bytes (no call); False otherwise."""
+        if self.word(k, 11) != n:
+            return False
+        if n > 0 and self.word(k, 12) != 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=self.word(k, 12)), count=n)
+        return True
+
+    def at(self, result: Int, name: String) -> Int:
+        """Field `name`'s index when this is `result`'s directory, else -1 (read by name)."""
+        if result == 0 or self.result != result:
+            return -1
+        return self.index(name)
+
+    def listed(self, result: Int) -> Bool:
+        """This is `result`'s directory (it lists every public and form field)."""
+        return result != 0 and self.result == result
+
+
+# ---- THE ONE READ's readers (lane fields-form): each answers from `d` (RESULT `result`'s directory: no call) where it
+# lists the field and the bytes are read as stored, else by name as before (result_has / _size / _f64 / _i64 /
+# _text_bytes). One per field read.
+
+
+def dir_has(d: ResultDir, result: Int, name: String) -> Bool:
+    """Field `name` (public or '@') is in RESULT `result`: the directory's answer, else one sizing read."""
+    if d.listed(result):
+        return d.index(name) >= 0
+    return result_has(result, name)
+
+
+def dir_size(d: ResultDir, result: Int, name: String) raises -> List[Int]:
+    """[rows, cols, dtype] of field `name` (`result_size`'s answer)."""
+    var k = d.at(result, name)
+    if k >= 0:
+        return d.size(k)
+    return result_size(result, name)
+
+
+def dir_f64(d: ResultDir, result: Int, name: String) raises -> List[Float64]:
+    """Field `name`'s elements as float64 (`result_f64`'s answer): a float64 field copied from its stored bytes."""
+    var k = d.at(result, name)
+    if k >= 0 and d.word(k, 1) == MEMBER_F64:
+        var out = List[Float64](length=_elements(d.size(k)), fill=0.0)
+        if d.copy_into(k, Int(out.unsafe_ptr()), len(out) * 8):
+            return out^
+    return result_f64(result, name)
+
+
+def dir_i64(d: ResultDir, result: Int, name: String) raises -> List[Int64]:
+    """Field `name`'s elements as int64 (`result_i64`'s answer): an int64 field copied from its stored bytes."""
+    var k = d.at(result, name)
+    if k >= 0 and d.word(k, 1) == MEMBER_I64:
+        var out = List[Int64](length=_elements(d.size(k)), fill=Int64(0))
+        if d.copy_into(k, Int(out.unsafe_ptr()), len(out) * 8):
+            return out^
+    return result_i64(result, name)
+
+
+def dir_bytes(d: ResultDir, result: Int, name: String) raises -> List[UInt8]:
+    """A uint8 / bool field's bytes as stored (`@present`): from the directory, else read by name as uint8 words."""
+    var k = d.at(result, name)
+    if k >= 0:
+        var out = List[UInt8](length=d.word(k, 11), fill=0)
+        if d.copy_into(k, Int(out.unsafe_ptr()), len(out)):
+            return out^
+    var words = result_i64(result, name)
+    var out = List[UInt8](capacity=len(words))
+    for i in range(len(words)):  # small-loop(a few flag bytes)
+        out.append(UInt8(Int(words[i])))
     return out^
+
+
+def dir_text_bytes(d: ResultDir, result: Int, name: String) raises -> List[UInt8]:
+    """A TEXT field's bytes as stored (`result_text_bytes`' answer), from the directory."""
+    var k = d.at(result, name)
+    if k >= 0 and d.word(k, 1) == CAPI_DTYPE_TEXT:
+        var out = List[UInt8](length=d.word(k, 11), fill=0)
+        if d.copy_into(k, Int(out.unsafe_ptr()), len(out)):
+            return out^
+    return result_text_bytes(result, name)
 
 
 def notices_into(family: Int, handle: Int, result: Int, mut texts: List[String], mut categories: List[Int]) raises:
