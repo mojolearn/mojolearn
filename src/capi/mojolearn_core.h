@@ -674,6 +674,16 @@ typedef struct mojolearn_sparse {
  * refused in words. R lends an integer or logical matrix, rank-3 array or table column (a NUMBERS piece) as it is
  * with this flag; no adapter converts one to double. */
 #define MOJOLEARN_STRIDED_INT_NA 4
+/* flags (ABI 15, lane core-forms B7, same bump, signatures unchanged; core/admission_array.mojo
+ * ADMIT_STRIDED_IMAG_PLANE): a COMPLEX array (dtype MOJOLEARN_DTYPE_C64: float32 parts, _C128: float64 parts) given as
+ * TWO PLANES, MATLAB / Octave's split complex: `data` the real plane, the word `count` the imaginary plane's address
+ * (0: every imaginary part 0), the byte strides those of ONE part (4 or 8 bytes an element, in the planes' own order).
+ * The core reads the pairs from the two planes once (never by pointer), in the complex width the argument takes; no
+ * adapter interleaves. For an OUTPUT: the same descriptor passed as mojolearn_result_get's dst with
+ * MOJOLEARN_LAYOUT_STRIDED in dst_dtype (dst_bytes not read): the core writes a complex field's parts into the two
+ * planes at the descriptor's strides (its rank and extents must be the field's; dtype C64 / C128 the planes' part
+ * precision), refused in words before anything is written otherwise. */
+#define MOJOLEARN_STRIDED_IMAG_PLANE 8
 #define MOJOLEARN_DTYPE_BOOL 16          /* one byte, 0 false */
 #define MOJOLEARN_DTYPE_I16 17
 #define MOJOLEARN_DTYPE_U16 18

@@ -209,6 +209,7 @@ from core.member_schema_run import (
 from core.member_schema_run import schema_attribute_index  # lane capi-root2 (thin6-g3 T11): the one unknown-attribute refusal
 from core.member_schema_run import SchemaAttributeRead  # lane core-forms (B6): a read written column-major at any rank
 from core.result_store import column_major_nd_copy, result_item_bytes  # lane core-forms (B6)
+from core.result_store import result_copy_planes, RESULT_LAYOUT_STRIDED  # lane core-forms (B7): two complex planes
 from core.citation_text import citation_text  # mojolearn_core_citation
 from core.member_schema_table import (
     SCHEMA_ESTIMATOR_COUNT, SCHEMA_HASH, SCHEMA_PACKAGE_VERSION, schema_estimator, schema_estimator_name,
@@ -8064,7 +8065,11 @@ def mojolearn_result_get(result: Int, name: Int, dst: Int, dst_bytes: Int, dst_d
     try:
         var kept = result_at(result)
         ref field = kept[].arrays[result_field(kept, _c_text(name))]
-        if dst != 0:
+        if dst != 0 and dst_dtype >= 0 and (dst_dtype & RESULT_LAYOUT_STRIDED) != 0:
+            # lane core-forms (B7): a complex field into the caller's two planes (dst a mojolearn_strided with
+            # MOJOLEARN_STRIDED_IMAG_PLANE: MATLAB / Octave's split complex), written once by the core. One bit test
+            result_copy_planes(field, dst)
+        elif dst != 0:
             result_copy(field, dst, dst_bytes, dst_dtype)  # refused before writing when too short
         if rows != 0:
             _put(rows, field.rows)

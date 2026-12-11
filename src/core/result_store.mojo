@@ -648,6 +648,90 @@ def column_major_nd_copy(src: Int, src_dtype: Int, src_item: Int, extents: List[
             + " cannot be read as dtype " + String(wanted))
 
 
+#: lane core-forms (B7; capi MOJOLEARN_LAYOUT_STRIDED in a result read's dst_dtype, MOJOLEARN_STRIDED_IMAG_PLANE in the
+#: descriptor's flags; core/admission_array.mojo ADMIT_LAYOUT_STRIDED / ADMIT_STRIDED_IMAG_PLANE, restated: this light
+#: file imports no admission)
+comptime RESULT_LAYOUT_STRIDED = 2048
+comptime RESULT_STRIDED_IMAG_PLANE = 8
+
+
+def result_copy_planes(field: ResultArray, desc: Int) raises:
+    """A COMPLEX field into the caller's TWO PLANES (lane core-forms, B7; was MATLAB's write-back of a complex output,
+    mojolearn_mex.c: its (re, im) pairs read, reordered and split once by the gateway): `desc` a `mojolearn_strided`
+    with MOJOLEARN_STRIDED_IMAG_PLANE in its flags, dtype C64 (float32 planes) or C128 (float64 planes), the field's
+    rank and extents, `data` the real plane, the word `count` the imaginary plane's address, the byte strides those of
+    ONE part (any order: MATLAB's column-major planes are its strides). The core writes both planes once, converting the
+    part precision where it differs. Refused in words before anything is written: another dtype, flag, rank or extent.
+    One pass across the host's cores by element chunks."""
+    if field.dtype != MEMBER_C64 and field.dtype != MEMBER_C128:
+        raise Error("TypeError: mojolearn core C API: result field '" + field.name + "' is not complex: a strided dst "
+            + "(MOJOLEARN_LAYOUT_STRIDED) is taken for a complex field written as two planes only")
+    if desc == 0:
+        raise Error("ValueError: mojolearn core C API: the two-plane dst descriptor is NULL")
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
+    var real = Int(w[0])
+    var part_dtype = Int(w[1])
+    var rank = Int(w[2])
+    var imag = Int(w[5])
+    if (Int(w[4]) & RESULT_STRIDED_IMAG_PLANE) == 0 or (part_dtype != MEMBER_C64 and part_dtype != MEMBER_C128):
+        raise Error("TypeError: mojolearn core C API: result field '" + field.name + "': a strided dst is a complex "
+            + "array given as two planes (dtype C64 / C128 with MOJOLEARN_STRIDED_IMAG_PLANE)")
+    if rank != field.rank:
+        raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' has rank " + String(field.rank)
+            + ", the dst descriptor " + String(rank))
+    var count = field.count()
+    for a in range(rank):  # small-loop(the field's axes: at most 8)
+        if Int(w[6 + a]) != field.extent(a):
+            raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' has extent "
+                + String(field.extent(a)) + " on axis " + String(a) + ", the dst descriptor " + String(Int(w[6 + a])))
+    if count == 0:
+        return
+    if real == 0 or imag == 0:
+        raise Error("ValueError: mojolearn core C API: the two-plane dst needs both planes (data and count words)")
+    var src = Int(field.data.unsafe_ptr())
+    var in_f32 = field.dtype == MEMBER_C64
+    var out_f32 = part_dtype == MEMBER_C64
+    var tasks = max(host_predict_task_count_work(count, count * 16), 1)
+    var chunk = host_predict_chunk(count, tasks)
+
+    def _planes(task: Int) {imm desc, imm src, imm real, imm imag, imm rank, imm in_f32, imm out_f32, imm count,
+                            imm chunk}:
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
+        var lo = task * chunk
+        var hi = min(count, lo + chunk)
+        for q in range(lo, hi):  # native data loop (this task's elements, row-major)
+            var rest = q
+            var off = 0
+            var axis = rank - 1
+            while axis >= 0:  # small-loop(the field's axes, last fastest: at most eight)
+                var extent = Int(words[6 + axis])
+                off += (rest % extent) * Int(words[14 + axis])
+                rest //= extent
+                axis -= 1
+            var re: Float64
+            var im: Float64
+            if in_f32:
+                var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src + q * 8)
+                re = Float64(p[0])
+                im = Float64(p[1])
+            else:
+                var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src + q * 16)
+                re = p[0]
+                im = p[1]
+            if out_f32:
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=real + off)[] = Float32(re)
+                MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=imag + off)[] = Float32(im)
+            else:
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=real + off)[] = re
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=imag + off)[] = im
+
+    if tasks <= 1:
+        _planes(0)
+    else:
+        host_parallelize(_planes, tasks)
+    _ = len(field.data)  # read through `src` by the tasks
+
+
 def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) raises:
     """`field` into the caller's dense `dst` of `dst_bytes` bytes: `dst_dtype` -1 as stored (row-major), else
     MEMBER_F32 / _F64 / _I32 / _I64, or-ed with RESULT_LAYOUT_COLUMN_MAJOR for a column-major matrix. A buffer too
