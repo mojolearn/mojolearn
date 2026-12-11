@@ -76,6 +76,11 @@ def _mt_both(output: Int, adaptive: Bool, s: Int = 4, t: Int = 250) raises:
     rd.weights = Int(wd.unsafe_ptr())
     mt_run_host(rh)
     mt_run_device(ctx, rd)
+    # (audit lane cxb-checks, 2026-12-11) the runs write the adaptive weights through rh.weights / rd.weights: named
+    # after them, or the lists are freed at their last named use above and the runs write freed storage (AGENTS.md
+    # part 6)
+    _ = wh^
+    _ = wd^
     require(rh.kk == rd.kk and rh.warn == rd.warn, "multitaper: device and host keep different tapers or warnings")
     for i in range(words):
         require(yh[i] == yd[i], "multitaper device != host (output " + String(output) + ") at " + String(i))
