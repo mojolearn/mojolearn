@@ -212,6 +212,8 @@ comptime _FUNCTION_DTYPE_BOOL = 16
 #: The sparse layout bit of a dtype word (core/member_csr_input.mojo MEMBER_LAYOUT_SPARSE: the view's data is ONE
 #: mojolearn_sparse descriptor), restated so this file imports no member admission
 comptime _FUNCTION_LAYOUT_SPARSE = 1024
+#: lane interchange: capi MOJOLEARN_LAYOUT_DEVICE (a caller's device array), refused by every function in words
+comptime _FUNCTION_LAYOUT_DEVICE = 16384
 #: audit-p3-f6b SN-SIZE: the entry's SIZE call is its operation plus this (the families' `<PREFIX>_SIZE_OP`): the bound
 #: dims as Int64 words at address `sizes_slot`, the entry overwrites the symbols it alone decides
 comptime FUNCTION_SIZE_OPERATION = 16777216
@@ -2494,6 +2496,15 @@ def _function_call_arrays(plan: FunctionPlan, keys: List[String], values: List[S
         var widened = function_text_matrices(plan, array_keys, arrays)
         return _function_call_arrays(plan, keys, values, array_keys, widened, dsts, values_out, n_values, present)
     for i in range(len(arrays)):  # small-loop(the call's arrays: one bit test each)
+        if (arrays[i].dtype & _FUNCTION_LAYOUT_DEVICE) != 0 and arrays[i].data != 0:
+            # lane interchange: a caller's DEVICE array (a CUDA / ROCm DLPack tensor, capi mojolearn_dlpack_describe) is
+            # refused in words: a function reads host arrays, and the core never copies a device array to the host for
+            # the caller. One more bit of the same word test per array
+            var which = String("array ") + String(i)
+            if i < len(array_keys):
+                which = array_keys[i].copy()
+            raise Error("TypeError: " + plan.params.name + ": " + which + " is a device array (MOJOLEARN_LAYOUT_DEVICE): this function reads host arrays; copy it "
+                + "to the host first (PyTorch: .cpu(), CuPy: .get())")
         if (arrays[i].dtype & TABLE_X) != 0:
             var table_held = List[List[UInt64]]()
             var tabled = _table_views(array_keys, arrays, table_held)

@@ -384,18 +384,44 @@ static void ml_cells_piece(SEXP s, int64_t feature, mojolearn_column *pc) {
     pc->offsets = offsets;
 }
 
+/* lane interchange: whether `col` is a nanoarrow_array (an external pointer to a struct ArrowArray whose tag is a
+ * nanoarrow_schema external pointer to its struct ArrowSchema): the Arrow C data interface as R's nanoarrow and arrow
+ * packages hand it over (nanoarrow::as_nanoarrow_array). */
+static int ml_is_arrow(SEXP col) {
+    return TYPEOF(col) == EXTPTRSXP && Rf_inherits(col, "nanoarrow_array") &&
+           TYPEOF(R_ExternalPtrTag(col)) == EXTPTRSXP && R_ExternalPtrAddr(col) != NULL &&
+           R_ExternalPtrAddr(R_ExternalPtrTag(col)) != NULL;
+}
+
+/* A column's rows: a nanoarrow_array's length word (the ArrowArray's first int64), else R's length */
+static int64_t ml_arrow_rows(SEXP col) {
+    if (ml_is_arrow(col)) return *(const int64_t *)R_ExternalPtrAddr(col);
+    return (int64_t)XLENGTH(col);
+}
+
 /* The table X of a "mojolearn_table" data frame (above): *rows its rows, *cols its columns, *dtype MOJOLEARN_X_TABLE */
 static const void *ml_table(SEXP X, int64_t *rows, int64_t *cols, int64_t *dtype) {
     if (!Rf_inherits(X, "mojolearn_table")) {
         Rf_error("mojolearn: X is a list; give a matrix or a data frame (R/model.R marks a table)");
     }
     R_xlen_t p = XLENGTH(X);
-    int64_t n = p > 0 ? (int64_t)XLENGTH(VECTOR_ELT(X, 0)) : 0;
+    int64_t n = p > 0 ? ml_arrow_rows(VECTOR_ELT(X, 0)) : 0;
     mojolearn_column *pieces = (mojolearn_column *)ml_alloc(p > 0 ? (int64_t)p : 1, sizeof(mojolearn_column));
     for (R_xlen_t j = 0; j < p; j++) {  /* driver-loop: over the table's columns */
         SEXP col = VECTOR_ELT(X, j);
         mojolearn_column *pc = &pieces[j];
-        if (Rf_isFactor(col)) {
+        if (ml_is_arrow(col)) {
+            /* lane interchange: a nanoarrow_array column (the Arrow C data interface: its external pointer holds the
+             * struct ArrowArray *, its tag the nanoarrow_schema's struct ArrowSchema *), passed through as one ARROW
+             * piece; the core reads it (numbers in place where it can, a fixed-size list as a matrix, strings and
+             * dictionaries as categories). The array is the caller's R object, alive for the .Call. */
+            memset(pc, 0, sizeof *pc);
+            pc->kind = MOJOLEARN_COLUMN_ARROW;
+            pc->feature = (int64_t)j;
+            pc->rows = ml_arrow_rows(col);
+            pc->data = R_ExternalPtrAddr(col);
+            pc->aux = R_ExternalPtrAddr(R_ExternalPtrTag(col));
+        } else if (Rf_isFactor(col)) {
             mojolearn_column *cat = (mojolearn_column *)ml_alloc(1, sizeof(mojolearn_column));
             ml_cells_piece(Rf_getAttrib(col, R_LevelsSymbol), (int64_t)j, cat);
             memset(pc, 0, sizeof *pc);

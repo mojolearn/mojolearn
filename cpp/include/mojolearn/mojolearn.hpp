@@ -931,6 +931,16 @@ inline mojolearn_strided rank1(const void *data, std::int64_t rows, std::int64_t
 
 class Table;
 
+/// lane interchange: a DLPack tensor's deleter, called once by the core (after the last call that reads it; `versioned`
+/// for a DLManagedTensorVersioned).
+inline void dlpack_free(void *managed, bool versioned = false) noexcept {
+    (void)mojolearn_dlpack_free(managed, versioned ? MOJOLEARN_DLPACK_VERSIONED : 0);
+}
+
+/// lane interchange: an Arrow C data interface array's and schema's release callbacks, once each (either may be NULL;
+/// a released struct's release is NULL, so a second call does nothing).
+inline void arrow_release(void *array, void *schema) noexcept { (void)mojolearn_arrow_release(array, schema); }
+
 /// One column of a Table (a std::variant of the three forms): numbers lent by pointer, texts with missing values laid
 /// out ONCE as one CELLS piece, or a categorical by its codes (lent by pointer) and its categories (one texts or numbers
 /// column). A column made from a std::vector borrows it: the vector outlives the Table (a temporary is refused at
@@ -1017,10 +1027,24 @@ public:
     template <class C, class A>
     static TableColumn categorical(std::vector<C, A> &&, TableColumn, bool = false) = delete;
 
+    /// lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): ONE Arrow C data interface chunk (`struct
+    /// ArrowArray *`, `struct ArrowSchema *` of its producer: Arrow C++'s ExportArray, DuckDB, Polars), passed through as
+    /// a MOJOLEARN_COLUMN_ARROW piece. The core reads it: numbers by pointer where it can, a fixed-size list as a matrix,
+    /// strings and dictionaries as GradientBoosting's categories, nulls by its rule. A Table of such columns is also taken
+    /// as a y, a sample_weight or a function's array. Borrowed for the call; release both structs once afterwards
+    /// (mojolearn::arrow_release).
+    static TableColumn arrow(const void *array, const void *schema) {
+        if (array == nullptr || schema == nullptr) {
+            throw Error("ValueError: mojolearn: an Arrow column needs its ArrowArray and its ArrowSchema");
+        }
+        return TableColumn(Arrow{array, schema, *static_cast<const std::int64_t *>(array)});  // the length word
+    }
+
     /// Its rows.
     std::int64_t rows() const noexcept {
         if (const Lent *l = std::get_if<Lent>(&kind_)) return l->rows;
         if (const Cells *c = std::get_if<Cells>(&kind_)) return static_cast<std::int64_t>(c->offsets.size()) - 1;
+        if (const Arrow *a = std::get_if<Arrow>(&kind_)) return a->rows;
         return std::get<Codes>(kind_).codes.rows;
     }
 
@@ -1044,11 +1068,18 @@ private:
         std::shared_ptr<const TableColumn> categories;
     };
 
+    struct Arrow {
+        const void *array;
+        const void *schema;
+        std::int64_t rows;
+    };
+
     explicit TableColumn(Lent l) : kind_(l) {}
     explicit TableColumn(Cells c) : kind_(std::move(c)) {}
     explicit TableColumn(Codes c) : kind_(std::move(c)) {}
+    explicit TableColumn(Arrow a) : kind_(a) {}
 
-    std::variant<Lent, Cells, Codes> kind_;
+    std::variant<Lent, Cells, Codes, Arrow> kind_;
 };
 
 /// THE TABLE X: an X whose columns are not all numbers (texts with missing values, categoricals), passed where X goes
@@ -1103,6 +1134,10 @@ private:
             descs_.push_back(std::make_unique<mojolearn_strided>(detail::rank1(l->data, l->rows, l->dtype, l->size)));
             p.kind = MOJOLEARN_COLUMN_NUMBERS;
             p.data = descs_.back().get();
+        } else if (const TableColumn::Arrow *a = std::get_if<TableColumn::Arrow>(&c.kind_)) {
+            p.kind = MOJOLEARN_COLUMN_ARROW;  // lane interchange: the producer's structs, passed through
+            p.data = a->array;
+            p.aux = a->schema;
         } else if (const TableColumn::Cells *t = std::get_if<TableColumn::Cells>(&c.kind_)) {
             p.kind = MOJOLEARN_COLUMN_CELLS;
             p.data = t->tags.data();
@@ -1335,6 +1370,26 @@ public:
         in.dtype_ = MOJOLEARN_LAYOUT_STRIDED;
         in.rank_ = d->rank;
         in.owned_ = std::shared_ptr<const void>(std::move(d));
+        return in;
+    }
+
+    /// lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a DLPack tensor (`DLManagedTensor *`, or with
+    /// `versioned` a `DLManagedTensorVersioned *`: PyTorch's C++ at::toDLPack, CuPy, any DLPack producer) DESCRIBED BY
+    /// THE CORE: a host tensor by pointer (no copy; the same bits as the same values given as a strided array), a CUDA /
+    /// ROCm tensor the core's device array (refused in words by every method that reads host arrays). The tensor stays
+    /// the caller's: it outlives the call and its deleter is called once afterwards (mojolearn::dlpack_free).
+    static Input dlpack(const void *managed, bool versioned = false) {
+        auto words = std::make_shared<std::array<std::int64_t, 26>>();  // 22 descriptor words, then 4 info words
+        detail::check(mojolearn_dlpack_describe(managed, versioned ? MOJOLEARN_DLPACK_VERSIONED : 0, words->data(),
+                                                words->data() + 22),
+                      "mojolearn_dlpack_describe");
+        Input in;
+        const std::int64_t rank = (*words)[24];
+        for (std::int64_t a = 0; a < rank && a < 8; ++a) in.shape_[a] = (*words)[6 + a];  // driver-loop: the axes
+        in.data_ = words->data();
+        in.dtype_ = (*words)[22];
+        in.rank_ = rank;
+        in.owned_ = std::shared_ptr<const void>(std::move(words));
         return in;
     }
 
