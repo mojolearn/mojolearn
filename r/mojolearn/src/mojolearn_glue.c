@@ -1086,13 +1086,18 @@ static SEXP ml_result_list(int64_t result, int how); /* below, with the RESULT f
  * so a k-field RESULT is read in 2 calls (form, fields) plus one copy call only where the core must convert or reorder
  * (a matrix, rank above 2, complex, another dtype); a field read AS STORED of rank 0 / 1 is copied from its address
  * (memcpy, readable until mojolearn_result_free). Was 1 + 4k: count, then per field its name, shape, size and copy. */
+/* Lane fields-form: ONE call, mojolearn_result_read, answers the form words AND the directory (the public fields, then
+ * the '@' form fields: "@nesting", "@handles", "@names", "@present", ...), so a RESULT that fits the first capacity is
+ * read in ONE call after the call that minted it (two for a larger one), and no form field is read by name. */
 typedef struct {
     int64_t count;          /* the public fields */
+    int64_t listed;         /* the public fields and the form fields after them */
     const int64_t *words;   /* MOJOLEARN_RESULT_FIELD_WORDS per field, R_alloc'd */
     const char *names;      /* the names NUL-ended back to back, R_alloc'd */
 } ml_dir;
-static void ml_result_dir(int64_t result, const int64_t *form, ml_dir *d); /* below, with the RESULT fields */
+static void ml_result_dir(int64_t result, int64_t *form, ml_dir *d); /* below, with the RESULT fields */
 static const char *ml_dir_name(const ml_dir *d, int64_t i);
+static int64_t ml_dir_find(const ml_dir *d, const char *name);
 static SEXP ml_result_field_at(int64_t result, const ml_dir *d, int64_t i, int how);
 static SEXP ml_result_list_of(int64_t result, int how, const int64_t *form, const ml_dir *d);
 static SEXP ml_result_raw_at(int64_t result, const ml_dir *d, int64_t i);
@@ -1656,37 +1661,24 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
      * call: MOJOLEARN_CALL_FORM_NONE (lane behind-c-b, E4). Absent only AFTER it (a "none_when_result" scalar:
      * CatBoost's learning_rate when has_rate is 0; an "entry_omits" array: lfilter's zf without zi): the RESULT's uint8
      * "@present", one byte per visible output, kept by the core only when one is absent (audit of lane behind-c-b:
-     * restored; a SCALAR keeps its slot whether it exists or not). Read by name: a RESULT without the field has every
-     * output. Once per call that kept a RESULT. */
+     * restored; a SCALAR keeps its slot whether it exists or not). A RESULT without the field has every output. Lane
+     * fields-form: the RESULT's form words and directory in ONE call (mojolearn_result_read), made once per call that
+     * kept a RESULT; "@present" is a form field of it, copied from its stored bytes (was a shape probe and a get, then
+     * the form call, then the directory call). */
     unsigned char *present = NULL;
+    int64_t form[MOJOLEARN_RESULT_READ_WORDS] = {0, 0, 0, 0, 0, 0, 0, 0};
+    ml_dir d = {0, 0, NULL, NULL};
     if (result != 0) {
-        int64_t prank = 0, pshape[MOJOLEARN_FUNCTION_RANK_MAX];
-        if (mojolearn_result_shape(result, "@present", &prank, pshape) == 0) {
-            int64_t prows = 0, pcols = 0, pdtype = 0;
+        ml_result_dir(result, form, &d);
+        int64_t pk = ml_dir_find(&d, "@present");
+        if (pk >= 0) {
+            const int64_t *pw = d.words + ML_FW * pk;
+            int64_t pn = pw[11] < n_out ? pw[11] : n_out;
             present = (unsigned char *)ml_alloc(n_out > 0 ? n_out : 1, 1);
             memset(present, 1, (size_t)(n_out > 0 ? n_out : 1));
-            int64_t prc = mojolearn_result_get(result, "@present", present, n_out > 0 ? n_out : 1, MOJOLEARN_DTYPE_U8,
-                                               &prows, &pcols, &pdtype);
-            if (prc != 0) ml_raise_core_freeing("result_get", prc, result);
+            if (pn > 0 && pw[12] != 0) memcpy(present, (const void *)(intptr_t)pw[12], (size_t)pn);
         }
     }
-    /* audit adopt-r-matlab (item 1): the RESULT's form and directory, read once, the first time an output needs them (a
-     * RESULT that holds only the call's notices reads neither: its form alone, below) */
-    int64_t form[4] = {0, 0, 0, 0};
-    ml_dir d = {0, NULL, NULL};
-    int have_form = 0, have_dir = 0;
-#define ML_FN_DIR()                                                                    \
-    do {                                                                               \
-        if (!have_dir) {                                                               \
-            if (!have_form) {                                                          \
-                int64_t frc_ = mojolearn_result_form(result, form);                    \
-                if (frc_ != 0) ml_raise_core_freeing("result_form", frc_, result);     \
-                have_form = 1;                                                         \
-            }                                                                          \
-            ml_result_dir(result, form, &d);                                           \
-            have_dir = 1;                                                              \
-        }                                                                              \
-    } while (0)
     int64_t scalar = 0;
     for (int64_t k = 0; k < n_out; k++) {
         if (sforms[k] == MOJOLEARN_CALL_FORM_NONE || (present != NULL && present[k] == 0)) {
@@ -1708,7 +1700,6 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
             /* adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
              * RESULT field no output of the function names, as a named list in the RESULT's order (audit adopt-r-matlab:
              * from the directory, read once per call; was the count, then a name call and four per field) */
-            ML_FN_DIR();
             int64_t n_keyed = 0;
             int64_t *fat = (int64_t *)ml_alloc(d.count > 0 ? d.count : 1, sizeof(int64_t));
             for (int64_t i = 0; i < d.count; i++) {
@@ -1735,7 +1726,6 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
         /* (lane adapters-thin K3: an output with no field of its own name, a nested output read from "ml_tree" below
          * or a sizes output the core left out, stays NULL here; audit adopt-r-matlab: looked up in the directory, no
          * shape call) */
-        ML_FN_DIR();
         int64_t at = -1;
         for (int64_t i = 0; i < d.count && at < 0; i++) {  /* (the RESULT's few names) */
             if (!strcmp(ml_dir_name(&d, i), oname[k])) at = i;
@@ -1750,15 +1740,8 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
     if (result != 0) {
         /* ABI 15 (lane adapters-thin K3): a NESTED result (a cut output's "<out>.<j>", a list output's "<out>.<i>")
          * rides whole on attr "ml_tree" (ml_result_list: its fields and form); R/model.R reads each nested output by
-         * its name with `.ml_result_read` (no cut, no "<list>_<name>_<i>" parsing). One form call per call (already
-         * read with the directory when an output was read from it). */
-        if (!have_form) {
-            int64_t frc = mojolearn_result_form(result, form);
-            if (frc != 0) ml_raise_core_freeing("result_form", frc, result);
-            have_form = 1;
-        }
+         * its name with `.ml_result_read` (no cut, no "<list>_<name>_<i>" parsing). Its form from the one read above. */
         if (form[2] != 0) {
-            ML_FN_DIR();
             SEXP tree = PROTECT(ml_result_list_of(result, ML_LIST_DOTTED, form, &d));
             Rf_setAttrib(out, Rf_install("ml_tree"), tree);
             UNPROTECT(1);
@@ -1770,7 +1753,6 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
     UNPROTECT(3);
     return out;
 }
-#undef ML_FN_DIR
 
 /* A TEST PROBE of THE TEXT BUFFER PROTOCOL (ABI 9 amended; tests/testthat/test-sizing.R; not exported): output
  * `index`'s name of function `id` asked with a buffer of `cap` bytes, as list(rc, length, name): a short buffer is
@@ -2125,28 +2107,45 @@ static const char *ml_dir_name(const ml_dir *d, int64_t i) {
     return d->names + (i == 0 ? 0 : d->words[ML_FW * (i - 1)]);
 }
 
-/* The directory of `result` (audit adopt-r-matlab, item 1): `form` the mojolearn_result_form words already read, NULL
- * to read them here (one call), then mojolearn_result_fields (one call). R_alloc'd: freed when the .Call returns. A
- * refusal frees the result first. */
-static void ml_result_dir(int64_t result, const int64_t *form, ml_dir *d) {
-    int64_t f[4] = {0, 0, 0, 0};
-    int64_t rc = 0;
-    if (form == NULL) {
-        rc = mojolearn_result_form(result, f);
-        if (rc != 0) ml_raise_core_freeing("result_form", rc, result);
-        form = f;
+/* The index of field `name` in a directory (a public or a form field), -1 when the read does not list it. */
+static int64_t ml_dir_find(const ml_dir *d, const char *name) {
+    for (int64_t i = 0; i < d->listed; i++) {  /* (the RESULT's few names) */
+        if (!strcmp(ml_dir_name(d, i), name)) return i;
     }
-    int64_t count = form[1], bytes = form[3];
-    if (count < 0 || count > INT_MAX || bytes < 0 || bytes > INT_MAX) {
-        ml_result_drop(result);
-        Rf_error("mojolearn: the result answered %lld fields of %lld name bytes", (long long)count, (long long)bytes);
+    return -1;
+}
+
+/* The form words and the directory of `result` in ONE mojolearn_result_read call (lane fields-form; was
+ * mojolearn_result_form, then mojolearn_result_fields), a second only for a RESULT of more than 16 fields or 1024 name
+ * bytes (the first answers the sizes). `form` (MOJOLEARN_RESULT_READ_WORDS, may be NULL) receives the form words.
+ * R_alloc'd: freed when the .Call returns. A refusal frees the result first. */
+static void ml_result_dir(int64_t result, int64_t *form, ml_dir *d) {
+    int64_t f[MOJOLEARN_RESULT_READ_WORDS] = {0, 0, 0, 0, 0, 0, 0, 0};
+    if (form == NULL) form = f;
+    int64_t cap = 16, bytes = 1024;
+    int64_t *words = (int64_t *)R_alloc((size_t)cap * ML_FW, sizeof(int64_t));
+    char *names = (char *)R_alloc((size_t)bytes, 1);
+    int64_t rc = mojolearn_result_read(result, form, words, cap, names, bytes);
+    if (rc != 0) ml_raise_core_freeing("result_read", rc, result);
+    if (form[6] == 0) {
+        /* (the capacity was short: the sizes the core answered, then the whole read) */
+        cap = form[1] + form[4];
+        bytes = form[5];
+        if (cap < 0 || cap > INT_MAX || bytes < 0 || bytes > INT_MAX) {
+            ml_result_drop(result);
+            Rf_error("mojolearn: the result answered %lld fields of %lld name bytes", (long long)cap, (long long)bytes);
+        }
+        words = (int64_t *)R_alloc((size_t)(cap > 0 ? cap : 1) * ML_FW, sizeof(int64_t));
+        names = (char *)R_alloc((size_t)(bytes > 0 ? bytes : 1), 1);
+        rc = mojolearn_result_read(result, form, words, cap, names, bytes > 0 ? bytes : 1);
+        if (rc != 0) ml_raise_core_freeing("result_read", rc, result);
+        if (form[6] == 0) {
+            ml_result_drop(result);
+            Rf_error("mojolearn: the result answered no directory");
+        }
     }
-    int64_t *words = (int64_t *)R_alloc((size_t)(count > 0 ? count : 1) * ML_FW, sizeof(int64_t));
-    char *names = (char *)R_alloc((size_t)(bytes > 0 ? bytes : 1), 1);
-    int64_t length = 0;
-    rc = mojolearn_result_fields(result, words, count, names, bytes, &length);
-    if (rc != 0) ml_raise_core_freeing("result_fields", rc, result);
-    d->count = count;
+    d->count = form[1];
+    d->listed = form[1] + form[4];
     d->words = words;
     d->names = names;
 }
@@ -2433,18 +2432,12 @@ static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w
  * integers, ml_result_field_as), ML_LIST_DOTTED (only the dotted fields, the nested outputs' items: a function's
  * whole-RESULT reading for its nested outputs, thin-g2 audit; reading every field there read an ESTIMATOR field a
  * second time, adopting its NEW states twice, two finalizers freeing each), ML_LIST_GIVEN (an attribute's or the
- * parameters' answer: an ESTIMATOR field the handle the caller gave). `known` the form already read (ml_present), else
- * NULL: it is read here. */
-static SEXP ml_result_list_formed(int64_t result, int how, const int64_t *known) {
-    /* audit adopt-r-matlab (item 1): the form (unless known) and the directory, two calls, then each field copied from
-     * its listed words (was: count, form, and per field its name, shape, size and copy) */
-    int64_t form[4] = {0, 0, 0, 0};
-    if (known != NULL) {
-        memcpy(form, known, sizeof form);
-    } else {
-        int64_t rc = mojolearn_result_form(result, form);
-        if (rc != 0) ml_raise_core_freeing("result_form", rc, result);
-    }
+ * parameters' answer: an ESTIMATOR field the handle the caller gave). */
+static SEXP ml_result_list_formed(int64_t result, int how) {
+    /* lane fields-form: the form words and the directory in ONE call (mojolearn_result_read), then each field copied
+     * from its listed words (audit adopt-r-matlab: was form, then fields; before it count, form, and per field its name,
+     * shape, size and copy) */
+    int64_t form[MOJOLEARN_RESULT_READ_WORDS] = {0, 0, 0, 0, 0, 0, 0, 0};
     ml_dir d;
     ml_result_dir(result, form, &d);
     return ml_result_list_of(result, how, form, &d);
@@ -2473,8 +2466,9 @@ static SEXP ml_result_list_of(int64_t result, int how, const int64_t *form, cons
     if (form[2] != 0) {
         static const char *nesting[3] = {"@nesting", "@nesting_forms", "@nesting_counts"};
         static const char *attrs[3] = {"ml_nesting", "ml_nesting_forms", "ml_nesting_counts"};
-        for (int a = 0; a < 3; a++) {  /* the three form fields, read by name once */
-            SEXP f = PROTECT(ml_result_field(result, nesting[a]));
+        for (int a = 0; a < 3; a++) {  /* the three form fields, from the directory (lane fields-form: no call) */
+            int64_t at = ml_dir_find(d, nesting[a]);
+            SEXP f = PROTECT(at >= 0 ? ml_result_field_at(result, d, at, 0) : ml_result_field(result, nesting[a]));
             Rf_setAttrib(out, Rf_install(attrs[a]), f);
             UNPROTECT(1);
         }
@@ -2483,7 +2477,7 @@ static SEXP ml_result_list_of(int64_t result, int how, const int64_t *form, cons
     return out;
 }
 
-static SEXP ml_result_list(int64_t result, int how) { return ml_result_list_formed(result, how, NULL); }
+static SEXP ml_result_list(int64_t result, int how) { return ml_result_list_formed(result, how); }
 
 /* EVERY field of a result (ml_result_list), then the result freed: a method whose outputs are a RESULT
  * (get_feature_names_out's names, a splitter's train / test, radius_neighbors' rows, a fit's data-sized outputs, a list
@@ -2740,7 +2734,8 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
     }
     SET_VECTOR_ELT(out, 1, Rf_ScalarReal(value));
     if (result != 0) {
-        /* (audit adopt-r-matlab, item 1: the directory, two calls; was the count, then a name call and four per field) */
+        /* (lane fields-form: form and directory, ONE call; audit adopt-r-matlab: two; before, the count, then a name call
+         * and four per field) */
         ml_dir d;
         ml_result_dir(result, NULL, &d);
         int64_t count = d.count;
@@ -2930,8 +2925,12 @@ SEXP ml_set_attribute(SEXP state, SEXP name, SEXP value) {
  * (the header's LENT rule: a handed-out estimator may borrow its parent's LENT buffers), attr "list" TRUE unless one
  * STATE. The families are read before the handles: once the handles are read every state is the caller's (read as
  * ml_attribute_states read mojolearn_estimator_result's, which this replaces). Returned unprotected. */
-static SEXP ml_result_models(int64_t result, int64_t form, SEXP parent) {
-    SEXP hf = PROTECT(ml_result_field(result, "@handles"));
+static SEXP ml_result_models(int64_t result, int64_t form, SEXP parent, const ml_dir *d) {
+    /* lane fields-form: "@handles" / "@names", the names field and both word fields from the RESULT's one read `d` (no
+     * call; was two calls per form word and field, a sizing and a get for each word field); a field the read does not
+     * list read by name as before */
+    int64_t at = ml_dir_find(d, "@handles");
+    SEXP hf = PROTECT(at >= 0 ? ml_result_field_at(result, d, at, 0) : ml_result_field(result, "@handles"));
     if (TYPEOF(hf) != STRSXP || XLENGTH(hf) != 1) {
         ml_result_drop(result);
         Rf_error("mojolearn: an answer of states names no handle field");
@@ -2939,18 +2938,24 @@ static SEXP ml_result_models(int64_t result, int64_t form, SEXP parent) {
     const char *hname = CHAR(STRING_ELT(hf, 0));
     SEXP names = R_NilValue;
     if (form == MOJOLEARN_RESULT_FORM_NAMED_STATES) {
-        SEXP nf = PROTECT(ml_result_field(result, "@names"));
+        at = ml_dir_find(d, "@names");
+        SEXP nf = PROTECT(at >= 0 ? ml_result_field_at(result, d, at, 0) : ml_result_field(result, "@names"));
         if (TYPEOF(nf) != STRSXP || XLENGTH(nf) != 1) {
             ml_result_drop(result);
             Rf_error("mojolearn: an answer of named states names no names field");
         }
-        names = ml_result_field(result, CHAR(STRING_ELT(nf, 0)));
+        at = ml_dir_find(d, CHAR(STRING_ELT(nf, 0)));
+        names = at >= 0 ? ml_result_field_at(result, d, at, 0) : ml_result_field(result, CHAR(STRING_ELT(nf, 0)));
         UNPROTECT(1);
     }
     PROTECT(names);
     int64_t rows = 0, cols = 0, dtype = 0, frows = 0, fcols = 0, fdtype = 0;
-    int64_t rc = mojolearn_result_get(result, hname, NULL, 0, -1, &rows, &cols, &dtype);
-    if (rc == 0) rc = mojolearn_result_get(result, "family", NULL, 0, -1, &frows, &fcols, &fdtype);
+    const int64_t hk = ml_dir_find(d, hname), fk = ml_dir_find(d, "family");
+    int64_t rc = 0;
+    if (hk >= 0) ml_w_rows_cols(d->words + ML_FW * hk, &rows, &cols);
+    else rc = mojolearn_result_get(result, hname, NULL, 0, -1, &rows, &cols, &dtype);
+    if (rc == 0 && fk >= 0) ml_w_rows_cols(d->words + ML_FW * fk, &frows, &fcols);
+    else if (rc == 0) rc = mojolearn_result_get(result, "family", NULL, 0, -1, &frows, &fcols, &fdtype);
     if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
     int64_t n = rows * (cols > 0 ? cols : 1);
     if (n < 0 || n > INT_MAX || frows * (fcols > 0 ? fcols : 1) != n) {
@@ -2970,9 +2975,18 @@ static SEXP ml_result_models(int64_t result, int64_t form, SEXP parent) {
     SET_VECTOR_ELT(out, 3, names);
     Rf_setAttrib(out, Rf_install("list"), Rf_ScalarLogical(form != MOJOLEARN_RESULT_FORM_STATE));
     if (n > 0) {
-        rc = mojolearn_result_get(result, "family", families, n * 8, MOJOLEARN_DTYPE_I64, &frows, &fcols, &fdtype);
-        if (rc == 0) rc = mojolearn_result_get(result, hname, handles, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols,
-                                               &dtype);
+        /* (each word field as stored when int64 of n words, from the one read; else converted by the core by name) */
+        const int64_t *fw = fk >= 0 ? d->words + ML_FW * fk : NULL, *hw = hk >= 0 ? d->words + ML_FW * hk : NULL;
+        if (fw != NULL && fw[1] == MOJOLEARN_DTYPE_I64 && fw[11] == n * 8 && ml_w_stored(fw) != NULL) {
+            memcpy(families, ml_w_stored(fw), (size_t)n * 8);
+        } else {
+            rc = mojolearn_result_get(result, "family", families, n * 8, MOJOLEARN_DTYPE_I64, &frows, &fcols, &fdtype);
+        }
+        if (rc == 0 && hw != NULL && hw[1] == MOJOLEARN_DTYPE_I64 && hw[11] == n * 8 && ml_w_stored(hw) != NULL) {
+            memcpy(handles, ml_w_stored(hw), (size_t)n * 8);
+        } else if (rc == 0) {
+            rc = mojolearn_result_get(result, hname, handles, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
+        }
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
     }
     /* (every R object the answer needs exists before the handles are read: from here only the adoptions allocate) */
@@ -3009,13 +3023,14 @@ SEXP ml_present(SEXP state, SEXP name, SEXP mode_) {
     int64_t result = 0;
     ML_CHECK("estimator_present", mojolearn_estimator_present(h->state, attribute, &result));
     SEXP held = ml_result_hold(result);
-    int64_t form[4] = {0, 0, 0, 0};
-    int64_t rc = mojolearn_result_form(result, form);
-    if (rc != 0) ml_raise_core_freeing("result_form", rc, result);
+    /* (lane fields-form: the form words and the directory in ONE call, mojolearn_result_read; was form, then fields) */
+    int64_t form[MOJOLEARN_RESULT_READ_WORDS] = {0, 0, 0, 0, 0, 0, 0, 0};
+    ml_dir d;
+    ml_result_dir(result, form, &d);
     int states = form[0] == MOJOLEARN_RESULT_FORM_STATE || form[0] == MOJOLEARN_RESULT_FORM_STATES ||
                  form[0] == MOJOLEARN_RESULT_FORM_NAMED_STATES;
-    SEXP out = PROTECT(states ? ml_result_models(result, form[0], state)
-                              : ml_result_list_formed(result, how, form));
+    SEXP out = PROTECT(states ? ml_result_models(result, form[0], state, &d)
+                              : ml_result_list_of(result, how, form, &d));
     ml_result_release(held);
     UNPROTECT(2);
     return out;
