@@ -5612,22 +5612,31 @@ impl Estimator {
     /// The estimator a [`SavedState`] holds (mojolearn_state_load, the class expected: another class or another
     /// library build is refused in the core's words): it predicts, scores and digests as the saved one did.
     pub fn restore_state(saved: &SavedState) -> Result<Estimator> {
-        Estimator::restore_state_as(saved, &saved.estimator)
+        // (lane adopt-rust-mojo R15: the blob carries its class, so the load expects none (NULL); was the class this
+        // crate framed beside the blob, sent back as the expected one)
+        Estimator::restore_with(saved, None)
     }
 
-    /// [`Estimator::restore_state`] expecting class `class` (a generated type's own): a state of another class is
-    /// refused by the core in its words.
+    /// [`Estimator::restore_state`] expecting class `class` (a generated type's own `restore_state`): a state of
+    /// another class is refused by the core in its words (the typed restore must not wrap another class).
     pub(crate) fn restore_state_as(saved: &SavedState, class: &str) -> Result<Estimator> {
-        ensure_loaded()?;
         let name = c_string(class, "an estimator name")?;
+        Estimator::restore_with(saved, Some(&name))
+    }
+
+    fn restore_with(saved: &SavedState, expected: Option<&CStr>) -> Result<Estimator> {
+        ensure_loaded()?;
         let (mut family, mut state) = (-1i64, 0i64);
         let length = word(saved.blob.len(), "the state's bytes")?;
+        let expect = expected.map_or(ptr::null(), CStr::as_ptr);
         // (the core takes the process-wide lock for a state load, as for a model load)
-        // SAFETY: the blob borrowed for the call; the expected class a live C string; two live out-pointers.
+        // SAFETY: the blob borrowed for the call; the expected class a live C string or NULL ("load with expected NULL":
+        // the class the blob holds); two live out-pointers.
         let rc = unsafe {
-            sys::mojolearn_state_load(saved.blob.as_ptr().cast::<c_void>(), length, sys::MOJOLEARN_DEVICE_DEFAULT, name.as_ptr(), &mut family, &mut state)
+            sys::mojolearn_state_load(saved.blob.as_ptr().cast::<c_void>(), length, sys::MOJOLEARN_DEVICE_DEFAULT, expect, &mut family, &mut state)
         };
         check("state_load", rc)?;
+        let name = c_string(&saved.estimator, "an estimator name")?;
         Estimator::adopt(Cow::Owned(name), family, state, Params::new(), false)
     }
 }
@@ -5663,24 +5672,24 @@ impl SavedState {
         Estimator::restore_state(self)
     }
 
-    /// The state as bytes: the class name's length (u64, little-endian) and bytes, the blob.
+    /// The state as bytes: the core's blob itself (it carries its class; lane adopt-rust-mojo R15).
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
-        let mut w = Vec::with_capacity(8 + self.estimator.len() + self.blob.len());
-        w.extend_from_slice(&(self.estimator.len() as u64).to_le_bytes());
-        w.extend_from_slice(self.estimator.as_bytes());
-        w.extend_from_slice(&self.blob);
-        Ok(w)
+        Ok(self.blob.clone())
     }
 
-    /// A state from [`SavedState::to_bytes`]'s bytes (cut bytes refused in words; the blob is checked by the core).
+    /// A state from [`SavedState::to_bytes`]'s bytes (any state blob the core wrote): its class read FROM THE BLOB by the
+    /// core (mojolearn_state_class, ABI 15), bytes that are no state refused in the core's words. (lane adopt-rust-mojo
+    /// R15; deleted: this crate's framing, the class name's length and bytes written before the blob, and its own
+    /// refusals of cut bytes.)
     pub fn from_bytes(bytes: &[u8]) -> Result<SavedState> {
-        let cut = || Error::adapter("ValueError", "these bytes are no saved state: they end early");
-        let head: [u8; 8] = bytes.get(..8).ok_or_else(cut)?.try_into().map_err(|_| cut())?;
-        let n = usize::try_from(u64::from_le_bytes(head)).map_err(|_| cut())?;
-        let end = n.checked_add(8).filter(|&e| e < bytes.len()).ok_or_else(cut)?;
-        let estimator = String::from_utf8(bytes[8..end].to_vec())
-            .map_err(|_| Error::adapter("ValueError", "these bytes are no saved state: the class name is not UTF-8"))?;
-        Ok(SavedState { estimator, blob: bytes[end..].to_vec() })
+        ensure_loaded()?;
+        let length = word(bytes.len(), "the state's bytes")?;
+        // SAFETY: the caller's bytes borrowed for the call (`length` of them); buf NULL with cap 0 asks the class's
+        // length alone, else cap writable bytes (answer_bytes); len a live local. A read of the bytes given: no lock.
+        let class = answer_text("state_class", |buf, cap, len| unsafe {
+            sys::mojolearn_state_class(bytes.as_ptr().cast::<c_void>(), length, buf, cap, len)
+        })?;
+        Ok(SavedState { estimator: class, blob: bytes.to_vec() })
     }
 }
 
