@@ -1007,8 +1007,13 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
         for q in range(len(labels.words)):  # small-loop(the classes of one output)
             w.bits(labels.words[q])
         w.raw(Int(labels.text.unsafe_ptr()), len(labels.text))
-    if (plan.family == MEMBER_FAMILY_NEIGHBORS and len(record.labels) > 0 and plan.classes == 0
-            and len(plan.class_counts) == 0):
+    # core-owed-b (2026-12-11; adapter audit cxa-adapters-b: SGDClassifier, LinearSVC, Perceptron, RidgeClassifier,
+    # PassiveAggressiveClassifier, LogisticRegressionCV restored from a state blob were refused "... needs its class
+    # count at import"): the k-NN rule below holds for EVERY classifier made by name whose hand-over is this archive (a
+    # class with no model file of its own): its plan carries no class count, so the head takes it from the record's
+    # tables. Was the NEIGHBORS family only. A META's and a held family's counts come from their own walk (unchanged)
+    if (plan.family != MEMBER_FAMILY_ENSEMBLE and not _held_family(plan.family) and len(record.labels) > 0
+            and plan.classes == 0 and len(plan.class_counts) == 0):
         # lane labels-2d, audit labels-2d D3: a k-NN classifier fitted on labels by name (RadiusNeighborsClassifier,
         # which has no model file of its own, so its hand-over is this archive): the member's completing import reads
         # the class count (`call.classes`, one output: cluster/neighbors_member.mojo `_import` refuses 0) or each
