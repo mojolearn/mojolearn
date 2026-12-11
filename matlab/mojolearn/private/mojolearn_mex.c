@@ -3700,7 +3700,9 @@ static void cmd_get_param(ML_ARGS) {
          * unit ns 10 from 1970-01-01: the tick +mojolearn/Model.m `param_value` wraps as a datetime, NaT INT64_MIN),
          * as {ml_datetime_ns: an int64 column, or a matrix of the value's columns} */
         int64_t got = 0;
-        ML_CHECK("estimator_get_param_times", ml_estimator_get_param_times(state, key, 10, 1, 0, ints, count, &got));
+        /* (audit of lane behind-c-b: the cap is the buffer's own length, n_ints words since E3 sized it; was `count`,
+           which E3 no longer allocates: a short buffer is the core's refusal, never a write past the end) */
+        ML_CHECK("estimator_get_param_times", ml_estimator_get_param_times(state, key, 10, 1, 0, ints, n_ints, &got));
         int64_t ext[2] = {cols > 0 ? got / cols : got, cols > 0 ? cols : 1};
         mxArray *ticks = ml_matrix(ext[0], ext[1], mxINT64_CLASS);
         ml_reorder((const unsigned char *)ints, (unsigned char *)mxGetData(ticks), cols > 0 ? 2 : 1,
