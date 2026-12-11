@@ -275,27 +275,176 @@ def test_a_record_of_another_library_is_refused_by_name(tree, tmp_path):       #
     assert plan["changed"] == UNITS and "record of %s" % other in plan["units"]["a"]["why"][0]
 
 
-def test_a_prior_of_another_version_is_changed_unless_version_free(tree, tmp_path):    # D1
+# ---------------------------------------------------------------------------------------- THE VERSION PROBE (reuse-probe)
+# Each test below fails when the decider ignores the probe's fact (a version-free unit would stay CHANGED) or reads a
+# fact it must not (a missing, bearing, unknown, other-bytes, other-lanes or non-transferable fact would take a unit).
+OLD = "0.9.1"
+
+
+def front_less(path):
+    """Both sides' fronts keyed without the version (capi_split KEY_VERSION_MODULE's proof held)."""
+    edit_keys(path, lambda d: [d["units"][u].update(front_less_version=True) for u in UNITS])
+
+
+def old_prior(tmp_path, lib, name="prior", docs=None):
+    """A recorded column of LIB's bytes at the previous version OLD (its documents and keys say OLD)."""
+    prior = recorded(tmp_path / name, lib, docs=docs or {u: unit_doc(u, version=OLD) for u in UNITS})
+    edit_keys(prior / "unit-keys.json", lambda d: d.update(version=OLD))
+    front_less(prior / "unit-keys.json")
+    front_less(lib / ("lib%s.unit-keys.json" % NAME))
+    return prior
+
+
+def fact(keys, lanes_by_unit, library=None, target="host", mode="identical", by_source=False):
+    """A version-probe fact over KEYS' units (their key, or only their source key with by_source), each lane as given."""
+    units = {}
+    for u, lanes in lanes_by_unit.items():
+        row = {"source_key": keys["units"][u].get("source_key"), "lanes": dict(lanes)}
+        row["key"] = "not this column's key" if by_source else keys["units"][u]["key"]
+        units[u] = row
+    return {"format": R.FACT_FORMAT, "base_version": OLD, "probe_word": OLD + R.PROBE_SUFFIX,
+            "library": library or keys.get("library"), "target": target, "mode": mode, "units": units}
+
+
+def free(u):
+    return {lane: R.FREE for lane in LANES[u]}
+
+
+def test_a_prior_of_another_version_is_taken_only_on_the_version_probes_fact(tree, tmp_path):
     lib = build(tmp_path / "lib0", keys_of(), BYTES)
-    docs = {u: unit_doc(u, version="0.9.1") for u in UNITS}
-    prior = recorded(tmp_path / "prior", lib, docs=docs)
-    edit_keys(prior / "unit-keys.json", lambda d: d.update(version="0.9.1"))
+    prior = old_prior(tmp_path, lib)
     plan = decide(lib, [prior])
-    assert plan["changed"] == UNITS and "not known to be version-free" in plan["units"]["a"]["why"][0]
-    # the generated fact on both sides: only the marked unit is taken across the version (its bytes, key and record
-    # are the prior's); the others stay CHANGED
-    keys_file = lib / ("lib%s.unit-keys.json" % NAME)
-    edit_keys(keys_file, lambda d: (d["units"]["c"].update(version_free=True, front_less_version=True),
-                                    [d["units"][u].update(front_less_version=True) for u in UNITS]))
-    edit_keys(prior / "unit-keys.json", lambda d: [d["units"][u].update(front_less_version=True) for u in UNITS])
+    assert plan["changed"] == UNITS and "no version-probe fact of unit a" in plan["units"]["a"]["why"][0]
+    # the probe found every lane of c free on these bytes (the prior's own fact): c alone is taken across the version
+    keys = json.loads((prior / "unit-keys.json").read_text())
+    (prior / "version-probe.json").write_text(json.dumps(fact(keys, {"c": free("c")})))
     plan = decide(lib, [prior])
     assert plan["unchanged"] == ["c"] and plan["changed"] == ["a", "b"]
-    # a prior whose own document is not of its keys' version is never taken
-    docs["c"] = unit_doc("c", version="0.9.0")
-    prior2 = recorded(tmp_path / "prior2", lib, docs=docs)
-    edit_keys(prior2 / "unit-keys.json", lambda d: (d.update(version="0.9.1"),
-                                                     [d["units"][u].update(front_less_version=True) for u in UNITS]))
-    assert "c" in decide(lib, [prior2])["changed"]
+    # the same fact read from the packed record (the record is where the release keeps it)
+    rec = R.pack(prior, tmp_path / "rec" / "cpu.record.json.gz")
+    assert json.loads(gzip.decompress(rec.read_bytes()))["version_probe"]["units"]["c"]["lanes"] == free("c")
+    assert decide(lib, [rec])["unchanged"] == ["c"]
+    # a front keyed WITH the version on one side: nothing is taken across it, whatever the fact says
+    edit_keys(prior / "unit-keys.json", lambda d: d["units"]["c"].update(front_less_version=False))
+    assert decide(lib, [prior])["changed"] == UNITS
+
+
+def test_a_version_bearing_or_unknown_lane_keeps_its_unit_changed(tree, tmp_path):
+    lib = build(tmp_path / "lib0", keys_of(), BYTES)
+    prior = old_prior(tmp_path, lib)
+    keys = json.loads((prior / "unit-keys.json").read_text())
+    lanes = {"a": {"KMeans": R.FREE, "MiniBatchKMeans": R.BEARING}, "c": {"svd": R.UNKNOWN}, "b": free("b")}
+    (prior / "version-probe.json").write_text(json.dumps(fact(keys, lanes)))
+    plan = decide(lib, [prior])
+    assert plan["unchanged"] == ["b"] and plan["changed"] == ["a", "c"]
+    assert "MiniBatchKMeans bearing" in plan["units"]["a"]["why"][0]
+    assert "svd unknown" in plan["units"]["c"]["why"][0]
+
+
+def test_a_fact_of_other_bytes_or_other_lanes_is_not_read(tree, tmp_path):
+    lib = build(tmp_path / "lib0", keys_of(), BYTES)
+    prior = old_prior(tmp_path, lib)
+    keys = json.loads((prior / "unit-keys.json").read_text())
+    doc = fact(keys, {"a": free("a"), "c": {"svd": R.FREE, "svd_extra": R.FREE}, "b": free("b")})
+    doc["units"]["a"]["key"] = "0" * 64                       # a fact taken on other bytes of a
+    (prior / "version-probe.json").write_text(json.dumps(doc))
+    plan = decide(lib, [prior])
+    assert plan["unchanged"] == ["b"] and plan["changed"] == ["a", "c"]
+    assert "other bytes of unit a" in plan["units"]["a"]["why"][0]
+    assert "other lanes than unit c's table" in plan["units"]["c"]["why"][0]
+    # a probe that changed no word proves nothing: the whole fact is not read
+    doc = fact(keys, {u: free(u) for u in UNITS})
+    doc["probe_word"] = doc["base_version"]
+    (prior / "version-probe.json").write_text(json.dumps(doc))
+    assert decide(lib, [prior])["changed"] == UNITS
+
+
+def test_another_columns_fact_transfers_in_identical_by_the_source_key_only(tree, tmp_path):
+    lib = build(tmp_path / "lib0", keys_of(), BYTES)
+    prior = old_prior(tmp_path, lib)                         # this column's prior: no fact of its own
+    keys = json.loads((prior / "unit-keys.json").read_text())
+    now = R.bind(lib, NAME)
+    now["form"] = R.form_line(lib, NAME)
+    priors = R.load_priors([prior])
+    cpu = "libmojolearn_core_cpu_column.so"                  # another column's library: the CPU column's fact
+    taken = R.decide(UNITS, now, priors, lanes=LANES, facts=[fact(keys, {"c": free("c")}, library=cpu,
+                                                                  by_source=True)])
+    assert taken["unchanged"] == ["c"]
+    # not outside identical: nothing is compared across vendors in fast, so nothing transfers
+    fast = fact(keys, {"c": free("c")}, library=cpu, mode="fast", by_source=True)
+    assert R.decide(UNITS, now, priors, lanes=LANES, facts=[fast])["changed"] == UNITS
+    # other sources of c (the fact's source key is not the build's): not read
+    other = fact(keys, {"c": free("c")}, library=cpu, by_source=True)
+    other["units"]["c"]["source_key"] = "1" * 64
+    plan = R.decide(UNITS, now, priors, lanes=LANES, facts=[other])
+    assert plan["changed"] == UNITS and "other sources of unit c" in plan["units"]["c"]["why"][0]
+
+
+def test_one_source_byte_moves_the_source_key_and_the_column_does_not(tree, tmp_path):     # capi_split source_key
+    k0 = keys_of()
+    tree["x/c_only.mojo"] += "#"
+    k1 = keys_of()
+    assert k0["c"]["source_key"] != k1["c"]["source_key"] and k0["a"]["source_key"] == k1["a"]["source_key"]
+    fast = keys_of("fast")
+    assert fast["a"]["source_key"] == k1["a"]["source_key"] and fast["a"]["key"] != k1["a"]["key"]
+
+
+def probe_out(tmp_path, lib, docs, probe_docs, word=None):
+    """A column run (OUT) of LIB with documents DOCS and the probe's runs PROBE_DOCS ({unit: doc or None})."""
+    out = recorded(tmp_path / "out", lib, docs=docs)
+    w = R.probe_word(VERSION) if word is None else word
+    (out / "probe").mkdir()
+    (out / "probe" / "word").write_text(w + "\n")
+    for u, doc in probe_docs.items():
+        d = out / "probe" / "units" / u
+        d.mkdir(parents=True)
+        (d / "rc").write_text("0\n")
+        if doc is not None:
+            (d / "core-verify.json").write_text(json.dumps(doc))
+    return out
+
+
+def test_probe_fact_compares_each_lane_with_the_run(tree, tmp_path):
+    lib = build(tmp_path / "lib0", keys_of(), BYTES)
+    word = R.probe_word(VERSION)
+    moved = unit_doc("a", version=word)
+    moved["cells"][1]["digest"] = "f" * 64                    # MiniBatchKMeans digests the version
+    probes = {"a": moved, "b": unit_doc("b", version=word), "c": None}
+    out = probe_out(tmp_path, lib, None, probes)
+    doc = R.probe_fact(out)
+    assert doc["units"]["a"]["lanes"] == {"KMeans": R.FREE, "MiniBatchKMeans": R.BEARING}
+    assert doc["units"]["b"]["lanes"] == free("b")
+    assert doc["units"]["c"]["lanes"] == {"svd": R.UNKNOWN}   # the probe left no document
+    keys = json.loads((out / "unit-keys.json").read_text())
+    assert doc["units"]["b"]["key"] == keys["units"]["b"]["key"]
+    assert doc["units"]["b"]["source_key"] == keys["units"]["b"]["source_key"]
+    assert json.loads((out / "version-probe.json").read_text()) == doc
+    # a probe whose documents do not carry the probe word (the word never reached the lanes) proves nothing
+    (out / "probe" / "units" / "b" / "core-verify.json").write_text(json.dumps(unit_doc("b")))
+    assert R.probe_fact(out)["units"]["b"]["lanes"] == {"Pipeline": R.UNKNOWN}
+    # no bound keys: no fact
+    (out / "unit-keys.json").unlink()
+    assert R.probe_fact(out) is None
+
+
+def test_plan_carries_the_priors_fact_and_the_probe_skips_that_unit(tree, tmp_path, monkeypatch):
+    lib = build(tmp_path / "lib0", keys_of(), BYTES)
+    prior = recorded(tmp_path / "prior", lib)                # this version: every unit is taken
+    keys = json.loads((prior / "unit-keys.json").read_text())
+    doc = fact(keys, {"c": free("c")})
+    doc["base_version"], doc["probe_word"] = VERSION, R.probe_word(VERSION)
+    (prior / "version-probe.json").write_text(json.dumps(doc))
+    monkeypatch.setattr(R, "index_lanes", lambda src=None: LANES)
+    out = tmp_path / "run"
+    assert R.main(["plan", "--lib-dir", str(lib), "--name", NAME, "--out", str(out), "--units", "a b c",
+                   "--prior", str(prior), "--facts-column", ""]) == 0
+    assert json.loads((out / "reuse-plan.json").read_text())["unchanged"] == UNITS
+    assert json.loads((out / "units" / "c" / "version-fact.json").read_text())["lanes"] == free("c")
+    assert not (out / "units" / "a" / "version-fact.json").exists()
+    word, units, _why = R.probe_plan(out)
+    assert word == R.probe_word(VERSION) and units == ["a", "b"]   # content probed once is never probed again
+    # the carried row is in the run's fact without a probe of c
+    assert R.probe_fact(out)["units"]["c"]["carried_from"] == R.label(prior)
 
 
 def test_the_runtime_beside_the_library_is_bound_and_compared(tree, tmp_path):
