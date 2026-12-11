@@ -2057,13 +2057,22 @@ type Model struct {
 // formSlots is the presented forms a model keeps (a model's few plain methods at their few X shapes).
 const formSlots = 8
 
-// formGen counts the calls of this package that may change a state (a fit, a partial step, a method asking its
-// warnings or carrying a query word, set_params, set_attribute, a function call, which may fit the estimators it is
-// given): a cached presented form is used only while the count is the one it was asked at (audit adopt-go-cpp).
+// formGen counts the function calls of this package (a function may fit the estimators it is given): a cached
+// presented form is used only while the count is the one it was asked at (audit adopt-go-cpp). AUDIT predict-cache,
+// THE RULE: a model's OWN call that may change its state (a fit, a partial step, any other op, a method asking its
+// warnings or carrying a query word, SetParams, SetAttribute) drops ITS cached forms under m.mu (ownChanged: the
+// per-model count, kept as the forms themselves); this process-wide count is bumped only by a function call. Nothing
+// else reaches a state through another model: a meta-estimator CLONES the nested estimators it is given when it is made
+// (capi/mojolearn_core.h MOJOLEARN_VALUE_ESTIMATOR) and the states an attribute hands back are new states. (Was bumped
+// by every fit of any model: a serving loop lost its forms whenever another model fitted.)
 var formGen atomic.Uint64
 
-// stateMayChange marks every cached presented form stale (formGen).
+// stateMayChange marks every cached presented form stale (formGen): a function call.
 func stateMayChange() { formGen.Add(1) }
+
+// ownChanged drops this model's cached presented forms (audit predict-cache): a call of it that may change its state
+// ran. The caller holds m.mu.
+func (m *Model) ownChanged() { m.nForms, m.formNext = 0, 0 }
 
 // formKey is what a presented form depends on besides the state: the call's op and flags, X's rows, columns, dtype
 // word and a rank-3 X's extents, and the keyword count (the core's ask sees no keyword value).
@@ -2809,11 +2818,44 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	// lane behind-c-a (E1): ONE mojolearn_member_call_named for every call (deleted: mojolearn_member_call for a call
 	// with no keyword, no array and X given, the choice between the two); lane adopt-go-cpp: its dst in the model's
 	// scratch words (oneDst), nothing allocated for the call
+	kept := m.formKept // (audit predict-cache: the form came from the model's cache; invoke passes CHECK_DST)
 	d := m.oneDst(dv, C.int64_t(dv.rank), &pin)
 	if _, _, err = m.invoke(md.op, flags, xv, yv, wv, keys, values, b, d, &pin, false, false); err != nil {
-		return nil, err
+		if !kept {
+			return nil, err
+		}
+		// audit predict-cache: a call sized from a KEPT form was refused (invoke dropped the model's forms): the form
+		// asked again; a different answer is called once more with it, the same answer (or a refused ask) returns the
+		// call's own refusal. As Rust, Julia and Python do: a valid call never fails once after a change the cache
+		// missed. Error path only
+		again, av, againResult, ferr := m.output(md.op, flags, xv, yv, len(keys))
+		if ferr != nil || (againResult == viaResult && sameForm(dv, av)) {
+			return nil, err
+		}
+		if againResult {
+			return m.resultOutput(md.op, flags, xv, yv, arrayView{absent: true}, keys, values, b, &pin)
+		}
+		d = m.oneDst(av, C.int64_t(av.rank), &pin)
+		if _, _, err = m.invoke(md.op, flags, xv, yv, wv, keys, values, b, d, &pin, false, false); err != nil {
+			return nil, err
+		}
+		return again, nil
 	}
 	return out, nil
+}
+
+// sameForm: two presented outputs of one call have the same rows, columns, dtype, rank and extents (audit
+// predict-cache: a kept form's retry is made only when the core answers another form).
+func sameForm(a, b arrayView) bool {
+	if a.rows != b.rows || a.cols != b.cols || a.dtype != b.dtype || a.rank != b.rank || len(a.extents) != len(b.extents) {
+		return false
+	}
+	for i := range a.extents { // small-loop(rank <= 3)
+		if a.extents[i] != b.extents[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // score runs a method whose output is one number (score: accuracy or R^2, weighted by SampleWeight). y is passed
@@ -3012,11 +3054,11 @@ func (m *Model) invoke(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []s
 	runtime.UnlockOSThread()
 	switch {
 	case flags != 0:
-		stateMayChange() // (a query word or warnings asked: a method that may change the state; presentedForm)
+		m.ownChanged() // (a query word or warnings asked: a method that may change the state; presentedForm)
 	case op == opPredict, op == opPredictProba, op == opDecision, op == opScore, op == opTransform,
 		op == opInverseTransform, op == opPredictStd, op == opScoreSamples, op == opNames:
 	default:
-		stateMayChange() // (a fit, a partial step, any other op)
+		m.ownChanged() // (a fit, a partial step, any other op)
 	}
 	result, value := s.result, float64(s.value)
 	s.result, s.dst[0], s.shape[0] = 0, nil, nil // (the scratch keeps no output buffer alive past the call)
@@ -3693,7 +3735,7 @@ func (m *Model) SetAttribute(name string, a Array) error {
 	v = tensorStrided(v, &pin)
 	cn := keyCString(name)
 	state := C.int64_t(m.state.Load())
-	defer stateMayChange() // (the cached presented forms: presentedForm)
+	defer m.ownChanged() // (the cached presented forms: presentedForm; runs before the deferred unlock)
 	return m.do("estimator_set_attribute", func() C.int64_t {
 		return C.mojolearn_estimator_set_attribute(m.cname, state, cn, v.ptr, C.int64_t(v.rows), C.int64_t(v.cols),
 			C.int64_t(v.dtype))
@@ -4806,7 +4848,7 @@ func (m *Model) SetParams(opts ...Option) error {
 	// a new array value is lent for the state's life (ABI 11, decision (q)); the value it replaces is unpinned
 	lent := lend(p, keys, values)
 	state := C.int64_t(m.state.Load())
-	defer stateMayChange() // (the cached presented forms: presentedForm)
+	defer m.ownChanged() // (the cached presented forms: presentedForm; runs before the deferred unlock)
 	err = m.do("set_params", func() C.int64_t {
 		return C.mojolearn_estimator_set_params(state, p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(),
 			p.integersPtr(), p.textsPtr(), p.tuplesPtr(), p.handlesPtr())
