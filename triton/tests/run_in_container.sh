@@ -111,13 +111,13 @@ code=$(infer "[${ROWS[0]},${ROWS[1]},${ROWS[2]},${ROWS[3]}]" 4 3 batched)
 got=$(jq -c '.outputs[0].data' "$OUT/batched.json" 2> /dev/null || echo none)
 want="[${EXPECTED[0]},${EXPECTED[1]},${EXPECTED[2]},${EXPECTED[3]}]"
 ok=0; { [ "$code" = 200 ] && [ "$got" = "$want" ]; } || ok=1
-check "batched request" "$ok""HTTP $code, answer $got, the core's $want"
+check "batched request" "$ok" "HTTP $code, answer $got, the core's $want"
 
 echo "== 3. a refused request (two features)" | tee -a "$SUMMARY"
 code=$(infer "[[0.1,0.2]]" 1 2 refused)
 text=$(jq -r '.error' "$OUT/refused.json" 2> /dev/null || echo none)
 ok=0; { [ "$code" = 400 ] && [[ "$text" == ValueError:* ]]; } || ok=1
-check "refused request" "$ok""HTTP $code, text: $(echo "$text" | cut -c1-200)"
+check "refused request" "$ok" "HTTP $code, text: $(echo "$text" | cut -c1-200)"
 
 echo "== 4. concurrent requests ($CONCURRENT_REQUESTS, $CORES at once)" | tee -a "$SUMMARY"
 mkdir -p "$OUT/concurrent"
@@ -141,7 +141,7 @@ seq 0 $((CONCURRENT_REQUESTS - 1)) | xargs -P "$CORES" -I{} bash -c \
 oks=$(grep -c '^ok$' "$OUT/concurrent.txt" || true)
 alive=1; kill -0 "$SERVER" 2> /dev/null && alive=0
 ok=0; { [ "$oks" = "$CONCURRENT_REQUESTS" ] && [ "$alive" = 0 ]; } || ok=1
-check "concurrent requests" "$ok""$oks of $CONCURRENT_REQUESTS answered the core's labels; server alive: $([ $alive = 0 ] && echo yes || echo no); first bad: $(grep -m 1 -v '^ok$' "$OUT/concurrent.txt" | cut -c1-200)"
+check "concurrent requests" "$ok" "$oks of $CONCURRENT_REQUESTS answered the core's labels; server alive: $([ $alive = 0 ] && echo yes || echo no); first bad: $(grep -m 1 -v '^ok$' "$OUT/concurrent.txt" | cut -c1-200)"
 curl -s localhost:8002/metrics > "$OUT/metrics.txt" || true
 echo "batch executions: $(grep -m 3 'nv_inference_exec_count\|nv_inference_count' "$OUT/metrics.txt" | tr '\n' ' ' | cut -c1-300)" \
   | tee -a "$SUMMARY"
