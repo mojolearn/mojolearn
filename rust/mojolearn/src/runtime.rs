@@ -4837,13 +4837,8 @@ impl Estimator {
         Ok(Matrix { data, rows, cols })
     }
 
-    /// lane adapt2 (lack-b3 W-DICT, attribute "dict_keys"): the float64 values read, paired in order with the
-    /// manifest's keys (no values: empty). Decoding only.
-    #[allow(dead_code)] // a target of the GENERATED wrappers
-    pub(crate) fn attribute_dict(&self, attribute: &CStr, keys: &[&str]) -> Result<Vec<(String, f64)>> {
-        let m = self.attribute_matrix::<f64>(attribute)?;
-        Ok(keys.iter().zip(m.as_slice()).map(|(k, v)| ((*k).to_owned(), *v)).collect())
-    }
+    // (Deleted, lane adopt-rust-mojo B1: `attribute_dict`, a dict_keys attribute's float64 read paired with the
+    // manifest's keys: the generated accessor reads the core's mapping, Estimator::present_value.)
 
     /// THE PRESENTED FORM of a fitted attribute (ABI 14, lane adapters2; core-labels-out rows 8, 9:
     /// mojolearn_estimator_attribute_form): [kind (MOJOLEARN_PRESENT_*), rank, extent0, extent1, extent2, dtype].
