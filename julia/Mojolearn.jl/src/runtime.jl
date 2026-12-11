@@ -4091,19 +4091,8 @@ function _verify_columns(coverage::Bool, flags::Int64, fields)
     end
 end
 
-# The names of a RESULT's PUBLIC fields in the core's order (ABI 15, lane adapters-thin: the core leaves out every '@'
-# field and the notices' fields; no name is filtered here).
-function _result_names(r::Int64)
-    count = Ref{Int64}(0)
-    _check("result_count", ccall(_fp_result_count[], Int64, (Int64, Ptr{Int64}), r, count))
-    names = String[]
-    for i in 0:count[]-1
-        push!(names, _text_answer("result_name") do buf, cap, len
-            ccall(_fp_result_name[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}), r, i, buf, cap, len)
-        end)
-    end
-    return names
-end
+# (Deleted, lane fields-form: `_result_names`, the public names by a count call and two name calls each; they are
+# `_public_names` of the RESULT's one read, `_result_read`.)
 
 # (lane behind-c-b, E4: `_result_present`, the probe of the RESULT's "@present" field, deleted: `_function_call` reads
 # the field from the names it already holds, only when the core wrote it; one C call fewer for a call that kept a RESULT)
