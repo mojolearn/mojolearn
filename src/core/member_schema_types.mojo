@@ -301,7 +301,10 @@ comptime SCHEMA_INPUT_Y_OPTIONAL = 2048    # y may be left out ("y:...?", Python
 # scikit-learn's DataConversionWarning, as `column_or_1d(y, warn=True)` does (core/member_state_ops.mojo
 # `member_state_fit`). capi MOJOLEARN_INPUT_Y_VECTOR; tools/ops/gen_member_schema.py INPUT_BITS "y_vector"
 comptime SCHEMA_INPUT_Y_VECTOR = 32768
-comptime SCHEMA_OUTPUT_SELF = 0            # the method returns the estimator (fit, partial_fit)
+# lane core-forms (T1): no input bit of the schema's inputs: SchemaMethod.rows_independent answered in
+# mojolearn_estimator_method's *inputs (capi MOJOLEARN_INPUT_ROWS_INDEPENDENT; tools/ops/gen_member_schema.py INPUT_BITS)
+comptime SCHEMA_INPUT_ROWS_INDEPENDENT = 65536
+comptime SCHEMA_OUTPUT_SELF = 0           # the method returns the estimator (fit, partial_fit)
 comptime SCHEMA_OUTPUT_ROWS = 1            # rows x (mojolearn_member_outputs columns) of the output dtype
 comptime SCHEMA_OUTPUT_SCALAR = 2          # one float64 (the call's value: score)
 # lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.6 "ragged outputs"): the outputs' sizes are known only after the call

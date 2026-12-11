@@ -230,7 +230,10 @@ INPUT_BITS = {"X": 1, "y": 2, "codes": 4, "sample_weight": 8, "labels": 16, "cla
               "x4": 16384,
               # lane old-python-core r2 F1: a y of one axis ("y:F32[n]", "y:labels[n]"; never "y:batch[...]"):
               # core/member_state_ops.mojo ravels an (n, 1) matrix y with scikit-learn's DataConversionWarning
-              "y_vector": 32768}
+              "y_vector": 32768,
+              # lane core-forms (T1): no input of its own: the method's "rows_independent" (each output row a function
+              # of its own input row and the fitted state alone), or-ed into mojolearn_estimator_method's *inputs
+              "rows_independent": 65536}
 #: pass 3 (2.6 "several outputs"): a method's named outputs, each an array whose shape follows from the inputs (a dst:
 #: at most two, lane R1 D8: output 0 the call's dst, output 1 the member's call.y), one scalar, or data-sized (the
 #: member's export block `block` copied into a RESULT the core owns, D9). The kind words are also the function
@@ -1187,6 +1190,7 @@ def core_words():
                 "SCHEMA_INPUT_Y_OPTIONAL": INPUT_BITS["y_optional"], "SCHEMA_INPUT_SPARSE": INPUT_BITS["sparse"],
                 "SCHEMA_INPUT_Y_RAW": INPUT_BITS["y_raw"], "SCHEMA_INPUT_X4": INPUT_BITS["x4"],
                 "SCHEMA_INPUT_Y_VECTOR": INPUT_BITS["y_vector"],
+                "SCHEMA_INPUT_ROWS_INDEPENDENT": INPUT_BITS["rows_independent"],
                 "SCHEMA_SIZE_UNKNOWN": SIZE_UNKNOWN,
                 "SCHEMA_SIZE_BASE": SIZE_BASE, "SCHEMA_SIZE_SCALAR": SIZE_SCALAR, "SCHEMA_SIZE_SQUARE": SIZE_SQUARE,
                 "SCHEMA_HANDLE_DROP": -1, "SCHEMA_HANDLE_PASSTHROUGH": -2, "SCHEMA_DTYPE_TEXT": 5,
@@ -7160,7 +7164,9 @@ def manifest_estimators(estimators):
                       "classes": INPUT_BITS["classes"], "exog": INPUT_BITS["exog"], "lengths": INPUT_BITS["lengths"],
                       "no_x": INPUT_BITS["no_x"], "x3": INPUT_BITS["x3"], "scalars": INPUT_BITS["scalars"],
                       "y_optional": INPUT_BITS["y_optional"], "sparse": INPUT_BITS["sparse"],
-                      "y_raw": INPUT_BITS["y_raw"], "x4": INPUT_BITS["x4"], "y_vector": INPUT_BITS["y_vector"]},
+                      "y_raw": INPUT_BITS["y_raw"], "x4": INPUT_BITS["x4"], "y_vector": INPUT_BITS["y_vector"],
+                      # lane core-forms (T1): MOJOLEARN_INPUT_ROWS_INDEPENDENT
+                      "rows_independent": INPUT_BITS["rows_independent"]},
            "outputs": OUTPUT_FORMS, "roles": ROLES, "scores": SCORES,
            "classes_labels": CLASSES_LABELS,
            "device_codes": {"gpu": 0, "cpu": 1, "default": 2},

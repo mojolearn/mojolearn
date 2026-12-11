@@ -274,6 +274,7 @@ from core.answer_fields import (
     answer_key_texts,
 )
 from core.member_schema_types import SCHEMA_ATTR_PENDING  # lane core-forms (B1): a meta-estimator's RESULT attribute
+from core.member_schema_types import SCHEMA_INPUT_ROWS_INDEPENDENT  # lane core-forms (T1)
 from core.member_untyped import UNTYPED_MARK
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
@@ -5416,8 +5417,8 @@ def _put_or_skip(address: Int, value: Int):
 
 
 #: capi MOJOLEARN_INPUT_ROWS_INDEPENDENT (lane core-forms, T1): the bit mojolearn_estimator_method ors into *inputs for
-#: a method whose SchemaMethod.rows_independent is set (above every SCHEMA_INPUT_* bit, which end at 32768)
-comptime _INPUT_ROWS_INDEPENDENT = 65536
+#: a method whose SchemaMethod.rows_independent is set (core/member_schema_types.mojo SCHEMA_INPUT_ROWS_INDEPENDENT)
+comptime _INPUT_ROWS_INDEPENDENT = SCHEMA_INPUT_ROWS_INDEPENDENT
 
 
 @export
