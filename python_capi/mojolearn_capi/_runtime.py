@@ -5163,8 +5163,10 @@ class _TextAttribute(_Attribute):
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
-        dtype, rows, cols, data = obj._attribute_bytes(self.key)
-        return self._kept(obj, _decode_text(_texts_of(data) if dtype == DTYPE_TEXT else data, self.form))
+        # lane fields-form: the core's ANSWER of the attribute (mojolearn_estimator_present: one TEXT rank 0 for utf8 /
+        # json, trailing NULs cut; a BOOL rank 1 for bool) read by the one reader: present 1 + read 1 = 2 calls, as the
+        # two-call bytes read was (`_attribute_bytes`, deleted); decoded here as before
+        return self._kept(obj, _decode_text(obj._read_result(self.key, present=True), self.form))
 
 
 class _RaggedAttribute(_Attribute):
@@ -5177,7 +5179,10 @@ class _RaggedAttribute(_Attribute):
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
-        items = obj._read_attribute(self.key, -1, -1)
+        # lane fields-form: the core's ANSWER (mojolearn_estimator_present: a LIST of U8 rank-1 fields) read by the one
+        # reader: present 1 + read 1 (2 for more than 16 items: the sizes, then the whole directory), each item copied
+        # once from its stored bytes; was the presented form's call and two calls per item
+        items = obj._read_result(self.key, present=True)
         return self._kept(obj, [bytes(it.tobytes() if hasattr(it, "tobytes") else it) for it in items])
 
 
