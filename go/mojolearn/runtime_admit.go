@@ -93,19 +93,19 @@ func (m *Model) callAdmit(md *methodInfo, arrays []Array, keys []string, outs []
 	if err != nil {
 		return nil, err
 	}
-	p, err := pack(vkeys, values)
+	var pin runtime.Pinner
+	defer pin.Unpin()
+	// the caller's keyword arrays (KeywordArrays) join the block BY NAME after the declared ones (lane adopt-go-cpp,
+	// core-forms "call_admit's keyword arrays": they were dropped); declared arrays given positionally then go with the
+	// key "" (the core's member_array_block takes positional entries before named ones)
+	extra, err := blockOf(opts, &pin)
 	if err != nil {
 		return nil, err
 	}
-	defer p.free()
-	var pin runtime.Pinner
-	defer pin.Unpin()
 	n := len(arrays)
-	ptrs := make([]unsafe.Pointer, n)
-	ranks := make([]C.int64_t, n)
-	dtypes := make([]C.int64_t, n)
-	shapes := make([]*C.int64_t, n)
-	var ckeys []*C.char
+	total := n + len(extra.ptrs)
+	b := arrayBlock{ptrs: make([]unsafe.Pointer, n, total), ranks: make([]C.int64_t, n, total),
+		dtypes: make([]C.int64_t, n, total), shapes: make([]*C.int64_t, n, total)}
 	// driver-loop: over the method's arrays (a few; a block's weights list)
 	for i, a := range arrays {
 		if a == nil {
@@ -123,97 +123,91 @@ func (m *Model) callAdmit(md *methodInfo, arrays []Array, keys []string, outs []
 		if v.ptr != nil {
 			pin.Pin(v.ptr)
 		}
-		ptrs[i] = v.ptr
-		ranks[i] = C.int64_t(len(extents))
-		dtypes[i] = C.int64_t(v.dtype)
+		b.ptrs[i] = v.ptr
+		b.ranks[i] = C.int64_t(len(extents))
+		b.dtypes[i] = C.int64_t(v.dtype)
 		if len(extents) > 0 {
 			pin.Pin(&extents[0])
-			shapes[i] = &extents[0]
+			b.shapes[i] = &extents[0]
 		}
 	}
-	if keys != nil {
-		ckeys = make([]*C.char, len(keys))
-		for i, k := range keys {
-			ckeys[i] = p.cstring(k)
+	if keys != nil || len(extra.ptrs) > 0 {
+		// the names: interned (keyCString, as blockOf's: a method's declared names and a block's own keys)
+		b.keys = make([]*C.char, n, total)
+		empty := keyCString("")
+		for i := range b.keys { // small-loop(the method's declared arrays)
+			b.keys[i] = empty
+			if i < len(keys) {
+				b.keys[i] = keyCString(keys[i])
+			}
 		}
+		b.keys = append(b.keys, extra.keys...)
+		b.ptrs = append(b.ptrs, extra.ptrs...)
+		b.ranks = append(b.ranks, extra.ranks...)
+		b.dtypes = append(b.dtypes, extra.dtypes...)
+		b.shapes = append(b.shapes, extra.shapes...)
 	}
-	// the dst block: one or two int64 words per tensor / int / state output, every other output absent (NULL)
-	words := make([][]C.int64_t, len(outs))
-	dsts := make([]unsafe.Pointer, len(outs))
-	dranks := make([]C.int64_t, len(outs))
-	ddtypes := make([]C.int64_t, len(outs))
-	dshapes := make([]*C.int64_t, len(outs))
-	one := []C.int64_t{1}
-	two := []C.int64_t{2}
-	pin.Pin(&one[0])
-	pin.Pin(&two[0])
-	for k, o := range outs {
+	// the dst block: one or two int64 words per tensor / int / state output (words[2k], words[2k+1] of one slice),
+	// every other output absent (NULL)
+	nd := len(outs)
+	words := make([]C.int64_t, 2*nd+2)
+	pin.Pin(&words[0])
+	one, two := &words[2*nd], &words[2*nd+1]
+	*one, *two = 1, 2
+	d := dstBlock{ptrs: make([]unsafe.Pointer, nd), ranks: make([]C.int64_t, nd), dtypes: make([]C.int64_t, nd),
+		shapes: make([]*C.int64_t, nd)}
+	for k, o := range outs { // small-loop(the method's outputs)
 		switch o.kind {
 		case "tensor", "int":
-			words[k] = make([]C.int64_t, 1)
-			dshapes[k] = &one[0]
+			d.shapes[k] = one
 		case "state":
-			words[k] = make([]C.int64_t, 2)
-			dshapes[k] = &two[0]
+			d.shapes[k] = two
 		default:
 			continue
 		}
-		pin.Pin(&words[k][0])
-		dsts[k] = unsafe.Pointer(&words[k][0])
-		dranks[k] = 1
-		ddtypes[k] = C.MOJOLEARN_DTYPE_I64
+		d.ptrs[k] = unsafe.Pointer(&words[2*k])
+		d.ranks[k] = 1
+		d.dtypes[k] = C.MOJOLEARN_DTYPE_I64
 	}
-	family := C.int64_t(m.family)
-	state := C.int64_t(m.state.Load())
-	var value C.double
-	var result C.int64_t
-	err = m.do("call_named", func() C.int64_t {
-		var aPtr *unsafe.Pointer
-		var kPtr **C.char
-		var rPtr, dPtr *C.int64_t
-		var sPtr **C.int64_t
-		if n > 0 {
-			aPtr, rPtr, dPtr, sPtr = &ptrs[0], &ranks[0], &dtypes[0], &shapes[0]
-		}
-		if len(ckeys) > 0 {
-			kPtr = &ckeys[0]
-		}
-		var dstPtr *unsafe.Pointer
-		var drPtr, ddPtr *C.int64_t
-		var dsPtr **C.int64_t
-		if len(outs) > 0 {
-			dstPtr, drPtr, ddPtr, dsPtr = &dsts[0], &dranks[0], &ddtypes[0], &dshapes[0]
-		}
-		return C.mojolearn_member_call_named(family, state, C.int64_t(md.op), nil, 0, 0, C.MOJOLEARN_DTYPE_F32,
-			nil, 0, 0, C.MOJOLEARN_DTYPE_F32, nil, 0, C.MOJOLEARN_DTYPE_F32, p.n(), p.keysPtr(), p.kindsPtr(),
-			p.numbersPtr(), p.integersPtr(), p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), C.int64_t(n), kPtr, aPtr,
-			rPtr, sPtr, dPtr, C.int64_t(len(outs)), dstPtr, drPtr, dsPtr, ddPtr, md.queryFlags(), &value, &result)
-	})
+	none := arrayView{absent: true}
+	// lane adopt-go-cpp: THE ONE C CALL (invoke; was this function's own copy of the pack, the call and its error rule)
+	result, value, err := m.invoke(md.op, md.queryFlags(), none, none, none, vkeys, values, b, d, &pin, true, true)
 	if err != nil {
 		return nil, err
 	}
-	out := &AdmitResult{Words: make([]int64, len(outs)), States: make([]Estimator, len(outs)), Value: float64(value)}
+	if result != 0 {
+		// (lane adopt-go-cpp: freed on every path, a refused class read below included; it was freed only at the end)
+		defer C.mojolearn_result_free(result)
+	}
+	out := &AdmitResult{Words: make([]int64, nd), States: make([]Estimator, nd), Value: value}
 	for k, o := range outs {
-		if words[k] == nil {
+		if d.ptrs[k] == nil {
 			continue
 		}
 		if o.kind == "state" {
-			fam, h := int64(words[k][0]), int64(words[k][1])
+			fam, h := int64(words[2*k]), int64(words[2*k+1])
 			out.Words[k] = h
 			if h != 0 {
 				// the core names the new state's class (wrapClass: mojolearn_estimator_class), o.class the manifest's
 				sm, err := wrapClass(C.int64_t(fam), C.int64_t(h))
 				if err != nil {
+					// the states not yet wrapped are freed too (wrapClass freed its own; the wrapped ones have their
+					// finalizers): none leaks
+					for j := k + 1; j < nd; j++ {
+						if outs[j].kind == "state" && words[2*j+1] != 0 {
+							fj, hj := words[2*j], words[2*j+1]
+							_ = ccall("member_free", func() C.int64_t { return C.mojolearn_member_free(fj, hj) })
+						}
+					}
 					return nil, err
 				}
 				out.States[k] = typed(sm)
 			}
 			continue
 		}
-		out.Words[k] = int64(words[k][0])
+		out.Words[k] = int64(words[2*k])
 	}
 	if result != 0 {
-		defer C.mojolearn_result_free(result)
 		if out.Outputs, err = resultOutputs(result, nil); err != nil {
 			return nil, err
 		}

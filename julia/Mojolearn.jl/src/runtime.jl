@@ -82,7 +82,12 @@ const _CALL_FORM_SCALAR = Int64(5)
 # ABI 15 (lane adapters-thin, THE FORM OF A RESULT: mojolearn_result_form's form[1]; "@nesting" forms of its paths)
 const _RESULT_FORM_VALUE = Int64(0)
 const _RESULT_FORM_CSR = Int64(5)
+const _RESULT_FORM_STATE = Int64(2)         # lane adopt-jl-lean (B1): mojolearn_estimator_present's state forms
+const _RESULT_FORM_STATES = Int64(3)
+const _RESULT_FORM_NAMED_STATES = Int64(4)
 const _NESTING_TUPLE = Int64(2)
+const _NESTING_MAPPING = Int64(3)           # audit core-forms: an EMPTY mapping at that path (count 0)
+const _DTYPE_ESTIMATOR = Int64(13)          # a handle the caller GAVE (B3 / B4 / B1 param answers): `_Given`
 # MOJOLEARN_ARRAY_INOUT (x_dtype): the caller's own float32 X, by pointer and writable (the core decides copy=False)
 const _ARRAY_INOUT = Int64(512)
 const _OP_TRANSFORM = Int64(9)
@@ -94,16 +99,8 @@ const _CALL_NOTICES = Int64(1) << 61
 const _NOTICED = Int64(3)
 # `rc` of a call made with _CALL_NOTICES: true when it left warnings, else checked as every rc (raising its refusal)
 _noticed_rc(what::String, rc::Int64) = rc == _NOTICED ? true : (_check(what, rc); false)
-const _PRESENT_SCALAR = Int64(1)
-const _PRESENT_TEXTS = Int64(2)
-const _PRESENT_BOOL = Int64(3)
-const _PRESENT_LIST = Int64(4)
-const _PRESENT_NONE = Int64(5)
 const _PRESENT_STATE = Int64(6)
 const _PRESENT_STATES = Int64(7)
-const _PRESENT_OPTIONAL = Int64(8)
-# ABI 15 (lane adapters-thin, K4): a container attribute, read with mojolearn_estimator_result (`_result_value`)
-const _PRESENT_RESULT = Int64(9)
 const _VALUE_TREE = Int64(16)
 const _TREE_LIST = Int64(20)
 const _TREE_TUPLE = Int64(21)
@@ -171,7 +168,6 @@ const _CELL_OTHER = UInt8(8)                # any other value (refused in words)
 
 const _fp_core_abi_version = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_core_schema_hash = Ref{Ptr{Cvoid}}(C_NULL)
-const _fp_core_last_error = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_core_column = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_member_free = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_member_capabilities = Ref{Ptr{Cvoid}}(C_NULL)
@@ -180,9 +176,6 @@ const _fp_member_digest = Ref{Ptr{Cvoid}}(C_NULL)
 # mojolearn_member_call_named)
 const _fp_member_call_named = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_method = Ref{Ptr{Cvoid}}(C_NULL)
-const _fp_estimator_attribute =Ref{Ptr{Cvoid}}(C_NULL)
-const _fp_estimator_attribute_items = Ref{Ptr{Cvoid}}(C_NULL)
-const _fp_estimator_attribute_item = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_new_with_handles = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_set_params = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_get_param = Ref{Ptr{Cvoid}}(C_NULL)
@@ -225,7 +218,10 @@ const _fp_estimator_new_with_block = Ref{Ptr{Cvoid}}(C_NULL)
 # or, for a method stating an x form, mojolearn_member_output_form_x, chosen here)
 const _fp_member_call_form = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_attribute_form = Ref{Ptr{Cvoid}}(C_NULL)
-const _fp_estimator_result = Ref{Ptr{Cvoid}}(C_NULL)
+# audit adopt-jl-lean: a DENSE array attribute read in one copy into its Julia Array (`_dense`)
+const _fp_estimator_attribute = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_estimator_attribute_shape_n = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_estimator_result =Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_get_param_items = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 15 (wave 3, lane parity-wiring): a DATETIMES parameter in Julia's own tick (ms from Rata Die day 0)
 const _fp_estimator_get_param_times = Ref{Ptr{Cvoid}}(C_NULL)
@@ -239,6 +235,10 @@ const _fp_estimator_new_framework = Ref{Ptr{Cvoid}}(C_NULL)  # lane thin9-g2: a 
 const _fp_estimator_class = Ref{Ptr{Cvoid}}(C_NULL)
 # lane core12 (lane del-g2): the words of a call on a closed model of a class (read on the refusal path only)
 const _fp_estimator_closed_text = Ref{Ptr{Cvoid}}(C_NULL)
+# lane adopt-jl-lean (core-forms B1 / B4, behind-c B8): every attribute answer, get_params whole, a refusal's parts
+const _fp_estimator_present = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_estimator_get_params = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_core_last_error_result = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 11 (THE ONE LIST row 2): the warnings a function's or a method's RESULT carries
 const _fp_result_notice = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 12 (lane CORE-VERIFY): the verify inside the core (its report and coverage are RESULT handles)
@@ -248,7 +248,6 @@ const _fp_verify_coverage = Ref{Ptr{Cvoid}}(C_NULL)
 const _ENTRIES = (
     :mojolearn_core_abi_version => _fp_core_abi_version,
     :mojolearn_core_schema_hash => _fp_core_schema_hash,
-    :mojolearn_core_last_error => _fp_core_last_error,
     :mojolearn_core_column => _fp_core_column,
     :mojolearn_member_free => _fp_member_free,
     :mojolearn_member_capabilities => _fp_member_capabilities,
@@ -256,10 +255,9 @@ const _ENTRIES = (
     :mojolearn_member_call_named => _fp_member_call_named,
     :mojolearn_member_call_form => _fp_member_call_form,
     :mojolearn_estimator_method => _fp_estimator_method,
-    :mojolearn_estimator_attribute => _fp_estimator_attribute,
     :mojolearn_estimator_attribute_form => _fp_estimator_attribute_form,
-    :mojolearn_estimator_attribute_items => _fp_estimator_attribute_items,
-    :mojolearn_estimator_attribute_item => _fp_estimator_attribute_item,
+    :mojolearn_estimator_attribute => _fp_estimator_attribute,
+    :mojolearn_estimator_attribute_shape_n => _fp_estimator_attribute_shape_n,
     :mojolearn_estimator_new_with_handles => _fp_estimator_new_with_handles,
     :mojolearn_estimator_new_with_block => _fp_estimator_new_with_block,
     :mojolearn_estimator_set_params => _fp_estimator_set_params,
@@ -300,6 +298,9 @@ const _ENTRIES = (
     :mojolearn_estimator_new_framework => _fp_estimator_new_framework,
     :mojolearn_estimator_class => _fp_estimator_class,
     :mojolearn_estimator_closed_text => _fp_estimator_closed_text,
+    :mojolearn_estimator_present => _fp_estimator_present,
+    :mojolearn_estimator_get_params => _fp_estimator_get_params,
+    :mojolearn_core_last_error_result => _fp_core_last_error_result,
     :mojolearn_result_notice => _fp_result_notice,
     :mojolearn_verify_run => _fp_verify_run,
     :mojolearn_verify_coverage => _fp_verify_coverage,
@@ -434,10 +435,8 @@ struct MojolearnError <: Exception
 end
 MojolearnError(kind::Symbol, text::AbstractString) =
     MojolearnError(kind, String(text), Dict{String,String}(), Tuple{String,Union{Nothing,String},String}[])
-function MojolearnError(text::AbstractString)
-    message, fields, problems = _refusal_fields(String(text))
-    return MojolearnError(_error_kind(message), message, fields, problems)
-end
+# (a method's or function's refusal before the package's load resolved it)
+const _NOT_LOADED = MojolearnError(:Error, "mojolearn: the package is not loaded")
 Base.showerror(io::IO, e::MojolearnError) = print(io, e.text)
 function Base.getproperty(e::MojolearnError, s::Symbol)
     (s === :kind || s === :text || s === :fields || s === :problems) && return getfield(e, s)
@@ -448,55 +447,43 @@ end
 Base.propertynames(e::MojolearnError, private::Bool = false) =
     (:kind, :text, :fields, :problems, (Symbol(k) for k in keys(getfield(e, :fields)))...)
 
-# A refusal's FIELD LINES (core/refusal_fields.mojo): the text after the message is one "\n@<name>: <value>" line per
-# named value; the message is the text before the first of them, unchanged. Lane thin9-g2 (core10 M2): the repeated
-# "@problem" lines ("<name>\t<op>\t<why>", op empty for a value; autograd/import_refusal.mojo) collect in order into
-# the problems. Read on the refusal path only.
-function _refusal_fields(text::String)
-    fields = Dict{String,String}()
-    problems = Tuple{String,Union{Nothing,String},String}[]
-    at = findfirst("\n@", text)
-    at === nothing && return text, fields, problems
-    for line in split(text[nextind(text, first(at)):end], '\n')
-        startswith(line, "@") || continue
-        sep = findfirst(": ", line)
-        sep === nothing && continue
-        name = String(line[2:prevind(line, first(sep))])
-        value = String(line[nextind(line, last(sep)):end])
-        if name == "problem"
-            parts = split(value, '\t'; limit = 3)
-            length(parts) == 3 &&
-                push!(problems, (String(parts[1]), isempty(parts[2]) ? nothing : String(parts[2]), String(parts[3])))
-        else
-            fields[name] = value
-        end
-    end
-    return text[1:prevind(text, first(at))], fields, problems
-end
+# (lane adopt-jl-lean, behind-c B8: `_refusal_fields`, the parse of a refusal's "@<name>" and "@problem" lines, is
+# deleted: the core answers them, `_core_error`)
 
-function _error_kind(text::AbstractString)
-    m = match(r"^([A-Za-z_][A-Za-z0-9_]*): ", text)
-    return m === nothing ? :Error : Symbol(m.captures[1])
-end
+# (lane adopt-jl-lean, behind-c B8 / B8b: `_error_kind`, the class word read off a refusal's text, is deleted: the
+# core answers it as "kind")
 
-# The calling thread's refusal text (the C library keeps it per thread). Called right after the failing call, in the
-# same task with no yield in between, so on the same thread. Finalizers are held off on this task while it is read:
-# the buffer's allocation may collect, and a finalizer's mojolearn_member_free on this thread between the size and
-# the copy would replace the text if it were refused (the failure path only; a success pays nothing).
-function _core_text(what::AbstractString, rc::Int64)
+# (lane adopt-jl-lean, behind-c B8: `_core_text`, the refusal's text read for the parse here, is deleted: `_core_error`
+# reads the core's parse)
+
+# THE REFUSAL AS THE CORE PARSED IT (lane adopt-jl-lean, behind-c B8: mojolearn_core_last_error_result; was the parse of
+# the text here, `MojolearnError(text)` / `_refusal_fields` / `_error_kind`): the calling thread's last refusal as a
+# RESULT ("kind" the class word, "message" the text before its field lines, "text", one field per "@<name>" line,
+# "problems" a LIST of (name, op, why) TUPLEs), read by the one nested reader and freed. Called right after the failing
+# call, in the same task with no yield in between, so on the same thread; finalizers are held off while the RESULT is
+# asked (a finalizer's mojolearn_member_free on this thread could replace the refusal). The failure path only.
+function _core_error(what::AbstractString, rc::Int64)
+    r = Ref{Int64}(0)
     GC.enable_finalizers(false)
-    try
-        len = ccall(_fp_core_last_error[], Int64, (Ptr{UInt8}, Int64), C_NULL, 0)
-        len <= 0 && return "mojolearn core: $what failed (code $rc) with no error text"
-        buf = Vector{UInt8}(undef, len + 1)
-        ccall(_fp_core_last_error[], Int64, (Ptr{UInt8}, Int64), buf, len + 1)
-        return String(resize!(buf, len))
+    asked = try
+        ccall(_fp_core_last_error_result[], Int64, (Ptr{Int64},), r)
     finally
         GC.enable_finalizers(true)
     end
+    (asked != 0 || r[] == 0) && return MojolearnError(:Error, "mojolearn core: $what failed (code $rc) with no error text")
+    try
+        v = _result_tree(r[], _result_names(r[]), _result_form(r[])[3] == 1)
+        fields = Dict{String,String}(String(k) => String(x) for (k, x) in pairs(v)
+                                     if !(k in (:kind, :message, :text, :problems)))
+        problems = Tuple{String,Union{Nothing,String},String}[
+            (String(p[1]), p[2] === nothing ? nothing : String(p[2]), String(p[3])) for p in get(v, :problems, ())]
+        return MojolearnError(Symbol(v.kind), String(v.message), fields, problems)
+    finally
+        ccall(_fp_result_free[], Int64, (Int64,), r[])
+    end
 end
 
-@inline _check(what::AbstractString, rc::Int64) = rc == 0 ? nothing : throw(MojolearnError(_core_text(what, rc)))
+@inline _check(what::AbstractString, rc::Int64) = rc == 0 ? nothing : throw(_core_error(what, rc))
 
 # THE TEXT BUFFER PROTOCOL ("length, then bytes"), read in ONE place (lane thin9-g2, py-thin's `_text_answer`: it
 # replaces the hand copies in the notices, the state class, the version, model_format, the RESULT's field names and
@@ -547,7 +534,7 @@ mutable struct Estimator{N} <: AbstractEstimator
     fitted::Bool
     state_lock::ReentrantLock                   # one task on the state at a time ("THREADS")
     # (lane thin8-g2: `grid`, a ParameterGrid's entries copied from the caller's value, is deleted: the core answers the
-    # grid it holds, mojolearn_estimator_get_param_tree, `_grid_of`; a loaded or cloned grid reads the same)
+    # grid it holds, each candidate as its values (core-forms B3, `_candidates`); a loaded or cloned grid reads the same)
     # ABI 11 (decision (q), MOJOLEARN_VALUE_LENT): the buffers an ARRAY / INTEGERS value of the construction or of
     # set_params! was LENT from (the caller's Vector itself, or the one row-major copy of a Matrix), by parameter name:
     # held beside the handle while the state may read them (replaced by set_params!; dropped with the model)
@@ -633,8 +620,9 @@ end
 # What the generated file gives per estimator; an estimator without value forms or readings has these.
 const _NO_TYPES = Dict{String,String}()
 _param_types(::Type) = _NO_TYPES
-# lane adapt2 (offer.attribute_answer): name => (:class_value, text) | (:param,) | (:dict_keys, keys) | (:json_of, slot)
-# | (:keyed, keys attribute) (a state attribute keyed by another: plan `keyed_states`)
+# lane adapt2 (offer.attribute_answer): name => (:class_value, text) | (:param,) (the core answers it; its dicts are
+# Dicts) | (:json_of, slot). (lane adopt-jl-lean, core-forms B1: (:dict_keys, keys) and (:keyed, keys attribute) are
+# the core's present answers, no longer emitted)
 # (ABI 14, lane adapters2: a sentinel attribute is the core's PRESENT_OPTIONAL / PRESENT_NONE form, never decoded here;
 # ABI 15, lane adapters-thin: every other container attribute is the core's PRESENT_RESULT, read nested)
 _answers(::Type) = Dict{String,Tuple}()
@@ -649,14 +637,13 @@ _methods(::Type) = ()
 # read here by set_params!'s lending and by the test runners); its "compose" attributes. (thin6-g2: `_positions`, the attributes `_from0` mapped, and `_model_file`, the
 # adapter's model-file refusal, are deleted: the core refuses a save or load of a class without model files.)
 _position_params(::Type) = ()
-const _NO_COMPOSES = Dict{String,Tuple{Vector{Pair{Symbol,String}},Vector{Pair{Symbol,String}}}}()
-_composes(::Type) = _NO_COMPOSES
+# (lane adopt-jl-lean, core-forms B1: `_composes`, the "compose" attributes' field tables, is deleted: the core answers
+# a composed object, mojolearn_estimator_present)
 # lane wire-gen (ABI 13; docs/plans/WIRE_WAVE1_CONTRACT.md G2): the attributes that are the model itself ("self"), that
 # hold a text ("text": name => form) or a list of byte strings ("ragged_lengths")
 _selves(::Type) = ()
-const _NO_TEXTS = Dict{String,String}()
-_texts(::Type) = _NO_TEXTS
-_raggeds(::Type) = ()
+# (lane adopt-jl-lean, core-forms B1: `_texts`, the text attributes' forms, is deleted: the core decodes the text)
+# (lane adopt-jl-lean, core-forms B1: `_raggeds`, the lists of byte strings, is deleted: the core answers their LIST)
 
 # lane wire-gen (C52): the value kinds of ABI 13 (capi/mojolearn_core.h MOJOLEARN_VALUE_TENSORS / _BYTES)
 const _VALUE_TENSORS = Int64(10)
@@ -694,11 +681,12 @@ function _live(m::Estimator)
     h = m.handle
     if h == 0
         # lane del-g2 (core12): the core's words for a closed model of this class (its schema's, else "RuntimeError:
-        # this <Class> has been closed"), read on this refusal path only; deleted: the adapter's own ValueError words
-        name = _estimator_name(m)
-        throw(MojolearnError(_text_answer("estimator_closed_text") do buf, cap, len
-            ccall(_fp_estimator_closed_text[], Int64, (Cstring, Ptr{UInt8}, Int64, Ptr{Int64}), name, buf, cap, len)
-        end))
+        # this <Class> has been closed"), read on this refusal path only; deleted: the adapter's own ValueError words.
+        # Lane adopt-jl-lean (core-forms B8b): asked AS A REFUSAL (buf NULL, cap -1), so the core classes it and
+        # `_core_error` reads its kind and message (was: the text read back and classed here)
+        rc = ccall(_fp_estimator_closed_text[], Int64, (Cstring, Ptr{UInt8}, Int64, Ptr{Int64}), _estimator_name(m),
+                   C_NULL, Int64(-1), C_NULL)
+        throw(_core_error("estimator_closed_text", rc))
     elseif m.session != _SESSION[]
         throw(MojolearnError(:ValueError, "ValueError: this $(_estimator_name(m)) was made in another process: its " *
                                           "native state lives in the process that made it; use save_state / " *
@@ -1287,23 +1275,8 @@ function from_framework(framework::AbstractString, model::AbstractString, mode::
     return m
 end
 
-# The candidate lists of the grid the core HOLDS (lane thin8-g2, core8 g2 #6: read back whole with
-# mojolearn_estimator_get_param_tree, `_param_tree`, decoded in the order the core keeps it: dict by dict, key by key),
-# which a grid's candidate positions index (`_grid_candidate`); `nothing` for a model whose class takes no grid as ONE
-# TREE value. Once per getindex / iterate. (Deleted: the copy of the caller's grid the model kept, `grid`.)
-function _grid_of(m::Estimator{N}) where {N}
-    key = findfirst(==("param_grid"), _readings(Estimator{N}))
-    (key === nothing || !(key in _tree_params(Estimator{N}))) && return nothing
-    g = _serially(() -> _param_tree(m, _live(m), key), m)
-    out = Pair{String,Vector{Any}}[]
-    for d in (g isa _TreeDict ? (g,) : g)  # driver-loop: over the grid's dicts and keys (its structure)
-        d isa _TreeDict || continue
-        for (k, c) in d.items
-            push!(out, string(k) => (c isa Vector{Any} || c isa Tuple ? Any[c...] : Any[c]))
-        end
-    end
-    return out
-end
+# (lane adopt-jl-lean, core-forms B3: `_grid_of`, the grid's TREE read back by a second call per getindex / iterate so
+# its candidate positions could be looked up, is deleted: the core answers each candidate as its values, `_candidates`)
 
 # A construction value of a "delivered" param (the manifest's "delivered_by": a dict form of named arrays, or one
 # array) as (the value sent at NEW: not sent, the block's key => array pairs); any other value as (itself, no block).
@@ -1331,11 +1304,8 @@ _input_block(name::String, data) = Pair{String,Any}[name => a for a in
 # (lane thin8-g2, core8 g2 #5: `tuple_texts`, a list of tuples as "\x1f"-joined TEXTS, is deleted: a list of tuples is
 # a nested value, ONE TREE (`_pack!`'s last branch), which the core decodes.)
 
-# lane adapt2 (lack-b3 W-DICT, attribute "dict_keys"): the float64 values read, by the manifest's keys in order.
-function _dict_attribute(values, keys::Vector{String})
-    v = values === nothing ? Float64[] : vec(values)
-    return Dict{String,Float64}(keys[i] => Float64(v[i]) for i in 1:min(length(keys), length(v)))
-end
+# (lane adopt-jl-lean, core-forms B1: `_dict_attribute`, a float vector zipped with the manifest's "dict_keys", is
+# deleted: the core answers a mapping container itself (lane thin7-core) and no class marks dict_keys today)
 
 # A record value for digest(value) (a Python object of the class `class` with these fields): the TREE's RECORD node
 # (`_pack_tree!` with `leaves`). Any Julia struct is a record of its type's name and fields too.
@@ -1365,19 +1335,8 @@ function _read_mask!(m::Estimator)
     return m
 end
 
-# A grid candidate as the core answers it (`choices`: the position of its value in each entry's list, from 1 as the core answers a Julia state, -1 for an entry of
-# another dict) turned back into the grid's values (`_grid_of`, the core's): a Dict of parameter name => value (an index
-# lookup, as a text label is). (Remainder, core8 "g2 #6 second half": the core answering a candidate as a mapping of
-# the values themselves deletes this lookup.)
-function _grid_candidate(entries::Vector{Pair{String,Vector{Any}}}, choices::AbstractVector{<:Integer})
-    out = Dict{String,Any}()
-    for (e, pos) in enumerate(choices)
-        # (lane core-audit3 C5, applied at its merge: `choices` are positions, so the core answers them in this state's
-        # base, from 1; the "no entry" word stays -1)
-        pos >= 1 && (out[first(entries[e])] = _tree_julia(last(entries[e])[pos]))
-    end
-    return out
-end
+# (lane adopt-jl-lean, core-forms B3: `_grid_candidate`, a candidate's positions looked up into the grid's values, is
+# deleted: the core answers the values, `_candidates`)
 
 # ---- arrays (THE COPY RULE; ABI 14, lane adapters2: core-admission rows 1-3)
 #
@@ -1902,7 +1861,7 @@ mutable struct _Method
     output_dtype::Int64
     role::Int64
     query::Int64
-    refused::Union{Nothing,String}  # the core's words when it did not describe the method
+    refused::Union{Nothing,MojolearnError}  # the core's refusal when it did not describe the method
     # lane W2-GEN (generated from the manifest, offer.call_form): :result (every output kept in a RESULT, n_dst 0),
     # :names (op NAMES: the RESULT's TEXT field "names"), :core (the form the core's method answer gives), :self (the
     # model from an operation that is not a fit, thin6-g2b)
@@ -1923,16 +1882,19 @@ mutable struct _Method
     # `array_kw` is given (`_fit!`), every other fit keeps its path
     rich_kw::Any
     array_kw::Vector{String}
+    # lane adopt-jl-lean (core-forms B3; the manifest's "grid_candidates"): the call answers grid candidates AS VALUES,
+    # read as Python's dicts (`_candidates`)
+    grid::Bool
     # (lane del-g2, core12: `x_table` deleted: the core refuses a table X for a method that takes an array)
     # (lane behind-c-b, E2: `xform`, the manifest's "the method states an x form" that chose output_form_x here, deleted:
     # mojolearn_member_call_form answers every call's form in X's terms, words 9 .. 17)
 end
 _Method(estimator, name, shape, types; call::Symbol = :core,
         position_params = String[], result_object = String[],
-        rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[]) =
-    _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
+        rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], grid::Bool = false) =
+    _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, _NOT_LOADED, call,
             String[p for p in position_params],
-            String[a for a in result_object], rich, sparse_out, rich_kw, String[a for a in array_kw])
+            String[a for a in result_object], rich, sparse_out, rich_kw, String[a for a in array_kw], grid)
 
 # lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X's answer from the RESULT's fields (data; indices / indptr /
 # shape when the core gives them, 0-based CSR of the logical matrix; absent: X's own structure). The SparseArrays
@@ -2173,7 +2135,7 @@ function _resolve!(s::_Method)
                 Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
                s.estimator, s.name, 0, C_NULL, 0, C_NULL, op, fo, inputs, output, od, role, query)
     if rc != 0
-        s.refused = _core_text("estimator_method", rc)
+        s.refused = _core_error("estimator_method", rc)
         return s
     end
     s.op, s.fit_output, s.inputs, s.output = op[], fo[], inputs[], output[]
@@ -2182,7 +2144,7 @@ function _resolve!(s::_Method)
     return s
 end
 
-@inline _usable(s) = s.refused === nothing || throw(MojolearnError(s.refused))
+@inline _usable(s) = s.refused === nothing || throw(s.refused)
 @inline _has(mask::Int64, bit::Integer) = (mask & bit) != 0
 
 # THE PRESENTED FORM of the coming call (lane behind-c-b, E2: mojolearn_member_call_form, asked with THE CALL'S OWN
@@ -2295,6 +2257,12 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     every_result = s.output == _OUTPUT.result || s.call === :result
     out = _serially(m) do
         every_result && return _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, nothing, 0, 0, nothing, true; fit = true)
+        # lane adopt-jl-lean (core-forms B2): a fit that returns Python's result object (STL fit's DecomposeResult,
+        # the manifest's "result_object") asks the call's RESULT, which holds its fields by Python name: a NamedTuple
+        # (was: the fit, then one attribute read of two C calls per field, `_result_object`)
+        isempty(s.result_object) ||
+            return _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, nothing, 0, 0, nothing, true; fit = true,
+                          reader = r -> _result_tree(r, _result_names(r), _result_form(r)[3] == 1))
         # a fit with no output: the one call, nothing to size
         s.fit_output == 0 && return _call!(m, h, s.op, Int64(0), xa, ya, wa, kw, nothing, 0, 0, nothing, false; fit = true)
         # the training rows' output: THE FORMED CALL (`_formed_call`; audit of lane behind-c-b, the collapse: the form
@@ -2385,8 +2353,9 @@ end
 # RESULT): X (or none), the y and weights the method reads (y AS THE CALLER HOLDS IT: SCORE's labels or targets, a label
 # transformer's labels; the core casts, encodes or compares), its keywords. Rows outputs in the form the core presents
 # (mojolearn_member_call_form: rank, extents, dtype; TEXT labels answered in a RESULT field); a SCORE's number; a
-# RESULT's fields read by name (one field: its value; several: a NamedTuple). (Deleted: `_call_y`'s routing.)
-function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
+# RESULT's fields read by name (one field: its value; several: a NamedTuple); `reader` the RESULT's presentation for a
+# method whose outputs are a RESULT (a grid's candidates: `_candidates`). (Deleted: `_call_y`'s routing.)
+function _apply(m::Estimator, s::_Method, X, y, w, kwargs; reader = _result_value)
     _usable(s)
     h = _live(m)
     xa = _inout(_x_arg(X, s), s.op)
@@ -2417,7 +2386,7 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
         return value[]
     elseif s.output == _OUTPUT.result || s.call === :result
         # (lane W2-GEN feature 2: several, data-sized, X-less and keyword-sized outputs, every one kept in a RESULT)
-        return _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true)
+        return _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true; reader = reader)
     end
     # THE PRESENTED FORM (lane behind-c-b, E2: mojolearn_member_call_form with this call's own op, flags, X, y and keyword
     # count), then the call into the array of that form (in X's terms: `_form_x_array`), or (TEXT labels; a call whose
@@ -2474,30 +2443,35 @@ function _names_keywords(kwargs)
     return (; kwargs..., input_features = [String(x)])
 end
 
-# Python's result object of a method (the manifest's "result_object", STL fit's DecomposeResult): a NamedTuple of those
-# attributes of the fitted state, read after the call (the generated method returns it instead of the call's own).
-_result_object(m::Estimator, s::_Method, _) =
-    NamedTuple{Tuple(Symbol.(s.result_object))}(Tuple(attribute(m, a) for a in s.result_object))
+# (lane adopt-jl-lean, core-forms B2: `_result_object`, Python's result object read field by field after the call, is
+# deleted: the fit's RESULT holds it, `_fit!`)
 
 # THE PROTOCOL METHODS (the manifest's "protocol": Python's __len__, __iter__, __getitem__) in Julia's own protocol:
 # Base.length, Base.iterate and Base.getindex (generated per estimator). Julia counts from 1: model[i] sends i as given
 # and the core takes it from the state's base (lane core12: the getitem `ind` is a positions keyword; lane del-g2
-# deleted `_From1`, its MOJOLEARN_VALUE_BASE1 mark, which now shifted twice). A ParameterGrid / ParameterSampler answers a candidate
-# as the positions of its values in each grid entry's list (`choices`), turned back into a Dict of the caller's values
-# (`_grid_candidate`).
+# deleted `_From1`, its MOJOLEARN_VALUE_BASE1 mark, which now shifted twice). A ParameterGrid / ParameterSampler (the
+# manifest's "grid_candidates", `s.grid`) answers each candidate AS ITS VALUES (lane core-forms B3: the RESULT's fields
+# by parameter name; __iter__ a LIST of them), read as a Dict{String,Any} of the caller's values (`_candidates`), a
+# model in it the caller's own (`_given`). One call; nothing looked up here. (Deleted, lane adopt-jl-lean: `_grid_of`,
+# the second call reading the grid's TREE back, and `_grid_candidate`, the positions looked up into it.)
 _protocol_length(m::Estimator, s::_Method) = Int(_apply(m, s, nothing, nothing, nothing, NamedTuple()))
 
+# A grid candidate RESULT (one: FIELDS by parameter name; the list: a LIST of them) as Python's dicts: Dict{String,Any}
+# each, nested dict values Dicts (`dicts`), a model the handle given (`_Given`, mapped by the caller).
+_candidates(r::Int64) = _result_tree(r, _result_names(r), _result_form(r)[3] == 1; dicts = true)
+
 function _protocol_getindex(m::Estimator, s::_Method, i::Integer)
-    r = _apply(m, s, nothing, nothing, nothing, (ind = Int64(i),))
-    grid = _grid_of(m)
-    return grid === nothing ? r : _grid_candidate(grid, vec(r.choices))
+    s.grid || return _apply(m, s, nothing, nothing, nothing, (ind = Int64(i),))
+    return _given(_apply(m, s, nothing, nothing, nothing, (ind = Int64(i),); reader = _candidates), m,
+                  "a grid candidate")
 end
 
 function _protocol_iterate(m::Estimator, s::_Method, st)
     if st === nothing
-        r = _apply(m, s, nothing, nothing, nothing, NamedTuple())     # every item at once (one call)
-        grid = _grid_of(m)                                            # the grid read once
-        items = grid === nothing ? r : Any[_grid_candidate(grid, view(r.choices, i, :)) for i in 1:size(r.choices, 1)]
+        # every item at once (one call)
+        items = s.grid ? _given(_apply(m, s, nothing, nothing, nothing, NamedTuple(); reader = _candidates),
+                                m, "a grid candidate") :
+                         _apply(m, s, nothing, nothing, nothing, NamedTuple())
         st = (items, 1)
     end
     items, i = st
@@ -2513,7 +2487,7 @@ end
 # warnings `_after_fit!` reads when the kind's mask says so (read once). (Deleted: the mojolearn_member_call branch and
 # its keywords / X / RESULT test, the choice of entry.)
 function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, dst_dtype, value, want_result::Bool;
-                fit::Bool = false)
+                fit::Bool = false, reader = _result_value)
     vp = value === nothing ? Ptr{Float64}(C_NULL) : value
     nd = out === nothing ? Int64(0) : Int64(1)
     # (got, notes, noticed): the call's value, the warnings of the RESULT it kept (ABI 11; raised after the call, outside
@@ -2529,7 +2503,7 @@ function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, 
             GC.@preserve shape begin
                 shapes = Ptr{Int64}[pointer(shape)]
                 _member_call(m, h, op, flags, xa, ya, wa, kw, nothing, nd, dsts, ranks, shapes, dtypes, vp,
-                             want_result || !isempty(kw.keys), want_result ? _result_value : nothing)
+                             want_result || !isempty(kw.keys), want_result ? reader : nothing)
             end
         end
     end
@@ -2604,96 +2578,103 @@ attribute(m::Estimator, name::Symbol) = attribute(m, String(name))
 # `_rows_container` / `_flat_attribute` / `_JL_ITEM_TYPES` and the `:rows` answer, is deleted, as R's was in thin3-g2.)
 
 function attribute(m::Estimator{N}, name::AbstractString) where {N}
-    # lane adapt2 (offer.attribute_answer): the class's constant (no read), the construction value (get_params), a dict
-    # over the manifest's keys, an Int read whose sentinel is `nothing`
+    # lane adapt2 (offer.attribute_answer): the class's constant (no read) and an attribute Python builds from a hidden
+    # method's JSON document (that method's answer); the model itself (the manifest's "self", lane wire-gen)
     answer = get(_answers(Estimator{N}), name, nothing)
     if answer !== nothing
         answer[1] === :class_value && return answer[2]
-        answer[1] === :param && return get_params(m, name)
         answer[1] === :json_of && return _call_rich(m, answer[2], (), NamedTuple())
+        answer[1] === :dense && return _dense(m, _live(m), String(name), answer[2])
     end
-    h = _live(m)
-    est = String(N)
-    # lane wire-gen (ABI 13): the model itself (the manifest's "self"); a byte attribute holding a text ("text"); a
-    # list of byte strings ("ragged_lengths": Vector{Vector{UInt8}}, read as stored)
     name in _selves(Estimator{N}) && return m
-    if answer !== nothing && answer[1] === :dict_keys
-        return _dict_attribute(_attribute_value(m, est, h, name), answer[2])
-    end
-    if answer !== nothing && answer[1] === :keyed
-        # (:keyed, keys attribute): a STATE attribute keyed by another (plan `keyed_states`: SurvivalX's fitters_ by
-        # causes_): the models read, by the keys read (Julia's Dict from the two reads)
-        keys = attribute(m, answer[2])
-        models = _attribute_value(m, est, h, name)
-        (keys === nothing || models === nothing) && return nothing
-        return Dict(zip(keys isa AbstractArray ? vec(keys) : collect(keys),
-                        models isa AbstractArray ? vec(models) : Any[models]))
-    end
-    form = get(_texts(Estimator{N}), name, nothing)
-    form === nothing || return _text_value(_raw_attribute(m, est, h, name, -1), form)
-    if name in _raggeds(Estimator{N})
-        return _serially(m) do
-            items = Ref{Int64}(-1)
-            _check("attribute", ccall(_fp_estimator_attribute_items[], Int64, (Cstring, Int64, Cstring, Ptr{Int64}),
-                                      est, h, name, items))
-            Vector{UInt8}[_raw_attribute(m, est, h, name, i) for i in 0:items[]-1]
-        end
-    end
-    # lane W2-GEN: Python's monitor_ object (the manifest's "compose"): a NamedTuple of its attribute reads and
-    # parameter values
-    compose = get(_composes(Estimator{N}), name, nothing)
-    compose === nothing || return _compose(m, compose)
-    return _attribute_value(m, est, h, name)
+    # EVERY OTHER ANSWER IS THE CORE'S (lane adopt-jl-lean, core-forms B1: mojolearn_estimator_present): a construction
+    # value (:param, a dict value a Dict as get_params gives it), a composed object (monitor_), keyed states (fitters_ by
+    # causes_), a byte text, a list of byte strings, a container, a model or models, any plain attribute
+    return _present(m, _live(m), String(name), answer !== nothing && answer[1] === :param)
 end
 
-function _compose(m::Estimator, spec)
-    fields, params = spec
-    names = Symbol[first(p) for p in fields]
-    vals = Any[attribute(m, last(p)) for p in fields]
-    for p in params
-        push!(names, first(p))
-        push!(vals, get_params(m, last(p)))
-    end
-    return NamedTuple{Tuple(names)}(Tuple(vals))
-end
-
-# One fitted attribute, laid out by the core's PRESENTED FORM (ABI 14, lane adapters2; core-labels-out rows 8, 9:
-# mojolearn_estimator_attribute_form): form[1 .. 6] = kind (MOJOLEARN_PRESENT_*), rank, three extents, dtype (classes_
-# in the fit's label dtype). A state or states (a fitted model: `_state_attribute`), None (`nothing`), a list or an
-# OPTIONAL list (an item MOJOLEARN_DTYPE_NONE is `nothing`), texts, booleans, a scalar or an array of the core's rank.
-# (Deleted: the generated rank / dtype table, the rank inference, the shape ask, the labels' dtype and the sentinel
-# decoding: the core answers every one of them.)
-function _attribute_value(m::Estimator, est::String, h::Int64, name::AbstractString)
-    form = zeros(Int64, 6)
-    kind = _serially(m) do
-        _check("attribute_form", ccall(_fp_estimator_attribute_form[], Int64, (Cstring, Int64, Cstring, Ptr{Int64}),
-                                       est, h, name, form))
-        form[1]
-    end
-    (kind == _PRESENT_STATE || kind == _PRESENT_STATES) && return _state_attribute(m, h, name)
-    kind == _PRESENT_NONE && return nothing
-    # ABI 15 (lane adapters-thin, K4): a container attribute is the core's nested RESULT (a Tuple / Vector of items in
-    # their stated types, rows of pairs, a CSR record), read by the one nested reader
-    if kind == _PRESENT_RESULT
-        return _serially(m) do
-            result = Ref{Int64}(0)
-            _check("estimator_result", ccall(_fp_estimator_result[], Int64, (Int64, Cstring, Ptr{Int64}), h, name,
-                                             result))
-            try
-                _int64_items(_result_value(result[]))
-            finally
-                ccall(_fp_result_free[], Int64, (Int64,), result[])
-            end
-        end
-    end
+# A DENSE array attribute (the generated `(:dense, code)` answer: plan `dense_attribute`, chosen at generation) in ONE
+# copy, written by the core straight into its Julia Array (audit adopt-jl-lean, AGENTS.md "No refactor adds cost on a
+# hot path": through mojolearn_estimator_present it was copied twice, into the RESULT and out): its rank and extents
+# (mojolearn_estimator_attribute_shape_n, the state's own: a covariance_type's rank too), then the copy in `code`,
+# COLUMN-MAJOR from rank 2 (B6: Julia's own order, no reorder here). Two C calls, as the form ask and read before B1.
+function _dense(m::Estimator{N}, h::Int64, name::String, code::Int64) where {N}
+    est = String(N)
     return _serially(m) do
-        if kind == _PRESENT_LIST || kind == _PRESENT_OPTIONAL
-            return Any[_read_item(est, h, name, i, kind == _PRESENT_OPTIONAL) for i in 0:form[3]-1]
+        rank = Ref{Int64}(0)
+        ext = zeros(Int64, _RANK_MAX)
+        _check("estimator_attribute_shape_n",
+               ccall(_fp_estimator_attribute_shape_n[], Int64, (Cstring, Int64, Cstring, Ptr{Int64}, Ptr{Int64}, Int64),
+                     est, h, name, rank, ext, Int64(_RANK_MAX)))
+        r = Int(rank[])
+        A = Array{_type(code)}(undef, Tuple(Int.(ext[1:r]))...)
+        rows, cols, dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
+        if length(A) > 0
+            GC.@preserve A _check("estimator_attribute",
+                ccall(_fp_estimator_attribute[], Int64,
+                      (Cstring, Int64, Cstring, Ptr{Cvoid}, Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
+                      est, h, name, pointer(A), sizeof(A), r >= 2 ? code | _LAYOUT_COLUMN_MAJOR : code, rows, cols,
+                      dtype))
         end
-        r = clamp(form[2], 0, 3)
-        _read_present(est, h, name, -1, kind, form[3:2+r], form[6])
+        r == 0 ? A[] : A
     end
 end
+
+# One TEXT value as a String (a TEXT field of rank 0, or the first of rank 1).
+_one_text(x) = x isa AbstractString ? String(x) : String(x[1])
+
+# ONE ATTRIBUTE ANSWER, ONE C CALL (lane adopt-jl-lean, core-forms B1: mojolearn_estimator_present; was the per-answer
+# assembly of the manifest's tables, `_compose` / `_text_value` / `_raw_attribute` / `_dict_attribute` / the :keyed
+# branch / `_attribute_value` / `_read_present` / `_read_item`, two C calls per read and 1 + 2k for a composed object).
+# The RESULT by its form: STATE / STATES / NAMED_STATES the NEW states the core made, wrapped as this runtime's models
+# (`_wrap_states`: a model, a Vector of models, a Dict of key => model, a key a whole number an Int); any other the one
+# nested reader's value (`_result_value`; `dicts` a construction value's dicts as Dicts), every container's int item an
+# Int64 (`_int64_items`), each model the caller gave its own (`_given`). The RESULT freed on every path.
+function _present(m::Estimator, h::Int64, name::String, dicts::Bool = false)
+    r = Ref{Int64}(0)
+    got = _serially(m) do
+        _check("estimator_present", ccall(_fp_estimator_present[], Int64, (Int64, Cstring, Ptr{Int64}), h, name, r))
+        try
+            form = _result_form(r[])
+            if form[1] == _RESULT_FORM_STATE || form[1] == _RESULT_FORM_STATES || form[1] == _RESULT_FORM_NAMED_STATES
+                # ("@handles" / "@names": one TEXT value naming the field; core/member_result.mojo writes it rank 1)
+                handles = _result_field(r[], _one_text(_result_field(r[], "@handles")))
+                families = _result_field(r[], "family")
+                keys = try
+                    form[1] == _RESULT_FORM_NAMED_STATES ? _result_field(r[], _one_text(_result_field(r[], "@names"))) :
+                    nothing
+                catch
+                    # (the NEW states are this call's: freed before the refusal is raised)
+                    for (hd, f) in zip(handles isa AbstractArray ? vec(handles) : [handles],
+                                       families isa AbstractArray ? vec(families) : [families])
+                        ccall(_fp_member_free[], Int64, (Int64, Int64), Int64(f), Int64(hd))
+                    end
+                    rethrow()
+                end
+                return (handles, families, keys)
+            end
+            value = dicts ? _result_tree(r[], _result_names(r[]), form[3] == 1; dicts = true) : _result_value(r[])
+            return (value,)
+        finally
+            ccall(_fp_result_free[], Int64, (Int64,), r[])
+        end
+    end
+    length(got) == 1 && return _given(_int64_items(got[1]), m, "attribute $name")
+    handles, families, keys = got
+    models = _wrap_states(m, handles, families)
+    keys === nothing && return models
+    # NAMED_STATES: the names the key attribute's values (a text as given, a whole number its digits)
+    return Dict{Any,Any}((occursin(r"^-?[0-9]+$", k) ? parse(Int, k) : k) => mo
+                         for (k, mo) in zip(keys isa AbstractArray ? vec(keys) : [keys], models isa AbstractArray ?
+                                                                                           models : [models]))
+end
+
+#   (lane adopt-jl-lean, core-forms B1: `_compose`, a composed object (monitor_) built from 1 + 2k reads by the
+#   manifest's "compose", is deleted: the core answers its FIELDS, `_present`)
+
+#   (lane adopt-jl-lean, core-forms B1: `_attribute_value`, the attribute's presented form asked (one call) and then
+#   read by kind (a second call, or one per list item), is deleted: mojolearn_estimator_present answers the presented
+#   value in one RESULT, `_present`)
 
 # thin4-g2 (audit of thin3-g2, D1 a): a container attribute's "int" items are Julia's Int64, as every one was before
 # thin2-core (Lars / LassoLars `active_`: Int64). The core now writes an int item of an int32 / uint8 read in that class
@@ -2707,70 +2688,17 @@ _int64_items(x::Tuple) = map(_int64_items, x)
 _int64_items(x::Vector{Any}) = Any[_int64_items(e) for e in x]
 _int64_items(x::NamedTuple) = map(_int64_items, x)
 _int64_items(x::AbstractDict) = Dict{Any,Any}(k => _int64_items(e) for (k, e) in x)
+_int64_items(x::Dict{String,Any}) = Dict{String,Any}(k => _int64_items(e) for (k, e) in x)  # (a :param's dict value)
 _int64_items(x) = x
 
-# One value in its presented form: the bytes copied once into the Julia value of that shape (a rank-0 value a number;
-# TEXT values a Vector{String}; booleans a Bool / BitArray; an array of rank 1 a Vector, 2 a Matrix, 3 an (n, t, f)
-# view of the row-major words). Layout only.
-function _read_present(est::String, h::Int64, name::AbstractString, item::Integer, kind::Int64,
-                       ext::AbstractVector{Int64}, code::Int64)
-    rows, cols, dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
-    if kind == _PRESENT_TEXTS
-        _attribute_copy(est, h, name, item, C_NULL, 0, -1, rows, cols, dtype)
-        n = rows[] * cols[]
-        buf = Vector{UInt8}(undef, n)
-        GC.@preserve buf n > 0 && _attribute_copy(est, h, name, item, pointer(buf), n, -1, rows, cols, dtype)
-        return _split_texts(buf)
-    end
-    count = prod(ext; init = 1)
-    if kind == _PRESENT_BOOL
-        buf = Vector{UInt8}(undef, count)
-        GC.@preserve buf count > 0 && _attribute_copy(est, h, name, item, pointer(buf), count, _DTYPE_U8, rows, cols,
-                                                      dtype)
-        bits = buf .!= 0x00
-        isempty(ext) && return bits[1]
-        return length(ext) == 1 ? bits : permutedims(reshape(bits, reverse(ext)...), Tuple(length(ext):-1:1))
-    end
-    if kind == _PRESENT_SCALAR || isempty(ext)
-        integer = code in (_DTYPE_I32, _DTYPE_I64, _DTYPE_U8, _DTYPE_U32, _DTYPE_I8)
-        cell = integer ? Int64[0] : Float64[0.0]
-        GC.@preserve cell _attribute_copy(est, h, name, item, pointer(cell), 8, integer ? _DTYPE_I64 : _DTYPE_F64, rows,
-                                          cols, dtype)
-        return cell[1]
-    end
-    T = _io_type(code)
-    if length(ext) == 2 && code in _CORE_CODES
-        out = Matrix{T}(undef, ext[1], ext[2])
-        count > 0 && GC.@preserve out _attribute_copy(est, h, name, item, pointer(out), sizeof(out),
-                                                      code | _LAYOUT_COLUMN_MAJOR, rows, cols, dtype)
-        return out
-    end
-    # rank 1, or a row-major copy (as stored for a dtype the converting copy does not take) viewed in Julia's order
-    buf = Vector{T}(undef, count)
-    count > 0 && GC.@preserve buf _attribute_copy(est, h, name, item, pointer(buf), sizeof(buf),
-                                                  code in _CORE_CODES ? code : Int64(-1), rows, cols, dtype)
-    length(ext) == 1 && return buf
-    return PermutedDimsArray(reshape(buf, reverse(ext)...), Tuple(length(ext):-1:1))
-end
+#   (lane adopt-jl-lean, core-forms B1: `_read_present`, one attribute (or item) copied by its presented kind, is
+#   deleted: the present RESULT's fields are read by the one nested reader, `_result_field`)
 
 # (lane adapters-thin K2: `_split_outputs`, the counts read after the call and the column cut, deleted: THE LIST FORM is
 # the core's, `_apply` / `_list_or_value`)
 
-# Item i of a list attribute (mojolearn_estimator_attribute_item): an OPTIONAL item is MOJOLEARN_DTYPE_NONE (`nothing`)
-# or one integer; any other item its stored rows x cols (a TEXT item: one value a String). Layout only.
-function _read_item(est::String, h::Int64, name::AbstractString, i::Integer, optional::Bool)
-    rows, cols, dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
-    _attribute_copy(est, h, name, i, C_NULL, 0, -1, rows, cols, dtype)
-    r, c, code = rows[], cols[], dtype[]
-    code == _DTYPE_NONE && return nothing
-    optional && return _read_present(est, h, name, i, _PRESENT_SCALAR, Int64[], _DTYPE_I64)
-    if code == _DTYPE_TEXT
-        texts = _read_present(est, h, name, i, _PRESENT_TEXTS, Int64[r, c], code)
-        return length(texts) == 1 ? texts[1] : texts
-    end
-    code == _DTYPE_U8 && return _read_present(est, h, name, i, _PRESENT_BOOL, r == 1 ? Int64[c] : Int64[r, c], code)
-    return _read_present(est, h, name, i, Int64(0), r == 1 ? Int64[c] : Int64[r, c], code)
-end
+#   (lane adopt-jl-lean, core-forms B1: `_read_item`, a list attribute read item by item (two calls each), is deleted:
+#   the core answers the list as a LIST in the present RESULT)
 
 # A HANDLE-VALUED attribute (ABI 10, decision (d): mojolearn_estimator_result): each handle the result names is a NEW
 # state this call owns, made into a model of ITS class at once (freed by its finalizer like any other). ABI 11
@@ -2788,6 +2716,13 @@ function _state_attribute(m::Estimator, h::Int64, name::AbstractString)
             ccall(_fp_result_free[], Int64, (Int64,), r)
         end
     end
+    return _wrap_states(m, handles, families)
+end
+
+# NEW states the core made (a handle-valued attribute's: `_state_attribute`, `_present`) as this runtime's models of
+# their classes (lane adopt-jl-lean: split out of `_state_attribute` unchanged, so the present reader wraps them too):
+# a rank-0 handle one model, an array of them a Vector. Every state is freed on a refusal before its model owns it.
+function _wrap_states(m::Estimator, handles, families)
     hs = handles isa AbstractArray ? Int64.(vec(handles)) : Int64[handles]
     fs = families isa AbstractArray ? Int64.(vec(families)) : Int64[families]
     classes = try
@@ -2824,45 +2759,14 @@ _state_class_name(h::Int64) = Symbol(_text_answer("estimator_class") do buf, cap
     ccall(_fp_estimator_class[], Int64, (Int64, Ptr{UInt8}, Int64, Ptr{Int64}), h, buf, cap, len)
 end)
 
-# lane wire-gen (ABI 13): an attribute's (or item's) bytes AS STORED (a text, a byte string), one copy
-function _raw_attribute(m::Estimator, est::String, h::Int64, name::AbstractString, item::Integer)
-    rows, cols, dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
-    _attribute_copy(est, h, name, item, C_NULL, 0, -1, rows, cols, dtype)
-    n = dtype[] == _DTYPE_TEXT ? rows[] * cols[] : rows[] * cols[] * _elem(dtype[])
-    buf = Vector{UInt8}(undef, n)
-    GC.@preserve buf n > 0 && _attribute_copy(est, h, name, item, pointer(buf), n, -1, rows, cols, dtype)
-    return buf
-end
+#   (lane adopt-jl-lean, core-forms B1: `_raw_attribute`, an attribute's or item's bytes as stored (a text, a byte
+#   string), is deleted: the core answers them in the present RESULT)
 
-# lane wire-gen (G2): bytes the core answers as a text: "utf8" a String, "json" its JSON text as a String (the package
-# depends on no JSON reader: the caller parses it), "bool" a BitVector, "uint8" the bytes; any other form as given.
-function _text_value(x, form)
-    x === nothing && return nothing
-    # (thin4-g2: only an attribute's raw bytes reach here, `_raw_attribute`; a text OUTPUT is the core's one TEXT value
-    # already: the String / joined-texts branches are deleted)
-    bytes = x isa Vector{UInt8} ? x : nothing
-    bytes === nothing && return x
-    if form == "utf8" || form == "json"
-        n = findlast(!=(0x00), bytes)
-        return String(n === nothing ? UInt8[] : bytes[1:n])
-    end
-    form == "bool" && return bytes .!= 0x00
-    return bytes
-end
+#   (lane adopt-jl-lean, core-forms B1: `_text_value`, a byte attribute decoded by the manifest's text form (NULs cut,
+#   bool bytes), is deleted: the core answers the text (TEXT rank 0) or the BOOL / U8 field, `_present`)
 
-function _attribute_copy(est, h, name, item, dst, bytes, dst_dtype, rows, cols, dtype)
-    if item < 0
-        rc = ccall(_fp_estimator_attribute[], Int64,
-                   (Cstring, Int64, Cstring, Ptr{Cvoid}, Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
-                   est, h, name, dst, bytes, dst_dtype, rows, cols, dtype)
-    else
-        rc = ccall(_fp_estimator_attribute_item[], Int64,
-                   (Cstring, Int64, Cstring, Int64, Ptr{Cvoid}, Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
-                   est, h, name, item, dst, bytes, dst_dtype, rows, cols, dtype)
-    end
-    _check("attribute", rc)
-    return nothing
-end
+#   (lane adopt-jl-lean, core-forms B1: `_attribute_copy`, the mojolearn_estimator_attribute / _attribute_item copy of
+#   the deleted readers, is deleted: every attribute is read through mojolearn_estimator_present)
 
 # ---- parameters
 
@@ -2984,21 +2888,7 @@ function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number:
                      h, k, rank, extents, container))
     end
     cols = rank[] == 2 ? Int(extents[2]) : 0
-    if kind == _VALUE_DATETIMES
-        # ABI 15 (lane parity-wiring; adapters-cost W1 left): the core answers Julia's own ticks, milliseconds (unit 8)
-        # from Rata Die day 0 (MOJOLEARN_STRIDED_EPOCH_RATA_DIE); each is wrapped as a DateTime, no arithmetic here
-        # (was: nanoseconds since 1970 shifted and divided per element in this adapter)
-        ticks = Vector{Int64}(undef, count)
-        _serially(m) do
-            GC.@preserve ticks _check("estimator_get_param_times",
-                ccall(_fp_estimator_get_param_times[], Int64,
-                      (Int64, Cstring, Int64, Int64, Int64, Ptr{Int64}, Int64, Ptr{Int64}),
-                      h, k, Int64(8), Int64(1), _STRIDED_EPOCH_RATA_DIE,
-                      isempty(ticks) ? Ptr{Int64}(C_NULL) : pointer(ticks), length(ticks), Ptr{Int64}(C_NULL)))
-        end
-        dts = Dates.DateTime[Dates.DateTime(Dates.UTM(t)) for t in ticks]
-        return cols > 0 ? permutedims(reshape(dts, cols, :)) : dts
-    end
+    kind == _VALUE_DATETIMES && return _param_times(m, h, k, cols, count)
     # INTEGERS and (ABI 11) DATETIMES answer their exact int64 elements (a DICT is read whole as a TREE: `_get_params`)
     exact = kind == _VALUE.integers || kind == _VALUE_DATETIMES
     nums = Vector{Float64}(undef, exact ? 0 : count)
@@ -3020,6 +2910,24 @@ function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number:
     end
     # NUMBERS: a Python tuple where the core answers container 1 (the parameter's stated type), else a list
     return container[] == 1 ? Tuple(nums) : nums
+end
+
+# A DATETIMES get_params value of `count` elements (`cols` > 0: a matrix of that many columns) in Julia's own ticks
+# (ABI 15, lane parity-wiring; adapters-cost W1 left): the core answers milliseconds (unit 8) from Rata Die day 0
+# (MOJOLEARN_STRIDED_EPOCH_RATA_DIE); each is wrapped as a DateTime, no arithmetic here (was: nanoseconds since 1970
+# shifted and divided per element in this adapter). Read by `get_params(model, key)` and, for a DATETIME_NS field of
+# the whole get_params RESULT, by `get_params(model)` (lane adopt-jl-lean: moved out of `_param_items` unchanged).
+function _param_times(m::Estimator, h::Int64, k::String, cols::Integer, count::Integer)
+    ticks = Vector{Int64}(undef, count)
+    _serially(m) do
+        GC.@preserve ticks _check("estimator_get_param_times",
+            ccall(_fp_estimator_get_param_times[], Int64,
+                  (Int64, Cstring, Int64, Int64, Int64, Ptr{Int64}, Int64, Ptr{Int64}),
+                  h, k, Int64(8), Int64(1), _STRIDED_EPOCH_RATA_DIE,
+                  isempty(ticks) ? Ptr{Int64}(C_NULL) : pointer(ticks), length(ticks), Ptr{Int64}(C_NULL)))
+    end
+    dts = Dates.DateTime[Dates.DateTime(Dates.UTM(t)) for t in ticks]
+    return cols > 0 ? permutedims(reshape(dts, cols, :)) : dts
 end
 
 # ---- a NESTED parameter value read back (lane thin8-g2, core8 g2 #6: mojolearn_estimator_get_param_tree)
@@ -3101,18 +3009,56 @@ _get_param(h, k, kind, number, integer, buf, len, handle) =
           (Int64, Cstring, Ptr{Int64}, Ptr{Float64}, Ptr{Int64}, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}),
           h, k, kind, number, integer, buf, length(buf), len, handle)
 
+# get_params(model) WHOLE in ONE call (lane adopt-jl-lean, core-forms B4: mojolearn_estimator_get_params, deep 0 as
+# the manifest's names were; was one get_param (and its items / shape / tree reads) per name): the RESULT read once
+# by the one nested reader (`dicts`: a dict value a Dict, as `_tree_julia` made it), each model the caller's own
+# (`_given`; a model this Julia model was not given is left out, as the per-key loop left out its NotImplementedError),
+# a LENT value (the core's "@lent.<key>" the address this model lent) the caller's own object, a DATETIMES value in
+# Julia's DateTime ticks (`_param_times`, the core's conversion). The core refuses the whole call where a key's read is
+# refused (Python raises).
 function get_params(m::Estimator{N}) where {N}
-    out = Dict{Symbol,Any}()
-    for p in _param_names(Estimator{N})
+    h = _live(m)
+    r = Ref{Int64}(0)
+    tree = _serially(m) do
+        _check("estimator_get_params",
+               ccall(_fp_estimator_get_params[], Int64, (Int64, Int64, Ptr{Int64}), h, Int64(0), r))
         try
-            out[Symbol(p)] = get_params(m, p)
+            times = (k, rank, ext) -> _param_times(m, h, k, rank == 2 ? Int(ext[2]) : 0, prod(@view ext[1:rank]))
+            t = _result_tree(r[], _result_names(r[]), _result_form(r[])[3] == 1; dicts = true, times = times)
+            # the caller's own lent objects: only a key this model lent (a handful), the address compared
+            for (k, held) in m.lent  # driver-loop: over the model's lent values
+                k in _position_params(typeof(m)) && continue
+                held isa _Desc && (held = held.keep)
+                held isa AbstractArray && _lent_address(r[], k) == reinterpret(Int64, UInt64(UInt(pointer(held)))) ||
+                    continue
+                i = findfirst(p -> String(first(p)) == k, m.params)
+                i === nothing || (t[k] = last(m.params[i]))
+            end
+            t
+        finally
+            ccall(_fp_result_free[], Int64, (Int64,), r[])
+        end
+    end
+    models = _LazyModels(m, nothing)  # (built at the first model met, once for every key)
+    out = Dict{Symbol,Any}()
+    for (k, v) in tree  # driver-loop: over the model's parameters
+        try
+            out[Symbol(k)] = _given(v, models, "get_params: $k")
         catch err
-            # a tuple / array / dict default the model was not given: the C library answers its count only, so it
-            # is left out here (the core's default holds); every other refusal is raised
             (err isa MojolearnError && err.kind === :NotImplementedError) || rethrow()
         end
     end
     return out
+end
+
+# The address "@lent.<k>" of a get_params RESULT (the caller's memory the core reads), or 0 when the core wrote none
+# (the key's value is not lent): one shape probe, a refusal of an absent field read as 0.
+function _lent_address(r::Int64, k::String)
+    at = "@lent." * k
+    rank, shape = Ref{Int64}(0), zeros(Int64, _RANK_MAX)
+    ccall(_fp_result_shape[], Int64, (Int64, Cstring, Ptr{Int64}, Ptr{Int64}), r, at, rank, shape) == 0 || return Int64(0)
+    v = _result_field(r, at)
+    return v isa Integer ? Int64(v) : Int64(0)
 end
 
 # ---- the identity digest and the column (ABI 7)
@@ -3323,16 +3269,7 @@ struct SavedState
     blob::Vector{UInt8}
 end
 
-# The bytes of one element of a value of `dtype` (THE ONE dtype table; a TEXT value is its bytes; a complex element
-# is its two parts): the size of an attribute read's buffer
-function _elem(dtype::Integer)
-    (dtype == _DTYPE_F64 || dtype == _DTYPE_I64 || dtype == _DTYPE_C64 || dtype == _DTYPE_DATETIME_NS) && return 8
-    dtype == _DTYPE_C128 && return 16
-    # (thin5-g2: MOJOLEARN_DTYPE_BOOL is one byte (the header); it fell to 4 here. BOOL32 (22), R's logical: 4)
-    (dtype == _DTYPE_U8 || dtype == _DTYPE_I8 || dtype == _DTYPE_TEXT || dtype == _DTYPE_BOOL) && return 1
-    (dtype == 6 || dtype == _DTYPE_BF16) && return 2      # F16 / BF16
-    return 4
-end
+# (lane adopt-jl-lean: `_elem`, the element size an attribute's raw read was sized by, is deleted with `_raw_attribute`)
 
 """
     save_state(model) -> SavedState
@@ -3381,7 +3318,7 @@ mutable struct _Function
     id::Int64
     out_names::Vector{String}
     out_kinds::Vector{Int64}
-    refused::Union{Nothing,String}
+    refused::Union{Nothing,MojolearnError}
     # lane W2-GEN (generated from the manifest): the ARRAY LIST arguments (a Vector of arrays: the key once per item;
     # "named": a Dict / NamedTuple / Pairs of arrays, each keyed "<list>.<name>"), the outputs and values that are
     # positions, and the out= values (value name => output name: the caller's array is that output's dst)
@@ -3412,7 +3349,7 @@ end
 _Function(path, types; lists = String[], named = String[], positions = String[], position_params = String[],
           dst_of = Dict{String,String}(), by_key = String[], sizes = String[],
           handles = Dict{String,Tuple{Int64,String}}(), state_rows = String[]) =
-    _Function(path, types, -1, String[], Int64[], "mojolearn: the package is not loaded",
+    _Function(path, types, -1, String[], Int64[], _NOT_LOADED,
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of),
               String[x for x in by_key], String[x for x in sizes],
@@ -3491,12 +3428,12 @@ _function_output(id, k, buf, len, kind, dtype, rank) =
 function _resolve!(f::_Function)
     id = Ref{Int64}(-1)
     rc = ccall(_fp_function_find[], Int64, (Cstring, Ptr{Int64}), f.path, id)
-    rc != 0 && (f.refused = _core_text("function_find", rc); return f)
+    rc != 0 && (f.refused = _core_error("function_find", rc); return f)
     np, na, no, dev, mo, flags = (Ref{Int64}(0) for _ in 1:6)
     rc = ccall(_fp_function_describe[], Int64,
                (Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
                id[], np, na, no, dev, mo, flags)
-    rc != 0 && (f.refused = _core_text("function_describe", rc); return f)
+    rc != 0 && (f.refused = _core_error("function_describe", rc); return f)
     names, kinds = String[], Int64[]
     for k in 0:no[]-1
         buf = Vector{UInt8}(undef, _TEXT_FIRST)
@@ -3508,7 +3445,7 @@ function _resolve!(f::_Function)
             resize!(buf, len[] + 1)
             rc = _function_output(id[], k, buf, len, kind, dtype, rank)
         end
-        rc != 0 && (f.refused = _core_text("function_output", rc); return f)
+        rc != 0 && (f.refused = _core_error("function_output", rc); return f)
         push!(names, String(resize!(buf, len[])))
         push!(kinds, kind[])
     end
@@ -3848,8 +3785,10 @@ function _result_by_name(r::Int64, names::Vector{String} = _result_names(r))
 end
 
 # The fields placed by their dotted names (a mapping node is a Vector of name => value pairs, in the core's order), then
-# the "@nesting" paths applied deepest first (the root "" last), then every mapping made Julia's.
-function _result_tree(r::Int64, names::Vector{String}, nested::Bool)
+# the "@nesting" paths applied deepest first (the root "" last), then every mapping made Julia's: a NamedTuple, or with
+# `dicts` (a caller's dict values: get_params, a grid candidate) a Dict as the old tree reader made it (String keys when
+# every key is a text). The path segments stay encoded until `_finish` decodes each key (`_key`).
+function _result_tree(r::Int64, names::Vector{String}, nested::Bool; dicts::Bool = false, times = nothing)
     root = Pair{String,Any}[]
     for n in names  # driver-loop: over the RESULT's fields (once per call)
         node = root
@@ -3857,9 +3796,56 @@ function _result_tree(r::Int64, names::Vector{String}, nested::Bool)
         for p in @view parts[1:end-1]
             node = _child!(node, String(p))
         end
-        push!(node, String(parts[end]) => _result_field(r, n))
+        push!(node, String(parts[end]) => _result_field(r, n; times = times))
     end
-    return _finish(nested ? _nesting!(r, root) : root)
+    return _finish(nested ? _nesting!(r, root; typed = dicts) : root, dicts)
+end
+
+# A handle the caller GAVE (a MOJOLEARN_DTYPE_ESTIMATOR field): mapped to the caller's own model by `_given`.
+struct _Given
+    handle::Int64
+end
+
+# The caller's models inside a value it gave (an Estimator, or one inside a Dict / NamedTuple / Vector / Tuple / Pair),
+# by the handle each had when given (the core answers that handle). Once per read; over the given value's structure.
+function _given_models!(models::Dict{Int64,Any}, x)
+    if x isa Estimator
+        getfield(x, :handle) == 0 || (models[getfield(x, :handle)] = x)
+    elseif x isa AbstractDict || x isa NamedTuple || x isa AbstractVector || x isa Tuple || x isa Pair
+        # driver-loop: over the caller's value's structure
+        x isa AbstractArray{<:Number} || foreach(e -> _given_models!(models, e), x isa AbstractDict ? values(x) : x)
+    end
+    return models
+end
+_given_models(m::Estimator) = foldl((d, p) -> _given_models!(d, last(p)), m.params; init = Dict{Int64,Any}())
+
+# Every `_Given` of a read value made the caller's own model (`models`, `_given_models`); a handle this model was not
+# given is refused in the old reader's words (`what`: the read). Once per read, over the value's structure.
+# (audit adopt-jl-lean: `models` given as the model is built into its Dict at the FIRST handle met and kept for the
+# rest of the walk, `_LazyModels`; was rebuilt from the model's values at every handle, once per element of a list.)
+mutable struct _LazyModels
+    m::Estimator
+    d::Union{Nothing,Dict{Int64,Any}}
+end
+_models(l::_LazyModels) = l.d === nothing ? (l.d = _given_models(l.m)) : l.d
+_models(d::AbstractDict) = d
+_given(x, m::Estimator, what::AbstractString) = _given(x, _LazyModels(m, nothing), what)
+
+function _given(x, models, what::AbstractString)
+    if x isa _Given
+        # (`models` a Dict, or the model whose given values hold them: read only when a handle is met)
+        found = get(_models(models), x.handle, nothing)
+        found === nothing || return found
+        throw(MojolearnError(:NotImplementedError, "NotImplementedError: $what holds a model this Julia model was " *
+                                                   "not given (a loaded or returned model)"))
+    end
+    x isa NamedTuple && return map(e -> _given(e, models, what), x)
+    x isa Dict{String,Any} && return Dict{String,Any}(k => _given(e, models, what) for (k, e) in x)
+    x isa AbstractDict && return Dict{Any,Any}(k => _given(e, models, what) for (k, e) in x)
+    x isa Tuple && return map(e -> _given(e, models, what), x)
+    x isa Vector{Any} && return Any[_given(e, models, what) for e in x]
+    x isa AbstractVector{_Given} && return Any[_given(e, models, what) for e in x]
+    return x
 end
 
 function _child!(node::Vector{Pair{String,Any}}, key::String)
@@ -3887,7 +3873,10 @@ end
 
 _items_of(x) = x === nothing ? Any[] : x isa AbstractArray ? Any[e for e in vec(x)] : Any[x]
 
-function _nesting!(r::Int64, root)
+# `typed` (a caller's own values: get_params, a grid candidate; audit adopt-jl-lean): a LIST / TUPLE whose items are ONE
+# numeric field keeps the dtype the core answered (Vector{Float64} / Vector{Int64}, or a Tuple of them), as the per-key
+# get_params read gave it; was made a Vector{Any} of its elements. No copy (`vec` of a Vector is itself).
+function _nesting!(r::Int64, root; typed::Bool = false)
     paths = _items_of(_result_field(r, "@nesting"))
     forms = _items_of(_result_field(r, "@nesting_forms"))
     counts = _items_of(_result_field(r, "@nesting_counts"))
@@ -3896,31 +3885,72 @@ function _nesting!(r::Int64, root)
         path = String(paths[k])
         parent, key, node = nothing, "", root
         for seg in (isempty(path) ? SubString{String}[] : split(path, '.'))
+            # (audit core-forms EMPTY MAPPING: a mapping on the way that holds no field yet is made and placed, so an
+            # empty dict inside a dict that holds nothing else is not lost)
             parent, key = node, String(seg)
-            node = _node_at(node, key)
+            node = node isa Vector{Pair{String,Any}} ? _child_any!(node, key) : _node_at(node, key)
         end
         n = Int(counts[k])
-        # a container's items by position (an item with no field an empty mapping); a leaf field's elements
-        items = node isa Vector{Pair{String,Any}} ? Any[_node_at(node, string(i)) for i in 0:n-1] :
-                node isa AbstractArray ? Any[e for e in vec(node)] : Any[node]
-        made = Int(forms[k]) == _NESTING_TUPLE ? Tuple(items) : items
+        form = Int(forms[k])
+        if form == _NESTING_MAPPING
+            # MOJOLEARN_NESTING_MAPPING (count 0): an EMPTY mapping at that path (was made a list of 0 items)
+            made = Pair{String,Any}[]
+        else
+            # a container's items by position (an item with no field an empty mapping); a leaf field's elements
+            items = node isa Vector{Pair{String,Any}} ? Any[_node_at(node, string(i)) for i in 0:n-1] :
+                    (typed && node isa AbstractArray{<:Real}) ? vec(node) :
+                    node isa AbstractArray ? Any[e for e in vec(node)] : Any[node]
+            made = form == _NESTING_TUPLE ? Tuple(items) : items
+        end
         parent === nothing ? (root = made) : _place!(parent, key, made)
     end
     return root
 end
 
-function _finish(x)
+# The node at `key` of a mapping, made and placed (an empty mapping) when absent.
+function _child_any!(node::Vector{Pair{String,Any}}, key::String)
+    i = findfirst(p -> first(p) == key, node)
+    i === nothing || return last(node[i])
+    child = Pair{String,Any}[]
+    push!(node, key => child)
+    return child
+end
+
+# THE KEY SEGMENTS (header beside MOJOLEARN_NESTING_MAPPING; core/result_store.mojo): a path segment decoded, in the
+# header's order: a whole-segment mark ("%T" true, "%F" false, "%N" nothing), then "%r" (a float key: Python's repr),
+# "%i" (a negative int key), "%s" (a text that is empty or all digits), then "%2E" -> '.' and "%25" -> '%'; a segment of
+# decimal digits alone is an Int key (a list position, an int dict key). Names the core writes itself hold no '%'.
+function _key(k::String)
+    '%' in k || return (!isempty(k) && all(isdigit, k)) ? parse(Int, k) : k
+    k == "%T" && return true
+    k == "%F" && return false
+    k == "%N" && return nothing
+    unescape(s) = replace(replace(s, "%2E" => "."), "%25" => "%")
+    startswith(k, "%r") && return parse(Float64, unescape(k[3:end]))
+    startswith(k, "%i") && return parse(Int, k[3:end])
+    startswith(k, "%s") && return unescape(k[3:end])
+    return unescape(k)
+end
+
+# A placed tree made Julia's: a mapping a NamedTuple of its (text) keys, a Dict where a key is not a text (an Int key
+# from digits, a decoded number / Bool / nothing key); with `dicts`, every mapping a Dict (Dict{String,Any} when every
+# key is a text, as `_tree_julia` made a caller's dict).
+function _finish(x, dicts::Bool = false)
     if x isa Vector{Pair{String,Any}}
+        ks = Any[_key(first(p)) for p in x]
+        vals = Any[_finish(last(p), dicts) for p in x]
+        texts = all(k -> k isa String, ks)
+        if dicts
+            texts && return Dict{String,Any}(String(k) => v for (k, v) in zip(ks, vals))
+            return Dict{Any,Any}(zip(ks, vals))
+        end
         isempty(x) && return NamedTuple()
-        ks = String[first(p) for p in x]
-        vals = Any[_finish(last(p)) for p in x]
-        digit(k) = !isempty(k) && all(isdigit, k)
-        any(digit, ks) || return NamedTuple{Tuple(Symbol.(ks))}(Tuple(vals))
-        return Dict{Any,Any}((digit(k) ? parse(Int, k) : k) => v for (k, v) in zip(ks, vals))
+        texts && return NamedTuple{Tuple(Symbol.(ks))}(Tuple(vals))
+        return Dict{Any,Any}(zip(ks, vals))
     elseif x isa Tuple
-        return map(_finish, x)
+        return map(e -> _finish(e, dicts), x)
     elseif x isa Vector{Any}
-        return Any[_finish(e) for e in x]
+        return Any[_finish(e, dicts) for e in x]
     end
     return x
 end
@@ -3972,8 +4002,9 @@ end
 _split_texts(buf::Vector{UInt8}) = String[String(t) for t in split(String(buf), '\0'; keepempty = true)][1:end-1]
 
 # A field kept in a RESULT, copied once into its Julia array (rank <= 2 column-major; above, row-major memory viewed
-# in its own extents).
-function _result_field(result::Int64, name::String)
+# in its own extents). `times` (get_params whole, lane adopt-jl-lean): a DATETIME_NS field answered by
+# `times(name, rank, extents)` in Julia's DateTime (`_param_times`), not as Int64 nanoseconds.
+function _result_field(result::Int64, name::String; times = nothing)
     rank = Ref{Int64}(0)
     shape = zeros(Int64, _RANK_MAX)
     _check("result_shape", ccall(_fp_result_shape[], Int64, (Int64, Cstring, Ptr{Int64}, Ptr{Int64}), result, name,
@@ -3997,6 +4028,18 @@ function _result_field(result::Int64, name::String)
     end
     # (lane W2-GEN feature 10: a C64 / C128 / U8 / U32 / I8 field in its own Julia type; DATETIME_NS as Int64 ns)
     dtype[] == _DTYPE_NONE && return nothing
+    (times !== nothing && dtype[] == _DTYPE_DATETIME_NS) && return times(name, Int(rank[]), shape)
+    if dtype[] == _DTYPE_ESTIMATOR
+        # lane adopt-jl-lean (core-forms B3 / B4 / B1): a HANDLE the caller GAVE (a grid candidate's model, a
+        # get_params model): its int64 words copied once, each a `_Given` that `_given` maps to the caller's own model
+        n = rank[] == 0 ? 1 : Int(prod(@view shape[1:rank[]]))
+        hs = Vector{Int64}(undef, n)
+        n > 0 && GC.@preserve hs _check("result_get", ccall(_fp_result_get[], Int64,
+                                                            (Int64, Cstring, Ptr{Cvoid}, Int64, Int64, Ptr{Int64},
+                                                             Ptr{Int64}, Ptr{Int64}),
+                                                            result, name, pointer(hs), 8n, -1, rows, cols, dtype))
+        return rank[] == 0 ? _Given(hs[1]) : _Given.(hs)
+    end
     # thin3-g2 (thin2-core rows 29, 32): a BOOL field (a "bool" text output, a logical column) is Julia's Bool: its
     # bytes read as stored, then a BitArray (rank 0 a Bool), as `_text_value` made a "bool" output before
     is_bool = dtype[] == _DTYPE_BOOL
@@ -4005,7 +4048,12 @@ function _result_field(result::Int64, name::String)
     # (parity-api: *cols MOJOLEARN_COLS_ZERO_WIDTH is a matrix of rows x 0, nothing to copy; cols 0 stays a vector)
     width = cols[] == _COLS_ZERO_WIDTH ? Int64(0) : max(cols[], 1)
     extents = r == 0 ? Int64[] : r <= 2 ? (r == 1 ? Int64[rows[]] : Int64[rows[], width]) : shape[1:r]
-    A, dst_dtype = _function_dst(code, r, extents)
+    # lane adopt-jl-lean (core-forms B6): a field of rank above 2 of a core real, uint8 or bool is asked COLUMN-MAJOR
+    # (MOJOLEARN_LAYOUT_COLUMN_MAJOR: the core writes Julia's own order in its one copy) into a plain Array of its
+    # extents; was row-major memory viewed through a PermutedDimsArray. Any other dtype keeps that view.
+    cm = r > 2 && (code in _CORE_CODES || code == _DTYPE_U8)
+    A, dst_dtype = cm ? (Array{_io_type(code)}(undef, Tuple(Int.(extents))...), code | _LAYOUT_COLUMN_MAJOR) :
+                        _function_dst(code, r, extents)
     # (a BOOL field asked as stored, BOOL, with the layout word the UInt8 array takes: its bytes, no conversion)
     is_bool && (dst_dtype = _DTYPE_BOOL | (dst_dtype & ~Int64(255)))
     if length(A) > 0
@@ -4015,5 +4063,6 @@ function _result_field(result::Int64, name::String)
                                                   result, name, pointer(A), length(A) * sizeof(eltype(A)), dst_dtype,
                                                   rows, cols, dtype))
     end
-    return is_bool ? _function_value(A, r) .!= 0x00 : _function_value(A, r)
+    value = cm ? A : _function_value(A, r)
+    return is_bool ? value .!= 0x00 : value
 end

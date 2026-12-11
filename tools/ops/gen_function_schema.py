@@ -847,6 +847,13 @@ def check_function(gen, f):
             if "given_param" in o and ("handle_of" not in o or o["given_param"] not in
                                        {p.get("name") for p in f["params"] if isinstance(p, dict)}):
                 gen.problem(w, "given_param names a param of the function, on a handle_of output")
+            if "given_param" in o and o.get("kind") == "scalar" and f.get("result_object") is not True:
+                # audit adopt-rust-mojo (R17): core/function_call.mojo `_given_marks` marks a handle it finds as a RESULT
+                # field; a scalar output is a field only in a result object (else it goes into `values` alone), so a
+                # scalar given_param elsewhere would never be marked and every adapter would free the caller's own
+                # state. Refused here, at build time (every such output today is a result object's: check_cv, get_scorer,
+                # lm_corpus's two), in place of a run-time branch in the call body for a form no function has.
+                gen.problem(w, "given_param on a scalar output needs the function's result_object (the mark reads a field)")
     for what, items in (("array", names), ("output", outs)):
         twice = sorted({n for n in items if items.count(n) > 1})
         if twice:
@@ -2582,6 +2589,10 @@ def layout_lines(gen, i, f, abi, texts):
         # state handles answered as (family, handle) rows, its families output left out; a U8 output's text form
         if isinstance(o.get("state_family"), str) and o["state_family"] in names:
             out.append("    %s.families_of = %d" % (v, names.index(o["state_family"])))
+        if isinstance(o.get("given_param"), str) and o["given_param"]:
+            # lane core-forms (R17): the call marks the handle the caller GAVE as this param ("@given.<output>";
+            # FunctionOutputSpec.given_param, core/function_call.mojo `_given_marks`)
+            out.append("    %s.given_param = String(%s)" % (v, gen.mojo_str(o["given_param"])))
         if o.get("dtype") == "U8" and o.get("text") in TEXT_FORM_CODES:
             out.append("    %s.text_form = %d" % (v, TEXT_FORM_CODES[o["text"]]))
         elif o.get("kind") == "scalar" and o.get("text") == "bool":
@@ -2685,6 +2696,8 @@ def layout_lines(gen, i, f, abi, texts):
         out.append("    lay.has_entry_omit = True")  # lane owed-py: the entry RESULT's fields scanned for presence
     if any(isinstance(o, dict) and "digest" in o for o in f.get("outputs", [])):
         out.append("    lay.has_digest = True")  # lane core11: the digest outputs written after the call
+    if any(isinstance(o, dict) and o.get("given_param") for o in f.get("outputs", [])):
+        out.append("    lay.has_given = True")  # lane core-forms (R17): the given handle marked after the call
     if f.get("process_state"):
         out.append("    lay.process_state = True")  # lane fnfix: FUNCTION_PROCESS_STATE in describe's *flags
     if "sizes" in f:

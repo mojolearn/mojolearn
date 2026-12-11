@@ -51,58 +51,43 @@
       has_na <- vapply(inputs, function(v) (is.numeric(v) || is.logical(v)) && any(is.na(v) & !is.nan(v)),
                        logical(1))
       if (any(has_na)) {
-        note <- sprintf(" [R: %s hold%s NA, which reaches the core as NaN; remove or impute those rows first, for example with simple_imputer()]",
-                        paste(names(inputs)[has_na], collapse = " and "), if (sum(has_na) == 1L) "s" else "")
-        # (the note ends the message: before the refusal's field lines, if it has any)
-        at <- regexpr("\n@", msg, fixed = TRUE)
-        msg <- if (at > 0L) paste0(substring(msg, 1L, at - 1L), note, substring(msg, at)) else paste0(msg, note)
+        # (the note ends the message; a core refusal's field lines are the condition's fields, never in its message)
+        e$message <- paste0(msg, sprintf(" [R: %s hold%s NA, which reaches the core as NaN; remove or impute those rows first, for example with simple_imputer()]",
+                                         paste(names(inputs)[has_na], collapse = " and "),
+                                         if (sum(has_na) == 1L) "s" else ""))
       }
     }
-    stop(.ml_condition(msg, e))
+    stop(.ml_error_of(e))
   })
 }
 
-# THE EXCEPTION CLASS (ABI 11, decision (n): a refusal of the core begins with the Python exception class of the
-# existing Python package's refusal and a colon): the R error carries that word as its first condition class, then
-# "mojolearn_error", so tryCatch(..., ValueError = ) catches what Python's `except ValueError` catches. The message is
-# the core's text unchanged. Built only on a refusal (the tryCatch costs nothing on success); one per public call.
-# A refusal's FIELD LINES (core/refusal_fields.mojo: one "\n@<name>: <value>" line per named value after the message,
-# an import refusal's `source`) are taken off the message and offered as fields of the condition (`e$source`).
-# Lane thin9-g2 (core10 M2): the repeated "@problem" lines ("<name>\t<op>\t<why>", op empty for a value;
-# autograd/import_refusal.mojo) collect in order into `e$problems`, a list of list(name, op (NULL for a value), why).
-.ml_condition <- function(msg, e = NULL) {
-  if (inherits(e, "mojolearn_error") && identical(msg, conditionMessage(e))) return(e)
-  fields <- list()
-  at <- regexpr("\n@", msg, fixed = TRUE)
-  if (at > 0L) {
-    problems <- list()
-    for (line in strsplit(substring(msg, at + 1L), "\n", fixed = TRUE)[[1L]]) {  # (the refusal's few field lines)
-      sep <- regexpr(": ", line, fixed = TRUE)
-      if (!startsWith(line, "@") || sep <= 0L) next
-      name <- substring(line, 2L, sep - 1L)
-      value <- substring(line, sep + 2L)
-      if (identical(name, "problem")) {
-        p <- strsplit(value, "\t", fixed = TRUE)[[1L]]
-        if (length(p) >= 3L) {
-          problems[[length(problems) + 1L]] <- list(name = p[[1L]], op = if (nzchar(p[[2L]])) p[[2L]] else NULL,
-                                                    why = paste(p[-(1:2)], collapse = "\t"))
-        }
-      } else {
-        fields[[name]] <- value
-      }
-    }
-    if (length(problems) > 0L) fields$problems <- problems
-    msg <- substring(msg, 1L, at - 1L)
+# THE EXCEPTION CLASS (ABI 11, decision (n)): a refusal of the core is raised by the glue (src/mojolearn_glue.c
+# `ml_raise_core_freeing`) from the core's PARTS of it (lane adopt-r-matlab, core-forms B8 / B8b:
+# mojolearn_core_last_error_result, read by the one RESULT reader): `parts` "kind" (the Python exception class of the
+# existing Python package's refusal: the condition's first class, then "mojolearn_error", so tryCatch(..., ValueError =)
+# catches what Python's `except ValueError` catches), "message" (the text before its field lines), "text" (the whole
+# text), one field per "@<name>" line (an import refusal's `source`: `e$source`) and "problems" (core10 M2: the
+# "@problem" lines as TUPLEs name, op (None for a value), why: `e$problems`, a list of list(name, op, why)). Built only on
+# a refusal; one per public call. (Deleted: `.ml_condition`, the parse of the text into these parts.)
+.ml_raise <- function(parts) {
+  p <- .ml_result_read(parts)
+  fields <- p[setdiff(names(p), c("kind", "message", "text", "problems"))]
+  cond <- c(list(message = p$message, call = NULL), fields)
+  if (length(p$problems) > 0L) {
+    cond$problems <- lapply(p$problems, function(t) list(name = t[[1L]], op = t[[2L]], why = t[[3L]]))
   }
-  # (lane thin9-g2, core9 "FOR THE LANGUAGE LANES": every refusal of the core starts with its class word, the core's
-  # own when it named none: the word is taken as it is, whatever it ends in (UnsupportedModel, StopIteration, ...);
-  # was: only a word ending Error / Exception / Warning / Interrupt, an adapter rule)
-  word <- regmatches(msg, regexpr("^[A-Z][A-Za-z0-9_]*(?=: )", msg, perl = TRUE))
-  structure(class = c(word, "mojolearn_error", "error", "condition"), c(list(message = msg, call = NULL), fields))
+  stop(structure(class = c(p$kind, "mojolearn_error", "error", "condition"), cond))
 }
 
-# One core call whose refusal is raised with its exception class (`.ml_condition`).
-.ml_classed <- function(expr) tryCatch(expr, error = function(e) stop(.ml_condition(conditionMessage(e), e)))
+# An error of the glue as R's condition: the core's refusal as `.ml_raise` raised it; any other (the glue's own words,
+# R's) as a "mojolearn_error" with its message (no class word is read from it).
+.ml_error_of <- function(e) {
+  if (inherits(e, "mojolearn_error")) return(e)
+  structure(class = c("mojolearn_error", "error", "condition"), list(message = conditionMessage(e), call = NULL))
+}
+
+# One core call whose refusal is raised as `.ml_error_of` gives it.
+.ml_classed <- function(expr) tryCatch(expr, error = function(e) stop(.ml_error_of(e)))
 
 # A WARNING of the core (a fit's notices, a RESULT's: mojolearn_estimator_notice / mojolearn_result_notice) raised with
 # its Python class as its first condition class (category 1 UserWarning, 2 RuntimeWarning, 3 UndefinedMetricWarning,

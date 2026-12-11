@@ -123,6 +123,7 @@
         {
           "name": "transform",
           "op": "TRANSFORM",
+          "rows_independent": true,
           "inputs": [
             "X:F32[n,d]"
           ],
@@ -160,6 +161,7 @@
         {
           "name": "inverse_transform",
           "op": "INVERSE_TRANSFORM",
+          "rows_independent": true,
           "inputs": [
             "X:F32[n,d]"
           ],
@@ -365,6 +367,7 @@
         {
           "name": "transform",
           "op": "TRANSFORM",
+          "rows_independent": true,
           "inputs": [
             "X:F32[n,d]"
           ],
@@ -382,6 +385,7 @@
         {
           "name": "inverse_transform",
           "op": "INVERSE_TRANSFORM",
+          "rows_independent": true,
           "inputs": [
             "X:F32[n,d]"
           ],

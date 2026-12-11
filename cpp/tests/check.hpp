@@ -68,7 +68,11 @@ void expect_refused(int line, F &&call, const std::string &what) {
     try {
         call();
     } catch (const mojolearn::Error &e) {
-        if (e.kind().empty() || std::string(e.what()).size() <= e.kind().size() + 2) {
+        // (lane adopt-go-cpp, B8: the core's kind is "Error" for a text that names no class, so the text must START with
+        // the kind and ": ")
+        const std::string text = e.what();
+        if (e.kind().empty() || text.size() <= e.kind().size() + 2 ||
+            text.compare(0, e.kind().size() + 2, e.kind() + ": ") != 0) {
             fail(line, what + ": expected a Python class word and its text, got <" + e.what() + ">");
         } else {
             pass();

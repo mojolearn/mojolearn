@@ -96,8 +96,8 @@ RUNTIME_NAMES = {
     "TimesValue", "Dst", "NamedArray", "Load",
     # unexported (runtime.go, conformance_test.go, runtime_test.go)
     "dtypeOf", "arrayView", "viewOf", "splitText", "packText", "newMatrixOf", "newTensorOf",
-    "elemSize", "newError", "kindOf", "lastError", "ccall", "bytesPtr", "textOut", "libOnce", "libErr",
-    "checkLibrary", "wrapState", "splitFields", "gridEntry", "packed", "pack", "estimatorInfo",
+    "elemSize", "newError", "lastError", "ccall", "bytesPtr", "textOut", "libOnce", "libErr",
+    "checkLibrary", "wrapState", "gridEntry", "packed", "pack", "estimatorInfo",
     "methodInfo", "nilModel", "newModel", "splitCall", "attributeAs", "attributeScalar",
     "attributeVector", "attributeTensor", "attributeAsLocked", "pinViews", "restoreModel", "loadModel", "loadModelFile", "coreMethod", "function",
     "fnArray", "resultField", "resultOutputs", "rank1or2", "digestCap", "digestRead", "abiVersion",
@@ -138,9 +138,9 @@ RUNTIME_NAMES = {
     "Set", "Arg", "Args", "Grid", "Opt", "Some", "NoneOf", "optional", "optionalType", "optState", "paramKind",
     "paramKindNames", "kindOfType", "paramField", "paramSet", "paramKey", "paramSets", "paramsOf", "argsOf",
     "paramSetOf", "structOptions", "argsValues", "convertParam", "givenOptions", "goKind", "paramOptions",
-    "paramInt", "paramFloat", "paramBool", "paramStr", "paramNumbers", "paramVector", "paramTexts",
+    "paramInt", "paramFloat", "paramBool", "paramStr", "paramNumbers", "paramTexts",
     "paramMatrix", "paramEstimator", "paramEstimatorList", "paramValue", "paramTensor", "paramTensors", "paramBytes",
-    "paramTupleTexts", "paramDecimal", "paramGridKind", "presentedForm", "callNamedDsts", "listShapes",
+    "paramTupleTexts", "paramDecimal", "paramGridKind", "presentedForm", "listShapes",
     # thin5-g1 (runtime_params.go: the generated estimator's common bodies); lane go-api: newPlain for a class of no
     # parameter struct, selfOr / scalarAs for the methods of form self and the scalar non-SCORE ones
     "wrapped", "newFrom", "newPlain", "newOf", "newPlainOf", "restoreOf", "loadOf", "loadFileOf", "answerAs",
@@ -156,6 +156,13 @@ RUNTIME_NAMES = {
     # lane thin9-g1: the one text-buffer reader, the one warning reader, the one array description, an import
     # refusal's problems, a framework's model, a dict with text values
     "answerBytes", "readWarnings", "describe", "tensorStrided", "Problem", "NewFramework", "MixedDict",
+    # lane adopt-go-cpp: the one C call and its words, the core's refusal RESULT, the core forms' readers
+    "invoke", "callScratch", "dstBlock", "oneDst", "listDsts", "callMethod", "resultText", "refusalText",
+    "stateClass", "EstimatorRefs", "decodeSegment", "emptyMappings", "placeEmpty", "keyedStates", "readAnswer",
+    "attributeColumnMajor", "closedError", "wantKind", "valueUntypedNumbers", "untypedNumbers", "resultMatrix",
+    "resultVector",
+    # audit adopt-go-cpp: the kept presented forms (presentedForm's cache)
+    "formSlots", "formGen", "stateMayChange", "formKey", "formEntry",
 }
 # THE NAMES RULE OF A GENERATED TYPE (orchestrator's decision, audit left-rust, 2026-12-10; doc.go states it to users):
 # 1. a generated method or accessor keeps the CORE's name (Pascal of its Python name);
@@ -181,7 +188,11 @@ MODEL_HELPERS = {"Release", "IdentityDigest", "TrainingDigest", "RuntimeNumericM
                  "CallMethod", "OptionalItems",
                  # lane go-api: the reader of any RESULT attribute, and the *Model's unexported members the generated
                  # methods call (callSelf, callDynamic) or the accessors read through (attributeIsNone, statesOf)
-                 "AttributeResult", "callSelf", "callDynamic", "attributeIsNone", "statesOf"}
+                 "AttributeResult", "callSelf", "callDynamic", "attributeIsNone", "statesOf",
+                 # lane adopt-go-cpp: the core's whole answers (core-forms B1, B4) and the members the one call uses
+                 "Present", "GetParams", "readAnswer", "invoke", "oneDst", "callMethod", "scratch",
+                 # audit adopt-go-cpp: the kept presented forms (presentedForm's cache, the *Model's fields)
+                 "forms", "nForms", "formNext"}
 GO_WORDS = {"Model", "MarshalBinary"}
 # the names rule in the user's words, in the generated estimators file's header
 HEADER_NAMING = [
@@ -1159,6 +1170,19 @@ def method_go(t, m, var, call_options, record=None):
     opts += method_forms_doc(m)
     if record is not None:
         struct, builder = record
+        if m["op"] == "FIT":
+            # lane adopt-go-cpp (core-forms B2): the fit's ONE call answers the result object in its RESULT (callDynamic:
+            # the fit's call with a RESULT asked), its fields read from that answer (record_go's builder of `answer`);
+            # was the fit, then one accessor read per field
+            return ["// %s runs the Python method %s%s and returns its result, Python's %s: %s, answered by the fit's "
+                    "call.%s" % (go, m["public"], on, struct, ", ".join(m["result_object"].get("attributes", [])), opts),
+                    "func (e *%s) %s(%sopts ...CallOption) (*%s, error) {" % (t, go, formals, struct),
+                    "\tanswer, _, err := e.base().callDynamic(%s, %s, %s, opts)" % (var, x_arg, y_arg),
+                    "\tif err != nil {",
+                    "\t\treturn nil, err",
+                    "\t}",
+                    "\treturn e.%s(answer)" % builder,
+                    "}", ""]
         lines = ["// %s runs the Python method %s%s and returns its result, Python's %s: the fitted state's %s read "
                  "once after the call.%s" % (go, m["public"], on, struct, ", ".join(
                      m["result_object"].get("attributes", [])), opts),
@@ -1660,10 +1684,15 @@ def dict_type(a):
 
 
 def dict_body(a):
-    """The body of a keyed state attribute's accessor: the keys read (keys_from, in the key type), the values read,
-    paired by dictOf (Python's dict(zip(keys, values)))."""
+    """The body of a keyed state attribute's accessor: a map of STATES is the core's one answer (lane adopt-go-cpp,
+    core-forms B1: runtime_forms.go keyedStates, ONE mojolearn_estimator_present; was the keys read, the states read and
+    dictOf); a map of numbers the keys read (keys_from, in the key type) and the values read, paired by dictOf (Python's
+    dict(zip(keys, values)))."""
     items = list(a.get("item_types") or [])
     kword = items[0] if items else ""
+    if a.get("state"):
+        key = {"int": "int64", "str": "string"}.get(kword, "float64")
+        return ["\treturn keyedStates[%s](e.base(), %s)" % (key, go_str(a["name"]))]
     keys = go_str(a["keyed_states"])
     if kword == "str":
         read_keys = "attributeTexts(e.base(), %s)" % keys
@@ -1758,16 +1787,38 @@ def accessor_go(t, a, compose=None):
     return [doc + tail, "func (e *%s) %s() (%s, error) { return %s }" % (t, go, ret, expr), ""]
 
 
-def record_go(names, t, struct, builder, fields, attrs, offered):
+def record_go(names, t, struct, builder, fields, attrs, offered, answer=False, present=None):
     """A struct of reads (ABI 11: a method's "result_object", an attribute's "compose") and its builder method on the
-    estimator. fields: [(Go field, ("attr", attribute name) | ("param", parameter name))]; attrs: the estimator's
-    attributes by name; offered: the attribute names that have an accessor. A field of no attribute the estimator has
-    is read with Attribute (an Array)."""
+    estimator. fields: [(Go field, ("attr", attribute name) | ("param", parameter name) | ("present", Python key))];
+    attrs: the estimator's attributes by name; offered: the attribute names that have an accessor. A field of no
+    attribute the estimator has is read with Attribute (an Array). answer (lane adopt-go-cpp, core-forms B2: a fit's
+    result object): the builder takes the fit's RESULT (`answer Outputs`) and a field of a Matrix type is read from it
+    (runtime_forms.go resultMatrix: no core call); any other field keeps its accessor's read. present (audit
+    adopt-go-cpp, core-forms B1: a composed attribute, HMM's monitor_): the builder makes ONE Model.Present of that
+    attribute and each field is the answer's Output of its Python key (fitted fields as presented, settings as
+    get_params writes them; was one accessor read per field and one Param per setting, 1 + 2k C calls)."""
+    if present is not None:
+        decl = ["// %s is Python's %s object of %s: its fields as the core presents the attribute %s (one Present: "
+                "fitted fields as presented, settings as GetParams writes them; a field the answer lacks is the zero Output)."
+                % (struct, struct, t, present), "type %s struct {" % struct]
+        body = ["// %s reads %s from ONE Present of %s (the caller holds no lock: Present takes the model's)." % (
+                    builder, struct, present),
+                "func (e *%s) %s() (*%s, error) {" % (t, builder, struct),
+                "\tanswer, err := e.base().Present(%s)" % go_str(present), "\tif err != nil {", "\t\treturn nil, err",
+                "\t}", "\tr := &%s{}" % struct]
+        width = max([len(f) for f, _ in fields] or [0])
+        names.fields += [("struct:%s" % struct, "%d:%s" % (k, src), field) for k, (field, (_, src)) in enumerate(fields)]
+        for field, (_kind, key) in fields:
+            decl.append("\t%s %s" % (field.ljust(width), "Output"))
+            body.append("\tr.%s, _ = answer.Get(%s)" % (field, go_str(key)))
+        decl += ["}", ""]
+        body += ["\treturn r, nil", "}", ""]
+        return decl, body
     decl = ["// %s is Python's %s object of %s: each field read once from the fitted model (an attribute) or its "
             "parameters (Param)." % (struct, struct, t), "type %s struct {" % struct]
     body = ["// %s reads %s once (the caller holds no lock: each read takes the model's)." % (builder, struct),
-            "func (e *%s) %s() (*%s, error) {" % (t, builder, struct), "\tvar err error",
-            "\tr := &%s{}" % struct]
+            "func (e *%s) %s(%s) (*%s, error) {" % (t, builder, "answer Outputs" if answer else "", struct),
+            "\tvar err error", "\tr := &%s{}" % struct]
     # gofmt's form: the field types in one column, aligned with blanks
     width = max([len(f) for f, _ in fields] or [0])
     # identifiers(): each field its own core name (its position and source), so two fields of one Go name collide
@@ -1779,6 +1830,10 @@ def record_go(names, t, struct, builder, fields, attrs, offered):
             ty, expr = accessor_parts(attrs[name], attrs)[:2]
             if expr == "nil, nil":
                 ty, expr = "Array", None
+            elif answer and ty.startswith("*Matrix[") and ty.endswith("]"):
+                expr = "resultMatrix[%s](answer, %s)" % (ty[len("*Matrix["):-1], go_str(name))
+            elif answer and ty.startswith("[]") and ty[2:] in GO_ELEMS.values():
+                expr = "resultVector[%s](answer, %s)" % (ty[2:], go_str(name))
             else:
                 expr = "e.%s()" % accessor_name(attrs[name])
         else:
@@ -2183,7 +2238,8 @@ def estimator_go(names, e):
             # ABI 11 (STL fit's DecomposeResult): Python returns this object of the fitted state's attributes
             ro = m["result_object"]
             fields = [(pascal(x), ("attr", x)) for x in ro.get("attributes", [])]
-            record = record_struct(names, out, t, ro.get("class") or "Result", fields, attrs, offered_attrs)
+            record = record_struct(names, out, t, ro.get("class") or "Result", fields, attrs, offered_attrs,
+                                   answer=m["op"] == "FIT")
         if m["call_form"] == "admit":
             names.current = "type:%s.%s" % (t, go_method_name(m))  # one wrapper, one argument scope
             out += admit_method_go(names, t, m, var, call_made, call_options[:1] if keywords else [])
@@ -2218,9 +2274,13 @@ def estimator_go(names, e):
         compose = None
         if a["compose_given"]:
             c = a["compose"]
-            fields = ([(pascal(k), ("attr", v)) for k, v in c["fields"]] +
-                      [(pascal(k), ("param", v)) for k, v in c["params"]])
-            compose = record_struct(names, out, t, c["class"] or pascal(a["name"]), fields, attrs, offered_attrs)
+            # audit adopt-go-cpp (core-forms B1): ONE Present of the attribute, each field the answer's Output of its
+            # Python key (the core writes the composed object's fields and settings by those keys); was one accessor
+            # read per field and one Param per setting
+            fields = ([(pascal(k), ("present", k)) for k, _v in c["fields"]] +
+                      [(pascal(k), ("present", k)) for k, _v in c["params"]])
+            compose = record_struct(names, out, t, c["class"] or pascal(a["name"]), fields, attrs, offered_attrs,
+                                    present=a["name"])
         mixin = accessor_mixin(a) if compose is None else None
         if mixin is not None:
             # lane g1-size2: a shared fitted attribute is its mixin's accessor (runtime_mixins.go)
@@ -2254,10 +2314,11 @@ def estimator_go(names, e):
     return head + out, info
 
 
-def record_struct(names, out, t, cls, fields, attrs, offered):
+def record_struct(names, out, t, cls, fields, attrs, offered, answer=False, present=None):
     """The struct of a "result_object" / "compose" (record_go), declared once per class of one field list (names.records:
     another field list of the same class name takes the estimator's name in front), and its builder method on t,
-    appended to `out`. Returns (struct type, builder)."""
+    appended to `out` (answer: a fit's result object, its builder reading the fit's RESULT, core-forms B2). Returns
+    (struct type, builder)."""
     key = tuple((f, k) for f, k in fields)
     have = names.records.get(cls)
     if have is not None and have[0] == key:
@@ -2271,7 +2332,7 @@ def record_struct(names, out, t, cls, fields, attrs, offered):
     builder = names.take(lower_first(t) + struct + "Of", "the reads of %s on %s" % (struct, t))
     # a builder is a method (e.<builder>): its name is the estimator's own, so it needs no package-wide name; taken
     # anyway so two records of one estimator never meet
-    decl, body = record_go(names, t, struct, builder, fields, attrs, offered)
+    decl, body = record_go(names, t, struct, builder, fields, attrs, offered, answer, present)
     if declare:
         out.extend(decl)
     out.extend(body)
@@ -2568,8 +2629,11 @@ def _gofmt_pairs(pairs):
     """The `key: value,` lines of a composite literal, one pair per line, in gofmt's columns (audit go-api: the map
     functionsByPath was written with one blank after each key, and gofmt -l listed functions_generated.go). go/printer
     exprList: a pair starts a new alignment section (a formfeed) unless the previous key and this one are both at most
-    40 bytes wide, or this key's width is within a factor 2.5 of the geometric mean of the keys before it; within a
-    section the values start one blank past the widest `key:`."""
+    40 bytes wide, or this key's width is within a factor 2.5 of the geometric mean of the keys before it IN ITS SECTION;
+    within a section the values start one blank past the widest `key:`. Lane adopt-go-cpp (the generator's known gofmt
+    failure, functions_generated.go): exprList RESETS the geometric mean at every new section ("if nbreaks > 1 { lnsum
+    = 0; count = 0 }": the formfeed's linebreak answers two breaks), then adds the key that starts it; the mean was
+    kept over every key before, so a long key after a section break was split where gofmt aligns it."""
     sections, lnsum, count, prev = [], 0.0, 0, 0
     for key, value in pairs:
         size = len(key.encode("utf-8"))
@@ -2584,6 +2648,7 @@ def _gofmt_pairs(pairs):
             sections[-1].append((key, value))
         else:
             sections.append([(key, value)])
+            lnsum, count = 0.0, 0  # (a new section: the mean starts again with this key)
         lnsum += math.log(size)
         count += 1
         prev = size

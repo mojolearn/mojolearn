@@ -110,80 +110,45 @@ impl ErrorKind {
 }
 
 /// A refusal: the core's text (or this adapter's, in the same form), its class word and its FIELDS: the named values a
-/// refusal carries besides its message (core/refusal_fields.mojo: trailing lines "\n@<name>: <value>"; an import
-/// refusal's `source`, the path it was given, as Python's `UnsupportedModel.source`).
+/// refusal carries besides its message (an import refusal's `source`, the path it was given, as Python's
+/// `UnsupportedModel.source`) and the constructs an import refused. Every part is the CORE's answer
+/// (mojolearn_core_last_error_result, lane adopt-rust-mojo B8 / R7): this crate parses no refusal text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Error {
     kind: ErrorKind,
     text: String,
     fields: Vec<(String, String)>,
+    /// (name, op, why) of each construct an import refused, op None for a value: the RESULT's "problems" tuples
+    problems: Vec<(String, Option<String>, String)>,
 }
 
 /// The result of every fallible call of this crate.
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// `text` without its trailing field lines, and those fields in their order (core/refusal_fields.mojo: a field line
-/// begins with "@" right after a newline, `name: value`, the value one line). Read on the refusal path only.
-fn split_fields(mut text: String) -> (String, Vec<(String, String)>) {
-    let mut fields = Vec::new();
-    while let Some(at) = text.rfind("\n@") {
-        let Some((name, value)) = text[at + 2..].split_once(": ") else { break };
-        if name.contains('\n') || value.contains('\n') {
-            break;
-        }
-        fields.insert(0, (name.to_owned(), value.to_owned()));
-        text.truncate(at);
-    }
-    (text, fields)
-}
-
 impl Error {
-    fn from_text(full: String) -> Error {
-        let (text, fields) = split_fields(full);
-        let kind = match text.split_once(": ") {
-            Some((word, _))
-                if word.starts_with(|c: char| c.is_ascii_uppercase())
-                    && word.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') =>
-            {
-                ErrorKind::from_word(word)
-            }
-            _ => ErrorKind::Other(String::new()),
-        };
-        Error { kind, text, fields }
-    }
-
     /// The value of the refusal's field `name` (`"source"`: the path an import refusal was given), or None.
     pub fn field(&self, name: &str) -> Option<&str> {
         self.fields.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
     }
 
-    /// Every field of the refusal (name, value), in the core's order.
+    /// Every field of the refusal (name, value), in the core's order (the "@problem" lines are [`Error::problems`]).
     pub fn fields(&self) -> &[(String, String)] {
         &self.fields
     }
 
     /// The constructs an import refused (Python's `UnsupportedModel.problems`), in graph order: (name, op, why), op
-    /// None for a value (lane core10 M2: one "problem" field line each, `<name>\t<op>\t<why>`); empty for any other
-    /// refusal.
+    /// None for a value, as the core answers them (its "problems" tuples); empty for any other refusal.
     pub fn problems(&self) -> Vec<(&str, Option<&str>, &str)> {
-        self.fields
-            .iter()
-            .filter(|(n, _)| n == "problem")
-            .filter_map(|(_, v)| {
-                let mut parts = v.splitn(3, '\t');
-                let (name, op, why) = (parts.next()?, parts.next()?, parts.next()?);
-                Some((name, (!op.is_empty()).then_some(op), why))
-            })
-            .collect()
+        self.problems.iter().map(|(n, o, w)| (n.as_str(), o.as_deref(), w.as_str())).collect()
     }
 
     /// An error this adapter raises itself (a buffer that cannot hold its shape, a text with a NUL byte, ...), in the
-    /// core's form `"<Class>: <message>"`.
+    /// core's form `"<Class>: <message>"`: its class word given, never read back from the text.
     pub(crate) fn adapter(class: &str, message: impl fmt::Display) -> Error {
-        Error::from_text(format!("{class}: {message}"))
+        Error { kind: ErrorKind::from_word(class), text: format!("{class}: {message}"), fields: Vec::new(), problems: Vec::new() }
     }
 
-    /// The class word of the refusal.
+    /// The class word of the refusal (the core's "kind": `ErrorKind::Other("Error")` when its text names none).
     pub fn kind(&self) -> &ErrorKind {
         &self.kind
     }
@@ -193,13 +158,76 @@ impl Error {
         &self.text
     }
 
-    /// The text after the class word (the whole text when it has none).
+    /// The text after the class word (the whole text when it does not begin with it).
     pub fn message(&self) -> &str {
-        match self.kind {
-            ErrorKind::Other(ref word) if word.is_empty() => &self.text,
-            _ => self.text.split_once(": ").map_or(self.text.as_str(), |(_, rest)| rest),
+        self.text.strip_prefix(self.kind.as_str()).and_then(|rest| rest.strip_prefix(": ")).unwrap_or(&self.text)
+    }
+}
+
+/// THE ONE READER OF A TEXT WORD FIELD of a RESULT, RAW (no `check`, so the refusal reader may use it: no recursion
+/// through [`core_error`]): Ok(None) when the RESULT holds no such field or it is not TEXT, Ok(Some(None)) for a None
+/// field (an import problem's op for a value), Ok(Some(Some(text))) its first text; Err(rc) when the copy after a good
+/// sizing fails. Two RESULT reads: the sizing (*cols the byte count, ABI 10 decision (a)) and one copy. (Audit
+/// adopt-rust-mojo: [`refusal_field`] and [`form_word`] were two copies of this read; both are this one now.)
+fn text_field_raw(result: i64, name: &CStr) -> std::result::Result<Option<Option<String>>, i64> {
+    let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
+    // SAFETY: a live result handle; dst NULL sizes the field (a RESULT without it refuses, nothing written).
+    let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) };
+    if rc != 0 {
+        return Ok(None);
+    }
+    if dtype == sys::MOJOLEARN_DTYPE_NONE {
+        return Ok(Some(None));
+    }
+    if dtype != sys::MOJOLEARN_DTYPE_TEXT {
+        return Ok(None);
+    }
+    let Some(mut bytes) = usize::try_from(cols).ok().and_then(|n| zeroed::<u8>(n, "a text field").ok()) else {
+        return Ok(None);
+    };
+    if !bytes.is_empty() {
+        // SAFETY: bytes holds `cols` writable bytes, the field's byte count as just answered; copied as stored.
+        let rc = unsafe {
+            sys::mojolearn_result_get(result, name.as_ptr(), bytes.as_mut_ptr().cast::<c_void>(), cols, -1, &mut rows, &mut cols, &mut dtype)
+        };
+        if rc != 0 {
+            return Err(rc);
         }
     }
+    Ok(Some(texts_of(&bytes).into_iter().next()))
+}
+
+/// One TEXT field of a refusal's RESULT (mojolearn_core_last_error_result): [`text_field_raw`], a failed read an absent
+/// part (this runs while an [`Error`] is being built: never a second refusal read).
+fn refusal_field(result: i64, name: &CStr) -> Option<Option<String>> {
+    text_field_raw(result, name).unwrap_or(None)
+}
+
+/// The public field names of a refusal's RESULT, in its order, read RAW as [`refusal_field`] reads (a failed read ends
+/// the list).
+fn refusal_names(result: i64) -> Vec<String> {
+    let mut form = [0i64; 4];
+    // SAFETY: a live result handle; form is 4 writable words ("form[4]").
+    if unsafe { sys::mojolearn_result_form(result, form.as_mut_ptr()) } != 0 {
+        return Vec::new();
+    }
+    let mut names = Vec::new();
+    for index in 0..form[1].max(0) {
+        // driver-loop: over the refusal's few fields, once per refusal
+        let mut len = 0i64;
+        // SAFETY: buf NULL with cap 0 asks the name's length alone.
+        if unsafe { sys::mojolearn_result_name(result, index, ptr::null_mut(), 0, &mut len) } != 0 {
+            break;
+        }
+        let Some(mut buf) = usize::try_from(len).ok().and_then(|n| zeroed::<u8>(n + 1, "a field name").ok()) else { break };
+        // SAFETY: buf holds len + 1 writable bytes and cap says so; the name is NUL-ended.
+        if unsafe { sys::mojolearn_result_name(result, index, buf.as_mut_ptr().cast::<c_char>(), len + 1, &mut len) } != 0 {
+            break;
+        }
+        buf.truncate(usize::try_from(len).unwrap_or(0).min(buf.len() - 1));
+        names.push(String::from_utf8_lossy(&buf).into_owned());
+    }
+    names
 }
 
 impl fmt::Display for Error {
@@ -218,24 +246,42 @@ fn c_string(text: &str, what: &str) -> Result<CString> {
     CString::new(text).map_err(|_| nul_error(what))
 }
 
-/// The calling thread's refusal text after a nonzero return (read at once, on the same thread: the core keeps one
-/// text per thread and a later call may replace it).
+/// The calling thread's refusal after a nonzero return, AS THE CORE PARTS IT (mojolearn_core_last_error_result, ABI 15,
+/// lane adopt-rust-mojo B8 / R7: "kind", "message" (the text before its field lines), every "@name" field, "problems"
+/// (name, op, why) tuples), read at once on the same thread (the core keeps one refusal per thread and a later call may
+/// replace it), the RESULT freed. The RESULT's few field reads replace the two text reads, on the refusal path only
+/// (nothing on success). (Deleted: `split_fields`
+/// and `Error::from_text`, this crate's parse of the "Class: message\n@name: value\n@problem: a\tb\tc" text.)
 fn core_error(what: &str, rc: i64) -> Error {
-    // SAFETY: buf NULL and cap 0 ask only for the length of this thread's text (header, mojolearn_core_last_error:
-    // "call with buf NULL to size a buffer"); nothing is written.
-    let len = unsafe { sys::mojolearn_core_last_error(ptr::null_mut(), 0) };
-    let size = usize::try_from(len).ok().filter(|&n| n > 0).and_then(|n| n.checked_add(1));
-    let (Some(size), Ok(cap)) = (size, len.checked_add(1).ok_or(())) else {
+    let mut handle = 0i64;
+    // SAFETY: handle a live local (rc 0 with *result 0 when the thread holds no refusal).
+    let got = unsafe { sys::mojolearn_core_last_error_result(&mut handle) };
+    if got != 0 || handle == 0 {
         return Error::adapter("RuntimeError", format!("mojolearn core: {what} failed (code {rc}) with no error text"));
-    };
-    let Ok(mut buf) = zeroed::<u8>(size, "the core's error text") else {
-        return Error::adapter("MemoryError", format!("mojolearn core: {what} failed (code {rc}); its {len}-byte error text cannot be held"));
-    };
-    // SAFETY: buf is len + 1 writable bytes and cap (len + 1) says so; the header: "Copies at most cap-1 bytes into
-    // buf and terminates it with NUL when buf != NULL and cap > 0".
-    let got = unsafe { sys::mojolearn_core_last_error(buf.as_mut_ptr().cast::<c_char>(), cap) };
-    buf.truncate(usize::try_from(got).unwrap_or(0).min(size - 1));
-    Error::from_text(String::from_utf8_lossy(&buf).into_owned())
+    }
+    let result = ResultHandle(handle); // freed when it goes, on every path below
+    let text = |name: &CStr| refusal_field(result.0, name).flatten().unwrap_or_default();
+    let kind = ErrorKind::from_word(&text(c"kind"));
+    let message = text(c"message");
+    let mut fields = Vec::new();
+    for name in refusal_names(result.0) {
+        // driver-loop: over the refusal's few fields; "kind" / "message" / "text" and the nested "problems" are parts
+        if matches!(name.as_str(), "kind" | "message" | "text") || name.contains('.') {
+            continue;
+        }
+        let Ok(key) = CString::new(name.as_str()) else { continue };
+        if let Some(Some(value)) = refusal_field(result.0, &key) {
+            fields.push((name, value));
+        }
+    }
+    let mut problems = Vec::new();
+    for i in 0.. {
+        // driver-loop: over an import refusal's problems (a few); the first absent tuple ends them
+        let part = |p: usize| CString::new(format!("problems.{i}.{p}")).ok().and_then(|k| refusal_field(result.0, &k));
+        let (Some(name), Some(op), Some(why)) = (part(0), part(1), part(2)) else { break };
+        problems.push((name.unwrap_or_default(), op, why.unwrap_or_default()));
+    }
+    Error { kind, text: message, fields, problems }
 }
 
 /// `n` zeroed elements, or an error naming `what` when they cannot be allocated (a size the core answers is never
@@ -3387,24 +3433,34 @@ struct OutForm {
 
 /// The labels a RESULT answers (ABI 14: TEXT labels the core wrote as the labels themselves, or numbers): its first
 /// output field. Layout only.
-fn labels_of(outputs: Outputs) -> Result<Labels> {
-    for (name, out) in outputs.iter() {
-        if name.starts_with('@') {
-            continue;
-        }
-        return Ok(match out {
-            FunctionOutput::Texts(t) => Labels::Text(TextLabels { labels: t.clone() }),
-            FunctionOutput::Array(a) => match a.data() {
-                ArrayData::I64(v) => Labels::I64(v.clone()),
-                ArrayData::I32(v) => Labels::Codes(v.clone()),
-                ArrayData::F64(v) => Labels::F64(v.clone()),
-                ArrayData::F32(v) => Labels::F64(v.iter().map(|&e| f64::from(e)).collect()),
-                _ => return Err(Error::adapter("RuntimeError", format!("mojolearn core answered labels {name} of another dtype"))),
-            },
-            _ => return Err(Error::adapter("RuntimeError", format!("mojolearn core answered labels {name} of another form"))),
-        });
+fn labels_of(result: i64) -> Result<Labels> {
+    // (lane adopt-rust-mojo R9: the RESULT's first output field read ONCE in the labels' form: TEXT as its texts,
+    // int64 / int32 as stored, any real dtype ASKED IN FLOAT64 of the core (mojolearn_result_get's dst dtype: one
+    // converted copy, field_as). Deleted: the float32 -> float64 widening loop here, and the read of every field of
+    // the RESULT (read_fields) only to take its first.)
+    if result == 0 {
+        return Err(Error::adapter("RuntimeError", "mojolearn core answered no RESULT for the labels"));
     }
-    Err(Error::adapter("RuntimeError", "mojolearn core answered no labels field"))
+    let names = result_names(result, 1)?;
+    let Some(name) = names.first() else {
+        return Err(Error::adapter("RuntimeError", "mojolearn core answered no labels field"));
+    };
+    let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
+    // SAFETY: dst NULL sizes the field; rows, cols and dtype live locals.
+    let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) };
+    check("result_get", rc)?;
+    let none = || Error::adapter("RuntimeError", "mojolearn core answered a None labels field");
+    Ok(match dtype {
+        sys::MOJOLEARN_DTYPE_TEXT => match read_field(result, name)? {
+            Some(FunctionOutput::Texts(t)) => Labels::Text(TextLabels { labels: t }),
+            Some(FunctionOutput::Text(t)) => Labels::Text(TextLabels { labels: vec![t] }),
+            _ => return Err(none()),
+        },
+        sys::MOJOLEARN_DTYPE_I64 => Labels::I64(field_as::<i64>(result, name)?.ok_or_else(none)?),
+        sys::MOJOLEARN_DTYPE_I32 => Labels::Codes(field_as::<i32>(result, name)?.ok_or_else(none)?),
+        sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_F64 => Labels::F64(field_as::<f64>(result, name)?.ok_or_else(none)?),
+        _ => return Err(Error::adapter("RuntimeError", format!("mojolearn core answered labels {} of another dtype", name.to_string_lossy()))),
+    })
 }
 
 /// The array a RESULT answers for a rows output the core sizes by the call's keywords (lane fix-round2b: a field-form
@@ -4026,9 +4082,9 @@ impl Estimator {
             // (the fit asks for its warnings: MOJOLEARN_CALL_NOTICES, ABI 15)
             let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
             self.noticed.set(false);
-            let outputs = self.named_raw(info.op, flags, &x, &yarg, options, ptr::null_mut())?;
+            let result = self.named_handle(info.op, flags, &x, &yarg, options, ptr::null_mut())?;
             self.collect_warnings()?;
-            return labels_of(outputs);
+            return labels_of(result.0);
         };
         let n = product(f.rows, f.cols)?;
         match f.dtype {
@@ -4328,8 +4384,8 @@ impl Estimator {
         let f = self.call_form(info.op, info.flags(), &x, &YArg::none(), options)?;
         if f.via_result {
             let mut value = f64::NAN;
-            let outputs = self.named_raw(info.op, info.flags(), &x, &YArg::none(), options, &mut value)?;
-            return labels_of(outputs);
+            let result = self.named_handle(info.op, info.flags(), &x, &YArg::none(), options, &mut value)?;
+            return labels_of(result.0);
         }
         let n = product(f.rows, f.cols)?;
         match f.dtype {
@@ -4566,12 +4622,16 @@ impl Estimator {
     /// A FIT method whose outputs are a RESULT (ABI 10: RandomTreesEmbedding's fit_transform, its width known only
     /// after the fit): mojolearn_member_call_named with op MOJOLEARN_OP_FIT and the method's fit_output as the flags'
     /// query field; the fit is kept by the core as mojolearn_member_fit keeps it.
+    /// Lane adopt-rust-mojo (B2): also a FIT / PARTIAL_FIT answering Python's RESULT OBJECT (STL.fit's DecomposeResult):
+    /// the core reads its fields after the fit into the call's RESULT (mojolearn_member_call_form answers RESULT for
+    /// it), so the generated struct moves them out of these outputs (no attribute read after the call).
     pub(crate) fn fit_result(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<Outputs> {
         let yarg = Estimator::y_arg(y)?;
         // (the fit asks for its warnings: MOJOLEARN_CALL_NOTICES, ABI 15)
         let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
         self.noticed.set(false);
-        let outputs = self.named_raw(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, options, ptr::null_mut())?;
+        let op = if info.op == sys::MOJOLEARN_OP_PARTIAL_FIT { sys::MOJOLEARN_OP_PARTIAL_FIT } else { sys::MOJOLEARN_OP_FIT };
+        let outputs = self.named_raw(op, flags, &x, &yarg, options, ptr::null_mut())?;
         self.collect_warnings()?;
         Ok(outputs)
     }
@@ -4583,7 +4643,16 @@ impl Estimator {
         if result.0 == 0 {
             return Ok(Outputs::default());
         }
-        read_fields(result.0)
+        let mut outputs = read_fields(result.0)?;
+        if op == sys::MOJOLEARN_OP_FIT || op == sys::MOJOLEARN_OP_PARTIAL_FIT {
+            // lane adopt-rust-mojo (B2): a fit answering Python's RESULT OBJECT names its class in "@result_class"
+            // (STL.fit's DecomposeResult), kept as that output (as the C reads it by name); one sizing read per fit
+            // that kept a RESULT, none for a plain fit (no RESULT)
+            if let Some(class) = form_word(result.0, c"@result_class")? {
+                outputs.items.push(("@result_class".to_owned(), FunctionOutput::Text(class)));
+            }
+        }
+        Ok(outputs)
     }
 
     /// The call of [`Estimator::named_raw`], its RESULT handle kept (freed when the handle goes).
@@ -4610,17 +4679,16 @@ impl Estimator {
 
     /// Fits by the FIT or PARTIAL_FIT method `method` by name (`partial_fit`, AutoARIMA's `search`, ...), with X or
     /// without it (None: x NULL, for an X-less method): the form a generated struct's fit methods take, for a method
-    /// named at run time. Another method is refused in words (call it with [`Estimator::call`]).
+    /// named at run time. Any other method is the core's call ([`Estimator::call_member`]), its answer dropped; an
+    /// unknown name is refused by the core in Python's AttributeError words (mojolearn_estimator_method).
     pub fn fit_method<'a>(&mut self, method: &str, x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<()> {
-        let x = x.unwrap_or_else(View::none);
         let info = self.method_info(method)?;
-        if (info.op != sys::MOJOLEARN_OP_FIT && info.op != sys::MOJOLEARN_OP_PARTIAL_FIT) || info.output != sys::MOJOLEARN_OUTPUT_SELF {
-            return Err(Error::adapter(
-                "TypeError",
-                format!("{}.{method} is not a fit: call it with call() or fit_outputs()", self.name()),
-            ));
+        if (info.op == sys::MOJOLEARN_OP_FIT || info.op == sys::MOJOLEARN_OP_PARTIAL_FIT) && info.output == sys::MOJOLEARN_OUTPUT_SELF {
+            return self.fit_spec(info, x.unwrap_or_else(View::none), y, Some(options));
         }
-        self.fit_spec(info, x, y, Some(options))
+        // (lane adopt-rust-mojo R12: a method that is not a plain fit is SERVED through the one dynamic call, not refused
+        // here; deleted: this crate's "<Class>.<method> is not a fit" refusal text, a request the core serves)
+        self.call_member(method, x, y, options).map(drop)
     }
 
     /// Calls method `method` by name: rows (by the core's output dtype and role), class labels, one number (a score,
@@ -4645,6 +4713,9 @@ impl Estimator {
             return self.call_result(info, x, y, Some(options)).map(Output::Fields);
         }
         if info.output != sys::MOJOLEARN_OUTPUT_ROWS || info.op == sys::MOJOLEARN_OP_FIT {
+            // (lane adopt-rust-mojo R12, KEPT as Rust's idiom, not a product decision: what is left here is a fit or a
+            // method answering the state itself (MOJOLEARN_OUTPUT_SELF), both of which CHANGE the state, which `call`'s
+            // `&self` cannot; the same request is served by `fit_method` / `call_member` / `fit_outputs` on `&mut self`)
             return Err(Error::adapter(
                 "TypeError",
                 format!("{}.{method} gives no rows or score to a call: fit it with fit() or fit_outputs()", self.name()),
@@ -4678,23 +4749,23 @@ impl Estimator {
 
     /// THE DYNAMIC CALL (lane mrun-g1; the conformance runner's member cases replay through it): method `method` by its
     /// Python name, with X (None: a method without X), y and the options (keywords, sample weight, [`Options::array`] for
-    /// the arrays it takes by name). A plain fit (no named arrays, no fit output) or a partial fit fits in place and
-    /// answers no outputs; every other call asks the core for a RESULT and answers its outputs by name and the call's
-    /// number (a score; NaN when it gives none).
+    /// the arrays it takes by name). A fit or a partial step fits in place and answers what the core keeps for it (no
+    /// outputs for a plain fit; a fit output; Python's result object with its "@result_class"); every other call asks
+    /// the core for a RESULT and answers its outputs by name and the call's number (a score; NaN when it gives none).
     pub fn call_member<'a>(&mut self, method: &str, x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<(Outputs, f64)> {
         let x = x.unwrap_or_else(View::none);
         let info = self.method_info(method)?;
-        if info.op == sys::MOJOLEARN_OP_PARTIAL_FIT || (info.op == sys::MOJOLEARN_OP_FIT && info.fit_output == 0 && options.refs.is_empty()) {
-            self.fit_spec(info, x, y, Some(options))?;
-            return Ok((Outputs::default(), f64::NAN));
-        }
         let mut value = f64::NAN;
-        let outputs = if info.op == sys::MOJOLEARN_OP_FIT {
-            // a FIT answering outputs: the flags' query field its fit output, its warnings asked (as fit_result)
+        let outputs = if info.op == sys::MOJOLEARN_OP_FIT || info.op == sys::MOJOLEARN_OP_PARTIAL_FIT {
+            // EVERY FIT AND PARTIAL STEP (lane adopt-rust-mojo B2): the one call fit_spec makes (op, the fit output in
+            // the flags' query field, its warnings asked, the y word, the options' keywords and arrays), its RESULT
+            // read when the core keeps one: a fit's outputs, or Python's result object (STL.fit's DecomposeResult, the
+            // core's B2). A plain fit keeps none: no read. (Was: a plain fit through fit_spec, its RESULT dropped.)
             let yarg = Estimator::y_arg(y)?;
+            let op = if info.op == sys::MOJOLEARN_OP_PARTIAL_FIT { sys::MOJOLEARN_OP_PARTIAL_FIT } else { sys::MOJOLEARN_OP_FIT };
             let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
             self.noticed.set(false);
-            let out = self.named_raw(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, Some(options), &mut value)?;
+            let out = self.named_raw(op, flags, &x, &yarg, Some(options), &mut value)?;
             self.collect_warnings()?;
             out
         } else {
@@ -4787,13 +4858,8 @@ impl Estimator {
         Ok(Matrix { data, rows, cols })
     }
 
-    /// lane adapt2 (lack-b3 W-DICT, attribute "dict_keys"): the float64 values read, paired in order with the
-    /// manifest's keys (no values: empty). Decoding only.
-    #[allow(dead_code)] // a target of the GENERATED wrappers
-    pub(crate) fn attribute_dict(&self, attribute: &CStr, keys: &[&str]) -> Result<Vec<(String, f64)>> {
-        let m = self.attribute_matrix::<f64>(attribute)?;
-        Ok(keys.iter().zip(m.as_slice()).map(|(k, v)| ((*k).to_owned(), *v)).collect())
-    }
+    // (Deleted, lane adopt-rust-mojo B1: `attribute_dict`, a dict_keys attribute's float64 read paired with the
+    // manifest's keys: the generated accessor reads the core's mapping, Estimator::present_value.)
 
     /// THE PRESENTED FORM of a fitted attribute (ABI 14, lane adapters2; core-labels-out rows 8, 9:
     /// mojolearn_estimator_attribute_form): [kind (MOJOLEARN_PRESENT_*), rank, extent0, extent1, extent2, dtype].
@@ -4816,14 +4882,17 @@ impl Estimator {
         if self.attr_form(attribute)?[0] == sys::MOJOLEARN_PRESENT_NONE {
             return Ok(None);
         }
-        let mut items = 0i64;
+        // (lane adopt-rust-mojo R13: the one items call, attr_items_given; was this function's own copy of it. Audit
+        // adopt-rust-mojo: -1 is an ANSWER here, not a misuse: core/member_schema_run.mojo `schema_attribute_items`
+        // answers a sentinel attribute holding NO sentinel (OneHotEncoder.drop_idx_ with a drop in every column) as no
+        // list, "read it whole", so it is read whole, every entry an integer. The lane's MOJOLEARN_ITEMS_REFUSE refused
+        // that read, and the code before it answered no items at all)
+        let items = self.attr_items_given(attribute, 0)?;
+        if items < 0 {
+            return Ok(Some(self.attribute_matrix::<i64>(attribute)?.into_vec().into_iter().map(Some).collect()));
+        }
         let state = self.state;
-        let rc = self.locked(&[], || {
-            // SAFETY: NUL-terminated names; items a live local.
-            unsafe { sys::mojolearn_estimator_attribute_items(self.name.as_ptr(), state, attribute.as_ptr(), &mut items) }
-        });
-        check("estimator_attribute_items", rc)?;
-        let mut out = Vec::with_capacity(whole(items.max(0), "an attribute's items")?);
+        let mut out = Vec::with_capacity(whole(items, "an attribute's items")?);
         // driver-loop: over the attribute's items (one per feature, once per read)
         for item in 0..items {
             let (mut rows, mut cols, mut dtype, mut cell) = (0i64, 0i64, 0i64, 0i64);
@@ -4948,22 +5017,23 @@ impl Estimator {
         Ok(out)
     }
 
-    /// The item count of a LIST attribute (mojolearn_estimator_attribute_items); one that is not a list is refused.
+    /// The item count of a LIST attribute (mojolearn_estimator_attribute_items); one that is not a list is refused BY
+    /// THE CORE in its words (lane adopt-rust-mojo R13: *items given as MOJOLEARN_ITEMS_REFUSE, ABI 15: "TypeError:
+    /// <Class>.<attr> is not a list attribute"; deleted: this crate's own refusal of the -1 answer and its text).
     fn attr_items(&self, attribute: &CStr) -> Result<i64> {
-        let mut items = 0i64;
+        self.attr_items_given(attribute, sys::MOJOLEARN_ITEMS_REFUSE)
+    }
+
+    /// The one mojolearn_estimator_attribute_items call, *items given as `given`: MOJOLEARN_ITEMS_REFUSE (a non-list
+    /// refused by the core) or 0 (a non-list answered -1, for [`Estimator::attribute_optional`], where -1 is an answer).
+    fn attr_items_given(&self, attribute: &CStr, given: i64) -> Result<i64> {
+        let mut items = given;
         let state = self.state;
         let rc = self.locked(&[], || {
-            // SAFETY: NUL-terminated names; items a live local.
+            // SAFETY: NUL-terminated names; items a live local, given as `given` (the core reads it).
             unsafe { sys::mojolearn_estimator_attribute_items(self.name.as_ptr(), state, attribute.as_ptr(), &mut items) }
         });
         check("estimator_attribute_items", rc)?;
-        if items < 0 {
-            // the header: "-1 for an attribute that is not a list"
-            return Err(Error::adapter(
-                "TypeError",
-                format!("{}.{} is not a list attribute", self.name(), attribute.to_string_lossy()),
-            ));
-        }
         Ok(items)
     }
 
@@ -5082,6 +5152,47 @@ impl Estimator {
         self.attr_array(&key)
     }
 
+    /// Attribute `attribute` as float64 at its full rank (the state's own shape) IN `layout`: [`Layout::ColumnMajor`]
+    /// is written by the core with the first axis fastest at any rank (lane adopt-rust-mojo, B6: a column-major consumer,
+    /// nalgebra or a Fortran routine, takes it as it is; no reorder here). One shape read, one copy.
+    pub fn attribute_in(&self, attribute: &str, layout: Layout) -> Result<NdArray> {
+        let key = c_string(attribute, "an attribute name")?;
+        let shape = self.attr_shape(&key)?;
+        let count = shape.iter().try_fold(1usize, |n, &e| product(n, e))?;
+        let mut data = zeroed::<f64>(count, "an attribute")?;
+        self.attr_copy(&key, data.as_mut_ptr().cast::<c_void>(), count, size_of::<f64>(), sys::MOJOLEARN_DTYPE_F64 | layout_bit(layout))?;
+        Ok(NdArray { shape, data: ArrayData::F64(data), dtype: sys::MOJOLEARN_DTYPE_F64 })
+    }
+
+    /// The item count of LIST attribute `attribute` (mojolearn_estimator_attribute_items); one that is not a list is
+    /// refused by the core in its words ("TypeError: <Class>.<attribute> is not a list attribute").
+    pub fn attribute_items(&self, attribute: &str) -> Result<usize> {
+        let key = c_string(attribute, "an attribute name")?;
+        whole(self.attr_items(&key)?, "a list attribute's items")
+    }
+
+    /// The error a CLOSED model of class `estimator` raises (Python's words for a released model), as the core words
+    /// and classes it (mojolearn_estimator_closed_text with buf NULL and cap -1 leaves the words as this thread's
+    /// refusal, then the one refusal reader; lane adopt-rust-mojo B8b). A Rust [`Estimator`] is moved by `release`, so
+    /// no call can reach a closed one: this is the error itself, for a caller that keeps its own closed flag.
+    pub fn closed_error(estimator: &str) -> Error {
+        let name = match c_string(estimator, "an estimator name") {
+            Ok(n) => n,
+            Err(e) => return e,
+        };
+        if let Err(e) = ensure_loaded() {
+            return e;
+        }
+        let mut length = 0i64;
+        // SAFETY: a NUL-terminated class name; buf NULL with cap -1 asks the words as the thread's refusal (nothing
+        // written); length a live local.
+        let rc = unsafe { sys::mojolearn_estimator_closed_text(name.as_ptr(), ptr::null_mut(), -1, &mut length) };
+        if rc == 0 {
+            return Error::adapter("RuntimeError", format!("mojolearn core answered no closed words for {estimator}"));
+        }
+        core_error("estimator_closed_text", rc)
+    }
+
     pub(crate) fn attr_array(&self, attribute: &CStr) -> Result<NdArray> {
         let shape = self.attr_shape(attribute)?;
         let (rows, cols, dtype) = self.attr_size(attribute)?;
@@ -5179,6 +5290,117 @@ impl Estimator {
         });
         let result = ResultHandle(result); // freed at the end; its states are this caller's (freeing it does not)
         check("estimator_result", rc)?;
+        self.answer_of(&result, attribute)
+    }
+
+    /// EVERY ATTRIBUTE ANSWER, BY THE CORE (lane adopt-rust-mojo, B1: mojolearn_estimator_present, ABI 15): attribute
+    /// `attribute` of this state as ONE RESULT, read by the one nested reader in the form the core gives it
+    /// ([`AttributeResult`]): a class constant, a construction value as [`Estimator::get_params`] answers it, a composed
+    /// object's fields by their Python names (a [`FunctionOutput::Map`]), keyed states by their keys' texts
+    /// ([`AttributeResult::NamedStates`]), a text form, a container, or the presented value; an estimator a parameter
+    /// holds as [`FunctionOutput::Estimator`]. One C call where a composed object took 1 + 2k.
+    pub fn present(&self, attribute: &str) -> Result<AttributeResult> {
+        let key = c_string(attribute, "an attribute name")?;
+        self.attr_present(&key)
+    }
+
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn attr_present(&self, attribute: &CStr) -> Result<AttributeResult> {
+        let state = self.state;
+        let mut result = 0i64;
+        let rc = self.locked(&[], || {
+            // SAFETY: a live handle; a NUL-terminated name; result a live local ("state, name and result must not be
+            // 0 / NULL").
+            unsafe { sys::mojolearn_estimator_present(state, attribute.as_ptr(), &mut result) }
+        });
+        let result = ResultHandle(result); // freed at the end; its NEW states (keyed ones) are this caller's
+        check("estimator_present", rc)?;
+        self.answer_of(&result, attribute)
+    }
+
+    /// [`Estimator::attr_present`] of an attribute the core answers as a VALUE (a composed object's fields, a text, a
+    /// mapping): the value, read once; any states form refused in words (a generated accessor names a value form).
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn present_value(&self, attribute: &CStr) -> Result<FunctionOutput> {
+        self.attr_present(attribute)?.into_value().ok_or_else(|| {
+            Error::adapter("RuntimeError", format!("mojolearn core answered {}.{} as states, not a value", self.name(), attribute.to_string_lossy()))
+        })
+    }
+
+    /// [`Estimator::present_value`] of a composed object (the manifest's "compose": monitor_): its fields by their
+    /// Python names, moved out one by one by the generated struct.
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn present_fields(&self, attribute: &CStr) -> Result<Outputs> {
+        match self.present_value(attribute)? {
+            FunctionOutput::Map(fields) => Ok(fields),
+            FunctionOutput::None => Ok(Outputs::default()),
+            other => Ok(Outputs { items: vec![(attribute.to_string_lossy().into_owned(), other)], warnings: Vec::new() }),
+        }
+    }
+
+    /// [`Estimator::present_value`] of a text attribute (the manifest's "text" utf8 / json): the ONE text the core
+    /// decoded (trailing NULs cut; a JSON text is never parsed).
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn present_text(&self, attribute: &CStr) -> Result<String> {
+        match self.present_value(attribute)? {
+            FunctionOutput::Text(t) => Ok(t),
+            FunctionOutput::Texts(t) => Ok(t.concat()),
+            _ => Err(Error::adapter("RuntimeError", format!("mojolearn core answered {}.{} not as text", self.name(), attribute.to_string_lossy()))),
+        }
+    }
+
+    /// [`Estimator::attr_present`] of keyed states (the manifest's "dict" + "keys_from": SurvivalX's fitters_ by
+    /// causes_): the NEW states by their keys' texts as the core names them, in order.
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn present_named(&self, attribute: &CStr) -> Result<Vec<(String, Estimator)>> {
+        match self.attr_present(attribute)? {
+            AttributeResult::NamedStates(v) => Ok(v),
+            _ => Err(Error::adapter("RuntimeError", format!("mojolearn core answered {}.{} not as keyed states", self.name(), attribute.to_string_lossy()))),
+        }
+    }
+
+    /// scikit-learn's `get_params(deep)` WHOLE (lane adopt-rust-mojo, B4: mojolearn_estimator_get_params, ABI 15): one
+    /// output per key in the core's order, read by the one nested reader (an int / float / bool / text as its form, a
+    /// tuple or list of numbers as the core lists it, an array, a dict a [`FunctionOutput::Map`], a nested value its
+    /// nested fields); an estimator as the [`StateRef`] this estimator was given ([`FunctionOutput::Estimator`]). One
+    /// C call where a reader of every key made 1 + N (or 1 + 3N); a key whose read the core refuses refuses the call.
+    pub fn get_params(&self, deep: bool) -> Result<Outputs> {
+        let state = self.state;
+        let mut result = 0i64;
+        let rc = self.locked(&[], || {
+            // SAFETY: a live handle; result a live local.
+            unsafe { sys::mojolearn_estimator_get_params(state, i64::from(deep), &mut result) }
+        });
+        let result = ResultHandle(result);
+        check("estimator_get_params", rc)?;
+        let mut out = read_fields_except(result.0, &[], false)?;
+        out.items = out.items.into_iter().map(|(k, v)| (k, self.given_states(v))).collect();
+        Ok(out)
+    }
+
+    /// A value read from a get_params / present RESULT with each ESTIMATOR field (the int64 handles GIVEN, never new
+    /// states: nothing to free) answered as the [`StateRef`] this estimator was given ([`Estimator::nested_ref`]): a
+    /// rank-0 field one [`FunctionOutput::Estimator`], a rank-1 one a list of them; containers walked (a few values).
+    fn given_states(&self, o: FunctionOutput) -> FunctionOutput {
+        match o {
+            FunctionOutput::Array(a) if a.dtype == sys::MOJOLEARN_DTYPE_ESTIMATOR => {
+                let handles = if let ArrayData::I64(h) = &a.data { h.clone() } else { Vec::new() };
+                let mut refs: Vec<FunctionOutput> = handles.iter().map(|&h| FunctionOutput::Estimator(self.nested_ref(h))).collect();
+                if a.shape.is_empty() && refs.len() == 1 { refs.remove(0) } else { FunctionOutput::List(refs) }
+            }
+            FunctionOutput::List(v) => FunctionOutput::List(v.into_iter().map(|x| self.given_states(x)).collect()),
+            FunctionOutput::Tuple(v) => FunctionOutput::Tuple(v.into_iter().map(|x| self.given_states(x)).collect()),
+            FunctionOutput::Map(m) => FunctionOutput::Map(Outputs {
+                items: m.items.into_iter().map(|(k, x)| (k, self.given_states(x))).collect(),
+                warnings: m.warnings,
+            }),
+            other => other,
+        }
+    }
+
+    /// The answer of an attribute RESULT (mojolearn_estimator_result's or mojolearn_estimator_present's) in the form the
+    /// core gives it: a value by the one nested reader, or its NEW states owned by estimators of their classes.
+    fn answer_of(&self, result: &ResultHandle, attribute: &CStr) -> Result<AttributeResult> {
         let mut form = [sys::MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0];
         // SAFETY: a live result handle; form is 4 writable words ("form[4]"); a result read takes no lock.
         let rc = unsafe { sys::mojolearn_result_form(result.0, form.as_mut_ptr()) };
@@ -5189,7 +5411,8 @@ impl Estimator {
         // VALUE / FIELDS for a RESULT without the word)
         match form[0] {
             sys::MOJOLEARN_RESULT_FORM_VALUE | sys::MOJOLEARN_RESULT_FORM_FIELDS | sys::MOJOLEARN_RESULT_FORM_CSR => {
-                return read_nested(result.0).map(AttributeResult::Value);
+                // (an ESTIMATOR field, a present answer's parameter that holds an estimator, as the caller's StateRef)
+                return read_nested(result.0).map(|v| AttributeResult::Value(self.given_states(v)));
             }
             sys::MOJOLEARN_RESULT_FORM_STATE | sys::MOJOLEARN_RESULT_FORM_STATES | sys::MOJOLEARN_RESULT_FORM_NAMED_STATES => {}
             other => {
@@ -5574,22 +5797,31 @@ impl Estimator {
     /// The estimator a [`SavedState`] holds (mojolearn_state_load, the class expected: another class or another
     /// library build is refused in the core's words): it predicts, scores and digests as the saved one did.
     pub fn restore_state(saved: &SavedState) -> Result<Estimator> {
-        Estimator::restore_state_as(saved, &saved.estimator)
+        // (lane adopt-rust-mojo R15: the blob carries its class, so the load expects none (NULL); was the class this
+        // crate framed beside the blob, sent back as the expected one)
+        Estimator::restore_with(saved, None)
     }
 
-    /// [`Estimator::restore_state`] expecting class `class` (a generated type's own): a state of another class is
-    /// refused by the core in its words.
+    /// [`Estimator::restore_state`] expecting class `class` (a generated type's own `restore_state`): a state of
+    /// another class is refused by the core in its words (the typed restore must not wrap another class).
     pub(crate) fn restore_state_as(saved: &SavedState, class: &str) -> Result<Estimator> {
-        ensure_loaded()?;
         let name = c_string(class, "an estimator name")?;
+        Estimator::restore_with(saved, Some(&name))
+    }
+
+    fn restore_with(saved: &SavedState, expected: Option<&CStr>) -> Result<Estimator> {
+        ensure_loaded()?;
         let (mut family, mut state) = (-1i64, 0i64);
         let length = word(saved.blob.len(), "the state's bytes")?;
+        let expect = expected.map_or(ptr::null(), CStr::as_ptr);
         // (the core takes the process-wide lock for a state load, as for a model load)
-        // SAFETY: the blob borrowed for the call; the expected class a live C string; two live out-pointers.
+        // SAFETY: the blob borrowed for the call; the expected class a live C string or NULL ("load with expected NULL":
+        // the class the blob holds); two live out-pointers.
         let rc = unsafe {
-            sys::mojolearn_state_load(saved.blob.as_ptr().cast::<c_void>(), length, sys::MOJOLEARN_DEVICE_DEFAULT, name.as_ptr(), &mut family, &mut state)
+            sys::mojolearn_state_load(saved.blob.as_ptr().cast::<c_void>(), length, sys::MOJOLEARN_DEVICE_DEFAULT, expect, &mut family, &mut state)
         };
         check("state_load", rc)?;
+        let name = c_string(&saved.estimator, "an estimator name")?;
         Estimator::adopt(Cow::Owned(name), family, state, Params::new(), false)
     }
 }
@@ -5625,24 +5857,24 @@ impl SavedState {
         Estimator::restore_state(self)
     }
 
-    /// The state as bytes: the class name's length (u64, little-endian) and bytes, the blob.
+    /// The state as bytes: the core's blob itself (it carries its class; lane adopt-rust-mojo R15).
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
-        let mut w = Vec::with_capacity(8 + self.estimator.len() + self.blob.len());
-        w.extend_from_slice(&(self.estimator.len() as u64).to_le_bytes());
-        w.extend_from_slice(self.estimator.as_bytes());
-        w.extend_from_slice(&self.blob);
-        Ok(w)
+        Ok(self.blob.clone())
     }
 
-    /// A state from [`SavedState::to_bytes`]'s bytes (cut bytes refused in words; the blob is checked by the core).
+    /// A state from [`SavedState::to_bytes`]'s bytes (any state blob the core wrote): its class read FROM THE BLOB by the
+    /// core (mojolearn_state_class, ABI 15), bytes that are no state refused in the core's words. (lane adopt-rust-mojo
+    /// R15; deleted: this crate's framing, the class name's length and bytes written before the blob, and its own
+    /// refusals of cut bytes.)
     pub fn from_bytes(bytes: &[u8]) -> Result<SavedState> {
-        let cut = || Error::adapter("ValueError", "these bytes are no saved state: they end early");
-        let head: [u8; 8] = bytes.get(..8).ok_or_else(cut)?.try_into().map_err(|_| cut())?;
-        let n = usize::try_from(u64::from_le_bytes(head)).map_err(|_| cut())?;
-        let end = n.checked_add(8).filter(|&e| e < bytes.len()).ok_or_else(cut)?;
-        let estimator = String::from_utf8(bytes[8..end].to_vec())
-            .map_err(|_| Error::adapter("ValueError", "these bytes are no saved state: the class name is not UTF-8"))?;
-        Ok(SavedState { estimator, blob: bytes[end..].to_vec() })
+        ensure_loaded()?;
+        let length = word(bytes.len(), "the state's bytes")?;
+        // SAFETY: the caller's bytes borrowed for the call (`length` of them); buf NULL with cap 0 asks the class's
+        // length alone, else cap writable bytes (answer_bytes); len a live local. A read of the bytes given: no lock.
+        let class = answer_text("state_class", |buf, cap, len| unsafe {
+            sys::mojolearn_state_class(bytes.as_ptr().cast::<c_void>(), length, buf, cap, len)
+        })?;
+        Ok(SavedState { estimator: class, blob: bytes.to_vec() })
     }
 }
 
@@ -6259,6 +6491,10 @@ pub enum FunctionOutput {
     /// lane forms-a round 2 (`given_param`): the handle answered is the one the caller gave as this parameter: its own
     /// object (nothing new is owned).
     Given(String),
+    /// lane adopt-rust-mojo (B4 / B1): an estimator a parameter holds (a MOJOLEARN_DTYPE_ESTIMATOR field of
+    /// [`Estimator::get_params`] / [`Estimator::present`]: the handle GIVEN, never a new state), as the [`StateRef`]
+    /// this estimator was given (its use lock held by every call that passes it on), nothing owned.
+    Estimator(StateRef),
 }
 
 /// NEW state handles a function answered (lane forms-a round 2): (family, handle) pairs, a 0 handle Python's None.
@@ -6533,7 +6769,11 @@ fn alloc_output(dtype: i64, count: usize) -> Result<(ArrayData, *mut c_void)> {
         sys::MOJOLEARN_DTYPE_F64 => ArrayData::F64(zeroed(count, what)?),
         sys::MOJOLEARN_DTYPE_I32 => ArrayData::I32(zeroed(count, what)?),
         // a DATETIME_NS output is int64 nanoseconds ([`NdArray::dtype`] says which)
-        sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_DATETIME_NS => ArrayData::I64(zeroed(count, what)?),
+        // (lane adopt-rust-mojo: an ESTIMATOR field, the int64 handles a get_params / present answer GAVE, held as its
+        // words; Estimator::given_states answers each as the caller's StateRef)
+        sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_DATETIME_NS | sys::MOJOLEARN_DTYPE_ESTIMATOR => {
+            ArrayData::I64(zeroed(count, what)?)
+        }
         // (lane r8-cpp-rust: a BOOL output, one byte 0 / 1 each, as its bytes; [`NdArray::dtype`] says BOOL. It was
         // refused "no Rust form", a request the core serves)
         sys::MOJOLEARN_DTYPE_U8 | sys::MOJOLEARN_DTYPE_TEXT | sys::MOJOLEARN_DTYPE_BOOL => ArrayData::U8(zeroed(count, what)?),
@@ -6563,7 +6803,11 @@ fn alloc_output(dtype: i64, count: usize) -> Result<(ArrayData, *mut c_void)> {
 fn element_size(dtype: i64) -> usize {
     match dtype {
         sys::MOJOLEARN_DTYPE_C128 => 16,
-        sys::MOJOLEARN_DTYPE_F64 | sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_C64 | sys::MOJOLEARN_DTYPE_DATETIME_NS => 8,
+        sys::MOJOLEARN_DTYPE_F64
+        | sys::MOJOLEARN_DTYPE_I64
+        | sys::MOJOLEARN_DTYPE_C64
+        | sys::MOJOLEARN_DTYPE_DATETIME_NS
+        | sys::MOJOLEARN_DTYPE_ESTIMATOR => 8,
         // lane doors-data D1: a classifier's predict / classes_ in its labels' dtype (uint64 8, int16 / uint16 2)
         sys::MOJOLEARN_DTYPE_U64 => 8,
         sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_I32 | sys::MOJOLEARN_DTYPE_U32 | sys::MOJOLEARN_DTYPE_BOOL32 => 4,
@@ -6733,6 +6977,18 @@ impl Nesting {
 /// elements as a list / tuple of numbers (the grammar's leaf rule: a copy of a few words).
 fn nest(items: Vec<(String, FunctionOutput)>, nesting: &Nesting, prefix: &str) -> Vec<(String, FunctionOutput)> {
     let mut groups: Vec<(String, Option<FunctionOutput>, Vec<(String, FunctionOutput)>)> = Vec::new();
+    // ABI 15 (audit core-forms, lane adopt-rust-mojo): an EMPTY mapping (MOJOLEARN_NESTING_MAPPING, count 0) has no
+    // field of its own: each such path directly under `prefix` is a group of no children (a Map of nothing below), in
+    // the nesting's order, before the fields' groups (a scan of the few listed paths per level)
+    for (p, &form) in nesting.paths.iter().zip(&nesting.forms) {
+        if form != sys::MOJOLEARN_NESTING_MAPPING {
+            continue;
+        }
+        let seg = if prefix.is_empty() { Some(p.as_str()) } else { p.strip_prefix(prefix).and_then(|r| r.strip_prefix('.')) };
+        if let Some(seg) = seg.filter(|s| !s.is_empty() && !s.contains('.')) {
+            groups.push((seg.to_owned(), None, Vec::new()));
+        }
+    }
     for (name, field) in items {
         let (head, rest) = match name.split_once('.') {
             Some((h, r)) => (h.to_owned(), Some(r.to_owned())),
@@ -6755,7 +7011,9 @@ fn nest(items: Vec<(String, FunctionOutput)>, nesting: &Nesting, prefix: &str) -
         let path = if prefix.is_empty() { key.clone() } else { format!("{prefix}.{key}") };
         let (form, count) = nesting.form_of(&path);
         let listed = form == sys::MOJOLEARN_NESTING_LIST || form == sys::MOJOLEARN_NESTING_TUPLE;
-        let value = if children.is_empty() {
+        let value = if children.is_empty() && leaf.is_none() && form == sys::MOJOLEARN_NESTING_MAPPING {
+            FunctionOutput::Map(Outputs::default()) // an empty mapping (never a list of it, never None)
+        } else if children.is_empty() {
             let leaf = leaf.unwrap_or(FunctionOutput::None);
             let spread: Option<Vec<FunctionOutput>> = match &leaf {
                 FunctionOutput::Array(a) if listed && a.shape.len() == 1 => {
@@ -6789,9 +7047,28 @@ fn nest(items: Vec<(String, FunctionOutput)>, nesting: &Nesting, prefix: &str) -
                 FunctionOutput::Map(Outputs { items: inner, warnings: Vec::new() })
             }
         };
-        out.push((key, value));
+        out.push((key_segment(key), value));
     }
     out
+}
+
+/// A path segment as the key it stands for (ABI 15, header "THE KEY SEGMENTS"; audit core-forms: a segment the core
+/// writes from a CALLER'S KEY, a dict parameter's or a grid candidate's): "%T" / "%F" / "%N" Python's True / False /
+/// None, then a "%r" (a float's repr), "%i" (a negative int) or "%s" (a text that would read as a number, or empty)
+/// mark dropped, then "%2E" -> '.' and "%25" -> '%'. A segment with no '%' (every name the core writes itself, every
+/// list index) is the key as it is: no copy beyond the move.
+fn key_segment(seg: String) -> String {
+    if !seg.contains('%') {
+        return seg;
+    }
+    match seg.as_str() {
+        "%T" => return "True".to_owned(),
+        "%F" => return "False".to_owned(),
+        "%N" => return "None".to_owned(),
+        _ => {}
+    }
+    let body = ["%r", "%i", "%s"].iter().find_map(|m| seg.strip_prefix(*m)).unwrap_or(&seg);
+    body.replace("%2E", ".").replace("%25", "%")
 }
 
 /// THE ONE NESTED READER as a value (lane adapters-thin, K1: a container attribute's RESULT, read whole): the form
@@ -6872,17 +7149,13 @@ fn present_of(result: i64) -> Result<Vec<u8>> {
 /// each state; lane rust-offered), or None when the RESULT holds no such field (asked by its size first, as
 /// [`present_of`] asks "@present").
 fn form_word(result: i64, name: &CStr) -> Result<Option<String>> {
-    let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
-    // SAFETY: dst NULL sizes the field; a RESULT without the field refuses (nothing written).
-    let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) };
-    if rc != 0 {
-        return Ok(None);
+    // (lane adopt-rust-mojo: the sizing, then ONE copy (was read_field: four RESULT reads per word, now two;
+    // "@given.<output>" is read once per handle output); audit adopt-rust-mojo: the one raw TEXT-word read, shared with
+    // the refusal reader, a failed copy refused here)
+    match text_field_raw(result, name) {
+        Ok(word) => Ok(word.flatten()),
+        Err(rc) => Err(core_error("result_get", rc)),
     }
-    Ok(match read_field(result, name)? {
-        Some(FunctionOutput::Text(t)) => Some(t),
-        Some(FunctionOutput::Texts(t)) => t.into_iter().next(),
-        _ => None,
-    })
 }
 
 fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {
@@ -7319,7 +7592,7 @@ impl<'a> FunctionCall<'a> {
         let warnings = if result.0 != 0 { read_notices(result.0)? } else { Vec::new() };
         if !cell.forms.is_empty() {
             // lane forms-a (plan.container_of): containers and splits, once per call
-            apply_forms(&mut items, cell.forms, &self.params)?;
+            apply_forms(&mut items, cell.forms, result.0)?;
         }
         Ok(Outputs { items, warnings })
     }
@@ -7491,11 +7764,28 @@ impl Estimator {
                 }
             }
         }
-        let ckeys: Vec<CString> = match keys {
+        // lane adopt-rust-mojo (call_admit's keyword arrays, core-forms "FOR THE CORE LANE"): the CALLER'S keyword and
+        // named arrays ([`Options::keyword_array`] / [`Options::array`]) follow the declared ones in the same block, by
+        // name; the declared ones are then positional with key "" (member_array_block: positional entries before named
+        // ones). Was: only the declared arrays were sent, the caller's own dropped. Without caller arrays the block is
+        // as before (keys NULL for a positional block). Built once per call; no element copied.
+        let kw = ArrayBlock::of(options)?;
+        let mut ckeys: Vec<CString> = match keys {
             Some(k) => k.iter().map(|s| c_string(s, "an array name")).collect::<Result<_>>()?,
             None => Vec::new(),
         };
-        let key_ptrs: Vec<*const c_char> = ckeys.iter().map(|c| c.as_ptr()).collect();
+        if kw.n() > 0 && ckeys.is_empty() {
+            ckeys = vec![CString::default(); n];
+        }
+        let mut key_ptrs: Vec<*const c_char> = ckeys.iter().map(|c| c.as_ptr()).collect();
+        if kw.n() > 0 {
+            // (kw's pointers point into kw and the options' borrowed arrays: both alive past the call)
+            key_ptrs.extend_from_slice(&kw.key_ptrs);
+            ptrs.extend_from_slice(&kw.ptrs);
+            ranks.extend_from_slice(&kw.ranks);
+            shapes.extend_from_slice(&kw.shapes);
+            dtypes.extend_from_slice(&kw.dtypes);
+        }
         let mut words: Vec<[i64; 2]> = vec![[0, 0]; kinds.len()];
         let one = [1i64];
         let two = [2i64];
@@ -7531,6 +7821,7 @@ impl Estimator {
         let result = self.invoke(info.op, info.flags(), &View::none(), &YArg::none(), (ptr::null(), 0, 0), packed, &block,
                                  DstBlock::of(&dsts, &dranks, &dshapes, &ddtypes), &mut value)?;
         drop(block); // (alive past the call: its pointers are read during it)
+        drop(kw); // (the caller's arrays' block, alive past the call as well)
         let mut items = Vec::with_capacity(kinds.len());
         for (k, kind) in kinds.iter().enumerate() {
             items.push(match *kind {
@@ -7677,19 +7968,14 @@ pub(crate) fn count_of(outputs: &Outputs, name: &str) -> i64 {
     }
 }
 
-/// Python's dict(zip(keys, values)) as Rust's ordered pairs: a STATE attribute keyed by another (plan "keyed_states":
-/// CauseSpecificCoxFitter.fitters_ by causes_; contract K4 "Kept"), the two reads, one value per key.
-#[allow(dead_code)]
-pub(crate) fn dict_of<K, V>(keys: Vec<K>, values: Vec<V>) -> Result<Vec<(K, V)>> {
-    if keys.len() != values.len() {
-        return Err(Error::adapter("RuntimeError", format!("a dict of {} keys and {} values", keys.len(), values.len())));
-    }
-    Ok(keys.into_iter().zip(values).collect())
-}
+// (Deleted, lane adopt-rust-mojo B1: `dict_of`, the pairing of a keyed state attribute's keys read with its states
+// read (CauseSpecificCoxFitter.fitters_ by causes_): the core answers them paired, mojolearn_estimator_present's
+// NAMED_STATES, Estimator::present_named; its count check is the core's.)
 
 /// One function output's form (generated): NEW states the core answers as int64 rows (family, handle) (`state_rows`:
 /// state_family; lane thin3-g1, rows 16-17: its families output is a `sizes` one), one handle of family
-/// `handle_family` (`handle`), the caller's own object when it is the one given as `given`; lane adapters-thin (K3
+/// `handle_family` (`handle`), the caller's own object when the core marks it given ("@given.<output>"; lane
+/// adopt-rust-mojo R17 deleted the generated `given` parameter name); lane adapters-thin (K3
 /// (a), (b)): `nested` an output the core answers nested in the RESULT (no dst, read whole: a split or list output
 /// and, thin6-core M1, a container one), `sizes` the output another is cut by (no dst; the core leaves it: not
 /// offered). (Deleted, lane thin6-g1: `items` / `rows` / `width`, the adapter's container of a function output,
@@ -7700,7 +7986,6 @@ pub(crate) struct OutputForm {
     pub(crate) state_rows: bool,
     pub(crate) handle: bool,
     pub(crate) handle_family: i64,
-    pub(crate) given: &'static str,
     pub(crate) nested: bool,
     pub(crate) sizes: bool,
 }
@@ -7709,7 +7994,7 @@ impl OutputForm {
     /// A form with no key set (the generated forms name the keys they set, `..OutputForm::BASE`).
     #[allow(dead_code)] // a target of the GENERATED wrappers
     pub(crate) const BASE: OutputForm = OutputForm { name: "", state_rows: false, handle: false, handle_family: 0,
-                                                    given: "", nested: false, sizes: false };
+                                                    nested: false, sizes: false };
 }
 
 /// An output's one word (a scalar, or the first element of an array): a flag or a handle.
@@ -7722,8 +8007,9 @@ fn first_word(o: &FunctionOutput) -> Option<i64> {
 }
 
 /// The function's outputs in their forms (once per call, after they are read): a handle, states; a sizes output
-/// leaves the outputs (lane adapters-thin: the core's).
-fn apply_forms(items: &mut Vec<(String, FunctionOutput)>, forms: &[OutputForm], params: &Params) -> Result<()> {
+/// leaves the outputs (lane adapters-thin: the core's). `result`: the call's RESULT (0: none), whose "@given.<output>"
+/// says a handle is the one the caller gave.
+fn apply_forms(items: &mut Vec<(String, FunctionOutput)>, forms: &[OutputForm], result: i64) -> Result<()> {
     let mut gone: Vec<&str> = Vec::new();
     for f in forms {
         if f.sizes {
@@ -7737,15 +8023,17 @@ fn apply_forms(items: &mut Vec<(String, FunctionOutput)>, forms: &[OutputForm], 
         // round 2 (lane wiring-core's output keys): one handle, NEW states with their families
         if f.handle {
             let Some(h) = first_word(&items[k].1) else { continue };
-            // the caller's own object when the handle is the one it gave as `given` (nothing new owned): a scan of the
-            // call's handful of values
-            let mine = !f.given.is_empty() && params.entries.iter().any(|(key, v)| {
-                key.to_bytes() == f.given.as_bytes() && matches!(&**v, Value::Estimator(Nested::State(s)) if s.handle == h)
-            });
-            items[k].1 = if mine {
-                FunctionOutput::Given(f.given.to_owned())
+            // the caller's own object when the CORE marks the handle as the one it gave (lane adopt-rust-mojo R17: the
+            // RESULT's "@given.<output>", TEXT: the parameter's name; nothing new owned). Deleted: this crate's scan of
+            // the call's values for an equal handle, and the generated `given` parameter name it compared with.
+            let given = if result != 0 {
+                form_word(result, &c_string(&format!("@given.{}", f.name), "an output name")?)?
             } else {
-                FunctionOutput::States(StateHandles::new(vec![(f.handle_family, h)]))
+                None
+            };
+            items[k].1 = match given {
+                Some(param) => FunctionOutput::Given(param),
+                None => FunctionOutput::States(StateHandles::new(vec![(f.handle_family, h)])),
             };
             continue;
         }
@@ -7797,29 +8085,17 @@ pub(crate) fn record_part<'a>(record: &'a Outputs, name: &str) -> Option<ArrayRe
 mod forms_tests {
     use super::*;
 
-    #[test]
-    fn a_refusals_field_lines_become_its_fields() {
-        // core/refusal_fields.mojo: "\n@<name>: <value>" lines after the message (gaps-core FOR 3: UnsupportedModel's
-        // source); the message keeps its own continuation lines (two spaces), the class word is read as before
-        let e = Error::from_text("UnsupportedModel: cannot import\n  op Foo\n@source: /tmp/m.onnx\n@kind: onnx".to_owned());
-        assert_eq!(e.text(), "UnsupportedModel: cannot import\n  op Foo");
-        assert_eq!(e.field("source"), Some("/tmp/m.onnx"));
-        assert_eq!(e.fields().len(), 2);
-        assert_eq!(e.fields()[0].0, "source");
-        assert_eq!(e.kind(), &ErrorKind::from_word("UnsupportedModel"));
-        let plain = Error::from_text("ValueError: bad".to_owned());
-        assert!(plain.fields().is_empty() && plain.text() == "ValueError: bad" && plain.field("source").is_none());
-        assert!(plain.problems().is_empty());
-    }
+    // (Deleted, lane adopt-rust-mojo B8 / R7: `a_refusals_field_lines_become_its_fields` and
+    // `an_import_refusals_problems_in_graph_order`, the tests of `Error::from_text`, this crate's parse of a refusal's
+    // text, deleted with it: the core parts the refusal (mojolearn_core_last_error_result), which its native check and
+    // the member case `core_forms_minmax_answers` ("closed": kind and message) cover; an adapter error keeps its class
+    // word as given, `an_adapter_error_keeps_its_class_word` below.)
 
     #[test]
-    fn an_import_refusals_problems_in_graph_order() {
-        // lane thin9-g1 (core10 M2): one "problem" field line per refused construct, "<name>\t<op>\t<why>", op empty for
-        // a value
-        // (lane del-g1, core12: the class word is UnsupportedModel)
-        let e = Error::from_text("UnsupportedModel: 2 nodes cannot be imported:\n@problem: a\tFoo\tno kernel\n@problem: w\t\tno shape".to_owned());
-        assert_eq!(e.kind(), &ErrorKind::from_word("UnsupportedModel"));
-        assert_eq!(e.problems(), vec![("a", Some("Foo"), "no kernel"), ("w", None, "no shape")]);
+    fn an_adapter_error_keeps_its_class_word() {
+        let e = Error::adapter("ValueError", "bad");
+        assert_eq!((e.kind(), e.text(), e.message()), (&ErrorKind::ValueError, "ValueError: bad", "bad"));
+        assert!(e.fields().is_empty() && e.problems().is_empty() && e.field("source").is_none());
     }
 
     #[test]
@@ -7886,12 +8162,6 @@ mod forms_tests {
     }
 
     #[test]
-    fn the_keyed_dict() {
-        assert_eq!(dict_of(vec![1i64, 2], vec!["a", "b"]).unwrap(), vec![(1, "a"), (2, "b")]);
-        assert!(dict_of(vec![1i64], vec!["a", "b"]).is_err());
-    }
-
-    #[test]
     fn the_nested_reader_builds_lists_tuples_and_maps() {
         // lane adapters-thin (K1): "<out>.<i>" under a LIST, a row TUPLE, dotted names of a mapping, a listed leaf
         let arr = |v: Vec<i64>| FunctionOutput::Array(NdArray { shape: vec![v.len()], dtype: 0, data: ArrayData::I64(v) });
@@ -7909,6 +8179,21 @@ mod forms_tests {
     }
 
     #[test]
+    fn key_segments_and_an_empty_mapping() {
+        // ABI 15 (audit core-forms; lane adopt-rust-mojo): a caller's key travels encoded; an empty dict is listed
+        // MOJOLEARN_NESTING_MAPPING with no field of its own
+        let seg = |s: &str| key_segment(s.to_owned());
+        assert_eq!((seg("alpha"), seg("%s0"), seg("%s"), seg("%i-1")), ("alpha".into(), "0".into(), String::new(), "-1".into()));
+        assert_eq!((seg("%r0%2E5"), seg("a%2Eb%25"), seg("%T"), seg("%F"), seg("%N")),
+                   ("0.5".into(), "a.b%".into(), "True".into(), "False".into(), "None".into()));
+        let items = vec![("p.%sk".to_owned(), FunctionOutput::Scalar(1.0))];
+        let nesting = Nesting { paths: vec!["q".into()], forms: vec![sys::MOJOLEARN_NESTING_MAPPING], counts: vec![0] };
+        let out = Outputs { items: nest(items, &nesting, ""), warnings: Vec::new() };
+        assert!(matches!(out.map("q"), Some(m) if m.is_empty()), "an empty mapping, not None");
+        assert!(matches!(out.map("p").and_then(|m| m.get("k")), Some(FunctionOutput::Scalar(_))));
+    }
+
+    #[test]
     fn a_functions_output_forms() {
         // a sizes output leaves; a nested one (a split, a list and, thin6-core M1, a container: causal's band) stays
         // whole, as the core nested it (lane thin6-g1: no container of the adapter's)
@@ -7920,7 +8205,7 @@ mod forms_tests {
             OutputForm { name: "n_bins", sizes: true, ..OutputForm::BASE },
             OutputForm { name: "band", nested: true, ..OutputForm::BASE },
         ];
-        apply_forms(&mut items, &forms, &Params::new()).unwrap();
+        apply_forms(&mut items, &forms, 0).unwrap();
         let out = Outputs { items, warnings: Vec::new() };
         assert!(out.get("n_bins").is_none(), "the sizes output left the outputs");
         assert_eq!(out.get("band"), Some(&band));
@@ -7930,8 +8215,9 @@ mod forms_tests {
     fn the_round_two_output_forms() {
         // a 0 handle held as None (nothing to free); a flag is the core's BOOL scalar (thin6-core M3), no form
         let mut items = vec![("splitter".to_owned(), FunctionOutput::Scalar(0.0))];
-        let forms = [OutputForm { name: "splitter", handle: true, handle_family: 3, given: "cv", ..OutputForm::BASE }];
-        apply_forms(&mut items, &forms, &Params::new()).unwrap();
+        // (no RESULT: no "@given.splitter", so the handle is a new state; lane adopt-rust-mojo R17)
+        let forms = [OutputForm { name: "splitter", handle: true, handle_family: 3, ..OutputForm::BASE }];
+        apply_forms(&mut items, &forms, 0).unwrap();
         let out = Outputs { items, warnings: Vec::new() };
         assert_eq!(out.take_estimators("splitter").unwrap().len(), 1);
         assert!(out.take_estimators("splitter").unwrap().is_empty(), "taken once");

@@ -160,15 +160,26 @@ test_that("ABI 11: a core refusal is an R error of its Python class; a lent valu
   word <- sub(":.*", "", conditionMessage(err))
   if (grepl("^[A-Z][A-Za-z]*Error$", word)) expect_s3_class(err, word)
   expect_error(standard_scaler(with_maen = FALSE), class = "TypeError")
-  # a refusal's field lines (core/refusal_fields.mojo) leave the message and are the condition's fields
-  f <- mojolearn:::.ml_condition("ValueError: no reader\n  line two\n@source: /m/a.onnx")
+  # a refusal's field lines (core/refusal_fields.mojo) are the condition's fields, never its message: the core's PARTS
+  # of the refusal (lane adopt-r-matlab, core-forms B8: mojolearn_core_last_error_result), as the glue's one RESULT
+  # reader hands them to `.ml_raise` (was `.ml_condition`'s parse of the text, deleted)
+  parts <- structure(list(kind = "ValueError", message = "ValueError: no reader\n  line two",
+                          text = "ValueError: no reader\n  line two\n@source: /m/a.onnx", source = "/m/a.onnx"),
+                     ml_form = c(1L, 0L))
+  f <- tryCatch(mojolearn:::.ml_raise(parts), error = function(e) e)
   expect_identical(conditionMessage(f), "ValueError: no reader\n  line two")
   expect_identical(f$source, "/m/a.onnx")
   expect_s3_class(f, "ValueError")
-  # (lane thin9-g2, core10 M2) an import refused construct by construct: "@problem" lines into e$problems, in order;
-  # any class word is the condition's class (core9)
-  p <- mojolearn:::.ml_condition(paste0("UnsupportedModel: 2 nodes cannot be imported:\n  a (Foo): no lowering\n",
-                                        "@problem: a\tFoo\tno lowering\n@problem: w\t\ta dtype\n@source: m.onnx"))
+  expect_s3_class(f, "mojolearn_error")
+  # (lane thin9-g2, core10 M2) an import refused construct by construct: the "problems" LIST of (name, op, why) TUPLEs
+  # into e$problems, in order, op NULL for a value; any class word is the condition's class (core9)
+  parts <- structure(list(kind = "UnsupportedModel", message = "UnsupportedModel: 2 nodes cannot be imported:",
+                          text = "", source = "m.onnx", "problems.0.0" = "a", "problems.0.1" = "Foo",
+                          "problems.0.2" = "no lowering", "problems.1.0" = "w", "problems.1.1" = NULL,
+                          "problems.1.2" = "a dtype"),
+                     ml_form = c(1L, 1L), ml_nesting = c("problems", "problems.0", "problems.1"),
+                     ml_nesting_forms = c(1, 2, 2), ml_nesting_counts = c(2, 3, 3))
+  p <- tryCatch(mojolearn:::.ml_raise(parts), error = function(e) e)
   expect_s3_class(p, "UnsupportedModel")
   expect_identical(p$problems, list(list(name = "a", op = "Foo", why = "no lowering"),
                                     list(name = "w", op = NULL, why = "a dtype")))
@@ -178,14 +189,13 @@ test_that("ABI 11: a core refusal is an R error of its Python class; a lent valu
   # copy in R: lane del-g2, core12, as the integers below), which the core reads in one pass and copies (it keeps a view
   # of a dense float32 value only; R has none). An integer list is not an ARRAY. (lane r8-jrlo: the test expected the
   # matrix as a lent row-major copy, the form before the described matrix)
-  flag <- 256L  # MOJOLEARN_VALUE_LENT
+  # (lane adopt-r-matlab, core-forms B5: every numeric container goes UNTYPED, one NUMBERS | STRIDED | UNTYPED
+  # descriptor as R holds it, whatever the parameter's type: the core reads it by that type; none is read here)
   big <- matrix(seq_len(80) / 2, nrow = 8L)
-  v <- mojolearn:::.ml_lend(mojolearn:::.ml_values("KMeans", list(a = big, s = c(1.5, 2.5), b = 1:3),
-                                                   types = c(a = "array", s = "array", b = "list"), readings = NULL))
+  v <- mojolearn:::.ml_values("KMeans", list(a = big, s = c(1.5, 2.5), b = 1:3), readings = NULL)
   kinds <- mojolearn:::.ml_value_kinds
-  # (lane del-g2, core12: an integer list DESCRIBED, MOJOLEARN_VALUE_STRIDED 64)
-  expect_identical(v$kinds, c(bitwOr(kinds[["array"]], 64L), bitwOr(kinds[["array"]], flag),
-                              bitwOr(kinds[["integers"]], 64L)))
+  untyped <- bitwOr(kinds[["tuple"]], 64L + 1024L)
+  expect_identical(v$kinds, c(untyped, untyped, untyped))
   expect_identical(v$tuples[[1L]], big)  # as R holds it (column-major), no copy
 })
 
@@ -225,17 +235,18 @@ test_that("partial_fit updates the state in place; classes as INTEGERS or TEXTS 
 })
 
 test_that("R values sort into the INTEGERS and TEXTS kinds (ABI 10, decision (c))", {
-  v <- mojolearn:::.ml_values("KMeans", list(a = 1:3, b = c("x", "y"), c = matrix(1:4, 2L)),
-                              types = c(a = "list", b = "list", c = "array"), readings = NULL)
-  # (lane del-g2, core12: R's integers DESCRIBED as R holds them, MOJOLEARN_VALUE_STRIDED 64; a matrix column-major)
-  k <- unname(mojolearn:::.ml_value_kinds[c("integers", "texts", "integers")])
-  expect_identical(v$kinds, c(bitwOr(k[[1L]], 64L), k[[2L]], bitwOr(k[[3L]], 64L)))
+  v <- mojolearn:::.ml_values("KMeans", list(a = 1:3, b = c("x", "y"), c = matrix(1:4, 2L)), readings = NULL)
+  # (lane adopt-r-matlab, core-forms B5: R's integers DESCRIBED as R holds them, UNTYPED: the core keeps them exact
+  # INTEGERS where the parameter takes an array, list, tuple or integers; a matrix column-major)
+  k <- unname(mojolearn:::.ml_value_kinds[c("tuple", "texts")])
+  untyped <- bitwOr(k[[1L]], 64L + 1024L)
+  expect_identical(v$kinds, c(untyped, k[[2L]], untyped))
   expect_identical(v$tuples[[3L]], matrix(1:4, 2L))   # as R holds it
   expect_identical(v$numbers[[3L]], 2)                 # its columns
   skip_if_not_installed("bit64")
   big <- bit64::as.integer64(c("9007199254740993", "1"))
-  w <- mojolearn:::.ml_values("KMeans", list(a = big), types = c(a = "list"), readings = NULL)
-  expect_identical(w$kinds, unname(mojolearn:::.ml_value_kinds["integers"]))
+  w <- mojolearn:::.ml_values("KMeans", list(a = big), readings = NULL)
+  expect_identical(w$kinds, untyped)
   expect_true(w$bits[[1L]])
 })
 

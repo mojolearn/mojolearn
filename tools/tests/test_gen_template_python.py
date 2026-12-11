@@ -129,8 +129,9 @@ def test_state_none_and_compose_attributes():
     # (lane py-thin: a handle-valued attribute is the same RESULT read, `_StateAttribute` merged into `_ResultAttribute`)
     assert "best_estimator_ = _ResultAttribute('best_estimator_'" in text and "_StateAttribute" not in text
     assert "random_state_ = _NoneAttribute('random_state_'" in text
-    assert ("monitor_ = _Compose('monitor_', (('history', 'monitor_history_', 1, -1), ('iter', 'monitor_iter_', 0, "
-            "-1)), (('tol', 'tol'),)") in text
+    # (lane adopt-py, core-forms B1: the core composes the fields; only the name, doc and class are emitted)
+    assert "monitor_ = _Compose('monitor_', " in text and "'ConvergenceMonitor')" in text
+    assert "monitor_history_', 1, -1)" not in text.split("monitor_ = _Compose(", 1)[1].split("\n", 1)[0]
 
 
 def test_compose_of_an_unserved_attribute_is_left_with_its_reason():
@@ -186,7 +187,8 @@ def test_result_object_method_and_its_attributes_named_like_parameters():
     assert "offered as fit().seasonal (its DecomposeResult)" in reasons["seasonal"]
     text = estimators_text(m)
     assert "result_object=('DecomposeResult', (('observed', 1, -1), ('seasonal', 1, -1)" in text
-    assert "return self._result_object(_M_STL_fit, self._fit(_M_STL_fit, None, y, None, None))" in text
+    # (lane adopt-py, core-forms B2: the fit answers the object in ONE call, `_fit`; no `_result_object` wrapper)
+    assert "return self._fit(_M_STL_fit, None, y, None, None)" in text and "self._result_object(" not in text
 
 
 # ---- feature 8: array-valued method keywords

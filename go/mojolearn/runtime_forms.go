@@ -27,6 +27,7 @@ import "C"
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unsafe"
@@ -340,8 +341,93 @@ func attributeEstimator(m *Model, name string) (Estimator, error) {
 		m.EstimatorName(), name, len(es)))
 }
 
-// dictOf is Python's dict(zip(keys, values)) (plan "keyed_states": CauseSpecificCoxFitter.fitters_ keyed by causes_;
-// contract K4 "Kept"): a Go map of the two reads, which hold one value per key.
+// keyedStates is A STATE MAP KEYED BY ANOTHER ATTRIBUTE as the core answers it (lane adopt-go-cpp, core-forms B1:
+// plan "keyed_states", CauseSpecificCoxFitter.fitters_ keyed by causes_): ONE mojolearn_estimator_present
+// (Model.Present: the NAMED_STATES form, the new states and the field of their key names that "@names" names), Python's
+// dict with each key its text in the key's Go type (a whole number its digits, a float Python's repr: strconv, once
+// per key) and each value a new model the caller owns and releases. (Was: the keys attribute read, the states read and
+// dictOf's pairing, three reads, in the generated accessor.)
+func keyedStates[K int64 | float64 | string](m *Model, name string) (map[K]Estimator, error) {
+	out, err := m.Present(name)
+	if err != nil {
+		return nil, err
+	}
+	release := func() {
+		for _, o := range out {
+			if states, ok := o.Container.([]Estimator); ok {
+				for _, s := range states {
+					if s != nil {
+						_ = s.base().Release()
+					}
+				}
+			}
+		}
+	}
+	held, _ := out.Get(name)
+	states, _ := held.Container.([]Estimator)
+	var keys []string
+	for _, o := range out { // small-loop(the answer's few fields: the states and their key names)
+		switch v := o.Array.(type) {
+		case Labels:
+			keys = []string(v)
+		case TextValue:
+			keys = []string{string(v)}
+		}
+	}
+	if held.Absent && states == nil {
+		return nil, nil // (Python's None)
+	}
+	if len(keys) != len(states) {
+		release()
+		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: %s's attribute %s answered %d states and %d keys",
+			m.EstimatorName(), name, len(states), len(keys)))
+	}
+	dict := make(map[K]Estimator, len(keys))
+	for i, text := range keys { // small-loop(the dict's entries)
+		var key any
+		var perr error
+		switch any(*new(K)).(type) {
+		case string:
+			key = text
+		case int64:
+			key, perr = strconv.ParseInt(text, 10, 64)
+		default:
+			key, perr = strconv.ParseFloat(text, 64)
+		}
+		if perr != nil {
+			release()
+			return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: %s's attribute %s answered the key %q, which "+
+				"is not a %T", m.EstimatorName(), name, text, *new(K)))
+		}
+		dict[key.(K)] = states[i]
+	}
+	return dict, nil
+}
+
+// resultMatrix is a field of a fit's result object as the struct's Matrix type (lane adopt-go-cpp, core-forms B2: STL.fit's
+// DecomposeResult, answered in the fit's RESULT and read once by callDynamic; was one accessor read per field after the
+// fit): the field's array as the core answered it, nil for an absent or None field; another type is refused in words
+// (outputAs). No core call.
+func resultMatrix[T Number](answer Outputs, name string) (*Matrix[T], error) {
+	o, ok := answer.Get(name)
+	if !ok || o.Absent || o.Array == nil {
+		return nil, nil
+	}
+	return outputAs[T](o.Array, name)
+}
+
+// resultVector is resultMatrix's elements, for a struct field of a slice type (a rank-1 field): the array's own
+// slice, no copy; nil for an absent or None field.
+func resultVector[T Number](answer Outputs, name string) ([]T, error) {
+	m, err := resultMatrix[T](answer, name)
+	if err != nil || m == nil {
+		return nil, err
+	}
+	return m.Data, nil
+}
+
+// dictOf is Python's dict(zip(keys, values)) (plan "keyed_states" of values that are no states; contract K4 "Kept"):
+// a Go map of the two reads, which hold one value per key.
 func dictOf[K comparable, V any](keys []K, values []V) (map[K]V, error) {
 	if keys == nil && values == nil {
 		return nil, nil
@@ -386,14 +472,16 @@ func firstWord(o Output) int64 {
 }
 
 // answeredModel is a handle a function answers as a model (lane wiring-core, handle_family / given_param: check_cv's
-// splitter, get_scorer's specification): nil for 0; the caller's own model when the handle is the one it gave as
-// `given`; else a NEW model of the class the core names, which the caller owns.
+// splitter, get_scorer's specification): nil for 0; the caller's own model when the core says the handle is the one
+// given as parameter `given` (lane adopt-go-cpp, core-forms R17: the RESULT's "@given.<output>", the parameter's name;
+// deleted: this runtime's compare of the handle with each given model's state); else a NEW model of the class the core
+// names, which the caller owns.
 func answeredModel(h, family int64, given string, keys []string, values []Value) (Estimator, error) {
 	if h == 0 {
 		return nil, nil
 	}
 	for i, k := range keys { // small-loop(the call's named values, a handful)
-		if given != "" && k == given && values[i].model != nil && values[i].model.state.Load() == h {
+		if given != "" && k == given && values[i].model != nil {
 			return typed(values[i].model), nil
 		}
 	}
@@ -407,8 +495,10 @@ func answeredModel(h, family int64, given string, keys []string, values []Value)
 // applyForms presents a function's outputs in their forms (once per call, after the outputs are read): state handles
 // as Estimators in Container ([]Estimator with their families output, which then leaves; one Estimator for a
 // handle_family output); a sizes output leaves (the core's). keys / values: the call's named values (a given_param's
-// model).
-func applyForms(out Outputs, forms []outputForm, keys []string, values []Value) (Outputs, error) {
+// model); given: output name -> the parameter whose handle it is, as the core marks it (the RESULT's
+// "@given.<output>", core-forms R17; nil: none).
+func applyForms(out Outputs, forms []outputForm, keys []string, values []Value,
+	given map[string]string) (Outputs, error) {
 	drop := map[string]bool{}
 	for _, f := range forms { // small-loop(the function's output forms, a handful)
 		if f.sizes {
@@ -429,7 +519,7 @@ func applyForms(out Outputs, forms []outputForm, keys []string, values []Value) 
 		}
 		switch {
 		case f.handle:
-			m, err := answeredModel(firstWord(out[k]), f.handleFamily, f.given, keys, values)
+			m, err := answeredModel(firstWord(out[k]), f.handleFamily, given[f.name], keys, values)
 			if err != nil {
 				return nil, err
 			}

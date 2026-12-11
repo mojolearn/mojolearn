@@ -90,6 +90,9 @@ comptime ADMIT_STRIDED_EPOCH_RATA_DIE = 2
 #: word 4 flag (lane old-python-core r3 NA): int32 elements whose INT32_MIN is NaN (R's integer and logical NA), the
 #: module note's word 4; capi MOJOLEARN_STRIDED_INT_NA
 comptime ADMIT_STRIDED_INT_NA = 4
+#: word 4 (lane core-forms, B7; capi MOJOLEARN_STRIDED_IMAG_PLANE): a C64 / C128 array given as TWO PLANES, `data` the
+#: real one and word 5 the imaginary one's address (0: all zero), the strides those of one part (`_admit_imag_plane`)
+comptime ADMIT_STRIDED_IMAG_PLANE = 8
 #: R's NA_integer_ / NA_LOGICAL: INT32_MIN
 comptime _INT_NA = Int32(-2147483647) - Int32(1)
 #: days from Rata Die day 0 (0000-12-31) to 1970-01-01 (Julia's Dates.UNIXEPOCH / 86400000; date(1970,1,1).toordinal())
@@ -908,6 +911,78 @@ def _admit_int_na(desc: Int, data: Int, rank: Int, source: Int, swap: Bool, acce
     return AdmittedArray(dst, outer, inner, target, rank, True)
 
 
+def _admit_imag_plane(desc: Int, data: Int, rank: Int, source: Int, swap: Bool, accept: Int, outer: Int, inner: Int,
+                      arg: String, mut held: List[UInt64]) raises -> AdmittedArray:
+    """A COMPLEX array described with ADMIT_STRIDED_IMAG_PLANE (module note, word 4; lane core-forms, B7; was MATLAB's
+    `ml_complex_pairs`, an interleave copy per call in the gateway): dtype C64 (float32 planes) or C128 (float64
+    planes), `data` the real plane, word 5 (`count`) the imaginary plane's address (0: every imaginary part 0), the
+    byte strides those of ONE part. Read once into interleaved (re, im) pairs in C order, in the complex dtype the
+    argument takes (its own, else the other width); an argument that takes no complex data is refused in scikit-learn's
+    words, as an interleaved one is. Row tasks over the host's cores."""
+    if source != MEMBER_C64 and source != MEMBER_C128:
+        raise Error("TypeError: " + arg + ": MOJOLEARN_STRIDED_IMAG_PLANE describes a complex array (C64 / C128) as two "
+            + "planes; the array holds " + admission_dtype_name(source) + " values")
+    if swap:
+        raise Error("TypeError: " + arg + ": a complex array given as two planes is read in this machine's byte order")
+    var target = -1
+    if _takes(accept, source):
+        target = source
+    elif _takes(accept, MEMBER_C128):
+        target = MEMBER_C128
+    elif _takes(accept, MEMBER_C64):
+        target = MEMBER_C64
+    else:
+        raise Error("ValueError: Complex data not supported: " + arg + " holds " + admission_dtype_name(source)
+            + " values: the core takes real numbers")
+    var in_f32 = source == MEMBER_C64
+    var out_f32 = target == MEMBER_C64
+    var width = 8 if out_f32 else 16  # one (re, im) pair
+    var total = outer * inner
+    var words = _WordsP(unsafe_from_address=desc)
+    var imag = Int(words[5])
+    held = List[UInt64](unsafe_uninit_length=max(1, (total * width + 7) // 8))
+    var dst = Int(held.unsafe_ptr())
+    if total > 0:
+        var tasks = host_predict_task_count_work(outer, total * width)
+        var chunk = host_predict_chunk(outer, tasks)
+
+        def _plane_rows(t: Int) {imm desc, imm data, imm imag, imm rank, imm in_f32, imm out_f32, imm width, imm outer,
+                                 imm inner, imm dst, imm chunk}:
+            var w = _WordsP(unsafe_from_address=desc)
+            for r in range(t * chunk, min((t + 1) * chunk, outer)):  # native input marshaling: this task's rows
+                for j in range(inner):  # native input marshaling: one row's elements
+                    var rest = j
+                    var off = r * Int(w[14]) if rank >= 1 else 0
+                    var axis = rank - 1
+                    while axis >= 1:  # small-loop(the array's trailing axes, at most seven)
+                        var extent = Int(w[6 + axis])
+                        off += (rest % extent) * Int(w[14 + axis])
+                        rest //= extent
+                        axis -= 1
+                    var re: Float64
+                    var im = 0.0
+                    if in_f32:
+                        re = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=data + off)[])
+                        if imag != 0:
+                            im = Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=imag + off)[])
+                    else:
+                        re = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=data + off)[]
+                        if imag != 0:
+                            im = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=imag + off)[]
+                    var at = dst + (r * inner + j) * width
+                    if out_f32:
+                        var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)
+                        p[0] = Float32(re)
+                        p[1] = Float32(im)
+                    else:
+                        var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)
+                        p[0] = re
+                        p[1] = im
+
+        host_parallelize(_plane_rows, tasks)
+    return AdmittedArray(dst, outer, inner, target, rank, True)
+
+
 def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to: Bool, final_f32: Bool,
                     mut held: List[UInt64]) raises -> AdmittedArray:
     """The array the `mojolearn_strided` descriptor at `desc` describes, admitted for argument `arg` (module note:
@@ -950,6 +1025,10 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
     # would read as INT32_MIN): one conversion to the argument's float dtype, NA as NaN
     if (Int(words[4]) & ADMIT_STRIDED_INT_NA) != 0:
         return _admit_int_na(desc, data, rank, source, swap, accept, final_f32, outer, inner, arg, held)
+    # lane core-forms (B7): a complex array given as TWO PLANES (MATLAB / Octave's split complex) is never taken by
+    # pointer: its pairs are read from the two planes once, C order. One bit test per admitted array
+    if (Int(words[4]) & ADMIT_STRIDED_IMAG_PLANE) != 0:
+        return _admit_imag_plane(desc, data, rank, source, swap, accept, outer, inner, arg, held)
     # 2. by pointer: a dtype the argument takes, laid out as the core reads it
     if _takes(accept, source) and not swap and not rata_die:
         if _c_dense(rank, words, item):

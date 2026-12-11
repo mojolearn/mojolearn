@@ -209,6 +209,9 @@ from core.member_schema_run import (
     schema_attribute_item, schema_attribute_shape,
 )
 from core.member_schema_run import schema_attribute_index  # lane capi-root2 (thin6-g3 T11): the one unknown-attribute refusal
+from core.member_schema_run import SchemaAttributeRead  # lane core-forms (B6): a read written column-major at any rank
+from core.result_store import column_major_nd_copy, result_item_bytes  # lane core-forms (B6)
+from core.result_store import result_copy_planes, RESULT_LAYOUT_STRIDED  # lane core-forms (B7): two complex planes
 from core.citation_text import citation_text  # mojolearn_core_citation
 from core.member_schema_table import (
     SCHEMA_ESTIMATOR_COUNT, SCHEMA_HASH, schema_estimator, schema_estimator_name,
@@ -237,6 +240,7 @@ from core.function_route import (
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX, FUNCTION_PROCESS_STATE
 from core.function_call import FunctionOutputSpec, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_ARRAY  # lane behind-c-a (E4)
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
+from core.result_store import FunctionResultPtr  # audit adopt-py: mojolearn_result_fields' helper
 from capi.capi_abi import (
     CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_QUERY_MASK, CAPI_X_STEPS_SHIFT, CAPI_X_STEPS_MAX,
     CAPI_VALUE_TENSORS, CAPI_FUNCTION_SIZE_WORDS, CAPI_MEMBER_RANK_MAX, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS,
@@ -257,19 +261,38 @@ from capi.capi_error import capi_error_set
 from core.last_error import last_error_get  # lane final-core: the slot moved to core (core/column_forward.mojo reads it)
 from core.refusal_fields import refusal_message  # lane behind-c-a (B8): mojolearn_core_last_error_result
 from core.result_store import ResultNesting  # lane behind-c-a (B8): the problems' LIST of TUPLEs
+from core.result_store import RESULT_NOTICES, RESULT_NOTICE_CATEGORIES  # lane core-forms (B3): a call's notices kept
 from core.meta_nested_device import meta_nested_device_check  # lane final-core: the old member device rule
 # interface version 14 (lane wire5-core; docs/plans/WIRE_MOVE_CONTRACT.md): the move lanes' core entries
 from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED, CAPI_VALUE_BASE1
 #: thin-core audit: the kind word of the deleted MOJOLEARN_VALUE_FOLD_PAIRS, kept only to refuse it in words
 comptime _RETIRED_FOLD_PAIRS = 17
 from capi.capi_abi import CAPI_VALUE_BOOLS  # lane wiring-rows (parity-main G06 W-G06-1)
+from capi.capi_abi import CAPI_ITEMS_REFUSE  # lane core-forms (R13)
 # lane adapters-thin (rows 7, 8, 25, 26): explicit folds given as a TREE; R's / MATLAB's untyped doubles
 from capi.capi_abi import CAPI_VALUE_UNTYPED
 from core.member_param_tree import tree_fold_words
 from core.member_param_tree import TREE_BYTES  # lane thin3-core: a BYTES leaf with its length, hexed by the core
 from core.member_param_tree import TREE_DICT  # lane core9: a DICT get_param answered as a TREE
 from core.member_param_tree import TREE_LIST, TREE_TUPLE, TREE_RECORD  # lane fix-py: container nodes (UNTYPED test)
+# lane core-forms (B1 / B3 / B4): a named value and a presented attribute written as RESULT fields
+from core.answer_fields import (
+    answer_value_fields, answer_attribute_fields, answer_join, answer_text, answer_texts, answer_none, answer_i64,
+    answer_bool, ANSWER_DTYPE_ESTIMATOR, answer_read_texts, answer_read_text_form, answer_ragged_fields,
+    answer_key_texts, answer_grid_candidates,
+)
+from core.member_schema_types import SCHEMA_ATTR_PENDING  # lane core-forms (B1): a meta-estimator's RESULT attribute
+from core.member_schema_types import SCHEMA_INPUT_ROWS_INDEPENDENT  # lane core-forms (T1)
 from core.member_untyped import UNTYPED_MARK
+from core.member_untyped import UNTYPED_BOOLS_MARK  # lane core-forms (B5): an untyped bool array
+#: lane core-forms (B5): the element dtype words (capi MOJOLEARN_DTYPE_*; core/member_abi.mojo MEMBER_*) an untyped
+#: numeric container is read as INTEGERS from (its exact elements kept), besides MEMBER_I32 / _I64 / _U8 / _BOOL32
+comptime CAPI_DTYPE_BOOL_WORD = 16
+comptime CAPI_DTYPE_U32_WORD = 9
+comptime CAPI_DTYPE_I8_WORD = 10
+comptime CAPI_DTYPE_I16_WORD = 17
+comptime CAPI_DTYPE_U16_WORD = 18
+comptime CAPI_DTYPE_U64_WORD = 19
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 # lane interchange: DLPack and the Arrow C data interface at the C boundary
 from core.dlpack_in import dlpack_describe, dlpack_free
@@ -363,6 +386,7 @@ from core.member_result import member_result_cut_by  # lane thin4-core (D1 d): a
 # lane core-state (rows 15, 19, 21, 28, 29, 31): the state blob, the class-checked load, clone, the one-call
 # construction, CausalLM.blocks, the settings a restore carries
 from core.member_meta_archive import meta_state_save_into, meta_state_load, meta_model_load_as
+from core.member_meta_archive import meta_state_class  # lane core-forms (R15): the class a state blob holds
 from core.member_meta_archive import meta_state_bytes  # lane dev-cpu-audit: set_params moving a state's library
 from core.member_construct_steps import (
     member_construct_steps, member_construct_fit, member_construct_settings_keys, member_construct_settings_values,
@@ -2842,6 +2866,12 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(ids_held)  # lane core-audit2: named on this return path too (AGENTS.md part 6)
             _ = len(ragged_x_held)
             _ = len(ragged_y_held)
+            if result != 0 and entry[].record.named():
+                # lane core-forms (B2): a fit whose schema states Python's result object (STL.fit's DecomposeResult)
+                # answers it in the call's RESULT: one field per attribute, read after the fit by the core, and
+                # "@result_class" (was Julia `_result_object`, R `.ml_result_object`: 1 + 2k reads after the call).
+                # One method scan, only for a fit asked with a RESULT
+                _result_object_answer(entry, _method_index(entry[].record, MEMBER_OP_FIT, 0), result)
             # lane behind-c-a (E1): a fit that left warnings on the channel answers MOJOLEARN_NOTICED to a caller that
             # asked (MOJOLEARN_CALL_NOTICES), as mojolearn_member_fit answers it (was CAPI_OK: a keyword fit's
             # column-vector y warning was read only by a kind with MOJOLEARN_CAN_NOTICES). One length test otherwise
@@ -3008,7 +3038,16 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # lane thin4-core (D1 a): the answer in X's terms (a scalar for one value of a vector X, X's shape for an
             # elementwise x_lead_rows / x_any_rank answer); one compare for every other RESULT call
             _x_answer_result(kept, x, x_form)
-        if result != 0 and len(kept) > 1:
+        var grid_answered = False
+        if result != 0 and len(entry[].record.grid_keys) > 0 and entry[].record.named():
+            # lane core-forms (B3): a ParameterGrid / ParameterSampler candidate answered as its VALUES (the method's
+            # SchemaMethod.grid_candidates), never its positions. One length test for every other state
+            ref grid_e = schema_estimator_ref(entry[].record.index)[]
+            ref grid_m = grid_e.methods[_method_index(entry[].record, op, method_query)]
+            if grid_m.grid_candidates != 0:
+                kept = _grid_candidate_values(entry, kept, grid_m.grid_candidates == _GRID_CANDIDATES_LIST)
+                grid_answered = True  # (the parameters' names, not the method's outputs: no output order to keep)
+        if result != 0 and len(kept) > 1 and not grid_answered:
             _result_in_output_order(entry, op, method_query, kept)  # lane core8 (g2b J6)
         # the method's data-sized outputs, copied once by the core into the one result store (spec 9.1 D9)
         var handle = result_mint(-1, kept^)
@@ -3303,6 +3342,22 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
     var ask_flags = fields
     if op == MEMBER_OP_FIT:
         if query == 0:
+            # lane core-forms (B2): a fit whose schema states Python's result object (STL.fit's DecomposeResult)
+            # answers it in the call's RESULT: MOJOLEARN_CALL_FORM_RESULT, nothing to size (one record read and one
+            # method scan, only for a FIT asked without a fit output)
+            try:
+                var fit_entry = member_state_find(state)
+                if fit_entry[].record.named():
+                    ref fit_e = schema_estimator_ref(fit_entry[].record.index)[]
+                    ref fit_m = fit_e.methods[_method_index(fit_entry[].record, MEMBER_OP_FIT, 0)]
+                    if len(fit_m.result_object_attributes) > 0:
+                        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
+                        for a in range(CAPI_X_FORM_WORDS):  # small-loop(the form's words)
+                            w[a] = Int64(0)
+                        w[7] = Int64(PRESENT_CALL_RESULT)
+                        return CAPI_OK
+            except:
+                pass  # (no such state or method: the refusal below)
             return _arguments("mojolearn_member_call_form: a FIT without a fit output (its query field) writes no "
                 + "output to size")
         ask_op = query  # the fit output's operation, asked from the settings and THIS input
@@ -3766,6 +3821,27 @@ def mojolearn_state_load(bytes: Int, length: Int, device: Int, expected: Int, fa
             # lane dev-cpu-audit: its numeric_mode 'identical' in a fast library: this column's identical library
             return _forward_load(_FW_STATE_LOAD, bytes, length, device, expected, family, state, to)
         return _refused(text^)
+
+
+@export
+def mojolearn_state_class(bytes: Int, length: Int, buf: Int, cap: Int, out_length: Int) abi("C") -> Int:
+    """THE CLASS A STATE BLOB HOLDS (lane core-forms, R15; was Rust's SavedState framing, which wrote the class name
+    before the blob, and its Go / C++ twins): read from the blob itself (core/member_meta_archive.mojo
+    `meta_state_class`), by the text buffer protocol (*out_length first; buf NULL asks it; a short buffer refused, nothing
+    written). A blob is restored with mojolearn_state_load(expected NULL) into whatever class it holds; this answers that
+    class before (or without) the load. Bytes that are no blob refused in the load's words. Any thread; once per ask."""
+    if buf == 0 and out_length == 0:
+        return _arguments("mojolearn_state_class: buf and length are both NULL")
+    if length < 0 or (length > 0 and bytes == 0):
+        return _arguments("mojolearn_state_class: bytes is NULL with length " + String(length))
+    try:
+        var name = meta_state_class(bytes, length)
+        if out_length != 0:
+            _put(out_length, name.byte_length())  # first: a refused buffer still answers the length
+        _copy_name(name, buf, cap, "the class name")
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
 
 
 @export
@@ -4354,9 +4430,42 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             # refused here beside UNTYPED in R, and read 0-based in MATLAB, which skipped the mark). One bit test
             var untyped_base1 = (kind & CAPI_VALUE_BASE1) != 0
             kind &= ~CAPI_VALUE_BASE1
+            if kind == SCHEMA_VALUE_NUMBERS + CAPI_VALUE_STRIDED:
+                # lane core-forms (B5; was R `.ml_values`, MATLAB `ml_value_of` / its row-major copies, Julia `_pack!`,
+                # Lean `ml_pack_values`: each read the manifest's value type to choose ARRAY / NUMBERS / a tuple /
+                # INTEGERS / a BOOLS mask): ONE numeric container described as held (tuples[i] a mojolearn_strided of any
+                # real, integer or bool dtype), admitted once, its exactness kept for an integer or bool array, and
+                # marked; the schema reader reads it by the parameter's stated type (core/member_untyped.mojo
+                # `untyped_resolve`). One compare for every other untyped value
+                var u_desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+                if u_desc == 0:
+                    # audit core-forms (the lane's doubt: the descriptor word was read with no NULL test)
+                    return _Named.refused(what + ": " + named[i] + " is an UNTYPED STRIDED NUMBERS value with no "
+                        + "descriptor (tuples[" + String(i) + "] is NULL)")
+                var u_source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=u_desc)[1]) & 255 if u_desc != 0 else -1
+                var u_bool = u_source == CAPI_DTYPE_BOOL_WORD or u_source == MEMBER_BOOL32
+                var u_integer = u_bool or u_source == MEMBER_I32 or u_source == MEMBER_I64 or u_source == MEMBER_U8 or (
+                    u_source == CAPI_DTYPE_U32_WORD or u_source == CAPI_DTYPE_I8_WORD or u_source == CAPI_DTYPE_I16_WORD
+                    or u_source == CAPI_DTYPE_U16_WORD or u_source == CAPI_DTYPE_U64_WORD)
+                try:
+                    var u_value = _strided_value(u_desc, CAPI_VALUE_INTEGERS if u_integer else SCHEMA_VALUE_ARRAY,
+                                                 named[i])
+                    u_value.integer = UNTYPED_BOOLS_MARK if u_bool else UNTYPED_MARK
+                    values.append(u_value^)
+                except error:
+                    return _Named.refused_whole(String(error))  # the admission's own words
+                if untyped_base1:
+                    base1_at.append(i)
+                continue
+            if kind == SCHEMA_VALUE_TEXT:
+                # lane core-forms (B5): ONE text, a TEXTS list of one where the parameter's type takes "texts" and not
+                # "str" (MATLAB's char given to input_features), else the TEXT: the reader decides, marked
+                var u_text = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i]) if texts != 0 else String("")
+                values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, UNTYPED_MARK, u_text^))
+                continue
             if kind != SCHEMA_VALUE_FLOAT:
                 return _Named.refused(what + ": " + named[i] + " is UNTYPED (MOJOLEARN_VALUE_UNTYPED) with kind "
-                    + String(kind) + "; the flag marks a FLOAT value only")
+                    + String(kind) + "; the flag marks a FLOAT value, a STRIDED NUMBERS value or a TEXT only")
             values.append(SchemaValue(SCHEMA_VALUE_FLOAT, number_words[i], UNTYPED_MARK, String("")))
             if untyped_base1:
                 base1_at.append(i)
@@ -5322,6 +5431,11 @@ def _put_or_skip(address: Int, value: Int):
         _put(address, value)
 
 
+#: capi MOJOLEARN_INPUT_ROWS_INDEPENDENT (lane core-forms, T1): the bit mojolearn_estimator_method ors into *inputs for
+#: a method whose SchemaMethod.rows_independent is set (core/member_schema_types.mojo SCHEMA_INPUT_ROWS_INDEPENDENT)
+comptime _INPUT_ROWS_INDEPENDENT = SCHEMA_INPUT_ROWS_INDEPENDENT
+
+
 @export
 def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf: Int, name_cap: Int, count: Int,
                                op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
@@ -5345,7 +5459,9 @@ def mojolearn_estimator_method(estimator: Int, method: Int, index: Int, name_buf
         _put_or_skip(count, len(e.methods))
         _put_or_skip(op, m.op)
         _put_or_skip(fit_output, m.fit_output)
-        _put_or_skip(inputs, m.inputs)
+        # lane core-forms (T1): MOJOLEARN_INPUT_ROWS_INDEPENDENT or-ed in where the schema states each output row is a
+        # function of its own input row and the fitted state alone (a new bit: every reader tests bits, none changes)
+        _put_or_skip(inputs, m.inputs | (_INPUT_ROWS_INDEPENDENT if m.rows_independent else 0))
         _put_or_skip(output, m.output)
         _put_or_skip(output_dtype, m.output_dtype)
         _put_or_skip(role, m.role)
@@ -5429,7 +5545,15 @@ def _estimator_attribute_locked(estimator: Int, state: Int, attribute: Int, dst:
         _put(cols, attr.cols)
         _put(dtype, SCHEMA_DTYPE_TEXT if attr.text else attr.dtype)  # ABI 9: NUL-ended UTF-8 values answer TEXT
         if dst != 0:
-            schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)  # dst_dtype -1: as stored (ABI 6)
+            var nd_done = False
+            if (dst_dtype >= 0 and (dst_dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and which >= 0 and not attr.text
+                    and not attr.held and attr.rows > 1 and attr.cols > 1):
+                # lane core-forms (B6; was MATLAB `ml_reorder`'s element copy after the core's): a column-major read of
+                # an attribute of rank above 2 written in the column-major order of ITS extents, once, by the core (a
+                # rank-2 read is member_convert's column pass below). One shape read, only for a column-major matrix read
+                nd_done = _attribute_column_major_nd(entry, e, which, attr, dst, dst_bytes, dst_dtype)
+            if not nd_done:
+                schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)  # dst_dtype -1: as stored (ABI 6)
             if which >= 0 and e.attributes[which].positions and entry[].index_base != 0:
                 # lane wiring-core: the state's index base added to a read of positions, once, in the caller's dst
                 _add_base(dst, attr.rows * max(attr.cols, 1),
@@ -5437,6 +5561,55 @@ def _estimator_attribute_locked(estimator: Int, state: Int, attribute: Int, dst:
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+#: MOJOLEARN_DTYPE_BOOL (core/member_abi.mojo MEMBER_BOOL 16), restated for B6's byte-matrix test
+comptime _MEMBER_BOOL_WORD = 16
+
+
+def _attribute_column_major_nd(entry: MemberStatePtr, e: SchemaEstimator, which: Int, attr: SchemaAttributeRead,
+                               dst: Int, dst_bytes: Int, dst_dtype: Int) raises -> Bool:
+    """Lane core-forms (B6): attribute `which` read COLUMN-MAJOR at its full rank when that rank is above 2
+    (core/member_schema_run.mojo `schema_attribute_shape`: a rank-3 attribute's extents, a "shape_block" attribute's up
+    to 8), by core/result_store.mojo `column_major_nd_copy` in the caller's dtype, and a uint8 / bool matrix; False
+    (nothing written) for a real matrix or vector, which member_convert's column pass writes. The read's row-major words are taken as they are (a strided
+    read copied contiguous once first). A buffer too small is refused before anything is written. Once per such read."""
+    var wanted = dst_dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
+    # (a uint8 / bool matrix too: member_convert's column pass takes the four reals, as result_copy's rule)
+    var byte_dtype = wanted == MEMBER_U8 or wanted == _MEMBER_BOOL_WORD
+    # audit adopt-r-matlab: a matrix of any other dtype read AS STORED that the column pass does not take (int8, int16,
+    # uint16, uint32, uint64, datetime ns) goes through the same N-d pass by element size: was MATLAB's gateway reading
+    # it row-major and reordering it, a second copy
+    if wanted == attr.dtype and wanted != MEMBER_F32 and wanted != MEMBER_F64 and wanted != MEMBER_I32 and (
+            wanted != MEMBER_I64) and result_item_bytes(wanted) > 0:
+        byte_dtype = True
+    var shape = schema_attribute_shape(entry[].plan, entry[].record, entry[].state, e, which)
+    if shape[0] <= 2 and not byte_dtype:
+        return False
+    if shape[0] <= 2:
+        shape = [2, attr.rows, attr.cols]
+    var item = result_item_bytes(wanted)
+    var count = attr.rows * attr.cols
+    if item == 0:
+        raise Error("TypeError: mojolearn core: an attribute is read column-major as float32, float64, int32, int64, "
+            + "uint8 or bool, not dtype " + String(wanted))
+    if dst_bytes < count * item:
+        raise Error("ValueError: mojolearn core: the attribute needs " + String(count * item) + " bytes, dst holds "
+            + String(dst_bytes))
+    var extents = List[Int](capacity=shape[0])
+    for a in range(shape[0]):  # small-loop(the attribute's axes: at most 8)
+        extents.append(shape[1 + a] if 1 + a < len(shape) else 1)
+    var src_item = attr.element_bytes()
+    var contiguous = List[UInt8]()
+    var src = Int(attr.owned.unsafe_ptr()) if len(attr.owned) > 0 else attr.data
+    if len(attr.owned) == 0 and attr.stride != attr.cols:
+        contiguous = List[UInt8](length=count * src_item, fill=UInt8(0))
+        schema_attribute_copy(attr, Int(contiguous.unsafe_ptr()), len(contiguous), -1)
+        src = Int(contiguous.unsafe_ptr())
+    column_major_nd_copy(src, attr.dtype, src_item, extents, dst, wanted, e.name + "." + e.attributes[which].name)
+    _ = len(contiguous)  # read through `src` above
+    _ = len(attr.owned)
+    return True
 
 
 # `_add_base` (THE INDEX BASE added once to a read's positions) is core/index_base.mojo `index_base_add`, imported
@@ -5648,6 +5821,10 @@ def _attribute_index(e: SchemaEstimator, attribute: Int) raises -> Int:
     return schema_attribute_index(e, _c_text(attribute))
 
 
+#: capi MOJOLEARN_ITEMS_REFUSE (lane core-forms, R13): *items given as this asks a refusal for an attribute that is no list
+comptime _ITEMS_REFUSE = CAPI_ITEMS_REFUSE
+
+
 @export
 def mojolearn_estimator_attribute_items(estimator: Int, state: Int, attribute: Int, items: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -5672,7 +5849,15 @@ def _estimator_attribute_items_locked(estimator: Int, state: Int, attribute: Int
             return column_call4(_fwd(_FW_ATTRIBUTE_ITEMS, "mojolearn_estimator_attribute_items", entry[].library), estimator, state,
                                 attribute, items)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
-        _put(items, schema_attribute_items(entry[].plan, entry[].record, entry[].state, e, which))
+        # lane core-forms (R13 and its Go / C++ twins: each adapter built its own words for a read that is no list,
+        # three texts for one misuse): *items given as MOJOLEARN_ITEMS_REFUSE (-2) asks the core to refuse an attribute
+        # that is not a list, in one text (Rust's, the one naming class and attribute), instead of answering -1.
+        # One read of the word the caller passes
+        var refuse = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=items)[]) == _ITEMS_REFUSE
+        var count = schema_attribute_items(entry[].plan, entry[].record, entry[].state, e, which)
+        if count < 0 and refuse:
+            raise Error("TypeError: " + e.name + "." + e.attributes[which].name + " is not a list attribute")
+        _put(items, count)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -5933,109 +6118,318 @@ def _estimator_result_locked(state: Int, name: Int, result: Int, mut lock: Proce
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare)
             return column_call3(_fwd(_FW_RESULT, "mojolearn_estimator_result", entry[].library), state, name, result)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
-        if not entry[].record.named():
-            raise Error("ValueError: mojolearn core C API: mojolearn_estimator_result reads the schema: the state was "
-                + "made by mojolearn_member_new, not by name")
-        ref e = schema_estimator_ref(entry[].record.index)[]
-        var contained = schema_attribute_find(e, _c_text(name))
-        if contained >= 0 and e.attributes[contained].container != 0:
-            # lane adapters-thin (rows 3-5, MOJOLEARN_PRESENT_RESULT): a CONTAINER attribute (tuple / list / csr) as the
-            # nested RESULT the core writes (core/member_container_result.mojo), any family (a meta-estimator's too);
-            # one attribute find per RESULT read of an attribute (not a loop path)
-            var c_arrays = member_container_result(entry[].plan, entry[].record, entry[].state, e, contained)
-            _put(result, result_mint(-1, c_arrays^))
-            return CAPI_OK
-        if e.family == MEMBER_FAMILY_ENSEMBLE:
-            # ABI 11 (audit-p3-e0b SHARED NEED B): a meta-estimator's RESULT attributes (a search's PACK attributes,
-            # every kind's handle-valued ones) are the core's (core/meta_admit_named.mojo `meta_admit_result`: each
-            # handle a NEW state the caller owns); one compare for every other family
-            var asked = _c_text(name)
-            var meta_arrays = seam_meta_admit_result(entry, asked)
-            # the NEW states the RESULT holds are the caller's only once it has the handle: a refused mint (the result
-            # store full) frees them (lane AUDIT-W2-CAPI: they leaked)
-            var made = _result_states(meta_arrays, asked)
-            if contained >= 0 and e.attributes[contained].split_values.byte_length() > 0:
-                # lane thin4-core (D1 d; was python_capi `_SplitFields`): the values field cut by its lengths into the
-                # list of per-item arrays (MultiOutputClassifier.classes_ by class_counts); one length test otherwise
+        var wanted = _c_text(name)
+        # lane core-forms (B1): the body is `_estimator_result_arrays`, which mojolearn_estimator_present answers too;
+        # the mint and its cleanup are here once (the NEW states the RESULT holds are the caller's only once it has the
+        # handle: a refused mint, the result store full, frees them: lane AUDIT-W2-CAPI)
+        var arrays = _estimator_result_arrays(entry, state, wanted)
+        _mint_result_arrays(arrays^, wanted, result)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+#: SchemaMethod.grid_candidates (lane core-forms, B3; core/member_schema_types.mojo SCHEMA_GRID_CANDIDATES_*): one
+#: candidate (__getitem__), the list of them (__iter__)
+comptime _GRID_CANDIDATES_ONE = 1
+comptime _GRID_CANDIDATES_LIST = 2
+
+
+def _grid_kept_words(kept: List[ResultArray], name: String, base: Int) raises -> List[Int]:
+    """The int64 words of RESULT field `name` (a candidate's dict / choices / order), each taken back from the state's
+    index base (-1, no position in every base, kept). Once per grid answer."""
+    for f in range(len(kept)):  # small-loop(the call's few fields)
+        if kept[f].name == name and kept[f].dtype == MEMBER_I64:
+            var n = kept[f].count()
+            var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(kept[f].data.unsafe_ptr()))
+            var out = List[Int](capacity=n)
+            for k in range(n):  # small-loop(the candidates' words, once per grid answer)
+                var v = Int(words[k])
+                out.append(v - base if v != -1 else -1)
+            return out^
+    raise Error("RuntimeError: mojolearn core: the grid call kept no int64 field " + name)
+
+
+def _grid_candidate_values(entry: MemberStatePtr, kept: List[ResultArray], listed: Bool) raises -> List[ResultArray]:
+    """THE CANDIDATES AS VALUES (lane core-forms, B3; was Julia `_grid_of` / `_grid_candidate` / `_protocol_getindex` /
+    `_protocol_iterate`, a second call reading the grid's TREE back and a lookup per candidate; R, MATLAB and Lean
+    answered the positions as they came): the call's "dict" / "choices" / "order" read against the grid the record keeps
+    (`grid_keys`, `grid_counts`, `grid_values`, entry by entry as mojolearn_estimator_grid or the whole TREE gave them).
+    One candidate (`listed` False): FIELDS, one per parameter name in the candidate's dict's key order, its value as
+    given (core/answer_fields.mojo `answer_value_fields`: a number, a text, None, an ESTIMATOR handle as given). The
+    list (`listed`): "<i>.<name>" per candidate i, "@nesting" a LIST at the root. The call's notices are kept. Once
+    per call of such a method; nothing per row."""
+    ref record = entry[].record
+    var base = entry[].index_base
+    var choices = _grid_kept_words(kept, String("choices"), base)
+    var order = _grid_kept_words(kept, String("order"), base)
+    var dicts = _grid_kept_words(kept, String("dict"), base)
+    var fields = List[ResultArray]()
+    var nesting = ResultNesting()
+    # audit core-forms: the body is core/answer_fields.mojo `answer_grid_candidates` (a native check drives it)
+    answer_grid_candidates(record.grid_keys, record.grid_counts, record.grid_values, choices, order, len(dicts),
+                           listed, fields, nesting)
+    for f in range(len(kept)):  # small-loop(the call's few fields): its notices stay
+        if kept[f].name == RESULT_NOTICES or kept[f].name == RESULT_NOTICE_CATEGORIES:
+            fields.append(kept[f].copy())
+    var reserved = nesting.fields()
+    for i in range(len(reserved)):  # small-loop(the three nesting fields)
+        fields.append(reserved[i].copy())
+    return fields^
+
+
+def _result_object_answer(entry: MemberStatePtr, method: Int, result: Int) raises:
+    """Lane core-forms (B2): method `method`'s Python result object (SchemaMethod.result_object_*), read after the call
+    into a RESULT at *result: each attribute as mojolearn_estimator_present writes it (core/answer_fields.mojo, by its
+    Python name) and "@result_class" (TEXT rank 0). Nothing for a method without one (*result stays 0). Once per such
+    call."""
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    ref m = e.methods[method]
+    if len(m.result_object_attributes) == 0:
+        return
+    var fields = List[ResultArray]()
+    var nesting = ResultNesting()
+    for k in range(len(m.result_object_attributes)):  # small-loop(the result object's attributes: a handful)
+        var which = schema_attribute_index(e, m.result_object_attributes[k])
+        answer_attribute_fields(entry[].plan, entry[].record, entry[].state, e, which, entry[].index_base,
+                                m.result_object_attributes[k], m.result_object_attributes[k], fields, nesting)
+    fields.append(answer_text(String("@result_class"), m.result_object_class))
+    var reserved = nesting.fields()
+    for i in range(len(reserved)):  # small-loop(the three nesting fields)
+        fields.append(reserved[i].copy())
+    _put(result, result_mint(-1, fields^))
+
+
+def _mint_result_arrays(var arrays: List[ResultArray], wanted: String, result: Int) raises:
+    """`arrays` minted into *result; the NEW states they hold (`_result_states`) freed when the mint is refused. Once
+    per RESULT answer of an attribute (lane core-forms: estimator_result's and estimator_present's one mint)."""
+    var made = _result_states(arrays, wanted)
+    try:
+        _put(result, result_mint(-1, arrays^))
+    except error:
+        _free_states(made)
+        raise error^
+
+
+def _estimator_result_arrays(entry: MemberStatePtr, state: Int, wanted: String) raises -> List[ResultArray]:
+    """mojolearn_estimator_result's answer for attribute `wanted` of the locked `entry` (lane core-forms, B1: moved
+    unchanged out of `_estimator_result_locked` so mojolearn_estimator_present answers the same arrays): a container
+    attribute's nested RESULT, a meta-estimator's RESULT attribute, CausalLM.blocks, a conformal class's held
+    estimators, or a handle-valued attribute's NEW states with their "@form" words. A refusal part-way frees the states
+    already made. Once per read."""
+    if not entry[].record.named():
+        raise Error("ValueError: mojolearn core C API: mojolearn_estimator_result reads the schema: the state was "
+            + "made by mojolearn_member_new, not by name")
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    var contained = schema_attribute_find(e, wanted)
+    if contained >= 0 and e.attributes[contained].container != 0:
+        # lane adapters-thin (rows 3-5, MOJOLEARN_PRESENT_RESULT): a CONTAINER attribute (tuple / list / csr) as the
+        # nested RESULT the core writes (core/member_container_result.mojo), any family (a meta-estimator's too);
+        # one attribute find per RESULT read of an attribute (not a loop path)
+        return member_container_result(entry[].plan, entry[].record, entry[].state, e, contained)
+    if e.family == MEMBER_FAMILY_ENSEMBLE:
+        # ABI 11 (audit-p3-e0b SHARED NEED B): a meta-estimator's RESULT attributes (a search's PACK attributes,
+        # every kind's handle-valued ones) are the core's (core/meta_admit_named.mojo `meta_admit_result`: each
+        # handle a NEW state the caller owns); one compare for every other family
+        var meta_arrays = seam_meta_admit_result(entry, wanted)
+        if contained >= 0 and e.attributes[contained].split_values.byte_length() > 0:
+            # lane thin4-core (D1 d; was python_capi `_SplitFields`): the values field cut by its lengths into the
+            # list of per-item arrays (MultiOutputClassifier.classes_ by class_counts); one length test otherwise
+            try:
                 member_result_cut_by(meta_arrays, e.attributes[contained].split_values,
                                      e.attributes[contained].split_lengths, False)
-            member_result_form(meta_arrays, asked)  # interface version 14 (core-labels-out W4): "@form" words
-            try:
-                _put(result, result_mint(-1, meta_arrays^))
             except error:
-                _free_states(made)
+                _free_states(_result_states(meta_arrays, wanted))
                 raise error^
-            return CAPI_OK
+        member_result_form(meta_arrays, wanted)  # interface version 14 (core-labels-out W4): "@form" words
+        return meta_arrays^
+    if e.family == MEMBER_FAMILY_LM_CAUSAL and wanted == CAUSAL_BLOCKS_NAME:
+        # interface version 14 (lane core-state W-CS6, row 29): CausalLM.blocks as ONE RESULT of NEW NN_BLOCK states
+        # (core/causal_blocks_result.mojo, each made by the body of blocks(i)); one compare for every other family
+        var block_arrays = seam_causal_blocks_result(entry, state)
+        member_result_form(block_arrays, wanted)
+        return block_arrays^
+    var which = schema_attribute_index(e, wanted)  # the core's one refusal (thin6-g3 T11)
+    if e.family == MEMBER_FAMILY_CONFORMAL and conformal_held_names(wanted):
+        # leftovers (misc-a2 W-META-ATTR): a conformal class's held estimator_ / estimators_ as fitted copies the
+        # caller owns (core/conformal_held_result.mojo); one compare for every other family
+        var held_arrays = seam_conformal_held_result(entry[].plan, entry[].state, wanted)
+        member_result_form(held_arrays, wanted)  # interface version 14 (core-labels-out W4)
+        return held_arrays^
+    if e.attributes[which].source == SCHEMA_ATTR_LABELS:
+        # lane r8-core (smoke round 8 owed_core.classes_per_output_*): a multi-output fit's classes_ as ONE RESULT of
+        # the items "<j>" (core/member_present.mojo `member_present_label_list`), the form MultiOutputClassifier's
+        # classes_ answers above; a one-output fit's is refused there in words (read it whole). One compare for
+        # every other attribute; no state is made, so nothing to free on a refusal (merged into the moved body by lane
+        # core-forms)
+        var label_arrays = member_present_label_list(entry[].plan, entry[].record, entry[].state, e, which)
+        member_result_form(label_arrays, wanted)
+        return label_arrays^
+    if e.attributes[which].source != SCHEMA_ATTR_STATE:
+        raise Error("ValueError: mojolearn core C API: " + e.name + "." + wanted + " is not a handle-valued "
+            + "attribute: read it with mojolearn_estimator_attribute")
+    var items = schema_attribute_items(entry[].plan, entry[].record, entry[].state, e, which)
+    var handles = List[Int64]()
+    var families = List[Int64]()
+    try:
+        for i in range(items if items >= 0 else 1):  # small-loop(one state, or a list attribute's items)
+            var made = member_host_attribute_state(entry[].plan, entry[].record, entry[].state, e, which,
+                                                   i if items >= 0 else -1)
+            var made_family = made.plan.family
+            handles.append(Int64(_mint(made^)))
+            families.append(Int64(made_family))
+    except error:
+        for k in range(len(handles)):  # small-loop(the states made before the refusal)
+            try:
+                _free(Int(families[k]), Int(handles[k]))
+            except:
+                pass  # the first refusal is the one reported
+        raise error^
+    var rank = 1 if items >= 0 else 0
+    var arrays = List[ResultArray]()
+    arrays.append(_int64_field(wanted.copy(), handles, rank))
+    arrays.append(_int64_field(String("family"), families, rank))
+    member_result_form(arrays, wanted)  # interface version 14 (core-labels-out W4): "@form", "@handles"
+    return arrays^
+
+
+@export
+def mojolearn_estimator_present(state: Int, name: Int, result: Int) abi("C") -> Int:
+    var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
+    var rc = _estimator_present_locked(state, name, result, lock)
+    lock.give()
+    return rc
+
+
+def _present_param(entry: MemberStatePtr, e: SchemaEstimator, param: String, at: String,
+                   mut fields: List[ResultArray], mut nesting: ResultNesting) raises:
+    """get_params()[param] as the fields at `at` (B1's "param" answer and a composed object's params; B4's one rule,
+    core/answer_fields.mojo `answer_value_fields`). Once per such read."""
+    var value = _param_value_named(entry, param)
+    if value.lent_data != 0 and value.lent_dtype == MEMBER_F32:
+        value = lent_owned(value)
+    var as_tuple = False
+    for j in range(len(e.params)):  # small-loop(the estimator's params: the param's stated type)
+        if e.params[j].name == param and e.params[j].numbers_tuple:
+            as_tuple = True
+    answer_value_fields(value, at, as_tuple, fields, nesting)
+
+
+def _estimator_present_locked(state: Int, name: Int, result: Int, mut lock: ProcessLockHold) -> Int:
+    """EVERY ATTRIBUTE ANSWER, BY THE CORE (lane core-forms, B1; was each adapter's assembly from the manifest: Julia
+    `attribute` / `_attribute_value` / `_compose` / `_text_value` / `_int64_items` and its `:keyed` branch, R `attribute`
+    / `.ml_compose` / `.ml_text_value`, MATLAB Model.m `attribute_plain` / `compose` / `keyed_map` / `text_value` / mex
+    `ml_items_as_read`, Lean `containDict` / `typedItem`, the Mojo API `attribute_dict`, Go / C++ / Rust compose records
+    and keyed states): attribute `name` of the state as ONE RESULT the one nested reader reads.
+      a class constant ("class_value")        one TEXT rank 0
+      the construction's value ("param")      get_params()[name] as mojolearn_estimator_get_params writes it
+      a composed object ("compose": monitor_) FIELDS, one per Python field name: each attribute as presented, each
+                                              param as get_params writes it; "@result_class" (TEXT) its class
+      keyed states ("dict" + "keys_from")     the NEW states with their families as RESULT_FORM_NAMED_STATES, the
+                                              names the key attribute's values (a text as given, a whole number its
+                                              digits, any other Python's repr)
+      a U8 text ("text": utf8 / json / bool)  one TEXT rank 0 (trailing NULs cut) / a BOOL rank 1 / the U8 bytes
+      a list of byte strings                  a LIST of U8 rank-1 fields
+      a container / handle-valued / a meta-estimator's RESULT attribute: what mojolearn_estimator_result answers
+      any other attribute                     its PRESENTED value (mojolearn_estimator_attribute_form's form) as one
+                                              field named `name` (a list a LIST at the root; every int item int64)
+    Refused in the core's words for an unknown name. One call where the adapter made two per read (and 1 + 2k for a
+    composed object); nothing per row."""
+    if state == 0 or name == 0 or result == 0:
+        return _arguments("mojolearn_estimator_present: state, name and result must not be 0 / NULL")
+    _put(result, 0)
+    try:
+        var entry = _entry_here(state, "mojolearn_estimator_present")
+        if column_forward_owned(entry[].library):  # a CPU state's (one compare), as mojolearn_estimator_result
+            return column_call3(_fwd(_FW_PRESENT, "mojolearn_estimator_present", entry[].library), state, name, result)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
+        if not entry[].record.named():
+            raise Error("ValueError: mojolearn core C API: mojolearn_estimator_present reads the schema: the state was "
+                + "made by mojolearn_member_new, not by name")
         var wanted = _c_text(name)
-        if e.family == MEMBER_FAMILY_LM_CAUSAL and wanted == CAUSAL_BLOCKS_NAME:
-            # interface version 14 (lane core-state W-CS6, row 29): CausalLM.blocks as ONE RESULT of NEW NN_BLOCK states
-            # (core/causal_blocks_result.mojo, each made by the body of blocks(i)); one compare for every other family
-            var block_arrays = seam_causal_blocks_result(entry, state)
-            var block_made = _result_states(block_arrays, wanted)
-            member_result_form(block_arrays, wanted)
-            try:
-                _put(result, result_mint(-1, block_arrays^))
-            except error:
-                _free_states(block_made)
-                raise error^
-            return CAPI_OK
-        var which = schema_attribute_index(e, wanted)  # the core's one refusal (thin6-g3 T11)
-        if e.family == MEMBER_FAMILY_CONFORMAL and conformal_held_names(wanted):
-            # leftovers (misc-a2 W-META-ATTR): a conformal class's held estimator_ / estimators_ as fitted copies the
-            # caller owns (core/conformal_held_result.mojo); one compare for every other family
-            var held_arrays = seam_conformal_held_result(entry[].plan, entry[].state, wanted)
-            var held_made = _result_states(held_arrays, wanted)
-            member_result_form(held_arrays, wanted)  # interface version 14 (core-labels-out W4)
-            try:
-                _put(result, result_mint(-1, held_arrays^))
-            except error:
-                _free_states(held_made)
-                raise error^
-            return CAPI_OK
-        if e.attributes[which].source == SCHEMA_ATTR_LABELS:
-            # lane r8-core (smoke round 8 owed_core.classes_per_output_*): a multi-output fit's classes_ as ONE RESULT of
-            # the items "<j>" (core/member_present.mojo `member_present_label_list`), the form MultiOutputClassifier's
-            # classes_ answers above; a one-output fit's is refused there in words (read it whole). One compare for
-            # every other attribute; no state is made, so nothing to free on a refusal
-            var label_arrays = member_present_label_list(entry[].plan, entry[].record, entry[].state, e, which)
-            member_result_form(label_arrays, wanted)
-            _put(result, result_mint(-1, label_arrays^))
-            return CAPI_OK
-        if e.attributes[which].source != SCHEMA_ATTR_STATE:
-            raise Error("ValueError: mojolearn core C API: " + e.name + "." + wanted + " is not a handle-valued "
-                + "attribute: read it with mojolearn_estimator_attribute")
-        var items = schema_attribute_items(entry[].plan, entry[].record, entry[].state, e, which)
-        var handles = List[Int64]()
-        var families = List[Int64]()
-        try:
-            for i in range(items if items >= 0 else 1):  # small-loop(one state, or a list attribute's items)
-                var made = member_host_attribute_state(entry[].plan, entry[].record, entry[].state, e, which,
-                                                       i if items >= 0 else -1)
-                var made_family = made.plan.family
-                handles.append(Int64(_mint(made^)))
-                families.append(Int64(made_family))
-        except error:
-            for k in range(len(handles)):  # small-loop(the states made before the refusal)
+        ref e = schema_estimator_ref(entry[].record.index)[]
+        var base = entry[].index_base
+        var fields = List[ResultArray]()
+        var nesting = ResultNesting()
+        var which = schema_attribute_find(e, wanted)
+        if which < 0 and (wanted == SCHEMA_FEATURE_NAMES_ATTRIBUTE or wanted == MODEL_SHA256_ATTRIBUTE):
+            # the kept feature names (a TEXT list) and a model file's SHA-256 (one text value), as attribute_form
+            # presents them: a list of texts
+            var attr = (model_sha256_read(entry[].plan, entry[].record, entry[].state)
+                        if wanted == MODEL_SHA256_ATTRIBUTE else schema_feature_names_read(entry[].record))
+            fields.append(answer_read_texts(attr, wanted.copy()))
+        else:
+            if which < 0 and (e.family == MEMBER_FAMILY_ENSEMBLE or (e.family == MEMBER_FAMILY_LM_CAUSAL
+                                                                     and wanted == CAUSAL_BLOCKS_NAME)):
+                # a meta-estimator's RESULT attribute and CausalLM.blocks, which mojolearn_estimator_result answers
+                # before any schema lookup (its own words for an unknown name)
+                var named_arrays = _estimator_result_arrays(entry, state, wanted)
+                _mint_result_arrays(named_arrays^, wanted, result)
+                return CAPI_OK
+            if which < 0:
+                which = schema_attribute_index(e, wanted)  # raises: the core's one refusal (thin6-g3 T11)
+            ref a = e.attributes[which]
+            if a.has_class_value:
+                fields.append(answer_text(wanted.copy(), a.class_value))
+            elif a.answer_param:
+                _present_param(entry, e, wanted, wanted, fields, nesting)
+            elif len(a.compose_names) > 0:
+                for k in range(len(a.compose_names)):  # small-loop(the composed object's fields: a handful)
+                    if a.compose_params[k]:
+                        _present_param(entry, e, a.compose_sources[k], a.compose_names[k], fields, nesting)
+                    else:
+                        var source = schema_attribute_index(e, a.compose_sources[k])
+                        answer_attribute_fields(entry[].plan, entry[].record, entry[].state, e, source, base,
+                                                a.compose_names[k], a.compose_names[k], fields, nesting)
+                if a.compose_class.byte_length() > 0:
+                    fields.append(answer_text(String("@result_class"), a.compose_class))
+            elif a.keyed_from_at >= 0:
+                # the states (mojolearn_estimator_result's NEW states) named by the keys read: the NAMED_STATES form
+                # every reader maps to its language's map (a Voting's named estimators_), so float, negative and text
+                # keys travel as names, never as dotted paths
+                var states = _estimator_result_arrays(entry, state, wanted)
+                var made = _result_states(states, wanted)
                 try:
-                    _free(Int(families[k]), Int(handles[k]))
-                except:
-                    pass  # the first refusal is the one reported
-            raise error^
-        var rank = 1 if items >= 0 else 0
-        var arrays = List[ResultArray]()
-        arrays.append(_int64_field(wanted.copy(), handles, rank))
-        arrays.append(_int64_field(String("family"), families, rank))
-        member_result_form(arrays, wanted)  # interface version 14 (core-labels-out W4): "@form", "@handles"
-        try:
-            _put(result, result_mint(-1, arrays^))
-        except error:
-            # a refused mint (the result store full) frees the states made above (lane AUDIT-W2-CAPI: they leaked)
-            for k in range(len(handles)):  # small-loop(the states made for this read)
-                try:
-                    _free(Int(families[k]), Int(handles[k]))
-                except:
-                    pass  # the mint's refusal is the one reported
-            raise error^
+                    var keys = answer_key_texts(schema_attribute_read(entry[].plan, entry[].record, entry[].state, e,
+                                                                      a.keyed_from_at))
+                    var kept = List[ResultArray]()
+                    var count = 0
+                    for f in range(len(states)):  # small-loop(the states RESULT's fields: handles, family, form)
+                        if states[f].name == wanted or states[f].name == "family":
+                            kept.append(states[f].copy())
+                            if states[f].name == wanted:
+                                count = states[f].count()
+                    if len(keys) != count:
+                        raise Error("ValueError: mojolearn core C API: " + e.name + "." + wanted + " holds "
+                            + String(count) + " states and " + e.attributes[a.keyed_from_at].name + " "
+                            + String(len(keys)) + " keys")
+                    kept.append(answer_texts(String("keys"), keys))
+                    member_result_form(kept, wanted)
+                    _put(result, result_mint(-1, kept^))
+                except error:
+                    _free_states(made)
+                    raise error^
+                return CAPI_OK
+            elif a.text_form != 0:
+                var attr = schema_attribute_read(entry[].plan, entry[].record, entry[].state, e, which)
+                fields.append(answer_read_text_form(attr, wanted.copy(), a.text_form))
+            elif a.ragged_block >= 0:
+                answer_ragged_fields(entry[].plan, entry[].record, entry[].state, e, which, String(""), fields,
+                                     nesting)
+            elif (a.container != 0 or a.source == SCHEMA_ATTR_STATE
+                    or (e.family == MEMBER_FAMILY_ENSEMBLE and a.source == SCHEMA_ATTR_PENDING)
+                    or (e.family == MEMBER_FAMILY_CONFORMAL and conformal_held_names(wanted))):
+                # what mojolearn_estimator_result answers (its NEW states freed if the mint is refused)
+                var arrays = _estimator_result_arrays(entry, state, wanted)
+                _mint_result_arrays(arrays^, wanted, result)
+                return CAPI_OK
+            else:
+                answer_attribute_fields(entry[].plan, entry[].record, entry[].state, e, which, base, wanted,
+                                        String(""), fields, nesting)
+        var reserved = nesting.fields()
+        for i in range(len(reserved)):  # small-loop(the three nesting fields)
+            fields.append(reserved[i].copy())
+        _put(result, result_mint(-1, fields^))
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -6134,14 +6528,20 @@ def mojolearn_estimator_closed_text(estimator: Int, buf: Int, cap: Int, length: 
     """Lane core12 (last-g1 (a)): the refusal words of a call on a CLOSED (freed, reset, moved-from) model of class
     `estimator` (a name), by the text buffer protocol (`*length` the byte count first, so a refused buffer still answers
     it). The adapter raises them as the core's refusal (the class word first). A schema read: no state; read on the
-    refusal path only."""
-    if buf == 0 and length == 0:
+    refusal path only.
+    Lane core-forms (B8b; was Julia `_live` + `_error_kind` / `_refusal_fields`, R `.ml_condition`: each classed the words
+    itself): buf NULL with cap -1 ASKS THE WORDS AS A REFUSAL: they become the calling thread's last refusal and the call
+    returns 1, a refusal (*length still answered when given), so mojolearn_core_last_error_result answers their kind
+    and message and no adapter classes a text. Refusal path only (one compare more)."""
+    if buf == 0 and length == 0 and cap != -1:
         return _arguments("mojolearn_estimator_closed_text: buf and length are both NULL")
     try:
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var text = schema_closed_text(e)
         if length != 0:
             _put(length, text.byte_length())
+        if buf == 0 and cap == -1:
+            return _refused(text^)  # B8b: the words as the thread's refusal
         _copy_name(text, buf, cap, "the closed words")
         return CAPI_OK
     except error:
@@ -6685,7 +7085,12 @@ def _param_value(entry: MemberStatePtr, key: Int) raises -> SchemaValue:
     `member_host_param_value`: the named check, the value it was made or set_params with, else the default, Python's
     KeyError words). The C entry finds the state (`_entry_here`; lane dev-cpu: its caller forwards a CPU state's read
     first, so the state was passed in) and this decodes the key. Once per read."""
-    var wanted = _c_text(key)
+    return _param_value_named(entry, _c_text(key))
+
+
+def _param_value_named(entry: MemberStatePtr, wanted: String) raises -> SchemaValue:
+    """`_param_value`'s body for a key already decoded (lane core-forms, B4: get_params reads every key through it, so
+    the index base and the record's lookup are the one rule of every get_param read). Once per key read."""
     var value = member_host_param_value(entry[].record, wanted)
     # (thin-core audit: the untyped double's resolve here is deleted; the record keeps it resolved, nested states'
     # too: core/member_host_door.mojo `_made_record` -> core/member_untyped.mojo `untyped_resolve_given`)
@@ -6764,24 +7169,42 @@ def _estimator_get_param_items_locked(state: Int, key: Int, numbers: Int, number
             items = len(value.keys) if len(value.keys) > 0 else len(value.numbers) // 2
         _put_or_skip(count, items)
         _put_or_skip(texts_length, joined.byte_length())
-        if numbers != 0 and numbers_cap < doubles:
+        # lane core-forms (B6; was MATLAB's / R's reorder of a matrix value after the copy): a cap passed NEGATED asks
+        # that part COLUMN-MAJOR (a matrix value: its `cols` > 0); the same one copy in the other order. One sign test
+        var numbers_column = numbers_cap < 0
+        var integers_column = integers_cap < 0
+        var n_cap = -numbers_cap if numbers_column else numbers_cap
+        var i_cap = -integers_cap if integers_column else integers_cap
+        if numbers != 0 and n_cap < doubles:
             return _arguments("mojolearn_estimator_get_param_items: the value holds " + String(doubles)
-                + " doubles, numbers holds " + String(numbers_cap))
-        if integers != 0 and integers_cap < len(ints):
+                + " doubles, numbers holds " + String(n_cap))
+        if integers != 0 and i_cap < len(ints):
             return _arguments("mojolearn_estimator_get_param_items: the value holds " + String(len(ints))
-                + " integers, integers holds " + String(integers_cap))
+                + " integers, integers holds " + String(i_cap))
         if texts_buf != 0 and texts_cap <= joined.byte_length():
             _copy_name(joined, texts_buf, texts_cap, "the texts")  # refuses before anything is written
+        var matrix_cols = value.cols if (value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_DATETIMES) else 0
         if numbers != 0:
             var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)
             var src = lent_f64_ptr(value)  # where the elements are: the caller's memory for a LENT view (lane LENT)
-            for k in range(doubles):  # small-loop(the value's doubles, once per read)
-                dst[k] = src[k]
+            if numbers_column and matrix_cols > 0 and doubles % matrix_cols == 0:
+                var m_rows = doubles // matrix_cols
+                for k in range(doubles):  # small-loop(the value's doubles, once per read)
+                    dst[(k % matrix_cols) * m_rows + k // matrix_cols] = src[k]
+            else:
+                for k in range(doubles):  # small-loop(the value's doubles, once per read)
+                    dst[k] = src[k]
             _ = len(value.numbers)  # read through `src` above: named again past the copy (AGENTS.md part 6)
         if integers != 0:
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
-            for k in range(len(ints)):  # small-loop(the value's integers, once per read)
-                dst[k] = ints[k]
+            var n_ints = len(ints)
+            if integers_column and matrix_cols > 0 and len(value.exact) > 0 and n_ints % matrix_cols == 0:
+                var i_rows = n_ints // matrix_cols
+                for k in range(n_ints):  # small-loop(the value's integers, once per read)
+                    dst[(k % matrix_cols) * i_rows + k // matrix_cols] = ints[k]
+            else:
+                for k in range(n_ints):  # small-loop(the value's integers, once per read)
+                    dst[k] = ints[k]
         _copy_name(joined, texts_buf, texts_cap, "the texts")
         return CAPI_OK
     except error:
@@ -6827,6 +7250,72 @@ def _estimator_get_param_sizes_locked(state: Int, key: Int, n_numbers: Int, n_in
         _put_or_skip(n_numbers, lent_len(value))
         _put_or_skip(n_integers, ints)
         _put_or_skip(texts_length, text_bytes)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+#: the forwarded-entry slots of lane core-forms' entries (counting down from 59: 60 .. 63 are taken, see
+#: _FW_SET_ATTRIBUTE): mojolearn_estimator_get_params, mojolearn_estimator_present
+comptime _FW_GET_PARAMS = 59
+comptime _FW_PRESENT = 58
+
+
+@export
+def mojolearn_estimator_get_params(state: Int, deep: Int, result: Int) abi("C") -> Int:
+    var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
+    var rc = _estimator_get_params_locked(state, deep, result, lock)
+    lock.give()
+    return rc
+
+
+def _estimator_get_params_locked(state: Int, deep: Int, result: Int, mut lock: ProcessLockHold) -> Int:
+    """scikit-learn's get_params(deep) WHOLE, ONE RESULT (lane core-forms, B4; was every adapter's loop: Julia
+    `get_params`, R `.ml_param_values`, MATLAB `get_params`, Lean `getParams`, the Mojo API, Go / Rust / C++: param_names
+    then get_param (and E3's sizes and items) per key, 1 + 3N C calls). One field per key, in
+    mojolearn_estimator_param_names order (deep as there; a key whose read is refused refuses the call, as Python's
+    get_params raises), each
+    written by core/answer_fields.mojo `answer_value_fields` from the value get_param reads (`_param_value_named`: the
+    index base applied): INT int64, FLOAT float64, BOOL BOOL, TEXT TEXT (TEXTS a TEXT rank 1), None NONE, NUMBERS float64
+    rank 1 (INTEGERS int64) listed in "@nesting" as a TUPLE where the parameter's stated type is a tuple else a LIST,
+    ARRAY rank 1 / 2, DATETIMES DATETIME_NS, a DICT / TREE nested, ESTIMATOR / ESTIMATOR_LIST the handles GIVEN
+    (MOJOLEARN_DTYPE_ESTIMATOR fields, never new states: the adapter maps each to its own model). A LENT value's field is
+    its elements, and "@lent.<key>" (int64) the caller's address it lends (the adapter answers its own array for it).
+    Once per get_params; nothing per element beyond the one copy of an array value."""
+    if state == 0 or result == 0:
+        return _arguments("mojolearn_estimator_get_params: state and result must not be 0 / NULL")
+    _put(result, 0)
+    try:
+        var entry = _entry_here(state, "mojolearn_estimator_get_params")
+        if column_forward_owned(entry[].library):  # a CPU state's (one compare), as get_param
+            return column_call3(_fwd(_FW_GET_PARAMS, "mojolearn_estimator_get_params", entry[].library), state, deep,
+                                result)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
+        var listed = member_host_param_names(entry[].record, deep != 0)
+        var fields = List[ResultArray]()
+        var nesting = ResultNesting()
+        var named = entry[].record.named()
+        for k in range(len(listed)):  # small-loop(the keys of one get_params)
+            # audit core-forms: a key param_names lists whose read is refused is the refusal of the whole get_params,
+            # as Python's get_params raises (was: left out silently, which hid a defect; Julia's skip was of its own
+            # reader's NotImplementedError for a value the C library answered by count only, which this read answers)
+            var value = _param_value_named(entry, listed[k])
+            var lent_at = value.lent_data
+            if value.lent_data != 0 and value.lent_dtype == MEMBER_F32:
+                value = lent_owned(value)  # (PW-4) a float32 view's elements as float64, as get_param_items reads it
+            var as_tuple = False
+            if named:
+                ref e = schema_estimator_ref(entry[].record.index)[]
+                for j in range(len(e.params)):  # small-loop(the estimator's params: the key's stated type)
+                    if e.params[j].name == listed[k] and e.params[j].numbers_tuple:
+                        as_tuple = True
+            answer_value_fields(value, listed[k], as_tuple, fields, nesting)
+            if lent_at != 0:
+                fields.append(answer_i64(String("@lent.") + listed[k], Int64(lent_at)))
+        var reserved = nesting.fields()
+        for i in range(len(reserved)):  # small-loop(the three nesting fields)
+            fields.append(reserved[i].copy())
+        _put(result, result_mint(-1, fields^))
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -7396,9 +7885,11 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
         return _refused(text^)
 
 
-#: audit r8-cpp-rust: mojolearn_function_outputs forwarded as mojolearn_function_call is (a free entry number; 47 .. 59
-#: were unused)
-comptime _FW_FUNCTION_OUTPUTS = 47
+#: audit r8-cpp-rust: mojolearn_function_outputs forwarded as mojolearn_function_call is. Audit core-forms: 48, a free
+#: entry number (it was 47, which _FW_GET_PARAM_SIZES (lane behind-c-a, E3) already held: the slot caches the address
+#: of the FIRST name resolved through it, so whichever of the two entries a process forwarded second called the
+#: other's C function; slots in use: grep "comptime _FW_" here and core/column_forward.mojo *_ENTRY)
+comptime _FW_FUNCTION_OUTPUTS = 48
 
 
 def _forward_outputs(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
@@ -7424,7 +7915,7 @@ comptime _FUNCTION_FORM_SCALAR = PRESENT_CALL_SCALAR
 
 
 def _function_output_form(plan_outputs: List[FunctionOutputSpec], k: Int, rank: Int, dtype: Int,
-                          extents: MutPointer[Int64, MutUntrackedOrigin]) -> Int:
+                          extents: MutPointer[Int64, MutUntrackedOrigin], result_object: Bool) -> Int:
     """How the coming mojolearn_function_call takes visible output `k` (index into the layout's outputs): a SCALAR its
     value slot; an output no call writes for these values (rank 0, dtype -1), or the sizes output another is cut by or
     whose families another answers (it leaves the RESULT), NONE; an ARRAY of known extents that is answered as itself,
@@ -7438,7 +7929,11 @@ def _function_output_form(plan_outputs: List[FunctionOutputSpec], k: Int, rank: 
             return _FUNCTION_FORM_NONE
     if dtype < 0 and rank >= 0:
         return _FUNCTION_FORM_NONE  # the header's rule: rank >= 0 with dtype -1 is absent (rank -1, dtype -1 exists)
-    if (rank < 0 or o.kind != FUNCTION_OUTPUT_ARRAY or o.by_entry or o.from_result or o.list_items or o.split_by >= 0
+    # lane adopt-py: a RESULT OBJECT's outputs are its RESULT's fields: the call refuses a dst for any of them
+    # (core/function_call.mojo `_takes_no_dst`, `lay.result_object`), so the form is RESULT (was DST for an array of
+    # known extents: an adapter following the form had every result-object function refused). One test per output
+    if (result_object or rank < 0 or o.kind != FUNCTION_OUTPUT_ARRAY or o.by_entry or o.from_result or o.list_items
+            or o.split_by >= 0
             or o.per_item >= 0 or o.container_form != 0 or o.container_rows or o.parts_tuple
             or len(o.field_names) > 0 or o.families_of >= 0 or o.text_form != 0 or dtype < 0
             or dtype == SCHEMA_DTYPE_TEXT):
@@ -7480,7 +7975,7 @@ def mojolearn_function_call_form(function: Int, n: Int, keys: Int, kinds: Int, n
         var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_forms)
         for v in range(n_visible):  # small-loop(the visible outputs)
             f[v] = Int64(_function_output_form(plan[].layout.outputs, plan[].visible[v], Int(r[v]), Int(t[v]),
-                                               s + FUNCTION_RANK_MAX * v))
+                                               s + FUNCTION_RANK_MAX * v, plan[].layout.result_object))
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -7658,7 +8153,11 @@ def mojolearn_result_get(result: Int, name: Int, dst: Int, dst_bytes: Int, dst_d
     try:
         var kept = result_at(result)
         ref field = kept[].arrays[result_field(kept, _c_text(name))]
-        if dst != 0:
+        if dst != 0 and dst_dtype >= 0 and (dst_dtype & RESULT_LAYOUT_STRIDED) != 0:
+            # lane core-forms (B7): a complex field into the caller's two planes (dst a mojolearn_strided with
+            # MOJOLEARN_STRIDED_IMAG_PLANE: MATLAB / Octave's split complex), written once by the core. One bit test
+            result_copy_planes(field, dst)
+        elif dst != 0:
             result_copy(field, dst, dst_bytes, dst_dtype)  # refused before writing when too short
         if rows != 0:
             _put(rows, field.rows)
@@ -7832,7 +8331,61 @@ def mojolearn_result_form(result: Int, form: Int) abi("C") -> Int:
         words[0] = Int64(kept[].form)
         words[1] = Int64(len(kept[].public))
         words[2] = Int64(1 if kept[].nested else 0)
-        words[3] = Int64(0)
+        # audit adopt-py (was 0, reserved): the public names' bytes, each NUL-ended, the `names` buffer
+        # mojolearn_result_fields fills, so a whole RESULT's directory is this call and that one
+        words[3] = Int64(_result_names_bytes(kept))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+comptime _RESULT_FIELD_WORDS = 14  # capi/mojolearn_core.h MOJOLEARN_RESULT_FIELD_WORDS
+
+
+def _result_names_bytes(kept: FunctionResultPtr) -> Int:
+    """The bytes of a RESULT's public field names, each with its NUL (mojolearn_result_form word 3,
+    mojolearn_result_fields' *names_length). One pass over the few names, no copy."""
+    var total = 0
+    for i in range(len(kept[].public)):  # small-loop(the public fields of one result)
+        total += kept[].arrays[kept[].public[i]].name.byte_length() + 1
+    return total
+
+
+@export
+def mojolearn_result_fields(result: Int, words: Int, n_fields: Int, names: Int, names_cap: Int,
+                            names_length: Int) abi("C") -> Int:
+    """Audit adopt-py: THE DIRECTORY OF A RESULT in one call (capi/mojolearn_core.h): per public field, in
+    mojolearn_result_name's order, MOJOLEARN_RESULT_FIELD_WORDS words (its name's end in `names`, dtype, rank, eight
+    extents, the bytes a read as stored copies, the address of those row-major bytes, its zero-width mark) and its name
+    NUL-ended into `names`. The words the mint made, read in place: no copy of any field's bytes. Any thread."""
+    try:
+        var kept = result_at(result)
+        var count = len(kept[].public)
+        var total = _result_names_bytes(kept)
+        if names_length != 0:
+            _put(names_length, total)  # first: a refused buffer still answers the length
+        if words == 0 and names == 0:
+            return CAPI_OK
+        if words == 0 or names == 0 or n_fields < count or names_cap < total:
+            return _arguments("mojolearn_result_fields: the result has " + String(count) + " fields and "
+                + String(total) + " name bytes; words must hold " + String(count) + " x "
+                + String(_RESULT_FIELD_WORDS) + " words (n_fields " + String(n_fields) + ") and names "
+                + String(total) + " bytes (names_cap " + String(names_cap) + ")")
+        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words)
+        var at = 0
+        for i in range(count):  # small-loop(the public fields of one result)
+            ref field = kept[].arrays[kept[].public[i]]
+            _copy_text(field.name, names + at, names_cap - at)
+            at += field.name.byte_length() + 1
+            var base = _RESULT_FIELD_WORDS * i
+            w[base] = Int64(at)
+            w[base + 1] = Int64(field.dtype)
+            w[base + 2] = Int64(field.rank)
+            for a in range(FUNCTION_RANK_MAX):  # small-loop(one field's axes: 8)
+                w[base + 3 + a] = Int64(field.extent(a)) if a < field.rank else Int64(0)
+            w[base + 3 + FUNCTION_RANK_MAX] = Int64(field.byte_count())
+            w[base + 4 + FUNCTION_RANK_MAX] = Int64(Int(field.data.unsafe_ptr()) if len(field.data) > 0 else 0)
+            w[base + 5 + FUNCTION_RANK_MAX] = Int64(1 if field.zero_width else 0)
         return CAPI_OK
     except error:
         return _refused(String(error))

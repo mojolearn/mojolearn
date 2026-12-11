@@ -731,20 +731,21 @@ const XS = case_x(FIXTURES["shared"])
 end
 
 @testset "errors: the core's text and its class word" begin
-    e = MojolearnError("ValueError: n_clusters=0 should be >= 1")
+    # (lane adopt-jl-lean, behind-c B8: the refusal's kind, message, field lines and "@problem" lines are the core's
+    # parse, mojolearn_core_last_error_result, read by `_core_error`; the text constructor and its parse are deleted)
+    e = MojolearnError(:ValueError, "ValueError: n_clusters=0 should be >= 1")
     @test e.kind === :ValueError
     @test sprint(showerror, e) == "ValueError: n_clusters=0 should be >= 1"
-    @test MojolearnError("no class word").kind === :Error
-    # a refusal's field lines (core/refusal_fields.mojo): off the message, offered as fields
-    f = MojolearnError("UnsupportedModel: no reader\n  line two\n@source: /m/a.onnx")
-    @test f.kind === :UnsupportedModel && f.text == "UnsupportedModel: no reader\n  line two"
-    @test f.source == "/m/a.onnx" && f.fields == Dict("source" => "/m/a.onnx")
     @test isempty(e.fields) && isempty(e.problems)
-    # (lane thin9-g2, core10 M2) an import refused construct by construct: its "@problem" lines in graph order
-    p = MojolearnError("ValueError: 2 nodes of m.onnx cannot be imported:\n  a (Foo): no lowering\n  w: a dtype\n" *
-                       "@problem: a\tFoo\tno lowering\n@problem: w\t\ta dtype\n@source: m.onnx")
-    @test p.problems == [("a", "Foo", "no lowering"), ("w", nothing, "a dtype")] && p.source == "m.onnx"
-    @test !haskey(p.fields, "problem")
+    # B8b: a closed model's words come as a refusal the core classes
+    k = KMeans(n_clusters = 2)
+    close(k)
+    closed = try
+        predict(k, XS)
+    catch err
+        err
+    end
+    @test closed isa MojolearnError && closed.kind === :RuntimeError && occursin("closed", closed.text)
     @test_throws MojolearnError KMeans(n_clusters = 2, bogus_name = 1)   # the core's TypeError words
     err = try
         KMeans(n_clusters = 2, bogus_name = 1)
@@ -1010,16 +1011,26 @@ end
     # a function's text labels: one TEXT array of rank 1
     data, rank, shape, dtype = Mojolearn._function_array(["x", "y", "x"], "y_true")
     @test rank == 1 && shape == [3] && dtype == Mojolearn._DTYPE_TEXT && count(iszero, data) == 3
-    # the grid candidates: the core's positions turned back into the grid's values (lane thin8-g2: the entries are the
-    # grid the core holds, `_grid_of`; no model keeps a copy of the caller's grid)
-    g = Pair{String,Vector{Any}}["a" => Any[1, 2], "b" => Any["u", "v"]]
     # (ABI 14: a grid goes to the core as ONE TREE value)
     t = Mojolearn._Named()
     Mojolearn._pack_tree!(t, "param_grid", Dict("a" => [1, 2]))
     @test t.kinds == [Mojolearn._VALUE_TREE] && t.integers == [5]           # dict, key, list, two ints
     @test t.handles[1][1] == Mojolearn._TREE_DICT | (1 << 8)
-    @test Mojolearn._grid_candidate(g, [1, -1]) == Dict{String,Any}("a" => 2)
-    @test Mojolearn._grid_candidate(g, [0, 1]) == Dict{String,Any}("a" => 1, "b" => "v")
+    # (lane adopt-jl-lean, core-forms B3: a grid candidate is the core's VALUES, read by the one nested reader; the
+    # positions lookup `_grid_candidate` and the grid read-back `_grid_of` are deleted) THE KEY SEGMENTS decoded
+    @test Mojolearn._key("12") === 12 && Mojolearn._key("%s12") == "12" && Mojolearn._key("%i-1") === -1
+    @test Mojolearn._key("%r0%2E5") === 0.5 && Mojolearn._key("a%2Eb%25") == "a.b%" && Mojolearn._key("%N") === nothing
+    @test Mojolearn._key("%T") === true && Mojolearn._key("%F") === false && Mojolearn._key("%s") == ""
+    # a placed tree as Python's dicts (`dicts`), an empty mapping an empty Dict; a handle given mapped to the caller's model
+    tree = Pair{String,Any}["a" => 2, "b" => Pair{String,Any}["%i-1" => "v"], "c" => Pair{String,Any}[]]
+    @test Mojolearn._finish(tree, true) == Dict{String,Any}("a" => 2, "b" => Dict{Any,Any}(-1 => "v"),
+                                                            "c" => Dict{String,Any}())
+    @test Mojolearn._finish(Pair{String,Any}["x" => 1]) == (x = 1,)
+    k = KMeans(n_clusters = 2)
+    @test Mojolearn._given(Dict{String,Any}("est" => Mojolearn._Given(k.handle)),
+                           Dict{Int64,Any}(k.handle => k), "probe")["est"] === k
+    @test_throws MojolearnError Mojolearn._given(Mojolearn._Given(-7), Dict{Int64,Any}(), "probe")
+    close(k)
 end
 
 using SparseArrays, LinearAlgebra

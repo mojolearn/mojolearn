@@ -261,6 +261,15 @@ func fieldOf(a Array) (mcField, bool) {
 		return mcField{dtype: Text, shape: []int{len(v)}, text: b.Bytes(), isText: true, array: v}, true
 	case TextValue:
 		return mcField{dtype: Text, text: append([]byte(v), 0), isText: true, array: v}, true
+	case EstimatorRefs:
+		// lane adopt-go-cpp: an ESTIMATOR field (the handles the caller gave), read as the C reads it: int64 words
+		h := make([]int64, len(v))
+		for i, r := range v {
+			h[i] = r.Handle
+		}
+		f := tensorField(&Tensor[int64]{Extents: []int{len(h)}, Data: h})
+		f.dtype = mcDTypeEstimator
+		return f, true
 	case *BoolMatrix:
 		f := mcField{dtype: Boolean, boolForm: true, array: v, values: make([]float64, len(v.Data)),
 			raw: make([]byte, len(v.Data))}
@@ -378,6 +387,22 @@ func outputField(outs Outputs, name string) (mcField, bool) {
 	}
 	if o.Array == nil && o.Items == nil && o.Map == nil {
 		return scalarField(o.Scalar), true
+	}
+	if o.Array == nil && o.Items != nil {
+		// lane adopt-go-cpp (get_params' tuple of numbers, core-forms B4): a listed rank-1 field the nested reader gave
+		// as items of numbers is read as the C reads the field, its elements as float64 of rank 1
+		vals := make([]float64, len(o.Items))
+		numbers := true
+		for i, it := range o.Items {
+			if it.Array != nil || it.Items != nil || it.Map != nil || it.Absent {
+				numbers = false
+				break
+			}
+			vals[i] = it.Scalar
+		}
+		if numbers {
+			return tensorField(&Tensor[float64]{Extents: []int{len(vals)}, Data: vals}), true
+		}
 	}
 	return fieldOf(o.Array)
 }
@@ -1854,7 +1879,7 @@ func (c *mcCase) runCall(call caseNode) {
 	on, as := call.field("on").text(), call.field("as").text()
 	c.op = op
 	var model *Model
-	if op != "make" && op != "load" && op != "function" {
+	if op != "make" && op != "load" && op != "function" && op != "state_load" {
 		if model = c.state(on); model == nil {
 			return
 		}
@@ -1951,6 +1976,83 @@ func (c *mcCase) runCall(call caseNode) {
 			return
 		}
 		err = model.SetParams(named...)
+	// lane adopt-go-cpp: the core-forms words (src/capi/tests/member_cases_core_forms.json), each through the runtime's
+	// adoption of the core's answer [member_cases_run.h: the same words]
+	case "present":
+		// B1: the attribute's whole answer, one RESULT (Model.Present)
+		var out Outputs
+		if out, err = model.Present(name); err == nil {
+			s = &mcSlot{outs: out, value: math.NaN(), answer: true}
+		}
+	case "get_params":
+		// B4: get_params(deep) whole, one RESULT (Model.GetParams); name "deep" asks deep=True
+		var out Outputs
+		if out, err = model.GetParams(name == "deep"); err == nil {
+			s = &mcSlot{outs: out, value: math.NaN(), answer: true}
+		}
+	case "closed":
+		// B8b: the class's closed words as the thread's refusal, read as every refusal is (closedError, lastError)
+		e, isError := closedError(model.EstimatorName()).(*Error)
+		if !isError {
+			c.fail("the closed words answered no *Error")
+			return
+		}
+		s = &mcSlot{fields: map[string]mcField{"kind": textField(e.Kind), "message": textField(e.Text),
+			"text": textField(e.Text)}, first: "kind"}
+	case "items_refuse":
+		// R13: the item count with *items MOJOLEARN_ITEMS_REFUSE (attributeByteItems' ask): a non-list attribute is the
+		// core's refusal
+		var items [][]byte
+		if items, err = attributeByteItems(model, name); err == nil {
+			s = &mcSlot{fields: map[string]mcField{"items": scalarField(float64(len(items)))}, first: "items"}
+		}
+	case "state_save":
+		// R15: the state blob and the class it holds, read from the blob by the core (stateClass; ToSavedState itself
+		// names the class it knows, m.name)
+		var saved *SavedState
+		if saved, err = model.ToSavedState(); err == nil {
+			var class string
+			if class, err = stateClass(saved.Blob); err == nil {
+				s = &mcSlot{fields: map[string]mcField{"class": textField(class),
+					"length": scalarField(float64(len(saved.Blob)))}, first: "class", bytes: saved.Blob}
+			}
+		}
+	case "state_load":
+		// R15: a state from an earlier state_save's blob with NO class expected (restoreModel with "")
+		blob := c.slots[on]
+		if blob == nil || blob.bytes == nil {
+			c.fail("state_load %s: no saved blob (the state_save refused, or never made)", on)
+			return
+		}
+		var m *Model
+		if m, err = restoreModel("", &SavedState{Blob: blob.bytes}); err == nil {
+			s = &mcSlot{model: m}
+			c.models = append(c.models, m)
+		}
+	case "attribute_cm":
+		// B6: the attribute read column-major (attributeColumnMajor), turned back to row-major HERE, so `same_as`
+		// compares it with the row-major read: equal only if the core wrote the exact column-major order
+		var cm []float64
+		var shape []int
+		if cm, shape, err = attributeColumnMajor(model, name); err == nil {
+			rm := make([]float64, len(cm))
+			coord := make([]int, len(shape))
+			for q := range rm { // row-major element q: its coordinates (last axis fastest), then its column-major index
+				rest := q
+				for a := len(shape) - 1; a >= 0; a-- {
+					coord[a] = rest % shape[a]
+					rest /= shape[a]
+				}
+				at, step := 0, 1
+				for a := range shape {
+					at += coord[a] * step
+					step *= shape[a]
+				}
+				rm[q] = cm[at]
+			}
+			s = &mcSlot{fields: map[string]mcField{name: tensorField(&Tensor[float64]{Extents: shape, Data: rm})},
+				first: name}
+		}
 	default:
 		c.fail("an op %q this runner does not know", op)
 		return
@@ -2017,6 +2119,11 @@ var mcWords = map[string]bool{
 	"distinct": true, "not_in": true, "less_than": true, "at_most": true, "ratio_to": true, "shape_any": true,
 	"ref_at": true, "ref_row": true, "ref_col": true, "ref_apply": true, "ref_scale": true, "ref_shift": true,
 	"ref_plus": true, "ref_minus": true, "case_dir_expect": true, "or_served": true, "contains_all": true, "hex": true,
+	// lane adopt-go-cpp: the core-forms words (src/capi/tests/member_cases_core_forms.json), each implemented in
+	// runCall (named_fit: CallMethod's plain fit asks the RESULT, core-forms B2). (Deleted: mcCoreFormsPending, the
+	// table that SKIPPED a case naming one of them, audit core-forms.)
+	"present": true, "get_params": true, "closed": true, "items_refuse": true, "state_save": true, "state_load": true,
+	"attribute_cm": true, "named_fit": true,
 }
 
 // [mc_run_case]

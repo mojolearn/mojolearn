@@ -180,7 +180,10 @@ def test_result_object_is_a_struct_of_reads():
     text = render(manifest([estimator(methods=[fit], attributes=attrs)]))[ESTIMATORS]
     assert "type DecomposeResult struct {\n\tObserved []float64\n\tTrend    []float64\n}" in text
     assert "func (e *T) Fit(x Array, opts ...CallOption) (*DecomposeResult, error) {" in text
-    assert "if r.Observed, err = e.Observed(); err != nil {" in text
+    # lane adopt-go-cpp (core-forms B2): the fit's one call answers the object; its fields read from that answer
+    assert "\tanswer, _, err := e.base().callDynamic(tFitMethod, x, nil, opts)" in text
+    assert "func (e *T) tDecomposeResultOf(answer Outputs) (*DecomposeResult, error) {" in text
+    assert 'if r.Observed, err = resultVector[float64](answer, "observed"); err != nil {' in text
 
 
 def test_compose_attribute_and_none_attribute():
@@ -189,8 +192,12 @@ def test_compose_attribute_and_none_attribute():
                                               "params": {"tol": "tol"}}, "doc": "The monitor."},
              {"name": "gone_", "none": True, "dtype": "F64", "doc": "Always None."}]
     text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
-    assert "type Monitor struct {\n\tIter int64\n\tTol  any\n}" in text
-    assert 'r.Tol, err = e.base().Param("tol")' in text
+    # audit adopt-go-cpp (core-forms B1): ONE Present of the attribute, each field the answer's Output of its Python key
+    assert "type Monitor struct {\n\tIter Output\n\tTol  Output\n}" in text
+    assert "func (e *T) tMonitorOf() (*Monitor, error) {" in text
+    assert '\tanswer, err := e.base().Present("monitor_")' in text
+    assert '\tr.Iter, _ = answer.Get("iter")' in text and '\tr.Tol, _ = answer.Get("tol")' in text
+    assert 'e.base().Param("tol")' not in text and "e.NIter()" not in text
     assert "func (e *T) GoneUnderscore" not in text
     assert "func (e *T) Gone() (Array, error) { return nil, nil }" in text
 
@@ -293,10 +300,11 @@ def test_containers_are_gos_slices_maps_and_csr():
     # lane g1-size2: fit_loop_ is the runtime's fitLoopAttr mixin
     assert "\tfitLoopAttr\n" in text and "fitLoopAttr{m}" in text and "func (e *T) FitLoop(" not in text
     assert "attributeTuple" not in text and "csrAttribute" not in text
-    # the one container the adapter still builds: a state attribute keyed by another (plan "keyed_states")
+    # a state attribute keyed by another (plan "keyed_states"): the core's one answer (lane adopt-go-cpp, core-forms B1:
+    # runtime_forms.go keyedStates over mojolearn_estimator_present; was the keys read, the states read and dictOf)
     assert "func (e *T) Fitters() (map[int64]Estimator, error) {" in text
-    assert '\tkeys, err := attributeItems[int64](e.base(), "causes_")' in text
-    assert '\tvalues, err := e.base().TypedEstimators("fitters_")' in text and "\treturn dictOf(keys, values)" in text
+    assert '\treturn keyedStates[int64](e.base(), "fitters_")' in text
+    assert "attributeItems[int64](e.base(), \"causes_\")" not in text
 
 
 def test_function_outputs_split_and_container():
@@ -759,3 +767,15 @@ def test_an_admit_methods_positional_keywords_are_no_args_fields():
     assert "func (e *T) Step(x Array, lr float64, opts ...CallOption) (int64, error) {" in text
     assert '\ntype TStepArgs struct {\n\tMomentum Opt[float64] `ml:"momentum"` // M. Default: 0.0.\n}\n' in text
     assert "args: argsOf[TStepArgs]" in text
+
+
+def test_gofmt_pairs_start_the_mean_again_at_a_new_section():
+    # lane adopt-go-cpp (the generator's known gofmt failure, functions_generated.go's functionsByPath): go/printer's
+    # exprList resets the geometric mean of the key sizes at every new alignment section. Keys of 10, 10, 50 and 60
+    # bytes: 50 breaks (above 40, 5x the mean 10), and 60 then stays with 50 (1.2x the mean of its section, 50); a mean
+    # kept over every key before (about 17) split it off too
+    keys = ['"%s"' % ("k" * (n - 2)) for n in (10, 10, 50, 60)]
+    lines = go_template._gofmt_pairs([(k, "v%d" % i) for i, k in enumerate(keys)])
+    columns = [line.index(" v") for line in lines]
+    assert columns[0] == columns[1] == 12, lines
+    assert columns[2] == columns[3] == 62, lines

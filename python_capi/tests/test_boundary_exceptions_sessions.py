@@ -49,15 +49,29 @@ def test_the_exception_text_rules_of_the_adapter():
     e = rt._exception("LinAlgError: the matrix is singular")
     assert isinstance(e, ml.MojolearnError) and e.kind == "LinAlgError"
     assert ml.core_text(e) == "LinAlgError: the matrix is singular"
-    e = rt._exception("ValueError: bad file\n@source: /tmp/m.onnx")
+    # lane adopt-py (core-forms B8): a core refusal arrives in its PARTS (mojolearn_core_last_error_result: kind,
+    # message, text, its "@<name>" fields, its problems); the adapter parses no field line
+    e = rt._exception(rt._Refusal("ValueError", "bad file", "ValueError: bad file",
+                                  "ValueError: bad file\n@source: /tmp/m.onnx", {"source": "/tmp/m.onnx"}))
     assert isinstance(e, ValueError) and str(e) == "bad file" and e.source == "/tmp/m.onnx"
-    e = rt._exception("UnsupportedModel: 2 nodes of m.onnx cannot be imported:\n  n1 (Foo): no rule\n  n2: no shape"
-                      "\n@problem: n1\tFoo\tno rule\n@problem: n2\t\tno shape")
+    assert ml.core_text(e) == "ValueError: bad file\n@source: /tmp/m.onnx"
+    words = "2 nodes of m.onnx cannot be imported:\n  n1 (Foo): no rule\n  n2: no shape"
+    e = rt._exception(rt._Refusal("UnsupportedModel", words, "UnsupportedModel: " + words, "UnsupportedModel: " + words,
+                                  {}, (("n1", "Foo", "no rule"), ("n2", None, "no shape"))))
     assert isinstance(e, rt.UnsupportedModel) and isinstance(e, ValueError)
     assert e.problems == (("n1", "Foo", "no rule"), ("n2", None, "no shape"))
-    assert str(e) == "2 nodes of m.onnx cannot be imported:\n  n1 (Foo): no rule\n  n2: no shape"
-    e = rt._exception("UnsupportedModel: 1 node of m.onnx cannot be imported:\n  w: x\n@problem: w\t\tx\n@source: m.onnx")
-    assert e.problems == (("w", None, "x"),) and e.source == "m.onnx"
+    assert str(e) == words
+
+
+def test_a_core_refusal_is_read_in_its_parts():
+    # lane adopt-py (core-forms B8 / B8b): a real refusal (a closed estimator's words, asked as a refusal) comes from
+    # the core's RESULT: its class, message and text
+    m = ml.Ridge()
+    m.close()
+    with pytest.raises(RuntimeError) as info:
+        m.fit(np.ones((3, 2), np.float32), np.ones(3, np.float32))
+    assert ml.core_text(info.value) == "%s: %s" % (type(info.value).__name__, info.value)
+    assert "closed" in str(info.value)
 
 
 # ---- GradcheckError (checks-c 62)

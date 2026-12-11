@@ -937,7 +937,10 @@ def container_type(a):
     container in plan.CORE_CONTAINERS, records / named / ragged / rows_tuple included: ONE mojolearn_estimator_result read by the one nested reader, `FunctionOutput`), the keyed
     state map ("keyed_states": SurvivalX's fitters_ by causes_), or None."""
     if a.get("keyed_states"):
-        return "Vec<(%s, Estimator)>" % keyed_key(a)[0]
+        # lane adopt-rust-mojo (B1): the keys are the core's texts ("@names" of mojolearn_estimator_present's
+        # NAMED_STATES: a text as given, a whole number its digits, any other Python's repr); was String / f64 by the
+        # manifest's item type, read by a second call
+        return "Vec<(String, Estimator)>"
     if a.get("nested") and not a.get("state"):
         return "FunctionOutput"
     return None
@@ -945,22 +948,12 @@ def container_type(a):
 
 def container_body(a, attributes=()):
     """The body lines of a nested attribute's accessor (container_type's form): the core's one read. Nothing computed;
-    a keyed state map pairs the keys read with the new models (the two reads, in order)."""
+    a keyed state map is ONE mojolearn_estimator_present (lane adopt-rust-mojo B1: the states by their keys' texts;
+    deleted: the keys' read, the states' read and `dict_of` pairing them here, and `keyed_key`)."""
     name = c_lit(a["name"])
-    keys = a.get("keyed_states")
-    if keys:
-        read_keys = keyed_key(a)[1] % c_lit(keys)
-        return ["        let keys = %s;" % read_keys, "        let values = self.inner.attr_estimators(%s)?;" % name,
-                "        dict_of(keys, values)"]
+    if a.get("keyed_states"):
+        return ["        self.inner.present_named(%s)" % name]
     return ["        self.inner.attribute_nested(%s)" % name]
-
-
-def keyed_key(a):
-    """(Rust key type, the keys' read with `%s` the keys attribute) of a keyed state map: text keys as String, any
-    other as f64 (the keys attribute's item type as the manifest states it, this kept row only)."""
-    if (a.get("item_types") or [""])[0] == "str":
-        return "String", "self.inner.attribute_text(%s)?"
-    return "f64", "self.inner.attribute_matrix::<f64>(%s)?.into_vec()"
 
 
 def output_container(o):
@@ -982,8 +975,9 @@ def attribute_type(a):
         return ("&'static str", "class_value"), None  # lane adapt2: the class's constant
     if answer == "param":
         return ("ParamValue", "param"), None  # lane adapt2: the construction value (get_param)
-    if answer == "dict_keys":
-        return ("Vec<(String, f64)>", "dict"), None  # lane adapt2: lack-b3 W-DICT
+    # (Deleted, lane adopt-rust-mojo: the `answer == "dict_keys"` row and attribute_rs' "dict" body, with the runtime's
+    # attribute_dict: plan.attribute_answer answers no "dict_keys" since lane thin7-core (the dict is the core's
+    # "mapping" container, read nested: container_type), so both were unreachable.)
     if answer == "none_sentinel":
         return ("Option<Vec<Option<i64>>>", "sentinel"), None  # lane adapt2: lack-b2 W9
     if a.get("c_pending"):
@@ -1714,12 +1708,13 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
             lines += keywords_doc(m, "    ")
         recv, call_args = "&self", "%s.get()?, %s, %s, %s" % (cell, x_expr, y_expr, opt_expr)
         if kind in ("fit", "partial") and m.get("result_object"):
-            # W2-GEN T-CR: the method returns Python's result object (STL fit's DecomposeResult): the fit, then the
-            # struct of its attribute reads (result_struct)
+            # W2-GEN T-CR: the method returns Python's result object (STL fit's DecomposeResult); lane adopt-rust-mojo
+            # (B2): the fit's own RESULT carries it (the core reads the fields after the fit, by their Python names),
+            # each moved out once (deleted: one attr_stored per field after the fit)
             struct, reads = result_struct_reads(e, m)
             lines.append("    pub fn %s%s(&mut self, %s) -> Result<%s> {" % (ident, life, ", ".join(sig), struct))
-            lines.append("        self.inner.fit_spec(%s)?;" % call_args)
-            lines.append("        Ok(%s { %s })" % (struct, ", ".join("%s: self.inner.attr_stored(%s)?" % (f, c_lit(a))
+            lines.append("        let %s = self.inner.fit_result(%s)?;" % ("mut fields" if reads else "_", call_args))
+            lines.append("        Ok(%s { %s })" % (struct, ", ".join("%s: fields.take(%s)" % (f, rust_str(a))
                                                                for f, a in reads)))
         elif kind in ("fit", "partial"):
             lines.append("    pub fn %s%s(&mut self, %s) -> Result<()> {" % (ident, life, ", ".join(sig)))
@@ -1826,14 +1821,15 @@ def result_struct_reads(e, m):
 
 
 def compose_struct_fields(e, a):
-    """(the Rust struct name, [(field, attribute)], [(field, param)]) of an attribute's "compose" ({"class", "fields",
-    "params"}: Python's monitor_ object), the struct named `<Estimator><Class>` at the crate root (W2-GEN T-CR)."""
+    """(the Rust struct name, [(field, attribute, Python name)], [(field, param, Python name)]) of an attribute's
+    "compose" ({"class", "fields", "params"}: Python's monitor_ object), the struct named `<Estimator><Class>` at the
+    crate root (W2-GEN T-CR). The Python name is the field the core answers it under (lane adopt-rust-mojo B1)."""
     comp = a["compose"] or {"class": None, "fields": [], "params": []}
     where = "%s.%s compose" % (e["name"], a["name"])
     struct = type_ident(str(e["name"]) + str(comp["class"]), where)
     names = Names(struct)
-    fields = [(names.take(rust_ident(k, where), "field %s" % k, k), v) for k, v in comp["fields"]]
-    params = [(names.take(rust_ident(k, where), "field %s" % k, k), v) for k, v in comp["params"]]
+    fields = [(names.take(rust_ident(k, where), "field %s" % k, k), v, k) for k, v in comp["fields"]]
+    params = [(names.take(rust_ident(k, where), "field %s" % k, k), v, k) for k, v in comp["params"]]
     return struct, fields, params
 
 
@@ -1871,13 +1867,16 @@ def object_structs(e):
             continue
         seen.add(struct)
         record("crate", "type %s" % struct, "%s.%s" % (e["name"], a["name"]), struct)
-        out += doc("Python's `%s` (`%s.%s`): its fitted fields read as stored, its settings as the parameter values."
+        out += doc("Python's `%s` (`%s.%s`): its fitted fields as presented, its settings as the parameter values "
+                   "(get_params' form), each as the core answers the composed object (one read)."
                    % (a["compose"].get("class"), e["name"], a["name"]))
         out += ["#[derive(Clone, Debug, PartialEq)]", "pub struct %s {" % struct]
-        for f, attr in fields:
+        for f, attr, _py in fields:
             out += ["    /// The fitted `%s`." % attr, "    pub %s: Option<FunctionOutput>," % f]
-        for f, param in params:
-            out += ["    /// The parameter `%s`." % param, "    pub %s: ParamValue," % f]
+        for f, param, _py in params:
+            # (lane adopt-rust-mojo B1: the core answers a parameter as get_params writes it; was ParamValue, a
+            # get_param read per parameter)
+            out += ["    /// The parameter `%s`." % param, "    pub %s: Option<FunctionOutput>," % f]
         out += ["}", ""]
     return out
 
@@ -1905,11 +1904,6 @@ def attribute_rs(e, a, typed, names):
         return text + ["    ///", "    /// The construction value (the record: `get_param`), no fitted read.",
                        "    pub fn %s(&self) -> Result<ParamValue> {" % ident,
                        "        self.inner.get_param(%s)" % rust_str(a["name"]), "    }", ""]
-    if call == "dict":
-        return text + ["    ///", "    /// Python's dict over the manifest's keys of the float64 values read (none: empty).",
-                       "    pub fn %s(&self) -> Result<Vec<(String, f64)>> {" % ident,
-                       "        self.inner.attribute_dict(%s, &[%s])" % (
-                           c_lit(a["name"]), ", ".join(rust_str(k) for k in a["dict_keys"])), "    }", ""]
     if call == "sentinel":
         # ABI 14 (lane adapters2; core-labels-out row 9): the core's OPTIONAL items, no sentinel compared here
         return text + ["    ///", "    /// An entry Python holds as None is None; an attribute that is None is None.",
@@ -1925,11 +1919,11 @@ def attribute_rs(e, a, typed, names):
                        "    pub fn %s(&self) -> &Self {" % ident, "        self", "    }", ""]
     if call == "text":
         what = "a JSON document's text" if a.get("text") == "json" else "UTF-8 text"
-        return text + ["    ///", "    /// %s (the core's bytes, decoded once)." % what[0].upper() + what[1:],
+        # lane adopt-rust-mojo (B1): the core's ONE text (mojolearn_estimator_present: the U8 bytes as UTF-8, trailing
+        # NULs cut); deleted: the bytes read and decoded here
+        return text + ["    ///", "    /// %s (the core's text)." % what[0].upper() + what[1:],
                        "    pub fn %s(&self) -> Result<String> {" % ident,
-                       "        let bytes = self.inner.attribute_bytes(%s)?;" % c_lit(a["name"]),
-                       "        String::from_utf8(bytes).map_err(|_| Error::adapter(\"UnicodeDecodeError\", "
-                       "\"mojolearn core answered text that is not UTF-8\"))",
+                       "        self.inner.present_text(%s)" % c_lit(a["name"]),
                        "    }", ""]
     if call == "container":
         # lane adapters-thin (K4): Python's tuple / list / CSR record as the core nests it (one read, the one nested
@@ -1941,10 +1935,13 @@ def attribute_rs(e, a, typed, names):
         return text + ["    ///", "    /// %s." % what, "    pub fn %s(&self) -> Result<%s> {" % (ident, ret)] + \
             container_body(a, e.get("attributes") or []) + ["    }", ""]
     if call == "compose":
+        # lane adopt-rust-mojo (B1): ONE mojolearn_estimator_present answers the composed object's fields by their
+        # Python names, each moved out once (deleted: one attr_stored per field and one get_param per parameter, 1 + 2k
+        # C calls)
         struct, fields, params = compose_struct_fields(e, a)
-        reads = ["%s: self.inner.attr_stored(%s)?" % (f, c_lit(src)) for f, src in fields]
-        reads += ["%s: self.inner.get_param(%s)?" % (f, rust_str(src)) for f, src in params]
+        reads = ["%s: fields.take(%s)" % (f, rust_str(py)) for f, _src, py in fields + params]
         return text + ["    pub fn %s(&self) -> Result<%s> {" % (ident, struct),
+                       "        let %s = self.inner.present_fields(%s)?;" % ("mut fields" if reads else "_", c_lit(a["name"])),
                        "        Ok(%s { %s })" % (struct, ", ".join(reads)),
                        "    }", ""]
     return (text
@@ -2259,7 +2256,7 @@ def estimators_text(plans):
             "    AdmitResult, ArrayRef, AttributeResult, SparseMatrix, SparseOutput, HeldArrays,",
             "};",
             "#[allow(unused_imports)]",
-            "use crate::runtime::{count_of, dict_of, split_pairs, Windows};",
+            "use crate::runtime::{count_of, split_pairs, Windows};",
             "",
             "/// The estimator schema these wrappers were generated from: the linked library must be of the same",
             "/// (`mojolearn_core_schema_hash`), else every construction is refused in words.",
@@ -2594,13 +2591,14 @@ def function_forms(f):
             continue
         # lane forms-a round 2 (lane wiring-core's function output keys): NEW states as the core's (family, handle) rows
         # (state_rows_outputs, lane thin3-g1: its families output is a sizes output), one handle of a known family
-        # (handle_family / given_param)
+        # (handle_family; lane adopt-rust-mojo R17: the given_param is the CORE's, answered as "@given.<output>" in the
+        # call's RESULT, so `given` is no longer emitted)
         if o["name"] in state_rows:
             items.append("OutputForm { name: %s, state_rows: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
         if "handle_family" in o:
-            items.append("OutputForm { name: %s, handle: true, handle_family: %d, given: %s, ..OutputForm::BASE }" % (
-                rust_str(o["name"]), int(o["handle_family"]), rust_str(o.get("given_param") or "")))
+            items.append("OutputForm { name: %s, handle: true, handle_family: %d, ..OutputForm::BASE }" % (
+                rust_str(o["name"]), int(o["handle_family"])))
             continue
         if o.get("nested"):
             items.append("OutputForm { name: %s, nested: true, ..OutputForm::BASE }" % rust_str(o["name"]))

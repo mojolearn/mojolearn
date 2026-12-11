@@ -263,7 +263,9 @@ def test_reserved_formal_back_quoted_and_function_renamed():
     assert "repeat_ <- function(x, ..., `in` = 1)" in text
     assert "list(`in` = `in`)[c(!missing(`in`))]" in text
     assert "Its core name is `repeat`." in text
-    assert '"repeat" = list(arrays = c("x"), values = c("in" = "int")' in text
+    # (lane adopt-r-matlab, core-forms B5: no "values" table; the function's entry names its arrays and outputs)
+    assert '"repeat" = list(arrays = c("x"), outputs = c(y = "array")' in text
+    assert 'values = c("in"' not in text
     assert "export(repeat_)" in files["r/mojolearn/NAMESPACE"]
     assert r_template.r_sym("in") == "`in`" and r_template.r_sym("_x") == "`_x`"
     assert r_template.r_key("in") == '"in"' and r_template.r_key("alpha") == "alpha"

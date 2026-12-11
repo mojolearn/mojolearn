@@ -160,14 +160,10 @@ void errors() {
     CHECK(Error("ValueError: x must be positive").kind() == "ValueError");
     CHECK(Error("mojolearn core: no class word").kind().empty());
     CHECK(Error("no separator").kind().empty());
-    // a refusal's FIELDS (core/refusal_fields.mojo; gaps-core FOR 3: UnsupportedModel's source): the trailing
-    // "\n@name: value" lines leave what() and are fields; a message's own continuation lines stay
-    {
-        const Error e("UnsupportedModel: cannot import\n  op Foo\n@source: /tmp/m.onnx\n@kind: onnx");
-        CHECK(std::string(e.what()) == "UnsupportedModel: cannot import\n  op Foo");
-        CHECK(e.field("source") == "/tmp/m.onnx" && e.fields().size() == 2 && e.fields()[0].first == "source");
-        CHECK(e.kind() == "UnsupportedModel" && Error("ValueError: bad").fields().empty());
-    }
+    // (lane adopt-go-cpp, core-forms B8: deleted the check of Error's split of a text's "\n@name: value" lines; a
+    // refusal's fields and problems are the core's answer now, mojolearn_core_last_error_result, read by
+    // detail::core_error; an adapter's own text carries none)
+    CHECK(Error("ValueError: bad").fields().empty() && Error("ValueError: bad").problems().empty());
     // the core's text, whole, as Python raises it (r/mojolearn/tests/testthat/test-conformance.R asserts the same)
     const std::string text = "TypeError: StandardScaler.__init__() got an unexpected keyword argument 'with_maen'";
     try {

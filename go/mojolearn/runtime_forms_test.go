@@ -29,8 +29,9 @@ func TestFoldPairsAreOneTree(t *testing.T) {
 }
 
 // THE TYPED PARAMETER STRUCT (lane go-api, brief go-typed): the struct type is read once into its packed form; a field
-// not given is not sent, NoneOf sends None, a []float64 is Numbers in a constructor and VectorValue in a method's Args,
-// Set / Arg by name take the field's kind, and a struct of another method given to Args is refused in words.
+// not given is not sent, NoneOf sends None, a []float64 is sent untyped in a constructor and in a method's Args alike
+// (lane adopt-go-cpp, core-forms B5: the core chooses its kind), Set / Arg by name take the field's kind, and a struct
+// of another method given to Args is refused in words.
 func TestTheTypedParameterStruct(t *testing.T) {
 	type params struct {
 		A Opt[int]       `ml:"a"`
@@ -39,11 +40,11 @@ func TestTheTypedParameterStruct(t *testing.T) {
 		D Opt[[]float64] `ml:"d"`
 	}
 	typ := reflect.TypeOf(params{})
-	s := paramSetOf(typ, false)
+	s := paramSetOf(typ)
 	if s.err != nil {
 		t.Fatal(s.err)
 	}
-	if again := paramSetOf(typ, false); again != s {
+	if again := paramSetOf(typ); again != s {
 		t.Error("a struct type was read twice")
 	}
 	opts, err := structOptions(s, reflect.ValueOf(params{A: Some(3), C: NoneOf[string](), D: Some([]float64{1, 2})}))
@@ -58,16 +59,17 @@ func TestTheTypedParameterStruct(t *testing.T) {
 		t.Fatalf("sent %v; want a, c, d (b not given)", keys)
 	}
 	if !reflect.DeepEqual(opts[0].value, Int(3)) || !reflect.DeepEqual(opts[1].value, None()) ||
-		!reflect.DeepEqual(opts[2].value, Numbers(1, 2)) {
-		t.Errorf("values %#v; want Int(3), None(), Numbers(1, 2)", opts)
+		!reflect.DeepEqual(opts[2].value, untypedNumbers([]float64{1, 2})) {
+		t.Errorf("values %#v; want Int(3), None(), the untyped numbers (1, 2)", opts)
 	}
-	if v, err := s.valueOf("b_b", 2, paramNumbers); err != nil || !reflect.DeepEqual(v, Float(2)) {
+	if v, err := s.valueOf("b_b", 2); err != nil || !reflect.DeepEqual(v, Float(2)) {
 		t.Errorf("Set(\"b_b\", 2) = %#v, %v; want Float(2) (the field's kind)", v, err)
 	}
-	kw := paramSetOf(typ, true)
+	kw := paramSetOf(typ)
 	keys, values, err := argsValues(kw, "fit", params{D: Some([]float64{1})}, nil, nil)
-	if err != nil || !reflect.DeepEqual(keys, []string{"d"}) || !reflect.DeepEqual(values[0], VectorValue([]float64{1})) {
-		t.Errorf("Args = %v %#v, %v; want d as a VectorValue", keys, values, err)
+	if err != nil || !reflect.DeepEqual(keys, []string{"d"}) ||
+		!reflect.DeepEqual(values[0], untypedNumbers([]float64{1})) {
+		t.Errorf("Args = %v %#v, %v; want d as the untyped numbers (1)", keys, values, err)
 	}
 	type other struct {
 		A Opt[int] `ml:"a"`
@@ -75,7 +77,7 @@ func TestTheTypedParameterStruct(t *testing.T) {
 	if _, _, err := argsValues(kw, "fit", other{}, nil, nil); err == nil || !strings.Contains(err.Error(), "fit takes") {
 		t.Errorf("another struct given to Args: %v; want a TypeError naming the method", err)
 	}
-	if bad := paramSetOf(reflect.TypeOf(struct{ A int }{}), true); bad.err == nil {
+	if bad := paramSetOf(reflect.TypeOf(struct{ A int }{})); bad.err == nil {
 		t.Error("a struct of no Opt field was taken as a parameter struct")
 	}
 }
@@ -142,7 +144,7 @@ func TestAFunctionsOutputForms(t *testing.T) {
 		{Name: "band", Items: []Output{{Name: "0", Scalar: 0.1}, {Name: "1", Scalar: 0.9}}, Tuple: true},
 	}
 	got, err := applyForms(out, []outputForm{{name: "edges", nested: true}, {name: "n_bins", sizes: true},
-		{name: "band", nested: true}}, nil, nil)
+		{name: "band", nested: true}}, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +166,7 @@ func TestTheRoundTwoOutputForms(t *testing.T) {
 		{Name: "splitter", Scalar: 0},
 	}
 	got, err := applyForms(out, []outputForm{{name: "splitter", handle: true, handleFamily: 3, given: "cv"}}, nil,
-		nil)
+		nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +179,7 @@ func TestTheRoundTwoOutputForms(t *testing.T) {
 // fit) is no model; a read that is no such rows is refused in words.
 func TestStateRowsAreTheCoresPairs(t *testing.T) {
 	out := Outputs{{Name: "estimator", Array: &Matrix[int64]{Rows: 2, Cols: 2, Data: []int64{5, 0, 7, 0}}}}
-	got, err := applyForms(out, []outputForm{{name: "estimator", stateRows: true}}, nil, nil)
+	got, err := applyForms(out, []outputForm{{name: "estimator", stateRows: true}}, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +188,7 @@ func TestStateRowsAreTheCoresPairs(t *testing.T) {
 		t.Errorf("two failed fits = %#v; want two nil models", e.Container)
 	}
 	odd := Outputs{{Name: "estimator", Array: &Matrix[int64]{Rows: 3, Cols: 1, Data: []int64{5, 0, 7}}}}
-	if _, err := applyForms(odd, []outputForm{{name: "estimator", stateRows: true}}, nil, nil); err == nil {
+	if _, err := applyForms(odd, []outputForm{{name: "estimator", stateRows: true}}, nil, nil, nil); err == nil {
 		t.Errorf("an odd count of words was taken as (family, handle) rows")
 	}
 }

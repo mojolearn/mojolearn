@@ -1546,6 +1546,16 @@ def _import_scalar_count(slot: _Slot) -> Int:
     return _scalar_count(slot[].kind())
 
 
+def _import_scalars_ok(slot: _Slot, given: Int) -> Bool:
+    """`given` scalars words are the walk of this state (`_import_scalar_count`), or (lane onnx-ext) a C-form
+    LabelEncoder's four and its imported default code (PREP_LABEL_C_DEFAULT_WORD: an ONNX LabelEncoder's
+    default_int64, core/onnx_ml_import.mojo `_label_encoder_load`). Once per import."""
+    if given == _import_scalar_count(slot):
+        return True
+    return (_label_c(slot) and Int(slot[].words[4]) == PREP_LABEL_C_ENCODER
+            and given == PREP_LABEL_C_DEFAULT_WORD + 1)
+
+
 def _block_dtype(slot: _Slot, block: Int) -> Int:
     """The dtype `_block_view` exports a family block in, for the import to take it back as it is (lane
     SFIX-RESTORE2): kind 18's C-form ANCHOR (y_type_) and TargetEncoder's / Scrublet's GROUPS (target_type_,
@@ -5524,6 +5534,9 @@ def _transform_label_text(slot: _Slot, call: _Call) raises:
         first[u] = unseen.rows[u]
     call[].value = Float64(unseen.count)
 comptime _LABEL_UNSEEN = "mojolearn: y contains previously unseen labels"
+#: lane onnx-ext: the C form's unseen-label refusal carries scikit-learn's exception class (ValueError): without the
+#: word every adapter raised its generic core error (Python's MojolearnError, a RuntimeError) for it
+comptime _LABEL_C_UNSEEN_WORD = "ValueError: "
 
 
 def prep_label_fit_layout(kind: Int, n: Int, per: Int, present: Bool, codes: Bool, work_on: Bool,
@@ -5991,7 +6004,9 @@ def prep_label_unbinarize_layout(target: Int, n: Int, W: Int, K: Int, kc: Int, g
 #              [K, PREP_LABEL_C_FORM, neg_label, pos_label]; LabelBinarizer's neg_label / pos_label are its fit
 #              option words 0 / 1 (MEMBER_FIT_OPTIONS) and its y_type_ code (0 'binary': K <= 2, 1 'multiclass') is
 #              the ANCHOR block's one int32 word. fit_output TRANSFORM writes fit_transform's output (below).
-#   TRANSFORM  LabelEncoder: the codes into the n int32 dst; a label the fit did not see is refused in the door's words.
+#   TRANSFORM  LabelEncoder: the codes into the n int32 dst; a label the fit did not see is refused in the door's words
+#              (an encoder imported from ONNX with a default code, scalars word PREP_LABEL_C_DEFAULT_WORD, answers
+#              that code instead, as the ONNX file says: lane onnx-ext).
 #              LabelBinarizer: `_lab_bin_program`'s CODES form (the door's label_binarize), n x W int32 (W 1 for
 #              K <= 2, else K); an unseen label is a row of neg_label. MultiLabelBinarizer: `_mlb_program`'s
 #              SCATTER + CODES form (the door's ragged route), the (n, K) int32 indicator; an unseen label is ignored.
@@ -6007,6 +6022,11 @@ comptime PREP_LABEL_C_BINARIZER = 1
 comptime PREP_LABEL_C_MULTILABEL = 2
 #: scalars[1] of a C-form fit: the classes are the C owner's (its record); the state holds their count K.
 comptime PREP_LABEL_C_FORM = 4
+#: lane onnx-ext (2026-12-11): scalars word 4 of a C-form LabelEncoder IMPORTED from an ONNX LabelEncoder: the file's
+#: default_int64, the code its transform answers for a label the classes do not hold (ONNX's semantics: an imported
+#: model predicts what the file says). A LabelEncoder fitted here keeps four words and refuses an unseen label in
+#: scikit-learn's words, as before; a refit drops the word (`_fit_label_c` writes four).
+comptime PREP_LABEL_C_DEFAULT_WORD = 4
 #: The capability bit of a state whose fit takes any numeric labels as classes, continuous ones included
 #: (LabelEncoder, MultiLabelBinarizer: scikit-learn's `np.unique` of any y), so the core's encoder skips the classifier
 #: target's "continuous" refusal for it (and takes an infinite label as a class, refusing only NaN in the Python
@@ -6113,6 +6133,30 @@ def _label_c_unseen(address: Int, n: Int) -> Int:
     return total
 
 
+def _label_c_fill_unseen(address: Int, n: Int, code: Int32):
+    """lane onnx-ext: every -1 among the n int32 codes at `address` (a label the classes do not hold) set to `code`
+    (an imported LabelEncoder's default, PREP_LABEL_C_DEFAULT_WORD), split over the host's cores as
+    `_label_c_unseen` counts them. Nothing to do for the default -1 (ONNX's own default). Once per transform that saw
+    an unseen label."""
+    if n == 0 or code == Int32(-1):
+        return
+    var tasks = host_predict_task_count_work(n, n * 4)
+    var chunk = host_predict_chunk(n, tasks)
+
+    def _fill(t: Int) {imm address, imm n, imm chunk, imm code}:
+        var dst = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)
+        var lo = t * chunk
+        var hi = min(lo + chunk, n)
+        for i in range(lo, hi):  # native output writing: this task's codes
+            if dst[i] < 0:
+                dst[i] = code
+
+    if tasks <= 1:
+        _fill(0)
+    else:
+        host_parallelize(_fill, tasks)
+
+
 def _label_c_unseen_text(labels: MemberMatrix, codes_at: Int, n: Int) raises -> String:
     """LabelEncoder's unseen-label refusal in the Python door's words (bindings/prep_labels_native_door.mojo:1365,
     :1340: `UNSEEN + ": " + str(first)`, the first five unseen labels in label order, as Python prints them): the codes
@@ -6124,7 +6168,7 @@ def _label_c_unseen_text(labels: MemberMatrix, codes_at: Int, n: Int) raises -> 
     var texts = dtype == MEMBER_LABELS_TEXT
     if not labels.given() or labels.rows * labels.cols != n or not (
             texts or dtype == MEMBER_I32 or dtype == MEMBER_I64 or dtype == MEMBER_F32 or dtype == MEMBER_F64):
-        return String(_LABEL_UNSEEN)
+        return String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN)
     var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes_at)
     var shown = String("[")
     var count = 0
@@ -6157,7 +6201,7 @@ def _label_c_unseen_text(labels: MemberMatrix, codes_at: Int, n: Int) raises -> 
             shown += schema_float_repr(Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=labels.data)[i]))
         else:
             shown += schema_float_repr(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=labels.data)[i])
-    return String(_LABEL_UNSEEN) + ": " + shown + "]"
+    return String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN) + ": " + shown + "]"
 
 
 def _label_c_rows(call: _Call, m: Int, est: String) raises -> List[Float64]:
@@ -6453,11 +6497,16 @@ def _transform_label_c(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a C-form " + est + " transforms y alone (call.x: the same labels, lent as given)")
     if which == PREP_LABEL_C_ENCODER:
         _label_c_dst(call, m, 1, est)
-        if _label_c_unseen(call[].y.data, m) > 0:
+        var unseen = _label_c_unseen(call[].y.data, m)
+        # lane onnx-ext: an imported encoder's default code (PREP_LABEL_C_DEFAULT_WORD) answers an unseen label; read
+        # only when a label is unseen (the refusal path of every encoder fitted here: one length compare more there)
+        if unseen > 0 and len(slot[].scalars) <= PREP_LABEL_C_DEFAULT_WORD:
             raise Error(_label_c_unseen_text(call[].x, call[].y.data, m))
         if m > 0:
             unsafe_memcpy(dest=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].dst.data),
                           src=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=call[].y.data), count=m)
+        if unseen > 0:
+            _label_c_fill_unseen(call[].dst.data, m, Int32(Int(slot[].scalars[PREP_LABEL_C_DEFAULT_WORD])))
         call[].value = 0.0
         return
     var region = (call[].route.flags & PREP_ROUTE_OUT) != 0
@@ -6511,7 +6560,9 @@ def _inverse_label_c(slot: _Slot, call: _Call) raises:
             raise Error("TypeError: mojolearn core: LabelEncoder.inverse_transform takes int32, int64 or float codes")
         _label_c_dst(call, n, 1, est)
         if _label_c_inverse_codes(y.data, y.dtype, n, K, call[].dst.data) > 0:
-            raise Error(String(_LABEL_UNSEEN))  # the door's words for a code outside the classes
+            # the door's words for a code outside the classes; audit onnx-ext: with scikit-learn's class word
+            # (inverse_transform raises ValueError there), as the C-form transform's refusal now carries
+            raise Error(String(_LABEL_C_UNSEEN_WORD) + String(_LABEL_UNSEEN))
         call[].value = 0.0
         return
     # LabelBinarizer: Y (X) through the door's unbinarize program; its float codes into dst as int32
@@ -7121,9 +7172,9 @@ def _import(slot: _Slot, call: _Call) raises:
         slot[].clear()
     var count = _block_count(kind)
     if block == MEMBER_BLOCK_SCALARS:
-        var scalar_count = _import_scalar_count(slot)
-        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != scalar_count:
-            raise Error("member ABI: the " + estimator + " scalars block is " + String(scalar_count)
+        var scalar_count = call[].x.rows * call[].x.cols
+        if not call[].x.dense_host(MEMBER_F64) or not _import_scalars_ok(slot, scalar_count):
+            raise Error("member ABI: the " + estimator + " scalars block is " + String(_import_scalar_count(slot))
                         + " host float64 words")
         var given = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=scalar_count, fill=0.0)
@@ -7167,7 +7218,10 @@ def _import(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    if len(slot[].scalars) != _import_scalar_count(slot):
+    # audit onnx-ext: the same admission as the scalars block's (`_import_scalars_ok`): an imported C-form
+    # LabelEncoder's five words (its ONNX default code) are complete; the lane had widened the block's check only, so
+    # every such import was refused here at MEMBER_IMPORT_DONE
+    if not _import_scalars_ok(slot, len(slot[].scalars)):
         raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
     var d = Int(slot[].scalars[0])
     # Lane pyout-w6-L6d: count-data kinds take a width of 0: their door admits a CSR X of n x 0

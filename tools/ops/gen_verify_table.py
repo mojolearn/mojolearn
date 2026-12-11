@@ -1089,8 +1089,13 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
             if call.get("fit"):
                 # its FIT method on the lane's fixture right after the construction (core VerifyCall.make_fit)
                 out.append("    %s.make_fit = String(%s)" % (var, mojo_string(call["fit"])))
+        elif call.get("load"):
+            # lane onnx-ext (2026-12-11): a LOAD call (core VerifyCall.load_path / load_as, core/verify_run.mojo
+            # `_load_call`): the C library's model load of a scratch file an earlier call wrote, as class "class"
+            out.append("    %s.load_path = String(%s)" % (var, mojo_string(call["load"])))
+            out.append("    %s.load_as = String(%s)" % (var, mojo_string(call.get("class", ""))))
         elif not call.get("method"):
-            raise TableError("%s: a call names a \"method\", a \"function\" or a \"make\"" % w)
+            raise TableError("%s: a call names a \"method\", a \"function\", a \"make\" or a \"load\"" % w)
         if call.get("as") in read_back:
             out.append("    %s.keep_result = True" % var)
         if call.get("inout"):
@@ -1684,7 +1689,8 @@ def _lane_state_used(v):
     for call in v.get("calls") or []:
         if not isinstance(call, dict):
             continue
-        if not call.get("function") and not call.get("make") and call.get("on", -1) == -1:
+        if (not call.get("function") and not call.get("make") and not call.get("load")
+                and call.get("on", -1) == -1):
             return True
         for value in call.get("values") or []:
             if isinstance(value, dict) and "lane" in (value.get("ref"), value.get("saved")):
@@ -1754,9 +1760,11 @@ def lane_arms(lane):
             if word not in seen:
                 seen.add(word)
                 arms.append(word)
-        elif re.match(r"^    (?:call|after)_\d+\.(?:function|make) = String\(", line):
-            # a public function call, or a make call (a construction after the calls before it), inside the calls
-            word = ("fn:" if ".function = " in line else "make:") + line.split('String("', 1)[1].rsplit('")', 1)[0]
+        elif re.match(r"^    (?:call|after)_\d+\.(?:function|make|load_as) = String\(", line):
+            # a public function call, or a make call (a construction after the calls before it), inside the calls;
+            # lane onnx-ext: a load call as "load:<class>" (the model load of a file an earlier call wrote)
+            word = ("fn:" if ".function = " in line else ("load:" if ".load_as = " in line else "make:")) + \
+                line.split('String("', 1)[1].rsplit('")', 1)[0]
             if word not in seen:
                 seen.add(word)
                 arms.append(word)

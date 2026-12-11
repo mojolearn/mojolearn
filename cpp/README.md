@@ -84,8 +84,10 @@ written into the program as run-time search paths.
   model file where the estimator has one, and otherwise (an estimator Python's `save` does not cover) every fitted
   block and the classes; `restore(saved)` on a model of the same estimator brings either back.
 - **Parameters after construction.** `model.set_params({{"alpha", 0.5}})` (a fitted model keeps its fit),
-  `model.get_param("alpha")` (a `Value`; a list's elements in `elements()`, `exact()` or `items()`), and
+  `model.get_param("alpha")` (a `Value`; a list's elements in `elements()`, `exact()` or `items()`),
+  `model.get_params()` (every parameter in one `Outputs`, by name; `get_params(true)` for deep=True), and
   `model.clone()` (a new unfitted model with the same parameters; `clone<mojolearn::KMeans>()` for the typed class).
+  A `SavedModel`'s `estimator` is the class its blob holds.
   `Value::integers({...})` passes exact 64-bit integers and `Value::texts({...})` a list of texts. An array given to a
   constructor or to `set_params` is lent to the library, not copied: the model shares its buffer until it is freed.
 - **Several outputs.** A method with several or data-sized outputs (`nn.kneighbors(X)`, `pls.transform(X, Y)`,
@@ -124,10 +126,11 @@ written into the program as run-time search paths.
   `same_structure` is true the answer keeps X's structure: `indptr` and `indices` are empty and `data` is in X's
   stored order.
 - **Keywords of a method** go by name: `forest.fit(X, y, {}, {{"feature_importances", true}})`.
-- **Fitted attributes** are methods of the same name (`km.cluster_centers_()`), and `attribute<T>("name")` reads any
-  of them by name.
+- **Fitted attributes** are methods of the same name (`km.cluster_centers_()`), `attribute<T>("name")` reads any
+  of them by name, and `present("name")` gives any attribute's whole answer as Python presents it, in one `Outputs`.
 - **Errors** are `mojolearn::Error` (a `std::runtime_error`): `what()` is the library's message and `kind()` its
-  Python class (`"ValueError"`, `"TypeError"`, ...).
+  Python class (`"ValueError"`, `"TypeError"`, ...; `"Error"` when the message names none); `fields()` holds the named
+  values a refusal carries (an import refusal's `"source"`) and `problems()` the constructs an import refused.
 - **Warnings** a fit raises are kept in `warnings()` and printed to stderr as Python prints them; change that with
   `mojolearn::set_warning_handler`. A function's (or a method's) warnings are on its `Outputs::warnings()` and go to
   the same handler.

@@ -62,8 +62,13 @@ what is not offered yet, with the reason for each, is at the top of `mojolearn_c
 - Arrays: X is passed by pointer when it is a dense float32, float64, int32 or int64 array in C or Fortran order;
   anything else (a list, a DataFrame, another dtype, a strided view) is converted once by numpy.
 - Labels: numeric labels and str labels go to the core as they are; `classes_` and `predict` give them back.
-- Errors: the core's refusal is raised as the Python exception its text names (`ValueError`, `TypeError`,
-  `NotFittedError`, ...) with the core's text; `mojolearn_capi.core_text(e)` gives the whole text.
+- Framework arrays: PyTorch, JAX, TensorFlow and CuPy arrays in host memory are read through DLPack without a copy;
+  one on a GPU is copied to host memory once by its own library (`x.cpu()`, `cupy.asnumpy`, NumPy), and the answer is
+  that library's array.
+- Parameter grids: `ParameterGrid` / `ParameterSampler` candidates are dicts of the core's copies of the values given
+  (an estimator candidate is the estimator object given).
+- Errors: the core's refusal is raised as the Python exception its class word names (`ValueError`, `TypeError`,
+  `NotFittedError`, ...) with the core's message; `mojolearn_capi.core_text(e)` gives the whole text.
 - Warnings a fit leaves are raised as Python warnings of their class.
 - Threads: different estimators may be used from different threads; one estimator is used by one thread at a time
   (the package locks it); a family the core does not mark as thread-safe runs one call at a time per process.

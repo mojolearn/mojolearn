@@ -75,11 +75,10 @@ its table of the generated types (`estimators::registry`, doc-hidden) into the c
 - An `Estimator` owns its state: `Drop` frees it once; `release()` frees it and reports the status. `Send`, never
   `Sync`, no `Clone`. A handle given as a nested estimator (`Value::from(&est)`) is checked by the core's state table:
   a freed handle is refused in words.
-- `to_saved_state` exports every fitted block by index (`mojolearn_member_export`) and a classifier's `classes_` as stored
-  (numbers or TEXT); `restore_state` makes the estimator by name from the kept values, imports every block (the last
-  with `MOJOLEARN_IMPORT_DONE`) and hands the classes back (`mojolearn_member_labels_restore`). `SavedState::to_bytes`
-  writes a small self-describing format (little-endian words, the machine's byte order recorded for the block bytes);
-  a nested estimator's handle is refused there (it lives in one process).
+- `to_saved_state` is the core's one state blob (`mojolearn_state_save`), which carries its class; `restore_state`
+  loads it with no class expected (`mojolearn_state_load(expected NULL)`; a generated type's own `restore_state` expects
+  its class, so the core refuses another). `SavedState::to_bytes` is the blob itself and `from_bytes` reads its class
+  from the blob (`mojolearn_state_class`): this crate frames nothing.
 - ABI 10: a generated type's `save_bytes()` / `save_to(path)` give the MODEL FILE (the Python package's `save` bytes:
   one format for every language) and `<Estimator>::load_bytes(bytes, device)` / `load_from(path, device)` make a fitted
   model from one (a loaded classifier's `classes_` is read once, so it predicts its labels as after a fit;
@@ -110,8 +109,8 @@ its table of the generated types (`estimators::registry`, doc-hidden) into the c
   caller's slices, the header's `mojolearn_sparse` descriptor) passes where X goes; `View::sequences` is X of rank 3.
 - Two ways to keep a fitted model, one per case (the manifest decides, ABI 11 `model_file` / `model_format`): `save_bytes()`
   is the core's model file, offered only on a class the core serves one for (`HAS_MODEL_FILE`, `MODEL_FORMAT`; one
-  format for every language; Python reads it); `to_saved_state()` is the header's block recipe (export / import / labels
-  restore) for the others, and its `to_bytes` form is this crate's only.
+  format for every language; Python reads it); `to_saved_state()` is the core's state blob for the others (its
+  `to_bytes` form is the blob, which every language reads).
 - ABI 11: a loaded model, a clone and every state of a handle-valued attribute are estimators of their own class as the
   core keeps it (`mojolearn_estimator_class`; `Estimator::load_any(bytes, device)` loads a file of any class); several
   outputs, keyword-sized and X-less rows (`kneighbors`, `sample`, `get_covariance`) come back as `Outputs` in Python's

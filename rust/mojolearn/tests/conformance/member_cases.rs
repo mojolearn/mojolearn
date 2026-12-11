@@ -35,7 +35,7 @@
 // core's process lock serializes the calls of a kind that is not free-threaded. Each case's files have unique names.
 
 use super::*;
-use mojolearn::{AttributeResult, Bf16, Described, Dict, DictValue, NdArray, Nested, ParamValue, View};
+use mojolearn::{AttributeResult, Bf16, Described, Dict, DictValue, Layout, NdArray, Nested, ParamValue, View};
 use mojolearn_sys as sys;
 use std::collections::HashMap;
 
@@ -304,7 +304,22 @@ fn output_field(o: &FunctionOutput) -> Field {
             ..Field::default()
         },
         FunctionOutput::None => Field { dtype: sys::MOJOLEARN_DTYPE_NONE, none: true, ..Field::default() },
-        // every container: no element (a container's leaves are read by their dotted names)
+        // lane adopt-rust-mojo (get_params): a list / tuple of NUMBERS (a tuple parameter's (2, 3), which the C reads
+        // as its one rank-1 field) as its elements in order, rank 1, the first item's dtype; any other container no
+        // element (its leaves are read by their dotted names)
+        FunctionOutput::List(items) | FunctionOutput::Tuple(items)
+            if !items.is_empty() && items.iter().all(|o| matches!(o, FunctionOutput::Array(a) if a.shape().is_empty())
+                                                       || matches!(o, FunctionOutput::Scalar(_))) =>
+        {
+            let parts: Vec<Field> = items.iter().map(output_field).collect();
+            Field {
+                dtype: parts[0].dtype,
+                shape: vec![parts.len() as i64],
+                values: parts.iter().flat_map(|p| p.values.iter().copied()).collect(),
+                raw: parts.iter().flat_map(|p| p.raw.iter().copied()).collect(),
+                ..Field::default()
+            }
+        }
         _ => Field { dtype: -1, ..Field::default() },
     };
     f.source = Some(o.clone());
@@ -1536,6 +1551,119 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str) -> Opt
                 Err(e) => refused(e),
             }
         }
+        // ---- lane adopt-rust-mojo: the core-forms words [member_cases_run.h: present, get_params, closed,
+        // items_refuse, state_save, state_load, attribute_cm], each through the crate's public API ----
+        "present" => match c.model(on)?.present(name) {
+            // B1: the attribute's answer whole (one RESULT); a value's fields by the RESULT's names as the `result`
+            // call reads them; states as their count (a handle is not public)
+            Ok(AttributeResult::Value(v)) => {
+                result_fields(name, "", &v, &mut s.fields);
+                Ok(())
+            }
+            Ok(r) => {
+                let models = r.into_estimators();
+                s.fields.push((
+                    name.to_owned(),
+                    Field { dtype: sys::MOJOLEARN_DTYPE_ESTIMATOR, shape: vec![models.len() as i64],
+                            values: vec![f64::NAN; models.len()], ..Field::default() },
+                ));
+                s.taken.insert(name.to_owned(), models.into_iter().map(Some).collect());
+                Ok(())
+            }
+            Err(e) => refused(e),
+        },
+        "get_params" => match c.model(on)?.get_params(name == "deep") {
+            // B4: get_params(deep) whole (one RESULT): its keys as the answer's outputs
+            Ok(outs) => {
+                s.outs = Some(outs);
+                Ok(())
+            }
+            Err(e) => refused(e),
+        },
+        "closed" => {
+            // B8b: the class's closed words, classed by the core (Estimator::closed_error): kind, message, text
+            let class = c.model(on)?.name().to_owned();
+            let e = Estimator::closed_error(&class);
+            s.fields.push(("kind".to_owned(), text_field(e.kind().as_str())));
+            s.fields.push(("message".to_owned(), text_field(e.text())));
+            s.fields.push(("text".to_owned(), text_field(e.text())));
+            Ok(())
+        }
+        "items_refuse" => match c.model(on)?.attribute_items(name) {
+            // R13: a list's count, else the core's refusal in its words
+            Ok(n) => {
+                s.fields.push(("items".to_owned(), scalar_field(n as f64)));
+                Ok(())
+            }
+            Err(e) => refused(e),
+        },
+        "state_save" => {
+            // R15: the state blob (to_saved_state's bytes: the core's blob alone) and the class the CORE reads from it
+            // (SavedState::from_bytes, mojolearn_state_class)
+            let saved = c.model(on)?.to_saved_state().and_then(|st| st.to_bytes());
+            match saved.and_then(|bytes| SavedState::from_bytes(&bytes).map(|st| (st.estimator().to_owned(), bytes))) {
+                Ok((class, bytes)) => {
+                    s.fields.push(("class".to_owned(), text_field(&class)));
+                    s.fields.push(("length".to_owned(), scalar_field(bytes.len() as f64)));
+                    s.bytes = Some(bytes);
+                    Ok(())
+                }
+                Err(e) => refused(e),
+            }
+        }
+        "state_load" => {
+            // R15: a state from an earlier state_save's blob, NO class expected (the blob carries its own)
+            let Some(bytes) = c.slot(on).and_then(|b| b.bytes.clone()) else {
+                c.fail(format!("state_load {on}: no saved blob (the state_save refused, or never made)"));
+                return None;
+            };
+            match SavedState::from_bytes(&bytes).and_then(|st| st.restore()) {
+                Ok(m) => {
+                    s.model = Some(m);
+                    Ok(())
+                }
+                Err(e) => refused(e),
+            }
+        }
+        "attribute_cm" => match c.model(on)?.attribute_in(name, Layout::ColumnMajor) {
+            // B6: the attribute read COLUMN-MAJOR at its full rank (Estimator::attribute_in), turned back to row-major
+            // HERE, so `same_as` against the row-major read holds only if the core wrote the exact column-major order
+            Ok(a) => {
+                let ext: Vec<usize> = a.shape().to_vec();
+                let cm = match a.data() {
+                    ArrayData::F64(v) => v.clone(),
+                    _ => Vec::new(),
+                };
+                let n: usize = ext.iter().product();
+                let mut rm = vec![0.0f64; n];
+                for (q, slot) in rm.iter_mut().enumerate() {
+                    // row-major element q: its coordinates (last axis fastest), then its column-major index
+                    let (mut rest, mut at, mut step) = (q, 0usize, 1usize);
+                    let mut coord = vec![0usize; ext.len()];
+                    for ax in (0..ext.len()).rev() {
+                        coord[ax] = rest % ext[ax].max(1);
+                        rest /= ext[ax].max(1);
+                    }
+                    for ax in 0..ext.len() {
+                        at += coord[ax] * step;
+                        step *= ext[ax];
+                    }
+                    *slot = cm.get(at).copied().unwrap_or(f64::NAN);
+                }
+                s.fields.push((
+                    name.to_owned(),
+                    Field {
+                        dtype: sys::MOJOLEARN_DTYPE_F64,
+                        shape: ext.iter().map(|&e| e as i64).collect(),
+                        raw: rm.iter().flat_map(|x| x.to_ne_bytes()).collect(),
+                        values: rm,
+                        ..Field::default()
+                    },
+                ));
+                Ok(())
+            }
+            Err(e) => refused(e),
+        },
         other => {
             c.fail(format!("an op {other} this runner does not know"));
             return None;
@@ -1596,7 +1724,8 @@ fn run_call(c: &mut Case<'_>, call: &Node) {
     let (op, name) = (call.get("op").str_or(""), call.get("name").str_or(""));
     let (on, as_) = (call.get("on").str_or(""), call.get("as").str_or(""));
     op.clone_into(&mut c.op);
-    if !matches!(op, "make" | "load" | "function") && c.model(on).is_none() {
+    // (lane adopt-rust-mojo: state_load's `on` names a blob, not a state)
+    if !matches!(op, "make" | "load" | "function" | "state_load") && c.model(on).is_none() {
         c.fail(format!("on {on}: no such state (refused, or never made)"));
         return;
     }
@@ -1626,12 +1755,15 @@ fn run_call(c: &mut Case<'_>, call: &Node) {
 
 /// The version-2 words this runner implements [mc_word_known] (tools/ops/conformance_cases.py V2_WORDS: every one;
 /// `framework` and `ctor` included)
-const WORDS: [&str; 44] = [
+const WORDS: [&str; 52] = [
     "ref", "refs", "dict", "array_value", "vector", "construct_lists", "from", "bits", "fill", "reshape", "function",
     "result", "states", "training_digest", "get_param", "framework", "ctor", "make_only", "at", "row", "col", "apply",
     "nan", "absent", "count", "partition", "distinct", "not_in", "less_than", "at_most", "ratio_to", "shape_any",
     "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus", "ref_minus", "case_dir_expect",
     "or_served", "contains_all", "hex",
+    // lane adopt-rust-mojo: the core-forms words of src/capi/tests/member_cases_core_forms.json (was SKIPPED, audit
+    // core-forms' CORE_FORMS_PENDING, deleted); `named_fit` needs nothing more: call_member reads every fit's RESULT
+    "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm", "named_fit",
 ];
 
 // [mc_files]: the case's files under {case_dir} (version 2 `hex`: its bytes)
