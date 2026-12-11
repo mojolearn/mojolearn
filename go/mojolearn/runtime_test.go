@@ -297,7 +297,7 @@ func TestTheTextBufferProtocol(t *testing.T) {
 
 // A query method is sized by the core with the call's flags (its query + 1): predict_log_proba and
 // predict_joint_log_proba have predict_proba's rows x classes; a query whose size the inputs do not give
-// (kneighbors' k) is refused in words, never answered with the base operation's width.
+// (kneighbors' k) requests a result whose fields carry their actual dimensions.
 func TestQueryMethodSizing(t *testing.T) {
 	fx := fixtureOf(t, "shared")
 	x, y := fx.X(), Vector(fx.yCodes)
@@ -340,10 +340,18 @@ func TestQueryMethodSizing(t *testing.T) {
 	}
 	xv, _ := x.view()
 	knn.mu.Lock()
-	_, _, _, _, err = knn.output(md.op, md.queryFlags(), xv, arrayView{absent: true}, 0, false)
+	dst, _, result, _, err := knn.output(md.op, md.queryFlags(), xv, arrayView{absent: true}, 0, false)
 	knn.mu.Unlock()
-	if _, ok := err.(*Error); !ok {
-		t.Errorf("kneighbors' output was sized (%v): its k is not given by the inputs, the core refuses it", err)
+	if err != nil || !result || dst != nil {
+		t.Fatalf("kneighbors sizing: result=%v, destination=%T, error=%v", result, dst, err)
+	}
+	distances, indices, err := knn.Kneighbors(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if distances.Rows != fx.rows || indices.Rows != fx.rows || distances.Cols != 3 || indices.Cols != 3 {
+		t.Errorf("kneighbors: distances %d x %d, indices %d x %d; want %d x 3",
+			distances.Rows, distances.Cols, indices.Rows, indices.Cols, fx.rows)
 	}
 }
 
@@ -788,7 +796,8 @@ func TestIntegersAndTextsArePackedAsTheHeaderSays(t *testing.T) {
 	if words[0] != 3 || words[1] != big {
 		t.Errorf("INTEGERS words %v; want [3 %d] exactly", words, big)
 	}
-	if got := string(unsafe.Slice((*byte)(unsafe.Pointer(p.texts[1])), 6)); got != "x\x00yz\x00" {
+	const packedTexts = "x\x00yz\x00"
+	if got := string(unsafe.Slice((*byte)(unsafe.Pointer(p.texts[1])), len(packedTexts))); got != packedTexts {
 		t.Errorf("TEXTS bytes %q", got)
 	}
 	if _, err := pack([]string{"c"}, []Value{Texts("a\x00b")}); err == nil {

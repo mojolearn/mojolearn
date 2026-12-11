@@ -1083,12 +1083,9 @@ def positional(p, names, fixed, text_lists=False):
 def method_info(var, m, keywords=None):
     """The methodInfo variable of a method; keywords: its keyword struct <T><Method>Args (lane go-api; splitCall reads
     its packed form, argsOf, for Args and Arg; was lane thin6-g1's keyword table)."""
-    # lane r8-go-py (round 8 TestGeneratedMethodsMatchTheCore: "MultiLabelBinarizer.fit: generated ... y false; the core
-    # answers ... y true"): y and X as the CORE's method word has them, the plan's `core_inputs` (a label-set method's
-    # plan inputs are empty: its y is the variadic array), as cpp_template.inputs_mask reads them. noX stays the Go
-    # call's form (the plan's inputs: a label-set method takes no X argument; the core is not asked it)
-    core_inputs = m.get("core_inputs", m.get("inputs")) or []
-    y = next((i for i in core_inputs if i["name"] == "y"), None)
+    # Label sets arrive as a variadic array in Go, but the core still declares a y input.
+    # The manifest carries the same input bits as the generated core table.
+    takes_y = bool(m["inputs_word"] & 2) if "inputs_word" in m else y_input(m) is not None
     fit_output = "op" + pascal(m["fit_output"].lower()) if m.get("fit_output") else "0"
     query = m.get("query")
     # ABI 11: every operation has its header constant (NAMES: opNames, MOJOLEARN_OP_NAMES); nothing read of the core
@@ -1111,7 +1108,7 @@ def method_info(var, m, keywords=None):
     # y goes as given (MOJOLEARN_CLASSES_GIVEN), so no labels flag either
     return ("var %s = &methodInfo{name: %s, op: %s, fitOutput: %s, query: %d, takesY: %s, noX: %s, result: %s%s}" % (
                 var, go_str(m["name"]), op, fit_output, -1 if query is None else query,
-                "true" if y is not None else "false", "true" if no_x else "false",
+                "true" if takes_y else "false", "true" if no_x else "false",
                 "true" if m["call_form"] in ("result", "names") else "false", outputs))
 
 
