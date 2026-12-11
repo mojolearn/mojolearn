@@ -39,9 +39,13 @@ test_that("text labels go to the core as TEXT: classes_ in code point order, pre
   expect_identical(predict(back, x), p)
   expect_identical(attribute(back, "classes_"), c("B", "a", "b"))
   expect_equal(score(back, x, y), score(m, x, y))
-  # an NA label is a value the core cannot see in text: refused by the glue
+  # an NA label travels as the missing label (MOJOLEARN_TEXT_NA) and a number in a list of labels as the core's word for
+  # a value that is no string (MOJOLEARN_TEXT_MIXED): the core refuses both in np.unique's words (adapters-a-owed: was
+  # the glue's own NA refusal, deleted by thin8-g2, and R's refusal of a list y)
   expect_error(fit(random_forest("classifier", n_estimators = 5), x, replace(y, 2L, NA)),
-               "y has NA labels: a label must be a class", fixed = TRUE)
+               "not supported between instances of 'NoneType' and 'str'", fixed = TRUE)
+  expect_error(fit(random_forest("classifier", n_estimators = 5), x, replace(as.list(y), 2L, list(1))),
+               "not supported between instances of 'double' and 'str'", fixed = TRUE)
 })
 
 test_that("logical labels go to the core as BOOL and come back logical: classes_ and predict", {
