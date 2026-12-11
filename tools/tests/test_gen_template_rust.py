@@ -208,7 +208,9 @@ def test_round2_state_family_and_handle_family():
     # lane thin3-g1 (rows 16-17): the core answers the states as (family, handle) rows; the families output leaves
     assert 'OutputForm { name: "estimator", state_rows: true, ..OutputForm::BASE }' in text
     assert 'OutputForm { name: "fam", sizes: true, ..OutputForm::BASE }' in text
-    assert 'OutputForm { name: "cv", handle: true, handle_family: 7, given: "cv", ..OutputForm::BASE }' in text
+    # lane adopt-rust-mojo (R17): the given handle is the core's mark ("@given.cv" in the RESULT): no `given` emitted
+    assert 'OutputForm { name: "cv", handle: true, handle_family: 7, ..OutputForm::BASE }' in text
+    assert "given:" not in text
 
 
 def test_split_ends_are_the_cores():
