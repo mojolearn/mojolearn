@@ -128,7 +128,7 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(result_notice) X(result_free) X(verify_run) X(verify_coverage)                                                 \
     X(estimator_get_param_times) X(member_list_counts)                                                               \
     X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)                               \
-    X(estimator_present) X(estimator_get_params) X(state_class) X(estimator_closed_text) X(core_last_error_result)   \
+    X(estimator_get_params) X(state_class) X(estimator_closed_text) X(core_last_error_result)   \
     X(result_read) X(estimator_present_read) X(estimator_get_params_read)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
