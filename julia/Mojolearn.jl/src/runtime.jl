@@ -240,6 +240,9 @@ const _fp_estimator_closed_text = Ref{Ptr{Cvoid}}(C_NULL)
 # lane adopt-jl-lean (core-forms B1 / B4, behind-c B8): every attribute answer, get_params whole, a refusal's parts
 const _fp_estimator_present = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_get_params = Ref{Ptr{Cvoid}}(C_NULL)
+# lane fields-form: each of the two with its RESULT's read, ONE call
+const _fp_estimator_present_read = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_estimator_get_params_read = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_core_last_error_result = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 11 (THE ONE LIST row 2): the warnings a function's or a method's RESULT carries
 const _fp_result_notice = Ref{Ptr{Cvoid}}(C_NULL)
@@ -300,6 +303,8 @@ const _ENTRIES = (
     :mojolearn_estimator_closed_text => _fp_estimator_closed_text,
     :mojolearn_estimator_present => _fp_estimator_present,
     :mojolearn_estimator_get_params => _fp_estimator_get_params,
+    :mojolearn_estimator_present_read => _fp_estimator_present_read,
+    :mojolearn_estimator_get_params_read => _fp_estimator_get_params_read,
     :mojolearn_core_last_error_result => _fp_core_last_error_result,
     :mojolearn_result_notice => _fp_result_notice,
     :mojolearn_verify_run => _fp_verify_run,
@@ -2633,10 +2638,15 @@ _one_text(x) = x isa AbstractString ? String(x) : String(x[1])
 function _present(m::Estimator, h::Int64, name::String, dicts::Bool = false)
     r = Ref{Int64}(0)
     got = _serially(m) do
-        _check("estimator_present", ccall(_fp_estimator_present[], Int64, (Int64, Cstring, Ptr{Int64}), h, name, r))
+        # (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_present_read: its form, fields and
+        # "@handles" / "@names" form fields; was present, then the read)
+        form0, words0, buf0 = _read_buffers()
+        rc = ccall(_fp_estimator_present_read[], Int64,
+                   (Int64, Cstring, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Int64, Ptr{UInt8}, Int64),
+                   h, name, r, form0, words0, _READ_FIELDS, buf0, length(buf0))
         try
-            # (lane fields-form: the RESULT's ONE read: its form, fields and "@handles" / "@names" form fields)
-            rd = _result_read(r[])
+            _check("estimator_present", rc)  # (inside: an answer written before a refused read is freed below)
+            rd = _read_finish(r[], form0, words0, buf0)
             form = rd.form
             if form[1] == _RESULT_FORM_STATE || form[1] == _RESULT_FORM_STATES || form[1] == _RESULT_FORM_NAMED_STATES
                 # ("@handles" / "@names": one TEXT value naming the field; core/member_result.mojo writes it rank 1)
@@ -3023,11 +3033,16 @@ function get_params(m::Estimator{N}) where {N}
     h = _live(m)
     r = Ref{Int64}(0)
     tree = _serially(m) do
-        _check("estimator_get_params",
-               ccall(_fp_estimator_get_params[], Int64, (Int64, Int64, Ptr{Int64}), h, Int64(0), r))
+        # (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_get_params_read, its "@lent.<k>"
+        # form fields too; was get_params, then the read)
+        form0, words0, buf0 = _read_buffers()
+        rc = ccall(_fp_estimator_get_params_read[], Int64,
+                   (Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Int64, Ptr{UInt8}, Int64),
+                   h, Int64(0), r, form0, words0, _READ_FIELDS, buf0, length(buf0))
         try
+            _check("estimator_get_params", rc)  # (inside: an answer written before a refused read is freed below)
             times = (k, rank, ext) -> _param_times(m, h, k, rank == 2 ? Int(ext[2]) : 0, prod(@view ext[1:rank]))
-            rd = _result_read(r[])  # (lane fields-form: the RESULT's one read, its "@lent.<k>" form fields too)
+            rd = _read_finish(r[], form0, words0, buf0)
             t = _result_tree(rd; dicts = true, times = times)
             # the caller's own lent objects: only a key this model lent (a handful), the address compared
             for (k, held) in m.lent  # driver-loop: over the model's lent values
@@ -3786,11 +3801,19 @@ const _READ_FIELDS = 16
 const _READ_NAMES = 1024
 
 function _result_read(r::Int64)
-    form = zeros(Int64, _RESULT_READ_WORDS)
-    words = zeros(Int64, _RESULT_FIELD_WORDS * _READ_FIELDS)
-    buf = Vector{UInt8}(undef, _READ_NAMES)
+    form, words, buf = _read_buffers()
     _check("result_read", ccall(_fp_result_read[], Int64, (Int64, Ptr{Int64}, Ptr{Int64}, Int64, Ptr{UInt8}, Int64),
                                 r, form, words, _READ_FIELDS, buf, length(buf)))
+    return _read_finish(r, form, words, buf)
+end
+
+# The first read's buffers (form words, _READ_FIELDS fields' words, _READ_NAMES name bytes): for `_result_read`, or the
+# answer-and-read entries (mojolearn_estimator_present_read / _get_params_read) that fill them with the call.
+_read_buffers() = (zeros(Int64, _RESULT_READ_WORDS), zeros(Int64, _RESULT_FIELD_WORDS * _READ_FIELDS),
+                   Vector{UInt8}(undef, _READ_NAMES))
+
+# The read from a first one already made into `form`, `words`, `buf`: the second read only when the capacity was short.
+function _read_finish(r::Int64, form::Vector{Int64}, words::Vector{Int64}, buf::Vector{UInt8})
     if form[7] == 0
         # (the capacity was short: the sizes the core answered, then the whole read)
         n = max(form[2] + form[5], 1)
