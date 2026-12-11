@@ -2447,55 +2447,73 @@ end
 # its keywords / X / RESULT test, the choice of entry.)
 function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, dst_dtype, value, want_result::Bool;
                 fit::Bool = false)
-    xd, yd, wd = xa.data, ya.data, wa.data
-    rows = out === nothing ? 0 : size(out, 1)      # the rows the core answered (the two-call protocol)
     vp = value === nothing ? Ptr{Float64}(C_NULL) : value
-    # (adapters3, wire6 W6-2: the call asks for its warnings; `noticed` set when it left some)
-    flags |= _CALL_NOTICES
-    noticed = Ref(false)
-    keep = want_result || !isempty(kw.keys)
-    # (got, notes): the call's value and, when it kept a RESULT, that RESULT's warnings (ABI 11), raised after the call,
-    # outside the lock; a call without a RESULT allocates nothing for them
-    got, notes = _serially(m) do
-        GC.@preserve xd yd wd out value begin
-            shape = Int64[rows, oc]
-            ndst = out === nothing ? 0 : 1
+    nd = out === nothing ? Int64(0) : Int64(1)
+    # (got, notes, noticed): the call's value, the warnings of the RESULT it kept (ABI 11; raised after the call, outside
+    # the lock), and whether it left warnings on the state (adapters3, wire6 W6-2). A RESULT is asked when the method's
+    # outputs are one or the call has keywords (its warnings ride on it); any other call asks none.
+    got, notes, noticed = _serially(m) do
+        GC.@preserve out begin
+            # the one dst: the rows the core answered (the two-call protocol) and its columns
+            shape = Int64[out === nothing ? 0 : size(out, 1), oc]
             dsts = Ptr{Cvoid}[_data_ptr(out)]
             ranks = Int64[out isa AbstractVector ? 1 : 2]
             dtypes = Int64[dst_dtype]
-            result = Ref{Int64}(0)
-            GC.@preserve shape dsts ranks dtypes begin
+            GC.@preserve shape begin
                 shapes = Ptr{Int64}[pointer(shape)]
-                GC.@preserve shapes begin _with_named(kw) do n, keys, kinds, numbers, integers, texts, tuples, handles
-                    rc = ccall(_fp_member_call_named[], Int64,
-                               (Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64,
-                                Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64},
-                                Ptr{Int64}, Ptr{Ptr{UInt8}}, Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64,
-                                Ptr{Ptr{UInt8}}, Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64,
-                                Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64, Ptr{Float64},
-                                Ptr{Int64}),
-                               m.family, h, op, _ptr(xa), xa.rows, xa.cols, xa.dtype, _ptr(ya), ya.rows, ya.cols,
-                               ya.dtype, _ptr(wa), wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts,
-                               tuples, handles, 0, C_NULL, C_NULL, C_NULL, C_NULL, C_NULL, ndst, dsts, ranks,
-                               shapes, dtypes, flags, vp, keep ? result : Ptr{Int64}(C_NULL))
-                    noticed[] = _noticed_rc("call_named", rc)
-                end end
-            end
-            # the RESULT the call kept (a method whose outputs are one): its fields read by name, then freed; a
-            # result kept by any other method is freed at once
-            r = result[]
-            r == 0 && return nothing, nothing
-            try
-                found = _result_notices(r)
-                return (want_result ? _result_value(r) : nothing), found
-            finally
-                ccall(_fp_result_free[], Int64, (Int64,), r)
+                _member_call(m, h, op, flags, xa, ya, wa, kw, nothing, nd, dsts, ranks, shapes, dtypes, vp,
+                             want_result || !isempty(kw.keys), want_result ? _result_value : nothing)
             end
         end
     end
     notes === nothing || isempty(notes) || _emit_notices(notes)
-    noticed[] && !(fit && _has(m.mask, _CAN_NOTICES)) && _warn_notices(m)
+    noticed && !(fit && _has(m.mask, _CAN_NOTICES)) && _warn_notices(m)
     return got
+end
+
+# THE ONE MEMBER CALL (audit of lane behind-c-b, the collapse: `_call!` (every fit, partial step and call of a slot) and
+# `_call_rich` (the rich form) make their C call here, so this runtime holds ONE mojolearn_member_call_named and one
+# error and RESULT path): X, y and weights as held, the keywords, the array block `blk` (nothing: none; else the tuple
+# (keys, data, ranks, shapes, dtypes) as `_call_rich` lays it out), the dst block (`nd` outputs: `dsts`, `dranks`,
+# `dshapes`, `dtypes`; 0: none), `vp` (SCORE's number) and `keep` (ask a RESULT). The RESULT, when one was kept, is read
+# by `reader` (the one nested reader's presentation: `_result_value`, `_result_by_name`; nothing: its warnings only) and
+# freed on every path. Answers (the reader's value, the RESULT's warnings, whether the call left warnings on the state).
+# Called under the state's lock (`_serially`). No allocation for a call without an array block.
+function _member_call(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, blk, nd::Int64, dsts, dranks, dshapes,
+                      dtypes, vp, keep::Bool, reader)
+    xd, yd, wd = xa.data, ya.data, wa.data
+    na = blk === nothing ? Int64(0) : Int64(length(blk[1]))
+    kp = na == 0 ? nothing : Ptr{UInt8}[pointer(k) for k in blk[1]]
+    dp = na == 0 ? nothing : Ptr{Cvoid}[_data_ptr(d) for d in blk[2]]
+    sp = na == 0 ? nothing : Ptr{Int64}[pointer(s) for s in blk[4]]
+    result = Ref{Int64}(0)
+    noticed = Ref(false)
+    GC.@preserve xd yd wd blk kp dp sp dsts dranks dshapes dtypes begin
+        _with_named(kw) do n, keys, kinds, numbers, integers, texts, tuples, handles
+            rc = ccall(_fp_member_call_named[], Int64,
+                       (Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64,
+                        Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64},
+                        Ptr{Int64}, Ptr{Ptr{UInt8}}, Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64,
+                        Ptr{Ptr{UInt8}}, Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64,
+                        Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64, Ptr{Float64},
+                        Ptr{Int64}),
+                       m.family, h, op, _ptr(xa), xa.rows, xa.cols, xa.dtype, _ptr(ya), ya.rows, ya.cols,
+                       ya.dtype, _ptr(wa), wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts,
+                       tuples, handles, na, na > 0 ? kp : C_NULL, na > 0 ? dp : C_NULL,
+                       na > 0 ? blk[3] : C_NULL, na > 0 ? sp : C_NULL, na > 0 ? blk[5] : C_NULL,
+                       nd, nd > 0 ? dsts : C_NULL, nd > 0 ? dranks : C_NULL, nd > 0 ? dshapes : C_NULL,
+                       nd > 0 ? dtypes : C_NULL, flags | _CALL_NOTICES, vp, keep ? result : Ptr{Int64}(C_NULL))
+            noticed[] = _noticed_rc("call_named", rc)
+        end
+    end
+    r = result[]
+    r == 0 && return nothing, nothing, noticed[]
+    try
+        found = _result_notices(r)
+        return (reader === nothing ? nothing : reader(r)), found, noticed[]
+    finally
+        ccall(_fp_result_free[], Int64, (Int64,), r)
+    end
 end
 
 # ---- attributes by name
