@@ -7128,14 +7128,21 @@ fn form_word(result: i64, name: &CStr) -> Result<Option<String>> {
     let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
     // SAFETY: dst NULL sizes the field; a RESULT without the field refuses (nothing written).
     let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) };
-    if rc != 0 {
+    if rc != 0 || dtype != sys::MOJOLEARN_DTYPE_TEXT {
         return Ok(None);
     }
-    Ok(match read_field(result, name)? {
-        Some(FunctionOutput::Text(t)) => Some(t),
-        Some(FunctionOutput::Texts(t)) => t.into_iter().next(),
-        _ => None,
-    })
+    // (lane adopt-rust-mojo: the size just answered is the text's byte count: ONE copy, no second sizing and no shape
+    // read (was read_field: four RESULT reads per word, now two; "@given.<output>" is read once per handle output))
+    let mut bytes = zeroed::<u8>(whole(cols, "a text field's bytes")?, "a text field")?;
+    if !bytes.is_empty() {
+        let cap = word(bytes.len(), "a text field's bytes")?;
+        // SAFETY: bytes holds `cap` writable bytes, the field's byte count as just answered; copied as stored.
+        let rc = unsafe {
+            sys::mojolearn_result_get(result, name.as_ptr(), bytes.as_mut_ptr().cast::<c_void>(), cap, -1, &mut rows, &mut cols, &mut dtype)
+        };
+        check("result_get", rc)?;
+    }
+    Ok(texts_of(&bytes).into_iter().next())
 }
 
 fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {
