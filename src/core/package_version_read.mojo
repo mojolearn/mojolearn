@@ -16,6 +16,10 @@ WHERE THE ANSWER COMES FROM, in order:
      where tools/ops/capi_build.sh puts both; `suffix` as core/split_unit.mojo `_split_locate` reads it), called once,
      its answer published in the slot (the handle kept for the process, never closed);
   3. else (a program that compiled the core in and never called the handshake: a native test) PACKAGE_VERSION_UNKNOWN.
+THE VERSION PROBE (lane reuse-probe, 2026-12-11; tools/release_changed.py THE VERSION PROBE): `package_version_probe`
+REPLACES the published word for the rest of the process, so a verify run of the same bytes with only the version word
+changed shows which lanes' digests cover the version. Only the C root's INTERNAL entry mojolearn_core_version_probe
+calls it (tools/ops/core_verify_probe.py, once, after the handshake and before any lane); no product path does.
 
 COST. Read where a version is written: a save of a program or a recipe, a verify document or report, a capture, a
 check's side, the runtime report, the citation. None of them is per row, per element, per batch or per step of a
@@ -159,6 +163,25 @@ def package_version_publish(text: String):
         shared_slot_unlock(words)
     except:
         return
+
+
+def package_version_probe(text: String) -> Bool:
+    """THE VERSION PROBE's word (module note): `text` replaces the published version, published or not, so every later
+    `package_version()` of this process answers it (the handshake's later publications keep it: the first publisher
+    wins and this one counts as published). Under the slot's lock. Called once per probe process, after the handshake
+    and before any lane runs: the readers copy the text without the lock once the word is published, so a replace
+    while another thread reads would race; the probe process has no such thread at that point. False when the slot
+    cannot be reached (the caller refuses in words)."""
+    try:
+        var slot = _SLOT.get_or_create_ptr()
+        var words = rebind[_WordPtr](slot[].words.unsafe_ptr())
+        shared_slot_wait_lock(words)
+        slot[].text[0] = text.copy()
+        Atomic.store[ordering=Ordering.RELEASE](words + 1, Int64(1))
+        shared_slot_unlock(words)
+        return True
+    except:
+        return False
 
 
 def package_version() -> String:
