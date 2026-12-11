@@ -2044,6 +2044,36 @@ type Model struct {
 
 	// scratch: the words of one call (invoke, presentedForm), used under mu only (callScratch)
 	scratch callScratch
+
+	// forms: the presented forms this model's plain calls were answered (presentedForm's cache, under mu; formEntry)
+	forms    [formSlots]formEntry
+	nForms   int
+	formNext int
+}
+
+// formSlots is the presented forms a model keeps (a model's few plain methods at their few X shapes).
+const formSlots = 8
+
+// formGen counts the calls of this package that may change a state (a fit, a partial step, a method asking its
+// warnings or carrying a query word, set_params, set_attribute, a function call, which may fit the estimators it is
+// given): a cached presented form is used only while the count is the one it was asked at (audit adopt-go-cpp).
+var formGen atomic.Uint64
+
+// stateMayChange marks every cached presented form stale (formGen).
+func stateMayChange() { formGen.Add(1) }
+
+// formKey is what a presented form depends on besides the state: the call's op and flags, X's rows, columns, dtype
+// word and a rank-3 X's extents, and the keyword count (the core's ask sees no keyword value).
+type formKey struct {
+	op, flags, rows, cols, dtype, e0, e1, e2 int64
+	nKeywords                                int
+}
+
+// formEntry is one cached presented form: its key, the formGen it was asked at and the core's eight words.
+type formEntry struct {
+	key  formKey
+	gen  uint64
+	form [8]C.int64_t
 }
 
 func (m *Model) base() *Model { return m }
@@ -2632,7 +2662,27 @@ func (m *Model) output(op int64, flags C.int64_t, xv, yv arrayView, nKeywords in
 // mojolearn_member_output_form and _output_form_x, the mojolearn_member_y_word call for a *Table y, a described y's
 // element word, the targets, the Y_MATRIX bit and X-less rows rules of this ask: the core makes the ask.) The caller
 // holds m.mu.
+//
+// Audit adopt-go-cpp (a steady-state predict is ONE core call): the answer of a plain call (no y, no query word, no
+// warnings asked, not a fit; X a dense numeric Matrix or rank-3 Tensor with no descriptor of its own) is kept on the
+// model by formKey and reused while no call that may change a state has run since (formGen: a fit, set_params,
+// set_attribute, a function call, any call with a query word or asking warnings). Any other ask is made every time.
 func (m *Model) presentedForm(op int64, flags C.int64_t, xv, yv arrayView, nKeywords int) ([8]C.int64_t, error) {
+	cacheable := op != opFit && op != opPartialFit && flags == 0 && yv.absent && !xv.absent && len(xv.pins) == 0 &&
+		xv.dtype&^0xff == 0 && DType(xv.dtype) != Text && len(xv.extents) <= 3
+	var key formKey
+	gen := formGen.Load()
+	if cacheable {
+		key = formKey{op: op, flags: int64(flags), rows: xv.rows, cols: xv.cols, dtype: xv.dtype, nKeywords: nKeywords}
+		if len(xv.extents) == 3 {
+			key.e0, key.e1, key.e2 = int64(xv.extents[0]), int64(xv.extents[1]), int64(xv.extents[2])
+		}
+		for i := 0; i < m.nForms; i++ { // small-loop(the model's few kept forms)
+			if e := &m.forms[i]; e.key == key && e.gen == gen {
+				return e.form, nil
+			}
+		}
+	}
 	family := C.int64_t(m.family)
 	state := C.int64_t(m.state.Load())
 	var pin runtime.Pinner
@@ -2655,6 +2705,16 @@ func (m *Model) presentedForm(op int64, flags C.int64_t, xv, yv arrayView, nKeyw
 		return form, lastError("member_call_form", int64(rc))
 	}
 	copy(form[:], wide[:8])
+	if cacheable {
+		slot := m.nForms
+		if slot == formSlots {
+			slot = m.formNext
+			m.formNext = (m.formNext + 1) % formSlots
+		} else {
+			m.nForms++
+		}
+		m.forms[slot] = formEntry{key: key, gen: gen, form: form}
+	}
 	return form, nil
 }
 
@@ -2933,6 +2993,14 @@ func (m *Model) invoke(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []s
 		err = lastError("call_named", int64(rc))
 	}
 	runtime.UnlockOSThread()
+	switch {
+	case flags != 0:
+		stateMayChange() // (a query word or warnings asked: a method that may change the state; presentedForm)
+	case op == opPredict, op == opPredictProba, op == opDecision, op == opScore, op == opTransform,
+		op == opInverseTransform, op == opPredictStd, op == opScoreSamples, op == opNames:
+	default:
+		stateMayChange() // (a fit, a partial step, any other op)
+	}
 	result, value := s.result, float64(s.value)
 	s.result, s.dst[0], s.shape[0] = 0, nil, nil // (the scratch keeps no output buffer alive past the call)
 	if err != nil || !keep {
@@ -3608,6 +3676,7 @@ func (m *Model) SetAttribute(name string, a Array) error {
 	v = tensorStrided(v, &pin)
 	cn := keyCString(name)
 	state := C.int64_t(m.state.Load())
+	defer stateMayChange() // (the cached presented forms: presentedForm)
 	return m.do("estimator_set_attribute", func() C.int64_t {
 		return C.mojolearn_estimator_set_attribute(m.cname, state, cn, v.ptr, C.int64_t(v.rows), C.int64_t(v.cols),
 			C.int64_t(v.dtype))
@@ -4720,6 +4789,7 @@ func (m *Model) SetParams(opts ...Option) error {
 	// a new array value is lent for the state's life (ABI 11, decision (q)); the value it replaces is unpinned
 	lent := lend(p, keys, values)
 	state := C.int64_t(m.state.Load())
+	defer stateMayChange() // (the cached presented forms: presentedForm)
 	err = m.do("set_params", func() C.int64_t {
 		return C.mojolearn_estimator_set_params(state, p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(),
 			p.integersPtr(), p.textsPtr(), p.tuplesPtr(), p.handlesPtr())
@@ -5667,6 +5737,8 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	}
 	scalars := make([]C.double, f.scalars+1)
 	var result C.int64_t
+	// (a function may fit or change the estimators it is given: the cached presented forms go stale; presentedForm)
+	defer stateMayChange()
 	err = ccall("function_call", func() C.int64_t {
 		return C.mojolearn_function_call(f.id, p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(), p.integersPtr(),
 			p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), nArrays, akeysPtr, adataPtr, aranksPtr, ashapesPtr,
