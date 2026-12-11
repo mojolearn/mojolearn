@@ -78,8 +78,10 @@ def test_result_object_struct():
     m = fit(result_object={"class": "DecomposeResult", "attributes": ["observed", "trend"]})
     text = text_of(estimator([m]))
     assert "pub struct ToyDecomposeResult {" in text and "pub observed: Option<FunctionOutput>," in text
-    assert 'Ok(ToyDecomposeResult { observed: self.inner.attr_stored(c"observed")?, ' \
-           'trend: self.inner.attr_stored(c"trend")? })' in text
+    # lane adopt-rust-mojo (B2): the fit's own RESULT carries the result object (no attribute read after the fit)
+    assert "let mut fields = self.inner.fit_result(" in text
+    assert 'Ok(ToyDecomposeResult { observed: fields.take("observed"), trend: fields.take("trend") })' in text
+    assert "attr_stored" not in text
 
 
 def test_attributes_none_compose_stored():
@@ -89,8 +91,11 @@ def test_attributes_none_compose_stored():
              {"name": "block_", "dtype_from_block": True, "doc": "B."}]
     text = text_of(estimator([fit()], attrs))
     assert "pub fn nothing_(&self) -> Value {" in text
-    assert "pub struct ToyMonitor {" in text and "pub tol: ParamValue," in text
-    assert 'Ok(ToyMonitor { history: self.inner.attr_stored(c"history_")?, tol: self.inner.get_param("tol")? })' in text
+    # lane adopt-rust-mojo (B1): ONE present answers the composed object, each field by its Python name; a parameter
+    # as get_params writes it
+    assert "pub struct ToyMonitor {" in text and "pub tol: Option<FunctionOutput>," in text
+    assert 'let mut fields = self.inner.present_fields(c"monitor_")?;' in text
+    assert 'Ok(ToyMonitor { history: fields.take("history"), tol: fields.take("tol") })' in text
     assert " ro block_() -> Option<FunctionOutput> = " in text
 
 
@@ -162,10 +167,10 @@ def test_containers_are_rusts_vecs_tuples_pairs_and_csr():
     for a in ("fit_loop_", "loss_curve_", "runs_", "graph_"):
         assert ' ro %s() -> FunctionOutput = attribute_nested(c"%s");' % (a, a) in text
     assert "tuple_of" not in text and "attribute_csr" not in text
-    # the one container the adapter still builds: a state attribute keyed by another (plan "keyed_states")
-    assert "pub fn fitters_(&self) -> Result<Vec<(f64, Estimator)>> {" in text
-    assert 'let keys = self.inner.attribute_matrix::<f64>(c"causes_")?.into_vec();' in text
-    assert 'let values = self.inner.attr_estimators(c"fitters_")?;' in text and "dict_of(keys, values)" in text
+    # lane adopt-rust-mojo (B1): a state attribute keyed by another (plan "keyed_states") is ONE present, the states
+    # by the core's key texts (the adapter builds no container)
+    assert ' ro fitters_() -> Vec<(String, Estimator)> = present_named(c"fitters_");' in text
+    assert "dict_of" not in text and 'c"causes_"' not in text
 
 
 def test_function_forms_and_the_record_sent_as_its_parts():
