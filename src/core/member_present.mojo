@@ -51,6 +51,8 @@ from core.member_schema_run import (
 from core.member_schema_run import schema_attribute_item  # lane r8-core: a multi-output classes_ as one RESULT
 from core.result_store import ResultArray, ResultNesting  # lane r8-core (`member_present_label_list`)
 from std.memory import unsafe_memcpy  # lane r8-core
+from core.member_abi import MEMBER_BOOL, MEMBER_BOOL32, member_dtype_bytes  # audit r8-core: classes_ in y's dtype
+from core.member_convert import member_convert  # audit r8-core (a leaf: member_abi and the host pool only)
 
 #: Or-ed into y's dtype word of a fit (and into the `y_dtype` of a sizing ask, core/member_present_entry.mojo): y is a
 #: MATRIX (rank 2) even with one column (capi MOJOLEARN_LAYOUT_Y_MATRIX; beside MOJOLEARN_LAYOUT_COLUMN_MAJOR 256,
@@ -383,13 +385,26 @@ def member_present_label_list(plan: MemberPlan, record: MemberSchemaRecord, stat
             continue
         var item = schema_attribute_item(plan, record, state, e, which, j)
         var k = len(item.owned)  # int64 / float64 words (the labels' or the codes'), never a view of the state
-        var data = List[UInt8](length=max(k * 8, 8), fill=UInt8(0))
-        if k > 0:
+        # audit r8-core: each output's classes in the dtype of the fit's y (scikit-learn's np.unique keeps y's dtype),
+        # as the one-output classes_ is presented (`member_present_label_dtype`, read in `member_present_attribute`);
+        # R's 4-byte logical as one-byte booleans (the RESULT's bool form). The table's int64 / float64 words
+        # converted once (core/member_convert.mojo, the label dtypes it writes from those two sources)
+        var shown = member_present_label_dtype(record.y_dtype, item.dtype)
+        if shown == MEMBER_BOOL32:
+            shown = MEMBER_BOOL
+        elif shown == SCHEMA_DTYPE_TEXT:
+            shown = item.dtype  # (numeric words of a TEXT-word fit: none today; kept as stored)
+        var width = member_dtype_bytes(shown)
+        var data = List[UInt8](length=max(k * width, 8), fill=UInt8(0))
+        if k > 0 and shown == item.dtype:
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr())),
                           src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(item.owned.unsafe_ptr())),
                           count=k * 8)
+        elif k > 0:
+            member_convert(Int(item.owned.unsafe_ptr()), item.dtype, k, Int(data.unsafe_ptr()), shown, 1, k, False)
         _ = len(item.owned)  # read through its address above
-        arrays.append(ResultArray(String(j), item.dtype, 1, k, 0, data^))
+        _ = len(data)  # written through its address above
+        arrays.append(ResultArray(String(j), shown, 1, k, 0, data^))
     var nesting = ResultNesting()
     nesting.as_list(String(""), outputs)
     var declared = nesting.fields()
