@@ -299,6 +299,9 @@ def wide_word[A: DType](v: Float64) -> Int64:
 
 @always_inline
 def _fw[A: DType](w: Int64) -> Scalar[A]:
+    comptime assert not (is_apple_gpu() and A == DType.float64), (
+        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+    )
     comptime if not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](bitcast[DType.float64](w))
     else:
@@ -308,7 +311,9 @@ def _fw[A: DType](w: Int64) -> Scalar[A]:
 # ---------------------------------------------------------------- the compute type's arithmetic (identical seams)
 
 # Fit, step and predict specialize Metal on float16 storage and float32 arithmetic.
-# Keep the same compile-time restriction at the raw-word and arithmetic boundaries.
+# Keep the same compile-time restriction at the raw-word and arithmetic boundaries. Each seam below asserts it
+# (lane cxb-core): without the assert an Apple instantiation with A = float64 would take the float32 arm and rebind a
+# Float32 to a Scalar[float64]; with it a float64 Metal build stops with the message instead.
 
 
 @always_inline
@@ -333,6 +338,9 @@ def _sub[A: DType](a: Scalar[A], b: Scalar[A]) -> Scalar[A]:
 @always_inline
 def _mul[A: DType](a: Scalar[A], b: Scalar[A]) -> Scalar[A]:
     """The pinned product (never fused into a neighbour)."""
+    comptime assert not (is_apple_gpu() and A == DType.float64), (
+        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+    )
     comptime if not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](identical_mul64(rebind[Float64](a), rebind[Float64](b)))
     else:
@@ -342,6 +350,9 @@ def _mul[A: DType](a: Scalar[A], b: Scalar[A]) -> Scalar[A]:
 @always_inline
 def _fma[A: DType](a: Scalar[A], b: Scalar[A], c: Scalar[A]) -> Scalar[A]:
     """a b + c, one rounding (an explicit fma: correctly rounded on every target)."""
+    comptime assert not (is_apple_gpu() and A == DType.float64), (
+        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+    )
     comptime if not is_apple_gpu() and A == DType.float64:
         return fma(a, b, c)
     else:
@@ -350,6 +361,9 @@ def _fma[A: DType](a: Scalar[A], b: Scalar[A], c: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _div[A: DType](a: Scalar[A], b: Scalar[A]) -> Scalar[A]:
+    comptime assert not (is_apple_gpu() and A == DType.float64), (
+        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+    )
     comptime if not is_apple_gpu() and A == DType.float64:
         return a / b
     else:
@@ -358,6 +372,9 @@ def _div[A: DType](a: Scalar[A], b: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _exp[A: DType](x: Scalar[A]) -> Scalar[A]:
+    comptime assert not (is_apple_gpu() and A == DType.float64), (
+        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+    )
     comptime if not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](identical_exp64(rebind[Float64](x)))
     else:
@@ -366,6 +383,9 @@ def _exp[A: DType](x: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _log[A: DType](x: Scalar[A]) -> Scalar[A]:
+    comptime assert not (is_apple_gpu() and A == DType.float64), (
+        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+    )
     comptime if not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](identical_log64(rebind[Float64](x)))
     else:
@@ -374,6 +394,9 @@ def _log[A: DType](x: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _sqrt[A: DType](x: Scalar[A]) -> Scalar[A]:
+    comptime assert not (is_apple_gpu() and A == DType.float64), (
+        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+    )
     comptime if not is_apple_gpu() and A == DType.float64:
         # mathlint audit (2026-12-09): binary64 sqrt per target, chosen at compile time. The host and NVIDIA
         # (sqrt.rn.f64) are IEEE correctly rounded: the hardware word. AMD lowers a float64 sqrt to a v_rsq_f64 seed
@@ -395,6 +418,9 @@ def _sqrt[A: DType](x: Scalar[A]) -> Scalar[A]:
 
 @always_inline
 def _tanh[A: DType](x: Scalar[A]) -> Scalar[A]:
+    comptime assert not (is_apple_gpu() and A == DType.float64), (
+        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+    )
     comptime if not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](tanh64(rebind[Float64](x)))
     else:
@@ -404,6 +430,9 @@ def _tanh[A: DType](x: Scalar[A]) -> Scalar[A]:
 @always_inline
 def _sigmoid[A: DType](x: Scalar[A]) -> Scalar[A]:
     """1 / (1 + exp(-x)) (PyTorch's sigmoid on a double; the float32 seam on a half model's opmath words)."""
+    comptime assert not (is_apple_gpu() and A == DType.float64), (
+        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+    )
     comptime if not is_apple_gpu() and A == DType.float64:
         return Scalar[A](1) / (Scalar[A](1) + _exp[A](-x))
     else:
@@ -451,6 +480,9 @@ def _raw[A: DType](bits: UInt64, kind: Int, size: Int) -> Scalar[A]:
     """The caller's element of (kind, size) as the compute type (the admission cast): floats by value (a float64
     input of a float16 model narrowed through the soft binary64 rounding, no float64 instruction on any GPU),
     integers by value, bool 0 / 1."""
+    comptime assert not (is_apple_gpu() and A == DType.float64), (
+        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+    )
     if kind == CAST_KIND_FLOAT:
         if size == 8:
             comptime if not is_apple_gpu() and A == DType.float64:
@@ -701,6 +733,9 @@ def _act2_vjp64(code: Int, approx: Int, x: Float64, g: Float64, f: Float64) -> F
 
 @always_inline
 def _act2[A: DType](code: Int, approx: Int, x: Scalar[A], f: Scalar[A]) -> Scalar[A]:
+    comptime assert not (is_apple_gpu() and A == DType.float64), (
+        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+    )
     comptime if not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](_act2_64(code, approx, rebind[Float64](x), rebind[Float64](f)))
     else:
@@ -710,6 +745,9 @@ def _act2[A: DType](code: Int, approx: Int, x: Scalar[A], f: Scalar[A]) -> Scala
 
 @always_inline
 def _act2_vjp[A: DType](code: Int, approx: Int, x: Scalar[A], g: Scalar[A], f: Scalar[A]) -> Scalar[A]:
+    comptime assert not (is_apple_gpu() and A == DType.float64), (
+        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+    )
     comptime if not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](_act2_vjp64(code, approx, rebind[Float64](x), rebind[Float64](g),
                                              rebind[Float64](f)))
@@ -1521,6 +1559,9 @@ comptime WIDE_LOSS_HINGE = 16
 
 @always_inline
 def _log1p[A: DType](x: Scalar[A]) -> Scalar[A]:
+    comptime assert not (is_apple_gpu() and A == DType.float64), (
+        "seq_wide: a float64 compute type reached an Apple GPU kernel; Metal has no float64 (refuse WIDE_F64)"
+    )
     comptime if not is_apple_gpu() and A == DType.float64:
         return rebind[Scalar[A]](log1p64(rebind[Float64](x)))
     else:
