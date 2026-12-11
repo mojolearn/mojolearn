@@ -1292,23 +1292,8 @@ function from_framework(framework::AbstractString, model::AbstractString, mode::
     return m
 end
 
-# The candidate lists of the grid the core HOLDS (lane thin8-g2, core8 g2 #6: read back whole with
-# mojolearn_estimator_get_param_tree, `_param_tree`, decoded in the order the core keeps it: dict by dict, key by key),
-# which a grid's candidate positions index (`_grid_candidate`); `nothing` for a model whose class takes no grid as ONE
-# TREE value. Once per getindex / iterate. (Deleted: the copy of the caller's grid the model kept, `grid`.)
-function _grid_of(m::Estimator{N}) where {N}
-    key = findfirst(==("param_grid"), _readings(Estimator{N}))
-    (key === nothing || !(key in _tree_params(Estimator{N}))) && return nothing
-    g = _serially(() -> _param_tree(m, _live(m), key), m)
-    out = Pair{String,Vector{Any}}[]
-    for d in (g isa _TreeDict ? (g,) : g)  # driver-loop: over the grid's dicts and keys (its structure)
-        d isa _TreeDict || continue
-        for (k, c) in d.items
-            push!(out, string(k) => (c isa Vector{Any} || c isa Tuple ? Any[c...] : Any[c]))
-        end
-    end
-    return out
-end
+# (lane adopt-jl-lean, core-forms B3: `_grid_of`, the grid's TREE read back by a second call per getindex / iterate so
+# its candidate positions could be looked up, is deleted: the core answers each candidate as its values, `_candidates`)
 
 # A construction value of a "delivered" param (the manifest's "delivered_by": a dict form of named arrays, or one
 # array) as (the value sent at NEW: not sent, the block's key => array pairs); any other value as (itself, no block).
