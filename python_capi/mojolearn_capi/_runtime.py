@@ -397,8 +397,12 @@ _notice = _C["mojolearn_estimator_notice"]
 _function_find = _C["mojolearn_function_find"]
 _function_describe = _C["mojolearn_function_describe"]
 _function_output = _C["mojolearn_function_output"]
-_function_outputs = _C["mojolearn_function_outputs"]
-_function_output_dtypes = _C["mojolearn_function_output_dtypes"]  # lane thin2-core (row 18): the followed dtype
+# lane adopt-py (behind-c-a E4): a function's outputs sized AND formed in one call (was mojolearn_function_outputs and,
+# for a "follows" function, mojolearn_function_output_dtypes); its per-output forms (capi MOJOLEARN_CALL_FORM_DST 0,
+# _NONE 4; _RESULT 1 and _SCALAR 5 take no dst either)
+_function_call_form = _C["mojolearn_function_call_form"]
+_FORM_DST = _W.get("CALL_FORM_DST", 0)
+_FORM_NONE = _W.get("CALL_FORM_NONE", 4)
 # (lane wire-gen: named apart from the Python-level `_function_call` below, which used to rebind this name and so
 # call itself with the C argument list: every generated function raised TypeError)
 _c_function_call = _C["mojolearn_function_call"]
@@ -7437,26 +7441,24 @@ def _function_call_body(f, arrays, values, outs=()):
     s_ranks = (c_int64 * max(no, 1))()
     s_dtypes = (c_int64 * max(no, 1))()
     s_shapes = (c_int64 * (max(no, 1) * RANK_MAX))()
+    s_forms = (c_int64 * max(no, 1))()
     values_out = (c_double * max(no, 1))()
     result = c_int64(0)
     outputs = [None] * no
     # (decided item 5: the core takes the process-wide lock inside the call, core/function_route.mojo `function_run`;
     # the sizing call reads no data and takes none)
-    rc = _function_outputs(f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, na, c_akeys, c_ranks,
-                           ctypes.addressof(c_shapes), s_ranks, s_shapes, s_dtypes)
+    # lane adopt-py (behind-c-a E4): ONE mojolearn_function_call_form sizes AND forms every output for the call's arrays
+    # (an output whose dtype follows an input array answered in it, the arrays' dtype words given), and says per output
+    # how the call takes it: DST (allocate these extents), RESULT (pass NULL, read by name), NONE (absent for these
+    # values), SCALAR (its value slot). Was: mojolearn_function_outputs, a second mojolearn_function_output_dtypes for a
+    # "follows" function, and this adapter's allocation rule (kind, plain, dtype, rank, extents)
+    rc = _function_call_form(f.id, n, keys, kinds, numbers, integers, texts, tuples, handles, na, c_akeys, c_ranks,
+                             ctypes.addressof(c_shapes), c_dtypes, s_ranks, s_shapes, s_dtypes, s_forms)
     if rc:
-        _raise("function_outputs", rc)
-    if f.follows:
-        # lane thin2-core (row 18): the core sets the dtype an output follows (matmul's product in a's float64)
-        rc = _function_output_dtypes(f.id, na, c_akeys, c_dtypes, no, s_dtypes)
-        if rc:
-            _raise("function_output_dtypes", rc)
-    # lane owed-py (audit fix-py-conf's 9 metrics values: accuracy_score / precision / recall / f1 / zero_one_loss /
-    # confusion / contingency / multilabel matrices answered None): an output that does not exist for these values is
-    # the sizing's rank 0 with dtype -1 (core/function_route.mojo `_function_sizes_of`); rank -1 with dtype -1 is an
-    # output whose rank AND dtype the entry decides ("dtype": "entry"), which exists and is read from the RESULT. Was
-    # every dtype -1 read as absent. One compare per output per call
-    gone_at = [s_dtypes[k] < 0 and s_ranks[k] >= 0 for k in range(no)]
+        _raise("function_call_form", rc)
+    # an output that does not exist for these values is the core's NONE form (the sizing's rank >= 0 with dtype -1, a
+    # sizes or families output another is cut by); every other output exists. One compare per output per call
+    gone_at = [s_forms[k] == _FORM_NONE for k in range(no)]
     # an ARRAY output whose size is known now: written by the core into its language array (row-major)
     dsts = [None] * no
     d_addr = (c_void_p * max(no, 1))()
@@ -7479,11 +7481,12 @@ def _function_call_body(f, arrays, values, outs=()):
             d_ranks[k] = r
             d_dtypes[k] = code
             d_shapes[k] = ctypes.addressof(shape_arr)
-        elif f.out_kinds[k] == OUTPUT_KIND_ARRAY and f.plain[k] and s_dtypes[k] in _DST_CODES \
-                and rank >= 0 and all(e >= 0 for e in ext):
-            # (lane thin5-core: rank -1, known after the call, e.g. a dict of arrays' per-key answers, has no dst)
-            # ABI 11: a complex / U8 / U32 / I8 / BF16 output too, in its own dtype (BF16 as its raw words)
-            code = s_dtypes[k]  # (lane thin2-core: a followed dtype is the core's, mojolearn_function_output_dtypes)
+        elif s_forms[k] == _FORM_DST and s_dtypes[k] in _ITEM and f.out_names[k] not in f.by_key:
+            # lane adopt-py (behind-c-a E4): the core's DST form (an ARRAY of known extents answered as itself); its
+            # dtype is the core's (a followed dtype too). A dtype this language has no array for (`_ITEM`) and a
+            # fields-by-key output (`by_key`, its WRAP below) pass NULL and are read from the RESULT. (Deleted: the
+            # kind / `plain` / dtype / rank / extents rule)
+            code = s_dtypes[k]
             out, addr = _empty(code, ext if rank else (1,))
             dsts[k] = out
             d_addr[k] = addr

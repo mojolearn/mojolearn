@@ -7877,7 +7877,7 @@ comptime _FUNCTION_FORM_SCALAR = PRESENT_CALL_SCALAR
 
 
 def _function_output_form(plan_outputs: List[FunctionOutputSpec], k: Int, rank: Int, dtype: Int,
-                          extents: MutPointer[Int64, MutUntrackedOrigin]) -> Int:
+                          extents: MutPointer[Int64, MutUntrackedOrigin], result_object: Bool) -> Int:
     """How the coming mojolearn_function_call takes visible output `k` (index into the layout's outputs): a SCALAR its
     value slot; an output no call writes for these values (rank 0, dtype -1), or the sizes output another is cut by or
     whose families another answers (it leaves the RESULT), NONE; an ARRAY of known extents that is answered as itself,
@@ -7891,7 +7891,11 @@ def _function_output_form(plan_outputs: List[FunctionOutputSpec], k: Int, rank: 
             return _FUNCTION_FORM_NONE
     if dtype < 0 and rank >= 0:
         return _FUNCTION_FORM_NONE  # the header's rule: rank >= 0 with dtype -1 is absent (rank -1, dtype -1 exists)
-    if (rank < 0 or o.kind != FUNCTION_OUTPUT_ARRAY or o.by_entry or o.from_result or o.list_items or o.split_by >= 0
+    # lane adopt-py: a RESULT OBJECT's outputs are its RESULT's fields: the call refuses a dst for any of them
+    # (core/function_call.mojo `_takes_no_dst`, `lay.result_object`), so the form is RESULT (was DST for an array of
+    # known extents: an adapter following the form had every result-object function refused). One test per output
+    if (result_object or rank < 0 or o.kind != FUNCTION_OUTPUT_ARRAY or o.by_entry or o.from_result or o.list_items
+            or o.split_by >= 0
             or o.per_item >= 0 or o.container_form != 0 or o.container_rows or o.parts_tuple
             or len(o.field_names) > 0 or o.families_of >= 0 or o.text_form != 0 or dtype < 0
             or dtype == SCHEMA_DTYPE_TEXT):
@@ -7933,7 +7937,7 @@ def mojolearn_function_call_form(function: Int, n: Int, keys: Int, kinds: Int, n
         var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_forms)
         for v in range(n_visible):  # small-loop(the visible outputs)
             f[v] = Int64(_function_output_form(plan[].layout.outputs, plan[].visible[v], Int(r[v]), Int(t[v]),
-                                               s + FUNCTION_RANK_MAX * v))
+                                               s + FUNCTION_RANK_MAX * v, plan[].layout.result_object))
         return CAPI_OK
     except error:
         return _refused(String(error))
