@@ -56,7 +56,7 @@ from std.atomic import Atomic  # lane interchange: the result's holders word (`r
 from std.sys.info import size_of
 from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_C64, MEMBER_C128, MEMBER_DTYPE_MASK,
-    member_dtype_bytes,
+    member_dtype_bytes, MEMBER_ESTIMATOR,
 )
 from core.member_abi import MEMBER_BOOL  # lane thin3-core: a bool field read column-major
 from core.member_convert import member_convert
@@ -83,9 +83,6 @@ comptime RESULT_LAYOUT_COLUMN_MAJOR = 256
 #: MOJOLEARN_DTYPE_TEXT, restated so this light file imports no schema module): `rows` NUL-ended UTF-8 values back
 #: to back in `data` (cols 0); its size is its BYTES (`ResultArray.byte_count`), copied as stored.
 comptime RESULT_DTYPE_TEXT = 5
-#: A HANDLE field (capi MOJOLEARN_DTYPE_ESTIMATOR, core/answer_fields.mojo ANSWER_DTYPE_ESTIMATOR): one int64 word per
-#: handle; `result_copy` copies its words as int64.
-comptime RESULT_DTYPE_ESTIMATOR = 13
 
 
 @always_inline
@@ -830,25 +827,14 @@ def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) ra
                           src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr())),
                           count=need)
         return
-    if field.dtype == RESULT_DTYPE_ESTIMATOR:
-        # lane adopt-jl-lean: a HANDLE field (MOJOLEARN_DTYPE_ESTIMATOR: B3 grid candidates, B4 get_params, B1 param
-        # answers write the handle the caller GAVE as one int64 word) is copied as its int64 words, asked as stored (-1),
-        # as MOJOLEARN_DTYPE_ESTIMATOR or as int64; was refused for every reader (its element bytes are 0 in the dtype
-        # table, and int64 sent it to member_convert with a source dtype it has no pass for). One memcpy of its words.
-        var asked = dst_dtype & (RESULT_LAYOUT_COLUMN_MAJOR - 1) if dst_dtype >= 0 else RESULT_DTYPE_ESTIMATOR
-        if asked != RESULT_DTYPE_ESTIMATOR and asked != MEMBER_I64:
-            raise Error("TypeError: mojolearn core: result field '" + field.name + "' holds estimator handles: read it "
-                + "with dtype -1, MOJOLEARN_DTYPE_ESTIMATOR or int64, not " + String(dst_dtype))
-        var words = len(field.data)
-        if dst == 0 or dst_bytes < words:
-            raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' needs " + String(words)
-                + " bytes, the buffer holds " + String(dst_bytes))
-        if words > 0:
-            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr())),
-                          count=words)
-        return
-    var wanted = field.dtype if dst_dtype < 0 else (dst_dtype & (RESULT_LAYOUT_COLUMN_MAJOR - 1))
+    # audit adopt-rust-mojo: an ESTIMATOR field (dtype 13: core/answer_fields.mojo `answer_i64` writes ONE int64 handle
+    # per element: get_params' / present's estimator a parameter holds, a function's state output) is copied as its
+    # int64 words, read as stored or asked as int64 / 13 (was refused: result_item_bytes answers 0 for 13, "a result
+    # field is read as float32, float64, int32 or int64, not dtype 13", so every adapter's as-stored read of it failed)
+    var stored = MEMBER_I64 if field.dtype == MEMBER_ESTIMATOR else field.dtype
+    var wanted = stored if dst_dtype < 0 else (dst_dtype & (RESULT_LAYOUT_COLUMN_MAJOR - 1))
+    if wanted == MEMBER_ESTIMATOR:
+        wanted = MEMBER_I64
     if (field.dtype == MEMBER_C64 or field.dtype == MEMBER_C128) and (wanted == MEMBER_F32 or wanted == MEMBER_F64
                                                                         or (field.dtype == MEMBER_C64 and wanted == MEMBER_C128)):
         # a complex field read as its PARTS (audit-p3-f3b SN4, audit-p3-f4 S-SIG-4): 2 x count float32 (C64) or float64
@@ -886,10 +872,10 @@ def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) ra
     if count == 0:
         return
     var src = Int(field.data.unsafe_ptr())
-    if wanted == field.dtype and not column_major:
+    if wanted == stored and not column_major:
         unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
                       src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src), count=count * item)
     else:
         var cols = field.cols if field.cols > 0 else 1
-        member_convert(src, field.dtype, cols, dst, wanted, field.rows, cols, column_major)
+        member_convert(src, stored, cols, dst, wanted, field.rows, cols, column_major)
     _ = len(field.data)  # read through `src` above
