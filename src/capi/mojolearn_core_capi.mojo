@@ -7146,6 +7146,16 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
         if named.refusal.byte_length() > 0:
             return _named_refusal(named)
         _ = _take_index_base(named)  # lane wiring-core: the reserved base value is no value of the function's
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            # lane r8-go-py (round 8: 19 parallel_classical.* cases in Go and Python, "missing 2 required positional
+            # arguments" where the C runner, which sizes nothing, met "has no kernel on this library's column"): the
+            # call refuses a route this column does not serve FIRST (core/function_call.mojo step 0), before the keys;
+            # the sizing now answers the same words in the same order. Only in the CPU library, which forwards no
+            # refused function call (a GPU library's sizing stays as it was: its call may forward to the CPU library)
+            var plan = function_plan_at(function)
+            if not plan[].route.served:
+                _free_made_all(named)
+                return _refused(plan[].route.refusal)
         var sizes = List[Int]()
         try:
             var given = _c_views(n_arrays, array_keys, 0, ranks, shapes, 0, "mojolearn_function_outputs array")
