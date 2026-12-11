@@ -4432,8 +4432,9 @@ protected:
                       std::int64_t second_dtype, bool second_as_first,
                       std::initializer_list<detail::Named> extra = {}) {
         require();
-        // (audit predict-cache: a kept form's refused call retried once with the extent asked again, with_extent)
-        return with_extent(m.op, detail::query_flags(m), X, y, 0, [&](const detail::Extent &size) {
+        // (audit predict-cache: never a kept form here, `keepable` false: the core's dst check compares output 0 only,
+        // and the second output is sized from the first's form)
+        const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0, false);
         Outputs out;
         out.entries_.resize(2);
         Outputs::Entry &a = out.entries_[0];
@@ -4459,7 +4460,6 @@ protected:
         call_named(m.op, detail::query_flags(m), X, y, Input(), kw, block,
                    detail::DstBlock{2, dsts, ranks, shapes, dtypes}, &value, &kept.handle);  // (the one C call)
         return out;
-        });
     }
 
     /// One operation answering one number (score): y and sample_weight as the method takes them (a classifier fitted
@@ -4563,9 +4563,12 @@ private:
     /// X's rows, columns, dtype and rank-3 extents, keyword count) and reused while no call that may change a state has
     /// run since (detail::form_generation). Any other ask is made every time.
     void call_form(std::int64_t op, std::int64_t flags, const Input &X, const Input &y, std::int64_t n_keywords,
-                   std::int64_t *form) {
+                   std::int64_t *form, bool keepable = true) {
         const std::int64_t xd = X.dtype();
-        const bool keep = op != MOJOLEARN_OP_FIT && op != MOJOLEARN_OP_PARTIAL_FIT && flags == 0 && !y.present() &&
+        // (audit predict-cache: `keepable` false for a call whose dst the core's check does not cover whole: call_pair's
+        // second output, sized from the first's form)
+        const bool keep = keepable && op != MOJOLEARN_OP_FIT && op != MOJOLEARN_OP_PARTIAL_FIT && flags == 0 &&
+                          !y.present() &&
                           X.present() && xd >= 0 && xd < MOJOLEARN_LAYOUT_COLUMN_MAJOR && xd != MOJOLEARN_DTYPE_TEXT &&
                           detail::element_size(xd) > 0 && X.rank() <= 3;
         const std::uint64_t generation = detail::form_generation.load();
@@ -4876,13 +4879,13 @@ private:
     /// sizes it by (core/member_host_door.mojo `member_host_outputs_sized`, `label_sized`) or refuses in words
     /// (audit-a3-cpp: X's absent rows, 0, were asked). Under the caller's lock.
     detail::Extent output_extent(std::int64_t op, std::int64_t flags, const Input &X, const Input &y,
-                                 std::int64_t n_keywords) {
+                                 std::int64_t n_keywords, bool keepable = true) {
         // ABI 14 (lane adapters2; core-labels-out rows 5, 7): THE PRESENTED FORM, asked with the call's own arguments
         // (lane behind-c-a, E2: call_form, mojolearn_member_call_form; a FIT op with its fit output in the query field
         // is the fit-output ask): rows and columns; an output the core answers in a RESULT (TEXT labels) is refused
         // here in words: its form is the model's predict_text / call_labels
         std::int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-        call_form(op, flags, X, y, n_keywords, form);
+        call_form(op, flags, X, y, n_keywords, form, keepable);
         if (form[7] == MOJOLEARN_CALL_FORM_RESULT && form[3] == 2 && form[1] == 0 && form[0] > 0 &&
             form[2] != MOJOLEARN_DTYPE_TEXT) {
             // parity-api (2026-12-09): a ZERO-WIDTH output (MOJOLEARN_COLS_ZERO_WIDTH: rank 2, extents (rows, 0)): a
