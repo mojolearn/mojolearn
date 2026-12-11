@@ -17576,7 +17576,7 @@ public:
     std::int64_t n_iter_() { return integer_attribute("n_iter_"); }  ///< n_iter_: The number of iterations of the final fit.
     template <class T = double> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The sorted class labels.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: The number of features seen in `fit`.
-    template <class T = float> Matrix<T> scores_() { return attribute<T>("scores_"); }  ///< scores_: The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes).
+    NestedValue scores_() { return nested_attribute("scores_"); }  ///< scores_: The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes). Python's labels_dict as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue Cs_() { return nested_attribute("Cs_"); }  ///< Cs_: The grid of C values searched. Python's list as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
 

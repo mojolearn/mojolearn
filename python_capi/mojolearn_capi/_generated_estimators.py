@@ -61,7 +61,7 @@ from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _No
                        _rebuild_from_state, _reduce_from_state, _with_arrays, _nest_flat, _LiveAttribute,
                        _state_dict_out, _state_dict_in, _tuple_items, _dict_entry,
                        _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,
-                       _held_of, _Contained, _KeyedAttribute,
+                       _held_of, _KeyedAttribute,
                        _answer_form, _kw_given,
                        _structured_y, _keyed,
                        _steps_answer,
@@ -10824,7 +10824,7 @@ _set_docs(CagraIndex, (('fit', (48, 49, 1, 50, 51, 52, 53, 54, 55, 1, 56, 57, 58
 
 _M_MCMC_fit = _Method('MCMC', 'fit', 0)
 _D_M_MCMC_fit = (0, [], None)
-_K_M_MCMC_fit = ((b'rng_key', ''), (b'extra_fields', 'tuple|list|str'), (b'init_params', 'array|list|float|int|None'))
+_K_M_MCMC_fit = ((b'rng_key', ''), (b'extra_fields', ''), (b'init_params', 'array|list|float|int|None'))
 _M_MCMC_get_samples = _Method('MCMC', 'get_samples', 0, outputs=('x', 'coef', 'intercept', 'sigma', 'mu', 'tau', 'theta', 'eta', 'theta_0', 'theta_1', 'theta_2', 'theta_3'))
 _D_M_MCMC_get_samples = (False,)
 _K_M_MCMC_get_samples = ((b'group_by_chain', ''),)
@@ -10833,7 +10833,7 @@ _D_M_MCMC_get_extra_fields = (False,)
 _K_M_MCMC_get_extra_fields = ((b'group_by_chain', ''),)
 _M_MCMC_summary = _Method('MCMC', 'summary', 0, outputs=('x__mean', 'x__sd', 'x__mcse_mean', 'x__mcse_sd', 'x__ess_bulk', 'x__ess_tail', 'x__r_hat', 'coef__mean', 'coef__sd', 'coef__mcse_mean', 'coef__mcse_sd', 'coef__ess_bulk', 'coef__ess_tail', 'coef__r_hat', 'intercept__mean', 'intercept__sd', 'intercept__mcse_mean', 'intercept__mcse_sd', 'intercept__ess_bulk', 'intercept__ess_tail', 'intercept__r_hat', 'sigma__mean', 'sigma__sd', 'sigma__mcse_mean', 'sigma__mcse_sd', 'sigma__ess_bulk', 'sigma__ess_tail', 'sigma__r_hat', 'mu__mean', 'mu__sd', 'mu__mcse_mean', 'mu__mcse_sd', 'mu__ess_bulk', 'mu__ess_tail', 'mu__r_hat', 'tau__mean', 'tau__sd', 'tau__mcse_mean', 'tau__mcse_sd', 'tau__ess_bulk', 'tau__ess_tail', 'tau__r_hat', 'theta__mean', 'theta__sd', 'theta__mcse_mean', 'theta__mcse_sd', 'theta__ess_bulk', 'theta__ess_tail', 'theta__r_hat', 'eta__mean', 'eta__sd', 'eta__mcse_mean', 'eta__mcse_sd', 'eta__ess_bulk', 'eta__ess_tail', 'eta__r_hat', 'theta_0__mean', 'theta_0__sd', 'theta_0__mcse_mean', 'theta_0__mcse_sd', 'theta_0__ess_bulk', 'theta_0__ess_tail', 'theta_0__r_hat', 'theta_1__mean', 'theta_1__sd', 'theta_1__mcse_mean', 'theta_1__mcse_sd', 'theta_1__ess_bulk', 'theta_1__ess_tail', 'theta_1__r_hat', 'theta_2__mean', 'theta_2__sd', 'theta_2__mcse_mean', 'theta_2__mcse_sd', 'theta_2__ess_bulk', 'theta_2__ess_tail', 'theta_2__r_hat', 'theta_3__mean', 'theta_3__sd', 'theta_3__mcse_mean', 'theta_3__mcse_sd', 'theta_3__ess_bulk', 'theta_3__ess_tail', 'theta_3__r_hat'), nested='__')
 _D_M_MCMC_summary = (None,)
-_K_M_MCMC_summary = ((b'var_names', 'list|tuple|str|None'),)
+_K_M_MCMC_summary = ((b'var_names', ''),)
 
 
 class MCMC(_Estimator):
@@ -10984,7 +10984,7 @@ class UserModel(_Estimator):
 
     _NAME = 'UserModel'
     _PARAMS = ('program', 'param_names')
-    _VALUE_TYPES = {'program': 'str|tuple|None|int|float|bool|array|dict', 'param_names': 'None|str|tuple|list'}
+    _VALUE_TYPES = {'program': 'str|tuple|None|int|float|bool|array|dict'}
     _TREE_PARAMS = frozenset(['program'])
     _ATTRIBUTE_NAMES = ()
     _MODEL_FILE = False
@@ -11065,7 +11065,7 @@ class NUTS(_Estimator):
 
 _M_CoxTimeVaryingFitter_fit = _Method('CoxTimeVaryingFitter', 'fit', 0)
 _D_M_CoxTimeVaryingFitter_fit = (_REQUIRED, _REQUIRED, _REQUIRED, None, None, False, False, None, None, None, None, 0.95, 1e-08, 0.0, 50)
-_K_M_CoxTimeVaryingFitter_fit = ((b'event_col', ''), (b'start_col', ''), (b'stop_col', ''), (b'id_col', ''), (b'weights_col', ''), (b'show_progress', ''), (b'robust', ''), (b'strata', ''), (b'initial_point', 'array|None'), (b'formula', ''), (b'fit_options', 'dict|None'), (b'step_size', ''), (b'precision', ''), (b'r_precision', ''), (b'max_steps', ''))
+_K_M_CoxTimeVaryingFitter_fit = ((b'event_col', ''), (b'start_col', ''), (b'stop_col', ''), (b'id_col', ''), (b'weights_col', ''), (b'show_progress', ''), (b'robust', ''), (b'strata', ''), (b'initial_point', 'array|None'), (b'formula', ''), (b'fit_options', ''), (b'step_size', ''), (b'precision', ''), (b'r_precision', ''), (b'max_steps', ''))
 _M_CoxTimeVaryingFitter_predict_partial_hazard = _Method('CoxTimeVaryingFitter', 'predict_partial_hazard', 1)
 _M_CoxTimeVaryingFitter_predict_log_partial_hazard = _Method('CoxTimeVaryingFitter', 'predict_log_partial_hazard', 1)
 
@@ -11143,7 +11143,6 @@ class ComBat(_Estimator):
 
     _NAME = 'ComBat'
     _PARAMS = ('batch_col', 'categorical_cols', 'continuous_cols', 'eb', 'parametric', 'mean_only', 'ref_batch', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'categorical_cols': 'int|list|tuple|None', 'continuous_cols': 'int|list|tuple|None'}
     _ATTRIBUTE_NAMES = ('n_features_', 'n_batches_', 'n_iter_', 'mean_only_', 'site_covariate_r2_', 'site_covariate_column_', 'batches_', 'var_pooled_', 'grand_mean_', 'B_hat_', 'gamma_star_', 'delta_star_', 'gamma_hat_', 'delta_hat_', 'gamma_bar_', 't2_', 'a_prior_', 'b_prior_', 'feature_columns_', 'categorical_levels_', 'categorical_level_counts_', 'mod_mean_')
     _FIT = _M_ComBat_fit
     _MODEL_FILE = False
@@ -11725,7 +11724,6 @@ class CNNClassifier(_Estimator):
 
     _NAME = 'CNNClassifier'
     _PARAMS = ('input_shape', 'conv_channels', 'kernel_size', 'pool_size', 'learning_rate', 'momentum', 'weight_decay', 'batch_size', 'max_iter', 'shuffle', 'random_state', 'numeric_mode', 'optimizer', 'dampening', 'nesterov', 'betas', 'eps', 'device')
-    _VALUE_TYPES = {'input_shape': 'tuple', 'conv_channels': 'tuple', 'betas': 'tuple'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('classes_', 'loss_curve_', 'losses_', 'fit_loop_', 'weight_shapes_', 'weights', 'n_features_in_')
     _FIT = _M_CNNClassifier_fit
@@ -11762,12 +11760,12 @@ _set_docs(CNNClassifier, (('fit', (48, 49, 1, 50, 51, 52, 53, 468, 469, 1, 56, 5
 
 _M_SplitConformalRegressor_fit = _Method('SplitConformalRegressor', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('fit_params_arrays', 0, ('F32', 'F64', 'I32', 'I64'), True, True)), arrays_named=True)
 _D_M_SplitConformalRegressor_fit = (None,)
-_K_M_SplitConformalRegressor_fit = ((b'fit_params', 'dict|None'),)
-_S_M_SplitConformalRegressor_fit = ((b'fit_params', 'dict|None', None),)
+_K_M_SplitConformalRegressor_fit = ((b'fit_params', ''),)
+_S_M_SplitConformalRegressor_fit = ((b'fit_params', '', None),)
 _M_SplitConformalRegressor_conformalize = _Method('SplitConformalRegressor', 'conformalize', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('predict_params_arrays', 0, ('F32', 'F64', 'I32', 'I64'), True, True)), arrays_named=True)
 _D_M_SplitConformalRegressor_conformalize = (None,)
-_K_M_SplitConformalRegressor_conformalize = ((b'predict_params', 'dict|None'),)
-_S_M_SplitConformalRegressor_conformalize = ((b'predict_params', 'dict|None', None),)
+_K_M_SplitConformalRegressor_conformalize = ((b'predict_params', ''),)
+_S_M_SplitConformalRegressor_conformalize = ((b'predict_params', '', None),)
 _M_SplitConformalRegressor_predict_interval = _Method('SplitConformalRegressor', 'predict_interval', 0, outputs=('y_pred', 'y_pred_intervals'), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None, False), ('y_pred_intervals', 'data', None, None, False, False, None, False)), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_SplitConformalRegressor_predict_interval = (False, False)
 _K_M_SplitConformalRegressor_predict_interval = ((b'minimize_interval_width', ''), (b'allow_infinite_bounds', ''))
@@ -11783,7 +11781,6 @@ class SplitConformalRegressor(_Estimator):
 
     _NAME = 'SplitConformalRegressor'
     _PARAMS = ('estimator', 'confidence_level', 'conformity_score', 'prefit', 'n_jobs', 'verbose', 'random_state', 'device')
-    _VALUE_TYPES = {'confidence_level': 'float|list'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('conformity_scores_', 'estimator_')
     _FIT = _M_SplitConformalRegressor_fit
@@ -11821,16 +11818,16 @@ _set_docs(SplitConformalRegressor, (('fit', (48, 49, 1, 50, 51, 775, 776, 777, 7
 
 _M_SplitConformalClassifier_fit = _Method('SplitConformalClassifier', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('fit_params_arrays', 0, ('F32', 'F64', 'I32', 'I64'), True, True)), arrays_named=True)
 _D_M_SplitConformalClassifier_fit = (None,)
-_K_M_SplitConformalClassifier_fit = ((b'fit_params', 'dict|None'),)
-_S_M_SplitConformalClassifier_fit = ((b'fit_params', 'dict|None', None),)
+_K_M_SplitConformalClassifier_fit = ((b'fit_params', ''),)
+_S_M_SplitConformalClassifier_fit = ((b'fit_params', '', None),)
 _M_SplitConformalClassifier_conformalize = _Method('SplitConformalClassifier', 'conformalize', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('predict_params_arrays', 0, ('F32', 'F64', 'I32', 'I64'), True, True)), arrays_named=True)
 _D_M_SplitConformalClassifier_conformalize = (None,)
-_K_M_SplitConformalClassifier_conformalize = ((b'predict_params', 'dict|None'),)
-_S_M_SplitConformalClassifier_conformalize = ((b'predict_params', 'dict|None', None),)
+_K_M_SplitConformalClassifier_conformalize = ((b'predict_params', ''),)
+_S_M_SplitConformalClassifier_conformalize = ((b'predict_params', '', None),)
 _M_SplitConformalClassifier_predict_set = _Method('SplitConformalClassifier', 'predict_set', 0, outputs=('y_pred', 'y_pred_set'), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None, False), ('y_pred_set', 'data', None, None, False, False, None, False)), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_SplitConformalClassifier_predict_set = (None,)
-_K_M_SplitConformalClassifier_predict_set = ((b'conformity_score_params', 'dict|None'),)
-_S_M_SplitConformalClassifier_predict_set = ((b'conformity_score_params', 'dict|None', None),)
+_K_M_SplitConformalClassifier_predict_set = ((b'conformity_score_params', ''),)
+_S_M_SplitConformalClassifier_predict_set = ((b'conformity_score_params', '', None),)
 _M_SplitConformalClassifier_predict = _Method('SplitConformalClassifier', 'predict', 0, outputs=('y_pred',), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_SplitConformalClassifier_predict = ()
 _K_M_SplitConformalClassifier_predict = ()
@@ -11842,7 +11839,6 @@ class SplitConformalClassifier(_Estimator):
 
     _NAME = 'SplitConformalClassifier'
     _PARAMS = ('estimator', 'confidence_level', 'conformity_score', 'prefit', 'n_jobs', 'verbose', 'random_state', 'k_reg', 'lambda_reg', 'device')
-    _VALUE_TYPES = {'confidence_level': 'float|list'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('conformity_scores_', 'estimator_', 'quantiles_', 'randomized_quantiles_', 'k_reg_')
     _FIT = _M_SplitConformalClassifier_fit
@@ -11883,8 +11879,8 @@ _set_docs(SplitConformalClassifier, (('fit', (48, 49, 1, 50, 51, 775, 776, 777, 
 
 _M_CrossConformalRegressor_fit_conformalize = _Method('CrossConformalRegressor', 'fit_conformalize', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('params_arrays', 0, ('F32', 'F64', 'I32', 'I64'), True, True)), arrays_named=True)
 _D_M_CrossConformalRegressor_fit_conformalize = (None, None, None)
-_K_M_CrossConformalRegressor_fit_conformalize = ((b'groups', ''), (b'fit_params', 'dict|None'), (b'predict_params', 'dict|None'))
-_S_M_CrossConformalRegressor_fit_conformalize = ((b'groups', '', None), (b'fit_params', 'dict|None', None), (b'predict_params', 'dict|None', None))
+_K_M_CrossConformalRegressor_fit_conformalize = ((b'groups', ''), (b'fit_params', ''), (b'predict_params', ''))
+_S_M_CrossConformalRegressor_fit_conformalize = ((b'groups', '', None), (b'fit_params', '', None), (b'predict_params', '', None))
 _M_CrossConformalRegressor_predict_interval = _Method('CrossConformalRegressor', 'predict_interval', 0, outputs=('y_pred', 'y_pred_intervals'), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None, False), ('y_pred_intervals', 'data', None, None, False, False, None, False)), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_CrossConformalRegressor_predict_interval = ('mean', False, False)
 _K_M_CrossConformalRegressor_predict_interval = ((b'aggregate_predictions', ''), (b'minimize_interval_width', ''), (b'allow_infinite_bounds', ''))
@@ -11900,7 +11896,6 @@ class CrossConformalRegressor(_Estimator):
 
     _NAME = 'CrossConformalRegressor'
     _PARAMS = ('estimator', 'confidence_level', 'conformity_score', 'method', 'cv', 'n_jobs', 'verbose', 'random_state', 'device')
-    _VALUE_TYPES = {'confidence_level': 'float|list'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('conformity_scores_', 'folds_', 'estimator_', 'estimators_')
     _MODEL_FILE = True
@@ -11936,12 +11931,12 @@ _set_docs(CrossConformalRegressor, (('fit_conformalize', (830, 1, 50, 51, 785, 8
 
 _M_ConformalizedQuantileRegressor_fit = _Method('ConformalizedQuantileRegressor', 'fit', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_train', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('fit_params_arrays', 0, ('F32', 'F64', 'I32', 'I64'), True, True)), arrays_named=True)
 _D_M_ConformalizedQuantileRegressor_fit = (None,)
-_K_M_ConformalizedQuantileRegressor_fit = ((b'fit_params', 'dict|None'),)
-_S_M_ConformalizedQuantileRegressor_fit = ((b'fit_params', 'dict|None', None),)
+_K_M_ConformalizedQuantileRegressor_fit = ((b'fit_params', ''),)
+_S_M_ConformalizedQuantileRegressor_fit = ((b'fit_params', '', None),)
 _M_ConformalizedQuantileRegressor_conformalize = _Method('ConformalizedQuantileRegressor', 'conformalize', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('X_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('y_conformalize', 0, ('F32', 'F64', 'I32', 'I64'), False, False), ('predict_params_arrays', 0, ('F32', 'F64', 'I32', 'I64'), True, True)), arrays_named=True)
 _D_M_ConformalizedQuantileRegressor_conformalize = (None,)
-_K_M_ConformalizedQuantileRegressor_conformalize = ((b'predict_params', 'dict|None'),)
-_S_M_ConformalizedQuantileRegressor_conformalize = ((b'predict_params', 'dict|None', None),)
+_K_M_ConformalizedQuantileRegressor_conformalize = ((b'predict_params', ''),)
+_S_M_ConformalizedQuantileRegressor_conformalize = ((b'predict_params', '', None),)
 _M_ConformalizedQuantileRegressor_predict_interval = _Method('ConformalizedQuantileRegressor', 'predict_interval', 0, outputs=('y_pred', 'y_pred_intervals'), admit=True, out_specs=(('y_pred', 'data', None, None, False, False, None, False), ('y_pred_intervals', 'data', None, None, False, False, None, False)), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64'), False, False),))
 _D_M_ConformalizedQuantileRegressor_predict_interval = (False, False, False)
 _K_M_ConformalizedQuantileRegressor_predict_interval = ((b'minimize_interval_width', ''), (b'allow_infinite_bounds', ''), (b'symmetric_correction', ''))
@@ -11957,7 +11952,6 @@ class ConformalizedQuantileRegressor(_Estimator):
 
     _NAME = 'ConformalizedQuantileRegressor'
     _PARAMS = ('estimator', 'confidence_level', 'prefit', 'device')
-    _VALUE_TYPES = {'estimator': 'estimator|list|None'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('conformity_scores_', 'estimators_')
     _FIT = _M_ConformalizedQuantileRegressor_fit
@@ -11995,13 +11989,13 @@ _set_docs(ConformalizedQuantileRegressor, (('fit', (48, 49, 1, 50, 51, 775, 776,
 
 _M_GaussianCopula_rvs = _Method('GaussianCopula', 'rvs', 0, outputs=('samples',))
 _D_M_GaussianCopula_rvs = (1, (), None)
-_K_M_GaussianCopula_rvs = ((b'nobs', ''), (b'args', 'tuple|None'), (b'random_state', ''))
+_K_M_GaussianCopula_rvs = ((b'nobs', ''), (b'args', ''), (b'random_state', ''))
 _M_GaussianCopula_logpdf = _Method('GaussianCopula', 'logpdf', 1)
 _D_M_GaussianCopula_logpdf = ((),)
-_K_M_GaussianCopula_logpdf = ((b'args', 'tuple|None'),)
+_K_M_GaussianCopula_logpdf = ((b'args', ''),)
 _M_GaussianCopula_pdf = _Method('GaussianCopula', 'pdf', 1)
 _D_M_GaussianCopula_pdf = ((),)
-_K_M_GaussianCopula_pdf = ((b'args', 'tuple|None'),)
+_K_M_GaussianCopula_pdf = ((b'args', ''),)
 _M_GaussianCopula_fit_corr_param = _Method('GaussianCopula', 'fit_corr_param', 0, outputs=('param',))
 
 
@@ -12043,13 +12037,13 @@ _set_docs(GaussianCopula, (('rvs', (867, 1, 50, 51, 868, 869, 870, 871, 872, 873
 
 _M_StudentTCopula_rvs = _Method('StudentTCopula', 'rvs', 0, outputs=('samples',))
 _D_M_StudentTCopula_rvs = (1, (), None)
-_K_M_StudentTCopula_rvs = ((b'nobs', ''), (b'args', 'tuple|None'), (b'random_state', ''))
+_K_M_StudentTCopula_rvs = ((b'nobs', ''), (b'args', ''), (b'random_state', ''))
 _M_StudentTCopula_logpdf = _Method('StudentTCopula', 'logpdf', 1)
 _D_M_StudentTCopula_logpdf = ((),)
-_K_M_StudentTCopula_logpdf = ((b'args', 'tuple|None'),)
+_K_M_StudentTCopula_logpdf = ((b'args', ''),)
 _M_StudentTCopula_pdf = _Method('StudentTCopula', 'pdf', 1)
 _D_M_StudentTCopula_pdf = ((),)
-_K_M_StudentTCopula_pdf = ((b'args', 'tuple|None'),)
+_K_M_StudentTCopula_pdf = ((b'args', ''),)
 _M_StudentTCopula_fit_corr_param = _Method('StudentTCopula', 'fit_corr_param', 0, outputs=('param',))
 
 
@@ -12090,16 +12084,16 @@ _set_docs(StudentTCopula, (('rvs', (867, 1, 50, 51, 868, 869, 870, 871, 872, 873
 
 _M_ClaytonCopula_rvs = _Method('ClaytonCopula', 'rvs', 0, outputs=('samples',))
 _D_M_ClaytonCopula_rvs = (1, (), None)
-_K_M_ClaytonCopula_rvs = ((b'nobs', ''), (b'args', 'tuple|None'), (b'random_state', ''))
+_K_M_ClaytonCopula_rvs = ((b'nobs', ''), (b'args', ''), (b'random_state', ''))
 _M_ClaytonCopula_logpdf = _Method('ClaytonCopula', 'logpdf', 1)
 _D_M_ClaytonCopula_logpdf = ((),)
-_K_M_ClaytonCopula_logpdf = ((b'args', 'tuple|None'),)
+_K_M_ClaytonCopula_logpdf = ((b'args', ''),)
 _M_ClaytonCopula_pdf = _Method('ClaytonCopula', 'pdf', 1)
 _D_M_ClaytonCopula_pdf = ((),)
-_K_M_ClaytonCopula_pdf = ((b'args', 'tuple|None'),)
+_K_M_ClaytonCopula_pdf = ((b'args', ''),)
 _M_ClaytonCopula_cdf = _Method('ClaytonCopula', 'cdf', 1)
 _D_M_ClaytonCopula_cdf = ((),)
-_K_M_ClaytonCopula_cdf = ((b'args', 'tuple|None'),)
+_K_M_ClaytonCopula_cdf = ((b'args', ''),)
 _M_ClaytonCopula_fit_corr_param = _Method('ClaytonCopula', 'fit_corr_param', 0, outputs=('param',))
 
 
@@ -12143,16 +12137,16 @@ _set_docs(ClaytonCopula, (('rvs', (867, 1, 50, 51, 868, 869, 870, 892, 873, 874,
 
 _M_GumbelCopula_rvs = _Method('GumbelCopula', 'rvs', 0, outputs=('samples',))
 _D_M_GumbelCopula_rvs = (1, (), None)
-_K_M_GumbelCopula_rvs = ((b'nobs', ''), (b'args', 'tuple|None'), (b'random_state', ''))
+_K_M_GumbelCopula_rvs = ((b'nobs', ''), (b'args', ''), (b'random_state', ''))
 _M_GumbelCopula_logpdf = _Method('GumbelCopula', 'logpdf', 1)
 _D_M_GumbelCopula_logpdf = ((),)
-_K_M_GumbelCopula_logpdf = ((b'args', 'tuple|None'),)
+_K_M_GumbelCopula_logpdf = ((b'args', ''),)
 _M_GumbelCopula_pdf = _Method('GumbelCopula', 'pdf', 1)
 _D_M_GumbelCopula_pdf = ((),)
-_K_M_GumbelCopula_pdf = ((b'args', 'tuple|None'),)
+_K_M_GumbelCopula_pdf = ((b'args', ''),)
 _M_GumbelCopula_cdf = _Method('GumbelCopula', 'cdf', 1)
 _D_M_GumbelCopula_cdf = ((),)
-_K_M_GumbelCopula_cdf = ((b'args', 'tuple|None'),)
+_K_M_GumbelCopula_cdf = ((b'args', ''),)
 _M_GumbelCopula_fit_corr_param = _Method('GumbelCopula', 'fit_corr_param', 0, outputs=('param',))
 
 
@@ -12196,16 +12190,16 @@ _set_docs(GumbelCopula, (('rvs', (867, 1, 50, 51, 868, 869, 870, 892, 873, 874, 
 
 _M_FrankCopula_rvs = _Method('FrankCopula', 'rvs', 0, outputs=('samples',))
 _D_M_FrankCopula_rvs = (1, (), None)
-_K_M_FrankCopula_rvs = ((b'nobs', ''), (b'args', 'tuple|None'), (b'random_state', ''))
+_K_M_FrankCopula_rvs = ((b'nobs', ''), (b'args', ''), (b'random_state', ''))
 _M_FrankCopula_logpdf = _Method('FrankCopula', 'logpdf', 1)
 _D_M_FrankCopula_logpdf = ((),)
-_K_M_FrankCopula_logpdf = ((b'args', 'tuple|None'),)
+_K_M_FrankCopula_logpdf = ((b'args', ''),)
 _M_FrankCopula_pdf = _Method('FrankCopula', 'pdf', 1)
 _D_M_FrankCopula_pdf = ((),)
-_K_M_FrankCopula_pdf = ((b'args', 'tuple|None'),)
+_K_M_FrankCopula_pdf = ((b'args', ''),)
 _M_FrankCopula_cdf = _Method('FrankCopula', 'cdf', 1)
 _D_M_FrankCopula_cdf = ((),)
-_K_M_FrankCopula_cdf = ((b'args', 'tuple|None'),)
+_K_M_FrankCopula_cdf = ((b'args', ''),)
 _M_FrankCopula_fit_corr_param = _Method('FrankCopula', 'fit_corr_param', 0, outputs=('param',))
 
 
@@ -12498,7 +12492,6 @@ class LearningRateTable(_Estimator):
 
     _NAME = 'LearningRateTable'
     _PARAMS = ('rates', 'start_step')
-    _VALUE_TYPES = {'rates': 'list'}
     _ATTRIBUTE_NAMES = ()
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for LearningRateTable')
@@ -12555,16 +12548,16 @@ _K_M_ParallelByteLanguageModelTrainer_train_step = ()
 _S_M_ParallelByteLanguageModelTrainer_train_step = ()
 _M_ParallelByteLanguageModelTrainer_train_step_from = _Method('ParallelByteLanguageModelTrainer', 'train_step_from', 0, outputs=('losses', 'completed_steps', 'logical_shards', 'reduction'), admit=True, out_specs=(('losses', 'data', None, None, False, False, None, False), ('completed_steps', 'data', None, None, False, False, None, False), ('logical_shards', 'data', None, None, False, False, None, False), ('reduction', 'data', None, None, False, False, None, False)))
 _D_M_ParallelByteLanguageModelTrainer_train_step_from = (_REQUIRED, _REQUIRED)
-_K_M_ParallelByteLanguageModelTrainer_train_step_from = ((b'batches', ''), (b'steps', 'list'))
-_S_M_ParallelByteLanguageModelTrainer_train_step_from = ((b'batches', '', 'estimator'), (b'steps', 'list', None))
+_K_M_ParallelByteLanguageModelTrainer_train_step_from = ((b'batches', ''), (b'steps', ''))
+_S_M_ParallelByteLanguageModelTrainer_train_step_from = ((b'batches', '', 'estimator'), (b'steps', '', None))
 _M_ParallelByteLanguageModelTrainer_state_dict = _Method('ParallelByteLanguageModelTrainer', 'state_dict', 0, outputs=('state', 'parameters', 'm', 'v', 'flags'), admit=True, out_specs=(('state', 'data', 'json', None, False, False, None, False), ('parameters', 'data', None, None, False, False, None, False), ('m', 'data', None, None, False, False, None, False), ('v', 'data', None, None, False, False, None, False), ('flags', 'data', None, None, False, False, None, False)))
 _D_M_ParallelByteLanguageModelTrainer_state_dict = (0,)
 _K_M_ParallelByteLanguageModelTrainer_state_dict = ((b'rank', ''),)
 _S_M_ParallelByteLanguageModelTrainer_state_dict = ((b'rank', '', None),)
 _M_ParallelByteLanguageModelTrainer_export_raw = _Method('ParallelByteLanguageModelTrainer', 'export_raw', 0, outputs=('parameters', 'm', 'v', 'flags'), admit=True, out_specs=(('parameters', 'data', None, None, False, False, None, True), ('m', 'data', None, None, False, False, None, True), ('v', 'data', None, None, False, False, None, True), ('flags', 'data', None, None, False, False, None, True)))
 _D_M_ParallelByteLanguageModelTrainer_export_raw = (0, None)
-_K_M_ParallelByteLanguageModelTrainer_export_raw = ((b'rank', ''), (b'into', 'dict|None'))
-_S_M_ParallelByteLanguageModelTrainer_export_raw = ((b'rank', '', None), (b'into', 'dict|None', None))
+_K_M_ParallelByteLanguageModelTrainer_export_raw = ((b'rank', ''), (b'into', ''))
+_S_M_ParallelByteLanguageModelTrainer_export_raw = ((b'rank', '', None), (b'into', '', None))
 _M_ParallelByteLanguageModelTrainer_set_lr = _Method('ParallelByteLanguageModelTrainer', 'set_lr', 0, outputs=('lr',), admit=True, out_specs=(('lr', 'data', None, None, False, False, None, False),))
 _D_M_ParallelByteLanguageModelTrainer_set_lr = (_REQUIRED,)
 _K_M_ParallelByteLanguageModelTrainer_set_lr = ((b'lr', ''),)
@@ -12614,7 +12607,7 @@ _D_M_ParallelByteLanguageModelTrainer_close = ()
 _K_M_ParallelByteLanguageModelTrainer_close = ()
 _S_M_ParallelByteLanguageModelTrainer_close = ()
 _C_ParallelByteLanguageModelTrainer_from_checkpointD = (_REQUIRED, (0,), _UNSET, 'replica')
-_C_ParallelByteLanguageModelTrainer_from_checkpointS = ((b'checkpoint', '', 'json_text'), (b'devices', 'list', None), (b'pool_optimizer', '', None), (b'schedule', '', None))
+_C_ParallelByteLanguageModelTrainer_from_checkpointS = ((b'checkpoint', '', 'json_text'), (b'devices', '', None), (b'pool_optimizer', '', None), (b'schedule', '', None))
 
 
 class ParallelByteLanguageModelTrainer(_Estimator):
@@ -12622,7 +12615,6 @@ class ParallelByteLanguageModelTrainer(_Estimator):
 
     _NAME = 'ParallelByteLanguageModelTrainer'
     _PARAMS = ('state', 'devices', 'logical_shards', 'pool_optimizer', 'schedule')
-    _VALUE_TYPES = {'devices': 'list'}
     _ATTRIBUTE_NAMES = ('step_', 'logical_shards', 'pool_optimizer', 'devices', 'has_device_fold', '_parameters', '_m', '_v', '_flags', '_lr')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ParallelByteLanguageModelTrainer')
@@ -12721,7 +12713,6 @@ class Worker(_Estimator):
 
     _NAME = 'Worker'
     _PARAMS = ('state', 'shards', 'batches', 'address', 'name', 'device', 'trainer', 'connect_timeout', 'timeout', 'chained', 'lr_for_step', 'on_commit', 'log_path', 'checkpoint_dir', 'checkpoint_steps', 'expected_commits', 'retain_gradients', 'hash_scheme')
-    _VALUE_TYPES = {'shards': 'list', 'address': 'tuple|str', 'checkpoint_steps': 'list', 'expected_commits': 'list|tuple|str|None'}
     _JSON_TEXT_PARAMS = frozenset(['address', 'expected_commits'])
     _ATTRIBUTE_NAMES = ('name', 'shards', 'chained', 'retain_gradients', '_parameters', '_m', '_v', '_flags', '_lr')
     _MODEL_FILE = False
@@ -12765,7 +12756,6 @@ class CSP(_Estimator):
 
     _NAME = 'CSP'
     _PARAMS = ('n_components', 'reg', 'log', 'cov_est', 'transform_into', 'norm_trace', 'cov_method_params', 'rank', 'component_order', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'cov_method_params': 'dict|None', 'rank': 'int|str|dict|None'}
     _ATTRIBUTE_NAMES = ('filters_', 'patterns_', 'mean_', 'std_', 'eigenvalues_', 'rank_', 'classes_')
     _FIT = _M_CSP_fit
     _MODEL_FILE = False
@@ -12813,7 +12803,6 @@ class SPoC(_Estimator):
 
     _NAME = 'SPoC'
     _PARAMS = ('n_components', 'reg', 'log', 'transform_into', 'cov_method_params', 'rank', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'cov_method_params': 'dict|None', 'rank': 'int|str|dict|None'}
     _ATTRIBUTE_NAMES = ('filters_', 'patterns_', 'mean_', 'std_', 'eigenvalues_')
     _FIT = _M_SPoC_fit
     _MODEL_FILE = False
@@ -12858,7 +12847,7 @@ class Xdawn(_Estimator):
 
     _NAME = 'Xdawn'
     _PARAMS = ('nfilter', 'classes', 'estimator', 'baseline_cov', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'classes': 'list|None', 'baseline_cov': 'array|None'}
+    _VALUE_TYPES = {'baseline_cov': 'array|None'}
     _ATTRIBUTE_NAMES = ('filters_', 'patterns_', 'evokeds_', 'classes_')
     _FIT = _M_Xdawn_fit
     _MODEL_FILE = False
@@ -13001,7 +12990,7 @@ _M_PCA_fit_transform = _Method('PCA', 'fit_transform', 2)
 _M_PCA_inverse_transform = _Method('PCA', 'inverse_transform', 2)
 _M_PCA_get_feature_names_out = _Method('PCA', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_PCA_get_feature_names_out = (None,)
-_K_M_PCA_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_PCA_get_feature_names_out = ((b'input_features', ''),)
 
 
 class PCA(_Estimator):
@@ -13061,7 +13050,7 @@ _M_TruncatedSVD_fit_transform = _Method('TruncatedSVD', 'fit_transform', 2)
 _M_TruncatedSVD_inverse_transform = _Method('TruncatedSVD', 'inverse_transform', 2)
 _M_TruncatedSVD_get_feature_names_out = _Method('TruncatedSVD', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_TruncatedSVD_get_feature_names_out = (None,)
-_K_M_TruncatedSVD_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_TruncatedSVD_get_feature_names_out = ((b'input_features', ''),)
 
 
 class TruncatedSVD(_Estimator):
@@ -13125,7 +13114,6 @@ class KernelDensity(_Estimator):
 
     _NAME = 'KernelDensity'
     _PARAMS = ('bandwidth', 'algorithm', 'kernel', 'metric', 'atol', 'rtol', 'breadth_first', 'leaf_size', 'metric_params', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'metric_params': 'dict|None'}
     _SKLEARN_TAGS = {'input_tags.sparse': True}
     _ATTRIBUTE_NAMES = ('n_samples_fit_', '_fit_X', '_sample_weight', 'n_features_in_')
     _FIT = _M_KernelDensity_fit
@@ -13220,7 +13208,7 @@ _M_LinearDiscriminantAnalysis_fit_transform = _Method('LinearDiscriminantAnalysi
 _M_LinearDiscriminantAnalysis_score = _Method('LinearDiscriminantAnalysis', 'score', 0)
 _M_LinearDiscriminantAnalysis_get_feature_names_out = _Method('LinearDiscriminantAnalysis', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_LinearDiscriminantAnalysis_get_feature_names_out = (None,)
-_K_M_LinearDiscriminantAnalysis_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_LinearDiscriminantAnalysis_get_feature_names_out = ((b'input_features', ''),)
 
 
 class LinearDiscriminantAnalysis(_Estimator):
@@ -13228,7 +13216,6 @@ class LinearDiscriminantAnalysis(_Estimator):
 
     _NAME = 'LinearDiscriminantAnalysis'
     _PARAMS = ('solver', 'shrinkage', 'priors', 'n_components', 'store_covariance', 'tol', 'covariance_estimator', 'device')
-    _VALUE_TYPES = {'priors': 'list|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('classes_', 'coef_', 'intercept_', 'means_', 'priors_', 'xbar_', 'scalings_', 'explained_variance_ratio_', 'covariance_', 'n_features_in_', 'numeric_mode_', '_max_components', '_coef', '_inter')
     _FIT = _M_LinearDiscriminantAnalysis_fit
@@ -13305,7 +13292,6 @@ class QuadraticDiscriminantAnalysis(_Estimator):
 
     _NAME = 'QuadraticDiscriminantAnalysis'
     _PARAMS = ('solver', 'shrinkage', 'priors', 'reg_param', 'store_covariance', 'tol', 'covariance_estimator', 'device')
-    _VALUE_TYPES = {'priors': 'list|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('classes_', 'means_', 'priors_', 'rotations_', 'scalings_', 'covariance_', 'n_features_in_', 'numeric_mode_', '_rot', '_logc')
     _FIT = _M_QuadraticDiscriminantAnalysis_fit
@@ -13586,7 +13572,6 @@ class GridSearchCV(_Estimator):
 
     _NAME = 'GridSearchCV'
     _PARAMS = ('estimator', 'param_grid', 'scoring', 'n_jobs', 'refit', 'cv', 'verbose', 'pre_dispatch', 'error_score', 'return_train_score', 'device')
-    _VALUE_TYPES = {'param_grid': 'dict|list'}
     _GRID_PARAMS = frozenset(('param_grid',))
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('classes_', 'cv_results_', 'best_params_', 'best_index_', 'best_score_', 'n_splits_', 'multimetric_', 'best_estimator_', 'scorer_')
@@ -13651,7 +13636,6 @@ class RandomizedSearchCV(_Estimator):
 
     _NAME = 'RandomizedSearchCV'
     _PARAMS = ('estimator', 'param_distributions', 'n_iter', 'scoring', 'n_jobs', 'refit', 'cv', 'verbose', 'pre_dispatch', 'random_state', 'error_score', 'return_train_score', 'device')
-    _VALUE_TYPES = {'param_distributions': 'dict|list'}
     _GRID_PARAMS = frozenset(('param_distributions',))
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('classes_', 'cv_results_', 'best_params_', 'best_index_', 'best_score_', 'n_splits_', 'multimetric_', 'best_estimator_', 'scorer_')
@@ -13716,7 +13700,7 @@ _M_RFE_get_support = _Method('RFE', 'get_support', 0, outputs=('support',))
 _M_RFE_get_support_indices = _Method('RFE', 'get_support_indices', 0, outputs=('indices',))
 _M_RFE_get_feature_names_out = _Method('RFE', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_RFE_get_feature_names_out = (None,)
-_K_M_RFE_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_RFE_get_feature_names_out = ((b'input_features', ''),)
 
 
 class RFE(_Estimator):
@@ -13787,7 +13771,7 @@ _M_IterativeImputer_fit = _Method('IterativeImputer', 'fit', 0)
 _M_IterativeImputer_transform = _Method('IterativeImputer', 'transform', 2)
 _M_IterativeImputer_get_feature_names_out = _Method('IterativeImputer', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_IterativeImputer_get_feature_names_out = (None,)
-_K_M_IterativeImputer_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_IterativeImputer_get_feature_names_out = ((b'input_features', ''),)
 _M_IterativeImputer_fit_transform = _Method('IterativeImputer', 'fit_transform', 2)
 
 
@@ -13846,7 +13830,7 @@ _M_VotingClassifier_transform = _Method('VotingClassifier', 'transform', 2)
 _M_VotingClassifier_fit_transform = _Method('VotingClassifier', 'fit_transform', 2)
 _M_VotingClassifier_get_feature_names_out = _Method('VotingClassifier', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_VotingClassifier_get_feature_names_out = (None,)
-_K_M_VotingClassifier_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_VotingClassifier_get_feature_names_out = ((b'input_features', ''),)
 
 
 class VotingClassifier(_Estimator):
@@ -13854,7 +13838,6 @@ class VotingClassifier(_Estimator):
 
     _NAME = 'VotingClassifier'
     _PARAMS = ('estimators', 'voting', 'weights', 'n_jobs', 'flatten_transform', 'verbose', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'weights': 'list|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('classes_', 'n_classes_', 'n_features_in_', 'estimators_', 'named_estimators_', '_vote_form')
     _FIT = _M_VotingClassifier_fit
@@ -13910,7 +13893,7 @@ _M_VotingRegressor_transform = _Method('VotingRegressor', 'transform', 2)
 _M_VotingRegressor_fit_transform = _Method('VotingRegressor', 'fit_transform', 2)
 _M_VotingRegressor_get_feature_names_out = _Method('VotingRegressor', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_VotingRegressor_get_feature_names_out = (None,)
-_K_M_VotingRegressor_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_VotingRegressor_get_feature_names_out = ((b'input_features', ''),)
 
 
 class VotingRegressor(_Estimator):
@@ -13918,7 +13901,6 @@ class VotingRegressor(_Estimator):
 
     _NAME = 'VotingRegressor'
     _PARAMS = ('estimators', 'weights', 'n_jobs', 'verbose', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'weights': 'list|None'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('n_features_in_', 'estimators_', 'named_estimators_', '_vote_form')
     _FIT = _M_VotingRegressor_fit
@@ -13969,7 +13951,7 @@ _M_StackingClassifier_score = _Method('StackingClassifier', 'score', 0)
 _M_StackingClassifier_transform = _Method('StackingClassifier', 'transform', 2)
 _M_StackingClassifier_get_feature_names_out = _Method('StackingClassifier', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_StackingClassifier_get_feature_names_out = (None,)
-_K_M_StackingClassifier_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_StackingClassifier_get_feature_names_out = ((b'input_features', ''),)
 _M_StackingClassifier_fit_transform = _Method('StackingClassifier', 'fit_transform', 2)
 
 
@@ -14033,7 +14015,7 @@ _M_StackingRegressor_score = _Method('StackingRegressor', 'score', 0)
 _M_StackingRegressor_transform = _Method('StackingRegressor', 'transform', 2)
 _M_StackingRegressor_get_feature_names_out = _Method('StackingRegressor', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_StackingRegressor_get_feature_names_out = (None,)
-_K_M_StackingRegressor_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_StackingRegressor_get_feature_names_out = ((b'input_features', ''),)
 _M_StackingRegressor_fit_transform = _Method('StackingRegressor', 'fit_transform', 2)
 
 
@@ -14293,7 +14275,7 @@ class TreeExplainer(_Estimator):
 
     _NAME = 'TreeExplainer'
     _PARAMS = ('model', 'data', 'model_output', 'feature_perturbation', 'feature_names', 'approximate', 'link', 'linearize_link', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'data': 'array|None', 'feature_names': 'list|None'}
+    _VALUE_TYPES = {'data': 'array|None'}
     _ATTRIBUTE_NAMES = ('expected_value', 'n_outputs_', 'n_features_in_')
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
@@ -14401,7 +14383,7 @@ _set_docs(PermutationExplainer, (('shap_values', (1750, 1, 50, 51, 785, 1776, 17
 
 _M_ImportedTreeModel_predict = _Method('ImportedTreeModel', 'predict', 2)
 _D_M_ImportedTreeModel_predict = (False, False, None, False, 0, None, (_NAN), False, False, False, False, True, False, False)
-_K_M_ImportedTreeModel_predict = ((b'output_margin', ''), (b'pred_leaf', ''), (b'iteration_range', 'tuple|list|None'), (b'raw_score', ''), (b'start_iteration', ''), (b'num_iteration', ''), (b'missing', ''), (b'pred_contribs', ''), (b'pred_interactions', ''), (b'approx_contribs', ''), (b'pred_contrib', ''), (b'validate_features', ''), (b'strict_shape', ''), (b'training', ''))
+_K_M_ImportedTreeModel_predict = ((b'output_margin', ''), (b'pred_leaf', ''), (b'iteration_range', ''), (b'raw_score', ''), (b'start_iteration', ''), (b'num_iteration', ''), (b'missing', ''), (b'pred_contribs', ''), (b'pred_interactions', ''), (b'approx_contribs', ''), (b'pred_contrib', ''), (b'validate_features', ''), (b'strict_shape', ''), (b'training', ''))
 
 
 class ImportedTreeModel(_Estimator):
@@ -14452,7 +14434,6 @@ class ExtraTreesClassifier(_Estimator):
 
     _NAME = 'ExtraTreesClassifier'
     _PARAMS = ('n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'class_weight', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'device', 'inference_engine', 'numeric_mode')
-    _VALUE_TYPES = {'class_weight': 'str|dict|list|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'n_features_in_', 'fit_loop_', 'inference_engine_', 'n_classes_', 'classes_', 'n_classes_per_output_')
     _FIT = _M_ExtraTreesClassifier_fit
@@ -14724,7 +14705,6 @@ class ARIMA(_Estimator):
 
     _NAME = 'ARIMA'
     _PARAMS = ('order', 'seasonal_order', 'trend', 'method', 'maxiter', 'verbose', 'output_type', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'order': 'tuple', 'seasonal_order': 'tuple'}
     _ATTRIBUTE_NAMES = ('y_', 'exog_', 'params_', 'x_', 'x0_', 'llf_', 'n_iter_', 'retcode_', 'aic_', 'bic_', 'n_exog_', 'n_obs_', 'batch_size_', 'complexity_', 'fx_', 'mu_', 'beta_', 'ar_', 'ma_', 'sar_', 'sma_', 'sigma2_', 'k_', 'input_copied_')
     _FIT = _M_ARIMA_fit
     _MODEL_FILE = True
@@ -15460,7 +15440,7 @@ _set_docs(ExponentialSmoothing, (('fit', (48, 49, 1, 50, 51, 1, 56, 57, 58, 59),
 
 _M_AutoARIMA_search = _Method('AutoARIMA', 'search', 0)
 _D_M_AutoARIMA_search = (None, (range(3)), (range(2)), (range(1, 4)), (range(1, 4)), (range(3)), (range(3)), 'auto', 'aicc', 'kpss', 'seas', 1e-08, 20, 'auto', 0)
-_K_M_AutoARIMA_search = ((b's', ''), (b'd', 'int|list'), (b'D', 'int|list'), (b'p', 'int|list'), (b'q', 'int|list'), (b'P', 'int|list'), (b'Q', 'int|list'), (b'fit_intercept', 'bool|str|list'), (b'ic', ''), (b'test', ''), (b'seasonal_test', ''), (b'h', ''), (b'maxiter', ''), (b'method', ''), (b'truncate', ''))
+_K_M_AutoARIMA_search = ((b's', ''), (b'd', ''), (b'D', ''), (b'p', ''), (b'q', ''), (b'P', ''), (b'Q', ''), (b'fit_intercept', ''), (b'ic', ''), (b'test', ''), (b'seasonal_test', ''), (b'h', ''), (b'maxiter', ''), (b'method', ''), (b'truncate', ''))
 _M_AutoARIMA_fit = _Method('AutoARIMA', 'fit', 0)
 _D_M_AutoARIMA_fit = (1e-08, 1000, 'ml', 0)
 _K_M_AutoARIMA_fit = ((b'h', ''), (b'maxiter', ''), (b'method', ''), (b'truncate', ''))
@@ -15582,7 +15562,6 @@ class RandomForestClassifier(_Estimator):
 
     _NAME = 'RandomForestClassifier'
     _PARAMS = ('n_estimators', 'criterion', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'max_leaf_nodes', 'min_impurity_decrease', 'bootstrap', 'oob_score', 'n_jobs', 'random_state', 'verbose', 'warm_start', 'class_weight', 'ccp_alpha', 'max_samples', 'monotonic_cst', 'max_leaves', 'n_bins', 'n_streams', 'max_batch_size', 'device', 'inference_engine', 'numeric_mode')
-    _VALUE_TYPES = {'class_weight': 'str|dict|list|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'fit_loop_', 'inference_engine_', 'n_features_in_', 'feature_importances_', 'n_classes_', 'classes_', 'n_classes_per_output_', 'oob_score_', 'oob_decision_function_')
     _FIT = _M_RandomForestClassifier_fit
@@ -15706,7 +15685,7 @@ _set_docs(RandomForestRegressor, (('fit', (48, 49, 1, 50, 51, 52, 53, 468, 469, 
 
 _M_GradientBoosting_fit = _Method('GradientBoosting', 'fit', 0, array_kw={'eval_set': 3, 'group_id': 0, 'subgroup_id': 0, 'pairs': 0, 'pairs_weight': 0})
 _D_M_GradientBoosting_fit = (None, None, None, None, None, None)
-_K_M_GradientBoosting_fit = ((b'eval_set', 'tuple|list|None'), (b'group_id', 'array|list|None'), (b'subgroup_id', 'array|list|None'), (b'pairs', 'array|list|None'), (b'pairs_weight', 'array|list|None'), (b'eval_at', ''))
+_K_M_GradientBoosting_fit = ((b'eval_set', ''), (b'group_id', 'array|list|None'), (b'subgroup_id', 'array|list|None'), (b'pairs', 'array|list|None'), (b'pairs_weight', 'array|list|None'), (b'eval_at', ''))
 _M_GradientBoosting_predict = _Method('GradientBoosting', 'predict', 3)
 _M_GradientBoosting_predict_proba = _Method('GradientBoosting', 'predict_proba', 2)
 _M_GradientBoosting_predict_classes = _Method('GradientBoosting', 'predict_classes', 1)
@@ -15774,7 +15753,7 @@ _set_docs(GradientBoosting, (('fit', (48, 49, 1, 50, 51, 52, 53, 468, 469, 565, 
 
 _M_GradientBoostingClassifier_fit = _Method('GradientBoostingClassifier', 'fit', 0, array_kw={'eval_set': 2})
 _D_M_GradientBoostingClassifier_fit = (None,)
-_K_M_GradientBoostingClassifier_fit = ((b'eval_set', 'tuple|list|None'),)
+_K_M_GradientBoostingClassifier_fit = ((b'eval_set', ''),)
 _M_GradientBoostingClassifier_predict = _Method('GradientBoostingClassifier', 'predict', 1)
 _M_GradientBoostingClassifier_predict_proba = _Method('GradientBoostingClassifier', 'predict_proba', 2)
 _M_GradientBoostingClassifier_decision_function = _Method('GradientBoostingClassifier', 'decision_function', 1)
@@ -15839,7 +15818,7 @@ _set_docs(GradientBoostingClassifier, (('fit', (48, 49, 1, 50, 51, 52, 53, 468, 
 
 _M_GradientBoostingRegressor_fit = _Method('GradientBoostingRegressor', 'fit', 0, array_kw={'eval_set': 2})
 _D_M_GradientBoostingRegressor_fit = (None,)
-_K_M_GradientBoostingRegressor_fit = ((b'eval_set', 'tuple|list|None'),)
+_K_M_GradientBoostingRegressor_fit = ((b'eval_set', ''),)
 _M_GradientBoostingRegressor_predict = _Method('GradientBoostingRegressor', 'predict', 1)
 _M_GradientBoostingRegressor_score = _Method('GradientBoostingRegressor', 'score', 0)
 
@@ -16129,7 +16108,7 @@ class SimpleKriging(_Estimator):
 
     _NAME = 'SimpleKriging'
     _PARAMS = ('x', 'y', 'z', 'mean', 'variogram_model', 'variogram_parameters', 'variogram_function', 'nlags', 'weight', 'anisotropy_scaling', 'anisotropy_angle', 'verbose', 'enable_plotting', 'enable_statistics', 'coordinates_type', 'exact_values', 'pseudo_inv', 'pseudo_inv_type', 'device')
-    _VALUE_TYPES = {'x': 'array|list', 'y': 'array|list', 'z': 'array|list', 'variogram_parameters': 'list|dict|str|None'}
+    _VALUE_TYPES = {'x': 'array|list', 'y': 'array|list', 'z': 'array|list'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('lags', 'semivariance', 'variogram_model_parameters', 'XCENTER', 'YCENTER', 'X_ADJUSTED', 'Y_ADJUSTED', 'Z', 'n_iter_', 'converged_')
     _FIT = _M_SimpleKriging_fit
@@ -16175,7 +16154,7 @@ class OrdinaryKriging(_Estimator):
 
     _NAME = 'OrdinaryKriging'
     _PARAMS = ('x', 'y', 'z', 'variogram_model', 'variogram_parameters', 'variogram_function', 'nlags', 'weight', 'anisotropy_scaling', 'anisotropy_angle', 'verbose', 'enable_plotting', 'enable_statistics', 'coordinates_type', 'exact_values', 'pseudo_inv', 'pseudo_inv_type', 'device')
-    _VALUE_TYPES = {'x': 'array|list', 'y': 'array|list', 'z': 'array|list', 'variogram_parameters': 'list|dict|str|None'}
+    _VALUE_TYPES = {'x': 'array|list', 'y': 'array|list', 'z': 'array|list'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('lags', 'semivariance', 'variogram_model_parameters', 'XCENTER', 'YCENTER', 'X_ADJUSTED', 'Y_ADJUSTED', 'Z', 'n_iter_', 'converged_')
     _FIT = _M_OrdinaryKriging_fit
@@ -16221,7 +16200,7 @@ class UniversalKriging(_Estimator):
 
     _NAME = 'UniversalKriging'
     _PARAMS = ('x', 'y', 'z', 'variogram_model', 'variogram_parameters', 'variogram_function', 'nlags', 'weight', 'anisotropy_scaling', 'anisotropy_angle', 'drift_terms', 'point_drift', 'external_drift', 'external_drift_x', 'external_drift_y', 'specified_drift', 'functional_drift', 'verbose', 'enable_plotting', 'exact_values', 'pseudo_inv', 'pseudo_inv_type', 'device')
-    _VALUE_TYPES = {'x': 'array|list', 'y': 'array|list', 'z': 'array|list', 'variogram_parameters': 'list|dict|str|None', 'drift_terms': 'str|list|dict|None', 'point_drift': 'array|None', 'external_drift': 'array|None', 'external_drift_x': 'array|None', 'external_drift_y': 'array|None', 'specified_drift': 'array|list|None', 'functional_drift': 'list|None'}
+    _VALUE_TYPES = {'x': 'array|list', 'y': 'array|list', 'z': 'array|list', 'point_drift': 'array|None', 'external_drift': 'array|None', 'external_drift_x': 'array|None', 'external_drift_y': 'array|None', 'specified_drift': 'array|list|None'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('lags', 'semivariance', 'variogram_model_parameters', 'XCENTER', 'YCENTER', 'X_ADJUSTED', 'Y_ADJUSTED', 'Z', 'n_iter_', 'converged_')
     _FIT = _M_UniversalKriging_fit
@@ -16267,7 +16246,7 @@ class OrdinaryKriging3D(_Estimator):
 
     _NAME = 'OrdinaryKriging3D'
     _PARAMS = ('x', 'y', 'z', 'val', 'variogram_model', 'variogram_parameters', 'variogram_function', 'nlags', 'weight', 'anisotropy_scaling_y', 'anisotropy_scaling_z', 'anisotropy_angle_x', 'anisotropy_angle_y', 'anisotropy_angle_z', 'verbose', 'enable_plotting', 'exact_values', 'pseudo_inv', 'pseudo_inv_type', 'device')
-    _VALUE_TYPES = {'x': 'array|list', 'y': 'array|list', 'z': 'array|list', 'val': 'array|list', 'variogram_parameters': 'list|dict|str|None'}
+    _VALUE_TYPES = {'x': 'array|list', 'y': 'array|list', 'z': 'array|list', 'val': 'array|list'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('lags', 'semivariance', 'variogram_model_parameters', 'XCENTER', 'YCENTER', 'X_ADJUSTED', 'Y_ADJUSTED', 'Z_ADJUSTED', 'VALUES', 'n_iter_', 'converged_')
     _FIT = _M_OrdinaryKriging3D_fit
@@ -16312,7 +16291,7 @@ _D_M_GaussianProcessRegressor_sample_y = (1, 0)
 _K_M_GaussianProcessRegressor_sample_y = ((b'n_samples', ''), (b'random_state', ''))
 _M_GaussianProcessRegressor_log_marginal_likelihood = _Method('GaussianProcessRegressor', 'log_marginal_likelihood', 0, outputs=('log_likelihood', 'gradient'))
 _D_M_GaussianProcessRegressor_log_marginal_likelihood = (None, False, True)
-_K_M_GaussianProcessRegressor_log_marginal_likelihood = ((b'theta', 'list|float|int|None'), (b'eval_gradient', ''), (b'clone_kernel', ''))
+_K_M_GaussianProcessRegressor_log_marginal_likelihood = ((b'theta', ''), (b'eval_gradient', ''), (b'clone_kernel', ''))
 _M_GaussianProcessRegressor_score = _Method('GaussianProcessRegressor', 'score', 0)
 
 
@@ -16390,7 +16369,7 @@ _M_GaussianProcessClassifier_predict_proba = _Method('GaussianProcessClassifier'
 _M_GaussianProcessClassifier_latent_mean_and_variance = _Method('GaussianProcessClassifier', 'latent_mean_and_variance', 0, outputs=('mean', 'var'))
 _M_GaussianProcessClassifier_log_marginal_likelihood = _Method('GaussianProcessClassifier', 'log_marginal_likelihood', 0, outputs=('log_likelihood',))
 _D_M_GaussianProcessClassifier_log_marginal_likelihood = (None, False, True)
-_K_M_GaussianProcessClassifier_log_marginal_likelihood = ((b'theta', 'list|None'), (b'eval_gradient', ''), (b'clone_kernel', ''))
+_K_M_GaussianProcessClassifier_log_marginal_likelihood = ((b'theta', ''), (b'eval_gradient', ''), (b'clone_kernel', ''))
 _M_GaussianProcessClassifier_score = _Method('GaussianProcessClassifier', 'score', 0)
 
 
@@ -16459,7 +16438,6 @@ class ConstantKernel(_Estimator):
 
     _NAME = 'ConstantKernel'
     _PARAMS = ('constant_value', 'constant_value_bounds')
-    _VALUE_TYPES = {'constant_value_bounds': 'tuple|list|str'}
     _ATTRIBUTE_NAMES = ('n_dims', 'theta', 'bounds')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ConstantKernel')
@@ -16493,7 +16471,6 @@ class WhiteKernel(_Estimator):
 
     _NAME = 'WhiteKernel'
     _PARAMS = ('noise_level', 'noise_level_bounds')
-    _VALUE_TYPES = {'noise_level_bounds': 'tuple|list|str'}
     _ATTRIBUTE_NAMES = ('n_dims', 'theta', 'bounds')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for WhiteKernel')
@@ -16527,7 +16504,6 @@ class RBF(_Estimator):
 
     _NAME = 'RBF'
     _PARAMS = ('length_scale', 'length_scale_bounds')
-    _VALUE_TYPES = {'length_scale': 'float|list', 'length_scale_bounds': 'tuple|list|str'}
     _ATTRIBUTE_NAMES = ('n_dims', 'theta', 'bounds')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for RBF')
@@ -16561,7 +16537,6 @@ class Matern(_Estimator):
 
     _NAME = 'Matern'
     _PARAMS = ('length_scale', 'length_scale_bounds', 'nu')
-    _VALUE_TYPES = {'length_scale': 'float|list', 'length_scale_bounds': 'tuple|list|str'}
     _ATTRIBUTE_NAMES = ('n_dims', 'theta', 'bounds')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Matern')
@@ -16595,7 +16570,6 @@ class TanimotoKernel(_Estimator):
 
     _NAME = 'TanimotoKernel'
     _PARAMS = ('variance', 'variance_bounds')
-    _VALUE_TYPES = {'variance_bounds': 'tuple|list|str'}
     _ATTRIBUTE_NAMES = ('n_dims', 'theta', 'bounds')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for TanimotoKernel')
@@ -16629,7 +16603,6 @@ class MinMaxKernel(_Estimator):
 
     _NAME = 'MinMaxKernel'
     _PARAMS = ('variance', 'variance_bounds')
-    _VALUE_TYPES = {'variance_bounds': 'tuple|list|str'}
     _ATTRIBUTE_NAMES = ('n_dims', 'theta', 'bounds')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for MinMaxKernel')
@@ -16868,7 +16841,6 @@ class PhenoGraph(_Estimator):
 
     _NAME = 'PhenoGraph'
     _PARAMS = ('clustering_algo', 'k', 'directed', 'prune', 'min_cluster_size', 'jaccard', 'primary_metric', 'n_jobs', 'q_tol', 'louvain_time_limit', 'nn_method', 'partition_type', 'resolution_parameter', 'n_iterations', 'use_weights', 'seed', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'partition_type': 'str|None|type_name'}
     _estimator_type = 'clusterer'
     _ATTRIBUTE_NAMES = ('labels_', 'n_communities_', 'Q_', 'n_iterations_', 'graph_')
     _FIT = _M_PhenoGraph_fit
@@ -17137,7 +17109,7 @@ _M_Nystroem_transform = _Method('Nystroem', 'transform', 2)
 _M_Nystroem_fit_transform = _Method('Nystroem', 'fit_transform', 2)
 _M_Nystroem_get_feature_names_out = _Method('Nystroem', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_Nystroem_get_feature_names_out = (None,)
-_K_M_Nystroem_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_Nystroem_get_feature_names_out = ((b'input_features', ''),)
 
 
 class Nystroem(_Estimator):
@@ -17189,7 +17161,7 @@ _M_RBFSampler_transform = _Method('RBFSampler', 'transform', 2)
 _M_RBFSampler_fit_transform = _Method('RBFSampler', 'fit_transform', 2)
 _M_RBFSampler_get_feature_names_out = _Method('RBFSampler', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_RBFSampler_get_feature_names_out = (None,)
-_K_M_RBFSampler_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_RBFSampler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class RBFSampler(_Estimator):
@@ -17292,7 +17264,6 @@ class SVC(_Estimator):
 
     _NAME = 'SVC'
     _PARAMS = ('C', 'kernel', 'degree', 'gamma', 'coef0', 'tol', 'cache_size', 'max_iter', 'nochange_steps', 'verbose', 'output_type', 'random_state', 'class_weight', 'decision_function_shape', 'probability', 'break_ties', 'numeric_mode')
-    _VALUE_TYPES = {'class_weight': 'str|dict|None'}
     _SKLEARN_TAGS = {'input_tags.sparse': True}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('classes_', 'support_', 'support_vectors_', 'dual_coef_', 'intercept_', 'coef_', 'n_support_', 'n_iter_', 'probA_', 'probB_', '_gamma', 'n_features_in_')
@@ -17403,7 +17374,7 @@ _M_KMeans_fit_transform = _Method('KMeans', 'fit_transform', 2)
 _M_KMeans_score = _Method('KMeans', 'score', 0)
 _M_KMeans_get_feature_names_out = _Method('KMeans', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_KMeans_get_feature_names_out = (None,)
-_K_M_KMeans_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_KMeans_get_feature_names_out = ((b'input_features', ''),)
 
 
 class KMeans(_Estimator):
@@ -17562,7 +17533,6 @@ class LinearSVC(_Estimator):
 
     _NAME = 'LinearSVC'
     _PARAMS = ('penalty', 'loss', 'C', 'fit_intercept', 'penalized_intercept', 'class_weight', 'tol', 'max_iter', 'linesearch_max_iter', 'lbfgs_memory', 'multi_class', 'verbose', 'numeric_mode')
-    _VALUE_TYPES = {'class_weight': 'dict|str|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'objective_', 'retcode_', 'classes_', 'n_features_in_', 'input_copied_')
     _FIT = _M_LinearSVC_fit
@@ -17701,10 +17671,10 @@ _M_SmallByteLanguageModelTrainer_train_steps = _Method('SmallByteLanguageModelTr
 _M_SmallByteLanguageModelTrainer_evaluate = _Method('SmallByteLanguageModelTrainer', 'evaluate', 0, xdtype='given')
 _M_SmallByteLanguageModelTrainer_logits = _Method('SmallByteLanguageModelTrainer', 'logits', 0, outputs=('logits',), xdtype='given')
 _D_M_SmallByteLanguageModelTrainer_logits = (None,)
-_K_M_SmallByteLanguageModelTrainer_logits = ((b'lengths', 'list|None'),)
+_K_M_SmallByteLanguageModelTrainer_logits = ((b'lengths', ''),)
 _M_SmallByteLanguageModelTrainer_next_bytes = _Method('SmallByteLanguageModelTrainer', 'next_bytes', 0, outputs=('next',), xdtype='given')
 _D_M_SmallByteLanguageModelTrainer_next_bytes = (None,)
-_K_M_SmallByteLanguageModelTrainer_next_bytes = ((b'lengths', 'list|None'),)
+_K_M_SmallByteLanguageModelTrainer_next_bytes = ((b'lengths', ''),)
 _M_SmallByteLanguageModelTrainer_export_gradients = _Method('SmallByteLanguageModelTrainer', 'export_gradients', 0, outputs=('flat_gradients',))
 _D_M_SmallByteLanguageModelTrainer_export_gradients = (True,)
 _K_M_SmallByteLanguageModelTrainer_export_gradients = ((b'named', ''),)
@@ -17746,7 +17716,7 @@ class SmallByteLanguageModelTrainer(_Estimator):
 
     _NAME = 'SmallByteLanguageModelTrainer'
     _PARAMS = ('parameters', 'data_schedule', 'lr', 'betas', 'eps', 'weight_decay', 'shape', 'resident', 'step_result', 'device')
-    _VALUE_TYPES = {'parameters': 'array|dict', 'betas': 'tuple'}
+    _VALUE_TYPES = {'parameters': 'array|dict'}
     _ATTRIBUTE_NAMES = ('step_', 'parameters_', 'data_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for SmallByteLanguageModelTrainer')
@@ -17846,7 +17816,7 @@ _set_docs(SmallByteLanguageModelTrainer, (('train_step', (1025, 1, 50, 51, 3416,
 
 _M_LanguageModelInference_logits = _Method('LanguageModelInference', 'logits', 0, outputs=('logits',), xdtype='given')
 _D_M_LanguageModelInference_logits = (None, None, None)
-_K_M_LanguageModelInference_logits = ((b'lengths', 'list|None'), (b'threaded', ''), (b'threads', ''))
+_K_M_LanguageModelInference_logits = ((b'lengths', ''), (b'threaded', ''), (b'threads', ''))
 _M_LanguageModelInference_loss_bits = _Method('LanguageModelInference', 'loss_bits', 0, outputs=('bits',), xdtype='given')
 _D_M_LanguageModelInference_loss_bits = (None, None)
 _K_M_LanguageModelInference_loss_bits = ((b'threaded', ''), (b'threads', ''))
@@ -17855,7 +17825,7 @@ _D_M_LanguageModelInference_loss = (None, None)
 _K_M_LanguageModelInference_loss = ((b'threaded', ''), (b'threads', ''))
 _M_LanguageModelInference_next_bytes = _Method('LanguageModelInference', 'next_bytes', 0, outputs=('next',), xdtype='given')
 _D_M_LanguageModelInference_next_bytes = (None, None, None)
-_K_M_LanguageModelInference_next_bytes = ((b'lengths', 'list|None'), (b'threaded', ''), (b'threads', ''))
+_K_M_LanguageModelInference_next_bytes = ((b'lengths', ''), (b'threaded', ''), (b'threads', ''))
 _M_LanguageModelInference_parameters_sha256 = _Method('LanguageModelInference', 'parameters_sha256', 0, outputs=('sha256',), texts={'sha256': 'utf8'})
 _M_LanguageModelInference_load_parameters = _Method('LanguageModelInference', 'load_parameters', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_LanguageModelInference_load_parameters = ()
@@ -17935,20 +17905,20 @@ _K_M_CausalLM_reset_state = ((b'state', ''),)
 _S_M_CausalLM_reset_state = ((b'state', '', 'estimator'),)
 _M_CausalLM_generate = _Method('CausalLM', 'generate', 0, outputs=('ids',), admit=True, out_specs=(('ids', 'data', None, None, False, False, None, False),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_CausalLM_generate = (_REQUIRED, True, None, 1.0, 0, 1.0, None, None, False)
-_K_M_CausalLM_generate = ((b'max_new_tokens', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''), (b'resident', ''))
-_S_M_CausalLM_generate = ((b'max_new_tokens', '', None), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None), (b'resident', '', None))
+_K_M_CausalLM_generate = ((b'max_new_tokens', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', ''), (b'pad_token_id', ''), (b'resident', ''))
+_S_M_CausalLM_generate = ((b'max_new_tokens', '', None), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', '', None), (b'pad_token_id', '', None), (b'resident', '', None))
 _M_CausalLM_stream = _Method('CausalLM', 'stream', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None, False),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_CausalLM_stream = (_REQUIRED, True, None, 1.0, 0, 1.0, None, None)
-_K_M_CausalLM_stream = ((b'max_new_tokens', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''))
-_S_M_CausalLM_stream = ((b'max_new_tokens', '', None), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None))
+_K_M_CausalLM_stream = ((b'max_new_tokens', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', ''), (b'pad_token_id', ''))
+_S_M_CausalLM_stream = ((b'max_new_tokens', '', None), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', '', None), (b'pad_token_id', '', None))
 _M_CausalLM_generate_text = _Method('CausalLM', 'generate_text', 0, outputs=('text',), admit=True, out_specs=(('text', 'data', 'utf8', None, False, False, None, False),))
 _D_M_CausalLM_generate_text = (_REQUIRED, _REQUIRED, _REQUIRED, True, None, 1.0, 0, 1.0, None, None)
-_K_M_CausalLM_generate_text = ((b'text', ''), (b'max_new_tokens', ''), (b'tokenizer', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''))
-_S_M_CausalLM_generate_text = ((b'text', '', None), (b'max_new_tokens', '', None), (b'tokenizer', '', 'estimator'), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None))
+_K_M_CausalLM_generate_text = ((b'text', ''), (b'max_new_tokens', ''), (b'tokenizer', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', ''), (b'pad_token_id', ''))
+_S_M_CausalLM_generate_text = ((b'text', '', None), (b'max_new_tokens', '', None), (b'tokenizer', '', 'estimator'), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', '', None), (b'pad_token_id', '', None))
 _M_CausalLM_stream_text = _Method('CausalLM', 'stream_text', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None, False),))
 _D_M_CausalLM_stream_text = (_REQUIRED, _REQUIRED, _REQUIRED, True, None, 1.0, 0, 1.0, None, None)
-_K_M_CausalLM_stream_text = ((b'text', ''), (b'max_new_tokens', ''), (b'tokenizer', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''))
-_S_M_CausalLM_stream_text = ((b'text', '', None), (b'max_new_tokens', '', None), (b'tokenizer', '', 'estimator'), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None))
+_K_M_CausalLM_stream_text = ((b'text', ''), (b'max_new_tokens', ''), (b'tokenizer', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', ''), (b'pad_token_id', ''))
+_S_M_CausalLM_stream_text = ((b'text', '', None), (b'max_new_tokens', '', None), (b'tokenizer', '', 'estimator'), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', '', None), (b'pad_token_id', '', None))
 _M_CausalLM_resume_generation = _Method('CausalLM', 'resume_generation', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None, False),), arrays=(('checkpoint', 0, ('U8', 'I32', 'I64', 'F32'), False, True),), arrays_named=True)
 _D_M_CausalLM_resume_generation = (None,)
 _K_M_CausalLM_resume_generation = ((b'tokenizer', ''),)
@@ -17974,7 +17944,7 @@ _D_M_CausalLM_blocks = (_REQUIRED,)
 _K_M_CausalLM_blocks = ((b'index', ''),)
 _S_M_CausalLM_blocks = ((b'index', '', None),)
 _C_CausalLM_loadD = (_REQUIRED, 'float32', _UNSET, _UNSET, _UNSET)
-_C_CausalLM_loadS = ((b'path', '', 'path'), (b'weight_format', '', None), (b'max_positions', '', None), (b'device', '', None), (b'numeric_profile', 'str|dict|None', None))
+_C_CausalLM_loadS = ((b'path', '', 'path'), (b'weight_format', '', None), (b'max_positions', '', None), (b'device', '', None), (b'numeric_profile', '', None))
 
 
 class CausalLM(_Estimator):
@@ -17982,7 +17952,6 @@ class CausalLM(_Estimator):
 
     _NAME = 'CausalLM'
     _PARAMS = ('plan', 'weights', 'weight_format', 'max_positions', 'device', 'numeric_profile')
-    _VALUE_TYPES = {'weights': 'dict', 'numeric_profile': 'str|dict|None'}
     _ATTRIBUTE_NAMES = ('kind', 'model_type', 'numeric_profile', 'device', 'weight_format', 'plan', 'd_model', 'vocab_size', 'n_layers', 'max_positions', 'norm_eps', 'unused_names', 'config')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for CausalLM')
@@ -18096,20 +18065,20 @@ _K_M_ParallelCausalLM_reset_state = ((b'state', ''),)
 _S_M_ParallelCausalLM_reset_state = ((b'state', '', 'estimator'),)
 _M_ParallelCausalLM_generate = _Method('ParallelCausalLM', 'generate', 0, outputs=('ids',), admit=True, out_specs=(('ids', 'data', None, None, False, False, None, False),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_ParallelCausalLM_generate = (_REQUIRED, True, None, 1.0, 0, 1.0, None, None, False)
-_K_M_ParallelCausalLM_generate = ((b'max_new_tokens', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''), (b'resident', ''))
-_S_M_ParallelCausalLM_generate = ((b'max_new_tokens', '', None), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None), (b'resident', '', None))
+_K_M_ParallelCausalLM_generate = ((b'max_new_tokens', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', ''), (b'pad_token_id', ''), (b'resident', ''))
+_S_M_ParallelCausalLM_generate = ((b'max_new_tokens', '', None), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', '', None), (b'pad_token_id', '', None), (b'resident', '', None))
 _M_ParallelCausalLM_stream = _Method('ParallelCausalLM', 'stream', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None, False),), arrays=(('ids', 0, ('I32', 'I64', 'I8', 'U8', 'U32'), False, False),))
 _D_M_ParallelCausalLM_stream = (_REQUIRED, True, None, 1.0, 0, 1.0, None, None)
-_K_M_ParallelCausalLM_stream = ((b'max_new_tokens', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''))
-_S_M_ParallelCausalLM_stream = ((b'max_new_tokens', '', None), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None))
+_K_M_ParallelCausalLM_stream = ((b'max_new_tokens', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', ''), (b'pad_token_id', ''))
+_S_M_ParallelCausalLM_stream = ((b'max_new_tokens', '', None), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', '', None), (b'pad_token_id', '', None))
 _M_ParallelCausalLM_generate_text = _Method('ParallelCausalLM', 'generate_text', 0, outputs=('text',), admit=True, out_specs=(('text', 'data', 'utf8', None, False, False, None, False),))
 _D_M_ParallelCausalLM_generate_text = (_REQUIRED, _REQUIRED, _REQUIRED, True, None, 1.0, 0, 1.0, None, None)
-_K_M_ParallelCausalLM_generate_text = ((b'text', ''), (b'max_new_tokens', ''), (b'tokenizer', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''))
-_S_M_ParallelCausalLM_generate_text = ((b'text', '', None), (b'max_new_tokens', '', None), (b'tokenizer', '', 'estimator'), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None))
+_K_M_ParallelCausalLM_generate_text = ((b'text', ''), (b'max_new_tokens', ''), (b'tokenizer', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', ''), (b'pad_token_id', ''))
+_S_M_ParallelCausalLM_generate_text = ((b'text', '', None), (b'max_new_tokens', '', None), (b'tokenizer', '', 'estimator'), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', '', None), (b'pad_token_id', '', None))
 _M_ParallelCausalLM_stream_text = _Method('ParallelCausalLM', 'stream_text', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None, False),))
 _D_M_ParallelCausalLM_stream_text = (_REQUIRED, _REQUIRED, _REQUIRED, True, None, 1.0, 0, 1.0, None, None)
-_K_M_ParallelCausalLM_stream_text = ((b'text', ''), (b'max_new_tokens', ''), (b'tokenizer', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', 'int|list|None'), (b'pad_token_id', ''))
-_S_M_ParallelCausalLM_stream_text = ((b'text', '', None), (b'max_new_tokens', '', None), (b'tokenizer', '', 'estimator'), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', 'int|list|None', None), (b'pad_token_id', '', None))
+_K_M_ParallelCausalLM_stream_text = ((b'text', ''), (b'max_new_tokens', ''), (b'tokenizer', ''), (b'greedy', ''), (b'seed', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'eos_token_id', ''), (b'pad_token_id', ''))
+_S_M_ParallelCausalLM_stream_text = ((b'text', '', None), (b'max_new_tokens', '', None), (b'tokenizer', '', 'estimator'), (b'greedy', '', None), (b'seed', '', None), (b'temperature', '', None), (b'top_k', '', None), (b'top_p', '', None), (b'eos_token_id', '', None), (b'pad_token_id', '', None))
 _M_ParallelCausalLM_resume_generation = _Method('ParallelCausalLM', 'resume_generation', 0, outputs=('stream',), admit=True, out_specs=(('stream', 'state', None, 'GenerationStream', False, False, None, False),), arrays=(('checkpoint', 0, ('U8', 'I32', 'I64', 'F32'), False, True),), arrays_named=True)
 _D_M_ParallelCausalLM_resume_generation = (None,)
 _K_M_ParallelCausalLM_resume_generation = ((b'tokenizer', ''),)
@@ -18135,7 +18104,7 @@ _D_M_ParallelCausalLM_blocks = (_REQUIRED,)
 _K_M_ParallelCausalLM_blocks = ((b'index', ''),)
 _S_M_ParallelCausalLM_blocks = ((b'index', '', None),)
 _C_ParallelCausalLM_loadD = (_REQUIRED, _REQUIRED, 'float32', _UNSET, _UNSET)
-_C_ParallelCausalLM_loadS = ((b'path', '', 'path'), (b'layer_devices', 'list', None), (b'weight_format', '', None), (b'max_positions', '', None), (b'numeric_profile', 'str|dict|None', None))
+_C_ParallelCausalLM_loadS = ((b'path', '', 'path'), (b'layer_devices', '', None), (b'weight_format', '', None), (b'max_positions', '', None), (b'numeric_profile', '', None))
 
 
 class ParallelCausalLM(_Estimator):
@@ -18143,7 +18112,6 @@ class ParallelCausalLM(_Estimator):
 
     _NAME = 'ParallelCausalLM'
     _PARAMS = ('plan', 'weights', 'layer_devices', 'weight_format', 'max_positions', 'numeric_profile')
-    _VALUE_TYPES = {'weights': 'dict', 'layer_devices': 'list', 'numeric_profile': 'str|dict|None'}
     _ATTRIBUTE_NAMES = ('kind', 'model_type', 'numeric_profile', 'device', 'weight_format', 'plan', 'd_model', 'vocab_size', 'n_layers', 'max_positions', 'norm_eps', 'unused_names', 'config')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ParallelCausalLM')
@@ -18257,7 +18225,6 @@ class CausalLMState(_Estimator):
 
     _NAME = 'CausalLMState'
     _PARAMS = ('batch_size', 'max_tokens', 'layers', 'owner')
-    _VALUE_TYPES = {'layers': 'dict'}
     _ATTRIBUTE_NAMES = ('batch_size', 'max_tokens', 'positions', 'n_layers')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for CausalLMState')
@@ -18492,7 +18459,6 @@ class Tokenizer(_Estimator):
 
     _NAME = 'Tokenizer'
     _PARAMS = ('tokens', 'merges', 'pattern', 'added', 'normalizer', 'bos_ids', 'eos_ids', 'ignore_merges', 'source', 'device')
-    _VALUE_TYPES = {'tokens': 'list', 'merges': 'list', 'added': 'dict|None', 'bos_ids': 'tuple', 'eos_ids': 'tuple'}
     _ATTRIBUTE_NAMES = ('pattern', 'normalizer', 'source', 'n_vocab', 'n_ranks', 'fingerprint_', 'bos_token_id', 'eos_token_id', 'unicode_version', 'bos_ids', 'eos_ids', 'added', 'device')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Tokenizer')
@@ -18548,8 +18514,8 @@ _set_docs(Tokenizer, (('encode', (3691, 1, 50, 51, 3692, 3693, 3694, 3695, 3696,
 
 _M_HFConfig_get = _Method('HFConfig', 'get', 0, outputs=('value',), admit=True, out_specs=(('value', 'data', 'json', None, False, False, None, False),))
 _D_M_HFConfig_get = (_REQUIRED, None)
-_K_M_HFConfig_get = ((b'key', ''), (b'default', 'bool|int|float|str|None|list'))
-_S_M_HFConfig_get = ((b'key', '', None), (b'default', 'bool|int|float|str|None|list', None))
+_K_M_HFConfig_get = ((b'key', ''), (b'default', ''))
+_S_M_HFConfig_get = ((b'key', '', None), (b'default', '', None))
 _M_HFConfig_getitem = _Method('HFConfig', 'getitem', 0, outputs=('value',), protocol='getitem', admit=True, out_specs=(('value', 'data', 'json', None, False, False, None, False),))
 _D_M_HFConfig_getitem = (_REQUIRED,)
 _K_M_HFConfig_getitem = ((b'key', ''),)
@@ -18680,7 +18646,6 @@ class TensorInfo(_Estimator):
 
     _NAME = 'TensorInfo'
     _PARAMS = ('name', 'dtype', 'shape', 'begin', 'end', 'file')
-    _VALUE_TYPES = {'shape': 'tuple|list'}
     _ATTRIBUTE_NAMES = ('name', 'dtype', 'file', 'shape', 'begin', 'end', 'nbytes', 'size')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for TensorInfo')
@@ -18726,7 +18691,7 @@ _C_BpeTokenizer_from_ranks_fileS = ((b'path', '', None), (b'device', '', None))
 _C_BpeTokenizer_from_filesD = (_REQUIRED, _REQUIRED, _UNSET)
 _C_BpeTokenizer_from_filesS = ((b'encoder_json', '', None), (b'vocab_bpe', '', None), (b'device', '', None))
 _C_BpeTokenizer_from_token_bytesD = (_REQUIRED, _UNSET)
-_C_BpeTokenizer_from_token_bytesS = ((b'tokens', 'list', None), (b'device', '', None))
+_C_BpeTokenizer_from_token_bytesS = ((b'tokens', '', None), (b'device', '', None))
 
 
 class BpeTokenizer(_Estimator):
@@ -18848,7 +18813,7 @@ class TrainedBpeVocabulary(_Estimator):
 
     _NAME = 'TrainedBpeVocabulary'
     _PARAMS = ('tokens', 'merges', 'stats')
-    _VALUE_TYPES = {'tokens': 'list', 'merges': 'list|array', 'stats': 'dict|str'}
+    _VALUE_TYPES = {'merges': 'list|array'}
     _ATTRIBUTE_NAMES = ('n_tokens', 'n_ties_broken', 'tie_break', 'identity', 'tokens', 'merges', 'stats')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for TrainedBpeVocabulary')
@@ -18935,7 +18900,7 @@ _K_M_TokenBatches_prefetch = ((b'start_step', ''), (b'steps', ''), (b'depth', ''
 _M_TokenBatches_describe = _Method('TokenBatches', 'describe', 0, outputs=('description',), texts={'description': 'json'})
 _M_TokenBatches_data_schedule = _Method('TokenBatches', 'data_schedule', 0, outputs=('schedule',), texts={'schedule': 'json'})
 _D_M_TokenBatches_data_schedule = (None,)
-_K_M_TokenBatches_data_schedule = ((b'extra', 'dict|None'),)
+_K_M_TokenBatches_data_schedule = ((b'extra', ''),)
 
 
 class TokenBatches(_Estimator):
@@ -18997,7 +18962,6 @@ class LogisticRegression(_Estimator):
 
     _NAME = 'LogisticRegression'
     _PARAMS = ('penalty', 'tol', 'C', 'fit_intercept', 'class_weight', 'max_iter', 'linesearch_max_iter', 'l1_ratio', 'solver', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'class_weight': 'dict|str|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'objective_', 'retcode_', 'classes_', 'n_features_in_', 'input_copied_')
     _FIT = _M_LogisticRegression_fit
@@ -19094,7 +19058,7 @@ _M_UMAP_fit_transform = _Method('UMAP', 'fit_transform', 2, x_optional=True, arr
 _M_UMAP_transform = _Method('UMAP', 'transform', 2)
 _M_UMAP_get_feature_names_out = _Method('UMAP', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_UMAP_get_feature_names_out = (None,)
-_K_M_UMAP_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_UMAP_get_feature_names_out = ((b'input_features', ''),)
 
 
 class UMAP(_Estimator):
@@ -19102,7 +19066,7 @@ class UMAP(_Estimator):
 
     _NAME = 'UMAP'
     _PARAMS = ('n_neighbors', 'n_components', 'min_dist', 'spread', 'n_epochs', 'random_state', 'set_op_mix_ratio', 'local_connectivity', 'metric', 'init', 'learning_rate', 'repulsion_strength', 'negative_sample_rate', 'a', 'b', 'metric_kwds', 'target_n_neighbors', 'target_metric', 'target_weight', 'densmap', 'output_metric', 'neighbors', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'init': 'str|array', 'metric_kwds': 'dict|None'}
+    _VALUE_TYPES = {'init': 'str|array'}
     _ATTRIBUTE_NAMES = ('embedding_', '_raw_data', 'a_', 'b_', '_n_neighbors', 'n_features_in_', 'input_copied_', 'graph_')
     _FIT = _M_UMAP_fit
     _MODEL_FILE = True
@@ -19594,7 +19558,6 @@ class MLPRegressor(_Estimator):
 
     _NAME = 'MLPRegressor'
     _PARAMS = ('hidden_layer_sizes', 'activation', 'solver', 'alpha', 'batch_size', 'learning_rate', 'learning_rate_init', 'power_t', 'max_iter', 'shuffle', 'random_state', 'tol', 'verbose', 'warm_start', 'momentum', 'nesterovs_momentum', 'early_stopping', 'validation_fraction', 'beta_1', 'beta_2', 'epsilon', 'n_iter_no_change', 'max_fun', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'hidden_layer_sizes': 'int|tuple'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('n_iter_', 'loss_', 'best_loss_', 't_', 'loss_curve_', 'coefs_', 'intercepts_', 'n_layers_', 'out_activation_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
     _FIT = _M_MLPRegressor_fit
@@ -19649,7 +19612,6 @@ class MLPClassifier(_Estimator):
 
     _NAME = 'MLPClassifier'
     _PARAMS = ('hidden_layer_sizes', 'activation', 'solver', 'alpha', 'batch_size', 'learning_rate', 'learning_rate_init', 'power_t', 'max_iter', 'shuffle', 'random_state', 'tol', 'verbose', 'warm_start', 'momentum', 'nesterovs_momentum', 'early_stopping', 'validation_fraction', 'beta_1', 'beta_2', 'epsilon', 'n_iter_no_change', 'max_fun', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'hidden_layer_sizes': 'int|tuple'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('classes_', 'n_iter_', 'loss_', 'best_loss_', 't_', 'loss_curve_', 'coefs_', 'intercepts_', 'n_layers_', 'out_activation_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
     _FIT = _M_MLPClassifier_fit
@@ -19710,7 +19672,6 @@ class GaussianNB(_Estimator):
 
     _NAME = 'GaussianNB'
     _PARAMS = ('priors', 'var_smoothing', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'priors': 'list|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_prior_', 'theta_', 'var_', '_const', 'epsilon_', 'n_features_in_', 'numeric_mode_')
     _FIT = _M_GaussianNB_fit
@@ -19773,7 +19734,6 @@ class MultinomialNB(_Estimator):
 
     _NAME = 'MultinomialNB'
     _PARAMS = ('alpha', 'force_alpha', 'fit_prior', 'class_prior', 'device')
-    _VALUE_TYPES = {'class_prior': 'list|None'}
     _SKLEARN_TAGS = {'classifier_tags.poor_score': True, 'input_tags.positive_only': True, 'input_tags.sparse': True}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_log_prior_', 'feature_count_', 'feature_log_prob_', 'n_features_in_', 'numeric_mode_')
@@ -19835,7 +19795,6 @@ class BernoulliNB(_Estimator):
 
     _NAME = 'BernoulliNB'
     _PARAMS = ('alpha', 'force_alpha', 'binarize', 'fit_prior', 'class_prior', 'device')
-    _VALUE_TYPES = {'class_prior': 'list|None'}
     _SKLEARN_TAGS = {'classifier_tags.poor_score': True}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_log_prior_', 'feature_count_', 'feature_log_prob_', '_w', '_bias', 'n_features_in_', 'numeric_mode_')
@@ -19899,7 +19858,6 @@ class ComplementNB(_Estimator):
 
     _NAME = 'ComplementNB'
     _PARAMS = ('alpha', 'force_alpha', 'fit_prior', 'class_prior', 'norm', 'device')
-    _VALUE_TYPES = {'class_prior': 'list|None'}
     _SKLEARN_TAGS = {'classifier_tags.poor_score': True, 'input_tags.positive_only': True, 'input_tags.sparse': True}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_log_prior_', 'feature_count_', 'feature_log_prob_', 'n_features_in_', 'numeric_mode_')
@@ -19961,7 +19919,7 @@ class CategoricalNB(_Estimator):
 
     _NAME = 'CategoricalNB'
     _PARAMS = ('alpha', 'force_alpha', 'fit_prior', 'class_prior', 'min_categories', 'device')
-    _VALUE_TYPES = {'class_prior': 'list|None', 'min_categories': 'int|float|list|array|None'}
+    _VALUE_TYPES = {'min_categories': 'int|float|list|array|None'}
     _SKLEARN_TAGS = {'classifier_tags.poor_score': True, 'input_tags.categorical': True, 'input_tags.positive_only': True}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('classes_', 'class_count_', 'class_log_prior_', 'category_count_', 'feature_log_prob_', 'n_categories_', 'n_features_in_', 'numeric_mode_')
@@ -20257,7 +20215,7 @@ class RadiusNeighborsClassifier(_Estimator):
 
     _NAME = 'RadiusNeighborsClassifier'
     _PARAMS = ('radius', 'weights', 'algorithm', 'leaf_size', 'p', 'metric', 'outlier_label', 'metric_params', 'n_jobs', 'device')
-    _VALUE_TYPES = {'outlier_label': 'int|str|array|None', 'metric_params': 'dict|None'}
+    _VALUE_TYPES = {'outlier_label': 'int|str|array|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('classes_', 'n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'effective_metric_', 'effective_metric_params_', 'outputs_2d_', 'n_classes_per_output_', 'outlier_label_')
     _FIT = _M_RadiusNeighborsClassifier_fit
@@ -20320,7 +20278,6 @@ class RadiusNeighborsRegressor(_Estimator):
 
     _NAME = 'RadiusNeighborsRegressor'
     _PARAMS = ('radius', 'weights', 'algorithm', 'leaf_size', 'p', 'metric', 'metric_params', 'n_jobs', 'device')
-    _VALUE_TYPES = {'metric_params': 'dict|None'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('n_samples_fit_', '_fit_X', '_y', 'n_features_in_', 'effective_metric_', 'effective_metric_params_', 'outputs_2d_')
     _FIT = _M_RadiusNeighborsRegressor_fit
@@ -20422,7 +20379,7 @@ _D_M_NonlinearMixedEffects_simulate = (None, None, None, None, None, None, None,
 _K_M_NonlinearMixedEffects_simulate = ((b'AMT', 'array|None'), (b'EVID', 'array|None'), (b'MDV', 'array|None'), (b'RATE', 'array|None'), (b'CMT', 'array|None'), (b'SS', 'array|None'), (b'II', 'array|None'), (b'ADDL', 'array|None'), (b'COV', 'array|None'), (b'seed', ''), (b'n_replicates', ''))
 _M_NonlinearMixedEffects_to_nmtran = _Method('NonlinearMixedEffects', 'to_nmtran', 0, outputs=('text',), texts={'text': 'utf8'})
 _C_NonlinearMixedEffects_from_nmtranD = (_REQUIRED, _UNSET, _UNSET, _UNSET, _UNSET, 50, _UNSET, _UNSET, 5, _UNSET, _UNSET, 0.0, 1.0, True, _UNSET, 0.97, _UNSET, (2, 2, 2), 0.4, 0.4, 0.5, 20, 0.0001, 200, _UNSET, 4, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET, _UNSET)
-_C_NonlinearMixedEffects_from_nmtranS = ((b'control_stream', '', None), (b'device', '', None), (b'method', '', None), (b'max_iter', '', None), (b'tol', '', None), (b'max_inner_iter', '', None), (b'covariance', '', None), (b'covariance_matrix', '', None), (b'n_burn', '', None), (b'n_exploratory', '', None), (b'n_smoothing', '', None), (b'exploratory_alpha', '', None), (b'smoothing_alpha', '', None), (b'simulated_annealing', '', None), (b'n_annealing', '', None), (b'annealing_factor', '', None), (b'n_chains', '', None), (b'n_kernel_iter', 'tuple', None), (b'target_acceptance', '', None), (b'rw_step', '', None), (b'rw_init', '', None), (b'optimization_iter', '', None), (b'optimization_tol', '', None), (b'n_fim_iter', '', None), (b'n_is_samples', '', None), (b'is_df', '', None), (b'seed', '', None), (b'model', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'theta', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'omega', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'sigma', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'eta', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'eta_model', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'error', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'covariates', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'theta_bounds', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'theta_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'covariate_bounds', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'covariate_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'omega_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'sigma_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'parameterization', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'dose_parameters', 'None|array|list|float|int|str|bool|dict|tuple', None))
+_C_NonlinearMixedEffects_from_nmtranS = ((b'control_stream', '', None), (b'device', '', None), (b'method', '', None), (b'max_iter', '', None), (b'tol', '', None), (b'max_inner_iter', '', None), (b'covariance', '', None), (b'covariance_matrix', '', None), (b'n_burn', '', None), (b'n_exploratory', '', None), (b'n_smoothing', '', None), (b'exploratory_alpha', '', None), (b'smoothing_alpha', '', None), (b'simulated_annealing', '', None), (b'n_annealing', '', None), (b'annealing_factor', '', None), (b'n_chains', '', None), (b'n_kernel_iter', '', None), (b'target_acceptance', '', None), (b'rw_step', '', None), (b'rw_init', '', None), (b'optimization_iter', '', None), (b'optimization_tol', '', None), (b'n_fim_iter', '', None), (b'n_is_samples', '', None), (b'is_df', '', None), (b'seed', '', None), (b'model', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'theta', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'omega', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'sigma', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'eta', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'eta_model', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'error', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'covariates', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'theta_bounds', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'theta_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'covariate_bounds', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'covariate_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'omega_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'sigma_fixed', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'parameterization', 'None|array|list|float|int|str|bool|dict|tuple', None), (b'dose_parameters', 'None|array|list|float|int|str|bool|dict|tuple', None))
 
 
 class NonlinearMixedEffects(_Estimator):
@@ -20430,7 +20387,7 @@ class NonlinearMixedEffects(_Estimator):
 
     _NAME = 'NonlinearMixedEffects'
     _PARAMS = ('model', 'method', 'theta', 'omega', 'sigma', 'eta', 'eta_model', 'error', 'covariates', 'max_iter', 'tol', 'max_inner_iter', 'covariance', 'covariance_matrix', 'device', 'n_burn', 'n_exploratory', 'n_smoothing', 'exploratory_alpha', 'smoothing_alpha', 'simulated_annealing', 'n_annealing', 'annealing_factor', 'n_chains', 'n_kernel_iter', 'target_acceptance', 'rw_step', 'rw_init', 'optimization_iter', 'optimization_tol', 'n_fim_iter', 'n_is_samples', 'is_df', 'seed', 'theta_bounds', 'theta_fixed', 'covariate_bounds', 'covariate_fixed', 'omega_fixed', 'sigma_fixed', 'parameterization', 'dose_parameters')
-    _VALUE_TYPES = {'theta': 'list|array|float|None', 'omega': 'list|array|None', 'sigma': 'list|array|None', 'n_kernel_iter': 'tuple', 'theta_bounds': 'array|None', 'theta_fixed': 'list|None', 'covariate_bounds': 'array|None', 'covariate_fixed': 'list|None', 'omega_fixed': 'bool|list|None', 'sigma_fixed': 'bool|list|None'}
+    _VALUE_TYPES = {'theta': 'list|array|float|None', 'omega': 'list|array|None', 'sigma': 'list|array|None', 'theta_bounds': 'array|None', 'covariate_bounds': 'array|None'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('theta_', 'theta_se_', 'covariate_theta_', 'covariate_theta_se_', 'omega_', 'phi_', 'omega_se_', 'sigma_', 'sigma_se_', 'covariance_', 'correlation_', 'covariance_eigenvalues_', 'gradient_', 'eta_shrinkage_', 'eta_shrinkage_vr_', 'ebv_shrinkage_', 'ebv_shrinkage_vr_', 'eta_', 'subject_ids_', 'pred_', 'ipred_', 'iwres_', 'cwres_', 'covariance_lin_', 'se_lin_', 'cond_mean_eta_', 'cond_var_eta_', 'history_', 'covariance_message_', 'covariance_ok_', 'condition_number_', 'ofv_', 'loglik_', 'aic_', 'bic_', 'n_iter_', 'n_evaluations_', 'converged_', 'n_subjects_', 'n_observations_', 'eps_shrinkage_', 'eps_shrinkage_vr_', 'loglik_is_', 'loglik_lin_', 'ofv_lin_', 'covariance_lin_ok_', 'nm_theta_', 'nm_theta_se_', 'nm_omega_', 'nm_omega_se_', 'nm_sigma_', 'nm_sigma_se_', 'nm_parameter_names_', 'nm_bounds_message_', 'nmtran_spec_')
     _FIT = _M_NonlinearMixedEffects_fit
@@ -20527,7 +20484,7 @@ _set_docs(NonlinearMixedEffects, (('fit', (48, 49, 1, 50, 51, 4701, 4702, 4703, 
 
 _M_Mamba1Block_forward = _Method('Mamba1Block', 'forward', 0)
 _D_M_Mamba1Block_forward = (None, None)
-_K_M_Mamba1Block_forward = ((b'state', ''), (b'lengths', 'list|tuple|None'))
+_K_M_Mamba1Block_forward = ((b'state', ''), (b'lengths', ''))
 _M_Mamba1Block_step = _Method('Mamba1Block', 'step', 0)
 _D_M_Mamba1Block_step = (_REQUIRED,)
 _K_M_Mamba1Block_step = ((b'state', ''),)
@@ -20554,7 +20511,6 @@ class Mamba1Block(_Estimator):
 
     _NAME = 'Mamba1Block'
     _PARAMS = ('weights', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'weights': 'dict'}
     _ATTRIBUTE_NAMES = ('d_model', 'd_inner', 'weights_', 'dt_rank', 'weight_format')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Mamba1Block')
@@ -20615,7 +20571,7 @@ _set_docs(Mamba1Block, (('forward', (3523, 1, 50, 51, 1922, 3525, 4755, 4756, 47
 
 _M_Mamba2Block_forward = _Method('Mamba2Block', 'forward', 0)
 _D_M_Mamba2Block_forward = (None, None)
-_K_M_Mamba2Block_forward = ((b'state', ''), (b'lengths', 'list|tuple|None'))
+_K_M_Mamba2Block_forward = ((b'state', ''), (b'lengths', ''))
 _M_Mamba2Block_step = _Method('Mamba2Block', 'step', 0)
 _D_M_Mamba2Block_step = (_REQUIRED,)
 _K_M_Mamba2Block_step = ((b'state', ''),)
@@ -20642,7 +20598,6 @@ class Mamba2Block(_Estimator):
 
     _NAME = 'Mamba2Block'
     _PARAMS = ('weights', 'dt_limit', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'weights': 'dict', 'dt_limit': 'tuple|list|None'}
     _ATTRIBUTE_NAMES = ('d_model', 'weights_', 'h_last_', 'weight_format')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Mamba2Block')
@@ -20702,7 +20657,7 @@ _set_docs(Mamba2Block, (('forward', (3523, 1, 50, 51, 1922, 3525, 4792, 4756, 47
 
 _M_Mamba3Block_forward = _Method('Mamba3Block', 'forward', 0)
 _D_M_Mamba3Block_forward = (None, None)
-_K_M_Mamba3Block_forward = ((b'state', ''), (b'lengths', 'list|tuple|None'))
+_K_M_Mamba3Block_forward = ((b'state', ''), (b'lengths', ''))
 _M_Mamba3Block_step = _Method('Mamba3Block', 'step', 0)
 _D_M_Mamba3Block_step = (_REQUIRED,)
 _K_M_Mamba3Block_step = ((b'state', ''),)
@@ -20730,7 +20685,6 @@ class Mamba3Block(_Estimator):
 
     _NAME = 'Mamba3Block'
     _PARAMS = ('weights', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'weights': 'dict'}
     _ATTRIBUTE_NAMES = ('d_model', 'weights_', 'h_last_', 'k_last_', 'v_last_', 'theta_last_', 'weight_format')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Mamba3Block')
@@ -20796,7 +20750,7 @@ _set_docs(Mamba3Block, (('forward', (3523, 1, 50, 51, 1922, 3525, 4812, 4756, 47
 
 _M_TransformerBlock_forward = _Method('TransformerBlock', 'forward', 0)
 _D_M_TransformerBlock_forward = (None, None)
-_K_M_TransformerBlock_forward = ((b'state', ''), (b'lengths', 'list|tuple|None'))
+_K_M_TransformerBlock_forward = ((b'state', ''), (b'lengths', ''))
 _M_TransformerBlock_step = _Method('TransformerBlock', 'step', 0)
 _D_M_TransformerBlock_step = (_REQUIRED,)
 _K_M_TransformerBlock_step = ((b'state', ''),)
@@ -20823,7 +20777,6 @@ class TransformerBlock(_Estimator):
 
     _NAME = 'TransformerBlock'
     _PARAMS = ('weights', 'n_heads', 'n_kv_heads', 'head_dim', 'window', 'rope_theta', 'rope_scaling', 'rope_dim', 'max_positions', 'qkv_bias', 'o_bias', 'norm', 'norm_eps', 'norm_bias', 'mlp', 'mlp_bias', 'qk_norm', 'attn_softcap', 'numeric_profile', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'weights': 'dict', 'rope_scaling': 'dict|None', 'numeric_profile': 'str|dict|None'}
     _ATTRIBUTE_NAMES = ('d_model', 'n_kv_heads_', 'head_dim_', 'weights_', 'intermediate')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for TransformerBlock')
@@ -21272,7 +21225,6 @@ class Conv2d(_Estimator):
 
     _NAME = 'Conv2d'
     _PARAMS = ('in_channels', 'out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias', 'padding_mode', 'random_state', 'input_shape', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'kernel_size': 'int|tuple', 'stride': 'int|tuple', 'padding': 'int|tuple|str', 'dilation': 'int|tuple', 'input_shape': 'tuple|None'}
     _ATTRIBUTE_NAMES = ('weight_', 'bias_', 'grad_weight_', 'grad_bias_', 'in_channels', 'out_channels', 'groups', 'kernel_size', 'stride', 'dilation', 'padding', 'bias', 'n_features_in_')
     _FIT = _M_Conv2d_fit
     _MODEL_FILE = False
@@ -21392,7 +21344,6 @@ class Conv1d(_Estimator):
 
     _NAME = 'Conv1d'
     _PARAMS = ('in_channels', 'out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias', 'padding_mode', 'random_state', 'input_shape', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'kernel_size': 'int|tuple', 'stride': 'int|tuple', 'padding': 'int|tuple|str', 'dilation': 'int|tuple', 'input_shape': 'tuple|None'}
     _ATTRIBUTE_NAMES = ('weight_', 'weight1d_', 'bias_', 'grad_weight_', 'grad_bias_', 'in_channels', 'out_channels', 'groups', 'kernel_size', 'stride', 'dilation', 'padding', 'bias', 'n_features_in_')
     _FIT = _M_Conv1d_fit
     _MODEL_FILE = False
@@ -21489,7 +21440,6 @@ class MaxPool2d(_Estimator):
 
     _NAME = 'MaxPool2d'
     _PARAMS = ('kernel_size', 'stride', 'padding', 'dilation', 'ceil_mode', 'count_include_pad', 'input_shape', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'kernel_size': 'int|tuple', 'stride': 'int|tuple|None', 'padding': 'int|tuple', 'dilation': 'int|tuple', 'input_shape': 'tuple|None'}
     _ATTRIBUTE_NAMES = ('indices_', 'kernel_size', 'stride', 'padding', 'dilation')
     _FIT = _M_MaxPool2d_fit
     _MODEL_FILE = False
@@ -21554,7 +21504,6 @@ class AvgPool2d(_Estimator):
 
     _NAME = 'AvgPool2d'
     _PARAMS = ('kernel_size', 'stride', 'padding', 'ceil_mode', 'count_include_pad', 'divisor_override', 'input_shape', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'kernel_size': 'int|tuple', 'stride': 'int|tuple|None', 'padding': 'int|tuple', 'input_shape': 'tuple|None'}
     _ATTRIBUTE_NAMES = ('kernel_size', 'stride', 'padding', 'dilation')
     _FIT = _M_AvgPool2d_fit
     _MODEL_FILE = False
@@ -21617,7 +21566,6 @@ class MaxPool1d(_Estimator):
 
     _NAME = 'MaxPool1d'
     _PARAMS = ('kernel_size', 'stride', 'padding', 'dilation', 'ceil_mode', 'input_shape', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'kernel_size': 'int|tuple', 'stride': 'int|tuple|None', 'padding': 'int|tuple', 'dilation': 'int|tuple', 'input_shape': 'tuple|None'}
     _ATTRIBUTE_NAMES = ('indices_', 'kernel_size', 'stride', 'padding', 'dilation')
     _FIT = _M_MaxPool1d_fit
     _MODEL_FILE = False
@@ -21682,7 +21630,6 @@ class AvgPool1d(_Estimator):
 
     _NAME = 'AvgPool1d'
     _PARAMS = ('kernel_size', 'stride', 'padding', 'ceil_mode', 'count_include_pad', 'input_shape', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'kernel_size': 'int|tuple', 'stride': 'int|tuple|None', 'padding': 'int|tuple', 'input_shape': 'tuple|None'}
     _ATTRIBUTE_NAMES = ('kernel_size', 'stride', 'padding', 'dilation')
     _FIT = _M_AvgPool1d_fit
     _MODEL_FILE = False
@@ -21765,7 +21712,6 @@ class BatchNorm2d(_Estimator):
 
     _NAME = 'BatchNorm2d'
     _PARAMS = ('num_features', 'eps', 'momentum', 'affine', 'track_running_stats', 'input_shape', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'input_shape': 'tuple|None'}
     _ATTRIBUTE_NAMES = ('weight_', 'bias_', 'running_mean_', 'running_var_', 'grad_weight_', 'grad_bias_', 'num_features', 'num_batches_tracked_', 'training')
     _FIT = _M_BatchNorm2d_fit
     _MODEL_FILE = False
@@ -21874,7 +21820,6 @@ class BatchNorm1d(_Estimator):
 
     _NAME = 'BatchNorm1d'
     _PARAMS = ('num_features', 'eps', 'momentum', 'affine', 'track_running_stats', 'input_shape', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'input_shape': 'tuple|None'}
     _ATTRIBUTE_NAMES = ('weight_', 'bias_', 'running_mean_', 'running_var_', 'grad_weight_', 'grad_bias_', 'num_features', 'num_batches_tracked_', 'training')
     _FIT = _M_BatchNorm1d_fit
     _MODEL_FILE = False
@@ -21967,7 +21912,6 @@ class Dropout2d(_Estimator):
 
     _NAME = 'Dropout2d'
     _PARAMS = ('p', 'random_state', 'input_shape', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'input_shape': 'tuple|None'}
     _ATTRIBUTE_NAMES = ('mask_', 'p', 'calls_', 'training')
     _FIT = _M_Dropout2d_fit
     _MODEL_FILE = False
@@ -22032,7 +21976,6 @@ class AdaptiveAvgPool2d(_Estimator):
 
     _NAME = 'AdaptiveAvgPool2d'
     _PARAMS = ('output_size', 'input_shape', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'output_size': 'int|tuple', 'input_shape': 'tuple|None'}
     _ATTRIBUTE_NAMES = ('indices_',)
     _FIT = _M_AdaptiveAvgPool2d_fit
     _MODEL_FILE = False
@@ -22092,7 +22035,6 @@ class AdaptiveMaxPool2d(_Estimator):
 
     _NAME = 'AdaptiveMaxPool2d'
     _PARAMS = ('output_size', 'input_shape', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'output_size': 'int|tuple', 'input_shape': 'tuple|None'}
     _ATTRIBUTE_NAMES = ('indices_',)
     _FIT = _M_AdaptiveMaxPool2d_fit
     _MODEL_FILE = False
@@ -22177,7 +22119,6 @@ class BasicBlock(_Estimator):
 
     _NAME = 'BasicBlock'
     _PARAMS = ('inplanes', 'planes', 'stride', 'downsample', 'random_state', 'input_shape', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'input_shape': 'tuple|None'}
     _ATTRIBUTE_NAMES = ('inplanes', 'planes', 'training', 'conv1.weight_', 'bn1.weight_', 'bn1.bias_', 'bn1.running_mean_', 'bn1.running_var_', 'conv2.weight_', 'bn2.weight_', 'bn2.bias_', 'bn2.running_mean_', 'bn2.running_var_', 'downsample.0.weight_', 'downsample.1.weight_', 'downsample.1.bias_', 'downsample.1.running_mean_', 'downsample.1.running_var_')
     _FIT = _M_BasicBlock_fit
     _MODEL_FILE = False
@@ -22250,28 +22191,28 @@ _set_docs(BasicBlock, (('train', (3860, 1, 50, 51, 5132, 5196), 8), ('eval', (51
 
 _M_Generator_uniform = _Method('Generator', 'uniform', 0, outputs=('values', 'shape'))
 _D_M_Generator_uniform = (_REQUIRED, 0.0, 1.0)
-_K_M_Generator_uniform = ((b'shape', 'int|tuple'), (b'low', ''), (b'high', ''))
+_K_M_Generator_uniform = ((b'shape', ''), (b'low', ''), (b'high', ''))
 _M_Generator_normal = _Method('Generator', 'normal', 0, outputs=('values', 'shape'))
 _D_M_Generator_normal = (_REQUIRED, 0.0, 1.0)
-_K_M_Generator_normal = ((b'shape', 'int|tuple'), (b'mean', ''), (b'std', ''))
+_K_M_Generator_normal = ((b'shape', ''), (b'mean', ''), (b'std', ''))
 _M_Generator_kaiming_uniform = _Method('Generator', 'kaiming_uniform', 0, outputs=('values', 'shape'))
 _D_M_Generator_kaiming_uniform = (_REQUIRED, _REQUIRED, None)
-_K_M_Generator_kaiming_uniform = ((b'shape', 'int|tuple'), (b'fan_in', ''), (b'a', ''))
+_K_M_Generator_kaiming_uniform = ((b'shape', ''), (b'fan_in', ''), (b'a', ''))
 _M_Generator_xavier_uniform = _Method('Generator', 'xavier_uniform', 0, outputs=('values', 'shape'))
 _D_M_Generator_xavier_uniform = (_REQUIRED, _REQUIRED, _REQUIRED, 1.0)
-_K_M_Generator_xavier_uniform = ((b'shape', 'int|tuple'), (b'fan_in', ''), (b'fan_out', ''), (b'gain', ''))
+_K_M_Generator_xavier_uniform = ((b'shape', ''), (b'fan_in', ''), (b'fan_out', ''), (b'gain', ''))
 _M_Generator_kaiming_normal = _Method('Generator', 'kaiming_normal', 0, outputs=('values', 'shape'))
 _D_M_Generator_kaiming_normal = (_REQUIRED, _REQUIRED, None)
-_K_M_Generator_kaiming_normal = ((b'shape', 'int|tuple'), (b'fan_in', ''), (b'gain', ''))
+_K_M_Generator_kaiming_normal = ((b'shape', ''), (b'fan_in', ''), (b'gain', ''))
 _M_Generator_xavier_normal = _Method('Generator', 'xavier_normal', 0, outputs=('values', 'shape'))
 _D_M_Generator_xavier_normal = (_REQUIRED, _REQUIRED, _REQUIRED, 1.0)
-_K_M_Generator_xavier_normal = ((b'shape', 'int|tuple'), (b'fan_in', ''), (b'fan_out', ''), (b'gain', ''))
+_K_M_Generator_xavier_normal = ((b'shape', ''), (b'fan_in', ''), (b'fan_out', ''), (b'gain', ''))
 _M_Generator_dropout = _Method('Generator', 'dropout', 0, outputs=('values', 'seed', 'stream', 'offset', 'p', 'scale'))
 _D_M_Generator_dropout = (_REQUIRED, 0, None)
 _K_M_Generator_dropout = ((b'p', ''), (b'offset', ''), (b'stream', ''))
 _M_Generator_dropout_backward = _Method('Generator', 'dropout_backward', 0, outputs=('values',))
 _D_M_Generator_dropout_backward = (_REQUIRED,)
-_K_M_Generator_dropout_backward = ((b'key', 'dict'),)
+_K_M_Generator_dropout_backward = ((b'key', ''),)
 _M_Generator_dropout_tensor = _Method('Generator', 'dropout_tensor', 0, outputs=('y', 'seed', 'stream', 'offset', 'p', 'scale'), admit=True, out_specs=(('y', 'tensor', None, None, False, False, None, False), ('seed', 'int', None, None, False, False, None, False), ('stream', 'int', None, None, False, False, None, False), ('offset', 'int', None, None, False, False, None, False), ('p', 'data', None, None, False, False, None, False), ('scale', 'data', None, None, False, False, None, False)))
 _D_M_Generator_dropout_tensor = (_REQUIRED, _REQUIRED, 0, None, None)
 _K_M_Generator_dropout_tensor = ((b'x', ''), (b'p', ''), (b'offset', ''), (b'stream', ''), (b'session', ''))
@@ -22279,7 +22220,7 @@ _S_M_Generator_dropout_tensor = ((b'x', '', 'tensor'), (b'p', '', None), (b'offs
 _M_Generator_state_dict = _Method('Generator', 'state_dict', 0, outputs=('seed', 'counter'))
 _M_Generator_load_state_dict = _Method('Generator', 'load_state_dict', 0, outputs=('counter',))
 _D_M_Generator_load_state_dict = (_REQUIRED,)
-_K_M_Generator_load_state_dict = ((b'state', 'dict|tuple'),)
+_K_M_Generator_load_state_dict = ((b'state', ''),)
 _M_Generator_next_stream = _Method('Generator', 'next_stream', 0, outputs=('stream',))
 
 
@@ -22689,7 +22630,6 @@ class Conv3d(_Estimator):
 
     _NAME = 'Conv3d'
     _PARAMS = ('in_channels', 'out_channels', 'kernel_size', 'stride', 'padding', 'dilation', 'groups', 'bias', 'padding_mode')
-    _VALUE_TYPES = {'in_channels': 'int|float|bool|str|None|tuple|list', 'out_channels': 'int|float|bool|str|None|tuple|list', 'kernel_size': 'int|float|bool|str|None|tuple|list', 'stride': 'int|float|bool|str|None|tuple|list', 'padding': 'int|float|bool|str|None|tuple|list', 'dilation': 'int|float|bool|str|None|tuple|list', 'groups': 'int|float|bool|str|None|tuple|list', 'bias': 'int|float|bool|str|None|tuple|list', 'padding_mode': 'int|float|bool|str|None|tuple|list'}
     _ATTRIBUTE_NAMES = ()
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Conv3d')
@@ -22711,7 +22651,6 @@ class ConvTranspose2d(_Estimator):
 
     _NAME = 'ConvTranspose2d'
     _PARAMS = ('in_channels', 'out_channels', 'kernel_size', 'stride', 'padding', 'output_padding', 'groups', 'bias', 'dilation', 'padding_mode')
-    _VALUE_TYPES = {'in_channels': 'int|float|bool|str|None|tuple|list', 'out_channels': 'int|float|bool|str|None|tuple|list', 'kernel_size': 'int|float|bool|str|None|tuple|list', 'stride': 'int|float|bool|str|None|tuple|list', 'padding': 'int|float|bool|str|None|tuple|list', 'output_padding': 'int|float|bool|str|None|tuple|list', 'groups': 'int|float|bool|str|None|tuple|list', 'bias': 'int|float|bool|str|None|tuple|list', 'dilation': 'int|float|bool|str|None|tuple|list', 'padding_mode': 'int|float|bool|str|None|tuple|list'}
     _ATTRIBUTE_NAMES = ()
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ConvTranspose2d')
@@ -22733,7 +22672,6 @@ class ConvTranspose3d(_Estimator):
 
     _NAME = 'ConvTranspose3d'
     _PARAMS = ('in_channels', 'out_channels', 'kernel_size', 'stride', 'padding', 'output_padding', 'groups', 'bias', 'dilation', 'padding_mode')
-    _VALUE_TYPES = {'in_channels': 'int|float|bool|str|None|tuple|list', 'out_channels': 'int|float|bool|str|None|tuple|list', 'kernel_size': 'int|float|bool|str|None|tuple|list', 'stride': 'int|float|bool|str|None|tuple|list', 'padding': 'int|float|bool|str|None|tuple|list', 'output_padding': 'int|float|bool|str|None|tuple|list', 'groups': 'int|float|bool|str|None|tuple|list', 'bias': 'int|float|bool|str|None|tuple|list', 'dilation': 'int|float|bool|str|None|tuple|list', 'padding_mode': 'int|float|bool|str|None|tuple|list'}
     _ATTRIBUTE_NAMES = ()
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ConvTranspose3d')
@@ -22755,7 +22693,6 @@ class Upsample(_Estimator):
 
     _NAME = 'Upsample'
     _PARAMS = ('size', 'scale_factor', 'mode', 'align_corners', 'recompute_scale_factor')
-    _VALUE_TYPES = {'size': 'int|float|bool|str|None|tuple|list', 'scale_factor': 'int|float|bool|str|None|tuple|list', 'mode': 'int|float|bool|str|None|tuple|list', 'align_corners': 'int|float|bool|str|None|tuple|list', 'recompute_scale_factor': 'int|float|bool|str|None|tuple|list'}
     _ATTRIBUTE_NAMES = ()
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Upsample')
@@ -22777,7 +22714,6 @@ class AFNO2D(_Estimator):
 
     _NAME = 'AFNO2D'
     _PARAMS = ('hidden_size', 'num_blocks', 'sparsity_threshold', 'hard_thresholding_fraction', 'hidden_size_factor')
-    _VALUE_TYPES = {'hidden_size': 'int|float|bool|str|None|tuple|list', 'num_blocks': 'int|float|bool|str|None|tuple|list', 'sparsity_threshold': 'int|float|bool|str|None|tuple|list', 'hard_thresholding_fraction': 'int|float|bool|str|None|tuple|list', 'hidden_size_factor': 'int|float|bool|str|None|tuple|list'}
     _ATTRIBUTE_NAMES = ()
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for AFNO2D')
@@ -22806,7 +22742,6 @@ class LayerNorm(_Estimator):
 
     _NAME = 'LayerNorm'
     _PARAMS = ('normalized_shape', 'eps', 'elementwise_affine', 'bias', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'normalized_shape': 'int|bool|tuple|list|str'}
     _ATTRIBUTE_NAMES = ('weight', 'bias', 'weight_grad', 'bias_grad', 'eps')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for LayerNorm')
@@ -22862,8 +22797,8 @@ _K_M_SGD_state_dict = ()
 _S_M_SGD_state_dict = ()
 _M_SGD_load_state_dict = _Method('SGD', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_SGD_load_state_dict = (_REQUIRED,)
-_K_M_SGD_load_state_dict = ((b'state', 'dict'),)
-_S_M_SGD_load_state_dict = ((b'state', 'dict', None),)
+_K_M_SGD_load_state_dict = ((b'state', ''),)
+_S_M_SGD_load_state_dict = ((b'state', '', None),)
 _M_SGD_params_resident_available = _Method('SGD', 'params_resident_available', 0, outputs=('available',), admit=True, out_specs=(('available', 'data', 'bool', None, False, False, None, False),))
 _D_M_SGD_params_resident_available = ()
 _K_M_SGD_params_resident_available = ()
@@ -22918,8 +22853,8 @@ _K_M_SGD_step_all_reduce = ((b'max_norm', ''), (b'world_size', ''))
 _S_M_SGD_step_all_reduce = ((b'max_norm', '', None), (b'world_size', '', None))
 _M_SGD_join = _Method('SGD', 'join', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_SGD_join = (_REQUIRED, _REQUIRED, _REQUIRED, None, 60.0, 120.0)
-_K_M_SGD_join = ((b'address', ''), (b'ranks', 'list|int'), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
-_S_M_SGD_join = ((b'address', '', None), (b'ranks', 'list|int', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
+_K_M_SGD_join = ((b'address', ''), (b'ranks', ''), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
+_S_M_SGD_join = ((b'address', '', None), (b'ranks', '', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
 _M_SGD_leave = _Method('SGD', 'leave', 0, outputs=('rounds',), admit=True, out_specs=(('rounds', 'data', None, None, False, False, None, False),))
 _D_M_SGD_leave = ()
 _K_M_SGD_leave = ()
@@ -23059,8 +22994,8 @@ _K_M_Adam_state_dict = ()
 _S_M_Adam_state_dict = ()
 _M_Adam_load_state_dict = _Method('Adam', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adam_load_state_dict = (_REQUIRED,)
-_K_M_Adam_load_state_dict = ((b'state', 'dict'),)
-_S_M_Adam_load_state_dict = ((b'state', 'dict', None),)
+_K_M_Adam_load_state_dict = ((b'state', ''),)
+_S_M_Adam_load_state_dict = ((b'state', '', None),)
 _M_Adam_params_resident_available = _Method('Adam', 'params_resident_available', 0, outputs=('available',), admit=True, out_specs=(('available', 'data', 'bool', None, False, False, None, False),))
 _D_M_Adam_params_resident_available = ()
 _K_M_Adam_params_resident_available = ()
@@ -23115,8 +23050,8 @@ _K_M_Adam_step_all_reduce = ((b'max_norm', ''), (b'world_size', ''))
 _S_M_Adam_step_all_reduce = ((b'max_norm', '', None), (b'world_size', '', None))
 _M_Adam_join = _Method('Adam', 'join', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_Adam_join = (_REQUIRED, _REQUIRED, _REQUIRED, None, 60.0, 120.0)
-_K_M_Adam_join = ((b'address', ''), (b'ranks', 'list|int'), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
-_S_M_Adam_join = ((b'address', '', None), (b'ranks', 'list|int', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
+_K_M_Adam_join = ((b'address', ''), (b'ranks', ''), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
+_S_M_Adam_join = ((b'address', '', None), (b'ranks', '', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
 _M_Adam_leave = _Method('Adam', 'leave', 0, outputs=('rounds',), admit=True, out_specs=(('rounds', 'data', None, None, False, False, None, False),))
 _D_M_Adam_leave = ()
 _K_M_Adam_leave = ()
@@ -23128,7 +23063,7 @@ class Adam(_Estimator):
 
     _NAME = 'Adam'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'lr_schedule', 'accumulation_steps', 'maximize', 'resident', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
+    _VALUE_TYPES = {'params': 'array|list'}
     _ATTRIBUTE_NAMES = ('t', 'lr', 'lr_', 'total_norm_', 'clip_coef_', 'packed_', 'step_state_', 'resident_', 'n_total', 'exp_avg', 'exp_avg_sq', 'buf_initialized', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Adam')
@@ -23256,8 +23191,8 @@ _K_M_AdamW_state_dict = ()
 _S_M_AdamW_state_dict = ()
 _M_AdamW_load_state_dict = _Method('AdamW', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_AdamW_load_state_dict = (_REQUIRED,)
-_K_M_AdamW_load_state_dict = ((b'state', 'dict'),)
-_S_M_AdamW_load_state_dict = ((b'state', 'dict', None),)
+_K_M_AdamW_load_state_dict = ((b'state', ''),)
+_S_M_AdamW_load_state_dict = ((b'state', '', None),)
 _M_AdamW_params_resident_available = _Method('AdamW', 'params_resident_available', 0, outputs=('available',), admit=True, out_specs=(('available', 'data', 'bool', None, False, False, None, False),))
 _D_M_AdamW_params_resident_available = ()
 _K_M_AdamW_params_resident_available = ()
@@ -23312,8 +23247,8 @@ _K_M_AdamW_step_all_reduce = ((b'max_norm', ''), (b'world_size', ''))
 _S_M_AdamW_step_all_reduce = ((b'max_norm', '', None), (b'world_size', '', None))
 _M_AdamW_join = _Method('AdamW', 'join', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_AdamW_join = (_REQUIRED, _REQUIRED, _REQUIRED, None, 60.0, 120.0)
-_K_M_AdamW_join = ((b'address', ''), (b'ranks', 'list|int'), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
-_S_M_AdamW_join = ((b'address', '', None), (b'ranks', 'list|int', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
+_K_M_AdamW_join = ((b'address', ''), (b'ranks', ''), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
+_S_M_AdamW_join = ((b'address', '', None), (b'ranks', '', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
 _M_AdamW_leave = _Method('AdamW', 'leave', 0, outputs=('rounds',), admit=True, out_specs=(('rounds', 'data', None, None, False, False, None, False),))
 _D_M_AdamW_leave = ()
 _K_M_AdamW_leave = ()
@@ -23325,7 +23260,7 @@ class AdamW(_Estimator):
 
     _NAME = 'AdamW'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'lr_schedule', 'accumulation_steps', 'maximize', 'resident', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
+    _VALUE_TYPES = {'params': 'array|list'}
     _ATTRIBUTE_NAMES = ('t', 'lr', 'lr_', 'total_norm_', 'clip_coef_', 'packed_', 'step_state_', 'resident_', 'n_total', 'exp_avg', 'exp_avg_sq', 'buf_initialized', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for AdamW')
@@ -23445,8 +23380,8 @@ _K_M_RMSprop_state_dict = ()
 _S_M_RMSprop_state_dict = ()
 _M_RMSprop_load_state_dict = _Method('RMSprop', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_RMSprop_load_state_dict = (_REQUIRED,)
-_K_M_RMSprop_load_state_dict = ((b'sd', 'dict'),)
-_S_M_RMSprop_load_state_dict = ((b'sd', 'dict', None),)
+_K_M_RMSprop_load_state_dict = ((b'sd', ''),)
+_S_M_RMSprop_load_state_dict = ((b'sd', '', None),)
 _M_RMSprop_set_lr = _Method('RMSprop', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_RMSprop_set_lr = (_REQUIRED,)
 _K_M_RMSprop_set_lr = ((b'value', ''),)
@@ -23469,8 +23404,8 @@ _K_M_RMSprop_step_all_reduce = ((b'max_norm', ''), (b'world_size', ''))
 _S_M_RMSprop_step_all_reduce = ((b'max_norm', '', None), (b'world_size', '', None))
 _M_RMSprop_join = _Method('RMSprop', 'join', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_RMSprop_join = (_REQUIRED, _REQUIRED, _REQUIRED, None, 60.0, 120.0)
-_K_M_RMSprop_join = ((b'address', ''), (b'ranks', 'list|int'), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
-_S_M_RMSprop_join = ((b'address', '', None), (b'ranks', 'list|int', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
+_K_M_RMSprop_join = ((b'address', ''), (b'ranks', ''), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
+_S_M_RMSprop_join = ((b'address', '', None), (b'ranks', '', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
 _M_RMSprop_leave = _Method('RMSprop', 'leave', 0, outputs=('rounds',), admit=True, out_specs=(('rounds', 'data', None, None, False, False, None, False),))
 _D_M_RMSprop_leave = ()
 _K_M_RMSprop_leave = ()
@@ -23566,8 +23501,8 @@ _K_M_Adagrad_state_dict = ()
 _S_M_Adagrad_state_dict = ()
 _M_Adagrad_load_state_dict = _Method('Adagrad', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Adagrad_load_state_dict = (_REQUIRED,)
-_K_M_Adagrad_load_state_dict = ((b'sd', 'dict'),)
-_S_M_Adagrad_load_state_dict = ((b'sd', 'dict', None),)
+_K_M_Adagrad_load_state_dict = ((b'sd', ''),)
+_S_M_Adagrad_load_state_dict = ((b'sd', '', None),)
 _M_Adagrad_set_lr = _Method('Adagrad', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adagrad_set_lr = (_REQUIRED,)
 _K_M_Adagrad_set_lr = ((b'value', ''),)
@@ -23590,8 +23525,8 @@ _K_M_Adagrad_step_all_reduce = ((b'max_norm', ''), (b'world_size', ''))
 _S_M_Adagrad_step_all_reduce = ((b'max_norm', '', None), (b'world_size', '', None))
 _M_Adagrad_join = _Method('Adagrad', 'join', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_Adagrad_join = (_REQUIRED, _REQUIRED, _REQUIRED, None, 60.0, 120.0)
-_K_M_Adagrad_join = ((b'address', ''), (b'ranks', 'list|int'), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
-_S_M_Adagrad_join = ((b'address', '', None), (b'ranks', 'list|int', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
+_K_M_Adagrad_join = ((b'address', ''), (b'ranks', ''), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
+_S_M_Adagrad_join = ((b'address', '', None), (b'ranks', '', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
 _M_Adagrad_leave = _Method('Adagrad', 'leave', 0, outputs=('rounds',), admit=True, out_specs=(('rounds', 'data', None, None, False, False, None, False),))
 _D_M_Adagrad_leave = ()
 _K_M_Adagrad_leave = ()
@@ -23686,8 +23621,8 @@ _K_M_Lion_state_dict = ()
 _S_M_Lion_state_dict = ()
 _M_Lion_load_state_dict = _Method('Lion', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Lion_load_state_dict = (_REQUIRED,)
-_K_M_Lion_load_state_dict = ((b'sd', 'dict'),)
-_S_M_Lion_load_state_dict = ((b'sd', 'dict', None),)
+_K_M_Lion_load_state_dict = ((b'sd', ''),)
+_S_M_Lion_load_state_dict = ((b'sd', '', None),)
 _M_Lion_set_lr = _Method('Lion', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Lion_set_lr = (_REQUIRED,)
 _K_M_Lion_set_lr = ((b'value', ''),)
@@ -23710,8 +23645,8 @@ _K_M_Lion_step_all_reduce = ((b'max_norm', ''), (b'world_size', ''))
 _S_M_Lion_step_all_reduce = ((b'max_norm', '', None), (b'world_size', '', None))
 _M_Lion_join = _Method('Lion', 'join', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_Lion_join = (_REQUIRED, _REQUIRED, _REQUIRED, None, 60.0, 120.0)
-_K_M_Lion_join = ((b'address', ''), (b'ranks', 'list|int'), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
-_S_M_Lion_join = ((b'address', '', None), (b'ranks', 'list|int', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
+_K_M_Lion_join = ((b'address', ''), (b'ranks', ''), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
+_S_M_Lion_join = ((b'address', '', None), (b'ranks', '', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
 _M_Lion_leave = _Method('Lion', 'leave', 0, outputs=('rounds',), admit=True, out_specs=(('rounds', 'data', None, None, False, False, None, False),))
 _D_M_Lion_leave = ()
 _K_M_Lion_leave = ()
@@ -23723,7 +23658,7 @@ class Lion(_Estimator):
 
     _NAME = 'Lion'
     _PARAMS = ('params', 'lr', 'betas', 'weight_decay', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
+    _VALUE_TYPES = {'params': 'array|list'}
     _ATTRIBUTE_NAMES = ('t', 'lr', 'step_state_', 'resident_', 'exp_avg', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Lion')
@@ -23830,8 +23765,8 @@ _K_M_Adafactor_step_all_reduce = ((b'max_norm', ''), (b'world_size', ''))
 _S_M_Adafactor_step_all_reduce = ((b'max_norm', '', None), (b'world_size', '', None))
 _M_Adafactor_join = _Method('Adafactor', 'join', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_Adafactor_join = (_REQUIRED, _REQUIRED, _REQUIRED, None, 60.0, 120.0)
-_K_M_Adafactor_join = ((b'address', ''), (b'ranks', 'list|int'), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
-_S_M_Adafactor_join = ((b'address', '', None), (b'ranks', 'list|int', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
+_K_M_Adafactor_join = ((b'address', ''), (b'ranks', ''), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
+_S_M_Adafactor_join = ((b'address', '', None), (b'ranks', '', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
 _M_Adafactor_leave = _Method('Adafactor', 'leave', 0, outputs=('rounds',), admit=True, out_specs=(('rounds', 'data', None, None, False, False, None, False),))
 _D_M_Adafactor_leave = ()
 _K_M_Adafactor_leave = ()
@@ -23843,7 +23778,7 @@ class Adafactor(_Estimator):
 
     _NAME = 'Adafactor'
     _PARAMS = ('params', 'lr', 'beta2_decay', 'eps', 'd', 'weight_decay', 'maximize', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'params': 'array|list', 'eps': 'tuple'}
+    _VALUE_TYPES = {'params': 'array|list'}
     _ATTRIBUTE_NAMES = ('t', 'lr', 'step_state_', 'resident_', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Adafactor')
@@ -23921,8 +23856,8 @@ _K_M_LAMB_state_dict = ()
 _S_M_LAMB_state_dict = ()
 _M_LAMB_load_state_dict = _Method('LAMB', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_LAMB_load_state_dict = (_REQUIRED,)
-_K_M_LAMB_load_state_dict = ((b'sd', 'dict'),)
-_S_M_LAMB_load_state_dict = ((b'sd', 'dict', None),)
+_K_M_LAMB_load_state_dict = ((b'sd', ''),)
+_S_M_LAMB_load_state_dict = ((b'sd', '', None),)
 _M_LAMB_set_lr = _Method('LAMB', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_LAMB_set_lr = (_REQUIRED,)
 _K_M_LAMB_set_lr = ((b'value', ''),)
@@ -23949,8 +23884,8 @@ _K_M_LAMB_step_all_reduce = ((b'max_norm', ''), (b'world_size', ''))
 _S_M_LAMB_step_all_reduce = ((b'max_norm', '', None), (b'world_size', '', None))
 _M_LAMB_join = _Method('LAMB', 'join', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_LAMB_join = (_REQUIRED, _REQUIRED, _REQUIRED, None, 60.0, 120.0)
-_K_M_LAMB_join = ((b'address', ''), (b'ranks', 'list|int'), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
-_S_M_LAMB_join = ((b'address', '', None), (b'ranks', 'list|int', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
+_K_M_LAMB_join = ((b'address', ''), (b'ranks', ''), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
+_S_M_LAMB_join = ((b'address', '', None), (b'ranks', '', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
 _M_LAMB_leave = _Method('LAMB', 'leave', 0, outputs=('rounds',), admit=True, out_specs=(('rounds', 'data', None, None, False, False, None, False),))
 _D_M_LAMB_leave = ()
 _K_M_LAMB_leave = ()
@@ -23962,7 +23897,7 @@ class LAMB(_Estimator):
 
     _NAME = 'LAMB'
     _PARAMS = ('params', 'lr', 'bias_correction', 'betas', 'eps', 'weight_decay', 'grad_averaging', 'max_grad_norm', 'trust_clip', 'always_adapt', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
+    _VALUE_TYPES = {'params': 'array|list'}
     _ATTRIBUTE_NAMES = ('t', 'lr', 'step_state_', 'resident_', 'flags', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for LAMB')
@@ -24049,8 +23984,8 @@ _K_M_Adamax_state_dict = ()
 _S_M_Adamax_state_dict = ()
 _M_Adamax_load_state_dict = _Method('Adamax', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Adamax_load_state_dict = (_REQUIRED,)
-_K_M_Adamax_load_state_dict = ((b'sd', 'dict'),)
-_S_M_Adamax_load_state_dict = ((b'sd', 'dict', None),)
+_K_M_Adamax_load_state_dict = ((b'sd', ''),)
+_S_M_Adamax_load_state_dict = ((b'sd', '', None),)
 _M_Adamax_set_lr = _Method('Adamax', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Adamax_set_lr = (_REQUIRED,)
 _K_M_Adamax_set_lr = ((b'value', ''),)
@@ -24073,8 +24008,8 @@ _K_M_Adamax_step_all_reduce = ((b'max_norm', ''), (b'world_size', ''))
 _S_M_Adamax_step_all_reduce = ((b'max_norm', '', None), (b'world_size', '', None))
 _M_Adamax_join = _Method('Adamax', 'join', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_Adamax_join = (_REQUIRED, _REQUIRED, _REQUIRED, None, 60.0, 120.0)
-_K_M_Adamax_join = ((b'address', ''), (b'ranks', 'list|int'), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
-_S_M_Adamax_join = ((b'address', '', None), (b'ranks', 'list|int', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
+_K_M_Adamax_join = ((b'address', ''), (b'ranks', ''), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
+_S_M_Adamax_join = ((b'address', '', None), (b'ranks', '', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
 _M_Adamax_leave = _Method('Adamax', 'leave', 0, outputs=('rounds',), admit=True, out_specs=(('rounds', 'data', None, None, False, False, None, False),))
 _D_M_Adamax_leave = ()
 _K_M_Adamax_leave = ()
@@ -24086,7 +24021,7 @@ class Adamax(_Estimator):
 
     _NAME = 'Adamax'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
+    _VALUE_TYPES = {'params': 'array|list'}
     _ATTRIBUTE_NAMES = ('t', 'lr', 'step_state_', 'resident_', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for Adamax')
@@ -24168,8 +24103,8 @@ _K_M_NAdam_state_dict = ()
 _S_M_NAdam_state_dict = ()
 _M_NAdam_load_state_dict = _Method('NAdam', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_NAdam_load_state_dict = (_REQUIRED,)
-_K_M_NAdam_load_state_dict = ((b'sd', 'dict'),)
-_S_M_NAdam_load_state_dict = ((b'sd', 'dict', None),)
+_K_M_NAdam_load_state_dict = ((b'sd', ''),)
+_S_M_NAdam_load_state_dict = ((b'sd', '', None),)
 _M_NAdam_set_lr = _Method('NAdam', 'set_lr', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_NAdam_set_lr = (_REQUIRED,)
 _K_M_NAdam_set_lr = ((b'value', ''),)
@@ -24192,8 +24127,8 @@ _K_M_NAdam_step_all_reduce = ((b'max_norm', ''), (b'world_size', ''))
 _S_M_NAdam_step_all_reduce = ((b'max_norm', '', None), (b'world_size', '', None))
 _M_NAdam_join = _Method('NAdam', 'join', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 2, ('F32',), False, True),))
 _D_M_NAdam_join = (_REQUIRED, _REQUIRED, _REQUIRED, None, 60.0, 120.0)
-_K_M_NAdam_join = ((b'address', ''), (b'ranks', 'list|int'), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
-_S_M_NAdam_join = ((b'address', '', None), (b'ranks', 'list|int', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
+_K_M_NAdam_join = ((b'address', ''), (b'ranks', ''), (b'world_size', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
+_S_M_NAdam_join = ((b'address', '', None), (b'ranks', '', None), (b'world_size', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
 _M_NAdam_leave = _Method('NAdam', 'leave', 0, outputs=('rounds',), admit=True, out_specs=(('rounds', 'data', None, None, False, False, None, False),))
 _D_M_NAdam_leave = ()
 _K_M_NAdam_leave = ()
@@ -24205,7 +24140,7 @@ class NAdam(_Estimator):
 
     _NAME = 'NAdam'
     _PARAMS = ('params', 'lr', 'betas', 'eps', 'weight_decay', 'momentum_decay', 'decoupled_weight_decay', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'params': 'array|list', 'betas': 'tuple'}
+    _VALUE_TYPES = {'params': 'array|list'}
     _ATTRIBUTE_NAMES = ('t', 'lr', 'step_state_', 'resident_', 'state', 'lr_schedule')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for NAdam')
@@ -24327,8 +24262,8 @@ _K_M_GradScaler_state_dict = ()
 _S_M_GradScaler_state_dict = ()
 _M_GradScaler_load_state_dict = _Method('GradScaler', 'load_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_GradScaler_load_state_dict = (_REQUIRED,)
-_K_M_GradScaler_load_state_dict = ((b'state', 'dict'),)
-_S_M_GradScaler_load_state_dict = ((b'state', 'dict', None),)
+_K_M_GradScaler_load_state_dict = ((b'state', ''),)
+_S_M_GradScaler_load_state_dict = ((b'state', '', None),)
 
 
 class GradScaler(_Estimator):
@@ -24411,7 +24346,6 @@ class ParamGroup(_Estimator):
 
     _NAME = 'ParamGroup'
     _PARAMS = ('params', 'layers', 'lr', 'weight_decay', 'momentum', 'dampening', 'nesterov', 'betas', 'beta1', 'beta2', 'eps', 'alpha', 'centered', 'lr_decay', 'initial_accumulator_value')
-    _VALUE_TYPES = {'params': 'int|list|str', 'layers': 'list|None', 'betas': 'tuple|None'}
     _ATTRIBUTE_NAMES = ()
     _KWARGS = True
     _MODEL_FILE = False
@@ -24591,7 +24525,7 @@ _D_M_ConstantLR_bits_at = (_REQUIRED,)
 _K_M_ConstantLR_bits_at = ((b't', ''),)
 _M_ConstantLR_config = _Method('ConstantLR', 'config', 0, outputs=('kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'))
 _C_ConstantLR_from_configD = (_REQUIRED,)
-_C_ConstantLR_from_configS = ((b'cfg', 'dict', None),)
+_C_ConstantLR_from_configS = ((b'cfg', '', None),)
 
 
 class ConstantLR(_Estimator):
@@ -24652,7 +24586,7 @@ _D_M_WarmupLinearLR_bits_at = (_REQUIRED,)
 _K_M_WarmupLinearLR_bits_at = ((b't', ''),)
 _M_WarmupLinearLR_config = _Method('WarmupLinearLR', 'config', 0, outputs=('kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'))
 _C_WarmupLinearLR_from_configD = (_REQUIRED,)
-_C_WarmupLinearLR_from_configS = ((b'cfg', 'dict', None),)
+_C_WarmupLinearLR_from_configS = ((b'cfg', '', None),)
 
 
 class WarmupLinearLR(_Estimator):
@@ -24712,7 +24646,7 @@ _D_M_WarmupCosineLR_bits_at = (_REQUIRED,)
 _K_M_WarmupCosineLR_bits_at = ((b't', ''),)
 _M_WarmupCosineLR_config = _Method('WarmupCosineLR', 'config', 0, outputs=('kind', 'peak_lr', 'warmup_steps', 'total_steps', 'min_lr', 'device'))
 _C_WarmupCosineLR_from_configD = (_REQUIRED,)
-_C_WarmupCosineLR_from_configS = ((b'cfg', 'dict', None),)
+_C_WarmupCosineLR_from_configS = ((b'cfg', '', None),)
 
 
 class WarmupCosineLR(_Estimator):
@@ -24793,8 +24727,8 @@ _K_M_SCVI_get_state = ()
 _S_M_SCVI_get_state = ()
 _M_SCVI_set_state = _Method('SCVI', 'set_state', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('params', 0, ('F32', 'F64'), False, False), ('loss_curve', 0, ('F32', 'F64'), False, False), ('validation_curve', 0, ('F32', 'F64'), True, False)))
 _D_M_SCVI_set_state = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, None)
-_K_M_SCVI_set_state = ((b'n_genes', 'int|float|bool|str|None|tuple|list|array|dict'), (b'n_batch', 'int|float|bool|str|None|tuple|list|array|dict'), (b'n_labels', 'int|float|bool|str|None|tuple|list|array|dict'), (b'n_epochs', 'int|float|bool|str|None|tuple|list|array|dict'), (b'init_params', 'dict|None'))
-_S_M_SCVI_set_state = ((b'n_genes', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'n_batch', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'n_labels', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'n_epochs', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'init_params', 'dict|None', None))
+_K_M_SCVI_set_state = ((b'n_genes', 'int|float|bool|str|None|tuple|list|array|dict'), (b'n_batch', 'int|float|bool|str|None|tuple|list|array|dict'), (b'n_labels', 'int|float|bool|str|None|tuple|list|array|dict'), (b'n_epochs', 'int|float|bool|str|None|tuple|list|array|dict'), (b'init_params', ''))
+_S_M_SCVI_set_state = ((b'n_genes', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'n_batch', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'n_labels', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'n_epochs', 'int|float|bool|str|None|tuple|list|array|dict', None), (b'init_params', '', None))
 _M_SCVI_save = _Method('SCVI', 'save', 0, outputs=('result',), admit=True, out_specs=(('result', 'none', None, None, False, False, None, False),))
 _D_M_SCVI_save = (_REQUIRED, None, False, False)
 _K_M_SCVI_save = ((b'dir_path', ''), (b'prefix', 'int|float|bool|str|None|tuple|list|array|dict'), (b'overwrite', 'int|float|bool|str|None|tuple|list|array|dict'), (b'save_anndata', 'int|float|bool|str|None|tuple|list|array|dict'))
@@ -24876,81 +24810,81 @@ _set_docs(SCVI, (('fit', (48, 49, 1, 50, 51, 52, 53, 3841, 5936, 1, 56, 57, 58, 
 
 _M_Sequential_linear = _Method('Sequential', 'linear', 0)
 _D_M_Sequential_linear = (_REQUIRED, True)
-_K_M_Sequential_linear = ((b'units', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_linear = ((b'units', ''), (b'bias', ''))
 _M_Sequential_relu = _Method('Sequential', 'relu', 0)
 _M_Sequential_sigmoid = _Method('Sequential', 'sigmoid', 0)
 _M_Sequential_tanh = _Method('Sequential', 'tanh', 0)
 _M_Sequential_softmax = _Method('Sequential', 'softmax', 0)
 _M_Sequential_log_softmax = _Method('Sequential', 'log_softmax', 0)
 _D_M_Sequential_log_softmax = (-1,)
-_K_M_Sequential_log_softmax = ((b'dim', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_log_softmax = ((b'dim', ''),)
 _M_Sequential_layer_norm = _Method('Sequential', 'layer_norm', 0)
 _D_M_Sequential_layer_norm = (1e-05,)
-_K_M_Sequential_layer_norm = ((b'eps', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_layer_norm = ((b'eps', ''),)
 _M_Sequential_dropout = _Method('Sequential', 'dropout', 0)
 _D_M_Sequential_dropout = (_REQUIRED,)
-_K_M_Sequential_dropout = ((b'p', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_dropout = ((b'p', ''),)
 _M_Sequential_residual = _Method('Sequential', 'residual', 0)
 _D_M_Sequential_residual = (-1,)
-_K_M_Sequential_residual = ((b'source', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_residual = ((b'source', ''),)
 _M_Sequential_reshape = _Method('Sequential', 'reshape', 0)
 _D_M_Sequential_reshape = (_REQUIRED,)
-_K_M_Sequential_reshape = ((b'shape', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_reshape = ((b'shape', ''),)
 _M_Sequential_permute = _Method('Sequential', 'permute', 0)
 _D_M_Sequential_permute = (_REQUIRED,)
-_K_M_Sequential_permute = ((b'axes', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_permute = ((b'axes', ''),)
 _M_Sequential_flatten = _Method('Sequential', 'flatten', 0)
 _M_Sequential_conv2d = _Method('Sequential', 'conv2d', 0)
 _D_M_Sequential_conv2d = (_REQUIRED, _REQUIRED, 1, 0, True, 1)
-_K_M_Sequential_conv2d = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'groups', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_conv2d = ((b'out_channels', ''), (b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'bias', ''), (b'groups', ''))
 _M_Sequential_max_pool2d = _Method('Sequential', 'max_pool2d', 0)
 _D_M_Sequential_max_pool2d = (_REQUIRED, None)
-_K_M_Sequential_max_pool2d = ((b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_max_pool2d = ((b'kernel_size', ''), (b'stride', ''))
 _M_Sequential_avg_pool2d = _Method('Sequential', 'avg_pool2d', 0)
 _D_M_Sequential_avg_pool2d = (_REQUIRED, None)
-_K_M_Sequential_avg_pool2d = ((b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_avg_pool2d = ((b'kernel_size', ''), (b'stride', ''))
 _M_Sequential_conv1d = _Method('Sequential', 'conv1d', 0)
 _D_M_Sequential_conv1d = (_REQUIRED, _REQUIRED, 1, 0, True, 1)
-_K_M_Sequential_conv1d = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'groups', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_conv1d = ((b'out_channels', ''), (b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'bias', ''), (b'groups', ''))
 _M_Sequential_max_pool1d = _Method('Sequential', 'max_pool1d', 0)
 _D_M_Sequential_max_pool1d = (_REQUIRED, None, 0)
-_K_M_Sequential_max_pool1d = ((b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_max_pool1d = ((b'kernel_size', ''), (b'stride', ''), (b'padding', ''))
 _M_Sequential_avg_pool1d = _Method('Sequential', 'avg_pool1d', 0)
 _D_M_Sequential_avg_pool1d = (_REQUIRED, None, 0)
-_K_M_Sequential_avg_pool1d = ((b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_avg_pool1d = ((b'kernel_size', ''), (b'stride', ''), (b'padding', ''))
 _M_Sequential_adaptive_avg_pool1d = _Method('Sequential', 'adaptive_avg_pool1d', 0)
 _D_M_Sequential_adaptive_avg_pool1d = (1,)
-_K_M_Sequential_adaptive_avg_pool1d = ((b'output_size', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_adaptive_avg_pool1d = ((b'output_size', ''),)
 _M_Sequential_conv3d = _Method('Sequential', 'conv3d', 0)
 _D_M_Sequential_conv3d = (_REQUIRED, _REQUIRED, 1, 0, 1, 1, True)
-_K_M_Sequential_conv3d = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'dilation', 'int|float|bool|str|None|tuple|list'), (b'groups', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_conv3d = ((b'out_channels', ''), (b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'dilation', ''), (b'groups', ''), (b'bias', ''))
 _M_Sequential_max_pool3d = _Method('Sequential', 'max_pool3d', 0)
 _D_M_Sequential_max_pool3d = (_REQUIRED, None, 0, 1, False, False)
-_K_M_Sequential_max_pool3d = ((b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'dilation', 'int|float|bool|str|None|tuple|list'), (b'return_indices', 'int|float|bool|str|None|tuple|list'), (b'ceil_mode', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_max_pool3d = ((b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'dilation', ''), (b'return_indices', ''), (b'ceil_mode', ''))
 _M_Sequential_avg_pool3d = _Method('Sequential', 'avg_pool3d', 0)
 _D_M_Sequential_avg_pool3d = (_REQUIRED, None, 0, False, True, None)
-_K_M_Sequential_avg_pool3d = ((b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'ceil_mode', 'int|float|bool|str|None|tuple|list'), (b'count_include_pad', 'int|float|bool|str|None|tuple|list'), (b'divisor_override', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_avg_pool3d = ((b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'ceil_mode', ''), (b'count_include_pad', ''), (b'divisor_override', ''))
 _M_Sequential_adaptive_avg_pool3d = _Method('Sequential', 'adaptive_avg_pool3d', 0)
 _D_M_Sequential_adaptive_avg_pool3d = (_REQUIRED,)
-_K_M_Sequential_adaptive_avg_pool3d = ((b'output_size', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_adaptive_avg_pool3d = ((b'output_size', ''),)
 _M_Sequential_conv_transpose3d = _Method('Sequential', 'conv_transpose3d', 0)
 _D_M_Sequential_conv_transpose3d = (_REQUIRED, _REQUIRED, 1, 0, 0, 1, True, 1)
-_K_M_Sequential_conv_transpose3d = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'output_padding', 'int|float|bool|str|None|tuple|list'), (b'groups', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'dilation', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_conv_transpose3d = ((b'out_channels', ''), (b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'output_padding', ''), (b'groups', ''), (b'bias', ''), (b'dilation', ''))
 _M_Sequential_upsample3d = _Method('Sequential', 'upsample3d', 0)
 _D_M_Sequential_upsample3d = (None, None, 'nearest', None)
-_K_M_Sequential_upsample3d = ((b'size', 'int|float|bool|str|None|tuple|list'), (b'scale_factor', 'int|float|bool|str|None|tuple|list'), (b'mode', 'int|float|bool|str|None|tuple|list'), (b'align_corners', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_upsample3d = ((b'size', ''), (b'scale_factor', ''), (b'mode', ''), (b'align_corners', ''))
 _M_Sequential_batch_norm3d = _Method('Sequential', 'batch_norm3d', 0)
 _D_M_Sequential_batch_norm3d = (_REQUIRED, 1e-05, 0.1, True, True)
-_K_M_Sequential_batch_norm3d = ((b'num_features', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'momentum', 'int|float|bool|str|None|tuple|list'), (b'affine', 'int|float|bool|str|None|tuple|list'), (b'track_running_stats', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_batch_norm3d = ((b'num_features', ''), (b'eps', ''), (b'momentum', ''), (b'affine', ''), (b'track_running_stats', ''))
 _M_Sequential_instance_norm3d = _Method('Sequential', 'instance_norm3d', 0)
 _D_M_Sequential_instance_norm3d = (_REQUIRED, 1e-05, 0.1, False, False)
-_K_M_Sequential_instance_norm3d = ((b'num_features', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'momentum', 'int|float|bool|str|None|tuple|list'), (b'affine', 'int|float|bool|str|None|tuple|list'), (b'track_running_stats', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_instance_norm3d = ((b'num_features', ''), (b'eps', ''), (b'momentum', ''), (b'affine', ''), (b'track_running_stats', ''))
 _M_Sequential_branch = _Method('Sequential', 'branch', 0)
 _D_M_Sequential_branch = (-1,)
-_K_M_Sequential_branch = ((b'source', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_branch = ((b'source', ''),)
 _M_Sequential_concat = _Method('Sequential', 'concat', 0)
 _D_M_Sequential_concat = (_REQUIRED, 0)
-_K_M_Sequential_concat = ((b'sources', 'int|float|bool|str|None|tuple|list'), (b'axis', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_concat = ((b'sources', ''), (b'axis', ''))
 _M_Sequential_residual_block = _Method('Sequential', 'residual_block', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Sequential_residual_block = (_REQUIRED, None)
 _K_M_Sequential_residual_block = ((b'body', ''), (b'shortcut', ''))
@@ -24962,149 +24896,149 @@ _S_M_Sequential_parallel = ((b'branches', '', 'estimator_list'),)
 _M_Sequential_silu = _Method('Sequential', 'silu', 0)
 _M_Sequential_gelu = _Method('Sequential', 'gelu', 0)
 _D_M_Sequential_gelu = ('none',)
-_K_M_Sequential_gelu = ((b'approximate', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_gelu = ((b'approximate', ''),)
 _M_Sequential_softplus = _Method('Sequential', 'softplus', 0)
 _M_Sequential_identity = _Method('Sequential', 'identity', 0)
 _M_Sequential_leaky_relu = _Method('Sequential', 'leaky_relu', 0)
 _D_M_Sequential_leaky_relu = (0.01,)
-_K_M_Sequential_leaky_relu = ((b'negative_slope', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_leaky_relu = ((b'negative_slope', ''),)
 _M_Sequential_elu = _Method('Sequential', 'elu', 0)
 _D_M_Sequential_elu = (1.0,)
-_K_M_Sequential_elu = ((b'alpha', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_elu = ((b'alpha', ''),)
 _M_Sequential_prelu = _Method('Sequential', 'prelu', 0)
 _D_M_Sequential_prelu = (1, 0.25)
-_K_M_Sequential_prelu = ((b'num_parameters', 'int|float|bool|str|None|tuple|list'), (b'init', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_prelu = ((b'num_parameters', ''), (b'init', ''))
 _M_Sequential_mish = _Method('Sequential', 'mish', 0)
 _M_Sequential_hardswish = _Method('Sequential', 'hardswish', 0)
 _M_Sequential_hardsigmoid = _Method('Sequential', 'hardsigmoid', 0)
 _M_Sequential_relu6 = _Method('Sequential', 'relu6', 0)
 _M_Sequential_hardtanh = _Method('Sequential', 'hardtanh', 0)
 _D_M_Sequential_hardtanh = (-1.0, 1.0)
-_K_M_Sequential_hardtanh = ((b'min_val', 'int|float|bool|str|None|tuple|list'), (b'max_val', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_hardtanh = ((b'min_val', ''), (b'max_val', ''))
 _M_Sequential_selu = _Method('Sequential', 'selu', 0)
 _M_Sequential_celu = _Method('Sequential', 'celu', 0)
 _D_M_Sequential_celu = (1.0,)
-_K_M_Sequential_celu = ((b'alpha', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_celu = ((b'alpha', ''),)
 _M_Sequential_softsign = _Method('Sequential', 'softsign', 0)
 _M_Sequential_tanhshrink = _Method('Sequential', 'tanhshrink', 0)
 _M_Sequential_logsigmoid = _Method('Sequential', 'logsigmoid', 0)
 _M_Sequential_hardshrink = _Method('Sequential', 'hardshrink', 0)
 _D_M_Sequential_hardshrink = (0.5,)
-_K_M_Sequential_hardshrink = ((b'lambd', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_hardshrink = ((b'lambd', ''),)
 _M_Sequential_softshrink = _Method('Sequential', 'softshrink', 0)
 _D_M_Sequential_softshrink = (0.5,)
-_K_M_Sequential_softshrink = ((b'lambd', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_softshrink = ((b'lambd', ''),)
 _M_Sequential_threshold = _Method('Sequential', 'threshold', 0)
 _D_M_Sequential_threshold = (_REQUIRED, _REQUIRED)
-_K_M_Sequential_threshold = ((b'threshold', 'int|float|bool|str|None|tuple|list'), (b'value', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_threshold = ((b'threshold', ''), (b'value', ''))
 _M_Sequential_softmin = _Method('Sequential', 'softmin', 0)
 _D_M_Sequential_softmin = (-1,)
-_K_M_Sequential_softmin = ((b'dim', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_softmin = ((b'dim', ''),)
 _M_Sequential_glu = _Method('Sequential', 'glu', 0)
 _D_M_Sequential_glu = (-1,)
-_K_M_Sequential_glu = ((b'dim', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_glu = ((b'dim', ''),)
 _M_Sequential_rms_norm = _Method('Sequential', 'rms_norm', 0)
 _D_M_Sequential_rms_norm = (1e-06,)
-_K_M_Sequential_rms_norm = ((b'eps', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_rms_norm = ((b'eps', ''),)
 _M_Sequential_rotary = _Method('Sequential', 'rotary', 0)
 _D_M_Sequential_rotary = (_REQUIRED, 10000.0)
-_K_M_Sequential_rotary = ((b'head_dim', 'int|float|bool|str|None|tuple|list'), (b'theta', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_rotary = ((b'head_dim', ''), (b'theta', ''))
 _M_Sequential_multiply = _Method('Sequential', 'multiply', 0)
 _D_M_Sequential_multiply = (-1,)
-_K_M_Sequential_multiply = ((b'source', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_multiply = ((b'source', ''),)
 _M_Sequential_narrow = _Method('Sequential', 'narrow', 0)
 _D_M_Sequential_narrow = (_REQUIRED, _REQUIRED, _REQUIRED)
-_K_M_Sequential_narrow = ((b'axis', 'int|float|bool|str|None|tuple|list'), (b'start', 'int|float|bool|str|None|tuple|list'), (b'length', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_narrow = ((b'axis', ''), (b'start', ''), (b'length', ''))
 _M_Sequential_embedding = _Method('Sequential', 'embedding', 0)
 _D_M_Sequential_embedding = (_REQUIRED, _REQUIRED)
-_K_M_Sequential_embedding = ((b'num_embeddings', 'int|float|bool|str|None|tuple|list'), (b'embedding_dim', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_embedding = ((b'num_embeddings', ''), (b'embedding_dim', ''))
 _M_Sequential_attention = _Method('Sequential', 'attention', 0)
 _D_M_Sequential_attention = (_REQUIRED, None, True, 10000.0, 0, True)
-_K_M_Sequential_attention = ((b'heads', 'int|float|bool|str|None|tuple|list'), (b'kv_heads', 'int|float|bool|str|None|tuple|list'), (b'rotary', 'int|float|bool|str|None|tuple|list'), (b'theta', 'int|float|bool|str|None|tuple|list'), (b'window', 'int|float|bool|str|None|tuple|list'), (b'causal', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_attention = ((b'heads', ''), (b'kv_heads', ''), (b'rotary', ''), (b'theta', ''), (b'window', ''), (b'causal', ''))
 _M_Sequential_lstm = _Method('Sequential', 'lstm', 0)
 _D_M_Sequential_lstm = (_REQUIRED, 1, False, 0.0, 'sequence', 0)
-_K_M_Sequential_lstm = ((b'hidden_size', 'int|float|bool|str|None|tuple|list'), (b'num_layers', 'int|float|bool|str|None|tuple|list'), (b'bidirectional', 'int|float|bool|str|None|tuple|list'), (b'dropout', 'int|float|bool|str|None|tuple|list'), (b'output', 'int|float|bool|str|None|tuple|list'), (b'proj_size', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_lstm = ((b'hidden_size', ''), (b'num_layers', ''), (b'bidirectional', ''), (b'dropout', ''), (b'output', ''), (b'proj_size', ''))
 _M_Sequential_gru = _Method('Sequential', 'gru', 0)
 _D_M_Sequential_gru = (_REQUIRED, 1, False, 0.0, 'sequence')
-_K_M_Sequential_gru = ((b'hidden_size', 'int|float|bool|str|None|tuple|list'), (b'num_layers', 'int|float|bool|str|None|tuple|list'), (b'bidirectional', 'int|float|bool|str|None|tuple|list'), (b'dropout', 'int|float|bool|str|None|tuple|list'), (b'output', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_gru = ((b'hidden_size', ''), (b'num_layers', ''), (b'bidirectional', ''), (b'dropout', ''), (b'output', ''))
 _M_Sequential_rnn = _Method('Sequential', 'rnn', 0)
 _D_M_Sequential_rnn = (_REQUIRED, 1, False, 0.0, 'sequence')
-_K_M_Sequential_rnn = ((b'hidden_size', 'int|float|bool|str|None|tuple|list'), (b'num_layers', 'int|float|bool|str|None|tuple|list'), (b'bidirectional', 'int|float|bool|str|None|tuple|list'), (b'dropout', 'int|float|bool|str|None|tuple|list'), (b'output', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_rnn = ((b'hidden_size', ''), (b'num_layers', ''), (b'bidirectional', ''), (b'dropout', ''), (b'output', ''))
 _M_Sequential_batch_norm1d = _Method('Sequential', 'batch_norm1d', 0)
 _D_M_Sequential_batch_norm1d = (_REQUIRED, 1e-05, 0.1, True, True)
-_K_M_Sequential_batch_norm1d = ((b'num_features', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'momentum', 'int|float|bool|str|None|tuple|list'), (b'affine', 'int|float|bool|str|None|tuple|list'), (b'track_running_stats', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_batch_norm1d = ((b'num_features', ''), (b'eps', ''), (b'momentum', ''), (b'affine', ''), (b'track_running_stats', ''))
 _M_Sequential_batch_norm2d = _Method('Sequential', 'batch_norm2d', 0)
 _D_M_Sequential_batch_norm2d = (_REQUIRED, 1e-05, 0.1, True, True)
-_K_M_Sequential_batch_norm2d = ((b'num_features', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'momentum', 'int|float|bool|str|None|tuple|list'), (b'affine', 'int|float|bool|str|None|tuple|list'), (b'track_running_stats', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_batch_norm2d = ((b'num_features', ''), (b'eps', ''), (b'momentum', ''), (b'affine', ''), (b'track_running_stats', ''))
 _M_Sequential_group_norm = _Method('Sequential', 'group_norm', 0)
 _D_M_Sequential_group_norm = (_REQUIRED, _REQUIRED, 1e-05, True)
-_K_M_Sequential_group_norm = ((b'num_groups', 'int|float|bool|str|None|tuple|list'), (b'num_channels', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'affine', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_group_norm = ((b'num_groups', ''), (b'num_channels', ''), (b'eps', ''), (b'affine', ''))
 _M_Sequential_instance_norm1d = _Method('Sequential', 'instance_norm1d', 0)
 _D_M_Sequential_instance_norm1d = (_REQUIRED, 1e-05, 0.1, False, False)
-_K_M_Sequential_instance_norm1d = ((b'num_features', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'momentum', 'int|float|bool|str|None|tuple|list'), (b'affine', 'int|float|bool|str|None|tuple|list'), (b'track_running_stats', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_instance_norm1d = ((b'num_features', ''), (b'eps', ''), (b'momentum', ''), (b'affine', ''), (b'track_running_stats', ''))
 _M_Sequential_instance_norm2d = _Method('Sequential', 'instance_norm2d', 0)
 _D_M_Sequential_instance_norm2d = (_REQUIRED, 1e-05, 0.1, False, False)
-_K_M_Sequential_instance_norm2d = ((b'num_features', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'momentum', 'int|float|bool|str|None|tuple|list'), (b'affine', 'int|float|bool|str|None|tuple|list'), (b'track_running_stats', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_instance_norm2d = ((b'num_features', ''), (b'eps', ''), (b'momentum', ''), (b'affine', ''), (b'track_running_stats', ''))
 _M_Sequential_flip = _Method('Sequential', 'flip', 0)
 _D_M_Sequential_flip = (_REQUIRED,)
-_K_M_Sequential_flip = ((b'dims', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_flip = ((b'dims', ''),)
 _M_Sequential_afno2d = _Method('Sequential', 'afno2d', 0)
 _D_M_Sequential_afno2d = (_REQUIRED, 8, 0.01, 1, 1)
-_K_M_Sequential_afno2d = ((b'hidden_size', 'int|float|bool|str|None|tuple|list'), (b'num_blocks', 'int|float|bool|str|None|tuple|list'), (b'sparsity_threshold', 'int|float|bool|str|None|tuple|list'), (b'hard_thresholding_fraction', 'int|float|bool|str|None|tuple|list'), (b'hidden_size_factor', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_afno2d = ((b'hidden_size', ''), (b'num_blocks', ''), (b'sparsity_threshold', ''), (b'hard_thresholding_fraction', ''), (b'hidden_size_factor', ''))
 _M_Sequential_selective_scan = _Method('Sequential', 'selective_scan', 0)
 _D_M_Sequential_selective_scan = (16,)
-_K_M_Sequential_selective_scan = ((b'd_state', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_selective_scan = ((b'd_state', ''),)
 _M_Sequential_ssd_scan = _Method('Sequential', 'ssd_scan', 0)
 _D_M_Sequential_ssd_scan = (_REQUIRED,)
-_K_M_Sequential_ssd_scan = ((b'heads', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_ssd_scan = ((b'heads', ''),)
 _M_Sequential_trapezoid_scan = _Method('Sequential', 'trapezoid_scan', 0)
 _D_M_Sequential_trapezoid_scan = (_REQUIRED, _REQUIRED)
-_K_M_Sequential_trapezoid_scan = ((b'heads', 'int|float|bool|str|None|tuple|list'), (b'd_state', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_trapezoid_scan = ((b'heads', ''), (b'd_state', ''))
 _M_Sequential_lm_head = _Method('Sequential', 'lm_head', 0)
 _D_M_Sequential_lm_head = (None, None)
-_K_M_Sequential_lm_head = ((b'vocab', 'int|float|bool|str|None|tuple|list'), (b'tie', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_lm_head = ((b'vocab', ''), (b'tie', ''))
 _M_Sequential_mamba1_block = _Method('Sequential', 'mamba1_block', 0)
 _M_Sequential_mamba2_block = _Method('Sequential', 'mamba2_block', 0)
 _D_M_Sequential_mamba2_block = (((0.0, float("inf"))),)
-_K_M_Sequential_mamba2_block = ((b'dt_limit', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_mamba2_block = ((b'dt_limit', ''),)
 _M_Sequential_mamba3_block = _Method('Sequential', 'mamba3_block', 0)
 _M_Sequential_transformer_block = _Method('Sequential', 'transformer_block', 0)
 _D_M_Sequential_transformer_block = (_REQUIRED, _REQUIRED, None, 0, 10000.0, None, None, False, False, 'rmsnorm', 1e-06, False, 'swiglu', False, False, None)
-_K_M_Sequential_transformer_block = ((b'n_heads', 'int|float|bool|str|None|tuple|list'), (b'intermediate_size', 'int|float|bool|str|None|tuple|list'), (b'n_kv_heads', 'int|float|bool|str|None|tuple|list'), (b'window', 'int|float|bool|str|None|tuple|list'), (b'rope_theta', 'int|float|bool|str|None|tuple|list'), (b'rope_dim', 'int|float|bool|str|None|tuple|list'), (b'rope_scaling', 'int|float|bool|str|None|tuple|list'), (b'qkv_bias', 'int|float|bool|str|None|tuple|list'), (b'o_bias', 'int|float|bool|str|None|tuple|list'), (b'norm', 'int|float|bool|str|None|tuple|list'), (b'norm_eps', 'int|float|bool|str|None|tuple|list'), (b'norm_bias', 'int|float|bool|str|None|tuple|list'), (b'mlp', 'int|float|bool|str|None|tuple|list'), (b'mlp_bias', 'int|float|bool|str|None|tuple|list'), (b'qk_norm', 'int|float|bool|str|None|tuple|list'), (b'attn_softcap', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_transformer_block = ((b'n_heads', ''), (b'intermediate_size', ''), (b'n_kv_heads', ''), (b'window', ''), (b'rope_theta', ''), (b'rope_dim', ''), (b'rope_scaling', ''), (b'qkv_bias', ''), (b'o_bias', ''), (b'norm', ''), (b'norm_eps', ''), (b'norm_bias', ''), (b'mlp', ''), (b'mlp_bias', ''), (b'qk_norm', ''), (b'attn_softcap', ''))
 _M_Sequential_moe = _Method('Sequential', 'moe', 0)
 _D_M_Sequential_moe = (_REQUIRED, 8, 2, True, 'silu')
-_K_M_Sequential_moe = ((b'intermediate_size', 'int|float|bool|str|None|tuple|list'), (b'num_experts', 'int|float|bool|str|None|tuple|list'), (b'top_k', 'int|float|bool|str|None|tuple|list'), (b'norm_topk_prob', 'int|float|bool|str|None|tuple|list'), (b'hidden_act', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_moe = ((b'intermediate_size', ''), (b'num_experts', ''), (b'top_k', ''), (b'norm_topk_prob', ''), (b'hidden_act', ''))
 _M_Sequential_gcn_conv = _Method('Sequential', 'gcn_conv', 0)
 _D_M_Sequential_gcn_conv = (_REQUIRED, False, True, True, True)
-_K_M_Sequential_gcn_conv = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'improved', 'int|float|bool|str|None|tuple|list'), (b'add_self_loops', 'int|float|bool|str|None|tuple|list'), (b'normalize', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_gcn_conv = ((b'out_channels', ''), (b'improved', ''), (b'add_self_loops', ''), (b'normalize', ''), (b'bias', ''))
 _M_Sequential_sage_conv = _Method('Sequential', 'sage_conv', 0)
 _D_M_Sequential_sage_conv = (_REQUIRED, True)
-_K_M_Sequential_sage_conv = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_sage_conv = ((b'out_channels', ''), (b'bias', ''))
 _M_Sequential_gat_conv = _Method('Sequential', 'gat_conv', 0)
 _D_M_Sequential_gat_conv = (_REQUIRED, 1, True, 0.2, True, True)
-_K_M_Sequential_gat_conv = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'heads', 'int|float|bool|str|None|tuple|list'), (b'concat', 'int|float|bool|str|None|tuple|list'), (b'negative_slope', 'int|float|bool|str|None|tuple|list'), (b'add_self_loops', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_gat_conv = ((b'out_channels', ''), (b'heads', ''), (b'concat', ''), (b'negative_slope', ''), (b'add_self_loops', ''), (b'bias', ''))
 _M_Sequential_gin_conv = _Method('Sequential', 'gin_conv', 0)
 _D_M_Sequential_gin_conv = (_REQUIRED, _REQUIRED, 0.0)
-_K_M_Sequential_gin_conv = ((b'hidden_channels', 'int|float|bool|str|None|tuple|list'), (b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_gin_conv = ((b'hidden_channels', ''), (b'out_channels', ''), (b'eps', ''))
 _M_Sequential_spectral_conv1d = _Method('Sequential', 'spectral_conv1d', 0)
 _D_M_Sequential_spectral_conv1d = (_REQUIRED, _REQUIRED)
-_K_M_Sequential_spectral_conv1d = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'modes', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_spectral_conv1d = ((b'out_channels', ''), (b'modes', ''))
 _M_Sequential_gated = _Method('Sequential', 'gated', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Sequential_gated = (_REQUIRED, _REQUIRED)
 _K_M_Sequential_gated = ((b'gate', ''), (b'up', ''))
 _S_M_Sequential_gated = ((b'gate', '', 'estimator'), (b'up', '', 'estimator'))
 _M_Sequential_multihead_attention = _Method('Sequential', 'multihead_attention', 0)
 _D_M_Sequential_multihead_attention = (_REQUIRED, _REQUIRED, 0.0, True, False, False, None, None, True, None, False, None, False)
-_K_M_Sequential_multihead_attention = ((b'embed_dim', 'int|float|bool|str|None|tuple|list'), (b'num_heads', 'int|float|bool|str|None|tuple|list'), (b'dropout', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'add_bias_kv', 'int|float|bool|str|None|tuple|list'), (b'add_zero_attn', 'int|float|bool|str|None|tuple|list'), (b'kdim', 'int|float|bool|str|None|tuple|list'), (b'vdim', 'int|float|bool|str|None|tuple|list'), (b'batch_first', 'int|float|bool|str|None|tuple|list'), (b'source', 'int|float|bool|str|None|tuple|list'), (b'is_causal', 'int|float|bool|str|None|tuple|list'), (b'attn_mask', 'int|float|bool|str|None|tuple|list'), (b'key_padding_mask', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_multihead_attention = ((b'embed_dim', ''), (b'num_heads', ''), (b'dropout', ''), (b'bias', ''), (b'add_bias_kv', ''), (b'add_zero_attn', ''), (b'kdim', ''), (b'vdim', ''), (b'batch_first', ''), (b'source', ''), (b'is_causal', ''), (b'attn_mask', ''), (b'key_padding_mask', ''))
 _M_Sequential_positional_encoding = _Method('Sequential', 'positional_encoding', 0)
 _D_M_Sequential_positional_encoding = (_REQUIRED, 0.1, 5000)
-_K_M_Sequential_positional_encoding = ((b'd_model', 'int|float|bool|str|None|tuple|list'), (b'dropout', 'int|float|bool|str|None|tuple|list'), (b'max_len', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_positional_encoding = ((b'd_model', ''), (b'dropout', ''), (b'max_len', ''))
 _M_Sequential_transformer_encoder_layer = _Method('Sequential', 'transformer_encoder_layer', 0)
 _D_M_Sequential_transformer_encoder_layer = (_REQUIRED, _REQUIRED, 2048, 0.1, 'relu', 1e-05, True, False, True, False, False)
-_K_M_Sequential_transformer_encoder_layer = ((b'd_model', 'int|float|bool|str|None|tuple|list'), (b'nhead', 'int|float|bool|str|None|tuple|list'), (b'dim_feedforward', 'int|float|bool|str|None|tuple|list'), (b'dropout', 'int|float|bool|str|None|tuple|list'), (b'activation', 'int|float|bool|str|None|tuple|list'), (b'layer_norm_eps', 'int|float|bool|str|None|tuple|list'), (b'batch_first', 'int|float|bool|str|None|tuple|list'), (b'norm_first', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'is_causal', 'int|float|bool|str|None|tuple|list'), (b'key_padding_mask', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_transformer_encoder_layer = ((b'd_model', ''), (b'nhead', ''), (b'dim_feedforward', ''), (b'dropout', ''), (b'activation', ''), (b'layer_norm_eps', ''), (b'batch_first', ''), (b'norm_first', ''), (b'bias', ''), (b'is_causal', ''), (b'key_padding_mask', ''))
 _M_Sequential_transformer_decoder_layer = _Method('Sequential', 'transformer_decoder_layer', 0)
 _D_M_Sequential_transformer_decoder_layer = (_REQUIRED, _REQUIRED, 2048, 0.1, 'relu', 1e-05, True, False, True, None, False, False, False)
-_K_M_Sequential_transformer_decoder_layer = ((b'd_model', 'int|float|bool|str|None|tuple|list'), (b'nhead', 'int|float|bool|str|None|tuple|list'), (b'dim_feedforward', 'int|float|bool|str|None|tuple|list'), (b'dropout', 'int|float|bool|str|None|tuple|list'), (b'activation', 'int|float|bool|str|None|tuple|list'), (b'layer_norm_eps', 'int|float|bool|str|None|tuple|list'), (b'batch_first', 'int|float|bool|str|None|tuple|list'), (b'norm_first', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'memory', 'int|float|bool|str|None|tuple|list'), (b'tgt_is_causal', 'int|float|bool|str|None|tuple|list'), (b'tgt_key_padding_mask', 'int|float|bool|str|None|tuple|list'), (b'memory_key_padding_mask', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_transformer_decoder_layer = ((b'd_model', ''), (b'nhead', ''), (b'dim_feedforward', ''), (b'dropout', ''), (b'activation', ''), (b'layer_norm_eps', ''), (b'batch_first', ''), (b'norm_first', ''), (b'bias', ''), (b'memory', ''), (b'tgt_is_causal', ''), (b'tgt_key_padding_mask', ''), (b'memory_key_padding_mask', ''))
 _M_Sequential_transformer_encoder = _Method('Sequential', 'transformer_encoder', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),))
 _D_M_Sequential_transformer_encoder = (_REQUIRED, _REQUIRED, None)
 _K_M_Sequential_transformer_encoder = ((b'encoder_layer', ''), (b'num_layers', ''), (b'norm', ''))
@@ -25115,60 +25049,60 @@ _K_M_Sequential_transformer_decoder = ((b'decoder_layer', ''), (b'num_layers', '
 _S_M_Sequential_transformer_decoder = ((b'decoder_layer', '', 'estimator'), (b'num_layers', '', None), (b'memory', '', None), (b'norm', '', 'estimator'))
 _M_Sequential_conv_transpose1d = _Method('Sequential', 'conv_transpose1d', 0)
 _D_M_Sequential_conv_transpose1d = (_REQUIRED, _REQUIRED, 1, 0, 0, 1, True, 1)
-_K_M_Sequential_conv_transpose1d = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'output_padding', 'int|float|bool|str|None|tuple|list'), (b'groups', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'dilation', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_conv_transpose1d = ((b'out_channels', ''), (b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'output_padding', ''), (b'groups', ''), (b'bias', ''), (b'dilation', ''))
 _M_Sequential_conv_transpose2d = _Method('Sequential', 'conv_transpose2d', 0)
 _D_M_Sequential_conv_transpose2d = (_REQUIRED, _REQUIRED, 1, 0, 0, 1, True, 1)
-_K_M_Sequential_conv_transpose2d = ((b'out_channels', 'int|float|bool|str|None|tuple|list'), (b'kernel_size', 'int|float|bool|str|None|tuple|list'), (b'stride', 'int|float|bool|str|None|tuple|list'), (b'padding', 'int|float|bool|str|None|tuple|list'), (b'output_padding', 'int|float|bool|str|None|tuple|list'), (b'groups', 'int|float|bool|str|None|tuple|list'), (b'bias', 'int|float|bool|str|None|tuple|list'), (b'dilation', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_conv_transpose2d = ((b'out_channels', ''), (b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'output_padding', ''), (b'groups', ''), (b'bias', ''), (b'dilation', ''))
 _M_Sequential_adaptive_avg_pool2d = _Method('Sequential', 'adaptive_avg_pool2d', 0)
 _D_M_Sequential_adaptive_avg_pool2d = (_REQUIRED,)
-_K_M_Sequential_adaptive_avg_pool2d = ((b'output_size', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_adaptive_avg_pool2d = ((b'output_size', ''),)
 _M_Sequential_adaptive_max_pool2d = _Method('Sequential', 'adaptive_max_pool2d', 0)
 _D_M_Sequential_adaptive_max_pool2d = (_REQUIRED,)
-_K_M_Sequential_adaptive_max_pool2d = ((b'output_size', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_adaptive_max_pool2d = ((b'output_size', ''),)
 _M_Sequential_adaptive_max_pool1d = _Method('Sequential', 'adaptive_max_pool1d', 0)
 _D_M_Sequential_adaptive_max_pool1d = (_REQUIRED,)
-_K_M_Sequential_adaptive_max_pool1d = ((b'output_size', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_adaptive_max_pool1d = ((b'output_size', ''),)
 _M_Sequential_global_max_pool = _Method('Sequential', 'global_max_pool', 0)
 _M_Sequential_zero_pad1d = _Method('Sequential', 'zero_pad1d', 0)
 _D_M_Sequential_zero_pad1d = (_REQUIRED,)
-_K_M_Sequential_zero_pad1d = ((b'padding', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_zero_pad1d = ((b'padding', ''),)
 _M_Sequential_zero_pad2d = _Method('Sequential', 'zero_pad2d', 0)
 _D_M_Sequential_zero_pad2d = (_REQUIRED,)
-_K_M_Sequential_zero_pad2d = ((b'padding', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_zero_pad2d = ((b'padding', ''),)
 _M_Sequential_constant_pad1d = _Method('Sequential', 'constant_pad1d', 0)
 _D_M_Sequential_constant_pad1d = (_REQUIRED, _REQUIRED)
-_K_M_Sequential_constant_pad1d = ((b'padding', 'int|float|bool|str|None|tuple|list'), (b'value', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_constant_pad1d = ((b'padding', ''), (b'value', ''))
 _M_Sequential_constant_pad2d = _Method('Sequential', 'constant_pad2d', 0)
 _D_M_Sequential_constant_pad2d = (_REQUIRED, _REQUIRED)
-_K_M_Sequential_constant_pad2d = ((b'padding', 'int|float|bool|str|None|tuple|list'), (b'value', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_constant_pad2d = ((b'padding', ''), (b'value', ''))
 _M_Sequential_reflection_pad1d = _Method('Sequential', 'reflection_pad1d', 0)
 _D_M_Sequential_reflection_pad1d = (_REQUIRED,)
-_K_M_Sequential_reflection_pad1d = ((b'padding', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_reflection_pad1d = ((b'padding', ''),)
 _M_Sequential_reflection_pad2d = _Method('Sequential', 'reflection_pad2d', 0)
 _D_M_Sequential_reflection_pad2d = (_REQUIRED,)
-_K_M_Sequential_reflection_pad2d = ((b'padding', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_reflection_pad2d = ((b'padding', ''),)
 _M_Sequential_replication_pad1d = _Method('Sequential', 'replication_pad1d', 0)
 _D_M_Sequential_replication_pad1d = (_REQUIRED,)
-_K_M_Sequential_replication_pad1d = ((b'padding', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_replication_pad1d = ((b'padding', ''),)
 _M_Sequential_replication_pad2d = _Method('Sequential', 'replication_pad2d', 0)
 _D_M_Sequential_replication_pad2d = (_REQUIRED,)
-_K_M_Sequential_replication_pad2d = ((b'padding', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_replication_pad2d = ((b'padding', ''),)
 _M_Sequential_upsample = _Method('Sequential', 'upsample', 0)
 _D_M_Sequential_upsample = (None, None, 'nearest', None)
-_K_M_Sequential_upsample = ((b'size', 'int|float|bool|str|None|tuple|list'), (b'scale_factor', 'int|float|bool|str|None|tuple|list'), (b'mode', 'int|float|bool|str|None|tuple|list'), (b'align_corners', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_upsample = ((b'size', ''), (b'scale_factor', ''), (b'mode', ''), (b'align_corners', ''))
 _M_Sequential_pixel_shuffle = _Method('Sequential', 'pixel_shuffle', 0)
 _D_M_Sequential_pixel_shuffle = (_REQUIRED,)
-_K_M_Sequential_pixel_shuffle = ((b'upscale_factor', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_pixel_shuffle = ((b'upscale_factor', ''),)
 _M_Sequential_pixel_unshuffle = _Method('Sequential', 'pixel_unshuffle', 0)
 _D_M_Sequential_pixel_unshuffle = (_REQUIRED,)
-_K_M_Sequential_pixel_unshuffle = ((b'downscale_factor', 'int|float|bool|str|None|tuple|list'),)
+_K_M_Sequential_pixel_unshuffle = ((b'downscale_factor', ''),)
 _M_Sequential_layers = _Method('Sequential', 'layers', 0, outputs=('records',), flat=True)
 _M_Sequential_compile = _Method('Sequential', 'compile', 0)
 _D_M_Sequential_compile = ('mse', 'adam', 0.001, None, False, 0.9, 0.999, None, None, 'constant', 1, None, 1.0, 0.0001, 0, 'mean', 1.0, 1.0, 0, False, 0.99, False, 0.0, 0.0, 'auto', False, False, None, None, 0.0, None, 1, 0, None, 0.3, 'cos', 25.0, 10000.0, False, None, 10, 0.0001, 0, 0.0, True, None, None, (1.0 / 3), 1.0, 5, 1.0, None, None, 2000, None, 'triangular', None, 'cycle', 0.004, False, 0.9, None, 1, True, False, 1.0, None, 1, None, False, 65536.0, 2.0, 0.5, 2000)
-_K_M_Sequential_compile = ((b'loss', 'int|float|bool|str|None|tuple|list'), (b'optimizer', 'int|float|bool|str|None|tuple|list'), (b'lr', 'int|float|bool|str|None|tuple|list'), (b'momentum', 'int|float|bool|str|None|tuple|list'), (b'nesterov', 'int|float|bool|str|None|tuple|list'), (b'beta1', 'int|float|bool|str|None|tuple|list'), (b'beta2', 'int|float|bool|str|None|tuple|list'), (b'eps', 'int|float|bool|str|None|tuple|list'), (b'weight_decay', 'int|float|bool|str|None|tuple|list'), (b'schedule', 'int|float|bool|str|None|tuple|list'), (b'step_size', 'int|float|bool|str|None|tuple|list'), (b'gamma', 'int|float|bool|str|None|tuple|list'), (b'huber_delta', 'int|float|bool|str|None|tuple|list'), (b'tol', 'int|float|bool|str|None|tuple|list'), (b'n_iter_no_change', 'int|float|bool|str|None|tuple|list'), (b'reduction', 'int|float|bool|str|None|tuple|list'), (b'pos_weight', 'int|float|bool|str|None|tuple|list'), (b'beta', 'int|float|bool|str|None|tuple|list'), (b'blank', 'int|float|bool|str|None|tuple|list'), (b'zero_infinity', 'int|float|bool|str|None|tuple|list'), (b'alpha', 'int|float|bool|str|None|tuple|list'), (b'centered', 'int|float|bool|str|None|tuple|list'), (b'lr_decay', 'int|float|bool|str|None|tuple|list'), (b'initial_accumulator_value', 'int|float|bool|str|None|tuple|list'), (b'max_grad_norm', 'int|float|bool|str|None|tuple|list'), (b'trust_clip', 'int|float|bool|str|None|tuple|list'), (b'always_adapt', 'int|float|bool|str|None|tuple|list'), (b'milestones', 'int|float|bool|str|None|tuple|list'), (b'T_max', 'int|float|bool|str|None|tuple|list'), (b'eta_min', 'int|float|bool|str|None|tuple|list'), (b'T_0', 'int|float|bool|str|None|tuple|list'), (b'T_mult', 'int|float|bool|str|None|tuple|list'), (b'warmup_steps', 'int|float|bool|str|None|tuple|list'), (b'total_steps', 'int|float|bool|str|None|tuple|list'), (b'pct_start', 'int|float|bool|str|None|tuple|list'), (b'anneal_strategy', 'int|float|bool|str|None|tuple|list'), (b'div_factor', 'int|float|bool|str|None|tuple|list'), (b'final_div_factor', 'int|float|bool|str|None|tuple|list'), (b'three_phase', 'int|float|bool|str|None|tuple|list'), (b'factor', 'int|float|bool|str|None|tuple|list'), (b'patience', 'int|float|bool|str|None|tuple|list'), (b'threshold', 'int|float|bool|str|None|tuple|list'), (b'cooldown', 'int|float|bool|str|None|tuple|list'), (b'min_lr', 'int|float|bool|str|None|tuple|list'), (b'cycle_momentum', 'int|float|bool|str|None|tuple|list'), (b'param_groups', 'list|None'), (b'no_decay', 'str|list|None'), (b'start_factor', 'int|float|bool|str|None|tuple|list'), (b'end_factor', 'int|float|bool|str|None|tuple|list'), (b'total_iters', 'int|float|bool|str|None|tuple|list'), (b'power', 'int|float|bool|str|None|tuple|list'), (b'base_lr', 'int|float|bool|str|None|tuple|list'), (b'max_lr', 'int|float|bool|str|None|tuple|list'), (b'step_size_up', 'int|float|bool|str|None|tuple|list'), (b'step_size_down', 'int|float|bool|str|None|tuple|list'), (b'mode', 'int|float|bool|str|None|tuple|list'), (b'scale_fn', 'int|float|bool|str|None|tuple|list'), (b'scale_mode', 'int|float|bool|str|None|tuple|list'), (b'momentum_decay', 'int|float|bool|str|None|tuple|list'), (b'decoupled_weight_decay', 'int|float|bool|str|None|tuple|list'), (b'rho', 'int|float|bool|str|None|tuple|list'), (b'clip_grad_value', 'int|float|bool|str|None|tuple|list'), (b'accumulation_steps', 'int|float|bool|str|None|tuple|list'), (b'log_input', 'int|float|bool|str|None|tuple|list'), (b'full', 'int|float|bool|str|None|tuple|list'), (b'margin', 'int|float|bool|str|None|tuple|list'), (b'ignore_index', 'int|float|bool|str|None|tuple|list'), (b'p', 'int|float|bool|str|None|tuple|list'), (b'autocast', 'int|float|bool|str|None|tuple|list'), (b'grad_scaler', 'int|float|bool|str|None|tuple|list'), (b'init_scale', 'int|float|bool|str|None|tuple|list'), (b'growth_factor', 'int|float|bool|str|None|tuple|list'), (b'backoff_factor', 'int|float|bool|str|None|tuple|list'), (b'growth_interval', 'int|float|bool|str|None|tuple|list'))
+_K_M_Sequential_compile = ((b'loss', ''), (b'optimizer', ''), (b'lr', ''), (b'momentum', ''), (b'nesterov', ''), (b'beta1', ''), (b'beta2', ''), (b'eps', ''), (b'weight_decay', ''), (b'schedule', ''), (b'step_size', ''), (b'gamma', ''), (b'huber_delta', ''), (b'tol', ''), (b'n_iter_no_change', ''), (b'reduction', ''), (b'pos_weight', ''), (b'beta', ''), (b'blank', ''), (b'zero_infinity', ''), (b'alpha', ''), (b'centered', ''), (b'lr_decay', ''), (b'initial_accumulator_value', ''), (b'max_grad_norm', ''), (b'trust_clip', ''), (b'always_adapt', ''), (b'milestones', ''), (b'T_max', ''), (b'eta_min', ''), (b'T_0', ''), (b'T_mult', ''), (b'warmup_steps', ''), (b'total_steps', ''), (b'pct_start', ''), (b'anneal_strategy', ''), (b'div_factor', ''), (b'final_div_factor', ''), (b'three_phase', ''), (b'factor', ''), (b'patience', ''), (b'threshold', ''), (b'cooldown', ''), (b'min_lr', ''), (b'cycle_momentum', ''), (b'param_groups', ''), (b'no_decay', ''), (b'start_factor', ''), (b'end_factor', ''), (b'total_iters', ''), (b'power', ''), (b'base_lr', ''), (b'max_lr', ''), (b'step_size_up', ''), (b'step_size_down', ''), (b'mode', ''), (b'scale_fn', ''), (b'scale_mode', ''), (b'momentum_decay', ''), (b'decoupled_weight_decay', ''), (b'rho', ''), (b'clip_grad_value', ''), (b'accumulation_steps', ''), (b'log_input', ''), (b'full', ''), (b'margin', ''), (b'ignore_index', ''), (b'p', ''), (b'autocast', ''), (b'grad_scaler', ''), (b'init_scale', ''), (b'growth_factor', ''), (b'backoff_factor', ''), (b'growth_interval', ''))
 _M_Sequential_fit = _Method('Sequential', 'fit', 0, x_optional=True, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('target_lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('graph', 0, ('I32', 'I64', 'U8', 'U32', 'I8'), True, False), ('graph_weight', 0, ('F32', 'F64', 'F16'), True, False), ('validation_data', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, True)), array_kw={'lengths': 0, 'target_lengths': 0, 'graph': 0, 'graph_weight': 0, 'validation_data': 1})
 _D_M_Sequential_fit = (10, None, None, 0, False, False, None, None, None, None, None, None, None)
-_K_M_Sequential_fit = ((b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'seed', ''), (b'resume', ''), (b'restore_best_weights', ''), (b'source', ''), (b'steps', ''), (b'y_ndim', ''), (b'devices', 'int|list|None'), (b'logical_shards', ''), (b'checkpoint_every', ''), (b'checkpoint_path', ''))
+_K_M_Sequential_fit = ((b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'seed', ''), (b'resume', ''), (b'restore_best_weights', ''), (b'source', ''), (b'steps', ''), (b'y_ndim', ''), (b'devices', ''), (b'logical_shards', ''), (b'checkpoint_every', ''), (b'checkpoint_path', ''))
 _M_Sequential_predict = _Method('Sequential', 'predict', 2, arrays=(('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('graph', 0, ('I32', 'I64', 'U8', 'U32', 'I8'), True, False), ('graph_weight', 0, ('F32', 'F64', 'F16'), True, False)), array_kw={'lengths': 0, 'graph': 0, 'graph_weight': 0})
 _D_M_Sequential_predict = ('float32',)
 _K_M_Sequential_predict = ((b'dtype', ''),)
@@ -25177,15 +25111,15 @@ _D_M_Sequential_predict_proba = ('float32',)
 _K_M_Sequential_predict_proba = ((b'dtype', ''),)
 _M_Sequential_add = _Method('Sequential', 'add', 0)
 _D_M_Sequential_add = (_REQUIRED,)
-_K_M_Sequential_add = ((b'kind', 'str|estimator|int|float|bool|None|tuple|list'),)
+_K_M_Sequential_add = ((b'kind', ''),)
 _M_Sequential_train_step = _Method('Sequential', 'train_step', 0, outputs=('loss',), admit=True, out_specs=(('loss', 'scalar', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('target_lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False)))
 _D_M_Sequential_train_step = (0, None, None)
-_K_M_Sequential_train_step = ((b'seed', ''), (b'devices', 'int|list|None'), (b'logical_shards', ''))
-_S_M_Sequential_train_step = ((b'seed', '', None), (b'devices', 'int|list|None', None), (b'logical_shards', '', None))
+_K_M_Sequential_train_step = ((b'seed', ''), (b'devices', ''), (b'logical_shards', ''))
+_S_M_Sequential_train_step = ((b'seed', '', None), (b'devices', '', None), (b'logical_shards', '', None))
 _M_Sequential_train_steps = _Method('Sequential', 'train_steps', 0, outputs=('losses',), admit=True, out_specs=(('losses', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('target_lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False)))
 _D_M_Sequential_train_steps = (0, None, None)
-_K_M_Sequential_train_steps = ((b'seed', ''), (b'devices', 'int|list|None'), (b'logical_shards', ''))
-_S_M_Sequential_train_steps = ((b'seed', '', None), (b'devices', 'int|list|None', None), (b'logical_shards', '', None))
+_K_M_Sequential_train_steps = ((b'seed', ''), (b'devices', ''), (b'logical_shards', ''))
+_S_M_Sequential_train_steps = ((b'seed', '', None), (b'devices', '', None), (b'logical_shards', '', None))
 _M_Sequential_loss_and_grads = _Method('Sequential', 'loss_and_grads', 0, outputs=('loss', 'grads'), admit=True, out_specs=(('loss', 'scalar', None, None, False, False, None, False), ('grads', 'data', None, None, False, False, None, False)), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('y', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False), ('target_lengths', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), True, False)))
 _D_M_Sequential_loss_and_grads = (0,)
 _K_M_Sequential_loss_and_grads = ((b'seed', ''),)
@@ -25216,8 +25150,8 @@ _K_M_Sequential_state_dict = ()
 _S_M_Sequential_state_dict = ()
 _M_Sequential_load_state_dict = _Method('Sequential', 'load_state_dict', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('state', 0, ('F32', 'F64', 'F16', 'BF16'), True, True),), arrays_named=True)
 _D_M_Sequential_load_state_dict = (None, None, None, '', True)
-_K_M_Sequential_load_state_dict = ((b'state', ''), (b'source', ''), (b'names', 'dict|None'), (b'prefix', ''), (b'strict', ''))
-_S_M_Sequential_load_state_dict = ((b'state', '', 'path'), (b'source', '', None), (b'names', 'dict|None', None), (b'prefix', '', None), (b'strict', '', None))
+_K_M_Sequential_load_state_dict = ((b'state', ''), (b'source', ''), (b'names', ''), (b'prefix', ''), (b'strict', ''))
+_S_M_Sequential_load_state_dict = ((b'state', '', 'path'), (b'source', '', None), (b'names', '', None), (b'prefix', '', None), (b'strict', '', None))
 _M_Sequential_load_registry = _Method('Sequential', 'load_registry', 0, outputs=('self',), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False),), arrays=(('parameters', 0, ('F32', 'F64', 'F16', 'BF16'), False, True),), arrays_named=True)
 _D_M_Sequential_load_registry = ()
 _K_M_Sequential_load_registry = ()
@@ -25244,16 +25178,16 @@ _K_M_Sequential_export = ((b'path', ''),)
 _S_M_Sequential_export = ((b'path', '', 'path'),)
 _M_Sequential_sliding_window_inference = _Method('Sequential', 'sliding_window_inference', 0, outputs=('output',), admit=True, out_specs=(('output', 'data', None, None, False, False, None, False),), arrays=(('X', 0, ('F32', 'F64', 'I32', 'I64', 'U8', 'U32', 'I8', 'F16'), False, False), ('roi_weight_map', 0, ('F32', 'F64', 'F16'), True, False)))
 _D_M_Sequential_sliding_window_inference = (None, 4, 0.25, 'constant', 0.125, 'constant', 0.0, None, 'float32', False, None, None, False, None, None, -1)
-_K_M_Sequential_sliding_window_inference = ((b'roi_size', 'int|tuple|None'), (b'sw_batch_size', ''), (b'overlap', 'float|tuple'), (b'mode', ''), (b'sigma_scale', 'float|tuple'), (b'padding_mode', ''), (b'cval', ''), (b'mirror_axes', 'int|tuple|None'), (b'dtype', ''), (b'progress', ''), (b'process_fn', ''), (b'buffer_steps', ''), (b'with_coord', ''), (b'sw_device', ''), (b'device', ''), (b'buffer_dim', ''))
-_S_M_Sequential_sliding_window_inference = ((b'roi_size', 'int|tuple|None', None), (b'sw_batch_size', '', None), (b'overlap', 'float|tuple', None), (b'mode', '', None), (b'sigma_scale', 'float|tuple', None), (b'padding_mode', '', None), (b'cval', '', None), (b'mirror_axes', 'int|tuple|None', None), (b'dtype', '', None), (b'progress', '', None), (b'process_fn', '', None), (b'buffer_steps', '', None), (b'with_coord', '', None), (b'sw_device', '', None), (b'device', '', None), (b'buffer_dim', '', None))
+_K_M_Sequential_sliding_window_inference = ((b'roi_size', ''), (b'sw_batch_size', ''), (b'overlap', ''), (b'mode', ''), (b'sigma_scale', ''), (b'padding_mode', ''), (b'cval', ''), (b'mirror_axes', ''), (b'dtype', ''), (b'progress', ''), (b'process_fn', ''), (b'buffer_steps', ''), (b'with_coord', ''), (b'sw_device', ''), (b'device', ''), (b'buffer_dim', ''))
+_S_M_Sequential_sliding_window_inference = ((b'roi_size', '', None), (b'sw_batch_size', '', None), (b'overlap', '', None), (b'mode', '', None), (b'sigma_scale', '', None), (b'padding_mode', '', None), (b'cval', '', None), (b'mirror_axes', '', None), (b'dtype', '', None), (b'progress', '', None), (b'process_fn', '', None), (b'buffer_steps', '', None), (b'with_coord', '', None), (b'sw_device', '', None), (b'device', '', None), (b'buffer_dim', '', None))
 _C_Sequential_from_checkpointD = (_REQUIRED, _UNSET, _UNSET)
 _C_Sequential_from_checkpointS = ((b'path', '', 'path'), (b'numeric_mode', '', None), (b'device', '', None))
 _C_Sequential_loadD = (_REQUIRED, _UNSET, _UNSET)
 _C_Sequential_loadS = ((b'path', '', 'path'), (b'numeric_mode', '', None), (b'device', '', None))
 _C_UNetD = (_REQUIRED, _REQUIRED, _REQUIRED, 4, 64, 'transposed', 'batch', 8, _UNSET, _UNSET)
-_C_UNetS = ((b'in_channels', 'int|float|bool|str|None|tuple|list', None), (b'out_channels', 'int|float|bool|str|None|tuple|list', None), (b'size', 'int|float|bool|str|None|tuple|list', None), (b'depth', 'int|float|bool|str|None|tuple|list', None), (b'base_channels', 'int|float|bool|str|None|tuple|list', None), (b'upsampling', 'int|float|bool|str|None|tuple|list', None), (b'norm', 'int|float|bool|str|None|tuple|list', None), (b'num_groups', 'int|float|bool|str|None|tuple|list', None), (b'numeric_mode', '', None), (b'device', '', None))
+_C_UNetS = ((b'in_channels', '', None), (b'out_channels', '', None), (b'size', '', None), (b'depth', '', None), (b'base_channels', '', None), (b'upsampling', '', None), (b'norm', '', None), (b'num_groups', '', None), (b'numeric_mode', '', None), (b'device', '', None))
 _C_LanguageModelD = (_UNSET, _UNSET, 0.001, [0.9, 0.999], 1e-08, 0.01, _UNSET, _UNSET, _UNSET)
-_C_LanguageModelS = ((b'config', 'estimator|None|int|float|bool|str|tuple|list', 'hook'), (b'parameters', 'array|dict|None', None), (b'lr', 'int|float|bool|str|None|tuple|list', None), (b'betas', 'tuple|list', None), (b'eps', 'int|float|bool|str|None|tuple|list', None), (b'weight_decay', 'int|float|bool|str|None|tuple|list', None), (b'numeric_mode', '', None), (b'device', '', None), (b'ignore_index', 'int|float|bool|str|None|tuple|list', None))
+_C_LanguageModelS = ((b'config', '', 'hook'), (b'parameters', 'array|dict|None', None), (b'lr', '', None), (b'betas', '', None), (b'eps', '', None), (b'weight_decay', '', None), (b'numeric_mode', '', None), (b'device', '', None), (b'ignore_index', '', None))
 
 
 class Sequential(_Estimator):
@@ -25261,7 +25195,6 @@ class Sequential(_Estimator):
 
     _NAME = 'Sequential'
     _PARAMS = ('numeric_mode', 'input_shape', 'device')
-    _VALUE_TYPES = {'input_shape': 'tuple|list|None|int|float|bool|str'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('params_', 'loss_curve_', 'optimizer_m_', 'optimizer_v_', 'optimizer_w_', 'classes_', 'fit_loop_', 'n_iter_', 'n_features_in_', 'n_outputs_', 'epochs_run_', 'best_epoch_', 'validation_loss_curve_', 'grad_scaler_state_', 'layers_', 'fit_form_')
     _FIT = _M_Sequential_fit
@@ -25853,8 +25786,8 @@ _K_M_Session_free = ((b'h', ''),)
 _S_M_Session_free = ((b'h', '', 'tensor'),)
 _M_Session_gradient_report = _Method('Session', 'gradient_report', 0, outputs=('report',), admit=True, out_specs=(('report', 'data', 'json', None, False, False, None, False),))
 _D_M_Session_gradient_report = (_REQUIRED, True)
-_K_M_Session_gradient_report = ((b'handles', 'list'), (b'values', ''))
-_S_M_Session_gradient_report = ((b'handles', 'list', 'tensor'), (b'values', '', None))
+_K_M_Session_gradient_report = ((b'handles', ''), (b'values', ''))
+_S_M_Session_gradient_report = ((b'handles', '', 'tensor'), (b'values', '', None))
 _M_Session_execution_profile_begin = _Method('Session', 'execution_profile_begin', 0, outputs=(), admit=True, out_specs=())
 _D_M_Session_execution_profile_begin = ()
 _K_M_Session_execution_profile_begin = ()
@@ -25901,8 +25834,8 @@ _K_M_Session_scalar = ((b'h', ''),)
 _S_M_Session_scalar = ((b'h', '', 'tensor'),)
 _M_Session_full = _Method('Session', 'full', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_full = (_REQUIRED, _REQUIRED)
-_K_M_Session_full = ((b'shape', 'int|list'), (b'value', ''))
-_S_M_Session_full = ((b'shape', 'int|list', None), (b'value', '', None))
+_K_M_Session_full = ((b'shape', ''), (b'value', ''))
+_S_M_Session_full = ((b'shape', '', None), (b'value', '', None))
 _M_Session_copy = _Method('Session', 'copy', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_copy = (_REQUIRED,)
 _K_M_Session_copy = ((b'x', ''),)
@@ -25965,36 +25898,36 @@ _K_M_Session_transpose = ((b'x', ''), (b'a', ''), (b'b', ''))
 _S_M_Session_transpose = ((b'x', '', 'tensor'), (b'a', '', None), (b'b', '', None))
 _M_Session_permute = _Method('Session', 'permute', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_permute = (_REQUIRED, _REQUIRED)
-_K_M_Session_permute = ((b'x', ''), (b'axes', 'list'))
-_S_M_Session_permute = ((b'x', '', 'tensor'), (b'axes', 'list', None))
+_K_M_Session_permute = ((b'x', ''), (b'axes', ''))
+_S_M_Session_permute = ((b'x', '', 'tensor'), (b'axes', '', None))
 _M_Session_reshape = _Method('Session', 'reshape', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_reshape = (_REQUIRED, _REQUIRED)
-_K_M_Session_reshape = ((b'x', ''), (b'shape', 'list'))
-_S_M_Session_reshape = ((b'x', '', 'tensor'), (b'shape', 'list', None))
+_K_M_Session_reshape = ((b'x', ''), (b'shape', ''))
+_S_M_Session_reshape = ((b'x', '', 'tensor'), (b'shape', '', None))
 _M_Session_flatten = _Method('Session', 'flatten', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_flatten = (_REQUIRED, 1, -1)
 _K_M_Session_flatten = ((b'x', ''), (b'start', ''), (b'end', ''))
 _S_M_Session_flatten = ((b'x', '', 'tensor'), (b'start', '', None), (b'end', '', None))
 _M_Session_squeeze = _Method('Session', 'squeeze', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_squeeze = (_REQUIRED, None)
-_K_M_Session_squeeze = ((b'x', ''), (b'axis', 'int|list|None'))
-_S_M_Session_squeeze = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None))
+_K_M_Session_squeeze = ((b'x', ''), (b'axis', ''))
+_S_M_Session_squeeze = ((b'x', '', 'tensor'), (b'axis', '', None))
 _M_Session_unsqueeze = _Method('Session', 'unsqueeze', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_unsqueeze = (_REQUIRED, _REQUIRED)
 _K_M_Session_unsqueeze = ((b'x', ''), (b'axis', ''))
 _S_M_Session_unsqueeze = ((b'x', '', 'tensor'), (b'axis', '', None))
 _M_Session_sum = _Method('Session', 'sum', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_sum = (_REQUIRED, None, None)
-_K_M_Session_sum = ((b'x', ''), (b'axis', 'int|list|None'), (b'keepdims', ''))
-_S_M_Session_sum = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'keepdims', '', None))
+_K_M_Session_sum = ((b'x', ''), (b'axis', ''), (b'keepdims', ''))
+_S_M_Session_sum = ((b'x', '', 'tensor'), (b'axis', '', None), (b'keepdims', '', None))
 _M_Session_mean = _Method('Session', 'mean', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_mean = (_REQUIRED, None, None)
-_K_M_Session_mean = ((b'x', ''), (b'axis', 'int|list|None'), (b'keepdims', ''))
-_S_M_Session_mean = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'keepdims', '', None))
+_K_M_Session_mean = ((b'x', ''), (b'axis', ''), (b'keepdims', ''))
+_S_M_Session_mean = ((b'x', '', 'tensor'), (b'axis', '', None), (b'keepdims', '', None))
 _M_Session_max = _Method('Session', 'max', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_max = (_REQUIRED, None, None)
-_K_M_Session_max = ((b'x', ''), (b'axis', 'int|list|None'), (b'keepdims', ''))
-_S_M_Session_max = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'keepdims', '', None))
+_K_M_Session_max = ((b'x', ''), (b'axis', ''), (b'keepdims', ''))
+_S_M_Session_max = ((b'x', '', 'tensor'), (b'axis', '', None), (b'keepdims', '', None))
 _M_Session_softmax = _Method('Session', 'softmax', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_softmax = (_REQUIRED, -1)
 _K_M_Session_softmax = ((b'x', ''), (b'axis', ''))
@@ -26005,28 +25938,28 @@ _K_M_Session_log_softmax = ((b'x', ''), (b'axis', ''))
 _S_M_Session_log_softmax = ((b'x', '', 'tensor'), (b'axis', '', None))
 _M_Session_concat = _Method('Session', 'concat', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_concat = (_REQUIRED, 0)
-_K_M_Session_concat = ((b'xs', 'list'), (b'axis', ''))
-_S_M_Session_concat = ((b'xs', 'list', 'tensor'), (b'axis', '', None))
+_K_M_Session_concat = ((b'xs', ''), (b'axis', ''))
+_S_M_Session_concat = ((b'xs', '', 'tensor'), (b'axis', '', None))
 _M_Session_split = _Method('Session', 'split', 0, outputs=('views',), admit=True, out_specs=(('views', 'tensors', None, None, False, False, None, False),))
 _D_M_Session_split = (_REQUIRED, _REQUIRED, 0)
-_K_M_Session_split = ((b'x', ''), (b'sizes_or_sections', 'int|list'), (b'axis', ''))
-_S_M_Session_split = ((b'x', '', 'tensor'), (b'sizes_or_sections', 'int|list', None), (b'axis', '', None))
+_K_M_Session_split = ((b'x', ''), (b'sizes_or_sections', ''), (b'axis', ''))
+_S_M_Session_split = ((b'x', '', 'tensor'), (b'sizes_or_sections', '', None), (b'axis', '', None))
 _M_Session_take = _Method('Session', 'take', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),), arrays=(('indices', 0, ('I8', 'I32', 'I64', 'U8', 'U32'), True, False),))
 _D_M_Session_take = (_REQUIRED, None, 0)
 _K_M_Session_take = ((b'x', ''), (b'indices_tensor', ''), (b'axis', ''))
 _S_M_Session_take = ((b'x', '', 'tensor'), (b'indices_tensor', '', 'tensor'), (b'axis', '', None))
 _M_Session_conv2d = _Method('Session', 'conv2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_conv2d = (_REQUIRED, _REQUIRED, None, 1, 0, 1, 1)
-_K_M_Session_conv2d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', 'int|list'), (b'padding', 'int|list|str'), (b'dilation', 'int|list'), (b'groups', ''))
-_S_M_Session_conv2d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', 'int|list', None), (b'padding', 'int|list|str', None), (b'dilation', 'int|list', None), (b'groups', '', None))
+_K_M_Session_conv2d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', ''), (b'padding', ''), (b'dilation', ''), (b'groups', ''))
+_S_M_Session_conv2d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', '', None), (b'padding', '', None), (b'dilation', '', None), (b'groups', '', None))
 _M_Session_max_pool2d = _Method('Session', 'max_pool2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_max_pool2d = (_REQUIRED, _REQUIRED, None, 0, 1, False, False)
-_K_M_Session_max_pool2d = ((b'x', ''), (b'kernel_size', 'int|list'), (b'stride', 'int|list|None'), (b'padding', 'int|list'), (b'dilation', 'int|list'), (b'ceil_mode', ''), (b'return_indices', ''))
-_S_M_Session_max_pool2d = ((b'x', '', 'tensor'), (b'kernel_size', 'int|list', None), (b'stride', 'int|list|None', None), (b'padding', 'int|list', None), (b'dilation', 'int|list', None), (b'ceil_mode', '', None), (b'return_indices', '', None))
+_K_M_Session_max_pool2d = ((b'x', ''), (b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'dilation', ''), (b'ceil_mode', ''), (b'return_indices', ''))
+_S_M_Session_max_pool2d = ((b'x', '', 'tensor'), (b'kernel_size', '', None), (b'stride', '', None), (b'padding', '', None), (b'dilation', '', None), (b'ceil_mode', '', None), (b'return_indices', '', None))
 _M_Session_avg_pool2d = _Method('Session', 'avg_pool2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_avg_pool2d = (_REQUIRED, _REQUIRED, None, 0, False, True, None)
-_K_M_Session_avg_pool2d = ((b'x', ''), (b'kernel_size', 'int|list'), (b'stride', 'int|list|None'), (b'padding', 'int|list'), (b'ceil_mode', ''), (b'count_include_pad', ''), (b'divisor_override', ''))
-_S_M_Session_avg_pool2d = ((b'x', '', 'tensor'), (b'kernel_size', 'int|list', None), (b'stride', 'int|list|None', None), (b'padding', 'int|list', None), (b'ceil_mode', '', None), (b'count_include_pad', '', None), (b'divisor_override', '', None))
+_K_M_Session_avg_pool2d = ((b'x', ''), (b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'ceil_mode', ''), (b'count_include_pad', ''), (b'divisor_override', ''))
+_S_M_Session_avg_pool2d = ((b'x', '', 'tensor'), (b'kernel_size', '', None), (b'stride', '', None), (b'padding', '', None), (b'ceil_mode', '', None), (b'count_include_pad', '', None), (b'divisor_override', '', None))
 _M_Session_erf = _Method('Session', 'erf', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_erf = (_REQUIRED,)
 _K_M_Session_erf = ((b'x', ''),)
@@ -26153,32 +26086,32 @@ _K_M_Session_logical_or = ((b'a', ''), (b'b', ''))
 _S_M_Session_logical_or = ((b'a', '', 'tensor'), (b'b', '', 'tensor'))
 _M_Session_expand = _Method('Session', 'expand', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_expand = (_REQUIRED, _REQUIRED)
-_K_M_Session_expand = ((b'x', ''), (b'shape', 'list'))
-_S_M_Session_expand = ((b'x', '', 'tensor'), (b'shape', 'list', None))
+_K_M_Session_expand = ((b'x', ''), (b'shape', ''))
+_S_M_Session_expand = ((b'x', '', 'tensor'), (b'shape', '', None))
 _M_Session_argmax = _Method('Session', 'argmax', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_argmax = (_REQUIRED, -1, False, False)
 _K_M_Session_argmax = ((b'x', ''), (b'axis', ''), (b'keepdims', ''), (b'int32', ''))
 _S_M_Session_argmax = ((b'x', '', 'tensor'), (b'axis', '', None), (b'keepdims', '', None), (b'int32', '', None))
 _M_Session_pad = _Method('Session', 'pad', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_pad = (_REQUIRED, _REQUIRED, 0.0, None)
-_K_M_Session_pad = ((b'x', ''), (b'pads', 'list'), (b'value', ''), (b'mode', ''))
-_S_M_Session_pad = ((b'x', '', 'tensor'), (b'pads', 'list', None), (b'value', '', None), (b'mode', '', None))
+_K_M_Session_pad = ((b'x', ''), (b'pads', ''), (b'value', ''), (b'mode', ''))
+_S_M_Session_pad = ((b'x', '', 'tensor'), (b'pads', '', None), (b'value', '', None), (b'mode', '', None))
 _M_Session_any = _Method('Session', 'any', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_any = (_REQUIRED, None, None)
-_K_M_Session_any = ((b'x', ''), (b'axis', 'int|list|None'), (b'keepdims', ''))
-_S_M_Session_any = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'keepdims', '', None))
+_K_M_Session_any = ((b'x', ''), (b'axis', ''), (b'keepdims', ''))
+_S_M_Session_any = ((b'x', '', 'tensor'), (b'axis', '', None), (b'keepdims', '', None))
 _M_Session_all = _Method('Session', 'all', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_all = (_REQUIRED, None, None)
-_K_M_Session_all = ((b'x', ''), (b'axis', 'int|list|None'), (b'keepdims', ''))
-_S_M_Session_all = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'keepdims', '', None))
+_K_M_Session_all = ((b'x', ''), (b'axis', ''), (b'keepdims', ''))
+_S_M_Session_all = ((b'x', '', 'tensor'), (b'axis', '', None), (b'keepdims', '', None))
 _M_Session_cumsum = _Method('Session', 'cumsum', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_cumsum = (_REQUIRED, _REQUIRED, False, False)
 _K_M_Session_cumsum = ((b'x', ''), (b'axis', ''), (b'exclusive', ''), (b'reverse', ''))
 _S_M_Session_cumsum = ((b'x', '', 'tensor'), (b'axis', '', None), (b'exclusive', '', None), (b'reverse', '', None))
 _M_Session_index = _Method('Session', 'index', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_index = (_REQUIRED, _REQUIRED, None)
-_K_M_Session_index = ((b'x', ''), (b'indices', 'list'), (b'axes', 'list|None'))
-_S_M_Session_index = ((b'x', '', 'tensor'), (b'indices', 'list', 'tensor'), (b'axes', 'list|None', None))
+_K_M_Session_index = ((b'x', ''), (b'indices', ''), (b'axes', ''))
+_S_M_Session_index = ((b'x', '', 'tensor'), (b'indices', '', 'tensor'), (b'axes', '', None))
 _M_Session_linear = _Method('Session', 'linear', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_linear = (_REQUIRED, _REQUIRED, None, None)
 _K_M_Session_linear = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'activation', ''))
@@ -26201,20 +26134,20 @@ _K_M_Session_rotary = ((b'x', ''), (b'head_dim', ''), (b'offset', ''), (b'theta'
 _S_M_Session_rotary = ((b'x', '', 'tensor'), (b'head_dim', '', None), (b'offset', '', None), (b'theta', '', None))
 _M_Session_mamba_block = _Method('Session', 'mamba_block', 0, outputs=('block',), admit=True, out_specs=(('block', 'data', None, None, False, False, None, False),), arrays=(('weights', 0, ('F32', 'F64', 'F16', 'BF16'), False, True),))
 _D_M_Session_mamba_block = (1, 1, ((0.0, float('inf'))), False)
-_K_M_Session_mamba_block = ((b'version', ''), (b'batch_size', ''), (b'dt_limit', 'tuple'), (b'requires_grad', ''))
-_S_M_Session_mamba_block = ((b'version', '', None), (b'batch_size', '', None), (b'dt_limit', 'tuple', None), (b'requires_grad', '', None))
+_K_M_Session_mamba_block = ((b'version', ''), (b'batch_size', ''), (b'dt_limit', ''), (b'requires_grad', ''))
+_S_M_Session_mamba_block = ((b'version', '', None), (b'batch_size', '', None), (b'dt_limit', '', None), (b'requires_grad', '', None))
 _M_Session_mamba_step = _Method('Session', 'mamba_step', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_mamba_step = (_REQUIRED, _REQUIRED)
-_K_M_Session_mamba_step = ((b'x', ''), (b'block', 'list'))
-_S_M_Session_mamba_step = ((b'x', '', 'tensor'), (b'block', 'list', None))
+_K_M_Session_mamba_step = ((b'x', ''), (b'block', ''))
+_S_M_Session_mamba_step = ((b'x', '', 'tensor'), (b'block', '', None))
 _M_Session_attention_block = _Method('Session', 'attention_block', 0, outputs=('block',), admit=True, out_specs=(('block', 'data', None, None, False, False, None, False),), arrays=(('weights', 0, ('F32', 'F64', 'F16', 'BF16'), False, True),))
 _D_M_Session_attention_block = (_REQUIRED, _REQUIRED, 1, None, 0, False, 10000.0, None, None, False, False, 'rmsnorm', 1e-06, False, 'swiglu', False, False, None)
 _K_M_Session_attention_block = ((b'n_heads', ''), (b'max_positions', ''), (b'batch_size', ''), (b'n_kv_heads', ''), (b'window', ''), (b'requires_grad', ''), (b'rope_theta', ''), (b'rope_scaling', ''), (b'rope_dim', ''), (b'qkv_bias', ''), (b'o_bias', ''), (b'norm', ''), (b'norm_eps', ''), (b'norm_bias', ''), (b'mlp', ''), (b'mlp_bias', ''), (b'qk_norm', ''), (b'attn_softcap', ''))
 _S_M_Session_attention_block = ((b'n_heads', '', None), (b'max_positions', '', None), (b'batch_size', '', None), (b'n_kv_heads', '', None), (b'window', '', None), (b'requires_grad', '', None), (b'rope_theta', '', None), (b'rope_scaling', '', None), (b'rope_dim', '', None), (b'qkv_bias', '', None), (b'o_bias', '', None), (b'norm', '', None), (b'norm_eps', '', None), (b'norm_bias', '', None), (b'mlp', '', None), (b'mlp_bias', '', None), (b'qk_norm', '', None), (b'attn_softcap', '', None))
 _M_Session_attention_step = _Method('Session', 'attention_step', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_attention_step = (_REQUIRED, _REQUIRED)
-_K_M_Session_attention_step = ((b'x', ''), (b'block', 'list'))
-_S_M_Session_attention_step = ((b'x', '', 'tensor'), (b'block', 'list', None))
+_K_M_Session_attention_step = ((b'x', ''), (b'block', ''))
+_S_M_Session_attention_step = ((b'x', '', 'tensor'), (b'block', '', None))
 _M_Session_small_mlp = _Method('Session', 'small_mlp', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_small_mlp = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_small_mlp = ((b'x', ''), (b'weight1', ''), (b'bias1', ''), (b'weight2', ''), (b'bias2', ''))
@@ -26249,8 +26182,8 @@ _K_M_Session_lm_embedding = ((b'table', ''), (b'ids', ''), (b'padding_idx', ''))
 _S_M_Session_lm_embedding = ((b'table', '', 'tensor'), (b'ids', '', 'tensor'), (b'padding_idx', '', None))
 _M_Session_lm_rows = _Method('Session', 'lm_rows', 0, outputs=('rows',), admit=True, out_specs=(('rows', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_lm_rows = (_REQUIRED, None)
-_K_M_Session_lm_rows = ((b'batch_size', ''), (b'eos_token_id', 'int|list|None'))
-_S_M_Session_lm_rows = ((b'batch_size', '', None), (b'eos_token_id', 'int|list|None', None))
+_K_M_Session_lm_rows = ((b'batch_size', ''), (b'eos_token_id', ''))
+_S_M_Session_lm_rows = ((b'batch_size', '', None), (b'eos_token_id', '', None))
 _M_Session_lm_pick = _Method('Session', 'lm_pick', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_lm_pick = (_REQUIRED, _REQUIRED, 0, False, 1.0, 0, 1.0, 0)
 _K_M_Session_lm_pick = ((b'logits', ''), (b'rows', ''), (b'pad_token_id', ''), (b'do_sample', ''), (b'temperature', ''), (b'top_k', ''), (b'top_p', ''), (b'seed', ''))
@@ -26317,32 +26250,32 @@ _K_M_Session_grad_tensor = ((b'h', ''),)
 _S_M_Session_grad_tensor = ((b'h', '', 'tensor'),)
 _M_Session_vjp = _Method('Session', 'vjp', 0, outputs=('gradients',), admit=True, out_specs=(('gradients', 'tensors', None, None, False, False, None, False),))
 _D_M_Session_vjp = (_REQUIRED, _REQUIRED, _REQUIRED, False)
-_K_M_Session_vjp = ((b'output', ''), (b'inputs', 'list'), (b'v', ''), (b'create_graph', ''))
-_S_M_Session_vjp = ((b'output', '', 'tensor'), (b'inputs', 'list', 'tensor'), (b'v', '', 'tensor'), (b'create_graph', '', None))
+_K_M_Session_vjp = ((b'output', ''), (b'inputs', ''), (b'v', ''), (b'create_graph', ''))
+_S_M_Session_vjp = ((b'output', '', 'tensor'), (b'inputs', '', 'tensor'), (b'v', '', 'tensor'), (b'create_graph', '', None))
 _M_Session_jvp = _Method('Session', 'jvp', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_jvp = (_REQUIRED, _REQUIRED, _REQUIRED)
-_K_M_Session_jvp = ((b'output', ''), (b'inputs', 'list'), (b'u', 'list'))
-_S_M_Session_jvp = ((b'output', '', 'tensor'), (b'inputs', 'list', 'tensor'), (b'u', 'list', 'tensor'))
+_K_M_Session_jvp = ((b'output', ''), (b'inputs', ''), (b'u', ''))
+_S_M_Session_jvp = ((b'output', '', 'tensor'), (b'inputs', '', 'tensor'), (b'u', '', 'tensor'))
 _M_Session_hvp = _Method('Session', 'hvp', 0, outputs=('products',), admit=True, out_specs=(('products', 'tensors', None, None, False, False, None, False),))
 _D_M_Session_hvp = (_REQUIRED, _REQUIRED, _REQUIRED)
-_K_M_Session_hvp = ((b'loss', ''), (b'params', 'list'), (b'v', 'list'))
-_S_M_Session_hvp = ((b'loss', '', 'tensor'), (b'params', 'list', 'tensor'), (b'v', 'list', 'tensor'))
+_K_M_Session_hvp = ((b'loss', ''), (b'params', ''), (b'v', ''))
+_S_M_Session_hvp = ((b'loss', '', 'tensor'), (b'params', '', 'tensor'), (b'v', '', 'tensor'))
 _M_Session_capture = _Method('Session', 'capture', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'Program', False, False, None, False),))
 _D_M_Session_capture = (_REQUIRED, _REQUIRED)
-_K_M_Session_capture = ((b'inputs', 'list'), (b'outputs', 'list'))
-_S_M_Session_capture = ((b'inputs', 'list', 'tensor'), (b'outputs', 'list', 'tensor'))
+_K_M_Session_capture = ((b'inputs', ''), (b'outputs', ''))
+_S_M_Session_capture = ((b'inputs', '', 'tensor'), (b'outputs', '', 'tensor'))
 _M_Session_run = _Method('Session', 'run', 0, outputs=('outputs',), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False),), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Session_run = (_REQUIRED, False, False)
 _K_M_Session_run = ((b'program', ''), (b'dynamic_shapes', ''), (b'optimize', ''))
 _S_M_Session_run = ((b'program', '', 'estimator'), (b'dynamic_shapes', '', None), (b'optimize', '', None))
 _M_Session_scan = _Method('Session', 'scan', 0, outputs=('ys', 'final_state'), admit=True, out_specs=(('ys', 'tensor', None, None, False, False, None, False), ('final_state', 'tensors', None, None, False, False, None, False)))
 _D_M_Session_scan = (_REQUIRED, _REQUIRED, _REQUIRED, None, False, None, 0, None)
-_K_M_Session_scan = ((b'cell', ''), (b'xs', ''), (b'init_state', 'int|list'), (b'params', 'list|None'), (b'reverse', ''), (b'lengths', ''), (b'counter', ''), (b'checkpoint_every', ''))
-_S_M_Session_scan = ((b'cell', '', 'estimator'), (b'xs', '', 'tensor'), (b'init_state', 'int|list', 'tensor'), (b'params', 'list|None', 'tensor'), (b'reverse', '', None), (b'lengths', '', 'tensor'), (b'counter', '', None), (b'checkpoint_every', '', None))
+_K_M_Session_scan = ((b'cell', ''), (b'xs', ''), (b'init_state', ''), (b'params', ''), (b'reverse', ''), (b'lengths', ''), (b'counter', ''), (b'checkpoint_every', ''))
+_S_M_Session_scan = ((b'cell', '', 'estimator'), (b'xs', '', 'tensor'), (b'init_state', '', 'tensor'), (b'params', '', 'tensor'), (b'reverse', '', None), (b'lengths', '', 'tensor'), (b'counter', '', None), (b'checkpoint_every', '', None))
 _M_Session_checkpoint = _Method('Session', 'checkpoint', 0, outputs=('outputs',), admit=True, out_specs=(('outputs', 'tensors', None, None, False, False, None, False),))
 _D_M_Session_checkpoint = (_REQUIRED, _REQUIRED, None, 0, True)
-_K_M_Session_checkpoint = ((b'segment', ''), (b'inputs', 'list'), (b'params', 'list|None'), (b'counter', ''), (b'recompute', ''))
-_S_M_Session_checkpoint = ((b'segment', '', 'estimator'), (b'inputs', 'list', 'tensor'), (b'params', 'list|None', 'tensor'), (b'counter', '', None), (b'recompute', '', None))
+_K_M_Session_checkpoint = ((b'segment', ''), (b'inputs', ''), (b'params', ''), (b'counter', ''), (b'recompute', ''))
+_S_M_Session_checkpoint = ((b'segment', '', 'estimator'), (b'inputs', '', 'tensor'), (b'params', '', 'tensor'), (b'counter', '', None), (b'recompute', '', None))
 _M_Session_load_control = _Method('Session', 'load_control', 0, outputs=('body', 'condition', 'otherwise', 'kind', 'max_iterations', 'optimizer', 'seed'), admit=True, out_specs=(('body', 'state', None, 'Program', False, False, None, False), ('condition', 'state', None, 'Program', False, False, None, False), ('otherwise', 'state', None, 'Program', False, False, None, False), ('kind', 'data', 'utf8', None, False, False, None, False), ('max_iterations', 'data', None, None, False, False, None, False), ('optimizer', 'data', None, None, False, False, None, False), ('seed', 'int', None, None, False, False, None, False)), absent=('max_iterations', 'optimizer'))
 _D_M_Session_load_control = (_REQUIRED,)
 _K_M_Session_load_control = ((b'path', ''),)
@@ -26357,24 +26290,24 @@ _K_M_Session_load_program = ((b'path', ''),)
 _S_M_Session_load_program = ((b'path', '', 'path'),)
 _M_Session_load_partitioned = _Method('Session', 'load_partitioned', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'PartitionedProgram', False, False, None, False),))
 _D_M_Session_load_partitioned = (_REQUIRED, (0,))
-_K_M_Session_load_partitioned = ((b'path', ''), (b'devices', 'list'))
-_S_M_Session_load_partitioned = ((b'path', '', 'path'), (b'devices', 'list', None))
+_K_M_Session_load_partitioned = ((b'path', ''), (b'devices', ''))
+_S_M_Session_load_partitioned = ((b'path', '', 'path'), (b'devices', '', None))
 _M_Session_load_distributed = _Method('Session', 'load_distributed', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'DistributedProgram', False, False, None, False),))
 _D_M_Session_load_distributed = (_REQUIRED, (0,))
-_K_M_Session_load_distributed = ((b'path', ''), (b'devices', 'list'))
-_S_M_Session_load_distributed = ((b'path', '', 'path'), (b'devices', 'list', None))
+_K_M_Session_load_distributed = ((b'path', ''), (b'devices', ''))
+_S_M_Session_load_distributed = ((b'path', '', 'path'), (b'devices', '', None))
 _M_Session_save_state = _Method('Session', 'save_state', 0, outputs=(), admit=True, out_specs=())
 _D_M_Session_save_state = (_REQUIRED, _REQUIRED, None, 0, 0, 0)
-_K_M_Session_save_state = ((b'path', ''), (b'params', 'list'), (b'optimizer', ''), (b'seed', ''), (b'epoch', ''), (b'step', ''))
-_S_M_Session_save_state = ((b'path', '', 'path'), (b'params', 'list', 'tensor'), (b'optimizer', '', None), (b'seed', '', None), (b'epoch', '', None), (b'step', '', None))
+_K_M_Session_save_state = ((b'path', ''), (b'params', ''), (b'optimizer', ''), (b'seed', ''), (b'epoch', ''), (b'step', ''))
+_S_M_Session_save_state = ((b'path', '', 'path'), (b'params', '', 'tensor'), (b'optimizer', '', None), (b'seed', '', None), (b'epoch', '', None), (b'step', '', None))
 _M_Session_load_state = _Method('Session', 'load_state', 0, outputs=('params', 'seed', 'epoch', 'step'), admit=True, out_specs=(('params', 'tensors', None, None, False, False, None, False), ('seed', 'int', None, None, False, False, None, False), ('epoch', 'int', None, None, False, False, None, False), ('step', 'int', None, None, False, False, None, False)))
 _D_M_Session_load_state = (_REQUIRED, None, True)
 _K_M_Session_load_state = ((b'path', ''), (b'optimizer', ''), (b'requires_grad', ''))
 _S_M_Session_load_state = ((b'path', '', 'path'), (b'optimizer', '', None), (b'requires_grad', '', None))
 _M_Session_load_weights = _Method('Session', 'load_weights', 0, outputs=('handles',), admit=True, out_specs=(('handles', 'tensors', None, None, False, False, None, False),))
 _D_M_Session_load_weights = (_REQUIRED, _REQUIRED, None)
-_K_M_Session_load_weights = ((b'path', ''), (b'names', 'list'), (b'source', ''))
-_S_M_Session_load_weights = ((b'path', '', 'path'), (b'names', 'list', None), (b'source', '', None))
+_K_M_Session_load_weights = ((b'path', ''), (b'names', ''), (b'source', ''))
+_S_M_Session_load_weights = ((b'path', '', 'path'), (b'names', '', None), (b'source', '', None))
 _M_Session_zero_grad = _Method('Session', 'zero_grad', 0, outputs=(), admit=True, out_specs=())
 _D_M_Session_zero_grad = ()
 _K_M_Session_zero_grad = ()
@@ -26385,8 +26318,8 @@ _K_M_Session_optimizer = ((b'kind', ''), (b'lr', ''), (b'momentum', ''), (b'nest
 _S_M_Session_optimizer = ((b'kind', '', None), (b'lr', '', None), (b'momentum', '', None), (b'nesterov', '', None), (b'beta1', '', None), (b'beta2', '', None), (b'eps', '', None), (b'weight_decay', '', None), (b'schedule', '', None), (b'step_size', '', None), (b'gamma', '', None), (b'alpha', '', None), (b'centered', '', None), (b'lr_decay', '', None), (b'initial_accumulator_value', '', None), (b'clip_grad_norm', '', None), (b'clip_grad_value', '', None))
 _M_Session_step = _Method('Session', 'step', 0, outputs=(), admit=True, out_specs=())
 _D_M_Session_step = (_REQUIRED, _REQUIRED)
-_K_M_Session_step = ((b'optimizer', ''), (b'params', 'list'))
-_S_M_Session_step = ((b'optimizer', '', None), (b'params', 'list', 'tensor'))
+_K_M_Session_step = ((b'optimizer', ''), (b'params', ''))
+_S_M_Session_step = ((b'optimizer', '', None), (b'params', '', 'tensor'))
 _M_Session_scheduler_step = _Method('Session', 'scheduler_step', 0, outputs=(), admit=True, out_specs=())
 _D_M_Session_scheduler_step = (_REQUIRED,)
 _K_M_Session_scheduler_step = ((b'optimizer', ''),)
@@ -26401,8 +26334,8 @@ _K_M_Session_optimizer_state = ((b'optimizer', ''), (b'param', ''))
 _S_M_Session_optimizer_state = ((b'optimizer', '', None), (b'param', '', 'tensor'))
 _M_Session_load_optimizer_state = _Method('Session', 'load_optimizer_state', 0, outputs=(), admit=True, out_specs=())
 _D_M_Session_load_optimizer_state = (_REQUIRED, _REQUIRED, _REQUIRED)
-_K_M_Session_load_optimizer_state = ((b'optimizer', ''), (b'param', ''), (b'state', 'dict'))
-_S_M_Session_load_optimizer_state = ((b'optimizer', '', None), (b'param', '', 'tensor'), (b'state', 'dict', None))
+_K_M_Session_load_optimizer_state = ((b'optimizer', ''), (b'param', ''), (b'state', ''))
+_S_M_Session_load_optimizer_state = ((b'optimizer', '', None), (b'param', '', 'tensor'), (b'state', '', None))
 _M_Session_attention = _Method('Session', 'attention', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_attention = (_REQUIRED, _REQUIRED, _REQUIRED, None, False, None)
 _K_M_Session_attention = ((b'q', ''), (b'k', ''), (b'v', ''), (b'mask', ''), (b'causal', ''), (b'scale', ''))
@@ -26421,8 +26354,8 @@ _K_M_Session_optimizer_state_dict = ((b'optimizer', ''),)
 _S_M_Session_optimizer_state_dict = ((b'optimizer', '', None),)
 _M_Session_load_optimizer_state_dict = _Method('Session', 'load_optimizer_state_dict', 0, outputs=('none',), admit=True, out_specs=(('none', 'none', None, None, False, False, None, False),))
 _D_M_Session_load_optimizer_state_dict = (_REQUIRED, _REQUIRED)
-_K_M_Session_load_optimizer_state_dict = ((b'optimizer', ''), (b'state_dict', 'dict'))
-_S_M_Session_load_optimizer_state_dict = ((b'optimizer', '', None), (b'state_dict', 'dict', None))
+_K_M_Session_load_optimizer_state_dict = ((b'optimizer', ''), (b'state_dict', ''))
+_S_M_Session_load_optimizer_state_dict = ((b'optimizer', '', None), (b'state_dict', '', None))
 _M_Session_scatter_add = _Method('Session', 'scatter_add', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_scatter_add = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_scatter_add = ((b'x', ''), (b'dim', ''), (b'index', ''), (b'src', ''))
@@ -26441,16 +26374,16 @@ _K_M_Session_segment_max = ((b'data', ''), (b'segment_ids', ''), (b'num_segments
 _S_M_Session_segment_max = ((b'data', '', 'tensor'), (b'segment_ids', '', None), (b'num_segments', '', None))
 _M_Session_custom_op = _Method('Session', 'custom_op', 0, outputs=('op',), admit=True, out_specs=(('op', 'int', None, None, False, False, None, False),))
 _D_M_Session_custom_op = (_REQUIRED, _REQUIRED, (), None)
-_K_M_Session_custom_op = ((b'forward', ''), (b'backward', ''), (b'saved', 'list'), (b'outputs', ''))
-_S_M_Session_custom_op = ((b'forward', '', 'estimator'), (b'backward', '', 'estimator'), (b'saved', 'list', None), (b'outputs', '', None))
+_K_M_Session_custom_op = ((b'forward', ''), (b'backward', ''), (b'saved', ''), (b'outputs', ''))
+_S_M_Session_custom_op = ((b'forward', '', 'estimator'), (b'backward', '', 'estimator'), (b'saved', '', None), (b'outputs', '', None))
 _M_Session_custom = _Method('Session', 'custom', 0, outputs=('outputs',), admit=True, out_specs=(('outputs', 'tensors', None, None, False, False, None, False),))
 _D_M_Session_custom = (_REQUIRED, _REQUIRED)
-_K_M_Session_custom = ((b'op', ''), (b'inputs', 'list'))
-_S_M_Session_custom = ((b'op', '', None), (b'inputs', 'list', 'tensor'))
+_K_M_Session_custom = ((b'op', ''), (b'inputs', ''))
+_S_M_Session_custom = ((b'op', '', None), (b'inputs', '', 'tensor'))
 _M_Session_interpolate = _Method('Session', 'interpolate', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_interpolate = (_REQUIRED, None, None, 'nearest', None, None, False)
-_K_M_Session_interpolate = ((b'x', ''), (b'size', 'int|list|None'), (b'scale_factor', 'float|list|None'), (b'mode', ''), (b'align_corners', ''), (b'recompute_scale_factor', ''), (b'antialias', ''))
-_S_M_Session_interpolate = ((b'x', '', 'tensor'), (b'size', 'int|list|None', None), (b'scale_factor', 'float|list|None', None), (b'mode', '', None), (b'align_corners', '', None), (b'recompute_scale_factor', '', None), (b'antialias', '', None))
+_K_M_Session_interpolate = ((b'x', ''), (b'size', ''), (b'scale_factor', ''), (b'mode', ''), (b'align_corners', ''), (b'recompute_scale_factor', ''), (b'antialias', ''))
+_S_M_Session_interpolate = ((b'x', '', 'tensor'), (b'size', '', None), (b'scale_factor', '', None), (b'mode', '', None), (b'align_corners', '', None), (b'recompute_scale_factor', '', None), (b'antialias', '', None))
 _M_Session_pixel_shuffle = _Method('Session', 'pixel_shuffle', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_pixel_shuffle = (_REQUIRED, _REQUIRED)
 _K_M_Session_pixel_shuffle = ((b'x', ''), (b'upscale_factor', ''))
@@ -26461,60 +26394,60 @@ _K_M_Session_pixel_unshuffle = ((b'x', ''), (b'downscale_factor', ''))
 _S_M_Session_pixel_unshuffle = ((b'x', '', 'tensor'), (b'downscale_factor', '', None))
 _M_Session_conv1d = _Method('Session', 'conv1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_conv1d = (_REQUIRED, _REQUIRED, None, 1, 0, 1, 1)
-_K_M_Session_conv1d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', 'int|list'), (b'padding', 'int|list|str'), (b'dilation', 'int|list'), (b'groups', ''))
-_S_M_Session_conv1d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', 'int|list', None), (b'padding', 'int|list|str', None), (b'dilation', 'int|list', None), (b'groups', '', None))
+_K_M_Session_conv1d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', ''), (b'padding', ''), (b'dilation', ''), (b'groups', ''))
+_S_M_Session_conv1d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', '', None), (b'padding', '', None), (b'dilation', '', None), (b'groups', '', None))
 _M_Session_conv3d = _Method('Session', 'conv3d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_conv3d = (_REQUIRED, _REQUIRED, None, 1, 0, 1, 1)
-_K_M_Session_conv3d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', 'int|list'), (b'padding', 'int|list|str'), (b'dilation', 'int|list'), (b'groups', ''))
-_S_M_Session_conv3d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', 'int|list', None), (b'padding', 'int|list|str', None), (b'dilation', 'int|list', None), (b'groups', '', None))
+_K_M_Session_conv3d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', ''), (b'padding', ''), (b'dilation', ''), (b'groups', ''))
+_S_M_Session_conv3d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', '', None), (b'padding', '', None), (b'dilation', '', None), (b'groups', '', None))
 _M_Session_conv_transpose1d = _Method('Session', 'conv_transpose1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_conv_transpose1d = (_REQUIRED, _REQUIRED, None, 1, 0, 0, 1, 1)
-_K_M_Session_conv_transpose1d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', 'int|list'), (b'padding', 'int|list'), (b'output_padding', 'int|list'), (b'groups', ''), (b'dilation', 'int|list'))
-_S_M_Session_conv_transpose1d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', 'int|list', None), (b'padding', 'int|list', None), (b'output_padding', 'int|list', None), (b'groups', '', None), (b'dilation', 'int|list', None))
+_K_M_Session_conv_transpose1d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', ''), (b'padding', ''), (b'output_padding', ''), (b'groups', ''), (b'dilation', ''))
+_S_M_Session_conv_transpose1d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', '', None), (b'padding', '', None), (b'output_padding', '', None), (b'groups', '', None), (b'dilation', '', None))
 _M_Session_conv_transpose2d = _Method('Session', 'conv_transpose2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_conv_transpose2d = (_REQUIRED, _REQUIRED, None, 1, 0, 0, 1, 1)
-_K_M_Session_conv_transpose2d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', 'int|list'), (b'padding', 'int|list'), (b'output_padding', 'int|list'), (b'groups', ''), (b'dilation', 'int|list'))
-_S_M_Session_conv_transpose2d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', 'int|list', None), (b'padding', 'int|list', None), (b'output_padding', 'int|list', None), (b'groups', '', None), (b'dilation', 'int|list', None))
+_K_M_Session_conv_transpose2d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', ''), (b'padding', ''), (b'output_padding', ''), (b'groups', ''), (b'dilation', ''))
+_S_M_Session_conv_transpose2d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', '', None), (b'padding', '', None), (b'output_padding', '', None), (b'groups', '', None), (b'dilation', '', None))
 _M_Session_conv_transpose3d = _Method('Session', 'conv_transpose3d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_conv_transpose3d = (_REQUIRED, _REQUIRED, None, 1, 0, 0, 1, 1)
-_K_M_Session_conv_transpose3d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', 'int|list'), (b'padding', 'int|list'), (b'output_padding', 'int|list'), (b'groups', ''), (b'dilation', 'int|list'))
-_S_M_Session_conv_transpose3d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', 'int|list', None), (b'padding', 'int|list', None), (b'output_padding', 'int|list', None), (b'groups', '', None), (b'dilation', 'int|list', None))
+_K_M_Session_conv_transpose3d = ((b'x', ''), (b'weight', ''), (b'bias', ''), (b'stride', ''), (b'padding', ''), (b'output_padding', ''), (b'groups', ''), (b'dilation', ''))
+_S_M_Session_conv_transpose3d = ((b'x', '', 'tensor'), (b'weight', '', 'tensor'), (b'bias', '', 'tensor'), (b'stride', '', None), (b'padding', '', None), (b'output_padding', '', None), (b'groups', '', None), (b'dilation', '', None))
 _M_Session_max_pool1d = _Method('Session', 'max_pool1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_max_pool1d = (_REQUIRED, _REQUIRED, None, 0, 1, False, False)
-_K_M_Session_max_pool1d = ((b'x', ''), (b'kernel_size', 'int|list'), (b'stride', 'int|list|None'), (b'padding', 'int|list'), (b'dilation', 'int|list'), (b'ceil_mode', ''), (b'return_indices', ''))
-_S_M_Session_max_pool1d = ((b'x', '', 'tensor'), (b'kernel_size', 'int|list', None), (b'stride', 'int|list|None', None), (b'padding', 'int|list', None), (b'dilation', 'int|list', None), (b'ceil_mode', '', None), (b'return_indices', '', None))
+_K_M_Session_max_pool1d = ((b'x', ''), (b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'dilation', ''), (b'ceil_mode', ''), (b'return_indices', ''))
+_S_M_Session_max_pool1d = ((b'x', '', 'tensor'), (b'kernel_size', '', None), (b'stride', '', None), (b'padding', '', None), (b'dilation', '', None), (b'ceil_mode', '', None), (b'return_indices', '', None))
 _M_Session_avg_pool1d = _Method('Session', 'avg_pool1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_avg_pool1d = (_REQUIRED, _REQUIRED, None, 0, False, True)
-_K_M_Session_avg_pool1d = ((b'x', ''), (b'kernel_size', 'int|list'), (b'stride', 'int|list|None'), (b'padding', 'int|list'), (b'ceil_mode', ''), (b'count_include_pad', ''))
-_S_M_Session_avg_pool1d = ((b'x', '', 'tensor'), (b'kernel_size', 'int|list', None), (b'stride', 'int|list|None', None), (b'padding', 'int|list', None), (b'ceil_mode', '', None), (b'count_include_pad', '', None))
+_K_M_Session_avg_pool1d = ((b'x', ''), (b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'ceil_mode', ''), (b'count_include_pad', ''))
+_S_M_Session_avg_pool1d = ((b'x', '', 'tensor'), (b'kernel_size', '', None), (b'stride', '', None), (b'padding', '', None), (b'ceil_mode', '', None), (b'count_include_pad', '', None))
 _M_Session_max_pool3d = _Method('Session', 'max_pool3d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_max_pool3d = (_REQUIRED, _REQUIRED, None, 0, 1, False, False)
-_K_M_Session_max_pool3d = ((b'x', ''), (b'kernel_size', 'int|list'), (b'stride', 'int|list|None'), (b'padding', 'int|list'), (b'dilation', 'int|list'), (b'ceil_mode', ''), (b'return_indices', ''))
-_S_M_Session_max_pool3d = ((b'x', '', 'tensor'), (b'kernel_size', 'int|list', None), (b'stride', 'int|list|None', None), (b'padding', 'int|list', None), (b'dilation', 'int|list', None), (b'ceil_mode', '', None), (b'return_indices', '', None))
+_K_M_Session_max_pool3d = ((b'x', ''), (b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'dilation', ''), (b'ceil_mode', ''), (b'return_indices', ''))
+_S_M_Session_max_pool3d = ((b'x', '', 'tensor'), (b'kernel_size', '', None), (b'stride', '', None), (b'padding', '', None), (b'dilation', '', None), (b'ceil_mode', '', None), (b'return_indices', '', None))
 _M_Session_avg_pool3d = _Method('Session', 'avg_pool3d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_avg_pool3d = (_REQUIRED, _REQUIRED, None, 0, False, True, None)
-_K_M_Session_avg_pool3d = ((b'x', ''), (b'kernel_size', 'int|list'), (b'stride', 'int|list|None'), (b'padding', 'int|list'), (b'ceil_mode', ''), (b'count_include_pad', ''), (b'divisor_override', ''))
-_S_M_Session_avg_pool3d = ((b'x', '', 'tensor'), (b'kernel_size', 'int|list', None), (b'stride', 'int|list|None', None), (b'padding', 'int|list', None), (b'ceil_mode', '', None), (b'count_include_pad', '', None), (b'divisor_override', '', None))
+_K_M_Session_avg_pool3d = ((b'x', ''), (b'kernel_size', ''), (b'stride', ''), (b'padding', ''), (b'ceil_mode', ''), (b'count_include_pad', ''), (b'divisor_override', ''))
+_S_M_Session_avg_pool3d = ((b'x', '', 'tensor'), (b'kernel_size', '', None), (b'stride', '', None), (b'padding', '', None), (b'ceil_mode', '', None), (b'count_include_pad', '', None), (b'divisor_override', '', None))
 _M_Session_adaptive_avg_pool1d = _Method('Session', 'adaptive_avg_pool1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_adaptive_avg_pool1d = (_REQUIRED, _REQUIRED)
-_K_M_Session_adaptive_avg_pool1d = ((b'x', ''), (b'output_size', 'int|list'))
-_S_M_Session_adaptive_avg_pool1d = ((b'x', '', 'tensor'), (b'output_size', 'int|list', None))
+_K_M_Session_adaptive_avg_pool1d = ((b'x', ''), (b'output_size', ''))
+_S_M_Session_adaptive_avg_pool1d = ((b'x', '', 'tensor'), (b'output_size', '', None))
 _M_Session_adaptive_avg_pool2d = _Method('Session', 'adaptive_avg_pool2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_adaptive_avg_pool2d = (_REQUIRED, _REQUIRED)
-_K_M_Session_adaptive_avg_pool2d = ((b'x', ''), (b'output_size', 'int|list'))
-_S_M_Session_adaptive_avg_pool2d = ((b'x', '', 'tensor'), (b'output_size', 'int|list', None))
+_K_M_Session_adaptive_avg_pool2d = ((b'x', ''), (b'output_size', ''))
+_S_M_Session_adaptive_avg_pool2d = ((b'x', '', 'tensor'), (b'output_size', '', None))
 _M_Session_adaptive_avg_pool3d = _Method('Session', 'adaptive_avg_pool3d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_adaptive_avg_pool3d = (_REQUIRED, _REQUIRED)
-_K_M_Session_adaptive_avg_pool3d = ((b'x', ''), (b'output_size', 'int|list'))
-_S_M_Session_adaptive_avg_pool3d = ((b'x', '', 'tensor'), (b'output_size', 'int|list', None))
+_K_M_Session_adaptive_avg_pool3d = ((b'x', ''), (b'output_size', ''))
+_S_M_Session_adaptive_avg_pool3d = ((b'x', '', 'tensor'), (b'output_size', '', None))
 _M_Session_adaptive_max_pool1d = _Method('Session', 'adaptive_max_pool1d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_adaptive_max_pool1d = (_REQUIRED, _REQUIRED, False)
-_K_M_Session_adaptive_max_pool1d = ((b'x', ''), (b'output_size', 'int|list'), (b'return_indices', ''))
-_S_M_Session_adaptive_max_pool1d = ((b'x', '', 'tensor'), (b'output_size', 'int|list', None), (b'return_indices', '', None))
+_K_M_Session_adaptive_max_pool1d = ((b'x', ''), (b'output_size', ''), (b'return_indices', ''))
+_S_M_Session_adaptive_max_pool1d = ((b'x', '', 'tensor'), (b'output_size', '', None), (b'return_indices', '', None))
 _M_Session_adaptive_max_pool2d = _Method('Session', 'adaptive_max_pool2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_adaptive_max_pool2d = (_REQUIRED, _REQUIRED, False)
-_K_M_Session_adaptive_max_pool2d = ((b'x', ''), (b'output_size', 'int|list'), (b'return_indices', ''))
-_S_M_Session_adaptive_max_pool2d = ((b'x', '', 'tensor'), (b'output_size', 'int|list', None), (b'return_indices', '', None))
+_K_M_Session_adaptive_max_pool2d = ((b'x', ''), (b'output_size', ''), (b'return_indices', ''))
+_S_M_Session_adaptive_max_pool2d = ((b'x', '', 'tensor'), (b'output_size', '', None), (b'return_indices', '', None))
 _M_Session_sequence_mask = _Method('Session', 'sequence_mask', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_sequence_mask = (_REQUIRED, _REQUIRED)
 _K_M_Session_sequence_mask = ((b'lengths', ''), (b'max_length', ''))
@@ -26533,16 +26466,16 @@ _K_M_Session_logsumexp = ((b'x', ''), (b'axis', ''), (b'keepdims', ''))
 _S_M_Session_logsumexp = ((b'x', '', 'tensor'), (b'axis', '', None), (b'keepdims', '', None))
 _M_Session_flip = _Method('Session', 'flip', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_flip = (_REQUIRED, _REQUIRED)
-_K_M_Session_flip = ((b'x', ''), (b'dims', 'int|list'))
-_S_M_Session_flip = ((b'x', '', 'tensor'), (b'dims', 'int|list', None))
+_K_M_Session_flip = ((b'x', ''), (b'dims', ''))
+_S_M_Session_flip = ((b'x', '', 'tensor'), (b'dims', '', None))
 _M_Session_einsum = _Method('Session', 'einsum', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_einsum = (_REQUIRED, _REQUIRED)
-_K_M_Session_einsum = ((b'equation', ''), (b'operands', 'list'))
-_S_M_Session_einsum = ((b'equation', '', None), (b'operands', 'list', 'tensor'))
+_K_M_Session_einsum = ((b'equation', ''), (b'operands', ''))
+_S_M_Session_einsum = ((b'equation', '', None), (b'operands', '', 'tensor'))
 _M_Session_stack = _Method('Session', 'stack', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_stack = (_REQUIRED, 0)
-_K_M_Session_stack = ((b'tensors', 'list'), (b'axis', ''))
-_S_M_Session_stack = ((b'tensors', 'list', 'tensor'), (b'axis', '', None))
+_K_M_Session_stack = ((b'tensors', ''), (b'axis', ''))
+_S_M_Session_stack = ((b'tensors', '', 'tensor'), (b'axis', '', None))
 _M_Session_slice = _Method('Session', 'slice', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_slice = (_REQUIRED, _REQUIRED, None, None, 1)
 _K_M_Session_slice = ((b'x', ''), (b'axis', ''), (b'start', ''), (b'stop', ''), (b'step', ''))
@@ -26553,16 +26486,16 @@ _K_M_Session_index_select = ((b'x', ''), (b'dim', ''), (b'index', ''))
 _S_M_Session_index_select = ((b'x', '', 'tensor'), (b'dim', '', None), (b'index', '', 'tensor'))
 _M_Session_roll = _Method('Session', 'roll', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_roll = (_REQUIRED, _REQUIRED, None)
-_K_M_Session_roll = ((b'x', ''), (b'shifts', 'int|list'), (b'dims', 'int|list|None'))
-_S_M_Session_roll = ((b'x', '', 'tensor'), (b'shifts', 'int|list', None), (b'dims', 'int|list|None', None))
+_K_M_Session_roll = ((b'x', ''), (b'shifts', ''), (b'dims', ''))
+_S_M_Session_roll = ((b'x', '', 'tensor'), (b'shifts', '', None), (b'dims', '', None))
 _M_Session_tile = _Method('Session', 'tile', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_tile = (_REQUIRED, _REQUIRED)
-_K_M_Session_tile = ((b'x', ''), (b'reps', 'int|list'))
-_S_M_Session_tile = ((b'x', '', 'tensor'), (b'reps', 'int|list', None))
+_K_M_Session_tile = ((b'x', ''), (b'reps', ''))
+_S_M_Session_tile = ((b'x', '', 'tensor'), (b'reps', '', None))
 _M_Session_repeat = _Method('Session', 'repeat', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_repeat = (_REQUIRED, _REQUIRED)
-_K_M_Session_repeat = ((b'x', ''), (b'sizes', 'int|list'))
-_S_M_Session_repeat = ((b'x', '', 'tensor'), (b'sizes', 'int|list', None))
+_K_M_Session_repeat = ((b'x', ''), (b'sizes', ''))
+_S_M_Session_repeat = ((b'x', '', 'tensor'), (b'sizes', '', None))
 _M_Session_repeat_interleave = _Method('Session', 'repeat_interleave', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_repeat_interleave = (_REQUIRED, _REQUIRED, _REQUIRED)
 _K_M_Session_repeat_interleave = ((b'x', ''), (b'repeats', ''), (b'dim', ''))
@@ -26593,20 +26526,20 @@ _K_M_Session_one_hot = ((b'codes', ''), (b'num_classes', ''))
 _S_M_Session_one_hot = ((b'codes', '', 'tensor'), (b'num_classes', '', None))
 _M_Session_min = _Method('Session', 'min', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_min = (_REQUIRED, None, None)
-_K_M_Session_min = ((b'x', ''), (b'axis', 'int|list|None'), (b'keepdims', ''))
-_S_M_Session_min = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'keepdims', '', None))
+_K_M_Session_min = ((b'x', ''), (b'axis', ''), (b'keepdims', ''))
+_S_M_Session_min = ((b'x', '', 'tensor'), (b'axis', '', None), (b'keepdims', '', None))
 _M_Session_argmin = _Method('Session', 'argmin', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_argmin = (_REQUIRED, -1, False, False)
 _K_M_Session_argmin = ((b'x', ''), (b'axis', ''), (b'keepdims', ''), (b'int32', ''))
 _S_M_Session_argmin = ((b'x', '', 'tensor'), (b'axis', '', None), (b'keepdims', '', None), (b'int32', '', None))
 _M_Session_var = _Method('Session', 'var', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_var = (_REQUIRED, None, 1, None)
-_K_M_Session_var = ((b'x', ''), (b'axis', 'int|list|None'), (b'correction', ''), (b'keepdims', ''))
-_S_M_Session_var = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'correction', '', None), (b'keepdims', '', None))
+_K_M_Session_var = ((b'x', ''), (b'axis', ''), (b'correction', ''), (b'keepdims', ''))
+_S_M_Session_var = ((b'x', '', 'tensor'), (b'axis', '', None), (b'correction', '', None), (b'keepdims', '', None))
 _M_Session_std = _Method('Session', 'std', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_std = (_REQUIRED, None, 1, None)
-_K_M_Session_std = ((b'x', ''), (b'axis', 'int|list|None'), (b'correction', ''), (b'keepdims', ''))
-_S_M_Session_std = ((b'x', '', 'tensor'), (b'axis', 'int|list|None', None), (b'correction', '', None), (b'keepdims', '', None))
+_K_M_Session_std = ((b'x', ''), (b'axis', ''), (b'correction', ''), (b'keepdims', ''))
+_S_M_Session_std = ((b'x', '', 'tensor'), (b'axis', '', None), (b'correction', '', None), (b'keepdims', '', None))
 _M_Session_sort = _Method('Session', 'sort', 0, outputs=('values', 'indices'), admit=True, out_specs=(('values', 'tensor', None, None, False, False, None, False), ('indices', 'tensor', None, None, False, False, None, False)))
 _D_M_Session_sort = (_REQUIRED, -1, False)
 _K_M_Session_sort = ((b'x', ''), (b'axis', ''), (b'descending', ''))
@@ -26717,36 +26650,36 @@ _K_M_Session_irfft = ((b'input', ''), (b'n', ''), (b'dim', ''), (b'norm', ''))
 _S_M_Session_irfft = ((b'input', '', 'tensor'), (b'n', '', None), (b'dim', '', None), (b'norm', '', None))
 _M_Session_fftn = _Method('Session', 'fftn', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_fftn = (_REQUIRED, None, None, None)
-_K_M_Session_fftn = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
-_S_M_Session_fftn = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
+_K_M_Session_fftn = ((b'input', ''), (b's', ''), (b'dim', ''), (b'norm', ''))
+_S_M_Session_fftn = ((b'input', '', 'tensor'), (b's', '', None), (b'dim', '', None), (b'norm', '', None))
 _M_Session_ifftn = _Method('Session', 'ifftn', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_ifftn = (_REQUIRED, None, None, None)
-_K_M_Session_ifftn = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
-_S_M_Session_ifftn = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
+_K_M_Session_ifftn = ((b'input', ''), (b's', ''), (b'dim', ''), (b'norm', ''))
+_S_M_Session_ifftn = ((b'input', '', 'tensor'), (b's', '', None), (b'dim', '', None), (b'norm', '', None))
 _M_Session_rfftn = _Method('Session', 'rfftn', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_rfftn = (_REQUIRED, None, None, None)
-_K_M_Session_rfftn = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
-_S_M_Session_rfftn = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
+_K_M_Session_rfftn = ((b'input', ''), (b's', ''), (b'dim', ''), (b'norm', ''))
+_S_M_Session_rfftn = ((b'input', '', 'tensor'), (b's', '', None), (b'dim', '', None), (b'norm', '', None))
 _M_Session_irfftn = _Method('Session', 'irfftn', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_irfftn = (_REQUIRED, None, None, None)
-_K_M_Session_irfftn = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
-_S_M_Session_irfftn = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
+_K_M_Session_irfftn = ((b'input', ''), (b's', ''), (b'dim', ''), (b'norm', ''))
+_S_M_Session_irfftn = ((b'input', '', 'tensor'), (b's', '', None), (b'dim', '', None), (b'norm', '', None))
 _M_Session_fft2 = _Method('Session', 'fft2', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_fft2 = (_REQUIRED, None, (-2, -1), None)
-_K_M_Session_fft2 = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
-_S_M_Session_fft2 = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
+_K_M_Session_fft2 = ((b'input', ''), (b's', ''), (b'dim', ''), (b'norm', ''))
+_S_M_Session_fft2 = ((b'input', '', 'tensor'), (b's', '', None), (b'dim', '', None), (b'norm', '', None))
 _M_Session_ifft2 = _Method('Session', 'ifft2', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_ifft2 = (_REQUIRED, None, (-2, -1), None)
-_K_M_Session_ifft2 = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
-_S_M_Session_ifft2 = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
+_K_M_Session_ifft2 = ((b'input', ''), (b's', ''), (b'dim', ''), (b'norm', ''))
+_S_M_Session_ifft2 = ((b'input', '', 'tensor'), (b's', '', None), (b'dim', '', None), (b'norm', '', None))
 _M_Session_rfft2 = _Method('Session', 'rfft2', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_rfft2 = (_REQUIRED, None, (-2, -1), None)
-_K_M_Session_rfft2 = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
-_S_M_Session_rfft2 = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
+_K_M_Session_rfft2 = ((b'input', ''), (b's', ''), (b'dim', ''), (b'norm', ''))
+_S_M_Session_rfft2 = ((b'input', '', 'tensor'), (b's', '', None), (b'dim', '', None), (b'norm', '', None))
 _M_Session_irfft2 = _Method('Session', 'irfft2', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_irfft2 = (_REQUIRED, None, (-2, -1), None)
-_K_M_Session_irfft2 = ((b'input', ''), (b's', 'list|None'), (b'dim', 'list|None'), (b'norm', ''))
-_S_M_Session_irfft2 = ((b'input', '', 'tensor'), (b's', 'list|None', None), (b'dim', 'list|None', None), (b'norm', '', None))
+_K_M_Session_irfft2 = ((b'input', ''), (b's', ''), (b'dim', ''), (b'norm', ''))
+_S_M_Session_irfft2 = ((b'input', '', 'tensor'), (b's', '', None), (b'dim', '', None), (b'norm', '', None))
 _M_Session_afno2d = _Method('Session', 'afno2d', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_afno2d = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, 8, 0.01, 1.0)
 _K_M_Session_afno2d = ((b'x', ''), (b'w1', ''), (b'b1', ''), (b'w2', ''), (b'b2', ''), (b'num_blocks', ''), (b'sparsity_threshold', ''), (b'hard_thresholding_fraction', ''))
@@ -26773,8 +26706,8 @@ _K_M_Session_mish = ((b'input', ''),)
 _S_M_Session_mish = ((b'input', '', 'tensor'),)
 _M_Session_multi_head_attention = _Method('Session', 'multi_head_attention', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_multi_head_attention = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, None, None, False, 0.0, True, 0, 0)
-_K_M_Session_multi_head_attention = ((b'query', ''), (b'key', ''), (b'value', ''), (b'num_heads', ''), (b'in_proj_weight', 'int|list'), (b'in_proj_bias', 'int|list|None'), (b'out_proj_weight', ''), (b'out_proj_bias', ''), (b'key_lengths', ''), (b'attn_mask', ''), (b'is_causal', ''), (b'dropout_p', ''), (b'training', ''), (b'seed', ''), (b'counter', ''))
-_S_M_Session_multi_head_attention = ((b'query', '', 'tensor'), (b'key', '', 'tensor'), (b'value', '', 'tensor'), (b'num_heads', '', None), (b'in_proj_weight', 'int|list', None), (b'in_proj_bias', 'int|list|None', None), (b'out_proj_weight', '', 'tensor'), (b'out_proj_bias', '', 'tensor'), (b'key_lengths', '', 'tensor'), (b'attn_mask', '', None), (b'is_causal', '', None), (b'dropout_p', '', None), (b'training', '', None), (b'seed', '', None), (b'counter', '', None))
+_K_M_Session_multi_head_attention = ((b'query', ''), (b'key', ''), (b'value', ''), (b'num_heads', ''), (b'in_proj_weight', ''), (b'in_proj_bias', ''), (b'out_proj_weight', ''), (b'out_proj_bias', ''), (b'key_lengths', ''), (b'attn_mask', ''), (b'is_causal', ''), (b'dropout_p', ''), (b'training', ''), (b'seed', ''), (b'counter', ''))
+_S_M_Session_multi_head_attention = ((b'query', '', 'tensor'), (b'key', '', 'tensor'), (b'value', '', 'tensor'), (b'num_heads', '', None), (b'in_proj_weight', '', None), (b'in_proj_bias', '', None), (b'out_proj_weight', '', 'tensor'), (b'out_proj_bias', '', 'tensor'), (b'key_lengths', '', 'tensor'), (b'attn_mask', '', None), (b'is_causal', '', None), (b'dropout_p', '', None), (b'training', '', None), (b'seed', '', None), (b'counter', '', None))
 _M_Session_positional_encoding = _Method('Session', 'positional_encoding', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_positional_encoding = (_REQUIRED, 0.0, True, 0, 0)
 _K_M_Session_positional_encoding = ((b'x', ''), (b'dropout_p', ''), (b'training', ''), (b'seed', ''), (b'counter', ''))
@@ -26813,16 +26746,16 @@ _K_M_Session_trapezoid_scan = ((b'v', ''), (b'k', ''), (b'q', ''), (b'dt', ''), 
 _S_M_Session_trapezoid_scan = ((b'v', '', 'tensor'), (b'k', '', 'tensor'), (b'q', '', 'tensor'), (b'dt', '', 'tensor'), (b'A', '', 'tensor'), (b'trap', '', 'tensor'), (b'D', '', 'tensor'), (b'heads', '', None))
 _M_Session_nn_conv = _Method('Session', 'nn_conv', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_nn_conv = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, 'add', None, None)
-_K_M_Session_nn_conv = ((b'x', 'int|list'), (b'src', ''), (b'dst', ''), (b'weight', ''), (b'aggr', ''), (b'root_weight', ''), (b'bias', ''))
-_S_M_Session_nn_conv = ((b'x', 'int|list', None), (b'src', '', 'tensor'), (b'dst', '', 'tensor'), (b'weight', '', 'tensor'), (b'aggr', '', None), (b'root_weight', '', 'tensor'), (b'bias', '', 'tensor'))
+_K_M_Session_nn_conv = ((b'x', ''), (b'src', ''), (b'dst', ''), (b'weight', ''), (b'aggr', ''), (b'root_weight', ''), (b'bias', ''))
+_S_M_Session_nn_conv = ((b'x', '', None), (b'src', '', 'tensor'), (b'dst', '', 'tensor'), (b'weight', '', 'tensor'), (b'aggr', '', None), (b'root_weight', '', 'tensor'), (b'bias', '', 'tensor'))
 _M_Session_dmpnn = _Method('Session', 'dmpnn', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_dmpnn = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, None, None, 3, 'relu', 'mean', 100.0, False, False, 0.0, False, 0, 0, (), None, None, None, None, None, False, None)
-_K_M_Session_dmpnn = ((b'atom_features', ''), (b'bond_features', ''), (b'src', ''), (b'dst', ''), (b'rev', ''), (b'batch', ''), (b'num_molecules', ''), (b'W_i', ''), (b'W_h', ''), (b'W_o', ''), (b'b_o', ''), (b'b_i', ''), (b'b_h', ''), (b'depth', ''), (b'activation', ''), (b'aggregation', ''), (b'aggregation_norm', ''), (b'atom_messages', ''), (b'undirected', ''), (b'dropout', ''), (b'training', ''), (b'seed', ''), (b'counter', ''), (b'ffn', 'list'), (b'ffn_activation', ''), (b'V_d', ''), (b'W_d', ''), (b'b_d', ''), (b'X_d', ''), (b'batch_norm', ''), (b'ffn_dropout', ''))
-_S_M_Session_dmpnn = ((b'atom_features', '', 'tensor'), (b'bond_features', '', 'tensor'), (b'src', '', 'tensor'), (b'dst', '', 'tensor'), (b'rev', '', 'tensor'), (b'batch', '', 'tensor'), (b'num_molecules', '', None), (b'W_i', '', 'tensor'), (b'W_h', '', 'tensor'), (b'W_o', '', 'tensor'), (b'b_o', '', 'tensor'), (b'b_i', '', 'tensor'), (b'b_h', '', 'tensor'), (b'depth', '', None), (b'activation', '', None), (b'aggregation', '', None), (b'aggregation_norm', '', None), (b'atom_messages', '', None), (b'undirected', '', None), (b'dropout', '', None), (b'training', '', None), (b'seed', '', None), (b'counter', '', None), (b'ffn', 'list', None), (b'ffn_activation', '', None), (b'V_d', '', 'tensor'), (b'W_d', '', 'tensor'), (b'b_d', '', 'tensor'), (b'X_d', '', 'tensor'), (b'batch_norm', '', None), (b'ffn_dropout', '', None))
+_K_M_Session_dmpnn = ((b'atom_features', ''), (b'bond_features', ''), (b'src', ''), (b'dst', ''), (b'rev', ''), (b'batch', ''), (b'num_molecules', ''), (b'W_i', ''), (b'W_h', ''), (b'W_o', ''), (b'b_o', ''), (b'b_i', ''), (b'b_h', ''), (b'depth', ''), (b'activation', ''), (b'aggregation', ''), (b'aggregation_norm', ''), (b'atom_messages', ''), (b'undirected', ''), (b'dropout', ''), (b'training', ''), (b'seed', ''), (b'counter', ''), (b'ffn', ''), (b'ffn_activation', ''), (b'V_d', ''), (b'W_d', ''), (b'b_d', ''), (b'X_d', ''), (b'batch_norm', ''), (b'ffn_dropout', ''))
+_S_M_Session_dmpnn = ((b'atom_features', '', 'tensor'), (b'bond_features', '', 'tensor'), (b'src', '', 'tensor'), (b'dst', '', 'tensor'), (b'rev', '', 'tensor'), (b'batch', '', 'tensor'), (b'num_molecules', '', None), (b'W_i', '', 'tensor'), (b'W_h', '', 'tensor'), (b'W_o', '', 'tensor'), (b'b_o', '', 'tensor'), (b'b_i', '', 'tensor'), (b'b_h', '', 'tensor'), (b'depth', '', None), (b'activation', '', None), (b'aggregation', '', None), (b'aggregation_norm', '', None), (b'atom_messages', '', None), (b'undirected', '', None), (b'dropout', '', None), (b'training', '', None), (b'seed', '', None), (b'counter', '', None), (b'ffn', '', None), (b'ffn_activation', '', None), (b'V_d', '', 'tensor'), (b'W_d', '', 'tensor'), (b'b_d', '', 'tensor'), (b'X_d', '', 'tensor'), (b'batch_norm', '', None), (b'ffn_dropout', '', None))
 _M_Session_mesh_block = _Method('Session', 'mesh_block', 0, outputs=('result',), admit=True, out_specs=(('result', 'tensor', None, None, False, False, None, False),))
 _D_M_Session_mesh_block = (_REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, _REQUIRED, 'swish', 1e-05, None)
-_K_M_Session_mesh_block = ((b'grid_nodes', ''), (b'mesh_nodes', ''), (b'grid2mesh', 'list'), (b'mesh', 'list'), (b'mesh2grid', 'list'), (b'weights', 'list'), (b'activation', ''), (b'eps', ''), (b'gnn_msg_steps', ''))
-_S_M_Session_mesh_block = ((b'grid_nodes', '', 'tensor'), (b'mesh_nodes', '', 'tensor'), (b'grid2mesh', 'list', None), (b'mesh', 'list', None), (b'mesh2grid', 'list', None), (b'weights', 'list', 'tensor'), (b'activation', '', None), (b'eps', '', None), (b'gnn_msg_steps', '', None))
+_K_M_Session_mesh_block = ((b'grid_nodes', ''), (b'mesh_nodes', ''), (b'grid2mesh', ''), (b'mesh', ''), (b'mesh2grid', ''), (b'weights', ''), (b'activation', ''), (b'eps', ''), (b'gnn_msg_steps', ''))
+_S_M_Session_mesh_block = ((b'grid_nodes', '', 'tensor'), (b'mesh_nodes', '', 'tensor'), (b'grid2mesh', '', None), (b'mesh', '', None), (b'mesh2grid', '', None), (b'weights', '', 'tensor'), (b'activation', '', None), (b'eps', '', None), (b'gnn_msg_steps', '', None))
 
 
 class Session(_Estimator):
@@ -27605,36 +27538,36 @@ _K_M_Program_run_dynamic = ((b'optimize', ''), (b'profile', ''))
 _S_M_Program_run_dynamic = ((b'optimize', '', None), (b'profile', '', None))
 _M_Program_vjp_if = _Method('Program', 'vjp_if', 0, outputs=('outputs', 'input_gradients', 'parameter_gradients', 'iterations', 'stopped'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False), ('input_gradients', 'data', None, None, True, False, None, False), ('parameter_gradients', 'data', None, None, True, False, None, False), ('iterations', 'int', None, None, False, False, None, False), ('stopped', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_vjp_if = (_REQUIRED, _REQUIRED, None)
-_K_M_Program_vjp_if = ((b'condition', ''), (b'otherwise', ''), (b'parameters', 'list|None'))
-_S_M_Program_vjp_if = ((b'condition', '', 'estimator'), (b'otherwise', '', 'estimator'), (b'parameters', 'list|None', 'tensor'))
+_K_M_Program_vjp_if = ((b'condition', ''), (b'otherwise', ''), (b'parameters', ''))
+_S_M_Program_vjp_if = ((b'condition', '', 'estimator'), (b'otherwise', '', 'estimator'), (b'parameters', '', 'tensor'))
 _M_Program_vjp_while = _Method('Program', 'vjp_while', 0, outputs=('outputs', 'input_gradients', 'parameter_gradients', 'iterations', 'stopped'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False), ('input_gradients', 'data', None, None, True, False, None, False), ('parameter_gradients', 'data', None, None, True, False, None, False), ('iterations', 'int', None, None, False, False, None, False), ('stopped', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_vjp_while = (_REQUIRED, _REQUIRED, None)
-_K_M_Program_vjp_while = ((b'condition', ''), (b'max_iterations', ''), (b'parameters', 'list|None'))
-_S_M_Program_vjp_while = ((b'condition', '', 'estimator'), (b'max_iterations', '', None), (b'parameters', 'list|None', 'tensor'))
+_K_M_Program_vjp_while = ((b'condition', ''), (b'max_iterations', ''), (b'parameters', ''))
+_S_M_Program_vjp_while = ((b'condition', '', 'estimator'), (b'max_iterations', '', None), (b'parameters', '', 'tensor'))
 _M_Program_while_loop = _Method('Program', 'while_loop', 0, outputs=('outputs', 'iterations', 'stopped'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False), ('iterations', 'int', None, None, False, False, None, False), ('stopped', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_while_loop = (_REQUIRED, _REQUIRED, False, None, False)
 _K_M_Program_while_loop = ((b'condition', ''), (b'max_iterations', ''), (b'optimize', ''), (b'check_every', ''), (b'iteration', ''))
 _S_M_Program_while_loop = ((b'condition', '', 'estimator'), (b'max_iterations', '', None), (b'optimize', '', None), (b'check_every', '', None), (b'iteration', '', None))
 _M_Program_decode = _Method('Program', 'decode', 0, outputs=('outputs', 'tokens', 'iterations'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False), ('tokens', 'data', None, None, False, False, None, False), ('iterations', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_decode = (_REQUIRED, None, None, False)
-_K_M_Program_decode = ((b'n', ''), (b'state', 'list|None'), (b'unroll', ''), (b'iteration', ''))
-_S_M_Program_decode = ((b'n', '', None), (b'state', 'list|None', 'tensor'), (b'unroll', '', None), (b'iteration', '', None))
+_K_M_Program_decode = ((b'n', ''), (b'state', ''), (b'unroll', ''), (b'iteration', ''))
+_S_M_Program_decode = ((b'n', '', None), (b'state', '', 'tensor'), (b'unroll', '', None), (b'iteration', '', None))
 _M_Program_fit = _Method('Program', 'fit', 0, outputs=('self', 'loss_curve_', 'n_iter_'), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False), ('loss_curve_', 'data', None, None, False, False, None, False), ('n_iter_', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_fit = (_REQUIRED, None, 'mse', 10, 32, True, 0, 1.0, None, 5, None, None, None, 0, None, 1, False, None, None, None)
-_K_M_Program_fit = ((b'optimizer', ''), (b'parameters', 'int|list|None'), (b'loss', ''), (b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'seed', ''), (b'huber_delta', ''), (b'tol', ''), (b'n_iter_no_change', ''), (b'source', ''), (b'steps', ''), (b'schedule', 'tuple|None'), (b'validation', ''), (b'validation_program', ''), (b'check_val_every_n_epoch', ''), (b'targets', ''), (b'checkpoint_every', ''), (b'checkpoint_path', ''), (b'grad_scaler', ''))
-_S_M_Program_fit = ((b'optimizer', '', None), (b'parameters', 'int|list|None', None), (b'loss', '', None), (b'epochs', '', None), (b'batch_size', '', None), (b'shuffle', '', None), (b'seed', '', None), (b'huber_delta', '', None), (b'tol', '', None), (b'n_iter_no_change', '', None), (b'source', '', 'estimator'), (b'steps', '', None), (b'schedule', 'tuple|None', None), (b'validation', '', None), (b'validation_program', '', 'estimator'), (b'check_val_every_n_epoch', '', None), (b'targets', '', None), (b'checkpoint_every', '', None), (b'checkpoint_path', '', None), (b'grad_scaler', '', 'estimator'))
+_K_M_Program_fit = ((b'optimizer', ''), (b'parameters', ''), (b'loss', ''), (b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'seed', ''), (b'huber_delta', ''), (b'tol', ''), (b'n_iter_no_change', ''), (b'source', ''), (b'steps', ''), (b'schedule', ''), (b'validation', ''), (b'validation_program', ''), (b'check_val_every_n_epoch', ''), (b'targets', ''), (b'checkpoint_every', ''), (b'checkpoint_path', ''), (b'grad_scaler', ''))
+_S_M_Program_fit = ((b'optimizer', '', None), (b'parameters', '', None), (b'loss', '', None), (b'epochs', '', None), (b'batch_size', '', None), (b'shuffle', '', None), (b'seed', '', None), (b'huber_delta', '', None), (b'tol', '', None), (b'n_iter_no_change', '', None), (b'source', '', 'estimator'), (b'steps', '', None), (b'schedule', '', None), (b'validation', '', None), (b'validation_program', '', 'estimator'), (b'check_val_every_n_epoch', '', None), (b'targets', '', None), (b'checkpoint_every', '', None), (b'checkpoint_path', '', None), (b'grad_scaler', '', 'estimator'))
 _M_Program_fit_if = _Method('Program', 'fit_if', 0, outputs=('self', 'loss_curve_', 'n_iter_'), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False), ('loss_curve_', 'data', None, None, False, False, None, False), ('n_iter_', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_Program_fit_if = (_REQUIRED, _REQUIRED, _REQUIRED, None, 'mse', 10, 32, True, 0, 1.0, None, 5, False)
-_K_M_Program_fit_if = ((b'condition', ''), (b'otherwise', ''), (b'optimizer', ''), (b'parameters', 'int|list|None'), (b'loss', ''), (b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'seed', ''), (b'huber_delta', ''), (b'tol', ''), (b'n_iter_no_change', ''), (b'targets', ''))
-_S_M_Program_fit_if = ((b'condition', '', 'estimator'), (b'otherwise', '', 'estimator'), (b'optimizer', '', None), (b'parameters', 'int|list|None', None), (b'loss', '', None), (b'epochs', '', None), (b'batch_size', '', None), (b'shuffle', '', None), (b'seed', '', None), (b'huber_delta', '', None), (b'tol', '', None), (b'n_iter_no_change', '', None), (b'targets', '', None))
+_K_M_Program_fit_if = ((b'condition', ''), (b'otherwise', ''), (b'optimizer', ''), (b'parameters', ''), (b'loss', ''), (b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'seed', ''), (b'huber_delta', ''), (b'tol', ''), (b'n_iter_no_change', ''), (b'targets', ''))
+_S_M_Program_fit_if = ((b'condition', '', 'estimator'), (b'otherwise', '', 'estimator'), (b'optimizer', '', None), (b'parameters', '', None), (b'loss', '', None), (b'epochs', '', None), (b'batch_size', '', None), (b'shuffle', '', None), (b'seed', '', None), (b'huber_delta', '', None), (b'tol', '', None), (b'n_iter_no_change', '', None), (b'targets', '', None))
 _M_Program_partition = _Method('Program', 'partition', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'PartitionedProgram', False, False, None, False),))
 _D_M_Program_partition = ((0,), 2, 1, 2, _REQUIRED, [], 0)
-_K_M_Program_partition = ((b'devices', 'list'), (b'stages', ''), (b'tensor_shards', ''), (b'microbatches', ''), (b'optimizer', ''), (b'parameters', 'list'), (b'seed', ''))
-_S_M_Program_partition = ((b'devices', 'list', None), (b'stages', '', None), (b'tensor_shards', '', None), (b'microbatches', '', None), (b'optimizer', '', None), (b'parameters', 'list', None), (b'seed', '', None))
+_K_M_Program_partition = ((b'devices', ''), (b'stages', ''), (b'tensor_shards', ''), (b'microbatches', ''), (b'optimizer', ''), (b'parameters', ''), (b'seed', ''))
+_S_M_Program_partition = ((b'devices', '', None), (b'stages', '', None), (b'tensor_shards', '', None), (b'microbatches', '', None), (b'optimizer', '', None), (b'parameters', '', None), (b'seed', '', None))
 _M_Program_distribute = _Method('Program', 'distribute', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'DistributedProgram', False, False, None, False),))
 _D_M_Program_distribute = ((0,), 2, _REQUIRED, [], 0)
-_K_M_Program_distribute = ((b'devices', 'list'), (b'logical_shards', ''), (b'optimizer', ''), (b'parameters', 'list'), (b'seed', ''))
-_S_M_Program_distribute = ((b'devices', 'list', None), (b'logical_shards', '', None), (b'optimizer', '', None), (b'parameters', 'list', None), (b'seed', '', None))
+_K_M_Program_distribute = ((b'devices', ''), (b'logical_shards', ''), (b'optimizer', ''), (b'parameters', ''), (b'seed', ''))
+_S_M_Program_distribute = ((b'devices', '', None), (b'logical_shards', '', None), (b'optimizer', '', None), (b'parameters', '', None), (b'seed', '', None))
 _M_Program_save_control = _Method('Program', 'save_control', 0, outputs=('bytes',), admit=True, out_specs=(('bytes', 'int', None, None, False, False, None, False),))
 _D_M_Program_save_control = (_REQUIRED, _REQUIRED, None, None, None, 0)
 _K_M_Program_save_control = ((b'path', ''), (b'condition', ''), (b'otherwise', ''), (b'max_iterations', ''), (b'optimizer', ''), (b'seed', ''))
@@ -27792,36 +27725,36 @@ _K_M_ImportedProgram_run_dynamic = ((b'optimize', ''), (b'profile', ''))
 _S_M_ImportedProgram_run_dynamic = ((b'optimize', '', None), (b'profile', '', None))
 _M_ImportedProgram_vjp_if = _Method('ImportedProgram', 'vjp_if', 0, outputs=('outputs', 'input_gradients', 'parameter_gradients', 'iterations', 'stopped'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False), ('input_gradients', 'data', None, None, True, False, None, False), ('parameter_gradients', 'data', None, None, True, False, None, False), ('iterations', 'int', None, None, False, False, None, False), ('stopped', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_ImportedProgram_vjp_if = (_REQUIRED, _REQUIRED, None)
-_K_M_ImportedProgram_vjp_if = ((b'condition', ''), (b'otherwise', ''), (b'parameters', 'list|None'))
-_S_M_ImportedProgram_vjp_if = ((b'condition', '', 'estimator'), (b'otherwise', '', 'estimator'), (b'parameters', 'list|None', 'tensor'))
+_K_M_ImportedProgram_vjp_if = ((b'condition', ''), (b'otherwise', ''), (b'parameters', ''))
+_S_M_ImportedProgram_vjp_if = ((b'condition', '', 'estimator'), (b'otherwise', '', 'estimator'), (b'parameters', '', 'tensor'))
 _M_ImportedProgram_vjp_while = _Method('ImportedProgram', 'vjp_while', 0, outputs=('outputs', 'input_gradients', 'parameter_gradients', 'iterations', 'stopped'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False), ('input_gradients', 'data', None, None, True, False, None, False), ('parameter_gradients', 'data', None, None, True, False, None, False), ('iterations', 'int', None, None, False, False, None, False), ('stopped', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_ImportedProgram_vjp_while = (_REQUIRED, _REQUIRED, None)
-_K_M_ImportedProgram_vjp_while = ((b'condition', ''), (b'max_iterations', ''), (b'parameters', 'list|None'))
-_S_M_ImportedProgram_vjp_while = ((b'condition', '', 'estimator'), (b'max_iterations', '', None), (b'parameters', 'list|None', 'tensor'))
+_K_M_ImportedProgram_vjp_while = ((b'condition', ''), (b'max_iterations', ''), (b'parameters', ''))
+_S_M_ImportedProgram_vjp_while = ((b'condition', '', 'estimator'), (b'max_iterations', '', None), (b'parameters', '', 'tensor'))
 _M_ImportedProgram_while_loop = _Method('ImportedProgram', 'while_loop', 0, outputs=('outputs', 'iterations', 'stopped'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False), ('iterations', 'int', None, None, False, False, None, False), ('stopped', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_ImportedProgram_while_loop = (_REQUIRED, _REQUIRED, False, None, False)
 _K_M_ImportedProgram_while_loop = ((b'condition', ''), (b'max_iterations', ''), (b'optimize', ''), (b'check_every', ''), (b'iteration', ''))
 _S_M_ImportedProgram_while_loop = ((b'condition', '', 'estimator'), (b'max_iterations', '', None), (b'optimize', '', None), (b'check_every', '', None), (b'iteration', '', None))
 _M_ImportedProgram_decode = _Method('ImportedProgram', 'decode', 0, outputs=('outputs', 'tokens', 'iterations'), admit=True, out_specs=(('outputs', 'data', None, None, True, False, None, False), ('tokens', 'data', None, None, False, False, None, False), ('iterations', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_ImportedProgram_decode = (_REQUIRED, None, None, False)
-_K_M_ImportedProgram_decode = ((b'n', ''), (b'state', 'list|None'), (b'unroll', ''), (b'iteration', ''))
-_S_M_ImportedProgram_decode = ((b'n', '', None), (b'state', 'list|None', 'tensor'), (b'unroll', '', None), (b'iteration', '', None))
+_K_M_ImportedProgram_decode = ((b'n', ''), (b'state', ''), (b'unroll', ''), (b'iteration', ''))
+_S_M_ImportedProgram_decode = ((b'n', '', None), (b'state', '', 'tensor'), (b'unroll', '', None), (b'iteration', '', None))
 _M_ImportedProgram_fit = _Method('ImportedProgram', 'fit', 0, outputs=('self', 'loss_curve_', 'n_iter_'), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False), ('loss_curve_', 'data', None, None, False, False, None, False), ('n_iter_', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_ImportedProgram_fit = (_REQUIRED, None, 'mse', 10, 32, True, 0, 1.0, None, 5, None, None, None, 0, None, 1, False, None, None, None)
-_K_M_ImportedProgram_fit = ((b'optimizer', ''), (b'parameters', 'int|list|None'), (b'loss', ''), (b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'seed', ''), (b'huber_delta', ''), (b'tol', ''), (b'n_iter_no_change', ''), (b'source', ''), (b'steps', ''), (b'schedule', 'tuple|None'), (b'validation', ''), (b'validation_program', ''), (b'check_val_every_n_epoch', ''), (b'targets', ''), (b'checkpoint_every', ''), (b'checkpoint_path', ''), (b'grad_scaler', ''))
-_S_M_ImportedProgram_fit = ((b'optimizer', '', None), (b'parameters', 'int|list|None', None), (b'loss', '', None), (b'epochs', '', None), (b'batch_size', '', None), (b'shuffle', '', None), (b'seed', '', None), (b'huber_delta', '', None), (b'tol', '', None), (b'n_iter_no_change', '', None), (b'source', '', 'estimator'), (b'steps', '', None), (b'schedule', 'tuple|None', None), (b'validation', '', None), (b'validation_program', '', 'estimator'), (b'check_val_every_n_epoch', '', None), (b'targets', '', None), (b'checkpoint_every', '', None), (b'checkpoint_path', '', None), (b'grad_scaler', '', 'estimator'))
+_K_M_ImportedProgram_fit = ((b'optimizer', ''), (b'parameters', ''), (b'loss', ''), (b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'seed', ''), (b'huber_delta', ''), (b'tol', ''), (b'n_iter_no_change', ''), (b'source', ''), (b'steps', ''), (b'schedule', ''), (b'validation', ''), (b'validation_program', ''), (b'check_val_every_n_epoch', ''), (b'targets', ''), (b'checkpoint_every', ''), (b'checkpoint_path', ''), (b'grad_scaler', ''))
+_S_M_ImportedProgram_fit = ((b'optimizer', '', None), (b'parameters', '', None), (b'loss', '', None), (b'epochs', '', None), (b'batch_size', '', None), (b'shuffle', '', None), (b'seed', '', None), (b'huber_delta', '', None), (b'tol', '', None), (b'n_iter_no_change', '', None), (b'source', '', 'estimator'), (b'steps', '', None), (b'schedule', '', None), (b'validation', '', None), (b'validation_program', '', 'estimator'), (b'check_val_every_n_epoch', '', None), (b'targets', '', None), (b'checkpoint_every', '', None), (b'checkpoint_path', '', None), (b'grad_scaler', '', 'estimator'))
 _M_ImportedProgram_fit_if = _Method('ImportedProgram', 'fit_if', 0, outputs=('self', 'loss_curve_', 'n_iter_'), admit=True, out_specs=(('self', 'self', None, None, False, False, None, False), ('loss_curve_', 'data', None, None, False, False, None, False), ('n_iter_', 'int', None, None, False, False, None, False)), arrays=(('arrays', 0, ('F32', 'F64', 'F16', 'I8', 'I32', 'I64', 'U8', 'U32'), False, True),))
 _D_M_ImportedProgram_fit_if = (_REQUIRED, _REQUIRED, _REQUIRED, None, 'mse', 10, 32, True, 0, 1.0, None, 5, False)
-_K_M_ImportedProgram_fit_if = ((b'condition', ''), (b'otherwise', ''), (b'optimizer', ''), (b'parameters', 'int|list|None'), (b'loss', ''), (b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'seed', ''), (b'huber_delta', ''), (b'tol', ''), (b'n_iter_no_change', ''), (b'targets', ''))
-_S_M_ImportedProgram_fit_if = ((b'condition', '', 'estimator'), (b'otherwise', '', 'estimator'), (b'optimizer', '', None), (b'parameters', 'int|list|None', None), (b'loss', '', None), (b'epochs', '', None), (b'batch_size', '', None), (b'shuffle', '', None), (b'seed', '', None), (b'huber_delta', '', None), (b'tol', '', None), (b'n_iter_no_change', '', None), (b'targets', '', None))
+_K_M_ImportedProgram_fit_if = ((b'condition', ''), (b'otherwise', ''), (b'optimizer', ''), (b'parameters', ''), (b'loss', ''), (b'epochs', ''), (b'batch_size', ''), (b'shuffle', ''), (b'seed', ''), (b'huber_delta', ''), (b'tol', ''), (b'n_iter_no_change', ''), (b'targets', ''))
+_S_M_ImportedProgram_fit_if = ((b'condition', '', 'estimator'), (b'otherwise', '', 'estimator'), (b'optimizer', '', None), (b'parameters', '', None), (b'loss', '', None), (b'epochs', '', None), (b'batch_size', '', None), (b'shuffle', '', None), (b'seed', '', None), (b'huber_delta', '', None), (b'tol', '', None), (b'n_iter_no_change', '', None), (b'targets', '', None))
 _M_ImportedProgram_partition = _Method('ImportedProgram', 'partition', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'PartitionedProgram', False, False, None, False),))
 _D_M_ImportedProgram_partition = ((0,), 2, 1, 2, _REQUIRED, [], 0)
-_K_M_ImportedProgram_partition = ((b'devices', 'list'), (b'stages', ''), (b'tensor_shards', ''), (b'microbatches', ''), (b'optimizer', ''), (b'parameters', 'list'), (b'seed', ''))
-_S_M_ImportedProgram_partition = ((b'devices', 'list', None), (b'stages', '', None), (b'tensor_shards', '', None), (b'microbatches', '', None), (b'optimizer', '', None), (b'parameters', 'list', None), (b'seed', '', None))
+_K_M_ImportedProgram_partition = ((b'devices', ''), (b'stages', ''), (b'tensor_shards', ''), (b'microbatches', ''), (b'optimizer', ''), (b'parameters', ''), (b'seed', ''))
+_S_M_ImportedProgram_partition = ((b'devices', '', None), (b'stages', '', None), (b'tensor_shards', '', None), (b'microbatches', '', None), (b'optimizer', '', None), (b'parameters', '', None), (b'seed', '', None))
 _M_ImportedProgram_distribute = _Method('ImportedProgram', 'distribute', 0, outputs=('program',), admit=True, out_specs=(('program', 'state', None, 'DistributedProgram', False, False, None, False),))
 _D_M_ImportedProgram_distribute = ((0,), 2, _REQUIRED, [], 0)
-_K_M_ImportedProgram_distribute = ((b'devices', 'list'), (b'logical_shards', ''), (b'optimizer', ''), (b'parameters', 'list'), (b'seed', ''))
-_S_M_ImportedProgram_distribute = ((b'devices', 'list', None), (b'logical_shards', '', None), (b'optimizer', '', None), (b'parameters', 'list', None), (b'seed', '', None))
+_K_M_ImportedProgram_distribute = ((b'devices', ''), (b'logical_shards', ''), (b'optimizer', ''), (b'parameters', ''), (b'seed', ''))
+_S_M_ImportedProgram_distribute = ((b'devices', '', None), (b'logical_shards', '', None), (b'optimizer', '', None), (b'parameters', '', None), (b'seed', '', None))
 _M_ImportedProgram_save_control = _Method('ImportedProgram', 'save_control', 0, outputs=('bytes',), admit=True, out_specs=(('bytes', 'int', None, None, False, False, None, False),))
 _D_M_ImportedProgram_save_control = (_REQUIRED, _REQUIRED, None, None, None, 0)
 _K_M_ImportedProgram_save_control = ((b'path', ''), (b'condition', ''), (b'otherwise', ''), (b'max_iterations', ''), (b'optimizer', ''), (b'seed', ''))
@@ -27993,8 +27926,8 @@ _K_M_DistributedProgram_state = ()
 _S_M_DistributedProgram_state = ()
 _M_DistributedProgram_join = _Method('DistributedProgram', 'join', 0, outputs=(), admit=True, out_specs=())
 _D_M_DistributedProgram_join = (_REQUIRED, _REQUIRED, None, 60.0, 120.0)
-_K_M_DistributedProgram_join = ((b'address', ''), (b'shards', 'list|int'), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
-_S_M_DistributedProgram_join = ((b'address', '', None), (b'shards', 'list|int', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
+_K_M_DistributedProgram_join = ((b'address', ''), (b'shards', ''), (b'name', ''), (b'connect_timeout', ''), (b'timeout', ''))
+_S_M_DistributedProgram_join = ((b'address', '', None), (b'shards', '', None), (b'name', '', None), (b'connect_timeout', '', None), (b'timeout', '', None))
 _M_DistributedProgram_leave = _Method('DistributedProgram', 'leave', 0, outputs=('rounds',), admit=True, out_specs=(('rounds', 'int', None, None, False, False, None, False),))
 _D_M_DistributedProgram_leave = ()
 _K_M_DistributedProgram_leave = ()
@@ -28168,8 +28101,8 @@ _K_M_BatchSource_state_dict = ()
 _S_M_BatchSource_state_dict = ()
 _M_BatchSource_load_state_dict = _Method('BatchSource', 'load_state_dict', 0, outputs=(), admit=True, out_specs=())
 _D_M_BatchSource_load_state_dict = (_REQUIRED,)
-_K_M_BatchSource_load_state_dict = ((b'state', 'dict|str'),)
-_S_M_BatchSource_load_state_dict = ((b'state', 'dict|str', 'json_text'),)
+_K_M_BatchSource_load_state_dict = ((b'state', ''),)
+_S_M_BatchSource_load_state_dict = ((b'state', '', 'json_text'),)
 _M_BatchSource_next_records = _Method('BatchSource', 'next_records', 0, outputs=('records',), admit=True, out_specs=(('records', 'tensors', None, None, False, False, None, False),))
 _D_M_BatchSource_next_records = ()
 _K_M_BatchSource_next_records = ()
@@ -28181,7 +28114,6 @@ class BatchSource(_Estimator):
 
     _NAME = 'BatchSource'
     _PARAMS = ('path', 'batch_size', 'inputs', 'target', 'shuffle', 'seed', 'bucket_batches')
-    _VALUE_TYPES = {'inputs': 'tuple'}
     _ATTRIBUTE_NAMES = ('n_records', 'n_batches', 'n_features', 'max_length', 'target_width', 'sealed')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for BatchSource')
@@ -28248,7 +28180,6 @@ class ParallelForestPredictor(_Estimator):
 
     _NAME = 'ParallelForestPredictor'
     _PARAMS = ('estimator', 'devices')
-    _VALUE_TYPES = {'devices': 'list|tuple'}
     _ATTRIBUTE_NAMES = ('n_features_in_', 'n_estimators_', '_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'classes_')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ParallelForestPredictor')
@@ -28289,7 +28220,6 @@ class ParallelQueries(_Estimator):
 
     _NAME = 'ParallelQueries'
     _PARAMS = ('estimator', 'devices', 'rows_per_shard')
-    _VALUE_TYPES = {'devices': 'list|tuple'}
     _ATTRIBUTE_NAMES = ('last_shards_',)
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ParallelQueries')
@@ -28322,7 +28252,6 @@ class ReferenceShardedNeighbors(_Estimator):
 
     _NAME = 'ReferenceShardedNeighbors'
     _PARAMS = ('estimator', 'devices', 'reference_rows_per_shard', 'query_rows_per_shard')
-    _VALUE_TYPES = {'devices': 'list|tuple'}
     _ATTRIBUTE_NAMES = ('last_shards_',)
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ReferenceShardedNeighbors')
@@ -28351,7 +28280,7 @@ _set_docs(ReferenceShardedNeighbors, (('kneighbors', (4414, 1, 50, 51, 52, 53, 4
 
 _M_DistributedIVFIndex_search = _Method('DistributedIVFIndex', 'search', 0, outputs=('distances', 'indices'))
 _C_DistributedIVFIndex_from_indexD = (_REQUIRED, (0, 1))
-_C_DistributedIVFIndex_from_indexS = ((b'index', '', 'estimator'), (b'devices', 'list|tuple', None))
+_C_DistributedIVFIndex_from_indexS = ((b'index', '', 'estimator'), (b'devices', '', None))
 
 
 class DistributedIVFIndex(_Estimator):
@@ -28405,7 +28334,7 @@ _M_PLSRegression_score = _Method('PLSRegression', 'score', 0)
 _M_PLSRegression_fit_transform = _Method('PLSRegression', 'fit_transform', 0, outputs=('x_scores', 'y_scores'))
 _M_PLSRegression_get_feature_names_out = _Method('PLSRegression', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_PLSRegression_get_feature_names_out = (None,)
-_K_M_PLSRegression_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_PLSRegression_get_feature_names_out = ((b'input_features', ''),)
 
 
 class PLSRegression(_Estimator):
@@ -28480,7 +28409,7 @@ _M_PLSCanonical_score = _Method('PLSCanonical', 'score', 0)
 _M_PLSCanonical_fit_transform = _Method('PLSCanonical', 'fit_transform', 0, outputs=('x_scores', 'y_scores'))
 _M_PLSCanonical_get_feature_names_out = _Method('PLSCanonical', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_PLSCanonical_get_feature_names_out = (None,)
-_K_M_PLSCanonical_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_PLSCanonical_get_feature_names_out = ((b'input_features', ''),)
 
 
 class PLSCanonical(_Estimator):
@@ -28553,7 +28482,7 @@ _M_CCA_score = _Method('CCA', 'score', 0)
 _M_CCA_fit_transform = _Method('CCA', 'fit_transform', 0, outputs=('x_scores', 'y_scores'))
 _M_CCA_get_feature_names_out = _Method('CCA', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_CCA_get_feature_names_out = (None,)
-_K_M_CCA_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_CCA_get_feature_names_out = ((b'input_features', ''),)
 
 
 class CCA(_Estimator):
@@ -28619,7 +28548,7 @@ _M_RobustScaler_transform = _Method('RobustScaler', 'transform', 2)
 _M_RobustScaler_fit_transform = _Method('RobustScaler', 'fit_transform', 2)
 _M_RobustScaler_get_feature_names_out = _Method('RobustScaler', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_RobustScaler_get_feature_names_out = (None,)
-_K_M_RobustScaler_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_RobustScaler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class RobustScaler(_Estimator):
@@ -28627,7 +28556,6 @@ class RobustScaler(_Estimator):
 
     _NAME = 'RobustScaler'
     _PARAMS = ('with_centering', 'with_scaling', 'quantile_range', 'copy', 'unit_variance', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'quantile_range': 'tuple'}
     _SKLEARN_TAGS = {'input_tags.allow_nan': True}
     _ATTRIBUTE_NAMES = ('numeric_mode_', 'n_features_in_', 'center_', 'scale_')
     _FIT = _M_RobustScaler_fit
@@ -28667,7 +28595,7 @@ _M_MaxAbsScaler_transform = _Method('MaxAbsScaler', 'transform', 2)
 _M_MaxAbsScaler_fit_transform = _Method('MaxAbsScaler', 'fit_transform', 2)
 _M_MaxAbsScaler_get_feature_names_out = _Method('MaxAbsScaler', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_MaxAbsScaler_get_feature_names_out = (None,)
-_K_M_MaxAbsScaler_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_MaxAbsScaler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class MaxAbsScaler(_Estimator):
@@ -28717,7 +28645,7 @@ _K_M_Binarizer_transform = ((b'copy', ''),)
 _M_Binarizer_fit_transform = _Method('Binarizer', 'fit_transform', 2)
 _M_Binarizer_get_feature_names_out = _Method('Binarizer', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_Binarizer_get_feature_names_out = (None,)
-_K_M_Binarizer_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_Binarizer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class Binarizer(_Estimator):
@@ -28763,7 +28691,7 @@ _K_M_Normalizer_transform = ((b'copy', ''),)
 _M_Normalizer_fit_transform = _Method('Normalizer', 'fit_transform', 2)
 _M_Normalizer_get_feature_names_out = _Method('Normalizer', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_Normalizer_get_feature_names_out = (None,)
-_K_M_Normalizer_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_Normalizer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class Normalizer(_Estimator):
@@ -28807,7 +28735,7 @@ _M_PolynomialFeatures_transform = _Method('PolynomialFeatures', 'transform', 2)
 _M_PolynomialFeatures_fit_transform = _Method('PolynomialFeatures', 'fit_transform', 2)
 _M_PolynomialFeatures_get_feature_names_out = _Method('PolynomialFeatures', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_PolynomialFeatures_get_feature_names_out = (None,)
-_K_M_PolynomialFeatures_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_PolynomialFeatures_get_feature_names_out = ((b'input_features', ''),)
 
 
 class PolynomialFeatures(_Estimator):
@@ -28815,7 +28743,6 @@ class PolynomialFeatures(_Estimator):
 
     _NAME = 'PolynomialFeatures'
     _PARAMS = ('degree', 'interaction_only', 'include_bias', 'order', 'device')
-    _VALUE_TYPES = {'degree': 'int|tuple'}
     _ATTRIBUTE_NAMES = ('numeric_mode_', 'n_features_in_', 'n_output_features_', 'powers_')
     _FIT = _M_PolynomialFeatures_fit
     _MODEL_FILE = False
@@ -28855,7 +28782,7 @@ _M_QuantileTransformer_fit_transform = _Method('QuantileTransformer', 'fit_trans
 _M_QuantileTransformer_inverse_transform = _Method('QuantileTransformer', 'inverse_transform', 2)
 _M_QuantileTransformer_get_feature_names_out = _Method('QuantileTransformer', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_QuantileTransformer_get_feature_names_out = (None,)
-_K_M_QuantileTransformer_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_QuantileTransformer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class QuantileTransformer(_Estimator):
@@ -28908,7 +28835,7 @@ _M_PowerTransformer_fit_transform = _Method('PowerTransformer', 'fit_transform',
 _M_PowerTransformer_inverse_transform = _Method('PowerTransformer', 'inverse_transform', 2)
 _M_PowerTransformer_get_feature_names_out = _Method('PowerTransformer', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_PowerTransformer_get_feature_names_out = (None,)
-_K_M_PowerTransformer_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_PowerTransformer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class PowerTransformer(_Estimator):
@@ -28961,7 +28888,7 @@ _M_SimpleImputer_transform = _Method('SimpleImputer', 'transform', 2)
 _M_SimpleImputer_fit_transform = _Method('SimpleImputer', 'fit_transform', 2)
 _M_SimpleImputer_get_feature_names_out = _Method('SimpleImputer', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_SimpleImputer_get_feature_names_out = (None,)
-_K_M_SimpleImputer_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_SimpleImputer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SimpleImputer(_Estimator):
@@ -29011,7 +28938,7 @@ _M_KBinsDiscretizer_fit_transform = _Method('KBinsDiscretizer', 'fit_transform',
 _M_KBinsDiscretizer_inverse_transform = _Method('KBinsDiscretizer', 'inverse_transform', 2)
 _M_KBinsDiscretizer_get_feature_names_out = _Method('KBinsDiscretizer', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_KBinsDiscretizer_get_feature_names_out = (None,)
-_K_M_KBinsDiscretizer_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_KBinsDiscretizer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class KBinsDiscretizer(_Estimator):
@@ -29061,7 +28988,7 @@ _M_SplineTransformer_transform = _Method('SplineTransformer', 'transform', 2)
 _M_SplineTransformer_fit_transform = _Method('SplineTransformer', 'fit_transform', 2)
 _M_SplineTransformer_get_feature_names_out = _Method('SplineTransformer', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_SplineTransformer_get_feature_names_out = (None,)
-_K_M_SplineTransformer_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_SplineTransformer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SplineTransformer(_Estimator):
@@ -29110,7 +29037,7 @@ _M_OrdinalEncoder_fit_transform = _Method('OrdinalEncoder', 'fit_transform', 2)
 _M_OrdinalEncoder_inverse_transform = _Method('OrdinalEncoder', 'inverse_transform', 2)
 _M_OrdinalEncoder_get_feature_names_out = _Method('OrdinalEncoder', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_OrdinalEncoder_get_feature_names_out = (None,)
-_K_M_OrdinalEncoder_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_OrdinalEncoder_get_feature_names_out = ((b'input_features', ''),)
 
 
 class OrdinalEncoder(_Estimator):
@@ -29164,7 +29091,7 @@ _M_OneHotEncoder_fit_transform = _Method('OneHotEncoder', 'fit_transform', 2)
 _M_OneHotEncoder_inverse_transform = _Method('OneHotEncoder', 'inverse_transform', 2)
 _M_OneHotEncoder_get_feature_names_out = _Method('OneHotEncoder', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_OneHotEncoder_get_feature_names_out = (None,)
-_K_M_OneHotEncoder_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_OneHotEncoder_get_feature_names_out = ((b'input_features', ''),)
 
 
 class OneHotEncoder(_Estimator):
@@ -29218,7 +29145,7 @@ _M_TargetEncoder_transform = _Method('TargetEncoder', 'transform', 2)
 _M_TargetEncoder_fit_transform = _Method('TargetEncoder', 'fit_transform', 2)
 _M_TargetEncoder_get_feature_names_out = _Method('TargetEncoder', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_TargetEncoder_get_feature_names_out = (None,)
-_K_M_TargetEncoder_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_TargetEncoder_get_feature_names_out = ((b'input_features', ''),)
 
 
 class TargetEncoder(_Estimator):
@@ -29270,7 +29197,7 @@ _M_Log1pTransformer_transform = _Method('Log1pTransformer', 'transform', 2, spar
 _M_Log1pTransformer_fit_transform = _Method('Log1pTransformer', 'fit_transform', 2, sparse_out=True)
 _M_Log1pTransformer_get_feature_names_out = _Method('Log1pTransformer', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_Log1pTransformer_get_feature_names_out = (None,)
-_K_M_Log1pTransformer_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_Log1pTransformer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class Log1pTransformer(_Estimator):
@@ -29316,7 +29243,7 @@ _M_ArcsinhTransformer_fit_transform = _Method('ArcsinhTransformer', 'fit_transfo
 _M_ArcsinhTransformer_inverse_transform = _Method('ArcsinhTransformer', 'inverse_transform', 2, sparse_out=True)
 _M_ArcsinhTransformer_get_feature_names_out = _Method('ArcsinhTransformer', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_ArcsinhTransformer_get_feature_names_out = (None,)
-_K_M_ArcsinhTransformer_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_ArcsinhTransformer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class ArcsinhTransformer(_Estimator):
@@ -29364,7 +29291,7 @@ _M_TotalCountNormalizer_transform = _Method('TotalCountNormalizer', 'transform',
 _M_TotalCountNormalizer_fit_transform = _Method('TotalCountNormalizer', 'fit_transform', 2, sparse_out=True)
 _M_TotalCountNormalizer_get_feature_names_out = _Method('TotalCountNormalizer', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_TotalCountNormalizer_get_feature_names_out = (None,)
-_K_M_TotalCountNormalizer_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_TotalCountNormalizer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class TotalCountNormalizer(_Estimator):
@@ -29412,7 +29339,7 @@ _M_ClippedStandardScaler_transform = _Method('ClippedStandardScaler', 'transform
 _M_ClippedStandardScaler_fit_transform = _Method('ClippedStandardScaler', 'fit_transform', 2, sparse_out=True)
 _M_ClippedStandardScaler_get_feature_names_out = _Method('ClippedStandardScaler', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_ClippedStandardScaler_get_feature_names_out = (None,)
-_K_M_ClippedStandardScaler_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_ClippedStandardScaler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class ClippedStandardScaler(_Estimator):
@@ -29462,7 +29389,7 @@ _M_RegressOut_transform = _Method('RegressOut', 'transform', 2)
 _M_RegressOut_fit_transform = _Method('RegressOut', 'fit_transform', 2)
 _M_RegressOut_get_feature_names_out = _Method('RegressOut', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_RegressOut_get_feature_names_out = (None,)
-_K_M_RegressOut_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_RegressOut_get_feature_names_out = ((b'input_features', ''),)
 
 
 class RegressOut(_Estimator):
@@ -29512,7 +29439,7 @@ _M_HighlyVariableGenes_transform = _Method('HighlyVariableGenes', 'transform', 2
 _M_HighlyVariableGenes_fit_transform = _Method('HighlyVariableGenes', 'fit_transform', 2, sparse_out=True)
 _M_HighlyVariableGenes_get_feature_names_out = _Method('HighlyVariableGenes', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_HighlyVariableGenes_get_feature_names_out = (None,)
-_K_M_HighlyVariableGenes_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_HighlyVariableGenes_get_feature_names_out = ((b'input_features', ''),)
 
 
 class HighlyVariableGenes(_Estimator):
@@ -29744,38 +29671,38 @@ _set_docs(Scrublet, (('fit', (48, 49, 1, 50, 51, 52, 53, 54, 55, 1, 56, 57, 58, 
 
 _M_RandomStream_random = _Method('RandomStream', 'random', 0, outputs=('values',))
 _D_M_RandomStream_random = (None,)
-_K_M_RandomStream_random = ((b'size', 'int|tuple|None'),)
+_K_M_RandomStream_random = ((b'size', ''),)
 _M_RandomStream_uniform = _Method('RandomStream', 'uniform', 0, outputs=('values',))
 _D_M_RandomStream_uniform = (0.0, 1.0, None)
-_K_M_RandomStream_uniform = ((b'low', ''), (b'high', ''), (b'size', 'int|tuple|None'))
+_K_M_RandomStream_uniform = ((b'low', ''), (b'high', ''), (b'size', ''))
 _M_RandomStream_normal = _Method('RandomStream', 'normal', 0, outputs=('values',))
 _D_M_RandomStream_normal = (0.0, 1.0, None)
-_K_M_RandomStream_normal = ((b'loc', ''), (b'scale', ''), (b'size', 'int|tuple|None'))
+_K_M_RandomStream_normal = ((b'loc', ''), (b'scale', ''), (b'size', ''))
 _M_RandomStream_standard_normal = _Method('RandomStream', 'standard_normal', 0, outputs=('values',))
 _D_M_RandomStream_standard_normal = (None,)
-_K_M_RandomStream_standard_normal = ((b'size', 'int|tuple|None'),)
+_K_M_RandomStream_standard_normal = ((b'size', ''),)
 _M_RandomStream_exponential = _Method('RandomStream', 'exponential', 0, outputs=('values',))
 _D_M_RandomStream_exponential = (1.0, None)
-_K_M_RandomStream_exponential = ((b'scale', ''), (b'size', 'int|tuple|None'))
+_K_M_RandomStream_exponential = ((b'scale', ''), (b'size', ''))
 _M_RandomStream_standard_exponential = _Method('RandomStream', 'standard_exponential', 0, outputs=('values',))
 _D_M_RandomStream_standard_exponential = (None,)
-_K_M_RandomStream_standard_exponential = ((b'size', 'int|tuple|None'),)
+_K_M_RandomStream_standard_exponential = ((b'size', ''),)
 _M_RandomStream_gamma = _Method('RandomStream', 'gamma', 0, outputs=('values',))
 _D_M_RandomStream_gamma = (_REQUIRED, 1.0, None)
-_K_M_RandomStream_gamma = ((b'shape', ''), (b'scale', ''), (b'size', 'int|tuple|None'))
+_K_M_RandomStream_gamma = ((b'shape', ''), (b'scale', ''), (b'size', ''))
 _M_RandomStream_standard_gamma = _Method('RandomStream', 'standard_gamma', 0, outputs=('values',))
 _D_M_RandomStream_standard_gamma = (_REQUIRED, None)
-_K_M_RandomStream_standard_gamma = ((b'shape', ''), (b'size', 'int|tuple|None'))
+_K_M_RandomStream_standard_gamma = ((b'shape', ''), (b'size', ''))
 _M_RandomStream_integers = _Method('RandomStream', 'integers', 0, outputs=('values',))
 _D_M_RandomStream_integers = (_REQUIRED, None, None, 'int64', False)
-_K_M_RandomStream_integers = ((b'low', ''), (b'high', ''), (b'size', 'int|tuple|None'), (b'dtype', ''), (b'endpoint', ''))
+_K_M_RandomStream_integers = ((b'low', ''), (b'high', ''), (b'size', ''), (b'dtype', ''), (b'endpoint', ''))
 _M_RandomStream_permutation = _Method('RandomStream', 'permutation', 0, outputs=('values',))
 _D_M_RandomStream_permutation = (_REQUIRED,)
 _K_M_RandomStream_permutation = ((b'x', ''),)
 _M_RandomStream_state_dict = _Method('RandomStream', 'state_dict', 0, outputs=('seed', 'stream', 'counter'))
 _M_RandomStream_load_state_dict = _Method('RandomStream', 'load_state_dict', 0, outputs=('counter',))
 _D_M_RandomStream_load_state_dict = (_REQUIRED,)
-_K_M_RandomStream_load_state_dict = ((b'state', 'dict|tuple'),)
+_K_M_RandomStream_load_state_dict = ((b'state', ''),)
 
 
 class RandomStream(_Estimator):
@@ -29943,7 +29870,7 @@ _K_M_StandardScaler_inverse_transform = ((b'copy', ''),)
 _M_StandardScaler_partial_fit = _Method('StandardScaler', 'partial_fit', 0)
 _M_StandardScaler_get_feature_names_out = _Method('StandardScaler', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_StandardScaler_get_feature_names_out = (None,)
-_K_M_StandardScaler_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_StandardScaler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class StandardScaler(_Estimator):
@@ -30003,7 +29930,7 @@ _M_MinMaxScaler_inverse_transform = _Method('MinMaxScaler', 'inverse_transform',
 _M_MinMaxScaler_partial_fit = _Method('MinMaxScaler', 'partial_fit', 0)
 _M_MinMaxScaler_get_feature_names_out = _Method('MinMaxScaler', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_MinMaxScaler_get_feature_names_out = (None,)
-_K_M_MinMaxScaler_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_MinMaxScaler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class MinMaxScaler(_Estimator):
@@ -30011,7 +29938,6 @@ class MinMaxScaler(_Estimator):
 
     _NAME = 'MinMaxScaler'
     _PARAMS = ('feature_range', 'copy', 'clip', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'feature_range': 'tuple'}
     _SKLEARN_TAGS = {'transformer_tags.preserves_dtype': ['float32']}
     _ATTRIBUTE_NAMES = ('n_features_in_', 'n_samples_seen_', 'data_min_', 'data_max_', 'data_range_', 'scale_', 'min_', 'clip_', 'feature_range_', 'numeric_mode_')
     _FIT = _M_MinMaxScaler_fit
@@ -30068,7 +29994,7 @@ class make_scorer(_Estimator):
 
     _NAME = 'make_scorer'
     _PARAMS = ('score_func', 'response_method', 'greater_is_better', 'average', 'multi_class', 'normalize', 'k', 'zero_division', 'beta', 'pos_label', 'numeric_mode', 'sample_weight', 'labels', 'multioutput', 'alpha', 'power', 'force_finite', 'scale_by_half', 'adjusted', 'weights', 'replace_undefined_by')
-    _VALUE_TYPES = {'score_func': 'str|callable_by_name', 'response_method': 'str|tuple', 'sample_weight': 'array|None', 'labels': 'array|list|None', 'multioutput': 'str|array'}
+    _VALUE_TYPES = {'sample_weight': 'array|None', 'labels': 'array|list|None', 'multioutput': 'str|array'}
     _ATTRIBUTE_NAMES = ()
     _KWARGS = True
     _MODEL_FILE = False
@@ -30097,7 +30023,7 @@ _D_M_VarianceThreshold_get_support = (False,)
 _K_M_VarianceThreshold_get_support = ((b'indices', ''),)
 _M_VarianceThreshold_get_feature_names_out = _Method('VarianceThreshold', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_VarianceThreshold_get_feature_names_out = (None,)
-_K_M_VarianceThreshold_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_VarianceThreshold_get_feature_names_out = ((b'input_features', ''),)
 
 
 class VarianceThreshold(_Estimator):
@@ -30149,7 +30075,7 @@ _D_M_SelectKBest_get_support = (False,)
 _K_M_SelectKBest_get_support = ((b'indices', ''),)
 _M_SelectKBest_get_feature_names_out = _Method('SelectKBest', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_SelectKBest_get_feature_names_out = (None,)
-_K_M_SelectKBest_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_SelectKBest_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SelectKBest(_Estimator):
@@ -30157,7 +30083,6 @@ class SelectKBest(_Estimator):
 
     _NAME = 'SelectKBest'
     _PARAMS = ('score_func', 'k', 'device')
-    _VALUE_TYPES = {'score_func': 'str|callable_by_name'}
     _ATTRIBUTE_NAMES = ('n_features_in_', 'numeric_mode_', 'scores_', 'pvalues_', '_support_mask')
     _FIT = _M_SelectKBest_fit
     _MODEL_FILE = False
@@ -30197,22 +30122,22 @@ _set_docs(SelectKBest, (('fit', (48, 49, 1, 50, 51, 52, 53, 468, 469, 1, 56, 57,
 
 _M_CategoricalHMM_fit = _Method('CategoricalHMM', 'fit', 0)
 _D_M_CategoricalHMM_fit = (None,)
-_K_M_CategoricalHMM_fit = ((b'lengths', 'list|None'),)
+_K_M_CategoricalHMM_fit = ((b'lengths', ''),)
 _M_CategoricalHMM_score = _Method('CategoricalHMM', 'score', 0)
 _D_M_CategoricalHMM_score = (None,)
-_K_M_CategoricalHMM_score = ((b'lengths', 'list|None'),)
+_K_M_CategoricalHMM_score = ((b'lengths', ''),)
 _M_CategoricalHMM_score_samples = _Method('CategoricalHMM', 'score_samples', 0, outputs=('log_prob', 'posteriors'))
 _D_M_CategoricalHMM_score_samples = (None,)
-_K_M_CategoricalHMM_score_samples = ((b'lengths', 'list|None'),)
+_K_M_CategoricalHMM_score_samples = ((b'lengths', ''),)
 _M_CategoricalHMM_predict_proba = _Method('CategoricalHMM', 'predict_proba', 2)
 _D_M_CategoricalHMM_predict_proba = (None,)
-_K_M_CategoricalHMM_predict_proba = ((b'lengths', 'list|None'),)
+_K_M_CategoricalHMM_predict_proba = ((b'lengths', ''),)
 _M_CategoricalHMM_predict = _Method('CategoricalHMM', 'predict', 1)
 _D_M_CategoricalHMM_predict = (None,)
-_K_M_CategoricalHMM_predict = ((b'lengths', 'list|None'),)
+_K_M_CategoricalHMM_predict = ((b'lengths', ''),)
 _M_CategoricalHMM_decode = _Method('CategoricalHMM', 'decode', 0, outputs=('log_prob', 'state_sequence'))
 _D_M_CategoricalHMM_decode = (None, None)
-_K_M_CategoricalHMM_decode = ((b'lengths', 'list|None'), (b'algorithm', ''))
+_K_M_CategoricalHMM_decode = ((b'lengths', ''), (b'algorithm', ''))
 
 
 class CategoricalHMM(_Estimator):
@@ -30265,22 +30190,22 @@ ConvergenceMonitor = _record_class('ConvergenceMonitor')
 
 _M_GaussianHMM_fit = _Method('GaussianHMM', 'fit', 0)
 _D_M_GaussianHMM_fit = (None,)
-_K_M_GaussianHMM_fit = ((b'lengths', 'list|None'),)
+_K_M_GaussianHMM_fit = ((b'lengths', ''),)
 _M_GaussianHMM_score = _Method('GaussianHMM', 'score', 0)
 _D_M_GaussianHMM_score = (None,)
-_K_M_GaussianHMM_score = ((b'lengths', 'list|None'),)
+_K_M_GaussianHMM_score = ((b'lengths', ''),)
 _M_GaussianHMM_score_samples = _Method('GaussianHMM', 'score_samples', 0, outputs=('log_prob', 'posteriors'))
 _D_M_GaussianHMM_score_samples = (None,)
-_K_M_GaussianHMM_score_samples = ((b'lengths', 'list|None'),)
+_K_M_GaussianHMM_score_samples = ((b'lengths', ''),)
 _M_GaussianHMM_predict_proba = _Method('GaussianHMM', 'predict_proba', 2)
 _D_M_GaussianHMM_predict_proba = (None,)
-_K_M_GaussianHMM_predict_proba = ((b'lengths', 'list|None'),)
+_K_M_GaussianHMM_predict_proba = ((b'lengths', ''),)
 _M_GaussianHMM_predict = _Method('GaussianHMM', 'predict', 1)
 _D_M_GaussianHMM_predict = (None,)
-_K_M_GaussianHMM_predict = ((b'lengths', 'list|None'),)
+_K_M_GaussianHMM_predict = ((b'lengths', ''),)
 _M_GaussianHMM_decode = _Method('GaussianHMM', 'decode', 0, outputs=('log_prob', 'state_sequence'))
 _D_M_GaussianHMM_decode = (None, None)
-_K_M_GaussianHMM_decode = ((b'lengths', 'list|None'), (b'algorithm', ''))
+_K_M_GaussianHMM_decode = ((b'lengths', ''), (b'algorithm', ''))
 
 
 class GaussianHMM(_Estimator):
@@ -30439,7 +30364,6 @@ class BearingsOnly(_Estimator):
 
     _NAME = 'BearingsOnly'
     _PARAMS = ('sigmaX', 'sigmaY', 'dt', 'x0', 'sigma0', 'sensor')
-    _VALUE_TYPES = {'x0': 'tuple', 'sigma0': 'float|tuple', 'sensor': 'tuple'}
     _ATTRIBUTE_NAMES = ()
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for BearingsOnly')
@@ -30503,7 +30427,7 @@ class LSTMRegressor(_Estimator):
 
     _NAME = 'LSTMRegressor'
     _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
-    _VALUE_TYPES = {'optimizer_options': 'dict|None', 'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict', 'class_weight': 'dict|str|None'}
+    _VALUE_TYPES = {'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('n_iter_', 'n_timesteps_', 'params_', 'loss_curve_', 'validation_loss_', 'best_epoch_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
     _FIT = _M_LSTMRegressor_fit
@@ -30590,7 +30514,7 @@ class LSTMClassifier(_Estimator):
 
     _NAME = 'LSTMClassifier'
     _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
-    _VALUE_TYPES = {'optimizer_options': 'dict|None', 'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict', 'class_weight': 'dict|str|None'}
+    _VALUE_TYPES = {'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('classes_', 'n_iter_', 'n_timesteps_', 'params_', 'loss_curve_', 'validation_loss_', 'best_epoch_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
     _FIT = _M_LSTMClassifier_fit
@@ -30678,7 +30602,7 @@ class GRURegressor(_Estimator):
 
     _NAME = 'GRURegressor'
     _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
-    _VALUE_TYPES = {'optimizer_options': 'dict|None', 'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict', 'class_weight': 'dict|str|None'}
+    _VALUE_TYPES = {'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('n_iter_', 'n_timesteps_', 'params_', 'loss_curve_', 'validation_loss_', 'best_epoch_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
     _FIT = _M_GRURegressor_fit
@@ -30765,7 +30689,7 @@ class GRUClassifier(_Estimator):
 
     _NAME = 'GRUClassifier'
     _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
-    _VALUE_TYPES = {'optimizer_options': 'dict|None', 'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict', 'class_weight': 'dict|str|None'}
+    _VALUE_TYPES = {'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('classes_', 'n_iter_', 'n_timesteps_', 'params_', 'loss_curve_', 'validation_loss_', 'best_epoch_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
     _FIT = _M_GRUClassifier_fit
@@ -30853,7 +30777,7 @@ class RNNRegressor(_Estimator):
 
     _NAME = 'RNNRegressor'
     _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
-    _VALUE_TYPES = {'optimizer_options': 'dict|None', 'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict', 'class_weight': 'dict|str|None'}
+    _VALUE_TYPES = {'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('n_iter_', 'n_timesteps_', 'params_', 'loss_curve_', 'validation_loss_', 'best_epoch_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
     _FIT = _M_RNNRegressor_fit
@@ -30940,7 +30864,7 @@ class RNNClassifier(_Estimator):
 
     _NAME = 'RNNClassifier'
     _PARAMS = ('hidden_size', 'num_layers', 'optimizer', 'learning_rate', 'batch_size', 'max_epochs', 'shuffle', 'random_state', 'optimizer_options', 'nonlinearity', 'numeric_mode', 'predict_chunk', 'lr_schedule', 'output', 'bidirectional', 'dropout', 'bias', 'clip_grad_norm', 'class_weight', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'tol', 'warm_start', 'device')
-    _VALUE_TYPES = {'optimizer_options': 'dict|None', 'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict', 'class_weight': 'dict|str|None'}
+    _VALUE_TYPES = {'lr_schedule': 'estimator|None|int|float|bool|str|tuple|list|array|dict'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('classes_', 'n_iter_', 'n_timesteps_', 'params_', 'loss_curve_', 'validation_loss_', 'best_epoch_', 'fit_loop_', 'n_outputs_', 'n_features_in_')
     _FIT = _M_RNNClassifier_fit
@@ -31013,7 +30937,6 @@ class SGDClassifier(_Estimator):
 
     _NAME = 'SGDClassifier'
     _PARAMS = ('loss', 'penalty', 'alpha', 'l1_ratio', 'fit_intercept', 'max_iter', 'tol', 'shuffle', 'epsilon', 'random_state', 'learning_rate', 'eta0', 'power_t', 'early_stopping', 'n_iter_no_change', 'class_weight', 'average', 'warm_start', 'batch_size', 'verbose', 'n_jobs', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'class_weight': 'dict|str|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 't_', 'fit_loop_', 'classes_', 'n_features_in_')
     _FIT = _M_SGDClassifier_fit
@@ -31108,7 +31031,6 @@ class Perceptron(_Estimator):
 
     _NAME = 'Perceptron'
     _PARAMS = ('penalty', 'alpha', 'l1_ratio', 'fit_intercept', 'max_iter', 'tol', 'shuffle', 'verbose', 'eta0', 'n_jobs', 'random_state', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'class_weight', 'warm_start', 'batch_size', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'class_weight': 'dict|str|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 't_', 'fit_loop_', 'classes_', 'n_features_in_')
     _FIT = _M_Perceptron_fit
@@ -31157,7 +31079,6 @@ class PassiveAggressiveClassifier(_Estimator):
 
     _NAME = 'PassiveAggressiveClassifier'
     _PARAMS = ('C', 'fit_intercept', 'max_iter', 'tol', 'early_stopping', 'validation_fraction', 'n_iter_no_change', 'shuffle', 'verbose', 'loss', 'n_jobs', 'random_state', 'warm_start', 'class_weight', 'average', 'batch_size', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'class_weight': 'dict|str|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 't_', 'fit_loop_', 'classes_', 'n_features_in_')
     _FIT = _M_PassiveAggressiveClassifier_fit
@@ -31390,7 +31311,6 @@ class SpectralClustering(_Estimator):
 
     _NAME = 'SpectralClustering'
     _PARAMS = ('n_clusters', 'n_components', 'random_state', 'n_neighbors', 'n_init', 'eigen_tol', 'affinity', 'assign_labels', 'eigen_solver', 'gamma', 'degree', 'coef0', 'kernel_params', 'n_jobs', 'verbose', 'prediction_data')
-    _VALUE_TYPES = {'kernel_params': 'dict|None'}
     _estimator_type = 'clusterer'
     _ATTRIBUTE_NAMES = ('labels_', 'embedding_', '_fit_X', 'eigenvalues_', 'eigenvectors_', 'degrees_', 'centroids_', 'n_components_', 'n_iter_assign_', 'affinity_matrix_', 'n_features_in_')
     _FIT = _M_SpectralClustering_fit
@@ -32087,7 +32007,6 @@ class ParameterGrid(_Estimator):
 
     _NAME = 'ParameterGrid'
     _PARAMS = ('param_grid',)
-    _VALUE_TYPES = {'param_grid': 'dict|list'}
     _GRID_PARAMS = frozenset(('param_grid',))
     _ATTRIBUTE_NAMES = ()
     _MODEL_FILE = False
@@ -32124,7 +32043,6 @@ class ParameterSampler(_Estimator):
 
     _NAME = 'ParameterSampler'
     _PARAMS = ('param_distributions', 'n_iter', 'random_state')
-    _VALUE_TYPES = {'param_distributions': 'dict|list'}
     _GRID_PARAMS = frozenset(('param_distributions',))
     _ATTRIBUTE_NAMES = ()
     _MODEL_FILE = False
@@ -32203,7 +32121,7 @@ class KalmanFilter(_Estimator):
 
     _NAME = 'KalmanFilter'
     _PARAMS = ('transition_matrices', 'observation_matrices', 'transition_covariance', 'observation_covariance', 'transition_offsets', 'observation_offsets', 'initial_state_mean', 'initial_state_covariance', 'random_state', 'em_vars', 'n_dim_state', 'n_dim_obs', 'device')
-    _VALUE_TYPES = {'transition_matrices': 'array|None', 'observation_matrices': 'array|None', 'transition_covariance': 'array|None', 'observation_covariance': 'array|None', 'transition_offsets': 'array|None', 'observation_offsets': 'array|None', 'initial_state_mean': 'array|None', 'initial_state_covariance': 'array|None', 'em_vars': 'list|str|None'}
+    _VALUE_TYPES = {'transition_matrices': 'array|None', 'observation_matrices': 'array|None', 'transition_covariance': 'array|None', 'observation_covariance': 'array|None', 'transition_offsets': 'array|None', 'observation_offsets': 'array|None', 'initial_state_mean': 'array|None', 'initial_state_covariance': 'array|None'}
     _ATTRIBUTE_NAMES = ()
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for KalmanFilter')
@@ -32240,7 +32158,7 @@ class ExtendedKalmanFilter(_Estimator):
 
     _NAME = 'ExtendedKalmanFilter'
     _PARAMS = ('transition_model', 'observation_model', 'dt', 'sensor_position', 'transition_covariance', 'observation_covariance', 'initial_state_mean', 'initial_state_covariance', 'square_root', 'device')
-    _VALUE_TYPES = {'sensor_position': 'tuple|None', 'transition_covariance': 'array|None', 'observation_covariance': 'array|None', 'initial_state_mean': 'array|None', 'initial_state_covariance': 'array|None'}
+    _VALUE_TYPES = {'transition_covariance': 'array|None', 'observation_covariance': 'array|None', 'initial_state_mean': 'array|None', 'initial_state_covariance': 'array|None'}
     _ATTRIBUTE_NAMES = ()
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ExtendedKalmanFilter')
@@ -32271,7 +32189,7 @@ class UnscentedKalmanFilter(_Estimator):
 
     _NAME = 'UnscentedKalmanFilter'
     _PARAMS = ('transition_model', 'observation_model', 'dt', 'sensor_position', 'transition_covariance', 'observation_covariance', 'initial_state_mean', 'initial_state_covariance', 'square_root', 'alpha', 'beta', 'kappa', 'transition_functions', 'observation_functions', 'device')
-    _VALUE_TYPES = {'sensor_position': 'tuple|None', 'transition_covariance': 'array|None', 'observation_covariance': 'array|None', 'initial_state_mean': 'array|None', 'initial_state_covariance': 'array|None'}
+    _VALUE_TYPES = {'transition_covariance': 'array|None', 'observation_covariance': 'array|None', 'initial_state_mean': 'array|None', 'initial_state_covariance': 'array|None'}
     _ATTRIBUTE_NAMES = ()
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for UnscentedKalmanFilter')
@@ -32303,7 +32221,7 @@ class UnobservedComponents(_Estimator):
 
     _NAME = 'UnobservedComponents'
     _PARAMS = ('endog', 'level', 'trend', 'seasonal', 'freq_seasonal', 'cycle', 'autoregressive', 'exog', 'irregular', 'stochastic_level', 'stochastic_trend', 'stochastic_seasonal', 'stochastic_freq_seasonal', 'stochastic_cycle', 'damped_cycle', 'cycle_period_bounds', 'mle_regression', 'use_exact_diffuse', 'device')
-    _VALUE_TYPES = {'endog': 'array', 'freq_seasonal': 'list|None', 'exog': 'array|None', 'stochastic_freq_seasonal': 'list|None', 'cycle_period_bounds': 'tuple|None'}
+    _VALUE_TYPES = {'endog': 'array', 'exog': 'array|None'}
     _ATTRIBUTE_NAMES = ('params', 'param_names', 'llf', 'aic', 'bic', 'nobs_effective', 'mle_retvals', 'nobs', 'smoothed_state', 'smoothed_state_cov', 'model')
     _FIT = _M_UnobservedComponents_fit
     _MODEL_FILE = False
@@ -32338,10 +32256,10 @@ UnobservedComponentsResults = UnobservedComponents
 
 _M_KaplanMeierFitter_fit = _Method('KaplanMeierFitter', 'fit', 0)
 _D_M_KaplanMeierFitter_fit = (None, None, None, None, None, None, None)
-_K_M_KaplanMeierFitter_fit = ((b'event_observed', 'array|None'), (b'timeline', 'array|None'), (b'entry', 'array|None'), (b'label', ''), (b'alpha', ''), (b'ci_labels', 'tuple|None'), (b'weights', 'array|None'))
+_K_M_KaplanMeierFitter_fit = ((b'event_observed', 'array|None'), (b'timeline', 'array|None'), (b'entry', 'array|None'), (b'label', ''), (b'alpha', ''), (b'ci_labels', ''), (b'weights', 'array|None'))
 _M_KaplanMeierFitter_fit_right_censoring = _Method('KaplanMeierFitter', 'fit_right_censoring', 0)
 _D_M_KaplanMeierFitter_fit_right_censoring = (None, None, None, None, None, None, None)
-_K_M_KaplanMeierFitter_fit_right_censoring = ((b'event_observed', 'array|None'), (b'timeline', 'array|None'), (b'entry', 'array|None'), (b'label', ''), (b'alpha', ''), (b'ci_labels', 'tuple|None'), (b'weights', 'array|None'))
+_K_M_KaplanMeierFitter_fit_right_censoring = ((b'event_observed', 'array|None'), (b'timeline', 'array|None'), (b'entry', 'array|None'), (b'label', ''), (b'alpha', ''), (b'ci_labels', ''), (b'weights', 'array|None'))
 _M_KaplanMeierFitter_predict = _Method('KaplanMeierFitter', 'predict', 0, outputs=('survival',))
 _D_M_KaplanMeierFitter_predict = (False,)
 _K_M_KaplanMeierFitter_predict = ((b'interpolate', ''),)
@@ -32416,7 +32334,7 @@ _set_docs(KaplanMeierFitter, (('fit', (48, 49, 1, 50, 51, 9260, 9261, 9262, 9263
 
 _M_CoxPHFitter_fit = _Method('CoxPHFitter', 'fit', 0)
 _D_M_CoxPHFitter_fit = (None, None, None, None, False, None, None, None, None, False, None)
-_K_M_CoxPHFitter_fit = ((b'event_observed', 'array|None'), (b'strata', 'array|None'), (b'weights', 'array|None'), (b'cluster', 'array|None'), (b'robust', ''), (b'initial_point', 'array|None'), (b'timeline', 'array|None'), (b'entry', 'array|None'), (b'fit_options', 'dict|None'), (b'show_progress', ''), (b'batch_mode', ''))
+_K_M_CoxPHFitter_fit = ((b'event_observed', 'array|None'), (b'strata', 'array|None'), (b'weights', 'array|None'), (b'cluster', 'array|None'), (b'robust', ''), (b'initial_point', 'array|None'), (b'timeline', 'array|None'), (b'entry', 'array|None'), (b'fit_options', ''), (b'show_progress', ''), (b'batch_mode', ''))
 _M_CoxPHFitter_predict_partial_hazard = _Method('CoxPHFitter', 'predict_partial_hazard', 0, outputs=('partial_hazard',))
 _D_M_CoxPHFitter_predict_partial_hazard = (None,)
 _K_M_CoxPHFitter_predict_partial_hazard = ((b'strata', 'array|None'),)
@@ -32522,7 +32440,7 @@ _set_docs(CoxPHFitter, (('fit', (48, 49, 1, 50, 51, 52, 53, 9260, 9261, 9262, 93
 
 _M_AalenJohansenFitter_fit = _Method('AalenJohansenFitter', 'fit', 0)
 _D_M_AalenJohansenFitter_fit = (_REQUIRED, _REQUIRED, None, None, None, None, None, None)
-_K_M_AalenJohansenFitter_fit = ((b'event_observed', 'array'), (b'event_of_interest', ''), (b'timeline', 'array|None'), (b'entry', 'array|None'), (b'label', ''), (b'alpha', ''), (b'ci_labels', 'tuple|None'), (b'weights', 'array|None'))
+_K_M_AalenJohansenFitter_fit = ((b'event_observed', 'array'), (b'event_of_interest', ''), (b'timeline', 'array|None'), (b'entry', 'array|None'), (b'label', ''), (b'alpha', ''), (b'ci_labels', ''), (b'weights', 'array|None'))
 _M_AalenJohansenFitter_cumulative_density_at_times = _Method('AalenJohansenFitter', 'cumulative_density_at_times', 0, outputs=('cumulative_density',))
 _D_M_AalenJohansenFitter_cumulative_density_at_times = (None,)
 _K_M_AalenJohansenFitter_cumulative_density_at_times = ((b'label', ''),)
@@ -32570,7 +32488,7 @@ _set_docs(AalenJohansenFitter, (('fit', (48, 49, 1, 50, 51, 9260, 9389, 9390, 93
 
 _M_FineGrayFitter_fit = _Method('FineGrayFitter', 'fit', 0)
 _D_M_FineGrayFitter_fit = (_REQUIRED, _REQUIRED, None, True, None)
-_K_M_FineGrayFitter_fit = ((b'event_observed', 'array'), (b'event_of_interest', ''), (b'weights', 'array|None'), (b'robust', ''), (b'fit_options', 'dict|None'))
+_K_M_FineGrayFitter_fit = ((b'event_observed', 'array'), (b'event_of_interest', ''), (b'weights', 'array|None'), (b'robust', ''), (b'fit_options', ''))
 _M_FineGrayFitter_predict_cumulative_incidence = _Method('FineGrayFitter', 'predict_cumulative_incidence', 0, outputs=('incidence',))
 _D_M_FineGrayFitter_predict_cumulative_incidence = (None,)
 _K_M_FineGrayFitter_predict_cumulative_incidence = ((b'times', 'float|array|None'),)
@@ -32637,7 +32555,7 @@ _set_docs(FineGrayFitter, (('fit', (48, 49, 1, 50, 51, 52, 53, 9260, 9389, 9390,
 
 _M_CauseSpecificCoxFitter_fit = _Method('CauseSpecificCoxFitter', 'fit', 0)
 _D_M_CauseSpecificCoxFitter_fit = (_REQUIRED, None, None, False, None)
-_K_M_CauseSpecificCoxFitter_fit = ((b'event_observed', 'array'), (b'weights', 'array|None'), (b'entry', 'array|None'), (b'robust', ''), (b'fit_options', 'dict|None'))
+_K_M_CauseSpecificCoxFitter_fit = ((b'event_observed', 'array'), (b'weights', 'array|None'), (b'entry', 'array|None'), (b'robust', ''), (b'fit_options', ''))
 _M_CauseSpecificCoxFitter_predict_cumulative_incidence = _Method('CauseSpecificCoxFitter', 'predict_cumulative_incidence', 0, outputs=('incidence',))
 _D_M_CauseSpecificCoxFitter_predict_cumulative_incidence = (None, None)
 _K_M_CauseSpecificCoxFitter_predict_cumulative_incidence = ((b'times', 'float|array|None'), (b'event_of_interest', ''))
@@ -32681,7 +32599,7 @@ _set_docs(CauseSpecificCoxFitter, (('fit', (48, 49, 1, 50, 51, 52, 53, 9260, 938
 
 _M_WeibullAFTFitter_fit = _Method('WeibullAFTFitter', 'fit', 0, x_optional=True)
 _D_M_WeibullAFTFitter_fit = (None, None, False, None, None)
-_K_M_WeibullAFTFitter_fit = ((b'event_observed', 'array|None'), (b'weights', 'array|None'), (b'ancillary', ''), (b'fit_options', 'dict|None'), (b'initial_point', 'array|None'))
+_K_M_WeibullAFTFitter_fit = ((b'event_observed', 'array|None'), (b'weights', 'array|None'), (b'ancillary', ''), (b'fit_options', ''), (b'initial_point', 'array|None'))
 _M_WeibullAFTFitter_predict_survival_function = _Method('WeibullAFTFitter', 'predict_survival_function', 0, outputs=('survival',))
 _D_M_WeibullAFTFitter_predict_survival_function = (None,)
 _K_M_WeibullAFTFitter_predict_survival_function = ((b'times', 'float|array|None'),)
@@ -32756,7 +32674,7 @@ _set_docs(WeibullAFTFitter, (('fit', (48, 49, 1, 50, 51, 52, 53, 9260, 9261, 926
 
 _M_ExponentialAFTFitter_fit = _Method('ExponentialAFTFitter', 'fit', 0, x_optional=True)
 _D_M_ExponentialAFTFitter_fit = (None, None, False, None, None)
-_K_M_ExponentialAFTFitter_fit = ((b'event_observed', 'array|None'), (b'weights', 'array|None'), (b'ancillary', ''), (b'fit_options', 'dict|None'), (b'initial_point', 'array|None'))
+_K_M_ExponentialAFTFitter_fit = ((b'event_observed', 'array|None'), (b'weights', 'array|None'), (b'ancillary', ''), (b'fit_options', ''), (b'initial_point', 'array|None'))
 _M_ExponentialAFTFitter_predict_survival_function = _Method('ExponentialAFTFitter', 'predict_survival_function', 0, outputs=('survival',))
 _D_M_ExponentialAFTFitter_predict_survival_function = (None,)
 _K_M_ExponentialAFTFitter_predict_survival_function = ((b'times', 'float|array|None'),)
@@ -32831,7 +32749,7 @@ _set_docs(ExponentialAFTFitter, (('fit', (48, 49, 1, 50, 51, 52, 53, 9260, 9261,
 
 _M_LogNormalAFTFitter_fit = _Method('LogNormalAFTFitter', 'fit', 0, x_optional=True)
 _D_M_LogNormalAFTFitter_fit = (None, None, False, None, None)
-_K_M_LogNormalAFTFitter_fit = ((b'event_observed', 'array|None'), (b'weights', 'array|None'), (b'ancillary', ''), (b'fit_options', 'dict|None'), (b'initial_point', 'array|None'))
+_K_M_LogNormalAFTFitter_fit = ((b'event_observed', 'array|None'), (b'weights', 'array|None'), (b'ancillary', ''), (b'fit_options', ''), (b'initial_point', 'array|None'))
 _M_LogNormalAFTFitter_predict_survival_function = _Method('LogNormalAFTFitter', 'predict_survival_function', 0, outputs=('survival',))
 _D_M_LogNormalAFTFitter_predict_survival_function = (None,)
 _K_M_LogNormalAFTFitter_predict_survival_function = ((b'times', 'float|array|None'),)
@@ -32906,7 +32824,7 @@ _set_docs(LogNormalAFTFitter, (('fit', (48, 49, 1, 50, 51, 52, 53, 9260, 9261, 9
 
 _M_LogLogisticAFTFitter_fit = _Method('LogLogisticAFTFitter', 'fit', 0, x_optional=True)
 _D_M_LogLogisticAFTFitter_fit = (None, None, False, None, None)
-_K_M_LogLogisticAFTFitter_fit = ((b'event_observed', 'array|None'), (b'weights', 'array|None'), (b'ancillary', ''), (b'fit_options', 'dict|None'), (b'initial_point', 'array|None'))
+_K_M_LogLogisticAFTFitter_fit = ((b'event_observed', 'array|None'), (b'weights', 'array|None'), (b'ancillary', ''), (b'fit_options', ''), (b'initial_point', 'array|None'))
 _M_LogLogisticAFTFitter_predict_survival_function = _Method('LogLogisticAFTFitter', 'predict_survival_function', 0, outputs=('survival',))
 _D_M_LogLogisticAFTFitter_predict_survival_function = (None,)
 _K_M_LogLogisticAFTFitter_predict_survival_function = ((b'times', 'float|array|None'),)
@@ -33051,7 +32969,6 @@ class DecisionTreeClassifier(_Estimator):
 
     _NAME = 'DecisionTreeClassifier'
     _PARAMS = ('criterion', 'splitter', 'max_depth', 'min_samples_split', 'min_samples_leaf', 'min_weight_fraction_leaf', 'max_features', 'random_state', 'max_leaf_nodes', 'min_impurity_decrease', 'class_weight', 'ccp_alpha', 'monotonic_cst', 'n_bins', 'device', 'inference_engine', 'numeric_mode')
-    _VALUE_TYPES = {'class_weight': 'str|dict|list|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'n_features_in_', 'n_classes_', 'classes_', 'n_classes_per_output_', 'fit_loop_', 'inference_engine_', 'feature_importances_', 'oob_score_', 'oob_decision_function_')
     _FIT = _M_DecisionTreeClassifier_fit
@@ -33191,7 +33108,7 @@ _M_RandomTreesEmbedding_fit_transform = _Method('RandomTreesEmbedding', 'fit_tra
 _M_RandomTreesEmbedding_apply = _Method('RandomTreesEmbedding', 'apply', 3)
 _M_RandomTreesEmbedding_get_feature_names_out = _Method('RandomTreesEmbedding', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_RandomTreesEmbedding_get_feature_names_out = (None,)
-_K_M_RandomTreesEmbedding_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_RandomTreesEmbedding_get_feature_names_out = ((b'input_features', ''),)
 
 
 class RandomTreesEmbedding(_Estimator):
@@ -33335,7 +33252,7 @@ _M_MiniBatchKMeans_fit = _Method('MiniBatchKMeans', 'fit', 0)
 _M_MiniBatchKMeans_partial_fit = _Method('MiniBatchKMeans', 'partial_fit', 0)
 _M_MiniBatchKMeans_get_feature_names_out = _Method('MiniBatchKMeans', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_MiniBatchKMeans_get_feature_names_out = (None,)
-_K_M_MiniBatchKMeans_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_MiniBatchKMeans_get_feature_names_out = ((b'input_features', ''),)
 _M_MiniBatchKMeans_fit_predict = _Method('MiniBatchKMeans', 'fit_predict', 1)
 _M_MiniBatchKMeans_fit_transform = _Method('MiniBatchKMeans', 'fit_transform', 2)
 _M_MiniBatchKMeans_predict = _Method('MiniBatchKMeans', 'predict', 1)
@@ -33407,7 +33324,7 @@ _M_BisectingKMeans_transform = _Method('BisectingKMeans', 'transform', 2)
 _M_BisectingKMeans_score = _Method('BisectingKMeans', 'score', 0)
 _M_BisectingKMeans_get_feature_names_out = _Method('BisectingKMeans', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_BisectingKMeans_get_feature_names_out = (None,)
-_K_M_BisectingKMeans_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_BisectingKMeans_get_feature_names_out = ((b'input_features', ''),)
 
 
 class BisectingKMeans(_Estimator):
@@ -33512,7 +33429,6 @@ class OPTICS(_Estimator):
 
     _NAME = 'OPTICS'
     _PARAMS = ('min_samples', 'max_eps', 'metric', 'p', 'metric_params', 'cluster_method', 'eps', 'xi', 'predecessor_correction', 'min_cluster_size', 'algorithm', 'leaf_size', 'memory', 'n_jobs', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'metric_params': 'dict|None'}
     _estimator_type = 'clusterer'
     _ATTRIBUTE_NAMES = ('labels_', 'core_distances_', 'reachability_', 'ordering_', 'predecessor_', 'cluster_hierarchy_', 'n_features_in_')
     _FIT = _M_OPTICS_fit
@@ -33666,7 +33582,7 @@ class Harmony(_Estimator):
 
     _NAME = 'Harmony'
     _PARAMS = ('n_clusters', 'theta', 'sigma', 'lamb', 'alpha', 'tau', 'block_size', 'max_iter_harmony', 'max_iter_kmeans', 'epsilon_cluster', 'epsilon_harmony', 'reference_values', 'random_state', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'theta': 'float|list|None', 'lamb': 'float|list|None', 'reference_values': 'int|float|bool|str|list|array|None'}
+    _VALUE_TYPES = {'reference_values': 'int|float|bool|str|list|array|None'}
     _ATTRIBUTE_NAMES = ('embedding_', 'R_', 'cluster_centers_', 'objective_', 'n_iter_', 'converged_', 'n_clusters_', 'n_features_in_')
     _FIT = _M_Harmony_fit
     _MODEL_FILE = False
@@ -33708,7 +33624,7 @@ class SelfOrganizingMap(_Estimator):
 
     _NAME = 'SelfOrganizingMap'
     _PARAMS = ('xdim', 'ydim', 'rlen', 'mst', 'alpha', 'radius', 'distf', 'neighborhood', 'training', 'init', 'initf', 'map', 'codes', 'importance', 'seed', 'random_state', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'alpha': 'tuple|list', 'radius': 'tuple|list|None', 'codes': 'array|None', 'importance': 'array|None'}
+    _VALUE_TYPES = {'codes': 'array|None', 'importance': 'array|None'}
     _estimator_type = 'clusterer'
     _ATTRIBUTE_NAMES = ('codes_', 'cluster_labels_', 'labels_', 'distances_', 'radius_', 'n_features_in_')
     _FIT = _M_SelfOrganizingMap_fit
@@ -33752,7 +33668,7 @@ class FlowSOM(_Estimator):
 
     _NAME = 'FlowSOM'
     _PARAMS = ('n_clusters', 'xdim', 'ydim', 'rlen', 'mst', 'alpha', 'radius', 'distf', 'neighborhood', 'training', 'init', 'initf', 'codes', 'importance', 'K', 'H', 'resample_proportion', 'linkage', 'seed', 'random_state', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'alpha': 'tuple|list', 'radius': 'tuple|list|None', 'codes': 'array|None', 'importance': 'array|None'}
+    _VALUE_TYPES = {'codes': 'array|None', 'importance': 'array|None'}
     _estimator_type = 'clusterer'
     _ATTRIBUTE_NAMES = ('codes_', 'cluster_labels_', 'distances_', 'metaclustering_', 'metacluster_labels_', 'labels_', 'consensus_matrix_', 'mst_edges_', 'mst_lengths_', 'radius_', 'n_clusters_', 'n_features_in_')
     _FIT = _M_FlowSOM_fit
@@ -33799,7 +33715,7 @@ _M_IncrementalPCA_fit_transform = _Method('IncrementalPCA', 'fit_transform', 2)
 _M_IncrementalPCA_inverse_transform = _Method('IncrementalPCA', 'inverse_transform', 2)
 _M_IncrementalPCA_get_feature_names_out = _Method('IncrementalPCA', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_IncrementalPCA_get_feature_names_out = (None,)
-_K_M_IncrementalPCA_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_IncrementalPCA_get_feature_names_out = ((b'input_features', ''),)
 
 
 class IncrementalPCA(_Estimator):
@@ -33864,7 +33780,7 @@ _M_NMF_transform = _Method('NMF', 'transform', 2)
 _M_NMF_inverse_transform = _Method('NMF', 'inverse_transform', 2)
 _M_NMF_get_feature_names_out = _Method('NMF', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_NMF_get_feature_names_out = (None,)
-_K_M_NMF_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_NMF_get_feature_names_out = ((b'input_features', ''),)
 
 
 class NMF(_Estimator):
@@ -33917,7 +33833,7 @@ _M_GaussianRandomProjection_fit_transform = _Method('GaussianRandomProjection', 
 _M_GaussianRandomProjection_inverse_transform = _Method('GaussianRandomProjection', 'inverse_transform', 2)
 _M_GaussianRandomProjection_get_feature_names_out = _Method('GaussianRandomProjection', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_GaussianRandomProjection_get_feature_names_out = (None,)
-_K_M_GaussianRandomProjection_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_GaussianRandomProjection_get_feature_names_out = ((b'input_features', ''),)
 
 
 class GaussianRandomProjection(_Estimator):
@@ -33967,7 +33883,7 @@ _M_SparseRandomProjection_fit_transform = _Method('SparseRandomProjection', 'fit
 _M_SparseRandomProjection_inverse_transform = _Method('SparseRandomProjection', 'inverse_transform', 2)
 _M_SparseRandomProjection_get_feature_names_out = _Method('SparseRandomProjection', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_SparseRandomProjection_get_feature_names_out = (None,)
-_K_M_SparseRandomProjection_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_SparseRandomProjection_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SparseRandomProjection(_Estimator):
@@ -34022,7 +33938,7 @@ _D_M_FastICA_inverse_transform = (True,)
 _K_M_FastICA_inverse_transform = ((b'copy', ''),)
 _M_FastICA_get_feature_names_out = _Method('FastICA', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_FastICA_get_feature_names_out = (None,)
-_K_M_FastICA_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_FastICA_get_feature_names_out = ((b'input_features', ''),)
 
 
 class FastICA(_Estimator):
@@ -34030,7 +33946,7 @@ class FastICA(_Estimator):
 
     _NAME = 'FastICA'
     _PARAMS = ('n_components', 'algorithm', 'whiten', 'fun', 'fun_args', 'max_iter', 'tol', 'w_init', 'whiten_solver', 'random_state', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'fun_args': 'dict|None', 'w_init': 'array|None'}
+    _VALUE_TYPES = {'w_init': 'array|None'}
     _SKLEARN_TAGS = {'input_tags.sparse': True}
     _ATTRIBUTE_NAMES = ('components_', 'mixing_', 'whitening_', 'mean_', 'n_iter_', 'fit_loop_', 'n_features_in_')
     _FIT = _M_FastICA_fit
@@ -34080,7 +33996,7 @@ _M_FactorAnalysis_get_covariance = _Method('FactorAnalysis', 'get_covariance', 0
 _M_FactorAnalysis_get_precision = _Method('FactorAnalysis', 'get_precision', 0, read_all=True)
 _M_FactorAnalysis_get_feature_names_out = _Method('FactorAnalysis', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_FactorAnalysis_get_feature_names_out = (None,)
-_K_M_FactorAnalysis_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_FactorAnalysis_get_feature_names_out = ((b'input_features', ''),)
 
 
 class FactorAnalysis(_Estimator):
@@ -34144,7 +34060,7 @@ _M_DictionaryLearning_transform = _Method('DictionaryLearning', 'transform', 2)
 _M_DictionaryLearning_inverse_transform = _Method('DictionaryLearning', 'inverse_transform', 2)
 _M_DictionaryLearning_get_feature_names_out = _Method('DictionaryLearning', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_DictionaryLearning_get_feature_names_out = (None,)
-_K_M_DictionaryLearning_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_DictionaryLearning_get_feature_names_out = ((b'input_features', ''),)
 
 
 class DictionaryLearning(_Estimator):
@@ -34196,7 +34112,7 @@ _M_MiniBatchDictionaryLearning_transform = _Method('MiniBatchDictionaryLearning'
 _M_MiniBatchDictionaryLearning_inverse_transform = _Method('MiniBatchDictionaryLearning', 'inverse_transform', 2)
 _M_MiniBatchDictionaryLearning_get_feature_names_out = _Method('MiniBatchDictionaryLearning', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_MiniBatchDictionaryLearning_get_feature_names_out = (None,)
-_K_M_MiniBatchDictionaryLearning_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_MiniBatchDictionaryLearning_get_feature_names_out = ((b'input_features', ''),)
 
 
 class MiniBatchDictionaryLearning(_Estimator):
@@ -34248,7 +34164,7 @@ _M_SparseCoder_transform = _Method('SparseCoder', 'transform', 2)
 _M_SparseCoder_inverse_transform = _Method('SparseCoder', 'inverse_transform', 2)
 _M_SparseCoder_get_feature_names_out = _Method('SparseCoder', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_SparseCoder_get_feature_names_out = (None,)
-_K_M_SparseCoder_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_SparseCoder_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SparseCoder(_Estimator):
@@ -34299,7 +34215,7 @@ _M_SparsePCA_transform = _Method('SparsePCA', 'transform', 2)
 _M_SparsePCA_inverse_transform = _Method('SparsePCA', 'inverse_transform', 2)
 _M_SparsePCA_get_feature_names_out = _Method('SparsePCA', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_SparsePCA_get_feature_names_out = (None,)
-_K_M_SparsePCA_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_SparsePCA_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SparsePCA(_Estimator):
@@ -34353,7 +34269,7 @@ _M_MiniBatchSparsePCA_transform = _Method('MiniBatchSparsePCA', 'transform', 2)
 _M_MiniBatchSparsePCA_inverse_transform = _Method('MiniBatchSparsePCA', 'inverse_transform', 2)
 _M_MiniBatchSparsePCA_get_feature_names_out = _Method('MiniBatchSparsePCA', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_MiniBatchSparsePCA_get_feature_names_out = (None,)
-_K_M_MiniBatchSparsePCA_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_MiniBatchSparsePCA_get_feature_names_out = ((b'input_features', ''),)
 
 
 class MiniBatchSparsePCA(_Estimator):
@@ -34531,7 +34447,7 @@ _D_M_LatentDirichletAllocation_perplexity = (False,)
 _K_M_LatentDirichletAllocation_perplexity = ((b'sub_sampling', ''),)
 _M_LatentDirichletAllocation_get_feature_names_out = _Method('LatentDirichletAllocation', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_LatentDirichletAllocation_get_feature_names_out = (None,)
-_K_M_LatentDirichletAllocation_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_LatentDirichletAllocation_get_feature_names_out = ((b'input_features', ''),)
 
 
 class LatentDirichletAllocation(_Estimator):
@@ -34592,7 +34508,7 @@ _M_Isomap_transform = _Method('Isomap', 'transform', 2)
 _M_Isomap_reconstruction_error = _Method('Isomap', 'reconstruction_error', 0)
 _M_Isomap_get_feature_names_out = _Method('Isomap', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_Isomap_get_feature_names_out = (None,)
-_K_M_Isomap_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_Isomap_get_feature_names_out = ((b'input_features', ''),)
 
 
 class Isomap(_Estimator):
@@ -34600,7 +34516,6 @@ class Isomap(_Estimator):
 
     _NAME = 'Isomap'
     _PARAMS = ('n_neighbors', 'radius', 'n_components', 'eigen_solver', 'tol', 'max_iter', 'path_method', 'neighbors_algorithm', 'n_jobs', 'metric', 'p', 'metric_params', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'metric_params': 'dict|None'}
     _SKLEARN_TAGS = {'input_tags.sparse': True}
     _ATTRIBUTE_NAMES = ('embedding_', 'dist_matrix_', 'fit_X_', 'K_fit_rows_', 'K_fit_all_', 'eigenvalues_', 'Kc_', 'eigenvectors_scaled_', 'n_connected_components_', 'n_features_in_')
     _FIT = _M_Isomap_fit
@@ -34649,7 +34564,7 @@ _M_LocallyLinearEmbedding_fit_transform = _Method('LocallyLinearEmbedding', 'fit
 _M_LocallyLinearEmbedding_transform = _Method('LocallyLinearEmbedding', 'transform', 2)
 _M_LocallyLinearEmbedding_get_feature_names_out = _Method('LocallyLinearEmbedding', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_LocallyLinearEmbedding_get_feature_names_out = (None,)
-_K_M_LocallyLinearEmbedding_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_LocallyLinearEmbedding_get_feature_names_out = ((b'input_features', ''),)
 
 
 class LocallyLinearEmbedding(_Estimator):
@@ -34704,7 +34619,6 @@ class MDS(_Estimator):
 
     _NAME = 'MDS'
     _PARAMS = ('n_components', 'metric_mds', 'n_init', 'init', 'max_iter', 'verbose', 'eps', 'n_jobs', 'random_state', 'metric', 'metric_params', 'normalized_stress', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'metric_params': 'dict|None'}
     _SKLEARN_TAGS = {'input_tags.sparse': True}
     _ATTRIBUTE_NAMES = ('dissimilarity_matrix_', 'embedding_', 'stress_', 'n_iter_', 'n_features_in_')
     _FIT = _M_MDS_fit
@@ -34743,7 +34657,6 @@ class ClassicalMDS(_Estimator):
 
     _NAME = 'ClassicalMDS'
     _PARAMS = ('n_components', 'metric', 'metric_params', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'metric_params': 'dict|None'}
     _SKLEARN_TAGS = {'input_tags.sparse': True}
     _ATTRIBUTE_NAMES = ('dissimilarity_matrix_', 'eigenvalues_', 'embedding_', 'n_features_in_')
     _FIT = _M_ClassicalMDS_fit
@@ -35184,7 +35097,6 @@ class QuantileRegressor(_Estimator):
 
     _NAME = 'QuantileRegressor'
     _PARAMS = ('quantile', 'alpha', 'fit_intercept', 'solver', 'solver_options', 'max_iter', 'tol', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'solver_options': 'dict|None'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'n_iter_', 'n_features_in_')
     _FIT = _M_QuantileRegressor_fit
@@ -35227,7 +35139,6 @@ class RidgeClassifier(_Estimator):
 
     _NAME = 'RidgeClassifier'
     _PARAMS = ('alpha', 'fit_intercept', 'copy_X', 'max_iter', 'tol', 'class_weight', 'solver', 'positive', 'random_state', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'class_weight': 'dict|str|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'classes_', 'n_features_in_')
     _FIT = _M_RidgeClassifier_fit
@@ -35272,7 +35183,6 @@ class RidgeCV(_Estimator):
 
     _NAME = 'RidgeCV'
     _PARAMS = ('alphas', 'fit_intercept', 'scoring', 'cv', 'gcv_mode', 'store_cv_results', 'alpha_per_target', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'alphas': 'list|float|int'}
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'alpha_', 'best_score_', 'n_features_in_', 'cv_results_')
     _FIT = _M_RidgeCV_fit
@@ -35409,7 +35319,7 @@ class LogisticRegressionCV(_Estimator):
 
     _NAME = 'LogisticRegressionCV'
     _PARAMS = ('Cs', 'fit_intercept', 'cv', 'dual', 'penalty', 'scoring', 'solver', 'tol', 'max_iter', 'class_weight', 'n_jobs', 'verbose', 'refit', 'intercept_scaling', 'random_state', 'l1_ratios', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'Cs': 'int|array', 'class_weight': 'dict|str|None', 'l1_ratios': 'array|None'}
+    _VALUE_TYPES = {'Cs': 'int|array', 'l1_ratios': 'array|None'}
     _estimator_type = 'classifier'
     _ATTRIBUTE_NAMES = ('coef_', 'intercept_', 'C_', 'n_iter_', 'classes_', 'n_features_in_', 'scores_', 'Cs_')
     _FIT = _M_LogisticRegressionCV_fit
@@ -35444,7 +35354,7 @@ class LogisticRegressionCV(_Estimator):
     n_iter_ = _Attribute('n_iter_', 0, 3, 'The number of iterations of the final fit.')
     classes_ = _Attribute('classes_', 1, -1, 'The sorted class labels.')
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'The number of features seen in `fit`.')
-    scores_ = _Contained('scores_', _Attribute('scores_', 2, -1, 'The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes).'), 'labels_dict', (), False, 'classes_')
+    scores_ = _Attribute('scores_', 2, -1, 'The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes).')
     Cs_ = _Attribute('Cs_', 1, -1, 'The grid of C values searched.')
 _set_docs(LogisticRegressionCV, (('fit', (48, 49, 1, 50, 51, 52, 53, 468, 469, 565, 566, 1, 56, 57, 58, 59), 8), ('decision_function', (1270, 1, 50, 51, 52, 53, 1, 56, 57, 1271), 8), ('predict', (470, 471, 1, 50, 51, 52, 53, 1, 56, 57, 668), 8), ('predict_proba', (751, 1, 50, 51, 52, 53, 1, 56, 57, 752), 8), ('score', (669, 670, 1, 50, 51, 52, 53, 468, 469, 1, 56, 57, 671), 8),), _doc)
 
@@ -35456,7 +35366,7 @@ _M_IsotonicRegression_predict = _Method('IsotonicRegression', 'predict', 1)
 _M_IsotonicRegression_transform = _Method('IsotonicRegression', 'transform', 1)
 _M_IsotonicRegression_get_feature_names_out = _Method('IsotonicRegression', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_IsotonicRegression_get_feature_names_out = (None,)
-_K_M_IsotonicRegression_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_IsotonicRegression_get_feature_names_out = ((b'input_features', ''),)
 _M_IsotonicRegression_fit_transform = _Method('IsotonicRegression', 'fit_transform', 1)
 _M_IsotonicRegression_score = _Method('IsotonicRegression', 'score', 0)
 
@@ -35577,7 +35487,6 @@ class LocalOutlierFactor(_Estimator):
 
     _NAME = 'LocalOutlierFactor'
     _PARAMS = ('n_neighbors', 'algorithm', 'leaf_size', 'metric', 'p', 'metric_params', 'contamination', 'novelty', 'n_jobs', 'device')
-    _VALUE_TYPES = {'metric_params': 'dict|None'}
     _estimator_type = 'outlier_detector'
     _ATTRIBUTE_NAMES = ('negative_outlier_factor_', '_fit_X', '_distances_fit_X_', '_lrd', 'offset_', 'n_neighbors_', 'n_samples_fit_', 'n_features_in_')
     _FIT = _M_LocalOutlierFactor_fit
@@ -35677,11 +35586,11 @@ _set_docs(OneClassSVM, (('fit', (48, 49, 1, 50, 51, 52, 53, 54, 55, 565, 566, 1,
 _M_KernelPCA_fit = _Method('KernelPCA', 'fit', 0)
 _M_KernelPCA_fit_transform = _Method('KernelPCA', 'fit_transform', 2)
 _D_M_KernelPCA_fit_transform = (None,)
-_K_M_KernelPCA_fit_transform = ((b'params', 'dict|None'),)
+_K_M_KernelPCA_fit_transform = ((b'params', ''),)
 _M_KernelPCA_transform = _Method('KernelPCA', 'transform', 2)
 _M_KernelPCA_get_feature_names_out = _Method('KernelPCA', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_KernelPCA_get_feature_names_out = (None,)
-_K_M_KernelPCA_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_KernelPCA_get_feature_names_out = ((b'input_features', ''),)
 
 
 class KernelPCA(_Estimator):
@@ -35689,7 +35598,6 @@ class KernelPCA(_Estimator):
 
     _NAME = 'KernelPCA'
     _PARAMS = ('n_components', 'kernel', 'gamma', 'degree', 'coef0', 'kernel_params', 'alpha', 'fit_inverse_transform', 'eigen_solver', 'tol', 'max_iter', 'iterated_power', 'remove_zero_eig', 'random_state', 'copy_X', 'n_jobs', 'numeric_mode', 'device')
-    _VALUE_TYPES = {'kernel_params': 'dict|None'}
     _SKLEARN_TAGS = {'input_tags.sparse': True}
     _ATTRIBUTE_NAMES = ('eigenvalues_', 'eigenvectors_', 'X_fit_', 'K_fit_rows_', 'K_fit_all_', 'n_features_in_')
     _FIT = _M_KernelPCA_fit
@@ -35731,7 +35639,7 @@ _M_PolynomialCountSketch_fit_transform = _Method('PolynomialCountSketch', 'fit_t
 _M_PolynomialCountSketch_transform = _Method('PolynomialCountSketch', 'transform', 2)
 _M_PolynomialCountSketch_get_feature_names_out = _Method('PolynomialCountSketch', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_PolynomialCountSketch_get_feature_names_out = (None,)
-_K_M_PolynomialCountSketch_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_PolynomialCountSketch_get_feature_names_out = ((b'input_features', ''),)
 
 
 class PolynomialCountSketch(_Estimator):
@@ -35776,7 +35684,7 @@ _M_AdditiveChi2Sampler_fit_transform = _Method('AdditiveChi2Sampler', 'fit_trans
 _M_AdditiveChi2Sampler_transform = _Method('AdditiveChi2Sampler', 'transform', 2, sparse_out=True)
 _M_AdditiveChi2Sampler_get_feature_names_out = _Method('AdditiveChi2Sampler', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_AdditiveChi2Sampler_get_feature_names_out = (None,)
-_K_M_AdditiveChi2Sampler_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_AdditiveChi2Sampler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class AdditiveChi2Sampler(_Estimator):
@@ -35820,7 +35728,7 @@ _M_SkewedChi2Sampler_fit_transform = _Method('SkewedChi2Sampler', 'fit_transform
 _M_SkewedChi2Sampler_transform = _Method('SkewedChi2Sampler', 'transform', 2)
 _M_SkewedChi2Sampler_get_feature_names_out = _Method('SkewedChi2Sampler', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_SkewedChi2Sampler_get_feature_names_out = (None,)
-_K_M_SkewedChi2Sampler_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_SkewedChi2Sampler_get_feature_names_out = ((b'input_features', ''),)
 
 
 class SkewedChi2Sampler(_Estimator):
@@ -35961,7 +35869,7 @@ _M_KNNImputer_fit_transform = _Method('KNNImputer', 'fit_transform', 2)
 _M_KNNImputer_transform = _Method('KNNImputer', 'transform', 2)
 _M_KNNImputer_get_feature_names_out = _Method('KNNImputer', 'get_feature_names_out', 0, outputs=('names',))
 _D_M_KNNImputer_get_feature_names_out = (None,)
-_K_M_KNNImputer_get_feature_names_out = ((b'input_features', 'list|None'),)
+_K_M_KNNImputer_get_feature_names_out = ((b'input_features', ''),)
 
 
 class KNNImputer(_Estimator):

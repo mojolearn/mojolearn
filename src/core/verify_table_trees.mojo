@@ -7558,18 +7558,19 @@ def _lane_444() raises -> VerifyLane:
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
     _ki(lane.keys, lane.values, String("max_depth"), 3)
     _ki(lane.keys, lane.values, String("random_state"), 0)
+    _kb(lane.keys, lane.values, String("bootstrap"), False)
     var call_0 = VerifyCall(String("fit"))
-    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
-    call_0.arrays.append(VerifyArray(String("y"), 2, _shape([Int64(12)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000010000000100000001000000010000000100000001000000"))))
-    call_0.tamper = True
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(1)]), verify_hex_bytes(String("0000003e0000003e0000403e0000403e0000e03e0000e03e0000003f0000003f0000503f0000503f0000603f0000603f"))))
+    call_0.arrays.append(VerifyArray(String("y"), 2, _shape([Int64(12)]), verify_hex_bytes(String("000000000000000000000000000000000100000001000000010000000100000002000000020000000200000002000000"))))
     lane.calls.append(call_0^)
     var call_1 = VerifyCall(String("predict"))
-    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(4), Int64(1)]), verify_hex_bytes(String("000000000000e03e0000603f0000803f"))))
     call_1.digest = True
     lane.calls.append(call_1^)
     var call_2 = VerifyCall(String("predict_proba"))
-    call_2.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
+    call_2.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(1), Int64(1)]), verify_hex_bytes(String("00000000"))))
     call_2.digest = True
+    call_2.tamper = True
     lane.calls.append(call_2^)
     lane.digest_call = 1
     return lane^
@@ -7582,10 +7583,10 @@ def _lane_445() raises -> VerifyLane:
     _ki(lane.keys, lane.values, String("n_estimators"), 4)
     _ki(lane.keys, lane.values, String("max_depth"), 3)
     _ki(lane.keys, lane.values, String("random_state"), 0)
+    _kb(lane.keys, lane.values, String("bootstrap"), False)
     var call_0 = VerifyCall(String("fit"))
-    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
-    call_0.arrays.append(VerifyArray(String("y"), 2, _shape([Int64(12)]), verify_hex_bytes(String("000000000000000000000000000000000000000000000000010000000100000001000000010000000100000001000000"))))
-    call_0.tamper = True
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(1)]), verify_hex_bytes(String("0000003e0000003e0000403e0000403e0000e03e0000e03e0000003f0000003f0000503f0000503f0000603f0000603f"))))
+    call_0.arrays.append(VerifyArray(String("y"), 2, _shape([Int64(12)]), verify_hex_bytes(String("000000000000000000000000000000000100000001000000010000000100000002000000020000000200000002000000"))))
     lane.calls.append(call_0^)
     var call_1 = VerifyCall(String(""))
     call_1.function = String("exporters.onnx.write")
@@ -7598,13 +7599,14 @@ def _lane_445() raises -> VerifyLane:
     lane.calls.append(call_2^)
     var call_3 = VerifyCall(String("predict"))
     call_3.on_call = 2
-    call_3.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
+    call_3.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(4), Int64(1)]), verify_hex_bytes(String("000000000000e03e0000603f0000803f"))))
     call_3.digest = True
     lane.calls.append(call_3^)
     var call_4 = VerifyCall(String("predict_proba"))
     call_4.on_call = 2
-    call_4.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
+    call_4.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(1), Int64(1)]), verify_hex_bytes(String("00000000"))))
     call_4.digest = True
+    call_4.tamper = True
     lane.calls.append(call_4^)
     lane.digest_call = 3
     lane.same_as = String("identity.onnx-ext.forest.predict")

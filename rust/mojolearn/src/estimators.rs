@@ -27614,7 +27614,7 @@ impl LogisticRegressionCV {
         #[doc = " The number of iterations of the final fit (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " The sorted class labels (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " The number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
-        #[doc = " The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes) (`[f,m]`, F32)."] ro scores_() -> Matrix<f32> = attribute_matrix(c"scores_");
+        #[doc = " The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes) (`[f,m]`, F32).\n\n Python's labels_dict as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro scores_() -> FunctionOutput = attribute_nested(c"scores_");
         #[doc = " The grid of C values searched (`[m]`, F64).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro cs_() -> FunctionOutput = attribute_nested(c"Cs_");
     }
 

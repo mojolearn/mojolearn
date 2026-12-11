@@ -76,15 +76,15 @@ namespace Mojolearn.LmCorpus
 
 /-- Tokenize a corpus file once and return a TokenizedCorpus: train a vocabulary on its training range, or use yours; the token ids are cached. Python's `lm_corpus.prepare`; returns its output. -/
 def prepare (corpus : Arg) (vocab : Arg := .unset) (cacheDir : Arg := .unset) (vocabSize : Arg := .unset) (minFrequency : Arg := .unset) (vocabSampleBytes : Arg := .unset) (documentBytes : Arg := .unset) (batchDocuments : Arg := .unset) (progress : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.functionStates (#[] : Array String) (#[("corpus", 70, "")] : Array (String × Int64 × String)) (Runtime.given #[("corpus", corpus), ("vocab", vocab), ("cache_dir", cacheDir), ("vocab_size", vocabSize), ("min_frequency", minFrequency), ("vocab_sample_bytes", vocabSampleBytes), ("document_bytes", documentBytes), ("batch_documents", batchDocuments), ("progress", progress), ("device", device)] kwargs) =<< Runtime.function 174 "lm_corpus.prepare" (#[]) (Runtime.given #[("corpus", corpus), ("vocab", vocab), ("cache_dir", cacheDir), ("vocab_size", vocabSize), ("min_frequency", minFrequency), ("vocab_sample_bytes", vocabSampleBytes), ("document_bytes", documentBytes), ("batch_documents", batchDocuments), ("progress", progress), ("device", device)] kwargs))
+  (Runtime.functionStates (#[] : Array String) (#[("corpus", 70, "")] : Array (String × Int64 × String)) #[] =<< Runtime.function 174 "lm_corpus.prepare" (#[]) (Runtime.given #[("corpus", corpus), ("vocab", vocab), ("cache_dir", cacheDir), ("vocab_size", vocabSize), ("min_frequency", minFrequency), ("vocab_sample_bytes", vocabSampleBytes), ("document_bytes", documentBytes), ("batch_documents", batchDocuments), ("progress", progress), ("device", device)] kwargs))
 
 /-- Check that tokenizer is the vocabulary model was trained on, and return it. Python's `lm_corpus.require_vocabulary`; returns its output. -/
 def requireVocabulary (model : Arg) (tokenizer : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.functionStates (#[] : Array String) (#[("tokenizer", 70, "tokenizer")] : Array (String × Int64 × String)) (Runtime.given #[("model", model), ("tokenizer", tokenizer)] kwargs) =<< Runtime.function 175 "lm_corpus.require_vocabulary" (#[]) (Runtime.given #[("model", model), ("tokenizer", tokenizer)] kwargs))
+  (Runtime.functionStates (#[] : Array String) (#[("tokenizer", 70, "")] : Array (String × Int64 × String)) #[] =<< Runtime.function 175 "lm_corpus.require_vocabulary" (#[]) (Runtime.given #[("model", model), ("tokenizer", tokenizer)] kwargs))
 
 /-- A tokenizer for vocabulary, checked against the vocabulary model was trained on. Python's `lm_corpus.tokenizer_for`; returns its output. -/
 def tokenizerFor (model : Arg) (vocabulary : Arg) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.functionStates (#[] : Array String) (#[("tokenizer", 70, "vocabulary")] : Array (String × Int64 × String)) (Runtime.given #[("model", model), ("vocabulary", vocabulary)] kwargs) =<< Runtime.function 176 "lm_corpus.tokenizer_for" (#[]) (Runtime.given #[("model", model), ("vocabulary", vocabulary)] kwargs))
+  (Runtime.functionStates (#[] : Array String) (#[("tokenizer", 70, "")] : Array (String × Int64 × String)) #[] =<< Runtime.function 176 "lm_corpus.tokenizer_for" (#[]) (Runtime.given #[("model", model), ("vocabulary", vocabulary)] kwargs))
 
 end Mojolearn.LmCorpus
 

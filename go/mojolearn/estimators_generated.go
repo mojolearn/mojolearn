@@ -41314,9 +41314,9 @@ func (e *LogisticRegressionCV) C() ([]float64, error) {
 	return attributeVector[float64](e.base(), "C_")
 }
 
-// Scores returns the fitted attribute scores_: The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes).
-func (e *LogisticRegressionCV) Scores() (*Matrix[float32], error) {
-	return attributeAs[float32](e.base(), "scores_")
+// Scores returns the fitted attribute scores_: The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes). Python's labels_dict as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *LogisticRegressionCV) Scores() (Output, error) {
+	return attributeNested(e.base(), "scores_")
 }
 
 // Cs returns the fitted attribute Cs_: The grid of C values searched. Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.

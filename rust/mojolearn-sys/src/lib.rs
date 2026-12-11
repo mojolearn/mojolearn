@@ -57,6 +57,14 @@ pub const MOJOLEARN_STATE_NO_SET_PARAMS: i64 = 576460752303423488;
 /// mojolearn_member_call: dst is r x c, the call answers R x C"), before anything is written (rows compared only when X
 /// is given: a forecast without X writes dst's rows). Without the bit the call sizes nothing more.
 pub const MOJOLEARN_CALL_CHECK_DST: i64 = 1152921504606846976;
+/// Ask member_call_form whether a plain, single-destination call may reuse its form.
+/// If form[16] is negative, pass -form[16] in the call's flags on a cache hit. This
+/// word is opaque. For these outputs form[16] is outside the presented shape.
+/// All other forms must be asked each time. A rejected kept form can be re-asked.
+/// With member_outputs, a plain raw sizing ask may also pass this flag and give two
+/// int64 words at out_dtype. The second receives the checked-call flags or zero.
+/// Calls without this flag retain their original layout and destination conversions.
+pub const MOJOLEARN_CALL_KEEP_FORM: i64 = 576460752303423488;
 /// `#define MOJOLEARN_NOTICED` of the header.
 pub const MOJOLEARN_NOTICED: i64 = 3;
 /// `#define MOJOLEARN_DEVICE_GPU` of the header.
@@ -812,6 +820,26 @@ pub const MOJOLEARN_LENT_MIN_ELEMENTS: i64 = 64;
 /// ("tuple" / "list"); any other type refuses it in the parameter's words. A TEXT is a TEXTS list of one where the type
 /// takes "texts" and not "str", else the TEXT. Construction, set_params, method keywords and function values. No
 /// adapter reads the manifest's value type to choose a kind.
+/// ABI 15 (lane core-asks, same bump, signatures unchanged): THE ONE RULE FOR EVERY UNTYPED VALUE. A function's values
+/// are read by the function's own params exactly as a construction's and a method keyword's are (its schema states each
+/// named argument's value type; resolved once when the call's values are decoded), so no adapter chooses a function
+/// value's kind either. And the flag is also or-ed into four forms a language holds whose reading the parameter's type
+/// decides (each sent as the language holds it):
+/// a BYTE STRING      MOJOLEARN_VALUE_BYTES of ONE item: one BYTES item where the type takes "bytes"; else, where it
+/// takes "array", the NUMBERS of its byte values; else the object "<bytes object>" (numbers[i] 0)
+/// or "<bytearray object>" (numbers[i] 1), refused at the parameter's stage.
+/// a NAME             MOJOLEARN_VALUE_CALLABLE (a function, or a class: numbers[i] 1 for a type, 0 for a function) or
+/// MOJOLEARN_VALUE_OBJECT (a type the language holds as an object: a NumPy dtype), texts[i] its
+/// repr / description as always, tuples[i] the address of its NUL-ended NAME: the TEXT of the name
+/// where the parameter is stated "callable_by_name" (a function) / "type_as_name" (a type), else the
+/// CALLABLE / OBJECT it is.
+/// a LISTED CONTAINER a TREE whose root is a LIST of its items, the root node's text the container's description
+/// ("<range object>"): where the type takes "array", its items as a list is read (all numbers a
+/// NUMBERS, all texts a TEXTS, else the TREE list); else that object, refused at the parameter's
+/// stage. A dict is a TREE whose root is a DICT: the list of its KEYS where the type takes "array"
+/// and not "dict", else the dict.
+/// a TUPLE WITH None  a TREE whose root is a TUPLE of INT / FLOAT / NONE leaves: where the type takes "tuple", NUMBERS
+/// with MOJOLEARN_NONE_NAN_BITS for each None; else the same TREE with a LIST root.
 pub const MOJOLEARN_VALUE_UNTYPED: i64 = 1024;
 /// `#define MOJOLEARN_HANDLE_DROP` of the header.
 pub const MOJOLEARN_HANDLE_DROP: i64 = -1;
@@ -1087,6 +1115,12 @@ pub const MOJOLEARN_PRESENT_OPTIONAL: i64 = 8;
 /// of pairs: n_train, n_test); a "csr" is MOJOLEARN_RESULT_FORM_CSR with the fields "data", "indices", "indptr" and
 /// "shape" (int64 [2]: from the attributes "csr_shape" names, "rows" the row count indptr gives). Python's None stays
 /// MOJOLEARN_PRESENT_NONE. An adapter keeps ONE nested RESULT reader and no container code.
+/// ABI 15 (lane core-asks, item 3; same bump): a "labels_dict" container (LogisticRegressionCV.scores_, Python's
+/// {class label: the read}) is ONE MAPPING keyed by the label VALUES its "keys_from" attribute holds (classes_), each key
+/// written as THE KEY SEGMENTS write a caller's key (a text, an int, "%T" / "%F", a float), each field the whole read as
+/// stored, sharing one array (MOJOLEARN_RESULT_FORM_SHARED_TABLE); for exactly two labels the first is left out.
+/// mojolearn_estimator_present and
+/// mojolearn_estimator_result answer it; the plain read (mojolearn_estimator_attribute) is the table itself.
 pub const MOJOLEARN_PRESENT_RESULT: i64 = 9;
 /// ABI 15: mojolearn_estimator_attribute_shape with an extents buffer of `capacity` words (MOJOLEARN_SHAPE_MAX 8 holds
 /// every attribute): *rank 0 .. 8 and extents[0 .. rank - 1] (the rest 0). An attribute whose state holds its full
@@ -1142,6 +1176,10 @@ pub const MOJOLEARN_NESTING_MAPPING: i64 = 3;
 /// ABI 15 (lane adapters-thin, rows 11-15): a RESULT of a sparse matrix (a "csr" container attribute): the fields
 /// "data", "indices", "indptr" (each rank 1, as stored) and "shape" (int64 [2]).
 pub const MOJOLEARN_RESULT_FORM_CSR: i64 = 5;
+/// A mapping in which all public keys (encoded label segments) refer to one array. The public directory's
+/// descriptors share the first field's storage. Materialize that field once and bind each key to it. Zero keys
+/// represent an empty mapping; one key still represents a mapping. Named reads accept every listed key.
+pub const MOJOLEARN_RESULT_FORM_SHARED_TABLE: i64 = 6;
 /// ABI 15 (lane behind-c-a, E4; same bump): A FUNCTION'S OUTPUTS SIZED AND FORMED FOR THE CALL'S ARRAYS, in one call:
 /// mojolearn_function_outputs (dst_ranks, dst_dtypes one word per visible output, dst_shapes 8 per output) with the
 /// arrays' dtype words given (array_dtypes as mojolearn_function_call takes them; NULL: none follows), so an output whose
@@ -1172,6 +1210,25 @@ pub const MOJOLEARN_CALL_FORM_SCALAR: i64 = 5;
 /// names_cap below the names' bytes is refused in words and nothing is written. The '@' form fields and the notices
 /// are not listed (read them by name). Any thread (RESULT HANDLES).
 pub const MOJOLEARN_RESULT_FIELD_WORDS: i64 = 14;
+/// ABI 15 (lane fields-form, 2026-12-11; same bump, an addition: ABI 15 has not shipped): A WHOLE RESULT IN ONE CALL,
+/// so a small RESULT is read with ONE call after the call that minted it (was mojolearn_result_form, then
+/// mojolearn_result_fields, then each '@' form field by name). form[MOJOLEARN_RESULT_READ_WORDS], always written:
+/// 0 .. 3  mojolearn_result_form's four words (the answer form, the public field count P, 1 when nested, the public
+/// names' bytes)
+/// 4       F, the count of the FORM FIELDS (every field whose name starts with '@': "@form", "@handles", "@names",
+/// "@nesting", "@nesting_forms", "@nesting_counts"; the notices are not listed: mojolearn_result_notice)
+/// 5       the bytes of every listed name (public and form fields), each NUL-ended
+/// 6       1 when the directory below was written (the read is whole), 0 when `n_fields` < P + F or `names_cap` <
+/// word 5: nothing else was written; call once more with words for P + F fields and word 5 name bytes
+/// 7       0 (reserved)
+/// `words` (MOJOLEARN_RESULT_FIELD_WORDS per field, as mojolearn_result_fields: name end, dtype, rank, eight extents,
+/// the bytes a read as stored copies, their ADDRESS (readable until mojolearn_result_free), the zero-width mark) and
+/// `names` hold fields 0 .. P-1, THE PUBLIC FIELDS in mojolearn_result_name's order, then P .. P+F-1, THE FORM FIELDS
+/// in their stored order (an adapter finds "@nesting" among those by index range, never by filtering public names). A
+/// caller passes a small capacity it keeps (say 16 fields and 1024 name bytes): a RESULT that fits is read whole in
+/// this one call, a larger one in two. A short capacity is no refusal (return 0); NULL words or names with any capacity
+/// ask the form words alone. Any thread (RESULT HANDLES); no copy of any field's bytes.
+pub const MOJOLEARN_RESULT_READ_WORDS: i64 = 8;
 /// ABI 15 (lane interchange, 2026-12-10; same bump, no signature changed: ABI 15 has not shipped): DLPACK AND THE
 /// ARROW C DATA INTERFACE, IN AND OUT, NO COPY (core/dlpack_in.mojo, core/interchange_out.mojo, core/arrow_table_plan.mojo).
 /// They are THE way a framework's array or a dataframe's columns cross the boundary; no second path is kept beside them.
@@ -6938,26 +6995,25 @@ extern "C" {
     /// name, each as mojolearn_estimator_present writes it) and "@result_class" (TEXT rank 0, the Python class). Any other
     /// FIT without a fit output is refused as before.
     pub fn mojolearn_member_call_form(family: i64, state: i64, op: i64, flags: i64, x: *const c_void, rows: i64, cols: i64, x_dtype: i64, y: *const c_void, y_rows: i64, y_cols: i64, y_dtype: i64, n_keywords: i64, form: *mut i64) -> i64;
-    /// ABI 15 (lane behind-c-a, E2; unreleased, so added in the same bump): THE FORM OF THE COMING CALL, ASKED WITH THE
-    /// CALL'S OWN ARGUMENTS. op, flags, x, rows, cols, x_dtype, y, y_rows, y_cols and y_dtype exactly as the coming
-    /// mojolearn_member_call_named passes them (x a strided, table, sparse or text descriptor or a dense array; flags with its
-    /// query field; MOJOLEARN_CALL_NOTICES and MOJOLEARN_CALL_CHECK_DST ignored), and n_keywords, the keyword count that call
-    /// passes. form[MOJOLEARN_X_FORM_WORDS] as mojolearn_member_output_form_x (words 0 .. 7 mojolearn_member_output_form's,
-    /// word 8 the answer's rank in X's terms, 9 .. 16 its extents; for an X that is no strided descriptor, word 3 and its
-    /// three extents). The core makes the call's sizing ask itself: op MOJOLEARN_OP_FIT with a query field q (a fit output)
-    /// is q's fit-output ask (MOJOLEARN_SIZE_FIT_OUTPUT), a FIT without one and a PARTIAL_FIT answer nothing to size and are
-    /// refused in words; a strided X is read as the call reads it; a TABLE y's word is the one its fit keeps (the
-    /// mojolearn_member_y_word rule: no second call), a strided y's element word beside MOJOLEARN_LAYOUT_STRIDED,
-    /// MOJOLEARN_LAYOUT_Y_MATRIX as y_dtype carries it, y's columns the targets; X NULL with y given is sized by y's rows;
-    /// MOJOLEARN_CALL_FORM_KEYWORDS asked with n_keywords > 0 answers MOJOLEARN_CALL_FORM_RESULT. Then: allocate the dst at
-    /// words 8 .. 16 in dtype form[2] and call (MOJOLEARN_CALL_FORM_DST), or call with n_dst 0 and result
-    /// (MOJOLEARN_CALL_FORM_RESULT), or ask mojolearn_member_list_counts (MOJOLEARN_CALL_FORM_LIST). One call (it replaces
-    /// mojolearn_member_output_form / _output_form_x and, for a table y, mojolearn_member_y_word, which stay for C callers).
-    /// Lane core-forms (B2, same bump): a FIT without a fit output whose schema states Python's RESULT OBJECT (STL.fit's
-    /// DecomposeResult; the manifest's "result_object") answers MOJOLEARN_CALL_FORM_RESULT (every other word 0): call
-    /// mojolearn_member_call_named with a result; its RESULT holds one field per result_object attribute (by its Python
-    /// name, each as mojolearn_estimator_present writes it) and "@result_class" (TEXT rank 0, the Python class). Any other
-    /// FIT without a fit output is refused as before.
+    /// ABI 15 (lane core-asks, item 1; unreleased, so added in the same bump): THE FORM OF THE COMING CALL, ASKED WITH ITS
+    /// KEYWORDS. As mojolearn_member_call_form, with the coming mojolearn_member_call_named's named values (n_keywords,
+    /// keywords, kinds, numbers, integers, tuples exactly as that call passes them; texts and handles are not read) in place
+    /// of its keyword count. An input given as its COLUMNS (the named values "X.0" .. "X.<k-1>" / "y.0" .. "y.<k-1>", each
+    /// one vector as the language holds it: NonlinearMixedEffects.predict(ID=..., TIME=...)) is sized as the call stacks
+    /// it: X rows x k float64 (a column's rows: a described column's extent 0, a dense one's integers[i] over numbers[i]),
+    /// y a float64 matrix of its k columns (MOJOLEARN_LAYOUT_Y_MATRIX for a fit); x / y are then NULL. The KEYWORDS rule
+    /// counts the call's own keywords (not the columns, not the reserved "feature_names_in" / "feature_names_by_name"). A
+    /// call given no column is answered exactly as mojolearn_member_call_form. One call; no element is read.
+    pub fn mojolearn_member_call_form_named(family: i64, state: i64, op: i64, flags: i64, x: *const c_void, rows: i64, cols: i64, x_dtype: i64, y: *const c_void, y_rows: i64, y_cols: i64, y_dtype: i64, n_keywords: i64, keywords: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, tuples: *const *const f64, form: *mut i64) -> i64;
+    /// ABI 15 (lane core-asks, item 1; unreleased, so added in the same bump): THE FORM OF THE COMING CALL, ASKED WITH ITS
+    /// KEYWORDS. As mojolearn_member_call_form, with the coming mojolearn_member_call_named's named values (n_keywords,
+    /// keywords, kinds, numbers, integers, tuples exactly as that call passes them; texts and handles are not read) in place
+    /// of its keyword count. An input given as its COLUMNS (the named values "X.0" .. "X.<k-1>" / "y.0" .. "y.<k-1>", each
+    /// one vector as the language holds it: NonlinearMixedEffects.predict(ID=..., TIME=...)) is sized as the call stacks
+    /// it: X rows x k float64 (a column's rows: a described column's extent 0, a dense one's integers[i] over numbers[i]),
+    /// y a float64 matrix of its k columns (MOJOLEARN_LAYOUT_Y_MATRIX for a fit); x / y are then NULL. The KEYWORDS rule
+    /// counts the call's own keywords (not the columns, not the reserved "feature_names_in" / "feature_names_by_name"). A
+    /// call given no column is answered exactly as mojolearn_member_call_form. One call; no element is read.
     pub fn mojolearn_member_list_counts(family: i64, state: i64, op: i64, flags: i64, counts: *mut i64, cap: i64, t: *mut i64) -> i64;
     /// A fitted block (MOJOLEARN_BLOCK_*, e.g. KMeans centers MOJOLEARN_BLOCK_FAMILY, linear coefficients
     /// MOJOLEARN_BLOCK_COEF): *rows, *cols, *dtype receive its shape; with dst != NULL the block is COPIED
@@ -7504,6 +7560,24 @@ extern "C" {
     pub fn mojolearn_result_form(result: i64, form: *mut i64) -> i64;
     /// `mojolearn_result_fields` of the header.
     pub fn mojolearn_result_fields(result: i64, words: *mut i64, n_fields: i64, names: *mut c_char, names_cap: i64, names_length: *mut i64) -> i64;
+    /// `mojolearn_result_read` of the header.
+    pub fn mojolearn_result_read(result: i64, form: *mut i64, words: *mut i64, n_fields: i64, names: *mut c_char, names_cap: i64) -> i64;
+    /// ABI 15 (lane fields-form, 2026-12-11; same bump, additions): AN ANSWER AND ITS READ IN ONE CALL, for the two reads
+    /// whose answer is a small RESULT on every attribute or parameter read: mojolearn_estimator_present (an attribute's
+    /// whole answer) and mojolearn_estimator_get_params, each followed by mojolearn_result_read of the RESULT it wrote, so
+    /// a param attribute, a text attribute or get_params of a few parameters is ONE C call. Arguments: the entry's, then
+    /// mojolearn_result_read's (form NULL refused). A refused answer writes *result 0 and returns its refusal (nothing
+    /// read); an answer written: *result holds the RESULT (the caller frees it, also when the read's capacity was short:
+    /// form[6] 0, call mojolearn_result_read once more). Thread rules: the entry's.
+    pub fn mojolearn_estimator_present_read(state: i64, name: *const c_char, result: *mut i64, form: *mut i64, words: *mut i64, n_fields: i64, names: *mut c_char, names_cap: i64) -> i64;
+    /// ABI 15 (lane fields-form, 2026-12-11; same bump, additions): AN ANSWER AND ITS READ IN ONE CALL, for the two reads
+    /// whose answer is a small RESULT on every attribute or parameter read: mojolearn_estimator_present (an attribute's
+    /// whole answer) and mojolearn_estimator_get_params, each followed by mojolearn_result_read of the RESULT it wrote, so
+    /// a param attribute, a text attribute or get_params of a few parameters is ONE C call. Arguments: the entry's, then
+    /// mojolearn_result_read's (form NULL refused). A refused answer writes *result 0 and returns its refusal (nothing
+    /// read); an answer written: *result holds the RESULT (the caller frees it, also when the read's capacity was short:
+    /// form[6] 0, call mojolearn_result_read once more). Thread rules: the entry's.
+    pub fn mojolearn_estimator_get_params_read(state: i64, deep: i64, result: *mut i64, form: *mut i64, words: *mut i64, n_fields: i64, names: *mut c_char, names_cap: i64) -> i64;
     /// ABI 15 (thin-core audit of lane adapters-thin, its remainder 4; same bump, no signature changed): A C-ORDER COPY OF A
     /// DESCRIBED ARRAY. The elements of the array `src` describes (data, dtype, rank 0 .. 8, extents, byte strides of any
     /// sign) written to `dst` in C order, each element's bytes as stored (no conversion, no byte swap), the rows split

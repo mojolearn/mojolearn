@@ -11760,12 +11760,14 @@ def _params_67() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T144, _T144, _T144, "", "", _T144, _T144, "", "", "")
     p1.json_text = True
+    p1.untyped_parts = 1024
     e.params.append(p1^)
     # fit_params
     var p2 = SchemaParam("fit_params", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T144, _T144, _T144, "", "", _T144, _T144, "", "", "")
     p2.json_text = True
+    p2.untyped_parts = 1024
     e.params.append(p2^)
     # method
     var p3 = SchemaParam("method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -14933,6 +14935,7 @@ def _params_102() -> SchemaEstimator:
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, "", "", "", "", "", _T275, _T276, "", "", "")
     p5.untyped_rule = 0
+    p5.untyped_parts = 1024
     p5.positional = True
     p5.refuse_truthy = True
     p5.refuse_text = String(_T277)
@@ -21817,6 +21820,7 @@ def _params_175() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T440, _T440, _T440, "", _T440, _T440, _T440, _T440, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 1024
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -21861,6 +21865,7 @@ def _params_176() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T440, _T440, _T440, "", _T440, _T440, _T440, _T440, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 1024
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -22050,7 +22055,7 @@ def _params_180() -> SchemaEstimator:
     # regex
     var p0 = SchemaParam("regex", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p0.untyped_parts = 71
+    p0.untyped_parts = 1095
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -32180,6 +32185,7 @@ def _params_291() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 16
     p0.untyped_rule = 0
+    p0.untyped_parts = 1024
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p0_f0.word_index.append(28)
     p0_f0.word_what.append(0)
@@ -34151,7 +34157,7 @@ def _params_309() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 27
     p2.untyped_rule = 0
-    p2.untyped_parts = 64
+    p2.untyped_parts = 576
     p2.none_number = 0.0
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p2.forms.append(p2_f0^)
@@ -35818,11 +35824,13 @@ def _params_324() -> SchemaEstimator:
     var p7 = SchemaParam("fit_params", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p7.untyped_rule = 0
+    p7.untyped_parts = 1024
     e.params.append(p7^)
     # params
     var p8 = SchemaParam("params", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p8.untyped_rule = 0
+    p8.untyped_parts = 1024
     e.params.append(p8^)
     # device
     var p9 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -37303,6 +37311,7 @@ def _params_344() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T889, _T889, _T889, _T889, "", _T889, _T276, "", "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 1
+    p1.untyped_parts = 1024
     p1.dict_text_keys = True
     e.params.append(p1^)
     # numeric_mode
@@ -37391,7 +37400,7 @@ def _params_346() -> SchemaEstimator:
     # binding
     var p1 = SchemaParam("binding", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p1.untyped_parts = 70
+    p1.untyped_parts = 1094
     p1.positional = True
     e.params.append(p1^)
     return e^
@@ -39106,6 +39115,7 @@ def _params_368() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T955, _T956, _T957, _T958, "", _T959, _T960, "", "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 8
+    p2.untyped_parts = 1024
     p2.positional = True
     p2.dict_text_keys = True
     e.params.append(p2^)
@@ -39378,6 +39388,7 @@ def _params_369() -> SchemaEstimator:
     schema_kind_texts(p6, e.name, _T955, _T956, _T957, _T958, "", _T959, _T960, "", "", "")
     p6.pack = SCHEMA_PACK_AUX
     p6.index = 8
+    p6.untyped_parts = 1024
     p6.positional = True
     p6.dict_text_keys = True
     e.params.append(p6^)
@@ -48833,7 +48844,7 @@ def _params_472() -> SchemaEstimator:
     p21.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p21, e.name, "", "", "", "", "", _T1214, _T1215, "", "", "")
     p21.untyped_rule = 0
-    p21.untyped_parts = 64
+    p21.untyped_parts = 1088
     p21.refuse_text = String(_T1216)
     e.params.append(p21^)
     # outlier_detector
@@ -48856,6 +48867,7 @@ def _params_472() -> SchemaEstimator:
     p24.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p24, e.name, "", "", "", "", "", _T275, _T276, "", "", "")
     p24.untyped_rule = 0
+    p24.untyped_parts = 1024
     p24.refuse_text = String(_T1219)
     e.params.append(p24^)
     # user_splits_fixed
@@ -49255,6 +49267,7 @@ def _params_475() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T1244, _T1244, _T1244, _T1244, "", _T1244, _T276, "", "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 4
+    p2.untyped_parts = 1024
     p2.dict_text_keys = True
     e.params.append(p2^)
     # intercept_based

@@ -48897,9 +48897,9 @@ struct LogisticRegressionCV(MojolearnModel, Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def scores_(self) raises -> List[Float32]:
-        """The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes) (shape [f,m], F32)."""
-        return self.member.attribute_f32(String("scores_"))
+    def scores_(self) raises -> NamedOutputs:
+        """The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes) (Python's dict keyed by the values of classes_: each label's table by `.f64(key)`, the key the label as the core writes it: an int label its digits, `names()` lists them)."""
+        return self.member.attribute_result(String("scores_"))
 
     def Cs_(self) raises -> List[Float64]:
         """The grid of C values searched (Python's list of float)."""
