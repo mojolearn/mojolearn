@@ -1093,8 +1093,9 @@ def verify_keys(m, target, mode, flags=None):
     toolchain pin (pixi.toml less its tasks, pixi.lock), the build steps after the compile (KEY_BUILD), the build
     environment (KEY_ENV) and the C compiler; modules are read as raw bytes. Two runs with
     equal keys ran the same source with the same compiler and flags against the same references: the operator may
-    reuse the earlier verdict (reuse stays opt-in). Staged once; each closure walk is serial by nature (an import
-    walk over a few thousand small files, seconds). Returns {unit: {"key", "modules"}}."""
+    reuse the earlier verdict (tools/release_changed.py decides it, with the bytes under test bound to these keys).
+    Staged once; the closure walks (the front's and one per unit) run side by side on a thread pool sized from the
+    cores (lane changed-only). Returns {unit: {"key", "modules", "reaches"}}."""
     tree = Path(tempfile.mkdtemp(prefix="capi_split_keys_"))
     try:
         roots = stage(m, tree)
@@ -1105,7 +1106,13 @@ def verify_keys(m, target, mode, flags=None):
                 (tree / probe).write_text("".join("import %s\n" % r[:-5].replace("/", ".")
                                                   for r in u["member_rows"] + u["function_rows"]))
                 roots.append((u["unit"], probe))
-        front_digest, _n = _closure_digest(tree, ROOT_MODULE, KEY_FRONT_SKIP)
+        # lane changed-only (2026-12-10): the closure walks are independent units (the front and one per unit): run
+        # across a thread pool as seam_digests does (file reads and hashes), workers from the host's cores
+        workers = max(1, min(len(roots), fanout.cores_allowed()))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            walked = dict(zip([n for n, _ in roots], pool.map(
+                lambda nr: _closure_digest(tree, nr[1], KEY_FRONT_SKIP if nr[0] == "front" else ()), roots)))
+        front_digest, _n = walked["front"]
         common = hashlib.sha256()
         common.update(b"front\0" + front_digest.encode())
         common.update(b"column\0" + target.encode() + b"\0" + mode.encode())
@@ -1121,11 +1128,7 @@ def verify_keys(m, target, mode, flags=None):
             p = REPO / rel
             common.update(b"build\0" + rel.encode() + b"\0"
                           + (hashlib.sha256(p.read_bytes()).digest() if p.is_file() else b"-"))
-        digests = {}
-        for name, root in roots:
-            if name == "front":
-                continue
-            digests[name] = _closure_digest(tree, root)
+        digests = {name: walked[name] for name, _root in roots if name != "front"}
         class_unit = _class_units(m)
         out = {}
         for name in sorted(digests):
@@ -1222,21 +1225,9 @@ def main(argv=None):
     m = load_map()
     if args.cmd == "keys":
         units = verify_keys(m, args.target, args.mode, None if args.flags is None else args.flags.split())
-        libraries = {}
-        for lib in args.library:
-            p = Path(lib)
-            if not p.is_file():
-                libraries[p.name] = "-"
-                continue
-            hl = hashlib.sha256()
-            with open(p, "rb") as fh:
-                for chunk in iter(lambda: fh.read(1 << 24), b""):
-                    hl.update(chunk)
-            libraries[p.name] = hl.hexdigest()
-        Path(args.json).write_text(json.dumps({"schema": "mojolearn.verify-unit-keys.v1", "target": args.target,
-                                               "mode": args.mode, "units": units, "libraries": libraries},
-                                              indent=1, sort_keys=True) + "\n")
-        print("capi_split: verify keys of %d units -> %s" % (len(units), args.json))
+        doc = keys_document(units, args.target, args.mode, args.library)
+        Path(args.json).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+        print("capi_split: verify keys of %d units (%s form) -> %s" % (len(units), doc["form"], args.json))
         return 0
     if args.cmd == "check":
         problems = check(m)
