@@ -281,11 +281,16 @@ end
 % lane forms-b: the plan's containers (cell rows, rows, a Map, a sparse record, a cut output), explicit folds laid out as
 % THE FOLDS WORDS, a cv of folds through a real function call, a record argument sent as its parts
 function test_forms_b()
-% (thin6-g2: a method's / function's output container is the core's nested RESULT, read by read_result below; the one
-% container MATLAB builds is a keyed state attribute's map)
-m = mojolearn.Model.keyed_map({'a'; 'b'}, [2; 7]);
-check(isa(m, 'containers.Map') && strcmp(m(7), 'b'), 'a keyed state attribute: a Map from the keys read');
-check(isequal(mojolearn.Model.keyed_map([], [2; 7]), []), 'None stays []');
+% (thin6-g2: a method's / function's output container is the core's nested RESULT, read by read_result below; lane
+% adopt-r-matlab, core-forms B1: a keyed state attribute's map is made from the core's named states, Model.m
+% present_models: the test of `keyed_map` is deleted with it)
+% THE KEY SEGMENTS and the empty mapping (core-forms AUDIT ADDENDA): a caller's key decoded, an empty dict a struct
+s = mojolearn.Model.read_result({'d.a%2Eb', 'd.%s0', 'd.%r0%2E5', 'd.%T'}, {1, 2, 3, 4}, struct('ml_form', [1 0]));
+check(isequal(mojolearn.Model.path_parts('d.%i-1'), {'d', '-1'}), 'a negative int key segment');
+check(isstruct(s.d) && numel(fieldnames(s.d)) == 4, 'four decoded keys');
+meta = struct('ml_form', [1 1], 'nesting', {{'e'}}, 'nesting_forms', 3, 'nesting_counts', 0);
+e = mojolearn.Model.read_result({'x'}, {1}, meta);
+check(isstruct(e.e) && isempty(fieldnames(e.e)), 'MOJOLEARN_NESTING_MAPPING: an empty struct');
 % THE ONE NESTED RESULT READER (lane adapters-thin K1): VALUE the one field; a tuple "0", "1" under a root TUPLE a cell
 % row; rows "<i>.<j>" a cell of cell rows; dotted names nested; CSR a sparse matrix
 check(isequal(mojolearn.Model.read_result({'a'}, {5}, struct('ml_form', [0 0])), 5), 'VALUE: the one field');

@@ -984,31 +984,8 @@ classdef Model < handle
                                    (iscell(e) && numel(e) == 2 && isa(e{2}, 'mojolearn.Model')), v(:)'));
         end
 
-        function v = keyed_map(v, keys)
-            % A keyed STATE attribute (plan `keyed_states`: SurvivalX's fitters_ by causes_): a containers.Map from the
-            % keys read to the models read, the one container MATLAB still builds (its map from two reads). [] (Python's
-            % None) stays []. Layout only. (thin6-g2: `contain`'s tuple / list / rows forms, `typed_row` and
-            % `typed_item` are deleted: every method and function output container is the core's nested RESULT,
-            % thin5-core D3 and thin6-core M1.)
-            if isequal(v, [])
-                return;
-            end
-            items = mojolearn.Model.cell_items(v);
-            ks = mojolearn.Model.cell_items(keys);
-            if ~isempty(ks) && ischar(ks{1})
-                m = containers.Map('KeyType', 'char', 'ValueType', 'any');
-            else
-                m = containers.Map('KeyType', 'double', 'ValueType', 'any');
-            end
-            for k = 1:min(numel(ks), numel(items))  % driver-loop: over the dict's entries
-                if ischar(ks{k})
-                    m(ks{k}) = items{k};
-                else
-                    m(double(ks{k})) = items{k};
-                end
-            end
-            v = m;
-        end
+        % (Deleted, lane adopt-r-matlab (core-forms B1): `keyed_map`, a keyed STATE attribute's containers.Map built from
+        % two reads: the core answers the named states whole, `present_models` maps them.)
 
         function items = cell_items(v)
             % The items of a read as a cell row (a cell's own items; an array's elements in Python's row-major order).
