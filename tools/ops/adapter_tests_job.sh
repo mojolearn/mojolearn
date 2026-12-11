@@ -16,6 +16,10 @@
 #                           AGENTS.md "Keep caches"): Go, Rust (rustup), Julia, Lean (elan), each adapter's own
 #                           package caches; R, Octave, CMake and the C++ compiler come from apt once
 #       AT_TIMEOUT          seconds per adapter (default 3600); the adapter's whole process group is stopped after it
+#       AT_MOJO_SMOKE_BIN   a mojo_api_smoke binary the CALLER compiles or compiled inside its own locked build phase
+#                           (its <bin>.done holds "rc=<n> secs=<s>" when that compile is over); the mojo unit then
+#                           compiles nothing and takes no lock (see `mojo` below)
+#       AT_MOJO_SMOKE_LOG   that compile's log, whose tail the mojo unit prints when the compile failed
 #       AT_BLOCKING         0 (default): THE GATE REPORTS. Each adapter's verdict is in SUMMARY.md and the job exits 0
 #                           whatever the adapters did (red adapters are known on 2026-12-10). 1: any red adapter makes
 #                           the job exit 1. HOW IT BECOMES BLOCKING: once a run shows every adapter green, the
@@ -40,8 +44,13 @@
 #   lean    cd lean; lake test (the toolchain of lean/lean-toolchain, through elan)
 #   matlab  octave: run_tests() of matlab/mojolearn/tests (MATLAB itself is not on a box)
 #   mojo    mojo_api_smoke.mojo, which runs the typed API checks and the shared conformance cases, compiled with the host flags,
-#           then run: the Mojo adapter over the one case file. It compiles the core: it takes the box's build lock
-#           (${CPU_CHECKS_HOME:-/root/cpu-checks}/build.lock, one build at a time on the box) and one compiler thread
+#           then run: the Mojo adapter over the one case file. Its compile is one whole-core `mojo build` (about 90
+#           minutes, one compiler thread, about 56 GB; tools/ops/mojo_smoke_lib.sh). AT_MOJO_SMOKE_BIN given (a build
+#           job compiled it inside its own locked build phase, beside its other compiles: capi_release_build_job.sh,
+#           compile_round_job.sh): the unit waits for <bin>.done and runs the binary; it compiles nothing and takes no
+#           lock. Not given (this script run on its own): the unit compiles it, holding the box's build lock
+#           (${CPU_CHECKS_HOME:-/root/cpu-checks}/build.lock, one build job at a time on the box) and a ledger entry of
+#           its measured peak (tools/ops/box_mem_sched.sh) for the compile only, beside the other adapters' test runs
 #
 # PARALLEL PLAN (AGENTS.md hard rules). The units are the adapters: independent processes, all started at once, each in
 # its own process group (GNU timeout leads one), so one adapter's crash, hang or deadlock never hides another's. Inside
@@ -49,6 +58,11 @@
 # jobs); Julia, R, Octave and the Mojo runner are serial inside by their runners (one process over the case file). The
 # toolchain installs before them are serial by nature where they share apt's lock (one apt-get for every package) and
 # run side by side otherwise (Go, Rust, Julia, Lean downloads). Busy cores of total are sampled into busy_cores.txt.
+# THE MOJO SMOKE'S COMPILE (serial by nature: one whole-core root, one compiler thread) never holds the box's build lock
+# after a build job: a build job compiles it inside its own locked phase, beside its own compiles, and passes
+# AT_MOJO_SMOKE_BIN; the adapters here start at once beside that compile's tail, and the mojo unit runs the binary when
+# its .done appears. So no other build job on the box waits behind it. Run on its own (no AT_MOJO_SMOKE_BIN), this
+# script compiles it as its mojo unit beside the other adapters, under the build lock and a memory-ledger entry.
 set -u
 TREE=$(pwd)
 RES=${MOJOLEARN_RESULTS_DIR:?adapter_tests_job.sh needs MOJOLEARN_RESULTS_DIR (tools/box_persist_run.sh sets it)}
@@ -139,6 +153,10 @@ say "toolchains ready in $(( $(date +%s) - START ))s (toolchains.log)"
 W="$RES.work"   # build trees outside the results (only logs and verdicts are persisted)
 mkdir -p "$W"
 LOCK=${CPU_CHECKS_HOME:-/root/cpu-checks}/build.lock
+LEDGER=${CPU_CHECKS_HOME:-/root/cpu-checks}/ledger   # tools/ops/box_mem_sched.sh's ledger, shared by the box's jobs
+TAG=at-$(basename "$RES")
+MOJO_BIN=${AT_MOJO_SMOKE_BIN:-}
+MOJO_LOG=${AT_MOJO_SMOKE_LOG:-}
 unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
     case "$1" in
         c)
@@ -156,9 +174,22 @@ unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
         lean) echo "cd lean && lake test" ;;
         matlab) echo "octave --no-gui --quiet --eval \"addpath('matlab/mojolearn/tests'); exit(run_tests())\"" ;;
         mojo)
-            echo "flags=\$(bash tools/ops/capi_build.sh --target host --mode identical --print-flags) || exit 2;" \
-                 "flock -w ${BUILD_LOCK_WAIT:-21600} -E 75 '$LOCK' env MOJOLEARN_COMPILE_JOBS=1 pixi run mojo build -j 1 \$flags -I src -I . -o '$W/mojo_api_smoke'" \
-                 "src/mojo_api/tests/mojo_api_smoke.mojo && '$W/mojo_api_smoke'" ;;
+            if [ -n "$MOJO_BIN" ]; then
+                # compiled by the caller inside its locked build phase (header): wait for that compile, then run it;
+                # the unit's deadline (MOJO_TIMEOUT) bounds the wait
+                echo "while [ ! -f '$MOJO_BIN.done' ]; do sleep 10; done; echo \"the caller's compile: \$(cat '$MOJO_BIN.done')\";" \
+                     "grep -q '^rc=0 ' '$MOJO_BIN.done' || { echo 'error: the Mojo smoke did not compile (${MOJO_LOG:-the caller has its log})';" \
+                     "${MOJO_LOG:+tail -n 40 '$MOJO_LOG';} exit 1; }; '$MOJO_BIN'"
+            else
+                # run on its own: the compile holds the box's build lock and a ledger entry of its peak (the
+                # box_mem_sched.sh ledger: "<pid> <kB>", dropped by the readers once the pid is gone) for the compile
+                # only, then the binary runs with neither
+                echo ". tools/ops/mojo_smoke_lib.sh || exit 2; exec 7>> '$LOCK';" \
+                     "flock -w ${BUILD_LOCK_WAIT:-21600} -E 75 7 || { echo 'error: no build lock on $LOCK'; exit 75; };" \
+                     "mkdir -p '$LEDGER' 2> /dev/null && echo \"\$\$ \$(mojo_smoke_peak_kb)\" > '$LEDGER/$TAG-mojo-smoke';" \
+                     "mojo_smoke_build '$W/mojo_api_smoke'; rc=\$?; rm -f '$LEDGER/$TAG-mojo-smoke'; flock -u 7; exec 7>&-;" \
+                     "mojo_smoke_record_peak '$W/mojo_api_smoke'; [ \$rc = 0 ] || exit \$rc; '$W/mojo_api_smoke'"
+            fi ;;
         *) echo "echo 'unknown adapter $1'; exit 2" ;;
     esac
 }
