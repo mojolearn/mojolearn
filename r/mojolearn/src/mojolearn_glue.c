@@ -1831,11 +1831,63 @@ static int64_t ml_y_word(SEXP y, int64_t y_dtype) {
     return (TYPEOF(dim) == INTSXP && XLENGTH(dim) == 2) ? (y_dtype | MOJOLEARN_LAYOUT_Y_MATRIX) : y_dtype;
 }
 
+/* THE ONE MEMBER CALL (lane adopt-r-matlab; behind-c-b AUDIT (6): R's call side repeated the 37-argument call, its
+ * input packing and its check at seven call sites in ml_fit, ml_call, ml_call_named and ml_call_rich). A call's inputs
+ * (ml_inputs_of: X as R holds it, y with its matrix word for a fit, the weights) and its keywords (ml_keywords_of) are
+ * packed once each, then ml_member_call makes the ONE mojolearn_member_call_named, asks for the call's warnings
+ * (MOJOLEARN_CALL_NOTICES) and raises a refusal (ML_CHECK_N). The four .Call entries keep only what differs: what the
+ * call answers (a dst sized by the core, a RESULT, a score) and how R wraps it. C calls per operation unchanged. */
+typedef struct {
+    ml_sparse_counted sp; /* (a sparse X's descriptor: `x` may point into it) */
+    const void *x;
+    int64_t rows, cols, x_dtype;
+    const void *y;
+    int64_t ny, ycols, y_dtype;
+    const void *w;
+    int64_t nw, w_dtype;
+} ml_inputs;
+
+static void ml_inputs_of(int64_t op, SEXP X, SEXP y, SEXP weights, ml_inputs *in) {
+    in->x = ml_x(X, &in->sp, &in->rows, &in->cols, &in->x_dtype);
+    in->ny = 0;
+    in->ycols = 0;
+    in->y_dtype = MOJOLEARN_DTYPE_F32;
+    in->y = ml_y(y, &in->ny, &in->ycols, &in->y_dtype);
+    /* ABI 14 (row 4) / ABI 15 (lane forms-c item 2a): a FIT's y R holds as a matrix carries MOJOLEARN_LAYOUT_Y_MATRIX
+       (the core keeps the rank with the fit; an (n, 1) matrix for a vector-y method raises its DataConversionWarning) */
+    if (in->y != NULL && (op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT)) in->y_dtype = ml_y_word(y, in->y_dtype);
+    in->nw = 0;
+    in->w_dtype = 0;
+    in->w = ml_weights(weights, &in->nw, &in->w_dtype);
+}
+
+/* A call's keywords (NULL: none) as R/model.R `.ml_values` sorts them: `parts` 7 (a fit's: no nested models) or 8
+ * (their states too, laid in by ml_handles_of). */
+static void ml_keywords_of(SEXP keywords, R_xlen_t parts, ml_named *kw) {
+    ml_named none = {0, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+    *kw = none;
+    if (Rf_isNull(keywords)) return;
+    if (TYPEOF(keywords) != VECSXP || XLENGTH(keywords) != parts) Rf_error("mojolearn: the call's keywords are malformed");
+    ml_named_of(VECTOR_ELT(keywords, 0), VECTOR_ELT(keywords, 1), VECTOR_ELT(keywords, 2), VECTOR_ELT(keywords, 3),
+                VECTOR_ELT(keywords, 4), VECTOR_ELT(keywords, 5), VECTOR_ELT(keywords, 6), 0, kw);
+    if (parts == 8) ml_handles_of(VECTOR_ELT(keywords, 7), kw);
+}
+
+static void ml_member_call(ml_handle *h, int64_t op, const ml_inputs *in, const ml_named *kw, const ml_arrays *ab,
+                           int64_t n_dst, void *const *dsts, const int64_t *dranks, const int64_t *const *dshapes,
+                           const int64_t *ddtypes, int64_t flags, double *value, int64_t *result) {
+    int arrays = ab != NULL && ab->n > 0;
+    ML_CHECK_N("member_call_named", mojolearn_member_call_named(
+        h->family, h->state, op, in->x, in->rows, in->cols, in->x_dtype, in->y, in->ny, in->ycols, in->y_dtype, in->w,
+        in->nw, in->w_dtype, kw->n, kw->n > 0 ? kw->keys : NULL, kw->kinds, kw->numbers, kw->integers, kw->texts,
+        kw->tuples, kw->handles, arrays ? ab->n : 0, arrays ? ab->keys : NULL,
+        arrays ? (const void *const *)ab->data : NULL, arrays ? ab->ranks : NULL, arrays ? ab->shapes : NULL,
+        arrays ? ab->dtypes : NULL, n_dst, n_dst > 0 ? dsts : NULL, n_dst > 0 ? dranks : NULL,
+        n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, value, result));
+}
+
 SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keywords, SEXP flags_) {
     ml_handle *h = ml_live(state);
-    int64_t rows, cols, ny, ycols, nw, y_dtype, x_dtype;
-    ml_sparse_counted sp;
-    const void *xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
     int64_t flags = (int64_t)Rf_asReal(flags_);
     int64_t op = (int64_t)Rf_asInteger(fit_output);
     /* adapters3 (wire6 W6-2): a partial step asks for its warnings; ABI 15 (lane old-python-core r2): a WHOLE fit too
@@ -1847,18 +1899,12 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
     int64_t fop = (flags & (int64_t)MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT ? MOJOLEARN_OP_PARTIAL_FIT
                                                                                       : MOJOLEARN_OP_FIT;
     flags = (flags & ~(int64_t)MOJOLEARN_QUERY_MASK) | op | MOJOLEARN_CALL_NOTICES;
-    const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
     /* ABI 14 (row 4): y AS R HOLDS IT, its rank stated (MOJOLEARN_LAYOUT_Y_MATRIX for a matrix); the core routes it by
-       the method's schema (labels, targets, as given) */
-    if (yv != NULL) y_dtype = ml_y_word(y, y_dtype);
-    int64_t w_dtype = 0;
-    const void *w = ml_weights(weights, &nw, &w_dtype);
-    ml_named kw = {0, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
-    if (!Rf_isNull(keywords)) {
-        if (TYPEOF(keywords) != VECSXP || XLENGTH(keywords) != 7) Rf_error("mojolearn: the fit keywords are malformed");
-        ml_named_of(VECTOR_ELT(keywords, 0), VECTOR_ELT(keywords, 1), VECTOR_ELT(keywords, 2), VECTOR_ELT(keywords, 3),
-                    VECTOR_ELT(keywords, 4), VECTOR_ELT(keywords, 5), VECTOR_ELT(keywords, 6), 0, &kw);
-    }
+       the method's schema (labels, targets, as given): ml_inputs_of */
+    ml_inputs in;
+    ml_inputs_of(fop, X, y, weights, &in);
+    ml_named kw;
+    ml_keywords_of(keywords, 7, &kw);
     SEXP out = R_NilValue;
     void *dst = NULL;
     int64_t dst_dtype = 0, drank = 2;
@@ -1869,14 +1915,11 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
         /* ASK the PRESENTED FORM (lane behind-c-b, E2: mojolearn_member_call_form, op FIT with the output in the query
            field, from the settings, THIS X and y), ALLOCATE in its dtype, then the fit writes it */
         int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
-        ml_call_form(h, fop, flags, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, kw.n, form);
+        ml_call_form(h, fop, flags, in.x, in.rows, in.cols, in.x_dtype, in.y, in.ny, in.ycols, in.y_dtype, kw.n, form);
         if (ML_RESULT_FORMED(form[7])) {
             /* the output is the core's RESULT field (text labels; a list of outputs) */
             int64_t result = 0;
-            ML_CHECK_N("fit", mojolearn_member_call_named(
-                h->family, h->state, fop, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype,
-                kw.n, kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0,
-                NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, &result));
+            ml_member_call(h, fop, &in, &kw, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, &result);
             g_ml_noticed = 0;  /* (a fit's notices: read after every fit by R/model.R) */
             return ml_first_field(result);
         }
@@ -1890,11 +1933,7 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
     }
     /* lane behind-c-b (E1; was mojolearn_member_fit with its classes word): the fit and its output's one dst */
     int64_t n_dst = op != 0 ? 1 : 0;
-    ML_CHECK_N("fit", mojolearn_member_call_named(
-        h->family, h->state, fop, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
-        kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0, NULL, NULL,
-        NULL, NULL, NULL, n_dst, n_dst > 0 ? (void *const *)&dst : NULL, n_dst > 0 ? &drank : NULL,
-        n_dst > 0 ? &dshape : NULL, n_dst > 0 ? &dst_dtype : NULL, flags, &value, NULL));
+    ml_member_call(h, fop, &in, &kw, NULL, n_dst, (void *const *)&dst, &drank, &dshape, &dst_dtype, flags, &value, NULL);
     g_ml_noticed = 0;  /* (a fit's notices: read after every fit by R/model.R) */
     if (op == 0) return R_NilValue;
     UNPROTECT(1);
@@ -1913,22 +1952,16 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     /* ABI 8: the method's query (ml_method's 7th word; -1 none) travels as mojolearn_member_call's flags = query + 1 */
     int64_t query = (int64_t)Rf_asInteger(query_);
     int64_t flags = (query >= 0 ? query + 1 : 0) | MOJOLEARN_X_STEPS((int64_t)Rf_asInteger(steps_));
-    int64_t rows, cols, ny = 0, ycols = 0, y_dtype = MOJOLEARN_DTYPE_F32, x_dtype;
-    ml_sparse_counted sp;
-    const void *xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
-    const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
+    /* ABI 8 (lane PASS2-WIRE): sample_weight only for SCORE (R/model.R passes NULL otherwise), cast once by the core */
+    ml_inputs in;
+    ml_inputs_of(op, X, y, weights, &in);
+    ml_named kw;
+    ml_keywords_of(R_NilValue, 7, &kw);
     g_ml_noticed = 0;  /* (adapters3, wire6 W6-2: the calls below ask for their warnings, MOJOLEARN_CALL_NOTICES) */
     if (op == MOJOLEARN_OP_SCORE) {
         double value = 0.0;
-        /* ABI 8 (lane PASS2-WIRE): score's sample_weight (NULL: none), doubles cast once by the core */
-        int64_t nw = 0;
-        int64_t w_dtype = 0;
-        const void *w = ml_weights(weights, &nw, &w_dtype);
         /* lane behind-c-b (E1): through mojolearn_member_call_named (was mojolearn_member_call) */
-        ML_CHECK_N("score", mojolearn_member_call_named(
-            h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, 0, NULL, NULL,
-            NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
-            flags | MOJOLEARN_CALL_NOTICES, &value, NULL));
+        ml_member_call(h, op, &in, &kw, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, NULL);
         SEXP score = PROTECT(Rf_ScalarReal(value));
         ml_mark_noticed(score);
         UNPROTECT(1);
@@ -1939,18 +1972,15 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
        form: the labels in the fit's y dtype, or the TEXT labels in a RESULT field (CALL_FORM_RESULT). Lane behind-c-b
        (E2): asked with this call's own arguments (`ml_call_form`; a method without X is sized by y by the core) */
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
-    ml_call_form(h, op, flags, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, 0, form);
+    ml_call_form(h, op, flags, in.x, in.rows, in.cols, in.x_dtype, in.y, in.ny, in.ycols, in.y_dtype, 0, form);
     /* thin5-g2: a method stating an x form presents its answer in X's terms (`ml_x_terms_dst`; lane last-g2: a matrix X
        too, now described like every X; a sparse or table X as before); every other method as before (one compare) */
-    int xform = Rf_asLogical(xform_) == TRUE && xv != NULL && (x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    int xform = Rf_asLogical(xform_) == TRUE && in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
     int to_dst = xform ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
     if (!to_dst) {
         double value = 0.0;
         int64_t result = 0;
-        ML_CHECK_N("call", mojolearn_member_call_named(
-            h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, NULL, 0, 0, 0, NULL, NULL, NULL,
-            NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
-            flags | MOJOLEARN_CALL_NOTICES, &value, &result));
+        ml_member_call(h, op, &in, &kw, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, &result);
         SEXP first = PROTECT(ml_first_field(result));
         ml_mark_noticed(first);
         UNPROTECT(1);
@@ -1970,10 +2000,7 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     const int64_t *dshape = extent;
     /* lane behind-c-b (E1): the call and its one dst through mojolearn_member_call_named (was mojolearn_member_call:
        a call with no keyword, one dst and no RESULT runs its body at its cost) */
-    ML_CHECK_N("call", mojolearn_member_call_named(
-        h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, NULL, 0, 0, 0, NULL, NULL, NULL,
-        NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, (void *const *)&dst, &drank, &dshape, &dst_dtype,
-        flags | MOJOLEARN_CALL_NOTICES, NULL, NULL));
+    ml_member_call(h, op, &in, &kw, NULL, 1, (void *const *)&dst, &drank, &dshape, &dst_dtype, flags, NULL, NULL);
     ml_mark_noticed(out);
     UNPROTECT(1);
     return out;
@@ -2364,23 +2391,12 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
         XLENGTH(dst_dtypes) < n_dst || XLENGTH(dst_ranks) < n_dst) {
         Rf_error("mojolearn: the method's outputs are malformed");
     }
-    int64_t rows, cols, x_dtype, ny = 0, ycols = 0, y_dtype = MOJOLEARN_DTYPE_F32, nw = 0;
-    ml_sparse_counted sp;
-    const void *xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
-    const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
-    /* ABI 15 (lane forms-c item 2a): a FIT's y R holds as a matrix carries MOJOLEARN_LAYOUT_Y_MATRIX here too (the fit
-       that keeps X's names, a RESULT fit), as ml_fit's: an (n, 1) matrix for a vector-y method raises its
-       DataConversionWarning; a vector never */
-    if (yv != NULL && (op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT)) y_dtype = ml_y_word(y, y_dtype);
-    int64_t w_dtype = 0;
-    const void *w = ml_weights(weights, &nw, &w_dtype);
-    ml_named kw = {0, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
-    if (!Rf_isNull(keywords)) {
-        if (TYPEOF(keywords) != VECSXP || XLENGTH(keywords) != 8) Rf_error("mojolearn: the method's keywords are malformed");
-        ml_named_of(VECTOR_ELT(keywords, 0), VECTOR_ELT(keywords, 1), VECTOR_ELT(keywords, 2), VECTOR_ELT(keywords, 3),
-                    VECTOR_ELT(keywords, 4), VECTOR_ELT(keywords, 5), VECTOR_ELT(keywords, 6), 0, &kw);
-        ml_handles_of(VECTOR_ELT(keywords, 7), &kw);
-    }
+    /* (a FIT's y R holds as a matrix carries MOJOLEARN_LAYOUT_Y_MATRIX here too, the fit that keeps X's names, a RESULT
+       fit: ml_inputs_of) */
+    ml_inputs in;
+    ml_inputs_of(op, X, y, weights, &in);
+    ml_named kw;
+    ml_keywords_of(keywords, 8, &kw);
     /* want_result: 1 keeps the call's RESULT; thin5-g2: 2 or-ed in, the method states an x form (R/model.R
        `.ml_call_named`, the method data's `xform`); lane adopt-r-matlab (core-forms B3): 4 or-ed in, a grid candidate's
        values (the method data's `grid_candidates`): its ESTIMATOR fields are the handles the caller gave, read as their
@@ -2388,14 +2404,14 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
     int wr = Rf_asInteger(want_result);
     int want = (wr & 1) != 0;
     int given = (wr & 4) != 0;
-    int xform = (wr & 2) != 0 && xv != NULL && (x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    int xform = (wr & 2) != 0 && in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     if (n_dst > 0) {
         /* ABI 14 (lane adapters2): the PRESENTED form; an output the core presents in a RESULT field (TEXT labels; an
            answer this call's keywords size) is read from the RESULT, no dst. Lane behind-c-b (E2): asked with this
            call's own arguments and keyword count (`ml_call_form`). thin5-g2: a method stating an x form given a vector
            or an array, an answer no R dst holds as written read from the RESULT (laid out by the core in X's terms) */
-        ml_call_form(h, op, flags, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, kw.n, form);
+        ml_call_form(h, op, flags, in.x, in.rows, in.cols, in.x_dtype, in.y, in.ny, in.ycols, in.y_dtype, kw.n, form);
         int to_dst = xform ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
         if (!to_dst) {
             n_dst = 0;
@@ -2431,12 +2447,8 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
     double value = 0.0;
     int64_t result = 0;
     g_ml_noticed = 0;  /* (adapters3, wire6 W6-2: the call asks for its warnings, MOJOLEARN_CALL_NOTICES) */
-    ML_CHECK_N("call_named", mojolearn_member_call_named(
-        h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
-        kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0, NULL, NULL,
-        NULL, NULL, NULL, n_dst, n_dst > 0 ? (void *const *)dsts : NULL, n_dst > 0 ? dranks : NULL,
-        n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, &value,
-        want ? &result : NULL));
+    ml_member_call(h, op, &in, &kw, NULL, n_dst, (void *const *)dsts, dranks, dshapes, ddtypes, flags, &value,
+                   want ? &result : NULL);
     if (result != 0) SET_VECTOR_ELT(out, 2, ml_result_fields_as(result, given ? (ML_LIST_INTS | ML_LIST_GIVEN) : 0));
     SET_VECTOR_ELT(out, 1, Rf_ScalarReal(value));
     ml_mark_noticed(out);
@@ -2502,37 +2514,27 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
         !Rf_isString(raw_fields)) {
         Rf_error("mojolearn: the method's outputs are malformed");
     }
-    int64_t rows = 0, cols = 0, x_dtype = MOJOLEARN_DTYPE_F32, ny = 0, ycols = 0, y_dtype = MOJOLEARN_DTYPE_F32, nw = 0;
-    ml_sparse_counted sp;
-    const void *xv = NULL;
+    /* X, y (a fit's matrix y as ml_fit's) and the weights as every call packs them (ml_inputs_of); then an X of ids or
+       of R's raw bytes in their own form */
     int64_t ids_dtype = 0;
     const void *xi = Rf_isNull(X) ? NULL : ml_ids_tagged(X, &ids_dtype);
+    int x_own = xi != NULL || (!Rf_isNull(X) && TYPEOF(X) == RAWSXP);
+    ml_inputs in;
+    ml_inputs_of(op, x_own ? R_NilValue : X, y, weights, &in);
     if (xi != NULL) {
-        xv = xi;
-        rows = 1;
-        cols = (int64_t)XLENGTH(X);
-        x_dtype = ids_dtype;
-    } else if (!Rf_isNull(X) && TYPEOF(X) == RAWSXP) {
-        xv = (const void *)RAW(X);  /* R's raw bytes are uint8 as given: no copy */
-        rows = 1;
-        cols = (int64_t)XLENGTH(X);
-        x_dtype = MOJOLEARN_DTYPE_U8;
-    } else {
-        xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
+        in.x = xi;
+        in.rows = 1;
+        in.cols = (int64_t)XLENGTH(X);
+        in.x_dtype = ids_dtype;
+    } else if (x_own) {
+        in.x = (const void *)RAW(X);  /* R's raw bytes are uint8 as given: no copy */
+        in.rows = 1;
+        in.cols = (int64_t)XLENGTH(X);
+        in.x_dtype = MOJOLEARN_DTYPE_U8;
     }
     /* (thin4-g2: the int64-tagged y, a ragged X's lengths, is gone: the core takes the items as an array list) */
-    const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
-    /* ABI 15 (lane forms-c item 2a): a fit's matrix y (a fit given keyword arrays) as ml_fit's */
-    if (yv != NULL && (op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT)) y_dtype = ml_y_word(y, y_dtype);
-    int64_t w_dtype = 0;
-    const void *w = ml_weights(weights, &nw, &w_dtype);
-    ml_named kw = {0, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
-    if (!Rf_isNull(keywords)) {
-        if (TYPEOF(keywords) != VECSXP || XLENGTH(keywords) != 8) Rf_error("mojolearn: the method's keywords are malformed");
-        ml_named_of(VECTOR_ELT(keywords, 0), VECTOR_ELT(keywords, 1), VECTOR_ELT(keywords, 2), VECTOR_ELT(keywords, 3),
-                    VECTOR_ELT(keywords, 4), VECTOR_ELT(keywords, 5), VECTOR_ELT(keywords, 6), 0, &kw);
-        ml_handles_of(VECTOR_ELT(keywords, 7), &kw);
-    }
+    ml_named kw;
+    ml_keywords_of(keywords, 8, &kw);
     ml_arrays ab;
     ml_arrays_of(array_keys, arrays, &ab);
     int64_t n_dst = (int64_t)XLENGTH(out_kinds);
@@ -2557,13 +2559,8 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
     int64_t result = 0;
     int want = Rf_asLogical(want_result) == TRUE;
     g_ml_noticed = 0;  /* (adapters3, wire6 W6-2: the call asks for its warnings, MOJOLEARN_CALL_NOTICES) */
-    ML_CHECK_N("call_named", mojolearn_member_call_named(
-        h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
-        kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, ab.n,
-        ab.n > 0 ? ab.keys : NULL, ab.n > 0 ? (const void *const *)ab.data : NULL, ab.n > 0 ? ab.ranks : NULL,
-        ab.n > 0 ? ab.shapes : NULL, ab.n > 0 ? ab.dtypes : NULL, any_dst ? n_dst : 0,
-        any_dst ? (void *const *)dsts : NULL, any_dst ? dranks : NULL, any_dst ? dshapes : NULL,
-        any_dst ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, &value, want ? &result : NULL));
+    ml_member_call(h, op, &in, &kw, &ab, any_dst ? n_dst : 0, (void *const *)dsts, dranks, dshapes, ddtypes, flags,
+                   &value, want ? &result : NULL);
     /* (lane adopt-r-matlab, audit r8-jrlo: the result held by its guard while R allocates the answer) */
     SEXP held = result != 0 ? ml_result_hold(result) : PROTECT(R_NilValue);
     /* lane adapt2: the held INOUT arrays the core wrote, back into their double vectors (one widening each) */
