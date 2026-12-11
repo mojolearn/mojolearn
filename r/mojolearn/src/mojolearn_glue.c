@@ -1115,6 +1115,7 @@ typedef struct {
     const int64_t *words;   /* MOJOLEARN_RESULT_FIELD_WORDS per field, R_alloc'd */
     const char *names;      /* the names NUL-ended back to back, R_alloc'd */
 } ml_dir;
+#define ML_FW MOJOLEARN_RESULT_FIELD_WORDS
 static void ml_result_dir(int64_t result, int64_t *form, ml_dir *d); /* below, with the RESULT fields */
 static const char *ml_dir_name(const ml_dir *d, int64_t i);
 static int64_t ml_dir_find(const ml_dir *d, const char *name);
@@ -2230,8 +2231,6 @@ static SEXP ml_result_states(int64_t result, const char *name, int64_t n) {
  * refusal frees the result first (ml_raise_core_freeing). Returned unprotected. */
 static SEXP ml_result_field_as(int64_t result, const char *name, int how);
 static SEXP ml_result_field(int64_t result, const char *name) { return ml_result_field_as(result, name, 0); }
-
-#define ML_FW MOJOLEARN_RESULT_FIELD_WORDS
 
 /* Field i's name in a directory (field 0's starts at 0, each later one where the one before ended). */
 static const char *ml_dir_name(const ml_dir *d, int64_t i) {
