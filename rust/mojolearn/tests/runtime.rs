@@ -396,7 +396,7 @@ fn the_second_wave_forms() -> TestResult {
     }
     assert_eq!(p, vec![0.375f32, -1.25, 0.5]);
 
-    assert_eq!(ConstantLR::builder().build()?.kind(), "constant");
+    assert_eq!(ConstantLR::builder().peak_lr(0.1).build()?.kind(), "constant");
 
     // lane adapters-thin (row 6): digest(value) of any structure is ONE TREE (a Value) and the arrays its ArrayItem
     // nodes index; the core writes the structure text
