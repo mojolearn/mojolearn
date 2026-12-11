@@ -1865,34 +1865,42 @@ _inout(xa::_Arr, op::Int64) =
 
 const _TextLabel = Union{AbstractString,Symbol,AbstractChar}
 
-_missing_label(e) = e === missing || e === nothing
+# capi/mojolearn_core.h MOJOLEARN_TEXT_NA (the missing label) and MOJOLEARN_TEXT_MIXED (a value that is no text among
+# text labels, its type's name after it): single bytes that are never a byte of valid UTF-8
+const _TEXT_NA = 0xff
+const _TEXT_MIXED = 0xfe
+
+# THE TEXT LABELS TEST, one for a y and a function's label array (adapters-a-owed: was one rule in `_y_arg` and another
+# in `_function_array`): a vector of a text eltype, or of a wider eltype (not numbers, not DateTimes) that holds a text
+# label: its other values travel as the core's words (`_text_labels_arg`), refused by the core in np.unique's words.
+# One scan, only for a vector of a wider eltype; a Vector{String} or a real vector pays one eltype test.
+_is_text_labels(a) = a isa AbstractVector && (eltype(a) <: _TextLabel ||
+                                              (!(eltype(a) <: Union{Number,Dates.DateTime}) &&
+                                               any(e -> e isa _TextLabel, a)))
 
 function _y_arg(y)
     y === nothing && return _NO_ARR
-    if y isa AbstractVector && (eltype(y) <: _TextLabel ||
-                                (!(eltype(y) <: Real) && !isempty(y) &&
-                                 all(e -> e isa _TextLabel || _missing_label(e), y) && any(e -> e isa _TextLabel, y)))
-        return _text_labels_arg(y)
-    end
+    _is_text_labels(y) && return _text_labels_arg(y)
     return _array_arg(y, "y")
 end
 
 # The packed TEXT buffer of `labels` (the one copy the C library's text form needs: each value's UTF-8 bytes and a
 # NUL, one after the other). Once per fit, score or restore; `write` copies a String's / Symbol's bytes as they are.
 # Lane thin8-g2 (core9 item 9, capi/mojolearn_core.h MOJOLEARN_TEXT_NA): a `missing` / `nothing` label among text labels
-# is the one byte 0xFF, the missing label; the core refuses it in scikit-learn's words where it takes labels.
+# is the one byte 0xFF, the missing label. adapters-a-owed (MOJOLEARN_TEXT_MIXED): any other value that is no text label
+# (a number among strings) is the byte 0xFE and its type's name; the core refuses either in np.unique's words where it
+# takes labels (was: this adapter's own ArgumentError for a value of another type).
 function _text_labels_arg(labels::AbstractVector)
     io = IOBuffer(; sizehint = 8 * length(labels))
     for v in labels
-        if _missing_label(v)
-            write(io, 0xff)
-            write(io, 0x00)
-            continue
+        if v === missing || v === nothing
+            write(io, _TEXT_NA)
+        elseif v isa _TextLabel
+            write(io, v)
+        else
+            write(io, _TEXT_MIXED)
+            write(io, string(nameof(typeof(v))))
         end
-        v isa _TextLabel || throw(ArgumentError("y holds a label of type $(typeof(v)): a classifier takes numbers " *
-                                                "(a real eltype) or text (strings, Symbols, Chars); pass string.(y) " *
-                                                "for other labels"))
-        write(io, v)
         write(io, 0x00)
     end
     buf = take!(io)
@@ -3637,10 +3645,10 @@ _is_bf16(::Any) = false
 function _function_array(a, key::AbstractString)
     a isa Number && (a = fill(a))
     a isa Tuple && (a = collect(a))
-    if a isa AbstractVector && !(eltype(a) <: Number) && !(eltype(a) <: Dates.DateTime) && !isempty(a) &&
-       all(e -> e isa _TextLabel, a)
+    if _is_text_labels(a)
         # ABI 10 (decision (c)): an array of LABELS as text (a metric's y_true / y_pred on str labels): rank 1, the
-        # values back to back, each NUL-ended (the TEXT y form, one packing copy)
+        # values back to back, each NUL-ended (the TEXT y form, one packing copy; adapters-a-owed: the one text labels
+        # test of a y, so a value that is no text among them is the core's to refuse)
         t = _text_labels_arg(a)
         return (t.data, Int64(1), Int64[t.rows], _DTYPE_TEXT)
     end
