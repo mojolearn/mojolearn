@@ -40,11 +40,14 @@ PER ATTRIBUTE (honoured; refused in words naming the node and the attribute):
   nodes_modes        BRANCH_LEQ and BRANCH_LT as the forest's `x <= t` with t the largest float32 not above (LEQ) or
                      below (LT) the ONNX value: exact for every float32 input; BRANCH_GTE / BRANCH_GT as the
                      complementary test with the two children swapped; BRANCH_EQ, BRANCH_NEQ, BRANCH_MEMBER refused
-  nodes_values       float or double (`*_as_tensor`): any finite value maps exactly for a float32 input (above); a
-                     non-finite threshold is refused in `identical` (in `fast`: clamped to the float32 range)
-  missing tracks     a NaN input takes the forest's NaN branch (a positive NaN goes right, Mojolearn's rule): exact for
-                     LEQ / LT with missing_value_tracks_true 0 and GTE / GT with 1; the other pairs are refused in
-                     `identical` (in `fast`: the NaN rows follow Mojolearn's rule)
+  nodes_values       float or double (`*_as_tensor`): every value up to +inf maps exactly for a finite float32 input
+                     (above; a value above the float32 range is the test x <= F32_MAX); a value below -F32_MAX (no
+                     float32 test is false for every finite x) is refused in `identical` (in `fast`: -F32_MAX). A
+                     test in the subnormal band [-2**-126, 2**-126) other than the largest subnormal is refused in
+                     `identical` for a file Mojolearn did not write: `identical` flushes a subnormal X to zero before
+                     the compare (`fast` does not), so a subnormal x and 0 would take one branch where ONNX splits them
+  missing tracks     nodes_missing_value_tracks_true (either value, every mode) never decides a prediction: the forest
+                     refuses a NaN or infinite X in words before any compare (its admission), so no NaN reaches a node
   aggregate_function AVERAGE as the forest's average; SUM as the average of leaves scaled by the tree count (exact
                      when every scaled leaf is a float32; else refused in `identical`, rounded in `fast`); MIN / MAX
                      refused
@@ -816,10 +819,17 @@ struct _Layout(Movable):
         self.depth = 0
 
 
-def _layout(n: RawNode, trees: _Trees, scale: Int, base: List[Float64], features: Int) raises -> _Layout:
+def _layout(n: RawNode, trees: _Trees, scale: Int, base: List[Float64], features: Int, own: Bool) raises -> _Layout:
     """Each tree laid out breadth-first as the forest holds it (a node's children side by side, the left one the
     `x <= t` branch), every threshold as its float32 test (module note), every leaf value `scale * w + base`
-    (float32). A child named twice is laid out twice (a shared subtree), a loop refused by the node bound."""
+    (float32). A child named twice is laid out twice (a shared subtree), a loop refused by the node bound.
+    THE LAYOUT IS THE BUILDER'S (audit onnx-port): the forest builder grows a tree from a FIFO work queue and appends
+    a split node's two children at the end (ensemble/decisiontree/batched_levelalgo/builder.mojo:287-292, :476), so
+    its arrays are this breadth-first order; a Mojolearn forest written by core/onnx_ml_export.mojo (node id = array
+    index) is laid out back into the same order, and export -> load -> export writes the same bytes (native check
+    onnx_ml_roundtrip case 8). An imported model's state digest is of this canonical layout, a function of the file
+    alone (an internal node's unused leaf values are 0). `own`: the file is a Mojolearn export (its metadata names
+    the estimator)."""
     var out = _Layout()
     var bound = 1 << 26
     out.offsets.append(0)
@@ -861,18 +871,36 @@ def _layout(n: RawNode, trees: _Trees, scale: Int, base: List[Float64], features
                 var mode = trees.mode[node]
                 if v != v:
                     raise _refuse(n, "a threshold is NaN")
-                if v > _F32_MAX or v < -_F32_MAX:
-                    _inexact(n, "a threshold (" + String(v) + ") is outside the float32 range")
-                    v = _F32_MAX if v > 0.0 else -_F32_MAX
                 var swap = mode == _MODE_GTE or mode == _MODE_GT
-                var t32 = _down32(v) if (mode == _MODE_LEQ or mode == _MODE_GT) else _below32(v)
-                if Float64(t32) < -_F32_MAX:
-                    _inexact(n, "a threshold (" + String(trees.thr[node]) + ") has no float32 test")
+                var t32: Float32
+                if v > _F32_MAX:
+                    # audit onnx-port: above every finite float32 (or +inf): every finite x passes x <= v and x < v
+                    # and fails x >= v and x > v, and the forest's X is finite (its admission refuses NaN and
+                    # infinity, core/member_host_surface.mojo `member_host_admit`), so F32_MAX is the exact test
+                    t32 = Float32(_F32_MAX)
+                elif v < -_F32_MAX:
+                    _inexact(n, "a threshold (" + String(v) + ") is below the float32 range (no float32 test "
+                        + "x <= t is false for every finite x)")
                     t32 = Float32(-_F32_MAX)
-                # a NaN goes right in the forest (the false branch of LEQ / LT, the true branch of GTE / GT)
-                if (trees.track[node] != 0) != swap:
-                    _inexact(n, "missing_value_tracks_true " + String(trees.track[node]) + " with this node's mode "
-                        + "sends a NaN the other way than the forest does")
+                else:
+                    t32 = _down32(v) if (mode == _MODE_LEQ or mode == _MODE_GT) else _below32(v)
+                    if Float64(t32) < -_F32_MAX:
+                        _inexact(n, "a threshold (" + String(trees.thr[node]) + ") has no float32 test")
+                        t32 = Float32(-_F32_MAX)
+                # audit onnx-port: `identical` flushes a subnormal X to its signed zero before the compare
+                # (ensemble/forest_inference.mojo `reached_leaf`, RF_INPUT: `ftz(x) <= t`). For a test t in the band
+                # [-2**-126 .. 2**-126) other than the largest subnormal, some subnormal x and zero fall on opposite
+                # sides of `x <= t`, which the flushed compare cannot tell apart: refused in `identical` (`fast`
+                # does not flush), unless the file is a Mojolearn export (`own`: the forest the file restores was
+                # grown and is read with the flush, so its own test is restored).
+                var tb = bitcast[DType.uint32](t32) & UInt32(0x7FFFFFFF)
+                if not own and tb < UInt32(0x00800000) and bitcast[DType.uint32](t32) != UInt32(0x007FFFFF):
+                    _inexact(n, "a threshold (" + String(trees.thr[node]) + ") lies in the subnormal band, where "
+                        + "numeric_mode 'identical' flushes a subnormal input to zero before the compare")
+                # missing_value_tracks_true is honoured by construction, not mapped: the forest's admission refuses a
+                # NaN (and an infinite) X before any compare, so no NaN reaches a node; the track never decides a
+                # prediction the forest makes (audit onnx-port: the forest's own NaN order, a sign-bit NaN left, is
+                # never reached either)
                 out.colid.append(f)
                 out.quesval.append(Float64(t32))
                 out.left.append(len(slots))  # the tree-local index of the pair appended next
@@ -1033,7 +1061,7 @@ def _forest_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, wi
         features = max(features, trees.feat[i] + 1)
     if features < 1:
         features = 1
-    var lay = _layout(n, trees, scale, base, features)
+    var lay = _layout(n, trees, scale, base, features, meta.get(String(ONNX_META_ESTIMATOR)).byte_length() > 0)
     var est = _forest_class(n, meta, expected, classifier, count)
     var extra = est.startswith("ExtraTrees")
     var meta_words: List[Int] = [features, count, k]
