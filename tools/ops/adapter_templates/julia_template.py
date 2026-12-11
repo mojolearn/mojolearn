@@ -1051,9 +1051,7 @@ def constructor(e, rows=None, kw_docs=None):
     if selves:
         out.append("_selves(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in selves)))
     # (lane adopt-jl-lean, core-forms B1: no `_texts` table: the core decodes a "text" attribute by its form)
-    raggeds = [a["name"] for a in e["offered_attributes"] if a.get("ragged_lengths")]
-    if raggeds:
-        out.append("_raggeds(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in raggeds)))
+    # (lane adopt-jl-lean, core-forms B1: no `_raggeds` table: the core answers a list of byte strings as a LIST)
     rc_name = e["result_class_name"]
     rc = identifier(rc_name, "type") if rc_name and rc_name.isidentifier() else None
     if rc and rc != jname:

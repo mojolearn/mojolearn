@@ -661,7 +661,7 @@ _position_params(::Type) = ()
 # hold a text ("text": name => form) or a list of byte strings ("ragged_lengths")
 _selves(::Type) = ()
 # (lane adopt-jl-lean, core-forms B1: `_texts`, the text attributes' forms, is deleted: the core decodes the text)
-_raggeds(::Type) = ()
+# (lane adopt-jl-lean, core-forms B1: `_raggeds`, the lists of byte strings, is deleted: the core answers their LIST)
 
 # lane wire-gen (C52): the value kinds of ABI 13 (capi/mojolearn_core.h MOJOLEARN_VALUE_TENSORS / _BYTES)
 const _VALUE_TENSORS = Int64(10)
