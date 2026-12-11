@@ -7,7 +7,7 @@ index 33fe26087c..05c943a030 100644
          # subtree is laid out first
          lv.append(level + 1)
 -        px.append(prefix | (1 << level))
-+        px.append(prefix | (1 << (tr.depth - 1 - level)))  # SABOTAGE coverage-xtrees-shap-gbdt-leaf-order (lane shap-gbdt-1): the oblivious leaf index read with its bits reversed (a permutation of the leaves)
++        px.append(prefix | (1 << (len(levels.feat) - 1 - level)))  # SABOTAGE coverage-xtrees-shap-gbdt-leaf-order (lane shap-gbdt-1): the oblivious leaf index read with its bits reversed (a permutation of the leaves)
          pa.append(me)
          sd.append(1)
          lv.append(level + 1)

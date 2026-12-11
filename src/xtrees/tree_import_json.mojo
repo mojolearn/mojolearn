@@ -26,17 +26,21 @@ def imp_parse_int(text: String, a: Int, b: Int) raises -> Int:
         i += 1
     if i >= b:
         raise Error("ValueError: imported model: empty integer")
+    # Accumulate in the negative half so Int.MIN is representable. Check
+    # the last digit before multiplying or subtracting in signed arithmetic.
     var v = 0
+    var last = 8 if neg else 7
     var j = i
     while j < b and _is_digit(bs[j]):
-        if v > 922337203685477580:
+        var digit = Int(bs[j]) - 48
+        if v < -922337203685477580 or (v == -922337203685477580 and digit > last):
             raise Error("ValueError: imported model: integer out of range")
-        v = v * 10 + Int(bs[j]) - 48
+        v = v * 10 - digit
         j += 1
     if j == b:
-        return -v if neg else v
+        return v if neg else -v
     var f = imp_parse_f64(text, a, b)
-    if isnan(f) or isinf(f) or Float64(Int(f)) != f:
+    if not (f >= -9223372036854775808.0 and f < 9223372036854775808.0) or Float64(Int(f)) != f:
         raise Error("ValueError: imported model: expected an integer, got " + _substr(text, a, b))
     return Int(f)
 

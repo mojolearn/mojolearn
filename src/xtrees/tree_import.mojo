@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""Tree-model interchange (lane gbdt-import-1, 2026-11-29): an XGBoost JSON
-model or a LightGBM text model parsed in Mojo into `ImportedForest`, the
+"""Tree-model interchange: XGBoost JSON, CatBoost JSON and LightGBM text
+models parsed in Mojo into `ImportedForest`, the
 native representation that xtrees/tree_import_units.mojo predicts on every
 column (the host runner xtrees/tree_import_host.mojo, the device runner
 xtrees/tree_import_device.mojo).
@@ -12,7 +12,10 @@ the load is one host pass, once per model, never per prediction. Prediction
 is the parallel part (rows and trees in one launch, or across every host
 task).
 
-REFERENCES (formats, not code; nothing of either library is imported):
+REFERENCES (file formats):
+  * CatBoost `libs/model/model_export/json_model_helpers.cpp`: symmetric
+    splits and flat leaf values or nested left/right trees, feature and CTR
+    dictionaries, binary64 leaf values, model scale and bias.
   * XGBoost JSON model schema (`doc/model.schema`, `src/tree/tree_model.cc`
     `RegTree::LoadModel`, `src/predictor/predict_fn.h` `GetNextNode`,
     `src/common/categorical.h` `Decision`, `src/objective/*` `PredTransform`
