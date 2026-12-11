@@ -946,8 +946,8 @@ def table_call_in(mut call: MemberCall, family: Int, mut held: List[UInt64], kin
     `_strided_in`, and the Mojo API's in-process Member, mojo_api/member.mojo, called it each with its own copy): an X
     whose dtype carries TABLE_X admitted once by `table_admit` into `held` (the dense float32 X, the keyed columns'
     keys and info rows, kept alive by the caller past the member call), `call.x` the dense X and `call.x_text` /
-    `x_text_info` the keys, which only the Gbdt member reads (`family`): any other family is refused in words when the
-    table holds a column that is not numbers. The caller has tested the bit (one test for every other call)."""
+    `x_text_info` the keys used by GradientBoosting and imported CatBoost ensembles. Other models require
+    numerical columns. The caller has tested the bit (one test for every other call)."""
     var descriptor = call.x.data
     var listed = List[Int64]()
     var strided = arrow_fixed_list_strided("X", descriptor, listed)

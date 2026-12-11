@@ -4,18 +4,11 @@
 
 from std.memory import bitcast
 from core.soft_f64 import sf64_add, sf64_mul, sf64_to_f32
+from xtrees.catboost_split import catboost_gt
 from xtrees.tree_import import IMP_F_DEFAULT_LEFT
 from xtrees.tree_import_units import F32P, I32P
 
 comptime U64P = MutPointer[UInt64, MutAnyOrigin]
-
-
-@always_inline
-def _ordered(bits: UInt32) -> UInt32:
-    # IEEE numeric order, including subnormals. Both signed zeros compare equal.
-    if (bits << 1) == 0:
-        return UInt32(0x80000000)
-    return ~bits if (bits >> 31) != 0 else (bits ^ UInt32(0x80000000))
 
 
 @always_inline
@@ -25,10 +18,9 @@ def catboost_leaf(t: Int, row: Int, x: F32P, off: I32P, feat: I32P, thr: F32P, l
     var node = root
     while feat[node] >= 0:  # tree walk: each split selects the next model node
         var bits = bitcast[DType.uint32](x[row + Int(feat[node])])
-        var go_left = _ordered(bits) <= _ordered(bitcast[DType.uint32](thr[node]))
-        if (bits & UInt32(0x7fffffff)) > UInt32(0x7f800000):
-            go_left = (Int(flags[node]) & IMP_F_DEFAULT_LEFT) != 0
-        node = root + Int(left[node] if go_left else right[node])
+        var nan_right = (Int(flags[node]) & IMP_F_DEFAULT_LEFT) == 0
+        var go_right = catboost_gt(bits, bitcast[DType.uint32](thr[node]), nan_right)
+        node = root + Int(right[node] if go_right else left[node])
     return node
 
 
