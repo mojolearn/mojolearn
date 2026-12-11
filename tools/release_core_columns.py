@@ -306,22 +306,34 @@ def candidate_libs(tag, repo, work):
     # it is used only when its bytes are the ones tools/release_capi.py's candidate step wrote (CORE_KEYS_SHA256, kept
     # in the release state and committed with the evidence set). A missing, unreadable or other-bytes bundle writes no
     # keys: every unit of every column is recorded. Never an error that blocks the gate, never a silent reuse.
-    want = os.environ.get("CORE_KEYS_SHA256", "")
     try:
         got = fetch(base + KEYS_BUNDLE, work / KEYS_BUNDLE)
-        have = sha256(got)
-        if not want:
-            print("release_core_columns: no CORE_KEYS_SHA256 given: the keys bundle is not used, every unit is recorded")
-        elif have != want:
-            print("release_core_columns: the keys bundle is %s, not the candidate step's %s: not used, every unit is "
-                  "recorded" % (have[:16], want[:16]))
-        else:
-            bundle = json.loads(got.read_text())
-            print("release_core_columns: %d keys files from the candidate's %s (sha256 %s)" % (
-                write_keys(bundle, lib), KEYS_BUNDLE, have[:16]))
-    except (OSError, ValueError) as e:
+    except OSError as e:
+        got = None
         print("release_core_columns: no keys bundle (%s): every unit is recorded" % e)
+    print("release_core_columns: %s" % take_keys_bundle(got, lib, os.environ.get("CORE_KEYS_SHA256", "")))
     return lib, listed
+
+
+def take_keys_bundle(path, lib, want):
+    """The fetched keys bundle at PATH written beside the libraries in LIB only when its sha256 is WANT (the candidate
+    step's, CORE_KEYS_SHA256); otherwise nothing is written and every unit is recorded. Returns the line to print.
+    Never raises: a missing, unreadable or other-bytes bundle only turns reuse off (audit changed-only)."""
+    if path is None or not Path(path).is_file():
+        return "no keys bundle: every unit is recorded"
+    have = sha256(path)
+    if not want:
+        return "no CORE_KEYS_SHA256 given: the keys bundle is not used, every unit is recorded"
+    if have != want:
+        return "the keys bundle is %s, not the candidate step's %s: not used, every unit is recorded" % (
+            have[:16], want[:16])
+    try:
+        bundle = json.loads(Path(path).read_text())
+    except (OSError, ValueError) as e:
+        return "the keys bundle is unreadable (%s): every unit is recorded" % e
+    if not isinstance(bundle, dict):
+        return "the keys bundle is not a table of keys files: every unit is recorded"
+    return "%d keys files from the candidate's %s (sha256 %s)" % (write_keys(bundle, lib), KEYS_BUNDLE, have[:16])
 
 
 def job(argv):
