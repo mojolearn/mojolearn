@@ -1842,7 +1842,7 @@ set_attribute <- function(model, name, value) {
 # the core (get_params), its R class the generated one (a class this package does not offer is a plain mojolearn model).
 .ml_wrap_state <- function(state, name) {
   known <- !is.null(.ml_spec(name))
-  params <- if (known) .ml_param_values(state, name, list()) else list()
+  params <- if (known) .ml_get_params(state, list()) else list()
   structure(list(estimator = name, params = params, state = state, n_features_in = NA_integer_,
                  n_samples_fit = NA_integer_),
             class = c(if (known) .ml_spec(name)$r_class, "mojolearn_model"))
@@ -1991,16 +1991,22 @@ clone_model <- function(model) {
 #' Every parameter of the estimator, its value as the model was made with, else its default (the core's).
 get_params <- function(model) {
   if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
-  .ml_param_values(.ml_used_state(model), model$estimator, model$params)
+  .ml_get_params(.ml_used_state(model), model$params)
 }
 
-# get_params() of a state: every parameter of `estimator` read from the core (`.ml_param_value`; a position parameter
-# in the state's index base, as the core holds it).
-.ml_param_values <- function(state, estimator, params) {
-  keys <- names(.ml_spec(estimator)$values)
-  out <- lapply(keys, function(k) .ml_param_value(.Call(C_ml_get_param, state, k), k, params))
-  names(out) <- keys
-  out
+# lane adopt-r-matlab (core-forms B4): get_params() of a state WHOLE, ONE core call (mojolearn_estimator_get_params
+# through the glue's `ml_get_params`): a named list of every parameter in the core's order, each value as the core
+# answers it (an int an R integer, a bit64::integer64 beyond R's integers; a float a double; a bool a logical; a text a
+# string; None NULL; a tuple / list / array its numbers, a matrix R's matrix; texts a character vector; a dict a named
+# list; date-times POSIXct; a position in the state's index base), read by the one nested reader as a mapping even of one
+# parameter; a nested estimator the model R was given (`.ml_given`; `params` the R values the model holds). (Deleted:
+# `.ml_param_values`, one core read per parameter named by the manifest's value table, and its per-kind decoding.)
+.ml_get_params <- function(state, params) {
+  r <- .ml_classed(.Call(C_ml_get_params, state, FALSE))
+  form <- attr(r, "ml_form")
+  if (!is.null(form)) form[[1L]] <- 1L  # (MOJOLEARN_RESULT_FORM_FIELDS: a mapping by name, one key too)
+  attr(r, "ml_form") <- form
+  .ml_given(.ml_result_value(r), state, params)
 }
 
 #' A model with some parameters changed (scikit-learn's set_params)
