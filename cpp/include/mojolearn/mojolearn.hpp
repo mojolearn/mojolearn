@@ -3908,9 +3908,10 @@ public:
         saved.blob = detail::answer<std::vector<unsigned char>>(
             [&](auto buf, std::int64_t cap, std::int64_t *n) { return mojolearn_state_save(family_, state_, buf, cap, n); },
             "state_save");
-        // lane adopt-go-cpp (core-forms R15): the class is the one THE BLOB HOLDS, read from it by the core
-        // (mojolearn_state_class, one call per save; was this model's own name set beside the blob)
-        saved.estimator = detail::state_class_of(saved.blob);
+        // (audit adopt-go-cpp, R15: the class is this model's own, the core's class for its state (create / adopt check
+        // it), so the blob holds it: no mojolearn_state_class call per save; only a model of no class name asks the
+        // blob)
+        saved.estimator = *estimator_ != '\0' ? std::string(estimator_) : detail::state_class_of(saved.blob);
         return saved;
     }
 

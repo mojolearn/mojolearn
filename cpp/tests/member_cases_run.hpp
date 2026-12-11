@@ -1384,9 +1384,10 @@ bool mc_do(McCase &c, const Node &call, const std::string &op, const std::string
         const std::vector<mojolearn::Matrix<double>> items = on->list_attribute(name.c_str());
         s.fields.emplace_back("items", mc_scalar(static_cast<double>(items.size())));
     } else if (op == "state_save") {
-        // R15: the state blob and the class it holds, read from the blob by the core (Model::save_blob)
+        // R15: the state blob and the class it holds, read from the blob by the core (detail::state_class_of; save_blob
+        // itself names the class the model knows)
         mojolearn::SavedModel saved = on->save_blob();
-        s.fields.emplace_back("class", mc_text_field(saved.estimator));
+        s.fields.emplace_back("class", mc_text_field(mojolearn::detail::state_class_of(saved.blob)));
         s.fields.emplace_back("length", mc_scalar(static_cast<double>(saved.blob.size())));
         s.bytes = std::move(saved.blob);
     } else if (op == "state_load") {
