@@ -569,9 +569,34 @@ struct ForestMemberSlot(Copyable, Movable, Defaultable):
 struct _ForestStore[name: StaticString]:
     """The member state store of the forest family named `name` (each of the three member files and the hostent5
     check passes its own `_STORE_NAME`): one body, one store per name. tools/ops/check_hand_numbers.py records it per
-    site with every name it is instantiated with (the forwarded name is followed to the families' constants)."""
+    site with every name it is instantiated with (the forwarded name is followed to the families' constants).
+    Called by a static method on this generic struct (as the old store's `get_or_create_ptr()` was called on its
+    generic slot type), each forwarding to `Self.S` (as core/member_store.mojo's `Self.SLOT.get_or_create_ptr()`):
+    audit of lane stores-rest, 2026-12-11; was a call through `.S` from outside the struct (a type member reached
+    through a generic from outside it, with no precedent in the tree). Each forward is inlined: the call costs what
+    `MemberStore`'s own does."""
 
     comptime S = MemberStore[ForestMemberSlot, Self.name, 11, "forest", _CHUNK, _INDEX_SPAN]
+
+    @staticmethod
+    @always_inline
+    def mint(var state: ForestMemberSlot) raises -> Int:
+        return Self.S.mint(state^)
+
+    @staticmethod
+    @always_inline
+    def lookup(handle: Int) raises -> Int:
+        return Self.S.lookup(handle)
+
+    @staticmethod
+    @always_inline
+    def release(handle: Int) raises -> ForestMemberSlot:
+        return Self.S.release(handle)
+
+    @staticmethod
+    @always_inline
+    def store_address() raises -> Int:
+        return Self.S.store_address()
 
 
 comptime _SlotPtr = MutPointer[ForestMemberSlot, MutUntrackedOrigin]
@@ -579,7 +604,7 @@ comptime _SlotPtr = MutPointer[ForestMemberSlot, MutUntrackedOrigin]
 
 def fm_store_address[name: StaticString]() raises -> Int:
     """A stable nonzero address of the store (the publisher word)."""
-    return _ForestStore[name].S.store_address()
+    return _ForestStore[name].store_address()
 
 
 def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
@@ -621,7 +646,7 @@ def _mint[name: StaticString](words: _F64P, count: Int) raises -> Int:
         state.floats[k] = words[_HEAD + 3 * k + 1]
         state.bad[k] = UInt8(1) if words[_HEAD + 3 * k + 2] != 0.0 else UInt8(0)
     state.engine_word = [1.0 if state.groves else 0.0]
-    return _ForestStore[name].S.mint(state^)
+    return _ForestStore[name].mint(state^)
 
 
 def _end_borrow(slot: _SlotPtr):
@@ -2734,7 +2759,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
             if _dev_rows_route(call):
                 held |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
             return held
-        var known = _SlotPtr(unsafe_from_address=_ForestStore[name].S.lookup(call[].state))
+        var known = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state))
         if known[].rte:
             # RandomTreesEmbedding (FM_KIND_EMBEDDING): a transformer
             return MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
@@ -2751,12 +2776,12 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         if not call[].params:
             raise Error("member ABI: a forest member needs its parameter words")
         call[].state = _mint[name](_F64P(unsafe_from_address=call[].params), call[].param_count)
-        _admit_caps(_SlotPtr(unsafe_from_address=_ForestStore[name].S.lookup(call[].state)), call)
+        _admit_caps(_SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state)), call)
         return 0
     if operation == MEMBER_OP_FREE:
-        var held = _SlotPtr(unsafe_from_address=_ForestStore[name].S.lookup(call[].state))
+        var held = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state))
         _release_snapshot(held)
-        _ = _ForestStore[name].S.release(call[].state)  # the state's lists are freed here, after the store's unlock
+        _ = _ForestStore[name].release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -2766,7 +2791,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         var classifier: Bool
         var et_layout = not rf_layout  # ExtraTrees' words (the slot's `et`, word 1 of its NEW words)
         if call[].state != 0:
-            var known = _SlotPtr(unsafe_from_address=_ForestStore[name].S.lookup(call[].state))
+            var known = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state))
             et_layout = known[].et
             if known[].rte:
                 # RandomTreesEmbedding: TRANSFORM writes float64 rows x n_output_features_ (0 before a fit)
@@ -2862,7 +2887,7 @@ def fm_member[name: StaticString, rf_layout: Bool, notices: Bool](operation: Int
         # THE TREE SHAPE QUERY: no state read (above).
         _tree_shape_query(call, estimator)
         return 0
-    var slot = _SlotPtr(unsafe_from_address=_ForestStore[name].S.lookup(call[].state))
+    var slot = _SlotPtr(unsafe_from_address=_ForestStore[name].lookup(call[].state))
     if slot[].rte:
         # RANDOMTREESEMBEDDING (FM_KIND_EMBEDDING): fit (fit_transform), transform, apply, export, import
         if operation == MEMBER_OP_FIT:
