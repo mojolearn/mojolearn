@@ -2839,32 +2839,28 @@ func (m *Model) sparseCall(md *methodInfo, x *CSR, opts []CallOption) (Array, er
 		return nil, newError("RuntimeError", "mojolearn: "+md.name+" answered no RESULT for a sparse X")
 	}
 	defer C.mojolearn_result_free(result)
-	present, err := resultNames(result)
-	if err != nil {
+	out := &CSR{Rows: x.Rows, Cols: x.Cols, Indptr: x.Indptr, Indices: x.Indices, Canonical: x.Canonical}
+	// lane behind-c-a: each CSR part read ONCE in the CSR's element type, converted by the core (fieldAs:
+	// mojolearn_result_get's dst dtype); an absent part is X's own. (Deleted: the read of every field in its stored
+	// dtype and float64sOf / int64sOf, this runtime's conversion loops over the elements.)
+	var err error
+	if out.Data, err = fieldAs[float64](result, keyCString("data")); err != nil {
 		return nil, err
 	}
-	out := &CSR{Rows: x.Rows, Cols: x.Cols, Indptr: x.Indptr, Indices: x.Indices, Canonical: x.Canonical}
-	// driver-loop: over the four CSR parts (a fixed handful of fields, each copied once)
-	for _, name := range []string{"data", "indices", "indptr", "shape"} {
-		if !present[name] {
-			continue
-		}
-		a, err := resultField(result, name, keyCString(name)) // (a field name: interned, never a malloc per field)
-		if err != nil {
-			return nil, err
-		}
-		switch name {
-		case "data":
-			out.Data = float64sOf(a)
-		case "indices":
-			out.Indices = int64sOf(a)
-		case "indptr":
-			out.Indptr = int64sOf(a)
-		case "shape":
-			if s := int64sOf(a); len(s) == 2 {
-				out.Rows, out.Cols = int(s[0]), int(s[1])
-			}
-		}
+	if v, err := fieldAs[int64](result, keyCString("indices")); err != nil {
+		return nil, err
+	} else if v != nil {
+		out.Indices = v
+	}
+	if v, err := fieldAs[int64](result, keyCString("indptr")); err != nil {
+		return nil, err
+	} else if v != nil {
+		out.Indptr = v
+	}
+	if s, err := fieldAs[int64](result, keyCString("shape")); err != nil {
+		return nil, err
+	} else if len(s) == 2 {
+		out.Rows, out.Cols = int(s[0]), int(s[1])
 	}
 	if out.Data == nil {
 		out.Data = []float64{}
@@ -2872,50 +2868,34 @@ func (m *Model) sparseCall(md *methodInfo, x *CSR, opts []CallOption) (Array, er
 	return out, nil
 }
 
-// float64sOf / int64sOf: a RESULT field's values in the CSR's element types (one conversion pass over a field that
-// is not already of that type; a field of that type is shared).
-func float64sOf(a Array) []float64 {
-	switch v := a.(type) {
-	case *Matrix[float64]:
-		return v.Data
-	case *Tensor[float64]:
-		return v.Data
-	case *Matrix[float32]:
-		out := make([]float64, len(v.Data))
-		for i, e := range v.Data {
-			out[i] = float64(e)
-		}
-		return out
-	case *Tensor[float32]:
-		out := make([]float64, len(v.Data))
-		for i, e := range v.Data {
-			out[i] = float64(e)
-		}
-		return out
+// fieldAs is RESULT field cname read in T's dtype, CONVERTED BY THE CORE (mojolearn_result_get's dst dtype: one copy,
+// no loop here), or nil when the RESULT holds no such field or its value is None (asked by its size first, as
+// presentOf asks "@present"). Lane behind-c-a.
+func fieldAs[T int64 | float64](result C.int64_t, cname *C.char) ([]T, error) {
+	var rows, cols, dt C.int64_t
+	if C.mojolearn_result_get(result, cname, nil, 0, -1, &rows, &cols, &dt) != 0 || dt == C.MOJOLEARN_DTYPE_NONE {
+		return nil, nil
 	}
-	return nil
-}
-
-func int64sOf(a Array) []int64 {
-	switch v := a.(type) {
-	case *Matrix[int64]:
-		return v.Data
-	case *Tensor[int64]:
-		return v.Data
-	case *Matrix[int32]:
-		out := make([]int64, len(v.Data))
-		for i, e := range v.Data {
-			out[i] = int64(e)
-		}
-		return out
-	case *Tensor[int32]:
-		out := make([]int64, len(v.Data))
-		for i, e := range v.Data {
-			out[i] = int64(e)
-		}
-		return out
+	width := int64(cols)
+	if cols == C.MOJOLEARN_COLS_ZERO_WIDTH {
+		width = 0
+	} else if width == 0 {
+		width = 1
 	}
-	return nil
+	n := int64(rows) * width
+	out := make([]T, n)
+	if n == 0 {
+		return out, nil
+	}
+	want := C.int64_t(dtypeOf[T]())
+	ptr := unsafe.Pointer(unsafe.SliceData(out))
+	err := ccall("result_get", func() C.int64_t {
+		return C.mojolearn_result_get(result, cname, ptr, C.int64_t(n*8), want, &rows, &cols, &dt)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (m *Model) callResult(md *methodInfo, x, y Array, opts []CallOption) (Outputs, error) {
@@ -3167,6 +3147,30 @@ func resultOutputs(result C.int64_t, skip map[string]bool) (Outputs, error) {
 	if err := ccall("result_form", func() C.int64_t { return C.mojolearn_result_form(result, &form[0]) }); err != nil {
 		return nil, err
 	}
+	if form[0] == C.MOJOLEARN_RESULT_FORM_CSR {
+		// a CSR RESULT is one Sparse matrix: its four parts each read ONCE in the CSR's element type, converted by the
+		// core (fieldAs; lane behind-c-a: deleted, the read of every field in its stored dtype and float64sOf /
+		// int64sOf's conversion loops)
+		s := &CSR{}
+		var err error
+		if s.Data, err = fieldAs[float64](result, keyCString("data")); err != nil {
+			return nil, err
+		}
+		if s.Indices, err = fieldAs[int64](result, keyCString("indices")); err != nil {
+			return nil, err
+		}
+		if s.Indptr, err = fieldAs[int64](result, keyCString("indptr")); err != nil {
+			return nil, err
+		}
+		sh, err := fieldAs[int64](result, keyCString("shape"))
+		if err != nil {
+			return nil, err
+		}
+		if len(sh) == 2 {
+			s.Rows, s.Cols = int(sh[0]), int(sh[1])
+		}
+		return Outputs{{Sparse: s}}, nil
+	}
 	count := form[1]
 	out := make(Outputs, 0, int(count))
 	dotted := form[2] != 0
@@ -3187,24 +3191,6 @@ func resultOutputs(result C.int64_t, skip map[string]bool) (Outputs, error) {
 		}
 		out = append(out, Output{Name: name, Array: a, Absent: a == nil})
 		dotted = dotted || strings.IndexByte(name, '.') >= 0
-	}
-	if form[0] == C.MOJOLEARN_RESULT_FORM_CSR {
-		s := &CSR{}
-		for _, o := range out { // small-loop(the record's four fields)
-			switch o.Name {
-			case "data":
-				s.Data = float64sOf(o.Array)
-			case "indices":
-				s.Indices = int64sOf(o.Array)
-			case "indptr":
-				s.Indptr = int64sOf(o.Array)
-			case "shape":
-				if sh := int64sOf(o.Array); len(sh) == 2 {
-					s.Rows, s.Cols = int(sh[0]), int(sh[1])
-				}
-			}
-		}
-		return Outputs{{Sparse: s}}, nil
 	}
 	if !dotted {
 		return out, nil
@@ -3243,15 +3229,13 @@ func readNesting(result C.int64_t) (resultNesting, error) {
 	case TextValue:
 		n.paths = []string{string(p)}
 	}
-	forms, err := resultField(result, "@nesting_forms", keyCString("@nesting_forms"))
-	if err != nil {
+	// (the two word fields read as int64 by the core, fieldAs; lane behind-c-a: deleted int64sOf's loop)
+	if n.forms, err = fieldAs[int64](result, keyCString("@nesting_forms")); err != nil {
 		return n, err
 	}
-	counts, err := resultField(result, "@nesting_counts", keyCString("@nesting_counts"))
-	if err != nil {
+	if n.counts, err = fieldAs[int64](result, keyCString("@nesting_counts")); err != nil {
 		return n, err
 	}
-	n.forms, n.counts = int64sOf(forms), int64sOf(counts)
 	return n, nil
 }
 
