@@ -50,8 +50,10 @@ comptime _GONE = "NotFittedError: this member state was released or never create
 comptime MEMBER_STORE_GONE = _GONE
 
 
-struct MemberStoreCell[S: Copyable & Movable & Defaultable & Deinitable](Copyable, Movable, Defaultable):
-    """One slot: the store's words and the family's state."""
+struct MemberStoreCell[S: Movable & Defaultable & Deinitable](Movable, Defaultable):
+    """One slot: the store's words and the family's state. Movable only (lane stores-rest, 2026-12-11): a state need
+    not be copyable (training/optim_member.mojo's holds a List of non-copyable step calls); a chunk is filled by
+    building each cell (`_new_chunk`), never by copying one."""
 
     var generation: Int
     var live: Bool
@@ -63,7 +65,16 @@ struct MemberStoreCell[S: Copyable & Movable & Defaultable & Deinitable](Copyabl
         self.state = Self.S()
 
 
-struct MemberStoreTable[S: Copyable & Movable & Defaultable & Deinitable](Defaultable, Movable):
+def _new_chunk[S: Movable & Defaultable & Deinitable](chunk: Int) -> List[MemberStoreCell[S]]:
+    """A chunk of `chunk` empty cells, allocated once at its full size and never grown (so a cell's address outlives
+    the lock). Once per `chunk` states."""
+    var cells = List[MemberStoreCell[S]](capacity=chunk)
+    for _ in range(chunk):  # small-loop(one chunk's empty cells, once per chunk of states)
+        cells.append(MemberStoreCell[S]())
+    return cells^
+
+
+struct MemberStoreTable[S: Movable & Defaultable & Deinitable](Defaultable, Movable):
     """The process slot's value: the lock words, the chunks, the free list and the cells handed out."""
 
     var synchronization: List[Int64]
@@ -79,7 +90,7 @@ struct MemberStoreTable[S: Copyable & Movable & Defaultable & Deinitable](Defaul
         self.count = 0
 
 
-struct MemberStore[S: Copyable & Movable & Defaultable & Deinitable, name: StaticString, version: Int,
+struct MemberStore[S: Movable & Defaultable & Deinitable, name: StaticString, version: Int,
                    what: StaticString, chunk: Int = MEMBER_STORE_CHUNK, span: Int = MEMBER_STORE_INDEX_SPAN]:
     """A family's member state store: `S` its state, `name` / `version` its process slot (THE SLOT RULE), `what`
     the family word of the too-many refusal, `chunk` / `span` the chunk size and handle span."""
@@ -107,8 +118,7 @@ struct MemberStore[S: Copyable & Movable & Defaultable & Deinitable, name: Stati
                     raise Error(String("RuntimeError: mojolearn: too many live ") + String(Self.what)
                                 + String(" member states"))
                 if store[].count == len(store[].chunks) * Self.chunk:
-                    store[].chunks.append(
-                        List[MemberStoreCell[Self.S]](length=Self.chunk, fill=MemberStoreCell[Self.S]()))
+                    store[].chunks.append(_new_chunk[Self.S](Self.chunk))
                 index = store[].count
                 store[].count += 1
             var cell = Self._CellPtr(unsafe_from_address=Self._cell_address(
