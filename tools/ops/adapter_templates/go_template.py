@@ -138,7 +138,7 @@ RUNTIME_NAMES = {
     "Set", "Arg", "Args", "Grid", "Opt", "Some", "NoneOf", "optional", "optionalType", "optState", "paramKind",
     "paramKindNames", "kindOfType", "paramField", "paramSet", "paramKey", "paramSets", "paramsOf", "argsOf",
     "paramSetOf", "structOptions", "argsValues", "convertParam", "givenOptions", "goKind", "paramOptions",
-    "paramInt", "paramFloat", "paramBool", "paramStr", "paramNumbers", "paramVector", "paramTexts",
+    "paramInt", "paramFloat", "paramBool", "paramStr", "paramNumbers", "paramTexts",
     "paramMatrix", "paramEstimator", "paramEstimatorList", "paramValue", "paramTensor", "paramTensors", "paramBytes",
     "paramTupleTexts", "paramDecimal", "paramGridKind", "presentedForm", "listShapes",
     # thin5-g1 (runtime_params.go: the generated estimator's common bodies); lane go-api: newPlain for a class of no
@@ -159,7 +159,7 @@ RUNTIME_NAMES = {
     # lane adopt-go-cpp: the one C call and its words, the core's refusal RESULT, the core forms' readers
     "invoke", "callScratch", "dstBlock", "oneDst", "listDsts", "callMethod", "resultText", "refusalText",
     "stateClass", "EstimatorRefs", "decodeSegment", "emptyMappings", "placeEmpty", "keyedStates", "readAnswer",
-    "attributeColumnMajor", "closedError", "wantKind",
+    "attributeColumnMajor", "closedError", "wantKind", "valueUntypedNumbers", "untypedNumbers",
 }
 # THE NAMES RULE OF A GENERATED TYPE (orchestrator's decision, audit left-rust, 2026-12-10; doc.go states it to users):
 # 1. a generated method or accessor keeps the CORE's name (Pascal of its Python name);

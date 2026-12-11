@@ -1244,6 +1244,18 @@ func VectorValue(v []float64) Value {
 	return Value{kind: C.MOJOLEARN_VALUE_ARRAY, integer: int64(len(v)), tuple: v}
 }
 
+// valueUntypedNumbers is a []float64 given to a parameter typed by the core (core-forms B5: MOJOLEARN_VALUE_NUMBERS |
+// MOJOLEARN_VALUE_STRIDED | MOJOLEARN_VALUE_UNTYPED, tuples[i] one mojolearn_strided over the caller's slice): the
+// core makes it a tuple, a list, an array or integers by the parameter's stated value type.
+const valueUntypedNumbers = C.MOJOLEARN_VALUE_NUMBERS | C.MOJOLEARN_VALUE_STRIDED | C.MOJOLEARN_VALUE_UNTYPED
+
+// untypedNumbers is a typed parameter struct's []float64 field (a constructor's or a method keyword's), sent untyped
+// (lane adopt-go-cpp, core-forms B5: was Numbers for a constructor and VectorValue for a method keyword, the kind this
+// runtime chose by where the field was declared).
+func untypedNumbers(v []float64) Value {
+	return Value{kind: valueUntypedNumbers, integer: int64(len(v)), tuple: v}
+}
+
 // Dict is a dict of text keys and number values, in this order (keys and values of one length; a dict of another
 // length is refused by the core).
 func Dict(keys []string, values []float64) Value {
@@ -1660,6 +1672,17 @@ func pack(keys []string, values []Value) (*packed, error) {
 				p.pin.Pin(&v.ints[0])
 				p.tuples[i] = (*C.double)(unsafe.Pointer(&v.ints[0]))
 			}
+		case valueUntypedNumbers:
+			// lane adopt-go-cpp (core-forms B5): tuples[i] is one mojolearn_strided of rank 1 over the caller's float64
+			// slice (pinned above), the descriptor pinned for the call
+			var data unsafe.Pointer
+			if len(v.tuple) > 0 {
+				data = unsafe.Pointer(&v.tuple[0])
+			}
+			d := describe(data, C.MOJOLEARN_DTYPE_F64, 0, int64(len(v.tuple)))
+			p.pin.Pin(d)
+			p.descs = append(p.descs, d)
+			p.tuples[i] = (*C.double)(unsafe.Pointer(d))
 		case valueF32Kind:
 			// lane forms-a (ABI 15, Float32Value): tuples[i] is one mojolearn_strided over the caller's float32 slice,
 			// both pinned for the call (a construction's lend pins the slice for the state's life)
@@ -2431,7 +2454,7 @@ func splitCall(md *methodInfo, opts []CallOption) (Array, []string, []Value, err
 		v := o.value
 		if o.pending {
 			var err error
-			if v, err = md.argSet().valueOf(o.key, o.raw, paramVector); err != nil {
+			if v, err = md.argSet().valueOf(o.key, o.raw); err != nil {
 				return nil, nil, nil, err
 			}
 		}
