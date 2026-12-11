@@ -54,8 +54,8 @@ struct _ImportHostRegistry(Defaultable, Movable):
         self.next_id = 1
 
 
-# V2 (lane lock-device): the lock and the ArcPointer entries; name and version move together.
-comptime _IMPORT_HOST = SharedSlot[_ImportHostRegistry, "MojolearnTreesImportHostV2", 2]
+# V3 includes the categorical projections in each imported forest held by the registry.
+comptime _IMPORT_HOST = SharedSlot[_ImportHostRegistry, "MojolearnTreesImportHostV3", 3]
 
 
 def import_lease(handle: Int) raises -> ArcPointer[ImportedForest]:
