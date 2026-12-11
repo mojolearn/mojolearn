@@ -1192,6 +1192,64 @@ def _reached_units(name, class_unit, digests):
     return reached
 
 
+#: THE KEYS FILE's format (lane changed-only, 2026-12-10). v2 adds what tools/release_changed.py needs to bind every
+#: unit's verdict to BYTES, not only to sources: the package version the library carries, the library form, the front's
+#: file name, and per unit of a split build the file of its own library and that file's sha256 (from the build's
+#: units.json row, taken only when the file on disk still has the row's bytes). A v1 file binds nothing per unit:
+#: the decider takes no reuse from it (every unit CHANGED).
+KEYS_FORMAT = "mojolearn.verify-unit-keys.v2"
+UNITS_MANIFEST = "units.json"
+
+
+def _file_sha(path):
+    hl = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 24), b""):
+            hl.update(chunk)
+    return hl.hexdigest()
+
+
+def package_version():
+    """capi/VERSION.txt of the keyed tree, "-" when there is none (the version every library compiles in:
+    core/member_schema_hash.mojo SCHEMA_PACKAGE_VERSION, the provenance of every verify document)."""
+    p = SRC / "capi" / "VERSION.txt"
+    return p.read_text().strip() if p.is_file() else "-"
+
+
+def keys_document(units, target, mode, library_paths):
+    """THE KEYS FILE of one built library (tools/ops/capi_build.sh: `keys --library <front> [--library units.json]
+    [--library libMojolearnMath]`): the unit keys (`verify_keys`), the sha256 of every named file but units.json, and,
+    for the split form (units.json named), each unit's own library file and sha256 from the rows of THIS front. A unit
+    whose row is missing, whose file is gone or whose bytes are not its row's gets "-": never reusable. The unit files
+    are hashed side by side (a thread pool from the cores: hashlib releases the GIL on large reads)."""
+    paths = [Path(p) for p in library_paths]
+    manifest = next((p for p in paths if p.name == UNITS_MANIFEST), None)
+    files = [p for p in paths if p.name != UNITS_MANIFEST]
+    fronts = [p for p in files if p.name.startswith("libmojolearn_core")]
+    doc = {"schema": KEYS_FORMAT, "target": target, "mode": mode, "version": package_version(),
+           "form": "split" if manifest is not None else "single",
+           "library": fronts[0].name if len(fronts) == 1 else "-",
+           "libraries": {p.name: (_file_sha(p) if p.is_file() else "-") for p in files}, "units": units}
+    if manifest is None:
+        return doc
+    try:
+        rows = json.loads(manifest.read_text()).get("units", []) if manifest.is_file() else []
+    except ValueError:
+        rows = []
+    mine = [r for r in rows if isinstance(r, dict) and r.get("front") == doc["library"] and r.get("unit") in units]
+
+    def bound(r):
+        f = manifest.parent / str(r.get("file", ""))
+        sha = _file_sha(f) if f.is_file() else "-"
+        return r["unit"], str(r.get("file", "")), (sha if sha == r.get("sha256") else "-")
+    workers = max(1, min(len(mine) or 1, fanout.cores_allowed()))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        for unit, fname, sha in pool.map(bound, mine):
+            units[unit]["file"] = fname
+            units[unit]["library_sha256"] = sha
+    return doc
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
