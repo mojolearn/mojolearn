@@ -1618,7 +1618,12 @@ int64_t mojolearn_member_y_word(const void *y, int64_t y_dtype, int64_t *word);
  * MOJOLEARN_CALL_FORM_KEYWORDS asked with n_keywords > 0 answers MOJOLEARN_CALL_FORM_RESULT. Then: allocate the dst at
  * words 8 .. 16 in dtype form[2] and call (MOJOLEARN_CALL_FORM_DST), or call with n_dst 0 and result
  * (MOJOLEARN_CALL_FORM_RESULT), or ask mojolearn_member_list_counts (MOJOLEARN_CALL_FORM_LIST). One call (it replaces
- * mojolearn_member_output_form / _output_form_x and, for a table y, mojolearn_member_y_word, which stay for C callers). */
+ * mojolearn_member_output_form / _output_form_x and, for a table y, mojolearn_member_y_word, which stay for C callers).
+ * Lane core-forms (B2, same bump): a FIT without a fit output whose schema states Python's RESULT OBJECT (STL.fit's
+ * DecomposeResult; the manifest's "result_object") answers MOJOLEARN_CALL_FORM_RESULT (every other word 0): call
+ * mojolearn_member_call_named with a result; its RESULT holds one field per result_object attribute (by its Python
+ * name, each as mojolearn_estimator_present writes it) and "@result_class" (TEXT rank 0, the Python class). Any other
+ * FIT without a fit output is refused as before. */
 int64_t mojolearn_member_call_form(int64_t family, int64_t state, int64_t op, int64_t flags, const void *x,
                                    int64_t rows, int64_t cols, int64_t x_dtype, const void *y, int64_t y_rows,
                                    int64_t y_cols, int64_t y_dtype, int64_t n_keywords, int64_t *form);

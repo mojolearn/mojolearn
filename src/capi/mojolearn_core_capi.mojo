@@ -2906,6 +2906,12 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(ids_held)  # lane core-audit2: named on this return path too (AGENTS.md part 6)
             _ = len(ragged_x_held)
             _ = len(ragged_y_held)
+            if result != 0 and entry[].record.named():
+                # lane core-forms (B2): a fit whose schema states Python's result object (STL.fit's DecomposeResult)
+                # answers it in the call's RESULT: one field per attribute, read after the fit by the core, and
+                # "@result_class" (was Julia `_result_object`, R `.ml_result_object`: 1 + 2k reads after the call).
+                # One method scan, only for a fit asked with a RESULT
+                _result_object_answer(entry, _method_index(entry[].record, MEMBER_OP_FIT, 0), result)
             # lane behind-c-a (E1): a fit that left warnings on the channel answers MOJOLEARN_NOTICED to a caller that
             # asked (MOJOLEARN_CALL_NOTICES), as mojolearn_member_fit answers it (was CAPI_OK: a keyword fit's
             # column-vector y warning was read only by a kind with MOJOLEARN_CAN_NOTICES). One length test otherwise
@@ -3367,6 +3373,22 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
     var ask_flags = fields
     if op == MEMBER_OP_FIT:
         if query == 0:
+            # lane core-forms (B2): a fit whose schema states Python's result object (STL.fit's DecomposeResult)
+            # answers it in the call's RESULT: MOJOLEARN_CALL_FORM_RESULT, nothing to size (one record read and one
+            # method scan, only for a FIT asked without a fit output)
+            try:
+                var fit_entry = member_state_find(state)
+                if fit_entry[].record.named():
+                    ref fit_m = schema_estimator_ref(fit_entry[].record.index)[].methods[_method_index(
+                        fit_entry[].record, MEMBER_OP_FIT, 0)]
+                    if len(fit_m.result_object_attributes) > 0:
+                        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
+                        for a in range(CAPI_X_FORM_WORDS):  # small-loop(the form's words)
+                            w[a] = Int64(0)
+                        w[7] = Int64(PRESENT_CALL_RESULT)
+                        return CAPI_OK
+            except:
+                pass  # (no such state or method: the refusal below)
             return _arguments("mojolearn_member_call_form: a FIT without a fit output (its query field) writes no "
                 + "output to size")
         ask_op = query  # the fit output's operation, asked from the settings and THIS input
@@ -6006,6 +6028,28 @@ def _estimator_result_locked(state: Int, name: Int, result: Int, mut lock: Proce
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+def _result_object_answer(entry: MemberStatePtr, method: Int, result: Int) raises:
+    """Lane core-forms (B2): method `method`'s Python result object (SchemaMethod.result_object_*), read after the call
+    into a RESULT at *result: each attribute as mojolearn_estimator_present writes it (core/answer_fields.mojo, by its
+    Python name) and "@result_class" (TEXT rank 0). Nothing for a method without one (*result stays 0). Once per such
+    call."""
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    ref m = e.methods[method]
+    if len(m.result_object_attributes) == 0:
+        return
+    var fields = List[ResultArray]()
+    var nesting = ResultNesting()
+    for k in range(len(m.result_object_attributes)):  # small-loop(the result object's attributes: a handful)
+        var which = schema_attribute_index(e, m.result_object_attributes[k])
+        answer_attribute_fields(entry[].plan, entry[].record, entry[].state, e, which, entry[].index_base,
+                                m.result_object_attributes[k], m.result_object_attributes[k], fields, nesting)
+    fields.append(answer_text(String("@result_class"), m.result_object_class))
+    var reserved = nesting.fields()
+    for i in range(len(reserved)):  # small-loop(the three nesting fields)
+        fields.append(reserved[i].copy())
+    _put(result, result_mint(-1, fields^))
 
 
 def _mint_result_arrays(var arrays: List[ResultArray], wanted: String, result: Int) raises:
