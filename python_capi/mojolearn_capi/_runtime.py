@@ -7186,9 +7186,6 @@ class _Function:
                  "forms", "fn_forms",
                  # lane adapters-thin: the outputs the core cuts another by and leaves out of the RESULT
                  "sizes_outputs",
-                 # lane thin6-core (item 7, the read found it missing: `self.plain` below raised AttributeError at the
-                 # first `_Function`): whether each output is a plain dst-written array, decided once in `resolve`
-                 "plain",
                  # lane owed-py: the outputs the entry writes for some calls only (the manifest's "entry_omits"), and
                  # whether the call reads "@present" for them (decided once in `resolve`)
                  "omits", "omit_at")
@@ -7242,7 +7239,6 @@ class _Function:
         self.id = -1
         self.out_names = ()
         self.out_kinds = ()
-        self.plain = ()
         self.refused = "RuntimeError: mojolearn: the package is not loaded"
 
     def resolve(self):
@@ -7268,16 +7264,9 @@ class _Function:
                 return self
             kinds.append(kind.value)
         self.id, self.out_names, self.out_kinds = fid.value, tuple(names), tuple(kinds)
-        # lane adapters-cost: whether each output is a plain array the core writes into a dst (no JSON, list, sparse,
-        # state or by-key form), decided once here (was five set lookups per output on every call)
-        # (lane fix-py-conf: a result object's outputs are its RESULT's fields, never a dst: the core refuses an out=
-        # for them in its one rule, core/function_call.mojo `_takes_no_dst` `lay.result_object` ("bootstrap() output
-        # 'distribution' is sized by its data or made by the entry: it takes no out= array"))
-        self.plain = tuple(not self.result_object
-                           and n not in self.json_outputs and n not in self.list_outputs and n not in self.sparse_outputs
-                           and n not in self.states and n not in self.by_key and n not in self.sizes_outputs
-                           and n not in self.nested_outputs  # (lane thin6-core: the core nests it in the RESULT)
-                           for n in names)
+        # (Deleted, lane adopt-py (behind-c-a E4): `plain`, this adapter's per-output "a plain array the core writes into
+        # a dst" rule (no result object, JSON, list, sparse, state, by-key, sizes or nested form); the core answers each
+        # output's call form, mojolearn_function_call_form)
         # lane owed-py: the positions of the outputs the entry may leave out (empty for almost every function)
         self.omit_at = tuple(k for k, n in enumerate(names) if n in self.omits)
         if self.result_object and names:
