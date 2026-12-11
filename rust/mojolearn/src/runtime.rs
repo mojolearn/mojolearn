@@ -110,80 +110,45 @@ impl ErrorKind {
 }
 
 /// A refusal: the core's text (or this adapter's, in the same form), its class word and its FIELDS: the named values a
-/// refusal carries besides its message (core/refusal_fields.mojo: trailing lines "\n@<name>: <value>"; an import
-/// refusal's `source`, the path it was given, as Python's `UnsupportedModel.source`).
+/// refusal carries besides its message (an import refusal's `source`, the path it was given, as Python's
+/// `UnsupportedModel.source`) and the constructs an import refused. Every part is the CORE's answer
+/// (mojolearn_core_last_error_result, lane adopt-rust-mojo B8 / R7): this crate parses no refusal text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Error {
     kind: ErrorKind,
     text: String,
     fields: Vec<(String, String)>,
+    /// (name, op, why) of each construct an import refused, op None for a value: the RESULT's "problems" tuples
+    problems: Vec<(String, Option<String>, String)>,
 }
 
 /// The result of every fallible call of this crate.
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// `text` without its trailing field lines, and those fields in their order (core/refusal_fields.mojo: a field line
-/// begins with "@" right after a newline, `name: value`, the value one line). Read on the refusal path only.
-fn split_fields(mut text: String) -> (String, Vec<(String, String)>) {
-    let mut fields = Vec::new();
-    while let Some(at) = text.rfind("\n@") {
-        let Some((name, value)) = text[at + 2..].split_once(": ") else { break };
-        if name.contains('\n') || value.contains('\n') {
-            break;
-        }
-        fields.insert(0, (name.to_owned(), value.to_owned()));
-        text.truncate(at);
-    }
-    (text, fields)
-}
-
 impl Error {
-    fn from_text(full: String) -> Error {
-        let (text, fields) = split_fields(full);
-        let kind = match text.split_once(": ") {
-            Some((word, _))
-                if word.starts_with(|c: char| c.is_ascii_uppercase())
-                    && word.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') =>
-            {
-                ErrorKind::from_word(word)
-            }
-            _ => ErrorKind::Other(String::new()),
-        };
-        Error { kind, text, fields }
-    }
-
     /// The value of the refusal's field `name` (`"source"`: the path an import refusal was given), or None.
     pub fn field(&self, name: &str) -> Option<&str> {
         self.fields.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
     }
 
-    /// Every field of the refusal (name, value), in the core's order.
+    /// Every field of the refusal (name, value), in the core's order (the "@problem" lines are [`Error::problems`]).
     pub fn fields(&self) -> &[(String, String)] {
         &self.fields
     }
 
     /// The constructs an import refused (Python's `UnsupportedModel.problems`), in graph order: (name, op, why), op
-    /// None for a value (lane core10 M2: one "problem" field line each, `<name>\t<op>\t<why>`); empty for any other
-    /// refusal.
+    /// None for a value, as the core answers them (its "problems" tuples); empty for any other refusal.
     pub fn problems(&self) -> Vec<(&str, Option<&str>, &str)> {
-        self.fields
-            .iter()
-            .filter(|(n, _)| n == "problem")
-            .filter_map(|(_, v)| {
-                let mut parts = v.splitn(3, '\t');
-                let (name, op, why) = (parts.next()?, parts.next()?, parts.next()?);
-                Some((name, (!op.is_empty()).then_some(op), why))
-            })
-            .collect()
+        self.problems.iter().map(|(n, o, w)| (n.as_str(), o.as_deref(), w.as_str())).collect()
     }
 
     /// An error this adapter raises itself (a buffer that cannot hold its shape, a text with a NUL byte, ...), in the
-    /// core's form `"<Class>: <message>"`.
+    /// core's form `"<Class>: <message>"`: its class word given, never read back from the text.
     pub(crate) fn adapter(class: &str, message: impl fmt::Display) -> Error {
-        Error::from_text(format!("{class}: {message}"))
+        Error { kind: ErrorKind::from_word(class), text: format!("{class}: {message}"), fields: Vec::new(), problems: Vec::new() }
     }
 
-    /// The class word of the refusal.
+    /// The class word of the refusal (the core's "kind": `ErrorKind::Other("Error")` when its text names none).
     pub fn kind(&self) -> &ErrorKind {
         &self.kind
     }
@@ -193,13 +158,64 @@ impl Error {
         &self.text
     }
 
-    /// The text after the class word (the whole text when it has none).
+    /// The text after the class word (the whole text when it does not begin with it).
     pub fn message(&self) -> &str {
-        match self.kind {
-            ErrorKind::Other(ref word) if word.is_empty() => &self.text,
-            _ => self.text.split_once(": ").map_or(self.text.as_str(), |(_, rest)| rest),
+        self.text.strip_prefix(self.kind.as_str()).and_then(|rest| rest.strip_prefix(": ")).unwrap_or(&self.text)
+    }
+}
+
+/// One TEXT field of a refusal's RESULT (mojolearn_core_last_error_result), read RAW: None when the RESULT holds no
+/// such field, Some(None) for a None field (an import problem's op for a value). No `check` here: this runs while an
+/// [`Error`] is being built, so a read that fails is an absent part, never a second refusal read (no recursion).
+fn refusal_field(result: i64, name: &CStr) -> Option<Option<String>> {
+    let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
+    // SAFETY: a live result handle; dst NULL sizes the field (a RESULT without it refuses, nothing written).
+    let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) };
+    if rc != 0 {
+        return None;
+    }
+    if dtype == sys::MOJOLEARN_DTYPE_NONE {
+        return Some(None);
+    }
+    // (a TEXT field: *cols its byte count, ABI 10 decision (a))
+    let mut bytes = zeroed::<u8>(usize::try_from(cols).ok()?, "a refusal's field").ok()?;
+    if !bytes.is_empty() {
+        // SAFETY: bytes holds `cols` writable bytes, the field's size as just answered; copied as stored.
+        let rc = unsafe {
+            sys::mojolearn_result_get(result, name.as_ptr(), bytes.as_mut_ptr().cast::<c_void>(), cols, -1, &mut rows, &mut cols, &mut dtype)
+        };
+        if rc != 0 {
+            return None;
         }
     }
+    Some(Some(texts_of(&bytes).into_iter().next().unwrap_or_default()))
+}
+
+/// The public field names of a refusal's RESULT, in its order, read RAW as [`refusal_field`] reads (a failed read ends
+/// the list).
+fn refusal_names(result: i64) -> Vec<String> {
+    let mut form = [0i64; 4];
+    // SAFETY: a live result handle; form is 4 writable words ("form[4]").
+    if unsafe { sys::mojolearn_result_form(result, form.as_mut_ptr()) } != 0 {
+        return Vec::new();
+    }
+    let mut names = Vec::new();
+    for index in 0..form[1].max(0) {
+        // driver-loop: over the refusal's few fields, once per refusal
+        let mut len = 0i64;
+        // SAFETY: buf NULL with cap 0 asks the name's length alone.
+        if unsafe { sys::mojolearn_result_name(result, index, ptr::null_mut(), 0, &mut len) } != 0 {
+            break;
+        }
+        let Some(mut buf) = usize::try_from(len).ok().and_then(|n| zeroed::<u8>(n + 1, "a field name").ok()) else { break };
+        // SAFETY: buf holds len + 1 writable bytes and cap says so; the name is NUL-ended.
+        if unsafe { sys::mojolearn_result_name(result, index, buf.as_mut_ptr().cast::<c_char>(), len + 1, &mut len) } != 0 {
+            break;
+        }
+        buf.truncate(usize::try_from(len).unwrap_or(0).min(buf.len() - 1));
+        names.push(String::from_utf8_lossy(&buf).into_owned());
+    }
+    names
 }
 
 impl fmt::Display for Error {
@@ -218,24 +234,41 @@ fn c_string(text: &str, what: &str) -> Result<CString> {
     CString::new(text).map_err(|_| nul_error(what))
 }
 
-/// The calling thread's refusal text after a nonzero return (read at once, on the same thread: the core keeps one
-/// text per thread and a later call may replace it).
+/// The calling thread's refusal after a nonzero return, AS THE CORE PARTS IT (mojolearn_core_last_error_result, ABI 15,
+/// lane adopt-rust-mojo B8 / R7: "kind", "message" (the text before its field lines), every "@name" field, "problems"
+/// (name, op, why) tuples), read at once on the same thread (the core keeps one refusal per thread and a later call may
+/// replace it), the RESULT freed. One call more than the text read, on the refusal path only. (Deleted: `split_fields`
+/// and `Error::from_text`, this crate's parse of the "Class: message\n@name: value\n@problem: a\tb\tc" text.)
 fn core_error(what: &str, rc: i64) -> Error {
-    // SAFETY: buf NULL and cap 0 ask only for the length of this thread's text (header, mojolearn_core_last_error:
-    // "call with buf NULL to size a buffer"); nothing is written.
-    let len = unsafe { sys::mojolearn_core_last_error(ptr::null_mut(), 0) };
-    let size = usize::try_from(len).ok().filter(|&n| n > 0).and_then(|n| n.checked_add(1));
-    let (Some(size), Ok(cap)) = (size, len.checked_add(1).ok_or(())) else {
+    let mut handle = 0i64;
+    // SAFETY: handle a live local (rc 0 with *result 0 when the thread holds no refusal).
+    let got = unsafe { sys::mojolearn_core_last_error_result(&mut handle) };
+    if got != 0 || handle == 0 {
         return Error::adapter("RuntimeError", format!("mojolearn core: {what} failed (code {rc}) with no error text"));
-    };
-    let Ok(mut buf) = zeroed::<u8>(size, "the core's error text") else {
-        return Error::adapter("MemoryError", format!("mojolearn core: {what} failed (code {rc}); its {len}-byte error text cannot be held"));
-    };
-    // SAFETY: buf is len + 1 writable bytes and cap (len + 1) says so; the header: "Copies at most cap-1 bytes into
-    // buf and terminates it with NUL when buf != NULL and cap > 0".
-    let got = unsafe { sys::mojolearn_core_last_error(buf.as_mut_ptr().cast::<c_char>(), cap) };
-    buf.truncate(usize::try_from(got).unwrap_or(0).min(size - 1));
-    Error::from_text(String::from_utf8_lossy(&buf).into_owned())
+    }
+    let result = ResultHandle(handle); // freed when it goes, on every path below
+    let text = |name: &CStr| refusal_field(result.0, name).flatten().unwrap_or_default();
+    let kind = ErrorKind::from_word(&text(c"kind"));
+    let message = text(c"message");
+    let mut fields = Vec::new();
+    for name in refusal_names(result.0) {
+        // driver-loop: over the refusal's few fields; "kind" / "message" / "text" and the nested "problems" are parts
+        if matches!(name.as_str(), "kind" | "message" | "text") || name.contains('.') {
+            continue;
+        }
+        let Ok(key) = CString::new(name.as_str()) else { continue };
+        if let Some(Some(value)) = refusal_field(result.0, &key) {
+            fields.push((name, value));
+        }
+    }
+    let mut problems = Vec::new();
+    for i in 0.. {
+        // driver-loop: over an import refusal's problems (a few); the first absent tuple ends them
+        let part = |p: usize| CString::new(format!("problems.{i}.{p}")).ok().and_then(|k| refusal_field(result.0, &k));
+        let (Some(name), Some(op), Some(why)) = (part(0), part(1), part(2)) else { break };
+        problems.push((name.unwrap_or_default(), op, why.unwrap_or_default()));
+    }
+    Error { kind, text: message, fields, problems }
 }
 
 /// `n` zeroed elements, or an error naming `what` when they cannot be allocated (a size the core answers is never
@@ -7797,29 +7830,17 @@ pub(crate) fn record_part<'a>(record: &'a Outputs, name: &str) -> Option<ArrayRe
 mod forms_tests {
     use super::*;
 
-    #[test]
-    fn a_refusals_field_lines_become_its_fields() {
-        // core/refusal_fields.mojo: "\n@<name>: <value>" lines after the message (gaps-core FOR 3: UnsupportedModel's
-        // source); the message keeps its own continuation lines (two spaces), the class word is read as before
-        let e = Error::from_text("UnsupportedModel: cannot import\n  op Foo\n@source: /tmp/m.onnx\n@kind: onnx".to_owned());
-        assert_eq!(e.text(), "UnsupportedModel: cannot import\n  op Foo");
-        assert_eq!(e.field("source"), Some("/tmp/m.onnx"));
-        assert_eq!(e.fields().len(), 2);
-        assert_eq!(e.fields()[0].0, "source");
-        assert_eq!(e.kind(), &ErrorKind::from_word("UnsupportedModel"));
-        let plain = Error::from_text("ValueError: bad".to_owned());
-        assert!(plain.fields().is_empty() && plain.text() == "ValueError: bad" && plain.field("source").is_none());
-        assert!(plain.problems().is_empty());
-    }
+    // (Deleted, lane adopt-rust-mojo B8 / R7: `a_refusals_field_lines_become_its_fields` and
+    // `an_import_refusals_problems_in_graph_order`, the tests of `Error::from_text`, this crate's parse of a refusal's
+    // text, deleted with it: the core parts the refusal (mojolearn_core_last_error_result), which its native check and
+    // the member case `core_forms_minmax_answers` ("closed": kind and message) cover; an adapter error keeps its class
+    // word as given, `an_adapter_error_keeps_its_class_word` below.)
 
     #[test]
-    fn an_import_refusals_problems_in_graph_order() {
-        // lane thin9-g1 (core10 M2): one "problem" field line per refused construct, "<name>\t<op>\t<why>", op empty for
-        // a value
-        // (lane del-g1, core12: the class word is UnsupportedModel)
-        let e = Error::from_text("UnsupportedModel: 2 nodes cannot be imported:\n@problem: a\tFoo\tno kernel\n@problem: w\t\tno shape".to_owned());
-        assert_eq!(e.kind(), &ErrorKind::from_word("UnsupportedModel"));
-        assert_eq!(e.problems(), vec![("a", Some("Foo"), "no kernel"), ("w", None, "no shape")]);
+    fn an_adapter_error_keeps_its_class_word() {
+        let e = Error::adapter("ValueError", "bad");
+        assert_eq!((e.kind(), e.text(), e.message()), (&ErrorKind::ValueError, "ValueError: bad", "bad"));
+        assert!(e.fields().is_empty() && e.problems().is_empty() && e.field("source").is_none());
     }
 
     #[test]
