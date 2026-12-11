@@ -203,6 +203,12 @@ def bind(lib_dir, name, workers_n=None):
 
 
 # ---------------------------------------------------------------------------------------- the priors
+def label(path):
+    """PATH with the home directory written as ~ (a prior's label lands in committed evidence: no user name)."""
+    text, home = str(path), os.path.expanduser("~")
+    return "~" + text[len(home):] if home and home != "~" and text.startswith(home) else text
+
+
 def load_record(path):
     """A prior: a core_verify_column.sh OUT directory or a record file (`pack`). Returns {"label", "library_form",
     "keys", "units": {unit: {"rc", "doc", "log"}}} or None when it cannot be read (a prior that cannot be read
@@ -220,7 +226,7 @@ def load_record(path):
                 log = (d / "core-verify.log").read_text(errors="replace") if (d / "core-verify.log").is_file() else ""
                 units[d.name] = {"rc": int(rc) if re.fullmatch(r"-?\d+", rc) else None, "doc": doc, "log": log}
             form = (p / "library-form").read_text().strip() if (p / "library-form").is_file() else ""
-            return {"label": str(p), "library_form": form, "keys": keys, "units": units}
+            return {"label": label(p), "library_form": form, "keys": keys, "units": units}
         doc = json.loads(gzip.decompress(p.read_bytes()) if p.name.endswith(".gz") else p.read_bytes())
     except (OSError, ValueError, EOFError) as e:
         print("release_changed: prior %s cannot be read (%s): it takes no part" % (p, e), file=sys.stderr)
@@ -228,7 +234,7 @@ def load_record(path):
     if not isinstance(doc, dict) or doc.get("format") != RECORD_FORMAT:
         print("release_changed: prior %s is not %s: it takes no part" % (p, RECORD_FORMAT), file=sys.stderr)
         return None
-    return {"label": str(p), "library_form": doc.get("library_form") or "", "keys": doc.get("keys"),
+    return {"label": label(p), "library_form": doc.get("library_form") or "", "keys": doc.get("keys"),
             "units": doc.get("units") or {}}
 
 
