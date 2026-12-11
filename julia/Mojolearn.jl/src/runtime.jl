@@ -2615,6 +2615,9 @@ function attribute(m::Estimator{N}, name::AbstractString) where {N}
     return _present(m, _live(m), String(name), answer !== nothing && answer[1] === :param)
 end
 
+# One TEXT value as a String (a TEXT field of rank 0, or the first of rank 1).
+_one_text(x) = x isa AbstractString ? String(x) : String(x[1])
+
 # ONE ATTRIBUTE ANSWER, ONE C CALL (lane adopt-jl-lean, core-forms B1: mojolearn_estimator_present; was the per-answer
 # assembly of the manifest's tables, `_compose` / `_text_value` / `_raw_attribute` / `_dict_attribute` / the :keyed
 # branch / `_attribute_value` / `_read_present` / `_read_item`, two C calls per read and 1 + 2k for a composed object).
@@ -2629,10 +2632,11 @@ function _present(m::Estimator, h::Int64, name::String, dicts::Bool = false)
         try
             form = _result_form(r[])
             if form[1] == _RESULT_FORM_STATE || form[1] == _RESULT_FORM_STATES || form[1] == _RESULT_FORM_NAMED_STATES
-                handles = _result_field(r[], _result_field(r[], "@handles")::String)
+                # ("@handles" / "@names": one TEXT value naming the field; core/member_result.mojo writes it rank 1)
+                handles = _result_field(r[], _one_text(_result_field(r[], "@handles")))
                 families = _result_field(r[], "family")
                 keys = try
-                    form[1] == _RESULT_FORM_NAMED_STATES ? _result_field(r[], _result_field(r[], "@names")::String) :
+                    form[1] == _RESULT_FORM_NAMED_STATES ? _result_field(r[], _one_text(_result_field(r[], "@names"))) :
                     nothing
                 catch
                     # (the NEW states are this call's: freed before the refusal is raised)
