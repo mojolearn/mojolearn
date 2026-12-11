@@ -58,12 +58,13 @@
 #   tamper.log          `verify --tamper-test`: the core's own check that a moved input word moves the digest
 #   catalog.log/.json   tools/ops/core_verify_catalog.py: every catalog model the adapter ships (MNIST) run by the
 #                       core's models.verify_catalog_entry against its recorded digest
-#   slow.log            tools/ops/verify_fixture_cost.py --times core-verify.json --slow MS (default 2000): a lane over
-#                       the budget is a failing check (shrink its fixture, never drop the lane)
+#   slow.log            tools/ops/verify_fixture_cost.py --times core-verify.json --slow MS (default 2000): every lane's
+#                       measured time; a lane over the budget is a SLOW line, counted and printed, never a failure
+#                       (slow is not broken; shrink its fixture in its own lane, never drop the lane)
 #   poison.json/.log    (--poison-lib-dir) the Mamba lanes' evidence on the poison library
 #   poison-compare.log  (--poison-lib-dir) `verify --compare poison.json core-verify.json`: AGREE or DIFFER per lane
 #   SUMMARY.txt         one line per step with its exit code, then `column rc=<n>`
-# The last line of stdout: CORECOLUMN <name> verify_rc=<n> tamper_rc=<n> catalog_rc=<n> slow_rc=<n> poison_rc=<n|->
+# The last line of stdout: CORECOLUMN <name> verify_rc=<n> tamper_rc=<n> catalog_rc=<n> slow_lanes=<n|-> poison_rc=<n|->
 # (poison_rc - : no --poison-lib-dir given)
 #
 # Recording: the CPU column's core-verify.json is what `tools/ops/gen_verify_table.py --record` takes (references
@@ -270,12 +271,17 @@ tamper_rc=$?
 # round 2: the shipped catalog models (mojolearn_capi/models/*.onnx, MNIST) run by the core's verify_catalog_entry
 run catalog catalog.log "$PY" "$ROOT/tools/ops/core_verify_catalog.py" --out "$out/catalog.json"
 catalog_rc=$?
-slow_rc=2
+# THE PER-LANE TIMES (audit changed-only, 2026-12-10; owner's rule "slow is not broken"): every lane's measured time is
+# recorded (slow.log, every timed lane, slowest first) and the lanes over --slow MS are printed as SLOW lines and
+# counted on the SUMMARY and CORECOLUMN lines (slow_lanes=<n>). A slow lane is NEVER a failure of the column: it was
+# (slow_rc folded into the column's rc), which turned a correct but slow lane into a red release column, on the CPU
+# column too once the release's CPU column became this script. A fixture over budget is shrunk in its own lane.
+slow_lanes=-
 if [ -s "$out/core-verify.json" ]; then
-    run slow slow.log "$PY" "$ROOT/tools/ops/verify_fixture_cost.py" --times "$out/core-verify.json" --slow "$slow"
-    slow_rc=$?
-    # the fixture flags (bit 1) are the static budget's, reported by the same tool; the column's check is bit 4
-    slow_rc=$(( slow_rc & 4 ))
+    run slow slow.log "$PY" "$ROOT/tools/ops/verify_fixture_cost.py" --times "$out/core-verify.json" --slow "$slow" \
+        --top 1000000
+    slow_lanes=$(grep -c '^SLOW ' "$out/slow.log" 2> /dev/null || true)
+    echo "slow lanes (over ${slow} ms, recorded, not a failure): ${slow_lanes:-0}; every lane's time in slow.log" >> "$out/SUMMARY.txt"
 fi
 # THE MAMBA POISON CHECK (--poison-lib-dir; header): the Mamba lanes of this run on the poison library, then the core's
 # own comparison of their digests with this run's. A setup refusal (no library, a byte-equal library, no Mamba lane,
@@ -329,9 +335,8 @@ elif [ "$verify_rc" -ne 0 ]; then
 fi
 [ "$tamper_rc" -eq 0 ] || rc=1
 [ "$catalog_rc" -eq 0 ] || rc=1
-[ "$slow_rc" -eq 0 ] || rc=1
 [ "$poison_rc" = - ] || [ "$poison_rc" -eq 0 ] || rc=1
 echo "column rc=$rc" >> "$out/SUMMARY.txt"
 tail -n 3 "$out/core-verify.log"
-echo "CORECOLUMN $name verify_rc=$verify_rc tamper_rc=$tamper_rc catalog_rc=$catalog_rc slow_rc=$slow_rc poison_rc=$poison_rc"
+echo "CORECOLUMN $name verify_rc=$verify_rc tamper_rc=$tamper_rc catalog_rc=$catalog_rc slow_lanes=$slow_lanes poison_rc=$poison_rc"
 exit $rc
