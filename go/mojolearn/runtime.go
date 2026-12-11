@@ -532,13 +532,15 @@ func viewOf(a Array) (arrayView, error) {
 // never written through, since a 0-element array is never read).
 var emptyGiven [8]byte
 
-// yViewOf is y's view as mojolearn_member_fit / _call / _call_named take it: a nil y is NULL (not given); a y that is
-// given and empty (a 0-row Matrix, Labels{}) is a non-NULL pointer with 0 rows, Python's y=[] (ABI 11, decision (o):
-// refused by the core as an empty y in Python's words, not as a missing one). The sample weights take the same view
-// (capi/mojolearn_core.h NULL rule, lane doors-meta D6: a given empty sample_weight is refused, as scikit-learn's
-// check_sample_weight; it was passed as NULL, "none", and ignored).
-func yViewOf(y Array) (arrayView, error) {
-	v, err := viewOf(y)
+// givenViewOf is the view of an array the C call may take as absent (X, y, the sample weights, a construction's or a
+// method's array block, a function's arrays: capi/mojolearn_core.h "NULL = an absent optional array"): a nil Array is
+// NULL (not given); one that is given and empty (a 0-row Matrix, Labels{}, an empty slice) is a non-NULL pointer with
+// no element, so the core refuses it as the empty array it is in Python's words (ABI 11 decision (o): y=[]; lane
+// doors-meta D6: a given empty sample_weight, scikit-learn's check_sample_weight), never as a missing one (was: only y
+// and the weights; an empty X, block or function array went as NULL and was taken as absent). One rule with the C++
+// adapter's Input::block_data. A destination (out=) keeps viewOf.
+func givenViewOf(a Array) (arrayView, error) {
+	v, err := viewOf(a)
 	if err == nil && !v.absent && v.ptr == nil {
 		v.ptr = unsafe.Pointer(&emptyGiven[0])
 	}
@@ -2227,7 +2229,7 @@ func newModelBy(name string, fw *[3]string, opts []Option, akeys []string, array
 func newWithBlock(cname *C.char, p *packed, akeys []string, arrays []Array, x Array, family, state *C.int64_t) error {
 	var pin runtime.Pinner
 	defer pin.Unpin()
-	xv, err := viewOf(x)
+	xv, err := givenViewOf(x)
 	if err != nil {
 		return err
 	}
@@ -2247,7 +2249,7 @@ func newWithBlock(cname *C.char, p *packed, akeys []string, arrays []Array, x Ar
 	named := false
 	// driver-loop: over the construction's arrays (a block's weights, an optimizer's params: once per construction)
 	for i, a := range arrays {
-		v, err := viewOf(a)
+		v, err := givenViewOf(a)
 		if err != nil {
 			return err
 		}
@@ -2483,11 +2485,11 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 	if err := m.live(); err != nil {
 		return nil, err
 	}
-	xv, err := viewOf(x)
+	xv, err := givenViewOf(x)
 	if err != nil {
 		return nil, err
 	}
-	yv, err := yViewOf(y)
+	yv, err := givenViewOf(y)
 	if err != nil {
 		return nil, err
 	}
@@ -2495,7 +2497,7 @@ func (m *Model) fit(md *methodInfo, x, y Array, opts []CallOption) (Array, error
 	if err != nil {
 		return nil, err
 	}
-	wv, err := yViewOf(weight)
+	wv, err := givenViewOf(weight)
 	if err != nil {
 		return nil, err
 	}
@@ -2748,11 +2750,11 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	if err := m.live(); err != nil {
 		return nil, err
 	}
-	xv, err := viewOf(x)
+	xv, err := givenViewOf(x)
 	if err != nil {
 		return nil, err
 	}
-	yv, err := yViewOf(y)
+	yv, err := givenViewOf(y)
 	if err != nil {
 		return nil, err
 	}
@@ -2760,7 +2762,7 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	if err != nil {
 		return nil, err
 	}
-	wv, err := yViewOf(weight)
+	wv, err := givenViewOf(weight)
 	if err != nil {
 		return nil, err
 	}
@@ -2818,11 +2820,11 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 	if err := m.live(); err != nil {
 		return 0, err
 	}
-	xv, err := viewOf(x)
+	xv, err := givenViewOf(x)
 	if err != nil {
 		return 0, err
 	}
-	yv, err := yViewOf(y)
+	yv, err := givenViewOf(y)
 	if err != nil {
 		return 0, err
 	}
@@ -2830,7 +2832,7 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 	if err != nil {
 		return 0, err
 	}
-	wv, err := yViewOf(weight)
+	wv, err := givenViewOf(weight)
 	if err != nil {
 		return 0, err
 	}
@@ -3279,11 +3281,11 @@ func outputAs[T Number](a Array, name string) (*Matrix[T], error) {
 // none), which the caller frees.
 func (m *Model) callKeep(md *methodInfo, x, y Array, opts []CallOption) (C.int64_t, error) {
 	op := md.op
-	xv, err := viewOf(x)
+	xv, err := givenViewOf(x)
 	if err != nil {
 		return 0, err
 	}
-	yv, err := yViewOf(y)
+	yv, err := givenViewOf(y)
 	if err != nil {
 		return 0, err
 	}
@@ -3291,7 +3293,7 @@ func (m *Model) callKeep(md *methodInfo, x, y Array, opts []CallOption) (C.int64
 	if err != nil {
 		return 0, err
 	}
-	wv, err := yViewOf(weight)
+	wv, err := givenViewOf(weight)
 	if err != nil {
 		return 0, err
 	}
@@ -4022,7 +4024,7 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 	if err := m.live(); err != nil {
 		return nil, err
 	}
-	xv, err := viewOf(x)
+	xv, err := givenViewOf(x)
 	if err != nil {
 		return nil, err
 	}
@@ -4030,7 +4032,7 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 	if err != nil {
 		return nil, err
 	}
-	wv, err := yViewOf(weight)
+	wv, err := givenViewOf(weight)
 	if err != nil {
 		return nil, err
 	}
@@ -5838,7 +5840,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	var aranks, adtypes []C.int64_t
 	var ashapes []*C.int64_t
 	for _, a := range arrays {
-		v, err := viewOf(a.array)
+		v, err := givenViewOf(a.array)
 		if err != nil {
 			return nil, err
 		}

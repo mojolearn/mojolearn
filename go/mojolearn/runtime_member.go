@@ -45,7 +45,7 @@ func blockOf(opts []CallOption, pin *runtime.Pinner) (arrayBlock, error) {
 			continue
 		}
 		for _, a := range o.arrays {
-			v, err := viewOf(a)
+			v, err := givenViewOf(a)
 			if err != nil {
 				return b, err
 			}
@@ -142,11 +142,11 @@ func (m *Model) callDynamic(md *methodInfo, x, y Array, opts []CallOption) (Outp
 	if err := m.live(); err != nil {
 		return nil, math.NaN(), err
 	}
-	xv, err := viewOf(x)
+	xv, err := givenViewOf(x)
 	if err != nil {
 		return nil, math.NaN(), err
 	}
-	yv, err := yViewOf(y)
+	yv, err := givenViewOf(y)
 	if err != nil {
 		return nil, math.NaN(), err
 	}
@@ -154,7 +154,7 @@ func (m *Model) callDynamic(md *methodInfo, x, y Array, opts []CallOption) (Outp
 	if err != nil {
 		return nil, math.NaN(), err
 	}
-	wv, err := yViewOf(weight)
+	wv, err := givenViewOf(weight)
 	if err != nil {
 		return nil, math.NaN(), err
 	}

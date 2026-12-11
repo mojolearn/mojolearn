@@ -112,7 +112,7 @@ RUNTIME_NAMES = {
     "typed", "callTuple", "callKeep", "appendList", "appendNamed", "rankAsGiven",
     "outputAs", "estimatorWrapper",
     # audit-w2-gen (runtime.go, conformance_test.go)
-    "Callable", "categoryName", "resultNotices", "withNotices", "pinLent", "inheritNested", "emptyGiven", "yViewOf",
+    "Callable", "categoryName", "resultNotices", "withNotices", "pinLent", "inheritNested", "emptyGiven", "givenViewOf",
     "dataSized", "caseFit", "firstLabel", "sameShape", "realFloats", "complexFloats", "bf16Floats",
     # lane wire-gen (runtime_admit.go: the admit call form, the wave-1 values)
     "TensorIDs", "ByteStrings", "callRagged", "splitPairs", "listConverted", "AdmitResult", "JSON", "admitOut", "callAdmit", "valueBytes",

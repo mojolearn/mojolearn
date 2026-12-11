@@ -111,7 +111,7 @@ func (m *Model) callAdmit(md *methodInfo, arrays []Array, keys []string, outs []
 		if a == nil {
 			continue
 		}
-		v, err := a.view()
+		v, err := givenViewOf(a)
 		if err != nil {
 			return nil, err
 		}
