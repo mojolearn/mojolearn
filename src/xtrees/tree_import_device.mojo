@@ -350,8 +350,9 @@ def import_release(handle: Int) raises:
     _ = released^
 
 
-def _catboost_predict_device(ctx: DeviceContext, fo: _DeviceForest, cb: _CatBoostDevice, x: F32P,
+def _catboost_predict_device(ctx: DeviceContext, mut fo: _DeviceForest, x: F32P,
                              dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int) raises:
+    ref cb = fo.catboost.value()
     var k = fo.n_groups
     if kind == IMP_KIND_LEAF:
         var count = (t1 - t0) // k
@@ -403,12 +404,13 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
         ref cb = fo.catboost.value()
         if cb.width != fo.n_features or keyed:
             var batch = cb.features.project(ctx, x_addr, n, d, keys_addr, info_addr, keyed)
-            _catboost_predict_device(ctx, fo, cb, batch.x.unsafe_ptr(), dst_addr, n, cb.width, kind, t0, t1)
+            var width = cb.width
+            _catboost_predict_device(ctx, fo, batch.x.unsafe_ptr(), dst_addr, n, width, kind, t0, t1)
             _ = batch^
         else:
             var raw = ctx.enqueue_create_buffer[DType.float32](n * d)
             ctx.enqueue_copy(dst_buf=raw, src_ptr=F32P(unsafe_from_address=x_addr))
-            _catboost_predict_device(ctx, fo, cb, raw.unsafe_ptr(), dst_addr, n, d, kind, t0, t1)
+            _catboost_predict_device(ctx, fo, raw.unsafe_ptr(), dst_addr, n, d, kind, t0, t1)
             _ = raw^
         return
     var dx = ctx.enqueue_create_buffer[DType.float32](n * d)

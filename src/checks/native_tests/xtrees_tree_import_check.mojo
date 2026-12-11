@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# native-check: cpu
-"""Imported XGBoost / LightGBM models on the host column against values computed by hand (lane gbdt-import-1,
+# native-check: cpu gpu
+"""Imported CatBoost models against exported reference scores, and XGBoost / LightGBM models against hand-computed values (lane gbdt-import-1,
 2026-11-29; xtrees/tree_import.mojo, xtrees/tree_import_units.mojo, xtrees/tree_import_host.mojo, the same units the
 device kernels run one thread per unit).
 
@@ -29,7 +29,39 @@ from xtrees.tree_import import imp_f32_down, IMP_FORMAT_AUTO, IMP_META_WORDS, IM
 from xtrees.tree_import import IMP_META_CLASSES, IMP_META_LINEAR
 from xtrees.tree_import import IMP_FORMAT_CATBOOST, IMP_META_FORMAT
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF
-from xtrees.tree_import_host import import_load, import_predict, import_release, import_feature_names
+from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+import xtrees.tree_import_host as host
+import xtrees.tree_import_device as device
+
+
+def import_load(source: String, is_path: Bool, format: Int, meta: Int) raises -> Int:
+    comptime if CPU_COLUMN_BUILD:
+        return host.import_load(source, is_path, format, meta)
+    else:
+        return device.import_load(source, is_path, format, meta)
+
+
+def import_predict(handle: Int, x: Int, dst: Int, n: Int, d: Int, kind: Int, begin: Int, end: Int,
+                   missing: Float32, missing_set: Bool, keys: Int = 0, info: Int = 0, keyed: Int = 0) raises:
+    comptime if CPU_COLUMN_BUILD:
+        host.import_predict(handle, x, dst, n, d, kind, begin, end, missing, missing_set, keys, info, keyed)
+    else:
+        device.import_predict(handle, x, dst, n, d, kind, begin, end, missing, missing_set, keys, info, keyed)
+
+
+def import_feature_names(handle: Int) raises -> List[String]:
+    comptime if CPU_COLUMN_BUILD:
+        return host.import_feature_names(handle)
+    else:
+        return device.import_feature_names(handle)
+
+
+def import_release(handle: Int) raises:
+    comptime if CPU_COLUMN_BUILD:
+        host.import_release(handle)
+    else:
+        device.import_release(handle)
+
 
 def _nan() -> Float32:
     return nan[DType.float32]()

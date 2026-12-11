@@ -5,7 +5,7 @@ device.
 
 | Model | How |
 |---|---|
-| XGBoost (gbtree and dart) or LightGBM tree ensembles | `ImportedTreeModel` |
+| CatBoost JSON, XGBoost JSON (gbtree and dart), and LightGBM text ensembles | `ImportedTreeModel` |
 | Neural networks exported to ONNX | `mojolearn.import_model` ([Build your own model](autograd.md#import-a-model)) |
 | PyTorch and MAX models | [Framework adapters](framework_adapters.md) |
 
@@ -42,7 +42,35 @@ LightGBM sums its leaves in double precision; the imported model carries each le
 returns the float32 nearest to LightGBM's margin in all but near-tie cases. LightGBM linear trees are
 supported.
 
-`mojolearn.TreeExplainer(model)` explains an imported model with SHAP values.
+`mojolearn.TreeExplainer(model)` explains supported imported XGBoost and LightGBM models with SHAP values.
+
+## CatBoost models
+
+Export the trained ensemble as JSON. For models that use categorical features, pass the training
+pool when exporting so CatBoost includes the information needed for inference.
+
+```python
+trained_model.save_model("ensemble.json", format="json", pool=train_pool)
+```
+
+In the serving application, load the file once. Mojolearn detects CatBoost and XGBoost from fields
+inside the JSON document. You can also select `format="catboost"` explicitly.
+
+```python
+import mojolearn_capi as ml
+
+model = ml.ImportedTreeModel(model_file="ensemble.json")
+scores = model.predict(rows)
+raw_scores = model.predict(rows, output_margin=True)
+leaf_ids = model.predict(rows, pred_leaf=True)
+```
+
+Pass the original numerical and categorical columns in the model's feature order. A mixed table
+can carry category strings directly. Mojolearn evaluates one-hot splits and looks up the saved
+category statistics, including combinations and the saved model's rule for previously unseen
+values. Symmetric and nonsymmetric trees both return one leaf ID per tree. Binary classifiers
+return the positive-class probability, and multiclass classifiers return one score per class.
+The classifier importer accepts integer class labels in order from zero.
 
 ## Reproducibility
 
