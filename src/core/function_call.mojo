@@ -3202,6 +3202,12 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             else:
                 raw = frame[plan.scratch_at[i]]
                 value = _scalar_word(raw, o.dtype)
+            if lay.has_given and o.given_param.byte_length() > 0 and not lay.result_object:
+                # lane adopt-rust-mojo (R17 for a SCALAR handle output: check_cv's splitter, get_scorer's scorer go into
+                # `values` only, never into a field `_given_marks` reads, so the given handle was never marked and an
+                # adapter would take the caller's own state as a NEW one to free): the mark from the handle word itself.
+                # One Bool test for every other scalar
+                _given_mark(o, Int(value), keys, values, kept)
             if lay.result_object:
                 # the field in its own dtype, as the Python result object holds it (audit P3-F0-AUDIT: the lane kept
                 # every scalar field as float64, so an int field such as OptimizeResult.nit read back as a double)
@@ -3358,19 +3364,27 @@ def _given_marks(lay: FunctionLayout, keys: List[String], values: List[SchemaVal
         if at < 0 or fields[at].dtype != MEMBER_I64 or fields[at].count() < 1:
             continue
         var handle = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(fields[at].data.unsafe_ptr()))[0]
-        for k in range(len(keys)):  # small-loop(the call's named values)
-            if keys[k] != o.given_param or values[k].kind != SCHEMA_VALUE_ESTIMATOR:
-                continue
-            var given = values[k].handles[0] if len(values[k].handles) > 0 else values[k].integer
-            if given == handle:
-                var name = String("@given.") + o.name
-                var text = o.given_param.as_bytes()
-                var bytes = List[UInt8](capacity=len(text) + 1)
-                for b in range(len(text)):  # small-loop(the parameter name's bytes)
-                    bytes.append(text[b])
-                bytes.append(UInt8(0))
-                fields.append(ResultArray(name^, _GIVEN_TEXT_DTYPE, 0, 1, 0, bytes^))
-            break
+        _given_mark(o, Int(handle), keys, values, fields)
+
+
+def _given_mark(o: FunctionOutputSpec, handle: Int, keys: List[String], values: List[SchemaValue],
+                mut fields: List[ResultArray]) raises:
+    """One state output's mark (lane adopt-rust-mojo: `_given_marks`' body, shared with a SCALAR handle output, which
+    goes into `values` and is no field `_given_marks` reads): "@given.<output>" (TEXT: the parameter's name) when
+    `handle` is the ESTIMATOR handle the caller gave as o.given_param. A scan of the call's few values."""
+    for k in range(len(keys)):  # small-loop(the call's named values)
+        if keys[k] != o.given_param or values[k].kind != SCHEMA_VALUE_ESTIMATOR:
+            continue
+        var given = values[k].handles[0] if len(values[k].handles) > 0 else values[k].integer
+        if Int(given) == handle:
+            var name = String("@given.") + o.name
+            var text = o.given_param.as_bytes()
+            var bytes = List[UInt8](capacity=len(text) + 1)
+            for b in range(len(text)):  # small-loop(the parameter name's bytes)
+                bytes.append(text[b])
+            bytes.append(UInt8(0))
+            fields.append(ResultArray(name^, _GIVEN_TEXT_DTYPE, 0, 1, 0, bytes^))
+        break
 
 
 def _digest_outputs(lay: FunctionLayout, mut fields: List[ResultArray]) raises:
