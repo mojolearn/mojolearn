@@ -1911,10 +1911,8 @@ type methodInfo struct {
 	x3 bool
 
 	// outputs: the names of a RESULT method's outputs in Python's tuple order (ABI 11, call form "result": several
-	// outputs, X-less or keyword-sized rows): callTuple reads them by name; their C strings made once (outOnce)
+	// outputs, X-less or keyword-sized rows): callTuple reads them from the RESULT's one read, by name
 	outputs []string
-	outOnce sync.Once
-	outC    []*C.char
 
 	// sparseSame (lane wire-gen2, C60 "output" "same" / "csr", contract A3.6): a *CSR X is answered as a *CSR, read
 	// from the call's RESULT (sparseCall)
