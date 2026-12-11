@@ -823,6 +823,17 @@ def mcCaseDir : IO String := do
 /-- mc_text: `text` with every "{case_dir}" replaced. -/
 def mcText (dir text : String) : String := text.replace "{case_dir}" dir
 
+/-- The repository root as `lake test` sees it (it runs in lean/): "../", else "". -/
+def mcRoot : IO String := do
+  return if ← (System.FilePath.mk "../src/capi/tests").pathExists then "../" else ""
+
+/-- A case VALUE text (a str / texts value or construct value): mc_text, and a repository file ("src/...", which the C
+runner opens from the repository root) opened from `root`. Was: opened from lean/, so every case naming a repository
+fixture (the BPE tokenizer's ranks.tsv and corpus) failed "does not exist". Expected texts keep mcText. -/
+def mcValueText (dir root text : String) : String :=
+  let t := mcText dir text
+  if t.startsWith "src/" then root ++ t else t
+
 /-- mc_dtype_code: a dtype word (conformance_cases.py DTYPES) as the adapter's DType. -/
 def mcDType? : String → Option DType
   | "F32" => some .f32 | "F64" => some .f64 | "I32" => some .i32 | "I64" => some .i64 | "U8" => some .u8
@@ -1075,6 +1086,9 @@ structure MCase where
   name : String
   column : Array String
   dir : String
+  /-- The repository root as `lake test` sees it ("../" in lean/, else ""): a case VALUE naming a repository file
+  ("src/...", as the C runner reads it from the root) is opened there (mcValueText). -/
+  root : String := ""
   slots : IO.Ref (Array (String × MSlot))
   keep : IO.Ref (Array NDArray)
   fails : IO.Ref (Array String)
@@ -1272,11 +1286,11 @@ def mcValues (c : MCase) (list : J) : IO (Except String Kwargs) := do
       | "int", _ => .ok (.int (Int64.ofInt int))
       | "float", _ => .ok (.float num)
       | "bool", _ => .ok (.bool (int != 0 || num != 0.0))
-      | "str", _ => .ok (.text (mcText c.dir (v.get "text").text))
+      | "str", _ => .ok (.text (mcValueText c.dir c.root (v.get "text").text))
       | "None", _ => .ok .none
       | "numbers", _ => .ok (.numbers ⟨(v.get "tuple").items.filterMap J.number?⟩)
       | "integers", _ => .ok (.integers ((v.get "integers").items.map fun x => Int64.ofInt (mcInt x)))
-      | "texts", _ => .ok (.texts ((v.get "texts").items.map fun x => mcText c.dir x.text))
+      | "texts", _ => .ok (.texts ((v.get "texts").items.map fun x => mcValueText c.dir c.root x.text))
       | "estimator", some (.state e) => .ok (.estimator e)
       | "estimator", _ => .error s!"value {key}: {ref} is no state of this case"
       | "dict", _ => .ok (mcDict v)
@@ -1306,7 +1320,7 @@ def mcConstruct (c : MCase) (list : J) : IO (Except String Kwargs) := do
         | some f => pure (.float f)
         | Option.none => return .error s!"construct value {param} is no number"
       | "bool" => pure (.bool v.isTrue)
-      | "str" => pure (.text (mcText c.dir v.text))
+      | "str" => pure (.text (mcValueText c.dir c.root v.text))
       | "None" => pure .none
       | "numbers" => pure (.numbers ⟨v.items.filterMap J.number?⟩)
       | "array" =>
@@ -1319,7 +1333,7 @@ def mcConstruct (c : MCase) (list : J) : IO (Except String Kwargs) := do
           pure (.array (NDArray.ofFloatArray ⟨flat⟩ #[rows.size, cols]))
       | "dict" => pure (mcDict e)
       | "integers" => pure (.integers (v.items.map fun i => Int64.ofInt (mcInt i)))
-      | "texts" => pure (.texts (v.items.map fun t => mcText c.dir t.text))
+      | "texts" => pure (.texts (v.items.map fun t => mcValueText c.dir c.root t.text))
       | "estimator" =>
         let ref := (e.get "ref").text
         match ← mcState c ref with
@@ -2049,7 +2063,8 @@ def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
   if let some w := unknown[0]? then
     runOne t label (throw (IO.userError s!"{label}: a word this runner does not implement: {w}"))
     return
-  let c : MCase := { lane, name, column, dir := ← mcCaseDir, slots := ← IO.mkRef #[], keep := ← IO.mkRef #[],
+  let c : MCase := { lane, name, column, dir := ← mcCaseDir, root := ← mcRoot, slots := ← IO.mkRef #[],
+                     keep := ← IO.mkRef #[],
                      fails := ← IO.mkRef #[], skips := ← IO.mkRef #[], stop := ← IO.mkRef false,
                      call := ← IO.mkRef (-1), op := ← IO.mkRef "make" }
   try
@@ -2092,9 +2107,8 @@ tolerance: 0 the same value, a NaN met by a NaN), a case's stated refusal in the
 and the function's stated refusal on the first succeeding case's values, and the same call twice answering the same
 values. A value of a kind this runner does not read leaves its case (LEFT, reported skipped, never passed). -/
 
-/-- The repository root as `lake test` sees it (it runs in lean/). -/
-def xRoot : IO String := do
-  return if ← (System.FilePath.mk "../src/capi/tests").pathExists then "../" else ""
+/-- The repository root as `lake test` sees it (it runs in lean/): mcRoot. -/
+def xRoot : IO String := mcRoot
 
 /-- A case text naming a repository file ("src/..."): copied into the case directory, its path there; an output path
 ("build/..."): a path in the case directory; else the text itself (the Mojo runner's `_case_text`). -/
