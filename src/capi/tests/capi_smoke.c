@@ -2157,7 +2157,9 @@ int main(int argc, char **argv) {
         "device_array",
         /* lane cases-m: "adapters_thin" was run below but missing here (`capi_smoke adapters_thin` was refused); the
            member cases of the case file */
-        "adapters_thin", "member"};
+        "adapters_thin", "member",
+        /* lane core-asks: the untyped forms, a function's values, a call given columns, labels_dict */
+        "core_asks"};
     if (part) {
         int known = 0;
         for (size_t p = 0; p < sizeof PARTS / sizeof PARTS[0]; p++)
