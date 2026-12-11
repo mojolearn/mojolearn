@@ -5966,8 +5966,12 @@ class _Estimator:
                 # lane adopt-py (behind-c-a E1): EVERY fit and partial step is ONE mojolearn_member_call_named (op FIT /
                 # PARTIAL_FIT, y as held: the core encodes it, MOJOLEARN_CALL_NOTICES, the fit output in the flags'
                 # query field with its one dst); was mojolearn_member_fit and its CLASSES_GIVEN word
-                n_dst, dsts, ranks, shapes, dtypes, dkeep = _one_dst(dst, form[4:4 + form[3]] if dst else (),
-                                                                     dst_dtype)
+                # (audit cxb: a rank-1 fit output of several native columns, the core's one vector of rows x cols
+                # values, is described as the rows x cols the member writes, as a call's dst is (`vector_dst`): a rank-1
+                # descriptor reads as one column of form[4] rows. Once per fit.)
+                n_dst, dsts, ranks, shapes, dtypes, dkeep = _one_dst(
+                    dst, (() if not dst else form[0:2] if form[3] == 1 and form[1] > 1 else form[4:4 + form[3]]),
+                    dst_dtype)
                 rc = _member_call_named(d["_family"], h, op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
                                         ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers,
                                         integers, texts, tuples, _h, 0, None, None, None, None, None, n_dst, dsts,
@@ -6255,12 +6259,12 @@ class _Estimator:
                 # described X, as before)
                 shaped = x.addr is not None and bool(x.dtype & LAYOUT_STRIDED)
                 # A public vector can hold all time steps of a native rows-by-steps destination: a rank-1 answer of
-                # several native columns is described as the rows x cols dst the member writes. Without X's terms its
-                # storage is those rows x cols (the member's rank-1 extents name its rows only: a dst of form[4]
-                # elements would be written past its end).
+                # several native columns is the core's ONE vector of form[4] = rows x cols values in its row-major order
+                # (core/member_present.mojo `member_present_rank_words`), so the storage stays the presented vector and
+                # only its descriptor is the rows x cols the member writes (the same C-order bytes). (audit cxb: the
+                # first audit's (rows, cols) storage turned that public vector into a matrix.)
                 vector_dst = rank == 1 and cols <= 1
-                out, dst = _empty(code, form[9:9 + form[8]] if shaped else
-                                  form[4:4 + rank] if vector_dst or rank != 1 else (rows, cols))
+                out, dst = _empty(code, form[9:9 + form[8]] if shaped else form[4:4 + rank])
                 refused = self._call(slot, h, x, ya, _NO_IN, packed, dst, rows, cols, code, None, vector_dst, block=block,
                                      kept=-form[16] if kept else 0)
                 if refused is None:
