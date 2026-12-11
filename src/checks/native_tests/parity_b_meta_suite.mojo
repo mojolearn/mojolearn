@@ -198,7 +198,7 @@ def check_stacking_fit_transform() raises:
         require(same_values(t, z), "transform(X) is not fit_transform's bytes")
         var narrow = det_x(60, 2, 1)
         var said = pb_call_refusal(m, String("transform"), narrow, 60, 2)
-        require(len(said) > 0, "transform of a 2-column X answered")
+        require(said.byte_length() > 0, "transform of a 2-column X answered")
     finally:
         if m != 0:
             pb_free(m)

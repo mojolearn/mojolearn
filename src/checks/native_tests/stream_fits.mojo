@@ -247,7 +247,7 @@ def _seq_fit[E: Exec](
     _ = previous^
 
 
-def run_sequential_unit[E: Exec](root: String, var ex: E) raises:
+def run_sequential_unit[E: Exec](root: String, mut ex: E) raises:
     var m = _seq_model()
     var spec = parse_model(m.program(_T * _F), model_float_words(m.table()))
     var whole = _SeqRun(spec.n_params, 2)
@@ -314,7 +314,7 @@ def _seq_fit_validated[E: Exec](
     _ = vinfo
 
 
-def run_sequential_validation_unit[E: Exec](root: String, var ex: E) raises:
+def run_sequential_validation_unit[E: Exec](root: String, mut ex: E) raises:
     """Unit 4 (lane stream-fits-2): Sequential.fit(source=) with validation data: one validation loss a pass, the
     training words of the unvalidated fit; restore_best_weights keeps the best pass's parameters (those of a fit
     of that many epochs) and the source at that pass's end."""
@@ -385,7 +385,7 @@ def _rnn_fit[E: Exec](mut ex: E, net: Net, mut run: _RnnRun, root: String, epoch
     _ = lrs^
 
 
-def run_recurrent_unit[E: Exec](root: String, var ex: E) raises:
+def run_recurrent_unit[E: Exec](root: String, mut ex: E) raises:
     var net = Net(CELL_GRU, _F, 4, 1, 1)
     var whole = _RnnRun(net.n_params())
     _rnn_fit(ex, net, whole, root, 0, 0, 8)
@@ -454,7 +454,7 @@ def _rnn_fit_classes[E: Exec](
     _ = vcurve
 
 
-def run_weights_unit[E: Exec](root: String, var ex: E) raises:
+def run_weights_unit[E: Exec](root: String, mut ex: E) raises:
     var net = Net(CELL_GRU, _F, 4, 1, 3)
     var none = List[Float32]()
     var unused = List[Float32](length=4, fill=Float32(0))
@@ -587,7 +587,7 @@ def _moved(a: List[Float32], b: List[Float32]) -> Bool:
     return False
 
 
-def run_records_unit[E: Exec](root: String, var ex: E) raises:
+def run_records_unit[E: Exec](root: String, mut ex: E) raises:
     """Unit 3 (lane stream-fits-2): sample weights and initial states by record, 'balanced' counts, early stopping,
     restore_best and the monitor carried across calls, on the classifier fixture of unit 2 (7 records)."""
     var net = Net(CELL_GRU, _F, 4, 1, 3)
@@ -696,31 +696,33 @@ def test_stream_fits() raises:
         def host_unit(unit: Int) raises:
             var root = _dir(unit)
             _write_sealed(root, unit == 2 or unit == 3)
+            var ex = HostExec()
             if unit == 0:
-                run_sequential_unit[HostExec](root, HostExec())
+                run_sequential_unit[HostExec](root, ex)
             elif unit == 1:
-                run_recurrent_unit[HostExec](root, HostExec())
+                run_recurrent_unit[HostExec](root, ex)
             elif unit == 2:
-                run_weights_unit[HostExec](root, HostExec())
+                run_weights_unit[HostExec](root, ex)
             elif unit == 3:
-                run_records_unit[HostExec](root, HostExec())
+                run_records_unit[HostExec](root, ex)
             else:
-                run_sequential_validation_unit[HostExec](root, HostExec())
+                run_sequential_validation_unit[HostExec](root, ex)
         check_cases("stream_fits", STREAM_FITS_UNITS, host_unit)
     else:
         def device_unit(unit: Int) raises:
             var root = _dir(unit)
             _write_sealed(root, unit == 2 or unit == 3)
+            var ex = DeviceExec()
             if unit == 0:
-                run_sequential_unit[DeviceExec](root, DeviceExec())
+                run_sequential_unit[DeviceExec](root, ex)
             elif unit == 1:
-                run_recurrent_unit[DeviceExec](root, DeviceExec())
+                run_recurrent_unit[DeviceExec](root, ex)
             elif unit == 2:
-                run_weights_unit[DeviceExec](root, DeviceExec())
+                run_weights_unit[DeviceExec](root, ex)
             elif unit == 3:
-                run_records_unit[DeviceExec](root, DeviceExec())
+                run_records_unit[DeviceExec](root, ex)
             else:
-                run_sequential_validation_unit[DeviceExec](root, DeviceExec())
+                run_sequential_validation_unit[DeviceExec](root, ex)
         check_cases_serial("stream_fits", STREAM_FITS_UNITS, device_unit)
     print("PASS STREAM_FITS units", STREAM_FITS_UNITS)
 

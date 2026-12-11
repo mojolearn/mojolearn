@@ -125,36 +125,36 @@ struct _Answer(Movable):
         self.digest = digest^
 
 
-def _run_once(case: LockDeviceCase, seed: Int) raises -> _Answer:
+def _run_once(scenario: LockDeviceCase, seed: Int) raises -> _Answer:
     """Make, fit, ask and free one state of `case` on seed `seed`'s inputs; its dst words (int32 answers as floats) and
     the fitted model's model_sha256."""
-    var features = case.features
+    var features = scenario.features
     var x = _rows(seed, features)
-    var y = _y(x, case.y_kind, features)
-    var handle = member_state_new_named(schema_find(case.name), case.keys, case.values)
+    var y = _y(x, scenario.y_kind, features)
+    var handle = member_state_new_named(schema_find(scenario.name), scenario.keys, scenario.values)
     var family = member_state_find(handle)[].family
-    var forecast = case.horizon > 0
+    var forecast = scenario.horizon > 0
     var n = LOCK_DEVICE_ROWS
     # the answer's rows: one per input row, or the forecast's steps
-    var rows = case.horizon if forecast else n
-    var cols = case.dst_cols
+    var rows = scenario.horizon if forecast else n
+    var cols = scenario.dst_cols
     var dst32 = List[Float32](length=rows * cols, fill=Float32(-7.0))
     var dsti = List[Int32](length=rows * cols, fill=Int32(-7))
     var digest = String("")
     try:
         var entry = member_state_find(handle)
-        if case.fit:
+        if scenario.fit:
             var call = MemberCall(entry[].plan.route, entry[].state)
             if forecast:
                 call.x = MemberMatrix()  # a forecaster's FIT reads the series in y, no X
             else:
                 call.x = MemberMatrix(Int(x.unsafe_ptr()), n, features, MEMBER_F32)
-            if case.y_kind != Y_NONE:
+            if scenario.y_kind != Y_NONE:
                 call.y = MemberMatrix(Int(y.unsafe_ptr()), n, 1, MEMBER_F32)
             else:
                 call.y = MemberMatrix()
             call.weights = MemberMatrix()
-            call.classes = 3 if case.y_kind == Y_CLASSES else 0
+            call.classes = 3 if scenario.y_kind == Y_CLASSES else 0
             call.flags = 0
             call.fit_output = 0
             member_state_fit(entry, call, 0, 0 if forecast else n, 0 if forecast else features, List[String](),
@@ -165,13 +165,13 @@ def _run_once(case: LockDeviceCase, seed: Int) raises -> _Answer:
             ask.x = MemberMatrix()  # PREDICT with no X: dst.rows is the horizon
         else:
             ask.x = MemberMatrix(Int(x.unsafe_ptr()), n, features, MEMBER_F32)
-        if case.dst_dtype == MEMBER_I32:
+        if scenario.dst_dtype == MEMBER_I32:
             ask.dst = MemberMatrix(Int(dsti.unsafe_ptr()), rows, cols, MEMBER_I32)
         else:
             ask.dst = MemberMatrix(Int(dst32.unsafe_ptr()), rows, cols, MEMBER_F32)
-        if case.operation >= 0:
-            _ = member_call(entry[].plan.member, case.operation, ask)
-        if case.fit:
+        if scenario.operation >= 0:
+            _ = member_call(entry[].plan.member, scenario.operation, ask)
+        if scenario.fit:
             # an imported model's bytes are its text (the same for every unit): only the answer is compared
             digest = model_sha256_hex(entry[].plan, entry[].record, entry[].state)
     except error:
@@ -180,20 +180,20 @@ def _run_once(case: LockDeviceCase, seed: Int) raises -> _Answer:
     member_state_free(family, handle)
     _ = len(x)  # the fit's and the ask's words stay alive past the member calls
     _ = len(y)
-    if case.dst_dtype == MEMBER_I32:
+    if scenario.dst_dtype == MEMBER_I32:
         for i in range(rows * cols):  # small-loop: the answer's words (a few hundred at most)
             dst32[i] = Float32(dsti[i])
     return _Answer(dst32^, digest^)
 
 
-def _run_bound(case: LockDeviceCase, unit: Int) raises -> _Answer:
+def _run_bound(scenario: LockDeviceCase, unit: Int) raises -> _Answer:
     """`_run_once` for unit `unit` (seed unit % 2), with plan root unit % lock_roots bound in the device-work table
     for its length when the case asks for it (THE ROOT-0 CASE, field note)."""
-    if case.lock_roots <= 1:
-        return _run_once(case, unit % 2)
-    device_work_plan_bind(unit % case.lock_roots)
+    if scenario.lock_roots <= 1:
+        return _run_once(scenario, unit % 2)
+    device_work_plan_bind(unit % scenario.lock_roots)
     try:
-        var answer = _run_once(case, unit % 2)
+        var answer = _run_once(scenario, unit % 2)
         device_work_plan_unbind()
         return answer^
     except error:
@@ -210,31 +210,31 @@ def _same(a: List[Float32], b: List[Float32]) -> Bool:
     return True
 
 
-def lock_device_family_case(case: LockDeviceCase) raises:
+def lock_device_family_case(scenario: LockDeviceCase) raises:
     """The family thread case (module note): 8 units on two seeds across the host cores, each equal to its seed's
     single-thread reference, words and digest; the kind carries MEMBER_GIL_FREE (so its C calls take no process lock)."""
     var reference = List[_Answer]()
     for seed in range(2):  # driver-loop: the two single-thread references
-        reference.append(_run_once(case, seed))
+        reference.append(_run_once(scenario, seed))
         # lock-audit (2026-12-10): a reference that asked nothing real would make every unit "equal" to it: an ask
         # must have written its dst (the -7 fill gone somewhere), a fit must have given a digest.
-        if case.operation >= 0:
+        if scenario.operation >= 0:
             var wrote = False
             for i in range(len(reference[seed].words)):  # small-loop: the answer's words (a few hundred at most)
                 if reference[seed].words[i] != Float32(-7.0):
                     wrote = True
-            require(wrote, case.name + ": the single-thread ask wrote its dst (seed " + String(seed) + ")")
-        if case.fit:
+            require(wrote, scenario.name + ": the single-thread ask wrote its dst (seed " + String(seed) + ")")
+        if scenario.fit:
             require(reference[seed].digest.byte_length() > 0,
-                    case.name + ": the single-thread fit gave a model digest (seed " + String(seed) + ")")
+                    scenario.name + ": the single-thread fit gave a model digest (seed " + String(seed) + ")")
     var entry_mask_free = False
-    var probe = member_state_new_named(schema_find(case.name), case.keys, case.values)
+    var probe = member_state_new_named(schema_find(scenario.name), scenario.keys, scenario.values)
     var probe_family = member_state_find(probe)[].family
     entry_mask_free = (member_state_find(probe)[].record.mask & MEMBER_GIL_FREE) != 0
     member_state_free(probe_family, probe)
-    require(entry_mask_free, case.name + ": the kind carries MEMBER_GIL_FREE (its C calls take no process lock)")
+    require(entry_mask_free, scenario.name + ": the kind carries MEMBER_GIL_FREE (its C calls take no process lock)")
     var refs = Int(UnsafePointer(to=reference))
-    var case_at = Int(UnsafePointer(to=case))
+    var case_at = Int(UnsafePointer(to=scenario))
     var bad = List[Int64](length=1, fill=Int64(0))
     var bad_at = Int(bad.unsafe_ptr())
 
@@ -245,9 +245,9 @@ def lock_device_family_case(case: LockDeviceCase) raises:
             _ = Atomic[Int64].fetch_add(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at), Int64(1))
             raise Error("unit " + String(unit) + " (seed " + String(unit % 2) + ") differs from the single-thread run")
 
-    check_cases(case.name + " threads", _UNITS, body)
+    check_cases(scenario.name + " threads", _UNITS, body)
     require(Atomic.load[ordering=Ordering.ACQUIRE](MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at)) == 0,
-            case.name + ": a concurrent unit differed")
+            scenario.name + ": a concurrent unit differed")
     _ = len(reference)
     _ = len(bad)
-    _ = case.name
+    _ = scenario.name

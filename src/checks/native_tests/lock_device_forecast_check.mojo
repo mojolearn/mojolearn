@@ -15,9 +15,9 @@ comptime _HORIZON = 6
 
 
 def _forecaster(name: String) -> LockDeviceCase:
-    var case = LockDeviceCase(name, MEMBER_OP_PREDICT, 1, MEMBER_F32, Y_TARGET)
-    case.horizon = _HORIZON
-    return case^
+    var scenario = LockDeviceCase(name, MEMBER_OP_PREDICT, 1, MEMBER_F32, Y_TARGET)
+    scenario.horizon = _HORIZON
+    return scenario^
 
 
 def test_theta_threads() raises:

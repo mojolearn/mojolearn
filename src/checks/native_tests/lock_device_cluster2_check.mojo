@@ -19,23 +19,23 @@ def _fit_only(name: String) -> LockDeviceCase:
 
 
 def test_gaussian_mixture_threads() raises:
-    var case = LockDeviceCase(String("GaussianMixture"), MEMBER_OP_PREDICT, 1, MEMBER_I32, Y_NONE)
-    case.int_param(String("n_components"), 3)
-    case.int_param(String("random_state"), 0)
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("GaussianMixture"), MEMBER_OP_PREDICT, 1, MEMBER_I32, Y_NONE)
+    scenario.int_param(String("n_components"), 3)
+    scenario.int_param(String("random_state"), 0)
+    lock_device_family_case(scenario)
 
 
 def test_kernel_pca_threads() raises:
-    var case = LockDeviceCase(String("KernelPCA"), MEMBER_OP_TRANSFORM, 2, MEMBER_F32, Y_NONE)
-    case.int_param(String("n_components"), 2)
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("KernelPCA"), MEMBER_OP_TRANSFORM, 2, MEMBER_F32, Y_NONE)
+    scenario.int_param(String("n_components"), 2)
+    lock_device_family_case(scenario)
 
 
 def test_dbscan_threads() raises:
-    var case = _fit_only(String("DBSCAN"))
-    case.float_param(String("eps"), 0.5)
-    case.int_param(String("min_samples"), 3)
-    lock_device_family_case(case)
+    var scenario = _fit_only(String("DBSCAN"))
+    scenario.float_param(String("eps"), 0.5)
+    scenario.int_param(String("min_samples"), 3)
+    lock_device_family_case(scenario)
 
 
 def test_kernel_density_threads() raises:
@@ -43,30 +43,30 @@ def test_kernel_density_threads() raises:
 
 
 def test_agglomerative_threads() raises:
-    var case = _fit_only(String("AgglomerativeClustering"))
-    case.int_param(String("n_clusters"), 3)
-    lock_device_family_case(case)
+    var scenario = _fit_only(String("AgglomerativeClustering"))
+    scenario.int_param(String("n_clusters"), 3)
+    lock_device_family_case(scenario)
 
 
 def test_hdbscan_threads() raises:
-    var case = _fit_only(String("HDBSCAN"))
-    case.int_param(String("min_cluster_size"), 5)
-    lock_device_family_case(case)
+    var scenario = _fit_only(String("HDBSCAN"))
+    scenario.int_param(String("min_cluster_size"), 5)
+    lock_device_family_case(scenario)
 
 
 def test_spectral_clustering_threads() raises:
-    var case = _fit_only(String("SpectralClustering"))
-    case.int_param(String("n_clusters"), 3)
-    case.int_param(String("random_state"), 0)
-    lock_device_family_case(case)
+    var scenario = _fit_only(String("SpectralClustering"))
+    scenario.int_param(String("n_clusters"), 3)
+    scenario.int_param(String("random_state"), 0)
+    lock_device_family_case(scenario)
 
 
 def test_tsne_threads() raises:
-    var case = _fit_only(String("TSNE"))
-    case.int_param(String("n_components"), 2)
-    case.float_param(String("perplexity"), 5.0)
-    case.int_param(String("random_state"), 0)
-    lock_device_family_case(case)
+    var scenario = _fit_only(String("TSNE"))
+    scenario.int_param(String("n_components"), 2)
+    scenario.float_param(String("perplexity"), 5.0)
+    scenario.int_param(String("random_state"), 0)
+    lock_device_family_case(scenario)
 
 
 def main() raises:

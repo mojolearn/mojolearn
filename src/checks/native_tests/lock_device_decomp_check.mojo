@@ -10,9 +10,9 @@ from checks.native_tests.lock_device_threads import LockDeviceCase, lock_device_
 
 
 def _case(name: String) -> LockDeviceCase:
-    var case = LockDeviceCase(name, MEMBER_OP_TRANSFORM, 2, MEMBER_F32, Y_NONE)
-    case.int_param(String("n_components"), 2)
-    return case^
+    var scenario = LockDeviceCase(name, MEMBER_OP_TRANSFORM, 2, MEMBER_F32, Y_NONE)
+    scenario.int_param(String("n_components"), 2)
+    return scenario^
 
 
 def test_pca_threads() raises:
@@ -20,15 +20,15 @@ def test_pca_threads() raises:
 
 
 def test_truncated_svd_threads() raises:
-    var case = _case(String("TruncatedSVD"))
-    case.int_param(String("random_state"), 0)
-    lock_device_family_case(case)
+    var scenario = _case(String("TruncatedSVD"))
+    scenario.int_param(String("random_state"), 0)
+    lock_device_family_case(scenario)
 
 
 def test_nmf_threads() raises:
-    var case = _case(String("NMF"))
-    case.int_param(String("random_state"), 0)
-    lock_device_family_case(case)
+    var scenario = _case(String("NMF"))
+    scenario.int_param(String("random_state"), 0)
+    lock_device_family_case(scenario)
 
 
 def test_factor_analysis_threads() raises:
@@ -36,9 +36,9 @@ def test_factor_analysis_threads() raises:
 
 
 def test_gaussian_random_projection_threads() raises:
-    var case = _case(String("GaussianRandomProjection"))
-    case.int_param(String("random_state"), 0)
-    lock_device_family_case(case)
+    var scenario = _case(String("GaussianRandomProjection"))
+    scenario.int_param(String("random_state"), 0)
+    lock_device_family_case(scenario)
 
 
 def main() raises:

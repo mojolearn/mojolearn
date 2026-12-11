@@ -85,14 +85,14 @@ struct _ExplicitAnswer(Movable):
         self.digest = digest^
 
 
-def _explicit_once(case: ExplicitCase, seed: Int) raises -> _ExplicitAnswer:
+def _explicit_once(scenario: ExplicitCase, seed: Int) raises -> _ExplicitAnswer:
     """Make, fit, ask (when the case asks) and free one state of `case` on seed `seed`'s inputs; the dst words and the
     fitted model's model_sha256."""
-    ref inp = case.inputs[seed]
-    var handle = member_state_new_named(schema_find(case.base.name), case.base.keys, case.base.values)
+    ref inp = scenario.inputs[seed]
+    var handle = member_state_new_named(schema_find(scenario.base.name), scenario.base.keys, scenario.base.values)
     var family = member_state_find(handle)[].family
     var rows = inp.dst_rows
-    var cols = case.base.dst_cols
+    var cols = scenario.base.dst_cols
     var dst = List[Float32](length=max(rows * cols, 1), fill=Float32(-7.0))
     var digest = String("")
     try:
@@ -106,7 +106,7 @@ def _explicit_once(case: ExplicitCase, seed: Int) raises -> _ExplicitAnswer:
         call.fit_output = 0
         member_state_fit(entry, call, 0, inp.fit_x_rows, inp.fit_x_cols, List[String](), List[SchemaValue]())
         entry = member_state_find(handle)
-        if case.base.operation >= 0:
+        if scenario.base.operation >= 0:
             var ask = MemberCall(entry[].plan.route, entry[].state)
             ask.x = _matrix(inp.ask_x, inp.ask_x_rows, inp.ask_x_cols)
             ask.dst = MemberMatrix(Int(dst.unsafe_ptr()), rows, cols, MEMBER_F32)
@@ -114,7 +114,7 @@ def _explicit_once(case: ExplicitCase, seed: Int) raises -> _ExplicitAnswer:
                 ask.flags = MEMBER_FIT_OPTIONS
                 ask.params = Int(inp.ask_options.unsafe_ptr())
                 ask.param_count = len(inp.ask_options)
-            _ = member_call(entry[].plan.member, case.base.operation, ask)
+            _ = member_call(entry[].plan.member, scenario.base.operation, ask)
         digest = model_sha256_hex(entry[].plan, entry[].record, entry[].state)
     except error:
         member_state_free(family, handle)
@@ -132,19 +132,19 @@ def _same(a: List[Float32], b: List[Float32]) -> Bool:
     return True
 
 
-def lock_device_explicit_case(case: ExplicitCase) raises:
+def lock_device_explicit_case(scenario: ExplicitCase) raises:
     """The family thread case (module note): 8 units on two seeds across the host cores, each equal to its seed's
     single-thread reference, words and digest; the kind carries MEMBER_GIL_FREE."""
     var reference = List[_ExplicitAnswer]()
     for seed in range(2):  # driver-loop: the two single-thread references
-        reference.append(_explicit_once(case, seed))
-    var probe = member_state_new_named(schema_find(case.base.name), case.base.keys, case.base.values)
+        reference.append(_explicit_once(scenario, seed))
+    var probe = member_state_new_named(schema_find(scenario.base.name), scenario.base.keys, scenario.base.values)
     var probe_family = member_state_find(probe)[].family
     var entry_mask_free = (member_state_find(probe)[].record.mask & MEMBER_GIL_FREE) != 0
     member_state_free(probe_family, probe)
-    require(entry_mask_free, case.base.name + ": the kind carries MEMBER_GIL_FREE (its C calls take no process lock)")
+    require(entry_mask_free, scenario.base.name + ": the kind carries MEMBER_GIL_FREE (its C calls take no process lock)")
     var refs = Int(UnsafePointer(to=reference))
-    var case_at = Int(UnsafePointer(to=case))
+    var case_at = Int(UnsafePointer(to=scenario))
     var bad = List[Int64](length=1, fill=Int64(0))
     var bad_at = Int(bad.unsafe_ptr())
 
@@ -155,12 +155,12 @@ def lock_device_explicit_case(case: ExplicitCase) raises:
             _ = Atomic[Int64].fetch_add(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at), Int64(1))
             raise Error("unit " + String(unit) + " (seed " + String(unit % 2) + ") differs from the single-thread run")
 
-    check_cases(case.base.name + " threads", _UNITS, body)
+    check_cases(scenario.base.name + " threads", _UNITS, body)
     require(Atomic.load[ordering=Ordering.ACQUIRE](MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at)) == 0,
-            case.base.name + ": a concurrent unit differed")
+            scenario.base.name + ": a concurrent unit differed")
     _ = len(reference)
     _ = len(bad)
-    _ = case.base.name
+    _ = scenario.base.name
 
 
 def lcg_words(seed: Int, count: Int, low: Float32, span: Float32) -> List[Float32]:

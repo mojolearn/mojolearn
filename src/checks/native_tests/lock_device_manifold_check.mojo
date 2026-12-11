@@ -9,9 +9,9 @@ from checks.native_tests.lock_device_threads import LockDeviceCase, lock_device_
 
 
 def test_umap_threads() raises:
-    var case = LockDeviceCase(String("UMAP"), MEMBER_OP_TRANSFORM, 2, MEMBER_F32, Y_NONE)
-    case.int_param(String("n_neighbors"), 5)
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("UMAP"), MEMBER_OP_TRANSFORM, 2, MEMBER_F32, Y_NONE)
+    scenario.int_param(String("n_neighbors"), 5)
+    lock_device_family_case(scenario)
 
 
 def main() raises:

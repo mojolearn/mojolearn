@@ -9,34 +9,34 @@ from checks.native_tests.lock_device_threads import LockDeviceCase, lock_device_
 
 
 def test_kmeans_threads() raises:
-    var case = LockDeviceCase(String("KMeans"), MEMBER_OP_PREDICT, 1, MEMBER_I32, Y_NONE)
-    case.int_param(String("n_clusters"), 3)
-    case.int_param(String("random_state"), 0)
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("KMeans"), MEMBER_OP_PREDICT, 1, MEMBER_I32, Y_NONE)
+    scenario.int_param(String("n_clusters"), 3)
+    scenario.int_param(String("random_state"), 0)
+    lock_device_family_case(scenario)
 
 
 def test_minibatch_kmeans_threads() raises:
-    var case = LockDeviceCase(String("MiniBatchKMeans"), MEMBER_OP_PREDICT, 1, MEMBER_I32, Y_NONE)
-    case.int_param(String("n_clusters"), 3)
-    case.int_param(String("random_state"), 0)
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("MiniBatchKMeans"), MEMBER_OP_PREDICT, 1, MEMBER_I32, Y_NONE)
+    scenario.int_param(String("n_clusters"), 3)
+    scenario.int_param(String("random_state"), 0)
+    lock_device_family_case(scenario)
 
 
 # lock-audit (2026-12-10): the x_cluster family (family 25, x_cluster/xcluster_member.mojo, GIL_FREE since lock-device)
 # had no thread case: BisectingKMeans and BayesianGaussianMixture fit + predict (labels, int32), OPTICS fit only (its
 # labels are a fitted attribute: the digest is the comparison).
 def test_bisecting_kmeans_threads() raises:
-    var case = LockDeviceCase(String("BisectingKMeans"), MEMBER_OP_PREDICT, 1, MEMBER_I32, Y_NONE)
-    case.int_param(String("n_clusters"), 3)
-    case.int_param(String("random_state"), 0)
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("BisectingKMeans"), MEMBER_OP_PREDICT, 1, MEMBER_I32, Y_NONE)
+    scenario.int_param(String("n_clusters"), 3)
+    scenario.int_param(String("random_state"), 0)
+    lock_device_family_case(scenario)
 
 
 def test_bayesian_gaussian_mixture_threads() raises:
-    var case = LockDeviceCase(String("BayesianGaussianMixture"), MEMBER_OP_PREDICT, 1, MEMBER_I32, Y_NONE)
-    case.int_param(String("n_components"), 3)
-    case.int_param(String("random_state"), 0)
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("BayesianGaussianMixture"), MEMBER_OP_PREDICT, 1, MEMBER_I32, Y_NONE)
+    scenario.int_param(String("n_components"), 3)
+    scenario.int_param(String("random_state"), 0)
+    lock_device_family_case(scenario)
 
 
 def test_optics_threads() raises:

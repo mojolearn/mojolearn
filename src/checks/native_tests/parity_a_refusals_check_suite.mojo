@@ -237,7 +237,7 @@ def _calibrated() raises:
     var values = List[SchemaValue]()
     values.append(lr.estimator_value())
     values.append(named_int(3))
-    var cal = CalibratedClassifierCV(wrapped=Member(String("CalibratedClassifierCV"), keys, values))
+    var cal = CalibratedClassifierCV(wrapped=Member(String("CalibratedClassifierCV"), keys^, values^))
     cal.fit(x, y, n, 2, 3)
     var proba = cal.predict_proba(x, n, 2)
     require(len(proba) == n * 3, "CalibratedClassifierCV predict_proba is not (n, 3)")
@@ -279,7 +279,7 @@ def _rfe_no_round() raises:
     var values = List[SchemaValue]()
     values.append(nb.estimator_value())
     values.append(named_int(2))
-    var rfe = Member(String("RFE"), keys, values)
+    var rfe = Member(String("RFE"), keys^, values^)
     rfe.fit(f32_matrix(x, 12, 2, "X"), MemberMatrix(Int(y.unsafe_ptr()), 12, 1, MEMBER_F64), MemberMatrix(),
             MEMBER_CLASSES_GIVEN)
     var direct = GaussianNB()

@@ -114,7 +114,7 @@ def check_loaded_solves() raises:
 def check_load_refusals() raises:
     var junk: List[UInt8] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     var said = pb_load_refusal(junk)
-    require(len(said) > 0, "junk bytes loaded as a model")
+    require(said.byte_length() > 0, "junk bytes loaded as a model")
     var h = pb_new0(String("Cholesky"))
     try:
         pb_fit(h, _a4(), 4, 4, List[Float32]())
@@ -124,7 +124,7 @@ def check_load_refusals() raises:
         for i in range(len(bytes) // 2):  # small-loop(half a small model file)
             cut.append(bytes[i])
         var said_cut = pb_load_refusal(cut)
-        require(len(said_cut) > 0, "half a model file loaded")
+        require(said_cut.byte_length() > 0, "half a model file loaded")
     finally:
         pb_free(h)
 
