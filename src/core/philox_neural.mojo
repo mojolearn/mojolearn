@@ -279,35 +279,25 @@ def neural_rng_host(
     of stream `(seed, stream_id)`. The DROPOUT arms read `n` floats from
     `in_ptr` (x for the forward, dy for the backward); the other two never
     touch it and it may be a one-float placeholder. Returns `n`."""
-    var reads_input = neural_rng_admit(n, offset, seed_lo, seed_hi, stream_id, kind, a, b)
-    if reads_input:
-        # parallel: the one host finite scan; the index walk runs only on a refusal
-        if not host_all_finite_f32(in_ptr, n):
-            raise Error(
-                "mojolearn neural rng: non-finite dropout input at "
-                + String(host_first_nonfinite_f32(in_ptr, n))
-            )
-    var in_n = n if reads_input else 1
-    var out_buf = ctx.enqueue_create_buffer[DType.float32](n)
-    var in_buf = ctx.enqueue_create_buffer[DType.float32](in_n)
-    if reads_input:
-        ctx.enqueue_copy(dst_buf=in_buf, src_ptr=in_ptr)
-    ctx.synchronize()
     comptime if HOST_COLUMN:
-        var _l1_a0 = out_buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var _l1_a1 = in_buf.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-        var _l1_a2 = Int32(n)
-        var _l1_a3 = Int32(offset)
-        var _l1_a4 = UInt32(seed_lo).cast[DType.int32]()
-        var _l1_a5 = UInt32(seed_hi).cast[DType.int32]()
-        var _l1_a6 = UInt32(stream_id).cast[DType.int32]()
-        var _l1_a7 = Int32(kind)
-        var _l1_a8 = a
-        var _l1_a9 = b
-        def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7, imm _l1_a8, imm _l1_a9}:
-            neural_rng_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8, _l1_a9)
-        host_launch(_launch_1, launch_count(((n + NRNG_TPB - 1) // NRNG_TPB, 1, 1), (NRNG_TPB, 1, 1)), 0)
+        # lane r8-go-py-audit (round 8 Go SIGSEGV, 2026-12-10): the host column draws straight into the caller's
+        # words with no context (`neural_rng_host_direct`); the shared process context `ctx` is never touched here
+        return neural_rng_host_direct(out_ptr, in_ptr, n, offset, seed_lo, seed_hi, stream_id, kind, a, b)
     else:
+        var reads_input = neural_rng_admit(n, offset, seed_lo, seed_hi, stream_id, kind, a, b)
+        if reads_input:
+            # parallel: the one host finite scan; the index walk runs only on a refusal
+            if not host_all_finite_f32(in_ptr, n):
+                raise Error(
+                    "mojolearn neural rng: non-finite dropout input at "
+                    + String(host_first_nonfinite_f32(in_ptr, n))
+                )
+        var in_n = n if reads_input else 1
+        var out_buf = ctx.enqueue_create_buffer[DType.float32](n)
+        var in_buf = ctx.enqueue_create_buffer[DType.float32](in_n)
+        if reads_input:
+            ctx.enqueue_copy(dst_buf=in_buf, src_ptr=in_ptr)
+        ctx.synchronize()
         ctx.enqueue_function[neural_rng_kernel](
             out_buf.unsafe_ptr(),
             in_buf.unsafe_ptr(),
@@ -322,9 +312,62 @@ def neural_rng_host(
             grid_dim=((n + NRNG_TPB - 1) // NRNG_TPB, 1, 1),
             block_dim=(NRNG_TPB, 1, 1),
         )
-    ctx.synchronize()
-    ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out_buf)
-    ctx.synchronize()
-    _ = out_buf^
-    _ = in_buf^
+        ctx.synchronize()
+        ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out_buf)
+        ctx.synchronize()
+        _ = out_buf^
+        _ = in_buf^
+        return n
+
+
+def neural_rng_host_direct(
+    out_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    in_ptr: MutPointer[Float32, MutUntrackedOrigin],
+    n: Int,
+    offset: Int,
+    seed_lo: Int,
+    seed_hi: Int,
+    stream_id: Int,
+    kind: Int,
+    a: Float32,
+    b: Float32,
+) raises -> Int:
+    """`neural_rng_host` on the HOST column, with no DeviceContext (lane r8-go-py-audit, 2026-12-10).
+
+    WHY. The host column's form made two context buffers, copied the input in, ran the cells on the buffers and
+    copied the output back, on the ONE process-lifetime context of its slot (training/mojolearn_training_host_impl
+    `neural_rng_host_into`, "MojolearnTrainingHostRngContextV1"). A Generator (MEMBER_GIL_FREE | MEMBER_STATE_LOCKED,
+    lane core10) runs off the process lock under its own state's lock, and the CPU column takes no device-work lock
+    (core/device_work_lock.mojo "CPU routes take nothing"), so two outside threads drawing on two Generators (round 8:
+    Go's parallel member cases, csmoke_b.p3nn2b_generator `uniform(shape=4)`, SIGSEGV in mojolearn_member_call_named)
+    created, copied, synchronized and freed on one context at once: the context's queue and allocator are not safe
+    across threads (core/device_work_lock.mojo WHY). On the host the "device" words ARE host words, so the cells now
+    read `in_ptr` and write `out_ptr` in place: nothing process-wide is touched, and two calls share nothing.
+
+    BITS: the same cells (`neural_rng_kernel_cell`) over the same words, element by element (cell i reads input i and
+    writes output i only, so an output that is its input is still correct); no bit moves. COST: two buffer
+    allocations, two copies and three synchronizations per draw are gone; the one host split is as before."""
+    var reads_input = neural_rng_admit(n, offset, seed_lo, seed_hi, stream_id, kind, a, b)
+    if reads_input:
+        # parallel: the one host finite scan; the index walk runs only on a refusal
+        if not host_all_finite_f32(in_ptr, n):
+            raise Error(
+                "mojolearn neural rng: non-finite dropout input at "
+                + String(host_first_nonfinite_f32(in_ptr, n))
+            )
+    var _l1_a0 = out_ptr.unsafe_origin_cast[MutAnyOrigin]()
+    var _l1_a1 = in_ptr.unsafe_origin_cast[MutAnyOrigin]()
+    var _l1_a2 = Int32(n)
+    var _l1_a3 = Int32(offset)
+    var _l1_a4 = UInt32(seed_lo).cast[DType.int32]()
+    var _l1_a5 = UInt32(seed_hi).cast[DType.int32]()
+    var _l1_a6 = UInt32(stream_id).cast[DType.int32]()
+    var _l1_a7 = Int32(kind)
+    var _l1_a8 = a
+    var _l1_a9 = b
+
+    def _launch_1(gid_: Int) {imm _l1_a0, imm _l1_a1, imm _l1_a2, imm _l1_a3, imm _l1_a4, imm _l1_a5, imm _l1_a6, imm _l1_a7, imm _l1_a8, imm _l1_a9}:
+        neural_rng_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8, _l1_a9)
+
+    host_launch(_launch_1, launch_count(((n + NRNG_TPB - 1) // NRNG_TPB, 1, 1), (NRNG_TPB, 1, 1)), 0)
     return n
