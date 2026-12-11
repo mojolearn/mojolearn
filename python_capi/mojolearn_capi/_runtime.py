@@ -7176,8 +7176,8 @@ class _Function:
                  # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): the result class, decoded texts, json_text
                  # params, state outputs
                  "result_class", "texts", "json_text", "states", "ints_exact",
-                 # adapters3 (wire6 W6-6): {output: the input whose float64 dtype it is allocated in} (matmul's product)
-                 "follows",
+                 # (Deleted, lane adopt-py (behind-c-a E4): "follows", {output: the input whose dtype it follows}; the
+                 # core answers a followed dtype in mojolearn_function_call_form)
                  # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements)
                  "by_key",
                  # lane thin6-core (item 1; was "containers"): the outputs the core answers nested, the RESULT's form
@@ -7192,7 +7192,7 @@ class _Function:
 
     def __init__(self, path, types, result_object=False, json_outputs=(), lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
-                 states=None, ints_exact=(), follows=None, by_key=(), nested_outputs=(), python_result=None,
+                 states=None, ints_exact=(), by_key=(), nested_outputs=(), python_result=None,
                  forms=None, fn_forms=None, sizes_outputs=(), omits=()):
         """ABI 11 (lane W2-GEN): `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
         gives a sequence of arrays, or a dict of them for "named"; the key is repeated once per item, or
@@ -7220,7 +7220,6 @@ class _Function:
         self.texts = dict(texts or {})
         self.json_text = frozenset(json_text)
         self.ints_exact = frozenset(ints_exact)  # leftovers3 W-LO12: a list of ints only is INTEGERS
-        self.follows = dict(follows or {})
         self.by_key = frozenset(by_key)
         self.states = dict(states or {})
         # lane thin6-core (item 1; was `containers`, wrapped by `_contain`): the outputs the core answers as a nested

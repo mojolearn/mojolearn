@@ -3127,11 +3127,8 @@ def function_lines(f, def_name=None):
     states = {o["name"]: o.get("kind_name") for o in f["outputs"] if o.get("kind") == "state"}
     if states:
         extra.append("states=%s" % py_value(states))
-    follows = {o["name"]: o["dtype_follows"] for o in f["outputs"] if isinstance(o.get("dtype_follows"), str)}
-    if follows:
-        # adapters3 (wire6 W6-6, fast-kernels2 W2): an output allocated in the named input's dtype when that is float64
-        # (linalg.matmul's product)
-        extra.append("follows=%s" % py_value(follows))
+    # (Deleted, lane adopt-py (behind-c-a E4): the "follows" table, an output allocated in a named input's dtype; the
+    # core answers that dtype in mojolearn_function_call_form)
     if f["by_key_outputs"]:
         # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements), a dict
         extra.append("by_key=%s" % py_value(tuple(f["by_key_outputs"])))
