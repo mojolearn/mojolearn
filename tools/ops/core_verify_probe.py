@@ -23,6 +23,7 @@ library has no probe entry (a library built before it): then no document is writ
 side by side (tools/ops/core_verify_column.sh --version-probe)."""
 import argparse
 import ctypes
+import os
 import sys
 
 ENTRY = "mojolearn_core_version_probe"
@@ -34,6 +35,9 @@ def main(argv=None):
     ap.add_argument("--units", required=True, help="the unit whose lanes run")
     ap.add_argument("--json-out", required=True, help="the unit's evidence document")
     a = ap.parse_args(argv)
+    # the entry refuses unless the environment holds the same word (audit reuse-probe, 2026-12-11: a user cannot call
+    # it to any effect by accident); set here, in this probe process only, before the library is loaded
+    os.environ["MOJOLEARN_VERSION_PROBE"] = a.word
     from mojolearn_capi import _runtime as rt   # loads the library; its handshake publishes the library's version
     try:
         fn = getattr(rt._LIB, ENTRY)

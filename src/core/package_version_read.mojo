@@ -19,7 +19,9 @@ WHERE THE ANSWER COMES FROM, in order:
 THE VERSION PROBE (lane reuse-probe, 2026-12-11; tools/release_changed.py THE VERSION PROBE): `package_version_probe`
 REPLACES the published word for the rest of the process, so a verify run of the same bytes with only the version word
 changed shows which lanes' digests cover the version. Only the C root's INTERNAL entry mojolearn_core_version_probe
-calls it (tools/ops/core_verify_probe.py, once, after the handshake and before any lane); no product path does.
+calls it (tools/ops/core_verify_probe.py, once, after the handshake and before any lane); no product path does. Both
+are ENFORCED (audit reuse-probe, 2026-12-11): the entry refuses without the environment word MOJOLEARN_VERSION_PROBE,
+and the probe refuses once any reader of this process took the version (the latch `_TAKEN`).
 
 COST. Read where a version is written: a save of a program or a recipe, a verify document or report, a capture, a
 check's side, the runtime report, the citation. None of them is per row, per element, per batch or per step of a
@@ -47,16 +49,24 @@ comptime _C3 = def(Int, Int, Int) thin abi("C") -> Int
 comptime _VERSION_ROOM = 256
 
 
+#: `words[_TAKEN]`: 1 once any reader took the version (`package_version`) or a probe replaced it: THE PROBE'S LATCH
+#: (audit reuse-probe, 2026-12-11; `package_version_probe`). An EXTENSION of an unchanged layout (the List's length
+#: 2 -> 3, size_of unchanged; core/shared_slot.mojo SHARED_SLOT_PUBLISHED's rule): a slot made by an image without it
+#: has length 2, and then the probe refuses.
+comptime _TAKEN = 2
+
+
 struct PackageVersionWord(Defaultable, Movable):
-    """`words[0]` the lock word, `words[1]` 1 once `text[0]` holds the version (release store, acquire load);
-    `libraries` the front's handle when this process opened it to ask (never closed)."""
+    """`words[0]` the lock word, `words[1]` 1 once `text[0]` holds the version (release store, acquire load),
+    `words[2]` the probe's latch (`_TAKEN`); `libraries` the front's handle when this process opened it to ask (never
+    closed)."""
     var words: List[Int64]
     var text: List[String]
     var libraries: List[OwnedDLHandle]
 
     def __init__(out self):
         # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
-        self.words = List[Int64](length=2, fill=Int64(0))
+        self.words = List[Int64](length=3, fill=Int64(0))
         self.text = List[String](length=1, fill=String(""))
         self.libraries = List[OwnedDLHandle]()
 
@@ -165,23 +175,40 @@ def package_version_publish(text: String):
         return
 
 
-def package_version_probe(text: String) -> Bool:
+def package_version_probe(text: String) -> String:
     """THE VERSION PROBE's word (module note): `text` replaces the published version, published or not, so every later
     `package_version()` of this process answers it (the handshake's later publications keep it: the first publisher
-    wins and this one counts as published). Under the slot's lock. Called once per probe process, after the handshake
-    and before any lane runs: the readers copy the text without the lock once the word is published, so a replace
-    while another thread reads would race; the probe process has no such thread at that point. False when the slot
-    cannot be reached (the caller refuses in words)."""
+    wins and this one counts as published). "" when done, else the refusal in words.
+
+    ENFORCED, NOT BY CONVENTION (audit reuse-probe, 2026-12-11): a ONE-WAY LATCH, `words[_TAKEN]`, set by every reader
+    (`package_version`) before it reads the word and by the probe itself. The probe refuses once it is set: once any
+    lane, save, report, citation or earlier probe of this process took the version, the word is never replaced (a
+    lane's digest can never mix two words, and a second probe is refused). No reader is ever racing the replacement:
+    under the slot's lock the probe first clears the published word, THEN reads the latch; a reader sets the latch,
+    THEN reads the published word (all four sequentially consistent). Either the reader's latch comes first in that
+    order (the probe sees it and refuses, writing nothing) or the probe's clear does (the reader sees the word
+    unpublished and takes the locked path, which waits for the probe to finish). Nothing is added to a product read
+    but the latch's one load (and one store, once per process)."""
     try:
         var slot = _SLOT.get_or_create_ptr()
+        if len(slot[].words) <= _TAKEN:
+            return String("the process's version slot was made by an image without the probe's latch (another build)")
         var words = rebind[_WordPtr](slot[].words.unsafe_ptr())
         shared_slot_wait_lock(words)
+        var was = Atomic.load[ordering=Ordering.SEQUENTIAL](words + 1)
+        Atomic.store[ordering=Ordering.SEQUENTIAL](words + 1, Int64(0))
+        if Atomic.load[ordering=Ordering.SEQUENTIAL](words + _TAKEN) != 0:
+            Atomic.store[ordering=Ordering.SEQUENTIAL](words + 1, was)
+            shared_slot_unlock(words)
+            return String("the version was already read in this process (a lane, a save, a report, a citation or an "
+                + "earlier probe): the probe runs first, once, or not at all")
         slot[].text[0] = text.copy()
-        Atomic.store[ordering=Ordering.RELEASE](words + 1, Int64(1))
+        Atomic.store[ordering=Ordering.SEQUENTIAL](words + _TAKEN, Int64(1))
+        Atomic.store[ordering=Ordering.SEQUENTIAL](words + 1, Int64(1))
         shared_slot_unlock(words)
-        return True
+        return String("")
     except:
-        return False
+        return String("the process's version slot could not be reached")
 
 
 def package_version() -> String:
@@ -191,7 +218,11 @@ def package_version() -> String:
     try:
         var slot = _SLOT.get_or_create_ptr()
         var words = rebind[_WordPtr](slot[].words.unsafe_ptr())
-        if Atomic.load[ordering=Ordering.ACQUIRE](words + 1) != 0:
+        # THE PROBE'S LATCH (`package_version_probe`): taken BEFORE the published word is read (sequentially
+        # consistent, the probe's order reversed); one load, and one store once per process
+        if len(slot[].words) > _TAKEN and Atomic.load[ordering=Ordering.SEQUENTIAL](words + _TAKEN) == 0:
+            Atomic.store[ordering=Ordering.SEQUENTIAL](words + _TAKEN, Int64(1))
+        if Atomic.load[ordering=Ordering.SEQUENTIAL](words + 1) != 0:
             return slot[].text[0].copy()
         shared_slot_wait_lock(words)
         if Atomic.load[ordering=Ordering.ACQUIRE](words + 1) == 0:
