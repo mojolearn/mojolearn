@@ -577,16 +577,30 @@ def _result_copy_column_major_nd(field: ResultArray, dst: Int, dst_bytes: Int, w
             + " bytes, the buffer holds " + String(dst_bytes))
     if count == 0:
         return
-    var src = Int(field.data.unsafe_ptr())
-    var src_dtype = field.dtype
-    var src_item = field.byte_count() // count
-    var convert = wanted != field.dtype
+    var extents = List[Int](capacity=field.rank)
+    for a in range(field.rank):  # small-loop(the field's axes: at most 8)
+        extents.append(field.extent(a))
+    column_major_nd_copy(Int(field.data.unsafe_ptr()), field.dtype, field.byte_count() // count, extents, dst, wanted,
+                         "result field '" + field.name + "'")
+    _ = len(field.data)
+
+
+def column_major_nd_copy(src: Int, src_dtype: Int, src_item: Int, extents: List[Int], dst: Int, wanted: Int,
+                         what: String) raises:
+    """Row-major (C order) elements at `src` of `src_dtype` (`src_item` bytes each), of the given extents, into `dst`
+    in COLUMN-MAJOR order (the first axis fastest) in dtype `wanted`: `_result_copy_column_major_nd`'s pass, shared by a
+    fitted attribute's column-major read at any rank (lane core-forms, B6: capi mojolearn_estimator_attribute; MATLAB's
+    `ml_reorder` second copy). The caller checked the dst's bytes. One pass over the host's cores by element chunks."""
+    var item = result_item_bytes(wanted)
+    var count = 1
+    for a in range(len(extents)):  # small-loop(the axes: at most 8)
+        count *= extents[a]
+    if count <= 0:
+        return
+    var convert = wanted != src_dtype
     var failed = List[Int](length=1, fill=0)  # a task's conversion refusal, raised after the pass
     var at_failed = Int(failed.unsafe_ptr())
-    var rank = field.rank
-    var extents = List[Int](capacity=rank)
-    for a in range(rank):  # small-loop(the field's axes: at most 8)
-        extents.append(field.extent(a))
+    var rank = len(extents)
     var strides = List[Int](length=rank, fill=1)  # the row-major stride of each axis, in elements
     for a in range(rank - 2, -1, -1):  # small-loop(the field's axes)
         strides[a] = strides[a + 1] * extents[a + 1]
@@ -629,9 +643,8 @@ def _result_copy_column_major_nd(field: ResultArray, dst: Int, dst_bytes: Int, w
         host_parallelize(_part, tasks)
     _ = len(extents)  # read through their addresses by the tasks
     _ = len(strides)
-    _ = len(field.data)
     if failed[0] != 0:
-        raise Error("TypeError: mojolearn core: result field '" + field.name + "' of dtype " + String(src_dtype)
+        raise Error("TypeError: mojolearn core: " + what + " of dtype " + String(src_dtype)
             + " cannot be read as dtype " + String(wanted))
 
 

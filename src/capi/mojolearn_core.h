@@ -1804,7 +1804,11 @@ int64_t mojolearn_estimator_attribute_info(const char *estimator, const char *at
  * boolean (nonzero = true), a change of type, not a computation. A held scalar (n_features_in_, ...) is 1 x 1 of
  * int64. ABI 11 (audit-p3-n-rand N-1): an attribute whose value is Python's None (a copula's always-None theta_, ...)
  * answers *rows 0, *cols 0, *dtype MOJOLEARN_DTYPE_NONE, fitted or not, and copies nothing (dst may be NULL): the
- * adapter answers its language's null (None, NULL, nothing, nil, std::nullopt). */
+ * adapter answers its language's null (None, NULL, nothing, nil, std::nullopt).
+ * ABI 15 (lane core-forms, B6; same bump): MOJOLEARN_LAYOUT_COLUMN_MAJOR at ANY RANK: an attribute of rank above 2
+ * (mojolearn_estimator_attribute_shape_n's rank: a GaussianMixture's covariances_, a Conv2d weight_) read with the flag
+ * is written in the column-major order of ITS extents (the first axis fastest), once, by the core (no adapter reorders
+ * after the copy); a rank-2 read as before. */
 int64_t mojolearn_estimator_attribute(const char *estimator, int64_t state, const char *attribute, void *dst,
                                       int64_t dst_bytes, int64_t dst_dtype, int64_t *rows, int64_t *cols,
                                       int64_t *dtype);
@@ -2123,7 +2127,10 @@ int64_t mojolearn_estimator_param_names(int64_t state, int64_t deep, char *buf, 
  * "\x1f" with a NUL (texts_cap bytes); *count the item count (as get_param's *integer), *texts_length the text's bytes
  * without the NUL. The counts are written first; a buffer too short for its part is refused before anything is
  * written into any. Every pointer but key may be NULL (that part not written). ABI 11: a DATETIMES value answers as an
- * INTEGERS value does: its int64 nanoseconds in `integers` (exact) and their float64 views in `numbers`. */
+ * INTEGERS value does: its int64 nanoseconds in `integers` (exact) and their float64 views in `numbers`.
+ * ABI 15 (lane core-forms, B6; same bump, signature unchanged): numbers_cap or integers_cap passed NEGATED (-cap) asks
+ * that part of a MATRIX value (an ARRAY, a matrix INTEGERS or DATETIMES value) COLUMN-MAJOR: the same one copy in
+ * MATLAB's / R's / Julia's order (a vector, a list or a dict is the same either way). */
 int64_t mojolearn_estimator_get_param_items(int64_t state, const char *key, double *numbers, int64_t numbers_cap,
                                             int64_t *integers, int64_t integers_cap, char *texts_buf,
                                             int64_t texts_cap, int64_t *count, int64_t *texts_length);

@@ -207,6 +207,8 @@ from core.member_schema_run import (
     schema_attribute_item, schema_attribute_shape,
 )
 from core.member_schema_run import schema_attribute_index  # lane capi-root2 (thin6-g3 T11): the one unknown-attribute refusal
+from core.member_schema_run import SchemaAttributeRead  # lane core-forms (B6): a read written column-major at any rank
+from core.result_store import column_major_nd_copy, result_item_bytes  # lane core-forms (B6)
 from core.citation_text import citation_text  # mojolearn_core_citation
 from core.member_schema_table import (
     SCHEMA_ESTIMATOR_COUNT, SCHEMA_HASH, SCHEMA_PACKAGE_VERSION, schema_estimator, schema_estimator_name,
@@ -5526,7 +5528,15 @@ def _estimator_attribute_locked(estimator: Int, state: Int, attribute: Int, dst:
         _put(cols, attr.cols)
         _put(dtype, SCHEMA_DTYPE_TEXT if attr.text else attr.dtype)  # ABI 9: NUL-ended UTF-8 values answer TEXT
         if dst != 0:
-            schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)  # dst_dtype -1: as stored (ABI 6)
+            var nd_done = False
+            if (dst_dtype >= 0 and (dst_dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and which >= 0 and not attr.text
+                    and not attr.held and attr.rows > 1 and attr.cols > 1):
+                # lane core-forms (B6; was MATLAB `ml_reorder`'s element copy after the core's): a column-major read of
+                # an attribute of rank above 2 written in the column-major order of ITS extents, once, by the core (a
+                # rank-2 read is member_convert's column pass below). One shape read, only for a column-major matrix read
+                nd_done = _attribute_column_major_nd(entry, e, which, attr, dst, dst_bytes, dst_dtype)
+            if not nd_done:
+                schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)  # dst_dtype -1: as stored (ABI 6)
             if which >= 0 and e.attributes[which].positions and entry[].index_base != 0:
                 # lane wiring-core: the state's index base added to a read of positions, once, in the caller's dst
                 _add_base(dst, attr.rows * max(attr.cols, 1),
@@ -5534,6 +5544,41 @@ def _estimator_attribute_locked(estimator: Int, state: Int, attribute: Int, dst:
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+def _attribute_column_major_nd(entry: MemberStatePtr, e: SchemaEstimator, which: Int, attr: SchemaAttributeRead,
+                               dst: Int, dst_bytes: Int, dst_dtype: Int) raises -> Bool:
+    """Lane core-forms (B6): attribute `which` read COLUMN-MAJOR at its full rank when that rank is above 2
+    (core/member_schema_run.mojo `schema_attribute_shape`: a rank-3 attribute's extents, a "shape_block" attribute's up
+    to 8), by core/result_store.mojo `column_major_nd_copy` in the caller's dtype; False (nothing written) for a rank of
+    2 or less, which member_convert's column pass writes. The read's row-major words are taken as they are (a strided
+    read copied contiguous once first). A buffer too small is refused before anything is written. Once per such read."""
+    var shape = schema_attribute_shape(entry[].plan, entry[].record, entry[].state, e, which)
+    if shape[0] <= 2:
+        return False
+    var wanted = dst_dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
+    var item = result_item_bytes(wanted)
+    var count = attr.rows * attr.cols
+    if item == 0:
+        raise Error("TypeError: mojolearn core: an attribute is read column-major as float32, float64, int32, int64, "
+            + "uint8 or bool, not dtype " + String(wanted))
+    if dst_bytes < count * item:
+        raise Error("ValueError: mojolearn core: the attribute needs " + String(count * item) + " bytes, dst holds "
+            + String(dst_bytes))
+    var extents = List[Int](capacity=shape[0])
+    for a in range(shape[0]):  # small-loop(the attribute's axes: at most 8)
+        extents.append(shape[1 + a] if 1 + a < len(shape) else 1)
+    var src_item = attr.element_bytes()
+    var contiguous = List[UInt8]()
+    var src = Int(attr.owned.unsafe_ptr()) if len(attr.owned) > 0 else attr.data
+    if len(attr.owned) == 0 and attr.stride != attr.cols:
+        contiguous = List[UInt8](length=count * src_item, fill=UInt8(0))
+        schema_attribute_copy(attr, Int(contiguous.unsafe_ptr()), len(contiguous), -1)
+        src = Int(contiguous.unsafe_ptr())
+    column_major_nd_copy(src, attr.dtype, src_item, extents, dst, wanted, e.name + "." + e.attributes[which].name)
+    _ = len(contiguous)  # read through `src` above
+    _ = len(attr.owned)
+    return True
 
 
 # `_add_base` (THE INDEX BASE added once to a read's positions) is core/index_base.mojo `index_base_add`, imported
@@ -7087,24 +7132,42 @@ def _estimator_get_param_items_locked(state: Int, key: Int, numbers: Int, number
             items = len(value.keys) if len(value.keys) > 0 else len(value.numbers) // 2
         _put_or_skip(count, items)
         _put_or_skip(texts_length, joined.byte_length())
-        if numbers != 0 and numbers_cap < doubles:
+        # lane core-forms (B6; was MATLAB's / R's reorder of a matrix value after the copy): a cap passed NEGATED asks
+        # that part COLUMN-MAJOR (a matrix value: its `cols` > 0); the same one copy in the other order. One sign test
+        var numbers_column = numbers_cap < 0
+        var integers_column = integers_cap < 0
+        var n_cap = -numbers_cap if numbers_column else numbers_cap
+        var i_cap = -integers_cap if integers_column else integers_cap
+        if numbers != 0 and n_cap < doubles:
             return _arguments("mojolearn_estimator_get_param_items: the value holds " + String(doubles)
-                + " doubles, numbers holds " + String(numbers_cap))
-        if integers != 0 and integers_cap < len(ints):
+                + " doubles, numbers holds " + String(n_cap))
+        if integers != 0 and i_cap < len(ints):
             return _arguments("mojolearn_estimator_get_param_items: the value holds " + String(len(ints))
-                + " integers, integers holds " + String(integers_cap))
+                + " integers, integers holds " + String(i_cap))
         if texts_buf != 0 and texts_cap <= joined.byte_length():
             _copy_name(joined, texts_buf, texts_cap, "the texts")  # refuses before anything is written
+        var matrix_cols = value.cols if (value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_DATETIMES) else 0
         if numbers != 0:
             var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)
             var src = lent_f64_ptr(value)  # where the elements are: the caller's memory for a LENT view (lane LENT)
-            for k in range(doubles):  # small-loop(the value's doubles, once per read)
-                dst[k] = src[k]
+            if numbers_column and matrix_cols > 0 and doubles % matrix_cols == 0:
+                var m_rows = doubles // matrix_cols
+                for k in range(doubles):  # small-loop(the value's doubles, once per read)
+                    dst[(k % matrix_cols) * m_rows + k // matrix_cols] = src[k]
+            else:
+                for k in range(doubles):  # small-loop(the value's doubles, once per read)
+                    dst[k] = src[k]
             _ = len(value.numbers)  # read through `src` above: named again past the copy (AGENTS.md part 6)
         if integers != 0:
             var dst = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)
-            for k in range(len(ints)):  # small-loop(the value's integers, once per read)
-                dst[k] = ints[k]
+            var n_ints = len(ints)
+            if integers_column and matrix_cols > 0 and len(value.exact) > 0 and n_ints % matrix_cols == 0:
+                var i_rows = n_ints // matrix_cols
+                for k in range(n_ints):  # small-loop(the value's integers, once per read)
+                    dst[(k % matrix_cols) * i_rows + k // matrix_cols] = ints[k]
+            else:
+                for k in range(n_ints):  # small-loop(the value's integers, once per read)
+                    dst[k] = ints[k]
         _copy_name(joined, texts_buf, texts_cap, "the texts")
         return CAPI_OK
     except error:
