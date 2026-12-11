@@ -20,6 +20,13 @@ ONNX-ML, core/onnx_ml_import.mojo reads an ONNX-ML file as a model file of mojol
     `fast`, loaded in `fast`
   7 StandardScaler written as Scaler and loaded back transforms to the same bits (its scale_ words travel in the
     metadata); an ONNX Normalizer (norm L1) loads as Normalizer(norm='l1') and transforms as one made directly
+  (audit onnx-port) 8 export -> load -> export of a forest regressor and classifier writes the same bytes
+  9 a hand-written TreeEnsembleClassifier (BRANCH_LEQ and BRANCH_LT, per-class leaf weights summed over two trees):
+    predict_proba and predict as worked by hand
+  10 a hand-written three-class SOFTMAX LinearClassifier: each row's most likely class as worked by hand
+  11 a hand-written Scaler: (x - offset) * scale as worked by hand
+  12 a hand-written Imputer, OneHotEncoder (int64 input) and LabelEncoder; Normalizer MAX refused; a threshold 0.0 of
+    a foreign file refused in `identical` (the subnormal band), loaded in `fast`
 
 The bits a round trip keeps are the file arrays' own (the same kernels read the same words on every column). The
 expected values of cases 4 and 6 are written here from the trees' definitions. One call at a time (the Mojo API's
@@ -32,13 +39,14 @@ from checks.native_tests.parity_a_public import blobs_x, blobs_codes, blobs_code
 from mojo_api.member import Member
 from mojo_api.estimators_generated import (
     RandomForestRegressor, RandomForestClassifier, LinearRegression, LogisticRegression, StandardScaler, Normalizer,
+    SimpleImputer, OneHotEncoder, LabelEncoder,
 )
 from core.onnx_ml_export import onnx_ml_from_model_file
 from core.onnx_proto_writer import (
     OnnxAttr, onnx_node, onnx_value_info, onnx_graph, onnx_model, ONNX_DT_FLOAT, ONNX_DT_INT64,
 )
 
-comptime CASES = 8
+comptime CASES = 13
 
 
 def _y_line(x: List[Float32]) -> List[Float32]:
@@ -114,14 +122,15 @@ def _model(op: String, var attrs: List[OnnxAttr], outputs: List[String], second:
     return onnx_model(8, domains, versions, String("check"), String("1"), graph, List[String](), List[String]())
 
 
-def _two_trees(mode0: String, mode1: String, leaf: Float32, base: Float32) -> List[OnnxAttr]:
-    """Two stumps: tree 0 tests x0 against 0.5 (mode0), leaves 1 (true) and 2; tree 1 tests x1 against 0.25 (mode1,
-    missing_value_tracks_true 1), leaves 4 (true) and 8; every leaf weight times `leaf`; SUM, base_values `base`."""
+def _two_trees(mode0: String, mode1: String, leaf: Float32, base: Float32, thr0: Float32 = 0.5) -> List[OnnxAttr]:
+    """Two stumps: tree 0 tests x0 against `thr0` (0.5; mode0), leaves 1 (true) and 2; tree 1 tests x1 against 0.25
+    (mode1, missing_value_tracks_true 1), leaves 4 (true) and 8; every leaf weight times `leaf`; SUM, base_values
+    `base`."""
     var a = List[OnnxAttr]()
     var t: List[Int] = [0, 0, 0, 1, 1, 1]
     var n: List[Int] = [0, 1, 2, 0, 1, 2]
     var f: List[Int] = [0, 0, 0, 1, 0, 0]
-    var v: List[Float32] = [0.5, 0.0, 0.0, 0.25, 0.0, 0.0]
+    var v: List[Float32] = [thr0, 0.0, 0.0, 0.25, 0.0, 0.0]
     var m: List[String] = [mode0, "LEAF", "LEAF", mode1, "LEAF", "LEAF"]
     var yes: List[Int] = [1, 0, 0, 1, 0, 0]
     var no: List[Int] = [2, 0, 0, 2, 0, 0]
@@ -217,6 +226,187 @@ def _scaler_and_normalizer() raises:
             "the ONNX Normalizer transforms to other bits than Normalizer(norm='l1')")
 
 
+# ---- audit onnx-port (2026-12-10): cases 8-12. The hand-written files below are an independent check the round trip
+# is not: each expected answer is worked from the ONNX-ML operator's definition in the comments, never from a run.
+
+
+def _same_bytes(a: List[UInt8], b: List[UInt8]) -> Bool:
+    if len(a) != len(b):
+        return False
+    for i in range(len(a)):  # small-loop(a small file)
+        if a[i] != b[i]:
+            return False
+    return True
+
+
+def _stable_export() raises:
+    # export -> load -> export writes the same bytes: the import lays the trees out in the builder's breadth-first
+    # order (core/onnx_ml_import.mojo `_layout`), so a written forest reads back into the arrays it was written from
+    var x = blobs_x()
+    var rf = RandomForestRegressor(4, max_depth=3, random_state=0)
+    rf.fit(x, _y_line(x), 12, 2)
+    var first = onnx_ml_from_model_file(rf.save())
+    var back = RandomForestRegressor.load(first)
+    require(_same_bytes(onnx_ml_from_model_file(back.save()), first), "a forest regressor written, loaded and "
+        + "written again gives other bytes")
+    var rc = RandomForestClassifier(4, max_depth=3, random_state=0)
+    rc.fit(x, blobs_codes3(), 12, 2, 3)
+    var firstc = onnx_ml_from_model_file(rc.save())
+    var backc = RandomForestClassifier.load(firstc)
+    require(_same_bytes(onnx_ml_from_model_file(backc.save()), firstc), "a forest classifier written, loaded and "
+        + "written again gives other bytes")
+
+
+def _model_in(op: String, var attrs: List[OnnxAttr], outputs: List[String], elem: Int) raises -> List[UInt8]:
+    """A one-node ONNX-ML model over X of ONNX type `elem`, [N, 2]."""
+    var nodes = List[List[UInt8]]()
+    var ins: List[String] = ["X"]
+    nodes.append(onnx_node(op, String("ai.onnx.ml"), String("m"), ins, outputs, attrs))
+    var inputs = List[List[UInt8]]()
+    inputs.append(onnx_value_info(String("X"), elem, [-1, 2]))
+    var outs = List[List[UInt8]]()
+    outs.append(onnx_value_info(outputs[len(outputs) - 1], ONNX_DT_FLOAT, [-1, 1]))
+    var graph = onnx_graph(String("check"), nodes, List[List[UInt8]](), inputs, outs)
+    var domains: List[String] = ["", "ai.onnx.ml"]
+    var versions: List[Int] = [13, 3]
+    return onnx_model(8, domains, versions, String("check"), String("1"), graph, List[String](), List[String]())
+
+
+def _hand_classifier() raises:
+    # TreeEnsembleClassifier, labels 0 1 2, two trees, SUM (the classifier's aggregate), post_transform NONE:
+    #   tree 0: x0 <= 0.5 (BRANCH_LEQ) -> leaf 1 {c0 0.5}, else leaf 2 {c1 0.375, c2 0.125}
+    #   tree 1: x1 < 0.25 (BRANCH_LT)  -> leaf 1 {c1 0.25, c2 0.25}, else leaf 2 {c0 0.125, c2 0.375}
+    # scores = the sum over the trees (each row sums to 1):
+    #   (0, 0)                     t0 leaf 1, t1 leaf 1: [0.5, 0.25, 0.25]    -> 0
+    #   (1, 1)                     t0 leaf 2, t1 leaf 2: [0.125, 0.375, 0.5]  -> 2
+    #   (0.5, 0.25)                0.5 <= 0.5, 0.25 < 0.25 false: [0.625, 0, 0.375] -> 0
+    #   (0.50000006, 0.24999999)   t0 leaf 2, t1 leaf 1: [0, 0.625, 0.375]    -> 1
+    # every value a multiple of 1/8, so the forest's average of the leaves times the tree count is exact
+    var a = List[OnnxAttr]()
+    var t: List[Int] = [0, 0, 0, 1, 1, 1]
+    var nd: List[Int] = [0, 1, 2, 0, 1, 2]
+    var f: List[Int] = [0, 0, 0, 1, 0, 0]
+    var v: List[Float32] = [0.5, 0.0, 0.0, 0.25, 0.0, 0.0]
+    var m: List[String] = ["BRANCH_LEQ", "LEAF", "LEAF", "BRANCH_LT", "LEAF", "LEAF"]
+    var yes: List[Int] = [1, 0, 0, 1, 0, 0]
+    var no: List[Int] = [2, 0, 0, 2, 0, 0]
+    a.append(OnnxAttr.of_ints(String("nodes_treeids"), t^))
+    a.append(OnnxAttr.of_ints(String("nodes_nodeids"), nd^))
+    a.append(OnnxAttr.of_ints(String("nodes_featureids"), f^))
+    a.append(OnnxAttr.of_floats(String("nodes_values"), v^))
+    a.append(OnnxAttr.of_texts(String("nodes_modes"), m^))
+    a.append(OnnxAttr.of_ints(String("nodes_truenodeids"), yes^))
+    a.append(OnnxAttr.of_ints(String("nodes_falsenodeids"), no^))
+    var ct: List[Int] = [0, 0, 0, 1, 1, 1, 1]
+    var cn: List[Int] = [1, 2, 2, 1, 1, 2, 2]
+    var ci: List[Int] = [0, 1, 2, 1, 2, 0, 2]
+    var cw: List[Float32] = [0.5, 0.375, 0.125, 0.25, 0.25, 0.125, 0.375]
+    a.append(OnnxAttr.of_ints(String("class_treeids"), ct^))
+    a.append(OnnxAttr.of_ints(String("class_nodeids"), cn^))
+    a.append(OnnxAttr.of_ints(String("class_ids"), ci^))
+    a.append(OnnxAttr.of_floats(String("class_weights"), cw^))
+    var labels: List[Int] = [0, 1, 2]
+    a.append(OnnxAttr.of_ints(String("classlabels_int64s"), labels^))
+    a.append(OnnxAttr.of_text(String("post_transform"), String("NONE")))
+    var outputs: List[String] = ["label", "scores"]
+    var rf = RandomForestClassifier.load(_model(String("TreeEnsembleClassifier"), a^, outputs, False))
+    var x: List[Float32] = [0.0, 0.0, 1.0, 1.0, 0.5, 0.25, 0.50000006, 0.24999999]
+    var want_p: List[Float32] = [0.5, 0.25, 0.25, 0.125, 0.375, 0.5, 0.625, 0.0, 0.375, 0.0, 0.625, 0.375]
+    var want_c: List[Int32] = [0, 2, 0, 1]
+    require(same_f32(rf.predict_proba(x, 4, 2), want_p), "the hand-written tree classifier's probabilities differ "
+        + "from the sums worked by hand")
+    require(same_i32(rf.predict(x, 4, 2), want_c), "the hand-written tree classifier predicts other classes "
+        + "(want 0, 2, 0, 1)")
+
+
+def _hand_linear_classifier() raises:
+    # LinearClassifier, labels 0 1 2, SOFTMAX, rows w0 = (1, 0), w1 = (0, 1), w2 = (-1, -1), intercepts (0, 0, 0.5):
+    #   (2, 0) -> scores (2, 0, -1.5) -> 0;  (0, 2) -> (0, 2, -1.5) -> 1;  (-1, -1) -> (-1, -1, 2.5) -> 2;
+    #   (0.25, 0.5) -> (0.25, 0.5, -0.25) -> 1   (softmax keeps the order, so the largest probability is the class)
+    var a = List[OnnxAttr]()
+    var w: List[Float32] = [1.0, 0.0, 0.0, 1.0, -1.0, -1.0]
+    var b: List[Float32] = [0.0, 0.0, 0.5]
+    var labels: List[Int] = [0, 1, 2]
+    a.append(OnnxAttr.of_floats(String("coefficients"), w^))
+    a.append(OnnxAttr.of_floats(String("intercepts"), b^))
+    a.append(OnnxAttr.of_ints(String("classlabels_int64s"), labels^))
+    a.append(OnnxAttr.of_text(String("post_transform"), String("SOFTMAX")))
+    var outputs: List[String] = ["label", "probabilities"]
+    var lr = LogisticRegression.load(_model(String("LinearClassifier"), a^, outputs, False))
+    var x: List[Float32] = [2.0, 0.0, 0.0, 2.0, -1.0, -1.0, 0.25, 0.5]
+    var p = lr.predict_proba(x, 4, 2)
+    var want: List[Int] = [0, 1, 2, 1]
+    require(len(p) == 12, "the hand-written linear classifier answers " + String(len(p)) + " probabilities, not 12")
+    for r in range(4):  # small-loop(four rows)
+        var best = 0
+        for c in range(1, 3):  # small-loop(three classes)
+            if p[3 * r + c] > p[3 * r + best]:
+                best = c
+        require(best == want[r], "the hand-written linear classifier's row " + String(r) + " is most likely class "
+            + String(best) + ", not " + String(want[r]))
+
+
+def _hand_scaler() raises:
+    # Scaler, offset (1, -2), scale (0.5, 4): y = (x - offset) * scale; StandardScaler with mean_ (1, -2) and scale_
+    # (2, 0.25) divides by the exact reciprocals:
+    #   (3, 0) -> (1, 8);  (1, -2) -> (0, 0);  (-1, 2.5) -> (-1, 18)
+    var a = List[OnnxAttr]()
+    var o: List[Float32] = [1.0, -2.0]
+    var s: List[Float32] = [0.5, 4.0]
+    a.append(OnnxAttr.of_floats(String("offset"), o^))
+    a.append(OnnxAttr.of_floats(String("scale"), s^))
+    var outputs: List[String] = ["variable"]
+    var sc = StandardScaler(wrapped=Member.load(_model(String("Scaler"), a^, outputs, False)))
+    var x: List[Float32] = [3.0, 0.0, 1.0, -2.0, -1.0, 2.5]
+    var want: List[Float32] = [1.0, 8.0, 0.0, 0.0, -1.0, 18.0]
+    require(same_f32(sc.transform(x, 3, 2), want), "the hand-written Scaler transforms to other values than "
+        + "(x - offset) * scale")
+
+
+def _hand_preprocessors() raises:
+    # Imputer: replaced_value_float NaN, imputed (7, -1): [[NaN, 2], [3, NaN]] -> [[7, 2], [3, -1]]
+    var nan = Float32(0.0) / Float32(0.0)
+    var ia = List[OnnxAttr]()
+    var fill: List[Float32] = [7.0, -1.0]
+    ia.append(OnnxAttr.of_floats(String("imputed_value_floats"), fill^))
+    ia.append(OnnxAttr.of_float(String("replaced_value_float"), nan))
+    var outputs: List[String] = ["variable"]
+    var imp = SimpleImputer(wrapped=Member.load(_model(String("Imputer"), ia^, outputs, False)))
+    var xi: List[Float32] = [nan, 2.0, 3.0, nan]
+    var wi: List[Float32] = [7.0, 2.0, 3.0, -1.0]
+    require(same_f32(imp.transform(xi, 2, 2), wi), "the hand-written Imputer fills other values")
+    # OneHotEncoder over an int64 input [N, 2], cats (1, 3, 5), zeros 1: (1, 5) -> [1 0 0 | 0 0 1];
+    # (3, 4) -> [0 1 0 | 0 0 0] (4 is no category: zeros)
+    var oa = List[OnnxAttr]()
+    var cats: List[Int] = [1, 3, 5]
+    oa.append(OnnxAttr.of_ints(String("cats_int64s"), cats^))
+    oa.append(OnnxAttr.of_int(String("zeros"), 1))
+    var ohe = OneHotEncoder(wrapped=Member.load(_model_in(String("OneHotEncoder"), oa^, outputs, ONNX_DT_INT64)))
+    var xo: List[Float32] = [1.0, 5.0, 3.0, 4.0]
+    var wo: List[Float32] = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0]
+    require(same_f32(ohe.transform(xo, 2, 2), wo), "the hand-written OneHotEncoder encodes other columns")
+    # LabelEncoder keys (10, 20, 30) -> values (0, 1, 2): classes_ (10, 20, 30)
+    var la = List[OnnxAttr]()
+    var keys: List[Int] = [10, 20, 30]
+    var codes: List[Int] = [0, 1, 2]
+    la.append(OnnxAttr.of_ints(String("keys_int64s"), keys^))
+    la.append(OnnxAttr.of_ints(String("values_int64s"), codes^))
+    var le = LabelEncoder(wrapped=Member.load(_model_in(String("LabelEncoder"), la^, outputs, ONNX_DT_INT64)))
+    var want_classes: List[Float64] = [10.0, 20.0, 30.0]
+    require(same_f64(le.classes_(), want_classes), "the hand-written LabelEncoder's classes_ are not 10, 20, 30")
+    # refusals: ONNX Normalizer MAX (max(X), not Normalizer's max(|X|)); a threshold 0.0 (the subnormal band) in a
+    # file Mojolearn did not write is refused in `identical` (the identical forest flushes a subnormal x to 0)
+    var na = List[OnnxAttr]()
+    na.append(OnnxAttr.of_text(String("norm"), String("MAX")))
+    expect_words(_refused(_model(String("Normalizer"), na^, outputs, False)), "norm MAX", "an ONNX Normalizer MAX")
+    var band = _refused(_model(String("TreeEnsembleRegressor"), _two_trees(String("BRANCH_LEQ"), String("BRANCH_LEQ"),
+        Float32(1.0), Float32(0.0), Float32(0.0)), outputs, False))
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        expect_words(band, "subnormal band", "a threshold 0.0 in identical")
+    else:
+        require(band.byte_length() == 0, "fast refused a threshold 0.0: " + band)
+
+
 def test_onnx_ml_roundtrip() raises:
     def run_case(which: Int) raises:
         if which == 0:
@@ -233,8 +423,18 @@ def test_onnx_ml_roundtrip() raises:
             _refusals()
         elif which == 6:
             _inexact_sum()
-        else:
+        elif which == 7:
             _scaler_and_normalizer()
+        elif which == 8:
+            _stable_export()
+        elif which == 9:
+            _hand_classifier()
+        elif which == 10:
+            _hand_linear_classifier()
+        elif which == 11:
+            _hand_scaler()
+        else:
+            _hand_preprocessors()
     check_cases_serial("onnx_ml", CASES, run_case)
 
 
