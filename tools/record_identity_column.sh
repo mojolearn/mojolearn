@@ -31,11 +31,26 @@
 # Environment: TARGET, LIB_DIR, PYTHON (the interpreter that runs the adapter; default python3), SLOW_MS (the per-lane
 # budget, default 2000 ms), NEW_VERSION, EXPLAINED (with NEW_VERSION=1), COMMIT (the source commit the library was built from; default HEAD).
 # Parallel plan: the core verify spreads its lanes over the host's cores itself (core/core_verify.mojo PARALLEL PLAN).
+#
+# CHANGED ONLY (lane changed-only, 2026-12-10; AGENTS.md part 4: reuse is the default of this script, a full record the
+# flag): the column runs with this machine's records of it and the last recorded release's as priors
+# (tools/release_changed.py priors / decide: a unit is taken only when the keys beside the library are bound to its
+# bytes, its key and bytes are a passed prior's, same harness and form); the column's record is then stored on this
+# machine for its next run. --record-all (or --rebuild-all, AGENTS.md's word) passes no prior: every unit runs.
 set -uo pipefail
 die() { echo "record_identity_column: $*" >&2; exit 2; }
-[ $# -eq 2 ] || die "usage: record_identity_column.sh <device-label> <outdir> (the old --models mode went with the old verifier)"
-LABEL=$1
-OUT=$2
+RECORD_ALL=0
+ARGS=()
+for a in "$@"; do
+    case "$a" in
+        --record-all|--rebuild-all) RECORD_ALL=1 ;;
+        -*) die "unknown flag $a (--record-all)" ;;
+        *) ARGS+=("$a") ;;
+    esac
+done
+[ ${#ARGS[@]} -eq 2 ] || die "usage: record_identity_column.sh [--record-all] <device-label> <outdir> (the old --models mode went with the old verifier)"
+LABEL=${ARGS[0]}
+OUT=${ARGS[1]}
 if [ "${NEW_VERSION:-0}" = 1 ] && [ ! -s "${EXPLAINED:-}" ]; then
     die "NEW_VERSION=1 needs EXPLAINED=<file>: the differing lanes whose change is explained, one name a line"
 fi
@@ -56,8 +71,15 @@ col="$OUT/$LABEL"
 mkdir -p "$col" || die "cannot make $col"
 args=(--target "$target" --mode identical --lib-dir "${LIB_DIR:-$ROOT/build/capi}" --slow "${SLOW_MS:-2000}")
 [ "$target" = host ] && args+=(--allow-owed)
+# the column word of tools/release_core_columns.py COLUMNS (the record store and the tree's records are by it)
+case "$target" in host) column=cpu ;; metal) column=metal ;; sm_89) column=cuda ;; sm_80) column=ptx ;; gfx942) column=hip ;; *) column=$target ;; esac
+if [ "$RECORD_ALL" != 1 ]; then
+    while IFS= read -r p; do [ -n "$p" ] && args+=(--reuse-unchanged "$p"); done \
+        < <("${PYTHON:-python3}" "$ROOT/tools/release_changed.py" priors --column "$column" 2> /dev/null)
+fi
 bash "$ROOT/tools/ops/core_verify_column.sh" "${args[@]}" "$col"
 rc=$?
+"${PYTHON:-python3}" "$ROOT/tools/release_changed.py" store "$col" --column "$column" > /dev/null 2>&1 || true
 if [ "$target" = host ] && [ "$rc" -eq 0 ]; then
     # the TREE's commit (a box tree synced by tools/dev_pod.sh has its HEAD at the merge base and the synced commit in
     # its sync record; a detached build tree's HEAD is not the source commit): tools/ops/tree_commit.sh, as before
