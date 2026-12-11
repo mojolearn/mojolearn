@@ -1088,7 +1088,8 @@ def _cb_split(mut shape: _GbdtShape, features: CatBoostFeatures, doc: JsonDoc, s
     var flags = IMP_F_LGB | (IMP_MT_NAN << IMP_F_MT_SHIFT)
     # xtrees/catboost_split.mojo `catboost_gt`: a NaN goes right only for a nan_right split whose border is not
     # +inf. Marking a +inf border default-left changes nothing for the scorers (they send that NaN left either
-    # way) and makes the LightGBM rule TreeSHAP walks (`imp_child`, NaN to the default child) take the same branch.
+    # way). Lane cxc-catboost: TreeSHAP no longer walks these nodes by the LightGBM rule; it calls the scorers' own
+    # body (xtrees/catboost_predict.mojo `catboost_node_right`), so the flag is only the scorers' nan_right word.
     if not rule[2] or (isinf(rule[1]) and rule[1] > 0):
         flags |= IMP_F_DEFAULT_LEFT
     return shape.add_threshold(rule[0], rule[1], flags)
@@ -1351,14 +1352,19 @@ def catboost_load(doc: JsonDoc) raises -> ImportedForest:
     for bias in f.catboost_bias:  # small-loop: TModelTrees::SetScaleAndBias checks each output at load
         if isnan(bias) or isinf(bias):
             raise Error("ValueError: CatBoost JSON model: bias must be finite")
-    # TreeSHAP's float32 form of the model (lane cxb-catboost): margin_j = scale * sum of tree leaves + bias_j, so
-    # every tree's weight is the scale and output j's base the bias, each rounded once to float32, and the SHAP
-    # units (xtrees/shap_imported.mojo) take them as they take a DART weight and an XGBoost base margin. The
-    # scorers never read tree_weight or base for CatBoost (xtrees/catboost_predict.mojo: the binary64 leaves,
-    # scale and biases above).
-    var scale32 = Float32(f.catboost_scale)
-    for t in range(f.n_trees()):  # driver-loop: over the trees, once per load
-        f.tree_weight[t] = scale32
+    # TreeSHAP's float32 form of the model: margin_j = scale * sum of tree leaves + bias_j. Lane cxc-catboost (was,
+    # lane cxb-catboost: the binary64 leaf rounded to float32 and multiplied by the scale rounded to float32 as each
+    # tree's weight, two roundings and a rounded product per leaf): each leaf's value is its binary64 value times
+    # the binary64 scale, rounded ONCE to float32 here, every tree weight 1 (a rounded product by 1 is exact), and
+    # output j's base the bias rounded once. The SHAP units (xtrees/shap_imported.mojo) take them as they take an
+    # XGBoost model's leaves and base margin, the same statements on the host and every device. The contributions
+    # sum to the scorer's margin only to float32 rounding (TreeSHAP's terms are products of path fractions, and the
+    # scorer sums binary64 leaves and rounds once: xtrees/catboost_predict.mojo); no column claims more. The scorers
+    # never read value, tree_weight or base for CatBoost.
+    var scale = f.catboost_scale
+    for g in range(f.n_nodes()):  # driver-loop: over the model's nodes, once per load
+        if f.feat[g] < 0:
+            f.value[g] = Float32(bitcast[DType.float64](f.catboost_leaf_bits[g]) * scale)
     f.base = List[Float32](capacity=f.n_groups)
     for j in range(f.n_groups):  # small-loop: one base per output, once per load
         f.base.append(Float32(f.catboost_bias[j]))
