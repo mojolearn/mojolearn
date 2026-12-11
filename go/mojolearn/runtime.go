@@ -3951,8 +3951,31 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 	} else {
 		d = listDsts(views, &pin)
 	}
+	kept := m.formKept // (audit predict-cache: the form came from the model's cache; invoke passes CHECK_DST)
 	if _, _, err := m.invoke(md.op, flags, xv, noY, wv, keys, values, b, d, &pin, false, false); err != nil {
-		return nil, err
+		if !kept || t != 0 {
+			return nil, err
+		}
+		// audit predict-cache: the plain call's one dst sized from a KEPT form was refused (invoke dropped the forms):
+		// the form asked again; a different answer is called once more with it, else the call's own refusal (as
+		// Model.call). Error path only
+		again, ferr := m.presentedForm(md.op, flags, xv, noY, len(keys))
+		if ferr != nil || (again[0] == form[0] && again[1] == form[1] && again[3] == form[3]) {
+			return nil, err
+		}
+		width := int(again[1])
+		if width <= 0 {
+			width = 1
+		}
+		parts = []*Matrix[T]{NewMatrix[T](int(again[0]), width)}
+		view, verr := parts[0].view()
+		if verr != nil {
+			return nil, verr
+		}
+		d = m.oneDst(view, again[3], &pin)
+		if _, _, err := m.invoke(md.op, flags, xv, noY, wv, keys, values, b, d, &pin, false, false); err != nil {
+			return nil, err
+		}
 	}
 	return parts, nil
 }
