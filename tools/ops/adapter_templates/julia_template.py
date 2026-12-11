@@ -1043,15 +1043,8 @@ def constructor(e, rows=None, kw_docs=None):
     pp =[p["name"] for p in e["params"] if p.get("positions")]
     if pp:
         out.append("_position_params(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in pp)))
-    composes = [(a["name"], a["compose"]) for a in e["offered_attributes"] if a["compose"] is not None]
-    if composes:
-        out.append("const _C_%s = Dict{String,Tuple{Vector{Pair{Symbol,String}},Vector{Pair{Symbol,String}}}}(%s)" % (
-            e["name"], ", ".join("%s => (Pair{Symbol,String}[%s], Pair{Symbol,String}[%s])" % (
-                jl_string(n), ", ".join("Symbol(%s) => %s" % (jl_string(k), jl_string(v))
-                                        for k, v in c["fields"]),
-                ", ".join("Symbol(%s) => %s" % (jl_string(k), jl_string(v)) for k, v in c["params"]))
-                for n, c in composes)))
-        out.append("_composes(::Type{%s}) = _C_%s" % (T, e["name"]))
+    # (lane adopt-jl-lean, core-forms B1: no `_composes` table: the core answers a "compose" attribute's FIELDS,
+    # mojolearn_estimator_present, src/runtime.jl `_present`)
     # (thin6-g2: no `_model_file`: the core refuses a save or load of a class without model files, in its words)
     # lane wire-gen (G2): the attributes that are the model itself, hold a text, or are lists of byte strings
     selves = [a["name"] for a in e["offered_attributes"] if a.get("self")]

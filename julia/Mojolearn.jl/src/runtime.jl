@@ -655,8 +655,8 @@ _methods(::Type) = ()
 # read here by set_params!'s lending and by the test runners); its "compose" attributes. (thin6-g2: `_positions`, the attributes `_from0` mapped, and `_model_file`, the
 # adapter's model-file refusal, are deleted: the core refuses a save or load of a class without model files.)
 _position_params(::Type) = ()
-const _NO_COMPOSES = Dict{String,Tuple{Vector{Pair{Symbol,String}},Vector{Pair{Symbol,String}}}}()
-_composes(::Type) = _NO_COMPOSES
+# (lane adopt-jl-lean, core-forms B1: `_composes`, the "compose" attributes' field tables, is deleted: the core answers
+# a composed object, mojolearn_estimator_present)
 # lane wire-gen (ABI 13; docs/plans/WIRE_WAVE1_CONTRACT.md G2): the attributes that are the model itself ("self"), that
 # hold a text ("text": name => form) or a list of byte strings ("ragged_lengths")
 _selves(::Type) = ()
