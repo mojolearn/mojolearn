@@ -2763,21 +2763,8 @@ function _raw_attribute(m::Estimator, est::String, h::Int64, name::AbstractStrin
     return buf
 end
 
-# lane wire-gen (G2): bytes the core answers as a text: "utf8" a String, "json" its JSON text as a String (the package
-# depends on no JSON reader: the caller parses it), "bool" a BitVector, "uint8" the bytes; any other form as given.
-function _text_value(x, form)
-    x === nothing && return nothing
-    # (thin4-g2: only an attribute's raw bytes reach here, `_raw_attribute`; a text OUTPUT is the core's one TEXT value
-    # already: the String / joined-texts branches are deleted)
-    bytes = x isa Vector{UInt8} ? x : nothing
-    bytes === nothing && return x
-    if form == "utf8" || form == "json"
-        n = findlast(!=(0x00), bytes)
-        return String(n === nothing ? UInt8[] : bytes[1:n])
-    end
-    form == "bool" && return bytes .!= 0x00
-    return bytes
-end
+#   (lane adopt-jl-lean, core-forms B1: `_text_value`, a byte attribute decoded by the manifest's text form (NULs cut,
+#   bool bytes), is deleted: the core answers the text (TEXT rank 0) or the BOOL / U8 field, `_present`)
 
 function _attribute_copy(est, h, name, item, dst, bytes, dst_dtype, rows, cols, dtype)
     if item < 0
