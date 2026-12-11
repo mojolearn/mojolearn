@@ -375,7 +375,6 @@ _estimator_result = _C["mojolearn_estimator_result"]
 _estimator_clone = _C["mojolearn_estimator_clone"]
 _result_form_c = _C["mojolearn_result_form"]  # lane adapters-thin
 _array_contiguous = _C["mojolearn_array_contiguous"]  # thin-core audit
-_result_name = _C["mojolearn_result_name"]
 _estimator_class = _C["mojolearn_estimator_class"]
 _estimator_closed_text = _C["mojolearn_estimator_closed_text"]  # core12: a class's words after close
 _last_error = _C["mojolearn_core_last_error"]
