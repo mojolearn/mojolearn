@@ -6850,7 +6850,9 @@ def _named_device_home(n: Int, keys: Int, kinds: Int, texts: Int) -> Bool:
     for i in range(n):  # small-loop(the call's named values, a forwarded set_params only)
         if key_words[i] == 0 or _c_text(key_words[i]) != "device":
             continue
-        var kind = Int(kind_words[i])
+        # lane core-asks (items 2, 4: R, MATLAB and Julia send one text MOJOLEARN_VALUE_UNTYPED): the base kind, the
+        # UNTYPED bit off, as column_forward_named_device reads it (`& 63`); device='gpu' from those languages was missed
+        var kind = Int(kind_words[i]) & ~CAPI_VALUE_UNTYPED
         if kind == SCHEMA_VALUE_NONE:
             return True
         if kind == SCHEMA_VALUE_TEXT and texts != 0:
