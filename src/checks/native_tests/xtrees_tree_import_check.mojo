@@ -78,23 +78,26 @@ def import_shap_contribs_of(handle: Int, x: List[Float32], n: Int, d: Int, k: In
     var ev = List[Float32](length=max(k, 1), fill=0.0)
     var meta = List[Int32](length=3, fill=0)
     var out = List[Float32](length=n * k * (d + 1), fill=-12345.0)
-    var e: Int
     comptime if CPU_COLUMN_BUILD:
-        e = shap_host.import_shap_prepare(handle, 0, 0, d, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()))
-    else:
-        e = shap_device.import_shap_prepare(handle, 0, 0, d, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()))
-    var width = 8
-    while width < min(Int(meta[0]), Int(meta[1])) + 1:
-        width *= 2
-    comptime if CPU_COLUMN_BUILD:
-        shap_host.import_shap_contribs(e, Int(x.unsafe_ptr()), Int(out.unsafe_ptr()), n, Int(meta[0]), width, False)
+        var e = shap_host.import_shap_prepare(handle, 0, 0, d, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()))
+        shap_host.import_shap_contribs(e, Int(x.unsafe_ptr()), Int(out.unsafe_ptr()), n, Int(meta[0]),
+                                       _path_width(meta), False)
         shap_host.import_shap_release(e)
     else:
-        shap_device.import_shap_contribs(e, Int(x.unsafe_ptr()), Int(out.unsafe_ptr()), n, Int(meta[0]), width,
-                                         False)
+        var e = shap_device.import_shap_prepare(handle, 0, 0, d, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()))
+        shap_device.import_shap_contribs(e, Int(x.unsafe_ptr()), Int(out.unsafe_ptr()), n, Int(meta[0]),
+                                         _path_width(meta), False)
         shap_device.import_shap_release(e)
     _ = ev^  # written by the prepare through its address
     return out^
+
+
+def _path_width(meta: List[Int32]) -> Int:
+    """The member's path width: the power of two from 8 above min(slots, depth) (xtrees/import_member.mojo)."""
+    var width = 8
+    while width < min(Int(meta[0]), Int(meta[1])) + 1:
+        width *= 2
+    return width
 
 
 def _nan() -> Float32:
