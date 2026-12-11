@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(627429629696485615LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(28931714916545822LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -3343,7 +3343,7 @@ inline std::vector<std::string> numeric_mode(const Keywords &keywords = Keywords
 namespace linalg {
 
 /// The matrix-product profile of this library: profile, profile_version, numeric_mode, identity_claimed, dtype, ops, contract, kernel, oracle, certified_shapes, certified_vendors, certification_source, binary.
-/// Python: profile(). Returns the outputs by name: profile (data), profile_version (data), numeric_mode (data), identity_claimed (data), dtype (data), ops (data), contract (data), kernel (data), oracle (data), certified_shapes (data), certified_vendors (data), certification_source (data), binary (data), identity_required (data), qualification (data), experiment_source (data).
+/// Python: profile(). Returns the outputs by name: profile (data), profile_version (data), numeric_mode (data), identity_claimed (data), dtype (data), ops (data), contract (data), kernel (data), oracle (data), certified_shapes (data), certified_vendors (data), certification_source (data), binary (data), identity_required (data, when given), qualification (data), experiment_source (data).
 inline Outputs profile(const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.profile");  // found once per process
     detail::Pack values;
@@ -4227,7 +4227,7 @@ struct pack_one_params {
 };
 
 /// Pack one 2-D float32 tensor to fmt: 'float32' a copy, 'bfloat16' its bits (a BF16Weight), 'int8' codes and exponents (an Int8Weight).
-/// Python: pack_one(value, fmt, name='weight', *, device=None). Returns the outputs by name: values (data), bits (data), codes (data), exponents (data).
+/// Python: pack_one(value, fmt, name='weight', *, device=None). Returns the outputs by name: values (data, when given), bits (data, when given), codes (data, when given), exponents (data, when given).
 inline Outputs pack_one(const Input &value, const pack_one_params &params = pack_one_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("lowbit.pack_one");  // found once per process
     static const char *const names[] = {"value"};
@@ -6857,7 +6857,7 @@ struct classification_report_params {
 };
 
 /// Per-class precision, recall, F1 and support: the formatted text report (Python's default) or, with output_dict=True, the dict's values as named fields (scikit-learn's classification_report).
-/// Python: classification_report(y_true, y_pred, *, labels=None, target_names=None, sample_weight=None, digits=2, output_dict=False, zero_division='warn', numeric_mode=None, device=None). Returns the outputs by name: report (data), precision (data), recall (data), f1_score (data), support (data), row_names (data), accuracy (data), micro_avg (data), macro_avg (data), weighted_avg (data), support_total (data).
+/// Python: classification_report(y_true, y_pred, *, labels=None, target_names=None, sample_weight=None, digits=2, output_dict=False, zero_division='warn', numeric_mode=None, device=None). Returns the outputs by name: report (data, when given), precision (data, when given), recall (data, when given), f1_score (data, when given), support (data, when given), row_names (data, when given), accuracy (data, when given), micro_avg (data, when given), macro_avg (data, when given), weighted_avg (data, when given), support_total (data, when given).
 inline Outputs classification_report(const Input &y_true, const Input &y_pred, const Input &labels = Input(), const Input &target_names = Input(), const Input &sample_weight = Input(), const classification_report_params &params = classification_report_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.classification_report");  // found once per process
     static const char *const names[] = {"y_true", "y_pred", "labels", "target_names", "sample_weight"};
@@ -7033,7 +7033,7 @@ struct precision_recall_fscore_support_params {
 };
 
 /// Precision, recall, F-beta and support (scikit-learn's precision_recall_fscore_support).
-/// Python: precision_recall_fscore_support(y_true, y_pred, *, beta=1.0, labels=None, pos_label=1, average=None, warn_for=None, sample_weight=None, zero_division='warn', numeric_mode=None, device=None). Returns the outputs by name: precision (data), recall (data), fbeta_score (data), support (data).
+/// Python: precision_recall_fscore_support(y_true, y_pred, *, beta=1.0, labels=None, pos_label=1, average=None, warn_for=None, sample_weight=None, zero_division='warn', numeric_mode=None, device=None). Returns the outputs by name: precision (data), recall (data), fbeta_score (data), support (data, when given).
 inline Outputs precision_recall_fscore_support(const Input &y_true, const Input &y_pred, const Input &labels = Input(), const Input &sample_weight = Input(), const precision_recall_fscore_support_params &params = precision_recall_fscore_support_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("metrics.precision_recall_fscore_support");  // found once per process
     static const char *const names[] = {"y_true", "y_pred", "labels", "sample_weight"};
@@ -8515,7 +8515,7 @@ struct chunked_lm_head_loss_params {
 };
 
 /// Mean cross-entropy of a language-model head without materializing the logits, and optionally its gradients.
-/// Python: chunked_lm_head_loss(hidden, weight, targets, return_grad=False, numeric_mode=None, *, device=None). Returns the outputs by name: loss (data), d_hidden (data), d_weight (data).
+/// Python: chunked_lm_head_loss(hidden, weight, targets, return_grad=False, numeric_mode=None, *, device=None). Returns the outputs by name: loss (data), d_hidden (data, when given), d_weight (data).
 inline Outputs chunked_lm_head_loss(const Input &hidden, const Input &weight, const Input &targets, const chunked_lm_head_loss_params &params = chunked_lm_head_loss_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("training.chunked_lm_head_loss");  // found once per process
     static const char *const names[] = {"hidden", "weight", "targets"};
@@ -8676,7 +8676,7 @@ struct cross_entropy_params {
 };
 
 /// Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.
-/// Python: cross_entropy(logits, targets, ignore_index=-100, reduction='mean', label_smoothing=0.0, num_items=None, return_grad=False, numeric_mode=None, *, device=None, weight=None, size_average=None, reduce=None). Returns the outputs by name: loss (data), dlogits (data).
+/// Python: cross_entropy(logits, targets, ignore_index=-100, reduction='mean', label_smoothing=0.0, num_items=None, return_grad=False, numeric_mode=None, *, device=None, weight=None, size_average=None, reduce=None). Returns the outputs by name: loss (data), dlogits (data, when given).
 inline Outputs cross_entropy(const Input &logits, const Input &targets, const Input &weight = Input(), const cross_entropy_params &params = cross_entropy_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cross_entropy");  // found once per process
     static const char *const names[] = {"logits", "targets", "weight"};
@@ -10692,7 +10692,7 @@ struct rank_genes_groups_params {
 };
 
 /// Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
-/// Python: rank_genes_groups(X, groupby, *, method='t-test', reference='rest', tie_correct=False, corr_method='benjamini-hochberg', device=None, n_genes=None, rankby_abs=False, pts=False, groups='all', estimator=None). Returns the outputs by name: groups (data), names (data), scores (data), pvals (data), pvals_adj (data), logfoldchanges (data), pts (data, when given), pts_groups (data, when given), pts_rest (data, when given).
+/// Python: rank_genes_groups(X, groupby, *, method='t-test', reference='rest', tie_correct=False, corr_method='benjamini-hochberg', device=None, n_genes=None, rankby_abs=False, pts=False, groups='all', estimator=None). Returns the outputs by name: groups (data), names (data), scores (data), pvals (data, when given), pvals_adj (data, when given), logfoldchanges (data, when given), pts (data, when given), pts_groups (data, when given), pts_rest (data, when given).
 inline Outputs rank_genes_groups(const Input &X, const Input &groupby, const rank_genes_groups_params &params = rank_genes_groups_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("rank_genes_groups");  // found once per process
     static const char *const names[] = {"X", "groupby"};
@@ -11331,7 +11331,7 @@ struct woe_transform_params {
 };
 
 /// Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform).
-/// Python: woe_transform(X, binning, *, metric='woe', metric_special=0, metric_missing=0, show_digits=2, check_input=False, device=None). Returns the outputs by name: transformed (data), indices (data).
+/// Python: woe_transform(X, binning, *, metric='woe', metric_special=0, metric_missing=0, show_digits=2, check_input=False, device=None). Returns the outputs by name: transformed (data), indices (data, when given).
 inline Outputs woe_transform(const Input &X, const Input &binning, const woe_transform_params &params = woe_transform_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("woe_transform");  // found once per process
     static const char *const names[] = {"X", "binning"};
@@ -12677,7 +12677,7 @@ struct mannwhitneyu_params {
 };
 
 /// Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.
-/// Python: mannwhitneyu(x, y, use_continuity=True, alternative='two-sided', axis=0, method='auto', *, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), zstatistic (data).
+/// Python: mannwhitneyu(x, y, use_continuity=True, alternative='two-sided', axis=0, method='auto', *, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), zstatistic (data, when given).
 inline Outputs mannwhitneyu(const Input &x, const Input &y, const mannwhitneyu_params &params = mannwhitneyu_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("mannwhitneyu");  // found once per process
     static const char *const names[] = {"x", "y"};
@@ -12728,7 +12728,7 @@ struct wilcoxon_params {
 };
 
 /// Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.
-/// Python: wilcoxon(x, y=None, zero_method='wilcox', correction=False, alternative='two-sided', method='auto', *, axis=0, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), zstatistic (data).
+/// Python: wilcoxon(x, y=None, zero_method='wilcox', correction=False, alternative='two-sided', method='auto', *, axis=0, nan_policy='propagate', keepdims=False, device=None). Returns the outputs by name: statistic (data), pvalue (data), zstatistic (data, when given).
 inline Outputs wilcoxon(const Input &x, const Input &y = Input(), const wilcoxon_params &params = wilcoxon_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("wilcoxon");  // found once per process
     static const char *const names[] = {"x", "y"};

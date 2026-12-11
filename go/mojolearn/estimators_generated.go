@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 627429629696485615
+const schemaHash int64 = 28931714916545822
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -32562,7 +32562,7 @@ func (e *MultiLabelBinarizer) bind(m *Model) {
 var NewMultiLabelBinarizer = newOf[MultiLabelBinarizer, MultiLabelBinarizerParams](multiLabelBinarizerInfo)
 var RestoreMultiLabelBinarizer = restoreOf[MultiLabelBinarizer](multiLabelBinarizerInfo)
 
-var multiLabelBinarizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: true, result: false}
+var multiLabelBinarizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 
 // Fit runs the Python method fit on y, the samples' label sets (one Array per sample: a Vector of numbers or Labels; the core joins them) and fits the model in place. Its keyword options: KeywordArrays("y", a).
 func (e *MultiLabelBinarizer) Fit(y []Array, opts ...CallOption) (*MultiLabelBinarizer, error) {
@@ -32572,14 +32572,14 @@ func (e *MultiLabelBinarizer) Fit(y []Array, opts ...CallOption) (*MultiLabelBin
 	return e, nil
 }
 
-var multiLabelBinarizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: true, result: false}
+var multiLabelBinarizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: true, result: false}
 
 // Transform runs the Python method transform on y, the samples' label sets (one Array per sample: a Vector of numbers or Labels; the core joins them) and returns its outputs by name, each read once from the core's RESULT. Its keyword options: KeywordArrays("y", a).
 func (e *MultiLabelBinarizer) Transform(y []Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callLabelSets(multiLabelBinarizerTransformMethod, y, opts)
 }
 
-var multiLabelBinarizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: true, result: false}
+var multiLabelBinarizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: true, result: false}
 
 // FitTransform runs the Python method fit_transform on y, the samples' label sets (one Array per sample: a Vector of numbers or Labels; the core joins them) and returns its outputs by name, each read once from the core's RESULT. Its keyword options: KeywordArrays("y", a).
 func (e *MultiLabelBinarizer) FitTransform(y []Array, opts ...CallOption) (Outputs, error) {
