@@ -275,7 +275,8 @@ echo "verify rc=$verify_rc core-verify.log (merged from $n_units units; busy cor
 # THE VERSION PROBE (--version-probe, the CPU column of a release; lane reuse-probe, 2026-12-11; tools/release_changed.py
 # THE VERSION PROBE). Every unit that passed and carries no fact from its prior (`plan` wrote units/<unit>/version-fact.json
 # for a unit taken with one: content probed once is never probed again) runs ONCE MORE on the same bytes with only the
-# version word replaced (tools/ops/core_verify_probe.py: `<version>+versionprobe`), into probe/units/<unit>/; then
+# version word replaced (tools/ops/core_verify_probe.py: every number of the version moved, `+versionprobe` added:
+# tools/release_changed.py probe_word), into probe/units/<unit>/; then
 # `probe-fact` compares each lane's digest with this run's and writes version-probe.json (free / bearing / unknown per
 # lane, per unit with its key), which the record below carries. PARALLEL PLAN: the probe's units are the same processes
 # as the column's, side by side with the same workers and threads, busy cores sampled into busy_cores_probe.txt. A probe

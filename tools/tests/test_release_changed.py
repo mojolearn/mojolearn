@@ -380,6 +380,24 @@ def test_another_columns_fact_transfers_in_identical_by_the_source_key_only(tree
     assert plan["changed"] == UNITS and "other sources of unit c" in plan["units"]["c"]["why"][0]
 
 
+def test_a_fast_columns_own_fact_takes_nothing_across_a_version(tree, tmp_path):     # audit reuse-probe
+    # `identical` only on every path: a fast column's own fact (same library, same key) is not read either
+    lib = build(tmp_path / "lib0", keys_of("fast"), BYTES, mode="fast")
+    prior = old_prior(tmp_path, lib, docs={u: unit_doc(u, version=OLD, mode="fast") for u in UNITS})
+    keys = json.loads((prior / "unit-keys.json").read_text())
+    (prior / "version-probe.json").write_text(json.dumps(fact(keys, {"c": free("c")}, mode="fast")))
+    plan = decide(lib, [prior])
+    assert "c" in plan["changed"]
+    assert any("identical columns only" in w for w in plan["units"]["c"]["why"])
+
+
+def test_the_probe_word_moves_every_part_of_the_version():     # audit reuse-probe
+    # a lane reading only major.minor (or a fixed-width cut) must move under the probe, not only under a real bump
+    assert R.probe_word("0.9.1") == "1.10.2" + R.PROBE_SUFFIX
+    assert R.probe_word("0.9.1") != "0.9.1" and not R.probe_word("0.9.1").startswith("0.9")
+    assert R.probe_word("dev") == "probe-dev" + R.PROBE_SUFFIX
+
+
 def test_one_source_byte_moves_the_source_key_and_the_column_does_not(tree, tmp_path):     # capi_split source_key
     k0 = keys_of()
     tree["x/c_only.mojo"] += "#"

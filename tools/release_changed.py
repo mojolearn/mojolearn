@@ -63,7 +63,7 @@ bytes that embed it (a saved program, a recipe record, a runtime report, a captu
 
 THE VERSION PROBE (lane reuse-probe, 2026-12-11). On the CPU column (tools/ops/core_verify_column.sh --version-probe,
 which the release build job passes) each unit that ran is run ONCE MORE on the same bytes with only the version word
-replaced (`<version>+versionprobe`, through the C root's INTERNAL entry mojolearn_core_version_probe:
+replaced (`probe_word`: every number moved and `+versionprobe` added, through the C root's INTERNAL entry mojolearn_core_version_probe:
 tools/ops/core_verify_probe.py says why a run-time word and not a probe build), side by side as the column's units
 run. `probe-fact` compares each lane's digest with the column's own run: equal is `free`, moved is `bearing`, anything
 else (no digest on a side, a refused or failed probe, a probe document that does not carry the probe word) `unknown`.
@@ -81,6 +81,17 @@ without the version and a fact holds EVERY lane the unit's table holds now `free
     lane's digest on a GPU column equals the CPU column's (the cross-vendor admission, every release); a CPU digest that
     does not move with the version, on the same sources, leaves a GPU digest that did move no way to have agreed with
     it at the prior's version. In `fast` nothing is compared across vendors, so nothing transfers.
+    The argument from the code (audit reuse-probe, 2026-12-11): the version reaches a lane only as a WORD, the process
+    slot core/package_version_read.mojo `package_version()` answers (the C root's literal is read by the handshake's
+    publication and mojolearn_core_version only, which no lane calls), and that word is the same on every device; a
+    lane's digest covers it only through bytes the lane writes (a saved program, a record, a report). The GPU prior
+    reused at the new version is admitted against the CPU column's digest at the new version: if it agreed with the CPU
+    digest at its own version and the CPU digest did not move, a GPU digest that moves with the word would have to
+    have equalled a word-free CPU digest, which the bytes cannot; if it did not agree, the new admission fails loudly
+    (a mismatch, never a silent take). A lane with no CPU digest (NOT_ON_COLUMN on the CPU column) is `unknown` in the
+    fact, so its unit is never taken across a version. The probe word moves every number of the version (`probe_word`),
+    so a lane that reads only part of it is not called free.
+    `fast` columns read no fact at all, their own included (`_version_fact`).
 A lane with no fact, an `unknown` or `bearing` lane, a fact of other bytes or of other lanes than the table holds now:
 CHANGED on a version bump. A SINGLE library carries the version in its one compile: across a release its bytes move
 and every unit is CHANGED whatever the fact says (the release builds the split form: capi_release_build_job.sh).
@@ -322,6 +333,10 @@ def _version_fact(unit, nk, nu, pk, pu, prior, facts, lanes_now):
     Another column: `identical` on both sides, and the unit's SOURCE key equal in the fact, the prior and the build."""
     if lanes_now is None:
         return "the current index does not say which lanes unit %s holds" % unit
+    # `identical` only, on every path (audit reuse-probe, 2026-12-11): a `fast` column is never taken across a version
+    # on this fact, its own or another column's (was: only the other-column path checked the mode)
+    if nk.get("mode") != "identical" or pk.get("mode") != "identical":
+        return "the version-probe fact is read for identical columns only (this column: %s)" % nk.get("mode")
     want = sorted(lanes_now)
     why = []
     for doc in [prior.get("version_probe")] + list(facts or []):
@@ -541,8 +556,15 @@ def carry_facts(plan, priors, now, out):
 
 
 def probe_word(version):
-    """The probe's version word for a library of VERSION (never VERSION itself)."""
-    return "%s%s" % (version, PROBE_SUFFIX)
+    """The probe's version word for a library of VERSION (never VERSION itself). EVERY numeric part is moved, not only
+    a suffix added (audit reuse-probe, 2026-12-11): a lane that reads only part of the version (major.minor, a number
+    compare, a fixed-width cut) would not move under `<version>+versionprobe` and be called free, then move at the next
+    real bump; here each number is raised by one (0.9.1 -> 1.10.2) and the suffix added, so the word differs from the
+    version in every component, in length and in its local part. A version with no number keeps the suffix form."""
+    moved = re.sub(r"\d+", lambda m: str(int(m.group(0)) + 1), str(version))
+    if moved == str(version):
+        moved = "probe-" + moved
+    return "%s%s" % (moved, PROBE_SUFFIX)
 
 
 def _run_doc(d):
