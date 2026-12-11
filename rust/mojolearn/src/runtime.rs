@@ -5256,7 +5256,7 @@ impl Estimator {
         });
         let result = ResultHandle(result); // freed at the end; its states are this caller's (freeing it does not)
         check("estimator_result", rc)?;
-        self.answer_of(&result, attribute)
+        self.answer_of(&ResultRead::new(result.0)?, attribute)
     }
 
     /// EVERY ATTRIBUTE ANSWER, BY THE CORE (lane adopt-rust-mojo, B1: mojolearn_estimator_present, ABI 15): attribute
@@ -5274,14 +5274,20 @@ impl Estimator {
     pub(crate) fn attr_present(&self, attribute: &CStr) -> Result<AttributeResult> {
         let state = self.state;
         let mut result = 0i64;
+        // (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_present_read; was present, then
+        // the read)
+        let (mut form, mut words, mut names) = ResultRead::first_buffers();
         let rc = self.locked(&[], || {
             // SAFETY: a live handle; a NUL-terminated name; result a live local ("state, name and result must not be
-            // 0 / NULL").
-            unsafe { sys::mojolearn_estimator_present(state, attribute.as_ptr(), &mut result) }
+            // 0 / NULL"); form 8 words, words READ_FIELDS x FIELD_WORDS and names READ_NAMES writable, as passed.
+            unsafe {
+                sys::mojolearn_estimator_present_read(state, attribute.as_ptr(), &mut result, form.as_mut_ptr(), words.as_mut_ptr(), READ_FIELDS as i64, names.as_mut_ptr().cast::<c_char>(), READ_NAMES as i64)
+            }
         });
-        let result = ResultHandle(result); // freed at the end; its NEW states (keyed ones) are this caller's
+        let result = ResultHandle(result); // freed at the end (also after a refused read); its NEW states are the caller's
         check("estimator_present", rc)?;
-        self.answer_of(&result, attribute)
+        let read = ResultRead::finish(result.0, form, words, names).map_err(|rc| core_error("result_read", rc))?;
+        self.answer_of(&read, attribute)
     }
 
     /// [`Estimator::attr_present`] of an attribute the core answers as a VALUE (a composed object's fields, a text, a
@@ -5333,13 +5339,19 @@ impl Estimator {
     pub fn get_params(&self, deep: bool) -> Result<Outputs> {
         let state = self.state;
         let mut result = 0i64;
+        // (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_get_params_read)
+        let (mut form, mut words, mut names) = ResultRead::first_buffers();
         let rc = self.locked(&[], || {
-            // SAFETY: a live handle; result a live local.
-            unsafe { sys::mojolearn_estimator_get_params(state, i64::from(deep), &mut result) }
+            // SAFETY: a live handle; result a live local; form 8 words, words READ_FIELDS x FIELD_WORDS and names
+            // READ_NAMES writable, as passed.
+            unsafe {
+                sys::mojolearn_estimator_get_params_read(state, i64::from(deep), &mut result, form.as_mut_ptr(), words.as_mut_ptr(), READ_FIELDS as i64, names.as_mut_ptr().cast::<c_char>(), READ_NAMES as i64)
+            }
         });
-        let result = ResultHandle(result);
+        let result = ResultHandle(result); // (freed at the end, also after a refused read)
         check("estimator_get_params", rc)?;
-        let mut out = read_fields_except(result.0, &[], false)?;
+        let read = ResultRead::finish(result.0, form, words, names).map_err(|rc| core_error("result_read", rc))?;
+        let mut out = read_fields_in(&read, &[], false)?;
         out.items = out.items.into_iter().map(|(k, v)| (k, self.given_states(v))).collect();
         Ok(out)
     }
@@ -5366,10 +5378,9 @@ impl Estimator {
 
     /// The answer of an attribute RESULT (mojolearn_estimator_result's or mojolearn_estimator_present's) in the form the
     /// core gives it: a value by the one nested reader, or its NEW states owned by estimators of their classes.
-    fn answer_of(&self, result: &ResultHandle, attribute: &CStr) -> Result<AttributeResult> {
-        // (lane fields-form: the RESULT's ONE read, mojolearn_result_read: its form, its fields and its "@handles" /
-        // "@names" form fields; a result read takes no lock)
-        let read = ResultRead::new(result.0)?;
+    /// Lane fields-form: `read` is the RESULT's ONE read (its form, its fields and its "@handles" / "@names" form
+    /// fields; made with the answer for a present read); a result read takes no lock.
+    fn answer_of(&self, read: &ResultRead, attribute: &CStr) -> Result<AttributeResult> {
         let form = read.form;
         // (audit of lane rust-offered: every form the core writes is named here and any other is refused in words,
         // never read as a value; the core marks EVERY RESULT attribute: core/member_result.mojo `member_result_form`
@@ -5378,7 +5389,7 @@ impl Estimator {
         match form[0] {
             sys::MOJOLEARN_RESULT_FORM_VALUE | sys::MOJOLEARN_RESULT_FORM_FIELDS | sys::MOJOLEARN_RESULT_FORM_CSR => {
                 // (an ESTIMATOR field, a present answer's parameter that holds an estimator, as the caller's StateRef)
-                return nested_in(&read).map(|v| AttributeResult::Value(self.given_states(v)));
+                return nested_in(read).map(|v| AttributeResult::Value(self.given_states(v)));
             }
             sys::MOJOLEARN_RESULT_FORM_STATE | sys::MOJOLEARN_RESULT_FORM_STATES | sys::MOJOLEARN_RESULT_FORM_NAMED_STATES => {}
             other => {
@@ -5408,7 +5419,7 @@ impl Estimator {
                 }
             }
         }
-        let mut models = self.states_of(&read, &field)?;
+        let mut models = self.states_of(read, &field)?;
         if form[0] == sys::MOJOLEARN_RESULT_FORM_STATES {
             return Ok(AttributeResult::States(models));
         }
@@ -6818,9 +6829,7 @@ struct ResultRead {
 impl ResultRead {
     /// The read, RAW (no `check`: the refusal reader uses it too; Err the call's return code).
     fn raw(result: i64) -> std::result::Result<ResultRead, i64> {
-        let mut form = [0i64; 8];
-        let mut words = vec![0i64; FIELD_WORDS * READ_FIELDS];
-        let mut names = vec![0u8; READ_NAMES];
+        let (mut form, mut words, mut names) = ResultRead::first_buffers();
         // SAFETY: a live result handle; form 8 writable words (MOJOLEARN_RESULT_READ_WORDS), words READ_FIELDS x
         // FIELD_WORDS and names READ_NAMES writable, the capacities passed; a short capacity writes the form words only.
         let rc = unsafe {
@@ -6829,6 +6838,18 @@ impl ResultRead {
         if rc != 0 {
             return Err(rc);
         }
+        ResultRead::finish(result, form, words, names)
+    }
+
+    /// The first read's buffers: form words, READ_FIELDS fields' words, READ_NAMES name bytes (for the read, or the
+    /// answer-and-read entries that fill them with the call that answers).
+    fn first_buffers() -> ([i64; 8], Vec<i64>, Vec<u8>) {
+        ([0i64; 8], vec![0i64; FIELD_WORDS * READ_FIELDS], vec![0u8; READ_NAMES])
+    }
+
+    /// The read from a first read already made into `form`, `words`, `names`: the second read only when the capacity
+    /// was short (raw: the return code of a refused read).
+    fn finish(result: i64, mut form: [i64; 8], mut words: Vec<i64>, mut names: Vec<u8>) -> std::result::Result<ResultRead, i64> {
         if form[6] == 0 {
             // (the capacity was short: the sizes the core answered, then the whole read)
             let fields = usize::try_from(form[1].max(0) + form[4].max(0)).map_err(|_| -1i64)?;
