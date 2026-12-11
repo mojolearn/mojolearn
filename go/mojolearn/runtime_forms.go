@@ -475,8 +475,8 @@ func answeredModel(h, family int64, given string, keys []string, values []Value)
 // handle_family output); a sizes output leaves (the core's). keys / values: the call's named values (a given_param's
 // model); given: output name -> the parameter whose handle it is, as the core marks it (the RESULT's
 // "@given.<output>", core-forms R17; nil: none).
-func applyForms(out Outputs, forms []outputForm, keys []string, values []Value, given map[string]string) (Outputs,
-	error) {
+func applyForms(out Outputs, forms []outputForm, keys []string, values []Value,
+	given map[string]string) (Outputs, error) {
 	drop := map[string]bool{}
 	for _, f := range forms { // small-loop(the function's output forms, a handful)
 		if f.sizes {

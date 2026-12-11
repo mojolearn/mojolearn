@@ -62,8 +62,11 @@
 // digests as the saved one did. MarshalBinary and WriteFile give the model file the Python package's save writes,
 // and Load<Estimator> and Load<Estimator>File read one (a file the Python package saved too; a file of another
 // class is refused). Load reads a file of any class and returns it as its own type. Clone is scikit-learn's clone,
-// SetParams its set_params (a fitted model keeps its fit), and Param reads a parameter's value as get_params does.
-// A fitted attribute that holds estimators (best_estimator_, estimators_) gives new models of their own classes.
+// SetParams its set_params (a fitted model keeps its fit), Param reads one parameter's value as get_params does, and
+// GetParams reads get_params(deep) whole, as Outputs by key (a nested estimator as EstimatorRefs, the handle given).
+// Present reads any attribute's whole answer as Outputs, as Python presents it. A fitted attribute that holds
+// estimators (best_estimator_, estimators_) gives new models of their own classes. A SavedState's Estimator is the
+// class its blob holds.
 //
 // # Arrays
 //
@@ -78,9 +81,10 @@
 //
 // # Errors
 //
-// When the library refuses a call, the error is an *Error. Its Text is the full message, the same words the
-// Python package raises ("ValueError: ..."), and its Kind is the class word at its start ("ValueError"). A refusal
-// never panics.
+// When the library refuses a call, the error is an *Error. Its Text is the message, the same words the Python
+// package raises ("ValueError: ..."), and its Kind is the class word the library names ("ValueError"; "Error" when the
+// message names none). Fields holds the named values a refusal carries (an import refusal's "source") and Problems
+// the constructs an import refused. A refusal never panics.
 //
 // # Models, Release and goroutines
 //
