@@ -2485,7 +2485,12 @@ function out = mc_result(c, on, name)
 % the RESULT's fields (the attribute's name: the handles; 'family': their families) beside the models
 [hs, fams, classes] = mojolearn.internal.mojolearn_mex('attribute_states', on.model.Handle, name, on.cls);
 if isstruct(hs)
-    mc_broken('result %s: the attribute answers fields, not states (read it with attribute)', name);
+    % audit r8-core: a RESULT of fields, no states (a multi-output classes_, MultiOutputClassifier's: the items "0",
+    % "1", CONFORMANCE_MEMBER_CASES.md section 5) answers its fields by the core's names, as the C runner reads them
+    % (was refused here as broken)
+    out = struct('kind', 'fields', 'names', {hs.ml_fields}, ...
+                 'values', {cellfun(@(v) mojolearn.Model.adopt_field(v), hs.values, 'UniformOutput', false)});
+    return;
 end
 models = cell(1, numel(hs));
 for k = 1:numel(hs)
