@@ -907,6 +907,24 @@ func caseFunctionArray(a caseNode) (fnArray, error) {
 			bits[k] = BFloat16(int64(x.number()))
 		}
 		return shapedCaseArray(key, bits, a), nil
+	case "BOOL":
+		// lane r8-cpp-rust: a BOOL array as Go's BoolMatrix (one byte 0 / 1 each, DESCRIBED as MOJOLEARN_DTYPE_BOOL);
+		// a vector (cols 0 or rank 1) or a rows x cols matrix (the case format's every dtype is read)
+		bools := make([]bool, len(data.items))
+		for k, x := range data.items {
+			bools[k] = x.number() != 0
+		}
+		shape := a.field("shape")
+		if shape.kind == 'a' && len(shape.items) > 2 {
+			return fnArray{}, fmt.Errorf("a BOOL case array of rank %d has no Go form (BoolMatrix is rank 1 or 2)",
+				len(shape.items))
+		}
+		cols := int(a.field("cols").number())
+		if cols == 0 || (shape.kind == 'a' && len(shape.items) <= 1) {
+			return fnArray{name: key, array: BoolVector(bools), rank: 1}, nil
+		}
+		return fnArray{name: key, array: &BoolMatrix{Rows: int(a.field("rows").number()), Cols: cols, Data: bools},
+			rank: 2}, nil
 	case "C64":
 		parts, err := complexParts(data)
 		if err != nil {
@@ -947,6 +965,10 @@ func caseExpectation(x caseNode) (functionExpect, error) {
 		case "DATETIME_NS":
 			// lane arrow-y: Go answers a datetime output as its int64 nanoseconds (newMatrixOf / newTensorOf)
 			e.dtype = Int64
+		case "BOOL":
+			// lane r8-cpp-rust: Go answers a BOOL output as its bytes (Matrix[uint8], runtime.go newMatrixOf), DType
+			// Boolean
+			e.dtype = Boolean
 		default:
 			d, ok := goCaseDTypes[w]
 			if !ok {
