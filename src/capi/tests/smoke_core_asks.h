@@ -81,11 +81,11 @@ static void ca_same(const char *what, const char *name, const char *key, int64_t
 }
 
 /* KMeans(n_clusters=<value>) refused at its stage (the construction, else the fit), in words naming `named` */
-static void ca_kmeans_refused(const char *what, int64_t kind, int64_t integer, const char *text, const double *tuple,
+static void ca_kmeans_refused(const char *what, int64_t kind, double number, int64_t integer, const char *text, const double *tuple,
                               const int64_t *handle, const char *named) {
     static const double x[8] = {0, 0, 0, 1, 5, 5, 5, 6};
     int64_t family = -1, state = 0;
-    int64_t rc = ca_make("KMeans", "n_clusters", kind, 0.0, integer, text, tuple, handle, &family, &state);
+    int64_t rc = ca_make("KMeans", "n_clusters", kind, number, integer, text, tuple, handle, &family, &state);
     if (rc == 0 && state) {
         rc = mojolearn_member_fit(family, state, x, 4, 2, MOJOLEARN_DTYPE_F64, NULL, 0, 0, -1, NULL, 0,
                                   MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL);
@@ -104,8 +104,10 @@ static void ca_values(void) {
         static const double as_numbers[3] = {1, 2, 3};
         ca_same("bytes as an array", "AffinityPropagation", "preference", MOJOLEARN_VALUE_BYTES | MOJOLEARN_VALUE_UNTYPED,
                 0.0, 1, raw, NULL, lengths, MOJOLEARN_VALUE_NUMBERS, 0.0, 3, NULL, as_numbers);
-        ca_kmeans_refused("bytes", MOJOLEARN_VALUE_BYTES | MOJOLEARN_VALUE_UNTYPED, 1, raw, NULL, lengths,
+        ca_kmeans_refused("bytes", MOJOLEARN_VALUE_BYTES | MOJOLEARN_VALUE_UNTYPED, 0.0, 1, raw, NULL, lengths,
                           "<bytes object>");
+        ca_kmeans_refused("bytearray", MOJOLEARN_VALUE_BYTES | MOJOLEARN_VALUE_UNTYPED, 1.0, 1, raw, NULL, lengths,
+                          "<bytearray object>");
     }
     /* a listed container: a TREE whose root LIST holds the items, its text the container's description */
     {
@@ -116,7 +118,7 @@ static void ca_values(void) {
         static const double as_numbers[3] = {1, 2, 3};
         ca_same("a range as an array", "AffinityPropagation", "preference", MOJOLEARN_VALUE_TREE | MOJOLEARN_VALUE_UNTYPED,
                 0.0, 4, texts, doubles, words, MOJOLEARN_VALUE_NUMBERS, 0.0, 3, NULL, as_numbers);
-        ca_kmeans_refused("a range", MOJOLEARN_VALUE_TREE | MOJOLEARN_VALUE_UNTYPED, 4, texts, doubles, words,
+        ca_kmeans_refused("a range", MOJOLEARN_VALUE_TREE | MOJOLEARN_VALUE_UNTYPED, 0.0, 4, texts, doubles, words,
                           "<range object>");
     }
     /* a dict where the type takes an array and no dict: the list of its keys */
@@ -173,10 +175,8 @@ static int64_t ca_contingency(int64_t kind, double number, const char *text, con
                                          akeys, arrays, ranks, shapes, dtypes, 0, NULL, NULL, NULL, NULL, NULL, 0,
                                          &result);
     if (rc == 0 && result != 0) {
-        char field[128];
-        int64_t length = 0, rows = 0, cols = 0;
-        if (mojolearn_result_name(result, 0, field, (int64_t)sizeof field, &length) == 0)
-            mojolearn_result_get(result, field, NULL, 0, -1, &rows, &cols, dtype);
+        int64_t rows = 0, cols = 0;
+        OK(mojolearn_result_get(result, "matrix", NULL, 0, -1, &rows, &cols, dtype));
         OK(mojolearn_result_free(result));
     }
     return rc;
@@ -188,10 +188,11 @@ static void ca_function_values(void) {
     int64_t rn = ca_contingency(MOJOLEARN_VALUE_OBJECT | MOJOLEARN_VALUE_UNTYPED, 1.0, "<dtype[float32] object>",
                                 "float32", &named);
     int64_t rt = ca_contingency(MOJOLEARN_VALUE_TEXT, 0.0, "float32", NULL, &typed);
-    CHECK(rn == rt, "contingency_matrix(dtype=<float32 by name>) answered %lld, dtype='float32' %lld: %s",
+    CHECK(rn == 0 && rt == 0, "contingency_matrix(dtype=<float32 by name>) answered %lld, dtype='float32' %lld: %s",
           (long long)rn, (long long)rt, last_error());
-    if (rn == 0 && rt == 0) CHECK(named == typed, "contingency_matrix dtype by name answers dtype %lld, the text %lld",
-                                  (long long)named, (long long)typed);
+    CHECK(named == MOJOLEARN_DTYPE_F32 && typed == MOJOLEARN_DTYPE_F32,
+          "contingency_matrix dtype by name answers dtype %lld, the text %lld; expected float32", (long long)named,
+          (long long)typed);
 }
 
 /* LinearRegression.predict with X given whole and as its two columns ("X.0", "X.1"): the same form, the same answer */

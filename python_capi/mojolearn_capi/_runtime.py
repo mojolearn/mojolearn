@@ -2295,16 +2295,10 @@ _NP_BYTES_IDS = _type_ids(*_np_types("bytes_"))
 #: fix-py audit: the items an object array of texts may hold, each written as the text it was before by C's own str()
 #: (a str, a number, a bool, None); an item of any other type is a caller's object whose __str__ is never run
 _PLAIN_TEXT_IDS = _STR_IDS | _INT_IDS | _REAL_IDS | _BOOL_IDS | _type_ids(type(None))
-#: lane fix-py: the builtin containers / iterators a parameter that takes an array reads as the list of their items
-#: (`_pack`): a range, a list / tuple / range iterator, reversed(list), a dict (its keys) and its two collections
-#: subclasses, bytes / bytearray (their byte values). Exact types: their iteration runs no caller's Python code
+#: Exact built-in mappings and iterables admitted as arrays without calling user iteration hooks.
 _COLLECTIONS = __import__("collections")
-_LISTED_IDS = _type_ids(range, dict, _COLLECTIONS.OrderedDict, _COLLECTIONS.defaultdict, bytes, bytearray,
-                        type(iter([])), type(iter(())), type(iter(range(0))), type(reversed([])))
-#: audit core-asks: the ONE-SHOT iterators of `_LISTED_IDS` (a list / tuple / range iterator, reversed(list)): listing
-#: one consumes it, so `_pack` lists it only where the parameter's type takes an array and refuses it unconsumed
-#: elsewhere, as before lane core-asks (a refused call leaves the caller's iterator whole, so the call can be retried)
-_ONE_SHOT_IDS = _type_ids(type(iter([])), type(iter(())), type(iter(range(0))), type(reversed([])))
+_DICT_IDS = _type_ids(dict, _COLLECTIONS.OrderedDict, _COLLECTIONS.defaultdict)
+_LISTED_IDS = _DICT_IDS | _type_ids(range, type(iter([])), type(iter(())), type(iter(range(0))), type(reversed([])))
 _NDARRAY = _np.ndarray if _np is not None else None
 _ARRAY_ARRAY = __import__("array").array  # (fix-py audit: `_tree_lists` reads an array.array by its exact type)
 #: the type's own name, read through type's slot (a metaclass property `__name__` is a Python hook: never run)
@@ -2519,17 +2513,10 @@ def _bools_mask_value(named, key, x):
 
 
 def _pack(named, key, x, vtype):
-    """One Python value as the core's named value `key` (bytes). `vtype`: the parameter's manifest value type where
-    it matters, else "": read only for an array library's column where the type takes "array", for a ONE-SHOT iterator
-    (listed only where the type takes "array") and for a "bools_mask" (lane core-asks, item 2: a byte string, a
-    function's / type's name, a range or dict and a tuple holding None are sent UNTYPED and read by the core). Why
-    these three stay (audit core-asks): each is Python-side work that happens BEFORE the core is reached and cannot be
-    undone or is not free: an array library's column is converted by that library (numpy.asarray of a pandas / Arrow /
-    torch object: a copy, a device-to-host transfer, or a library error for a parameter that never takes an array, all
-    for a refusal); an iterator is consumed by listing it; and a "bools_mask" list of ints goes as exact INTEGERS where
-    every other parameter's list of ints is the NUMBERS its reader takes (sending every int list untyped would change
-    the kind every tuple / list parameter's reader meets). Every type test reads type(x) (EXACT-TYPE ADMISSION above:
-    never isinstance(), which runs a `__class__` property; a subclass of a scalar type is refused unread)."""
+    """Lay out one Python value for its parameter. Admission metadata controls materialization at the boundary:
+    an array library may copy or transfer a column; listing an iterator consumes it; a mapping passed as an array
+    needs only its keys. Mask lists retain exact integers via a described array, while ordinary numeric lists
+    retain their NUMBERS layout. The core decodes the admitted value. Use exact types here to avoid caller hooks."""
     t = type(x)
     if t is _Tree:
         # lane adapters-thin (row 6): a TREE already laid out (digest's value, `_digest_tree`), sent as it is
@@ -2539,7 +2526,13 @@ def _pack(named, key, x, vtype):
         # BYTES value of one item, its bytes as they are. Lane core-asks (item 2 a): sent UNTYPED for EVERY parameter
         # (was: only where this adapter read "bytes" in the parameter's type; its byte values where it read "array";
         # else the object): the core reads it by the parameter's stated type, the same three readings
-        return _pack_bytes(named, key, [x], _BYTES_KIND | VALUE_UNTYPED)
+        # A single string needs neither a list nor a join. Keep a mutable source's snapshot for this call.
+        data = x if t is bytes else bytes(x)
+        length = c_int64(len(data))
+        named.keep.append((data, length))
+        named.push(key, _BYTES_KIND | VALUE_UNTYPED, number=float(t is bytearray), integer=1,
+                   text=data or b"\0", handles_addr=ctypes.addressof(length))
+        return named
     if t is types.FunctionType and type(x.__module__) is str and x.__module__.split(".")[0] in ("mojolearn",
                                                                                               "mojolearn_capi"):
         # lane parity-wiring (the manifest's "callable_by_name": SelectKBest(f_classif), make_scorer(fn)): one of this
@@ -2576,29 +2569,21 @@ def _pack(named, key, x, vtype):
         # type like any value). The old package's admission read np.array(0.5) as 0.5. One ndim read per array value
         x = x.item()
         t = type(x)
-    elif id(t) in _LISTED_IDS and not issubclass(t, dict):
-        # lane fix-py (round5 test_boundary_value_forms test_preference_python_sequence_kinds, 12; the old door's
-        # sequence read, bindings/member_xcluster_boundary_door.mojo `affinity_preference_prepare`): where a parameter
-        # takes an array, a range or a builtin iterator of a list / tuple / range is the list of its items, read by the
-        # builtin type's own iteration (exact types: no caller's hook runs). Lane core-asks (item 2 c; was this
-        # adapter's read of "array" in the parameter's type): the items are ALWAYS listed and sent as ONE UNTYPED TREE
-        # whose root text is the container's type words; the core reads them as a list where the parameter takes an
-        # array, else refuses the object at the parameter's stage (as `_push_object` sent it before)
-        if id(t) in _ONE_SHOT_IDS:
-            # audit core-asks: a ONE-SHOT iterator is consumed by listing it, which happens here, before the core can
-            # decide: listing it for a parameter that takes no array consumed the caller's iterator for a refusal (a
-            # retry then saw it empty). So, as before lane core-asks, it is listed only where the parameter's stated
-            # type takes an array (the manifest's word, the one adapter read this needs: the side effect precedes the
-            # core) and read as any list below; elsewhere it is the object, refused by the core unconsumed
-            if "array" not in str(vtype).split("|"):
-                _push_object(named, key, t)
-                return named
-            x = list(x)  # (exact builtin type: no Python hook)
-            t = list
-        else:
-            if _push_untyped_tree(named, key, list(x), _type_words(t).encode("utf-8", "replace")) is None:
-                _push_object(named, key, t)
+    elif id(t) in _LISTED_IDS:
+        # Materialize only an admitted array. Listing mutates a one-shot iterator, and even len(range) can
+        # overflow for a range the caller gave to a scalar. Use the normal list layout on the admitted path.
+        parts = str(vtype).split("|")
+        if id(t) in _DICT_IDS:
+            if "array" in parts and "dict" not in parts:
+                # This array is the keys. Its values may be unrepresentable or expensive to traverse.
+                x = list(dict.__iter__(x))
+                t = list
+        elif "array" not in parts:
+            _push_object(named, key, t)
             return named
+        else:
+            x = list(x)
+            t = list
     elif t is set or t is frozenset:
         # lane fix-py (round5 test_kpca_false_containers_keep_their_truth: kernel_params=set() was "a set is not a
         # value the core takes"): a set is the list of its items in Python's iteration order (exact builtin type: no
@@ -2649,7 +2634,7 @@ def _pack(named, key, x, vtype):
         # (item 2 c; was this adapter's read of "array" / "dict" in the parameter's type, then the list of its keys): a
         # builtin dict (dict, OrderedDict, defaultdict: their iteration runs no caller's hook) is sent UNTYPED: the
         # core reads the list of its KEYS where the parameter takes an array and no dict, else the dict
-        if id(t) in _LISTED_IDS:
+        if id(t) in _DICT_IDS:
             _push_tree(named, key, *_tree_layout(x, key, None, False), kind=_TREE_KIND | VALUE_UNTYPED)
         else:
             _pack_tree(named, key, x)
@@ -2898,16 +2883,15 @@ def _pack_tensors(named, key, ids):
     return named
 
 
-def _pack_bytes(named, key, items, kind=None):
+def _pack_bytes(named, key, items):
     """A list of byte strings that may hold NUL bytes (lm1: TrainedBpeVocabulary(tokens=), from_token_bytes) as ONE
     BYTES value (ABI 13, MOJOLEARN_VALUE_BYTES): integers[i] the count, texts[i] the bytes back to back, handles[i] the
-    address of their int64 lengths. One join; nothing decoded. `kind` (lane core-asks, item 2 a): BYTES | UNTYPED for
-    ONE byte string whose reading the parameter's type decides; None the plain BYTES."""
+    address of their int64 lengths. One join; nothing decoded."""
     items = [bytes(b) for b in items]
     buf = b"".join(items) or b"\0"
     lengths = (c_int64 * max(len(items), 1))(*[len(b) for b in items])
     named.keep.append((buf, lengths))
-    named.push(key, _BYTES_KIND if kind is None else kind, integer=len(items), text=buf,
+    named.push(key, _BYTES_KIND, integer=len(items), text=buf,
                handles_addr=ctypes.addressof(lengths))
     return named
 
@@ -2942,18 +2926,12 @@ def _push_tree(named, key, words, numbers, texts, held=(), kind=None):
     return named
 
 
-def _push_untyped_tree(named, key, value, described=b""):
-    """Lane core-asks (item 2 c, d; was `_pack`'s reads of the parameter's value type): ONE UNTYPED TREE of `value` (a
-    list of a listed container's items, a dict, a tuple holding None among numbers), its root node's text `described`
-    (the container's type words, for the core's refusal where the parameter takes no array). The core reads it by the
-    parameter's stated type (capi/mojolearn_core.h MOJOLEARN_VALUE_UNTYPED). Layout only: one walk of the value
-    (`_tree_layout`); an item no TREE carries is the object the container is, refused by the core at its stage."""
+def _push_untyped_tree(named, key, value):
+    """Pack a numeric tuple containing None for the core to decode using the parameter's schema."""
     try:
         words, numbers, texts, held = _tree_layout(value, key, None, False)
     except (TypeError, ValueError):
         return None
-    if described:
-        texts[0] = described
     return _push_tree(named, key, words, numbers, texts, held, _TREE_KIND | VALUE_UNTYPED)
 
 

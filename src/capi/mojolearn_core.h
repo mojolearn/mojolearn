@@ -1256,8 +1256,8 @@ typedef struct mojolearn_device_array {
  * value's kind either. And the flag is also or-ed into four forms a language holds whose reading the parameter's type
  * decides (each sent as the language holds it):
  *   a BYTE STRING      MOJOLEARN_VALUE_BYTES of ONE item: one BYTES item where the type takes "bytes"; else, where it
- *                      takes "array", the NUMBERS of its byte values; else the object "<bytes object>", refused at the
- *                      parameter's stage.
+ *                      takes "array", the NUMBERS of its byte values; else the object "<bytes object>" (numbers[i] 0)
+ *                      or "<bytearray object>" (numbers[i] 1), refused at the parameter's stage.
  *   a NAME             MOJOLEARN_VALUE_CALLABLE (a function, or a class: numbers[i] 1 for a type, 0 for a function) or
  *                      MOJOLEARN_VALUE_OBJECT (a type the language holds as an object: a NumPy dtype), texts[i] its
  *                      repr / description as always, tuples[i] the address of its NUL-ended NAME: the TEXT of the name

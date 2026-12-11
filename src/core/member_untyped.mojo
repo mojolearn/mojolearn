@@ -46,6 +46,7 @@ comptime UNTYPED_BOOLS_MARK = Int64(0x7554797065644E62)
 #: untyped CALLABLE / OBJECT that is a TYPE (a class, a dtype) given with its name; the name is `keys[0]`
 comptime UNTYPED_FUNCTION_MARK = Int64(0x7554797065644E66)
 comptime UNTYPED_TYPE_MARK = Int64(0x7554797065644E74)
+comptime UNTYPED_BYTEARRAY_MARK = Int64(0x7554797065644E61)
 #: lane core-asks (item 2): the TREE words an untyped TREE is read by (capi/mojolearn_core.h MOJOLEARN_VALUE_TREE and
 #: MOJOLEARN_TREE_*; core/member_param_tree.mojo names them too, and imports this module, so they are restated here)
 comptime _VALUE_TREE = 16
@@ -61,11 +62,13 @@ comptime _NONE_NAN_BITS = UInt64(0x7FF800004E4F4E45)
 def untyped_marked(value: SchemaValue) -> Bool:
     """A value decoded from MOJOLEARN_VALUE_UNTYPED, not yet resolved: a FLOAT, or (lane core-forms, B5) a numeric
     container (NUMBERS / ARRAY: a described array of any real, integer or bool dtype) or a TEXT."""
+    if value.kind == SCHEMA_VALUE_BYTES:
+        return value.integer == UNTYPED_MARK or value.integer == UNTYPED_BYTEARRAY_MARK
     if value.integer == UNTYPED_MARK:
         # (lane core-asks, item 2: a byte string, a dict, a TREE: a listed container or a tuple holding None)
         return (value.kind == SCHEMA_VALUE_FLOAT or value.kind == SCHEMA_VALUE_NUMBERS
                 or value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_TEXT
-                or value.kind == SCHEMA_VALUE_BYTES or value.kind == SCHEMA_VALUE_DICT or value.kind == _VALUE_TREE)
+                or value.kind == SCHEMA_VALUE_DICT or value.kind == _VALUE_TREE)
     if value.integer == UNTYPED_FUNCTION_MARK or value.integer == UNTYPED_TYPE_MARK:
         # (lane core-asks, item 2: a function / a type given with its name)
         return value.kind == SCHEMA_VALUE_CALLABLE or value.kind == SCHEMA_VALUE_OBJECT
@@ -286,7 +289,8 @@ def _untyped_python_forms(p: SchemaParam, value: SchemaValue) -> SchemaValue:
             for b in range(len(raw)):  # small-loop(the bytes of one byte string given where an array is taken)
                 numbers.append(Float64(Int(raw[b])))
             return SchemaValue(numbers^)
-        return SchemaValue(SCHEMA_VALUE_OBJECT, 0.0, String("<bytes object>"))
+        return SchemaValue(SCHEMA_VALUE_OBJECT, 0.0,
+                           String("<bytearray object>") if value.integer == UNTYPED_BYTEARRAY_MARK else String("<bytes object>"))
     var listing = (parts & SCHEMA_UNTYPED_ARRAY) != 0 and (parts & SCHEMA_UNTYPED_DICT) == 0
     if value.kind == SCHEMA_VALUE_DICT:
         if not listing:
@@ -307,11 +311,13 @@ def _untyped_python_forms(p: SchemaParam, value: SchemaValue) -> SchemaValue:
         return SchemaValue(key_numbers^)
     # a TREE
     var root = Int(value.exact[0]) & 255 if len(value.exact) >= 2 else -1
+    if root == _TREE_DICT and not listing:
+        return _unmarked(value)
     var items = List[Int]()
     if not _root_items(value, root == _TREE_DICT, items):
         return _unmarked(value)
     if root == _TREE_DICT:
-        return _listed(value, items) if listing else _unmarked(value)
+        return _listed(value, items)
     if root == _TREE_TUPLE:
         if (parts & SCHEMA_UNTYPED_TUPLE) != 0:
             var numbers = List[Float64](capacity=len(items))

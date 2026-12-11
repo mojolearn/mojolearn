@@ -288,7 +288,7 @@ from core.member_schema_types import SCHEMA_INPUT_ROWS_INDEPENDENT  # lane core-
 from core.member_untyped import UNTYPED_MARK
 from core.member_untyped import UNTYPED_BOOLS_MARK  # lane core-forms (B5): an untyped bool array
 # lane core-asks (items 2, 4): a function's / a type's name, and a function's untyped values resolved at decode
-from core.member_untyped import UNTYPED_FUNCTION_MARK, UNTYPED_TYPE_MARK, untyped_resolve_given
+from core.member_untyped import UNTYPED_BYTEARRAY_MARK, UNTYPED_FUNCTION_MARK, UNTYPED_TYPE_MARK, untyped_resolve_given
 #: lane core-forms (B5): the element dtype words (capi MOJOLEARN_DTYPE_*; core/member_abi.mojo MEMBER_*) an untyped
 #: numeric container is read as INTEGERS from (its exact elements kept), besides MEMBER_I32 / _I64 / _U8 / _BOOL32
 comptime CAPI_DTYPE_BOOL_WORD = 16
@@ -4931,7 +4931,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 if b_count != 1:
                     return _Named.refused(what + ": " + named[i] + " is an UNTYPED BYTES value of " + String(b_count)
                         + " items; the flag marks one byte string")
-                bytes_value.integer = UNTYPED_MARK
+                bytes_value.integer = UNTYPED_BYTEARRAY_MARK if number_words[i] == 1.0 else UNTYPED_MARK
             values.append(bytes_value^)
             continue
         if kind == CAPI_VALUE_INTEGERS or kind == CAPI_VALUE_TEXTS or kind == CAPI_VALUE_DATETIMES:

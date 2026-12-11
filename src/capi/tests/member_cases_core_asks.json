@@ -1,0 +1,17 @@
+{
+  "source": "Core-asks audit. The public calls check the named values after language admission. smoke_core_asks.h also checks the C wire encodings directly.",
+  "cases": [
+    {"name": "contingency_dtype",
+     "fixture": "For label pairs (0,0), (0,1), (1,1), (1,1), the row-major two-class contingency counts are 1,1,0,2. The dtype argument asks for float32.",
+     "calls": [{"function": "metrics.contingency_matrix",
+                "arrays": [{"key": "labels_true", "dtype": "I64", "rows": 4, "cols": 0, "data": [0,0,1,1]},
+                           {"key": "labels_pred", "dtype": "I64", "rows": 4, "cols": 0, "data": [0,1,1,1]}],
+                "values": [{"key": "dtype", "kind": "str", "text": "float32"}],
+                "expect": [{"of": "matrix", "dtype": "F32", "shape": [2,2], "values": [1,1,0,2]}]}]},
+    {"name": "preference_array",
+     "fixture": "Two preference entries supplied at construction must survive the parameter read in order.",
+     "estimator": "AffinityPropagation",
+     "construct": [{"param": "preference", "kind": "numbers", "value": [-2,-1]}],
+     "calls": [{"get_params": true, "expect": [{"of": "preference", "values": [-2,-1]}]}]}
+  ]
+}

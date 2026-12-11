@@ -558,18 +558,29 @@ def test_a_dict_param_is_sent_and_read_as_one_tree():
 
 def test_the_four_forms_go_untyped_whatever_the_parameter():
     # lane core-asks (item 2; was `_pack`'s reads of the parameter's value type): a byte string, a function of this
-    # package, a class, a range or builtin iterator and a tuple holding None go as Python holds them, marked
+    # package, a class and a tuple holding None go as Python holds them, marked
     # MOJOLEARN_VALUE_UNTYPED, the same whatever value type the parameter states; the core reads each by that type
     for vtype in ("", "array|None", "bytes", "tuple"):
         named = rt._pack(rt._Named(), b"k", b"\x00ab", vtype)
         assert named.kinds == [rt._BYTES_KIND | rt.VALUE_UNTYPED] and named.integers == [1]
-        named = rt._pack(rt._Named(), b"k", range(3), vtype)
-        assert named.kinds == [rt._TREE_KIND | rt.VALUE_UNTYPED] and named.integers == [4]  # the root and 3 items
+        named = rt._pack(rt._Named(), b"k", bytearray(b"\x00ab"), vtype)
+        assert named.kinds == [rt._BYTES_KIND | rt.VALUE_UNTYPED] and named.numbers == [1.0]
         named = rt._pack(rt._Named(), b"k", (None, 1e-3), vtype)
         assert named.kinds == [rt._TREE_KIND | rt.VALUE_UNTYPED] and named.integers == [3]
         named = rt._pack(rt._Named(), b"k", int, vtype)
         assert named.kinds == [rt._CALLABLE_KIND | rt.VALUE_UNTYPED] and named.numbers == [1.0]  # a type
         assert named.tuples[0]  # its name's address
+
+
+def test_iterable_array_admission():
+    values = iter([1, 2, 3])
+    for refused in (values, range(2**100)):
+        named = rt._pack(rt._Named(), b"k", refused, "")
+        assert named.kinds == [rt._OBJECT_KIND]
+    assert next(values) == 1
+    for admitted in (values, range(2), {1: object(), 2: object()}):
+        named = rt._pack(rt._Named(), b"k", admitted, "array")
+        assert named.kinds == [rt._VALUE["tuple"]] and named.integers == [2]
 
 
 def test_texts_and_integers_value_kinds():
