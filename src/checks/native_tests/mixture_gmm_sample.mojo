@@ -180,6 +180,7 @@ def whiten_case(run: GmmRun, n: Int) raises:
         op.unsafe_store(c, mean)
         op.unsafe_store(GMM_D + c, sqrt(squares / Float64(n)))  # np.std: ddof 0
     host_parallelize(column, GMM_D)
+    _ = z^  # (lane cxc-checks, 2026-12-11) both tasks read and write z only through zp: named after the last one
     for c in range(GMM_D):  # three whitened columns
         require(abs(moments[c]) < 0.08 and abs(moments[GMM_D + c] - 1.0) < 0.06,
             "(X - mean) P is not standard normal in column " + String(c))

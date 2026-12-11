@@ -34,14 +34,7 @@ from core.result_store import ResultArray, ResultNesting, RESULT_FORM_LIST, RESU
 from core.admission_array import admission_array, ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1, ADMIT_STRIDED_WORDS
 from core.admission_array import ADMIT_STRIDED_IMAG_PLANE
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT, schema_estimator_name, schema_estimator
-from core.function_call import FunctionLayout, FunctionOutputSpec, FUNCTION_OUTPUT_STATE, _given_marks
-
-
-def _at(fields: List[ResultArray], name: String) -> Int:
-    for f in range(len(fields)):  # small-loop(the test's fields)
-        if fields[f].name == name:
-            return f
-    return -1
+from core.function_call import FunctionLayout, FunctionOutputSpec, FUNCTION_OUTPUT_STATE, _given_marks, _field_at
 
 
 def _f64(field: ResultArray) -> Float64:
@@ -73,10 +66,10 @@ def test_b3_grid_candidates_are_their_values() raises:
     var fields = List[ResultArray]()
     var nesting = ResultNesting()
     answer_grid_candidates(keys, counts, values, choices, order, 2, True, fields, nesting)
-    var a0 = _at(fields, String("0.alpha"))
-    var m0 = _at(fields, String("0.max_iter"))
-    var a1 = _at(fields, String("1.alpha"))
-    var m1 = _at(fields, String("1.max_iter"))
+    var a0 = _field_at(fields, String("0.alpha"))
+    var m0 = _field_at(fields, String("0.max_iter"))
+    var a1 = _field_at(fields, String("1.alpha"))
+    var m1 = _field_at(fields, String("1.max_iter"))
     require(a0 >= 0 and m0 >= 0 and a1 >= 0 and m1 >= 0, "a candidate's parameter field is missing")
     require(fields[a0].dtype == MEMBER_F64 and _f64(fields[a0]) == 10.0, "candidate 0's alpha is not 10.0")
     require(fields[m0].dtype == MEMBER_I64 and _i64(fields[m0]) == 20, "candidate 0's max_iter is not the int 20")
@@ -222,13 +215,13 @@ def test_r17_the_given_handle_is_marked() raises:
     var same = List[ResultArray]()
     same.append(_handle_field(77))
     _given_marks(lay, keys, values, same)
-    var at = _at(same, String("@given.cv"))
+    var at = _field_at(same, String("@given.cv"))
     require(at >= 0 and len(same[at].data) == 3 and same[at].data[0] == 99 and same[at].data[1] == 118,
             "the caller's own handle answered is not marked \"@given.cv\" = \"cv\"")
     var other = List[ResultArray]()
     other.append(_handle_field(78))
     _given_marks(lay, keys, values, other)
-    require(_at(other, String("@given.cv")) < 0, "a new state was marked as the caller's")
+    require(_field_at(other, String("@given.cv")) < 0, "a new state was marked as the caller's")
 
 
 def test_key_segments_and_the_empty_mapping() raises:
@@ -238,14 +231,14 @@ def test_key_segments_and_the_empty_mapping() raises:
     var fields = List[ResultArray]()
     var nesting = ResultNesting()
     answer_value_fields(texted, String("p"), False, fields, nesting)
-    require(_at(fields, String("p.a%2Eb")) >= 0, "a '.' in a text key was not written %2E")
-    require(_at(fields, String("p.%s12")) >= 0, "a text key of digits was not marked %s")
-    require(_at(fields, String("p.x%25y")) >= 0, "a '%' in a text key was not written %25")
+    require(_field_at(fields, String("p.a%2Eb")) >= 0, "a '.' in a text key was not written %2E")
+    require(_field_at(fields, String("p.%s12")) >= 0, "a text key of digits was not marked %s")
+    require(_field_at(fields, String("p.x%25y")) >= 0, "a '%' in a text key was not written %25")
     var pairs: List[Float64] = [0.5, -1.0, 7.0, 8.0]  # numeric keys 0.5 and -1, then their values
     var numeric = SchemaValue(SCHEMA_VALUE_DICT, pairs^, 0, List[String]())
     answer_value_fields(numeric, String("q"), False, fields, nesting)
-    require(_at(fields, String("q.%r0%2E5")) >= 0, "the float key 0.5 is not '%r0%2E5'")
-    require(_at(fields, String("q.%i-1")) >= 0, "the int key -1 is not '%i-1'")
+    require(_field_at(fields, String("q.%r0%2E5")) >= 0, "the float key 0.5 is not '%r0%2E5'")
+    require(_field_at(fields, String("q.%i-1")) >= 0, "the int key -1 is not '%i-1'")
     var empty = SchemaValue(SCHEMA_VALUE_DICT, List[Float64](), 0, List[String]())
     answer_value_fields(empty, String("r"), False, fields, nesting)
     var listed = -1

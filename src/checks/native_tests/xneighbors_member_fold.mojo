@@ -200,6 +200,7 @@ def _device_case(which: Int) raises:
                 _same_f32(got_decision[0], got_decision[1], "decision")
                 _same_f32(got_proba[0], got_proba[1], "predict_proba")
                 _ = queries^
+                _ = host_fit^  # (lane cxc-checks, 2026-12-11) the requests read its centroids, std, prior by address
         except error:
             failure = String(error)
         store[].free(store_ctx, test_slot)

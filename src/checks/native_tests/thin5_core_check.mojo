@@ -21,7 +21,8 @@ Cost: no state, no fit: arrays built in memory, a few small calls. The tests are
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.member_abi import MEMBER_F64, MEMBER_I64, MEMBER_NONE
-from core.function_call import FunctionView
+from core.function_call import FunctionView, _field_at
+from checks.native_tests.result_fields_kit import i64_field, nested_of
 from core.function_route import function_find, function_sizes, function_run
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_CONTAINER_TUPLE, SCHEMA_CONTAINER_LIST, SCHEMA_ITEM_FLOAT,
@@ -29,9 +30,7 @@ from core.member_schema_types import (
 from core.result_store import ResultArray, result_at, result_release, RESULT_DTYPE_TEXT
 from core.member_container_result import member_result_container
 # lane core-audit: the nesting the added cases read, the int32 rows and the strided BOOL32 refusal
-from core.result_store import (
-    RESULT_NESTING, RESULT_NESTING_FORMS, RESULT_NESTING_COUNTS, RESULT_FORM_LIST, RESULT_FORM_TUPLE,
-)
+from core.result_store import RESULT_FORM_LIST, RESULT_FORM_TUPLE
 from core.member_abi import MEMBER_I32, MEMBER_BOOL32
 from core.admission_array import admission_array, ADMIT_STRIDED_WORDS, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_2
 
@@ -227,45 +226,30 @@ def test_per_key_call_answers_each_key_as_its_own_call() raises:
     _ = len(b_shape)
 
 
-def _i64_field(name: String, values: List[Int64]) -> ResultArray:
-    var bytes = List[UInt8](length=max(len(values) * 8, 8), fill=UInt8(0))
-    var p = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
-    for i in range(len(values)):  # small-loop(the field's values)
-        p[i] = values[i]
-    return ResultArray(name.copy(), MEMBER_I64, 1, len(values), 0, bytes^)
-
-
-def _index_of(result: List[ResultArray], name: String) -> Int:
-    for f in range(len(result)):  # small-loop(the answer's fields)
-        if result[f].name == name:
-            return f
-    return -1
-
-
 def test_method_output_container() raises:
     # Session.shape: an int64 (3, 4) answered as the TUPLE of two int items under "shape"
     var result = List[ResultArray]()
     var dims: List[Int64] = [3, 4]
-    result.append(_i64_field(String("shape"), dims))
+    result.append(i64_field(String("shape"), dims))
     var no_types = List[Int]()
     member_result_container(result, String("shape"), SCHEMA_CONTAINER_TUPLE, no_types, False)
-    require(_index_of(result, String("shape")) < 0, "the container's own field is still in the RESULT")
-    var s0 = _index_of(result, String("shape.0"))
-    var s1 = _index_of(result, String("shape.1"))
+    require(_field_at(result, String("shape")) < 0, "the container's own field is still in the RESULT")
+    var s0 = _field_at(result, String("shape.0"))
+    var s1 = _field_at(result, String("shape.1"))
     require(s0 >= 0 and s1 >= 0 and result[s0].rank == 0 and result[s0].dtype == MEMBER_I64,
             "the items are not rank-0 int64 fields shape.0, shape.1")
     require(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(result[s1].data.unsafe_ptr()))[] == 4,
             "shape.1 is not 4")
-    require(_index_of(result, String("@nesting")) >= 0 and _index_of(result, String("@read_dtype")) >= 0,
+    require(_field_at(result, String("@nesting")) >= 0 and _field_at(result, String("@read_dtype")) >= 0,
             "the container declares no @nesting / @read_dtype")
     # learning_rates: a list of float items; an empty list keeps its nesting (an empty Python list)
     var rates = List[ResultArray]()
     var no_values = List[Int64]()
-    rates.append(_i64_field(String("learning_rates"), no_values))
+    rates.append(i64_field(String("learning_rates"), no_values))
     rates[0].rows = 0
     var floats: List[Int] = [SCHEMA_ITEM_FLOAT]
     member_result_container(rates, String("learning_rates"), SCHEMA_CONTAINER_LIST, floats, False)
-    require(_index_of(rates, String("learning_rates")) < 0 and _index_of(rates, String("@nesting")) >= 0,
+    require(_field_at(rates, String("learning_rates")) < 0 and _field_at(rates, String("@nesting")) >= 0,
             "an empty list output is not declared an empty list")
     # an absent output and Python's None are left as they are; a TEXT field is refused in words
     var none = List[ResultArray]()
@@ -282,28 +266,6 @@ def test_method_output_container() raises:
     except e:
         said = String(e)
     require(said.find("container of numbers only") >= 0, "a TEXT output was not refused: " + said)
-
-
-def _nested(fields: List[ResultArray], path: String) raises -> Tuple[Int, Int]:
-    """(form, count) the "@nesting" fields declare for `path`; (0, -1) when not listed (lane core-audit)."""
-    var p = _index_of(fields, String(RESULT_NESTING))
-    var f = _index_of(fields, String(RESULT_NESTING_FORMS))
-    var c = _index_of(fields, String(RESULT_NESTING_COUNTS))
-    if p < 0 or f < 0 or c < 0:
-        return (0, -1)
-    var text = fields[p].data.copy()
-    var start = 0
-    var k = 0
-    for b in range(len(text)):  # small-loop(the listed paths' bytes)
-        if text[b] == 0:
-            var span = Span(unsafe_ptr=text.unsafe_ptr() + start, length=b - start)
-            if String(StringSlice(unsafe_from_utf8=span)) == path:
-                var forms = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(fields[f].data.unsafe_ptr()))
-                var counts = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(fields[c].data.unsafe_ptr()))
-                return (Int(forms[k]), Int(counts[k]))
-            start = b + 1
-            k += 1
-    return (0, -1)
 
 
 def test_per_key_one_key_and_none() raises:
@@ -352,18 +314,18 @@ def test_method_container_of_one_and_rows() raises:
     LIST; a (2, 3) int32 field with `rows` is a LIST of two LIST rows of three int32 items (the read's class)."""
     var one = List[ResultArray]()
     var five: List[Int64] = [5]
-    one.append(_i64_field(String("shape"), five))
+    one.append(i64_field(String("shape"), five))
     var no_types = List[Int]()
     member_result_container(one, String("shape"), SCHEMA_CONTAINER_TUPLE, no_types, False)
-    var root = _nested(one, String("shape"))
-    require(root[0] == RESULT_FORM_TUPLE and root[1] == 1 and _index_of(one, String("shape.0")) >= 0,
+    var root = nested_of(one, String("shape"))
+    require(root[0] == RESULT_FORM_TUPLE and root[1] == 1 and _field_at(one, String("shape.0")) >= 0,
             "a container of one is not a TUPLE of 1")
     var empty = List[ResultArray]()
     var nothing = List[Int64]()
-    empty.append(_i64_field(String("rows"), nothing))
+    empty.append(i64_field(String("rows"), nothing))
     empty[0].rows = 0
     member_result_container(empty, String("rows"), SCHEMA_CONTAINER_LIST, no_types, True)
-    var e_root = _nested(empty, String("rows"))
+    var e_root = nested_of(empty, String("rows"))
     require(e_root[0] == RESULT_FORM_LIST and e_root[1] == 0, "an empty rows container is not an empty LIST")
     var grid = List[ResultArray]()
     var words = List[UInt8](length=24, fill=UInt8(0))
@@ -371,14 +333,15 @@ def test_method_container_of_one_and_rows() raises:
         MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))[i] = Int32(i)
     grid.append(ResultArray(String("g"), MEMBER_I32, 2, 2, 3, words^))
     member_result_container(grid, String("g"), SCHEMA_CONTAINER_LIST, no_types, True)
-    var g_root = _nested(grid, String("g"))
-    var g_row = _nested(grid, String("g.1"))
-    var last = _index_of(grid, String("g.1.2"))
+    var g_root = nested_of(grid, String("g"))
+    var g_row = nested_of(grid, String("g.1"))
+    var last = _field_at(grid, String("g.1.2"))
     require(g_root[0] == RESULT_FORM_LIST and g_root[1] == 2 and g_row[0] == RESULT_FORM_LIST and g_row[1] == 3,
             "a (2, 3) rows container is not a LIST of two LIST rows of 3")
     require(last >= 0 and grid[last].dtype == MEMBER_I32 and grid[last].rank == 0
             and MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(grid[last].data.unsafe_ptr()))[] == 5,
             "g.1.2 is not the int32 item 5")
+    _ = grid^  # (lane cxc-checks, 2026-12-11) the load above goes through g.1.2's data address
 
 
 def test_bool32_strided_refused() raises:

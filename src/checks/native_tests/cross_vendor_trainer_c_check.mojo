@@ -204,6 +204,7 @@ def _residency_case() raises:
             for k in range(8):  # small-loop(four [first, width] pairs)
                 require(words[k] == want[k], "optimizer_ranges word " + String(k) + ": got " + String(words[k]))
     require(found, "optimizer_ranges field")
+    _ = results^  # (lane cxc-checks, 2026-12-11) words reads a field's data after the list's last named use
 
 
 def run_case(which: Int) raises:

@@ -272,6 +272,10 @@ def test_list_of_arrays_form() raises:
         refused = String(error).find("cover 4 of the answer's 5 columns") >= 0
     require(refused, "sizes covering 4 of 5 columns were not refused in the SPLIT rule's words")
     _ = len(words)
+    # (lane cxc-checks, 2026-12-11) p1 and r1 read the parts after their lists' last named use: named here (AGENTS.md
+    # part 6; ASAP destruction runs after every sub-expression)
+    _ = result^
+    _ = by_rows^
 
 
 def test_absent_answer_is_none() raises:

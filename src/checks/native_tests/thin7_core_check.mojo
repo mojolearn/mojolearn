@@ -32,6 +32,7 @@ from core.member_schema_types import (
 from core.member_schema_state import MemberSchemaRecord
 from core.member_container_result import container_param_is_int
 from core.member_container_result import _mapping  # lane core-audit: the mapping answer itself
+from core.function_call import _field_at
 from core.result_store import RESULT_LAYOUT_COLUMN_MAJOR, ResultArray
 
 
@@ -110,13 +111,6 @@ def test_mapping_type_rule() raises:
             "p not given: the default's int-ness")
 
 
-def _field(fields: List[ResultArray], name: String) -> Int:
-    for i in range(len(fields)):  # small-loop(the fields of one answer)
-        if fields[i].name == name:
-            return i
-    return -1
-
-
 def test_mapping_answer() raises:
     """Lane core-audit: the "mapping" container itself (`_mapping`, reached by member_container_result for
     effective_metric_params_): one value under key "p" as an int item when p is an int (int64: the read is float64),
@@ -132,19 +126,20 @@ def test_mapping_answer() raises:
     as_int.keys.append(String("p"))
     as_int.values.append(SchemaValue(SCHEMA_VALUE_INT, 2.0, Int64(2), String("")))
     var got = _mapping(as_int, e, which, one)
-    var p = _field(got, String("p"))
+    var p = _field_at(got, String("p"))
     require(p >= 0 and got[p].rank == 0 and got[p].dtype == MEMBER_I64
             and MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(got[p].data.unsafe_ptr()))[] == 2,
             "p given as an int: the item p is the int64 2")
+    _ = got^  # (lane cxc-checks, 2026-12-11) the read above dereferences got's data after its last named use
     var as_float = MemberSchemaRecord()
     as_float.keys.append(String("p"))
     as_float.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 2.0, String("")))
     var got_f = _mapping(as_float, e, which, one)
-    var pf = _field(got_f, String("p"))
+    var pf = _field_at(got_f, String("p"))
     require(pf >= 0 and got_f[pf].dtype == MEMBER_F64, "p given as a float: the item p is a float64")
     var empty = SchemaAttributeRead(0, 1, MEMBER_F64, Int(value.unsafe_ptr()), 1)
     var got_e = _mapping(as_int, e, which, empty)
-    require(_field(got_e, String("p")) < 0 and _field(got_e, String("@read_dtype")) >= 0,
+    require(_field_at(got_e, String("p")) < 0 and _field_at(got_e, String("@read_dtype")) >= 0,
             "a read of no values is not the empty mapping")
     var two = SchemaAttributeRead(1, 2, MEMBER_F64, Int(value.unsafe_ptr()), 2)
     var said = String("")
