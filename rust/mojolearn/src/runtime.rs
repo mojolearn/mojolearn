@@ -3935,48 +3935,19 @@ impl Estimator {
     /// call by `Packed::takes_handles` and `has_block`; the core takes every form through the one entry.)
     fn fit_raw(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>, out: OutBuf) -> Result<()> {
         let yarg = Estimator::y_arg(y)?;
-        let (w, w_len, w_dtype) = weights_of(options);
-        let mut packed = match options {
-            Some(o) => Packed::params(&o.keywords)?,
-            None => Packed::empty(),
-        };
-        packed.classes(yarg.classes); // lane del-g1 (core12): Target::codes' count (the reserved "__classes__")
-        // the keyword arrays and the method's named arrays (ArrayBlock, the one block builder; empty without options)
-        let block = ArrayBlock::of(options)?;
         let op = if info.op == sys::MOJOLEARN_OP_PARTIAL_FIT { sys::MOJOLEARN_OP_PARTIAL_FIT } else { sys::MOJOLEARN_OP_FIT };
         let query = if out.data.is_null() { 0 } else { info.fit_output & sys::MOJOLEARN_QUERY_MASK };
-        let flags = query | sys::MOJOLEARN_CALL_NOTICES;
-        let y_dtype = yarg.fit_dtype();
-        let xp = x.pass();
-        self.noticed.set(false);
-        let n_dst: i64 = if out.data.is_null() { 0 } else { 1 };
         let dsts = [out.data];
         let ranks = [2i64];
         let extents = [out.rows, out.cols];
         let shapes = [extents.as_ptr()];
         let dtypes = [out.dtype];
-        let (family, state) = (self.family, self.state);
-        // a fit keyword may pass a nested estimator: its use lock is held with this state's
-        let rc = self.locked(&packed.nested, || {
-            // SAFETY: a live handle of `family` (this value owns it); x, y and the weights point at caller slices
-            // holding rows x cols (weights_len) elements of their dtype words, "BORROWED FOR THE CALL ONLY" (header
-            // "OWNERSHIP AND LIFETIME"); y NULL / 0 rows is "none"; the keywords are `packed`'s n arrays; the array
-            // block the options' borrowed arrays (`block`, alive past the call); n_dst 0, or 1 buffer of exactly
-            // out.rows x out.cols elements of out.dtype described by the one-element rank, shape and dtype arrays above
-            // (alive past the call); value and result NULL (a fit keeps no RESULT here).
-            unsafe {
-                sys::mojolearn_member_call_named(
-                    family, state, op, xp.data(), x.rows, x.cols, xp.dtype(), yarg.data, yarg.rows, yarg.cols,
-                    y_dtype, w, w_len, w_dtype, packed.n(), packed.keys(), packed.kinds(), packed.numbers(),
-                    packed.integers(), packed.texts(), packed.tuples(), packed.handles(), block.n(),
-                    or_null(&block.key_ptrs), or_null(&block.ptrs), or_null(&block.ranks), or_null(&block.shapes),
-                    or_null(&block.dtypes), n_dst, dsts.as_ptr(), ranks.as_ptr(), shapes.as_ptr(), dtypes.as_ptr(),
-                    flags, ptr::null_mut(), ptr::null_mut(),
-                )
-            }
-        });
-        drop(block); // (alive past the call: its pointers are read during it)
-        self.check_noticed("member_call_named", rc)?;
+        let dst = if out.data.is_null() { DstBlock::none() } else { DstBlock::of(&dsts, &ranks, &shapes, &dtypes) };
+        self.noticed.set(false);
+        // (audit of lane behind-c-a: the one call, Estimator::invoke; deleted, this function's own copy of it. The
+        // weights, the keywords with the class count, the keyword arrays, the y word: as before; a fit keeps no RESULT)
+        self.invoke(op, query | sys::MOJOLEARN_CALL_NOTICES, &x, &yarg, weights_of(options), Packed::of(options)?,
+                    &ArrayBlock::of(options)?, dst, ptr::null_mut())?;
         self.collect_warnings()
     }
 
