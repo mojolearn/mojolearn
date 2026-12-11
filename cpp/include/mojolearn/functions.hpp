@@ -1293,7 +1293,7 @@ struct trim_propensity_params {
 /// Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 /// Python: trim_propensity(propensity, *, method='crump', bounds=(0.1, 0.9), device=None). Returns the outputs by name: keep (array), band (array, nested: Outputs::nested).
 inline Outputs trim_propensity(const Input &propensity, const trim_propensity_params &params = trim_propensity_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("causal.trim_propensity", {}, false, {{"band", false, false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("causal.trim_propensity", {}, {{"band", false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"propensity"};
     const Input arrays[] = {propensity};
     detail::Pack values = params.pack();
@@ -1495,7 +1495,7 @@ struct trim_propensity_params {
 /// Rows whose propensity score lies inside a trimming band (Crump, Hotz, Imbens and Mitnik's rule, or fixed bounds).
 /// Python: trim_propensity(propensity, *, method='crump', bounds=(0.1, 0.9), device=None). Returns the outputs by name: keep (array), band (array, nested: Outputs::nested).
 inline Outputs trim_propensity(const Input &propensity, const trim_propensity_params &params = trim_propensity_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("trim_propensity", {}, false, {{"band", false, false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("trim_propensity", {}, {{"band", false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"propensity"};
     const Input arrays[] = {propensity};
     detail::Pack values = params.pack();
@@ -1860,7 +1860,7 @@ struct butina_clustering_params {
 /// Butina (Taylor-Butina) clustering of fingerprints: the members of each cluster, its centroid first, the clusters in the order they open.
 /// Python: butina_clustering(fingerprints, dist_thresh, *, reordering=False, metric='tanimoto', device=None). Returns the outputs by name: members (array, nested: Outputs::nested).
 inline Outputs butina_clustering(const Input &fingerprints, const butina_clustering_params &params = butina_clustering_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("chem.butina_clustering", {}, false, {{"members", false, false, 0, "", true, false}, {"offsets", false, false, 0, "", false, true}});  // found once per process
+    static const detail::FunctionTable table("chem.butina_clustering", {}, {{"members", false, false, 0, "", true, false}, {"offsets", false, false, 0, "", false, true}});  // found once per process
     static const char *const names[] = {"fingerprints"};
     const Input arrays[] = {fingerprints};
     detail::Pack values = params.pack();
@@ -3315,7 +3315,7 @@ struct matmul_params {
 /// Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required. In fast mode on NVIDIA and AMD GPUs (identical=False), float64 a and b give a float64 product.
 /// Python: matmul(a, b, *, transpose_a=False, transpose_b=False, out=None, identical=True, device=None). Returns the array product (F32 [m,n]) (given out=, it is written there and the array returned is empty).
 inline AnyArray matmul(const Input &a, const Input &b, const matmul_params &params = matmul_params(), const Output *out = nullptr, const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("linalg.matmul", {}, true);  // found once per process
+    static const detail::FunctionTable table("linalg.matmul");  // found once per process
     static const char *const names[] = {"a", "b"};
     const Input arrays[] = {a, b};
     detail::Pack values = params.pack();
@@ -3908,7 +3908,7 @@ struct prepare_params {
 /// Tokenize a corpus file once and return a TokenizedCorpus: train a vocabulary on its training range, or use yours; the token ids are cached.
 /// Python: prepare(corpus, *, vocab=None, cache_dir=None, vocab_size=50256, min_frequency=2, vocab_sample_bytes=10000000, document_bytes=1048576, batch_documents=16, progress=None, device=None). Returns the number corpus.
 inline double prepare(const prepare_params &params = prepare_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lm_corpus.prepare", {}, false, {{"corpus", false, true, 70, "", false, false}});  // found once per process
+    static const detail::FunctionTable table("lm_corpus.prepare", {}, {{"corpus", false, true, 70, "", false, false}});  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
@@ -3929,7 +3929,7 @@ struct require_vocabulary_params {
 /// Check that tokenizer is the vocabulary model was trained on, and return it.
 /// Python: require_vocabulary(model, tokenizer). Returns the number tokenizer.
 inline double require_vocabulary(const require_vocabulary_params &params = require_vocabulary_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lm_corpus.require_vocabulary", {}, false, {{"tokenizer", false, true, 70, "tokenizer", false, false}});  // found once per process
+    static const detail::FunctionTable table("lm_corpus.require_vocabulary", {}, {{"tokenizer", false, true, 70, "tokenizer", false, false}});  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
@@ -3950,7 +3950,7 @@ struct tokenizer_for_params {
 /// A tokenizer for vocabulary, checked against the vocabulary model was trained on.
 /// Python: tokenizer_for(model, vocabulary). Returns the number tokenizer.
 inline double tokenizer_for(const tokenizer_for_params &params = tokenizer_for_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lm_corpus.tokenizer_for", {}, false, {{"tokenizer", false, true, 70, "vocabulary", false, false}});  // found once per process
+    static const detail::FunctionTable table("lm_corpus.tokenizer_for", {}, {{"tokenizer", false, true, 70, "vocabulary", false, false}});  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
@@ -4087,7 +4087,7 @@ struct pack_params {
 /// Pack every 2-D tensor of a weight dict to fmt ('float32', 'bfloat16', 'int8'); other tensors pass through unchanged.
 /// Python: pack(weights=None, fmt, *, device=None). Returns the outputs by name: weights (data, nested: Outputs::nested).
 inline Outputs pack(const std::vector<std::pair<std::string, Input>> &weights = {}, const pack_params &params = pack_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lowbit.pack", {}, false, {{"weights", false, false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("lowbit.pack", {}, {{"weights", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -4120,7 +4120,7 @@ struct unpack_params {
 /// Every packed tensor of a weight dict converted to float32 exactly, and the format the weights were stored in.
 /// Python: unpack(weights=None, what='weights', *, device=None). Returns the outputs by name: weights (data, nested: Outputs::nested), format (data).
 inline Outputs unpack(const std::vector<std::pair<std::string, Input>> &weights = {}, const unpack_params &params = unpack_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lowbit.unpack", {}, false, {{"weights", false, false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("lowbit.unpack", {}, {{"weights", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -4153,7 +4153,7 @@ struct materialize_params {
 /// lowbit.unpack under its other name (the same function).
 /// Python: materialize(weights=None, what='weights', *, device=None). Returns the outputs by name: weights (data, nested: Outputs::nested), format (data).
 inline Outputs materialize(const std::vector<std::pair<std::string, Input>> &weights = {}, const materialize_params &params = materialize_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lowbit.materialize", {}, false, {{"weights", false, false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("lowbit.materialize", {}, {{"weights", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -7371,7 +7371,7 @@ struct split_descriptor_params {
 /// Describe a cross-validation split so a run can be reproduced: digests of X, y, groups (arrival order) and the fold assignment, the fold sizes, and a digest of the whole descriptor.
 /// Python: split_descriptor(X, y, *, estimator=None, cv=None, groups=None, device=None). Returns the outputs by name: schema (data), n_rows (scalar), n_features (scalar), X_sha256 (data), y_sha256 (data), groups_sha256 (data), fold_assignment_sha256 (data), n_folds (scalar), fold_sizes (data, nested: Outputs::nested), sha256 (data).
 inline Outputs split_descriptor(const Input &X, const Input &y, const Input &groups = Input(), const split_descriptor_params &params = split_descriptor_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.split_descriptor", {}, false, {{"fold_sizes", false, false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("model_selection.split_descriptor", {}, {{"fold_sizes", false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
     const Input arrays[] = {X, y, groups};
     detail::Pack values = params.pack();
@@ -7395,7 +7395,7 @@ struct default_folds_params {
 /// The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.
 /// Python: default_folds(y, n_splits=5, *, classifier=False, device=None). Returns the outputs by name: train (data, nested: Outputs::nested), test (data, nested: Outputs::nested).
 inline Outputs default_folds(const Input &y, const default_folds_params &params = default_folds_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.default_folds", {}, false, {{"train", false, false, 0, "", true, false}, {"train_ends", false, false, 0, "", false, true}, {"test", false, false, 0, "", true, false}, {"test_ends", false, false, 0, "", false, true}});  // found once per process
+    static const detail::FunctionTable table("model_selection.default_folds", {}, {{"train", false, false, 0, "", true, false}, {"train_ends", false, false, 0, "", false, true}, {"test", false, false, 0, "", true, false}, {"test_ends", false, false, 0, "", false, true}});  // found once per process
     static const char *const names[] = {"y"};
     const Input arrays[] = {y};
     detail::Pack values = params.pack();
@@ -7421,7 +7421,7 @@ struct check_cv_params {
 /// Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is.
 /// Python: check_cv(cv=5, y=None, *, classifier=False, shuffle=False, random_state=None, device=None). Returns the number cv.
 inline double check_cv(const Input &y = Input(), const check_cv_params &params = check_cv_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.check_cv", {}, false, {{"cv", false, true, 57, "cv", false, false}});  // found once per process
+    static const detail::FunctionTable table("model_selection.check_cv", {}, {{"cv", false, true, 57, "cv", false, false}});  // found once per process
     static const char *const names[] = {"y"};
     const Input arrays[] = {y};
     detail::Pack values = params.pack();
@@ -7447,7 +7447,7 @@ struct train_test_split_params {
 /// Split arrays into random train and test subsets: one ShuffleSplit draw, or StratifiedShuffleSplit with stratify; with shuffle=False the leading rows train.
 /// Python: train_test_split(arrays, *, test_size=None, train_size=None, random_state=None, shuffle=True, stratify=None, device=None). Returns the outputs by name: train (data, nested: Outputs::nested), test (data, nested: Outputs::nested).
 inline Outputs train_test_split(const std::vector<Input> &arrays_, const Input &stratify = Input(), const train_test_split_params &params = train_test_split_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.train_test_split", {}, false, {{"train", false, false, 0, "", true, false}, {"test", false, false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("model_selection.train_test_split", {}, {{"train", false, false, 0, "", true, false}, {"test", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -7494,7 +7494,7 @@ struct get_scorer_params {
 /// The scorer for a scoring argument: a name from get_scorer_names (a make_scorer specification of that scorer), a make_scorer specification (returned as is), or None.
 /// Python: get_scorer(scoring). Returns the number scorer.
 inline double get_scorer(const get_scorer_params &params = get_scorer_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.get_scorer", {}, false, {{"scorer", false, true, 57, "scoring", false, false}});  // found once per process
+    static const detail::FunctionTable table("model_selection.get_scorer", {}, {{"scorer", false, true, 57, "scoring", false, false}});  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
@@ -7546,7 +7546,7 @@ struct cross_validate_params {
 /// Evaluate one or more scores by cross-validation, with fit and score times.
 /// Python: cross_validate(estimator, X, y=None, *, groups=None, scoring=None, cv=None, n_jobs=None, return_train_score=False, return_estimator=False, return_indices=False, error_score=None, device=None). Returns the outputs by name: fit_time (data), score_time (data), test_score (data), train_score (data), estimator (data), indices_train (data, nested: Outputs::nested), indices_test (data, nested: Outputs::nested).
 inline Outputs cross_validate(const Input &X, const Input &y = Input(), const Input &groups = Input(), const cross_validate_params &params = cross_validate_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.cross_validate", {}, false, {{"estimator", true, false, 0, "", false, false}, {"estimator_family", false, false, 0, "", false, true}, {"indices_train", false, false, 0, "", true, false}, {"indices_train_ends", false, false, 0, "", false, true}, {"indices_test", false, false, 0, "", true, false}, {"indices_test_ends", false, false, 0, "", false, true}});  // found once per process
+    static const detail::FunctionTable table("model_selection.cross_validate", {}, {{"estimator", true, false, 0, "", false, false}, {"estimator_family", false, false, 0, "", false, true}, {"indices_train", false, false, 0, "", true, false}, {"indices_train_ends", false, false, 0, "", false, true}, {"indices_test", false, false, 0, "", true, false}, {"indices_test_ends", false, false, 0, "", false, true}});  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
     const Input arrays[] = {X, y, groups};
     detail::Pack values = params.pack();
@@ -7971,7 +7971,7 @@ struct mpnn_backward_params {
 /// The gradients of mpnn with respect to its parameters: a field per parameter named by its state_dict key (Python's dict).
 /// Python: mpnn_backward(grad_out, graph, params, *, steps=3, processing_steps=3, aggr='mean', device=None). Returns the outputs by name: grads (data, nested: Outputs::nested).
 inline Outputs mpnn_backward(const Input &grad_out, const std::vector<std::pair<std::string, Input>> &graph, const std::vector<std::pair<std::string, Input>> &params_, const mpnn_backward_params &params = mpnn_backward_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("neuralops.mpnn_backward", {}, false, {{"grads", false, false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("neuralops.mpnn_backward", {}, {{"grads", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -8149,7 +8149,7 @@ struct deeponet_backward_params {
 /// The gradients of deeponet: the four parameter lists (a field per layer) and the bias's gradient.
 /// Python: deeponet_backward(grad_out, u, y, branch_weights, branch_biases, trunk_weights, trunk_biases, bias=0.0, *, activation='relu', device=None). Returns the outputs by name: branch_weights (data, nested: Outputs::nested), branch_biases (data, nested: Outputs::nested), trunk_weights (data, nested: Outputs::nested), trunk_biases (data, nested: Outputs::nested), grad_bias (data).
 inline Outputs deeponet_backward(const Input &grad_out, const Input &u, const Input &y, const std::vector<Input> &branch_weights, const std::vector<Input> &branch_biases, const std::vector<Input> &trunk_weights, const std::vector<Input> &trunk_biases, const deeponet_backward_params &params = deeponet_backward_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("neuralops.deeponet_backward", {}, false, {{"branch_weights", false, false, 0, "", true, false}, {"branch_biases", false, false, 0, "", true, false}, {"trunk_weights", false, false, 0, "", true, false}, {"trunk_biases", false, false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("neuralops.deeponet_backward", {}, {{"branch_weights", false, false, 0, "", true, false}, {"branch_biases", false, false, 0, "", true, false}, {"trunk_weights", false, false, 0, "", true, false}, {"trunk_biases", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -8483,7 +8483,7 @@ struct accumulate_grads_params {
 /// Combine microbatch gradients into one by a balanced tree in ascending microbatch order.
 /// Python: accumulate_grads(microbatch_grads, tokens, numeric_mode=None, *, device=None). Returns the outputs by name: combined (data, nested: Outputs::nested).
 inline Outputs accumulate_grads(const std::vector<std::pair<std::string, Input>> &microbatch_grads, const accumulate_grads_params &params = accumulate_grads_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("training.accumulate_grads", {}, false, {{"combined", false, false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("training.accumulate_grads", {}, {{"combined", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -9803,7 +9803,7 @@ struct ordered_sum_gradients_params {
 /// Sum gradient shards in their given order: shard zero, then shards 1 .. K-1 added one at a time, element by element with one float32 rounding per add, so the shard order, not the device, decides the bits. Nothing is divided by the shard count. Returns the summed tensors in the order and shapes of the first shard.
 /// Python: ordered_sum_gradients(parts=None, *, device=None, shard_tensors=None). Returns the outputs by name: total (data, nested: Outputs::nested).
 inline Outputs ordered_sum_gradients(const std::vector<Input> &parts = {}, const ordered_sum_gradients_params &params = ordered_sum_gradients_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("parallel_training.ordered_sum_gradients", {}, false, {{"total", false, false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("parallel_training.ordered_sum_gradients", {}, {{"total", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -10096,7 +10096,7 @@ struct npde_params {
 /// Normalised prediction distribution errors (NPDE) and discrepancies (NPD).
 /// Python: npde(observed, simulated, ids, *, decorr_method='cholesky', lloq=None, cens_method='omit', ties=True, numeric_mode=None, device=None). Returns the outputs by name: npde (array), npd (array), pde (array), pd (array), npde_tests (array, nested: Outputs::nested), npd_tests (array, nested: Outputs::nested).
 inline Outputs npde(const Input &observed, const Input &simulated, const Input &ids, const npde_params &params = npde_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("pharmacometrics.npde", {}, false, {{"npde_tests", false, false, 0, "", true, false}, {"npd_tests", false, false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("pharmacometrics.npde", {}, {{"npde_tests", false, false, 0, "", true, false}, {"npd_tests", false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"observed", "simulated", "ids"};
     const Input arrays[] = {observed, simulated, ids};
     detail::Pack values = params.pack();
@@ -10867,7 +10867,7 @@ struct resample_params {
 /// Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
 /// Python: resample(arrays=None, *, replace=True, n_samples=None, random_state=0, stratify=None, sample_weight=None, numeric_mode=None, device=None). Returns the outputs by name: resampled (data, nested: Outputs::nested; one unnamed array given: the array itself).
 inline Outputs resample(const std::vector<std::pair<std::string, Input>> &arrays_ = {}, const resample_params &params = resample_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("resample.resample", {}, false, {{"resampled", false, false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("resample.resample", {}, {{"resampled", false, false, 0, "", true, false}});  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
     std::vector<std::string> keys;
@@ -11308,7 +11308,7 @@ struct woe_binning_params {
 /// Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
 /// Python: woe_binning(X, y, *, dtype='numerical', prebinning_method='cart', max_n_prebins=20, min_prebin_size=0.05, min_n_bins=None, max_n_bins=None, min_bin_size=None, max_bin_size=None, min_bin_n_nonevent=None, max_bin_n_nonevent=None, min_bin_n_event=None, max_bin_n_event=None, monotonic_trend='auto', min_event_rate_diff=0, special_codes=None, cat_cutoff=None, divergence='iv', solver='cp', max_pvalue=None, gamma=0, user_splits=None, cat_unknown=None, class_weight=None, outlier_detector=None, split_digits=None, outlier_params=None, user_splits_fixed=None, max_pvalue_policy='consecutive', mip_solver='bop', time_limit=100, verbose=False, device=None). Returns the outputs by name: n_features (data), max_n_bins (data), dtype (data), n_bins (data), n_prebins (data), n_valid (data), splits (data, nested: Outputs::nested), categories (data, nested: Outputs::nested), category_bins (data, nested: Outputs::nested), status (data), monotonic_trend (data), count (data), event (data), non_event (data), event_rate (data), woe (data), iv (data), js (data), total_iv (data), total_js (data), _binning (data).
 inline Outputs woe_binning(const Input &X, const Input &y, const Input &special_codes = Input(), const woe_binning_params &params = woe_binning_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("woe_binning", {}, false, {{"splits", false, false, 0, "", true, false}, {"n_splits", false, false, 0, "", false, true}, {"categories", false, false, 0, "", true, false}, {"category_bins", false, false, 0, "", true, false}, {"n_categories", false, false, 0, "", false, true}});  // found once per process
+    static const detail::FunctionTable table("woe_binning", {}, {{"splits", false, false, 0, "", true, false}, {"n_splits", false, false, 0, "", false, true}, {"categories", false, false, 0, "", true, false}, {"category_bins", false, false, 0, "", true, false}, {"n_categories", false, false, 0, "", false, true}});  // found once per process
     static const char *const names[] = {"X", "y", "special_codes"};
     const Input arrays[] = {X, y, special_codes};
     detail::Pack values = params.pack();
@@ -11448,7 +11448,7 @@ struct characteristic_stability_index_params {
 /// Characteristic stability index (CSI) of every column: the PSI of each feature.
 /// Python: characteristic_stability_index(expected, actual, *, bins=10, strategy='quantile', eps=0.0001, device=None). Returns the outputs by name: csi (data), edges (data, nested: Outputs::nested), expected_count (data), actual_count (data), expected_pct (data), actual_pct (data), contribution (data).
 inline Outputs characteristic_stability_index(const Input &expected, const Input &actual, const characteristic_stability_index_params &params = characteristic_stability_index_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("characteristic_stability_index", {}, false, {{"n_bins", false, false, 0, "", false, true}, {"edges", false, false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("characteristic_stability_index", {}, {{"n_bins", false, false, 0, "", false, true}, {"edges", false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"expected", "actual"};
     const Input arrays[] = {expected, actual};
     detail::Pack values = params.pack();
@@ -12129,7 +12129,7 @@ struct wavedec_params {
 /// Multilevel discrete wavelet decomposition (pywt.wavedec): the list [cA_n, cD_n, ..., cD_1].
 /// Python: wavedec(data, wavelet, mode='symmetric', level=None, axis=-1, *, device=None). Returns the outputs by name: coeffs (data, nested: Outputs::nested).
 inline Outputs wavedec(const Input &data, const wavedec_params &params = wavedec_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("signal.wavedec", {}, false, {{"coeffs", false, false, 0, "", true, false}});  // found once per process
+    static const detail::FunctionTable table("signal.wavedec", {}, {{"coeffs", false, false, 0, "", true, false}});  // found once per process
     static const char *const names[] = {"data"};
     const Input arrays[] = {data};
     detail::Pack values = params.pack();
