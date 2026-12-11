@@ -2841,9 +2841,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # `given()`, which left an empty y unrouted now that every adapter fits through this entry)
             if call.y.supplied():
                 call.classes = _classes_word(classes_given)  # lane core12: "__classes__" a count, else routed
-            if entry[].record.fitted:
-                noticed = _call_notices(entry, call.x.given(), feature_names, names_mode, MEMBER_OP_PARTIAL_FIT, -1,
-                                        notices_word)
+            # (audit of lane behind-c-a: the order mojolearn_member_fit's step keeps, now that every adapter's partial
+            # step is this entry: the fit runs FIRST, then the step's feature-name warning, then the fit's own warnings
+            # after it, as validate_data raises them. Was: the feature-name warning added before the fit, whose
+            # `keep_fit` clears the channel, so a step of a fitted state lost it. One Bool read before the fit)
+            var step_of_fitted = entry[].record.fitted
             var x_made_p = len(exog_held) > 0 or len(x_cols_held) > 0
             member_state_fit(entry, call, MEMBER_OP_PARTIAL_FIT,
                              call.x.rows if x_made_p else _x_rows(call, x_dtype, rows),
@@ -2852,6 +2854,16 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(x_cols_held)
             _ = len(y_cols_held)
             _keep_label_source(entry, strided)
+            if step_of_fitted:
+                var fit_texts = List[String]()
+                var fit_categories = List[Int]()
+                if len(entry[].record.call_notice_texts) > 0:
+                    swap(fit_texts, entry[].record.call_notice_texts)
+                    swap(fit_categories, entry[].record.call_notice_categories)
+                noticed = _call_notices(entry, call.x.given(), feature_names, names_mode, MEMBER_OP_PARTIAL_FIT, -1,
+                                        notices_word)
+                for i in range(len(fit_texts)):  # small-loop(the fit's warnings: one or a few)
+                    entry[].record.add_call_notice(fit_categories[i], fit_texts[i].copy())
             _ = len(strided.x)
             _ = len(strided.y)
             _ = len(strided.sparse)  # lane core12: a sparse X's described parts, read through call.x during the call
