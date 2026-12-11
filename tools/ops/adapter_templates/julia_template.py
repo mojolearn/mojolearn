@@ -1050,10 +1050,7 @@ def constructor(e, rows=None, kw_docs=None):
     selves = [a["name"] for a in e["offered_attributes"] if a.get("self")]
     if selves:
         out.append("_selves(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in selves)))
-    texts = [(a["name"], a["text"]) for a in e["offered_attributes"] if a.get("text")]
-    if texts:
-        out.append("_texts(::Type{%s}) = Dict{String,String}(%s)" % (T, ", ".join(
-            "%s => %s" % (jl_string(n), jl_string(t)) for n, t in texts)))
+    # (lane adopt-jl-lean, core-forms B1: no `_texts` table: the core decodes a "text" attribute by its form)
     raggeds = [a["name"] for a in e["offered_attributes"] if a.get("ragged_lengths")]
     if raggeds:
         out.append("_raggeds(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in raggeds)))

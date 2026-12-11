@@ -660,8 +660,7 @@ _position_params(::Type) = ()
 # lane wire-gen (ABI 13; docs/plans/WIRE_WAVE1_CONTRACT.md G2): the attributes that are the model itself ("self"), that
 # hold a text ("text": name => form) or a list of byte strings ("ragged_lengths")
 _selves(::Type) = ()
-const _NO_TEXTS = Dict{String,String}()
-_texts(::Type) = _NO_TEXTS
+# (lane adopt-jl-lean, core-forms B1: `_texts`, the text attributes' forms, is deleted: the core decodes the text)
 _raggeds(::Type) = ()
 
 # lane wire-gen (C52): the value kinds of ABI 13 (capi/mojolearn_core.h MOJOLEARN_VALUE_TENSORS / _BYTES)
