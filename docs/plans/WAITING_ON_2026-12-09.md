@@ -10,6 +10,37 @@ the GPU boxes. No builds while lanes are working. This is not a release.
 
 ## 0. STATE ON 2026-12-09, EVENING (read this first; sections 1, 1b and 2 below are history)
 
+### 0g. STATE AT ABOUT 00:15 UTC ON 2026-12-11 (read this first)
+
+- Integration head c1ebf4b776 (`lane/src-move` = `lane/everything`): wave 3 merged after audits: owed-core, owed-py,
+  iterimp-save, seams (check_layering b=0), go-api, rust-offered, matlab-mojo, dead-mojo, cicd-eval, dedup-core,
+  store-rollout (63 families on `core/member_store.mojo`), schema-compact (member table 168,239 -> 104,365 lines,
+  function table 85,753 -> 57,003), verify-compact (98,308 -> 75,174), mojo-compact (56,771 -> 49,714). Local -O0
+  front-end check clean on e26932e3f7. No Claude attribution on commits (Andrew, 2026-12-10): a `commit-msg` hook in
+  the main checkout's `.git/hooks` strips it; `~/.claude/settings.json` `attribution` is empty.
+- ROUND 8 ON THE BOX (c1ebf4b776): split library built, 26 units, 1,133 s. C smoke: 1,205 member cases, 4 fail
+  (`briefs-20261210/round8/smoke-remaining.txt`); function smoke clean; verify lanes 419 matched / 218 differ (stale
+  references) / 0 refused. Adapters (`round8/adapters/*.log`): Python 233 failed / 5,928 passed; Julia 438 / 8;
+  R 934 / 14; Go 167 failing subtests; Rust threaded file 15 of 15 (THE DEADLOCK FIX HOLDS; measured in round 7 too)
+  and its conformance file stops at a reader defect (dtype BOOL); C++ builds, 97 of 97 ctest tests fail (generated
+  method words differ from the core's by an INPUTS flag; rank -1 outputs; refusal texts); Lean refuses a stale shim
+  (the box reused a tree; lakefile dependency); Octave: wrong test entry. Native checks: two runs timed out at 3 h
+  while compiling groups: not yet run. Box disk filled once (150 GB): one tree, one toolchain environment now
+  (`/root/next7`).
+- LANES RUNNING (briefs `briefs-20261210/`): r8-cpp-rust, r8-go-py, r8-jrlo, r8-core (`_r8_common.md`); behind-c-a
+  (Rust, Go, C++, core entries) and behind-c-b (Julia, R, MATLAB, Lean, Mojo API): all adapter LOGIC moves behind the
+  C ABI (`behind-c.md`, shared file `behind-c-CORE-ENTRIES.md`); interchange (DLPack and the Arrow C structs in and
+  out; the per-library input code refactored onto them; same array type out as in; AnnData / MuData / R frames);
+  onnx-port (ONNX-ML classical import and ONNX export in the core); triton audit (`triton/` backend written, not
+  built). Each gets an audit lane (`_w3_audit.md`, `_fix_audit.md`) before merge with `ops/merge_lane.sh`; merges run
+  one at a time through `~/mojolearn-evidence/compile-20261210/merge_queue.sh <lanes...>` (it ends with the
+  front-end check).
+- QUEUED: a Python lane for behind-c after interchange merges; the changed-only release lane (entry points and
+  seven invariants in `cicd-eval-AUDIT.md`); the other 10 member stores (`store-rollout-RESULT.md`); gofmt alignment
+  of `functions_generated.go`; verify re-record (218 lanes; `fix-verify-explained.txt` covers 201: the rest need
+  their cause first); native checks with the group count from the cores; single-library smoke; the Triton container
+  test; MATLAB proper; GPU round.
+
 ### 0f. STATE AT ABOUT 21:00 UTC ON 2026-12-10 (read this first)
 
 - Integration head f53987b0d1: every lane of the second fix round and of the adapters' first run is merged after its
