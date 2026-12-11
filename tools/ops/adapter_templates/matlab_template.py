@@ -842,6 +842,10 @@ def method_info(m):
         # by mojolearn_member_call_form (lane behind-c-b E2) and presented in X's terms (mojolearn_mex.c
         # `ml_x_terms_dst`); written only then
         extra += ", 'xform', true"
+    if ro_attrs and m.get("result_object_has_class"):
+        # lane adopt-r-matlab (core-forms B2): the Python class of the method's result object (STL fit's
+        # DecomposeResult), the core's "@result_class", as R's python_class; read by the member-case runner's named_fit
+        extra += ", 'result_class', %s" % m_str(m["result_object_class"])
     if m.get("grid_candidates"):
         # lane adopt-r-matlab (core-forms B3): a grid candidate's VALUES in the call's RESULT ("one" or "list"), a nested
         # estimator the handle the caller gave (Model.m call_named, the gateway's want_result 4)
