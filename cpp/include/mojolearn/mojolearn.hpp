@@ -3511,11 +3511,31 @@ public:
     std::vector<std::string> classes_text() {
         require();
         std::int64_t form[6] = {0, 0, 0, 0, 0, 0};
-        if (mojolearn_estimator_attribute_form(estimator_, state_, "classes_", form) != 0 ||
-            form[0] != MOJOLEARN_PRESENT_TEXTS) {
-            return {};
+        if (mojolearn_estimator_attribute_form(estimator_, state_, "classes_", form) != 0) return {};
+        if (form[0] == MOJOLEARN_PRESENT_RESULT) {
+            // lane r8-cpp-rust: the form the core reports (a classes_ it answers as a RESULT is read with
+            // mojolearn_estimator_result, as Go and Rust read it): its text values in order (round 8: ExtraTrees /
+            // GaussianProcessClassifier fitted on text labels answered no classes_text)
+            std::vector<std::string> out;
+            collect_texts(nested_attribute("classes_"), out);
+            return out;
         }
+        if (form[0] != MOJOLEARN_PRESENT_TEXTS) return {};
         return split_texts(read_raw("classes_"));
+    }
+
+    /// The text values of a nested value, in order (a leaf's texts; a container's items' texts).
+    static void collect_texts(const NestedValue &v, std::vector<std::string> &out) {
+        if (v.form() == NestedValue::Form::value) {
+            const Outputs::Entry &e = v.entry();
+            if (e.is_text) {
+                out.push_back(e.text);
+            } else {
+                out.insert(out.end(), e.texts.begin(), e.texts.end());
+            }
+            return;
+        }
+        for (const NestedValue &item : v) collect_texts(item, out);  // small-loop(one container's few items)
     }
 
     /// A fitted attribute by its Python name ("coef_", "cluster_centers_", ...) as a rows x cols Matrix of T (a number
