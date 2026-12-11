@@ -14,6 +14,11 @@ carries otherwise: a FLOAT reads `number`); the schema reader resolves it where 
 param's `untyped_rule` (GEN writes it where the stated value type differs from what kind_texts imply), else derived
 from kind_texts (INT / FLOAT taken: their text is ""). Inside a TREE each adapter keeps its own reading (open decision 3).
 
+Lane core-asks (2026-12-11, items 2 and 4): the same mark on the four forms Python's adapter chose by reading the
+parameter's value type (a byte string, a function's / a type's name, a listed container or a dict, a tuple holding
+None: `_untyped_python_forms`), and a FUNCTION's named values resolved by the function's own params once at decode
+(capi `_c_named_into` with `untyped_resolve_given`), so every language's untyped value is read by ONE rule here.
+
 Cost: one compare per given value (`untyped_marked`); the rule only for a marked value, once per construction or call.
 """
 from core.member_schema_types import SchemaValue, SchemaParam, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
@@ -24,12 +29,32 @@ from core.member_schema_types import (
     SCHEMA_UNTYPED_LIST, SCHEMA_UNTYPED_TUPLE, SCHEMA_UNTYPED_INTEGERS, SCHEMA_UNTYPED_BOOLS_MASK, SCHEMA_UNTYPED_TEXTS,
     SCHEMA_UNTYPED_STR,
 )
+# lane core-asks (item 2): a byte string, a dict, a listed container and a function's / type's name, read by the
+# parameter's stated value type
+from core.member_schema_types import (
+    SCHEMA_VALUE_BYTES, SCHEMA_VALUE_CALLABLE, SCHEMA_VALUE_DICT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE,
+    SCHEMA_UNTYPED_BYTES, SCHEMA_UNTYPED_FUNCTION_NAME, SCHEMA_UNTYPED_TYPE_NAME, SCHEMA_UNTYPED_DICT,
+)
+from std.memory import bitcast
 
 #: the `integer` word of a FLOAT decoded from MOJOLEARN_VALUE_UNTYPED ("uTypedNo" read as bytes; no FLOAT carries it).
 #: Lane core-forms (B5): also the word of an untyped NUMBERS / ARRAY / TEXT value (capi `_c_named_into`)
 comptime UNTYPED_MARK = Int64(0x7554797065644E6F)
 #: lane core-forms (B5): the word of an untyped numeric array given with a BOOL element dtype (a logical vector)
 comptime UNTYPED_BOOLS_MARK = Int64(0x7554797065644E62)
+#: lane core-asks (item 2): the `integer` word of an untyped CALLABLE that is a FUNCTION given with its name, and of an
+#: untyped CALLABLE / OBJECT that is a TYPE (a class, a dtype) given with its name; the name is `keys[0]`
+comptime UNTYPED_FUNCTION_MARK = Int64(0x7554797065644E66)
+comptime UNTYPED_TYPE_MARK = Int64(0x7554797065644E74)
+#: lane core-asks (item 2): the TREE words an untyped TREE is read by (capi/mojolearn_core.h MOJOLEARN_VALUE_TREE and
+#: MOJOLEARN_TREE_*; core/member_param_tree.mojo names them too, and imports this module, so they are restated here)
+comptime _VALUE_TREE = 16
+comptime _TREE_LIST = 20
+comptime _TREE_TUPLE = 21
+comptime _TREE_DICT = 22
+comptime _TREE_RECORD = 26
+#: capi/mojolearn_core.h MOJOLEARN_NONE_NAN_BITS: Python's None inside a NUMBERS value
+comptime _NONE_NAN_BITS = UInt64(0x7FF800004E4F4E45)
 
 
 @always_inline
@@ -37,8 +62,13 @@ def untyped_marked(value: SchemaValue) -> Bool:
     """A value decoded from MOJOLEARN_VALUE_UNTYPED, not yet resolved: a FLOAT, or (lane core-forms, B5) a numeric
     container (NUMBERS / ARRAY: a described array of any real, integer or bool dtype) or a TEXT."""
     if value.integer == UNTYPED_MARK:
+        # (lane core-asks, item 2: a byte string, a dict, a TREE: a listed container or a tuple holding None)
         return (value.kind == SCHEMA_VALUE_FLOAT or value.kind == SCHEMA_VALUE_NUMBERS
-                or value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_TEXT)
+                or value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_TEXT
+                or value.kind == SCHEMA_VALUE_BYTES or value.kind == SCHEMA_VALUE_DICT or value.kind == _VALUE_TREE)
+    if value.integer == UNTYPED_FUNCTION_MARK or value.integer == UNTYPED_TYPE_MARK:
+        # (lane core-asks, item 2: a function / a type given with its name)
+        return value.kind == SCHEMA_VALUE_CALLABLE or value.kind == SCHEMA_VALUE_OBJECT
     return value.integer == UNTYPED_BOOLS_MARK and (value.kind == SCHEMA_VALUE_NUMBERS
                                                    or value.kind == SCHEMA_VALUE_ARRAY)
 
@@ -58,6 +88,11 @@ def _untyped_container(p: SchemaParam, value: SchemaValue) -> SchemaValue:
       anything else                an OBJECT value: the parameter's own kind refusal (in its words) at its stage
     Once per marked value."""
     var parts = p.untyped_parts
+    # lane core-asks (item 2): the four forms python_capi `_pack` chose by reading the parameter's value type
+    # (`_untyped_python_forms`); one compare each for every other marked value
+    if (value.kind == _VALUE_TREE or value.kind == SCHEMA_VALUE_DICT or value.kind == SCHEMA_VALUE_BYTES
+            or value.kind == SCHEMA_VALUE_CALLABLE or value.kind == SCHEMA_VALUE_OBJECT):
+        return _untyped_python_forms(p, value)
     if value.kind == SCHEMA_VALUE_TEXT:
         var out = value.copy()
         out.integer = Int64(0)
@@ -106,6 +141,205 @@ def _untyped_container(p: SchemaParam, value: SchemaValue) -> SchemaValue:
         out.exact = List[Int64]()
         return out^
     return SchemaValue(SCHEMA_VALUE_OBJECT, 0.0, String("a numeric array"))
+
+
+def _subtree_end(value: SchemaValue, j: Int) -> Int:
+    """The node after node j's whole subtree of an untyped TREE (core/member_param_tree.mojo `tree_end`'s count of the
+    children owed, restated: that module imports this one); -1 when the subtree runs past the nodes (the reader then
+    refuses the TREE in its words). Once per root item."""
+    var n = len(value.exact) // 2
+    var owed = 1
+    var at = j
+    while owed > 0:  # small-loop(the nodes of one subtree of a caller's value)
+        if at >= n or at >= len(value.numbers) or at >= len(value.texts):
+            return -1
+        owed -= 1
+        var word = Int(value.exact[2 * at])
+        var kind = word & 255
+        var count = word >> 8
+        if count < 0:
+            return -1
+        if kind == _TREE_DICT or kind == _TREE_RECORD:
+            owed += 2 * count
+        elif kind == _TREE_LIST or kind == _TREE_TUPLE:
+            owed += count
+        at += 1
+    return at
+
+
+def _root_items(value: SchemaValue, keys_only: Bool, mut items: List[Int]) -> Bool:
+    """The nodes of an untyped TREE root's items into `items` (a LIST / TUPLE's children; a DICT's keys with
+    `keys_only`), in order. False when the nodes end early (the TREE is then kept for the reader's refusal)."""
+    if len(value.exact) < 2:
+        return False
+    var count = Int(value.exact[0]) >> 8
+    var at = 1
+    for _ in range(count):  # small-loop(the root's items, once per untyped TREE)
+        if at < 0:
+            return False
+        items.append(at)
+        at = _subtree_end(value, at)
+        if keys_only and at >= 0:
+            at = _subtree_end(value, at)  # (the entry's value)
+    return at >= 0
+
+
+def _listed(value: SchemaValue, items: List[Int]) -> SchemaValue:
+    """A list of the untyped TREE's nodes `items` as python_capi `_pack` packed a list (it listed the container first):
+    every item an INT or FLOAT leaf, NUMBERS of their float64 values (an empty list too); every item a TEXT leaf, TEXTS
+    (their texts joined by chr(31) in `text`, as the C TEXTS decode writes them); else a TREE whose root is a LIST of
+    the items' subtrees, as `_pack_tree` laid out a mixed list. Once per such value, over its items."""
+    var numbers = List[Float64](capacity=len(items))
+    var texts = List[String]()
+    var all_numbers = True
+    var all_texts = len(items) > 0
+    for k in range(len(items)):  # small-loop(the listed items, once per value)
+        var j = items[k]
+        var kind = Int(value.exact[2 * j]) & 255
+        if kind == SCHEMA_VALUE_INT:
+            numbers.append(Float64(value.exact[2 * j + 1]))
+        elif kind == SCHEMA_VALUE_FLOAT:
+            numbers.append(value.numbers[j])
+        else:
+            all_numbers = False
+        if kind == SCHEMA_VALUE_TEXT:
+            texts.append(value.texts[j].copy())
+        else:
+            all_texts = False
+    if all_numbers:
+        return SchemaValue(numbers^)
+    if all_texts:
+        var joined = String("")
+        for k in range(len(texts)):  # small-loop(the listed texts)
+            if k > 0:
+                joined += chr(31)
+            joined += texts[k]
+        var out = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)
+        out.texts = texts^
+        return out^
+    var words: List[Int64] = [Int64(_TREE_LIST | (len(items) << 8)), Int64(0)]
+    var doubles: List[Float64] = [0.0]
+    var node_texts: List[String] = [String("")]
+    for k in range(len(items)):  # small-loop(the listed items' subtrees)
+        var end = _subtree_end(value, items[k])
+        for j in range(items[k], end):  # small-loop(one item's nodes)
+            words.append(value.exact[2 * j])
+            words.append(value.exact[2 * j + 1])
+            doubles.append(value.numbers[j])
+            node_texts.append(value.texts[j].copy())
+    var n = len(doubles)
+    var tree = SchemaValue(_VALUE_TREE, Float64(n), Int64(n), String(""))
+    tree.exact = words^
+    tree.numbers = doubles^
+    tree.texts = node_texts^
+    return tree^
+
+
+def _unmarked(value: SchemaValue) -> SchemaValue:
+    """`value` as given, its mark taken off: a TREE's `integer` its node count again, a byte string's its item count,
+    any other 0."""
+    var out = value.copy()
+    if value.kind == _VALUE_TREE:
+        out.integer = Int64(len(value.numbers))
+    elif value.kind == SCHEMA_VALUE_BYTES:
+        out.integer = Int64(len(value.texts))
+    else:
+        out.integer = Int64(0)
+    if value.kind == SCHEMA_VALUE_CALLABLE or value.kind == SCHEMA_VALUE_OBJECT:
+        out.keys = List[String]()  # (the name rode in `keys`; the CALLABLE / OBJECT reads its text only)
+    return out^
+
+
+def _untyped_python_forms(p: SchemaParam, value: SchemaValue) -> SchemaValue:
+    """THE FOUR FORMS python_capi `_pack` chose by reading the parameter's value type (lane core-asks, item 2;
+    behind-c-CORE-ENTRIES.md "audit adopt-py" 2 a-d), read here by `p.untyped_parts`. The adapter sends each value as
+    its language holds it, marked MOJOLEARN_VALUE_UNTYPED (capi/mojolearn_core.h states the encodings):
+      a BYTE STRING (BYTES of one item)  one BYTES item where the type takes "bytes" (from_checkpoint_bytes' encoded);
+                                         else the NUMBERS of its byte values where it takes "array" (Python listed
+                                         bytes there); else the object "<bytes object>", refused at the parameter's stage
+      a FUNCTION or a TYPE given with    the TEXT of its name where the parameter is "callable_by_name" (a function) /
+        its name (CALLABLE / OBJECT)     "type_as_name" (a type); else the CALLABLE / OBJECT it is (its repr /
+                                         description, refused in the parameter's words)
+      a LISTED CONTAINER (a TREE whose   where the type takes "array": its items as a list is packed (all numbers
+        root is a LIST, the root's text  NUMBERS, all texts TEXTS, else a TREE list); else the object it was,
+        the container's description:     refused at the parameter's stage in its description's words
+        a range, an iterator)
+      a DICT (a TREE whose root is a     where the type takes "array" and not "dict": the list of its KEYS (packed as
+        DICT; the C library decodes a    above); else the dict as given
+        flat one as the DICT value)
+      a TUPLE holding None among         where the type takes "tuple": NUMBERS, each None the NONE NaN
+        numbers (a TREE whose root is a  (MOJOLEARN_NONE_NAN_BITS: the parameter's hook reads it as None); else the
+        TUPLE of INT / FLOAT / NONE)     TREE with a LIST root, as before (its item words refuse the None)
+    Once per marked value; a handful of items."""
+    var parts = p.untyped_parts
+    if value.kind == SCHEMA_VALUE_CALLABLE or value.kind == SCHEMA_VALUE_OBJECT:
+        var wants = SCHEMA_UNTYPED_FUNCTION_NAME if value.integer == UNTYPED_FUNCTION_MARK else SCHEMA_UNTYPED_TYPE_NAME
+        if (parts & wants) != 0 and len(value.keys) > 0:
+            return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, value.keys[0].copy())
+        return _unmarked(value)
+    if value.kind == SCHEMA_VALUE_BYTES:
+        if (parts & SCHEMA_UNTYPED_BYTES) != 0:
+            return _unmarked(value)
+        if (parts & SCHEMA_UNTYPED_ARRAY) != 0 and len(value.texts) == 1:
+            var raw = value.texts[0].as_bytes()
+            var numbers = List[Float64](capacity=len(raw))
+            for b in range(len(raw)):  # small-loop(the bytes of one byte string given where an array is taken)
+                numbers.append(Float64(Int(raw[b])))
+            return SchemaValue(numbers^)
+        return SchemaValue(SCHEMA_VALUE_OBJECT, 0.0, String("<bytes object>"))
+    var listing = (parts & SCHEMA_UNTYPED_ARRAY) != 0 and (parts & SCHEMA_UNTYPED_DICT) == 0
+    if value.kind == SCHEMA_VALUE_DICT:
+        if not listing:
+            return _unmarked(value)
+        if len(value.keys) > 0:
+            var joined = String("")
+            for k in range(len(value.keys)):  # small-loop(the dict's text keys)
+                if k > 0:
+                    joined += chr(31)
+                joined += value.keys[k]
+            var keyed = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)
+            keyed.texts = value.keys.copy()
+            return keyed^
+        var n_keys = len(value.numbers) // 2
+        var key_numbers = List[Float64](capacity=n_keys)
+        for k in range(n_keys):  # small-loop(the dict's numeric keys)
+            key_numbers.append(value.numbers[k])
+        return SchemaValue(key_numbers^)
+    # a TREE
+    var root = Int(value.exact[0]) & 255 if len(value.exact) >= 2 else -1
+    var items = List[Int]()
+    if not _root_items(value, root == _TREE_DICT, items):
+        return _unmarked(value)
+    if root == _TREE_DICT:
+        return _listed(value, items) if listing else _unmarked(value)
+    if root == _TREE_TUPLE:
+        if (parts & SCHEMA_UNTYPED_TUPLE) != 0:
+            var numbers = List[Float64](capacity=len(items))
+            var numeric = True
+            for k in range(len(items)):  # small-loop(the tuple's items)
+                var j = items[k]
+                var kind = Int(value.exact[2 * j]) & 255
+                if kind == SCHEMA_VALUE_INT:
+                    numbers.append(Float64(value.exact[2 * j + 1]))
+                elif kind == SCHEMA_VALUE_FLOAT:
+                    numbers.append(value.numbers[j])
+                elif kind == SCHEMA_VALUE_NONE:
+                    numbers.append(bitcast[DType.float64](_NONE_NAN_BITS))
+                else:
+                    numeric = False
+            if numeric:
+                return SchemaValue(numbers^)
+        var as_list = _unmarked(value)
+        as_list.exact[0] = Int64((Int(value.exact[0]) & ~255) | _TREE_LIST)
+        return as_list^
+    if root == _TREE_LIST:
+        if (parts & SCHEMA_UNTYPED_ARRAY) != 0:
+            return _listed(value, items)
+        var described = String("<object>")
+        if len(value.texts) > 0 and value.texts[0].byte_length() > 0:
+            described = value.texts[0].copy()
+        return SchemaValue(SCHEMA_VALUE_OBJECT, 0.0, described^)
+    return _unmarked(value)
 
 
 def untyped_rule(p: SchemaParam) -> Int:
