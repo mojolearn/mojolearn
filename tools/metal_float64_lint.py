@@ -90,9 +90,6 @@ def _balance(line):
     return line.count("(") + line.count("[") - line.count(")") - line.count("]")
 
 
-#: A compile-time test that the device has float64 (false on every Apple GPU).
-
-
 _ALIAS = re.compile(r"^comptime[ \t]+(\w+)[ \t]*(?::[^=\n]*)?=[ \t]*([^\n]+)$", re.M)
 
 
