@@ -2328,10 +2328,9 @@ macro_rules! estimator_members {
 
         #[doc = concat!("A fitted `", $py, "` made again from a state it saved ([`Estimator::restore_state`]); a state of another estimator is refused.")]
         pub fn restore_state(saved: &SavedState) -> Result<Self> {
-            if saved.estimator() != $py {
-                return Err(Error::adapter("TypeError", format!(concat!("a saved {} state is no ", $py), saved.estimator())));
-            }
-            Ok(Self::from_inner(Estimator::restore_state(saved)?))
+            // (lane behind-c-a: the class expected is this type's, so the core refuses a state of another class in its
+            // words, mojolearn_state_load; deleted: this macro's own class compare and refusal text)
+            Ok(Self::from_inner(Estimator::restore_state_as(saved, $py)?))
         }
 
         /// The devices its family has kernels for (the manifest's; the builder's `device` takes one of them); the
@@ -4597,42 +4596,18 @@ impl Estimator {
     /// called with the sparse X and its answer kept in a RESULT: the fields `data`, `indices`, `indptr` and `shape`,
     /// each copied once; an absent structure field is X's own (`None`: the result shares X's structure, no copy).
     pub(crate) fn call_sparse(&self, info: MethodInfo, x: &SparseMatrix<'_>, options: Option<&Options<'_>>) -> Result<SparseOutput> {
-        let outputs = self.call_result(info, View::from(x), None, options)?;
-        let floats = |name: &str| -> Option<Vec<f64>> {
-            match outputs.get(name) {
-                Some(FunctionOutput::Array(a)) => match a.data() {
-                    ArrayData::F64(v) => Some(v.clone()),
-                    ArrayData::F32(v) => Some(v.iter().map(|&e| f64::from(e)).collect()),
-                    _ => None,
-                },
-                _ => None,
-            }
-        };
-        let ints = |name: &str| -> Option<Vec<i64>> {
-            match outputs.get(name) {
-                Some(FunctionOutput::Array(a)) => match a.data() {
-                    ArrayData::I64(v) => Some(v.clone()),
-                    ArrayData::I32(v) => Some(v.iter().map(|&e| i64::from(e)).collect()),
-                    _ => None,
-                },
-                _ => None,
-            }
-        };
-        let (mut rows, mut cols) = (x.desc.rows as usize, x.desc.cols as usize);
-        if let Some(s) = ints("shape") {
-            if s.len() == 2 {
-                rows = s[0] as usize;
-                cols = s[1] as usize;
-            }
+        let mut value = f64::NAN;
+        let result = self.named_handle(info.op, info.flags(), &View::from(x), &YArg::none(), options, &mut value)?;
+        let (rows, cols) = (x.desc.rows as usize, x.desc.cols as usize);
+        if result.0 == 0 {
+            return Ok(SparseOutput { rows, cols, indptr: None, indices: None, data: Vec::new(), warnings: Vec::new() });
         }
-        Ok(SparseOutput {
-            rows,
-            cols,
-            indptr: ints("indptr"),
-            indices: ints("indices"),
-            data: floats("data").unwrap_or_default(),
-            warnings: outputs.warnings().to_vec(),
-        })
+        // lane behind-c-a: each part read ONCE in the CSR's element type, converted by the core (mojolearn_result_get's
+        // dst dtype); deleted: this runtime's read of every field in its stored dtype and its f32 -> f64 / i32 -> i64
+        // loops over the elements
+        let mut sparse = sparse_of(result.0, rows, cols)?; // (no "shape" field: X's own)
+        sparse.warnings = read_notices(result.0)?;
+        Ok(sparse)
     }
 
     /// get_feature_names_out (ABI 11, op MOJOLEARN_OP_NAMES: answered by the core without a member call): one
@@ -5756,8 +5731,14 @@ impl Estimator {
     /// The estimator a [`SavedState`] holds (mojolearn_state_load, the class expected: another class or another
     /// library build is refused in the core's words): it predicts, scores and digests as the saved one did.
     pub fn restore_state(saved: &SavedState) -> Result<Estimator> {
+        Estimator::restore_state_as(saved, &saved.estimator)
+    }
+
+    /// [`Estimator::restore_state`] expecting class `class` (a generated type's own): a state of another class is
+    /// refused by the core in its words.
+    pub(crate) fn restore_state_as(saved: &SavedState, class: &str) -> Result<Estimator> {
         ensure_loaded()?;
-        let name = c_string(&saved.estimator, "an estimator name")?;
+        let name = c_string(class, "an estimator name")?;
         let (mut family, mut state) = (-1i64, 0i64);
         let length = word(saved.blob.len(), "the state's bytes")?;
         // (the core takes the process-wide lock for a state load, as for a model load)
@@ -6687,6 +6668,14 @@ fn read_fields_except(result: i64, skip: &[(CString, i64)], notices: bool) -> Re
     let rc = unsafe { sys::mojolearn_result_form(result, form.as_mut_ptr()) };
     check("result_form", rc)?;
     let mut items = Vec::with_capacity(whole(form[1], "a result's field count")?);
+    if form[0] == sys::MOJOLEARN_RESULT_FORM_CSR {
+        // (K1: a CSR RESULT is one sparse matrix, its fields data / indices / indptr / shape; lane behind-c-a: each read
+        // once in the CSR's element type by the core, sparse_of; deleted: the read of every field in its stored dtype
+        // and this runtime's conversion loops over the elements)
+        let sparse = sparse_of(result, 0, 0)?;
+        let warnings = if notices { read_notices(result)? } else { Vec::new() };
+        return Ok(Outputs { items: vec![(String::new(), FunctionOutput::Sparse(sparse))], warnings });
+    }
     for name in result_names(result, form[1])? {
         if skip.iter().any(|(n, _)| n.as_c_str() == name.as_c_str()) {
             continue;
@@ -6695,21 +6684,7 @@ fn read_fields_except(result: i64, skip: &[(CString, i64)], notices: bool) -> Re
         let field = read_field(result, &name)?.unwrap_or(FunctionOutput::None);
         items.push((name.to_string_lossy().into_owned(), field));
     }
-    if form[0] == sys::MOJOLEARN_RESULT_FORM_CSR {
-        // (K1: a CSR RESULT is one sparse matrix, its fields data / indices / indptr / shape)
-        let fields = Outputs { items, warnings: Vec::new() };
-        let ints = |n: &str| fields.array(n).and_then(|a| a.data.wholes());
-        let shape = ints("shape").unwrap_or_default();
-        let sparse = SparseOutput {
-            rows: shape.first().map_or(0, |&r| r as usize),
-            cols: shape.get(1).map_or(0, |&c| c as usize),
-            indptr: ints("indptr"),
-            indices: ints("indices"),
-            data: fields.array("data").and_then(|a| a.data.reals()).unwrap_or_default(),
-            warnings: Vec::new(),
-        };
-        items = vec![(String::new(), FunctionOutput::Sparse(sparse))];
-    } else if form[2] != 0 || items.iter().any(|(n, _)| n.contains('.')) {
+    if form[2] != 0 || items.iter().any(|(n, _)| n.contains('.')) {
         // the grammar (core/result_store.mojo): a dotted name is a path, its prefixes mappings unless "@nesting" says
         // a list / tuple; each top-level name stays one item
         let nesting = if form[2] != 0 { Nesting::read(result)? } else { Nesting::default() };
@@ -6732,6 +6707,49 @@ fn read_fields_except(result: i64, skip: &[(CString, i64)], notices: bool) -> Re
     items.retain(|(_, o)| !matches!(o, FunctionOutput::None));
     let warnings = if notices { read_notices(result)? } else { Vec::new() };
     Ok(Outputs { items, warnings })
+}
+
+/// RESULT field `name` in T's dtype, CONVERTED BY THE CORE (mojolearn_result_get's dst dtype: one copy, no loop here),
+/// or None when the RESULT holds no such field or its value is None (asked by its size first, as [`present_of`]).
+fn field_as<T: Element>(result: i64, name: &CStr) -> Result<Option<Vec<T>>> {
+    let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
+    // SAFETY: dst NULL sizes the field; a RESULT without the field refuses (nothing written).
+    let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) };
+    if rc != 0 || dtype == sys::MOJOLEARN_DTYPE_NONE {
+        return Ok(None);
+    }
+    let count = if cols == COLS_ZERO_WIDTH { 0 } else { product(whole(rows, "a field's rows")?, whole(cols, "a field's columns")?.max(1))? };
+    let mut data = zeroed::<T>(count, "a field")?;
+    if count > 0 {
+        let bytes = byte_word(count, size_of::<T>(), "a field's bytes")?;
+        // SAFETY: data holds `bytes` writable bytes (count elements of T), the field's size as just answered; the core
+        // converts to T::DTYPE once.
+        let rc = unsafe {
+            sys::mojolearn_result_get(result, name.as_ptr(), data.as_mut_ptr().cast::<c_void>(), bytes, T::DTYPE, &mut rows, &mut cols, &mut dtype)
+        };
+        check("result_get", rc)?;
+    }
+    Ok(Some(data))
+}
+
+/// A CSR RESULT as one [`SparseOutput`] (lane behind-c-a): its parts data (float64), indices and indptr (int64) and
+/// shape, each read once in that type by the core ([`field_as`]); no "shape" field: `rows` x `cols`.
+fn sparse_of(result: i64, rows: usize, cols: usize) -> Result<SparseOutput> {
+    let (mut rows, mut cols) = (rows, cols);
+    if let Some(s) = field_as::<i64>(result, c"shape")? {
+        if s.len() == 2 {
+            rows = whole(s[0], "a sparse result's rows")?;
+            cols = whole(s[1], "a sparse result's columns")?;
+        }
+    }
+    Ok(SparseOutput {
+        rows,
+        cols,
+        indptr: field_as::<i64>(result, c"indptr")?,
+        indices: field_as::<i64>(result, c"indices")?,
+        data: field_as::<f64>(result, c"data")?.unwrap_or_default(),
+        warnings: Vec::new(),
+    })
 }
 
 /// The public field names of a RESULT, in its order (mojolearn_result_name: the core lists no '@' form field and no
@@ -7619,16 +7637,8 @@ impl Estimator {
 // reader as FunctionOutput::List / Tuple.)
 
 impl ArrayData {
-    /// Its elements as f64, one pass (None for bytes).
-    fn reals(&self) -> Option<Vec<f64>> {
-        match self {
-            ArrayData::F32(v) => Some(v.iter().map(|&x| f64::from(x)).collect()),
-            ArrayData::F64(v) => Some(v.clone()),
-            ArrayData::I32(v) => Some(v.iter().map(|&x| f64::from(x)).collect()),
-            ArrayData::I64(v) => Some(v.iter().map(|&x| x as f64).collect()),
-            ArrayData::U8(_) => None,
-        }
-    }
+    // (Deleted, lane behind-c-a: `reals`, the f64 conversion loop of a CSR RESULT's values: the core converts them,
+    // field_as / sparse_of.)
 
     /// Its elements as i64, one pass (None for bytes).
     fn wholes(&self) -> Option<Vec<i64>> {
