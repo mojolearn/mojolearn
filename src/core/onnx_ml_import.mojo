@@ -77,7 +77,7 @@ from core.native_archive_writer import (
     native_archive_forest_members, native_archive_logistic_members, archive_add_named, archive_i64_words,
     archive_f64_words, archive_i32_words,
 )
-from core.archive_member_common import archive_zip_bytes
+from core.archive_member_common import archive_zip_bytes, archive_i64_vector, ARCHIVE_CLASS_CODES
 
 #: the format tag mojolearn_model_format answers for an ONNX file
 comptime ONNX_ML_FORMAT = "onnx"
@@ -92,6 +92,15 @@ comptime ONNX_META_INTERCEPTS = "mojolearn.intercepts"
 comptime ONNX_META_FIT_INTERCEPT = "mojolearn.fit_intercept"
 comptime ONNX_META_ALPHA = "mojolearn.alpha"
 comptime ONNX_META_FOREST = "mojolearn.forest_meta"
+#: "1": the classifier was fitted on class codes 0 .. k-1 (its model file's `class_codes` mark,
+#: core/archive_member_common.mojo ARCHIVE_CLASS_CODES): the import marks the file the same, so it stays on codes
+comptime ONNX_META_CLASS_CODES = "mojolearn.class_codes"
+
+
+def _mark_codes(mut file: List[NativeArchiveMember], meta: _Meta):
+    """The `class_codes` mark (at its name's place) when the export says the fit was on class codes."""
+    if meta.get(String(ONNX_META_CLASS_CODES)) == "1":
+        archive_add_named(file, archive_i64_vector(String(ARCHIVE_CLASS_CODES), List[Int](length=1, fill=1)))
 
 comptime _IDENTICAL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
 
@@ -488,6 +497,11 @@ def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String) rai
                     + "imported as one estimator; import each model on its own")
             model = i
     if model < 0:
+        for i in range(len(g.nodes)):  # small-loop(the graph's nodes: a few)
+            if g.nodes[i].domain == ONNX_ML_DOMAIN and g.nodes[i].op != "ZipMap":
+                raise _refuse(g.nodes[i], "this ai.onnx.ml operator has no Mojolearn import in this version (the "
+                    + "models imported: TreeEnsembleRegressor, TreeEnsembleClassifier, TreeEnsemble, LinearRegressor, "
+                    + "LinearClassifier)")
         raise Error("ValueError: mojolearn: the ONNX model holds no ai.onnx.ml model node Mojolearn imports "
             + "(TreeEnsembleRegressor, TreeEnsembleClassifier, TreeEnsemble, LinearRegressor, LinearClassifier); a "
             + "neural network graph imports with import_model")
@@ -1016,6 +1030,8 @@ def _forest_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, wi
         if not est.startswith("DecisionTree"):
             params += "n_estimators\ti\t" + String(count) + "\n"
     archive_add_named(file, archive_string(String("params"), params))
+    if classifier:
+        _mark_codes(file, meta)
     return file^
 
 
@@ -1199,8 +1215,10 @@ def _logistic_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, 
     admitted.append(_classes_member(meta, ints, texts))
     admitted.append(_f32_member(String("w"), w, [len(w)]))
     var meta_words: List[Int] = [features, 1 if fit_intercept else 0]
-    return native_archive_logistic_members(admitted^, String("LogisticRegression"), _mode_text(meta) == "fast",
-                                           meta_words)
+    var file = native_archive_logistic_members(admitted^, String("LogisticRegression"), _mode_text(meta) == "fast",
+                                               meta_words)
+    _mark_codes(file, meta)
+    return file^
 
 
 def _antisymmetric(coef: List[Float64], features: Int) -> Bool:

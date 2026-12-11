@@ -54,8 +54,9 @@ from core.onnx_proto_writer import (
 )
 from core.onnx_ml_import import (
     ONNX_ML_DOMAIN, ONNX_META_ESTIMATOR, ONNX_META_PARAMS, ONNX_META_MODE, ONNX_META_CLASSES_DTYPE,
-    ONNX_META_INTERCEPTS, ONNX_META_FIT_INTERCEPT, ONNX_META_ALPHA, ONNX_META_FOREST,
+    ONNX_META_INTERCEPTS, ONNX_META_FIT_INTERCEPT, ONNX_META_ALPHA, ONNX_META_FOREST, ONNX_META_CLASS_CODES,
 )
+from core.archive_member_common import ARCHIVE_CLASS_CODES
 
 comptime ONNX_EXPORT_IR_VERSION = 8
 comptime ONNX_EXPORT_OPSET = 13
@@ -176,6 +177,13 @@ def _labels(members: List[NativeArchiveDecoded], est: String) raises -> _Labels:
             out.ints.append(Int(v))
         return out^
     raise _refuse(est, "class table has dtype " + m.layout.dtype + ", which ONNX holds no label of")
+
+
+def _codes_meta(members: List[NativeArchiveDecoded], mut keys: List[String], mut vals: List[String]):
+    """A classifier fitted on class codes (its file's `class_codes` mark): the metadata key the import re-marks."""
+    if native_archive_field_index(members, String(ARCHIVE_CLASS_CODES)) >= 0:
+        keys.append(String(ONNX_META_CLASS_CODES))
+        vals.append(String("1"))
 
 
 def _label_attr(labels: _Labels) -> OnnxAttr:
@@ -307,6 +315,7 @@ def _forest(members: List[NativeArchiveDecoded], est: String, tag: String) raise
     if labels.real:
         keys.append(String(ONNX_META_CLASSES_DTYPE))
         vals.append(String("float64"))
+    _codes_meta(members, keys, vals)
     attrs.append(OnnxAttr.of_ints(String("class_treeids"), w_tree^))
     attrs.append(OnnxAttr.of_ints(String("class_nodeids"), w_node^))
     attrs.append(OnnxAttr.of_ints(String("class_ids"), w_id^))
@@ -411,6 +420,7 @@ def _logistic(members: List[NativeArchiveDecoded], est: String) raises -> List[U
     if labels.real:
         keys.append(String(ONNX_META_CLASSES_DTYPE))
         vals.append(String("float64"))
+    _codes_meta(members, keys, vals)
     var nodes = List[List[UInt8]]()
     var ins: List[String] = ["X"]
     var outn: List[String] = ["label", "probabilities"]
