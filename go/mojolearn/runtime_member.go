@@ -173,14 +173,19 @@ func (m *Model) callDynamic(md *methodInfo, x, y Array, opts []CallOption) (Outp
 		return Outputs{}, value, nil
 	}
 	defer C.mojolearn_result_free(result)
-	out, err := resultOutputs(result, nil)
+	// (lane fields-form: the RESULT's one read serves its fields and its "@result_class" form field)
+	read, err := readResult(result)
+	if err != nil {
+		return nil, math.NaN(), err
+	}
+	out, err := read.outputs(nil)
 	if err != nil {
 		return nil, math.NaN(), err
 	}
 	if md.op == opFit {
-		// core-forms B2: a fit's result object names its Python class in "@result_class" (a form field, which the
-		// nested reader does not list): kept as an Output of that name (one read, only after a fit that kept a RESULT)
-		if class := resultText(result, "@result_class"); class != "" {
+		// core-forms B2: a fit's result object names its Python class in "@result_class" (a form field, listed after
+		// the public fields by the one read): kept as an Output of that name, no call of its own
+		if class := read.text("@result_class"); class != "" {
 			out = append(out, Output{Name: "@result_class", Array: TextValue(class)})
 		}
 	}
