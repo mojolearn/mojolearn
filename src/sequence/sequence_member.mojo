@@ -347,7 +347,8 @@ def _mint(var words: List[Float64]) raises -> Int:
     state.classifier = words[0] == 1.0
     state.words = words^
     var handle = _STORE.mint(state^)
-    _SlotP(unsafe_from_address=_STORE.lookup(handle))[].stamp = (handle // _INDEX_SPAN) << _STAMP_SHIFT
+    var made = _SlotP(unsafe_from_address=_STORE.lookup(handle))
+    made[].stamp = (handle // _INDEX_SPAN) << _STAMP_SHIFT
     return handle
 
 
