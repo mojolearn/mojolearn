@@ -352,18 +352,32 @@ fn result_fields(name: &str, path: &str, v: &FunctionOutput, out: &mut Vec<(Stri
     }
 }
 
-/// Output `name` of a method's answer: a dotted name walks the nested value (a mapping by key, a list by index).
-fn named_output<'o>(outs: &'o Outputs, name: &str) -> Option<&'o FunctionOutput> {
-    let mut parts = name.split('.');
-    let mut at = outs.get(parts.next()?)?;
-    for p in parts {
+/// Output `name` of a method's or function's answer, as the C runner reads the RESULT field of that name: a dotted name
+/// walks the nested value (a mapping by key, a list by index), and a sparse matrix's part ("graph.indptr", "indices",
+/// "data": a leaf) is its elements as a list of numbers. The function runner reads its expectations through it too
+/// (was `Outputs::get` there: "no output test.0", "graph.indptr", "total.0", "resampled.0").
+pub(super) fn named_output<'o>(outs: &'o Outputs, name: &str) -> Option<std::borrow::Cow<'o, FunctionOutput>> {
+    let parts: Vec<&str> = name.split('.').collect();
+    let mut at = outs.get(parts[0])?;
+    for (k, &p) in parts.iter().enumerate().skip(1) {
         at = match at {
             FunctionOutput::Map(m) => m.get(p)?,
             FunctionOutput::List(items) | FunctionOutput::Tuple(items) => items.get(p.parse::<usize>().ok()?)?,
+            FunctionOutput::Sparse(s) if k + 1 == parts.len() => {
+                let numbers: Vec<f64> = match p {
+                    "indptr" => s.indptr.as_ref()?.iter().map(|&x| x as f64).collect(),
+                    "indices" => s.indices.as_ref()?.iter().map(|&x| x as f64).collect(),
+                    "data" => s.data.clone(),
+                    _ => return None,
+                };
+                return Some(std::borrow::Cow::Owned(FunctionOutput::List(
+                    numbers.into_iter().map(FunctionOutput::Scalar).collect(),
+                )));
+            }
             _ => return None,
         };
     }
-    Some(at)
+    Some(std::borrow::Cow::Borrowed(at))
 }
 
 // [mc_read_quiet]: output `name` of slot `sname` ("" its one output: its one data output, else its one scalar (a
@@ -395,7 +409,7 @@ fn read_as(c: &mut Case<'_>, sname: &str, name: &str, quiet: bool) -> Option<Fie
             }
         }
         if let Some(o) = named_output(outs, &name) {
-            return Some(output_field(o));
+            return Some(output_field(&o));
         }
         if name == "value" {
             return Some(scalar_field(s.value));

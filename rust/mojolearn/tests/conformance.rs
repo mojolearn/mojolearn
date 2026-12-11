@@ -1648,7 +1648,7 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
                 }
             };
             for x in &case.expect {
-                match out.get(&x.name) {
+                match member_cases::named_output(&out, &x.name).as_deref() {
                     None => failures.push(format!("{what}: no output {}", x.name)),
                     // ABI 11 (THE ONE LIST row 5): a TEXT field compared exactly, as the C smoke compares it (its
                     // first value, up to its NUL)
