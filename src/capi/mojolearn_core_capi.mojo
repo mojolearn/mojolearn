@@ -3533,16 +3533,18 @@ def _named_column_rows(i: Int, kind: Int, numbers: Int, integers: Int, tuples: I
 def mojolearn_member_call_form_named(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int, cols: Int,
                                      x_dtype: Int, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, n_keywords: Int,
                                      keywords: Int, kinds: Int, numbers: Int, integers: Int, tuples: Int,
-                                     form: Int) abi("C") -> Int:
+                                     n_arrays: Int, form: Int) abi("C") -> Int:
     """THE FORM OF THE COMING CALL, ASKED WITH THE CALL'S KEYWORDS (lane core-asks, item 1; behind-c-CORE-ENTRIES.md
     "audit adopt-py" 1; was python_capi `_columns_form`, the last mojolearn_member_output_form ask of an adapter): as
     mojolearn_member_call_form, with the coming mojolearn_member_call_named's named values in place of its keyword
     count (keywords, kinds, numbers, integers, tuples exactly as that call passes them; texts and handles are not read).
     An input given as its COLUMNS ("X.0" .. "X.<k-1>", "y.0" .. "y.<k-1>": NonlinearMixedEffects.predict(ID, TIME)) is
     sized as the call stacks it (core/member_call_forms.mojo `member_call_columns`): X rows x k float64 (its rows a
-    column's), y a float64 matrix of its k columns (MOJOLEARN_LAYOUT_Y_MATRIX for a fit). The keyword count of the
-    KEYWORDS rule is the call's own keywords: not the columns, not the reserved feature-names keywords. A call with no
-    column is exactly mojolearn_member_call_form. One pass over the keyword names, no element read; one call."""
+    column's), y a float64 matrix of its k columns (MOJOLEARN_LAYOUT_Y_MATRIX for a fit). The KEYWORDS rule counts
+    the call's own named keywords and n_arrays array entries. Columns and reserved feature names are excluded. One
+    pass over the keyword names, no element read."""
+    if n_arrays < 0:
+        return _arguments("mojolearn_member_call_form_named: n_arrays must be nonnegative")
     if n_keywords < 0 or (n_keywords > 0 and (keywords == 0 or kinds == 0)):
         return _arguments("mojolearn_member_call_form_named: keywords and kinds must hold n_keywords = "
             + String(n_keywords) + " entries")
@@ -3552,7 +3554,7 @@ def mojolearn_member_call_form_named(family: Int, state: Int, op: Int, flags: In
     var x_rows = -1
     var y_columns = 0
     var y_rows_of = -1
-    var own = 0
+    var own = Int(n_arrays > 0)
     for i in range(n_keywords):  # small-loop(the call's keywords: their names, and a column's row word)
         var key = _c_text(key_words[i])
         var xk = member_column_index(key, String("X"))
