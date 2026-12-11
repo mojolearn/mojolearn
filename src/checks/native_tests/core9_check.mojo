@@ -90,9 +90,11 @@ def test_text_label_mixed_refused() raises:
     # type name, NUL; refused naming that type, before any missing label after it; with no name, the generic words
     var packed = _packed(["a"])
     packed.append(UInt8(MEMBER_LABELS_TEXT_MIXED))
-    var name = String("int").as_bytes()
+    var type_name = String("int")
+    var name = type_name.as_bytes()
     for k in range(len(name)):  # small-loop(three bytes)
         packed.append(name[k])
+    _ = type_name.byte_length()
     packed.append(UInt8(0))
     packed.append(UInt8(MEMBER_LABELS_TEXT_NA))
     packed.append(UInt8(0))
