@@ -537,10 +537,32 @@ def result_release_states(handle: Int) -> List[Int]:
 def result_hold(handle: Int) raises -> Int:
     """Lane interchange (capi mojolearn_result_dlpack / _arrow): one more holder of `handle`'s bytes (an export that reads
     a field in place), answered as the result's address, which the export gives back once to `result_drop`. The handle
-    must be live (refused in words otherwise). One atomic increment per export."""
-    var kept = result_at(handle)
-    _ = Atomic.fetch_add(rebind[MutPointer[Int64, MutUntrackedOrigin]](kept[].holders.unsafe_ptr()), Int64(1))
-    return Int(kept)
+    must be live (refused in words otherwise). One locked check and one atomic increment per export.
+    Audit interchange (two threads): taken UNDER THE STORE LOCK that `result_release_states` takes to mark the slot
+    dead, so a hold either comes before the free (the free's drop then leaves the bytes to the export) or after it
+    (refused: the slot is dead); without the lock a free between the live check and the increment freed the bytes
+    the increment then wrote."""
+    if handle <= _RESULT_TAG:
+        raise _refused(handle)
+    var index = handle % _INDEX_SPAN - 1
+    var generation = (handle - _RESULT_TAG) // _INDEX_SPAN
+    if index < 0 or index >= _CHUNKS * _CHUNK:
+        raise _refused(handle)
+    var address = 0
+    var store = _STORE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
+    shared_slot_lock(lock)
+    var base = store[].addresses.unsafe_ptr()[index // _CHUNK]
+    if base != 0:
+        var entry = _EntryPtr(unsafe_from_address=base + (index % _CHUNK) * size_of[ResultEntry]())
+        if entry[].live and entry[].generation == generation and entry[].address != 0:
+            address = entry[].address
+            var kept = FunctionResultPtr(unsafe_from_address=address)
+            _ = Atomic.fetch_add(rebind[MutPointer[Int64, MutUntrackedOrigin]](kept[].holders.unsafe_ptr()), Int64(1))
+    shared_slot_unlock(lock)
+    if address == 0:
+        raise _refused(handle)
+    return address
 
 
 def result_drop(address: Int):

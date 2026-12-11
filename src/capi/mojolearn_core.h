@@ -2336,7 +2336,15 @@ int64_t mojolearn_array_contiguous(const mojolearn_strided *src, void *dst, int6
  * the rows; a TEXT field utf8 (large_utf8 past 2^31 - 1 bytes) over its own bytes; no validity bitmap; refused: rank
  * above 2, a strided lend, booleans (bits), complex, bfloat16, date-time. Every deleter / release may run on any
  * thread. No public RESULT field lives on a device: a Program run's device outputs are the caller's own device arrays,
- * written device to device. */
+ * written device to device.
+ * LIFETIME AND THREADS (audit interchange): the holders of a result's bytes (its handle, each export) are counted with
+ * one atomic word; an export takes its hold under the result store's lock, so a mojolearn_result_free on another
+ * thread either comes after the hold (the bytes stay until the export's last release) or before it (the export is
+ * refused: the handle is dead). Whichever holder goes last frees the bytes, once. An Arrow struct's release marks it
+ * released (release NULL): releasing a released struct does nothing (the Arrow rule). A DLPack deleter frees its
+ * managed tensor: DLPack lets a consumer call it exactly once, and a second call reads freed memory (as with any
+ * producer). The deleters and releases are functions of this library: it must stay loaded while any export of it is
+ * alive (Python never unloads it; a C caller that dlclose()s it first leaves the consumer a dangling callback). */
 #define MOJOLEARN_DLPACK_VERSIONED 1
 #define MOJOLEARN_DLPACK_READ_ONLY 2
 #define MOJOLEARN_DLPACK_INFO_WORDS 4

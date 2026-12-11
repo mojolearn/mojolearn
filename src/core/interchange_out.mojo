@@ -526,10 +526,12 @@ def export_arrow(source: ExportSource, array_out: Int, schema_out: Int, result: 
 
 def result_export_dlpack(handle: Int, name: String, flags: Int) raises -> Int:
     """RESULT field `name` of `handle` as a DLPack managed tensor over the field's own bytes (READ_ONLY when
-    versioned: the handle still reads them); the export holds the result until its deleter runs."""
-    var source = export_source_of_field(result_at(handle), name)
+    versioned: the handle still reads them); the export holds the result until its deleter runs. Audit interchange:
+    the hold is taken FIRST (under the store's lock) and the field read from the held result, so a free on another
+    thread between the two can never leave the export reading freed bytes."""
     var address = result_hold(handle)
     try:
+        var source = export_source_of_field(FunctionResultPtr(unsafe_from_address=address), name)
         return export_dlpack(source, flags, address, 0, 0, True)
     except error:
         result_drop(address)  # the refused export never held it
@@ -538,10 +540,10 @@ def result_export_dlpack(handle: Int, name: String, flags: Int) raises -> Int:
 
 def result_export_arrow(handle: Int, name: String, array_out: Int, schema_out: Int) raises:
     """RESULT field `name` of `handle` into the caller's ArrowArray / ArrowSchema over the field's own bytes; the
-    export holds the result until both are released."""
-    var source = export_source_of_field(result_at(handle), name)
+    export holds the result until both are released. Audit interchange: hold first, as `result_export_dlpack`."""
     var address = result_hold(handle)
     try:
+        var source = export_source_of_field(FunctionResultPtr(unsafe_from_address=address), name)
         export_arrow(source, array_out, schema_out, address, 0, 0)
     except error:
         result_drop(address)
