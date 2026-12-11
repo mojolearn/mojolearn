@@ -302,6 +302,11 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
     if d != fo.n_features:
         raise Error("ValueError: TreeExplainer: the data has " + String(d) + " features; the model reads "
                     + String(fo.n_features))
+    if fo.catboost:
+        # Its splits read projected category columns and its leaves are binary64 summed with a model scale and
+        # bias (xtrees/catboost_predict.mojo); the SHAP units walk the raw float32 node values. Refused here as
+        # well as at the member (xtrees/import_member.mojo) so no glue caller explains it wrongly.
+        raise Error("NotImplementedError: TreeSHAP for imported CatBoost models is unavailable")
     if fo.linear:
         # lane gbdt-gaps-1: a linear leaf is a function of the row, not one value: TreeSHAP does not apply
         raise Error("NotImplementedError: TreeExplainer: a LightGBM model with linear trees (linear_tree=True) is"

@@ -23,7 +23,7 @@ from core.host_parallel import host_parallelize
 from core.shared_slot import SharedSlot
 from core.registry_lock import RegistryLock, RegistryHold
 from std.memory import ArcPointer
-from xtrees.tree_import import ImportedForest
+from xtrees.tree_import import ImportedForest, IMP_FORMAT_CATBOOST
 from xtrees.tree_import_host import import_lease, _tasks_over
 from xtrees.tree_import_units import U32P
 from xtrees.shap import (
@@ -134,6 +134,11 @@ def _prepare_on(mut f: ImportedForest, model: Int, bg: Int, nb: Int, d: Int, ev_
     if d != f.n_features:
         raise Error("ValueError: TreeExplainer: the data has " + String(d) + " features; the model reads "
                     + String(f.n_features))
+    if f.format == IMP_FORMAT_CATBOOST:
+        # Its splits read projected category columns and its leaves are binary64 summed with a model scale and
+        # bias (xtrees/catboost_predict.mojo); the SHAP units walk the raw float32 node values. Refused here as
+        # well as at the member (xtrees/import_member.mojo) so no glue caller explains it wrongly.
+        raise Error("NotImplementedError: TreeSHAP for imported CatBoost models is unavailable")
     if f.linear:
         # lane gbdt-gaps-1: a linear leaf is a function of the row, not one value: TreeSHAP does not apply
         raise Error("NotImplementedError: TreeExplainer: a LightGBM model with linear trees (linear_tree=True) is"
