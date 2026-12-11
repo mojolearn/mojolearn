@@ -164,38 +164,9 @@ impl Error {
     }
 }
 
-/// THE ONE READER OF A TEXT WORD FIELD of a RESULT, RAW (no `check`, so the refusal reader may use it: no recursion
-/// through [`core_error`]): Ok(None) when the RESULT holds no such field or it is not TEXT, Ok(Some(None)) for a None
-/// field (an import problem's op for a value), Ok(Some(Some(text))) its first text; Err(rc) when the copy after a good
-/// sizing fails. Two RESULT reads: the sizing (*cols the byte count, ABI 10 decision (a)) and one copy. (Audit
-/// adopt-rust-mojo: [`refusal_field`] and [`form_word`] were two copies of this read; both are this one now.)
-fn text_field_raw(result: i64, name: &CStr) -> std::result::Result<Option<Option<String>>, i64> {
-    let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
-    // SAFETY: a live result handle; dst NULL sizes the field (a RESULT without it refuses, nothing written).
-    let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) };
-    if rc != 0 {
-        return Ok(None);
-    }
-    if dtype == sys::MOJOLEARN_DTYPE_NONE {
-        return Ok(Some(None));
-    }
-    if dtype != sys::MOJOLEARN_DTYPE_TEXT {
-        return Ok(None);
-    }
-    let Some(mut bytes) = usize::try_from(cols).ok().and_then(|n| zeroed::<u8>(n, "a text field").ok()) else {
-        return Ok(None);
-    };
-    if !bytes.is_empty() {
-        // SAFETY: bytes holds `cols` writable bytes, the field's byte count as just answered; copied as stored.
-        let rc = unsafe {
-            sys::mojolearn_result_get(result, name.as_ptr(), bytes.as_mut_ptr().cast::<c_void>(), cols, -1, &mut rows, &mut cols, &mut dtype)
-        };
-        if rc != 0 {
-            return Err(rc);
-        }
-    }
-    Ok(Some(texts_of(&bytes).into_iter().next()))
-}
+// (Deleted, lane fields-form: `text_field_raw`, the raw two-call read of a TEXT word field shared by refusal_field and
+// form_word; ResultRead::text_word answers the same from the RESULT's one read, and ResultRead::raw reads it with no
+// `check`.)
 
 // (Deleted, lane fields-form: `refusal_field`, one refusal part by a sizing and a copy call; core_error reads every
 // part from the refusal's one read, ResultRead::text_word.)
