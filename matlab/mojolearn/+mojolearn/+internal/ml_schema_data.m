@@ -4795,7 +4795,7 @@ s.answer_forms = cell(1, 0);
 s.answer_values = {};
 s.method_names = {'fit'};
 s.method_info = cell(1, 1);
-s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'inner_iter', 'outer_iter'}}, 'param_types', {{'int|None', 'int|None'}}, 'positional', {{'inner_iter', 'outer_iter'}}, 'result_object', {{'observed', 'seasonal', 'trend', 'resid', 'weights'}}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {{'inner_iter', 'outer_iter'}}, 'param_types', {{'int|None', 'int|None'}}, 'positional', {{'inner_iter', 'outer_iter'}}, 'result_object', {{'observed', 'seasonal', 'trend', 'resid', 'weights'}}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'result_class', 'DecomposeResult');
 end
 
 function s = ml_schema_ExponentialSmoothing()
@@ -15592,7 +15592,7 @@ s.method_names = {'fit', 'get_level', '__getitem__', 'reconstruct', '__setitem__
 s.method_info = cell(1, 5);
 s.method_info{1} = struct('call', '', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {{'X', 'y'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{2} = struct('call', 'result', 'outputs', {{'data', 'natural_index', 'path'}}, 'param_names', {{'level', 'order', 'decompose'}}, 'param_types', {{'int', 'str', 'bool'}}, 'positional', {{'level', 'order', 'decompose'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {{'data', 'path'}}, 'param_names', {{'path'}}, 'param_types', {{'str'}}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{3} = struct('call', 'result', 'outputs', {{'data', 'path'}}, 'param_names', {{'path'}}, 'param_types', {{'str'}}, 'positional', {{'path'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{4} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'update'}}, 'param_types', {{'bool'}}, 'positional', {{'update'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 s.method_info{5} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {{'path', 'data'}}, 'param_types', {{'str', 'array'}}, 'positional', {{'path', 'data'}}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
 end
@@ -16324,8 +16324,8 @@ s.answer_values = {};
 s.method_names = {'__len__', '__iter__', '__getitem__'};
 s.method_info = cell(1, 3);
 s.method_info{1} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', 'result', 'outputs', {{'dict', 'choices', 'order'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{3} = struct('call', 'result', 'outputs', {{'dict', 'choices', 'order'}}, 'param_names', {{'ind'}}, 'param_types', {{'int|positions'}}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', 'result', 'outputs', {{'dict', 'choices', 'order'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'grid', 'list');
+s.method_info{3} = struct('call', 'result', 'outputs', {{'dict', 'choices', 'order'}}, 'param_names', {{'ind'}}, 'param_types', {{'int|positions'}}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'grid', 'one');
 end
 
 function s = ml_schema_ParameterSampler()
@@ -16363,7 +16363,7 @@ s.answer_values = {};
 s.method_names = {'__len__', '__iter__'};
 s.method_info = cell(1, 2);
 s.method_info{1} = struct('call', 'result', 'outputs', {cell(1, 0)}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
-s.method_info{2} = struct('call', 'result', 'outputs', {{'dict', 'choices', 'order'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)});
+s.method_info{2} = struct('call', 'result', 'outputs', {{'dict', 'choices', 'order'}}, 'param_names', {cell(1, 0)}, 'param_types', {cell(1, 0)}, 'positional', {cell(1, 0)}, 'result_object', {cell(1, 0)}, 'rich', {[]}, 'sparse_out', false, 'rich_kw', {[]}, 'array_kw', {cell(1, 0)}, 'grid', 'list');
 end
 
 function s = ml_schema_PermutationMethod()

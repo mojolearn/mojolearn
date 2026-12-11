@@ -51,13 +51,13 @@ def getFeatureNamesOut (m : PolynomialCountSketch) (inputFeatures : Arg := .unse
   Runtime.call m.model 1968 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Hash indices of each degree, over the features and the constant column. (Python's `indexHash_`, shape [g,h].) -/
-def indexHash_ (m : PolynomialCountSketch) : IO Value := Runtime.attr m.model "indexHash_" 0
+def indexHash_ (m : PolynomialCountSketch) : IO Value := Runtime.attrDense m.model "indexHash_" 2
 
 /-- Hash signs of each degree, over the features and the constant column. (Python's `bitHash_`, shape [g,h].) -/
-def bitHash_ (m : PolynomialCountSketch) : IO Value := Runtime.attr m.model "bitHash_" 0
+def bitHash_ (m : PolynomialCountSketch) : IO Value := Runtime.attrDense m.model "bitHash_" 2
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : PolynomialCountSketch) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : PolynomialCountSketch) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common PolynomialCountSketch "PolynomialCountSketch"
 
@@ -104,7 +104,7 @@ def getFeatureNamesOut (m : AdditiveChi2Sampler) (inputFeatures : Arg := .unset)
   Runtime.call m.model 1972 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : AdditiveChi2Sampler) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : AdditiveChi2Sampler) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common AdditiveChi2Sampler "AdditiveChi2Sampler"
 
@@ -153,13 +153,13 @@ def getFeatureNamesOut (m : SkewedChi2Sampler) (inputFeatures : Arg := .unset) (
   Runtime.call m.model 1976 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Random projection weights. (Python's `random_weights_`, shape [d,c].) -/
-def randomWeights_ (m : SkewedChi2Sampler) : IO Value := Runtime.attr m.model "random_weights_" 0
+def randomWeights_ (m : SkewedChi2Sampler) : IO Value := Runtime.attrDense m.model "random_weights_" 0
 
 /-- Random offsets. (Python's `random_offset_`, shape [c].) -/
-def randomOffset_ (m : SkewedChi2Sampler) : IO Value := Runtime.attr m.model "random_offset_" 0
+def randomOffset_ (m : SkewedChi2Sampler) : IO Value := Runtime.attrDense m.model "random_offset_" 0
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : SkewedChi2Sampler) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : SkewedChi2Sampler) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common SkewedChi2Sampler "SkewedChi2Sampler"
 
@@ -214,25 +214,25 @@ def score (m : LabelPropagation) (X : NDArray) (y : NDArray) (sampleWeight : Opt
   Runtime.call m.model 1980 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Class labels (the unlabeled marker -1 left out). (Python's `classes_`, shape [c].) -/
-def classes_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "classes_" 0
+def classes_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "classes_"
 
 /-- The training rows. (Python's `X_`, shape [n,d].) -/
-def X_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "X_" 0
+def X_ (m : LabelPropagation) : IO Value := Runtime.attrDense m.model "X_" 0
 
 /-- Class distribution of each training row. (Python's `label_distributions_`, shape [n,c].) -/
-def labelDistributions_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "label_distributions_" 0
+def labelDistributions_ (m : LabelPropagation) : IO Value := Runtime.attrDense m.model "label_distributions_" 0
 
 /-- Label assigned to each training row. (Python's `transduction_`, shape [n].) -/
-def transduction_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "transduction_" 0
+def transduction_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "transduction_"
 
 /-- Number of iterations run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The iterations run and the propagation loop's milliseconds. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "fit_loop_"
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : LabelPropagation) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common LabelPropagation "LabelPropagation"
 
@@ -289,25 +289,25 @@ def score (m : LabelSpreading) (X : NDArray) (y : NDArray) (sampleWeight : Optio
   Runtime.call m.model 1984 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Class labels (the unlabeled marker -1 left out). (Python's `classes_`, shape [c].) -/
-def classes_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "classes_" 0
+def classes_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "classes_"
 
 /-- The training rows. (Python's `X_`, shape [n,d].) -/
-def X_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "X_" 0
+def X_ (m : LabelSpreading) : IO Value := Runtime.attrDense m.model "X_" 0
 
 /-- Class distribution of each training row. (Python's `label_distributions_`, shape [n,c].) -/
-def labelDistributions_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "label_distributions_" 0
+def labelDistributions_ (m : LabelSpreading) : IO Value := Runtime.attrDense m.model "label_distributions_" 0
 
 /-- Label assigned to each training row. (Python's `transduction_`, shape [n].) -/
-def transduction_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "transduction_" 0
+def transduction_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "transduction_"
 
 /-- Number of iterations run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The iterations run and the propagation loop's milliseconds. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "fit_loop_"
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : LabelSpreading) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common LabelSpreading "LabelSpreading"
 
@@ -362,16 +362,16 @@ def getFeatureNamesOut (m : KNNImputer) (inputFeatures : Arg := .unset) (kwargs 
   Runtime.call m.model 1988 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : KNNImputer) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : KNNImputer) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- The training rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
-def _fitX (m : KNNImputer) : IO Value := Runtime.attr m.model "_fit_X" 0
+def _fitX (m : KNNImputer) : IO Value := Runtime.attrDense m.model "_fit_X" 0
 
 /-- 1 for each column with at least one value at fit (scikit-learn's private _valid_mask). (Python's `_valid_mask`, shape [d].) -/
-def _validMask (m : KNNImputer) : IO Value := Runtime.attr m.model "_valid_mask" 0
+def _validMask (m : KNNImputer) : IO Value := Runtime.attrDense m.model "_valid_mask" 2
 
 /-- The columns that had a missing value at fit. (Python's `_missing_features`, shape [m].) -/
-def _missingFeatures (m : KNNImputer) : IO Value := Runtime.attr m.model "_missing_features" 0
+def _missingFeatures (m : KNNImputer) : IO Value := Runtime.attrDense m.model "_missing_features" 2
 
 mojolearn_common KNNImputer "KNNImputer"
 
@@ -430,28 +430,28 @@ def score (m : SVGP) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray 
   Runtime.call m.model 1993 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The inducing points. (Python's `Z_`, shape [m,d].) -/
-def Z_ (m : SVGP) : IO Value := Runtime.attr m.model "Z_" 0
+def Z_ (m : SVGP) : IO Value := Runtime.attrDense m.model "Z_" 0
 
 /-- Mean of the variational distribution over the inducing values. (Python's `q_mu_`, shape [m].) -/
-def qMu_ (m : SVGP) : IO Value := Runtime.attr m.model "q_mu_" 0
+def qMu_ (m : SVGP) : IO Value := Runtime.attrDense m.model "q_mu_" 0
 
 /-- Cholesky factor of the variational covariance. (Python's `q_sqrt_`, shape [m,m].) -/
-def qSqrt_ (m : SVGP) : IO Value := Runtime.attr m.model "q_sqrt_" 0
+def qSqrt_ (m : SVGP) : IO Value := Runtime.attrDense m.model "q_sqrt_" 0
 
 /-- The predictive mean weights over the inducing points. (Python's `alpha_`, shape [m].) -/
-def alpha_ (m : SVGP) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : SVGP) : IO Value := Runtime.attrDense m.model "alpha_" 0
 
 /-- The predictive covariance factor over the inducing points. (Python's `C_`, shape [m,m].) -/
-def C_ (m : SVGP) : IO Value := Runtime.attr m.model "C_" 0
+def C_ (m : SVGP) : IO Value := Runtime.attrDense m.model "C_" 0
 
 /-- Evidence lower bound at the end of the fit. (Python's `elbo_`, shape scalar.) -/
-def elbo_ (m : SVGP) : IO Value := Runtime.attr m.model "elbo_" 0
+def elbo_ (m : SVGP) : IO Value := Runtime.attr m.model "elbo_"
 
 /-- Arithmetic of the fit: 'float-float'. (Python's `precision_`, shape scalar.) -/
-def precision_ (m : SVGP) : IO Value := Runtime.attr m.model "precision_" 0
+def precision_ (m : SVGP) : IO Value := Runtime.attr m.model "precision_"
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : SVGP) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : SVGP) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common SVGP "SVGP"
 

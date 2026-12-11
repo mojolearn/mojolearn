@@ -6443,18 +6443,22 @@ const _ESTIMATOR_ROWS = Any[
 ]
 _define_estimators(_ESTIMATOR_ROWS, _KW_DOCS)
 
+_answers(::Type{Estimator{:IVFPQIndex}}) = Dict{String,Tuple}("centers_" => (:dense, _DTYPE_F32), "list_offsets_" => (:dense, _DTYPE_I32), "list_indices_" => (:dense, _DTYPE_I32), "codebooks_" => (:dense, _DTYPE_F32), "codes_" => (:dense, _DTYPE_I32), "n_candidates_" => (:dense, _DTYPE_I32))
 const _M_IVFPQIndex_fit = _Method("IVFPQIndex", "fit", :none, _NO_TYPES)
 const _M_IVFPQIndex_search = _Method("IVFPQIndex", "search", :k, _NO_TYPES; call = :result, rich = _Rich(String["X", "filter"], Tuple{String,Vector{String},Bool,Bool}[("filter", String["U8"], true, false)], false, Tuple{String,Symbol,String,Bool}[("distances", :array, "", false), ("indices", :array, "", false)], :core, false, Dict{String,String}("queries" => "X")))
 search(model::IVFPQIndex, args...; kwargs...) = _call_rich(model, _M_IVFPQIndex_search, args, kwargs)
 
+_answers(::Type{Estimator{:IVFSQIndex}}) = Dict{String,Tuple}("centers_" => (:dense, _DTYPE_F32), "list_offsets_" => (:dense, _DTYPE_I32), "list_indices_" => (:dense, _DTYPE_I32), "codes_" => (:dense, _DTYPE_I32), "sq_vmin_" => (:dense, _DTYPE_F32), "sq_delta_" => (:dense, _DTYPE_F32), "n_candidates_" => (:dense, _DTYPE_I32))
 const _M_IVFSQIndex_fit = _Method("IVFSQIndex", "fit", :none, _NO_TYPES)
 const _M_IVFSQIndex_search = _Method("IVFSQIndex", "search", :k, _NO_TYPES; call = :result, rich = _Rich(String["X", "filter"], Tuple{String,Vector{String},Bool,Bool}[("filter", String["U8"], true, false)], false, Tuple{String,Symbol,String,Bool}[("distances", :array, "", false), ("indices", :array, "", false)], :core, false, Dict{String,String}("queries" => "X")))
 search(model::IVFSQIndex, args...; kwargs...) = _call_rich(model, _M_IVFSQIndex_search, args, kwargs)
 
+_answers(::Type{Estimator{:IVFRaBitQIndex}}) = Dict{String,Tuple}("centers_" => (:dense, _DTYPE_F32), "list_offsets_" => (:dense, _DTYPE_I32), "list_indices_" => (:dense, _DTYPE_I32), "codes_" => (:dense, _DTYPE_I32), "norms_" => (:dense, _DTYPE_F32), "ip_factors_" => (:dense, _DTYPE_F32), "n_candidates_" => (:dense, _DTYPE_I32))
 const _M_IVFRaBitQIndex_fit = _Method("IVFRaBitQIndex", "fit", :none, _NO_TYPES)
 const _M_IVFRaBitQIndex_search = _Method("IVFRaBitQIndex", "search", :k, _NO_TYPES; call = :result, rich = _Rich(String["X", "filter"], Tuple{String,Vector{String},Bool,Bool}[("filter", String["U8"], true, false)], false, Tuple{String,Symbol,String,Bool}[("distances", :array, "", false), ("indices", :array, "", false)], :core, false, Dict{String,String}("queries" => "X")))
 search(model::IVFRaBitQIndex, args...; kwargs...) = _call_rich(model, _M_IVFRaBitQIndex_search, args, kwargs)
 
+_answers(::Type{Estimator{:CagraIndex}}) = Dict{String,Tuple}("dataset_" => (:dense, _DTYPE_F32), "graph_" => (:dense, _DTYPE_I32))
 const _M_CagraIndex_fit = _Method("CagraIndex", "fit", :none, _NO_TYPES)
 const _M_CagraIndex_search = _Method("CagraIndex", "search", :k, _NO_TYPES; call = :result, rich = _Rich(String["X", "filter"], Tuple{String,Vector{String},Bool,Bool}[("filter", String["U8"], true, false)], false, Tuple{String,Symbol,String,Bool}[("distances", :array, "", false), ("indices", :array, "", false)], :core, false, Dict{String,String}("queries" => "X")))
 search(model::CagraIndex, args...; kwargs...) = _call_rich(model, _M_CagraIndex_search, args, kwargs)
@@ -6492,23 +6496,27 @@ _readings(::Type{Estimator{:HMC}}) = Dict{String,String}("model" => "estimator")
 
 _readings(::Type{Estimator{:NUTS}}) = Dict{String,String}("model" => "estimator")
 
+_answers(::Type{Estimator{:CoxTimeVaryingFitter}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F64), "hazard_ratios_" => (:dense, _DTYPE_F64), "standard_errors_" => (:dense, _DTYPE_F64), "variance_matrix_" => (:dense, _DTYPE_F64), "confidence_intervals_" => (:dense, _DTYPE_F64), "summary_z_" => (:dense, _DTYPE_F64), "summary_p_" => (:dense, _DTYPE_F64), "summary_log2p_" => (:dense, _DTYPE_F64), "summary_exp_coef_lower_" => (:dense, _DTYPE_F64), "summary_exp_coef_upper_" => (:dense, _DTYPE_F64), "baseline_timeline_" => (:dense, _DTYPE_F64), "baseline_cumulative_hazard_" => (:dense, _DTYPE_F64), "baseline_survival_" => (:dense, _DTYPE_F64), "baseline_hazard_" => (:dense, _DTYPE_F64), "norm_mean_" => (:dense, _DTYPE_F64), "norm_std_" => (:dense, _DTYPE_F64), "score_" => (:dense, _DTYPE_F64), "covariate_columns_" => (:dense, _DTYPE_I64), "strata_" => (:dense, _DTYPE_F64))
 const _M_CoxTimeVaryingFitter_fit = _Method("CoxTimeVaryingFitter", "fit", :none, Dict{String,String}("initial_point" => "array|None", "fit_options" => "dict|None"))
 const _M_CoxTimeVaryingFitter_predict_partial_hazard = _Method("CoxTimeVaryingFitter", "predict_partial_hazard", :one, _NO_TYPES)
 const _M_CoxTimeVaryingFitter_predict_log_partial_hazard = _Method("CoxTimeVaryingFitter", "predict_log_partial_hazard", :one, _NO_TYPES)
 
 const _T_ComBat = Dict{String,String}("categorical_cols" => "int|list|tuple|None", "continuous_cols" => "int|list|tuple|None")
+_answers(::Type{Estimator{:ComBat}}) = Dict{String,Tuple}("batches_" => (:dense, _DTYPE_F64), "var_pooled_" => (:dense, _DTYPE_F64), "grand_mean_" => (:dense, _DTYPE_F64), "B_hat_" => (:dense, _DTYPE_F64), "gamma_star_" => (:dense, _DTYPE_F64), "delta_star_" => (:dense, _DTYPE_F64), "gamma_hat_" => (:dense, _DTYPE_F64), "delta_hat_" => (:dense, _DTYPE_F64), "gamma_bar_" => (:dense, _DTYPE_F64), "t2_" => (:dense, _DTYPE_F64), "a_prior_" => (:dense, _DTYPE_F64), "b_prior_" => (:dense, _DTYPE_F64), "feature_columns_" => (:dense, _DTYPE_I64), "categorical_levels_" => (:dense, _DTYPE_F64), "categorical_level_counts_" => (:dense, _DTYPE_I64), "mod_mean_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:ComBat}}) = _T_ComBat
 const _M_ComBat_fit = _Method("ComBat", "fit", :none, _NO_TYPES)
 const _M_ComBat_fit_transform = _Method("ComBat", "fit_transform", :d, _NO_TYPES)
 const _M_ComBat_transform = _Method("ComBat", "transform", :d, _NO_TYPES)
 
 const _T_LogisticRegressionPropensityModel = Dict{String,String}("clip_bounds" => "tuple|list|array")
+_answers(::Type{Estimator{:LogisticRegressionPropensityModel}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:LogisticRegressionPropensityModel}}) = _T_LogisticRegressionPropensityModel
 const _M_LogisticRegressionPropensityModel_fit = _Method("LogisticRegressionPropensityModel", "fit", :none, _NO_TYPES)
 const _M_LogisticRegressionPropensityModel_predict = _Method("LogisticRegressionPropensityModel", "predict", :none, _NO_TYPES; call = :result)
 const _M_LogisticRegressionPropensityModel_fit_predict = _Method("LogisticRegressionPropensityModel", "fit_predict", :none, _NO_TYPES; call = :result)
 
 const _T_IPWEstimator = Dict{String,String}("clip_bounds" => "tuple|list|array", "trim" => "str|None|tuple|list|array")
+_answers(::Type{Estimator{:IPWEstimator}}) = Dict{String,Tuple}("propensity_" => (:dense, _DTYPE_F64), "weights_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:IPWEstimator}}) = _T_IPWEstimator
 _readings(::Type{Estimator{:IPWEstimator}}) = Dict{String,String}("propensity_model" => "hook")
 const _M_IPWEstimator_fit = _Method("IPWEstimator", "fit", :none, Dict{String,String}("treatment" => "array|list", "p" => "array|list|None"))
@@ -6518,6 +6526,7 @@ estimate_ate!(model::IPWEstimator, X = nothing, treatment = _UNSET, y = nothing,
 const _M_IPWEstimator_conf_int = _Method("IPWEstimator", "conf_int", :none, _NO_TYPES; call = :result)
 conf_int(model::IPWEstimator, alpha = _UNSET; kwargs...) = _apply(model, _M_IPWEstimator_conf_int, nothing, nothing, nothing, _with_positional(kwargs, (alpha = alpha,)))
 
+_answers(::Type{Estimator{:DRLearner}}) = Dict{String,Tuple}("propensity_" => (:dense, _DTYPE_F64), "mu0_" => (:dense, _DTYPE_F64), "mu1_" => (:dense, _DTYPE_F64), "pseudo_outcome_" => (:dense, _DTYPE_F64), "folds_" => (:dense, _DTYPE_I64), "coef_" => (:dense, _DTYPE_F32))
 _readings(::Type{Estimator{:DRLearner}}) = Dict{String,String}("model_propensity" => "hook", "model_regression" => "hook", "model_final" => "hook", "featurizer" => "hook")
 const _M_DRLearner_fit = _Method("DRLearner", "fit", :none, Dict{String,String}("T" => "array|list", "W" => "array|list|None"))
 fit!(model::DRLearner, y = nothing, T = _UNSET; sample_weight = nothing, kwargs...) = _fit!(model, _M_DRLearner_fit, nothing, y, sample_weight, _with_positional(kwargs, (T = T,)))
@@ -6526,6 +6535,7 @@ const _M_DRLearner_ate = _Method("DRLearner", "ate", :none, _NO_TYPES; call = :r
 const _M_DRLearner_ate_interval = _Method("DRLearner", "ate_interval", :none, _NO_TYPES; call = :result)
 const _M_DRLearner_att_interval = _Method("DRLearner", "att_interval", :none, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:NearestNeighborMatch}}) = Dict{String,Tuple}("treated_index_" => (:dense, _DTYPE_I64), "control_index_" => (:dense, _DTYPE_I64))
 const _M_NearestNeighborMatch_match = _Method("NearestNeighborMatch", "match", :none, Dict{String,String}("treatment" => "array|list"); call = :result)
 Base.match(model::NearestNeighborMatch, X, treatment = _UNSET; kwargs...) = _apply(model, _M_NearestNeighborMatch_match, X, nothing, nothing, _with_positional(kwargs, (treatment = treatment,)))
 const _M_NearestNeighborMatch_estimate_att = _Method("NearestNeighborMatch", "estimate_att", :none, Dict{String,String}("treatment" => "array|list"); call = :result)
@@ -6533,6 +6543,7 @@ estimate_att(model::NearestNeighborMatch, y = nothing, X = nothing, treatment = 
 const _M_NearestNeighborMatch_att_interval = _Method("NearestNeighborMatch", "att_interval", :none, _NO_TYPES; call = :result)
 att_interval(model::NearestNeighborMatch, alpha = _UNSET; kwargs...) = _apply(model, _M_NearestNeighborMatch_att_interval, nothing, nothing, nothing, _with_positional(kwargs, (alpha = alpha,)))
 
+_answers(::Type{Estimator{:SLearner}}) = Dict{String,Tuple}("models_coef_" => (:dense, _DTYPE_F32))
 _readings(::Type{Estimator{:SLearner}}) = Dict{String,String}("overall_model" => "hook")
 const _M_SLearner_fit = _Method("SLearner", "fit", :none, Dict{String,String}("T" => "array|list"))
 fit!(model::SLearner, y = nothing, T = _UNSET; kwargs...) = _fit!(model, _M_SLearner_fit, nothing, y, nothing, _with_positional(kwargs, (T = T,)))
@@ -6540,6 +6551,7 @@ const _M_SLearner_effect = _Method("SLearner", "effect", :none, _NO_TYPES; call 
 const _M_SLearner_ate = _Method("SLearner", "ate", :none, _NO_TYPES; call = :result)
 const _M_SLearner_predict = _Method("SLearner", "predict", :none, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:TLearner}}) = Dict{String,Tuple}("models_coef_" => (:dense, _DTYPE_F32))
 _readings(::Type{Estimator{:TLearner}}) = Dict{String,String}("models" => "hook")
 const _M_TLearner_fit = _Method("TLearner", "fit", :none, Dict{String,String}("T" => "array|list"))
 fit!(model::TLearner, y = nothing, T = _UNSET; kwargs...) = _fit!(model, _M_TLearner_fit, nothing, y, nothing, _with_positional(kwargs, (T = T,)))
@@ -6547,6 +6559,7 @@ const _M_TLearner_effect = _Method("TLearner", "effect", :none, _NO_TYPES; call 
 const _M_TLearner_ate = _Method("TLearner", "ate", :none, _NO_TYPES; call = :result)
 const _M_TLearner_predict = _Method("TLearner", "predict", :none, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:XLearner}}) = Dict{String,Tuple}("models_coef_" => (:dense, _DTYPE_F32))
 _readings(::Type{Estimator{:XLearner}}) = Dict{String,String}("models" => "hook", "cate_models" => "hook", "propensity_model" => "hook")
 const _M_XLearner_fit = _Method("XLearner", "fit", :none, Dict{String,String}("T" => "array|list"))
 fit!(model::XLearner, y = nothing, T = _UNSET; kwargs...) = _fit!(model, _M_XLearner_fit, nothing, y, nothing, _with_positional(kwargs, (T = T,)))
@@ -6554,14 +6567,17 @@ const _M_XLearner_effect = _Method("XLearner", "effect", :none, _NO_TYPES; call 
 const _M_XLearner_ate = _Method("XLearner", "ate", :none, _NO_TYPES; call = :result)
 const _M_XLearner_predict = _Method("XLearner", "predict", :none, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:ElasticNet}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32))
 const _M_ElasticNet_fit = _Method("ElasticNet", "fit", :none, _NO_TYPES)
 const _M_ElasticNet_predict = _Method("ElasticNet", "predict", :one, _NO_TYPES)
 const _M_ElasticNet_score = _Method("ElasticNet", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:Lasso}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32))
 const _M_Lasso_fit = _Method("Lasso", "fit", :none, _NO_TYPES)
 const _M_Lasso_predict = _Method("Lasso", "predict", :one, _NO_TYPES)
 const _M_Lasso_score = _Method("Lasso", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:Cholesky}}) = Dict{String,Tuple}("L_" => (:dense, _DTYPE_F32))
 const _M_Cholesky_fit = _Method("Cholesky", "fit", :none, _NO_TYPES)
 const _M_Cholesky_solve = _Method("Cholesky", "solve", :k, _NO_TYPES)
 
@@ -6572,6 +6588,7 @@ const _M_CNNClassifier_predict = _Method("CNNClassifier", "predict", :one, _NO_T
 const _M_CNNClassifier_predict_proba = _Method("CNNClassifier", "predict_proba", :k, _NO_TYPES)
 
 const _T_SplitConformalRegressor = Dict{String,String}("confidence_level" => "float|list")
+_answers(::Type{Estimator{:SplitConformalRegressor}}) = Dict{String,Tuple}("conformity_scores_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:SplitConformalRegressor}}) = _T_SplitConformalRegressor
 _readings(::Type{Estimator{:SplitConformalRegressor}}) = Dict{String,String}("estimator" => "estimator")
 const _M_SplitConformalRegressor_fit = _Method("SplitConformalRegressor", "fit", :none, Dict{String,String}("fit_params" => "dict|None"); rich = _Rich(String["X_train", "y_train", "fit_params"], Tuple{String,Vector{String},Bool,Bool}[("X_train", String["F32", "F64", "I32", "I64"], false, false), ("y_train", String["F32", "F64", "I32", "I64"], false, false), ("fit_params_arrays", String["F32", "F64", "I32", "I64"], true, true)], true, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}()))
@@ -6584,6 +6601,7 @@ const _M_SplitConformalRegressor_predict = _Method("SplitConformalRegressor", "p
 predict(model::SplitConformalRegressor, args...; kwargs...) = _call_rich(model, _M_SplitConformalRegressor_predict, args, kwargs)
 
 const _T_SplitConformalClassifier = Dict{String,String}("confidence_level" => "float|list")
+_answers(::Type{Estimator{:SplitConformalClassifier}}) = Dict{String,Tuple}("conformity_scores_" => (:dense, _DTYPE_F64), "quantiles_" => (:dense, _DTYPE_F64), "randomized_quantiles_" => (:dense, _DTYPE_F64), "k_reg_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:SplitConformalClassifier}}) = _T_SplitConformalClassifier
 _readings(::Type{Estimator{:SplitConformalClassifier}}) = Dict{String,String}("estimator" => "estimator")
 const _M_SplitConformalClassifier_fit = _Method("SplitConformalClassifier", "fit", :none, Dict{String,String}("fit_params" => "dict|None"); rich = _Rich(String["X_train", "y_train", "fit_params"], Tuple{String,Vector{String},Bool,Bool}[("X_train", String["F32", "F64", "I32", "I64"], false, false), ("y_train", String["F32", "F64", "I32", "I64"], false, false), ("fit_params_arrays", String["F32", "F64", "I32", "I64"], true, true)], true, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}()))
@@ -6596,6 +6614,7 @@ const _M_SplitConformalClassifier_predict = _Method("SplitConformalClassifier", 
 predict(model::SplitConformalClassifier, args...; kwargs...) = _call_rich(model, _M_SplitConformalClassifier_predict, args, kwargs)
 
 const _T_CrossConformalRegressor = Dict{String,String}("confidence_level" => "float|list")
+_answers(::Type{Estimator{:CrossConformalRegressor}}) = Dict{String,Tuple}("conformity_scores_" => (:dense, _DTYPE_F64), "folds_" => (:dense, _DTYPE_I32))
 _param_types(::Type{Estimator{:CrossConformalRegressor}}) = _T_CrossConformalRegressor
 _readings(::Type{Estimator{:CrossConformalRegressor}}) = Dict{String,String}("estimator" => "estimator")
 const _M_CrossConformalRegressor_fit_conformalize = _Method("CrossConformalRegressor", "fit_conformalize", :none, Dict{String,String}("fit_params" => "dict|None", "predict_params" => "dict|None"); rich = _Rich(String["X", "y", "groups", "fit_params", "predict_params"], Tuple{String,Vector{String},Bool,Bool}[("X", String["F32", "F64", "I32", "I64"], false, false), ("y", String["F32", "F64", "I32", "I64"], false, false), ("params_arrays", String["F32", "F64", "I32", "I64"], true, true)], true, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}()))
@@ -6606,6 +6625,7 @@ const _M_CrossConformalRegressor_predict = _Method("CrossConformalRegressor", "p
 predict(model::CrossConformalRegressor, args...; kwargs...) = _call_rich(model, _M_CrossConformalRegressor_predict, args, kwargs)
 
 const _T_ConformalizedQuantileRegressor = Dict{String,String}("estimator" => "estimator|list|None")
+_answers(::Type{Estimator{:ConformalizedQuantileRegressor}}) = Dict{String,Tuple}("conformity_scores_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:ConformalizedQuantileRegressor}}) = _T_ConformalizedQuantileRegressor
 _readings(::Type{Estimator{:ConformalizedQuantileRegressor}}) = Dict{String,String}("estimator" => "estimator")
 const _M_ConformalizedQuantileRegressor_fit = _Method("ConformalizedQuantileRegressor", "fit", :none, Dict{String,String}("fit_params" => "dict|None"); rich = _Rich(String["X_train", "y_train", "fit_params"], Tuple{String,Vector{String},Bool,Bool}[("X_train", String["F32", "F64", "I32", "I64"], false, false), ("y_train", String["F32", "F64", "I32", "I64"], false, false), ("fit_params_arrays", String["F32", "F64", "I32", "I64"], true, true)], true, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}()))
@@ -6667,24 +6687,28 @@ const _M_FrankCopula_cdf = _Method("FrankCopula", "cdf", :one, Dict{String,Strin
 cdf(model::FrankCopula, X, args = _UNSET; kwargs...) = _apply(model, _M_FrankCopula_cdf, X, nothing, nothing, _with_positional(kwargs, (args = args,)))
 const _M_FrankCopula_fit_corr_param = _Method("FrankCopula", "fit_corr_param", :none, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:EmpiricalCovariance}}) = Dict{String,Tuple}("location_" => (:dense, _DTYPE_F32), "covariance_" => (:dense, _DTYPE_F32), "precision_" => (:dense, _DTYPE_F32), "covariance_eigenvalues_" => (:dense, _DTYPE_F32), "precision_pinv_" => (:dense, _DTYPE_F32))
 const _M_EmpiricalCovariance_fit = _Method("EmpiricalCovariance", "fit", :none, _NO_TYPES)
 const _M_EmpiricalCovariance_score = _Method("EmpiricalCovariance", "score", :none, _NO_TYPES)
 const _M_EmpiricalCovariance_mahalanobis = _Method("EmpiricalCovariance", "mahalanobis", :one, _NO_TYPES)
 const _M_EmpiricalCovariance_error_norm = _Method("EmpiricalCovariance", "error_norm", :none, _NO_TYPES)
 const _M_EmpiricalCovariance_get_precision = _Method("EmpiricalCovariance", "get_precision", :d, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:ShrunkCovariance}}) = Dict{String,Tuple}("location_" => (:dense, _DTYPE_F32), "covariance_" => (:dense, _DTYPE_F32), "precision_" => (:dense, _DTYPE_F32), "covariance_eigenvalues_" => (:dense, _DTYPE_F32), "precision_pinv_" => (:dense, _DTYPE_F32))
 const _M_ShrunkCovariance_fit = _Method("ShrunkCovariance", "fit", :none, _NO_TYPES)
 const _M_ShrunkCovariance_score = _Method("ShrunkCovariance", "score", :none, _NO_TYPES)
 const _M_ShrunkCovariance_mahalanobis = _Method("ShrunkCovariance", "mahalanobis", :one, _NO_TYPES)
 const _M_ShrunkCovariance_error_norm = _Method("ShrunkCovariance", "error_norm", :none, _NO_TYPES)
 const _M_ShrunkCovariance_get_precision = _Method("ShrunkCovariance", "get_precision", :d, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:LedoitWolf}}) = Dict{String,Tuple}("location_" => (:dense, _DTYPE_F32), "covariance_" => (:dense, _DTYPE_F32), "precision_" => (:dense, _DTYPE_F32), "covariance_eigenvalues_" => (:dense, _DTYPE_F32), "precision_pinv_" => (:dense, _DTYPE_F32))
 const _M_LedoitWolf_fit = _Method("LedoitWolf", "fit", :none, _NO_TYPES)
 const _M_LedoitWolf_score = _Method("LedoitWolf", "score", :none, _NO_TYPES)
 const _M_LedoitWolf_mahalanobis = _Method("LedoitWolf", "mahalanobis", :one, _NO_TYPES)
 const _M_LedoitWolf_error_norm = _Method("LedoitWolf", "error_norm", :none, _NO_TYPES)
 const _M_LedoitWolf_get_precision = _Method("LedoitWolf", "get_precision", :d, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:OAS}}) = Dict{String,Tuple}("location_" => (:dense, _DTYPE_F32), "covariance_" => (:dense, _DTYPE_F32), "precision_" => (:dense, _DTYPE_F32), "covariance_eigenvalues_" => (:dense, _DTYPE_F32), "precision_pinv_" => (:dense, _DTYPE_F32))
 const _M_OAS_fit = _Method("OAS", "fit", :none, _NO_TYPES)
 const _M_OAS_score = _Method("OAS", "score", :none, _NO_TYPES)
 const _M_OAS_mahalanobis = _Method("OAS", "mahalanobis", :one, _NO_TYPES)
@@ -6725,6 +6749,7 @@ const _M_Coordinator_run = _Method("Coordinator", "run", :none, _NO_TYPES; call 
 const _M_Coordinator_drain_events = _Method("Coordinator", "drain_events", :none, _NO_TYPES; call = :result)
 
 const _T_ParallelByteLanguageModelTrainer = Dict{String,String}("devices" => "list")
+_answers(::Type{Estimator{:ParallelByteLanguageModelTrainer}}) = Dict{String,Tuple}("devices" => (:dense, _DTYPE_I64), "_parameters" => (:dense, _DTYPE_F32), "_m" => (:dense, _DTYPE_F32), "_v" => (:dense, _DTYPE_F32), "_flags" => (:dense, _DTYPE_I32))
 _param_types(::Type{Estimator{:ParallelByteLanguageModelTrainer}}) = _T_ParallelByteLanguageModelTrainer
 _readings(::Type{Estimator{:ParallelByteLanguageModelTrainer}}) = Dict{String,String}("state" => "estimator")
 const _M_ParallelByteLanguageModelTrainer_train_step = _Method("ParallelByteLanguageModelTrainer", "train_step", :none, _NO_TYPES; rich = _Rich(String["shards"], Tuple{String,Vector{String},Bool,Bool}[("shards", String["I32"], false, false)], false, Tuple{String,Symbol,String,Bool}[("losses", :data, "", false), ("completed_steps", :data, "", false), ("logical_shards", :data, "", false), ("reduction", :data, "", false)], :core, false, Dict{String,String}()))
@@ -6774,6 +6799,7 @@ Restore from a checkpoint file written by checkpoint() onto devices with schedul
 from_checkpoint(::Type{Estimator{:ParallelByteLanguageModelTrainer}}; checkpoint, devices = _UNSET, pool_optimizer = _UNSET, schedule = _UNSET, kwargs...) = _construct(Estimator{:ParallelByteLanguageModelTrainer}, (checkpoint = checkpoint, devices = devices, pool_optimizer = pool_optimizer, schedule = schedule), kwargs; entry = "ParallelByteLanguageModelTrainer.from_checkpoint", entry_types = Dict{String,String}("devices" => "list"))
 
 const _T_Worker = Dict{String,String}("shards" => "list", "address" => "tuple|str", "checkpoint_steps" => "list", "expected_commits" => "list|tuple|str|None")
+_answers(::Type{Estimator{:Worker}}) = Dict{String,Tuple}("shards" => (:dense, _DTYPE_I64), "_parameters" => (:dense, _DTYPE_F32), "_m" => (:dense, _DTYPE_F32), "_v" => (:dense, _DTYPE_F32), "_flags" => (:dense, _DTYPE_I32))
 _param_types(::Type{Estimator{:Worker}}) = _T_Worker
 _readings(::Type{Estimator{:Worker}}) = Dict{String,String}("state" => "estimator", "batches" => "estimator", "trainer" => "estimator", "lr_for_step" => "estimator")
 _tree_params(::Type{Estimator{:Worker}}) = ("address", "expected_commits",)
@@ -6783,6 +6809,7 @@ const _M_Worker_drain_events = _Method("Worker", "drain_events", :none, _NO_TYPE
 drain_events(model::Worker, args...; kwargs...) = _call_rich(model, _M_Worker_drain_events, args, kwargs)
 
 const _T_CSP = Dict{String,String}("cov_method_params" => "dict|None", "rank" => "int|str|dict|None")
+_answers(::Type{Estimator{:CSP}}) = Dict{String,Tuple}("filters_" => (:dense, _DTYPE_F32), "patterns_" => (:dense, _DTYPE_F32), "mean_" => (:dense, _DTYPE_F32), "std_" => (:dense, _DTYPE_F32), "eigenvalues_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:CSP}}) = _T_CSP
 const _M_CSP_fit = _Method("CSP", "fit", :none, _NO_TYPES)
 const _M_CSP_transform = _Method("CSP", "transform", :k, _NO_TYPES)
@@ -6790,6 +6817,7 @@ const _M_CSP_fit_transform = _Method("CSP", "fit_transform", :k, _NO_TYPES)
 const _M_CSP_inverse_transform = _Method("CSP", "inverse_transform", :k, _NO_TYPES)
 
 const _T_SPoC = Dict{String,String}("cov_method_params" => "dict|None", "rank" => "int|str|dict|None")
+_answers(::Type{Estimator{:SPoC}}) = Dict{String,Tuple}("filters_" => (:dense, _DTYPE_F32), "patterns_" => (:dense, _DTYPE_F32), "mean_" => (:dense, _DTYPE_F32), "std_" => (:dense, _DTYPE_F32), "eigenvalues_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:SPoC}}) = _T_SPoC
 const _M_SPoC_fit = _Method("SPoC", "fit", :none, _NO_TYPES)
 const _M_SPoC_transform = _Method("SPoC", "transform", :k, _NO_TYPES)
@@ -6797,21 +6825,25 @@ const _M_SPoC_fit_transform = _Method("SPoC", "fit_transform", :k, _NO_TYPES)
 const _M_SPoC_inverse_transform = _Method("SPoC", "inverse_transform", :k, _NO_TYPES)
 
 const _T_Xdawn = Dict{String,String}("classes" => "list|None", "baseline_cov" => "array|None")
+_answers(::Type{Estimator{:Xdawn}}) = Dict{String,Tuple}("filters_" => (:dense, _DTYPE_F32), "patterns_" => (:dense, _DTYPE_F32), "evokeds_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Xdawn}}) = _T_Xdawn
 const _M_Xdawn_fit = _Method("Xdawn", "fit", :none, _NO_TYPES)
 const _M_Xdawn_transform = _Method("Xdawn", "transform", :k, _NO_TYPES)
 const _M_Xdawn_fit_transform = _Method("Xdawn", "fit_transform", :k, _NO_TYPES)
 
+_answers(::Type{Estimator{:DARTRegressor}}) = Dict{String,Tuple}("_offsets" => (:dense, _DTYPE_I32), "_colid" => (:dense, _DTYPE_I32), "_quesval" => (:dense, _DTYPE_F32), "_left_child" => (:dense, _DTYPE_I32), "_leaves" => (:dense, _DTYPE_F32), "_values" => (:dense, _DTYPE_F32), "_members" => (:dense, _DTYPE_F64), "_tree_coefs" => (:dense, _DTYPE_F64))
 const _M_DARTRegressor_fit = _Method("DARTRegressor", "fit", :none, _NO_TYPES)
 const _M_DARTRegressor_predict = _Method("DARTRegressor", "predict", :one, _NO_TYPES)
 const _M_DARTRegressor_score = _Method("DARTRegressor", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:DARTClassifier}}) = Dict{String,Tuple}("_offsets" => (:dense, _DTYPE_I32), "_colid" => (:dense, _DTYPE_I32), "_quesval" => (:dense, _DTYPE_F32), "_left_child" => (:dense, _DTYPE_I32), "_leaves" => (:dense, _DTYPE_F32), "_values" => (:dense, _DTYPE_F32), "_members" => (:dense, _DTYPE_F64), "_tree_coefs" => (:dense, _DTYPE_F64), "init_score_" => (:dense, _DTYPE_F64))
 const _M_DARTClassifier_fit = _Method("DARTClassifier", "fit", :none, _NO_TYPES)
 const _M_DARTClassifier_predict = _Method("DARTClassifier", "predict", :one, _NO_TYPES)
 const _M_DARTClassifier_predict_proba = _Method("DARTClassifier", "predict_proba", :k, _NO_TYPES)
 const _M_DARTClassifier_decision_function = _Method("DARTClassifier", "decision_function", :t, _NO_TYPES)
 const _M_DARTClassifier_score = _Method("DARTClassifier", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:PCA}}) = Dict{String,Tuple}("components_" => (:dense, _DTYPE_F32), "mean_" => (:dense, _DTYPE_F32), "explained_variance_" => (:dense, _DTYPE_F32), "explained_variance_ratio_" => (:dense, _DTYPE_F32), "singular_values_" => (:dense, _DTYPE_F32))
 const _M_PCA_fit = _Method("PCA", "fit", :none, _NO_TYPES)
 const _M_PCA_transform = _Method("PCA", "transform", :k, _NO_TYPES)
 const _M_PCA_fit_transform = _Method("PCA", "fit_transform", :k, _NO_TYPES)
@@ -6819,6 +6851,7 @@ const _M_PCA_inverse_transform = _Method("PCA", "inverse_transform", :d, _NO_TYP
 const _M_PCA_get_feature_names_out = _Method("PCA", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::PCA, input_features = _UNSET; kwargs...) = _apply(model, _M_PCA_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:TruncatedSVD}}) = Dict{String,Tuple}("components_" => (:dense, _DTYPE_F32), "explained_variance_" => (:dense, _DTYPE_F32), "explained_variance_ratio_" => (:dense, _DTYPE_F32), "singular_values_" => (:dense, _DTYPE_F32))
 const _M_TruncatedSVD_fit = _Method("TruncatedSVD", "fit", :none, _NO_TYPES)
 const _M_TruncatedSVD_transform = _Method("TruncatedSVD", "transform", :k, _NO_TYPES)
 const _M_TruncatedSVD_fit_transform = _Method("TruncatedSVD", "fit_transform", :k, _NO_TYPES)
@@ -6827,6 +6860,7 @@ const _M_TruncatedSVD_get_feature_names_out = _Method("TruncatedSVD", "get_featu
 get_feature_names_out(model::TruncatedSVD, input_features = _UNSET; kwargs...) = _apply(model, _M_TruncatedSVD_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_KernelDensity = Dict{String,String}("metric_params" => "dict|None")
+_answers(::Type{Estimator{:KernelDensity}}) = Dict{String,Tuple}("_fit_X" => (:dense, _DTYPE_F32), "_sample_weight" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:KernelDensity}}) = _T_KernelDensity
 const _M_KernelDensity_fit = _Method("KernelDensity", "fit", :none, _NO_TYPES)
 const _M_KernelDensity_score_samples = _Method("KernelDensity", "score_samples", :one, _NO_TYPES)
@@ -6834,11 +6868,13 @@ const _M_KernelDensity_score = _Method("KernelDensity", "score", :none, _NO_TYPE
 const _M_KernelDensity_sample = _Method("KernelDensity", "sample", :d, _NO_TYPES; call = :result)
 sample(model::KernelDensity, n_samples = _UNSET, random_state = _UNSET; kwargs...) = _apply(model, _M_KernelDensity_sample, nothing, nothing, nothing, _with_positional(kwargs, (n_samples = n_samples, random_state = random_state,)))
 
+_answers(::Type{Estimator{:DBSCAN}}) = Dict{String,Tuple}("labels_" => (:dense, _DTYPE_I32), "core_sample_indices_" => (:dense, _DTYPE_I32), "components_" => (:dense, _DTYPE_F32))
 const _M_DBSCAN_fit = _Method("DBSCAN", "fit", :none, _NO_TYPES)
 const _M_DBSCAN_fit_predict = _Method("DBSCAN", "fit_predict", :one, _NO_TYPES)
 const _M_DBSCAN_predict = _Method("DBSCAN", "predict", :one, _NO_TYPES)
 
 const _T_LinearDiscriminantAnalysis = Dict{String,String}("priors" => "list|None")
+_answers(::Type{Estimator{:LinearDiscriminantAnalysis}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32), "means_" => (:dense, _DTYPE_F32), "priors_" => (:dense, _DTYPE_F32), "xbar_" => (:dense, _DTYPE_F32), "scalings_" => (:dense, _DTYPE_F32), "explained_variance_ratio_" => (:dense, _DTYPE_F32), "covariance_" => (:dense, _DTYPE_F32), "_coef" => (:dense, _DTYPE_F32), "_inter" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:LinearDiscriminantAnalysis}}) = _T_LinearDiscriminantAnalysis
 const _M_LinearDiscriminantAnalysis_fit = _Method("LinearDiscriminantAnalysis", "fit", :none, _NO_TYPES)
 const _M_LinearDiscriminantAnalysis_predict = _Method("LinearDiscriminantAnalysis", "predict", :one, _NO_TYPES)
@@ -6853,6 +6889,7 @@ const _M_LinearDiscriminantAnalysis_get_feature_names_out = _Method("LinearDiscr
 get_feature_names_out(model::LinearDiscriminantAnalysis, input_features = _UNSET; kwargs...) = _apply(model, _M_LinearDiscriminantAnalysis_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_QuadraticDiscriminantAnalysis = Dict{String,String}("priors" => "list|None")
+_answers(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = Dict{String,Tuple}("means_" => (:dense, _DTYPE_F32), "priors_" => (:dense, _DTYPE_F32), "_rot" => (:dense, _DTYPE_F32), "_logc" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:QuadraticDiscriminantAnalysis}}) = _T_QuadraticDiscriminantAnalysis
 const _M_QuadraticDiscriminantAnalysis_fit = _Method("QuadraticDiscriminantAnalysis", "fit", :none, _NO_TYPES)
 const _M_QuadraticDiscriminantAnalysis_predict = _Method("QuadraticDiscriminantAnalysis", "predict", :one, _NO_TYPES)
@@ -6862,6 +6899,7 @@ const _M_QuadraticDiscriminantAnalysis_predict_joint_log_proba = _Method("Quadra
 const _M_QuadraticDiscriminantAnalysis_decision_function = _Method("QuadraticDiscriminantAnalysis", "decision_function", :k, _NO_TYPES)
 const _M_QuadraticDiscriminantAnalysis_score = _Method("QuadraticDiscriminantAnalysis", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:BaggingClassifier}}) = Dict{String,Tuple}("oob_decision_function_" => (:dense, _DTYPE_F64))
 _readings(::Type{Estimator{:BaggingClassifier}}) = Dict{String,String}("estimator" => "estimator")
 const _M_BaggingClassifier_fit = _Method("BaggingClassifier", "fit", :none, _NO_TYPES)
 const _M_BaggingClassifier_predict = _Method("BaggingClassifier", "predict", :one, _NO_TYPES)
@@ -6870,6 +6908,7 @@ const _M_BaggingClassifier_score = _Method("BaggingClassifier", "score", :none, 
 const _M_BaggingClassifier_set_estimators = _Method("BaggingClassifier", "set_estimators", :none, _NO_TYPES; rich = _Rich(String["value"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
 set_estimators(model::BaggingClassifier, args...; kwargs...) = _call_rich(model, _M_BaggingClassifier_set_estimators, args, kwargs)
 
+_answers(::Type{Estimator{:BaggingRegressor}}) = Dict{String,Tuple}("oob_prediction_" => (:dense, _DTYPE_F64))
 _readings(::Type{Estimator{:BaggingRegressor}}) = Dict{String,String}("estimator" => "estimator")
 const _M_BaggingRegressor_fit = _Method("BaggingRegressor", "fit", :none, _NO_TYPES)
 const _M_BaggingRegressor_predict = _Method("BaggingRegressor", "predict", :one, _NO_TYPES)
@@ -6911,6 +6950,7 @@ const _M_RandomizedSearchCV_decision_function = _Method("RandomizedSearchCV", "d
 const _M_RandomizedSearchCV_transform = _Method("RandomizedSearchCV", "transform", :k, _NO_TYPES)
 const _M_RandomizedSearchCV_score = _Method("RandomizedSearchCV", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:RFE}}) = Dict{String,Tuple}("ranking_" => (:dense, _DTYPE_I64))
 _readings(::Type{Estimator{:RFE}}) = Dict{String,String}("estimator" => "estimator")
 const _M_RFE_fit = _Method("RFE", "fit", :none, _NO_TYPES)
 const _M_RFE_predict = _Method("RFE", "predict", :one, _NO_TYPES)
@@ -6925,6 +6965,7 @@ const _M_RFE_get_feature_names_out = _Method("RFE", "get_feature_names_out", :no
 get_feature_names_out(model::RFE, input_features = _UNSET; kwargs...) = _apply(model, _M_RFE_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_IterativeImputer = Dict{String,String}("min_value" => "float|array", "max_value" => "float|array")
+_answers(::Type{Estimator{:IterativeImputer}}) = Dict{String,Tuple}("_steps" => (:dense, _DTYPE_F32), "_fit_words" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:IterativeImputer}}) = _T_IterativeImputer
 _readings(::Type{Estimator{:IterativeImputer}}) = Dict{String,String}("estimator" => "estimator")
 const _M_IterativeImputer_fit = _Method("IterativeImputer", "fit", :none, _NO_TYPES)
@@ -6934,6 +6975,7 @@ get_feature_names_out(model::IterativeImputer, input_features = _UNSET; kwargs..
 const _M_IterativeImputer_fit_transform = _Method("IterativeImputer", "fit_transform", :k, _NO_TYPES)
 
 const _T_VotingClassifier = Dict{String,String}("weights" => "list|None")
+_answers(::Type{Estimator{:VotingClassifier}}) = Dict{String,Tuple}("_vote_form" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:VotingClassifier}}) = _T_VotingClassifier
 _readings(::Type{Estimator{:VotingClassifier}}) = Dict{String,String}("estimators" => "estimator_list")
 const _M_VotingClassifier_fit = _Method("VotingClassifier", "fit", :none, _NO_TYPES)
@@ -6946,6 +6988,7 @@ const _M_VotingClassifier_get_feature_names_out = _Method("VotingClassifier", "g
 get_feature_names_out(model::VotingClassifier, input_features = _UNSET; kwargs...) = _apply(model, _M_VotingClassifier_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_VotingRegressor = Dict{String,String}("weights" => "list|None")
+_answers(::Type{Estimator{:VotingRegressor}}) = Dict{String,Tuple}("_vote_form" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:VotingRegressor}}) = _T_VotingRegressor
 _readings(::Type{Estimator{:VotingRegressor}}) = Dict{String,String}("estimators" => "estimator_list")
 const _M_VotingRegressor_fit = _Method("VotingRegressor", "fit", :none, _NO_TYPES)
@@ -6956,6 +6999,7 @@ const _M_VotingRegressor_fit_transform = _Method("VotingRegressor", "fit_transfo
 const _M_VotingRegressor_get_feature_names_out = _Method("VotingRegressor", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::VotingRegressor, input_features = _UNSET; kwargs...) = _apply(model, _M_VotingRegressor_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:StackingClassifier}}) = Dict{String,Tuple}("_vote_form" => (:dense, _DTYPE_F64))
 _readings(::Type{Estimator{:StackingClassifier}}) = Dict{String,String}("estimators" => "estimator_list", "final_estimator" => "estimator", "cv" => "cv")
 const _M_StackingClassifier_fit = _Method("StackingClassifier", "fit", :none, _NO_TYPES)
 const _M_StackingClassifier_predict = _Method("StackingClassifier", "predict", :one, _NO_TYPES)
@@ -6966,6 +7010,7 @@ const _M_StackingClassifier_get_feature_names_out = _Method("StackingClassifier"
 get_feature_names_out(model::StackingClassifier, input_features = _UNSET; kwargs...) = _apply(model, _M_StackingClassifier_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 const _M_StackingClassifier_fit_transform = _Method("StackingClassifier", "fit_transform", :k, _NO_TYPES)
 
+_answers(::Type{Estimator{:StackingRegressor}}) = Dict{String,Tuple}("_vote_form" => (:dense, _DTYPE_F64))
 _readings(::Type{Estimator{:StackingRegressor}}) = Dict{String,String}("estimators" => "estimator_list", "final_estimator" => "estimator", "cv" => "cv")
 const _M_StackingRegressor_fit = _Method("StackingRegressor", "fit", :none, _NO_TYPES)
 const _M_StackingRegressor_predict = _Method("StackingRegressor", "predict", :one, _NO_TYPES)
@@ -6981,6 +7026,7 @@ const _M_OneVsRestClassifier_predict = _Method("OneVsRestClassifier", "predict",
 const _M_OneVsRestClassifier_predict_proba = _Method("OneVsRestClassifier", "predict_proba", :k, _NO_TYPES)
 const _M_OneVsRestClassifier_score = _Method("OneVsRestClassifier", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:CalibratedClassifierCV}}) = Dict{String,Tuple}("calibrators_" => (:dense, _DTYPE_F64))
 _readings(::Type{Estimator{:CalibratedClassifierCV}}) = Dict{String,String}("estimator" => "estimator", "cv" => "cv")
 const _M_CalibratedClassifierCV_fit = _Method("CalibratedClassifierCV", "fit", :none, _NO_TYPES)
 const _M_CalibratedClassifierCV_predict = _Method("CalibratedClassifierCV", "predict", :one, _NO_TYPES)
@@ -6992,6 +7038,7 @@ const _M_MultiOutputRegressor_fit = _Method("MultiOutputRegressor", "fit", :none
 const _M_MultiOutputRegressor_predict = _Method("MultiOutputRegressor", "predict", :t, _NO_TYPES)
 const _M_MultiOutputRegressor_score = _Method("MultiOutputRegressor", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:MultiOutputClassifier}}) = Dict{String,Tuple}("n_classes_per_output_" => (:dense, _DTYPE_I64))
 _readings(::Type{Estimator{:MultiOutputClassifier}}) = Dict{String,String}("estimator" => "estimator")
 const _M_MultiOutputClassifier_fit = _Method("MultiOutputClassifier", "fit", :none, _NO_TYPES)
 const _M_MultiOutputClassifier_predict = _Method("MultiOutputClassifier", "predict", :t, _NO_TYPES)
@@ -7005,6 +7052,7 @@ predict_proba(model::MultiOutputClassifier, X; kwargs...) = _apply(model, _M_Mul
 const _M_MultiOutputClassifier_score = _Method("MultiOutputClassifier", "score", :none, _NO_TYPES)
 
 const _T_TreeExplainer = Dict{String,String}("data" => "array|None", "feature_names" => "list|None")
+_answers(::Type{Estimator{:TreeExplainer}}) = Dict{String,Tuple}("expected_value" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:TreeExplainer}}) = _T_TreeExplainer
 _readings(::Type{Estimator{:TreeExplainer}}) = Dict{String,String}("model" => "estimator")
 const _M_TreeExplainer_shap_values = _Method("TreeExplainer", "shap_values", :none, _NO_TYPES; rich = _Rich(String["X", "y", "tree_limit", "approximate", "check_additivity"], Tuple{String,Vector{String},Bool,Bool}[("X", String["F32", "F64", "I32", "I64"], false, false)], false, Tuple{String,Symbol,String,Bool}[("shap_values", :data, "", false)], :core, false, Dict{String,String}()))
@@ -7013,20 +7061,24 @@ const _M_TreeExplainer_shap_interaction_values = _Method("TreeExplainer", "shap_
 shap_interaction_values(model::TreeExplainer, args...; kwargs...) = _call_rich(model, _M_TreeExplainer_shap_interaction_values, args, kwargs)
 
 const _T_KernelExplainer = Dict{String,String}("data" => "array")
+_answers(::Type{Estimator{:KernelExplainer}}) = Dict{String,Tuple}("expected_value" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:KernelExplainer}}) = _T_KernelExplainer
 _readings(::Type{Estimator{:KernelExplainer}}) = Dict{String,String}("model" => "estimator")
 const _M_KernelExplainer_shap_values = _Method("KernelExplainer", "shap_values", :none, _NO_TYPES; rich = _Rich(String["X", "nsamples", "l1_reg"], Tuple{String,Vector{String},Bool,Bool}[("X", String["F32", "F64", "I32", "I64"], false, false)], false, Tuple{String,Symbol,String,Bool}[("shap_values", :data, "", false)], :core, false, Dict{String,String}()))
 shap_values(model::KernelExplainer, args...; kwargs...) = _call_rich(model, _M_KernelExplainer_shap_values, args, kwargs)
 
 const _T_PermutationExplainer = Dict{String,String}("data" => "array")
+_answers(::Type{Estimator{:PermutationExplainer}}) = Dict{String,Tuple}("expected_value" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:PermutationExplainer}}) = _T_PermutationExplainer
 _readings(::Type{Estimator{:PermutationExplainer}}) = Dict{String,String}("model" => "estimator")
 const _M_PermutationExplainer_shap_values = _Method("PermutationExplainer", "shap_values", :none, _NO_TYPES; rich = _Rich(String["X", "npermutations"], Tuple{String,Vector{String},Bool,Bool}[("X", String["F32", "F64", "I32", "I64"], false, false)], false, Tuple{String,Symbol,String,Bool}[("shap_values", :data, "", false)], :core, false, Dict{String,String}()))
 shap_values(model::PermutationExplainer, args...; kwargs...) = _call_rich(model, _M_PermutationExplainer_shap_values, args, kwargs)
 
+_answers(::Type{Estimator{:ImportedTreeModel}}) = Dict{String,Tuple}("classes_" => (:dense, _DTYPE_I64))
 const _M_ImportedTreeModel_predict = _Method("ImportedTreeModel", "predict", :k, Dict{String,String}("iteration_range" => "tuple|list|None"))
 
 const _T_ExtraTreesClassifier = Dict{String,String}("class_weight" => "str|dict|list|None")
+_answers(::Type{Estimator{:ExtraTreesClassifier}}) = Dict{String,Tuple}("_offsets" => (:dense, _DTYPE_I32), "_colid" => (:dense, _DTYPE_I32), "_quesval" => (:dense, _DTYPE_F32), "_left_child" => (:dense, _DTYPE_I32), "_leaves" => (:dense, _DTYPE_F32), "n_classes_" => (:dense, _DTYPE_I64), "n_classes_per_output_" => (:dense, _DTYPE_I64))
 _param_types(::Type{Estimator{:ExtraTreesClassifier}}) = _T_ExtraTreesClassifier
 const _M_ExtraTreesClassifier_fit = _Method("ExtraTreesClassifier", "fit", :none, _NO_TYPES)
 const _M_ExtraTreesClassifier_predict = _Method("ExtraTreesClassifier", "predict", :one, _NO_TYPES)
@@ -7042,6 +7094,7 @@ const _M_ExtraTreesClassifier_apply = _Method("ExtraTreesClassifier", "apply", :
 const _M_ExtraTreesClassifier_staged_predict = _Method("ExtraTreesClassifier", "staged_predict", :k, _NO_TYPES)
 const _M_ExtraTreesClassifier_predict_with_leaves = _Method("ExtraTreesClassifier", "predict_with_leaves", :k, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:ExtraTreesRegressor}}) = Dict{String,Tuple}("_offsets" => (:dense, _DTYPE_I32), "_colid" => (:dense, _DTYPE_I32), "_quesval" => (:dense, _DTYPE_F32), "_left_child" => (:dense, _DTYPE_I32), "_leaves" => (:dense, _DTYPE_F32))
 const _M_ExtraTreesRegressor_fit = _Method("ExtraTreesRegressor", "fit", :none, _NO_TYPES)
 const _M_ExtraTreesRegressor_predict = _Method("ExtraTreesRegressor", "predict", :t, _NO_TYPES)
 const _M_ExtraTreesRegressor_score = _Method("ExtraTreesRegressor", "score", :none, _NO_TYPES)
@@ -7056,6 +7109,7 @@ const _M_InverseRealVectorSHT___call__ = _Method("InverseRealVectorSHT", "__call
 (model::InverseRealVectorSHT)(X = nothing; kwargs...) = _apply(model, _M_InverseRealVectorSHT___call__, X, nothing, nothing, kwargs)
 
 const _T_ARIMA = Dict{String,String}("order" => "tuple", "seasonal_order" => "tuple")
+_answers(::Type{Estimator{:ARIMA}}) = Dict{String,Tuple}("y_" => (:dense, _DTYPE_F32), "exog_" => (:dense, _DTYPE_F32), "params_" => (:dense, _DTYPE_F32), "x_" => (:dense, _DTYPE_F32), "x0_" => (:dense, _DTYPE_F32), "llf_" => (:dense, _DTYPE_F64), "n_iter_" => (:dense, _DTYPE_I32), "retcode_" => (:dense, _DTYPE_I32), "aic_" => (:dense, _DTYPE_F64), "bic_" => (:dense, _DTYPE_F64), "fx_" => (:dense, _DTYPE_F32), "mu_" => (:dense, _DTYPE_F32), "beta_" => (:dense, _DTYPE_F32), "ar_" => (:dense, _DTYPE_F32), "ma_" => (:dense, _DTYPE_F32), "sar_" => (:dense, _DTYPE_F32), "sma_" => (:dense, _DTYPE_F32), "sigma2_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:ARIMA}}) = _T_ARIMA
 const _M_ARIMA_fit = _Method("ARIMA", "fit", :none, Dict{String,String}("exog" => "array"))
 const _M_ARIMA_forecast = _Method("ARIMA", "forecast", :k, Dict{String,String}("exog" => "array"); call = :result)
@@ -7063,6 +7117,7 @@ forecast(model::ARIMA, steps = _UNSET, exog = _UNSET; kwargs...) = _apply(model,
 const _M_ARIMA_predict = _Method("ARIMA", "predict", :k, Dict{String,String}("exog" => "array"); call = :result)
 predict(model::ARIMA, start = _UNSET, var"end" = _UNSET, exog = _UNSET; kwargs...) = _apply(model, _M_ARIMA_predict, nothing, nothing, nothing, _with_positional(kwargs, (start = start, var"end" = var"end", exog = exog,)))
 
+_answers(::Type{Estimator{:AutoTheta}}) = Dict{String,Tuple}("y_" => (:dense, _DTYPE_F32), "info_" => (:dense, _DTYPE_F32))
 const _M_AutoTheta_fit = _Method("AutoTheta", "fit", :none, _NO_TYPES)
 fit!(model::AutoTheta, y, X = nothing; kwargs...) = _fit!(model, _M_AutoTheta_fit, nothing, y, nothing, kwargs)
 const _M_AutoTheta_predict = _Method("AutoTheta", "predict", :k, _NO_TYPES; call = :result)
@@ -7070,6 +7125,7 @@ predict(model::AutoTheta, h = _UNSET, X = nothing, level = _UNSET; kwargs...) = 
 const _M_AutoTheta_forecast = _Method("AutoTheta", "forecast", :k, _NO_TYPES)
 forecast!(model::AutoTheta, y, h = _UNSET, X = nothing, X_future = nothing, level = _UNSET, fitted = _UNSET; kwargs...) = _fit!(model, _M_AutoTheta_forecast, nothing, y, nothing, _with_positional(kwargs, (h = h, level = level, fitted = fitted,)))
 
+_answers(::Type{Estimator{:Theta}}) = Dict{String,Tuple}("y_" => (:dense, _DTYPE_F32), "info_" => (:dense, _DTYPE_F32))
 const _M_Theta_fit = _Method("Theta", "fit", :none, _NO_TYPES)
 fit!(model::Theta, y, X = nothing; kwargs...) = _fit!(model, _M_Theta_fit, nothing, y, nothing, kwargs)
 const _M_Theta_predict = _Method("Theta", "predict", :k, _NO_TYPES; call = :result)
@@ -7077,6 +7133,7 @@ predict(model::Theta, h = _UNSET, X = nothing, level = _UNSET; kwargs...) = _app
 const _M_Theta_forecast = _Method("Theta", "forecast", :k, _NO_TYPES)
 forecast!(model::Theta, y, h = _UNSET, X = nothing, X_future = nothing, level = _UNSET, fitted = _UNSET; kwargs...) = _fit!(model, _M_Theta_forecast, nothing, y, nothing, _with_positional(kwargs, (h = h, level = level, fitted = fitted,)))
 
+_answers(::Type{Estimator{:OptimizedTheta}}) = Dict{String,Tuple}("y_" => (:dense, _DTYPE_F32), "info_" => (:dense, _DTYPE_F32))
 const _M_OptimizedTheta_fit = _Method("OptimizedTheta", "fit", :none, _NO_TYPES)
 fit!(model::OptimizedTheta, y, X = nothing; kwargs...) = _fit!(model, _M_OptimizedTheta_fit, nothing, y, nothing, kwargs)
 const _M_OptimizedTheta_predict = _Method("OptimizedTheta", "predict", :k, _NO_TYPES; call = :result)
@@ -7084,6 +7141,7 @@ predict(model::OptimizedTheta, h = _UNSET, X = nothing, level = _UNSET; kwargs..
 const _M_OptimizedTheta_forecast = _Method("OptimizedTheta", "forecast", :k, _NO_TYPES)
 forecast!(model::OptimizedTheta, y, h = _UNSET, X = nothing, X_future = nothing, level = _UNSET, fitted = _UNSET; kwargs...) = _fit!(model, _M_OptimizedTheta_forecast, nothing, y, nothing, _with_positional(kwargs, (h = h, level = level, fitted = fitted,)))
 
+_answers(::Type{Estimator{:DynamicTheta}}) = Dict{String,Tuple}("y_" => (:dense, _DTYPE_F32), "info_" => (:dense, _DTYPE_F32))
 const _M_DynamicTheta_fit = _Method("DynamicTheta", "fit", :none, _NO_TYPES)
 fit!(model::DynamicTheta, y, X = nothing; kwargs...) = _fit!(model, _M_DynamicTheta_fit, nothing, y, nothing, kwargs)
 const _M_DynamicTheta_predict = _Method("DynamicTheta", "predict", :k, _NO_TYPES; call = :result)
@@ -7091,6 +7149,7 @@ predict(model::DynamicTheta, h = _UNSET, X = nothing, level = _UNSET; kwargs...)
 const _M_DynamicTheta_forecast = _Method("DynamicTheta", "forecast", :k, _NO_TYPES)
 forecast!(model::DynamicTheta, y, h = _UNSET, X = nothing, X_future = nothing, level = _UNSET, fitted = _UNSET; kwargs...) = _fit!(model, _M_DynamicTheta_forecast, nothing, y, nothing, _with_positional(kwargs, (h = h, level = level, fitted = fitted,)))
 
+_answers(::Type{Estimator{:DynamicOptimizedTheta}}) = Dict{String,Tuple}("y_" => (:dense, _DTYPE_F32), "info_" => (:dense, _DTYPE_F32))
 const _M_DynamicOptimizedTheta_fit = _Method("DynamicOptimizedTheta", "fit", :none, _NO_TYPES)
 fit!(model::DynamicOptimizedTheta, y, X = nothing; kwargs...) = _fit!(model, _M_DynamicOptimizedTheta_fit, nothing, y, nothing, kwargs)
 const _M_DynamicOptimizedTheta_predict = _Method("DynamicOptimizedTheta", "predict", :k, _NO_TYPES; call = :result)
@@ -7098,6 +7157,7 @@ predict(model::DynamicOptimizedTheta, h = _UNSET, X = nothing, level = _UNSET; k
 const _M_DynamicOptimizedTheta_forecast = _Method("DynamicOptimizedTheta", "forecast", :k, _NO_TYPES)
 forecast!(model::DynamicOptimizedTheta, y, h = _UNSET, X = nothing, X_future = nothing, level = _UNSET, fitted = _UNSET; kwargs...) = _fit!(model, _M_DynamicOptimizedTheta_forecast, nothing, y, nothing, _with_positional(kwargs, (h = h, level = level, fitted = fitted,)))
 
+_answers(::Type{Estimator{:ETS}}) = Dict{String,Tuple}("y_" => (:dense, _DTYPE_F32), "info_" => (:dense, _DTYPE_F32), "seasonal_states_" => (:dense, _DTYPE_F32))
 const _M_ETS_fit = _Method("ETS", "fit", :none, _NO_TYPES)
 fit!(model::ETS, y, X = nothing; kwargs...) = _fit!(model, _M_ETS_fit, nothing, y, nothing, kwargs)
 const _M_ETS_predict = _Method("ETS", "predict", :k, _NO_TYPES; call = :result)
@@ -7105,6 +7165,7 @@ predict(model::ETS, h = _UNSET, X = nothing, level = _UNSET; kwargs...) = _apply
 const _M_ETS_forecast = _Method("ETS", "forecast", :k, _NO_TYPES)
 forecast!(model::ETS, y, h = _UNSET, X = nothing, X_future = nothing, level = _UNSET, fitted = _UNSET; kwargs...) = _fit!(model, _M_ETS_forecast, nothing, y, nothing, _with_positional(kwargs, (h = h, level = level, fitted = fitted,)))
 
+_answers(::Type{Estimator{:DampedETS}}) = Dict{String,Tuple}("y_" => (:dense, _DTYPE_F32), "info_" => (:dense, _DTYPE_F32), "seasonal_states_" => (:dense, _DTYPE_F32))
 const _M_DampedETS_fit = _Method("DampedETS", "fit", :none, _NO_TYPES)
 fit!(model::DampedETS, y, X = nothing; kwargs...) = _fit!(model, _M_DampedETS_fit, nothing, y, nothing, kwargs)
 const _M_DampedETS_predict = _Method("DampedETS", "predict", :k, _NO_TYPES; call = :result)
@@ -7112,6 +7173,7 @@ predict(model::DampedETS, h = _UNSET, X = nothing, level = _UNSET; kwargs...) = 
 const _M_DampedETS_forecast = _Method("DampedETS", "forecast", :k, _NO_TYPES)
 forecast!(model::DampedETS, y, h = _UNSET, X = nothing, X_future = nothing, level = _UNSET, fitted = _UNSET; kwargs...) = _fit!(model, _M_DampedETS_forecast, nothing, y, nothing, _with_positional(kwargs, (h = h, level = level, fitted = fitted,)))
 
+_answers(::Type{Estimator{:CrostonClassic}}) = Dict{String,Tuple}("mean_" => (:dense, _DTYPE_F32))
 const _M_CrostonClassic_fit = _Method("CrostonClassic", "fit", :none, _NO_TYPES)
 fit!(model::CrostonClassic, y, X = nothing; kwargs...) = _fit!(model, _M_CrostonClassic_fit, nothing, y, nothing, kwargs)
 const _M_CrostonClassic_predict = _Method("CrostonClassic", "predict", :k, _NO_TYPES; call = :result)
@@ -7119,6 +7181,7 @@ predict(model::CrostonClassic, h = _UNSET, X = nothing, level = _UNSET; kwargs..
 const _M_CrostonClassic_forecast = _Method("CrostonClassic", "forecast", :k, _NO_TYPES)
 forecast!(model::CrostonClassic, y, h = _UNSET, X = nothing, X_future = nothing, level = _UNSET, fitted = _UNSET; kwargs...) = _fit!(model, _M_CrostonClassic_forecast, nothing, y, nothing, _with_positional(kwargs, (h = h, level = level, fitted = fitted,)))
 
+_answers(::Type{Estimator{:CrostonOptimized}}) = Dict{String,Tuple}("mean_" => (:dense, _DTYPE_F32))
 const _M_CrostonOptimized_fit = _Method("CrostonOptimized", "fit", :none, _NO_TYPES)
 fit!(model::CrostonOptimized, y, X = nothing; kwargs...) = _fit!(model, _M_CrostonOptimized_fit, nothing, y, nothing, kwargs)
 const _M_CrostonOptimized_predict = _Method("CrostonOptimized", "predict", :k, _NO_TYPES; call = :result)
@@ -7126,6 +7189,7 @@ predict(model::CrostonOptimized, h = _UNSET, X = nothing, level = _UNSET; kwargs
 const _M_CrostonOptimized_forecast = _Method("CrostonOptimized", "forecast", :k, _NO_TYPES)
 forecast!(model::CrostonOptimized, y, h = _UNSET, X = nothing, X_future = nothing, level = _UNSET, fitted = _UNSET; kwargs...) = _fit!(model, _M_CrostonOptimized_forecast, nothing, y, nothing, _with_positional(kwargs, (h = h, level = level, fitted = fitted,)))
 
+_answers(::Type{Estimator{:CrostonSBA}}) = Dict{String,Tuple}("mean_" => (:dense, _DTYPE_F32))
 const _M_CrostonSBA_fit = _Method("CrostonSBA", "fit", :none, _NO_TYPES)
 fit!(model::CrostonSBA, y, X = nothing; kwargs...) = _fit!(model, _M_CrostonSBA_fit, nothing, y, nothing, kwargs)
 const _M_CrostonSBA_predict = _Method("CrostonSBA", "predict", :k, _NO_TYPES; call = :result)
@@ -7133,6 +7197,7 @@ predict(model::CrostonSBA, h = _UNSET, X = nothing, level = _UNSET; kwargs...) =
 const _M_CrostonSBA_forecast = _Method("CrostonSBA", "forecast", :k, _NO_TYPES)
 forecast!(model::CrostonSBA, y, h = _UNSET, X = nothing, X_future = nothing, level = _UNSET, fitted = _UNSET; kwargs...) = _fit!(model, _M_CrostonSBA_forecast, nothing, y, nothing, _with_positional(kwargs, (h = h, level = level, fitted = fitted,)))
 
+_answers(::Type{Estimator{:GARCH}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F32), "conditional_volatility_" => (:dense, _DTYPE_F32), "loglikelihood_" => (:dense, _DTYPE_F32), "n_iter_" => (:dense, _DTYPE_I64), "y_" => (:dense, _DTYPE_F32), "forecast_" => (:dense, _DTYPE_F32))
 const _M_GARCH_fit = _Method("GARCH", "fit", :none, _NO_TYPES)
 fit!(model::GARCH, y = nothing, horizon = _UNSET; kwargs...) = _fit!(model, _M_GARCH_fit, nothing, y, nothing, _with_positional(kwargs, (horizon = horizon,)))
 const _M_GARCH_forecast = _Method("GARCH", "forecast", :k, _NO_TYPES; call = :result)
@@ -7140,17 +7205,20 @@ forecast(model::GARCH, horizon = _UNSET; kwargs...) = _apply(model, _M_GARCH_for
 const _M_GARCH_simulate = _Method("GARCH", "simulate", :t, _NO_TYPES; call = :result)
 
 const _T_VAR = Dict{String,String}("endog" => "array")
+_answers(::Type{Estimator{:VAR}}) = Dict{String,Tuple}("coefs" => (:dense, _DTYPE_F32), "intercept" => (:dense, _DTYPE_F32), "sigma_u" => (:dense, _DTYPE_F32), "resid" => (:dense, _DTYPE_F32), "fittedvalues" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:VAR}}) = _T_VAR
 const _M_VAR_fit = _Method("VAR", "fit", :none, _NO_TYPES)
 fit!(model::VAR, maxlags = _UNSET, method = _UNSET, ic = _UNSET, trend = _UNSET; kwargs...) = _fit!(model, _M_VAR_fit, nothing, nothing, nothing, _with_positional(kwargs, (maxlags = maxlags, method = method, ic = ic, trend = trend,)))
 const _M_VAR_forecast = _Method("VAR", "forecast", :k, _NO_TYPES)
 
 const _T_STL = Dict{String,String}("endog" => "array")
+_answers(::Type{Estimator{:STL}}) = Dict{String,Tuple}("observed" => (:dense, _DTYPE_F32), "seasonal" => (:dense, _DTYPE_F32), "trend" => (:dense, _DTYPE_F32), "resid" => (:dense, _DTYPE_F32), "weights" => (:dense, _DTYPE_F32), "config" => (:dense, _DTYPE_I64))
 _param_types(::Type{Estimator{:STL}}) = _T_STL
 const _M_STL_fit = _Method("STL", "fit", :none, _NO_TYPES; result_object = String["observed", "seasonal", "trend", "resid", "weights"])
-fit!(model::STL, inner_iter = _UNSET, outer_iter = _UNSET; kwargs...) = _result_object(model, _M_STL_fit, _fit!(model, _M_STL_fit, nothing, nothing, nothing, _with_positional(kwargs, (inner_iter = inner_iter, outer_iter = outer_iter,))))
+fit!(model::STL, inner_iter = _UNSET, outer_iter = _UNSET; kwargs...) = _fit!(model, _M_STL_fit, nothing, nothing, nothing, _with_positional(kwargs, (inner_iter = inner_iter, outer_iter = outer_iter,)))
 
 const _T_ExponentialSmoothing = Dict{String,String}("endog" => "array")
+_answers(::Type{Estimator{:ExponentialSmoothing}}) = Dict{String,Tuple}("level_" => (:dense, _DTYPE_F32), "trend_" => (:dense, _DTYPE_F32), "season_" => (:dense, _DTYPE_F32), "sse_" => (:dense, _DTYPE_F32), "alpha_" => (:dense, _DTYPE_F32), "beta_" => (:dense, _DTYPE_F32), "gamma_" => (:dense, _DTYPE_F32), "n_iter_" => (:dense, _DTYPE_I32), "criterion_" => (:dense, _DTYPE_I32))
 _param_types(::Type{Estimator{:ExponentialSmoothing}}) = _T_ExponentialSmoothing
 const _M_ExponentialSmoothing_fit = _Method("ExponentialSmoothing", "fit", :none, _NO_TYPES)
 const _M_ExponentialSmoothing_predict = _Method("ExponentialSmoothing", "predict", :k, _NO_TYPES; call = :result)
@@ -7167,6 +7235,7 @@ const _M_ExponentialSmoothing_get_season = _Method("ExponentialSmoothing", "get_
 get_season(model::ExponentialSmoothing, index = _UNSET; kwargs...) = _apply(model, _M_ExponentialSmoothing_get_season, nothing, nothing, nothing, _with_positional(kwargs, (index = index,)))
 
 const _T_AutoARIMA = Dict{String,String}("endog" => "array")
+_answers(::Type{Estimator{:AutoARIMA}}) = Dict{String,Tuple}("d_" => (:dense, _DTYPE_I64), "order_" => (:dense, _DTYPE_I64), "ic_" => (:dense, _DTYPE_F64), "models_state_" => (:dense, _DTYPE_F32), "models" => (:dense, _DTYPE_I64))
 _param_types(::Type{Estimator{:AutoARIMA}}) = _T_AutoARIMA
 const _M_AutoARIMA_search = _Method("AutoARIMA", "search", :none, Dict{String,String}("d" => "int|list", "D" => "int|list", "p" => "int|list", "q" => "int|list", "P" => "int|list", "Q" => "int|list", "fit_intercept" => "bool|str|list"))
 search!(model::AutoARIMA, s = _UNSET, d = _UNSET, D = _UNSET, p = _UNSET, q = _UNSET, P = _UNSET, Q = _UNSET, fit_intercept = _UNSET, ic = _UNSET, test = _UNSET, seasonal_test = _UNSET, h = _UNSET, maxiter = _UNSET, method = _UNSET, truncate = _UNSET; kwargs...) = _fit!(model, _M_AutoARIMA_search, nothing, nothing, nothing, _with_positional(kwargs, (s = s, d = d, D = D, p = p, q = q, P = P, Q = Q, fit_intercept = fit_intercept, ic = ic, test = test, seasonal_test = seasonal_test, h = h, maxiter = maxiter, method = method, truncate = truncate,)))
@@ -7178,6 +7247,7 @@ const _M_AutoARIMA_forecast = _Method("AutoARIMA", "forecast", :k, _NO_TYPES; ca
 forecast(model::AutoARIMA, nsteps = _UNSET, level = _UNSET; kwargs...) = _apply(model, _M_AutoARIMA_forecast, nothing, nothing, nothing, _with_positional(kwargs, (nsteps = nsteps, level = level,)))
 
 const _T_ProphetForecaster = Dict{String,String}("changepoints" => "array|list|None")
+_answers(::Type{Estimator{:ProphetForecaster}}) = Dict{String,Tuple}("changepoints_t_" => (:dense, _DTYPE_F32), "params_" => (:dense, _DTYPE_F32), "objective_" => (:dense, _DTYPE_F32), "n_iter_" => (:dense, _DTYPE_I64), "trend_" => (:dense, _DTYPE_F32), "info_" => (:dense, _DTYPE_F32), "y_scale_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:ProphetForecaster}}) = _T_ProphetForecaster
 const _M_ProphetForecaster_fit = _Method("ProphetForecaster", "fit", :none, Dict{String,String}("holidays" => "array|list|None"))
 fit!(model::ProphetForecaster, X, y = nothing, holidays = _UNSET; kwargs...) = _fit!(model, _M_ProphetForecaster_fit, X, y, nothing, _with_positional(kwargs, (holidays = holidays,)))
@@ -7187,6 +7257,7 @@ const _M_ProphetForecaster_add_seasonality = _Method("ProphetForecaster", "add_s
 add_seasonality(model::ProphetForecaster, name = _UNSET, period = _UNSET, fourier_order = _UNSET, prior_scale = _UNSET; kwargs...) = _apply(model, _M_ProphetForecaster_add_seasonality, nothing, nothing, nothing, _with_positional(kwargs, (name = name, period = period, fourier_order = fourier_order, prior_scale = prior_scale,)))
 
 const _T_RandomForestClassifier = Dict{String,String}("class_weight" => "str|dict|list|None")
+_answers(::Type{Estimator{:RandomForestClassifier}}) = Dict{String,Tuple}("_offsets" => (:dense, _DTYPE_I32), "_colid" => (:dense, _DTYPE_I32), "_quesval" => (:dense, _DTYPE_F32), "_left_child" => (:dense, _DTYPE_I32), "_leaves" => (:dense, _DTYPE_F32), "feature_importances_" => (:dense, _DTYPE_F32), "n_classes_" => (:dense, _DTYPE_I64), "n_classes_per_output_" => (:dense, _DTYPE_I64), "oob_decision_function_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:RandomForestClassifier}}) = _T_RandomForestClassifier
 const _M_RandomForestClassifier_fit = _Method("RandomForestClassifier", "fit", :none, _NO_TYPES)
 const _M_RandomForestClassifier_predict = _Method("RandomForestClassifier", "predict", :one, _NO_TYPES)
@@ -7202,6 +7273,7 @@ const _M_RandomForestClassifier_apply = _Method("RandomForestClassifier", "apply
 const _M_RandomForestClassifier_staged_predict = _Method("RandomForestClassifier", "staged_predict", :k, _NO_TYPES)
 const _M_RandomForestClassifier_predict_with_leaves = _Method("RandomForestClassifier", "predict_with_leaves", :k, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:RandomForestRegressor}}) = Dict{String,Tuple}("_offsets" => (:dense, _DTYPE_I32), "_colid" => (:dense, _DTYPE_I32), "_quesval" => (:dense, _DTYPE_F32), "_left_child" => (:dense, _DTYPE_I32), "_leaves" => (:dense, _DTYPE_F32), "feature_importances_" => (:dense, _DTYPE_F32), "oob_prediction_" => (:dense, _DTYPE_F64))
 const _M_RandomForestRegressor_fit = _Method("RandomForestRegressor", "fit", :none, _NO_TYPES)
 const _M_RandomForestRegressor_predict = _Method("RandomForestRegressor", "predict", :t, _NO_TYPES)
 const _M_RandomForestRegressor_score = _Method("RandomForestRegressor", "score", :none, _NO_TYPES)
@@ -7211,6 +7283,7 @@ const _M_RandomForestRegressor_predict_with_leaves = _Method("RandomForestRegres
 
 const _T_GradientBoosting = Dict{String,String}("cat_features" => "array|tuple|None", "one_hot_features" => "array|tuple|None", "class_weights" => "array|tuple|None", "monotone_constraints" => "array|tuple|dict|str|None", "interaction_constraints" => "array|str|None")
 _position_params(::Type{Estimator{:GradientBoosting}}) = ("cat_features", "one_hot_features",)
+_answers(::Type{Estimator{:GradientBoosting}}) = Dict{String,Tuple}("feature_importances_" => (:dense, _DTYPE_F64), "loss_curve_" => (:dense, _DTYPE_F64), "test_loss_curve_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:GradientBoosting}}) = _T_GradientBoosting
 const _M_GradientBoosting_fit = _Method("GradientBoosting", "fit", :none, Dict{String,String}("eval_set" => "tuple|list|None", "group_id" => "array|list|None", "subgroup_id" => "array|list|None", "pairs" => "array|list|None", "pairs_weight" => "array|list|None"); rich_kw = _Rich(String["X", "y", "sample_weight", "eval_set", "group_id", "subgroup_id", "pairs", "pairs_weight"], Tuple{String,Vector{String},Bool,Bool}[("eval_set", String["F32", "F64", "I32", "I64"], true, false), ("group_id", String["F32", "F64", "I32", "I64"], true, false), ("subgroup_id", String["F32", "F64", "I32", "I64"], true, false), ("pairs", String["F32", "F64", "I32", "I64"], true, false), ("pairs_weight", String["F32", "F64", "I32", "I64"], true, false)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()), array_kw = String["eval_set", "group_id", "subgroup_id", "pairs", "pairs_weight"])
 fit!(model::GradientBoosting, X, y = nothing, eval_set = _UNSET, group_id = _UNSET, subgroup_id = _UNSET, pairs = _UNSET, pairs_weight = _UNSET; sample_weight = nothing, kwargs...) = _fit!(model, _M_GradientBoosting_fit, X, y, sample_weight, _with_positional(kwargs, (eval_set = eval_set, group_id = group_id, subgroup_id = subgroup_id, pairs = pairs, pairs_weight = pairs_weight,)))
@@ -7221,6 +7294,7 @@ const _M_GradientBoosting_get_tree_leaf_counts = _Method("GradientBoosting", "ge
 const _M_GradientBoosting_get_leaf_values = _Method("GradientBoosting", "get_leaf_values", :none, _NO_TYPES; call = :result)
 
 const _T_GradientBoostingClassifier = Dict{String,String}("class_weights" => "array|tuple|None", "monotone_constraints" => "array|tuple|dict|str|None", "interaction_constraints" => "array|str|None")
+_answers(::Type{Estimator{:GradientBoostingClassifier}}) = Dict{String,Tuple}("feature_importances_" => (:dense, _DTYPE_F64), "loss_curve_" => (:dense, _DTYPE_F64), "test_loss_curve_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:GradientBoostingClassifier}}) = _T_GradientBoostingClassifier
 const _M_GradientBoostingClassifier_fit = _Method("GradientBoostingClassifier", "fit", :none, Dict{String,String}("eval_set" => "tuple|list|None"); rich_kw = _Rich(String["X", "y", "sample_weight", "eval_set"], Tuple{String,Vector{String},Bool,Bool}[("eval_set", String["F32", "F64", "I32", "I64"], true, false)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()), array_kw = String["eval_set"])
 fit!(model::GradientBoostingClassifier, X, y = nothing, eval_set = _UNSET; sample_weight = nothing, kwargs...) = _fit!(model, _M_GradientBoostingClassifier_fit, X, y, sample_weight, _with_positional(kwargs, (eval_set = eval_set,)))
@@ -7230,12 +7304,14 @@ const _M_GradientBoostingClassifier_decision_function = _Method("GradientBoostin
 const _M_GradientBoostingClassifier_score = _Method("GradientBoostingClassifier", "score", :none, _NO_TYPES)
 
 const _T_GradientBoostingRegressor = Dict{String,String}("class_weights" => "array|tuple|None", "monotone_constraints" => "array|tuple|dict|str|None", "interaction_constraints" => "array|str|None")
+_answers(::Type{Estimator{:GradientBoostingRegressor}}) = Dict{String,Tuple}("feature_importances_" => (:dense, _DTYPE_F64), "loss_curve_" => (:dense, _DTYPE_F64), "test_loss_curve_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:GradientBoostingRegressor}}) = _T_GradientBoostingRegressor
 const _M_GradientBoostingRegressor_fit = _Method("GradientBoostingRegressor", "fit", :none, Dict{String,String}("eval_set" => "tuple|list|None"); rich_kw = _Rich(String["X", "y", "sample_weight", "eval_set"], Tuple{String,Vector{String},Bool,Bool}[("eval_set", String["F32", "F64", "I32", "I64"], true, false)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()), array_kw = String["eval_set"])
 fit!(model::GradientBoostingRegressor, X, y = nothing, eval_set = _UNSET; sample_weight = nothing, kwargs...) = _fit!(model, _M_GradientBoostingRegressor_fit, X, y, sample_weight, _with_positional(kwargs, (eval_set = eval_set,)))
 const _M_GradientBoostingRegressor_predict = _Method("GradientBoostingRegressor", "predict", :one, _NO_TYPES)
 const _M_GradientBoostingRegressor_score = _Method("GradientBoostingRegressor", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:OrderedRMSE}}) = Dict{String,Tuple}("feature_importances_" => (:dense, _DTYPE_F64))
 const _M_OrderedRMSE_fit = _Method("OrderedRMSE", "fit", :none, Dict{String,String}("permutation" => "array|list|None"))
 const _M_OrderedRMSE_predict = _Method("OrderedRMSE", "predict", :one, _NO_TYPES)
 const _M_OrderedRMSE_predict_proba = _Method("OrderedRMSE", "predict_proba", :k, _NO_TYPES)
@@ -7245,6 +7321,7 @@ const _M_OrderedRMSE_get_leaf_values = _Method("OrderedRMSE", "get_leaf_values",
 
 const _T_ExperimentalTwoLevelFeatureFreq = Dict{String,String}("sources" => "array|tuple")
 _position_params(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = ("sources",)
+_answers(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = Dict{String,Tuple}("feature_importances_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:ExperimentalTwoLevelFeatureFreq}}) = _T_ExperimentalTwoLevelFeatureFreq
 const _M_ExperimentalTwoLevelFeatureFreq_fit = _Method("ExperimentalTwoLevelFeatureFreq", "fit", :none, _NO_TYPES)
 const _M_ExperimentalTwoLevelFeatureFreq_predict = _Method("ExperimentalTwoLevelFeatureFreq", "predict", :one, _NO_TYPES)
@@ -7254,6 +7331,7 @@ const _M_ExperimentalTwoLevelFeatureFreq_get_tree_leaf_counts = _Method("Experim
 const _M_ExperimentalTwoLevelFeatureFreq_get_leaf_values = _Method("ExperimentalTwoLevelFeatureFreq", "get_leaf_values", :none, _NO_TYPES; call = :result)
 
 const _T_HostGBDT = Dict{String,String}("category_map" => "array|tuple|None")
+_answers(::Type{Estimator{:HostGBDT}}) = Dict{String,Tuple}("feature_importances_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:HostGBDT}}) = _T_HostGBDT
 const _M_HostGBDT_predict = _Method("HostGBDT", "predict", :t, _NO_TYPES)
 const _M_HostGBDT_predict_proba = _Method("HostGBDT", "predict_proba", :k, _NO_TYPES)
@@ -7273,34 +7351,40 @@ Load a model from a file written by GradientBoosting.save; a file saved by anoth
 """
 from_file(::Type{Estimator{:HostGBDT}}; path, kwargs...) = _construct(Estimator{:HostGBDT}, (path = path,), kwargs; entry = "HostGBDT.from_file", entry_types = Dict{String,String}())
 
+_answers(::Type{Estimator{:VariogramModel}}) = Dict{String,Tuple}("variogram_model_parameters_" => (:dense, _DTYPE_F32))
 const _M_VariogramModel_fit = _Method("VariogramModel", "fit", :none, _NO_TYPES)
 const _M_VariogramModel_variogram = _Method("VariogramModel", "variogram", :d, _NO_TYPES)
 const _M_VariogramModel_covariance = _Method("VariogramModel", "covariance", :d, _NO_TYPES)
 
 const _T_SimpleKriging = Dict{String,String}("x" => "array|list", "y" => "array|list", "z" => "array|list", "variogram_parameters" => "list|dict|str|None")
+_answers(::Type{Estimator{:SimpleKriging}}) = Dict{String,Tuple}("lags" => (:dense, _DTYPE_F32), "semivariance" => (:dense, _DTYPE_F32), "variogram_model_parameters" => (:dense, _DTYPE_F32), "X_ADJUSTED" => (:dense, _DTYPE_F32), "Y_ADJUSTED" => (:dense, _DTYPE_F32), "Z" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:SimpleKriging}}) = _T_SimpleKriging
 const _M_SimpleKriging_fit = _Method("SimpleKriging", "fit", :none, _NO_TYPES)
 const _M_SimpleKriging_execute = _Method("SimpleKriging", "execute", :none, Dict{String,String}("xpoints" => "array|list", "ypoints" => "array|list", "mask" => "array|None"); call = :result)
 execute(model::SimpleKriging, style = _UNSET, xpoints = _UNSET, ypoints = _UNSET, mask = _UNSET, backend = _UNSET, n_closest_points = _UNSET; kwargs...) = _apply(model, _M_SimpleKriging_execute, nothing, nothing, nothing, _with_positional(kwargs, (style = style, xpoints = xpoints, ypoints = ypoints, mask = mask, backend = backend, n_closest_points = n_closest_points,)))
 
 const _T_OrdinaryKriging = Dict{String,String}("x" => "array|list", "y" => "array|list", "z" => "array|list", "variogram_parameters" => "list|dict|str|None")
+_answers(::Type{Estimator{:OrdinaryKriging}}) = Dict{String,Tuple}("lags" => (:dense, _DTYPE_F32), "semivariance" => (:dense, _DTYPE_F32), "variogram_model_parameters" => (:dense, _DTYPE_F32), "X_ADJUSTED" => (:dense, _DTYPE_F32), "Y_ADJUSTED" => (:dense, _DTYPE_F32), "Z" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:OrdinaryKriging}}) = _T_OrdinaryKriging
 const _M_OrdinaryKriging_fit = _Method("OrdinaryKriging", "fit", :none, _NO_TYPES)
 const _M_OrdinaryKriging_execute = _Method("OrdinaryKriging", "execute", :none, Dict{String,String}("xpoints" => "array|list", "ypoints" => "array|list", "mask" => "array|None"); call = :result)
 execute(model::OrdinaryKriging, style = _UNSET, xpoints = _UNSET, ypoints = _UNSET, mask = _UNSET, backend = _UNSET, n_closest_points = _UNSET; kwargs...) = _apply(model, _M_OrdinaryKriging_execute, nothing, nothing, nothing, _with_positional(kwargs, (style = style, xpoints = xpoints, ypoints = ypoints, mask = mask, backend = backend, n_closest_points = n_closest_points,)))
 
 const _T_UniversalKriging = Dict{String,String}("x" => "array|list", "y" => "array|list", "z" => "array|list", "variogram_parameters" => "list|dict|str|None", "drift_terms" => "str|list|dict|None", "point_drift" => "array|None", "external_drift" => "array|None", "external_drift_x" => "array|None", "external_drift_y" => "array|None", "specified_drift" => "array|list|None", "functional_drift" => "list|None")
+_answers(::Type{Estimator{:UniversalKriging}}) = Dict{String,Tuple}("lags" => (:dense, _DTYPE_F32), "semivariance" => (:dense, _DTYPE_F32), "variogram_model_parameters" => (:dense, _DTYPE_F32), "X_ADJUSTED" => (:dense, _DTYPE_F32), "Y_ADJUSTED" => (:dense, _DTYPE_F32), "Z" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:UniversalKriging}}) = _T_UniversalKriging
 const _M_UniversalKriging_fit = _Method("UniversalKriging", "fit", :none, _NO_TYPES)
 const _M_UniversalKriging_execute = _Method("UniversalKriging", "execute", :none, Dict{String,String}("xpoints" => "array|list", "ypoints" => "array|list", "mask" => "array|None", "specified_drift_arrays" => "array|list|None"); call = :result)
 execute(model::UniversalKriging, style = _UNSET, xpoints = _UNSET, ypoints = _UNSET, mask = _UNSET, backend = _UNSET, specified_drift_arrays = _UNSET; kwargs...) = _apply(model, _M_UniversalKriging_execute, nothing, nothing, nothing, _with_positional(kwargs, (style = style, xpoints = xpoints, ypoints = ypoints, mask = mask, backend = backend, specified_drift_arrays = specified_drift_arrays,)))
 
 const _T_OrdinaryKriging3D = Dict{String,String}("x" => "array|list", "y" => "array|list", "z" => "array|list", "val" => "array|list", "variogram_parameters" => "list|dict|str|None")
+_answers(::Type{Estimator{:OrdinaryKriging3D}}) = Dict{String,Tuple}("lags" => (:dense, _DTYPE_F32), "semivariance" => (:dense, _DTYPE_F32), "variogram_model_parameters" => (:dense, _DTYPE_F32), "X_ADJUSTED" => (:dense, _DTYPE_F32), "Y_ADJUSTED" => (:dense, _DTYPE_F32), "Z_ADJUSTED" => (:dense, _DTYPE_F32), "VALUES" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:OrdinaryKriging3D}}) = _T_OrdinaryKriging3D
 const _M_OrdinaryKriging3D_fit = _Method("OrdinaryKriging3D", "fit", :none, _NO_TYPES)
 const _M_OrdinaryKriging3D_execute = _Method("OrdinaryKriging3D", "execute", :none, Dict{String,String}("xpoints" => "array|list", "ypoints" => "array|list", "zpoints" => "array|list", "mask" => "array|None"); call = :result)
 execute(model::OrdinaryKriging3D, style = _UNSET, xpoints = _UNSET, ypoints = _UNSET, zpoints = _UNSET, mask = _UNSET, backend = _UNSET, n_closest_points = _UNSET; kwargs...) = _apply(model, _M_OrdinaryKriging3D_execute, nothing, nothing, nothing, _with_positional(kwargs, (style = style, xpoints = xpoints, ypoints = ypoints, zpoints = zpoints, mask = mask, backend = backend, n_closest_points = n_closest_points,)))
 
+_answers(::Type{Estimator{:GaussianProcessRegressor}}) = Dict{String,Tuple}("X_train_" => (:dense, _DTYPE_F32), "y_train_" => (:dense, _DTYPE_F32), "L_" => (:dense, _DTYPE_F32), "alpha_" => (:dense, _DTYPE_F32), "clamped_" => (:dense, _DTYPE_I32))
 _readings(::Type{Estimator{:GaussianProcessRegressor}}) = Dict{String,String}("kernel" => "estimator")
 const _M_GaussianProcessRegressor_fit = _Method("GaussianProcessRegressor", "fit", :none, _NO_TYPES)
 const _M_GaussianProcessRegressor_predict = _Method("GaussianProcessRegressor", "predict", :one, _NO_TYPES)
@@ -7312,6 +7396,7 @@ const _M_GaussianProcessRegressor_log_marginal_likelihood = _Method("GaussianPro
 log_marginal_likelihood(model::GaussianProcessRegressor, theta = _UNSET, eval_gradient = _UNSET, clone_kernel = _UNSET; kwargs...) = _apply(model, _M_GaussianProcessRegressor_log_marginal_likelihood, nothing, nothing, nothing, _with_positional(kwargs, (theta = theta, eval_gradient = eval_gradient, clone_kernel = clone_kernel,)))
 const _M_GaussianProcessRegressor_score = _Method("GaussianProcessRegressor", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:GaussianProcessClassifier}}) = Dict{String,Tuple}("X_train_" => (:dense, _DTYPE_F32), "n_iter_" => (:dense, _DTYPE_I64), "y_train_" => (:dense, _DTYPE_F32), "L_" => (:dense, _DTYPE_F32), "pi_" => (:dense, _DTYPE_F32), "W_sr_" => (:dense, _DTYPE_F32))
 _readings(::Type{Estimator{:GaussianProcessClassifier}}) = Dict{String,String}("kernel" => "estimator")
 const _M_GaussianProcessClassifier_fit = _Method("GaussianProcessClassifier", "fit", :none, _NO_TYPES)
 const _M_GaussianProcessClassifier_predict = _Method("GaussianProcessClassifier", "predict", :one, _NO_TYPES)
@@ -7322,42 +7407,56 @@ log_marginal_likelihood(model::GaussianProcessClassifier, theta = _UNSET, eval_g
 const _M_GaussianProcessClassifier_score = _Method("GaussianProcessClassifier", "score", :none, _NO_TYPES)
 
 const _T_ConstantKernel = Dict{String,String}("constant_value_bounds" => "tuple|list|str")
+_answers(::Type{Estimator{:ConstantKernel}}) = Dict{String,Tuple}("theta" => (:dense, _DTYPE_F64), "bounds" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:ConstantKernel}}) = _T_ConstantKernel
 
 const _T_WhiteKernel = Dict{String,String}("noise_level_bounds" => "tuple|list|str")
+_answers(::Type{Estimator{:WhiteKernel}}) = Dict{String,Tuple}("theta" => (:dense, _DTYPE_F64), "bounds" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:WhiteKernel}}) = _T_WhiteKernel
 
 const _T_RBF = Dict{String,String}("length_scale" => "float|list", "length_scale_bounds" => "tuple|list|str")
+_answers(::Type{Estimator{:RBF}}) = Dict{String,Tuple}("theta" => (:dense, _DTYPE_F64), "bounds" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:RBF}}) = _T_RBF
 
 const _T_Matern = Dict{String,String}("length_scale" => "float|list", "length_scale_bounds" => "tuple|list|str")
+_answers(::Type{Estimator{:Matern}}) = Dict{String,Tuple}("theta" => (:dense, _DTYPE_F64), "bounds" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:Matern}}) = _T_Matern
 
 const _T_TanimotoKernel = Dict{String,String}("variance_bounds" => "tuple|list|str")
+_answers(::Type{Estimator{:TanimotoKernel}}) = Dict{String,Tuple}("theta" => (:dense, _DTYPE_F64), "bounds" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:TanimotoKernel}}) = _T_TanimotoKernel
 
 const _T_MinMaxKernel = Dict{String,String}("variance_bounds" => "tuple|list|str")
+_answers(::Type{Estimator{:MinMaxKernel}}) = Dict{String,Tuple}("theta" => (:dense, _DTYPE_F64), "bounds" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:MinMaxKernel}}) = _T_MinMaxKernel
 
+_answers(::Type{Estimator{:Sum}}) = Dict{String,Tuple}("theta" => (:dense, _DTYPE_F64), "bounds" => (:dense, _DTYPE_F64))
 _readings(::Type{Estimator{:Sum}}) = Dict{String,String}("k1" => "estimator", "k2" => "estimator")
 
+_answers(::Type{Estimator{:Product}}) = Dict{String,Tuple}("theta" => (:dense, _DTYPE_F64), "bounds" => (:dense, _DTYPE_F64))
 _readings(::Type{Estimator{:Product}}) = Dict{String,String}("k1" => "estimator", "k2" => "estimator")
 
 const _T_PageRank = Dict{String,String}("personalization" => "list|array|None", "nstart" => "list|array|None", "dangling" => "list|array|None")
+_answers(::Type{Estimator{:PageRank}}) = Dict{String,Tuple}("pagerank_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:PageRank}}) = _T_PageRank
 const _M_PageRank_fit = _Method("PageRank", "fit", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:Louvain}}) = Dict{String,Tuple}("labels_" => (:dense, _DTYPE_I32))
 const _M_Louvain_fit = _Method("Louvain", "fit", :none, _NO_TYPES)
 const _M_Louvain_fit_predict = _Method("Louvain", "fit_predict", :one, _NO_TYPES)
 
+_answers(::Type{Estimator{:Leiden}}) = Dict{String,Tuple}("labels_" => (:dense, _DTYPE_I32))
 const _M_Leiden_fit = _Method("Leiden", "fit", :none, _NO_TYPES)
 const _M_Leiden_fit_predict = _Method("Leiden", "fit_predict", :one, _NO_TYPES)
 
+_answers(::Type{Estimator{:PAGA}}) = Dict{String,Tuple}("group_sizes_" => (:dense, _DTYPE_I32))
 const _M_PAGA_fit = _Method("PAGA", "fit", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:PhenoGraph}}) = Dict{String,Tuple}("labels_" => (:dense, _DTYPE_I32))
 const _M_PhenoGraph_fit = _Method("PhenoGraph", "fit", :none, _NO_TYPES)
 const _M_PhenoGraph_fit_predict = _Method("PhenoGraph", "fit_predict", :one, _NO_TYPES)
 
+_answers(::Type{Estimator{:HDBSCAN}}) = Dict{String,Tuple}("labels_" => (:dense, _DTYPE_I32), "core_distances_" => (:dense, _DTYPE_F32), "probabilities_" => (:dense, _DTYPE_F32), "_raw_data" => (:dense, _DTYPE_F32), "condensed_parents_" => (:dense, _DTYPE_I32), "condensed_lambdas_" => (:dense, _DTYPE_F32), "exemplars_" => (:dense, _DTYPE_I32), "deaths_" => (:dense, _DTYPE_F32), "selected_clusters_" => (:dense, _DTYPE_I32), "exemplar_label_offsets_" => (:dense, _DTYPE_I32), "index_into_children_" => (:dense, _DTYPE_I32))
 const _M_HDBSCAN_fit = _Method("HDBSCAN", "fit", :none, _NO_TYPES)
 const _M_HDBSCAN_fit_predict = _Method("HDBSCAN", "fit_predict", :one, _NO_TYPES)
 const _M_HDBSCAN_approximate_predict = _Method("HDBSCAN", "approximate_predict", :one, _NO_TYPES; call = :result)
@@ -7367,6 +7466,7 @@ const _M_HDBSCAN_all_points_membership_vectors = _Method("HDBSCAN", "all_points_
 all_points_membership_vectors(model::HDBSCAN, batch_size = _UNSET; kwargs...) = _apply(model, _M_HDBSCAN_all_points_membership_vectors, nothing, nothing, nothing, _with_positional(kwargs, (batch_size = batch_size,)))
 
 const _T_AgglomerativeClustering = Dict{String,String}("connectivity" => "str|array|None")
+_answers(::Type{Estimator{:AgglomerativeClustering}}) = Dict{String,Tuple}("labels_" => (:dense, _DTYPE_I32), "children_" => (:dense, _DTYPE_I32), "_fit_X" => (:dense, _DTYPE_F32), "distances_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:AgglomerativeClustering}}) = _T_AgglomerativeClustering
 const _M_AgglomerativeClustering_fit = _Method("AgglomerativeClustering", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y"], Tuple{String,Vector{String},Bool,Bool}[("connectivity", String["SPARSE"], true, false)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()))
 fit!(model::AgglomerativeClustering, args...; kwargs...) = _call_rich(model, _M_AgglomerativeClustering_fit, args, kwargs)
@@ -7374,29 +7474,34 @@ const _M_AgglomerativeClustering_fit_predict = _Method("AgglomerativeClustering"
 fit_predict!(model::AgglomerativeClustering, args...; kwargs...) = _call_rich(model, _M_AgglomerativeClustering_fit_predict, args, kwargs)
 const _M_AgglomerativeClustering_predict = _Method("AgglomerativeClustering", "predict", :one, _NO_TYPES)
 
+_answers(::Type{Estimator{:IsolationForest}}) = Dict{String,Tuple}("_offsets" => (:dense, _DTYPE_I32), "_feature" => (:dense, _DTYPE_I32), "_threshold" => (:dense, _DTYPE_F32), "_left" => (:dense, _DTYPE_I32), "_right" => (:dense, _DTYPE_I32))
 const _M_IsolationForest_fit = _Method("IsolationForest", "fit", :none, _NO_TYPES)
 const _M_IsolationForest_score_samples = _Method("IsolationForest", "score_samples", :one, _NO_TYPES)
 const _M_IsolationForest_decision_function = _Method("IsolationForest", "decision_function", :one, _NO_TYPES)
 const _M_IsolationForest_predict = _Method("IsolationForest", "predict", :one, _NO_TYPES)
 const _M_IsolationForest_fit_predict = _Method("IsolationForest", "fit_predict", :one, _NO_TYPES)
 
+_answers(::Type{Estimator{:Nystroem}}) = Dict{String,Tuple}("components_" => (:dense, _DTYPE_F32), "component_indices_" => (:dense, _DTYPE_I32), "normalization_" => (:dense, _DTYPE_F32), "eigenvalues_" => (:dense, _DTYPE_F32), "eigenvectors_" => (:dense, _DTYPE_F32))
 const _M_Nystroem_fit = _Method("Nystroem", "fit", :none, _NO_TYPES)
 const _M_Nystroem_transform = _Method("Nystroem", "transform", :k, _NO_TYPES)
 const _M_Nystroem_fit_transform = _Method("Nystroem", "fit_transform", :k, _NO_TYPES)
 const _M_Nystroem_get_feature_names_out = _Method("Nystroem", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::Nystroem, input_features = _UNSET; kwargs...) = _apply(model, _M_Nystroem_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:RBFSampler}}) = Dict{String,Tuple}("random_weights_" => (:dense, _DTYPE_F32), "random_offset_" => (:dense, _DTYPE_F32))
 const _M_RBFSampler_fit = _Method("RBFSampler", "fit", :none, _NO_TYPES)
 const _M_RBFSampler_transform = _Method("RBFSampler", "transform", :k, _NO_TYPES)
 const _M_RBFSampler_fit_transform = _Method("RBFSampler", "fit_transform", :k, _NO_TYPES)
 const _M_RBFSampler_get_feature_names_out = _Method("RBFSampler", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::RBFSampler, input_features = _UNSET; kwargs...) = _apply(model, _M_RBFSampler_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:KernelRidge}}) = Dict{String,Tuple}("dual_coef_" => (:dense, _DTYPE_F32), "X_fit_" => (:dense, _DTYPE_F32))
 const _M_KernelRidge_fit = _Method("KernelRidge", "fit", :none, _NO_TYPES)
 const _M_KernelRidge_predict = _Method("KernelRidge", "predict", :t, _NO_TYPES)
 const _M_KernelRidge_score = _Method("KernelRidge", "score", :none, _NO_TYPES)
 
 const _T_SVC = Dict{String,String}("class_weight" => "str|dict|None")
+_answers(::Type{Estimator{:SVC}}) = Dict{String,Tuple}("support_" => (:dense, _DTYPE_I32), "support_vectors_" => (:dense, _DTYPE_F32), "dual_coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32), "coef_" => (:dense, _DTYPE_F32), "n_support_" => (:dense, _DTYPE_I32), "n_iter_" => (:dense, _DTYPE_I32), "probA_" => (:dense, _DTYPE_F64), "probB_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:SVC}}) = _T_SVC
 const _M_SVC_fit = _Method("SVC", "fit", :none, _NO_TYPES)
 const _M_SVC_decision_function = _Method("SVC", "decision_function", :k, _NO_TYPES)
@@ -7405,11 +7510,13 @@ const _M_SVC_predict_proba = _Method("SVC", "predict_proba", :k, _NO_TYPES)
 const _M_SVC_predict_log_proba = _Method("SVC", "predict_log_proba", :k, _NO_TYPES)
 const _M_SVC_score = _Method("SVC", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:SVR}}) = Dict{String,Tuple}("support_" => (:dense, _DTYPE_I32), "support_vectors_" => (:dense, _DTYPE_F32), "dual_coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32), "coef_" => (:dense, _DTYPE_F32))
 const _M_SVR_fit = _Method("SVR", "fit", :none, _NO_TYPES)
 const _M_SVR_predict = _Method("SVR", "predict", :one, _NO_TYPES)
 const _M_SVR_score = _Method("SVR", "score", :none, _NO_TYPES)
 
 const _T_KMeans = Dict{String,String}("init" => "str|array", "init_centroids" => "array|None")
+_answers(::Type{Estimator{:KMeans}}) = Dict{String,Tuple}("cluster_centers_" => (:dense, _DTYPE_F32), "labels_" => (:dense, _DTYPE_I32))
 _param_types(::Type{Estimator{:KMeans}}) = _T_KMeans
 const _M_KMeans_fit = _Method("KMeans", "fit", :none, _NO_TYPES)
 const _M_KMeans_predict = _Method("KMeans", "predict", :one, _NO_TYPES)
@@ -7420,28 +7527,34 @@ const _M_KMeans_score = _Method("KMeans", "score", :none, _NO_TYPES)
 const _M_KMeans_get_feature_names_out = _Method("KMeans", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::KMeans, input_features = _UNSET; kwargs...) = _apply(model, _M_KMeans_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:LinearRegression}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32))
 const _M_LinearRegression_fit = _Method("LinearRegression", "fit", :none, _NO_TYPES)
 const _M_LinearRegression_predict = _Method("LinearRegression", "predict", :one, _NO_TYPES)
 const _M_LinearRegression_score = _Method("LinearRegression", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:Ridge}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F64))
 const _M_Ridge_fit = _Method("Ridge", "fit", :none, _NO_TYPES)
 const _M_Ridge_predict = _Method("Ridge", "predict", :t, _NO_TYPES)
 const _M_Ridge_score = _Method("Ridge", "score", :none, _NO_TYPES)
 
 const _T_LinearSVC = Dict{String,String}("class_weight" => "dict|str|None")
+_answers(::Type{Estimator{:LinearSVC}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32), "n_iter_" => (:dense, _DTYPE_I64), "objective_" => (:dense, _DTYPE_F64), "retcode_" => (:dense, _DTYPE_I64))
 _param_types(::Type{Estimator{:LinearSVC}}) = _T_LinearSVC
 const _M_LinearSVC_fit = _Method("LinearSVC", "fit", :none, _NO_TYPES)
 const _M_LinearSVC_decision_function = _Method("LinearSVC", "decision_function", :t, _NO_TYPES)
 const _M_LinearSVC_predict = _Method("LinearSVC", "predict", :one, _NO_TYPES)
 const _M_LinearSVC_score = _Method("LinearSVC", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:LinearSVR}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "n_iter_" => (:dense, _DTYPE_I64))
 const _M_LinearSVR_fit = _Method("LinearSVR", "fit", :none, _NO_TYPES)
 const _M_LinearSVR_predict = _Method("LinearSVR", "predict", :one, _NO_TYPES)
 const _M_LinearSVR_score = _Method("LinearSVR", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:ByteLanguageModelConfig}}) = Dict{String,Tuple}("native_shape" => (:dense, _DTYPE_I64), "offsets" => (:dense, _DTYPE_I64), "_parameter_shape_ends" => (:dense, _DTYPE_I64))
 const _M_ByteLanguageModelConfig_to_dict = _Method("ByteLanguageModelConfig", "to_dict", :none, _NO_TYPES; call = :result)
 const _M_ByteLanguageModelConfig_parameter_registry = _Method("ByteLanguageModelConfig", "parameter_registry", :none, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:LanguageModelConfig}}) = Dict{String,Tuple}("native_shape" => (:dense, _DTYPE_I64), "offsets" => (:dense, _DTYPE_I64), "_parameter_shape_ends" => (:dense, _DTYPE_I64))
 const _M_LanguageModelConfig_to_dict = _Method("LanguageModelConfig", "to_dict", :none, _NO_TYPES; call = :result)
 const _M_LanguageModelConfig_parameter_registry = _Method("LanguageModelConfig", "parameter_registry", :none, _NO_TYPES; call = :result)
 
@@ -7477,7 +7590,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const SmallByteLanguageModelTrainer = Estimator{:SmallByteLanguageModelTrainer}
 (::Type{Estimator{:SmallByteLanguageModelTrainer}})(; parameters, data_schedule, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, shape = _UNSET, resident = _UNSET, step_result = _UNSET, device = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _construct(Estimator{:SmallByteLanguageModelTrainer}, (parameters = d_[1], data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), kwargs; block = d_[2]))
-_texts(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = Dict{String,String}("data_schedule" => "json")
+_answers(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = Dict{String,Tuple}("parameters_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = _T_SmallByteLanguageModelTrainer
 _param_names(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = ("parameters", "data_schedule", "lr", "betas", "eps", "weight_decay", "shape", "resident", "step_result", "device")
 _attribute_names(::Type{Estimator{:SmallByteLanguageModelTrainer}}) = (Symbol("step_"), Symbol("parameters_"), Symbol("data_schedule"))
@@ -7546,7 +7659,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const LanguageModelTrainer = Estimator{:LanguageModelTrainer}
 (::Type{Estimator{:LanguageModelTrainer}})(; parameters, data_schedule, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, shape = _UNSET, resident = _UNSET, step_result = _UNSET, device = _UNSET, kwargs...) = (d_ = _delivered(parameters, "parameters"); _construct(Estimator{:LanguageModelTrainer}, (parameters = d_[1], data_schedule = data_schedule, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, shape = shape, resident = resident, step_result = step_result, device = device), kwargs; block = d_[2]))
-_texts(::Type{Estimator{:LanguageModelTrainer}}) = Dict{String,String}("data_schedule" => "json")
+_answers(::Type{Estimator{:LanguageModelTrainer}}) = Dict{String,Tuple}("parameters_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:LanguageModelTrainer}}) = _T_LanguageModelTrainer
 _param_names(::Type{Estimator{:LanguageModelTrainer}}) = ("parameters", "data_schedule", "lr", "betas", "eps", "weight_decay", "shape", "resident", "step_result", "device")
 _attribute_names(::Type{Estimator{:LanguageModelTrainer}}) = (Symbol("step_"), Symbol("parameters_"), Symbol("data_schedule"))
@@ -7708,7 +7821,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const CausalLM = Estimator{:CausalLM}
 (::Type{Estimator{:CausalLM}})(; weights, plan, weight_format = _UNSET, max_positions = _UNSET, device = _UNSET, numeric_profile = _UNSET, kwargs...) = _construct(Estimator{:CausalLM}, (plan = plan, weight_format = weight_format, max_positions = max_positions, device = device, numeric_profile = numeric_profile), kwargs; block = _named_block(weights))
-_texts(::Type{Estimator{:CausalLM}}) = Dict{String,String}("plan" => "json", "unused_names" => "json", "config" => "json")
 _param_types(::Type{Estimator{:CausalLM}}) = _T_CausalLM
 _readings(::Type{Estimator{:CausalLM}}) = Dict{String,String}("plan" => "estimator", "weights" => "named_arrays")
 _param_names(::Type{Estimator{:CausalLM}}) = ("plan", "weights", "weight_format", "max_positions", "device", "numeric_profile")
@@ -7798,7 +7910,6 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const ParallelCausalLM = Estimator{:ParallelCausalLM}
 (::Type{Estimator{:ParallelCausalLM}})(; weights, plan, layer_devices, weight_format = _UNSET, max_positions = _UNSET, numeric_profile = _UNSET, kwargs...) = _construct(Estimator{:ParallelCausalLM}, (plan = plan, layer_devices = layer_devices, weight_format = weight_format, max_positions = max_positions, numeric_profile = numeric_profile), kwargs; block = _named_block(weights))
-_texts(::Type{Estimator{:ParallelCausalLM}}) = Dict{String,String}("plan" => "json", "unused_names" => "json", "config" => "json")
 _param_types(::Type{Estimator{:ParallelCausalLM}}) = _T_ParallelCausalLM
 _readings(::Type{Estimator{:ParallelCausalLM}}) = Dict{String,String}("plan" => "estimator", "weights" => "named_arrays")
 _param_names(::Type{Estimator{:ParallelCausalLM}}) = ("plan", "weights", "layer_devices", "weight_format", "max_positions", "numeric_profile")
@@ -7904,7 +8015,7 @@ const _M_SafetensorsFile_read = _Method("SafetensorsFile", "read", :none, _NO_TY
 Base.read(model::SafetensorsFile, args...; kwargs...) = _call_rich(model, _M_SafetensorsFile_read, args, kwargs)
 
 const _T_Tokenizer = Dict{String,String}("tokens" => "list", "merges" => "list", "added" => "dict|None", "bos_ids" => "tuple", "eos_ids" => "tuple")
-_texts(::Type{Estimator{:Tokenizer}}) = Dict{String,String}("added" => "json")
+_answers(::Type{Estimator{:Tokenizer}}) = Dict{String,Tuple}("bos_ids" => (:dense, _DTYPE_I64), "eos_ids" => (:dense, _DTYPE_I64))
 _param_types(::Type{Estimator{:Tokenizer}}) = _T_Tokenizer
 const _M_Tokenizer_encode = _Method("Tokenizer", "encode", :none, _NO_TYPES; rich = _Rich(String["data", "text", "add_special_tokens", "allow_special"], Tuple{String,Vector{String},Bool,Bool}[("data", String["U8"], true, false)], false, Tuple{String,Symbol,String,Bool}[("ids", :data, "", false)], :core, false, Dict{String,String}()))
 encode(model::Tokenizer, args...; kwargs...) = _call_rich(model, _M_Tokenizer_encode, args, kwargs)
@@ -7935,8 +8046,7 @@ from_pretrained(::Type{Estimator{:Tokenizer}}; path, device = _UNSET, kwargs...)
 const _M_HFConfig_get = _Method("HFConfig", "get", :none, Dict{String,String}("default" => "bool|int|float|str|None|list"); rich = _Rich(String["key", "default"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("value", :data, "", false)], :core, false, Dict{String,String}()))
 Base.get(model::HFConfig, args...; kwargs...) = _call_rich(model, _M_HFConfig_get, args, kwargs)
 const _M_HFConfig_getitem = _Method("HFConfig", "getitem", :none, _NO_TYPES; rich = _Rich(String["key"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("value", :data, "", false)], :core, false, Dict{String,String}()))
-Base.getindex(model::HFConfig, i::Integer) = _protocol_getindex(model, _M_HFConfig_getitem, i)
-Base.firstindex(model::HFConfig) = 1
+Base.getindex(model::HFConfig, key) = _call_rich(model, _M_HFConfig_getitem, (key,), pairs(NamedTuple()))
 const _M_HFConfig_keys = _Method("HFConfig", "keys", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("keys", :data, "", false)], :core, false, Dict{String,String}()))
 Base.keys(model::HFConfig, args...; kwargs...) = _call_rich(model, _M_HFConfig_keys, args, kwargs)
 const _M_HFConfig_to_dict = _Method("HFConfig", "to_dict", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("value", :data, "", false)], :core, false, Dict{String,String}()))
@@ -7957,16 +8067,15 @@ Read an HFConfig from config.json, or from the directory holding it.
 """
 from_json(::Type{Estimator{:HFConfig}}; path, kwargs...) = _construct(Estimator{:HFConfig}, (path = path,), kwargs; entry = "HFConfig.from_json", entry_types = Dict{String,String}())
 
-_texts(::Type{Estimator{:ModelPlan}}) = Dict{String,String}("block_options" => "json", "block_kwargs" => "json", "layer_map" => "json", "config" => "json")
 const _M_ModelPlan_layer_weights = _Method("ModelPlan", "layer_weights", :none, _NO_TYPES; rich = _Rich(String["i"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("value", :data, "", false)], :core, false, Dict{String,String}()))
 layer_weights(model::ModelPlan, args...; kwargs...) = _call_rich(model, _M_ModelPlan_layer_weights, args, kwargs)
 const _M_ModelPlan_checkpoint_names = _Method("ModelPlan", "checkpoint_names", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("names", :data, "", false)], :core, false, Dict{String,String}()))
 checkpoint_names(model::ModelPlan, args...; kwargs...) = _call_rich(model, _M_ModelPlan_checkpoint_names, args, kwargs)
 
 const _T_TensorInfo = Dict{String,String}("shape" => "tuple|list")
+_answers(::Type{Estimator{:TensorInfo}}) = Dict{String,Tuple}("shape" => (:dense, _DTYPE_I64))
 _param_types(::Type{Estimator{:TensorInfo}}) = _T_TensorInfo
 
-_texts(::Type{Estimator{:BpeTokenizer}}) = Dict{String,String}("identity" => "json")
 const _M_BpeTokenizer_encode_bytes = _Method("BpeTokenizer", "encode_bytes", :none, _NO_TYPES; call = :result, rich = _Rich(String["X", "allow_endoftext"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("ids", :data, "", false)], :U8, false, Dict{String,String}("data" => "X")))
 encode_bytes(model::BpeTokenizer, args...; kwargs...) = _call_rich(model, _M_BpeTokenizer_encode_bytes, args, kwargs)
 const _M_BpeTokenizer_encode = _Method("BpeTokenizer", "encode", :none, _NO_TYPES; call = :result, rich = _Rich(String["X", "allow_endoftext"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("ids", :data, "", false)], :U8, false, Dict{String,String}("text" => "X")))
@@ -7982,7 +8091,6 @@ decode_bytes_batch(model::BpeTokenizer, args...; kwargs...) = _call_rich(model, 
 const _M_BpeTokenizer_decode_batch = _Method("BpeTokenizer", "decode_batch", :none, _NO_TYPES; call = :result, rich = _Rich(String["X", "y", "errors"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("text", :data, "", false), ("lengths", :data, "", false)], :I64, true, Dict{String,String}("batch" => "X")))
 decode_batch(model::BpeTokenizer, args...; kwargs...) = _call_rich(model, _M_BpeTokenizer_decode_batch, args, kwargs)
 
-_texts(::Type{Estimator{:GPT2Tokenizer}}) = Dict{String,String}("identity" => "json")
 const _M_GPT2Tokenizer_encode_bytes = _Method("GPT2Tokenizer", "encode_bytes", :none, _NO_TYPES; call = :result, rich = _Rich(String["X", "allow_endoftext"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("ids", :data, "", false)], :U8, false, Dict{String,String}("data" => "X")))
 encode_bytes(model::GPT2Tokenizer, args...; kwargs...) = _call_rich(model, _M_GPT2Tokenizer_encode_bytes, args, kwargs)
 const _M_GPT2Tokenizer_encode = _Method("GPT2Tokenizer", "encode", :none, _NO_TYPES; call = :result, rich = _Rich(String["X", "allow_endoftext"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("ids", :data, "", false)], :U8, false, Dict{String,String}("text" => "X")))
@@ -8047,8 +8155,7 @@ const _M_BpeVocabularyTrainer_train = _Method("BpeVocabularyTrainer", "train", :
 train(model::BpeVocabularyTrainer, args...; kwargs...) = _call_rich(model, _M_BpeVocabularyTrainer_train, args, kwargs)
 
 const _T_TrainedBpeVocabulary = Dict{String,String}("tokens" => "list", "merges" => "list|array", "stats" => "dict|str")
-_texts(::Type{Estimator{:TrainedBpeVocabulary}}) = Dict{String,String}("identity" => "json", "stats" => "json")
-_raggeds(::Type{Estimator{:TrainedBpeVocabulary}}) = ("tokens",)
+_answers(::Type{Estimator{:TrainedBpeVocabulary}}) = Dict{String,Tuple}("merges" => (:dense, _DTYPE_I64))
 _param_types(::Type{Estimator{:TrainedBpeVocabulary}}) = _T_TrainedBpeVocabulary
 const _M_TrainedBpeVocabulary_render_ranks = _Method("TrainedBpeVocabulary", "render_ranks", :none, _NO_TYPES; call = :result)
 const _M_TrainedBpeVocabulary_render_tokenizer_json = _Method("TrainedBpeVocabulary", "render_tokenizer_json", :none, _NO_TYPES; call = :result)
@@ -8059,13 +8166,12 @@ write_tokenizer_json(model::TrainedBpeVocabulary, path = _UNSET; kwargs...) = _a
 const _M_TrainedBpeVocabulary_tokenizer = _Method("TrainedBpeVocabulary", "tokenizer", :none, _NO_TYPES; call = :result, rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("tokenizer", :state, "BpeTokenizer", false)], :core, false, Dict{String,String}()))
 tokenizer(model::TrainedBpeVocabulary, args...; kwargs...) = _call_rich(model, _M_TrainedBpeVocabulary_tokenizer, args, kwargs)
 
-_texts(::Type{Estimator{:TokenizedCorpus}}) = Dict{String,String}("vocabulary" => "json", "manifest" => "json")
 const _M_TokenizedCorpus_tokenizer = _Method("TokenizedCorpus", "tokenizer", :none, _NO_TYPES; call = :result, rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("tokenizer", :state, "BpeTokenizer", false)], :core, false, Dict{String,String}()))
 tokenizer(model::TokenizedCorpus, args...; kwargs...) = _call_rich(model, _M_TokenizedCorpus_tokenizer, args, kwargs)
 const _M_TokenizedCorpus_batches = _Method("TokenizedCorpus", "batches", :none, _NO_TYPES; call = :result, rich = _Rich(String["batch", "length"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("batches", :state, "TokenBatches", false)], :core, false, Dict{String,String}()))
 batches(model::TokenizedCorpus, args...; kwargs...) = _call_rich(model, _M_TokenizedCorpus_batches, args, kwargs)
 
-_texts(::Type{Estimator{:TokenBatches}}) = Dict{String,String}("vocabulary" => "json", "manifest" => "json")
+_answers(::Type{Estimator{:TokenBatches}}) = Dict{String,Tuple}("ids_all" => (:dense, _DTYPE_I32))
 const _M_TokenBatches_ids = _Method("TokenBatches", "ids", :none, _NO_TYPES; call = :result)
 ids(model::TokenBatches, step_index = _UNSET; kwargs...) = _apply(model, _M_TokenBatches_ids, nothing, nothing, nothing, _with_positional(kwargs, (step_index = step_index,)))
 const _M_TokenBatches_prefetch = _Method("TokenBatches", "prefetch", :none, _NO_TYPES; call = :result)
@@ -8074,6 +8180,7 @@ const _M_TokenBatches_describe = _Method("TokenBatches", "describe", :none, _NO_
 const _M_TokenBatches_data_schedule = _Method("TokenBatches", "data_schedule", :none, Dict{String,String}("extra" => "dict|None"); call = :result)
 
 const _T_LogisticRegression = Dict{String,String}("class_weight" => "dict|str|None")
+_answers(::Type{Estimator{:LogisticRegression}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32), "n_iter_" => (:dense, _DTYPE_I64))
 _param_types(::Type{Estimator{:LogisticRegression}}) = _T_LogisticRegression
 const _M_LogisticRegression_fit = _Method("LogisticRegression", "fit", :none, _NO_TYPES)
 const _M_LogisticRegression_decision_function = _Method("LogisticRegression", "decision_function", :t, _NO_TYPES)
@@ -8082,11 +8189,13 @@ const _M_LogisticRegression_predict_proba = _Method("LogisticRegression", "predi
 const _M_LogisticRegression_predict_log_proba = _Method("LogisticRegression", "predict_log_proba", :k, _NO_TYPES)
 const _M_LogisticRegression_score = _Method("LogisticRegression", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:QNRegressor}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "n_iter_" => (:dense, _DTYPE_I64))
 const _M_QNRegressor_fit = _Method("QNRegressor", "fit", :none, _NO_TYPES)
 const _M_QNRegressor_predict = _Method("QNRegressor", "predict", :one, _NO_TYPES)
 const _M_QNRegressor_score = _Method("QNRegressor", "score", :none, _NO_TYPES)
 
 const _T_UMAP = Dict{String,String}("init" => "str|array", "metric_kwds" => "dict|None")
+_answers(::Type{Estimator{:UMAP}}) = Dict{String,Tuple}("embedding_" => (:dense, _DTYPE_F32), "_raw_data" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:UMAP}}) = _T_UMAP
 const _M_UMAP_fit = _Method("UMAP", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y"], Tuple{String,Vector{String},Bool,Bool}[("graph", String["SPARSE"], true, false)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()))
 fit!(model::UMAP, args...; kwargs...) = _call_rich(model, _M_UMAP_fit, args, kwargs)
@@ -8099,6 +8208,7 @@ get_feature_names_out(model::UMAP, input_features = _UNSET; kwargs...) = _apply(
 const _T_GEE = Dict{String,String}("endog" => "array|list|None", "exog" => "array|list|None", "groups" => "array|list|None", "time" => "array|list|None", "offset" => "array|list|None", "exposure" => "array|list|None", "dep_data" => "None|array|list|float|int|str|bool|dict|tuple", "constraint" => "None|array|list|float|int|str|bool|dict|tuple", "weights" => "None|array|list|float|int|str|bool|dict|tuple")
 const GEEResults = Estimator{:GEE}
 export GEEResults
+_answers(::Type{Estimator{:GEE}}) = Dict{String,Tuple}("bse" => (:dense, _DTYPE_F64), "tvalues" => (:dense, _DTYPE_F64), "pvalues" => (:dense, _DTYPE_F64), "cov_params_default" => (:dense, _DTYPE_F64), "cov_robust" => (:dense, _DTYPE_F64), "cov_naive" => (:dense, _DTYPE_F64), "fittedvalues" => (:dense, _DTYPE_F64), "resid" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:GEE}}) = _T_GEE
 _readings(::Type{Estimator{:GEE}}) = Dict{String,String}("family" => "hook", "cov_struct" => "hook")
 const _M_GEE_fit = _Method("GEE", "fit", :none, Dict{String,String}("start_params" => "array|list|None"))
@@ -8112,6 +8222,7 @@ predict(model::GEE, exog = _UNSET, offset = _UNSET, exposure = _UNSET; kwargs...
 const _T_MixedLM = Dict{String,String}("endog" => "array|list|None", "exog" => "array|list|None", "groups" => "array|list|None", "exog_re" => "array|list|None", "exog_vc" => "None|array|list|float|int|str|bool|dict|tuple")
 const MixedLMResults = Estimator{:MixedLM}
 export MixedLMResults
+_answers(::Type{Estimator{:MixedLM}}) = Dict{String,Tuple}("fe_params" => (:dense, _DTYPE_F64), "bse_fe" => (:dense, _DTYPE_F64), "bse" => (:dense, _DTYPE_F64), "tvalues" => (:dense, _DTYPE_F64), "pvalues" => (:dense, _DTYPE_F64), "cov_params_default" => (:dense, _DTYPE_F64), "cov_re" => (:dense, _DTYPE_F64), "random_effects" => (:dense, _DTYPE_F64), "fittedvalues" => (:dense, _DTYPE_F64), "resid" => (:dense, _DTYPE_F64), "theta_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:MixedLM}}) = _T_MixedLM
 const _M_MixedLM_fit = _Method("MixedLM", "fit", :none, Dict{String,String}("start_params" => "None|array|list|float|int|str|bool|dict|tuple", "fe_pen" => "None|array|list|float|int|str|bool|dict|tuple", "cov_pen" => "None|array|list|float|int|str|bool|dict|tuple", "free" => "None|array|list|float|int|str|bool|dict|tuple"))
 fit!(model::MixedLM, start_params = _UNSET, reml = _UNSET, niter_sa = _UNSET, do_cg = _UNSET, fe_pen = _UNSET, cov_pen = _UNSET, free = _UNSET, full_output = _UNSET, method = _UNSET; kwargs...) = _fit!(model, _M_MixedLM_fit, nothing, nothing, nothing, _with_positional(kwargs, (start_params = start_params, reml = reml, niter_sa = niter_sa, do_cg = do_cg, fe_pen = fe_pen, cov_pen = cov_pen, free = free, full_output = full_output, method = method,)))
@@ -8124,6 +8235,7 @@ predict(model::MixedLM, exog = _UNSET, offset = _UNSET, exposure = _UNSET; kwarg
 const _T_MixedGLM = Dict{String,String}("endog" => "array|list|None", "exog" => "array|list|None", "groups" => "array|list|None", "exog_re" => "array|list|None")
 const MixedGLMResults = Estimator{:MixedGLM}
 export MixedGLMResults
+_answers(::Type{Estimator{:MixedGLM}}) = Dict{String,Tuple}("fe_params" => (:dense, _DTYPE_F64), "bse_fe" => (:dense, _DTYPE_F64), "bse" => (:dense, _DTYPE_F64), "tvalues" => (:dense, _DTYPE_F64), "pvalues" => (:dense, _DTYPE_F64), "cov_params_default" => (:dense, _DTYPE_F64), "cov_re" => (:dense, _DTYPE_F64), "random_effects" => (:dense, _DTYPE_F64), "fittedvalues" => (:dense, _DTYPE_F64), "resid" => (:dense, _DTYPE_F64), "theta_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:MixedGLM}}) = _T_MixedGLM
 _readings(::Type{Estimator{:MixedGLM}}) = Dict{String,String}("family" => "hook")
 const _M_MixedGLM_fit = _Method("MixedGLM", "fit", :none, _NO_TYPES)
@@ -8144,6 +8256,7 @@ const _T_Poisson = Dict{String,String}("link" => "str|None|int|float|bool|tuple|
 _param_types(::Type{Estimator{:Poisson}}) = _T_Poisson
 
 const _T_GaussianMixture = Dict{String,String}("means_init" => "array|None", "weights_init" => "array|None", "precisions_init" => "array|None")
+_answers(::Type{Estimator{:GaussianMixture}}) = Dict{String,Tuple}("weights_" => (:dense, _DTYPE_F32), "means_" => (:dense, _DTYPE_F32), "covariances_" => (:dense, _DTYPE_F32), "precisions_cholesky_" => (:dense, _DTYPE_F32), "log_det_chol_" => (:dense, _DTYPE_F32), "log_constants_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:GaussianMixture}}) = _T_GaussianMixture
 const _M_GaussianMixture_fit = _Method("GaussianMixture", "fit", :none, _NO_TYPES)
 const _M_GaussianMixture_fit_predict = _Method("GaussianMixture", "fit_predict", :one, _NO_TYPES)
@@ -8172,6 +8285,7 @@ const _M_MLPClassifier_predict_proba = _Method("MLPClassifier", "predict_proba",
 const _M_MLPClassifier_score = _Method("MLPClassifier", "score", :none, _NO_TYPES)
 
 const _T_GaussianNB = Dict{String,String}("priors" => "list|None")
+_answers(::Type{Estimator{:GaussianNB}}) = Dict{String,Tuple}("class_count_" => (:dense, _DTYPE_F32), "class_prior_" => (:dense, _DTYPE_F32), "theta_" => (:dense, _DTYPE_F32), "var_" => (:dense, _DTYPE_F32), "_const" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:GaussianNB}}) = _T_GaussianNB
 const _M_GaussianNB_fit = _Method("GaussianNB", "fit", :none, _NO_TYPES)
 const _M_GaussianNB_partial_fit = _Method("GaussianNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
@@ -8182,6 +8296,7 @@ const _M_GaussianNB_predict_joint_log_proba = _Method("GaussianNB", "predict_joi
 const _M_GaussianNB_score = _Method("GaussianNB", "score", :none, _NO_TYPES)
 
 const _T_MultinomialNB = Dict{String,String}("class_prior" => "list|None")
+_answers(::Type{Estimator{:MultinomialNB}}) = Dict{String,Tuple}("class_count_" => (:dense, _DTYPE_F32), "class_log_prior_" => (:dense, _DTYPE_F32), "feature_count_" => (:dense, _DTYPE_F32), "feature_log_prob_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:MultinomialNB}}) = _T_MultinomialNB
 const _M_MultinomialNB_fit = _Method("MultinomialNB", "fit", :none, _NO_TYPES)
 const _M_MultinomialNB_partial_fit = _Method("MultinomialNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
@@ -8192,6 +8307,7 @@ const _M_MultinomialNB_predict_joint_log_proba = _Method("MultinomialNB", "predi
 const _M_MultinomialNB_score = _Method("MultinomialNB", "score", :none, _NO_TYPES)
 
 const _T_BernoulliNB = Dict{String,String}("class_prior" => "list|None")
+_answers(::Type{Estimator{:BernoulliNB}}) = Dict{String,Tuple}("class_count_" => (:dense, _DTYPE_F32), "class_log_prior_" => (:dense, _DTYPE_F32), "feature_count_" => (:dense, _DTYPE_F32), "feature_log_prob_" => (:dense, _DTYPE_F32), "_w" => (:dense, _DTYPE_F32), "_bias" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:BernoulliNB}}) = _T_BernoulliNB
 const _M_BernoulliNB_fit = _Method("BernoulliNB", "fit", :none, _NO_TYPES)
 const _M_BernoulliNB_partial_fit = _Method("BernoulliNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
@@ -8202,6 +8318,7 @@ const _M_BernoulliNB_predict_joint_log_proba = _Method("BernoulliNB", "predict_j
 const _M_BernoulliNB_score = _Method("BernoulliNB", "score", :none, _NO_TYPES)
 
 const _T_ComplementNB = Dict{String,String}("class_prior" => "list|None")
+_answers(::Type{Estimator{:ComplementNB}}) = Dict{String,Tuple}("class_count_" => (:dense, _DTYPE_F32), "class_log_prior_" => (:dense, _DTYPE_F32), "feature_count_" => (:dense, _DTYPE_F32), "feature_log_prob_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:ComplementNB}}) = _T_ComplementNB
 const _M_ComplementNB_fit = _Method("ComplementNB", "fit", :none, _NO_TYPES)
 const _M_ComplementNB_partial_fit = _Method("ComplementNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
@@ -8212,6 +8329,7 @@ const _M_ComplementNB_predict_joint_log_proba = _Method("ComplementNB", "predict
 const _M_ComplementNB_score = _Method("ComplementNB", "score", :none, _NO_TYPES)
 
 const _T_CategoricalNB = Dict{String,String}("class_prior" => "list|None", "min_categories" => "int|float|list|array|None")
+_answers(::Type{Estimator{:CategoricalNB}}) = Dict{String,Tuple}("class_count_" => (:dense, _DTYPE_F32), "class_log_prior_" => (:dense, _DTYPE_F32), "n_categories_" => (:dense, _DTYPE_I64))
 _param_types(::Type{Estimator{:CategoricalNB}}) = _T_CategoricalNB
 const _M_CategoricalNB_fit = _Method("CategoricalNB", "fit", :none, _NO_TYPES)
 const _M_CategoricalNB_partial_fit = _Method("CategoricalNB", "partial_fit", :none, Dict{String,String}("classes" => "integers|array"))
@@ -8221,6 +8339,7 @@ const _M_CategoricalNB_predict_log_proba = _Method("CategoricalNB", "predict_log
 const _M_CategoricalNB_predict_joint_log_proba = _Method("CategoricalNB", "predict_joint_log_proba", :k, _NO_TYPES)
 const _M_CategoricalNB_score = _Method("CategoricalNB", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:NearestNeighbors}}) = Dict{String,Tuple}("_fit_X" => (:dense, _DTYPE_F32))
 const _M_NearestNeighbors_fit = _Method("NearestNeighbors", "fit", :none, _NO_TYPES)
 const _M_NearestNeighbors_kneighbors = _Method("NearestNeighbors", "kneighbors", :k, _NO_TYPES; call = :result)
 kneighbors(model::NearestNeighbors, X, n_neighbors = _UNSET, return_distance = _UNSET; kwargs...) = _apply(model, _M_NearestNeighbors_kneighbors, X, nothing, nothing, _with_positional(kwargs, (n_neighbors = n_neighbors, return_distance = return_distance,)))
@@ -8229,6 +8348,7 @@ radius_neighbors(model::NearestNeighbors, X = nothing, radius = _UNSET, return_d
 const _M_NearestNeighbors_radius_neighbors_graph = _Method("NearestNeighbors", "radius_neighbors_graph", :none, _NO_TYPES; call = :result)
 radius_neighbors_graph(model::NearestNeighbors, X = nothing, radius = _UNSET, mode = _UNSET, sort_results = _UNSET; kwargs...) = _apply(model, _M_NearestNeighbors_radius_neighbors_graph, X, nothing, nothing, _with_positional(kwargs, (radius = radius, mode = mode, sort_results = sort_results,)))
 
+_answers(::Type{Estimator{:KNeighborsClassifier}}) = Dict{String,Tuple}("_fit_X" => (:dense, _DTYPE_F32), "n_classes_per_output_" => (:dense, _DTYPE_I64))
 const _M_KNeighborsClassifier_fit = _Method("KNeighborsClassifier", "fit", :none, _NO_TYPES)
 const _M_KNeighborsClassifier_predict = _Method("KNeighborsClassifier", "predict", :one, _NO_TYPES)
 const _M_KNeighborsClassifier_predict_proba = _Method("KNeighborsClassifier", "predict_proba", :k, _NO_TYPES)
@@ -8246,6 +8366,7 @@ radius_neighbors(model::KNeighborsClassifier, X = nothing, radius = _UNSET, retu
 const _M_KNeighborsClassifier_radius_neighbors_graph = _Method("KNeighborsClassifier", "radius_neighbors_graph", :none, _NO_TYPES; call = :result)
 radius_neighbors_graph(model::KNeighborsClassifier, X = nothing, radius = _UNSET, mode = _UNSET, sort_results = _UNSET; kwargs...) = _apply(model, _M_KNeighborsClassifier_radius_neighbors_graph, X, nothing, nothing, _with_positional(kwargs, (radius = radius, mode = mode, sort_results = sort_results,)))
 
+_answers(::Type{Estimator{:KNeighborsRegressor}}) = Dict{String,Tuple}("_fit_X" => (:dense, _DTYPE_F32))
 const _M_KNeighborsRegressor_fit = _Method("KNeighborsRegressor", "fit", :none, _NO_TYPES)
 const _M_KNeighborsRegressor_predict = _Method("KNeighborsRegressor", "predict", :t, _NO_TYPES)
 const _M_KNeighborsRegressor_score = _Method("KNeighborsRegressor", "score", :none, _NO_TYPES)
@@ -8256,11 +8377,13 @@ radius_neighbors(model::KNeighborsRegressor, X = nothing, radius = _UNSET, retur
 const _M_KNeighborsRegressor_radius_neighbors_graph = _Method("KNeighborsRegressor", "radius_neighbors_graph", :none, _NO_TYPES; call = :result)
 radius_neighbors_graph(model::KNeighborsRegressor, X = nothing, radius = _UNSET, mode = _UNSET, sort_results = _UNSET; kwargs...) = _apply(model, _M_KNeighborsRegressor_radius_neighbors_graph, X, nothing, nothing, _with_positional(kwargs, (radius = radius, mode = mode, sort_results = sort_results,)))
 
+_answers(::Type{Estimator{:RadiusNeighbors}}) = Dict{String,Tuple}("_fit_X" => (:dense, _DTYPE_F32))
 const _M_RadiusNeighbors_fit = _Method("RadiusNeighbors", "fit", :none, _NO_TYPES)
 const _M_RadiusNeighbors_radius_neighbors = _Method("RadiusNeighbors", "radius_neighbors", :none, _NO_TYPES; call = :result)
 radius_neighbors(model::RadiusNeighbors, X = nothing, radius = _UNSET, return_distance = _UNSET, sort_results = _UNSET; kwargs...) = _apply(model, _M_RadiusNeighbors_radius_neighbors, X, nothing, nothing, _with_positional(kwargs, (radius = radius, return_distance = return_distance, sort_results = sort_results,)))
 
 const _T_RadiusNeighborsClassifier = Dict{String,String}("outlier_label" => "int|str|array|None", "metric_params" => "dict|None")
+_answers(::Type{Estimator{:RadiusNeighborsClassifier}}) = Dict{String,Tuple}("_fit_X" => (:dense, _DTYPE_F32), "n_classes_per_output_" => (:dense, _DTYPE_I64))
 _param_types(::Type{Estimator{:RadiusNeighborsClassifier}}) = _T_RadiusNeighborsClassifier
 const _M_RadiusNeighborsClassifier_fit = _Method("RadiusNeighborsClassifier", "fit", :none, _NO_TYPES)
 const _M_RadiusNeighborsClassifier_predict = _Method("RadiusNeighborsClassifier", "predict", :one, _NO_TYPES)
@@ -8278,6 +8401,7 @@ const _M_RadiusNeighborsClassifier_radius_neighbors_graph = _Method("RadiusNeigh
 radius_neighbors_graph(model::RadiusNeighborsClassifier, X = nothing, radius = _UNSET, mode = _UNSET, sort_results = _UNSET; kwargs...) = _apply(model, _M_RadiusNeighborsClassifier_radius_neighbors_graph, X, nothing, nothing, _with_positional(kwargs, (radius = radius, mode = mode, sort_results = sort_results,)))
 
 const _T_RadiusNeighborsRegressor = Dict{String,String}("metric_params" => "dict|None")
+_answers(::Type{Estimator{:RadiusNeighborsRegressor}}) = Dict{String,Tuple}("_fit_X" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:RadiusNeighborsRegressor}}) = _T_RadiusNeighborsRegressor
 const _M_RadiusNeighborsRegressor_fit = _Method("RadiusNeighborsRegressor", "fit", :none, _NO_TYPES)
 const _M_RadiusNeighborsRegressor_predict = _Method("RadiusNeighborsRegressor", "predict", :t, _NO_TYPES)
@@ -8287,13 +8411,14 @@ radius_neighbors(model::RadiusNeighborsRegressor, X = nothing, radius = _UNSET, 
 const _M_RadiusNeighborsRegressor_radius_neighbors_graph = _Method("RadiusNeighborsRegressor", "radius_neighbors_graph", :none, _NO_TYPES; call = :result)
 radius_neighbors_graph(model::RadiusNeighborsRegressor, X = nothing, radius = _UNSET, mode = _UNSET, sort_results = _UNSET; kwargs...) = _apply(model, _M_RadiusNeighborsRegressor_radius_neighbors_graph, X, nothing, nothing, _with_positional(kwargs, (radius = radius, mode = mode, sort_results = sort_results,)))
 
+_answers(::Type{Estimator{:IVFIndex}}) = Dict{String,Tuple}("centers_" => (:dense, _DTYPE_F32), "center_norms_" => (:dense, _DTYPE_F32), "list_offsets_" => (:dense, _DTYPE_I32), "list_indices_" => (:dense, _DTYPE_I32), "list_data_" => (:dense, _DTYPE_F32), "n_candidates_" => (:dense, _DTYPE_I32), "extend_labels_" => (:dense, _DTYPE_I32))
 const _M_IVFIndex_fit = _Method("IVFIndex", "fit", :none, _NO_TYPES)
 const _M_IVFIndex_search = _Method("IVFIndex", "search", :k, _NO_TYPES; call = :result, rich = _Rich(String["X", "filter"], Tuple{String,Vector{String},Bool,Bool}[("filter", String["U8"], true, false)], false, Tuple{String,Symbol,String,Bool}[("distances", :array, "", false), ("indices", :array, "", false)], :core, false, Dict{String,String}("queries" => "X")))
 search(model::IVFIndex, args...; kwargs...) = _call_rich(model, _M_IVFIndex_search, args, kwargs)
 const _M_IVFIndex_extend = _Method("IVFIndex", "extend", :none, _NO_TYPES)
 
 const _T_NonlinearMixedEffects = Dict{String,String}("theta" => "list|array|float|None", "omega" => "list|array|None", "sigma" => "list|array|None", "n_kernel_iter" => "tuple", "theta_bounds" => "array|None", "theta_fixed" => "list|None", "covariate_bounds" => "array|None", "covariate_fixed" => "list|None", "omega_fixed" => "bool|list|None", "sigma_fixed" => "bool|list|None")
-_texts(::Type{Estimator{:NonlinearMixedEffects}}) = Dict{String,String}("nmtran_spec_" => "json")
+_answers(::Type{Estimator{:NonlinearMixedEffects}}) = Dict{String,Tuple}("theta_" => (:dense, _DTYPE_F64), "theta_se_" => (:dense, _DTYPE_F64), "covariate_theta_" => (:dense, _DTYPE_F64), "covariate_theta_se_" => (:dense, _DTYPE_F64), "omega_" => (:dense, _DTYPE_F64), "phi_" => (:dense, _DTYPE_F64), "omega_se_" => (:dense, _DTYPE_F64), "sigma_" => (:dense, _DTYPE_F64), "sigma_se_" => (:dense, _DTYPE_F64), "covariance_" => (:dense, _DTYPE_F64), "correlation_" => (:dense, _DTYPE_F64), "covariance_eigenvalues_" => (:dense, _DTYPE_F64), "gradient_" => (:dense, _DTYPE_F64), "eta_shrinkage_" => (:dense, _DTYPE_F64), "eta_shrinkage_vr_" => (:dense, _DTYPE_F64), "ebv_shrinkage_" => (:dense, _DTYPE_F64), "ebv_shrinkage_vr_" => (:dense, _DTYPE_F64), "eta_" => (:dense, _DTYPE_F32), "subject_ids_" => (:dense, _DTYPE_F32), "pred_" => (:dense, _DTYPE_F32), "ipred_" => (:dense, _DTYPE_F32), "iwres_" => (:dense, _DTYPE_F32), "cwres_" => (:dense, _DTYPE_F32), "covariance_lin_" => (:dense, _DTYPE_F64), "se_lin_" => (:dense, _DTYPE_F64), "cond_mean_eta_" => (:dense, _DTYPE_F32), "cond_var_eta_" => (:dense, _DTYPE_F32), "history_" => (:dense, _DTYPE_F64), "nm_theta_" => (:dense, _DTYPE_F64), "nm_theta_se_" => (:dense, _DTYPE_F64), "nm_omega_" => (:dense, _DTYPE_F64), "nm_omega_se_" => (:dense, _DTYPE_F64), "nm_sigma_" => (:dense, _DTYPE_F64), "nm_sigma_se_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:NonlinearMixedEffects}}) = _T_NonlinearMixedEffects
 const _M_NonlinearMixedEffects_fit = _Method("NonlinearMixedEffects", "fit", :none, Dict{String,String}("AMT" => "array|None", "EVID" => "array|None", "MDV" => "array|None", "RATE" => "array|None", "CMT" => "array|None", "SS" => "array|None", "II" => "array|None", "ADDL" => "array|None", "COV" => "array|None"))
 const _M_NonlinearMixedEffects_predict = _Method("NonlinearMixedEffects", "predict", :one, Dict{String,String}("AMT" => "array|None", "EVID" => "array|None", "MDV" => "array|None", "RATE" => "array|None", "CMT" => "array|None", "SS" => "array|None", "II" => "array|None", "ADDL" => "array|None", "COV" => "array|None"))
@@ -8396,6 +8521,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const Mamba2Block = Estimator{:Mamba2Block}
 (::Type{Estimator{:Mamba2Block}})(; weights, dt_limit = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Mamba2Block}, (dt_limit = dt_limit, numeric_mode = numeric_mode, device = device), kwargs; block = _named_block(weights))
+_answers(::Type{Estimator{:Mamba2Block}}) = Dict{String,Tuple}("h_last_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Mamba2Block}}) = _T_Mamba2Block
 _readings(::Type{Estimator{:Mamba2Block}}) = Dict{String,String}("weights" => "named_arrays")
 _param_names(::Type{Estimator{:Mamba2Block}}) = ("weights", "dt_limit", "numeric_mode", "device")
@@ -8452,6 +8578,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 """
 const Mamba3Block = Estimator{:Mamba3Block}
 (::Type{Estimator{:Mamba3Block}})(; weights, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Mamba3Block}, (numeric_mode = numeric_mode, device = device), kwargs; block = _named_block(weights))
+_answers(::Type{Estimator{:Mamba3Block}}) = Dict{String,Tuple}("h_last_" => (:dense, _DTYPE_F32), "k_last_" => (:dense, _DTYPE_F32), "v_last_" => (:dense, _DTYPE_F32), "theta_last_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Mamba3Block}}) = _T_Mamba3Block
 _readings(::Type{Estimator{:Mamba3Block}}) = Dict{String,String}("weights" => "named_arrays")
 _param_names(::Type{Estimator{:Mamba3Block}}) = ("weights", "numeric_mode", "device")
@@ -8580,22 +8707,27 @@ const _M_TransformerDecodeSession_load_state = _Method("TransformerDecodeSession
 const _M_TransformerDecodeSession_discard = _Method("TransformerDecodeSession", "discard", :none, _NO_TYPES; call = :self)
 
 const _T_Mamba1State = Dict{String,String}("conv_window" => "array", "h" => "array", "affine_boundary" => "array|None", "affine_a" => "array|None", "affine_b" => "array|None")
+_answers(::Type{Estimator{:Mamba1State}}) = Dict{String,Tuple}("conv_window" => (:dense, _DTYPE_F32), "h" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Mamba1State}}) = _T_Mamba1State
 
 const _T_Mamba2State = Dict{String,String}("conv_window" => "array", "h" => "array", "buffer_xbc" => "array", "buffer_dtraw" => "array")
+_answers(::Type{Estimator{:Mamba2State}}) = Dict{String,Tuple}("conv_window" => (:dense, _DTYPE_F32), "h" => (:dense, _DTYPE_F32), "buffer_xbc" => (:dense, _DTYPE_F32), "buffer_dtraw" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Mamba2State}}) = _T_Mamba2State
 
 const _T_Mamba3State = Dict{String,String}("theta" => "array", "h" => "array", "buffer_qrot" => "array", "buffer_krot" => "array", "buffer_v" => "array", "buffer_dt" => "array", "buffer_sig" => "array", "buffer_adt" => "array", "pending_k" => "array", "pending_v" => "array")
+_answers(::Type{Estimator{:Mamba3State}}) = Dict{String,Tuple}("theta" => (:dense, _DTYPE_F32), "h" => (:dense, _DTYPE_F32), "buffer_qrot" => (:dense, _DTYPE_F32), "buffer_krot" => (:dense, _DTYPE_F32), "buffer_v" => (:dense, _DTYPE_F32), "buffer_dt" => (:dense, _DTYPE_F32), "buffer_sig" => (:dense, _DTYPE_F32), "buffer_adt" => (:dense, _DTYPE_F32), "pending_k" => (:dense, _DTYPE_F32), "pending_v" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Mamba3State}}) = _T_Mamba3State
 const _M_Mamba3State_set_input_states = _Method("Mamba3State", "set_input_states", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("theta", String["F32"], false, false), ("h", String["F32"], false, false), ("k", String["F32"], false, false), ("v", String["F32"], false, false)], false, Tuple{String,Symbol,String,Bool}[("set_input_states", :self, "", false)], :core, false, Dict{String,String}()))
 set_input_states(model::Mamba3State, args...; kwargs...) = _call_rich(model, _M_Mamba3State_set_input_states, args, kwargs)
 
 const _T_TransformerState = Dict{String,String}("k_cache" => "array", "v_cache" => "array")
+_answers(::Type{Estimator{:TransformerState}}) = Dict{String,Tuple}("k_cache" => (:dense, _DTYPE_F32), "v_cache" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:TransformerState}}) = _T_TransformerState
 const _M_TransformerState_keys = _Method("TransformerState", "keys", :none, _NO_TYPES; call = :result)
 const _M_TransformerState_values = _Method("TransformerState", "values", :none, _NO_TYPES; call = :result)
 
 const _T_Conv2d = Dict{String,String}("kernel_size" => "int|tuple", "stride" => "int|tuple", "padding" => "int|tuple|str", "dilation" => "int|tuple", "input_shape" => "tuple|None")
+_answers(::Type{Estimator{:Conv2d}}) = Dict{String,Tuple}("weight_" => (:dense, _DTYPE_F32), "bias_" => (:dense, _DTYPE_F32), "grad_weight_" => (:dense, _DTYPE_F32), "grad_bias_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Conv2d}}) = _T_Conv2d
 const _M_Conv2d_forward = _Method("Conv2d", "forward", :none, _NO_TYPES; rich = _Rich(String["x"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"], false, false)], false, Tuple{String,Symbol,String,Bool}[("y", :data, "", false)], :core, false, Dict{String,String}()))
 forward(model::Conv2d, args...; kwargs...) = _call_rich(model, _M_Conv2d_forward, args, kwargs)
@@ -8625,6 +8757,7 @@ const _M_Conv2d_backward_tensor = _Method("Conv2d", "backward_tensor", :none, _N
 backward_tensor(model::Conv2d, args...; kwargs...) = _call_rich(model, _M_Conv2d_backward_tensor, args, kwargs)
 
 const _T_Conv1d = Dict{String,String}("kernel_size" => "int|tuple", "stride" => "int|tuple", "padding" => "int|tuple|str", "dilation" => "int|tuple", "input_shape" => "tuple|None")
+_answers(::Type{Estimator{:Conv1d}}) = Dict{String,Tuple}("weight_" => (:dense, _DTYPE_F32), "weight1d_" => (:dense, _DTYPE_F32), "bias_" => (:dense, _DTYPE_F32), "grad_weight_" => (:dense, _DTYPE_F32), "grad_bias_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Conv1d}}) = _T_Conv1d
 const _M_Conv1d_forward = _Method("Conv1d", "forward", :none, _NO_TYPES; rich = _Rich(String["x"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"], false, false)], false, Tuple{String,Symbol,String,Bool}[("y", :data, "", false)], :core, false, Dict{String,String}()))
 forward(model::Conv1d, args...; kwargs...) = _call_rich(model, _M_Conv1d_forward, args, kwargs)
@@ -8654,6 +8787,7 @@ const _M_Conv1d_backward_tensor = _Method("Conv1d", "backward_tensor", :none, _N
 backward_tensor(model::Conv1d, args...; kwargs...) = _call_rich(model, _M_Conv1d_backward_tensor, args, kwargs)
 
 const _T_MaxPool2d = Dict{String,String}("kernel_size" => "int|tuple", "stride" => "int|tuple|None", "padding" => "int|tuple", "dilation" => "int|tuple", "input_shape" => "tuple|None")
+_answers(::Type{Estimator{:MaxPool2d}}) = Dict{String,Tuple}("indices_" => (:dense, _DTYPE_I32))
 _param_types(::Type{Estimator{:MaxPool2d}}) = _T_MaxPool2d
 const _M_MaxPool2d_forward = _Method("MaxPool2d", "forward", :none, _NO_TYPES; rich = _Rich(String["x"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"], false, false)], false, Tuple{String,Symbol,String,Bool}[("y", :data, "", false)], :core, false, Dict{String,String}()))
 forward(model::MaxPool2d, args...; kwargs...) = _call_rich(model, _M_MaxPool2d_forward, args, kwargs)
@@ -8686,6 +8820,7 @@ const _M_AvgPool2d_fit = _Method("AvgPool2d", "fit", :none, _NO_TYPES; rich = _R
 fit(model::AvgPool2d, args...; kwargs...) = _call_rich(model, _M_AvgPool2d_fit, args, kwargs)
 
 const _T_MaxPool1d = Dict{String,String}("kernel_size" => "int|tuple", "stride" => "int|tuple|None", "padding" => "int|tuple", "dilation" => "int|tuple", "input_shape" => "tuple|None")
+_answers(::Type{Estimator{:MaxPool1d}}) = Dict{String,Tuple}("indices_" => (:dense, _DTYPE_I32))
 _param_types(::Type{Estimator{:MaxPool1d}}) = _T_MaxPool1d
 const _M_MaxPool1d_forward = _Method("MaxPool1d", "forward", :none, _NO_TYPES; rich = _Rich(String["x"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"], false, false)], false, Tuple{String,Symbol,String,Bool}[("y", :data, "", false)], :core, false, Dict{String,String}()))
 forward(model::MaxPool1d, args...; kwargs...) = _call_rich(model, _M_MaxPool1d_forward, args, kwargs)
@@ -8718,6 +8853,7 @@ const _M_AvgPool1d_fit = _Method("AvgPool1d", "fit", :none, _NO_TYPES; rich = _R
 fit(model::AvgPool1d, args...; kwargs...) = _call_rich(model, _M_AvgPool1d_fit, args, kwargs)
 
 const _T_BatchNorm2d = Dict{String,String}("input_shape" => "tuple|None")
+_answers(::Type{Estimator{:BatchNorm2d}}) = Dict{String,Tuple}("weight_" => (:dense, _DTYPE_F32), "bias_" => (:dense, _DTYPE_F32), "running_mean_" => (:dense, _DTYPE_F32), "running_var_" => (:dense, _DTYPE_F32), "grad_weight_" => (:dense, _DTYPE_F32), "grad_bias_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:BatchNorm2d}}) = _T_BatchNorm2d
 const _M_BatchNorm2d_train = _Method("BatchNorm2d", "train", :none, _NO_TYPES; rich = _Rich(String["mode"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}()))
 train(model::BatchNorm2d, args...; kwargs...) = _call_rich(model, _M_BatchNorm2d_train, args, kwargs)
@@ -8745,6 +8881,7 @@ const _M_BatchNorm2d_load_state_dict = _Method("BatchNorm2d", "load_state_dict",
 load_state_dict(model::BatchNorm2d, args...; kwargs...) = _call_rich(model, _M_BatchNorm2d_load_state_dict, args, kwargs)
 
 const _T_BatchNorm1d = Dict{String,String}("input_shape" => "tuple|None")
+_answers(::Type{Estimator{:BatchNorm1d}}) = Dict{String,Tuple}("weight_" => (:dense, _DTYPE_F32), "bias_" => (:dense, _DTYPE_F32), "running_mean_" => (:dense, _DTYPE_F32), "running_var_" => (:dense, _DTYPE_F32), "grad_weight_" => (:dense, _DTYPE_F32), "grad_bias_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:BatchNorm1d}}) = _T_BatchNorm1d
 const _M_BatchNorm1d_train = _Method("BatchNorm1d", "train", :none, _NO_TYPES; rich = _Rich(String["mode"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}()))
 train(model::BatchNorm1d, args...; kwargs...) = _call_rich(model, _M_BatchNorm1d_train, args, kwargs)
@@ -8772,6 +8909,7 @@ const _M_BatchNorm1d_load_state_dict = _Method("BatchNorm1d", "load_state_dict",
 load_state_dict(model::BatchNorm1d, args...; kwargs...) = _call_rich(model, _M_BatchNorm1d_load_state_dict, args, kwargs)
 
 const _T_Dropout2d = Dict{String,String}("input_shape" => "tuple|None")
+_answers(::Type{Estimator{:Dropout2d}}) = Dict{String,Tuple}("mask_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Dropout2d}}) = _T_Dropout2d
 const _M_Dropout2d_train = _Method("Dropout2d", "train", :none, _NO_TYPES; rich = _Rich(String["mode"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}()))
 train(model::Dropout2d, args...; kwargs...) = _call_rich(model, _M_Dropout2d_train, args, kwargs)
@@ -8806,6 +8944,7 @@ const _M_AdaptiveAvgPool2d_fit = _Method("AdaptiveAvgPool2d", "fit", :none, _NO_
 fit(model::AdaptiveAvgPool2d, args...; kwargs...) = _call_rich(model, _M_AdaptiveAvgPool2d_fit, args, kwargs)
 
 const _T_AdaptiveMaxPool2d = Dict{String,String}("output_size" => "int|tuple", "input_shape" => "tuple|None")
+_answers(::Type{Estimator{:AdaptiveMaxPool2d}}) = Dict{String,Tuple}("indices_" => (:dense, _DTYPE_I32))
 _param_types(::Type{Estimator{:AdaptiveMaxPool2d}}) = _T_AdaptiveMaxPool2d
 const _M_AdaptiveMaxPool2d_forward = _Method("AdaptiveMaxPool2d", "forward", :none, _NO_TYPES; rich = _Rich(String["x"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32", "F64", "F16", "I32", "I64", "I8", "U8", "U32"], false, false)], false, Tuple{String,Symbol,String,Bool}[("y", :data, "", false)], :core, false, Dict{String,String}()))
 forward(model::AdaptiveMaxPool2d, args...; kwargs...) = _call_rich(model, _M_AdaptiveMaxPool2d_forward, args, kwargs)
@@ -8823,6 +8962,7 @@ const _M_AdaptiveMaxPool2d_set_indices = _Method("AdaptiveMaxPool2d", "set_indic
 set_indices(model::AdaptiveMaxPool2d, args...; kwargs...) = _call_rich(model, _M_AdaptiveMaxPool2d_set_indices, args, kwargs)
 
 const _T_BasicBlock = Dict{String,String}("input_shape" => "tuple|None")
+_answers(::Type{Estimator{:BasicBlock}}) = Dict{String,Tuple}("conv1.weight_" => (:dense, _DTYPE_F32), "bn1.weight_" => (:dense, _DTYPE_F32), "bn1.bias_" => (:dense, _DTYPE_F32), "bn1.running_mean_" => (:dense, _DTYPE_F32), "bn1.running_var_" => (:dense, _DTYPE_F32), "conv2.weight_" => (:dense, _DTYPE_F32), "bn2.weight_" => (:dense, _DTYPE_F32), "bn2.bias_" => (:dense, _DTYPE_F32), "bn2.running_mean_" => (:dense, _DTYPE_F32), "bn2.running_var_" => (:dense, _DTYPE_F32), "downsample.0.weight_" => (:dense, _DTYPE_F32), "downsample.1.weight_" => (:dense, _DTYPE_F32), "downsample.1.bias_" => (:dense, _DTYPE_F32), "downsample.1.running_mean_" => (:dense, _DTYPE_F32), "downsample.1.running_var_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:BasicBlock}}) = _T_BasicBlock
 const _M_BasicBlock_train = _Method("BasicBlock", "train", :none, _NO_TYPES; rich = _Rich(String["mode"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("self", :self, "", false)], :core, false, Dict{String,String}()))
 train(model::BasicBlock, args...; kwargs...) = _call_rich(model, _M_BasicBlock_train, args, kwargs)
@@ -8874,6 +9014,7 @@ const _M_Generator_load_state_dict = _Method("Generator", "load_state_dict", :no
 load_state_dict(model::Generator, state = _UNSET; kwargs...) = _apply(model, _M_Generator_load_state_dict, nothing, nothing, nothing, _with_positional(kwargs, (state = state,)))
 const _M_Generator_next_stream = _Method("Generator", "next_stream", :none, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:GCNConv}}) = Dict{String,Tuple}("weight_" => (:dense, _DTYPE_F32), "bias_" => (:dense, _DTYPE_F32), "grad_weight_" => (:dense, _DTYPE_F32), "grad_bias_" => (:dense, _DTYPE_F32))
 const _M_GCNConv_forward = _Method("GCNConv", "forward", :none, _NO_TYPES; rich = _Rich(String["x", "edge_index", "edge_weight"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32"], false, false), ("edge_index", String["I64", "I32", "I8", "U8", "U32", "F32", "F64"], false, false), ("edge_weight", String["F32"], true, false)], false, Tuple{String,Symbol,String,Bool}[("out", :data, "", false)], :core, false, Dict{String,String}()))
 forward(model::GCNConv, args...; kwargs...) = _call_rich(model, _M_GCNConv_forward, args, kwargs)
 const _M_GCNConv_backward = _Method("GCNConv", "backward", :none, _NO_TYPES; rich = _Rich(String["grad_out"], Tuple{String,Vector{String},Bool,Bool}[("grad_out", String["F32"], false, false)], false, Tuple{String,Symbol,String,Bool}[("grad_x", :data, "", false)], :core, false, Dict{String,String}()))
@@ -8889,6 +9030,7 @@ load_state_dict(model::GCNConv, args...; kwargs...) = _call_rich(model, _M_GCNCo
 const _M_GCNConv_set_cached = _Method("GCNConv", "set_cached", :none, _NO_TYPES; rich = _Rich(String["value"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
 set_cached(model::GCNConv, args...; kwargs...) = _call_rich(model, _M_GCNConv_set_cached, args, kwargs)
 
+_answers(::Type{Estimator{:SAGEConv}}) = Dict{String,Tuple}("lin_l.weight_" => (:dense, _DTYPE_F32), "lin_l.bias_" => (:dense, _DTYPE_F32), "lin_l.grad_weight_" => (:dense, _DTYPE_F32), "lin_l.grad_bias_" => (:dense, _DTYPE_F32), "weight_r_" => (:dense, _DTYPE_F32), "grad_weight_r_" => (:dense, _DTYPE_F32), "lin.weight_" => (:dense, _DTYPE_F32), "lin.bias_" => (:dense, _DTYPE_F32), "lin.grad_weight_" => (:dense, _DTYPE_F32), "lin.grad_bias_" => (:dense, _DTYPE_F32))
 const _M_SAGEConv_forward = _Method("SAGEConv", "forward", :none, _NO_TYPES; rich = _Rich(String["x", "edge_index"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32"], false, false), ("edge_index", String["I64", "I32", "I8", "U8", "U32", "F32", "F64"], false, false)], false, Tuple{String,Symbol,String,Bool}[("out", :data, "", false)], :core, false, Dict{String,String}()))
 forward(model::SAGEConv, args...; kwargs...) = _call_rich(model, _M_SAGEConv_forward, args, kwargs)
 const _M_SAGEConv_backward = _Method("SAGEConv", "backward", :none, _NO_TYPES; rich = _Rich(String["grad_out"], Tuple{String,Vector{String},Bool,Bool}[("grad_out", String["F32"], false, false)], false, Tuple{String,Symbol,String,Bool}[("grad_x", :data, "", false)], :core, false, Dict{String,String}()))
@@ -8904,6 +9046,7 @@ load_state_dict(model::SAGEConv, args...; kwargs...) = _call_rich(model, _M_SAGE
 const _M_SAGEConv_set_cached = _Method("SAGEConv", "set_cached", :none, _NO_TYPES; rich = _Rich(String["value"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("none", :none, "", false)], :core, false, Dict{String,String}()))
 set_cached(model::SAGEConv, args...; kwargs...) = _call_rich(model, _M_SAGEConv_set_cached, args, kwargs)
 
+_answers(::Type{Estimator{:MoEBlock}}) = Dict{String,Tuple}("router" => (:dense, _DTYPE_F32), "gate_up_proj" => (:dense, _DTYPE_F32), "down_proj" => (:dense, _DTYPE_F32), "router_logits_" => (:dense, _DTYPE_F32), "selected_experts_" => (:dense, _DTYPE_I64), "routing_weights_" => (:dense, _DTYPE_F32), "router_grad_" => (:dense, _DTYPE_F32), "gate_up_proj_grad_" => (:dense, _DTYPE_F32), "down_proj_grad_" => (:dense, _DTYPE_F32))
 const _M_MoEBlock_forward = _Method("MoEBlock", "forward", :d, _NO_TYPES)
 const _M_MoEBlock_backward = _Method("MoEBlock", "backward", :none, _NO_TYPES; rich = _Rich(String["x", "dy"], Tuple{String,Vector{String},Bool,Bool}[("x", String["F32", "F16", "I32", "I64", "U8", "I8", "U32"], false, false), ("dy", String["F32", "F16", "I32", "I64", "U8", "I8", "U32"], false, false)], false, Tuple{String,Symbol,String,Bool}[("dx", :data, "", false)], :core, false, Dict{String,String}()))
 backward(model::MoEBlock, args...; kwargs...) = _call_rich(model, _M_MoEBlock_backward, args, kwargs)
@@ -8919,6 +9062,7 @@ const _M_MoEBlock_backward_tensor = _Method("MoEBlock", "backward_tensor", :none
 backward_tensor(model::MoEBlock, args...; kwargs...) = _call_rich(model, _M_MoEBlock_backward_tensor, args, kwargs)
 
 const _T_Embedding = Dict{String,String}("weight" => "array")
+_answers(::Type{Estimator{:Embedding}}) = Dict{String,Tuple}("weight" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Embedding}}) = _T_Embedding
 const _M_Embedding_forward = _Method("Embedding", "forward", :none, _NO_TYPES; rich = _Rich(String["ids", "device"], Tuple{String,Vector{String},Bool,Bool}[("ids", String["I64", "I32", "I8", "U8", "U32", "F32", "F64"], false, false)], false, Tuple{String,Symbol,String,Bool}[("y", :data, "", false), ("tensor", :tensor, "", false)], :core, false, Dict{String,String}()))
 forward(model::Embedding, args...; kwargs...) = _call_rich(model, _M_Embedding_forward, args, kwargs)
@@ -8952,6 +9096,7 @@ const _T_AFNO2D = Dict{String,String}("hidden_size" => "int|float|bool|str|None|
 _param_types(::Type{Estimator{:AFNO2D}}) = _T_AFNO2D
 
 const _T_LayerNorm = Dict{String,String}("normalized_shape" => "int|bool|tuple|list|str")
+_answers(::Type{Estimator{:LayerNorm}}) = Dict{String,Tuple}("weight" => (:dense, _DTYPE_F32), "bias" => (:dense, _DTYPE_F32), "weight_grad" => (:dense, _DTYPE_F32), "bias_grad" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:LayerNorm}}) = _T_LayerNorm
 const _M_LayerNorm_forward = _Method("LayerNorm", "forward", :d, _NO_TYPES)
 const _M_LayerNorm_call = _Method("LayerNorm", "call", :d, _NO_TYPES)
@@ -9015,7 +9160,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const SGD = Estimator{:SGD}
 (::Type{Estimator{:SGD}})(; params, lr = _UNSET, momentum = _UNSET, dampening = _UNSET, weight_decay = _UNSET, nesterov = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SGD}, (lr = lr, momentum = momentum, dampening = dampening, weight_decay = weight_decay, nesterov = nesterov, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:SGD}})(params; lr = _UNSET, momentum = _UNSET, dampening = _UNSET, weight_decay = _UNSET, nesterov = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = SGD(; params = params, lr = lr, momentum = momentum, dampening = dampening, weight_decay = weight_decay, nesterov = nesterov, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device, kwargs...)
-_answers(::Type{Estimator{:SGD}}) = Dict{String,Tuple}("momentum" => (:param,), "dampening" => (:param,), "weight_decay" => (:param,), "nesterov" => (:param,), "maximize" => (:param,), "accumulation_steps" => (:param,), "numeric_mode" => (:param,), "device" => (:param,))
+_answers(::Type{Estimator{:SGD}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32), "exp_avg" => (:dense, _DTYPE_F32), "exp_avg_sq" => (:dense, _DTYPE_F32), "buf_initialized" => (:dense, _DTYPE_I32), "momentum" => (:param,), "dampening" => (:param,), "weight_decay" => (:param,), "nesterov" => (:param,), "maximize" => (:param,), "accumulation_steps" => (:param,), "numeric_mode" => (:param,), "device" => (:param,))
 _param_types(::Type{Estimator{:SGD}}) = _T_SGD
 _readings(::Type{Estimator{:SGD}}) = Dict{String,String}("params" => "held_arrays", "lr_schedule" => "estimator")
 _param_names(::Type{Estimator{:SGD}}) = ("params", "lr", "momentum", "dampening", "weight_decay", "nesterov", "lr_schedule", "accumulation_steps", "maximize", "resident", "numeric_mode", "device")
@@ -9094,7 +9239,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const Adam = Estimator{:Adam}
 (::Type{Estimator{:Adam}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adam}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:Adam}})(params; lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = Adam(; params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device, kwargs...)
-_answers(::Type{Estimator{:Adam}}) = Dict{String,Tuple}("betas" => (:param,), "eps" => (:param,), "weight_decay" => (:param,), "maximize" => (:param,), "accumulation_steps" => (:param,), "numeric_mode" => (:param,), "device" => (:param,))
+_answers(::Type{Estimator{:Adam}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32), "exp_avg" => (:dense, _DTYPE_F32), "exp_avg_sq" => (:dense, _DTYPE_F32), "buf_initialized" => (:dense, _DTYPE_I32), "betas" => (:param,), "eps" => (:param,), "weight_decay" => (:param,), "maximize" => (:param,), "accumulation_steps" => (:param,), "numeric_mode" => (:param,), "device" => (:param,))
 _param_types(::Type{Estimator{:Adam}}) = _T_Adam
 _readings(::Type{Estimator{:Adam}}) = Dict{String,String}("params" => "held_arrays", "lr_schedule" => "estimator")
 _param_names(::Type{Estimator{:Adam}}) = ("params", "lr", "betas", "eps", "weight_decay", "lr_schedule", "accumulation_steps", "maximize", "resident", "numeric_mode", "device")
@@ -9173,7 +9318,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const AdamW = Estimator{:AdamW}
 (::Type{Estimator{:AdamW}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:AdamW}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:AdamW}})(params; lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, lr_schedule = _UNSET, accumulation_steps = _UNSET, maximize = _UNSET, resident = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = AdamW(; params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, lr_schedule = lr_schedule, accumulation_steps = accumulation_steps, maximize = maximize, resident = resident, numeric_mode = numeric_mode, device = device, kwargs...)
-_answers(::Type{Estimator{:AdamW}}) = Dict{String,Tuple}("betas" => (:param,), "eps" => (:param,), "weight_decay" => (:param,), "maximize" => (:param,), "accumulation_steps" => (:param,), "numeric_mode" => (:param,), "device" => (:param,))
+_answers(::Type{Estimator{:AdamW}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32), "exp_avg" => (:dense, _DTYPE_F32), "exp_avg_sq" => (:dense, _DTYPE_F32), "buf_initialized" => (:dense, _DTYPE_I32), "betas" => (:param,), "eps" => (:param,), "weight_decay" => (:param,), "maximize" => (:param,), "accumulation_steps" => (:param,), "numeric_mode" => (:param,), "device" => (:param,))
 _param_types(::Type{Estimator{:AdamW}}) = _T_AdamW
 _readings(::Type{Estimator{:AdamW}}) = Dict{String,String}("params" => "held_arrays", "lr_schedule" => "estimator")
 _param_names(::Type{Estimator{:AdamW}}) = ("params", "lr", "betas", "eps", "weight_decay", "lr_schedule", "accumulation_steps", "maximize", "resident", "numeric_mode", "device")
@@ -9238,6 +9383,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const RMSprop = Estimator{:RMSprop}
 (::Type{Estimator{:RMSprop}})(; params, lr = _UNSET, alpha = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum = _UNSET, centered = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:RMSprop}, (lr = lr, alpha = alpha, eps = eps, weight_decay = weight_decay, momentum = momentum, centered = centered, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:RMSprop}})(params; lr = _UNSET, alpha = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum = _UNSET, centered = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = RMSprop(; params = params, lr = lr, alpha = alpha, eps = eps, weight_decay = weight_decay, momentum = momentum, centered = centered, numeric_mode = numeric_mode, device = device, kwargs...)
+_answers(::Type{Estimator{:RMSprop}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32), "square_avg" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:RMSprop}}) = _T_RMSprop
 _readings(::Type{Estimator{:RMSprop}}) = Dict{String,String}("params" => "held_arrays")
 _param_names(::Type{Estimator{:RMSprop}}) = ("params", "lr", "alpha", "eps", "weight_decay", "momentum", "centered", "numeric_mode", "device")
@@ -9292,6 +9438,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const Adagrad = Estimator{:Adagrad}
 (::Type{Estimator{:Adagrad}})(; params, lr = _UNSET, lr_decay = _UNSET, weight_decay = _UNSET, initial_accumulator_value = _UNSET, eps = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adagrad}, (lr = lr, lr_decay = lr_decay, weight_decay = weight_decay, initial_accumulator_value = initial_accumulator_value, eps = eps, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:Adagrad}})(params; lr = _UNSET, lr_decay = _UNSET, weight_decay = _UNSET, initial_accumulator_value = _UNSET, eps = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = Adagrad(; params = params, lr = lr, lr_decay = lr_decay, weight_decay = weight_decay, initial_accumulator_value = initial_accumulator_value, eps = eps, numeric_mode = numeric_mode, device = device, kwargs...)
+_answers(::Type{Estimator{:Adagrad}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32), "sum" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Adagrad}}) = _T_Adagrad
 _readings(::Type{Estimator{:Adagrad}}) = Dict{String,String}("params" => "held_arrays")
 _param_names(::Type{Estimator{:Adagrad}}) = ("params", "lr", "lr_decay", "weight_decay", "initial_accumulator_value", "eps", "numeric_mode", "device")
@@ -9344,6 +9491,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const Lion = Estimator{:Lion}
 (::Type{Estimator{:Lion}})(; params, lr = _UNSET, betas = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Lion}, (lr = lr, betas = betas, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:Lion}})(params; lr = _UNSET, betas = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = Lion(; params = params, lr = lr, betas = betas, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device, kwargs...)
+_answers(::Type{Estimator{:Lion}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32), "exp_avg" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Lion}}) = _T_Lion
 _readings(::Type{Estimator{:Lion}}) = Dict{String,String}("params" => "held_arrays")
 _param_names(::Type{Estimator{:Lion}}) = ("params", "lr", "betas", "weight_decay", "numeric_mode", "device")
@@ -9398,6 +9546,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const Adafactor = Estimator{:Adafactor}
 (::Type{Estimator{:Adafactor}})(; params, lr = _UNSET, beta2_decay = _UNSET, eps = _UNSET, d = _UNSET, weight_decay = _UNSET, maximize = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adafactor}, (lr = lr, beta2_decay = beta2_decay, eps = eps, d = d, weight_decay = weight_decay, maximize = maximize, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:Adafactor}})(params; lr = _UNSET, beta2_decay = _UNSET, eps = _UNSET, d = _UNSET, weight_decay = _UNSET, maximize = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = Adafactor(; params = params, lr = lr, beta2_decay = beta2_decay, eps = eps, d = d, weight_decay = weight_decay, maximize = maximize, numeric_mode = numeric_mode, device = device, kwargs...)
+_answers(::Type{Estimator{:Adafactor}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Adafactor}}) = _T_Adafactor
 _readings(::Type{Estimator{:Adafactor}}) = Dict{String,String}("params" => "held_arrays")
 _param_names(::Type{Estimator{:Adafactor}}) = ("params", "lr", "beta2_decay", "eps", "d", "weight_decay", "maximize", "numeric_mode", "device")
@@ -9455,6 +9604,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const LAMB = Estimator{:LAMB}
 (::Type{Estimator{:LAMB}})(; params, lr = _UNSET, bias_correction = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, grad_averaging = _UNSET, max_grad_norm = _UNSET, trust_clip = _UNSET, always_adapt = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:LAMB}, (lr = lr, bias_correction = bias_correction, betas = betas, eps = eps, weight_decay = weight_decay, grad_averaging = grad_averaging, max_grad_norm = max_grad_norm, trust_clip = trust_clip, always_adapt = always_adapt, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:LAMB}})(params; lr = _UNSET, bias_correction = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, grad_averaging = _UNSET, max_grad_norm = _UNSET, trust_clip = _UNSET, always_adapt = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = LAMB(; params = params, lr = lr, bias_correction = bias_correction, betas = betas, eps = eps, weight_decay = weight_decay, grad_averaging = grad_averaging, max_grad_norm = max_grad_norm, trust_clip = trust_clip, always_adapt = always_adapt, numeric_mode = numeric_mode, device = device, kwargs...)
+_answers(::Type{Estimator{:LAMB}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:LAMB}}) = _T_LAMB
 _readings(::Type{Estimator{:LAMB}}) = Dict{String,String}("params" => "held_arrays")
 _param_names(::Type{Estimator{:LAMB}}) = ("params", "lr", "bias_correction", "betas", "eps", "weight_decay", "grad_averaging", "max_grad_norm", "trust_clip", "always_adapt", "numeric_mode", "device")
@@ -9509,6 +9659,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const Adamax = Estimator{:Adamax}
 (::Type{Estimator{:Adamax}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:Adamax}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:Adamax}})(params; lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = Adamax(; params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, numeric_mode = numeric_mode, device = device, kwargs...)
+_answers(::Type{Estimator{:Adamax}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Adamax}}) = _T_Adamax
 _readings(::Type{Estimator{:Adamax}}) = Dict{String,String}("params" => "held_arrays")
 _param_names(::Type{Estimator{:Adamax}}) = ("params", "lr", "betas", "eps", "weight_decay", "numeric_mode", "device")
@@ -9563,6 +9714,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 const NAdam = Estimator{:NAdam}
 (::Type{Estimator{:NAdam}})(; params, lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum_decay = _UNSET, decoupled_weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:NAdam}, (lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, momentum_decay = momentum_decay, decoupled_weight_decay = decoupled_weight_decay, numeric_mode = numeric_mode, device = device), kwargs; held = params, held_name = "params", lift = nothing)
 (::Type{Estimator{:NAdam}})(params; lr = _UNSET, betas = _UNSET, eps = _UNSET, weight_decay = _UNSET, momentum_decay = _UNSET, decoupled_weight_decay = _UNSET, numeric_mode = _UNSET, device = _UNSET, kwargs...) = NAdam(; params = params, lr = lr, betas = betas, eps = eps, weight_decay = weight_decay, momentum_decay = momentum_decay, decoupled_weight_decay = decoupled_weight_decay, numeric_mode = numeric_mode, device = device, kwargs...)
+_answers(::Type{Estimator{:NAdam}}) = Dict{String,Tuple}("step_state_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:NAdam}}) = _T_NAdam
 _readings(::Type{Estimator{:NAdam}}) = Dict{String,String}("params" => "held_arrays")
 _param_names(::Type{Estimator{:NAdam}}) = ("params", "lr", "betas", "eps", "weight_decay", "momentum_decay", "decoupled_weight_decay", "numeric_mode", "device")
@@ -9698,6 +9850,7 @@ The schedule config() describes (the class its 'kind' names).
 """
 from_config(::Type{Estimator{:WarmupCosineLR}}; cfg, kwargs...) = _construct(Estimator{:WarmupCosineLR}, (cfg = cfg,), kwargs; entry = "WarmupCosineLR.from_config", entry_types = Dict{String,String}("cfg" => "dict"))
 
+_answers(::Type{Estimator{:SCVI}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F32), "loss_curve_" => (:dense, _DTYPE_F32), "validation_curve_" => (:dense, _DTYPE_F32))
 const _M_SCVI_fit = _Method("SCVI", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "batch", "labels"], Tuple{String,Vector{String},Bool,Bool}[("batch", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false), ("labels", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()))
 fit!(model::SCVI, args...; kwargs...) = _call_rich(model, _M_SCVI_fit, args, kwargs)
 const _M_SCVI_fit_transform = _Method("SCVI", "fit_transform", :k, _NO_TYPES; rich = _Rich(String["X", "batch", "labels"], Tuple{String,Vector{String},Bool,Bool}[("batch", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false), ("labels", String["I32", "I64", "I8", "U8", "U32", "F32", "F64"], true, false)], false, Tuple{String,Symbol,String,Bool}[("fit_transform", :array, "", false)], :core, false, Dict{String,String}()))
@@ -9729,6 +9882,7 @@ Load a model written by SCVI.save, as scvi-tools' SCVI.load.
 load(::Type{Estimator{:SCVI}}; dir_path, adata = _UNSET, prefix = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:SCVI}, (dir_path = dir_path, adata = adata, prefix = prefix, device = device), kwargs; entry = "SCVI.load", entry_types = Dict{String,String}())
 
 const _T_Sequential = Dict{String,String}("input_shape" => "tuple|list|None|int|float|bool|str")
+_answers(::Type{Estimator{:Sequential}}) = Dict{String,Tuple}("optimizer_w_" => (:dense, _DTYPE_F32), "validation_loss_curve_" => (:dense, _DTYPE_F32), "grad_scaler_state_" => (:dense, _DTYPE_F64), "layers_" => (:dense, _DTYPE_F64), "fit_form_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:Sequential}}) = _T_Sequential
 const _M_Sequential_linear = _Method("Sequential", "linear", :none, Dict{String,String}("units" => "int|float|bool|str|None|tuple|list", "bias" => "int|float|bool|str|None|tuple|list"); call = :self)
 linear(model::Sequential, units = _UNSET, bias = _UNSET; kwargs...) = _apply(model, _M_Sequential_linear, nothing, nothing, nothing, _with_positional(kwargs, (units = units, bias = bias,)))
@@ -10506,7 +10660,7 @@ dmpnn(model::Session, args...; kwargs...) = _call_rich(model, _M_Session_dmpnn, 
 const _M_Session_mesh_block = _Method("Session", "mesh_block", :none, Dict{String,String}("grid2mesh" => "list", "mesh" => "list", "mesh2grid" => "list", "weights" => "list"); rich = _Rich(String["grid_nodes", "mesh_nodes", "grid2mesh", "mesh", "mesh2grid", "weights", "activation", "eps", "gnn_msg_steps"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("result", :tensor, "", false)], :core, false, Dict{String,String}()))
 mesh_block(model::Session, args...; kwargs...) = _call_rich(model, _M_Session_mesh_block, args, kwargs)
 
-_answers(::Type{Estimator{:Program}}) = Dict{String,Tuple}("input_shapes" => (:json_of, _M_Program_describe), "input_kinds" => (:json_of, _M_Program_describe), "output_shapes" => (:json_of, _M_Program_describe), "params" => (:json_of, _M_Program_describe))
+_answers(::Type{Estimator{:Program}}) = Dict{String,Tuple}("loss_curve_" => (:dense, _DTYPE_F64), "_graph_code" => (:dense, _DTYPE_I64), "_graph_arg_offsets" => (:dense, _DTYPE_I64), "_graph_args" => (:dense, _DTYPE_I64), "_graph_int_offsets" => (:dense, _DTYPE_I64), "_graph_ints" => (:dense, _DTYPE_I64), "_graph_float_offsets" => (:dense, _DTYPE_I64), "_graph_floats" => (:dense, _DTYPE_F32), "_graph_outputs" => (:dense, _DTYPE_I64), "_graph_signature" => (:dense, _DTYPE_I64), "input_shapes" => (:json_of, _M_Program_describe), "input_kinds" => (:json_of, _M_Program_describe), "output_shapes" => (:json_of, _M_Program_describe), "params" => (:json_of, _M_Program_describe))
 const _M_Program_run = _Method("Program", "run", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("arrays", String["F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"], false, true)], false, Tuple{String,Symbol,String,Bool}[("outputs", :data, "", false)], :core, false, Dict{String,String}()))
 Base.run(model::Program, args...; kwargs...) = _call_rich(model, _M_Program_run, args, kwargs)
 const _M_Program_inspect = _Method("Program", "inspect", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("report", :data, "", false)], :core, false, Dict{String,String}()))
@@ -10543,7 +10697,7 @@ const _M_Program_free = _Method("Program", "free", :none, _NO_TYPES; rich = _Ric
 free(model::Program, args...; kwargs...) = _call_rich(model, _M_Program_free, args, kwargs)
 const _M_Program_describe = _Method("Program", "describe", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("info", :data, "", false)], :core, false, Dict{String,String}()))
 
-_answers(::Type{Estimator{:ImportedProgram}}) = Dict{String,Tuple}("inputs" => (:json_of, _M_ImportedProgram_io), "outputs" => (:json_of, _M_ImportedProgram_io), "input_shapes" => (:json_of, _M_ImportedProgram_describe), "input_kinds" => (:json_of, _M_ImportedProgram_describe), "output_shapes" => (:json_of, _M_ImportedProgram_describe), "params" => (:json_of, _M_ImportedProgram_describe))
+_answers(::Type{Estimator{:ImportedProgram}}) = Dict{String,Tuple}("loss_curve_" => (:dense, _DTYPE_F64), "_graph_code" => (:dense, _DTYPE_I64), "_graph_arg_offsets" => (:dense, _DTYPE_I64), "_graph_args" => (:dense, _DTYPE_I64), "_graph_int_offsets" => (:dense, _DTYPE_I64), "_graph_ints" => (:dense, _DTYPE_I64), "_graph_float_offsets" => (:dense, _DTYPE_I64), "_graph_floats" => (:dense, _DTYPE_F32), "_graph_outputs" => (:dense, _DTYPE_I64), "_graph_signature" => (:dense, _DTYPE_I64), "inputs" => (:json_of, _M_ImportedProgram_io), "outputs" => (:json_of, _M_ImportedProgram_io), "input_shapes" => (:json_of, _M_ImportedProgram_describe), "input_kinds" => (:json_of, _M_ImportedProgram_describe), "output_shapes" => (:json_of, _M_ImportedProgram_describe), "params" => (:json_of, _M_ImportedProgram_describe))
 const _M_ImportedProgram_run = _Method("ImportedProgram", "run", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("arrays", String["F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"], false, true)], true, Tuple{String,Symbol,String,Bool}[("outputs", :data, "", false)], :core, false, Dict{String,String}()))
 Base.run(model::ImportedProgram, args...; kwargs...) = _call_rich(model, _M_ImportedProgram_run, args, kwargs)
 const _M_ImportedProgram_run_torch = _Method("ImportedProgram", "run_torch", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("tensors", String["F32", "F64", "F16", "I8", "I32", "I64", "U8", "U32"], false, true)], false, Tuple{String,Symbol,String,Bool}[("outputs", :data, "", false)], :core, false, Dict{String,String}()))
@@ -10583,10 +10737,10 @@ const _M_ImportedProgram_save_training = _Method("ImportedProgram", "save_traini
 save_training(model::ImportedProgram, args...; kwargs...) = _call_rich(model, _M_ImportedProgram_save_training, args, kwargs)
 const _M_ImportedProgram_describe = _Method("ImportedProgram", "describe", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("info", :data, "", false)], :core, false, Dict{String,String}()))
 
-_texts(::Type{Estimator{:GraphIR}}) = Dict{String,String}("inputs" => "json", "outputs" => "json", "nodes" => "json", "initializers" => "json")
 const _M_GraphIR_data_bytes = _Method("GraphIR", "data_bytes", :none, _NO_TYPES; rich = _Rich(String["buffer", "start", "stop"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("data", :data, "", false)], :core, false, Dict{String,String}()))
 data_bytes(model::GraphIR, args...; kwargs...) = _call_rich(model, _M_GraphIR_data_bytes, args, kwargs)
 
+_answers(::Type{Estimator{:DistributedProgram}}) = Dict{String,Tuple}("_graph_code" => (:dense, _DTYPE_I64), "_graph_arg_offsets" => (:dense, _DTYPE_I64), "_graph_args" => (:dense, _DTYPE_I64), "_graph_int_offsets" => (:dense, _DTYPE_I64), "_graph_ints" => (:dense, _DTYPE_I64), "_graph_float_offsets" => (:dense, _DTYPE_I64), "_graph_floats" => (:dense, _DTYPE_F32), "_graph_outputs" => (:dense, _DTYPE_I64), "_graph_signature" => (:dense, _DTYPE_I64), "_optimizer_ints" => (:dense, _DTYPE_I64), "_optimizer_floats" => (:dense, _DTYPE_F32), "_train_counters" => (:dense, _DTYPE_I64))
 const _M_DistributedProgram_fit = _Method("DistributedProgram", "fit", :none, _NO_TYPES; rich = _Rich(String["targets"], Tuple{String,Vector{String},Bool,Bool}[("targets", String["F32", "F64", "I32", "I64"], true, false), ("arrays", String["F32", "F64", "I32", "I64", "U8"], false, true)], false, Tuple{String,Symbol,String,Bool}[("loss_curve", :data, "", false)], :core, false, Dict{String,String}()))
 fit(model::DistributedProgram, args...; kwargs...) = _call_rich(model, _M_DistributedProgram_fit, args, kwargs)
 const _M_DistributedProgram_run = _Method("DistributedProgram", "run", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("arrays", String["F32", "F64", "I32", "I64", "U8"], false, true)], false, Tuple{String,Symbol,String,Bool}[("output", :data, "", false)], :core, false, Dict{String,String}()))
@@ -10602,6 +10756,7 @@ residency(model::DistributedProgram, args...; kwargs...) = _call_rich(model, _M_
 const _M_DistributedProgram_save = _Method("DistributedProgram", "save", :none, _NO_TYPES; rich = _Rich(String["path"], Tuple{String,Vector{String},Bool,Bool}[], false, Tuple{String,Symbol,String,Bool}[("bytes", :int, "", false)], :core, false, Dict{String,String}()))
 save(model::DistributedProgram, args...; kwargs...) = _call_rich(model, _M_DistributedProgram_save, args, kwargs)
 
+_answers(::Type{Estimator{:PartitionedProgram}}) = Dict{String,Tuple}("_graph_code" => (:dense, _DTYPE_I64), "_graph_arg_offsets" => (:dense, _DTYPE_I64), "_graph_args" => (:dense, _DTYPE_I64), "_graph_int_offsets" => (:dense, _DTYPE_I64), "_graph_ints" => (:dense, _DTYPE_I64), "_graph_float_offsets" => (:dense, _DTYPE_I64), "_graph_floats" => (:dense, _DTYPE_F32), "_graph_outputs" => (:dense, _DTYPE_I64), "_graph_signature" => (:dense, _DTYPE_I64), "_optimizer_ints" => (:dense, _DTYPE_I64), "_optimizer_floats" => (:dense, _DTYPE_F32), "_train_counters" => (:dense, _DTYPE_I64))
 const _M_PartitionedProgram_fit = _Method("PartitionedProgram", "fit", :none, _NO_TYPES; rich = _Rich(String["targets"], Tuple{String,Vector{String},Bool,Bool}[("targets", String["F32", "F64", "I32", "I64"], true, false), ("arrays", String["F32", "F64", "I32", "I64", "U8"], false, true)], false, Tuple{String,Symbol,String,Bool}[("loss_curve", :data, "", false)], :core, false, Dict{String,String}()))
 fit(model::PartitionedProgram, args...; kwargs...) = _call_rich(model, _M_PartitionedProgram_fit, args, kwargs)
 const _M_PartitionedProgram_run = _Method("PartitionedProgram", "run", :none, _NO_TYPES; rich = _Rich(String[], Tuple{String,Vector{String},Bool,Bool}[("arrays", String["F32", "F64", "I32", "I64", "U8"], false, true)], false, Tuple{String,Symbol,String,Bool}[("output", :data, "", false)], :core, false, Dict{String,String}()))
@@ -10628,6 +10783,7 @@ const _T_UserObjective = Dict{String,String}("program" => "str|tuple|None|int|fl
 _param_types(::Type{Estimator{:UserObjective}}) = _T_UserObjective
 
 const _T_ParallelForestPredictor = Dict{String,String}("devices" => "list|tuple")
+_answers(::Type{Estimator{:ParallelForestPredictor}}) = Dict{String,Tuple}("_offsets" => (:dense, _DTYPE_I32), "_colid" => (:dense, _DTYPE_I32), "_quesval" => (:dense, _DTYPE_F32), "_left_child" => (:dense, _DTYPE_I32), "_leaves" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:ParallelForestPredictor}}) = _T_ParallelForestPredictor
 _readings(::Type{Estimator{:ParallelForestPredictor}}) = Dict{String,String}("estimator" => "estimator")
 const _M_ParallelForestPredictor_predict = _Method("ParallelForestPredictor", "predict", :one, _NO_TYPES)
@@ -10646,6 +10802,7 @@ kneighbors(model::ReferenceShardedNeighbors, X, n_neighbors = _UNSET, return_dis
 const _M_ReferenceShardedNeighbors_predict = _Method("ReferenceShardedNeighbors", "predict", :one, _NO_TYPES)
 const _M_ReferenceShardedNeighbors_predict_proba = _Method("ReferenceShardedNeighbors", "predict_proba", :k, _NO_TYPES)
 
+_answers(::Type{Estimator{:DistributedIVFIndex}}) = Dict{String,Tuple}("devices" => (:dense, _DTYPE_I64))
 const _M_DistributedIVFIndex_search = _Method("DistributedIVFIndex", "search", :k, _NO_TYPES; call = :result)
 
 """
@@ -10663,6 +10820,7 @@ Make a DistributedIVFIndex from a fitted IVFIndex: its coarse quantizer and prob
 """
 from_index(::Type{Estimator{:DistributedIVFIndex}}; index, devices = _UNSET, kwargs...) = _construct(Estimator{:DistributedIVFIndex}, (index = index, devices = devices), kwargs; entry = "DistributedIVFIndex.from_index", entry_types = Dict{String,String}("devices" => "list|tuple"))
 
+_answers(::Type{Estimator{:PLSRegression}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32), "x_weights_" => (:dense, _DTYPE_F32), "y_weights_" => (:dense, _DTYPE_F32), "x_loadings_" => (:dense, _DTYPE_F32), "y_loadings_" => (:dense, _DTYPE_F32), "x_rotations_" => (:dense, _DTYPE_F32), "_x_mean" => (:dense, _DTYPE_F32), "_x_std" => (:dense, _DTYPE_F32), "_y_std" => (:dense, _DTYPE_F32), "y_rotations_" => (:dense, _DTYPE_F32), "x_scores_" => (:dense, _DTYPE_F32), "y_scores_" => (:dense, _DTYPE_F32), "n_iter_" => (:dense, _DTYPE_I64))
 const _M_PLSRegression_fit = _Method("PLSRegression", "fit", :none, _NO_TYPES)
 fit!(model::PLSRegression, X, y = nothing, Y = nothing; kwargs...) = _fit!(model, _M_PLSRegression_fit, X, (y === nothing ? Y : y), nothing, kwargs)
 const _M_PLSRegression_predict = _Method("PLSRegression", "predict", :t, _NO_TYPES)
@@ -10676,6 +10834,7 @@ const _M_PLSRegression_fit_transform = _Method("PLSRegression", "fit_transform",
 const _M_PLSRegression_get_feature_names_out = _Method("PLSRegression", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::PLSRegression, input_features = _UNSET; kwargs...) = _apply(model, _M_PLSRegression_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:PLSCanonical}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32), "x_weights_" => (:dense, _DTYPE_F32), "y_weights_" => (:dense, _DTYPE_F32), "x_loadings_" => (:dense, _DTYPE_F32), "y_loadings_" => (:dense, _DTYPE_F32), "x_rotations_" => (:dense, _DTYPE_F32), "_x_mean" => (:dense, _DTYPE_F32), "_x_std" => (:dense, _DTYPE_F32), "_y_std" => (:dense, _DTYPE_F32), "y_rotations_" => (:dense, _DTYPE_F32), "n_iter_" => (:dense, _DTYPE_I64))
 const _M_PLSCanonical_fit = _Method("PLSCanonical", "fit", :none, _NO_TYPES)
 const _M_PLSCanonical_predict = _Method("PLSCanonical", "predict", :t, _NO_TYPES)
 predict(model::PLSCanonical, X, copy = _UNSET; kwargs...) = _apply(model, _M_PLSCanonical_predict, X, nothing, nothing, _with_positional(kwargs, (copy = copy,)))
@@ -10688,6 +10847,7 @@ const _M_PLSCanonical_fit_transform = _Method("PLSCanonical", "fit_transform", :
 const _M_PLSCanonical_get_feature_names_out = _Method("PLSCanonical", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::PLSCanonical, input_features = _UNSET; kwargs...) = _apply(model, _M_PLSCanonical_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:CCA}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32), "x_weights_" => (:dense, _DTYPE_F32), "y_weights_" => (:dense, _DTYPE_F32), "x_loadings_" => (:dense, _DTYPE_F32), "y_loadings_" => (:dense, _DTYPE_F32), "x_rotations_" => (:dense, _DTYPE_F32), "_x_mean" => (:dense, _DTYPE_F32), "_x_std" => (:dense, _DTYPE_F32), "_y_std" => (:dense, _DTYPE_F32), "y_rotations_" => (:dense, _DTYPE_F32), "n_iter_" => (:dense, _DTYPE_I64))
 const _M_CCA_fit = _Method("CCA", "fit", :none, _NO_TYPES)
 const _M_CCA_predict = _Method("CCA", "predict", :t, _NO_TYPES)
 predict(model::CCA, X, copy = _UNSET; kwargs...) = _apply(model, _M_CCA_predict, X, nothing, nothing, _with_positional(kwargs, (copy = copy,)))
@@ -10701,6 +10861,7 @@ const _M_CCA_get_feature_names_out = _Method("CCA", "get_feature_names_out", :no
 get_feature_names_out(model::CCA, input_features = _UNSET; kwargs...) = _apply(model, _M_CCA_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_RobustScaler = Dict{String,String}("quantile_range" => "tuple")
+_answers(::Type{Estimator{:RobustScaler}}) = Dict{String,Tuple}("center_" => (:dense, _DTYPE_F32), "scale_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:RobustScaler}}) = _T_RobustScaler
 const _M_RobustScaler_fit = _Method("RobustScaler", "fit", :none, _NO_TYPES)
 const _M_RobustScaler_transform = _Method("RobustScaler", "transform", :d, _NO_TYPES)
@@ -10708,6 +10869,7 @@ const _M_RobustScaler_fit_transform = _Method("RobustScaler", "fit_transform", :
 const _M_RobustScaler_get_feature_names_out = _Method("RobustScaler", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::RobustScaler, input_features = _UNSET; kwargs...) = _apply(model, _M_RobustScaler_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:MaxAbsScaler}}) = Dict{String,Tuple}("max_abs_" => (:dense, _DTYPE_F32), "scale_" => (:dense, _DTYPE_F32))
 const _M_MaxAbsScaler_fit = _Method("MaxAbsScaler", "fit", :none, _NO_TYPES)
 const _M_MaxAbsScaler_transform = _Method("MaxAbsScaler", "transform", :d, _NO_TYPES)
 const _M_MaxAbsScaler_fit_transform = _Method("MaxAbsScaler", "fit_transform", :d, _NO_TYPES)
@@ -10729,6 +10891,7 @@ const _M_Normalizer_get_feature_names_out = _Method("Normalizer", "get_feature_n
 get_feature_names_out(model::Normalizer, input_features = _UNSET; kwargs...) = _apply(model, _M_Normalizer_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_PolynomialFeatures = Dict{String,String}("degree" => "int|tuple")
+_answers(::Type{Estimator{:PolynomialFeatures}}) = Dict{String,Tuple}("powers_" => (:dense, _DTYPE_I64))
 _param_types(::Type{Estimator{:PolynomialFeatures}}) = _T_PolynomialFeatures
 const _M_PolynomialFeatures_fit = _Method("PolynomialFeatures", "fit", :none, _NO_TYPES)
 const _M_PolynomialFeatures_transform = _Method("PolynomialFeatures", "transform", :k, _NO_TYPES)
@@ -10736,6 +10899,7 @@ const _M_PolynomialFeatures_fit_transform = _Method("PolynomialFeatures", "fit_t
 const _M_PolynomialFeatures_get_feature_names_out = _Method("PolynomialFeatures", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::PolynomialFeatures, input_features = _UNSET; kwargs...) = _apply(model, _M_PolynomialFeatures_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:QuantileTransformer}}) = Dict{String,Tuple}("quantiles_" => (:dense, _DTYPE_F32), "references_" => (:dense, _DTYPE_F32), "quantiles_by_column_" => (:dense, _DTYPE_F32))
 const _M_QuantileTransformer_fit = _Method("QuantileTransformer", "fit", :none, _NO_TYPES)
 const _M_QuantileTransformer_transform = _Method("QuantileTransformer", "transform", :d, _NO_TYPES)
 const _M_QuantileTransformer_fit_transform = _Method("QuantileTransformer", "fit_transform", :d, _NO_TYPES)
@@ -10743,6 +10907,7 @@ const _M_QuantileTransformer_inverse_transform = _Method("QuantileTransformer", 
 const _M_QuantileTransformer_get_feature_names_out = _Method("QuantileTransformer", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::QuantileTransformer, input_features = _UNSET; kwargs...) = _apply(model, _M_QuantileTransformer_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:PowerTransformer}}) = Dict{String,Tuple}("lambdas_" => (:dense, _DTYPE_F32), "scaler_mean_" => (:dense, _DTYPE_F32), "scaler_scale_" => (:dense, _DTYPE_F32), "anchor_" => (:dense, _DTYPE_F32), "anchor_kind_" => (:dense, _DTYPE_F32))
 const _M_PowerTransformer_fit = _Method("PowerTransformer", "fit", :none, _NO_TYPES)
 const _M_PowerTransformer_transform = _Method("PowerTransformer", "transform", :d, _NO_TYPES)
 const _M_PowerTransformer_fit_transform = _Method("PowerTransformer", "fit_transform", :d, _NO_TYPES)
@@ -10750,6 +10915,7 @@ const _M_PowerTransformer_inverse_transform = _Method("PowerTransformer", "inver
 const _M_PowerTransformer_get_feature_names_out = _Method("PowerTransformer", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::PowerTransformer, input_features = _UNSET; kwargs...) = _apply(model, _M_PowerTransformer_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:SimpleImputer}}) = Dict{String,Tuple}("statistics_" => (:dense, _DTYPE_F32), "fill_values_" => (:dense, _DTYPE_F32), "kept_features_" => (:dense, _DTYPE_F32), "indicator_features_" => (:dense, _DTYPE_F32))
 const _M_SimpleImputer_fit = _Method("SimpleImputer", "fit", :none, _NO_TYPES)
 const _M_SimpleImputer_transform = _Method("SimpleImputer", "transform", :k, _NO_TYPES)
 const _M_SimpleImputer_fit_transform = _Method("SimpleImputer", "fit_transform", :k, _NO_TYPES)
@@ -10757,6 +10923,7 @@ const _M_SimpleImputer_get_feature_names_out = _Method("SimpleImputer", "get_fea
 get_feature_names_out(model::SimpleImputer, input_features = _UNSET; kwargs...) = _apply(model, _M_SimpleImputer_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_KBinsDiscretizer = Dict{String,String}("n_bins" => "int|array")
+_answers(::Type{Estimator{:KBinsDiscretizer}}) = Dict{String,Tuple}("n_bins_" => (:dense, _DTYPE_I64))
 _param_types(::Type{Estimator{:KBinsDiscretizer}}) = _T_KBinsDiscretizer
 const _M_KBinsDiscretizer_fit = _Method("KBinsDiscretizer", "fit", :none, _NO_TYPES)
 const _M_KBinsDiscretizer_transform = _Method("KBinsDiscretizer", "transform", :k, _NO_TYPES)
@@ -10775,6 +10942,7 @@ const _M_SplineTransformer_get_feature_names_out = _Method("SplineTransformer", 
 get_feature_names_out(model::SplineTransformer, input_features = _UNSET; kwargs...) = _apply(model, _M_SplineTransformer_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_OrdinalEncoder = Dict{String,String}("categories" => "str|array|list")
+_answers(::Type{Estimator{:OrdinalEncoder}}) = Dict{String,Tuple}("infrequent_groups_" => (:dense, _DTYPE_F32), "infrequent_flags_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:OrdinalEncoder}}) = _T_OrdinalEncoder
 _tree_params(::Type{Estimator{:OrdinalEncoder}}) = ("categories",)
 const _M_OrdinalEncoder_fit = _Method("OrdinalEncoder", "fit", :none, _NO_TYPES)
@@ -10785,6 +10953,7 @@ const _M_OrdinalEncoder_get_feature_names_out = _Method("OrdinalEncoder", "get_f
 get_feature_names_out(model::OrdinalEncoder, input_features = _UNSET; kwargs...) = _apply(model, _M_OrdinalEncoder_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_OneHotEncoder = Dict{String,String}("categories" => "str|array|list", "drop" => "str|array|list|None")
+_answers(::Type{Estimator{:OneHotEncoder}}) = Dict{String,Tuple}("infrequent_groups_" => (:dense, _DTYPE_F32), "infrequent_flags_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:OneHotEncoder}}) = _T_OneHotEncoder
 _tree_params(::Type{Estimator{:OneHotEncoder}}) = ("categories", "drop",)
 const _M_OneHotEncoder_fit = _Method("OneHotEncoder", "fit", :none, _NO_TYPES)
@@ -10795,6 +10964,7 @@ const _M_OneHotEncoder_get_feature_names_out = _Method("OneHotEncoder", "get_fea
 get_feature_names_out(model::OneHotEncoder, input_features = _UNSET; kwargs...) = _apply(model, _M_OneHotEncoder_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_TargetEncoder = Dict{String,String}("categories" => "str|array|list")
+_answers(::Type{Estimator{:TargetEncoder}}) = Dict{String,Tuple}("target_mean_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:TargetEncoder}}) = _T_TargetEncoder
 _readings(::Type{Estimator{:TargetEncoder}}) = Dict{String,String}("cv" => "cv")
 _tree_params(::Type{Estimator{:TargetEncoder}}) = ("categories",)
@@ -10819,6 +10989,7 @@ get_feature_names_out(model::ArcsinhTransformer, input_features = _UNSET; kwargs
 
 const _T_TotalCountNormalizer = Dict{String,String}("columns" => "array|None")
 _position_params(::Type{Estimator{:TotalCountNormalizer}}) = ("columns",)
+_answers(::Type{Estimator{:TotalCountNormalizer}}) = Dict{String,Tuple}("excluded_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:TotalCountNormalizer}}) = _T_TotalCountNormalizer
 const _M_TotalCountNormalizer_fit = _Method("TotalCountNormalizer", "fit", :none, _NO_TYPES; sparse_out = true)
 const _M_TotalCountNormalizer_transform = _Method("TotalCountNormalizer", "transform", :d, _NO_TYPES; sparse_out = true)
@@ -10826,18 +10997,21 @@ const _M_TotalCountNormalizer_fit_transform = _Method("TotalCountNormalizer", "f
 const _M_TotalCountNormalizer_get_feature_names_out = _Method("TotalCountNormalizer", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::TotalCountNormalizer, input_features = _UNSET; kwargs...) = _apply(model, _M_TotalCountNormalizer_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:ClippedStandardScaler}}) = Dict{String,Tuple}("mean_" => (:dense, _DTYPE_F32), "scale_" => (:dense, _DTYPE_F32), "std_" => (:dense, _DTYPE_F32), "var_" => (:dense, _DTYPE_F32))
 const _M_ClippedStandardScaler_fit = _Method("ClippedStandardScaler", "fit", :none, _NO_TYPES; sparse_out = true)
 const _M_ClippedStandardScaler_transform = _Method("ClippedStandardScaler", "transform", :d, _NO_TYPES; sparse_out = true)
 const _M_ClippedStandardScaler_fit_transform = _Method("ClippedStandardScaler", "fit_transform", :d, _NO_TYPES; sparse_out = true)
 const _M_ClippedStandardScaler_get_feature_names_out = _Method("ClippedStandardScaler", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::ClippedStandardScaler, input_features = _UNSET; kwargs...) = _apply(model, _M_ClippedStandardScaler_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:RegressOut}}) = Dict{String,Tuple}("covariate_mean_" => (:dense, _DTYPE_F32), "covariate_scale_" => (:dense, _DTYPE_F32), "mean_" => (:dense, _DTYPE_F32), "coef_" => (:dense, _DTYPE_F32))
 const _M_RegressOut_fit = _Method("RegressOut", "fit", :none, _NO_TYPES)
 const _M_RegressOut_transform = _Method("RegressOut", "transform", :d, _NO_TYPES)
 const _M_RegressOut_fit_transform = _Method("RegressOut", "fit_transform", :d, _NO_TYPES)
 const _M_RegressOut_get_feature_names_out = _Method("RegressOut", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::RegressOut, input_features = _UNSET; kwargs...) = _apply(model, _M_RegressOut_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:HighlyVariableGenes}}) = Dict{String,Tuple}("means_" => (:dense, _DTYPE_F32), "dispersions_" => (:dense, _DTYPE_F32), "dispersions_norm_" => (:dense, _DTYPE_F32), "variances_" => (:dense, _DTYPE_F32), "variances_norm_" => (:dense, _DTYPE_F32), "highly_variable_rank_" => (:dense, _DTYPE_F32), "highly_variable_" => (:dense, _DTYPE_I32), "highly_variable_nbatches_" => (:dense, _DTYPE_I32))
 const _M_HighlyVariableGenes_fit = _Method("HighlyVariableGenes", "fit", :none, _NO_TYPES)
 const _M_HighlyVariableGenes_transform = _Method("HighlyVariableGenes", "transform", :k, _NO_TYPES; sparse_out = true)
 const _M_HighlyVariableGenes_fit_transform = _Method("HighlyVariableGenes", "fit_transform", :k, _NO_TYPES; sparse_out = true)
@@ -10865,6 +11039,7 @@ fit_transform!(model::MultiLabelBinarizer, args...; kwargs...) = _call_rich(mode
 const _M_MultiLabelBinarizer_inverse_transform = _Method("MultiLabelBinarizer", "inverse_transform", :none, _NO_TYPES; call = :result)
 
 const _T_Scrublet = Dict{String,String}("gene_mask" => "array|None")
+_answers(::Type{Estimator{:Scrublet}}) = Dict{String,Tuple}("doublet_scores_" => (:dense, _DTYPE_F32), "doublet_errors_" => (:dense, _DTYPE_F32), "doublet_scores_sim_" => (:dense, _DTYPE_F32), "doublet_errors_sim_" => (:dense, _DTYPE_F32), "z_scores_" => (:dense, _DTYPE_F32), "doublet_parents_" => (:dense, _DTYPE_I32), "predicted_doublets_" => (:dense, _DTYPE_I32))
 _param_types(::Type{Estimator{:Scrublet}}) = _T_Scrublet
 const _M_Scrublet_fit = _Method("Scrublet", "fit", :none, _NO_TYPES)
 const _M_Scrublet_fit_predict = _Method("Scrublet", "fit_predict", :one, _NO_TYPES)
@@ -10907,6 +11082,7 @@ const _M_Halton_reset = _Method("Halton", "reset", :none, _NO_TYPES; call = :res
 const _M_Halton_fast_forward = _Method("Halton", "fast_forward", :none, _NO_TYPES; call = :result)
 fast_forward(model::Halton, n = _UNSET; kwargs...) = _apply(model, _M_Halton_fast_forward, nothing, nothing, nothing, _with_positional(kwargs, (n = n,)))
 
+_answers(::Type{Estimator{:StandardScaler}}) = Dict{String,Tuple}("mean_" => (:dense, _DTYPE_F32), "var_" => (:dense, _DTYPE_F32), "scale_" => (:dense, _DTYPE_F32))
 const _M_StandardScaler_fit = _Method("StandardScaler", "fit", :none, _NO_TYPES)
 const _M_StandardScaler_transform = _Method("StandardScaler", "transform", :d, _NO_TYPES)
 transform(model::StandardScaler, X, copy = _UNSET; kwargs...) = _apply(model, _M_StandardScaler_transform, X, nothing, nothing, _with_positional(kwargs, (copy = copy,)))
@@ -10918,6 +11094,7 @@ const _M_StandardScaler_get_feature_names_out = _Method("StandardScaler", "get_f
 get_feature_names_out(model::StandardScaler, input_features = _UNSET; kwargs...) = _apply(model, _M_StandardScaler_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_MinMaxScaler = Dict{String,String}("feature_range" => "tuple")
+_answers(::Type{Estimator{:MinMaxScaler}}) = Dict{String,Tuple}("data_min_" => (:dense, _DTYPE_F32), "data_max_" => (:dense, _DTYPE_F32), "data_range_" => (:dense, _DTYPE_F32), "scale_" => (:dense, _DTYPE_F32), "min_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:MinMaxScaler}}) = _T_MinMaxScaler
 const _M_MinMaxScaler_fit = _Method("MinMaxScaler", "fit", :none, _NO_TYPES)
 const _M_MinMaxScaler_transform = _Method("MinMaxScaler", "transform", :d, _NO_TYPES)
@@ -10930,6 +11107,7 @@ get_feature_names_out(model::MinMaxScaler, input_features = _UNSET; kwargs...) =
 const _T_make_scorer = Dict{String,String}("response_method" => "str|tuple", "sample_weight" => "array|None", "labels" => "array|list|None", "multioutput" => "str|array")
 _param_types(::Type{Estimator{:make_scorer}}) = _T_make_scorer
 
+_answers(::Type{Estimator{:VarianceThreshold}}) = Dict{String,Tuple}("variances_" => (:dense, _DTYPE_F32))
 const _M_VarianceThreshold_fit = _Method("VarianceThreshold", "fit", :none, _NO_TYPES)
 const _M_VarianceThreshold_transform = _Method("VarianceThreshold", "transform", :k, _NO_TYPES)
 const _M_VarianceThreshold_fit_transform = _Method("VarianceThreshold", "fit_transform", :k, _NO_TYPES)
@@ -10938,6 +11116,7 @@ get_support(model::VarianceThreshold, indices = _UNSET; kwargs...) = _apply(mode
 const _M_VarianceThreshold_get_feature_names_out = _Method("VarianceThreshold", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::VarianceThreshold, input_features = _UNSET; kwargs...) = _apply(model, _M_VarianceThreshold_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:SelectKBest}}) = Dict{String,Tuple}("scores_" => (:dense, _DTYPE_F32), "pvalues_" => (:dense, _DTYPE_F32), "_support_mask" => (:dense, _DTYPE_F32))
 const _M_SelectKBest_fit = _Method("SelectKBest", "fit", :none, _NO_TYPES)
 const _M_SelectKBest_transform = _Method("SelectKBest", "transform", :k, _NO_TYPES)
 const _M_SelectKBest_fit_transform = _Method("SelectKBest", "fit_transform", :k, _NO_TYPES)
@@ -10946,8 +11125,7 @@ get_support(model::SelectKBest, indices = _UNSET; kwargs...) = _apply(model, _M_
 const _M_SelectKBest_get_feature_names_out = _Method("SelectKBest", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::SelectKBest, input_features = _UNSET; kwargs...) = _apply(model, _M_SelectKBest_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
-const _C_CategoricalHMM = Dict{String,Tuple{Vector{Pair{Symbol,String}},Vector{Pair{Symbol,String}}}}("monitor_" => (Pair{Symbol,String}[Symbol("history") => "monitor_history_", Symbol("iter") => "monitor_iter_", Symbol("converged") => "monitor_converged_"], Pair{Symbol,String}[Symbol("tol") => "tol", Symbol("n_iter") => "n_iter", Symbol("verbose") => "verbose"]))
-_composes(::Type{Estimator{:CategoricalHMM}}) = _C_CategoricalHMM
+_answers(::Type{Estimator{:CategoricalHMM}}) = Dict{String,Tuple}("startprob_" => (:dense, _DTYPE_F64), "transmat_" => (:dense, _DTYPE_F64), "emissionprob_" => (:dense, _DTYPE_F64), "monitor_history_" => (:dense, _DTYPE_F64))
 const _M_CategoricalHMM_fit = _Method("CategoricalHMM", "fit", :none, Dict{String,String}("lengths" => "list|None"))
 fit!(model::CategoricalHMM, X, lengths = _UNSET; kwargs...) = _fit!(model, _M_CategoricalHMM_fit, X, nothing, nothing, _with_positional(kwargs, (lengths = lengths,)))
 const _M_CategoricalHMM_score = _Method("CategoricalHMM", "score", :none, Dict{String,String}("lengths" => "list|None"))
@@ -10961,8 +11139,7 @@ predict(model::CategoricalHMM, X, lengths = _UNSET; kwargs...) = _apply(model, _
 const _M_CategoricalHMM_decode = _Method("CategoricalHMM", "decode", :none, Dict{String,String}("lengths" => "list|None"); call = :result)
 decode(model::CategoricalHMM, X, lengths = _UNSET, algorithm = _UNSET; kwargs...) = _apply(model, _M_CategoricalHMM_decode, X, nothing, nothing, _with_positional(kwargs, (lengths = lengths, algorithm = algorithm,)))
 
-const _C_GaussianHMM = Dict{String,Tuple{Vector{Pair{Symbol,String}},Vector{Pair{Symbol,String}}}}("monitor_" => (Pair{Symbol,String}[Symbol("history") => "monitor_history_", Symbol("iter") => "monitor_iter_", Symbol("converged") => "monitor_converged_"], Pair{Symbol,String}[Symbol("tol") => "tol", Symbol("n_iter") => "n_iter", Symbol("verbose") => "verbose"]))
-_composes(::Type{Estimator{:GaussianHMM}}) = _C_GaussianHMM
+_answers(::Type{Estimator{:GaussianHMM}}) = Dict{String,Tuple}("startprob_" => (:dense, _DTYPE_F64), "transmat_" => (:dense, _DTYPE_F64), "means_" => (:dense, _DTYPE_F64), "covars_" => (:dense, _DTYPE_F64), "monitor_history_" => (:dense, _DTYPE_F64))
 const _M_GaussianHMM_fit = _Method("GaussianHMM", "fit", :none, Dict{String,String}("lengths" => "list|None"))
 fit!(model::GaussianHMM, X, lengths = _UNSET; kwargs...) = _fit!(model, _M_GaussianHMM_fit, X, nothing, nothing, _with_positional(kwargs, (lengths = lengths,)))
 const _M_GaussianHMM_score = _Method("GaussianHMM", "score", :none, Dict{String,String}("lengths" => "list|None"))
@@ -10976,6 +11153,7 @@ predict(model::GaussianHMM, X, lengths = _UNSET; kwargs...) = _apply(model, _M_G
 const _M_GaussianHMM_decode = _Method("GaussianHMM", "decode", :none, Dict{String,String}("lengths" => "list|None"); call = :result)
 decode(model::GaussianHMM, X, lengths = _UNSET, algorithm = _UNSET; kwargs...) = _apply(model, _M_GaussianHMM_decode, X, nothing, nothing, _with_positional(kwargs, (lengths = lengths, algorithm = algorithm,)))
 
+_answers(::Type{Estimator{:ParticleFilter}}) = Dict{String,Tuple}("logLt_" => (:dense, _DTYPE_F64), "logLts_" => (:dense, _DTYPE_F64), "ESSs_" => (:dense, _DTYPE_F64), "rs_flags_" => (:dense, _DTYPE_I64), "means_" => (:dense, _DTYPE_F64), "vars_" => (:dense, _DTYPE_F64), "X_" => (:dense, _DTYPE_F64), "lw_" => (:dense, _DTYPE_F64))
 _readings(::Type{Estimator{:ParticleFilter}}) = Dict{String,String}("model" => "estimator")
 const _M_ParticleFilter_filter = _Method("ParticleFilter", "filter", :none, _NO_TYPES)
 
@@ -10990,6 +11168,7 @@ _param_types(::Type{Estimator{:UserStateSpace}}) = _T_UserStateSpace
 _readings(::Type{Estimator{:UserStateSpace}}) = Dict{String,String}("transition" => "program", "observation" => "program")
 
 const _T_LSTMRegressor = Dict{String,String}("optimizer_options" => "dict|None", "lr_schedule" => "estimator|None|int|float|bool|str|tuple|list|array|dict", "class_weight" => "dict|str|None")
+_answers(::Type{Estimator{:LSTMRegressor}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F32), "validation_loss_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:LSTMRegressor}}) = _T_LSTMRegressor
 _readings(::Type{Estimator{:LSTMRegressor}}) = Dict{String,String}("lr_schedule" => "hook")
 const _M_LSTMRegressor_fit = _Method("LSTMRegressor", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()))
@@ -11009,6 +11188,7 @@ const _M_LSTMRegressor_load_state_dict = _Method("LSTMRegressor", "load_state_di
 load_state_dict(model::LSTMRegressor, state = _UNSET; kwargs...) = _apply(model, _M_LSTMRegressor_load_state_dict, nothing, nothing, nothing, _with_positional(kwargs, (state = state,)))
 
 const _T_LSTMClassifier = Dict{String,String}("optimizer_options" => "dict|None", "lr_schedule" => "estimator|None|int|float|bool|str|tuple|list|array|dict", "class_weight" => "dict|str|None")
+_answers(::Type{Estimator{:LSTMClassifier}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F32), "validation_loss_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:LSTMClassifier}}) = _T_LSTMClassifier
 _readings(::Type{Estimator{:LSTMClassifier}}) = Dict{String,String}("lr_schedule" => "hook")
 const _M_LSTMClassifier_fit = _Method("LSTMClassifier", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()))
@@ -11030,6 +11210,7 @@ const _M_LSTMClassifier_load_state_dict = _Method("LSTMClassifier", "load_state_
 load_state_dict(model::LSTMClassifier, state = _UNSET; kwargs...) = _apply(model, _M_LSTMClassifier_load_state_dict, nothing, nothing, nothing, _with_positional(kwargs, (state = state,)))
 
 const _T_GRURegressor = Dict{String,String}("optimizer_options" => "dict|None", "lr_schedule" => "estimator|None|int|float|bool|str|tuple|list|array|dict", "class_weight" => "dict|str|None")
+_answers(::Type{Estimator{:GRURegressor}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F32), "validation_loss_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:GRURegressor}}) = _T_GRURegressor
 _readings(::Type{Estimator{:GRURegressor}}) = Dict{String,String}("lr_schedule" => "hook")
 const _M_GRURegressor_fit = _Method("GRURegressor", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()))
@@ -11049,6 +11230,7 @@ const _M_GRURegressor_load_state_dict = _Method("GRURegressor", "load_state_dict
 load_state_dict(model::GRURegressor, state = _UNSET; kwargs...) = _apply(model, _M_GRURegressor_load_state_dict, nothing, nothing, nothing, _with_positional(kwargs, (state = state,)))
 
 const _T_GRUClassifier = Dict{String,String}("optimizer_options" => "dict|None", "lr_schedule" => "estimator|None|int|float|bool|str|tuple|list|array|dict", "class_weight" => "dict|str|None")
+_answers(::Type{Estimator{:GRUClassifier}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F32), "validation_loss_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:GRUClassifier}}) = _T_GRUClassifier
 _readings(::Type{Estimator{:GRUClassifier}}) = Dict{String,String}("lr_schedule" => "hook")
 const _M_GRUClassifier_fit = _Method("GRUClassifier", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()))
@@ -11070,6 +11252,7 @@ const _M_GRUClassifier_load_state_dict = _Method("GRUClassifier", "load_state_di
 load_state_dict(model::GRUClassifier, state = _UNSET; kwargs...) = _apply(model, _M_GRUClassifier_load_state_dict, nothing, nothing, nothing, _with_positional(kwargs, (state = state,)))
 
 const _T_RNNRegressor = Dict{String,String}("optimizer_options" => "dict|None", "lr_schedule" => "estimator|None|int|float|bool|str|tuple|list|array|dict", "class_weight" => "dict|str|None")
+_answers(::Type{Estimator{:RNNRegressor}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F32), "validation_loss_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:RNNRegressor}}) = _T_RNNRegressor
 _readings(::Type{Estimator{:RNNRegressor}}) = Dict{String,String}("lr_schedule" => "hook")
 const _M_RNNRegressor_fit = _Method("RNNRegressor", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64"], false, true)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()))
@@ -11089,6 +11272,7 @@ const _M_RNNRegressor_load_state_dict = _Method("RNNRegressor", "load_state_dict
 load_state_dict(model::RNNRegressor, state = _UNSET; kwargs...) = _apply(model, _M_RNNRegressor_load_state_dict, nothing, nothing, nothing, _with_positional(kwargs, (state = state,)))
 
 const _T_RNNClassifier = Dict{String,String}("optimizer_options" => "dict|None", "lr_schedule" => "estimator|None|int|float|bool|str|tuple|list|array|dict", "class_weight" => "dict|str|None")
+_answers(::Type{Estimator{:RNNClassifier}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F32), "validation_loss_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:RNNClassifier}}) = _T_RNNClassifier
 _readings(::Type{Estimator{:RNNClassifier}}) = Dict{String,String}("lr_schedule" => "hook")
 const _M_RNNClassifier_fit = _Method("RNNClassifier", "fit", :none, _NO_TYPES; rich = _Rich(String["X", "y", "lengths", "sample_weight", "h_0", "c_0", "restore_best"], Tuple{String,Vector{String},Bool,Bool}[("lengths", String["F32", "F64", "I32", "I64"], true, false), ("h_0", String["F32", "F64"], true, false), ("c_0", String["F32", "F64"], true, false), ("validation_data", String["F32", "F64", "I32", "I64", "TEXT"], false, true)], false, Tuple{String,Symbol,String,Bool}[("fit", :self, "", false)], :core, false, Dict{String,String}()))
@@ -11110,6 +11294,7 @@ const _M_RNNClassifier_load_state_dict = _Method("RNNClassifier", "load_state_di
 load_state_dict(model::RNNClassifier, state = _UNSET; kwargs...) = _apply(model, _M_RNNClassifier_load_state_dict, nothing, nothing, nothing, _with_positional(kwargs, (state = state,)))
 
 const _T_SGDClassifier = Dict{String,String}("class_weight" => "dict|str|None")
+_answers(::Type{Estimator{:SGDClassifier}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:SGDClassifier}}) = _T_SGDClassifier
 const _M_SGDClassifier_fit = _Method("SGDClassifier", "fit", :none, _NO_TYPES)
 const _M_SGDClassifier_decision_function = _Method("SGDClassifier", "decision_function", :t, _NO_TYPES)
@@ -11117,11 +11302,13 @@ const _M_SGDClassifier_predict = _Method("SGDClassifier", "predict", :one, _NO_T
 const _M_SGDClassifier_predict_proba = _Method("SGDClassifier", "predict_proba", :k, _NO_TYPES)
 const _M_SGDClassifier_score = _Method("SGDClassifier", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:SGDRegressor}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32))
 const _M_SGDRegressor_fit = _Method("SGDRegressor", "fit", :none, _NO_TYPES)
 const _M_SGDRegressor_predict = _Method("SGDRegressor", "predict", :one, _NO_TYPES)
 const _M_SGDRegressor_score = _Method("SGDRegressor", "score", :none, _NO_TYPES)
 
 const _T_Perceptron = Dict{String,String}("class_weight" => "dict|str|None")
+_answers(::Type{Estimator{:Perceptron}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Perceptron}}) = _T_Perceptron
 const _M_Perceptron_fit = _Method("Perceptron", "fit", :none, _NO_TYPES)
 const _M_Perceptron_decision_function = _Method("Perceptron", "decision_function", :t, _NO_TYPES)
@@ -11129,21 +11316,25 @@ const _M_Perceptron_predict = _Method("Perceptron", "predict", :one, _NO_TYPES)
 const _M_Perceptron_score = _Method("Perceptron", "score", :none, _NO_TYPES)
 
 const _T_PassiveAggressiveClassifier = Dict{String,String}("class_weight" => "dict|str|None")
+_answers(::Type{Estimator{:PassiveAggressiveClassifier}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:PassiveAggressiveClassifier}}) = _T_PassiveAggressiveClassifier
 const _M_PassiveAggressiveClassifier_fit = _Method("PassiveAggressiveClassifier", "fit", :none, _NO_TYPES)
 const _M_PassiveAggressiveClassifier_decision_function = _Method("PassiveAggressiveClassifier", "decision_function", :t, _NO_TYPES)
 const _M_PassiveAggressiveClassifier_predict = _Method("PassiveAggressiveClassifier", "predict", :one, _NO_TYPES)
 const _M_PassiveAggressiveClassifier_score = _Method("PassiveAggressiveClassifier", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:PassiveAggressiveRegressor}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32))
 const _M_PassiveAggressiveRegressor_fit = _Method("PassiveAggressiveRegressor", "fit", :none, _NO_TYPES)
 const _M_PassiveAggressiveRegressor_predict = _Method("PassiveAggressiveRegressor", "predict", :one, _NO_TYPES)
 const _M_PassiveAggressiveRegressor_score = _Method("PassiveAggressiveRegressor", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:SGDOneClassSVM}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "offset_" => (:dense, _DTYPE_F32))
 const _M_SGDOneClassSVM_fit = _Method("SGDOneClassSVM", "fit", :none, _NO_TYPES)
 const _M_SGDOneClassSVM_decision_function = _Method("SGDOneClassSVM", "decision_function", :one, _NO_TYPES)
 const _M_SGDOneClassSVM_score_samples = _Method("SGDOneClassSVM", "score_samples", :one, _NO_TYPES)
 const _M_SGDOneClassSVM_predict = _Method("SGDOneClassSVM", "predict", :one, _NO_TYPES)
 
+_answers(::Type{Estimator{:Pelt}}) = Dict{String,Tuple}("_signal" => (:dense, _DTYPE_F64))
 const _M_Pelt_fit = _Method("Pelt", "fit", :none, _NO_TYPES)
 const _M_Pelt_predict = _Method("Pelt", "predict", :none, _NO_TYPES; call = :result)
 predict(model::Pelt, pen = _UNSET; kwargs...) = _apply(model, _M_Pelt_predict, nothing, nothing, nothing, _with_positional(kwargs, (pen = pen,)))
@@ -11179,6 +11370,7 @@ The model is made from `data` (a matrix, or a Vector for one signal) at construc
 const WaveletPacket = Estimator{:WaveletPacket}
 (::Type{Estimator{:WaveletPacket}})(; wavelet, mode = _UNSET, maxlevel = _UNSET, axis = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:WaveletPacket}, (wavelet = wavelet, mode = mode, maxlevel = maxlevel, axis = axis, device = device), kwargs)
 (::Type{Estimator{:WaveletPacket}})(data; wavelet, mode = _UNSET, maxlevel = _UNSET, axis = _UNSET, device = _UNSET, kwargs...) = _construct(Estimator{:WaveletPacket}, (wavelet = wavelet, mode = mode, maxlevel = maxlevel, axis = axis, device = device), kwargs; x = data, fits = true)
+_answers(::Type{Estimator{:WaveletPacket}}) = Dict{String,Tuple}("data" => (:dense, _DTYPE_F32), "_coeffs" => (:dense, _DTYPE_F32))
 _param_names(::Type{Estimator{:WaveletPacket}}) = ("wavelet", "mode", "maxlevel", "axis", "device")
 _attribute_names(::Type{Estimator{:WaveletPacket}}) = (Symbol("maxlevel"), Symbol("data"), Symbol("_coeffs"))
 _methods(::Type{Estimator{:WaveletPacket}}) = ("fit", "get_level", "__getitem__", "reconstruct", "__setitem__")
@@ -11186,8 +11378,7 @@ const _M_WaveletPacket_fit = _Method("WaveletPacket", "fit", :none, _NO_TYPES)
 const _M_WaveletPacket_get_level = _Method("WaveletPacket", "get_level", :none, _NO_TYPES; call = :result)
 get_level(model::WaveletPacket, level = _UNSET, order = _UNSET, decompose = _UNSET; kwargs...) = _apply(model, _M_WaveletPacket_get_level, nothing, nothing, nothing, _with_positional(kwargs, (level = level, order = order, decompose = decompose,)))
 const _M_WaveletPacket___getitem__ = _Method("WaveletPacket", "__getitem__", :none, _NO_TYPES; call = :result)
-Base.getindex(model::WaveletPacket, i::Integer) = _protocol_getindex(model, _M_WaveletPacket___getitem__, i)
-Base.firstindex(model::WaveletPacket) = 1
+Base.getindex(model::WaveletPacket, key) = _apply(model, _M_WaveletPacket___getitem__, nothing, nothing, nothing, (path = key,))
 const _M_WaveletPacket_reconstruct = _Method("WaveletPacket", "reconstruct", :none, _NO_TYPES; call = :result)
 reconstruct(model::WaveletPacket, update = _UNSET; kwargs...) = _apply(model, _M_WaveletPacket_reconstruct, nothing, nothing, nothing, _with_positional(kwargs, (update = update,)))
 const _M_WaveletPacket___setitem__ = _Method("WaveletPacket", "__setitem__", :none, Dict{String,String}("data" => "array"); call = :result)
@@ -11195,14 +11386,17 @@ Base.setindex!(model::WaveletPacket, value, key) = (_apply(model, _M_WaveletPack
 export WaveletPacket
 
 const _T_SpectralClustering = Dict{String,String}("kernel_params" => "dict|None")
+_answers(::Type{Estimator{:SpectralClustering}}) = Dict{String,Tuple}("labels_" => (:dense, _DTYPE_I32), "embedding_" => (:dense, _DTYPE_F32), "_fit_X" => (:dense, _DTYPE_F32), "eigenvalues_" => (:dense, _DTYPE_F32), "eigenvectors_" => (:dense, _DTYPE_F32), "degrees_" => (:dense, _DTYPE_F32), "centroids_" => (:dense, _DTYPE_F32), "affinity_matrix_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:SpectralClustering}}) = _T_SpectralClustering
 const _M_SpectralClustering_fit = _Method("SpectralClustering", "fit", :none, _NO_TYPES)
 const _M_SpectralClustering_fit_predict = _Method("SpectralClustering", "fit_predict", :one, _NO_TYPES)
 const _M_SpectralClustering_predict = _Method("SpectralClustering", "predict", :one, _NO_TYPES)
 
+_answers(::Type{Estimator{:SpectralEmbedding}}) = Dict{String,Tuple}("embedding_" => (:dense, _DTYPE_F32), "affinity_matrix_" => (:dense, _DTYPE_F32))
 const _M_SpectralEmbedding_fit = _Method("SpectralEmbedding", "fit", :none, _NO_TYPES)
 const _M_SpectralEmbedding_fit_transform = _Method("SpectralEmbedding", "fit_transform", :k, _NO_TYPES)
 
+_answers(::Type{Estimator{:DiffusionMap}}) = Dict{String,Tuple}("embedding_" => (:dense, _DTYPE_F32), "eigenvalues_" => (:dense, _DTYPE_F32))
 const _M_DiffusionMap_fit = _Method("DiffusionMap", "fit", :none, _NO_TYPES)
 const _M_DiffusionMap_fit_transform = _Method("DiffusionMap", "fit_transform", :k, _NO_TYPES)
 const _M_DiffusionMap_pseudotime = _Method("DiffusionMap", "pseudotime", :one, _NO_TYPES; call = :result)
@@ -11304,9 +11498,9 @@ _readings(::Type{Estimator{:ParameterGrid}}) = Dict{String,String}("param_grid" 
 _tree_params(::Type{Estimator{:ParameterGrid}}) = ("param_grid",)
 const _M_ParameterGrid___len__ = _Method("ParameterGrid", "__len__", :none, _NO_TYPES; call = :result)
 Base.length(model::ParameterGrid) = _protocol_length(model, _M_ParameterGrid___len__)
-const _M_ParameterGrid___iter__ = _Method("ParameterGrid", "__iter__", :none, _NO_TYPES; call = :result)
+const _M_ParameterGrid___iter__ = _Method("ParameterGrid", "__iter__", :none, _NO_TYPES; call = :result, grid = true)
 Base.iterate(model::ParameterGrid, st = nothing) = _protocol_iterate(model, _M_ParameterGrid___iter__, st)
-const _M_ParameterGrid___getitem__ = _Method("ParameterGrid", "__getitem__", :none, _NO_TYPES; call = :result, position_params = String["ind"])
+const _M_ParameterGrid___getitem__ = _Method("ParameterGrid", "__getitem__", :none, _NO_TYPES; call = :result, position_params = String["ind"], grid = true)
 Base.getindex(model::ParameterGrid, i::Integer) = _protocol_getindex(model, _M_ParameterGrid___getitem__, i)
 Base.firstindex(model::ParameterGrid) = 1
 Base.lastindex(model::ParameterGrid) = length(model)
@@ -11317,7 +11511,7 @@ _readings(::Type{Estimator{:ParameterSampler}}) = Dict{String,String}("param_dis
 _tree_params(::Type{Estimator{:ParameterSampler}}) = ("param_distributions",)
 const _M_ParameterSampler___len__ = _Method("ParameterSampler", "__len__", :none, _NO_TYPES; call = :result)
 Base.length(model::ParameterSampler) = _protocol_length(model, _M_ParameterSampler___len__)
-const _M_ParameterSampler___iter__ = _Method("ParameterSampler", "__iter__", :none, _NO_TYPES; call = :result)
+const _M_ParameterSampler___iter__ = _Method("ParameterSampler", "__iter__", :none, _NO_TYPES; call = :result, grid = true)
 Base.iterate(model::ParameterSampler, st = nothing) = _protocol_iterate(model, _M_ParameterSampler___iter__, st)
 
 const _T_KalmanFilter = Dict{String,String}("transition_matrices" => "array|None", "observation_matrices" => "array|None", "transition_covariance" => "array|None", "observation_covariance" => "array|None", "transition_offsets" => "array|None", "observation_offsets" => "array|None", "initial_state_mean" => "array|None", "initial_state_covariance" => "array|None", "em_vars" => "list|str|None")
@@ -11342,10 +11536,12 @@ const _T_UnobservedComponents = Dict{String,String}("endog" => "array", "freq_se
 _selves(::Type{Estimator{:UnobservedComponents}}) = ("model",)
 const UnobservedComponentsResults = Estimator{:UnobservedComponents}
 export UnobservedComponentsResults
+_answers(::Type{Estimator{:UnobservedComponents}}) = Dict{String,Tuple}("llf" => (:dense, _DTYPE_F32), "aic" => (:dense, _DTYPE_F32), "bic" => (:dense, _DTYPE_F32), "nobs_effective" => (:dense, _DTYPE_F32), "mle_retvals" => (:dense, _DTYPE_F32), "smoothed_state" => (:dense, _DTYPE_F32), "smoothed_state_cov" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:UnobservedComponents}}) = _T_UnobservedComponents
 const _M_UnobservedComponents_fit = _Method("UnobservedComponents", "fit", :none, Dict{String,String}("start_params" => "array|None"))
 fit!(model::UnobservedComponents, start_params = _UNSET, method = _UNSET, maxiter = _UNSET, disp = _UNSET, callback = _UNSET; kwargs...) = _fit!(model, _M_UnobservedComponents_fit, nothing, nothing, nothing, _with_positional(kwargs, (start_params = start_params, method = method, maxiter = maxiter, disp = disp, callback = callback,)))
 
+_answers(::Type{Estimator{:KaplanMeierFitter}}) = Dict{String,Tuple}("timeline_" => (:dense, _DTYPE_F64), "timeline" => (:dense, _DTYPE_F64), "survival_function_" => (:dense, _DTYPE_F64), "cumulative_density_" => (:dense, _DTYPE_F64), "variance_" => (:dense, _DTYPE_F64), "confidence_interval_" => (:dense, _DTYPE_F64), "confidence_interval_survival_function_" => (:dense, _DTYPE_F64), "confidence_interval_cumulative_density_" => (:dense, _DTYPE_F64), "event_table_" => (:dense, _DTYPE_F64), "event_table" => (:dense, _DTYPE_F64), "median_confidence_interval_" => (:dense, _DTYPE_F64))
 const _M_KaplanMeierFitter_fit = _Method("KaplanMeierFitter", "fit", :none, Dict{String,String}("event_observed" => "array|None", "timeline" => "array|None", "entry" => "array|None", "ci_labels" => "tuple|None", "weights" => "array|None"))
 fit!(model::KaplanMeierFitter, y = nothing, event_observed = _UNSET, timeline = _UNSET, entry = _UNSET, label = _UNSET, alpha = _UNSET, ci_labels = _UNSET, weights = _UNSET; kwargs...) = _fit!(model, _M_KaplanMeierFitter_fit, nothing, y, nothing, _with_positional(kwargs, (event_observed = event_observed, timeline = timeline, entry = entry, label = label, alpha = alpha, ci_labels = ci_labels, weights = weights,)))
 const _M_KaplanMeierFitter_fit_right_censoring = _Method("KaplanMeierFitter", "fit_right_censoring", :none, Dict{String,String}("event_observed" => "array|None", "timeline" => "array|None", "entry" => "array|None", "ci_labels" => "tuple|None", "weights" => "array|None"))
@@ -11360,6 +11556,7 @@ const _M_KaplanMeierFitter_percentile = _Method("KaplanMeierFitter", "percentile
 const _M_KaplanMeierFitter_at_risk_counts = _Method("KaplanMeierFitter", "at_risk_counts", :none, _NO_TYPES; call = :result)
 
 const _T_CoxPHFitter = Dict{String,String}("penalizer" => "float|array", "strata" => "array|None", "knots" => "array|None", "breakpoints" => "array|None")
+_answers(::Type{Estimator{:CoxPHFitter}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F64), "hazard_ratios_" => (:dense, _DTYPE_F64), "standard_errors_" => (:dense, _DTYPE_F64), "variance_matrix_" => (:dense, _DTYPE_F64), "confidence_intervals_" => (:dense, _DTYPE_F64), "summary" => (:dense, _DTYPE_F64), "baseline_timeline_" => (:dense, _DTYPE_F64), "baseline_hazard_" => (:dense, _DTYPE_F64), "baseline_cumulative_hazard_" => (:dense, _DTYPE_F64), "baseline_survival_" => (:dense, _DTYPE_F64), "timeline_" => (:dense, _DTYPE_F64), "strata_" => (:dense, _DTYPE_F64), "norm_mean_" => (:dense, _DTYPE_F64), "norm_std_" => (:dense, _DTYPE_F64), "score_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:CoxPHFitter}}) = _T_CoxPHFitter
 const _M_CoxPHFitter_fit = _Method("CoxPHFitter", "fit", :none, Dict{String,String}("event_observed" => "array|None", "strata" => "array|None", "weights" => "array|None", "cluster" => "array|None", "initial_point" => "array|None", "timeline" => "array|None", "entry" => "array|None", "fit_options" => "dict|None"))
 fit!(model::CoxPHFitter, X, y = nothing, event_observed = _UNSET; kwargs...) = _fit!(model, _M_CoxPHFitter_fit, X, y, nothing, _with_positional(kwargs, (event_observed = event_observed,)))
@@ -11375,12 +11572,14 @@ predict_percentile(model::CoxPHFitter, X, p = _UNSET; kwargs...) = _apply(model,
 const _M_CoxPHFitter_predict_expectation = _Method("CoxPHFitter", "predict_expectation", :none, Dict{String,String}("strata" => "array|None"); call = :result)
 const _M_CoxPHFitter_log_likelihood_ratio_test = _Method("CoxPHFitter", "log_likelihood_ratio_test", :none, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:AalenJohansenFitter}}) = Dict{String,Tuple}("timeline_" => (:dense, _DTYPE_F64), "timeline" => (:dense, _DTYPE_F64), "cumulative_density_" => (:dense, _DTYPE_F64), "variance_" => (:dense, _DTYPE_F64), "confidence_interval_" => (:dense, _DTYPE_F64), "event_table_" => (:dense, _DTYPE_F64), "event_table" => (:dense, _DTYPE_F64))
 const _M_AalenJohansenFitter_fit = _Method("AalenJohansenFitter", "fit", :none, Dict{String,String}("event_observed" => "array", "timeline" => "array|None", "entry" => "array|None", "ci_labels" => "tuple|None", "weights" => "array|None"))
 fit!(model::AalenJohansenFitter, y = nothing, event_observed = _UNSET, event_of_interest = _UNSET, timeline = _UNSET, entry = _UNSET, label = _UNSET, alpha = _UNSET, ci_labels = _UNSET, weights = _UNSET; kwargs...) = _fit!(model, _M_AalenJohansenFitter_fit, nothing, y, nothing, _with_positional(kwargs, (event_observed = event_observed, event_of_interest = event_of_interest, timeline = timeline, entry = entry, label = label, alpha = alpha, ci_labels = ci_labels, weights = weights,)))
 const _M_AalenJohansenFitter_cumulative_density_at_times = _Method("AalenJohansenFitter", "cumulative_density_at_times", :none, _NO_TYPES; call = :result)
 cumulative_density_at_times(model::AalenJohansenFitter, X, label = _UNSET; kwargs...) = _apply(model, _M_AalenJohansenFitter_cumulative_density_at_times, X, nothing, nothing, _with_positional(kwargs, (label = label,)))
 
 const _T_FineGrayFitter = Dict{String,String}("penalizer" => "float|array")
+_answers(::Type{Estimator{:FineGrayFitter}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F64), "hazard_ratios_" => (:dense, _DTYPE_F64), "standard_errors_" => (:dense, _DTYPE_F64), "variance_matrix_" => (:dense, _DTYPE_F64), "confidence_intervals_" => (:dense, _DTYPE_F64), "summary" => (:dense, _DTYPE_F64), "baseline_timeline_" => (:dense, _DTYPE_F64), "baseline_hazard_" => (:dense, _DTYPE_F64), "baseline_cumulative_hazard_" => (:dense, _DTYPE_F64), "baseline_survival_" => (:dense, _DTYPE_F64), "timeline_" => (:dense, _DTYPE_F64), "strata_" => (:dense, _DTYPE_F64), "norm_mean_" => (:dense, _DTYPE_F64), "norm_std_" => (:dense, _DTYPE_F64), "score_" => (:dense, _DTYPE_F64), "causes_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:FineGrayFitter}}) = _T_FineGrayFitter
 const _M_FineGrayFitter_fit = _Method("FineGrayFitter", "fit", :none, Dict{String,String}("event_observed" => "array", "weights" => "array|None", "fit_options" => "dict|None"))
 fit!(model::FineGrayFitter, X, y = nothing, event_observed = _UNSET, event_of_interest = _UNSET; kwargs...) = _fit!(model, _M_FineGrayFitter_fit, X, y, nothing, _with_positional(kwargs, (event_observed = event_observed, event_of_interest = event_of_interest,)))
@@ -11388,13 +11587,14 @@ const _M_FineGrayFitter_predict_cumulative_incidence = _Method("FineGrayFitter",
 predict_cumulative_incidence(model::FineGrayFitter, X, times = _UNSET; kwargs...) = _apply(model, _M_FineGrayFitter_predict_cumulative_incidence, X, nothing, nothing, _with_positional(kwargs, (times = times,)))
 
 const _T_CauseSpecificCoxFitter = Dict{String,String}("penalizer" => "float|array")
-_answers(::Type{Estimator{:CauseSpecificCoxFitter}}) = Dict{String,Tuple}("fitters_" => (:keyed, "causes_"))
+_answers(::Type{Estimator{:CauseSpecificCoxFitter}}) = Dict{String,Tuple}("causes_" => (:dense, _DTYPE_F64), "params_" => (:dense, _DTYPE_F64), "standard_errors_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:CauseSpecificCoxFitter}}) = _T_CauseSpecificCoxFitter
 const _M_CauseSpecificCoxFitter_fit = _Method("CauseSpecificCoxFitter", "fit", :none, Dict{String,String}("event_observed" => "array", "weights" => "array|None", "entry" => "array|None", "fit_options" => "dict|None"))
 fit!(model::CauseSpecificCoxFitter, X, y = nothing, event_observed = _UNSET; kwargs...) = _fit!(model, _M_CauseSpecificCoxFitter_fit, X, y, nothing, _with_positional(kwargs, (event_observed = event_observed,)))
 const _M_CauseSpecificCoxFitter_predict_cumulative_incidence = _Method("CauseSpecificCoxFitter", "predict_cumulative_incidence", :none, Dict{String,String}("times" => "float|array|None"); call = :result)
 predict_cumulative_incidence(model::CauseSpecificCoxFitter, X, times = _UNSET; kwargs...) = _apply(model, _M_CauseSpecificCoxFitter_predict_cumulative_incidence, X, nothing, nothing, _with_positional(kwargs, (times = times,)))
 
+_answers(::Type{Estimator{:WeibullAFTFitter}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F64), "standard_errors_" => (:dense, _DTYPE_F64), "variance_matrix_" => (:dense, _DTYPE_F64), "confidence_intervals_" => (:dense, _DTYPE_F64), "summary" => (:dense, _DTYPE_F64), "score_" => (:dense, _DTYPE_F64), "norm_mean_" => (:dense, _DTYPE_F64), "norm_std_" => (:dense, _DTYPE_F64), "timeline_" => (:dense, _DTYPE_F64))
 const _M_WeibullAFTFitter_fit = _Method("WeibullAFTFitter", "fit", :none, Dict{String,String}("event_observed" => "array|None", "weights" => "array|None", "fit_options" => "dict|None", "initial_point" => "array|None"))
 fit!(model::WeibullAFTFitter, X = nothing, y = nothing, event_observed = _UNSET; kwargs...) = _fit!(model, _M_WeibullAFTFitter_fit, X, y, nothing, _with_positional(kwargs, (event_observed = event_observed,)))
 const _M_WeibullAFTFitter_predict_survival_function = _Method("WeibullAFTFitter", "predict_survival_function", :none, Dict{String,String}("times" => "float|array|None"); call = :result)
@@ -11406,6 +11606,7 @@ predict_percentile(model::WeibullAFTFitter, X, p = _UNSET; kwargs...) = _apply(m
 const _M_WeibullAFTFitter_predict_median = _Method("WeibullAFTFitter", "predict_median", :none, _NO_TYPES; call = :result)
 const _M_WeibullAFTFitter_predict_expectation = _Method("WeibullAFTFitter", "predict_expectation", :none, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:ExponentialAFTFitter}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F64), "standard_errors_" => (:dense, _DTYPE_F64), "variance_matrix_" => (:dense, _DTYPE_F64), "confidence_intervals_" => (:dense, _DTYPE_F64), "summary" => (:dense, _DTYPE_F64), "score_" => (:dense, _DTYPE_F64), "norm_mean_" => (:dense, _DTYPE_F64), "norm_std_" => (:dense, _DTYPE_F64), "timeline_" => (:dense, _DTYPE_F64))
 const _M_ExponentialAFTFitter_fit = _Method("ExponentialAFTFitter", "fit", :none, Dict{String,String}("event_observed" => "array|None", "weights" => "array|None", "fit_options" => "dict|None", "initial_point" => "array|None"))
 fit!(model::ExponentialAFTFitter, X = nothing, y = nothing, event_observed = _UNSET; kwargs...) = _fit!(model, _M_ExponentialAFTFitter_fit, X, y, nothing, _with_positional(kwargs, (event_observed = event_observed,)))
 const _M_ExponentialAFTFitter_predict_survival_function = _Method("ExponentialAFTFitter", "predict_survival_function", :none, Dict{String,String}("times" => "float|array|None"); call = :result)
@@ -11417,6 +11618,7 @@ predict_percentile(model::ExponentialAFTFitter, X, p = _UNSET; kwargs...) = _app
 const _M_ExponentialAFTFitter_predict_median = _Method("ExponentialAFTFitter", "predict_median", :none, _NO_TYPES; call = :result)
 const _M_ExponentialAFTFitter_predict_expectation = _Method("ExponentialAFTFitter", "predict_expectation", :none, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:LogNormalAFTFitter}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F64), "standard_errors_" => (:dense, _DTYPE_F64), "variance_matrix_" => (:dense, _DTYPE_F64), "confidence_intervals_" => (:dense, _DTYPE_F64), "summary" => (:dense, _DTYPE_F64), "score_" => (:dense, _DTYPE_F64), "norm_mean_" => (:dense, _DTYPE_F64), "norm_std_" => (:dense, _DTYPE_F64), "timeline_" => (:dense, _DTYPE_F64))
 const _M_LogNormalAFTFitter_fit = _Method("LogNormalAFTFitter", "fit", :none, Dict{String,String}("event_observed" => "array|None", "weights" => "array|None", "fit_options" => "dict|None", "initial_point" => "array|None"))
 fit!(model::LogNormalAFTFitter, X = nothing, y = nothing, event_observed = _UNSET; kwargs...) = _fit!(model, _M_LogNormalAFTFitter_fit, X, y, nothing, _with_positional(kwargs, (event_observed = event_observed,)))
 const _M_LogNormalAFTFitter_predict_survival_function = _Method("LogNormalAFTFitter", "predict_survival_function", :none, Dict{String,String}("times" => "float|array|None"); call = :result)
@@ -11428,6 +11630,7 @@ predict_percentile(model::LogNormalAFTFitter, X, p = _UNSET; kwargs...) = _apply
 const _M_LogNormalAFTFitter_predict_median = _Method("LogNormalAFTFitter", "predict_median", :none, _NO_TYPES; call = :result)
 const _M_LogNormalAFTFitter_predict_expectation = _Method("LogNormalAFTFitter", "predict_expectation", :none, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:LogLogisticAFTFitter}}) = Dict{String,Tuple}("params_" => (:dense, _DTYPE_F64), "standard_errors_" => (:dense, _DTYPE_F64), "variance_matrix_" => (:dense, _DTYPE_F64), "confidence_intervals_" => (:dense, _DTYPE_F64), "summary" => (:dense, _DTYPE_F64), "score_" => (:dense, _DTYPE_F64), "norm_mean_" => (:dense, _DTYPE_F64), "norm_std_" => (:dense, _DTYPE_F64), "timeline_" => (:dense, _DTYPE_F64))
 const _M_LogLogisticAFTFitter_fit = _Method("LogLogisticAFTFitter", "fit", :none, Dict{String,String}("event_observed" => "array|None", "weights" => "array|None", "fit_options" => "dict|None", "initial_point" => "array|None"))
 fit!(model::LogLogisticAFTFitter, X = nothing, y = nothing, event_observed = _UNSET; kwargs...) = _fit!(model, _M_LogLogisticAFTFitter_fit, X, y, nothing, _with_positional(kwargs, (event_observed = event_observed,)))
 const _M_LogLogisticAFTFitter_predict_survival_function = _Method("LogLogisticAFTFitter", "predict_survival_function", :none, Dict{String,String}("times" => "float|array|None"); call = :result)
@@ -11439,6 +11642,7 @@ predict_percentile(model::LogLogisticAFTFitter, X, p = _UNSET; kwargs...) = _app
 const _M_LogLogisticAFTFitter_predict_median = _Method("LogLogisticAFTFitter", "predict_median", :none, _NO_TYPES; call = :result)
 const _M_LogLogisticAFTFitter_predict_expectation = _Method("LogLogisticAFTFitter", "predict_expectation", :none, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:RandomSurvivalForest}}) = Dict{String,Tuple}("unique_times_" => (:dense, _DTYPE_F32), "_offsets" => (:dense, _DTYPE_I32), "_colid" => (:dense, _DTYPE_I32), "_quesval" => (:dense, _DTYPE_F32), "_left" => (:dense, _DTYPE_I32), "_curves" => (:dense, _DTYPE_F32))
 const _M_RandomSurvivalForest_fit = _Method("RandomSurvivalForest", "fit", :none, _NO_TYPES)
 const _M_RandomSurvivalForest_predict = _Method("RandomSurvivalForest", "predict", :none, _NO_TYPES; call = :result)
 const _M_RandomSurvivalForest_predict_cumulative_hazard_function = _Method("RandomSurvivalForest", "predict_cumulative_hazard_function", :none, _NO_TYPES; call = :result)
@@ -11447,6 +11651,7 @@ const _M_RandomSurvivalForest_predict_survival_function = _Method("RandomSurviva
 predict_survival_function(model::RandomSurvivalForest, X, return_array = _UNSET; kwargs...) = _apply(model, _M_RandomSurvivalForest_predict_survival_function, X, nothing, nothing, _with_positional(kwargs, (return_array = return_array,)))
 
 const _T_DecisionTreeClassifier = Dict{String,String}("class_weight" => "str|dict|list|None")
+_answers(::Type{Estimator{:DecisionTreeClassifier}}) = Dict{String,Tuple}("_offsets" => (:dense, _DTYPE_I32), "_colid" => (:dense, _DTYPE_I32), "_quesval" => (:dense, _DTYPE_F32), "_left_child" => (:dense, _DTYPE_I32), "_leaves" => (:dense, _DTYPE_F32), "n_classes_" => (:dense, _DTYPE_I64), "n_classes_per_output_" => (:dense, _DTYPE_I64), "feature_importances_" => (:dense, _DTYPE_F32), "oob_decision_function_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:DecisionTreeClassifier}}) = _T_DecisionTreeClassifier
 const _M_DecisionTreeClassifier_fit = _Method("DecisionTreeClassifier", "fit", :none, _NO_TYPES)
 const _M_DecisionTreeClassifier_predict = _Method("DecisionTreeClassifier", "predict", :one, _NO_TYPES)
@@ -11462,6 +11667,7 @@ const _M_DecisionTreeClassifier_apply = _Method("DecisionTreeClassifier", "apply
 const _M_DecisionTreeClassifier_staged_predict = _Method("DecisionTreeClassifier", "staged_predict", :k, _NO_TYPES)
 const _M_DecisionTreeClassifier_predict_with_leaves = _Method("DecisionTreeClassifier", "predict_with_leaves", :k, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:DecisionTreeRegressor}}) = Dict{String,Tuple}("_offsets" => (:dense, _DTYPE_I32), "_colid" => (:dense, _DTYPE_I32), "_quesval" => (:dense, _DTYPE_F32), "_left_child" => (:dense, _DTYPE_I32), "_leaves" => (:dense, _DTYPE_F32), "feature_importances_" => (:dense, _DTYPE_F32), "oob_prediction_" => (:dense, _DTYPE_F64))
 const _M_DecisionTreeRegressor_fit = _Method("DecisionTreeRegressor", "fit", :none, _NO_TYPES)
 const _M_DecisionTreeRegressor_predict = _Method("DecisionTreeRegressor", "predict", :t, _NO_TYPES)
 const _M_DecisionTreeRegressor_score = _Method("DecisionTreeRegressor", "score", :none, _NO_TYPES)
@@ -11469,6 +11675,7 @@ const _M_DecisionTreeRegressor_apply = _Method("DecisionTreeRegressor", "apply",
 const _M_DecisionTreeRegressor_staged_predict = _Method("DecisionTreeRegressor", "staged_predict", :k, _NO_TYPES)
 const _M_DecisionTreeRegressor_predict_with_leaves = _Method("DecisionTreeRegressor", "predict_with_leaves", :k, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:RandomTreesEmbedding}}) = Dict{String,Tuple}("_offsets" => (:dense, _DTYPE_I32), "_colid" => (:dense, _DTYPE_I32), "_quesval" => (:dense, _DTYPE_F32), "_left_child" => (:dense, _DTYPE_I32), "_leaves" => (:dense, _DTYPE_F32), "_node_col" => (:dense, _DTYPE_I32), "_tree_base" => (:dense, _DTYPE_I32))
 const _M_RandomTreesEmbedding_fit = _Method("RandomTreesEmbedding", "fit", :none, _NO_TYPES)
 const _M_RandomTreesEmbedding_transform = _Method("RandomTreesEmbedding", "transform", :k, _NO_TYPES)
 const _M_RandomTreesEmbedding_fit_transform = _Method("RandomTreesEmbedding", "fit_transform", :none, _NO_TYPES; call = :result)
@@ -11490,11 +11697,13 @@ Load a forest from a file written by a random forest or extra-trees save. A mode
 from_file(::Type{Estimator{:HostForest}}; path, kwargs...) = _construct(Estimator{:HostForest}, (path = path,), kwargs; entry = "HostForest.from_file", entry_types = Dict{String,String}())
 
 const _T_TSNE = Dict{String,String}("init" => "str|array")
+_answers(::Type{Estimator{:TSNE}}) = Dict{String,Tuple}("embedding_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:TSNE}}) = _T_TSNE
 const _M_TSNE_fit = _Method("TSNE", "fit", :none, _NO_TYPES)
 const _M_TSNE_fit_transform = _Method("TSNE", "fit_transform", :k, _NO_TYPES)
 
 const _T_MiniBatchKMeans = Dict{String,String}("init" => "str|array")
+_answers(::Type{Estimator{:MiniBatchKMeans}}) = Dict{String,Tuple}("cluster_centers_" => (:dense, _DTYPE_F32), "counts_" => (:dense, _DTYPE_F32), "labels_" => (:dense, _DTYPE_I32))
 _param_types(::Type{Estimator{:MiniBatchKMeans}}) = _T_MiniBatchKMeans
 const _M_MiniBatchKMeans_fit = _Method("MiniBatchKMeans", "fit", :none, _NO_TYPES)
 const _M_MiniBatchKMeans_partial_fit = _Method("MiniBatchKMeans", "partial_fit", :none, _NO_TYPES)
@@ -11506,6 +11715,7 @@ const _M_MiniBatchKMeans_predict = _Method("MiniBatchKMeans", "predict", :one, _
 const _M_MiniBatchKMeans_transform = _Method("MiniBatchKMeans", "transform", :k, _NO_TYPES)
 const _M_MiniBatchKMeans_score = _Method("MiniBatchKMeans", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:BisectingKMeans}}) = Dict{String,Tuple}("cluster_centers_" => (:dense, _DTYPE_F32), "labels_" => (:dense, _DTYPE_I32), "tree_nodes_" => (:dense, _DTYPE_I32), "tree_centers_" => (:dense, _DTYPE_F32))
 const _M_BisectingKMeans_fit = _Method("BisectingKMeans", "fit", :none, _NO_TYPES)
 const _M_BisectingKMeans_fit_predict = _Method("BisectingKMeans", "fit_predict", :one, _NO_TYPES)
 const _M_BisectingKMeans_fit_transform = _Method("BisectingKMeans", "fit_transform", :k, _NO_TYPES)
@@ -11516,23 +11726,27 @@ const _M_BisectingKMeans_get_feature_names_out = _Method("BisectingKMeans", "get
 get_feature_names_out(model::BisectingKMeans, input_features = _UNSET; kwargs...) = _apply(model, _M_BisectingKMeans_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_MeanShift = Dict{String,String}("seeds" => "array|None")
+_answers(::Type{Estimator{:MeanShift}}) = Dict{String,Tuple}("cluster_centers_" => (:dense, _DTYPE_F32), "labels_" => (:dense, _DTYPE_I32))
 _param_types(::Type{Estimator{:MeanShift}}) = _T_MeanShift
 const _M_MeanShift_fit = _Method("MeanShift", "fit", :none, _NO_TYPES)
 const _M_MeanShift_fit_predict = _Method("MeanShift", "fit_predict", :one, _NO_TYPES)
 const _M_MeanShift_predict = _Method("MeanShift", "predict", :one, _NO_TYPES)
 
 const _T_OPTICS = Dict{String,String}("metric_params" => "dict|None")
+_answers(::Type{Estimator{:OPTICS}}) = Dict{String,Tuple}("labels_" => (:dense, _DTYPE_I32), "core_distances_" => (:dense, _DTYPE_F32), "reachability_" => (:dense, _DTYPE_F32), "ordering_" => (:dense, _DTYPE_I32), "predecessor_" => (:dense, _DTYPE_I32), "cluster_hierarchy_" => (:dense, _DTYPE_I32))
 _param_types(::Type{Estimator{:OPTICS}}) = _T_OPTICS
 const _M_OPTICS_fit = _Method("OPTICS", "fit", :none, _NO_TYPES)
 const _M_OPTICS_fit_predict = _Method("OPTICS", "fit_predict", :one, _NO_TYPES)
 
 const _T_AffinityPropagation = Dict{String,String}("preference" => "float|array|None")
+_answers(::Type{Estimator{:AffinityPropagation}}) = Dict{String,Tuple}("cluster_centers_" => (:dense, _DTYPE_F32), "cluster_centers_indices_" => (:dense, _DTYPE_I32), "labels_" => (:dense, _DTYPE_I32), "affinity_matrix_" => (:dense, _DTYPE_F32), "message_diag_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:AffinityPropagation}}) = _T_AffinityPropagation
 const _M_AffinityPropagation_fit = _Method("AffinityPropagation", "fit", :none, _NO_TYPES)
 const _M_AffinityPropagation_fit_predict = _Method("AffinityPropagation", "fit_predict", :one, _NO_TYPES)
 const _M_AffinityPropagation_predict = _Method("AffinityPropagation", "predict", :one, _NO_TYPES)
 
 const _T_BayesianGaussianMixture = Dict{String,String}("mean_prior" => "array|None", "covariance_prior" => "float|array|None")
+_answers(::Type{Estimator{:BayesianGaussianMixture}}) = Dict{String,Tuple}("weights_" => (:dense, _DTYPE_F32), "means_" => (:dense, _DTYPE_F32), "mean_precision_" => (:dense, _DTYPE_F32), "log_constants_" => (:dense, _DTYPE_F32), "mean_prior_" => (:dense, _DTYPE_F32), "covariances_" => (:dense, _DTYPE_F32), "precisions_cholesky_" => (:dense, _DTYPE_F32), "degrees_of_freedom_" => (:dense, _DTYPE_F32), "covariance_prior_" => (:dense, _DTYPE_F32), "labels_" => (:dense, _DTYPE_I32))
 _param_types(::Type{Estimator{:BayesianGaussianMixture}}) = _T_BayesianGaussianMixture
 const _M_BayesianGaussianMixture_fit = _Method("BayesianGaussianMixture", "fit", :none, _NO_TYPES)
 const _M_BayesianGaussianMixture_fit_predict = _Method("BayesianGaussianMixture", "fit_predict", :one, _NO_TYPES)
@@ -11542,22 +11756,26 @@ const _M_BayesianGaussianMixture_score_samples = _Method("BayesianGaussianMixtur
 const _M_BayesianGaussianMixture_score = _Method("BayesianGaussianMixture", "score", :none, _NO_TYPES)
 
 const _T_Harmony = Dict{String,String}("theta" => "float|list|None", "lamb" => "float|list|None", "reference_values" => "int|float|bool|str|list|array|None")
+_answers(::Type{Estimator{:Harmony}}) = Dict{String,Tuple}("embedding_" => (:dense, _DTYPE_F32), "R_" => (:dense, _DTYPE_F32), "cluster_centers_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Harmony}}) = _T_Harmony
 const _M_Harmony_fit = _Method("Harmony", "fit", :none, _NO_TYPES)
 const _M_Harmony_fit_transform = _Method("Harmony", "fit_transform", :d, _NO_TYPES)
 
 const _T_SelfOrganizingMap = Dict{String,String}("alpha" => "tuple|list", "radius" => "tuple|list|None", "codes" => "array|None", "importance" => "array|None")
+_answers(::Type{Estimator{:SelfOrganizingMap}}) = Dict{String,Tuple}("codes_" => (:dense, _DTYPE_F32), "cluster_labels_" => (:dense, _DTYPE_I32), "labels_" => (:dense, _DTYPE_I32), "distances_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:SelfOrganizingMap}}) = _T_SelfOrganizingMap
 const _M_SelfOrganizingMap_fit = _Method("SelfOrganizingMap", "fit", :none, _NO_TYPES)
 const _M_SelfOrganizingMap_fit_predict = _Method("SelfOrganizingMap", "fit_predict", :one, _NO_TYPES)
 const _M_SelfOrganizingMap_predict = _Method("SelfOrganizingMap", "predict", :one, _NO_TYPES)
 
 const _T_FlowSOM = Dict{String,String}("alpha" => "tuple|list", "radius" => "tuple|list|None", "codes" => "array|None", "importance" => "array|None")
+_answers(::Type{Estimator{:FlowSOM}}) = Dict{String,Tuple}("codes_" => (:dense, _DTYPE_F32), "cluster_labels_" => (:dense, _DTYPE_I32), "distances_" => (:dense, _DTYPE_F32), "metaclustering_" => (:dense, _DTYPE_I32), "metacluster_labels_" => (:dense, _DTYPE_I32), "labels_" => (:dense, _DTYPE_I32), "consensus_matrix_" => (:dense, _DTYPE_F32), "mst_edges_" => (:dense, _DTYPE_I32), "mst_lengths_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:FlowSOM}}) = _T_FlowSOM
 const _M_FlowSOM_fit = _Method("FlowSOM", "fit", :none, _NO_TYPES)
 const _M_FlowSOM_fit_predict = _Method("FlowSOM", "fit_predict", :one, _NO_TYPES)
 const _M_FlowSOM_predict = _Method("FlowSOM", "predict", :one, _NO_TYPES)
 
+_answers(::Type{Estimator{:IncrementalPCA}}) = Dict{String,Tuple}("components_" => (:dense, _DTYPE_F32), "singular_values_" => (:dense, _DTYPE_F32), "mean_" => (:dense, _DTYPE_F32), "var_" => (:dense, _DTYPE_F32), "explained_variance_" => (:dense, _DTYPE_F32), "explained_variance_ratio_" => (:dense, _DTYPE_F32))
 const _M_IncrementalPCA_fit = _Method("IncrementalPCA", "fit", :none, _NO_TYPES)
 const _M_IncrementalPCA_partial_fit = _Method("IncrementalPCA", "partial_fit", :none, _NO_TYPES)
 const _M_IncrementalPCA_transform = _Method("IncrementalPCA", "transform", :k, _NO_TYPES)
@@ -11566,6 +11784,7 @@ const _M_IncrementalPCA_inverse_transform = _Method("IncrementalPCA", "inverse_t
 const _M_IncrementalPCA_get_feature_names_out = _Method("IncrementalPCA", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::IncrementalPCA, input_features = _UNSET; kwargs...) = _apply(model, _M_IncrementalPCA_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:NMF}}) = Dict{String,Tuple}("components_" => (:dense, _DTYPE_F32))
 const _M_NMF_fit = _Method("NMF", "fit", :none, Dict{String,String}("W" => "array|None", "H" => "array|None"))
 const _M_NMF_fit_transform = _Method("NMF", "fit_transform", :k, Dict{String,String}("W" => "array|None", "H" => "array|None"))
 fit_transform!(model::NMF, X, y = nothing, W = _UNSET, H = _UNSET; kwargs...) = _fit!(model, _M_NMF_fit_transform, X, y, nothing, _with_positional(kwargs, (W = W, H = H,)))
@@ -11574,6 +11793,7 @@ const _M_NMF_inverse_transform = _Method("NMF", "inverse_transform", :d, _NO_TYP
 const _M_NMF_get_feature_names_out = _Method("NMF", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::NMF, input_features = _UNSET; kwargs...) = _apply(model, _M_NMF_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:GaussianRandomProjection}}) = Dict{String,Tuple}("components_" => (:dense, _DTYPE_F32), "inverse_components_" => (:dense, _DTYPE_F32))
 const _M_GaussianRandomProjection_fit = _Method("GaussianRandomProjection", "fit", :none, _NO_TYPES)
 const _M_GaussianRandomProjection_transform = _Method("GaussianRandomProjection", "transform", :k, _NO_TYPES)
 const _M_GaussianRandomProjection_fit_transform = _Method("GaussianRandomProjection", "fit_transform", :k, _NO_TYPES)
@@ -11581,6 +11801,7 @@ const _M_GaussianRandomProjection_inverse_transform = _Method("GaussianRandomPro
 const _M_GaussianRandomProjection_get_feature_names_out = _Method("GaussianRandomProjection", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::GaussianRandomProjection, input_features = _UNSET; kwargs...) = _apply(model, _M_GaussianRandomProjection_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:SparseRandomProjection}}) = Dict{String,Tuple}("components_" => (:dense, _DTYPE_F32), "inverse_components_" => (:dense, _DTYPE_F32))
 const _M_SparseRandomProjection_fit = _Method("SparseRandomProjection", "fit", :none, _NO_TYPES)
 const _M_SparseRandomProjection_transform = _Method("SparseRandomProjection", "transform", :k, _NO_TYPES)
 const _M_SparseRandomProjection_fit_transform = _Method("SparseRandomProjection", "fit_transform", :k, _NO_TYPES)
@@ -11589,6 +11810,7 @@ const _M_SparseRandomProjection_get_feature_names_out = _Method("SparseRandomPro
 get_feature_names_out(model::SparseRandomProjection, input_features = _UNSET; kwargs...) = _apply(model, _M_SparseRandomProjection_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_FastICA = Dict{String,String}("fun_args" => "dict|None", "w_init" => "array|None")
+_answers(::Type{Estimator{:FastICA}}) = Dict{String,Tuple}("components_" => (:dense, _DTYPE_F32), "mixing_" => (:dense, _DTYPE_F32), "whitening_" => (:dense, _DTYPE_F32), "mean_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:FastICA}}) = _T_FastICA
 const _M_FastICA_fit = _Method("FastICA", "fit", :none, _NO_TYPES)
 const _M_FastICA_fit_transform = _Method("FastICA", "fit_transform", :k, _NO_TYPES)
@@ -11600,6 +11822,7 @@ const _M_FastICA_get_feature_names_out = _Method("FastICA", "get_feature_names_o
 get_feature_names_out(model::FastICA, input_features = _UNSET; kwargs...) = _apply(model, _M_FastICA_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_FactorAnalysis = Dict{String,String}("noise_variance_init" => "list|array|None")
+_answers(::Type{Estimator{:FactorAnalysis}}) = Dict{String,Tuple}("components_" => (:dense, _DTYPE_F32), "noise_variance_" => (:dense, _DTYPE_F32), "mean_" => (:dense, _DTYPE_F32), "loglike_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:FactorAnalysis}}) = _T_FactorAnalysis
 const _M_FactorAnalysis_fit = _Method("FactorAnalysis", "fit", :none, _NO_TYPES)
 const _M_FactorAnalysis_fit_transform = _Method("FactorAnalysis", "fit_transform", :k, _NO_TYPES)
@@ -11612,6 +11835,7 @@ const _M_FactorAnalysis_get_feature_names_out = _Method("FactorAnalysis", "get_f
 get_feature_names_out(model::FactorAnalysis, input_features = _UNSET; kwargs...) = _apply(model, _M_FactorAnalysis_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_DictionaryLearning = Dict{String,String}("code_init" => "array|None", "dict_init" => "array|None")
+_answers(::Type{Estimator{:DictionaryLearning}}) = Dict{String,Tuple}("components_" => (:dense, _DTYPE_F32), "error_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:DictionaryLearning}}) = _T_DictionaryLearning
 const _M_DictionaryLearning_fit = _Method("DictionaryLearning", "fit", :none, _NO_TYPES)
 const _M_DictionaryLearning_fit_transform = _Method("DictionaryLearning", "fit_transform", :k, _NO_TYPES)
@@ -11621,6 +11845,7 @@ const _M_DictionaryLearning_get_feature_names_out = _Method("DictionaryLearning"
 get_feature_names_out(model::DictionaryLearning, input_features = _UNSET; kwargs...) = _apply(model, _M_DictionaryLearning_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_MiniBatchDictionaryLearning = Dict{String,String}("dict_init" => "array|None")
+_answers(::Type{Estimator{:MiniBatchDictionaryLearning}}) = Dict{String,Tuple}("components_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:MiniBatchDictionaryLearning}}) = _T_MiniBatchDictionaryLearning
 const _M_MiniBatchDictionaryLearning_fit = _Method("MiniBatchDictionaryLearning", "fit", :none, _NO_TYPES)
 const _M_MiniBatchDictionaryLearning_fit_transform = _Method("MiniBatchDictionaryLearning", "fit_transform", :k, _NO_TYPES)
@@ -11630,6 +11855,7 @@ const _M_MiniBatchDictionaryLearning_get_feature_names_out = _Method("MiniBatchD
 get_feature_names_out(model::MiniBatchDictionaryLearning, input_features = _UNSET; kwargs...) = _apply(model, _M_MiniBatchDictionaryLearning_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_SparseCoder = Dict{String,String}("dictionary" => "array")
+_answers(::Type{Estimator{:SparseCoder}}) = Dict{String,Tuple}("components_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:SparseCoder}}) = _T_SparseCoder
 const _M_SparseCoder_fit = _Method("SparseCoder", "fit", :none, _NO_TYPES)
 const _M_SparseCoder_fit_transform = _Method("SparseCoder", "fit_transform", :k, _NO_TYPES)
@@ -11639,6 +11865,7 @@ const _M_SparseCoder_get_feature_names_out = _Method("SparseCoder", "get_feature
 get_feature_names_out(model::SparseCoder, input_features = _UNSET; kwargs...) = _apply(model, _M_SparseCoder_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_SparsePCA = Dict{String,String}("U_init" => "array|None", "V_init" => "array|None")
+_answers(::Type{Estimator{:SparsePCA}}) = Dict{String,Tuple}("components_" => (:dense, _DTYPE_F32), "mean_" => (:dense, _DTYPE_F32), "error_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:SparsePCA}}) = _T_SparsePCA
 const _M_SparsePCA_fit = _Method("SparsePCA", "fit", :none, _NO_TYPES)
 const _M_SparsePCA_fit_transform = _Method("SparsePCA", "fit_transform", :k, _NO_TYPES)
@@ -11647,6 +11874,7 @@ const _M_SparsePCA_inverse_transform = _Method("SparsePCA", "inverse_transform",
 const _M_SparsePCA_get_feature_names_out = _Method("SparsePCA", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::SparsePCA, input_features = _UNSET; kwargs...) = _apply(model, _M_SparsePCA_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:MiniBatchSparsePCA}}) = Dict{String,Tuple}("components_" => (:dense, _DTYPE_F32), "mean_" => (:dense, _DTYPE_F32))
 const _M_MiniBatchSparsePCA_fit = _Method("MiniBatchSparsePCA", "fit", :none, _NO_TYPES)
 const _M_MiniBatchSparsePCA_fit_transform = _Method("MiniBatchSparsePCA", "fit_transform", :k, _NO_TYPES)
 const _M_MiniBatchSparsePCA_transform = _Method("MiniBatchSparsePCA", "transform", :k, _NO_TYPES)
@@ -11654,11 +11882,13 @@ const _M_MiniBatchSparsePCA_inverse_transform = _Method("MiniBatchSparsePCA", "i
 const _M_MiniBatchSparsePCA_get_feature_names_out = _Method("MiniBatchSparsePCA", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::MiniBatchSparsePCA, input_features = _UNSET; kwargs...) = _apply(model, _M_MiniBatchSparsePCA_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:MinCovDet}}) = Dict{String,Tuple}("location_" => (:dense, _DTYPE_F32), "precision_" => (:dense, _DTYPE_F32), "raw_location_" => (:dense, _DTYPE_F32), "raw_covariance_" => (:dense, _DTYPE_F32), "covariance_" => (:dense, _DTYPE_F32), "dist_" => (:dense, _DTYPE_F32))
 const _M_MinCovDet_fit = _Method("MinCovDet", "fit", :none, _NO_TYPES)
 const _M_MinCovDet_score = _Method("MinCovDet", "score", :none, _NO_TYPES)
 const _M_MinCovDet_mahalanobis = _Method("MinCovDet", "mahalanobis", :one, _NO_TYPES)
 const _M_MinCovDet_get_precision = _Method("MinCovDet", "get_precision", :d, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:EllipticEnvelope}}) = Dict{String,Tuple}("location_" => (:dense, _DTYPE_F32), "precision_" => (:dense, _DTYPE_F32), "raw_location_" => (:dense, _DTYPE_F32), "raw_covariance_" => (:dense, _DTYPE_F32), "covariance_" => (:dense, _DTYPE_F32), "dist_" => (:dense, _DTYPE_F32))
 const _M_EllipticEnvelope_fit = _Method("EllipticEnvelope", "fit", :none, _NO_TYPES)
 const _M_EllipticEnvelope_predict = _Method("EllipticEnvelope", "predict", :one, _NO_TYPES)
 const _M_EllipticEnvelope_fit_predict = _Method("EllipticEnvelope", "fit_predict", :one, _NO_TYPES)
@@ -11667,6 +11897,7 @@ const _M_EllipticEnvelope_score_samples = _Method("EllipticEnvelope", "score_sam
 const _M_EllipticEnvelope_mahalanobis = _Method("EllipticEnvelope", "mahalanobis", :one, _NO_TYPES)
 const _M_EllipticEnvelope_get_precision = _Method("EllipticEnvelope", "get_precision", :d, _NO_TYPES; call = :result)
 
+_answers(::Type{Estimator{:LatentDirichletAllocation}}) = Dict{String,Tuple}("components_" => (:dense, _DTYPE_F32), "exp_dirichlet_component_" => (:dense, _DTYPE_F32))
 const _M_LatentDirichletAllocation_fit = _Method("LatentDirichletAllocation", "fit", :none, _NO_TYPES)
 const _M_LatentDirichletAllocation_partial_fit = _Method("LatentDirichletAllocation", "partial_fit", :none, _NO_TYPES)
 const _M_LatentDirichletAllocation_transform = _Method("LatentDirichletAllocation", "transform", :k, _NO_TYPES)
@@ -11678,6 +11909,7 @@ const _M_LatentDirichletAllocation_get_feature_names_out = _Method("LatentDirich
 get_feature_names_out(model::LatentDirichletAllocation, input_features = _UNSET; kwargs...) = _apply(model, _M_LatentDirichletAllocation_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_Isomap = Dict{String,String}("metric_params" => "dict|None")
+_answers(::Type{Estimator{:Isomap}}) = Dict{String,Tuple}("embedding_" => (:dense, _DTYPE_F32), "dist_matrix_" => (:dense, _DTYPE_F32), "fit_X_" => (:dense, _DTYPE_F32), "K_fit_rows_" => (:dense, _DTYPE_F32), "eigenvalues_" => (:dense, _DTYPE_F32), "Kc_" => (:dense, _DTYPE_F32), "eigenvectors_scaled_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:Isomap}}) = _T_Isomap
 const _M_Isomap_fit = _Method("Isomap", "fit", :none, _NO_TYPES)
 const _M_Isomap_fit_transform = _Method("Isomap", "fit_transform", :k, _NO_TYPES)
@@ -11686,6 +11918,7 @@ const _M_Isomap_reconstruction_error = _Method("Isomap", "reconstruction_error",
 const _M_Isomap_get_feature_names_out = _Method("Isomap", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::Isomap, input_features = _UNSET; kwargs...) = _apply(model, _M_Isomap_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:LocallyLinearEmbedding}}) = Dict{String,Tuple}("embedding_" => (:dense, _DTYPE_F32), "fit_X_" => (:dense, _DTYPE_F32))
 const _M_LocallyLinearEmbedding_fit = _Method("LocallyLinearEmbedding", "fit", :none, _NO_TYPES)
 const _M_LocallyLinearEmbedding_fit_transform = _Method("LocallyLinearEmbedding", "fit_transform", :k, _NO_TYPES)
 const _M_LocallyLinearEmbedding_transform = _Method("LocallyLinearEmbedding", "transform", :k, _NO_TYPES)
@@ -11693,6 +11926,7 @@ const _M_LocallyLinearEmbedding_get_feature_names_out = _Method("LocallyLinearEm
 get_feature_names_out(model::LocallyLinearEmbedding, input_features = _UNSET; kwargs...) = _apply(model, _M_LocallyLinearEmbedding_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_MDS = Dict{String,String}("metric_params" => "dict|None")
+_answers(::Type{Estimator{:MDS}}) = Dict{String,Tuple}("dissimilarity_matrix_" => (:dense, _DTYPE_F32), "embedding_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:MDS}}) = _T_MDS
 const _M_MDS_fit = _Method("MDS", "fit", :none, Dict{String,String}("init" => "array|None"))
 fit!(model::MDS, X, y = nothing, init = _UNSET; kwargs...) = _fit!(model, _M_MDS_fit, X, y, nothing, _with_positional(kwargs, (init = init,)))
@@ -11700,10 +11934,12 @@ const _M_MDS_fit_transform = _Method("MDS", "fit_transform", :k, Dict{String,Str
 fit_transform!(model::MDS, X, y = nothing, init = _UNSET; kwargs...) = _fit!(model, _M_MDS_fit_transform, X, y, nothing, _with_positional(kwargs, (init = init,)))
 
 const _T_ClassicalMDS = Dict{String,String}("metric_params" => "dict|None")
+_answers(::Type{Estimator{:ClassicalMDS}}) = Dict{String,Tuple}("dissimilarity_matrix_" => (:dense, _DTYPE_F32), "eigenvalues_" => (:dense, _DTYPE_F32), "embedding_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:ClassicalMDS}}) = _T_ClassicalMDS
 const _M_ClassicalMDS_fit = _Method("ClassicalMDS", "fit", :none, _NO_TYPES)
 const _M_ClassicalMDS_fit_transform = _Method("ClassicalMDS", "fit_transform", :k, _NO_TYPES)
 
+_answers(::Type{Estimator{:AlternatingLeastSquares}}) = Dict{String,Tuple}("user_factors" => (:dense, _DTYPE_F32), "user_factors_" => (:dense, _DTYPE_F32), "item_factors" => (:dense, _DTYPE_F32), "item_factors_" => (:dense, _DTYPE_F32), "training_loss_" => (:dense, _DTYPE_F64))
 const _M_AlternatingLeastSquares_fit = _Method("AlternatingLeastSquares", "fit", :none, _NO_TYPES)
 fit!(model::AlternatingLeastSquares, X, show_progress = _UNSET; kwargs...) = _fit!(model, _M_AlternatingLeastSquares_fit, X, nothing, nothing, _with_positional(kwargs, (show_progress = show_progress,)))
 const _M_AlternatingLeastSquares_recommend = _Method("AlternatingLeastSquares", "recommend", :none, Dict{String,String}("user_items" => "array|None"); call = :result)
@@ -11711,47 +11947,57 @@ recommend(model::AlternatingLeastSquares, userid = _UNSET, user_items = _UNSET, 
 const _M_AlternatingLeastSquares_similar_items = _Method("AlternatingLeastSquares", "similar_items", :none, _NO_TYPES; call = :result)
 similar_items(model::AlternatingLeastSquares, itemid = _UNSET, N = _UNSET; kwargs...) = _apply(model, _M_AlternatingLeastSquares_similar_items, nothing, nothing, nothing, _with_positional(kwargs, (itemid = itemid, N = N,)))
 
+_answers(::Type{Estimator{:PoissonRegressor}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32))
 const _M_PoissonRegressor_fit = _Method("PoissonRegressor", "fit", :none, _NO_TYPES)
 const _M_PoissonRegressor_predict = _Method("PoissonRegressor", "predict", :one, _NO_TYPES)
 const _M_PoissonRegressor_score = _Method("PoissonRegressor", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:GammaRegressor}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32))
 const _M_GammaRegressor_fit = _Method("GammaRegressor", "fit", :none, _NO_TYPES)
 const _M_GammaRegressor_predict = _Method("GammaRegressor", "predict", :one, _NO_TYPES)
 const _M_GammaRegressor_score = _Method("GammaRegressor", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:TweedieRegressor}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32))
 const _M_TweedieRegressor_fit = _Method("TweedieRegressor", "fit", :none, _NO_TYPES)
 const _M_TweedieRegressor_predict = _Method("TweedieRegressor", "predict", :one, _NO_TYPES)
 const _M_TweedieRegressor_score = _Method("TweedieRegressor", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:HuberRegressor}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32))
 const _M_HuberRegressor_fit = _Method("HuberRegressor", "fit", :none, _NO_TYPES)
 const _M_HuberRegressor_predict = _Method("HuberRegressor", "predict", :one, _NO_TYPES)
 const _M_HuberRegressor_score = _Method("HuberRegressor", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:BayesianRidge}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "X_offset_" => (:dense, _DTYPE_F32), "sigma_" => (:dense, _DTYPE_F32), "posterior_factor_" => (:dense, _DTYPE_F32), "X_scale_" => (:dense, _DTYPE_F32))
 const _M_BayesianRidge_fit = _Method("BayesianRidge", "fit", :none, _NO_TYPES)
 const _M_BayesianRidge_predict = _Method("BayesianRidge", "predict", :one, _NO_TYPES)
 predict(model::BayesianRidge, X, return_std = _UNSET; kwargs...) = _apply(model, _M_BayesianRidge_predict, X, nothing, nothing, _with_positional(kwargs, (return_std = return_std,)))
 const _M_BayesianRidge_predict_std = _Method("BayesianRidge", "predict_std", :one, _NO_TYPES; call = :result)
 const _M_BayesianRidge_score = _Method("BayesianRidge", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:ARDRegression}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "lambda_" => (:dense, _DTYPE_F32), "sigma_" => (:dense, _DTYPE_F32), "X_offset_" => (:dense, _DTYPE_F32), "X_scale_" => (:dense, _DTYPE_F32))
 const _M_ARDRegression_fit = _Method("ARDRegression", "fit", :none, _NO_TYPES)
 const _M_ARDRegression_predict = _Method("ARDRegression", "predict", :one, _NO_TYPES)
 const _M_ARDRegression_score = _Method("ARDRegression", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:Lars}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32))
 const _M_Lars_fit = _Method("Lars", "fit", :none, _NO_TYPES)
 const _M_Lars_predict = _Method("Lars", "predict", :one, _NO_TYPES)
 const _M_Lars_score = _Method("Lars", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:LassoLars}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32))
 const _M_LassoLars_fit = _Method("LassoLars", "fit", :none, _NO_TYPES)
 const _M_LassoLars_predict = _Method("LassoLars", "predict", :one, _NO_TYPES)
 const _M_LassoLars_score = _Method("LassoLars", "score", :none, _NO_TYPES)
 
 const _T_QuantileRegressor = Dict{String,String}("solver_options" => "dict|None")
+_answers(::Type{Estimator{:QuantileRegressor}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:QuantileRegressor}}) = _T_QuantileRegressor
 const _M_QuantileRegressor_fit = _Method("QuantileRegressor", "fit", :none, _NO_TYPES)
 const _M_QuantileRegressor_predict = _Method("QuantileRegressor", "predict", :one, _NO_TYPES)
 const _M_QuantileRegressor_score = _Method("QuantileRegressor", "score", :none, _NO_TYPES)
 
 const _T_RidgeClassifier = Dict{String,String}("class_weight" => "dict|str|None")
+_answers(::Type{Estimator{:RidgeClassifier}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:RidgeClassifier}}) = _T_RidgeClassifier
 const _M_RidgeClassifier_fit = _Method("RidgeClassifier", "fit", :none, _NO_TYPES)
 const _M_RidgeClassifier_decision_function = _Method("RidgeClassifier", "decision_function", :t, _NO_TYPES)
@@ -11759,6 +12005,7 @@ const _M_RidgeClassifier_predict = _Method("RidgeClassifier", "predict", :one, _
 const _M_RidgeClassifier_score = _Method("RidgeClassifier", "score", :none, _NO_TYPES)
 
 const _T_RidgeCV = Dict{String,String}("alphas" => "list|float|int")
+_answers(::Type{Estimator{:RidgeCV}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "cv_results_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:RidgeCV}}) = _T_RidgeCV
 _readings(::Type{Estimator{:RidgeCV}}) = Dict{String,String}("cv" => "cv")
 const _M_RidgeCV_fit = _Method("RidgeCV", "fit", :none, _NO_TYPES)
@@ -11766,6 +12013,7 @@ const _M_RidgeCV_predict = _Method("RidgeCV", "predict", :one, _NO_TYPES)
 const _M_RidgeCV_score = _Method("RidgeCV", "score", :none, _NO_TYPES)
 
 const _T_LassoCV = Dict{String,String}("alphas" => "int|array|None")
+_answers(::Type{Estimator{:LassoCV}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "alphas_" => (:dense, _DTYPE_F32), "mse_path_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:LassoCV}}) = _T_LassoCV
 _readings(::Type{Estimator{:LassoCV}}) = Dict{String,String}("cv" => "cv")
 const _M_LassoCV_fit = _Method("LassoCV", "fit", :none, _NO_TYPES)
@@ -11773,6 +12021,7 @@ const _M_LassoCV_predict = _Method("LassoCV", "predict", :one, _NO_TYPES)
 const _M_LassoCV_score = _Method("LassoCV", "score", :none, _NO_TYPES)
 
 const _T_ElasticNetCV = Dict{String,String}("l1_ratio" => "float|array", "alphas" => "int|array|None")
+_answers(::Type{Estimator{:ElasticNetCV}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "alphas_" => (:dense, _DTYPE_F32), "mse_path_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:ElasticNetCV}}) = _T_ElasticNetCV
 _readings(::Type{Estimator{:ElasticNetCV}}) = Dict{String,String}("cv" => "cv")
 const _M_ElasticNetCV_fit = _Method("ElasticNetCV", "fit", :none, _NO_TYPES)
@@ -11780,6 +12029,7 @@ const _M_ElasticNetCV_predict = _Method("ElasticNetCV", "predict", :one, _NO_TYP
 const _M_ElasticNetCV_score = _Method("ElasticNetCV", "score", :none, _NO_TYPES)
 
 const _T_LogisticRegressionCV = Dict{String,String}("Cs" => "int|array", "class_weight" => "dict|str|None", "l1_ratios" => "array|None")
+_answers(::Type{Estimator{:LogisticRegressionCV}}) = Dict{String,Tuple}("coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32), "C_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:LogisticRegressionCV}}) = _T_LogisticRegressionCV
 _readings(::Type{Estimator{:LogisticRegressionCV}}) = Dict{String,String}("cv" => "cv")
 const _M_LogisticRegressionCV_fit = _Method("LogisticRegressionCV", "fit", :none, _NO_TYPES)
@@ -11788,6 +12038,7 @@ const _M_LogisticRegressionCV_predict = _Method("LogisticRegressionCV", "predict
 const _M_LogisticRegressionCV_predict_proba = _Method("LogisticRegressionCV", "predict_proba", :k, _NO_TYPES)
 const _M_LogisticRegressionCV_score = _Method("LogisticRegressionCV", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:IsotonicRegression}}) = Dict{String,Tuple}("X_thresholds_" => (:dense, _DTYPE_F32), "y_thresholds_" => (:dense, _DTYPE_F32))
 const _M_IsotonicRegression_fit = _Method("IsotonicRegression", "fit", :none, _NO_TYPES)
 const _M_IsotonicRegression_predict = _Method("IsotonicRegression", "predict", :one, _NO_TYPES)
 const _M_IsotonicRegression_transform = _Method("IsotonicRegression", "transform", :one, _NO_TYPES)
@@ -11797,6 +12048,7 @@ const _M_IsotonicRegression_fit_transform = _Method("IsotonicRegression", "fit_t
 const _M_IsotonicRegression_score = _Method("IsotonicRegression", "score", :none, _NO_TYPES)
 
 const _T_NearestCentroid = Dict{String,String}("priors" => "str|array")
+_answers(::Type{Estimator{:NearestCentroid}}) = Dict{String,Tuple}("centroids_" => (:dense, _DTYPE_F32), "deviations_" => (:dense, _DTYPE_F32), "within_class_std_dev_" => (:dense, _DTYPE_F32), "class_prior_" => (:dense, _DTYPE_F64))
 _param_types(::Type{Estimator{:NearestCentroid}}) = _T_NearestCentroid
 const _M_NearestCentroid_fit = _Method("NearestCentroid", "fit", :none, _NO_TYPES)
 const _M_NearestCentroid_predict = _Method("NearestCentroid", "predict", :one, _NO_TYPES)
@@ -11806,6 +12058,7 @@ const _M_NearestCentroid_predict_log_proba = _Method("NearestCentroid", "predict
 const _M_NearestCentroid_score = _Method("NearestCentroid", "score", :none, _NO_TYPES)
 
 const _T_LocalOutlierFactor = Dict{String,String}("metric_params" => "dict|None")
+_answers(::Type{Estimator{:LocalOutlierFactor}}) = Dict{String,Tuple}("negative_outlier_factor_" => (:dense, _DTYPE_F32), "_fit_X" => (:dense, _DTYPE_F32), "_distances_fit_X_" => (:dense, _DTYPE_F32), "_lrd" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:LocalOutlierFactor}}) = _T_LocalOutlierFactor
 const _M_LocalOutlierFactor_fit = _Method("LocalOutlierFactor", "fit", :none, _NO_TYPES)
 const _M_LocalOutlierFactor_fit_predict = _Method("LocalOutlierFactor", "fit_predict", :one, _NO_TYPES)
@@ -11813,6 +12066,7 @@ const _M_LocalOutlierFactor_predict = _Method("LocalOutlierFactor", "predict", :
 const _M_LocalOutlierFactor_decision_function = _Method("LocalOutlierFactor", "decision_function", :one, _NO_TYPES)
 const _M_LocalOutlierFactor_score_samples = _Method("LocalOutlierFactor", "score_samples", :one, _NO_TYPES)
 
+_answers(::Type{Estimator{:OneClassSVM}}) = Dict{String,Tuple}("support_" => (:dense, _DTYPE_I32), "support_vectors_" => (:dense, _DTYPE_F32), "dual_coef_" => (:dense, _DTYPE_F32), "intercept_" => (:dense, _DTYPE_F32))
 const _M_OneClassSVM_fit = _Method("OneClassSVM", "fit", :none, _NO_TYPES)
 const _M_OneClassSVM_fit_predict = _Method("OneClassSVM", "fit_predict", :one, _NO_TYPES)
 const _M_OneClassSVM_predict = _Method("OneClassSVM", "predict", :one, _NO_TYPES)
@@ -11820,6 +12074,7 @@ const _M_OneClassSVM_decision_function = _Method("OneClassSVM", "decision_functi
 const _M_OneClassSVM_score_samples = _Method("OneClassSVM", "score_samples", :one, _NO_TYPES)
 
 const _T_KernelPCA = Dict{String,String}("kernel_params" => "dict|None")
+_answers(::Type{Estimator{:KernelPCA}}) = Dict{String,Tuple}("eigenvalues_" => (:dense, _DTYPE_F32), "eigenvectors_" => (:dense, _DTYPE_F32), "X_fit_" => (:dense, _DTYPE_F32), "K_fit_rows_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:KernelPCA}}) = _T_KernelPCA
 const _M_KernelPCA_fit = _Method("KernelPCA", "fit", :none, _NO_TYPES)
 const _M_KernelPCA_fit_transform = _Method("KernelPCA", "fit_transform", :k, Dict{String,String}("params" => "dict|None"))
@@ -11827,6 +12082,7 @@ const _M_KernelPCA_transform = _Method("KernelPCA", "transform", :k, _NO_TYPES)
 const _M_KernelPCA_get_feature_names_out = _Method("KernelPCA", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::KernelPCA, input_features = _UNSET; kwargs...) = _apply(model, _M_KernelPCA_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:PolynomialCountSketch}}) = Dict{String,Tuple}("indexHash_" => (:dense, _DTYPE_I32), "bitHash_" => (:dense, _DTYPE_I32))
 const _M_PolynomialCountSketch_fit = _Method("PolynomialCountSketch", "fit", :none, _NO_TYPES)
 const _M_PolynomialCountSketch_fit_transform = _Method("PolynomialCountSketch", "fit_transform", :k, _NO_TYPES)
 const _M_PolynomialCountSketch_transform = _Method("PolynomialCountSketch", "transform", :k, _NO_TYPES)
@@ -11839,22 +12095,26 @@ const _M_AdditiveChi2Sampler_transform = _Method("AdditiveChi2Sampler", "transfo
 const _M_AdditiveChi2Sampler_get_feature_names_out = _Method("AdditiveChi2Sampler", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::AdditiveChi2Sampler, input_features = _UNSET; kwargs...) = _apply(model, _M_AdditiveChi2Sampler_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:SkewedChi2Sampler}}) = Dict{String,Tuple}("random_weights_" => (:dense, _DTYPE_F32), "random_offset_" => (:dense, _DTYPE_F32))
 const _M_SkewedChi2Sampler_fit = _Method("SkewedChi2Sampler", "fit", :none, _NO_TYPES)
 const _M_SkewedChi2Sampler_fit_transform = _Method("SkewedChi2Sampler", "fit_transform", :k, _NO_TYPES)
 const _M_SkewedChi2Sampler_transform = _Method("SkewedChi2Sampler", "transform", :k, _NO_TYPES)
 const _M_SkewedChi2Sampler_get_feature_names_out = _Method("SkewedChi2Sampler", "get_feature_names_out", :none, Dict{String,String}("input_features" => "list|None"); call = :names)
 get_feature_names_out(model::SkewedChi2Sampler, input_features = _UNSET; kwargs...) = _apply(model, _M_SkewedChi2Sampler_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
+_answers(::Type{Estimator{:LabelPropagation}}) = Dict{String,Tuple}("X_" => (:dense, _DTYPE_F32), "label_distributions_" => (:dense, _DTYPE_F32))
 const _M_LabelPropagation_fit = _Method("LabelPropagation", "fit", :none, _NO_TYPES)
 const _M_LabelPropagation_predict = _Method("LabelPropagation", "predict", :one, _NO_TYPES)
 const _M_LabelPropagation_predict_proba = _Method("LabelPropagation", "predict_proba", :k, _NO_TYPES)
 const _M_LabelPropagation_score = _Method("LabelPropagation", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:LabelSpreading}}) = Dict{String,Tuple}("X_" => (:dense, _DTYPE_F32), "label_distributions_" => (:dense, _DTYPE_F32))
 const _M_LabelSpreading_fit = _Method("LabelSpreading", "fit", :none, _NO_TYPES)
 const _M_LabelSpreading_predict = _Method("LabelSpreading", "predict", :one, _NO_TYPES)
 const _M_LabelSpreading_predict_proba = _Method("LabelSpreading", "predict_proba", :k, _NO_TYPES)
 const _M_LabelSpreading_score = _Method("LabelSpreading", "score", :none, _NO_TYPES)
 
+_answers(::Type{Estimator{:KNNImputer}}) = Dict{String,Tuple}("_fit_X" => (:dense, _DTYPE_F32), "_valid_mask" => (:dense, _DTYPE_I32), "_missing_features" => (:dense, _DTYPE_I32))
 const _M_KNNImputer_fit = _Method("KNNImputer", "fit", :none, _NO_TYPES)
 const _M_KNNImputer_fit_transform = _Method("KNNImputer", "fit_transform", :k, _NO_TYPES)
 const _M_KNNImputer_transform = _Method("KNNImputer", "transform", :k, _NO_TYPES)
@@ -11862,6 +12122,7 @@ const _M_KNNImputer_get_feature_names_out = _Method("KNNImputer", "get_feature_n
 get_feature_names_out(model::KNNImputer, input_features = _UNSET; kwargs...) = _apply(model, _M_KNNImputer_get_feature_names_out, nothing, nothing, nothing, _with_positional(kwargs, (input_features = input_features,)))
 
 const _T_SVGP = Dict{String,String}("inducing_points" => "array|None")
+_answers(::Type{Estimator{:SVGP}}) = Dict{String,Tuple}("Z_" => (:dense, _DTYPE_F32), "q_mu_" => (:dense, _DTYPE_F32), "q_sqrt_" => (:dense, _DTYPE_F32), "alpha_" => (:dense, _DTYPE_F32), "C_" => (:dense, _DTYPE_F32))
 _param_types(::Type{Estimator{:SVGP}}) = _T_SVGP
 const _M_SVGP_fit = _Method("SVGP", "fit", :none, _NO_TYPES)
 const _M_SVGP_predict = _Method("SVGP", "predict", :one, _NO_TYPES)

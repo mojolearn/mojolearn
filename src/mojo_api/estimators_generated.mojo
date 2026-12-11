@@ -926,7 +926,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 708660634707873339
+comptime MOJO_API_SCHEMA_HASH = 204094383815827558
 
 
 trait MojolearnModel:
@@ -39253,8 +39253,9 @@ struct CategoricalHMM(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("monitor_converged_"))[0]
 
     def monitor_(self) raises -> ConvergenceMonitor:
-        """The fit's convergence monitor, its three fields read as attributes: Python's ConvergenceMonitor object, each field read once."""
-        return ConvergenceMonitor(self.member.attribute_as_f64(String("monitor_history_")), self.member.attribute_as_f64(String("monitor_iter_")), self.member.attribute_as_f64(String("monitor_converged_")), self.member.get_param(String("tol")), self.member.get_param(String("n_iter")), self.member.get_param(String("verbose")))
+        """The fit's convergence monitor, its three fields read as attributes: Python's ConvergenceMonitor object, its fields from one read."""
+        var answer = self.member.present(String("monitor_"))
+        return ConvergenceMonitor(answer.f64(String("history")), answer.f64(String("iter")), answer.f64(String("converged")), self.member.get_param(String("tol")), self.member.get_param(String("n_iter")), self.member.get_param(String("verbose")))
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -39370,8 +39371,9 @@ struct GaussianHMM(MojolearnModel, Movable):
         return self.member.attribute_as_f64(String("monitor_converged_"))[0]
 
     def monitor_(self) raises -> ConvergenceMonitor:
-        """The fit's convergence monitor, its three fields read as attributes: Python's ConvergenceMonitor object, each field read once."""
-        return ConvergenceMonitor(self.member.attribute_as_f64(String("monitor_history_")), self.member.attribute_as_f64(String("monitor_iter_")), self.member.attribute_as_f64(String("monitor_converged_")), self.member.get_param(String("tol")), self.member.get_param(String("n_iter")), self.member.get_param(String("verbose")))
+        """The fit's convergence monitor, its three fields read as attributes: Python's ConvergenceMonitor object, its fields from one read."""
+        var answer = self.member.present(String("monitor_"))
+        return ConvergenceMonitor(answer.f64(String("history")), answer.f64(String("iter")), answer.f64(String("converged")), self.member.get_param(String("tol")), self.member.get_param(String("n_iter")), self.member.get_param(String("verbose")))
 
     @staticmethod
     def kernel_devices() -> List[String]:
@@ -41068,12 +41070,12 @@ struct WaveletPacket(MojolearnModel, Movable):
             values.append(named_bool(decompose.value()))
         return self.member.call_named(MEMBER_OP_PREDICT, 80, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def __getitem__(mut self, path: Int) raises -> NamedOutputs:
+    def __getitem__(mut self, path: String) raises -> NamedOutputs:
         """`__getitem__` (the Python method __getitem__) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         keys.append(String("path"))
-        values.append(named_int(path))
+        values.append(named_text(path))
         return self.member.call_named(MEMBER_OP_PREDICT, 81, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def reconstruct(mut self, *, update: Optional[Bool] = None) raises -> NamedOutputs:

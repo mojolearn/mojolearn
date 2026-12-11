@@ -71,22 +71,22 @@ def predict (m : SelfOrganizingMap) (X : NDArray) (kwargs : Kwargs := #[]) : IO 
   Runtime.call m.model 1796 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The trained codes. (Python's `codes_`, shape [m,d].) -/
-def codes_ (m : SelfOrganizingMap) : IO Value := Runtime.attr m.model "codes_" 0
+def codes_ (m : SelfOrganizingMap) : IO Value := Runtime.attrDense m.model "codes_" 0
 
 /-- Index of each training row's nearest code. (Python's `cluster_labels_`, shape [n].) -/
-def clusterLabels_ (m : SelfOrganizingMap) : IO Value := Runtime.attr m.model "cluster_labels_" 0
+def clusterLabels_ (m : SelfOrganizingMap) : IO Value := Runtime.attrDense m.model "cluster_labels_" 2
 
 /-- The same as cluster_labels_. (Python's `labels_`, shape [n].) -/
-def labels_ (m : SelfOrganizingMap) : IO Value := Runtime.attr m.model "labels_" 0
+def labels_ (m : SelfOrganizingMap) : IO Value := Runtime.attrDense m.model "labels_" 2
 
 /-- Distance of each training row to its code, by distf. (Python's `distances_`, shape [n].) -/
-def distances_ (m : SelfOrganizingMap) : IO Value := Runtime.attr m.model "distances_" 0
+def distances_ (m : SelfOrganizingMap) : IO Value := Runtime.attrDense m.model "distances_" 0
 
 /-- Start radius used. (Python's `radius_`, shape scalar.) -/
-def radius_ (m : SelfOrganizingMap) : IO Value := Runtime.attr m.model "radius_" 0
+def radius_ (m : SelfOrganizingMap) : IO Value := Runtime.attr m.model "radius_"
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : SelfOrganizingMap) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : SelfOrganizingMap) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common SelfOrganizingMap "SelfOrganizingMap"
 
@@ -165,40 +165,40 @@ def predict (m : FlowSOM) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1799 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The trained codes. (Python's `codes_`, shape [m,d].) -/
-def codes_ (m : FlowSOM) : IO Value := Runtime.attr m.model "codes_" 0
+def codes_ (m : FlowSOM) : IO Value := Runtime.attrDense m.model "codes_" 0
 
 /-- Index of each training row's code. (Python's `cluster_labels_`, shape [n].) -/
-def clusterLabels_ (m : FlowSOM) : IO Value := Runtime.attr m.model "cluster_labels_" 0
+def clusterLabels_ (m : FlowSOM) : IO Value := Runtime.attrDense m.model "cluster_labels_" 2
 
 /-- Distance of each training row to its code, by distf. (Python's `distances_`, shape [n].) -/
-def distances_ (m : FlowSOM) : IO Value := Runtime.attr m.model "distances_" 0
+def distances_ (m : FlowSOM) : IO Value := Runtime.attrDense m.model "distances_" 0
 
 /-- Metacluster of each code. (Python's `metaclustering_`, shape [m].) -/
-def metaclustering_ (m : FlowSOM) : IO Value := Runtime.attr m.model "metaclustering_" 0
+def metaclustering_ (m : FlowSOM) : IO Value := Runtime.attrDense m.model "metaclustering_" 2
 
 /-- Metacluster of each training row. (Python's `metacluster_labels_`, shape [n].) -/
-def metaclusterLabels_ (m : FlowSOM) : IO Value := Runtime.attr m.model "metacluster_labels_" 0
+def metaclusterLabels_ (m : FlowSOM) : IO Value := Runtime.attrDense m.model "metacluster_labels_" 2
 
 /-- The same as metacluster_labels_. (Python's `labels_`, shape [n].) -/
-def labels_ (m : FlowSOM) : IO Value := Runtime.attr m.model "labels_" 0
+def labels_ (m : FlowSOM) : IO Value := Runtime.attrDense m.model "labels_" 2
 
 /-- Share of the repetitions drawing both codes that clustered them together. (Python's `consensus_matrix_`, shape [m,m].) -/
-def consensusMatrix_ (m : FlowSOM) : IO Value := Runtime.attr m.model "consensus_matrix_" 0
+def consensusMatrix_ (m : FlowSOM) : IO Value := Runtime.attrDense m.model "consensus_matrix_" 0
 
 /-- Edges of the minimum spanning tree of the codes, each as (parent, code). (Python's `mst_edges_`, shape [e,2].) -/
-def mstEdges_ (m : FlowSOM) : IO Value := Runtime.attr m.model "mst_edges_" 0
+def mstEdges_ (m : FlowSOM) : IO Value := Runtime.attrDense m.model "mst_edges_" 2
 
 /-- Euclidean length of each edge. (Python's `mst_lengths_`, shape [e].) -/
-def mstLengths_ (m : FlowSOM) : IO Value := Runtime.attr m.model "mst_lengths_" 0
+def mstLengths_ (m : FlowSOM) : IO Value := Runtime.attrDense m.model "mst_lengths_" 0
 
 /-- Start radius used. (Python's `radius_`, shape scalar.) -/
-def radius_ (m : FlowSOM) : IO Value := Runtime.attr m.model "radius_" 0
+def radius_ (m : FlowSOM) : IO Value := Runtime.attr m.model "radius_"
 
 /-- Number of metaclusters. (Python's `n_clusters_`, shape scalar.) -/
-def nClusters_ (m : FlowSOM) : IO Value := Runtime.attr m.model "n_clusters_" 0
+def nClusters_ (m : FlowSOM) : IO Value := Runtime.attr m.model "n_clusters_"
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : FlowSOM) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : FlowSOM) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common FlowSOM "FlowSOM"
 
@@ -257,37 +257,37 @@ def getFeatureNamesOut (m : IncrementalPCA) (inputFeatures : Arg := .unset) (kwa
   Runtime.call m.model 1805 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Principal axes, sorted by decreasing explained variance. (Python's `components_`, shape [c,d].) -/
-def components_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "components_" 0
+def components_ (m : IncrementalPCA) : IO Value := Runtime.attrDense m.model "components_" 0
 
 /-- Singular values of each component. (Python's `singular_values_`, shape [c].) -/
-def singularValues_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "singular_values_" 0
+def singularValues_ (m : IncrementalPCA) : IO Value := Runtime.attrDense m.model "singular_values_" 0
 
 /-- Per-feature mean. (Python's `mean_`, shape [d].) -/
-def mean_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "mean_" 0
+def mean_ (m : IncrementalPCA) : IO Value := Runtime.attrDense m.model "mean_" 0
 
 /-- Per-feature variance. (Python's `var_`, shape [d].) -/
-def var_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "var_" 0
+def var_ (m : IncrementalPCA) : IO Value := Runtime.attrDense m.model "var_" 0
 
 /-- Variance explained by each component. (Python's `explained_variance_`, shape [c].) -/
-def explainedVariance_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "explained_variance_" 0
+def explainedVariance_ (m : IncrementalPCA) : IO Value := Runtime.attrDense m.model "explained_variance_" 0
 
 /-- Fraction of total variance explained by each component. (Python's `explained_variance_ratio_`, shape [c].) -/
-def explainedVarianceRatio_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "explained_variance_ratio_" 0
+def explainedVarianceRatio_ (m : IncrementalPCA) : IO Value := Runtime.attrDense m.model "explained_variance_ratio_" 0
 
 /-- Number of components kept. (Python's `n_components_`, shape scalar.) -/
-def nComponents_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "n_components_" 0
+def nComponents_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "n_components_"
 
 /-- Number of rows processed. (Python's `n_samples_seen_`, shape scalar.) -/
-def nSamplesSeen_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "n_samples_seen_" 0
+def nSamplesSeen_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "n_samples_seen_"
 
 /-- Estimated noise variance. (Python's `noise_variance_`, shape scalar.) -/
-def noiseVariance_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "noise_variance_" 0
+def noiseVariance_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "noise_variance_"
 
 /-- Rows per batch used by `fit`. (Python's `batch_size_`, shape scalar.) -/
-def batchSize_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "batch_size_" 0
+def batchSize_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "batch_size_"
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : IncrementalPCA) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common IncrementalPCA "IncrementalPCA"
 
@@ -358,22 +358,22 @@ def getFeatureNamesOut (m : NMF) (inputFeatures : Arg := .unset) (kwargs : Kwarg
   Runtime.call m.model 1810 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The factorization matrix H. (Python's `components_`, shape [c,d].) -/
-def components_ (m : NMF) : IO Value := Runtime.attr m.model "components_" 0
+def components_ (m : NMF) : IO Value := Runtime.attrDense m.model "components_" 0
 
 /-- Number of components. (Python's `n_components_`, shape scalar.) -/
-def nComponents_ (m : NMF) : IO Value := Runtime.attr m.model "n_components_" 0
+def nComponents_ (m : NMF) : IO Value := Runtime.attr m.model "n_components_"
 
 /-- Number of iterations run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : NMF) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : NMF) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The beta divergence between X and W @ H. (Python's `reconstruction_err_`, shape scalar.) -/
-def reconstructionErr_ (m : NMF) : IO Value := Runtime.attr m.model "reconstruction_err_" 0
+def reconstructionErr_ (m : NMF) : IO Value := Runtime.attr m.model "reconstruction_err_"
 
 /-- The iterations the last fit ran and the milliseconds its iteration loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : NMF) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : NMF) : IO Value := Runtime.attr m.model "fit_loop_"
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : NMF) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : NMF) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common NMF "NMF"
 
@@ -428,16 +428,16 @@ def getFeatureNamesOut (m : GaussianRandomProjection) (inputFeatures : Arg := .u
   Runtime.call m.model 1815 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The random projection matrix. (Python's `components_`, shape [c,d].) -/
-def components_ (m : GaussianRandomProjection) : IO Value := Runtime.attr m.model "components_" 0
+def components_ (m : GaussianRandomProjection) : IO Value := Runtime.attrDense m.model "components_" 0
 
 /-- Pseudo-inverse of the components (with `compute_inverse_components`). (Python's `inverse_components_`, shape [d,c].) -/
-def inverseComponents_ (m : GaussianRandomProjection) : IO Value := Runtime.attr m.model "inverse_components_" 0
+def inverseComponents_ (m : GaussianRandomProjection) : IO Value := Runtime.attrDense m.model "inverse_components_" 0
 
 /-- Target dimension. (Python's `n_components_`, shape scalar.) -/
-def nComponents_ (m : GaussianRandomProjection) : IO Value := Runtime.attr m.model "n_components_" 0
+def nComponents_ (m : GaussianRandomProjection) : IO Value := Runtime.attr m.model "n_components_"
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : GaussianRandomProjection) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : GaussianRandomProjection) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common GaussianRandomProjection "GaussianRandomProjection"
 
@@ -496,19 +496,19 @@ def getFeatureNamesOut (m : SparseRandomProjection) (inputFeatures : Arg := .uns
   Runtime.call m.model 1820 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The random projection matrix. (Python's `components_`, shape [c,d].) -/
-def components_ (m : SparseRandomProjection) : IO Value := Runtime.attr m.model "components_" 0
+def components_ (m : SparseRandomProjection) : IO Value := Runtime.attrDense m.model "components_" 0
 
 /-- Pseudo-inverse of the components (with `compute_inverse_components`). (Python's `inverse_components_`, shape [d,c].) -/
-def inverseComponents_ (m : SparseRandomProjection) : IO Value := Runtime.attr m.model "inverse_components_" 0
+def inverseComponents_ (m : SparseRandomProjection) : IO Value := Runtime.attrDense m.model "inverse_components_" 0
 
 /-- Target dimension. (Python's `n_components_`, shape scalar.) -/
-def nComponents_ (m : SparseRandomProjection) : IO Value := Runtime.attr m.model "n_components_" 0
+def nComponents_ (m : SparseRandomProjection) : IO Value := Runtime.attr m.model "n_components_"
 
 /-- The density used. (Python's `density_`, shape scalar.) -/
-def density_ (m : SparseRandomProjection) : IO Value := Runtime.attr m.model "density_" 0
+def density_ (m : SparseRandomProjection) : IO Value := Runtime.attr m.model "density_"
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : SparseRandomProjection) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : SparseRandomProjection) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common SparseRandomProjection "SparseRandomProjection"
 
@@ -575,25 +575,25 @@ def getFeatureNamesOut (m : FastICA) (inputFeatures : Arg := .unset) (kwargs : K
   Runtime.call m.model 1825 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The unmixing matrix. (Python's `components_`, shape [c,d].) -/
-def components_ (m : FastICA) : IO Value := Runtime.attr m.model "components_" 0
+def components_ (m : FastICA) : IO Value := Runtime.attrDense m.model "components_" 0
 
 /-- The pseudo-inverse of `components_`. (Python's `mixing_`, shape [d,c].) -/
-def mixing_ (m : FastICA) : IO Value := Runtime.attr m.model "mixing_" 0
+def mixing_ (m : FastICA) : IO Value := Runtime.attrDense m.model "mixing_" 0
 
 /-- The whitening matrix (whitening only). (Python's `whitening_`, shape [c,d].) -/
-def whitening_ (m : FastICA) : IO Value := Runtime.attr m.model "whitening_" 0
+def whitening_ (m : FastICA) : IO Value := Runtime.attrDense m.model "whitening_" 0
 
 /-- Per-feature mean (whitening only). (Python's `mean_`, shape [d].) -/
-def mean_ (m : FastICA) : IO Value := Runtime.attr m.model "mean_" 0
+def mean_ (m : FastICA) : IO Value := Runtime.attrDense m.model "mean_" 0
 
 /-- Number of iterations run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : FastICA) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : FastICA) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The iterations the last fit ran and the milliseconds its iteration loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : FastICA) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : FastICA) : IO Value := Runtime.attr m.model "fit_loop_"
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : FastICA) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : FastICA) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common FastICA "FastICA"
 
@@ -670,25 +670,25 @@ def getFeatureNamesOut (m : FactorAnalysis) (inputFeatures : Arg := .unset) (kwa
   Runtime.call m.model 1833 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Components with maximum variance. (Python's `components_`, shape [c,d].) -/
-def components_ (m : FactorAnalysis) : IO Value := Runtime.attr m.model "components_" 0
+def components_ (m : FactorAnalysis) : IO Value := Runtime.attrDense m.model "components_" 0
 
 /-- Estimated noise variance per feature. (Python's `noise_variance_`, shape [d].) -/
-def noiseVariance_ (m : FactorAnalysis) : IO Value := Runtime.attr m.model "noise_variance_" 0
+def noiseVariance_ (m : FactorAnalysis) : IO Value := Runtime.attrDense m.model "noise_variance_" 0
 
 /-- Per-feature mean. (Python's `mean_`, shape [d].) -/
-def mean_ (m : FactorAnalysis) : IO Value := Runtime.attr m.model "mean_" 0
+def mean_ (m : FactorAnalysis) : IO Value := Runtime.attrDense m.model "mean_" 0
 
 /-- Number of EM iterations run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : FactorAnalysis) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : FactorAnalysis) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The log-likelihood at each EM iteration. (Python's `loglike_`, shape [k].) -/
-def loglike_ (m : FactorAnalysis) : IO Value := Runtime.attr m.model "loglike_" 0
+def loglike_ (m : FactorAnalysis) : IO Value := Runtime.attrDense m.model "loglike_" 1
 
 /-- The iterations the last fit ran and the milliseconds its iteration loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : FactorAnalysis) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : FactorAnalysis) : IO Value := Runtime.attr m.model "fit_loop_"
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : FactorAnalysis) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : FactorAnalysis) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common FactorAnalysis "FactorAnalysis"
 
@@ -771,16 +771,16 @@ def getFeatureNamesOut (m : DictionaryLearning) (inputFeatures : Arg := .unset) 
   Runtime.call m.model 1838 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The dictionary atoms. (Python's `components_`, shape [c,d].) -/
-def components_ (m : DictionaryLearning) : IO Value := Runtime.attr m.model "components_" 0
+def components_ (m : DictionaryLearning) : IO Value := Runtime.attrDense m.model "components_" 0
 
 /-- Objective value at each iteration (a list). (Python's `error_`, shape [k].) -/
-def error_ (m : DictionaryLearning) : IO Value := Runtime.attr m.model "error_" 0
+def error_ (m : DictionaryLearning) : IO Value := Runtime.attrDense m.model "error_" 1
 
 /-- Number of iterations run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : DictionaryLearning) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : DictionaryLearning) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : DictionaryLearning) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : DictionaryLearning) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common DictionaryLearning "DictionaryLearning"
 
@@ -867,16 +867,16 @@ def getFeatureNamesOut (m : MiniBatchDictionaryLearning) (inputFeatures : Arg :=
   Runtime.call m.model 1843 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The dictionary atoms. (Python's `components_`, shape [c,d].) -/
-def components_ (m : MiniBatchDictionaryLearning) : IO Value := Runtime.attr m.model "components_" 0
+def components_ (m : MiniBatchDictionaryLearning) : IO Value := Runtime.attrDense m.model "components_" 0
 
 /-- Number of passes over the data. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : MiniBatchDictionaryLearning) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : MiniBatchDictionaryLearning) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- Number of mini-batches processed. (Python's `n_steps_`, shape scalar.) -/
-def nSteps_ (m : MiniBatchDictionaryLearning) : IO Value := Runtime.attr m.model "n_steps_" 0
+def nSteps_ (m : MiniBatchDictionaryLearning) : IO Value := Runtime.attr m.model "n_steps_"
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : MiniBatchDictionaryLearning) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : MiniBatchDictionaryLearning) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common MiniBatchDictionaryLearning "MiniBatchDictionaryLearning"
 
@@ -939,13 +939,13 @@ def getFeatureNamesOut (m : SparseCoder) (inputFeatures : Arg := .unset) (kwargs
   Runtime.call m.model 1848 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The dictionary atoms (the `dictionary` as float32). (Python's `components_`, shape [c,d].) -/
-def components_ (m : SparseCoder) : IO Value := Runtime.attr m.model "components_" 0
+def components_ (m : SparseCoder) : IO Value := Runtime.attrDense m.model "components_" 0
 
 /-- Number of dictionary atoms. (Python's `n_components_`, shape scalar.) -/
-def nComponents_ (m : SparseCoder) : IO Value := Runtime.attr m.model "n_components_" 0
+def nComponents_ (m : SparseCoder) : IO Value := Runtime.attr m.model "n_components_"
 
 /-- Number of features of the dictionary. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : SparseCoder) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : SparseCoder) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common SparseCoder "SparseCoder"
 
@@ -1014,22 +1014,22 @@ def getFeatureNamesOut (m : SparsePCA) (inputFeatures : Arg := .unset) (kwargs :
   Runtime.call m.model 1853 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The sparse components. (Python's `components_`, shape [c,d].) -/
-def components_ (m : SparsePCA) : IO Value := Runtime.attr m.model "components_" 0
+def components_ (m : SparsePCA) : IO Value := Runtime.attrDense m.model "components_" 0
 
 /-- Per-feature mean of the training data. (Python's `mean_`, shape [d].) -/
-def mean_ (m : SparsePCA) : IO Value := Runtime.attr m.model "mean_" 0
+def mean_ (m : SparsePCA) : IO Value := Runtime.attrDense m.model "mean_" 0
 
 /-- Number of components. (Python's `n_components_`, shape scalar.) -/
-def nComponents_ (m : SparsePCA) : IO Value := Runtime.attr m.model "n_components_" 0
+def nComponents_ (m : SparsePCA) : IO Value := Runtime.attr m.model "n_components_"
 
 /-- Number of iterations run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : SparsePCA) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : SparsePCA) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- Objective value at each iteration (a list). (Python's `error_`, shape [k].) -/
-def error_ (m : SparsePCA) : IO Value := Runtime.attr m.model "error_" 0
+def error_ (m : SparsePCA) : IO Value := Runtime.attrDense m.model "error_" 1
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : SparsePCA) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : SparsePCA) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common SparsePCA "SparsePCA"
 
@@ -1102,19 +1102,19 @@ def getFeatureNamesOut (m : MiniBatchSparsePCA) (inputFeatures : Arg := .unset) 
   Runtime.call m.model 1858 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The sparse components. (Python's `components_`, shape [c,d].) -/
-def components_ (m : MiniBatchSparsePCA) : IO Value := Runtime.attr m.model "components_" 0
+def components_ (m : MiniBatchSparsePCA) : IO Value := Runtime.attrDense m.model "components_" 0
 
 /-- Per-feature mean of the training data. (Python's `mean_`, shape [d].) -/
-def mean_ (m : MiniBatchSparsePCA) : IO Value := Runtime.attr m.model "mean_" 0
+def mean_ (m : MiniBatchSparsePCA) : IO Value := Runtime.attrDense m.model "mean_" 0
 
 /-- Number of components. (Python's `n_components_`, shape scalar.) -/
-def nComponents_ (m : MiniBatchSparsePCA) : IO Value := Runtime.attr m.model "n_components_" 0
+def nComponents_ (m : MiniBatchSparsePCA) : IO Value := Runtime.attr m.model "n_components_"
 
 /-- Number of passes over the data. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : MiniBatchSparsePCA) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : MiniBatchSparsePCA) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : MiniBatchSparsePCA) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : MiniBatchSparsePCA) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common MiniBatchSparsePCA "MiniBatchSparsePCA"
 
@@ -1165,31 +1165,31 @@ def getPrecision (m : MinCovDet) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1862 "get_precision" Option.none Option.none Option.none kwargs
 
 /-- The robust location. (Python's `location_`, shape [d].) -/
-def location_ (m : MinCovDet) : IO Value := Runtime.attr m.model "location_" 0
+def location_ (m : MinCovDet) : IO Value := Runtime.attrDense m.model "location_" 0
 
 /-- The precision of the robust covariance (None when `store_precision` is False). (Python's `precision_`, shape [d,d].) -/
-def precision_ (m : MinCovDet) : IO Value := Runtime.attr m.model "precision_" 0
+def precision_ (m : MinCovDet) : IO Value := Runtime.attrDense m.model "precision_" 0
 
 /-- The location before reweighting. (Python's `raw_location_`, shape [d].) -/
-def rawLocation_ (m : MinCovDet) : IO Value := Runtime.attr m.model "raw_location_" 0
+def rawLocation_ (m : MinCovDet) : IO Value := Runtime.attrDense m.model "raw_location_" 0
 
 /-- The covariance before reweighting. (Python's `raw_covariance_`, shape [d,d].) -/
-def rawCovariance_ (m : MinCovDet) : IO Value := Runtime.attr m.model "raw_covariance_" 0
+def rawCovariance_ (m : MinCovDet) : IO Value := Runtime.attrDense m.model "raw_covariance_" 0
 
 /-- The robust covariance. (Python's `covariance_`, shape [d,d].) -/
-def covariance_ (m : MinCovDet) : IO Value := Runtime.attr m.model "covariance_" 0
+def covariance_ (m : MinCovDet) : IO Value := Runtime.attrDense m.model "covariance_" 0
 
 /-- Squared Mahalanobis distances of the training rows. (Python's `dist_`, shape [n].) -/
-def dist_ (m : MinCovDet) : IO Value := Runtime.attr m.model "dist_" 0
+def dist_ (m : MinCovDet) : IO Value := Runtime.attrDense m.model "dist_" 0
 
 /-- The rows of the raw support (a mask: True in, False out). (Python's `raw_support_`, shape [n].) -/
-def rawSupport_ (m : MinCovDet) : IO Value := Runtime.attr m.model "raw_support_" 0
+def rawSupport_ (m : MinCovDet) : IO Value := Runtime.attr m.model "raw_support_"
 
 /-- The rows of the support (a mask: True in, False out). (Python's `support_`, shape [n].) -/
-def support_ (m : MinCovDet) : IO Value := Runtime.attr m.model "support_" 0
+def support_ (m : MinCovDet) : IO Value := Runtime.attr m.model "support_"
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : MinCovDet) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : MinCovDet) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common MinCovDet "MinCovDet"
 
@@ -1254,34 +1254,34 @@ def getPrecision (m : EllipticEnvelope) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1869 "get_precision" Option.none Option.none Option.none kwargs
 
 /-- The robust location. (Python's `location_`, shape [d].) -/
-def location_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "location_" 0
+def location_ (m : EllipticEnvelope) : IO Value := Runtime.attrDense m.model "location_" 0
 
 /-- The precision of the robust covariance (None when `store_precision` is False). (Python's `precision_`, shape [d,d].) -/
-def precision_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "precision_" 0
+def precision_ (m : EllipticEnvelope) : IO Value := Runtime.attrDense m.model "precision_" 0
 
 /-- The location before reweighting. (Python's `raw_location_`, shape [d].) -/
-def rawLocation_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "raw_location_" 0
+def rawLocation_ (m : EllipticEnvelope) : IO Value := Runtime.attrDense m.model "raw_location_" 0
 
 /-- The covariance before reweighting. (Python's `raw_covariance_`, shape [d,d].) -/
-def rawCovariance_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "raw_covariance_" 0
+def rawCovariance_ (m : EllipticEnvelope) : IO Value := Runtime.attrDense m.model "raw_covariance_" 0
 
 /-- The robust covariance. (Python's `covariance_`, shape [d,d].) -/
-def covariance_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "covariance_" 0
+def covariance_ (m : EllipticEnvelope) : IO Value := Runtime.attrDense m.model "covariance_" 0
 
 /-- Squared Mahalanobis distances of the training rows. (Python's `dist_`, shape [n].) -/
-def dist_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "dist_" 0
+def dist_ (m : EllipticEnvelope) : IO Value := Runtime.attrDense m.model "dist_" 0
 
 /-- The rows of the raw support (a mask: True in, False out). (Python's `raw_support_`, shape [n].) -/
-def rawSupport_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "raw_support_" 0
+def rawSupport_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "raw_support_"
 
 /-- The rows of the support (a mask: True in, False out). (Python's `support_`, shape [n].) -/
-def support_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "support_" 0
+def support_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "support_"
 
 /-- Threshold of the decision function. (Python's `offset_`, shape scalar.) -/
-def offset_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "offset_" 0
+def offset_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "offset_"
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : EllipticEnvelope) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common EllipticEnvelope "EllipticEnvelope"
 
@@ -1368,28 +1368,28 @@ def getFeatureNamesOut (m : LatentDirichletAllocation) (inputFeatures : Arg := .
   Runtime.call m.model 1876 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Variational parameters of the topic-word distribution. (Python's `components_`, shape [c,d].) -/
-def components_ (m : LatentDirichletAllocation) : IO Value := Runtime.attr m.model "components_" 0
+def components_ (m : LatentDirichletAllocation) : IO Value := Runtime.attrDense m.model "components_" 0
 
 /-- Exponential of the expected log topic-word distribution. (Python's `exp_dirichlet_component_`, shape [c,d].) -/
-def expDirichletComponent_ (m : LatentDirichletAllocation) : IO Value := Runtime.attr m.model "exp_dirichlet_component_" 0
+def expDirichletComponent_ (m : LatentDirichletAllocation) : IO Value := Runtime.attrDense m.model "exp_dirichlet_component_" 0
 
 /-- Number of passes over the data. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : LatentDirichletAllocation) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : LatentDirichletAllocation) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- Number of EM steps. (Python's `n_batch_iter_`, shape scalar.) -/
-def nBatchIter_ (m : LatentDirichletAllocation) : IO Value := Runtime.attr m.model "n_batch_iter_" 0
+def nBatchIter_ (m : LatentDirichletAllocation) : IO Value := Runtime.attr m.model "n_batch_iter_"
 
 /-- The final perplexity score on the training set. (Python's `bound_`, shape scalar.) -/
-def bound_ (m : LatentDirichletAllocation) : IO Value := Runtime.attr m.model "bound_" 0
+def bound_ (m : LatentDirichletAllocation) : IO Value := Runtime.attr m.model "bound_"
 
 /-- The prior of the document-topic distribution used. (Python's `doc_topic_prior_`, shape scalar.) -/
-def docTopicPrior_ (m : LatentDirichletAllocation) : IO Value := Runtime.attr m.model "doc_topic_prior_" 0
+def docTopicPrior_ (m : LatentDirichletAllocation) : IO Value := Runtime.attr m.model "doc_topic_prior_"
 
 /-- The prior of the topic-word distribution used. (Python's `topic_word_prior_`, shape scalar.) -/
-def topicWordPrior_ (m : LatentDirichletAllocation) : IO Value := Runtime.attr m.model "topic_word_prior_" 0
+def topicWordPrior_ (m : LatentDirichletAllocation) : IO Value := Runtime.attr m.model "topic_word_prior_"
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : LatentDirichletAllocation) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : LatentDirichletAllocation) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common LatentDirichletAllocation "LatentDirichletAllocation"
 
@@ -1460,34 +1460,34 @@ def getFeatureNamesOut (m : Isomap) (inputFeatures : Arg := .unset) (kwargs : Kw
   Runtime.call m.model 1881 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The embedding of the training rows. (Python's `embedding_`, shape [n,c].) -/
-def embedding_ (m : Isomap) : IO Value := Runtime.attr m.model "embedding_" 0
+def embedding_ (m : Isomap) : IO Value := Runtime.attrDense m.model "embedding_" 0
 
 /-- Geodesic distances between the training rows. (Python's `dist_matrix_`, shape [n,n].) -/
-def distMatrix_ (m : Isomap) : IO Value := Runtime.attr m.model "dist_matrix_" 0
+def distMatrix_ (m : Isomap) : IO Value := Runtime.attrDense m.model "dist_matrix_" 0
 
 /-- The training rows transform searches for neighbors. (Python's `fit_X_`, shape [n,d].) -/
-def fitX_ (m : Isomap) : IO Value := Runtime.attr m.model "fit_X_" 0
+def fitX_ (m : Isomap) : IO Value := Runtime.attrDense m.model "fit_X_" 0
 
 /-- Column means of the training kernel (the kernel centerer's). (Python's `K_fit_rows_`, shape [n].) -/
-def KFitRows_ (m : Isomap) : IO Value := Runtime.attr m.model "K_fit_rows_" 0
+def KFitRows_ (m : Isomap) : IO Value := Runtime.attrDense m.model "K_fit_rows_" 0
 
 /-- Mean of the training kernel. (Python's `K_fit_all_`, shape scalar.) -/
-def KFitAll_ (m : Isomap) : IO Value := Runtime.attr m.model "K_fit_all_" 0
+def KFitAll_ (m : Isomap) : IO Value := Runtime.attr m.model "K_fit_all_"
 
 /-- Eigenvalues of the centered kernel. (Python's `eigenvalues_`, shape [c].) -/
-def eigenvalues_ (m : Isomap) : IO Value := Runtime.attr m.model "eigenvalues_" 0
+def eigenvalues_ (m : Isomap) : IO Value := Runtime.attrDense m.model "eigenvalues_" 0
 
 /-- The centered training kernel. (Python's `Kc_`, shape [n,n].) -/
-def Kc_ (m : Isomap) : IO Value := Runtime.attr m.model "Kc_" 0
+def Kc_ (m : Isomap) : IO Value := Runtime.attrDense m.model "Kc_" 0
 
 /-- Eigenvectors divided by the square roots of their eigenvalues. (Python's `eigenvectors_scaled_`, shape [n,c].) -/
-def eigenvectorsScaled_ (m : Isomap) : IO Value := Runtime.attr m.model "eigenvectors_scaled_" 0
+def eigenvectorsScaled_ (m : Isomap) : IO Value := Runtime.attrDense m.model "eigenvectors_scaled_" 0
 
 /-- Connected components of the neighborhood graph. (Python's `n_connected_components_`, shape scalar.) -/
-def nConnectedComponents_ (m : Isomap) : IO Value := Runtime.attr m.model "n_connected_components_" 0
+def nConnectedComponents_ (m : Isomap) : IO Value := Runtime.attr m.model "n_connected_components_"
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : Isomap) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : Isomap) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common Isomap "Isomap"
 
@@ -1554,16 +1554,16 @@ def getFeatureNamesOut (m : LocallyLinearEmbedding) (inputFeatures : Arg := .uns
   Runtime.call m.model 1885 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- The embedding of the training rows. (Python's `embedding_`, shape [n,c].) -/
-def embedding_ (m : LocallyLinearEmbedding) : IO Value := Runtime.attr m.model "embedding_" 0
+def embedding_ (m : LocallyLinearEmbedding) : IO Value := Runtime.attrDense m.model "embedding_" 0
 
 /-- Reconstruction error of the embedding. (Python's `reconstruction_error_`, shape scalar.) -/
-def reconstructionError_ (m : LocallyLinearEmbedding) : IO Value := Runtime.attr m.model "reconstruction_error_" 0
+def reconstructionError_ (m : LocallyLinearEmbedding) : IO Value := Runtime.attr m.model "reconstruction_error_"
 
 /-- The training rows transform reconstructs new rows from. (Python's `fit_X_`, shape [n,d].) -/
-def fitX_ (m : LocallyLinearEmbedding) : IO Value := Runtime.attr m.model "fit_X_" 0
+def fitX_ (m : LocallyLinearEmbedding) : IO Value := Runtime.attrDense m.model "fit_X_" 0
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : LocallyLinearEmbedding) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : LocallyLinearEmbedding) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common LocallyLinearEmbedding "LocallyLinearEmbedding"
 
@@ -1622,19 +1622,19 @@ def fitTransform (m : MDS) (X : NDArray) (y : Option NDArray := Option.none) (in
   Runtime.call m.model 1887 "fit_transform" (Option.some X) y Option.none (Runtime.given #[("init", init)] kwargs)
 
 /-- Pairwise dissimilarities of the training rows. (Python's `dissimilarity_matrix_`, shape [n,n].) -/
-def dissimilarityMatrix_ (m : MDS) : IO Value := Runtime.attr m.model "dissimilarity_matrix_" 0
+def dissimilarityMatrix_ (m : MDS) : IO Value := Runtime.attrDense m.model "dissimilarity_matrix_" 0
 
 /-- The embedding of the training rows. (Python's `embedding_`, shape [n,c].) -/
-def embedding_ (m : MDS) : IO Value := Runtime.attr m.model "embedding_" 0
+def embedding_ (m : MDS) : IO Value := Runtime.attrDense m.model "embedding_" 0
 
 /-- Final value of the stress. (Python's `stress_`, shape scalar.) -/
-def stress_ (m : MDS) : IO Value := Runtime.attr m.model "stress_" 0
+def stress_ (m : MDS) : IO Value := Runtime.attr m.model "stress_"
 
 /-- Number of iterations of the best start. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : MDS) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : MDS) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : MDS) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : MDS) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common MDS "MDS"
 
@@ -1675,16 +1675,16 @@ def fitTransform (m : ClassicalMDS) (X : NDArray) (y : Option NDArray := Option.
   Runtime.call m.model 1889 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- Pairwise dissimilarities of the training rows. (Python's `dissimilarity_matrix_`, shape [n,n].) -/
-def dissimilarityMatrix_ (m : ClassicalMDS) : IO Value := Runtime.attr m.model "dissimilarity_matrix_" 0
+def dissimilarityMatrix_ (m : ClassicalMDS) : IO Value := Runtime.attrDense m.model "dissimilarity_matrix_" 0
 
 /-- Eigenvalues of the double-centered dissimilarities. (Python's `eigenvalues_`, shape [c].) -/
-def eigenvalues_ (m : ClassicalMDS) : IO Value := Runtime.attr m.model "eigenvalues_" 0
+def eigenvalues_ (m : ClassicalMDS) : IO Value := Runtime.attrDense m.model "eigenvalues_" 0
 
 /-- The embedding of the training rows. (Python's `embedding_`, shape [n,c].) -/
-def embedding_ (m : ClassicalMDS) : IO Value := Runtime.attr m.model "embedding_" 0
+def embedding_ (m : ClassicalMDS) : IO Value := Runtime.attrDense m.model "embedding_" 0
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : ClassicalMDS) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : ClassicalMDS) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common ClassicalMDS "ClassicalMDS"
 
@@ -1739,22 +1739,22 @@ def similarItems (m : AlternatingLeastSquares) (itemid : Arg := .unset) (N : Arg
   Runtime.call m.model 1892 "similar_items" Option.none Option.none Option.none (Runtime.given #[("itemid", itemid), ("N", N)] kwargs)
 
 /-- The user factors. (Python's `user_factors`, shape [n,f].) -/
-def userFactors (m : AlternatingLeastSquares) : IO Value := Runtime.attr m.model "user_factors" 0
+def userFactors (m : AlternatingLeastSquares) : IO Value := Runtime.attrDense m.model "user_factors" 0
 
 /-- The user factors (scikit-learn style name). (Python's `user_factors_`, shape [n,f].) -/
-def userFactors_ (m : AlternatingLeastSquares) : IO Value := Runtime.attr m.model "user_factors_" 0
+def userFactors_ (m : AlternatingLeastSquares) : IO Value := Runtime.attrDense m.model "user_factors_" 0
 
 /-- The item factors. (Python's `item_factors`, shape [d,f].) -/
-def itemFactors (m : AlternatingLeastSquares) : IO Value := Runtime.attr m.model "item_factors" 0
+def itemFactors (m : AlternatingLeastSquares) : IO Value := Runtime.attrDense m.model "item_factors" 0
 
 /-- The item factors (scikit-learn style name). (Python's `item_factors_`, shape [d,f].) -/
-def itemFactors_ (m : AlternatingLeastSquares) : IO Value := Runtime.attr m.model "item_factors_" 0
+def itemFactors_ (m : AlternatingLeastSquares) : IO Value := Runtime.attrDense m.model "item_factors_" 0
 
 /-- The training loss after each sweep (with `calculate_training_loss`). (Python's `training_loss_`, shape [k].) -/
-def trainingLoss_ (m : AlternatingLeastSquares) : IO Value := Runtime.attr m.model "training_loss_" 0
+def trainingLoss_ (m : AlternatingLeastSquares) : IO Value := Runtime.attrDense m.model "training_loss_" 1
 
 /-- The iterations the last fit ran and the milliseconds its iteration loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : AlternatingLeastSquares) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : AlternatingLeastSquares) : IO Value := Runtime.attr m.model "fit_loop_"
 
 mojolearn_common AlternatingLeastSquares "AlternatingLeastSquares"
 
@@ -1807,16 +1807,16 @@ def score (m : PoissonRegressor) (X : NDArray) (y : NDArray) (kwargs : Kwargs :=
   Runtime.call m.model 1895 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
-def coef_ (m : PoissonRegressor) : IO Value := Runtime.attr m.model "coef_" 0
+def coef_ (m : PoissonRegressor) : IO Value := Runtime.attrDense m.model "coef_" 0
 
 /-- The fitted intercept. (Python's `intercept_`, shape scalar.) -/
-def intercept_ (m : PoissonRegressor) : IO Value := Runtime.attr m.model "intercept_" 0
+def intercept_ (m : PoissonRegressor) : IO Value := Runtime.attr m.model "intercept_"
 
 /-- The number of solver iterations run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : PoissonRegressor) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : PoissonRegressor) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : PoissonRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : PoissonRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common PoissonRegressor "PoissonRegressor"
 
@@ -1869,16 +1869,16 @@ def score (m : GammaRegressor) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #
   Runtime.call m.model 1898 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
-def coef_ (m : GammaRegressor) : IO Value := Runtime.attr m.model "coef_" 0
+def coef_ (m : GammaRegressor) : IO Value := Runtime.attrDense m.model "coef_" 0
 
 /-- The fitted intercept. (Python's `intercept_`, shape scalar.) -/
-def intercept_ (m : GammaRegressor) : IO Value := Runtime.attr m.model "intercept_" 0
+def intercept_ (m : GammaRegressor) : IO Value := Runtime.attr m.model "intercept_"
 
 /-- The number of solver iterations run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : GammaRegressor) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : GammaRegressor) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : GammaRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : GammaRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common GammaRegressor "GammaRegressor"
 
@@ -1935,16 +1935,16 @@ def score (m : TweedieRegressor) (X : NDArray) (y : NDArray) (kwargs : Kwargs :=
   Runtime.call m.model 1901 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
-def coef_ (m : TweedieRegressor) : IO Value := Runtime.attr m.model "coef_" 0
+def coef_ (m : TweedieRegressor) : IO Value := Runtime.attrDense m.model "coef_" 0
 
 /-- The fitted intercept. (Python's `intercept_`, shape scalar.) -/
-def intercept_ (m : TweedieRegressor) : IO Value := Runtime.attr m.model "intercept_" 0
+def intercept_ (m : TweedieRegressor) : IO Value := Runtime.attr m.model "intercept_"
 
 /-- The number of solver iterations run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : TweedieRegressor) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : TweedieRegressor) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : TweedieRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : TweedieRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common TweedieRegressor "TweedieRegressor"
 
@@ -1995,22 +1995,22 @@ def score (m : HuberRegressor) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #
   Runtime.call m.model 1904 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
-def coef_ (m : HuberRegressor) : IO Value := Runtime.attr m.model "coef_" 0
+def coef_ (m : HuberRegressor) : IO Value := Runtime.attrDense m.model "coef_" 0
 
 /-- The fitted intercept. (Python's `intercept_`, shape scalar.) -/
-def intercept_ (m : HuberRegressor) : IO Value := Runtime.attr m.model "intercept_" 0
+def intercept_ (m : HuberRegressor) : IO Value := Runtime.attr m.model "intercept_"
 
 /-- The fitted scale of the residuals. (Python's `scale_`, shape scalar.) -/
-def scale_ (m : HuberRegressor) : IO Value := Runtime.attr m.model "scale_" 0
+def scale_ (m : HuberRegressor) : IO Value := Runtime.attr m.model "scale_"
 
 /-- The number of iterations run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : HuberRegressor) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : HuberRegressor) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- True for a training row flagged as an outlier. (Python's `outliers_`, shape [n].) -/
-def outliers_ (m : HuberRegressor) : IO Value := Runtime.attr m.model "outliers_" 0
+def outliers_ (m : HuberRegressor) : IO Value := Runtime.attr m.model "outliers_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : HuberRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : HuberRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common HuberRegressor "HuberRegressor"
 
@@ -2077,34 +2077,34 @@ def score (m : BayesianRidge) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[
   Runtime.call m.model 1908 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients (the posterior mean). (Python's `coef_`, shape [d].) -/
-def coef_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "coef_" 0
+def coef_ (m : BayesianRidge) : IO Value := Runtime.attrDense m.model "coef_" 0
 
 /-- The fitted intercept. (Python's `intercept_`, shape scalar.) -/
-def intercept_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "intercept_" 0
+def intercept_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "intercept_"
 
 /-- The estimated noise precision. (Python's `alpha_`, shape scalar.) -/
-def alpha_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "alpha_"
 
 /-- The estimated weight precision. (Python's `lambda_`, shape scalar.) -/
-def lambda_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "lambda_" 0
+def lambda_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "lambda_"
 
 /-- The number of iterations run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- The training features' means the fit centred X with. (Python's `X_offset_`, shape [d].) -/
-def XOffset_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "X_offset_" 0
+def XOffset_ (m : BayesianRidge) : IO Value := Runtime.attrDense m.model "X_offset_" 0
 
 /-- Posterior covariance of the weights. (Python's `sigma_`, shape [d,d].) -/
-def sigma_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "sigma_" 0
+def sigma_ (m : BayesianRidge) : IO Value := Runtime.attrDense m.model "sigma_" 0
 
 /-- The posterior's eigen-factor: the eigenvectors of X^T X (one per column), then their eigenvalues as the last row. (Python's `posterior_factor_`, shape [e,d].) -/
-def posteriorFactor_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "posterior_factor_" 0
+def posteriorFactor_ (m : BayesianRidge) : IO Value := Runtime.attrDense m.model "posterior_factor_" 0
 
 /-- Feature scales (ones). (Python's `X_scale_`, shape [d].) -/
-def XScale_ (m : BayesianRidge) : IO Value := Runtime.attr m.model "X_scale_" 0
+def XScale_ (m : BayesianRidge) : IO Value := Runtime.attrDense m.model "X_scale_" 0
 
 mojolearn_common BayesianRidge "BayesianRidge"
 
@@ -2165,31 +2165,31 @@ def score (m : ARDRegression) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[
   Runtime.call m.model 1911 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients (the posterior mean). (Python's `coef_`, shape [d].) -/
-def coef_ (m : ARDRegression) : IO Value := Runtime.attr m.model "coef_" 0
+def coef_ (m : ARDRegression) : IO Value := Runtime.attrDense m.model "coef_" 0
 
 /-- The fitted intercept. (Python's `intercept_`, shape scalar.) -/
-def intercept_ (m : ARDRegression) : IO Value := Runtime.attr m.model "intercept_" 0
+def intercept_ (m : ARDRegression) : IO Value := Runtime.attr m.model "intercept_"
 
 /-- The estimated noise precision. (Python's `alpha_`, shape scalar.) -/
-def alpha_ (m : ARDRegression) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : ARDRegression) : IO Value := Runtime.attr m.model "alpha_"
 
 /-- The number of iterations run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : ARDRegression) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : ARDRegression) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : ARDRegression) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : ARDRegression) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- The estimated precision of each weight. (Python's `lambda_`, shape [d].) -/
-def lambda_ (m : ARDRegression) : IO Value := Runtime.attr m.model "lambda_" 0
+def lambda_ (m : ARDRegression) : IO Value := Runtime.attrDense m.model "lambda_" 0
 
 /-- The posterior covariance over the kept features. (Python's `sigma_`, shape [k,k].) -/
-def sigma_ (m : ARDRegression) : IO Value := Runtime.attr m.model "sigma_" 0
+def sigma_ (m : ARDRegression) : IO Value := Runtime.attrDense m.model "sigma_" 0
 
 /-- The training features' means the fit centred X with. (Python's `X_offset_`, shape [d].) -/
-def XOffset_ (m : ARDRegression) : IO Value := Runtime.attr m.model "X_offset_" 0
+def XOffset_ (m : ARDRegression) : IO Value := Runtime.attrDense m.model "X_offset_" 0
 
 /-- Feature scales (ones). (Python's `X_scale_`, shape [d].) -/
-def XScale_ (m : ARDRegression) : IO Value := Runtime.attr m.model "X_scale_" 0
+def XScale_ (m : ARDRegression) : IO Value := Runtime.attrDense m.model "X_scale_" 0
 
 mojolearn_common ARDRegression "ARDRegression"
 
@@ -2246,22 +2246,22 @@ def score (m : Lars) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : IO V
   Runtime.call m.model 1914 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
-def coef_ (m : Lars) : IO Value := Runtime.attr m.model "coef_" 0
+def coef_ (m : Lars) : IO Value := Runtime.attrDense m.model "coef_" 0
 
 /-- The fitted intercept. (Python's `intercept_`, shape scalar.) -/
-def intercept_ (m : Lars) : IO Value := Runtime.attr m.model "intercept_" 0
+def intercept_ (m : Lars) : IO Value := Runtime.attr m.model "intercept_"
 
 /-- The number of path steps run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : Lars) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : Lars) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The last maximum correlation of the path. (Python's `alpha_`, shape scalar.) -/
-def alpha_ (m : Lars) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : Lars) : IO Value := Runtime.attr m.model "alpha_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : Lars) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : Lars) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- The active features, in the order the path took them. (Python's `active_`, shape [k].) -/
-def active_ (m : Lars) : IO Value := Runtime.attr m.model "active_" 0
+def active_ (m : Lars) : IO Value := Runtime.attr m.model "active_"
 
 mojolearn_common Lars "Lars"
 
@@ -2322,22 +2322,22 @@ def score (m : LassoLars) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) :
   Runtime.call m.model 1917 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
-def coef_ (m : LassoLars) : IO Value := Runtime.attr m.model "coef_" 0
+def coef_ (m : LassoLars) : IO Value := Runtime.attrDense m.model "coef_" 0
 
 /-- The fitted intercept. (Python's `intercept_`, shape scalar.) -/
-def intercept_ (m : LassoLars) : IO Value := Runtime.attr m.model "intercept_" 0
+def intercept_ (m : LassoLars) : IO Value := Runtime.attr m.model "intercept_"
 
 /-- The number of path steps run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : LassoLars) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : LassoLars) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The last maximum correlation of the path. (Python's `alpha_`, shape scalar.) -/
-def alpha_ (m : LassoLars) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : LassoLars) : IO Value := Runtime.attr m.model "alpha_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : LassoLars) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : LassoLars) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- The active features, in the order the path took them. (Python's `active_`, shape [k].) -/
-def active_ (m : LassoLars) : IO Value := Runtime.attr m.model "active_" 0
+def active_ (m : LassoLars) : IO Value := Runtime.attr m.model "active_"
 
 mojolearn_common LassoLars "LassoLars"
 
@@ -2390,16 +2390,16 @@ def score (m : QuantileRegressor) (X : NDArray) (y : NDArray) (kwargs : Kwargs :
   Runtime.call m.model 1920 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
-def coef_ (m : QuantileRegressor) : IO Value := Runtime.attr m.model "coef_" 0
+def coef_ (m : QuantileRegressor) : IO Value := Runtime.attrDense m.model "coef_" 0
 
 /-- The fitted intercept. (Python's `intercept_`, shape scalar.) -/
-def intercept_ (m : QuantileRegressor) : IO Value := Runtime.attr m.model "intercept_" 0
+def intercept_ (m : QuantileRegressor) : IO Value := Runtime.attr m.model "intercept_"
 
 /-- The number of solver iterations run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : QuantileRegressor) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : QuantileRegressor) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : QuantileRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : QuantileRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common QuantileRegressor "QuantileRegressor"
 
@@ -2460,16 +2460,16 @@ def score (m : RidgeClassifier) (X : NDArray) (y : NDArray) (kwargs : Kwargs := 
   Runtime.call m.model 1924 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Coefficients: one row for two classes, one row per class for more. (Python's `coef_`, shape [t,d].) -/
-def coef_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "coef_" 0
+def coef_ (m : RidgeClassifier) : IO Value := Runtime.attrDense m.model "coef_" 0
 
 /-- Intercepts, one per row of `coef_`. (Python's `intercept_`, shape [t].) -/
-def intercept_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "intercept_" 0
+def intercept_ (m : RidgeClassifier) : IO Value := Runtime.attrDense m.model "intercept_" 0
 
 /-- The sorted class labels. (Python's `classes_`, shape [c].) -/
-def classes_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "classes_" 0
+def classes_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "classes_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : RidgeClassifier) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common RidgeClassifier "RidgeClassifier"
 
@@ -2522,22 +2522,22 @@ def score (m : RidgeCV) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : I
   Runtime.call m.model 1927 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
-def coef_ (m : RidgeCV) : IO Value := Runtime.attr m.model "coef_" 0
+def coef_ (m : RidgeCV) : IO Value := Runtime.attrDense m.model "coef_" 0
 
 /-- The fitted intercept. (Python's `intercept_`, shape scalar.) -/
-def intercept_ (m : RidgeCV) : IO Value := Runtime.attr m.model "intercept_" 0
+def intercept_ (m : RidgeCV) : IO Value := Runtime.attr m.model "intercept_"
 
 /-- The chosen penalty strength. (Python's `alpha_`, shape scalar.) -/
-def alpha_ (m : RidgeCV) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : RidgeCV) : IO Value := Runtime.attr m.model "alpha_"
 
 /-- The cross-validated score of the chosen alpha. (Python's `best_score_`, shape scalar.) -/
-def bestScore_ (m : RidgeCV) : IO Value := Runtime.attr m.model "best_score_" 0
+def bestScore_ (m : RidgeCV) : IO Value := Runtime.attr m.model "best_score_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : RidgeCV) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : RidgeCV) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- The leave-one-out errors of each alpha (store_cv_results=True). (Python's `cv_results_`, shape [a].) -/
-def cvResults_ (m : RidgeCV) : IO Value := Runtime.attr m.model "cv_results_" 0
+def cvResults_ (m : RidgeCV) : IO Value := Runtime.attrDense m.model "cv_results_" 0
 
 mojolearn_common RidgeCV "RidgeCV"
 
@@ -2604,25 +2604,25 @@ def score (m : LassoCV) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]) : I
   Runtime.call m.model 1930 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
-def coef_ (m : LassoCV) : IO Value := Runtime.attr m.model "coef_" 0
+def coef_ (m : LassoCV) : IO Value := Runtime.attrDense m.model "coef_" 0
 
 /-- The fitted intercept. (Python's `intercept_`, shape scalar.) -/
-def intercept_ (m : LassoCV) : IO Value := Runtime.attr m.model "intercept_" 0
+def intercept_ (m : LassoCV) : IO Value := Runtime.attr m.model "intercept_"
 
 /-- The chosen penalty strength. (Python's `alpha_`, shape scalar.) -/
-def alpha_ (m : LassoCV) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : LassoCV) : IO Value := Runtime.attr m.model "alpha_"
 
 /-- The number of epochs of the final fit. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : LassoCV) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : LassoCV) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : LassoCV) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : LassoCV) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- The alphas of the path. (Python's `alphas_`, shape [g].) -/
-def alphas_ (m : LassoCV) : IO Value := Runtime.attr m.model "alphas_" 0
+def alphas_ (m : LassoCV) : IO Value := Runtime.attrDense m.model "alphas_" 0
 
 /-- The held-out mean squared error of each alpha and fold. (Python's `mse_path_`, shape [g,f].) -/
-def msePath_ (m : LassoCV) : IO Value := Runtime.attr m.model "mse_path_" 0
+def msePath_ (m : LassoCV) : IO Value := Runtime.attrDense m.model "mse_path_" 0
 
 mojolearn_common LassoCV "LassoCV"
 
@@ -2691,28 +2691,28 @@ def score (m : ElasticNetCV) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #[]
   Runtime.call m.model 1933 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The fitted coefficients. (Python's `coef_`, shape [d].) -/
-def coef_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "coef_" 0
+def coef_ (m : ElasticNetCV) : IO Value := Runtime.attrDense m.model "coef_" 0
 
 /-- The fitted intercept. (Python's `intercept_`, shape scalar.) -/
-def intercept_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "intercept_" 0
+def intercept_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "intercept_"
 
 /-- The chosen penalty strength. (Python's `alpha_`, shape scalar.) -/
-def alpha_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "alpha_"
 
 /-- The chosen l1 share (the grid entry nearest the best). (Python's `l1_ratio_`, shape scalar.) -/
-def l1Ratio_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "l1_ratio_" 0
+def l1Ratio_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "l1_ratio_"
 
 /-- The number of epochs of the final fit. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- The alphas of the path: one row per l1_ratio when a list of them is searched. (Python's `alphas_`, shape [l,g].) -/
-def alphas_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "alphas_" 0
+def alphas_ (m : ElasticNetCV) : IO Value := Runtime.attrDense m.model "alphas_" 0
 
 /-- The held-out mean squared error of each alpha and fold: shape (n_l1_ratio, n_alphas, n_folds) when a list of l1_ratios is searched. (Python's `mse_path_`, shape [l,g,f].) -/
-def msePath_ (m : ElasticNetCV) : IO Value := Runtime.attr m.model "mse_path_" 0
+def msePath_ (m : ElasticNetCV) : IO Value := Runtime.attrDense m.model "mse_path_" 0
 
 mojolearn_common ElasticNetCV "ElasticNetCV"
 
@@ -2791,28 +2791,28 @@ def score (m : LogisticRegressionCV) (X : NDArray) (y : NDArray) (kwargs : Kwarg
   Runtime.call m.model 1938 "score" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- Coefficients: one row for two classes, one row per class for more. (Python's `coef_`, shape [t,d].) -/
-def coef_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "coef_" 0
+def coef_ (m : LogisticRegressionCV) : IO Value := Runtime.attrDense m.model "coef_" 0
 
 /-- Intercepts, one per row of `coef_`. (Python's `intercept_`, shape [t].) -/
-def intercept_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "intercept_" 0
+def intercept_ (m : LogisticRegressionCV) : IO Value := Runtime.attrDense m.model "intercept_" 0
 
 /-- The chosen C (the Cs entry nearest the best), once per row of `coef_`. (Python's `C_`, shape [t].) -/
-def C_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "C_" 0
+def C_ (m : LogisticRegressionCV) : IO Value := Runtime.attrDense m.model "C_" 1
 
 /-- The number of iterations of the final fit. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The sorted class labels. (Python's `classes_`, shape [c].) -/
-def classes_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "classes_" 0
+def classes_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "classes_"
 
 /-- The number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes). (Python's `scores_`, shape [f,m].) -/
-def scores_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "scores_" 0
+def scores_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "scores_"
 
 /-- The grid of C values searched. (Python's `Cs_`, shape [m].) -/
-def Cs_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "Cs_" 0
+def Cs_ (m : LogisticRegressionCV) : IO Value := Runtime.attr m.model "Cs_"
 
 mojolearn_common LogisticRegressionCV "LogisticRegressionCV"
 
@@ -2869,22 +2869,22 @@ def score (m : IsotonicRegression) (X : NDArray) (y : NDArray) (sampleWeight : O
   Runtime.call m.model 1944 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- The fitted direction: True increasing, False decreasing. (Python's `increasing_`, shape scalar.) -/
-def increasing_ (m : IsotonicRegression) : IO Value := Runtime.attr m.model "increasing_" 0
+def increasing_ (m : IsotonicRegression) : IO Value := Runtime.attr m.model "increasing_"
 
 /-- The smallest training X. (Python's `X_min_`, shape scalar.) -/
-def XMin_ (m : IsotonicRegression) : IO Value := Runtime.attr m.model "X_min_" 0
+def XMin_ (m : IsotonicRegression) : IO Value := Runtime.attr m.model "X_min_"
 
 /-- The largest training X. (Python's `X_max_`, shape scalar.) -/
-def XMax_ (m : IsotonicRegression) : IO Value := Runtime.attr m.model "X_max_" 0
+def XMax_ (m : IsotonicRegression) : IO Value := Runtime.attr m.model "X_max_"
 
 /-- The number of features seen in `fit` (1). (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : IsotonicRegression) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : IsotonicRegression) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- The X knots of the fitted step function. (Python's `X_thresholds_`, shape [k].) -/
-def XThresholds_ (m : IsotonicRegression) : IO Value := Runtime.attr m.model "X_thresholds_" 0
+def XThresholds_ (m : IsotonicRegression) : IO Value := Runtime.attrDense m.model "X_thresholds_" 0
 
 /-- The y values at the knots. (Python's `y_thresholds_`, shape [k].) -/
-def yThresholds_ (m : IsotonicRegression) : IO Value := Runtime.attr m.model "y_thresholds_" 0
+def yThresholds_ (m : IsotonicRegression) : IO Value := Runtime.attrDense m.model "y_thresholds_" 0
 
 mojolearn_common IsotonicRegression "IsotonicRegression"
 
@@ -2939,22 +2939,22 @@ def score (m : NearestCentroid) (X : NDArray) (y : NDArray) (sampleWeight : Opti
   Runtime.call m.model 1950 "score" (Option.some X) (Option.some y) sampleWeight kwargs
 
 /-- Class labels in sorted order. (Python's `classes_`, shape [c].) -/
-def classes_ (m : NearestCentroid) : IO Value := Runtime.attr m.model "classes_" 0
+def classes_ (m : NearestCentroid) : IO Value := Runtime.attr m.model "classes_"
 
 /-- Centroid of each class. (Python's `centroids_`, shape [c,d].) -/
-def centroids_ (m : NearestCentroid) : IO Value := Runtime.attr m.model "centroids_" 0
+def centroids_ (m : NearestCentroid) : IO Value := Runtime.attrDense m.model "centroids_" 0
 
 /-- Deviation of each class centroid from the overall centroid. (Python's `deviations_`, shape [c,d].) -/
-def deviations_ (m : NearestCentroid) : IO Value := Runtime.attr m.model "deviations_" 0
+def deviations_ (m : NearestCentroid) : IO Value := Runtime.attrDense m.model "deviations_" 0
 
 /-- Pooled within-class standard deviation of each feature. (Python's `within_class_std_dev_`, shape [d].) -/
-def withinClassStdDev_ (m : NearestCentroid) : IO Value := Runtime.attr m.model "within_class_std_dev_" 0
+def withinClassStdDev_ (m : NearestCentroid) : IO Value := Runtime.attrDense m.model "within_class_std_dev_" 0
 
 /-- Prior probability of each class. (Python's `class_prior_`, shape [c].) -/
-def classPrior_ (m : NearestCentroid) : IO Value := Runtime.attr m.model "class_prior_" 0
+def classPrior_ (m : NearestCentroid) : IO Value := Runtime.attrDense m.model "class_prior_" 1
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : NearestCentroid) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : NearestCentroid) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common NearestCentroid "NearestCentroid"
 
@@ -3017,28 +3017,28 @@ def scoreSamples (m : LocalOutlierFactor) (X : NDArray) (kwargs : Kwargs := #[])
   Runtime.call m.model 1955 "score_samples" (Option.some X) Option.none Option.none kwargs
 
 /-- Opposite of the local outlier factor of each training row (higher is more normal). (Python's `negative_outlier_factor_`, shape [n].) -/
-def negativeOutlierFactor_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "negative_outlier_factor_" 0
+def negativeOutlierFactor_ (m : LocalOutlierFactor) : IO Value := Runtime.attrDense m.model "negative_outlier_factor_" 0
 
 /-- The training rows (scikit-learn's private _fit_X). (Python's `_fit_X`, shape [n,d].) -/
-def _fitX (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "_fit_X" 0
+def _fitX (m : LocalOutlierFactor) : IO Value := Runtime.attrDense m.model "_fit_X" 0
 
 /-- Distances of each training row to its neighbors (scikit-learn's private _distances_fit_X_). (Python's `_distances_fit_X_`, shape [n,k].) -/
-def _distancesFitX_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "_distances_fit_X_" 0
+def _distancesFitX_ (m : LocalOutlierFactor) : IO Value := Runtime.attrDense m.model "_distances_fit_X_" 0
 
 /-- Local reachability density of each training row (scikit-learn's private _lrd). (Python's `_lrd`, shape [n].) -/
-def _lrd (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "_lrd" 0
+def _lrd (m : LocalOutlierFactor) : IO Value := Runtime.attrDense m.model "_lrd" 0
 
 /-- Offset subtracted from score_samples to give decision_function. (Python's `offset_`, shape scalar.) -/
-def offset_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "offset_" 0
+def offset_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "offset_"
 
 /-- Number of neighbors actually used (at most the training rows minus one). (Python's `n_neighbors_`, shape scalar.) -/
-def nNeighbors_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "n_neighbors_" 0
+def nNeighbors_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "n_neighbors_"
 
 /-- Number of training rows. (Python's `n_samples_fit_`, shape scalar.) -/
-def nSamplesFit_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "n_samples_fit_" 0
+def nSamplesFit_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "n_samples_fit_"
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : LocalOutlierFactor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common LocalOutlierFactor "LocalOutlierFactor"
 
@@ -3103,31 +3103,31 @@ def scoreSamples (m : OneClassSVM) (X : NDArray) (kwargs : Kwargs := #[]) : IO V
   Runtime.call m.model 1960 "score_samples" (Option.some X) Option.none Option.none kwargs
 
 /-- Indices of the support vectors. (Python's `support_`, shape [s].) -/
-def support_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "support_" 0
+def support_ (m : OneClassSVM) : IO Value := Runtime.attrDense m.model "support_" 2
 
 /-- The support vectors. (Python's `support_vectors_`, shape [s,d].) -/
-def supportVectors_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "support_vectors_" 0
+def supportVectors_ (m : OneClassSVM) : IO Value := Runtime.attrDense m.model "support_vectors_" 0
 
 /-- Coefficients of the support vectors in the decision function. (Python's `dual_coef_`, shape [1,s].) -/
-def dualCoef_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "dual_coef_" 0
+def dualCoef_ (m : OneClassSVM) : IO Value := Runtime.attrDense m.model "dual_coef_" 0
 
 /-- Constant in the decision function (minus `offset_`). (Python's `intercept_`, shape [1].) -/
-def intercept_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "intercept_" 0
+def intercept_ (m : OneClassSVM) : IO Value := Runtime.attrDense m.model "intercept_" 0
 
 /-- Offset (rho) subtracted from the raw scores to give decision_function. (Python's `offset_`, shape scalar.) -/
-def offset_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "offset_" 0
+def offset_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "offset_"
 
 /-- The kernel coefficient the fit used (gamma='scale' and 'auto' resolved). (Python's `_gamma`, shape scalar.) -/
-def _gamma (m : OneClassSVM) : IO Value := Runtime.attr m.model "_gamma" 0
+def _gamma (m : OneClassSVM) : IO Value := Runtime.attr m.model "_gamma"
 
 /-- Number of iterations of the solve. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- 0 when the fit succeeded (a failed fit raises). (Python's `fit_status_`, shape scalar.) -/
-def fitStatus_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "fit_status_" 0
+def fitStatus_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "fit_status_"
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : OneClassSVM) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common OneClassSVM "OneClassSVM"
 
@@ -3202,22 +3202,22 @@ def getFeatureNamesOut (m : KernelPCA) (inputFeatures : Arg := .unset) (kwargs :
   Runtime.call m.model 1964 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Eigenvalues of the centered kernel matrix, in decreasing order. (Python's `eigenvalues_`, shape [c].) -/
-def eigenvalues_ (m : KernelPCA) : IO Value := Runtime.attr m.model "eigenvalues_" 0
+def eigenvalues_ (m : KernelPCA) : IO Value := Runtime.attrDense m.model "eigenvalues_" 0
 
 /-- Eigenvectors of the centered kernel matrix. (Python's `eigenvectors_`, shape [n,c].) -/
-def eigenvectors_ (m : KernelPCA) : IO Value := Runtime.attr m.model "eigenvectors_" 0
+def eigenvectors_ (m : KernelPCA) : IO Value := Runtime.attrDense m.model "eigenvectors_" 0
 
 /-- The training rows transform computes the kernel against. (Python's `X_fit_`, shape [n,d].) -/
-def XFit_ (m : KernelPCA) : IO Value := Runtime.attr m.model "X_fit_" 0
+def XFit_ (m : KernelPCA) : IO Value := Runtime.attrDense m.model "X_fit_" 0
 
 /-- Column means of the training kernel (the kernel centerer's). (Python's `K_fit_rows_`, shape [n].) -/
-def KFitRows_ (m : KernelPCA) : IO Value := Runtime.attr m.model "K_fit_rows_" 0
+def KFitRows_ (m : KernelPCA) : IO Value := Runtime.attrDense m.model "K_fit_rows_" 0
 
 /-- Mean of the training kernel. (Python's `K_fit_all_`, shape scalar.) -/
-def KFitAll_ (m : KernelPCA) : IO Value := Runtime.attr m.model "K_fit_all_" 0
+def KFitAll_ (m : KernelPCA) : IO Value := Runtime.attr m.model "K_fit_all_"
 
 /-- Number of features seen at `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : KernelPCA) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : KernelPCA) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common KernelPCA "KernelPCA"
 

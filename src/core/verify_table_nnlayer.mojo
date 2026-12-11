@@ -24,7 +24,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_NNLAYER_LANE_COUNT = 324
+comptime VERIFY_NNLAYER_LANE_COUNT = 325
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -9555,6 +9555,57 @@ def _lane_323() raises -> VerifyLane:
     return lane^
 
 
+def _lane_324() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.onnx-port.sequential-write-read"), VERIFY_KIND_ESTIMATOR, String(""), False, 0, 0)
+    lane.estimator = String("Sequential")
+    lane.fit_method = String("")
+    var call_0 = VerifyCall(String("linear"))
+    _ki(call_0.keys, call_0.values, String("units"), 2)
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("relu"))
+    lane.calls.append(call_1^)
+    var call_2 = VerifyCall(String("linear"))
+    _ki(call_2.keys, call_2.values, String("units"), 1)
+    lane.calls.append(call_2^)
+    var call_3 = VerifyCall(String("compile"))
+    _kt(call_3.keys, call_3.values, String("loss"), String("mse"))
+    _kt(call_3.keys, call_3.values, String("optimizer"), String("sgd"))
+    _kf(call_3.keys, call_3.values, String("lr"), 0.125)
+    lane.calls.append(call_3^)
+    var call_4 = VerifyCall(String("loss_and_grads"))
+    call_4.keep_result = True
+    _ki(call_4.keys, call_4.values, String("seed"), 7)
+    call_4.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803e000000bf0000403f0000003e"))))
+    call_4.arrays.append(VerifyArray(String("y"), 0, _shape([Int64(2)]), verify_hex_bytes(String("0000803e0000003f"))))
+    call_4.tamper = True
+    lane.calls.append(call_4^)
+    var call_5 = VerifyCall(String("apply_gradients"))
+    call_5.arrays.append(VerifyArray(String("grads"), -8, List[Int64](), verify_hex_bytes(String(""))))
+    call_5.array_ref_calls.append(4)
+    call_5.array_ref_fields.append(String("grads"))
+    lane.calls.append(call_5^)
+    var call_6 = VerifyCall(String(""))
+    call_6.function = String("exporters.onnx.write")
+    call_6.refs.append(VerifyRef(String("estimator"), False, _ints([-1]), List[String]()))
+    _kt(call_6.keys, call_6.values, String("path"), String("{verify_dir}/onnx-port-sequential.onnx"))
+    lane.calls.append(call_6^)
+    var call_7 = VerifyCall(String(""))
+    call_7.function = String("importers.onnx.read")
+    _kt(call_7.keys, call_7.values, String("path"), String("{verify_dir}/onnx-port-sequential.onnx"))
+    lane.calls.append(call_7^)
+    var call_8 = VerifyCall(String(""))
+    call_8.function = String("import_model")
+    _kc(call_8.ref_keys, call_8.ref_calls, String("source"), 7)
+    lane.calls.append(call_8^)
+    var call_9 = VerifyCall(String("run"))
+    call_9.on_call = 8
+    call_9.arrays.append(VerifyArray(String("arrays"), 0, _shape([Int64(2), Int64(2)]), verify_hex_bytes(String("0000803e000000bf0000403f0000003e"))))
+    call_9.digest = True
+    lane.calls.append(call_9^)
+    lane.digest_call = 9
+    return lane^
+
+
 def _lanes_0(at: Int) raises -> VerifyLane:
     if at == 0:
         return _lane_0()
@@ -10224,6 +10275,8 @@ def _lanes_5(at: Int) raises -> VerifyLane:
         return _lane_322()
     if at == 323:
         return _lane_323()
+    if at == 324:
+        return _lane_324()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the nnlayer table")
 
 
@@ -10239,9 +10292,9 @@ def verify_nnlayer_lane(at: Int) raises -> VerifyLane:
         return _lanes_3(at)
     if at >= 0 and at < 320:
         return _lanes_4(at)
-    if at >= 0 and at < 324:
+    if at >= 0 and at < 325:
         return _lanes_5(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 324 lanes of the nnlayer table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 325 lanes of the nnlayer table")
 
 
 def verify_nnlayer_answer(aa: Int, na: Int) raises:

@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 708660634707873339
+const schemaHash int64 = 204094383815827558
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -7281,33 +7281,34 @@ type DecomposeResult struct {
 }
 
 // sTLDecomposeResultOf reads DecomposeResult once (the caller holds no lock: each read takes the model's).
-func (e *STL) sTLDecomposeResultOf() (*DecomposeResult, error) {
+func (e *STL) sTLDecomposeResultOf(answer Outputs) (*DecomposeResult, error) {
 	var err error
 	r := &DecomposeResult{}
-	if r.Observed, err = e.Observed(); err != nil {
+	if r.Observed, err = resultMatrix[float32](answer, "observed"); err != nil {
 		return nil, err
 	}
-	if r.Seasonal, err = e.Seasonal(); err != nil {
+	if r.Seasonal, err = resultMatrix[float32](answer, "seasonal"); err != nil {
 		return nil, err
 	}
-	if r.Trend, err = e.Trend(); err != nil {
+	if r.Trend, err = resultMatrix[float32](answer, "trend"); err != nil {
 		return nil, err
 	}
-	if r.Resid, err = e.Resid(); err != nil {
+	if r.Resid, err = resultMatrix[float32](answer, "resid"); err != nil {
 		return nil, err
 	}
-	if r.Weights, err = e.Weights(); err != nil {
+	if r.Weights, err = resultMatrix[float32](answer, "weights"); err != nil {
 		return nil, err
 	}
 	return r, err
 }
 
-// Fit runs the Python method fit and returns its result, Python's DecomposeResult: the fitted state's observed, seasonal, trend, resid, weights read once after the call. Its keyword options: Args(STLFitArgs{...}), or Arg(name, v) by name.
+// Fit runs the Python method fit and returns its result, Python's DecomposeResult: observed, seasonal, trend, resid, weights, answered by the fit's call. Its keyword options: Args(STLFitArgs{...}), or Arg(name, v) by name.
 func (e *STL) Fit(opts ...CallOption) (*DecomposeResult, error) {
-	if _, err := e.base().fit(sTLFitMethod, nil, nil, opts); err != nil {
+	answer, _, err := e.base().callDynamic(sTLFitMethod, nil, nil, opts)
+	if err != nil {
 		return nil, err
 	}
-	return e.sTLDecomposeResultOf()
+	return e.sTLDecomposeResultOf(answer)
 }
 
 // Observed returns the fitted attribute observed: The input series (DecomposeResult.observed).
@@ -33439,39 +33440,30 @@ func (e *CategoricalHMM) MonitorConverged() (bool, error) {
 	return attributeBool(e.base(), "monitor_converged_")
 }
 
-// ConvergenceMonitor is Python's ConvergenceMonitor object of CategoricalHMM: each field read once from the fitted model (an attribute) or its parameters (Param).
+// ConvergenceMonitor is Python's ConvergenceMonitor object of CategoricalHMM: its fields as the core presents the attribute monitor_ (one Present: fitted fields as presented, settings as GetParams writes them; a field the answer lacks is the zero Output).
 type ConvergenceMonitor struct {
-	History   []float64
-	Iter      int64
-	Converged bool
-	Tol       any
-	NIter     any
-	Verbose   any
+	History   Output
+	Iter      Output
+	Converged Output
+	Tol       Output
+	NIter     Output
+	Verbose   Output
 }
 
-// categoricalHMMConvergenceMonitorOf reads ConvergenceMonitor once (the caller holds no lock: each read takes the model's).
+// categoricalHMMConvergenceMonitorOf reads ConvergenceMonitor from ONE Present of monitor_ (the caller holds no lock: Present takes the model's).
 func (e *CategoricalHMM) categoricalHMMConvergenceMonitorOf() (*ConvergenceMonitor, error) {
-	var err error
+	answer, err := e.base().Present("monitor_")
+	if err != nil {
+		return nil, err
+	}
 	r := &ConvergenceMonitor{}
-	if r.History, err = e.MonitorHistory(); err != nil {
-		return nil, err
-	}
-	if r.Iter, err = e.MonitorIter(); err != nil {
-		return nil, err
-	}
-	if r.Converged, err = e.MonitorConverged(); err != nil {
-		return nil, err
-	}
-	if r.Tol, err = e.base().Param("tol"); err != nil {
-		return nil, err
-	}
-	if r.NIter, err = e.base().Param("n_iter"); err != nil {
-		return nil, err
-	}
-	if r.Verbose, err = e.base().Param("verbose"); err != nil {
-		return nil, err
-	}
-	return r, err
+	r.History, _ = answer.Get("history")
+	r.Iter, _ = answer.Get("iter")
+	r.Converged, _ = answer.Get("converged")
+	r.Tol, _ = answer.Get("tol")
+	r.NIter, _ = answer.Get("n_iter")
+	r.Verbose, _ = answer.Get("verbose")
+	return r, nil
 }
 
 // Monitor returns the fitted attribute monitor_: The fit's convergence monitor, its three fields read as attributes. Python's ConvergenceMonitor object, as a ConvergenceMonitor of its reads.
@@ -33616,29 +33608,20 @@ func (e *GaussianHMM) MonitorConverged() (bool, error) {
 	return attributeBool(e.base(), "monitor_converged_")
 }
 
-// gaussianHMMConvergenceMonitorOf reads ConvergenceMonitor once (the caller holds no lock: each read takes the model's).
+// gaussianHMMConvergenceMonitorOf reads ConvergenceMonitor from ONE Present of monitor_ (the caller holds no lock: Present takes the model's).
 func (e *GaussianHMM) gaussianHMMConvergenceMonitorOf() (*ConvergenceMonitor, error) {
-	var err error
+	answer, err := e.base().Present("monitor_")
+	if err != nil {
+		return nil, err
+	}
 	r := &ConvergenceMonitor{}
-	if r.History, err = e.MonitorHistory(); err != nil {
-		return nil, err
-	}
-	if r.Iter, err = e.MonitorIter(); err != nil {
-		return nil, err
-	}
-	if r.Converged, err = e.MonitorConverged(); err != nil {
-		return nil, err
-	}
-	if r.Tol, err = e.base().Param("tol"); err != nil {
-		return nil, err
-	}
-	if r.NIter, err = e.base().Param("n_iter"); err != nil {
-		return nil, err
-	}
-	if r.Verbose, err = e.base().Param("verbose"); err != nil {
-		return nil, err
-	}
-	return r, err
+	r.History, _ = answer.Get("history")
+	r.Iter, _ = answer.Get("iter")
+	r.Converged, _ = answer.Get("converged")
+	r.Tol, _ = answer.Get("tol")
+	r.NIter, _ = answer.Get("n_iter")
+	r.Verbose, _ = answer.Get("verbose")
+	return r, nil
 }
 
 // Monitor returns the fitted attribute monitor_: The fit's convergence monitor, its three fields read as attributes. Python's ConvergenceMonitor object, as a ConvergenceMonitor of its reads.
@@ -37297,15 +37280,7 @@ func (e *CauseSpecificCoxFitter) StandardErrors() (*Matrix[float64], error) {
 
 // Fitters returns the fitted attribute fitters_: Cause -> its fitted Cox model. Python's dict keyed by causes_.
 func (e *CauseSpecificCoxFitter) Fitters() (map[int64]Estimator, error) {
-	keys, err := attributeItems[int64](e.base(), "causes_")
-	if err != nil {
-		return nil, err
-	}
-	values, err := e.base().TypedEstimators("fitters_")
-	if err != nil {
-		return nil, err
-	}
-	return dictOf(keys, values)
+	return keyedStates[int64](e.base(), "fitters_")
 }
 
 var causeSpecificCoxFitterFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false, args: argsOf[CauseSpecificCoxFitterFitArgs]}

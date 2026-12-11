@@ -11,13 +11,13 @@
 __version__ = '0.9.1'
 #: the hash of the estimator schema this package was generated from: the loaded library must have been
 #: built from the same (checked at import)
-SCHEMA_HASH = 708660634707873339
+SCHEMA_HASH = 204094383815827558
 ABI_VERSION = 15
 VALUE_KINDS = {'int': 0, 'float': 1, 'bool': 2, 'str': 3, 'None': 4, 'tuple': 5, 'list': 5, 'array': 6, 'dict': 7, 'estimator': 8, 'estimator_list': 9, 'integers': 11, 'texts': 12, 'datetimes': 13, 'callable': 14, 'tensors': 10, 'bytes': 15, 'tree': 16, 'object': 18}
 #: flags or-ed into a value kind (ABI 11: MOJOLEARN_VALUE_LENT, an ARRAY / INTEGERS value lent for the
 #: state's life)
 VALUE_FLAGS = {'lent': 256, 'strided': 64, 'base1': 512, 'bools': 128, 'untyped': 1024}
-INPUTS = {'X': 1, 'y': 2, 'y_codes': 4, 'sample_weight': 8, 'y_labels': 16, 'classes': 32, 'exog': 64, 'lengths': 128, 'no_x': 256, 'x3': 512, 'scalars': 1024, 'y_optional': 2048, 'sparse': 4096, 'y_raw': 8192, 'x4': 16384, 'y_vector': 32768}
+INPUTS = {'X': 1, 'y': 2, 'y_codes': 4, 'sample_weight': 8, 'y_labels': 16, 'classes': 32, 'exog': 64, 'lengths': 128, 'no_x': 256, 'x3': 512, 'scalars': 1024, 'y_optional': 2048, 'sparse': 4096, 'y_raw': 8192, 'x4': 16384, 'y_vector': 32768, 'rows_independent': 65536}
 OUTPUTS = {'self': 0, 'rows': 1, 'scalar': 2, 'result': 3}
 ROLES = {'values': 0, 'class_codes': 1, 'cluster_labels': 2}
 LIST_WORDS = {'drop': -1, 'passthrough': -2}
@@ -195,6 +195,7 @@ C_SIGNATURES = {
     'mojolearn_estimator_get_param_sizes': ('I', 'S', 'PI', 'PI', 'PI',),
     'mojolearn_estimator_get_param_times': ('I', 'S', 'I', 'I', 'I', 'PI', 'I', 'PI',),
     'mojolearn_estimator_get_param_tree': ('I', 'S', 'PI', 'PI', 'PD', 'V', 'I', 'PI',),
+    'mojolearn_estimator_get_params': ('I', 'I', 'PI',),
     'mojolearn_estimator_grid': ('I', 'I', 'S', 'I', 'PI', 'PD', 'PI', 'PS', 'V', 'V',),
     'mojolearn_estimator_index_base': ('I', 'I',),
     'mojolearn_estimator_method': ('S', 'S', 'I', 'V', 'I', 'PI', 'PI', 'PI', 'PI', 'PI', 'PI', 'PI', 'PI',),
@@ -209,6 +210,7 @@ C_SIGNATURES = {
     'mojolearn_estimator_notice': ('I', 'I', 'I', 'V', 'I', 'PI', 'PI', 'PI',),
     'mojolearn_estimator_param': ('S', 'I', 'V', 'I', 'PI', 'PI', 'PD', 'V', 'I',),
     'mojolearn_estimator_param_names': ('I', 'I', 'V', 'I', 'PI', 'PI',),
+    'mojolearn_estimator_present': ('I', 'S', 'PI',),
     'mojolearn_estimator_result': ('I', 'S', 'PI',),
     'mojolearn_estimator_set_attribute': ('S', 'I', 'S', 'V', 'I', 'I', 'I',),
     'mojolearn_estimator_set_params': ('I', 'I', 'PS', 'PI', 'PD', 'PI', 'PS', 'V', 'V',),
@@ -253,12 +255,14 @@ C_SIGNATURES = {
     'mojolearn_result_count': ('I', 'PI',),
     'mojolearn_result_digest': ('I', 'S', 'V', 'I', 'PI',),
     'mojolearn_result_dlpack': ('I', 'S', 'I', 'PI',),
+    'mojolearn_result_fields': ('I', 'PI', 'I', 'V', 'I', 'PI',),
     'mojolearn_result_form': ('I', 'PI',),
     'mojolearn_result_free': ('I',),
     'mojolearn_result_get': ('I', 'S', 'V', 'I', 'I', 'PI', 'PI', 'PI',),
     'mojolearn_result_name': ('I', 'I', 'V', 'I', 'PI',),
     'mojolearn_result_notice': ('I', 'I', 'PI', 'V', 'I', 'PI',),
     'mojolearn_result_shape': ('I', 'S', 'PI', 'PI',),
+    'mojolearn_state_class': ('V', 'I', 'V', 'I', 'PI',),
     'mojolearn_state_load': ('V', 'I', 'I', 'S', 'PI', 'PI',),
     'mojolearn_state_save': ('I', 'I', 'V', 'I', 'PI',),
     'mojolearn_verify_count': (),

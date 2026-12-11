@@ -24,22 +24,22 @@ from core.member_schema_types import (
     SCHEMA_ESTIMATOR_CLUSTERER, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_LIST,
     SCHEMA_ESTIMATOR_OUTLIER_DETECTOR, SCHEMA_ESTIMATOR_REGRESSOR, SCHEMA_ESTIMATOR_SPEC, SCHEMA_ESTIMATOR_SPLITTER,
     SCHEMA_ESTIMATOR_TRANSFORMER, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_HOOK, SCHEMA_IGNORED,
-    SCHEMA_INPUT_CLASSES, SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_SCALARS,
-    SCHEMA_INPUT_SPARSE, SCHEMA_INPUT_WEIGHTS, SCHEMA_INPUT_X, SCHEMA_INPUT_X3, SCHEMA_INPUT_X4, SCHEMA_INPUT_Y,
-    SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS, SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_INPUT_Y_RAW, SCHEMA_INPUT_Y_VECTOR,
-    SCHEMA_INT_LIST, SCHEMA_MAX_FEATURES, SCHEMA_MAX_LEAVES, SCHEMA_MODE, SCHEMA_NAMED_ARRAYS, SCHEMA_NUMBER,
-    SCHEMA_NUMBERS, SCHEMA_NUMBER_LIST, SCHEMA_OP_NAMES, SCHEMA_OUTPUT_RESULT, SCHEMA_OUTPUT_ROWS,
-    SCHEMA_OUTPUT_SCALAR, SCHEMA_OUTPUT_SELF, SCHEMA_PACK_APPEND_SLOT, SCHEMA_PACK_AUX, SCHEMA_PACK_CALL_OPTION,
-    SCHEMA_PACK_COUNT_TAIL, SCHEMA_PACK_FIT_OPTION, SCHEMA_PACK_MATRIX_WORDS, SCHEMA_PACK_NONE, SCHEMA_PACK_SLOT,
-    SCHEMA_PACK_SPLIT32, SCHEMA_PACK_WORD, SCHEMA_PACK_WORDS, SCHEMA_PACK_WORD_AND_BITS, SCHEMA_PACK_WORD_BITS,
-    SCHEMA_PARAM_GRID, SCHEMA_PROGRAM, SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_ROLE_CLASS_CODES,
-    SCHEMA_ROLE_CLUSTER_LABELS, SCHEMA_ROLE_VALUES, SCHEMA_SCORER, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_MEMBER,
-    SCHEMA_SCORE_MEMBER_OR_ACCURACY, SCHEMA_SCORE_R2, SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_SIZE_BASE,
-    SCHEMA_SIZE_SCALAR, SCHEMA_SIZE_SQUARE, SCHEMA_SIZE_UNKNOWN, SCHEMA_STAGE_CALL, SCHEMA_STAGE_CONSTRUCT,
-    SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_UNFITTED_CALL,
-    SCHEMA_TENSOR, SCHEMA_TRUTHY, SCHEMA_UNION, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_DICT,
-    SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE,
-    SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_TEXT,
+    SCHEMA_INPUT_CLASSES, SCHEMA_INPUT_EXOG, SCHEMA_INPUT_LENGTHS, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_ROWS_INDEPENDENT,
+    SCHEMA_INPUT_SCALARS, SCHEMA_INPUT_SPARSE, SCHEMA_INPUT_WEIGHTS, SCHEMA_INPUT_X, SCHEMA_INPUT_X3,
+    SCHEMA_INPUT_X4, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_Y_LABELS, SCHEMA_INPUT_Y_OPTIONAL,
+    SCHEMA_INPUT_Y_RAW, SCHEMA_INPUT_Y_VECTOR, SCHEMA_INT_LIST, SCHEMA_MAX_FEATURES, SCHEMA_MAX_LEAVES, SCHEMA_MODE,
+    SCHEMA_NAMED_ARRAYS, SCHEMA_NUMBER, SCHEMA_NUMBERS, SCHEMA_NUMBER_LIST, SCHEMA_OP_NAMES, SCHEMA_OUTPUT_RESULT,
+    SCHEMA_OUTPUT_ROWS, SCHEMA_OUTPUT_SCALAR, SCHEMA_OUTPUT_SELF, SCHEMA_PACK_APPEND_SLOT, SCHEMA_PACK_AUX,
+    SCHEMA_PACK_CALL_OPTION, SCHEMA_PACK_COUNT_TAIL, SCHEMA_PACK_FIT_OPTION, SCHEMA_PACK_MATRIX_WORDS,
+    SCHEMA_PACK_NONE, SCHEMA_PACK_SLOT, SCHEMA_PACK_SPLIT32, SCHEMA_PACK_WORD, SCHEMA_PACK_WORDS,
+    SCHEMA_PACK_WORD_AND_BITS, SCHEMA_PACK_WORD_BITS, SCHEMA_PARAM_GRID, SCHEMA_PROGRAM,
+    SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_ROLE_CLASS_CODES, SCHEMA_ROLE_CLUSTER_LABELS, SCHEMA_ROLE_VALUES,
+    SCHEMA_SCORER, SCHEMA_SCORE_ACCURACY, SCHEMA_SCORE_MEMBER, SCHEMA_SCORE_MEMBER_OR_ACCURACY, SCHEMA_SCORE_R2,
+    SCHEMA_SCORE_R2_WEIGHTED, SCHEMA_SIZE_BASE, SCHEMA_SIZE_SCALAR, SCHEMA_SIZE_SQUARE, SCHEMA_SIZE_UNKNOWN,
+    SCHEMA_STAGE_CALL, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_X,
+    SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_TENSOR, SCHEMA_TRUTHY, SCHEMA_UNION, SCHEMA_VALUE_ARRAY,
+    SCHEMA_VALUE_BOOL, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_FLOAT,
+    SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_TEXT,
 )
 from core.function_call import (
     FunctionLayout, FunctionArraySpec, FunctionOutputSpec, FunctionTextSpec,
@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 563
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 708660634707873339
+comptime FUNCTION_SCHEMA_HASH = 204094383815827558
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -5559,6 +5559,7 @@ def _params_0() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.positional = True
     p1.enum_text = String(_T7)
     p1.fold = 2
@@ -5569,6 +5570,7 @@ def _params_0() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T8, _T8, _T8, "", _T8, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 7
+    p2.untyped_parts = 64
     p2.positional = True
     p2.spellings.append("sqeuclidean")
     p2.codes.append(0.0)
@@ -5580,6 +5582,7 @@ def _params_0() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -5659,6 +5662,7 @@ def _params_1() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T17, _T17, _T17, "", _T17, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 4
+    p0.untyped_parts = 64
     p0.spellings.append("exact")
     p0.codes.append(0.0)
     p0.spellings.append("ivf")
@@ -5671,6 +5675,7 @@ def _params_1() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T17, _T17, _T17, "", _T17, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 8
+    p1.untyped_parts = 64
     p1.spellings.append("sqeuclidean")
     p1.codes.append(0.0)
     p1.spellings.append("euclidean")
@@ -5713,6 +5718,7 @@ def _params_1() -> SchemaEstimator:
     var p6 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T7)
     p6.fold = 2
     e.params.append(p6^)
@@ -5720,6 +5726,7 @@ def _params_1() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -5777,6 +5784,7 @@ def _params_2() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T17, _T17, _T17, "", _T17, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 4
+    p0.untyped_parts = 64
     p0.spellings.append("exact")
     p0.codes.append(0.0)
     p0.spellings.append("ivf")
@@ -5833,6 +5841,7 @@ def _params_2() -> SchemaEstimator:
     var p7 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T7)
     p7.fold = 2
     e.params.append(p7^)
@@ -5840,6 +5849,7 @@ def _params_2() -> SchemaEstimator:
     var p8 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p8.untyped_parts = 64
     p8.enum_text = String(_T14)
     e.params.append(p8^)
     return e^
@@ -5895,6 +5905,7 @@ def _params_3() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -5902,6 +5913,7 @@ def _params_3() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -5960,6 +5972,7 @@ def _params_4() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -5967,6 +5980,7 @@ def _params_4() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -6017,6 +6031,7 @@ def _params_5() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -6024,6 +6039,7 @@ def _params_5() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -6081,6 +6097,7 @@ def _params_6() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -6088,6 +6105,7 @@ def _params_6() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -6131,6 +6149,7 @@ def _params_7() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -6138,6 +6157,7 @@ def _params_7() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -6173,6 +6193,7 @@ def _params_8() -> SchemaEstimator:
     var p0 = SchemaParam("seq", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T34, _T35, _T36, "", _T37, _T38, _T39, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -6197,6 +6218,7 @@ def _params_8() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -6204,6 +6226,7 @@ def _params_8() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -6240,6 +6263,7 @@ def _params_9() -> SchemaEstimator:
     var p0 = SchemaParam("seq", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T34, _T35, _T36, "", _T37, _T38, _T39, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -6264,6 +6288,7 @@ def _params_9() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -6271,6 +6296,7 @@ def _params_9() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -6322,6 +6348,7 @@ def _params_10() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -6329,6 +6356,7 @@ def _params_10() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -6399,6 +6427,7 @@ def _params_11() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -6406,6 +6435,7 @@ def _params_11() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -6476,6 +6506,7 @@ def _params_12() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -6483,6 +6514,7 @@ def _params_12() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -6574,6 +6606,7 @@ def _params_13() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -6581,6 +6614,7 @@ def _params_13() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -6672,6 +6706,7 @@ def _params_14() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -6679,6 +6714,7 @@ def _params_14() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -6770,6 +6806,7 @@ def _params_15() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -6777,6 +6814,7 @@ def _params_15() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -6868,6 +6906,7 @@ def _params_16() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -6875,6 +6914,7 @@ def _params_16() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -6966,6 +7006,7 @@ def _params_17() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -6973,6 +7014,7 @@ def _params_17() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -7064,6 +7106,7 @@ def _params_18() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -7071,6 +7114,7 @@ def _params_18() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -7162,6 +7206,7 @@ def _params_19() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -7169,6 +7214,7 @@ def _params_19() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -7245,6 +7291,7 @@ def _params_20() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -7252,6 +7299,7 @@ def _params_20() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -7314,6 +7362,7 @@ def _params_21() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -7321,6 +7370,7 @@ def _params_21() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -7383,6 +7433,7 @@ def _params_22() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -7390,6 +7441,7 @@ def _params_22() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -7450,6 +7502,7 @@ def _params_23() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -7457,6 +7510,7 @@ def _params_23() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -7539,6 +7593,7 @@ def _params_24() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -7546,6 +7601,7 @@ def _params_24() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -7634,6 +7690,7 @@ def _params_25() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -7641,6 +7698,7 @@ def _params_25() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -7721,6 +7779,7 @@ def _params_26() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -7728,6 +7787,7 @@ def _params_26() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -7819,6 +7879,7 @@ def _params_27() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -7826,6 +7887,7 @@ def _params_27() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -7899,6 +7961,7 @@ def _params_28() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -7906,6 +7969,7 @@ def _params_28() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -7958,11 +8022,13 @@ def _params_29() -> SchemaEstimator:
     var p0 = SchemaParam("method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("RK45"))
     schema_kind_texts(p0, e.name, _T34, _T35, _T36, "", _T37, _T38, _T39, _T11, "", "")
+    p0.untyped_parts = 64
     e.params.append(p0^)
     # force_model
     var p1 = SchemaParam("force_model", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("two_body"))
     schema_kind_texts(p1, e.name, _T34, _T35, _T36, "", _T37, _T38, _T39, _T11, "", "")
+    p1.untyped_parts = 64
     e.params.append(p1^)
     # t0
     var p2 = SchemaParam("t0", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -8109,6 +8175,7 @@ def _params_29() -> SchemaEstimator:
     var p17 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p17.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p17, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p17.untyped_parts = 64
     p17.enum_text = String(_T7)
     p17.fold = 2
     e.params.append(p17^)
@@ -8116,6 +8183,7 @@ def _params_29() -> SchemaEstimator:
     var p18 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p18.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p18, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p18.untyped_parts = 64
     p18.enum_text = String(_T14)
     e.params.append(p18^)
     return e^
@@ -8170,6 +8238,7 @@ def _params_30() -> SchemaEstimator:
     var p0 = SchemaParam("method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("RK45"))
     schema_kind_texts(p0, e.name, _T34, _T35, _T36, "", _T37, _T38, _T39, _T11, "", "")
+    p0.untyped_parts = 64
     e.params.append(p0^)
     # t0
     var p1 = SchemaParam("t0", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -8292,6 +8361,7 @@ def _params_30() -> SchemaEstimator:
     var p13 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p13.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p13, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p13.untyped_parts = 64
     p13.enum_text = String(_T7)
     p13.fold = 2
     e.params.append(p13^)
@@ -8299,6 +8369,7 @@ def _params_30() -> SchemaEstimator:
     var p14 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p14.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p14, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p14.untyped_parts = 64
     p14.enum_text = String(_T14)
     e.params.append(p14^)
     return e^
@@ -8356,6 +8427,7 @@ def _params_31() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T55, _T55, _T55, "", _T55, _T55, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
+    p0.untyped_parts = 64
     p0.spellings.append("rank")
     p0.codes.append(0.0)
     p0.spellings.append("split")
@@ -8373,6 +8445,7 @@ def _params_31() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, "", "", "", "", "", "", _T57, _T58, "", "")
     p1.untyped_rule = 0
+    p1.untyped_parts = 70
     p1.refuse_conds.append(0)
     p1.refuse_cond_texts.append(String(_T59))
     p1.refuse_first.append(False)
@@ -8381,6 +8454,7 @@ def _params_31() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -8429,6 +8503,7 @@ def _params_32() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T55, _T55, _T55, "", _T55, _T55, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
+    p0.untyped_parts = 64
     p0.spellings.append("bulk")
     p0.codes.append(0.0)
     p0.spellings.append("tail")
@@ -8459,6 +8534,7 @@ def _params_32() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", "", "", "", "", _T62, _T63, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 4
+    p1.untyped_parts = 64
     e.params.append(p1^)
     # prob
     var p2 = SchemaParam("prob", SCHEMA_UNION, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -8466,6 +8542,7 @@ def _params_32() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", _T64, _T64, "", "", "", _T64, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 9
+    p2.untyped_parts = 6
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p2_f0.word_index.append(7)
     p2_f0.word_what.append(4)
@@ -8490,6 +8567,7 @@ def _params_32() -> SchemaEstimator:
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, "", "", "", "", "", "", _T57, _T58, "", "")
     p3.untyped_rule = 0
+    p3.untyped_parts = 70
     p3.refuse_conds.append(0)
     p3.refuse_cond_texts.append(String(_T65))
     p3.refuse_first.append(False)
@@ -8498,6 +8576,7 @@ def _params_32() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -8548,6 +8627,7 @@ def _params_33() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T55, _T55, _T55, "", _T55, _T55, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
+    p0.untyped_parts = 64
     p0.spellings.append("mean")
     p0.codes.append(0.0)
     p0.spellings.append("sd")
@@ -8559,6 +8639,7 @@ def _params_33() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, "", "", "", "", "", "", _T57, _T58, "", "")
     p1.untyped_rule = 0
+    p1.untyped_parts = 70
     p1.refuse_conds.append(0)
     p1.refuse_cond_texts.append(String(_T68))
     p1.refuse_first.append(False)
@@ -8567,6 +8648,7 @@ def _params_33() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -8614,6 +8696,7 @@ def _params_34() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, "", "", "", "", "", "", _T57, _T58, "", "")
     p0.untyped_rule = 0
+    p0.untyped_parts = 70
     p0.refuse_conds.append(0)
     p0.refuse_cond_texts.append(String(_T70))
     p0.refuse_first.append(False)
@@ -8622,6 +8705,7 @@ def _params_34() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -8798,6 +8882,7 @@ def _params_36() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T86, _T86, _T86, "", _T86, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 5
+    p2.untyped_parts = 64
     p2.positional = True
     p2.spellings.append("up")
     p2.codes.append(0.0)
@@ -8867,6 +8952,7 @@ def _params_37() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, "", "", "", "", "", _T89, "", _T90, "", "")
     p1.untyped_rule = 0
+    p1.untyped_parts = 1
     p1.positional = True
     p1.refuse_text = String(_T91)
     e.params.append(p1^)
@@ -8977,6 +9063,7 @@ def _params_38() -> SchemaEstimator:
     var p3 = SchemaParam("qrs_units", SCHEMA_ENUM, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("samples"))
     schema_kind_texts(p3, e.name, _T97, _T97, _T97, "", _T97, _T9, _T10, _T11, "", "")
+    p3.untyped_parts = 64
     p3.positional = True
     p3.spellings.append("samples")
     p3.codes.append(0.0)
@@ -8992,6 +9079,7 @@ def _params_38() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T97, _T97, _T97, "", _T97, _T9, _T10, _T11, "", "")
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 2
+    p4.untyped_parts = 64
     p4.positional = True
     p4.spellings.append("samples")
     p4.codes.append(0.0)
@@ -9079,6 +9167,7 @@ def _params_39() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T97, _T97, _T97, "", _T97, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 2
+    p3.untyped_parts = 64
     p3.positional = True
     p3.spellings.append("samples")
     p3.codes.append(0.0)
@@ -9275,6 +9364,7 @@ def _params_42() -> SchemaEstimator:
     p7.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cumsum_"))
     schema_kind_texts(p7, e.name, "", "", "", "", "", _T9, _T10, _T11, "", "")
     p7.untyped_rule = 0
+    p7.untyped_parts = 64
     p7.positional = True
     e.params.append(p7^)
     # delay
@@ -9369,6 +9459,7 @@ def _params_43() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T104, _T104, _T104, "", _T104, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.spellings.append("efron")
     p0.codes.append(0.0)
     p0.spellings.append("breslow")
@@ -9481,6 +9572,7 @@ def _params_44() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T104, _T104, _T104, "", _T104, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.spellings.append("efron")
     p0.codes.append(0.0)
     p0.spellings.append("breslow")
@@ -9493,6 +9585,7 @@ def _params_44() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T106, _T106, _T106, "", _T106, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 3
+    p1.untyped_parts = 64
     p1.spellings.append("identity")
     p1.codes.append(0.0)
     p1.spellings.append("log")
@@ -9779,6 +9872,7 @@ def _params_47() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T104, _T104, _T104, "", _T104, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 4
+    p3.untyped_parts = 64
     p3.spellings.append("efron")
     p3.codes.append(0.0)
     p3.spellings.append("breslow")
@@ -9966,6 +10060,7 @@ def _params_48() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T117, _T118, _T119, _T120, _T121, "", "", _T122, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 6
+    p2.untyped_parts = 7
     p2.numbers_tuple = True
     p2.length = 2
     p2.length_text = String(_T123)
@@ -9975,6 +10070,7 @@ def _params_48() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.positional = True
     p3.enum_text = String(_T14)
     e.params.append(p3^)
@@ -10094,6 +10190,7 @@ def _params_49() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T128, _T128, _T128, "", _T128, _T128, _T128, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 14
+    p0.untyped_parts = 64
     p0.spellings.append("crump")
     p0.codes.append(0.0)
     p0.spellings.append("bounds")
@@ -10107,6 +10204,7 @@ def _params_49() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T117, _T118, _T119, "", "", "", "", _T130, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 6
+    p1.untyped_parts = 71
     p1.numbers_tuple = True
     p1.read_when = 0
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -10123,6 +10221,7 @@ def _params_49() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -10182,6 +10281,7 @@ def _params_50() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -10301,6 +10401,7 @@ def _params_51() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -10381,6 +10482,7 @@ def _params_52() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -10461,6 +10563,7 @@ def _params_53() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -10536,6 +10639,7 @@ def _params_54() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -10604,6 +10708,7 @@ def _params_55() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -10676,6 +10781,7 @@ def _params_56() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -10763,6 +10869,7 @@ def _params_57() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T117, _T118, _T119, _T120, _T121, "", "", _T122, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 6
+    p2.untyped_parts = 7
     p2.numbers_tuple = True
     p2.length = 2
     p2.length_text = String(_T123)
@@ -10772,6 +10879,7 @@ def _params_57() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.positional = True
     p3.enum_text = String(_T14)
     e.params.append(p3^)
@@ -10891,6 +10999,7 @@ def _params_58() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T128, _T128, _T128, "", _T128, _T128, _T128, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 14
+    p0.untyped_parts = 64
     p0.spellings.append("crump")
     p0.codes.append(0.0)
     p0.spellings.append("bounds")
@@ -10904,6 +11013,7 @@ def _params_58() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T117, _T118, _T119, "", "", "", "", _T130, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 6
+    p1.untyped_parts = 71
     p1.numbers_tuple = True
     p1.read_when = 0
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -10920,6 +11030,7 @@ def _params_58() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -10979,6 +11090,7 @@ def _params_59() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -11098,6 +11210,7 @@ def _params_60() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -11178,6 +11291,7 @@ def _params_61() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -11258,6 +11372,7 @@ def _params_62() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -11333,6 +11448,7 @@ def _params_63() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -11401,6 +11517,7 @@ def _params_64() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -11473,6 +11590,7 @@ def _params_65() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -11545,6 +11663,7 @@ def _params_66() -> SchemaEstimator:
     var p1 = SchemaParam("method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T137, _T137, _T137, "", "", _T137, _T137, _T137, "", "")
+    p1.untyped_parts = 64
     e.params.append(p1^)
     # fit_both
     var p2 = SchemaParam("fit_both", SCHEMA_TRUTHY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -11566,11 +11685,13 @@ def _params_66() -> SchemaEstimator:
     var p4 = SchemaParam("library", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T139, _T139, _T139, "", "", _T139, _T139, _T139, "", "")
+    p4.untyped_parts = 64
     e.params.append(p4^)
     # result_class
     var p5 = SchemaParam("result_class", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T140, _T140, _T140, "", "", _T140, _T140, _T140, "", "")
+    p5.untyped_parts = 64
     e.params.append(p5^)
     return e^
 
@@ -11650,6 +11771,7 @@ def _params_67() -> SchemaEstimator:
     var p3 = SchemaParam("method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("predict"))
     schema_kind_texts(p3, e.name, _T137, _T137, _T137, "", "", _T137, _T137, _T137, "", "")
+    p3.untyped_parts = 64
     e.params.append(p3^)
     # predict_on
     var p4 = SchemaParam("predict_on", SCHEMA_ENUM, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -11657,6 +11779,7 @@ def _params_67() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T145, _T145, _T145, "", "", _T4, _T5, _T6, "", "")
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 19
+    p4.untyped_parts = 64
     p4.spellings.append("train")
     p4.codes.append(1.0)
     p4.spellings.append("test")
@@ -11684,11 +11807,13 @@ def _params_67() -> SchemaEstimator:
     p7.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T147, _T147, "", _T147, "", _T147, _T147, _T147, "", "")
     p7.json_text = True
+    p7.untyped_parts = 2
     e.params.append(p7^)
     # path
     var p8 = SchemaParam("path", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, _T148, _T148, _T148, "", "", _T148, _T148, _T148, "", "")
+    p8.untyped_parts = 64
     e.params.append(p8^)
     return e^
 
@@ -11765,6 +11890,7 @@ def _params_68() -> SchemaEstimator:
     var p0 = SchemaParam("path", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T149, _T149, _T149, "", _T149, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.path = 1
@@ -11773,27 +11899,32 @@ def _params_68() -> SchemaEstimator:
     var p1 = SchemaParam("inputs", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T150, _T150, _T150, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.path = 1
     e.params.append(p1^)
     # method
     var p2 = SchemaParam("method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T137, _T137, _T137, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     e.params.append(p2^)
     # estimator
     var p3 = SchemaParam("estimator", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T140, _T140, _T140, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     e.params.append(p3^)
     # library
     var p4 = SchemaParam("library", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T139, _T139, _T139, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     e.params.append(p4^)
     # sha256
     var p5 = SchemaParam("sha256", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T151, _T151, _T151, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     e.params.append(p5^)
     return e^
 
@@ -11917,6 +12048,7 @@ def _params_70() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # radius
@@ -12096,6 +12228,7 @@ def _params_71() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # min_path
@@ -12268,6 +12401,7 @@ def _params_72() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -12386,12 +12520,14 @@ def _params_73() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # metric
     var p1 = SchemaParam("metric", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("tanimoto"))
     schema_kind_texts(p1, e.name, _T167, _T167, _T167, "", _T167, _T167, _T10, _T11, "", "")
+    p1.untyped_parts = 64
     e.params.append(p1^)
     # dist_thresh
     var p2 = SchemaParam("dist_thresh", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -12399,6 +12535,7 @@ def _params_73() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", _T168, _T169, _T170, _T171, _T172, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 15
+    p2.untyped_parts = 64
     p2.required = True
     p2.positional = True
     p2.text_read = 2
@@ -12469,12 +12606,14 @@ def _params_74() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # metric
     var p1 = SchemaParam("metric", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("tanimoto"))
     schema_kind_texts(p1, e.name, _T167, _T167, _T167, "", _T167, _T167, _T10, _T11, "", "")
+    p1.untyped_parts = 64
     e.params.append(p1^)
     # pick_size
     var p2 = SchemaParam("pick_size", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -12491,6 +12630,7 @@ def _params_74() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T117, _T118, _T119, _T154, "", _T152, _T174, _T175, "", "")
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 1
+    p3.untyped_parts = 6
     p3.positions = True
     p3.length = -1
     p3.element_text = String(_T176)
@@ -12549,6 +12689,7 @@ def _params_75() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", "", "", _T178, _T178, "", "", _T179, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 5
+    p0.untyped_parts = 7
     p0.length = -1
     p0.empty_text = String(_T180)
     p0.scalar_as_list = 1
@@ -12559,6 +12700,7 @@ def _params_75() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T181, _T181, _T181, "", _T181, _T181, _T181, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 14
+    p1.untyped_parts = 64
     p1.spellings.append("absolute")
     p1.codes.append(0.0)
     p1.spellings.append("residual_normalized")
@@ -12576,6 +12718,7 @@ def _params_75() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -12708,6 +12851,7 @@ def _params_76() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", "", "", _T178, _T178, "", "", _T179, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 5
+    p0.untyped_parts = 7
     p0.length = -1
     p0.empty_text = String(_T184)
     p0.scalar_as_list = 1
@@ -12718,6 +12862,7 @@ def _params_76() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T185, _T185, _T185, "", _T185, _T185, _T185, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 14
+    p1.untyped_parts = 64
     p1.spellings.append("lac")
     p1.codes.append(0.0)
     p1.spellings.append("aps")
@@ -12732,6 +12877,7 @@ def _params_76() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T187, _T187, "", "", _T187, _T187, _T187, _T188, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 15
+    p2.untyped_parts = 64
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_BOOL)
     p2.forms.append(p2_f0^)
     var p2_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
@@ -12785,6 +12931,7 @@ def _params_76() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -12869,6 +13016,7 @@ def _params_77() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -12923,6 +13071,7 @@ def _params_78() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -12965,6 +13114,7 @@ def _params_79() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -13019,6 +13169,7 @@ def _params_80() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -13113,6 +13264,7 @@ def _params_81() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -13149,6 +13301,7 @@ def _params_82() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", "", "", _T178, _T178, "", "", _T179, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 5
+    p0.untyped_parts = 7
     p0.length = -1
     p0.empty_text = String(_T205)
     p0.scalar_as_list = 1
@@ -13159,6 +13312,7 @@ def _params_82() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T206, _T206, _T206, "", _T206, _T206, _T206, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 14
+    p1.untyped_parts = 64
     p1.spellings.append("plus")
     p1.codes.append(0.0)
     p1.spellings.append("minmax")
@@ -13178,6 +13332,7 @@ def _params_82() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -13323,6 +13478,7 @@ def _params_83() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -13477,6 +13633,7 @@ def _params_84() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -13866,6 +14023,7 @@ def _params_91() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -13911,6 +14069,7 @@ def _params_92() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -14019,6 +14178,7 @@ def _params_95() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -14026,6 +14186,7 @@ def _params_95() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -14098,6 +14259,7 @@ def _params_96() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -14105,6 +14267,7 @@ def _params_96() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -14172,6 +14335,7 @@ def _params_97() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -14179,6 +14343,7 @@ def _params_97() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -14238,6 +14403,7 @@ def _params_98() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -14245,6 +14411,7 @@ def _params_98() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     # rcond
@@ -14339,6 +14506,7 @@ def _params_99() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -14346,12 +14514,14 @@ def _params_99() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     # power_iteration_normalizer
     var p2 = SchemaParam("power_iteration_normalizer", SCHEMA_ENUM, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("auto"))
     schema_kind_texts(p2, e.name, _T247, _T247, _T247, "", _T247, _T247, _T247, _T247, "", "")
+    p2.untyped_parts = 64
     p2.spellings.append("auto")
     p2.codes.append(0.0)
     p2.spellings.append("QR")
@@ -14391,6 +14561,7 @@ def _params_99() -> SchemaEstimator:
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 19
     p5.untyped_rule = 1
+    p5.untyped_parts = 64
     p5.truncate = True
     p5.text_read = 1
     var p5_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
@@ -14412,6 +14583,7 @@ def _params_99() -> SchemaEstimator:
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 21
     p6.untyped_rule = 0
+    p6.untyped_parts = 64
     p6.truthy_otherwise = True
     p6.spellings.append("auto")
     p6.codes.append(2.0)
@@ -14494,6 +14666,7 @@ def _params_100() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -14501,6 +14674,7 @@ def _params_100() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     # algorithm
@@ -14509,6 +14683,7 @@ def _params_100() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T258, _T258, _T258, "", _T258, _T258, _T258, _T258, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 17
+    p2.untyped_parts = 64
     p2.spellings.append("lasso_lars")
     p2.codes.append(0.0)
     p2.spellings.append("lasso_cd")
@@ -14572,12 +14747,14 @@ def _params_100() -> SchemaEstimator:
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, "", "", "", "", "", _T89, "", _T90, "", "")
     p7.untyped_rule = 0
+    p7.untyped_parts = 1
     e.params.append(p7^)
     # cov
     var p8 = SchemaParam("cov", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, "", "", "", "", "", _T89, "", _T90, "", "")
     p8.untyped_rule = 0
+    p8.untyped_parts = 1
     e.params.append(p8^)
     # copy_cov
     var p9 = SchemaParam("copy_cov", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -14707,6 +14884,7 @@ def _params_102() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, "", "", "", "", "", _T9, _T10, _T11, "", "")
     p0.untyped_rule = 0
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -14794,6 +14972,7 @@ def _params_103() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T278, _T278, _T278, "", "", _T278, _T278, _T278, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.positional = True
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -14821,6 +15000,7 @@ def _params_103() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     # axis
@@ -14886,6 +15066,7 @@ def _params_104() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T278, _T278, _T278, "", "", _T278, _T278, _T278, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.positional = True
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -14913,6 +15094,7 @@ def _params_104() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     # axis
@@ -14978,6 +15160,7 @@ def _params_105() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T278, _T278, _T278, "", "", _T278, _T278, _T278, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.positional = True
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15005,6 +15188,7 @@ def _params_105() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     # axis
@@ -15070,6 +15254,7 @@ def _params_106() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T278, _T278, _T278, "", "", _T278, _T278, _T278, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.positional = True
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15097,6 +15282,7 @@ def _params_106() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     # axis
@@ -15162,6 +15348,7 @@ def _params_107() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T278, _T278, _T278, "", "", _T278, _T278, _T278, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.positional = True
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15189,6 +15376,7 @@ def _params_107() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     # axis
@@ -15254,6 +15442,7 @@ def _params_108() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T278, _T278, _T278, "", "", _T278, _T278, _T278, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.positional = True
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15281,6 +15470,7 @@ def _params_108() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     # axis
@@ -15346,6 +15536,7 @@ def _params_109() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T278, _T278, _T278, "", "", _T278, _T278, _T278, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.positional = True
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15373,6 +15564,7 @@ def _params_109() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     # axes
@@ -15381,6 +15573,7 @@ def _params_109() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.untyped_parts = 6
     p3.numbers_tuple = True
     p3.positional = True
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15400,6 +15593,7 @@ def _params_109() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.untyped_parts = 6
     p4.numbers_tuple = True
     p4.positional = True
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15462,6 +15656,7 @@ def _params_110() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T278, _T278, _T278, "", "", _T278, _T278, _T278, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.positional = True
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15489,6 +15684,7 @@ def _params_110() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     # axes
@@ -15497,6 +15693,7 @@ def _params_110() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.untyped_parts = 6
     p3.numbers_tuple = True
     p3.positional = True
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15516,6 +15713,7 @@ def _params_110() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.untyped_parts = 6
     p4.numbers_tuple = True
     p4.positional = True
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15578,6 +15776,7 @@ def _params_111() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T278, _T278, _T278, "", "", _T278, _T278, _T278, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.positional = True
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15605,6 +15804,7 @@ def _params_111() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     # axes
@@ -15613,6 +15813,7 @@ def _params_111() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.untyped_parts = 6
     p3.numbers_tuple = True
     p3.positional = True
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15632,6 +15833,7 @@ def _params_111() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.untyped_parts = 6
     p4.numbers_tuple = True
     p4.positional = True
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15694,6 +15896,7 @@ def _params_112() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T278, _T278, _T278, "", "", _T278, _T278, _T278, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.positional = True
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15721,6 +15924,7 @@ def _params_112() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     # axes
@@ -15729,6 +15933,7 @@ def _params_112() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.untyped_parts = 6
     p3.numbers_tuple = True
     p3.positional = True
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15748,6 +15953,7 @@ def _params_112() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.untyped_parts = 6
     p4.numbers_tuple = True
     p4.positional = True
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15810,6 +16016,7 @@ def _params_113() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T278, _T278, _T278, "", "", _T278, _T278, _T278, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.positional = True
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15837,6 +16044,7 @@ def _params_113() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     # axes
@@ -15846,6 +16054,7 @@ def _params_113() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.untyped_parts = 6
     p3.numbers_tuple = True
     p3.positional = True
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15865,6 +16074,7 @@ def _params_113() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.untyped_parts = 6
     p4.numbers_tuple = True
     p4.positional = True
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15927,6 +16137,7 @@ def _params_114() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T278, _T278, _T278, "", "", _T278, _T278, _T278, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.positional = True
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15954,6 +16165,7 @@ def _params_114() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     # axes
@@ -15963,6 +16175,7 @@ def _params_114() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.untyped_parts = 6
     p3.numbers_tuple = True
     p3.positional = True
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -15982,6 +16195,7 @@ def _params_114() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.untyped_parts = 6
     p4.numbers_tuple = True
     p4.positional = True
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -16044,6 +16258,7 @@ def _params_115() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T278, _T278, _T278, "", "", _T278, _T278, _T278, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.positional = True
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -16071,6 +16286,7 @@ def _params_115() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     # axes
@@ -16080,6 +16296,7 @@ def _params_115() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.untyped_parts = 6
     p3.numbers_tuple = True
     p3.positional = True
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -16099,6 +16316,7 @@ def _params_115() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.untyped_parts = 6
     p4.numbers_tuple = True
     p4.positional = True
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -16161,6 +16379,7 @@ def _params_116() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T278, _T278, _T278, "", "", _T278, _T278, _T278, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.positional = True
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -16188,6 +16407,7 @@ def _params_116() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     # axes
@@ -16197,6 +16417,7 @@ def _params_116() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.untyped_parts = 6
     p3.numbers_tuple = True
     p3.positional = True
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -16216,6 +16437,7 @@ def _params_116() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T291, _T291, _T291, _T291, "", "", _T291, _T291, "", "")
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.untyped_parts = 6
     p4.numbers_tuple = True
     p4.positional = True
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -16276,6 +16498,7 @@ def _params_117() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # n
@@ -16323,6 +16546,7 @@ def _params_118() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # n
@@ -16370,6 +16594,7 @@ def _params_119() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # axes
@@ -16378,6 +16603,7 @@ def _params_119() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", _T287, _T288, _T287, "", "", "", _T287, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 4
+    p1.untyped_parts = 6
     p1.positional = True
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p1_f0.word_index.append(7)
@@ -16434,6 +16660,7 @@ def _params_120() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # axes
@@ -16442,6 +16669,7 @@ def _params_120() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", _T287, _T288, _T287, "", "", "", _T287, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 4
+    p1.untyped_parts = 6
     p1.positional = True
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p1_f0.word_index.append(7)
@@ -16537,6 +16765,7 @@ def _params_121() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", _T168, _T169, _T170, _T171, _T172, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 15
+    p2.untyped_parts = 64
     p2.positional = True
     p2.text_read = 2
     e.params.append(p2^)
@@ -16545,6 +16774,7 @@ def _params_121() -> SchemaEstimator:
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, "", "", "", "", "", "", "", _T90, "", "")
     p3.untyped_rule = 0
+    p3.untyped_parts = 1
     p3.positional = True
     p3.refuse_conds.append(2)
     p3.refuse_cond_texts.append(String(_T297))
@@ -16554,6 +16784,7 @@ def _params_121() -> SchemaEstimator:
     var p4 = SchemaParam("mesh_type", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("unstructured"))
     schema_kind_texts(p4, e.name, _T298, _T298, _T298, "", _T298, _T298, _T10, _T11, "", "")
+    p4.untyped_parts = 64
     p4.positional = True
     p4.refuse_conds.append(3)
     p4.refuse_cond_texts.append(String(_T299))
@@ -16564,6 +16795,7 @@ def _params_121() -> SchemaEstimator:
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, "", "", "", "", "", "", "", _T300, "", "")
     p5.untyped_rule = 0
+    p5.untyped_parts = 1
     p5.positional = True
     p5.refuse_conds.append(4)
     p5.refuse_cond_texts.append(String(_T301))
@@ -16574,6 +16806,7 @@ def _params_121() -> SchemaEstimator:
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, "", "", "", "", "", "", "", _T6, "", "")
     p6.untyped_rule = 0
+    p6.untyped_parts = 64
     p6.positional = True
     p6.refuse_conds.append(5)
     p6.refuse_cond_texts.append(String(_T301))
@@ -16584,6 +16817,7 @@ def _params_121() -> SchemaEstimator:
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, "", "", "", "", "", "", "", _T300, "", "")
     p7.untyped_rule = 0
+    p7.untyped_parts = 1
     p7.positional = True
     p7.refuse_conds.append(6)
     p7.refuse_cond_texts.append(String(_T301))
@@ -16605,6 +16839,7 @@ def _params_121() -> SchemaEstimator:
     schema_kind_texts(p9, e.name, _T303, _T303, _T303, "", _T303, _T303, _T10, _T11, "", "")
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 7
+    p9.untyped_parts = 64
     p9.positional = True
     p9.spellings.append("matheron")
     p9.codes.append(0.0)
@@ -16616,6 +16851,7 @@ def _params_121() -> SchemaEstimator:
     var p10 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p10, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p10.untyped_parts = 64
     p10.enum_text = String(_T14)
     e.params.append(p10^)
     # angles_tol
@@ -16624,6 +16860,7 @@ def _params_121() -> SchemaEstimator:
     schema_kind_texts(p11, e.name, "", "", "", _T168, _T169, _T170, _T171, _T172, "", "")
     p11.pack = SCHEMA_PACK_WORD
     p11.index = 12
+    p11.untyped_parts = 64
     p11.positional = True
     p11.text_read = 2
     e.params.append(p11^)
@@ -16757,6 +16994,7 @@ def _params_122() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # latlon
@@ -16773,6 +17011,7 @@ def _params_122() -> SchemaEstimator:
     var p2 = SchemaParam("mesh_type", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("unstructured"))
     schema_kind_texts(p2, e.name, _T308, _T308, _T308, "", _T308, _T308, _T10, _T11, "", "")
+    p2.untyped_parts = 64
     p2.positional = True
     p2.refuse_conds.append(1)
     p2.refuse_cond_texts.append(String(_T309))
@@ -16783,6 +17022,7 @@ def _params_122() -> SchemaEstimator:
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, "", "", "", "", "", "", "", _T310, "", "")
     p3.untyped_rule = 0
+    p3.untyped_parts = 4
     p3.numbers_tuple = True
     p3.positional = True
     p3.refuse_conds.append(2)
@@ -16823,6 +17063,7 @@ def _params_122() -> SchemaEstimator:
     schema_kind_texts(p5, e.name, "", "", "", _T249, "", _T249, _T312, _T313, "", "")
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 9
+    p5.untyped_parts = 64
     p5.truncate = True
     p5.positional = True
     p5.none_number = -9.223372036854776e+18
@@ -16875,6 +17116,7 @@ def _params_123() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", "", "", "", "", _T314, _T62, _T63, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
+    p0.untyped_parts = 64
     p0.positional = True
     e.params.append(p0^)
     # connection
@@ -16883,6 +17125,7 @@ def _params_123() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T315, _T315, _T315, "", _T315, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 4
+    p1.untyped_parts = 64
     p1.positional = True
     p1.spellings.append("weak")
     p1.codes.append(0.0)
@@ -16896,12 +17139,14 @@ def _params_123() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T314, _T62, _T63, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 5
+    p2.untyped_parts = 64
     p2.positional = True
     e.params.append(p2^)
     # numeric_mode
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.positional = True
     p3.enum_text = String(_T7)
     p3.fold = 2
@@ -16910,6 +17155,7 @@ def _params_123() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -16956,6 +17202,7 @@ def _params_124() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", "", "", _T168, _T169, _T170, _T171, _T172, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 24
+    p0.untyped_parts = 64
     p0.positional = True
     p0.text_read = 2
     e.params.append(p0^)
@@ -16963,6 +17210,7 @@ def _params_124() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.positional = True
     p1.enum_text = String(_T7)
     p1.fold = 2
@@ -16971,6 +17219,7 @@ def _params_124() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -17016,6 +17265,7 @@ def _params_125() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -17023,6 +17273,7 @@ def _params_125() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -17078,6 +17329,7 @@ def _params_126() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -17085,6 +17337,7 @@ def _params_126() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -17140,6 +17393,7 @@ def _params_127() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T318, _T318, _T318, "", _T318, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 6
+    p0.untyped_parts = 64
     p0.spellings.append("tanimoto")
     p0.codes.append(0.0)
     p0.spellings.append("jaccard")
@@ -17153,6 +17407,7 @@ def _params_127() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -17160,6 +17415,7 @@ def _params_127() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -17215,6 +17471,7 @@ def _params_128() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T318, _T318, _T318, "", _T318, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 6
+    p0.untyped_parts = 64
     p0.spellings.append("tanimoto")
     p0.codes.append(0.0)
     p0.spellings.append("jaccard")
@@ -17238,11 +17495,13 @@ def _params_128() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T314, _T62, _T63, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 8
+    p2.untyped_parts = 64
     e.params.append(p2^)
     # numeric_mode
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -17250,6 +17509,7 @@ def _params_128() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -17324,6 +17584,7 @@ def _params_129() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", "", "", _T168, _T169, _T170, _T171, _T172, "", "")
     p0.pack = SCHEMA_PACK_WORD
     p0.index = 24
+    p0.untyped_parts = 64
     p0.positional = True
     p0.text_read = 2
     e.params.append(p0^)
@@ -17333,6 +17594,7 @@ def _params_129() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T318, _T318, _T318, "", _T318, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 6
+    p1.untyped_parts = 64
     p1.spellings.append("tanimoto")
     p1.codes.append(0.0)
     p1.spellings.append("jaccard")
@@ -17346,6 +17608,7 @@ def _params_129() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -17353,6 +17616,7 @@ def _params_129() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -17408,6 +17672,7 @@ def _params_130() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T323, _T323, _T323, "", "", _T4, _T5, _T6, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -17453,6 +17718,7 @@ def _params_130() -> SchemaEstimator:
     schema_kind_texts(p5, e.name, _T327, _T327, _T327, "", "", _T4, _T5, _T6, "", "")
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 8
+    p5.untyped_parts = 64
     p5.none_number = 0.0
     var p5_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p5.forms.append(p5_f0^)
@@ -17487,6 +17753,7 @@ def _params_130() -> SchemaEstimator:
     schema_kind_texts(p7, e.name, "", "", _T329, _T329, "", "", _T332, _T333, "", "")
     p7.pack = SCHEMA_PACK_AUX
     p7.index = 7
+    p7.untyped_parts = 6
     p7.length = -1
     p7.scalar_as_list = 1
     e.params.append(p7^)
@@ -17494,6 +17761,7 @@ def _params_130() -> SchemaEstimator:
     var p8 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p8.untyped_parts = 64
     p8.enum_text = String(_T7)
     p8.fold = 2
     e.params.append(p8^)
@@ -17501,6 +17769,7 @@ def _params_130() -> SchemaEstimator:
     var p9 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p9, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p9.untyped_parts = 64
     p9.enum_text = String(_T14)
     e.params.append(p9^)
     return e^
@@ -17550,6 +17819,7 @@ def _params_131() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T335, _T335, _T335, "", _T335, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 7
+    p0.untyped_parts = 64
     p0.spellings.append("moran")
     p0.codes.append(0.0)
     p0.spellings.append("geary")
@@ -17584,6 +17854,7 @@ def _params_131() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T338, _T338, _T338, "", "", _T4, _T5, _T6, "", "")
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 11
+    p4.untyped_parts = 64
     p4.none_number = -1.0
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p4.forms.append(p4_f0^)
@@ -17609,6 +17880,7 @@ def _params_131() -> SchemaEstimator:
     schema_kind_texts(p6, e.name, _T340, _T340, _T340, "", "", _T4, _T5, _T6, "", "")
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 13
+    p6.untyped_parts = 64
     p6.none_number = -1.0
     var p6_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p6.forms.append(p6_f0^)
@@ -17631,6 +17903,7 @@ def _params_131() -> SchemaEstimator:
     var p8 = SchemaParam("backend", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("loky"))
     schema_kind_texts(p8, e.name, _T342, _T342, _T342, "", _T342, _T9, _T10, _T11, "", "")
+    p8.untyped_parts = 64
     e.params.append(p8^)
     # show_progress_bar
     var p9 = SchemaParam("show_progress_bar", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -17641,6 +17914,7 @@ def _params_131() -> SchemaEstimator:
     var p10 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p10, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p10.untyped_parts = 64
     p10.enum_text = String(_T7)
     p10.fold = 2
     e.params.append(p10^)
@@ -17648,6 +17922,7 @@ def _params_131() -> SchemaEstimator:
     var p11 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p11, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p11.untyped_parts = 64
     p11.enum_text = String(_T14)
     e.params.append(p11^)
     return e^
@@ -17809,6 +18084,7 @@ def _params_132() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T343, _T343, _T343, "", _T343, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 5
+    p0.untyped_parts = 64
     p0.spellings.append("F")
     p0.codes.append(0.0)
     p0.spellings.append("G")
@@ -17825,6 +18101,7 @@ def _params_132() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T345, _T345, _T345, "", _T345, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 6
+    p1.untyped_parts = 64
     p1.spellings.append("euclidean")
     p1.codes.append(0.0)
     p1.enum_text = String(_T346)
@@ -17921,6 +18198,7 @@ def _params_132() -> SchemaEstimator:
     schema_kind_texts(p9, e.name, _T353, _T353, _T353, "", "", _T4, _T5, _T6, "", "")
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 12
+    p9.untyped_parts = 64
     p9.none_number = -1.0
     var p9_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p9.forms.append(p9_f0^)
@@ -17942,6 +18220,7 @@ def _params_132() -> SchemaEstimator:
     schema_kind_texts(p10, e.name, _T355, _T355, _T355, "", "", "", "", _T356, "", "")
     p10.pack = SCHEMA_PACK_AUX
     p10.index = 7
+    p10.untyped_parts = 71
     var p10_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p10_f0.word_index.append(26)
     p10_f0.word_what.append(4)
@@ -17968,6 +18247,7 @@ def _params_132() -> SchemaEstimator:
     var p11 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p11, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p11.untyped_parts = 64
     p11.enum_text = String(_T7)
     p11.fold = 2
     e.params.append(p11^)
@@ -17975,6 +18255,7 @@ def _params_132() -> SchemaEstimator:
     var p12 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p12, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p12.untyped_parts = 64
     p12.enum_text = String(_T14)
     e.params.append(p12^)
     return e^
@@ -18066,6 +18347,7 @@ def _params_133() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T360, _T360, _T360, "", _T360, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 7
+    p0.untyped_parts = 64
     p0.spellings.append("none")
     p0.codes.append(0.0)
     p0.spellings.append("total")
@@ -18091,6 +18373,7 @@ def _params_133() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T363, _T363, _T363, "", _T363, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 9
+    p2.untyped_parts = 64
     p2.spellings.append("keep")
     p2.codes.append(0.0)
     p2.spellings.append("zero")
@@ -18134,6 +18417,7 @@ def _params_133() -> SchemaEstimator:
     var p7 = SchemaParam("backend", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("loky"))
     schema_kind_texts(p7, e.name, _T342, _T342, _T342, "", _T342, _T9, _T10, _T11, "", "")
+    p7.untyped_parts = 64
     e.params.append(p7^)
     # show_progress_bar
     var p8 = SchemaParam("show_progress_bar", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -18144,6 +18428,7 @@ def _params_133() -> SchemaEstimator:
     var p9 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p9, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p9.untyped_parts = 64
     p9.enum_text = String(_T7)
     p9.fold = 2
     e.params.append(p9^)
@@ -18151,6 +18436,7 @@ def _params_133() -> SchemaEstimator:
     var p10 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p10, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p10.untyped_parts = 64
     p10.enum_text = String(_T14)
     e.params.append(p10^)
     return e^
@@ -18216,6 +18502,7 @@ def _params_134() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", _T367, _T367, _T367, _T367, "", "", _T368, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 7
+    p0.untyped_parts = 7
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_INT)
     p0_f0.word_index.append(6)
     p0_f0.word_what.append(0)
@@ -18247,6 +18534,7 @@ def _params_134() -> SchemaEstimator:
     var p3 = SchemaParam("backend", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("loky"))
     schema_kind_texts(p3, e.name, _T342, _T342, _T342, "", _T342, _T9, _T10, _T11, "", "")
+    p3.untyped_parts = 64
     e.params.append(p3^)
     # show_progress_bar
     var p4 = SchemaParam("show_progress_bar", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -18257,6 +18545,7 @@ def _params_134() -> SchemaEstimator:
     var p5 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T7)
     p5.fold = 2
     e.params.append(p5^)
@@ -18264,6 +18553,7 @@ def _params_134() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -18317,6 +18607,7 @@ def _params_135() -> SchemaEstimator:
     var p0 = SchemaParam("path", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T370, _T371, _T372, "", _T373, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.path = 1
@@ -18326,6 +18617,7 @@ def _params_135() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T374, _T374, _T374, "", "", "", _T375, _T376, "", "")
     p1.none_flag_word = 3
+    p1.untyped_parts = 2
     e.params.append(p1^)
     return e^
 
@@ -18364,6 +18656,7 @@ def _params_136() -> SchemaEstimator:
     var p0 = SchemaParam("path", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T377, _T377, _T377, "", _T377, _T377, _T377, _T377, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.path = 1
@@ -18394,6 +18687,7 @@ def _params_137() -> SchemaEstimator:
     var p0 = SchemaParam("path", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T377, _T377, _T377, "", _T377, _T377, _T377, _T377, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.path = 1
@@ -18435,6 +18729,7 @@ def _params_138() -> SchemaEstimator:
     var p0 = SchemaParam("path", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T377, _T377, _T377, "", _T377, _T377, _T377, _T377, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.path = 1
@@ -18478,6 +18773,7 @@ def _params_139() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T378, _T378, _T378, _T378, _T378, "", "", _T379, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 4
+    p0.untyped_parts = 7
     p0.length = -1
     p0.required = True
     p0.positional = True
@@ -18503,6 +18799,7 @@ def _params_139() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T382, _T382, _T382, "", _T382, _T382, _T382, _T382, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 21
+    p2.untyped_parts = 64
     p2.positional = True
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p2.forms.append(p2_f0^)
@@ -18556,6 +18853,7 @@ def _params_139() -> SchemaEstimator:
     schema_kind_texts(p7, e.name, "", "", "", "", "", "", "", _T383, "", "")
     p7.pack = SCHEMA_PACK_AUX
     p7.index = 5
+    p7.untyped_parts = 6
     p7.positional = True
     var p7_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p7_f0.word_index.append(42)
@@ -18592,6 +18890,7 @@ def _params_139() -> SchemaEstimator:
     schema_kind_texts(p8, e.name, _T382, _T382, _T382, "", _T382, _T9, _T10, _T11, "", "")
     p8.pack = SCHEMA_PACK_WORD_BITS
     p8.index = 25
+    p8.untyped_parts = 64
     p8.spellings.append("skimage")
     p8.codes.append(0.0)
     p8.spellings.append("pil")
@@ -18606,6 +18905,7 @@ def _params_139() -> SchemaEstimator:
     schema_kind_texts(p9, e.name, "", _T381, _T381, "", "", _T386, _T387, _T388, "", "")
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 26
+    p9.untyped_parts = 64
     var p9_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p9_f0.word_index.append(39)
     p9_f0.word_what.append(4)
@@ -18652,6 +18952,7 @@ def _params_139() -> SchemaEstimator:
     p10.pack = SCHEMA_PACK_AUX
     p10.index = 6
     p10.untyped_rule = 0
+    p10.untyped_parts = 6
     var p10_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p10_f0.word_index.append(43)
     p10_f0.word_what.append(4)
@@ -18695,6 +18996,7 @@ def _params_139() -> SchemaEstimator:
     var p12 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p12, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p12.untyped_parts = 64
     p12.enum_text = String(_T7)
     p12.fold = 2
     e.params.append(p12^)
@@ -18702,6 +19004,7 @@ def _params_139() -> SchemaEstimator:
     var p13 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p13.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p13, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p13.untyped_parts = 64
     p13.enum_text = String(_T14)
     e.params.append(p13^)
     return e^
@@ -18745,6 +19048,7 @@ def _params_140() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", "", _T383, _T383, _T383, "", "", _T383, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 4
+    p0.untyped_parts = 6
     p0.required = True
     p0.positional = True
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
@@ -18781,6 +19085,7 @@ def _params_140() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T382, _T382, _T382, "", _T382, _T382, _T382, _T382, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 21
+    p2.untyped_parts = 64
     p2.positional = True
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p2.forms.append(p2_f0^)
@@ -18834,6 +19139,7 @@ def _params_140() -> SchemaEstimator:
     schema_kind_texts(p7, e.name, "", "", "", "", "", "", "", _T383, "", "")
     p7.pack = SCHEMA_PACK_AUX
     p7.index = 5
+    p7.untyped_parts = 6
     p7.positional = True
     var p7_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p7_f0.word_index.append(42)
@@ -18881,6 +19187,7 @@ def _params_140() -> SchemaEstimator:
     var p9 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p9, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p9.untyped_parts = 64
     p9.enum_text = String(_T7)
     p9.fold = 2
     e.params.append(p9^)
@@ -18888,6 +19195,7 @@ def _params_140() -> SchemaEstimator:
     var p10 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p10, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p10.untyped_parts = 64
     p10.enum_text = String(_T14)
     e.params.append(p10^)
     return e^
@@ -18929,6 +19237,7 @@ def _params_141() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", "", _T391, _T391, _T391, "", "", _T391, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 4
+    p0.untyped_parts = 6
     p0.required = True
     p0.positional = True
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
@@ -18949,6 +19258,7 @@ def _params_141() -> SchemaEstimator:
     var p1 = SchemaParam("output", SCHEMA_IGNORED, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_X)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T392, _T392, _T392, _T392, "", _T392, _T392, _T393, "", "")
+    p1.untyped_parts = 1
     p1.positional = True
     e.params.append(p1^)
     # order
@@ -18965,6 +19275,7 @@ def _params_141() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T382, _T382, _T382, "", _T382, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 21
+    p3.untyped_parts = 64
     p3.positional = True
     p3.spellings.append("nearest")
     p3.codes.append(0.0)
@@ -19013,6 +19324,7 @@ def _params_141() -> SchemaEstimator:
     var p7 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T7)
     p7.fold = 2
     e.params.append(p7^)
@@ -19020,6 +19332,7 @@ def _params_141() -> SchemaEstimator:
     var p8 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p8.untyped_parts = 64
     p8.enum_text = String(_T14)
     e.params.append(p8^)
     return e^
@@ -19056,6 +19369,7 @@ def _params_142() -> SchemaEstimator:
     var p0 = SchemaParam("output", SCHEMA_IGNORED, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_X)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T392, _T392, _T392, _T392, "", _T392, _T392, _T393, "", "")
+    p0.untyped_parts = 1
     p0.positional = True
     e.params.append(p0^)
     # order
@@ -19072,6 +19386,7 @@ def _params_142() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T382, _T382, _T382, "", _T382, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 21
+    p2.untyped_parts = 64
     p2.positional = True
     p2.spellings.append("nearest")
     p2.codes.append(0.0)
@@ -19112,6 +19427,7 @@ def _params_142() -> SchemaEstimator:
     var p5 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T7)
     p5.fold = 2
     e.params.append(p5^)
@@ -19119,6 +19435,7 @@ def _params_142() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -19167,6 +19484,7 @@ def _params_143() -> SchemaEstimator:
     var p1 = SchemaParam("output", SCHEMA_IGNORED, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_X)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T392, _T392, _T392, _T392, "", _T392, _T392, _T393, "", "")
+    p1.untyped_parts = 1
     p1.positional = True
     e.params.append(p1^)
     # mode
@@ -19175,6 +19493,7 @@ def _params_143() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T382, _T382, _T382, "", _T382, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 21
+    p2.untyped_parts = 64
     p2.positional = True
     p2.spellings.append("nearest")
     p2.codes.append(0.0)
@@ -19198,6 +19517,7 @@ def _params_143() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -19205,6 +19525,7 @@ def _params_143() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -19255,6 +19576,7 @@ def _params_144() -> SchemaEstimator:
     var p2 = SchemaParam("output", SCHEMA_IGNORED, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_X)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T392, _T392, _T392, _T392, "", _T392, _T392, _T393, "", "")
+    p2.untyped_parts = 1
     p2.positional = True
     e.params.append(p2^)
     # mode
@@ -19263,6 +19585,7 @@ def _params_144() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T382, _T382, _T382, "", _T382, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 21
+    p3.untyped_parts = 64
     p3.positional = True
     p3.spellings.append("nearest")
     p3.codes.append(0.0)
@@ -19286,6 +19609,7 @@ def _params_144() -> SchemaEstimator:
     var p4 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T7)
     p4.fold = 2
     e.params.append(p4^)
@@ -19293,6 +19617,7 @@ def _params_144() -> SchemaEstimator:
     var p5 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T14)
     e.params.append(p5^)
     return e^
@@ -19329,6 +19654,7 @@ def _params_145() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", "", _T383, _T383, _T383, "", "", _T383, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 4
+    p0.untyped_parts = 6
     p0.required = True
     p0.positional = True
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
@@ -19351,6 +19677,7 @@ def _params_145() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", _T383, _T383, _T383, "", "", _T383, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 5
+    p1.untyped_parts = 6
     p1.required = True
     p1.positional = True
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
@@ -19429,6 +19756,7 @@ def _params_145() -> SchemaEstimator:
     var p8 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p8.untyped_parts = 64
     p8.enum_text = String(_T7)
     p8.fold = 2
     e.params.append(p8^)
@@ -19436,6 +19764,7 @@ def _params_145() -> SchemaEstimator:
     var p9 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p9, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p9.untyped_parts = 64
     p9.enum_text = String(_T14)
     e.params.append(p9^)
     return e^
@@ -19491,6 +19820,7 @@ def _params_146() -> SchemaEstimator:
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T89, "", _T90, "", "")
     p2.untyped_rule = 0
+    p2.untyped_parts = 1
     p2.refuse_text = String(_T398)
     e.params.append(p2^)
     # identical
@@ -19505,6 +19835,7 @@ def _params_146() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -19695,6 +20026,7 @@ def _params_150() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -19733,6 +20065,7 @@ def _params_151() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -19770,6 +20103,7 @@ def _params_152() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -19815,6 +20149,7 @@ def _params_153() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -19884,12 +20219,14 @@ def _params_154() -> SchemaEstimator:
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T89, "", _T90, "", "")
     p2.untyped_rule = 0
+    p2.untyped_parts = 1
     p2.refuse_text = String(_T404)
     e.params.append(p2^)
     # device
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -19969,12 +20306,14 @@ def _params_155() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, "", "", "", "", "", _T89, "", _T90, "", "")
     p0.untyped_rule = 0
+    p0.untyped_parts = 1
     p0.refuse_text = String(_T406)
     e.params.append(p0^)
     # device
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -20053,6 +20392,7 @@ def _params_156() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -20102,6 +20442,7 @@ def _params_157() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -20168,12 +20509,14 @@ def _params_158() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, "", "", "", "", "", _T89, "", _T90, "", "")
     p0.untyped_rule = 0
+    p0.untyped_parts = 1
     p0.refuse_text = String(_T410)
     e.params.append(p0^)
     # device
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -20280,6 +20623,7 @@ def _params_159() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T411, _T411, _T411, "", _T411, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 0
+    p0.untyped_parts = 64
     p0.positional = True
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p0_f0.spellings.append("r")
@@ -20305,6 +20649,7 @@ def _params_159() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -20367,6 +20712,7 @@ def _params_160() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T413, _T413, _T413, "", _T413, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 0
+    p0.untyped_parts = 64
     p0.positional = True
     p0.spellings.append("L")
     p0.codes.append(1.0)
@@ -20378,6 +20724,7 @@ def _params_160() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -20423,6 +20770,7 @@ def _params_161() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -20492,6 +20840,7 @@ def _params_162() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -20545,6 +20894,7 @@ def _params_163() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -20552,6 +20902,7 @@ def _params_163() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -20698,6 +21049,7 @@ def _params_164() -> SchemaEstimator:
     p5.pack = SCHEMA_PACK_AUX
     p5.index = 14
     p5.untyped_rule = 0
+    p5.untyped_parts = 1
     var p5_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p5_f0.word_index.append(74)
     p5_f0.word_what.append(4)
@@ -20721,6 +21073,7 @@ def _params_164() -> SchemaEstimator:
     var p6 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T7)
     p6.fold = 2
     e.params.append(p6^)
@@ -20728,6 +21081,7 @@ def _params_164() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -20794,6 +21148,7 @@ def _params_165() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T423, _T423, _T423, "", "", _T4, _T5, _T6, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -20826,12 +21181,14 @@ def _params_165() -> SchemaEstimator:
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, "", "", "", "", "", _T89, "", _T90, "", "")
     p3.untyped_rule = 0
+    p3.untyped_parts = 1
     p3.refuse_text = String(_T425)
     e.params.append(p3^)
     # device
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -21071,6 +21428,7 @@ def _params_170() -> SchemaEstimator:
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T89, "", _T90, "", "")
     p2.untyped_rule = 0
+    p2.untyped_parts = 1
     p2.refuse_text = String(_T404)
     e.params.append(p2^)
     return e^
@@ -21166,6 +21524,7 @@ def _params_171() -> SchemaEstimator:
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T89, "", _T90, "", "")
     p2.untyped_rule = 0
+    p2.untyped_parts = 1
     p2.refuse_text = String(_T398)
     e.params.append(p2^)
     # identical
@@ -21180,6 +21539,7 @@ def _params_171() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -21336,6 +21696,7 @@ def _params_174() -> SchemaEstimator:
     var p0 = SchemaParam("corpus", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T370, _T371, _T372, "", _T373, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -21345,11 +21706,13 @@ def _params_174() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T429, _T429, _T429, "", "", _T429, _T429, _T429, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 5
+    p1.untyped_parts = 68
     e.params.append(p1^)
     # cache_dir
     var p2 = SchemaParam("cache_dir", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T370, _T371, _T372, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     e.params.append(p2^)
     # vocab_size
     var p3 = SchemaParam("vocab_size", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -21417,6 +21780,7 @@ def _params_174() -> SchemaEstimator:
     var p9 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p9, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p9.untyped_parts = 64
     p9.enum_text = String(_T14)
     e.params.append(p9^)
     return e^
@@ -21473,12 +21837,14 @@ def _layout_175() -> FunctionLayout:
     var lay = FunctionLayout(String("require_vocabulary"), String("lm_corpus.require_vocabulary"), String("mojolearn.lm_corpus.functions.v1"), 1, 0, 4, 12, 0)
     var o0 = FunctionOutputSpec(String("tokenizer"), 0, 3, 0, -1)
     o0.from_result = True
+    o0.given_param = String("tokenizer")
     lay.outputs.append(o0^)
     lay.result_object = True
     lay.devices = 3
     lay.modes = 3
     lay.takes_estimator = True
     lay.texts.append(FunctionTextSpec(String("model"), 0, 0))
+    lay.has_given = True
     return lay^
 
 
@@ -21504,6 +21870,7 @@ def _params_176() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T442, _T442, _T442, "", _T373, _T442, _T442, _T442, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 5
+    p1.untyped_parts = 68
     p1.required = True
     p1.positional = True
     e.params.append(p1^)
@@ -21515,6 +21882,7 @@ def _layout_176() -> FunctionLayout:
     var lay = FunctionLayout(String("tokenizer_for"), String("lm_corpus.tokenizer_for"), String("mojolearn.lm_corpus.functions.v1"), 2, 0, 4, 12, 0)
     var o0 = FunctionOutputSpec(String("tokenizer"), 0, 3, 0, -1)
     o0.from_result = True
+    o0.given_param = String("vocabulary")
     lay.outputs.append(o0^)
     lay.result_object = True
     lay.devices = 3
@@ -21524,6 +21892,7 @@ def _layout_176() -> FunctionLayout:
     var t1 = FunctionTextSpec(String("vocabulary"), 2, 3)
     t1.pair = True
     lay.texts.append(t1^)
+    lay.has_given = True
     return lay^
 
 
@@ -21538,6 +21907,7 @@ def _params_177() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T443, _T443, _T443, "", _T443, _T443, _T443, _T443, "", "")
     p0.json_text = True
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -21602,6 +21972,7 @@ def _params_179() -> SchemaEstimator:
     var p0 = SchemaParam("name", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T444, _T444, _T444, "", _T444, _T444, _T444, _T444, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -21611,6 +21982,7 @@ def _params_179() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T370, _T371, _T372, "", "", _T445, _T446, _T447, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 3
+    p1.untyped_parts = 64
     p1.est_fitted = 2
     p1.est_family = 62
     p1.est_kinds.append("GraphIR")
@@ -21620,6 +21992,7 @@ def _params_179() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -21627,11 +22000,13 @@ def _params_179() -> SchemaEstimator:
     var p3 = SchemaParam("cache", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p3.untyped_rule = 0
+    p3.untyped_parts = 64
     e.params.append(p3^)
     # device
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -21675,6 +22050,7 @@ def _params_180() -> SchemaEstimator:
     # regex
     var p0 = SchemaParam("regex", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p0.untyped_parts = 71
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -21711,6 +22087,7 @@ def _params_181() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # pattern
@@ -21719,6 +22096,7 @@ def _params_181() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T449, _T449, _T449, "", _T449, _T449, _T449, _T449, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 2
+    p1.untyped_parts = 64
     p1.required = True
     p1.positional = True
     p1.spellings.append("gpt2")
@@ -21769,6 +22147,7 @@ def _params_182() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T452, _T452, _T452, "", _T452, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 0
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.spellings.append("float32")
@@ -21783,6 +22162,7 @@ def _params_182() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -21826,12 +22206,14 @@ def _params_183() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("weights"))
     schema_kind_texts(p0, e.name, "", "", "", "", "", _T9, _T10, _T11, "", "")
     p0.untyped_rule = 0
+    p0.untyped_parts = 64
     p0.positional = True
     e.params.append(p0^)
     # device
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -21878,12 +22260,14 @@ def _params_184() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("weights"))
     schema_kind_texts(p0, e.name, "", "", "", "", "", _T9, _T10, _T11, "", "")
     p0.untyped_rule = 0
+    p0.untyped_parts = 64
     p0.positional = True
     e.params.append(p0^)
     # device
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -21996,6 +22380,7 @@ def _params_187() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T452, _T452, _T452, "", _T452, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 0
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.spellings.append("float32")
@@ -22010,12 +22395,14 @@ def _params_187() -> SchemaEstimator:
     var p1 = SchemaParam("name", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("weight"))
     schema_kind_texts(p1, e.name, _T454, _T454, _T454, "", _T454, _T9, _T10, _T11, "", "")
+    p1.untyped_parts = 64
     p1.positional = True
     e.params.append(p1^)
     # device
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -22071,12 +22458,14 @@ def _params_188() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("weight"))
     schema_kind_texts(p0, e.name, "", "", "", "", "", _T9, _T10, _T11, "", "")
     p0.untyped_rule = 0
+    p0.untyped_parts = 64
     p0.positional = True
     e.params.append(p0^)
     # device
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -22126,6 +22515,7 @@ def _params_189() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -22276,6 +22666,7 @@ def _params_192() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T457, _T457, _T457, "", _T457, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 4
+    p2.untyped_parts = 64
     p2.spellings.append("nearest_neighbors")
     p2.codes.append(0.0)
     p2.spellings.append("precomputed")
@@ -22338,6 +22729,7 @@ def _params_192() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -22422,6 +22814,7 @@ def _params_193() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -22451,6 +22844,7 @@ def _params_194() -> SchemaEstimator:
     var p0 = SchemaParam("flag", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T117, _T118, _T119, "", _T121, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -22458,6 +22852,7 @@ def _params_194() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -22465,6 +22860,7 @@ def _params_194() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -22526,6 +22922,7 @@ def _params_195() -> SchemaEstimator:
     var p0 = SchemaParam("flag", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T117, _T118, _T119, "", _T121, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -22533,6 +22930,7 @@ def _params_195() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -22540,6 +22938,7 @@ def _params_195() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -22607,6 +23006,7 @@ def _params_196() -> SchemaEstimator:
     var p0 = SchemaParam("flag", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T117, _T118, _T119, "", _T121, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -22614,6 +23014,7 @@ def _params_196() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -22621,6 +23022,7 @@ def _params_196() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -22689,6 +23091,7 @@ def _params_197() -> SchemaEstimator:
     var p0 = SchemaParam("flag", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T117, _T118, _T119, "", _T121, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -22696,6 +23099,7 @@ def _params_197() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -22703,6 +23107,7 @@ def _params_197() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -22771,6 +23176,7 @@ def _params_198() -> SchemaEstimator:
     var p0 = SchemaParam("flag", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T117, _T118, _T119, "", _T121, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -22778,6 +23184,7 @@ def _params_198() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -22785,6 +23192,7 @@ def _params_198() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -22853,6 +23261,7 @@ def _params_199() -> SchemaEstimator:
     var p0 = SchemaParam("flag", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T117, _T118, _T119, "", _T121, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -22860,6 +23269,7 @@ def _params_199() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -22867,6 +23277,7 @@ def _params_199() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -22935,6 +23346,7 @@ def _params_200() -> SchemaEstimator:
     var p0 = SchemaParam("flag", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T117, _T118, _T119, "", _T121, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -22942,6 +23354,7 @@ def _params_200() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -22949,6 +23362,7 @@ def _params_200() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -23017,6 +23431,7 @@ def _params_201() -> SchemaEstimator:
     var p0 = SchemaParam("flag", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T117, _T118, _T119, "", _T121, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -23043,6 +23458,7 @@ def _params_201() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -23050,6 +23466,7 @@ def _params_201() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -23198,6 +23615,7 @@ def _params_202() -> SchemaEstimator:
     var p6 = SchemaParam("method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("euler"))
     schema_kind_texts(p6, e.name, _T167, _T167, _T167, "", _T167, _T9, _T10, _T11, "", "")
+    p6.untyped_parts = 64
     e.params.append(p6^)
     # random_state
     var p7 = SchemaParam("random_state", SCHEMA_UNION, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -23215,6 +23633,7 @@ def _params_202() -> SchemaEstimator:
     var p8 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p8.untyped_parts = 64
     p8.enum_text = String(_T7)
     p8.fold = 2
     e.params.append(p8^)
@@ -23222,6 +23641,7 @@ def _params_202() -> SchemaEstimator:
     var p9 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p9, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p9.untyped_parts = 64
     p9.enum_text = String(_T14)
     e.params.append(p9^)
     return e^
@@ -23342,6 +23762,7 @@ def _params_203() -> SchemaEstimator:
     var p7 = SchemaParam("method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("euler"))
     schema_kind_texts(p7, e.name, _T167, _T167, _T167, "", _T167, _T9, _T10, _T11, "", "")
+    p7.untyped_parts = 64
     e.params.append(p7^)
     # random_state
     var p8 = SchemaParam("random_state", SCHEMA_UNION, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -23359,6 +23780,7 @@ def _params_203() -> SchemaEstimator:
     var p9 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p9, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p9.untyped_parts = 64
     p9.enum_text = String(_T7)
     p9.fold = 2
     e.params.append(p9^)
@@ -23366,6 +23788,7 @@ def _params_203() -> SchemaEstimator:
     var p10 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p10, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p10.untyped_parts = 64
     p10.enum_text = String(_T14)
     e.params.append(p10^)
     return e^
@@ -23519,6 +23942,7 @@ def _params_204() -> SchemaEstimator:
     var p10 = SchemaParam("method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("euler"))
     schema_kind_texts(p10, e.name, _T167, _T167, _T167, "", _T167, _T9, _T10, _T11, "", "")
+    p10.untyped_parts = 64
     e.params.append(p10^)
     # random_state
     var p11 = SchemaParam("random_state", SCHEMA_UNION, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -23536,6 +23960,7 @@ def _params_204() -> SchemaEstimator:
     var p12 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p12, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p12.untyped_parts = 64
     p12.enum_text = String(_T7)
     p12.fold = 2
     e.params.append(p12^)
@@ -23543,6 +23968,7 @@ def _params_204() -> SchemaEstimator:
     var p13 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p13.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p13, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p13.untyped_parts = 64
     p13.enum_text = String(_T14)
     e.params.append(p13^)
     return e^
@@ -23572,6 +23998,7 @@ def _params_205() -> SchemaEstimator:
     var p0 = SchemaParam("flag", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T471, _T471, _T471, "", _T471, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -23674,6 +24101,7 @@ def _params_205() -> SchemaEstimator:
     var p10 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p10, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p10.untyped_parts = 64
     p10.enum_text = String(_T7)
     p10.fold = 2
     e.params.append(p10^)
@@ -23681,6 +24109,7 @@ def _params_205() -> SchemaEstimator:
     var p11 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p11, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p11.untyped_parts = 64
     p11.enum_text = String(_T14)
     e.params.append(p11^)
     return e^
@@ -23719,6 +24148,7 @@ def _params_206() -> SchemaEstimator:
     var p0 = SchemaParam("flag", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T471, _T471, _T471, "", _T471, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -23791,6 +24221,7 @@ def _params_206() -> SchemaEstimator:
     var p7 = SchemaParam("average", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("arithmetic"))
     schema_kind_texts(p7, e.name, _T167, _T167, _T167, "", _T167, _T9, _T10, _T11, "", "")
+    p7.untyped_parts = 64
     e.params.append(p7^)
     # n_steps
     var p8 = SchemaParam("n_steps", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -23836,6 +24267,7 @@ def _params_206() -> SchemaEstimator:
     var p12 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p12, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p12.untyped_parts = 64
     p12.enum_text = String(_T7)
     p12.fold = 2
     e.params.append(p12^)
@@ -23843,6 +24275,7 @@ def _params_206() -> SchemaEstimator:
     var p13 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p13.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p13, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p13.untyped_parts = 64
     p13.enum_text = String(_T14)
     e.params.append(p13^)
     return e^
@@ -23882,6 +24315,7 @@ def _params_207() -> SchemaEstimator:
     var p0 = SchemaParam("flag", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T471, _T471, _T471, "", _T471, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -23955,6 +24389,7 @@ def _params_207() -> SchemaEstimator:
     var p7 = SchemaParam("barrier_type", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T167, _T167, _T167, "", _T167, _T9, _T10, _T11, "", "")
+    p7.untyped_parts = 64
     p7.required = True
     p7.positional = True
     e.params.append(p7^)
@@ -24021,6 +24456,7 @@ def _params_207() -> SchemaEstimator:
     var p14 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p14.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p14, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p14.untyped_parts = 64
     p14.enum_text = String(_T7)
     p14.fold = 2
     e.params.append(p14^)
@@ -24028,6 +24464,7 @@ def _params_207() -> SchemaEstimator:
     var p15 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p15.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p15, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p15.untyped_parts = 64
     p15.enum_text = String(_T14)
     e.params.append(p15^)
     return e^
@@ -24067,6 +24504,7 @@ def _params_208() -> SchemaEstimator:
     var p0 = SchemaParam("flag", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T471, _T471, _T471, "", _T471, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -24179,6 +24617,7 @@ def _params_208() -> SchemaEstimator:
     var p11 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p11, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p11.untyped_parts = 64
     p11.enum_text = String(_T7)
     p11.fold = 2
     e.params.append(p11^)
@@ -24186,6 +24625,7 @@ def _params_208() -> SchemaEstimator:
     var p12 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p12, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p12.untyped_parts = 64
     p12.enum_text = String(_T14)
     e.params.append(p12^)
     return e^
@@ -24234,6 +24674,7 @@ def _params_209() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -24241,6 +24682,7 @@ def _params_209() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -24292,6 +24734,7 @@ def _params_210() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -24299,6 +24742,7 @@ def _params_210() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -24343,6 +24787,7 @@ def _params_211() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -24350,6 +24795,7 @@ def _params_211() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -24412,6 +24858,7 @@ def _params_212() -> SchemaEstimator:
     var p2 = SchemaParam("distribution", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("normal"))
     schema_kind_texts(p2, e.name, _T167, _T167, _T167, "", _T167, _T9, _T10, _T11, "", "")
+    p2.untyped_parts = 64
     e.params.append(p2^)
     # df
     var p3 = SchemaParam("df", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -24448,6 +24895,7 @@ def _params_212() -> SchemaEstimator:
     var p6 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T7)
     p6.fold = 2
     e.params.append(p6^)
@@ -24455,6 +24903,7 @@ def _params_212() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -24512,6 +24961,7 @@ def _params_213() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -24519,6 +24969,7 @@ def _params_213() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -24559,6 +25010,7 @@ def _params_214() -> SchemaEstimator:
     var p0 = SchemaParam("source", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T370, _T371, _T372, "", _T373, "", _T473, _T474, "", "")
+    p0.untyped_parts = 66
     p0.required = True
     p0.positional = True
     p0.path = 1
@@ -24632,6 +25084,7 @@ def _params_215() -> SchemaEstimator:
     var p0 = SchemaParam("source", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T370, _T371, _T372, "", _T373, "", _T473, _T474, "", "")
+    p0.untyped_parts = 66
     p0.required = True
     p0.positional = True
     p0.path = 1
@@ -24714,6 +25167,7 @@ def _params_216() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -24749,6 +25203,7 @@ def _params_217() -> SchemaEstimator:
     var p0 = SchemaParam("images", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T478, _T479, _T480, "", _T481, "", _T473, _T474, "", "")
+    p0.untyped_parts = 66
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -24756,6 +25211,7 @@ def _params_217() -> SchemaEstimator:
     var p1 = SchemaParam("masks", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T478, _T479, _T480, "", _T481, "", _T473, _T474, "", "")
+    p1.untyped_parts = 66
     p1.required = True
     p1.positional = True
     e.params.append(p1^)
@@ -24779,6 +25235,7 @@ def _params_217() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -24826,6 +25283,7 @@ def _params_218() -> SchemaEstimator:
     var p1 = SchemaParam("path", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T370, _T371, _T372, "", _T373, _T9, _T10, _T11, "", "")
+    p1.untyped_parts = 64
     p1.required = True
     p1.positional = True
     p1.path = 2
@@ -24834,6 +25292,7 @@ def _params_218() -> SchemaEstimator:
     var p2 = SchemaParam("dtype", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("uint8"))
     schema_kind_texts(p2, e.name, _T485, _T485, _T485, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     e.params.append(p2^)
     return e^
 
@@ -24880,6 +25339,7 @@ def _params_219() -> SchemaEstimator:
     var p1 = SchemaParam("directory", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T370, _T371, _T372, "", _T373, _T9, _T10, _T11, "", "")
+    p1.untyped_parts = 64
     p1.required = True
     p1.positional = True
     p1.path = 3
@@ -24888,6 +25348,7 @@ def _params_219() -> SchemaEstimator:
     var p2 = SchemaParam("series_description", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("Mojolearn segmentation"))
     schema_kind_texts(p2, e.name, _T487, _T487, _T487, "", _T488, _T9, _T10, _T11, "", "")
+    p2.untyped_parts = 64
     e.params.append(p2^)
     return e^
 
@@ -24934,6 +25395,7 @@ def _params_220() -> SchemaEstimator:
     var p1 = SchemaParam("destination", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T370, _T371, _T372, "", _T373, _T9, _T10, _T11, "", "")
+    p1.untyped_parts = 64
     p1.required = True
     p1.positional = True
     p1.path = 2
@@ -24943,12 +25405,14 @@ def _params_220() -> SchemaEstimator:
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T485, _T485, _T485, "", "", _T4, _T5, _T6, "", "")
     p2.none_flag_word = 19
+    p2.untyped_parts = 64
     e.params.append(p2^)
     # series_description
     var p3 = SchemaParam("series_description", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T490, _T490, _T490, "", "", _T4, _T5, _T6, "", "")
     p3.none_flag_word = 20
+    p3.untyped_parts = 64
     e.params.append(p3^)
     return e^
 
@@ -25012,6 +25476,7 @@ def _params_221() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -25019,6 +25484,7 @@ def _params_221() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -25077,6 +25543,7 @@ def _params_222() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -25084,6 +25551,7 @@ def _params_222() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -25133,6 +25601,7 @@ def _params_223() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -25140,6 +25609,7 @@ def _params_223() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -25180,6 +25650,7 @@ def _params_224() -> SchemaEstimator:
     var p0 = SchemaParam("metric_name", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T494, _T494, _T494, "", _T494, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -25187,6 +25658,7 @@ def _params_224() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -25194,6 +25666,7 @@ def _params_224() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -25238,6 +25711,7 @@ def _params_225() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -25245,6 +25719,7 @@ def _params_225() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -25296,6 +25771,7 @@ def _params_226() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T494, _T494, _T494, "", _T494, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 31
+    p1.untyped_parts = 64
     p1.positional = True
     p1.spellings.append("euclidean")
     p1.codes.append(0.0)
@@ -25334,6 +25810,7 @@ def _params_226() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, "", "", _T496, _T496, "", "", "", _T497, "", "")
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 4
+    p4.untyped_parts = 6
     p4.positional = True
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p4_f0.word_index.append(47)
@@ -25358,6 +25835,7 @@ def _params_226() -> SchemaEstimator:
     var p5 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T7)
     p5.fold = 2
     e.params.append(p5^)
@@ -25365,6 +25843,7 @@ def _params_226() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -25427,6 +25906,7 @@ def _params_227() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T494, _T494, _T494, "", _T494, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 31
+    p2.untyped_parts = 64
     p2.positional = True
     p2.spellings.append("euclidean")
     p2.codes.append(0.0)
@@ -25442,6 +25922,7 @@ def _params_227() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, "", "", _T496, _T496, "", "", "", _T497, "", "")
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.untyped_parts = 6
     p3.positional = True
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p3_f0.word_index.append(47)
@@ -25466,6 +25947,7 @@ def _params_227() -> SchemaEstimator:
     var p4 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T7)
     p4.fold = 2
     e.params.append(p4^)
@@ -25473,6 +25955,7 @@ def _params_227() -> SchemaEstimator:
     var p5 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T14)
     e.params.append(p5^)
     return e^
@@ -25551,6 +26034,7 @@ def _params_228() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -25558,6 +26042,7 @@ def _params_228() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -25597,6 +26082,7 @@ def _params_229() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -25604,6 +26090,7 @@ def _params_229() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -25660,6 +26147,7 @@ def _params_230() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -25667,6 +26155,7 @@ def _params_230() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -25701,6 +26190,7 @@ def _params_231() -> SchemaEstimator:
     var p0 = SchemaParam("output", SCHEMA_IGNORED, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_X)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T500, _T500, _T500, _T500, "", _T500, _T500, _T393, "", "")
+    p0.untyped_parts = 1
     p0.positional = True
     e.params.append(p0^)
     # origin
@@ -25709,6 +26199,7 @@ def _params_231() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", _T496, _T496, _T496, "", "", _T501, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 4
+    p1.untyped_parts = 6
     p1.positional = True
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p1_f0.word_index.append(48)
@@ -25728,6 +26219,7 @@ def _params_231() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -25735,6 +26227,7 @@ def _params_231() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -25786,12 +26279,14 @@ def _params_232() -> SchemaEstimator:
     var p1 = SchemaParam("mask", SCHEMA_IGNORED, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_X)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T500, _T500, _T500, _T500, "", _T500, _T500, _T393, "", "")
+    p1.untyped_parts = 1
     p1.positional = True
     e.params.append(p1^)
     # output
     var p2 = SchemaParam("output", SCHEMA_IGNORED, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_X)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T500, _T500, _T500, _T500, "", _T500, _T500, _T393, "", "")
+    p2.untyped_parts = 1
     p2.positional = True
     e.params.append(p2^)
     # border_value
@@ -25809,6 +26304,7 @@ def _params_232() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, "", "", _T496, _T496, _T496, "", "", _T501, "", "")
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 4
+    p4.untyped_parts = 6
     p4.positional = True
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p4_f0.word_index.append(48)
@@ -25835,6 +26331,7 @@ def _params_232() -> SchemaEstimator:
     var p6 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T7)
     p6.fold = 2
     e.params.append(p6^)
@@ -25842,6 +26339,7 @@ def _params_232() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -25893,12 +26391,14 @@ def _params_233() -> SchemaEstimator:
     var p1 = SchemaParam("mask", SCHEMA_IGNORED, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_X)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T500, _T500, _T500, _T500, "", _T500, _T500, _T393, "", "")
+    p1.untyped_parts = 1
     p1.positional = True
     e.params.append(p1^)
     # output
     var p2 = SchemaParam("output", SCHEMA_IGNORED, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_X)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T500, _T500, _T500, _T500, "", _T500, _T500, _T393, "", "")
+    p2.untyped_parts = 1
     p2.positional = True
     e.params.append(p2^)
     # border_value
@@ -25916,6 +26416,7 @@ def _params_233() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, "", "", _T496, _T496, _T496, "", "", _T501, "", "")
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 4
+    p4.untyped_parts = 6
     p4.positional = True
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p4_f0.word_index.append(48)
@@ -25942,6 +26443,7 @@ def _params_233() -> SchemaEstimator:
     var p6 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T7)
     p6.fold = 2
     e.params.append(p6^)
@@ -25949,6 +26451,7 @@ def _params_233() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -26000,6 +26503,7 @@ def _params_234() -> SchemaEstimator:
     var p1 = SchemaParam("output", SCHEMA_IGNORED, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_X)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T500, _T500, _T500, _T500, "", _T500, _T500, _T393, "", "")
+    p1.untyped_parts = 1
     p1.positional = True
     e.params.append(p1^)
     # origin
@@ -26008,6 +26512,7 @@ def _params_234() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", _T496, _T496, _T496, "", "", _T501, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 4
+    p2.untyped_parts = 6
     p2.positional = True
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p2_f0.word_index.append(48)
@@ -26027,6 +26532,7 @@ def _params_234() -> SchemaEstimator:
     var p3 = SchemaParam("mask", SCHEMA_IGNORED, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_X)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T500, _T500, _T500, _T500, "", _T500, _T500, _T393, "", "")
+    p3.untyped_parts = 1
     p3.positional = True
     e.params.append(p3^)
     # border_value
@@ -26049,6 +26555,7 @@ def _params_234() -> SchemaEstimator:
     var p6 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T7)
     p6.fold = 2
     e.params.append(p6^)
@@ -26056,6 +26563,7 @@ def _params_234() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -26107,6 +26615,7 @@ def _params_235() -> SchemaEstimator:
     var p1 = SchemaParam("output", SCHEMA_IGNORED, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_X)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T500, _T500, _T500, _T500, "", _T500, _T500, _T393, "", "")
+    p1.untyped_parts = 1
     p1.positional = True
     e.params.append(p1^)
     # origin
@@ -26115,6 +26624,7 @@ def _params_235() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", _T496, _T496, _T496, "", "", _T501, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 4
+    p2.untyped_parts = 6
     p2.positional = True
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p2_f0.word_index.append(48)
@@ -26134,6 +26644,7 @@ def _params_235() -> SchemaEstimator:
     var p3 = SchemaParam("mask", SCHEMA_IGNORED, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_X)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T500, _T500, _T500, _T500, "", _T500, _T500, _T393, "", "")
+    p3.untyped_parts = 1
     p3.positional = True
     e.params.append(p3^)
     # border_value
@@ -26156,6 +26667,7 @@ def _params_235() -> SchemaEstimator:
     var p6 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T7)
     p6.fold = 2
     e.params.append(p6^)
@@ -26163,6 +26675,7 @@ def _params_235() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -26208,6 +26721,7 @@ def _params_236() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T494, _T494, _T494, "", _T494, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 37
+    p0.untyped_parts = 64
     p0.positional = True
     p0.spellings.append("mean_squares")
     p0.codes.append(0.0)
@@ -26238,6 +26752,7 @@ def _params_236() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, "", _T499, _T499, _T499, _T499, "", "", _T503, "", "")
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.untyped_parts = 6
     p3.length = -1
     p3.positional = True
     p3.element_text = String(_T504)
@@ -26250,6 +26765,7 @@ def _params_236() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, "", "", _T496, _T496, _T496, "", "", _T501, "", "")
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 5
+    p4.untyped_parts = 6
     p4.length = -1
     p4.positional = True
     p4.scalar_as_list = 1
@@ -26258,6 +26774,7 @@ def _params_236() -> SchemaEstimator:
     var p5 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T7)
     p5.fold = 2
     e.params.append(p5^)
@@ -26265,6 +26782,7 @@ def _params_236() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -26317,6 +26835,7 @@ def _params_237() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T494, _T494, _T494, "", _T494, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 37
+    p0.untyped_parts = 64
     p0.positional = True
     p0.spellings.append("mean_squares")
     p0.codes.append(0.0)
@@ -26347,6 +26866,7 @@ def _params_237() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, "", _T499, _T499, _T499, _T499, "", "", _T503, "", "")
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
+    p3.untyped_parts = 6
     p3.length = -1
     p3.positional = True
     p3.element_text = String(_T506)
@@ -26359,6 +26879,7 @@ def _params_237() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, "", "", _T496, _T496, _T496, "", "", _T501, "", "")
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 5
+    p4.untyped_parts = 6
     p4.length = -1
     p4.positional = True
     p4.scalar_as_list = 1
@@ -26367,6 +26888,7 @@ def _params_237() -> SchemaEstimator:
     var p5 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T7)
     p5.fold = 2
     e.params.append(p5^)
@@ -26374,6 +26896,7 @@ def _params_237() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -26434,6 +26957,7 @@ def _params_238() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", _T496, _T496, _T496, "", "", _T501, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 4
+    p1.untyped_parts = 6
     p1.length = -1
     p1.positional = True
     p1.scalar_as_list = 1
@@ -26442,6 +26966,7 @@ def _params_238() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -26449,6 +26974,7 @@ def _params_238() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -26500,6 +27026,7 @@ def _params_239() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", "", _T496, _T496, _T496, "", "", _T507, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 4
+    p0.untyped_parts = 7
     p0.positional = True
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p0_f0.word_index.append(49)
@@ -26521,6 +27048,7 @@ def _params_239() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", _T499, _T499, _T499, "", "", "", _T508, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 5
+    p1.untyped_parts = 6
     p1.length = -1
     p1.positional = True
     p1.element_text = String(_T509)
@@ -26530,6 +27058,7 @@ def _params_239() -> SchemaEstimator:
     var p2 = SchemaParam("output", SCHEMA_IGNORED, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_X)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T500, _T500, _T500, _T500, "", _T500, _T500, _T393, "", "")
+    p2.untyped_parts = 1
     p2.positional = True
     e.params.append(p2^)
     # order
@@ -26546,6 +27075,7 @@ def _params_239() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T494, _T494, _T494, "", _T494, _T9, _T10, _T11, "", "")
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 40
+    p4.untyped_parts = 64
     p4.positional = True
     p4.spellings.append("nearest")
     p4.codes.append(0.0)
@@ -26586,6 +27116,7 @@ def _params_239() -> SchemaEstimator:
     var p7 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T7)
     p7.fold = 2
     e.params.append(p7^)
@@ -26593,6 +27124,7 @@ def _params_239() -> SchemaEstimator:
     var p8 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p8.untyped_parts = 64
     p8.enum_text = String(_T14)
     e.params.append(p8^)
     return e^
@@ -26647,6 +27179,7 @@ def _params_240() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T494, _T494, _T494, "", _T494, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 40
+    p1.untyped_parts = 64
     p1.positional = True
     p1.spellings.append("nearest")
     p1.codes.append(0.0)
@@ -26687,6 +27220,7 @@ def _params_240() -> SchemaEstimator:
     var p4 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T7)
     p4.fold = 2
     e.params.append(p4^)
@@ -26694,6 +27228,7 @@ def _params_240() -> SchemaEstimator:
     var p5 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T14)
     e.params.append(p5^)
     return e^
@@ -26734,6 +27269,7 @@ def _params_241() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -26741,6 +27277,7 @@ def _params_241() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -26784,6 +27321,7 @@ def _params_242() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 13
     p0.untyped_rule = 0
+    p0.untyped_parts = 65
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0_f0.word_index.append(29)
     p0_f0.word_what.append(4)
@@ -26829,6 +27367,7 @@ def _params_242() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -26836,6 +27375,7 @@ def _params_242() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -26902,6 +27442,7 @@ def _params_243() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 13
     p0.untyped_rule = 0
+    p0.untyped_parts = 65
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0_f0.word_index.append(29)
     p0_f0.word_what.append(4)
@@ -26937,6 +27478,7 @@ def _params_243() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -26944,6 +27486,7 @@ def _params_243() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -27010,6 +27553,7 @@ def _params_244() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 13
     p0.untyped_rule = 0
+    p0.untyped_parts = 65
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0_f0.word_index.append(29)
     p0_f0.word_what.append(4)
@@ -27045,6 +27589,7 @@ def _params_244() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -27052,6 +27597,7 @@ def _params_244() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -27118,6 +27664,7 @@ def _params_245() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 13
     p0.untyped_rule = 0
+    p0.untyped_parts = 65
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0_f0.word_index.append(29)
     p0_f0.word_what.append(4)
@@ -27153,6 +27700,7 @@ def _params_245() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -27160,6 +27708,7 @@ def _params_245() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -27232,6 +27781,7 @@ def _params_246() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 3
     p0.untyped_rule = 0
+    p0.untyped_parts = 65
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0_f0.word_index.append(2)
     p0_f0.word_what.append(4)
@@ -27273,6 +27823,7 @@ def _params_246() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -27280,6 +27831,7 @@ def _params_246() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -27358,6 +27910,7 @@ def _params_247() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 3
     p0.untyped_rule = 0
+    p0.untyped_parts = 65
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0_f0.word_index.append(2)
     p0_f0.word_what.append(4)
@@ -27399,6 +27952,7 @@ def _params_247() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -27406,6 +27960,7 @@ def _params_247() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -27484,6 +28039,7 @@ def _params_248() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 3
     p0.untyped_rule = 0
+    p0.untyped_parts = 65
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0_f0.word_index.append(2)
     p0_f0.word_what.append(4)
@@ -27525,6 +28081,7 @@ def _params_248() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -27532,6 +28089,7 @@ def _params_248() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -27610,6 +28168,7 @@ def _params_249() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 3
     p0.untyped_rule = 0
+    p0.untyped_parts = 65
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0_f0.word_index.append(2)
     p0_f0.word_what.append(4)
@@ -27651,6 +28210,7 @@ def _params_249() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -27658,6 +28218,7 @@ def _params_249() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -27736,6 +28297,7 @@ def _params_250() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 3
     p0.untyped_rule = 0
+    p0.untyped_parts = 65
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0_f0.word_index.append(2)
     p0_f0.word_what.append(4)
@@ -27787,6 +28349,7 @@ def _params_250() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -27794,6 +28357,7 @@ def _params_250() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -27866,6 +28430,7 @@ def _params_251() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 13
     p0.untyped_rule = 0
+    p0.untyped_parts = 65
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0_f0.word_index.append(29)
     p0_f0.word_what.append(4)
@@ -27911,6 +28476,7 @@ def _params_251() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T566, _T566, _T566, "", _T566, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 12
+    p2.untyped_parts = 64
     p2.spellings.append("identical")
     p2.codes.append(0.0)
     p2.enum_text = String(_T567)
@@ -27919,6 +28485,7 @@ def _params_251() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -27994,6 +28561,7 @@ def _params_252() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -28001,6 +28569,7 @@ def _params_252() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -28058,6 +28627,7 @@ def _params_253() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -28065,6 +28635,7 @@ def _params_253() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -28129,6 +28700,7 @@ def _params_254() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -28136,6 +28708,7 @@ def _params_254() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -28203,6 +28776,7 @@ def _params_255() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 3
     p0.untyped_rule = 0
+    p0.untyped_parts = 65
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0_f0.word_index.append(2)
     p0_f0.word_what.append(4)
@@ -28244,6 +28818,7 @@ def _params_255() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -28251,6 +28826,7 @@ def _params_255() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -28354,6 +28930,7 @@ def _params_256() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
     p1.untyped_rule = 0
+    p1.untyped_parts = 65
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p1_f0.word_index.append(2)
     p1_f0.word_what.append(4)
@@ -28395,6 +28972,7 @@ def _params_256() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -28402,6 +28980,7 @@ def _params_256() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -28502,6 +29081,7 @@ def _params_257() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -28509,6 +29089,7 @@ def _params_257() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -28598,6 +29179,7 @@ def _params_258() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -28605,6 +29187,7 @@ def _params_258() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -28697,6 +29280,7 @@ def _params_259() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
     p1.untyped_rule = 0
+    p1.untyped_parts = 65
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p1_f0.word_index.append(2)
     p1_f0.word_what.append(4)
@@ -28738,6 +29322,7 @@ def _params_259() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -28745,6 +29330,7 @@ def _params_259() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -28852,6 +29438,7 @@ def _params_260() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -28859,6 +29446,7 @@ def _params_260() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -28939,6 +29527,7 @@ def _params_261() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -28946,6 +29535,7 @@ def _params_261() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -29008,6 +29598,7 @@ def _params_262() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -29015,6 +29606,7 @@ def _params_262() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -29077,6 +29669,7 @@ def _params_263() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -29084,6 +29677,7 @@ def _params_263() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -29146,6 +29740,7 @@ def _params_264() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -29153,6 +29748,7 @@ def _params_264() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -29217,6 +29813,7 @@ def _params_265() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -29264,6 +29861,7 @@ def _params_266() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.none_flag_word = 18
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -29286,6 +29884,7 @@ def _params_266() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -29293,6 +29892,7 @@ def _params_266() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -29362,6 +29962,7 @@ def _params_267() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.none_flag_word = 18
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -29384,6 +29985,7 @@ def _params_267() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -29391,6 +29993,7 @@ def _params_267() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -29479,6 +30082,7 @@ def _params_268() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.none_flag_word = 18
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -29503,6 +30107,7 @@ def _params_268() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T566, _T566, _T566, "", _T566, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 12
+    p2.untyped_parts = 64
     p2.spellings.append("identical")
     p2.codes.append(0.0)
     p2.enum_text = String(_T662)
@@ -29511,6 +30116,7 @@ def _params_268() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -29599,6 +30205,7 @@ def _params_269() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -29606,6 +30213,7 @@ def _params_269() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -29686,6 +30294,7 @@ def _params_270() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -29693,6 +30302,7 @@ def _params_270() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -29755,6 +30365,7 @@ def _params_271() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T679, _T679, _T679, "", "", _T4, _T5, _T6, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 12
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -29772,6 +30383,7 @@ def _params_271() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -29779,6 +30391,7 @@ def _params_271() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -29855,6 +30468,7 @@ def _params_272() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.none_flag_word = 18
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -29872,6 +30486,7 @@ def _params_272() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 11
     p1.untyped_rule = 0
+    p1.untyped_parts = 64
     p1.none_number = 0.0
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p1.forms.append(p1_f0^)
@@ -29909,6 +30524,7 @@ def _params_272() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T686, _T686, _T687, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 29
+    p2.untyped_parts = 64
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p2_f0.spellings.append("warn")
     p2_f0.codes.append(0.0)
@@ -29944,6 +30560,7 @@ def _params_272() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -29951,6 +30568,7 @@ def _params_272() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -30028,6 +30646,7 @@ def _params_273() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.none_flag_word = 18
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -30045,6 +30664,7 @@ def _params_273() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 11
     p1.untyped_rule = 0
+    p1.untyped_parts = 64
     p1.none_number = 0.0
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p1.forms.append(p1_f0^)
@@ -30082,6 +30702,7 @@ def _params_273() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T686, _T686, _T687, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 29
+    p2.untyped_parts = 64
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p2_f0.spellings.append("warn")
     p2_f0.codes.append(0.0)
@@ -30117,6 +30738,7 @@ def _params_273() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -30124,6 +30746,7 @@ def _params_273() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -30201,6 +30824,7 @@ def _params_274() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.none_flag_word = 18
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -30218,6 +30842,7 @@ def _params_274() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 11
     p1.untyped_rule = 0
+    p1.untyped_parts = 64
     p1.none_number = 0.0
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p1.forms.append(p1_f0^)
@@ -30255,6 +30880,7 @@ def _params_274() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T686, _T686, _T687, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 29
+    p2.untyped_parts = 64
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p2_f0.spellings.append("warn")
     p2_f0.codes.append(0.0)
@@ -30290,6 +30916,7 @@ def _params_274() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -30297,6 +30924,7 @@ def _params_274() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -30374,6 +31002,7 @@ def _params_275() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 11
     p0.untyped_rule = 0
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -30439,6 +31068,7 @@ def _params_275() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 12
     p2.untyped_rule = 0
+    p2.untyped_parts = 64
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p2_f0.spellings.append("raise")
     p2_f0.codes.append(0.0)
@@ -30472,6 +31102,7 @@ def _params_275() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -30479,6 +31110,7 @@ def _params_275() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -30556,6 +31188,7 @@ def _params_276() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.none_flag_word = 18
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -30577,6 +31210,7 @@ def _params_276() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -30584,6 +31218,7 @@ def _params_276() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -30652,6 +31287,7 @@ def _params_277() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -30700,6 +31336,7 @@ def _params_278() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -30777,6 +31414,7 @@ def _params_279() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -30816,6 +31454,7 @@ def _params_280() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("deprecated"))
     schema_kind_texts(p0, e.name, "", "", "", "", "", _T703, _T704, _T705, "", "")
     p0.untyped_rule = 0
+    p0.untyped_parts = 64
     p0.refuse_differs = True
     p0.refuse_text = String(_T706)
     e.params.append(p0^)
@@ -30823,6 +31462,7 @@ def _params_280() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -30880,6 +31520,7 @@ def _params_281() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -30934,6 +31575,7 @@ def _params_282() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -30982,6 +31624,7 @@ def _params_283() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -31033,12 +31676,14 @@ def _params_284() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, "", "", "", "", "", _T89, "", _T90, "", "")
     p0.untyped_rule = 0
+    p0.untyped_parts = 1
     p0.refuse_text = String(_T712)
     e.params.append(p0^)
     # device
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -31087,6 +31732,7 @@ def _params_285() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -31137,6 +31783,7 @@ def _params_286() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T713, _T713, _T713, "", _T713, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 12
+    p0.untyped_parts = 64
     p0.fold = 1
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p0_f0.spellings.append("euclidean")
@@ -31167,6 +31814,7 @@ def _params_286() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -31217,6 +31865,7 @@ def _params_287() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T718, _T718, _T718, "", _T718, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 12
+    p0.untyped_parts = 64
     p0.fold = 1
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p0_f0.spellings.append("euclidean")
@@ -31261,6 +31910,7 @@ def _params_287() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -31321,6 +31971,7 @@ def _params_288() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T723, _T723, _T723, "", _T723, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 12
+    p1.untyped_parts = 64
     p1.fold = 1
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p1_f0.spellings.append("euclidean")
@@ -31342,6 +31993,7 @@ def _params_288() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -31399,6 +32051,7 @@ def _params_289() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -31455,6 +32108,7 @@ def _params_290() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -31462,6 +32116,7 @@ def _params_290() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -31538,6 +32193,7 @@ def _params_291() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -31545,6 +32201,7 @@ def _params_291() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -31643,6 +32300,7 @@ def _params_292() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", _T736, "", _T736, _T737, _T738, _T687, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 29
+    p2.untyped_parts = 64
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p2_f0.spellings.append("warn")
     p2_f0.codes.append(0.0)
@@ -31664,6 +32322,7 @@ def _params_292() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -31671,6 +32330,7 @@ def _params_292() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -31801,6 +32461,7 @@ def _params_293() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T742, _T742, _T742, "", "", _T4, _T5, _T6, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 12
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -31825,6 +32486,7 @@ def _params_293() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -31832,6 +32494,7 @@ def _params_293() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -31917,6 +32580,7 @@ def _params_294() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 2
     p1.none_flag_word = 18
+    p1.untyped_parts = 64
     p1.none_number = 0.0
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p1.forms.append(p1_f0^)
@@ -31933,6 +32597,7 @@ def _params_294() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T749, _T749, _T749, "", "", _T4, _T5, _T6, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 11
+    p2.untyped_parts = 64
     p2.none_number = 0.0
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p2.forms.append(p2_f0^)
@@ -31956,6 +32621,7 @@ def _params_294() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, "", "", _T736, "", _T736, _T737, _T738, _T687, "", "")
     p3.pack = SCHEMA_PACK_WORD
     p3.index = 29
+    p3.untyped_parts = 64
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p3_f0.spellings.append("warn")
     p3_f0.codes.append(0.0)
@@ -31977,6 +32643,7 @@ def _params_294() -> SchemaEstimator:
     var p4 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T7)
     p4.fold = 2
     e.params.append(p4^)
@@ -31984,6 +32651,7 @@ def _params_294() -> SchemaEstimator:
     var p5 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T14)
     e.params.append(p5^)
     return e^
@@ -32058,6 +32726,7 @@ def _params_295() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -32065,6 +32734,7 @@ def _params_295() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -32127,6 +32797,7 @@ def _params_296() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.none_flag_word = 18
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -32143,6 +32814,7 @@ def _params_296() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T749, _T749, _T749, "", "", _T4, _T5, _T6, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 11
+    p1.untyped_parts = 64
     p1.none_number = 0.0
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p1.forms.append(p1_f0^)
@@ -32166,6 +32838,7 @@ def _params_296() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", _T736, "", _T736, _T737, _T738, _T687, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 29
+    p2.untyped_parts = 64
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p2_f0.spellings.append("warn")
     p2_f0.codes.append(0.0)
@@ -32187,6 +32860,7 @@ def _params_296() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -32194,6 +32868,7 @@ def _params_296() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -32268,6 +32943,7 @@ def _params_297() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -32275,6 +32951,7 @@ def _params_297() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -32342,6 +33019,7 @@ def _params_298() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -32349,6 +33027,7 @@ def _params_298() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -32433,6 +33112,7 @@ def _params_299() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 2
     p1.none_flag_word = 18
+    p1.untyped_parts = 64
     p1.none_number = 0.0
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p1.forms.append(p1_f0^)
@@ -32449,6 +33129,7 @@ def _params_299() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T749, _T749, _T749, "", "", _T4, _T5, _T6, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 11
+    p2.untyped_parts = 64
     p2.none_number = 0.0
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p2.forms.append(p2_f0^)
@@ -32473,6 +33154,7 @@ def _params_299() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 6
     p3.untyped_rule = 0
+    p3.untyped_parts = 70
     p3.none_number = 0.0
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p3_f0.word_index.append(6)
@@ -32503,6 +33185,7 @@ def _params_299() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, "", "", _T736, "", _T736, _T737, _T738, _T687, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 29
+    p4.untyped_parts = 64
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p4_f0.spellings.append("warn")
     p4_f0.codes.append(0.0)
@@ -32524,6 +33207,7 @@ def _params_299() -> SchemaEstimator:
     var p5 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T7)
     p5.fold = 2
     e.params.append(p5^)
@@ -32531,6 +33215,7 @@ def _params_299() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -32624,6 +33309,7 @@ def _params_300() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -32631,6 +33317,7 @@ def _params_300() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -32693,6 +33380,7 @@ def _params_301() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T690, _T690, _T690, "", "", _T4, _T5, _T6, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 11
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -32715,6 +33403,7 @@ def _params_301() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 2
     p1.none_flag_word = 18
+    p1.untyped_parts = 64
     p1.none_number = 0.0
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p1.forms.append(p1_f0^)
@@ -32737,6 +33426,7 @@ def _params_301() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -32744,6 +33434,7 @@ def _params_301() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -32820,6 +33511,7 @@ def _params_302() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -32827,6 +33519,7 @@ def _params_302() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -32902,6 +33595,7 @@ def _params_303() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.none_flag_word = 18
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -32919,6 +33613,7 @@ def _params_303() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 12
     p1.untyped_rule = 0
+    p1.untyped_parts = 64
     p1.truthy_otherwise = True
     p1.spellings.append("auto")
     p1.codes.append(2.0)
@@ -32927,6 +33622,7 @@ def _params_303() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -32934,6 +33630,7 @@ def _params_303() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -33011,6 +33708,7 @@ def _params_304() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 2
     p0.none_flag_word = 18
+    p0.untyped_parts = 64
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -33025,6 +33723,7 @@ def _params_304() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -33032,6 +33731,7 @@ def _params_304() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -33107,6 +33807,7 @@ def _params_305() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -33114,6 +33815,7 @@ def _params_305() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -33189,6 +33891,7 @@ def _params_306() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -33196,6 +33899,7 @@ def _params_306() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -33269,6 +33973,7 @@ def _params_307() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T798, _T798, _T798, "", _T798, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 12
+    p0.untyped_parts = 64
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p0_f0.spellings.append("min")
     p0_f0.codes.append(0.0)
@@ -33285,6 +33990,7 @@ def _params_307() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -33292,6 +33998,7 @@ def _params_307() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -33344,6 +34051,7 @@ def _params_308() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -33351,6 +34059,7 @@ def _params_308() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -33442,6 +34151,7 @@ def _params_309() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 27
     p2.untyped_rule = 0
+    p2.untyped_parts = 64
     p2.none_number = 0.0
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p2.forms.append(p2_f0^)
@@ -33456,6 +34166,7 @@ def _params_309() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -33463,6 +34174,7 @@ def _params_309() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -33517,6 +34229,7 @@ def _params_310() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -33524,6 +34237,7 @@ def _params_310() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -33577,6 +34291,7 @@ def _params_311() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T798, _T798, _T798, "", _T798, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 12
+    p0.untyped_parts = 64
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p0_f0.spellings.append("min")
     p0_f0.codes.append(0.0)
@@ -33593,6 +34308,7 @@ def _params_311() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T7)
     p1.fold = 2
     e.params.append(p1^)
@@ -33600,6 +34316,7 @@ def _params_311() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -33652,6 +34369,7 @@ def _params_312() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -33659,6 +34377,7 @@ def _params_312() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -33730,6 +34449,7 @@ def _params_313() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -33854,6 +34574,7 @@ def _params_314() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -33984,6 +34705,7 @@ def _params_315() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 5
     p3.untyped_rule = 1
+    p3.untyped_parts = 64
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p3_f0.word_index.append(16)
     p3_f0.word_what.append(4)
@@ -34026,6 +34748,7 @@ def _params_315() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -34047,11 +34770,13 @@ def _layout_315() -> FunctionLayout:
     lay.arrays.append(a0^)
     var o0 = FunctionOutputSpec(String("cv"), 0, 3, 0, -1)
     o0.from_result = True
+    o0.given_param = String("cv")
     lay.outputs.append(o0^)
     lay.result_object = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("random_state"), 1, 6))
+    lay.has_given = True
     return lay^
 
 
@@ -34176,6 +34901,7 @@ def _params_316() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -34266,6 +34992,7 @@ def _params_318() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T829, _T829, _T829, "", "", _T830, _T831, _T832, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 0
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -34277,11 +35004,13 @@ def _layout_318() -> FunctionLayout:
     var lay = FunctionLayout(String("get_scorer"), String("model_selection.get_scorer"), String("mojolearn.msel.functions.v1"), 3, 0, 13, 12, 6)
     var o0 = FunctionOutputSpec(String("scorer"), 0, 3, 0, -1)
     o0.from_result = True
+    o0.given_param = String("scoring")
     lay.outputs.append(o0^)
     lay.result_object = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("scoring"), 0, 1))
+    lay.has_given = True
     return lay^
 
 
@@ -34298,6 +35027,7 @@ def _params_319() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T829, _T829, _T829, "", _T833, _T834, _T835, _T836, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 5
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -34314,6 +35044,7 @@ def _params_319() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -34382,6 +35113,7 @@ def _params_320() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T829, _T829, _T829, "", "", _T830, _T831, _T832, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 7
+    p1.untyped_parts = 64
     e.params.append(p1^)
     # cv
     var p2 = SchemaParam("cv", SCHEMA_CV, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -34441,6 +35173,7 @@ def _params_320() -> SchemaEstimator:
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, "", "", "", "", "", _T844, _T845, _T846, "", "")
     p7.untyped_rule = 0
+    p7.untyped_parts = 64
     var p7_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p7_f0.word_index.append(23)
     p7_f0.word_what.append(4)
@@ -34467,6 +35200,7 @@ def _params_320() -> SchemaEstimator:
     var p8 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p8.untyped_parts = 64
     p8.enum_text = String(_T14)
     e.params.append(p8^)
     return e^
@@ -34595,6 +35329,7 @@ def _params_321() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T167, _T167, _T167, "", _T167, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 14
+    p3.untyped_parts = 64
     p3.spellings.append("predict")
     p3.codes.append(0.0)
     p3.spellings.append("predict_proba")
@@ -34609,6 +35344,7 @@ def _params_321() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -34671,6 +35407,7 @@ def _params_322() -> SchemaEstimator:
     var p1 = SchemaParam("param_name", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T851, _T851, _T851, "", _T851, _T9, _T10, _T11, "", "")
+    p1.untyped_parts = 64
     p1.required = True
     e.params.append(p1^)
     # param_range
@@ -34679,6 +35416,7 @@ def _params_322() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T852, _T852, _T852, _T853, _T852, "", "", _T379, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 5
+    p2.untyped_parts = 7
     p2.length = -1
     p2.required = True
     e.params.append(p2^)
@@ -34699,6 +35437,7 @@ def _params_322() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T829, _T829, _T829, "", "", _T830, _T831, _T832, "", "")
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 7
+    p4.untyped_parts = 64
     e.params.append(p4^)
     # n_jobs
     var p5 = SchemaParam("n_jobs", SCHEMA_UNION, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -34723,6 +35462,7 @@ def _params_322() -> SchemaEstimator:
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, "", "", "", "", "", _T844, _T845, _T846, "", "")
     p6.untyped_rule = 0
+    p6.untyped_parts = 64
     var p6_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p6_f0.word_index.append(23)
     p6_f0.word_what.append(4)
@@ -34749,6 +35489,7 @@ def _params_322() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -34823,6 +35564,7 @@ def _params_323() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T856, _T856, _T856, _T856, _T856, "", "", _T379, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 6
+    p1.untyped_parts = 7
     p1.length = -1
     e.params.append(p1^)
     # cv
@@ -34842,6 +35584,7 @@ def _params_323() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T829, _T829, _T829, "", "", _T830, _T831, _T832, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 7
+    p3.untyped_parts = 64
     e.params.append(p3^)
     # n_jobs
     var p4 = SchemaParam("n_jobs", SCHEMA_UNION, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -34892,6 +35635,7 @@ def _params_323() -> SchemaEstimator:
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, "", "", "", "", "", _T844, _T845, _T846, "", "")
     p7.untyped_rule = 0
+    p7.untyped_parts = 64
     var p7_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p7_f0.word_index.append(23)
     p7_f0.word_what.append(4)
@@ -34926,6 +35670,7 @@ def _params_323() -> SchemaEstimator:
     var p9 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p9, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p9.untyped_parts = 64
     p9.enum_text = String(_T14)
     e.params.append(p9^)
     return e^
@@ -35067,6 +35812,7 @@ def _params_324() -> SchemaEstimator:
     schema_kind_texts(p6, e.name, _T829, _T829, _T829, "", "", _T830, _T831, _T832, "", "")
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 7
+    p6.untyped_parts = 64
     e.params.append(p6^)
     # fit_params
     var p7 = SchemaParam("fit_params", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -35082,6 +35828,7 @@ def _params_324() -> SchemaEstimator:
     var p9 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p9, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p9.untyped_parts = 64
     p9.enum_text = String(_T14)
     e.params.append(p9^)
     return e^
@@ -35164,6 +35911,7 @@ def _params_325() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T829, _T829, _T829, "", "", _T830, _T831, _T832, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 7
+    p2.untyped_parts = 64
     e.params.append(p2^)
     # n_jobs
     var p3 = SchemaParam("n_jobs", SCHEMA_UNION, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -35188,6 +35936,7 @@ def _params_325() -> SchemaEstimator:
     p4.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("raise"))
     schema_kind_texts(p4, e.name, "", "", "", "", _T863, _T864, _T865, _T866, "", "")
     p4.untyped_rule = 0
+    p4.untyped_parts = 64
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p4_f0.spellings.append("raise")
     p4_f0.codes.append(1.0)
@@ -35209,6 +35958,7 @@ def _params_325() -> SchemaEstimator:
     var p5 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T14)
     e.params.append(p5^)
     return e^
@@ -35263,6 +36013,7 @@ def _params_326() -> SchemaEstimator:
     var p0 = SchemaParam("path", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T149, _T149, _T149, "", _T149, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.path = 1
@@ -35271,18 +36022,21 @@ def _params_326() -> SchemaEstimator:
     var p1 = SchemaParam("inputs", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T868, _T868, _T868, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.path = 1
     e.params.append(p1^)
     # expect
     var p2 = SchemaParam("expect", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T869, _T869, _T869, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.path = 1
     e.params.append(p2^)
     # numeric_mode
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -35290,6 +36044,7 @@ def _params_326() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     # no_sidecar
@@ -35360,6 +36115,7 @@ def _params_327() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -35448,6 +36204,7 @@ def _params_328() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -35509,6 +36266,7 @@ def _params_329() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -35572,6 +36330,7 @@ def _params_330() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -35665,6 +36424,7 @@ def _params_331() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -35763,6 +36523,7 @@ def _params_332() -> SchemaEstimator:
     var p5 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T14)
     e.params.append(p5^)
     return e^
@@ -35841,6 +36602,7 @@ def _params_333() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -35907,6 +36669,7 @@ def _params_334() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -35994,6 +36757,7 @@ def _params_335() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T874, _T874, _T874, "", _T874, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 89
+    p2.untyped_parts = 64
     p2.spellings.append("add")
     p2.codes.append(0.0)
     p2.spellings.append("mean")
@@ -36004,6 +36768,7 @@ def _params_335() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -36060,6 +36825,7 @@ def _params_336() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T874, _T874, _T874, "", _T874, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 89
+    p2.untyped_parts = 64
     p2.spellings.append("add")
     p2.codes.append(0.0)
     p2.spellings.append("mean")
@@ -36070,6 +36836,7 @@ def _params_336() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -36117,6 +36884,7 @@ def _params_337() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -36155,6 +36923,7 @@ def _params_338() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -36201,6 +36970,7 @@ def _params_339() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -36239,6 +37009,7 @@ def _params_340() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -36295,6 +37066,7 @@ def _params_341() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T877, _T877, _T877, "", _T877, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 90
+    p1.untyped_parts = 64
     p1.spellings.append("relu")
     p1.codes.append(1.0)
     p1.spellings.append("tanh")
@@ -36305,6 +37077,7 @@ def _params_341() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -36377,6 +37150,7 @@ def _params_342() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T877, _T877, _T877, "", _T877, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 90
+    p1.untyped_parts = 64
     p1.spellings.append("relu")
     p1.codes.append(1.0)
     p1.spellings.append("tanh")
@@ -36387,6 +37161,7 @@ def _params_342() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -36480,6 +37255,7 @@ def _params_343() -> SchemaEstimator:
     var p1 = SchemaParam("path", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T370, _T371, _T372, "", _T373, _T9, _T10, _T11, "", "")
+    p1.untyped_parts = 64
     p1.required = True
     p1.positional = True
     p1.path = 2
@@ -36513,6 +37289,7 @@ def _params_344() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T370, _T371, _T372, "", _T373, _T445, _T446, _T447, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 1
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.est_fitted = 2
@@ -36532,6 +37309,7 @@ def _params_344() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T7)
     p2.fold = 2
     e.params.append(p2^)
@@ -36539,6 +37317,7 @@ def _params_344() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -36604,6 +37383,7 @@ def _params_346() -> SchemaEstimator:
     var p0 = SchemaParam("path", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T370, _T371, _T372, "", _T373, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.path = 1
@@ -36611,6 +37391,7 @@ def _params_346() -> SchemaEstimator:
     # binding
     var p1 = SchemaParam("binding", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p1.untyped_parts = 70
     p1.positional = True
     e.params.append(p1^)
     return e^
@@ -36666,6 +37447,7 @@ def _params_347() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 2
     p2.untyped_rule = 0
+    p2.untyped_parts = 2
     p2.length = -1
     p2.element_text = String(_T893)
     p2.scalar_as_list = 1
@@ -36733,6 +37515,7 @@ def _params_347() -> SchemaEstimator:
     var p10 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p10, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p10.untyped_parts = 64
     p10.enum_text = String(_T7)
     p10.fold = 2
     e.params.append(p10^)
@@ -36740,6 +37523,7 @@ def _params_347() -> SchemaEstimator:
     var p11 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p11, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p11.untyped_parts = 64
     p11.enum_text = String(_T14)
     e.params.append(p11^)
     return e^
@@ -36782,6 +37566,7 @@ def _params_348() -> SchemaEstimator:
     var p0 = SchemaParam("path", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T370, _T371, _T372, "", _T373, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.path = 3
@@ -36812,6 +37597,7 @@ def _params_349() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.positional = True
     p0.enum_text = String(_T7)
     p0.fold = 2
@@ -36820,6 +37606,7 @@ def _params_349() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -36860,6 +37647,7 @@ def _params_350() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.positional = True
     p0.enum_text = String(_T7)
     p0.fold = 2
@@ -36868,6 +37656,7 @@ def _params_350() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -36928,6 +37717,7 @@ def _params_351() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.positional = True
     p1.enum_text = String(_T7)
     p1.fold = 2
@@ -36936,6 +37726,7 @@ def _params_351() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -36987,6 +37778,7 @@ def _params_352() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.positional = True
     p1.enum_text = String(_T7)
     p1.fold = 2
@@ -36995,6 +37787,7 @@ def _params_352() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -37044,6 +37837,7 @@ def _params_353() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.positional = True
     p0.enum_text = String(_T7)
     p0.fold = 2
@@ -37052,6 +37846,7 @@ def _params_353() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -37105,6 +37900,7 @@ def _params_354() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.positional = True
     p1.enum_text = String(_T7)
     p1.fold = 2
@@ -37113,6 +37909,7 @@ def _params_354() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -37178,6 +37975,7 @@ def _params_355() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.positional = True
     p2.enum_text = String(_T7)
     p2.fold = 2
@@ -37225,6 +38023,7 @@ def _params_356() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.positional = True
     p1.enum_text = String(_T7)
     p1.fold = 2
@@ -37233,6 +38032,7 @@ def _params_356() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -37279,6 +38079,7 @@ def _params_357() -> SchemaEstimator:
     var p1 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.positional = True
     p1.enum_text = String(_T7)
     p1.fold = 2
@@ -37287,6 +38088,7 @@ def _params_357() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -37342,6 +38144,7 @@ def _params_358() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("identical"))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.positional = True
     p0.enum_text = String(_T7)
     p0.fold = 2
@@ -37350,6 +38153,7 @@ def _params_358() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -37419,6 +38223,7 @@ def _params_359() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", _T152, _T921, "", _T155, _T922, _T251, _T252, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 45
+    p1.untyped_parts = 64
     e.params.append(p1^)
     # stream
     var p2 = SchemaParam("stream", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -37438,6 +38243,7 @@ def _params_359() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -37490,6 +38296,7 @@ def _params_360() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", _T152, _T921, "", _T155, _T922, _T251, _T252, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 45
+    p1.untyped_parts = 64
     e.params.append(p1^)
     # stream
     var p2 = SchemaParam("stream", SCHEMA_NUMBER, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
@@ -37509,6 +38316,7 @@ def _params_360() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -37547,6 +38355,7 @@ def _params_361() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.positional = True
     p0.enum_text = String(_T7)
     p0.fold = 2
@@ -37577,6 +38386,7 @@ def _params_362() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.positional = True
     p0.enum_text = String(_T7)
     p0.fold = 2
@@ -37638,6 +38448,7 @@ def _params_363() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.positional = True
     p3.enum_text = String(_T7)
     p3.fold = 2
@@ -37646,12 +38457,14 @@ def _params_363() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     # foreach
     var p5 = SchemaParam("foreach", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, "", "", "", "", "", _T926, _T927, _T928, "", "")
+    p5.untyped_parts = 64
     p5.refuse_text = String(_T929)
     e.params.append(p5^)
     return e^
@@ -37701,6 +38514,7 @@ def _params_364() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T931, _T931, _T931, "", _T931, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 37
+    p1.untyped_parts = 64
     p1.positional = True
     p1.spellings.append("none")
     p1.codes.append(0.0)
@@ -37747,6 +38561,7 @@ def _params_364() -> SchemaEstimator:
     var p5 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.positional = True
     p5.enum_text = String(_T7)
     p5.fold = 2
@@ -37755,18 +38570,21 @@ def _params_364() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     # size_average
     var p7 = SchemaParam("size_average", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, "", "", "", "", "", _T926, _T927, _T928, "", "")
+    p7.untyped_parts = 64
     p7.refuse_text = String(_T933)
     e.params.append(p7^)
     # reduce
     var p8 = SchemaParam("reduce", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, "", "", "", "", "", _T926, _T927, _T928, "", "")
+    p8.untyped_parts = 64
     p8.refuse_text = String(_T934)
     e.params.append(p8^)
     return e^
@@ -37823,6 +38641,7 @@ def _params_365() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", _T479, "", _T154, "", "", "", _T938, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 9
+    p0.untyped_parts = 6
     p0.positional = True
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0_f0.word_index.append(48)
@@ -37857,6 +38676,7 @@ def _params_365() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.positional = True
     p2.enum_text = String(_T7)
     p2.fold = 2
@@ -37865,6 +38685,7 @@ def _params_365() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -37917,6 +38738,7 @@ def _params_366() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", _T479, "", _T154, "", "", "", _T938, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 9
+    p0.untyped_parts = 6
     p0.positional = True
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0_f0.word_index.append(48)
@@ -37951,6 +38773,7 @@ def _params_366() -> SchemaEstimator:
     var p2 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.positional = True
     p2.enum_text = String(_T7)
     p2.fold = 2
@@ -37959,6 +38782,7 @@ def _params_366() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -38137,6 +38961,7 @@ def _params_367() -> SchemaEstimator:
     var p15 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p15.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p15, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p15.untyped_parts = 64
     p15.enum_text = String(_T7)
     p15.fold = 2
     e.params.append(p15^)
@@ -38144,6 +38969,7 @@ def _params_367() -> SchemaEstimator:
     var p16 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p16.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p16, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p16.untyped_parts = 64
     p16.enum_text = String(_T14)
     e.params.append(p16^)
     return e^
@@ -38258,6 +39084,7 @@ def _params_368() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T949, _T950, _T951, "", _T952, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 79
+    p0.untyped_parts = 64
     p0.positional = True
     p0.spellings.append("simplex")
     p0.codes.append(0.0)
@@ -38305,6 +39132,7 @@ def _params_368() -> SchemaEstimator:
     var p5 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T7)
     p5.fold = 2
     e.params.append(p5^)
@@ -38312,6 +39140,7 @@ def _params_368() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -38452,6 +39281,7 @@ def _params_369() -> SchemaEstimator:
     var p2 = SchemaParam("fun", SCHEMA_UNION, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T971, _T972, _T973, "", "", _T830, _T831, _T832, "", "")
+    p2.untyped_parts = 64
     p2.positional = True
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p2_f0.word_index.append(90)
@@ -38487,6 +39317,7 @@ def _params_369() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T949, _T950, _T951, "", _T952, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 79
+    p3.untyped_parts = 64
     p3.positional = True
     p3.spellings.append("L-BFGS-B")
     p3.codes.append(0.0)
@@ -38554,6 +39385,7 @@ def _params_369() -> SchemaEstimator:
     var p7 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T7)
     p7.fold = 2
     e.params.append(p7^)
@@ -38561,6 +39393,7 @@ def _params_369() -> SchemaEstimator:
     var p8 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p8.untyped_parts = 64
     p8.enum_text = String(_T14)
     e.params.append(p8^)
     return e^
@@ -38703,6 +39536,7 @@ def _params_370() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -38764,6 +39598,7 @@ def _params_371() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -38816,6 +39651,7 @@ def _params_372() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -38886,6 +39722,7 @@ def _params_373() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -38894,6 +39731,7 @@ def _params_373() -> SchemaEstimator:
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, "", "", "", "", "", _T89, "", _T90, "", "")
     p2.untyped_rule = 0
+    p2.untyped_parts = 1
     p2.refuse_text = String(_T985)
     e.params.append(p2^)
     # series_per_shard
@@ -38956,6 +39794,7 @@ def _params_374() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -39014,6 +39853,7 @@ def _params_375() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -39075,6 +39915,7 @@ def _params_376() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -39144,6 +39985,7 @@ def _params_377() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -39153,6 +39995,7 @@ def _params_377() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T989, _T989, _T989, "", _T989, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 10
+    p2.untyped_parts = 64
     p2.spellings.append("predict")
     p2.codes.append(0.0)
     p2.spellings.append("decision_function")
@@ -39210,6 +40053,7 @@ def _params_378() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -39271,6 +40115,7 @@ def _params_379() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -39335,6 +40180,7 @@ def _params_380() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -39393,6 +40239,7 @@ def _params_381() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -39443,6 +40290,7 @@ def _params_382() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -39452,6 +40300,7 @@ def _params_382() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T989, _T989, _T989, "", _T989, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 10
+    p2.untyped_parts = 64
     p2.spellings.append("predict")
     p2.codes.append(0.0)
     p2.spellings.append("predict_proba")
@@ -39504,6 +40353,7 @@ def _params_383() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 13
+    p0.untyped_parts = 6
     p0.length = -1
     p0.element_text = String(_T980)
     e.params.append(p0^)
@@ -39513,6 +40363,7 @@ def _params_383() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", _T995, _T995, "", _T995, _T995, _T995, _T996, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 4
+    p1.untyped_parts = 64
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p1_f0.spellings.append("mean")
     p1_f0.codes.append(0.0)
@@ -39552,6 +40403,7 @@ def _params_383() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, "", _T995, _T995, "", _T995, _T995, _T995, _T996, "", "")
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 7
+    p4.untyped_parts = 64
     p4.fold = 1
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p4_f0.spellings.append("percentile")
@@ -39571,6 +40423,7 @@ def _params_383() -> SchemaEstimator:
     schema_kind_texts(p5, e.name, "", _T995, _T995, "", _T995, _T995, _T995, _T996, "", "")
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 8
+    p5.untyped_parts = 64
     var p5_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p5_f0.spellings.append("two-sided")
     p5_f0.codes.append(0.0)
@@ -39612,6 +40465,7 @@ def _params_383() -> SchemaEstimator:
     schema_kind_texts(p9, e.name, _T1001, _T1001, _T1001, "", "", _T4, _T5, _T6, "", "")
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 30
+    p9.untyped_parts = 64
     p9.spellings.append("identical")
     p9.codes.append(1.0)
     p9.spellings.append("fast")
@@ -39704,6 +40558,7 @@ def _params_384() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 13
+    p0.untyped_parts = 6
     p0.length = -1
     p0.element_text = String(_T980)
     e.params.append(p0^)
@@ -39713,6 +40568,7 @@ def _params_384() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", _T995, _T995, "", _T995, _T995, _T995, _T996, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 4
+    p1.untyped_parts = 64
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p1_f0.spellings.append("mean")
     p1_f0.codes.append(0.0)
@@ -39745,6 +40601,7 @@ def _params_384() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, "", _T995, _T995, "", _T995, _T995, _T995, _T996, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 8
+    p3.untyped_parts = 64
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p3_f0.spellings.append("two-sided")
     p3_f0.codes.append(0.0)
@@ -39779,6 +40636,7 @@ def _params_384() -> SchemaEstimator:
     schema_kind_texts(p6, e.name, _T1001, _T1001, _T1001, "", "", _T4, _T5, _T6, "", "")
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 30
+    p6.untyped_parts = 64
     p6.spellings.append("identical")
     p6.codes.append(1.0)
     p6.spellings.append("fast")
@@ -39791,6 +40649,7 @@ def _params_384() -> SchemaEstimator:
     schema_kind_texts(p7, e.name, _T1005, _T1005, _T1005, "", _T1005, _T1005, _T1005, _T11, "", "")
     p7.pack = SCHEMA_PACK_WORD_BITS
     p7.index = 11
+    p7.untyped_parts = 64
     p7.spellings.append("independent")
     p7.codes.append(0.0)
     p7.spellings.append("samples")
@@ -39870,6 +40729,7 @@ def _params_385() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", _T995, _T995, "", _T995, _T995, _T995, _T996, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 4
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
@@ -39890,6 +40750,7 @@ def _params_385() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1010, _T1010, _T1010, _T1011, _T1010, "", "", _T379, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 2
+    p1.untyped_parts = 7
     p1.length = -1
     p1.required = True
     p1.positional = True
@@ -39900,6 +40761,7 @@ def _params_385() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T1010, _T1010, _T1010, _T1011, _T1010, "", "", _T379, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 3
+    p2.untyped_parts = 7
     p2.length = -1
     p2.required = True
     p2.positional = True
@@ -39921,6 +40783,7 @@ def _params_385() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 13
+    p4.untyped_parts = 6
     p4.length = -1
     p4.element_text = String(_T980)
     e.params.append(p4^)
@@ -39946,6 +40809,7 @@ def _params_385() -> SchemaEstimator:
     schema_kind_texts(p7, e.name, _T1001, _T1001, _T1001, "", "", _T4, _T5, _T6, "", "")
     p7.pack = SCHEMA_PACK_WORD_BITS
     p7.index = 30
+    p7.untyped_parts = 64
     p7.spellings.append("identical")
     p7.codes.append(1.0)
     p7.spellings.append("fast")
@@ -40005,6 +40869,7 @@ def _params_386() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -40055,6 +40920,7 @@ def _params_387() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -40105,6 +40971,7 @@ def _params_388() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -40160,6 +41027,7 @@ def _params_389() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -40222,6 +41090,7 @@ def _params_390() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -40276,6 +41145,7 @@ def _params_391() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", "", _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -40371,6 +41241,7 @@ def _params_393() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -40457,6 +41328,7 @@ def _params_394() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -40530,6 +41402,7 @@ def _params_395() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -40590,6 +41463,7 @@ def _params_396() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -40599,6 +41473,7 @@ def _params_396() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T989, _T989, _T989, "", _T989, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 6
+    p2.untyped_parts = 64
     p2.int_code = True
     p2.spellings.append("score_samples")
     p2.codes.append(0.0)
@@ -40660,6 +41535,7 @@ def _params_397() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -40731,6 +41607,7 @@ def _params_398() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -40820,6 +41697,7 @@ def _params_399() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 3
+    p3.untyped_parts = 6
     p3.length = -1
     p3.element_text = String(_T980)
     e.params.append(p3^)
@@ -40898,6 +41776,7 @@ def _params_400() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 3
+    p2.untyped_parts = 6
     p2.length = -1
     p2.element_text = String(_T980)
     e.params.append(p2^)
@@ -40991,6 +41870,7 @@ def _params_401() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p4.pack = SCHEMA_PACK_AUX
     p4.index = 3
+    p4.untyped_parts = 6
     p4.length = -1
     p4.element_text = String(_T980)
     e.params.append(p4^)
@@ -41063,6 +41943,7 @@ def _params_402() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 3
+    p3.untyped_parts = 6
     p3.length = -1
     p3.element_text = String(_T980)
     e.params.append(p3^)
@@ -41118,6 +41999,7 @@ def _params_403() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -41178,6 +42060,7 @@ def _params_404() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -41187,6 +42070,7 @@ def _params_404() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T1032, _T1032, _T1032, "", _T1032, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 6
+    p2.untyped_parts = 64
     p2.int_code = True
     p2.spellings.append("predict")
     p2.codes.append(0.0)
@@ -41246,6 +42130,7 @@ def _params_405() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -41300,6 +42185,7 @@ def _params_406() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -41354,6 +42240,7 @@ def _params_407() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1037, _T1037, _T1037, _T1037, _T1037, "", _T1019, _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.required = True
     p1.element_text = String(_T1038)
@@ -41375,6 +42262,7 @@ def _params_407() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T829, _T829, _T829, "", "", _T830, _T831, _T832, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 15
+    p3.untyped_parts = 64
     e.params.append(p3^)
     # error_score
     var p4 = SchemaParam("error_score", SCHEMA_UNION, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -41382,6 +42270,7 @@ def _params_407() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, "", "", "", "", _T1039, _T1040, _T1041, _T1042, "", "")
     p4.pack = SCHEMA_PACK_WORD
     p4.index = 24
+    p4.untyped_parts = 64
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p4_f0.spellings.append("raise")
     p4_f0.codes.append(0.0)
@@ -41461,6 +42350,7 @@ def _params_408() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -41534,6 +42424,7 @@ def _params_409() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T978, _T978, _T978, _T978, _T978, "", _T1019, _T979, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 3
+    p1.untyped_parts = 6
     p1.length = -1
     p1.element_text = String(_T980)
     e.params.append(p1^)
@@ -41597,6 +42488,7 @@ def _params_410() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # shard_tensors
@@ -41605,6 +42497,7 @@ def _params_410() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1048, _T1048, _T1048, _T1048, "", "", _T375, _T376, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 1
+    p1.untyped_parts = 2
     p1.length = -1
     p1.element_text = String(_T1049)
     e.params.append(p1^)
@@ -41677,6 +42570,7 @@ def _params_411() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
     p3.untyped_rule = 0
+    p3.untyped_parts = 6
     p3.text_read = 2
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p3_f0.word_index.append(33)
@@ -41696,6 +42590,7 @@ def _params_411() -> SchemaEstimator:
     var p4 = SchemaParam("bc", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("periodic"))
     schema_kind_texts(p4, e.name, _T1056, _T1056, _T1056, "", _T1056, _T1056, _T1056, _T11, "", "")
+    p4.untyped_parts = 64
     e.params.append(p4^)
     # bc_value
     var p5 = SchemaParam("bc_value", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -41710,6 +42605,7 @@ def _params_411() -> SchemaEstimator:
     var p6 = SchemaParam("method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("explicit"))
     schema_kind_texts(p6, e.name, _T1056, _T1056, _T1056, "", _T1056, _T1056, _T1056, _T11, "", "")
+    p6.untyped_parts = 64
     e.params.append(p6^)
     # iterations
     var p7 = SchemaParam("iterations", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -41722,6 +42618,7 @@ def _params_411() -> SchemaEstimator:
     var p8 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p8.untyped_parts = 64
     p8.enum_text = String(_T14)
     e.params.append(p8^)
     return e^
@@ -41763,6 +42660,7 @@ def _params_412() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 4
     p0.untyped_rule = 0
+    p0.untyped_parts = 6
     p0.required = True
     p0.positional = True
     p0.text_read = 2
@@ -41805,6 +42703,7 @@ def _params_412() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 5
     p3.untyped_rule = 0
+    p3.untyped_parts = 6
     p3.text_read = 2
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p3_f0.word_index.append(34)
@@ -41824,6 +42723,7 @@ def _params_412() -> SchemaEstimator:
     var p4 = SchemaParam("bc", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("periodic"))
     schema_kind_texts(p4, e.name, _T1056, _T1056, _T1056, "", _T1056, _T1056, _T1056, _T11, "", "")
+    p4.untyped_parts = 64
     e.params.append(p4^)
     # bc_value
     var p5 = SchemaParam("bc_value", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -41838,11 +42738,13 @@ def _params_412() -> SchemaEstimator:
     var p6 = SchemaParam("scheme", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("upwind"))
     schema_kind_texts(p6, e.name, _T1056, _T1056, _T1056, "", _T1056, _T1056, _T1056, _T11, "", "")
+    p6.untyped_parts = 64
     e.params.append(p6^)
     # device
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -41914,6 +42816,7 @@ def _params_413() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 4
     p3.untyped_rule = 0
+    p3.untyped_parts = 6
     p3.text_read = 2
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p3_f0.word_index.append(33)
@@ -41933,6 +42836,7 @@ def _params_413() -> SchemaEstimator:
     var p4 = SchemaParam("bc", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("periodic"))
     schema_kind_texts(p4, e.name, _T1056, _T1056, _T1056, "", _T1056, _T1056, _T1056, _T11, "", "")
+    p4.untyped_parts = 64
     e.params.append(p4^)
     # bc_value
     var p5 = SchemaParam("bc_value", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -41947,6 +42851,7 @@ def _params_413() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -42046,11 +42951,13 @@ def _params_414() -> SchemaEstimator:
     var p6 = SchemaParam("bc", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("periodic"))
     schema_kind_texts(p6, e.name, _T1056, _T1056, _T1056, "", _T1056, _T1056, _T1056, _T11, "", "")
+    p6.untyped_parts = 64
     e.params.append(p6^)
     # device
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -42110,6 +43017,7 @@ def _params_415() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 4
     p0.untyped_rule = 0
+    p0.untyped_parts = 6
     p0.text_read = 2
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p0_f0.word_index.append(33)
@@ -42129,6 +43037,7 @@ def _params_415() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -42188,6 +43097,7 @@ def _params_416() -> SchemaEstimator:
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 4
     p2.untyped_rule = 0
+    p2.untyped_parts = 6
     p2.text_read = 2
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p2_f0.word_index.append(33)
@@ -42207,6 +43117,7 @@ def _params_416() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -42280,6 +43191,7 @@ def _params_417() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -42314,21 +43226,25 @@ def _params_418() -> SchemaEstimator:
     var p0 = SchemaParam("model", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("linear"))
     schema_kind_texts(p0, e.name, _T167, _T167, _T167, "", _T167, _T167, _T167, _T11, "", "")
+    p0.untyped_parts = 64
     e.params.append(p0^)
     # route
     var p1 = SchemaParam("route", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("iv"))
     schema_kind_texts(p1, e.name, _T167, _T167, _T167, "", _T167, _T167, _T167, _T11, "", "")
+    p1.untyped_parts = 64
     e.params.append(p1^)
     # terms
     var p2 = SchemaParam("terms", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T117, _T118, _T119, "", "", _T1057, _T1057, _T892, "", "")
+    p2.untyped_parts = 2
     e.params.append(p2^)
     # method
     var p3 = SchemaParam("method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T167, _T167, _T167, "", "", _T167, _T167, _T6, "", "")
+    p3.untyped_parts = 64
     e.params.append(p3^)
     # rtol
     var p4 = SchemaParam("rtol", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -42435,6 +43351,7 @@ def _params_418() -> SchemaEstimator:
     var p13 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p13.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p13, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p13.untyped_parts = 64
     p13.enum_text = String(_T7)
     p13.fold = 2
     e.params.append(p13^)
@@ -42442,6 +43359,7 @@ def _params_418() -> SchemaEstimator:
     var p14 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p14.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p14, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p14.untyped_parts = 64
     p14.enum_text = String(_T14)
     e.params.append(p14^)
     return e^
@@ -42653,6 +43571,7 @@ def _params_419() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", _T1070, _T1070, _T1070, _T1070, "", "", _T1071, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 5
+    p0.untyped_parts = 1
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_INT)
     p0_f0.word_index.append(50)
     p0_f0.word_what.append(0)
@@ -42673,6 +43592,7 @@ def _params_419() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1072, _T1072, _T1072, _T1072, _T1072, "", "", _T1073, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 6
+    p1.untyped_parts = 1
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p1_f0.word_index.append(55)
     p1_f0.word_what.append(4)
@@ -42690,6 +43610,7 @@ def _params_419() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T1072, _T1072, _T1072, _T1072, _T1072, "", "", _T1073, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 7
+    p2.untyped_parts = 1
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p2_f0.word_index.append(56)
     p2_f0.word_what.append(4)
@@ -42758,11 +43679,13 @@ def _params_419() -> SchemaEstimator:
     var p7 = SchemaParam("bin_mid", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mean"))
     schema_kind_texts(p7, e.name, _T1080, _T1081, _T1082, "", _T1083, _T1084, _T1085, _T11, "", "")
+    p7.untyped_parts = 64
     e.params.append(p7^)
     # numeric_mode
     var p8 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p8.untyped_parts = 64
     p8.enum_text = String(_T7)
     p8.fold = 2
     e.params.append(p8^)
@@ -42770,6 +43693,7 @@ def _params_419() -> SchemaEstimator:
     var p9 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p9, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p9.untyped_parts = 64
     p9.enum_text = String(_T14)
     e.params.append(p9^)
     return e^
@@ -42880,6 +43804,7 @@ def _params_420() -> SchemaEstimator:
     var p0 = SchemaParam("decorr_method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cholesky"))
     schema_kind_texts(p0, e.name, _T1080, _T1081, _T1082, "", _T1083, _T1084, _T1085, _T11, "", "")
+    p0.untyped_parts = 64
     e.params.append(p0^)
     # lloq
     var p1 = SchemaParam("lloq", SCHEMA_UNION, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -42904,6 +43829,7 @@ def _params_420() -> SchemaEstimator:
     var p2 = SchemaParam("cens_method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("omit"))
     schema_kind_texts(p2, e.name, _T1080, _T1081, _T1082, "", _T1083, _T1084, _T1085, _T11, "", "")
+    p2.untyped_parts = 64
     e.params.append(p2^)
     # ties
     var p3 = SchemaParam("ties", SCHEMA_TRUTHY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -42916,6 +43842,7 @@ def _params_420() -> SchemaEstimator:
     var p4 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T7)
     p4.fold = 2
     e.params.append(p4^)
@@ -42923,6 +43850,7 @@ def _params_420() -> SchemaEstimator:
     var p5 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T14)
     e.params.append(p5^)
     return e^
@@ -43017,6 +43945,7 @@ def _params_421() -> SchemaEstimator:
     var p0 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T7)
     p0.fold = 2
     e.params.append(p0^)
@@ -43024,6 +43953,7 @@ def _params_421() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -43170,6 +44100,7 @@ def _params_422() -> SchemaEstimator:
     p5.pack = SCHEMA_PACK_AUX
     p5.index = 14
     p5.untyped_rule = 0
+    p5.untyped_parts = 1
     var p5_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p5_f0.word_index.append(74)
     p5_f0.word_what.append(4)
@@ -43193,6 +44124,7 @@ def _params_422() -> SchemaEstimator:
     var p6 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T7)
     p6.fold = 2
     e.params.append(p6^)
@@ -43200,6 +44132,7 @@ def _params_422() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -43264,6 +44197,7 @@ def _params_423() -> SchemaEstimator:
     var p0 = SchemaParam("control_stream", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1094, _T1094, _T1094, "", _T1094, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -43297,11 +44231,13 @@ def _params_424() -> SchemaEstimator:
     var p0 = SchemaParam("route", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("extravascular"))
     schema_kind_texts(p0, e.name, _T167, _T167, _T167, "", _T167, _T167, _T167, _T11, "", "")
+    p0.untyped_parts = 64
     e.params.append(p0^)
     # auc_method
     var p1 = SchemaParam("auc_method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("lin up/log down"))
     schema_kind_texts(p1, e.name, _T167, _T167, _T167, "", _T167, _T167, _T167, _T11, "", "")
+    p1.untyped_parts = 64
     e.params.append(p1^)
     # min_hl_points
     var p2 = SchemaParam("min_hl_points", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -43342,6 +44278,7 @@ def _params_424() -> SchemaEstimator:
     var p6 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T7)
     p6.fold = 2
     e.params.append(p6^)
@@ -43349,6 +44286,7 @@ def _params_424() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -43493,6 +44431,7 @@ def _params_425() -> SchemaEstimator:
     var p0 = SchemaParam("design", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("2x2"))
     schema_kind_texts(p0, e.name, _T167, _T167, _T167, "", _T167, _T167, _T167, _T11, "", "")
+    p0.untyped_parts = 64
     e.params.append(p0^)
     # alpha
     var p1 = SchemaParam("alpha", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -43544,6 +44483,7 @@ def _params_425() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -43639,6 +44579,7 @@ def _params_426() -> SchemaEstimator:
     var p0 = SchemaParam("fct", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("LL.4"))
     schema_kind_texts(p0, e.name, _T167, _T167, _T167, "", _T167, _T167, _T167, _T11, "", "")
+    p0.untyped_parts = 64
     e.params.append(p0^)
     # max_it
     var p1 = SchemaParam("max_it", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -43663,6 +44604,7 @@ def _params_426() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -43670,6 +44612,7 @@ def _params_426() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -43770,6 +44713,7 @@ def _params_427() -> SchemaEstimator:
     var p0 = SchemaParam("method", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("BDF"))
     schema_kind_texts(p0, e.name, _T167, _T167, _T167, "", _T167, _T167, _T167, _T11, "", "")
+    p0.untyped_parts = 64
     e.params.append(p0^)
     # rtol
     var p1 = SchemaParam("rtol", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -43876,6 +44820,7 @@ def _params_427() -> SchemaEstimator:
     var p10 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p10, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p10.untyped_parts = 64
     p10.enum_text = String(_T7)
     p10.fold = 2
     e.params.append(p10^)
@@ -43883,6 +44828,7 @@ def _params_427() -> SchemaEstimator:
     var p11 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p11, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p11.untyped_parts = 64
     p11.enum_text = String(_T14)
     e.params.append(p11^)
     return e^
@@ -44140,6 +45086,7 @@ def _params_428() -> SchemaEstimator:
     var p5 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T7)
     p5.fold = 2
     e.params.append(p5^)
@@ -44147,6 +45094,7 @@ def _params_428() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -44274,6 +45222,7 @@ def _params_429() -> SchemaEstimator:
     var p6 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T7)
     p6.fold = 2
     e.params.append(p6^)
@@ -44281,6 +45230,7 @@ def _params_429() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -44406,6 +45356,7 @@ def _params_430() -> SchemaEstimator:
     var p5 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T7)
     p5.fold = 2
     e.params.append(p5^)
@@ -44413,6 +45364,7 @@ def _params_430() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -44515,6 +45467,7 @@ def _params_431() -> SchemaEstimator:
     var p3 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T7)
     p3.fold = 2
     e.params.append(p3^)
@@ -44522,6 +45475,7 @@ def _params_431() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -44617,6 +45571,7 @@ def _params_432() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1125, _T1125, _T1125, _T1125, _T1125, "", "", _T122, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 2
+    p1.untyped_parts = 7
     p1.numbers_tuple = True
     p1.length = -1
     e.params.append(p1^)
@@ -44796,6 +45751,7 @@ def _params_433() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T1125, _T1125, _T1125, _T1125, _T1125, "", "", _T122, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 2
+    p2.untyped_parts = 7
     p2.numbers_tuple = True
     p2.length = -1
     e.params.append(p2^)
@@ -44974,6 +45930,7 @@ def _params_434() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T1125, _T1125, _T1125, _T1125, _T1125, "", "", _T122, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 2
+    p2.untyped_parts = 7
     p2.numbers_tuple = True
     p2.length = -1
     e.params.append(p2^)
@@ -45141,6 +46098,7 @@ def _params_435() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1125, _T1125, _T1125, _T1125, _T1125, "", "", _T122, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 2
+    p1.untyped_parts = 7
     p1.numbers_tuple = True
     p1.length = -1
     e.params.append(p1^)
@@ -45299,6 +46257,7 @@ def _params_436() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -45348,6 +46307,7 @@ def _params_437() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -45397,6 +46357,7 @@ def _params_438() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # center
@@ -45458,6 +46419,7 @@ def _params_439() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # center
@@ -45516,6 +46478,7 @@ def _params_440() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # n_neighbors
@@ -45541,6 +46504,7 @@ def _params_440() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T478, _T479, "", "", _T481, "", "", _T1137, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 4
+    p2.untyped_parts = 67
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p2_f0.spellings.append("auto")
     p2_f0.codes.append(0.0)
@@ -45622,6 +46586,7 @@ def _params_441() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # n_neighbors
@@ -45647,6 +46612,7 @@ def _params_441() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T478, _T479, "", "", _T481, "", "", _T1137, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 4
+    p2.untyped_parts = 67
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p2_f0.spellings.append("auto")
     p2_f0.codes.append(0.0)
@@ -45724,6 +46690,7 @@ def _params_442() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # method
@@ -45732,6 +46699,7 @@ def _params_442() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1139, _T1139, _T1139, "", _T1139, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 5
+    p1.untyped_parts = 64
     p1.positional = True
     p1.spellings.append("average")
     p1.codes.append(0.0)
@@ -45751,6 +46719,7 @@ def _params_442() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T1141, _T1141, _T1141, "", _T1141, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 6
+    p2.untyped_parts = 64
     p2.spellings.append("propagate")
     p2.codes.append(0.0)
     p2.spellings.append("omit")
@@ -45809,6 +46778,7 @@ def _params_443() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # method
@@ -45817,6 +46787,7 @@ def _params_443() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1144, _T1144, _T1144, "", _T1144, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 5
+    p1.untyped_parts = 64
     p1.spellings.append("wilcoxon")
     p1.codes.append(0.0)
     p1.spellings.append("t-test")
@@ -45842,6 +46813,7 @@ def _params_443() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1147, _T1147, _T1147, "", _T1147, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 6
+    p3.untyped_parts = 64
     p3.spellings.append("benjamini-hochberg")
     p3.codes.append(0.0)
     p3.spellings.append("bonferroni")
@@ -45862,6 +46834,7 @@ def _params_443() -> SchemaEstimator:
     schema_kind_texts(p5, e.name, "", "", "", "", _T1149, _T1150, _T1151, _T1152, "", "")
     p5.pack = SCHEMA_PACK_WORD
     p5.index = 20
+    p5.untyped_parts = 64
     var p5_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p5.forms.append(p5_f0^)
     var p5_f1 = SchemaForm(SCHEMA_ACCEPT_INT)
@@ -45912,6 +46885,7 @@ def _params_443() -> SchemaEstimator:
     schema_kind_texts(p9, e.name, _T1155, _T1155, _T1155, "", _T1155, "", "", _T1156, "", "")
     p9.pack = SCHEMA_PACK_AUX
     p9.index = 5
+    p9.untyped_parts = 67
     var p9_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p9.forms.append(p9_f0^)
     var p9_f1 = SchemaForm(SCHEMA_ACCEPT_ARRAY)
@@ -46010,6 +46984,7 @@ def _params_444() -> SchemaEstimator:
     var p0 = SchemaParam("recipe", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1157, _T1157, _T1157, "", _T1157, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -46017,11 +46992,13 @@ def _params_444() -> SchemaEstimator:
     var p1 = SchemaParam("against", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1158, _T1158, _T1158, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     e.params.append(p1^)
     # record_out
     var p2 = SchemaParam("record_out", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T1159, _T1159, _T1159, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.path = 2
     e.params.append(p2^)
     # tamper_test
@@ -46036,12 +47013,14 @@ def _params_444() -> SchemaEstimator:
     var p4 = SchemaParam("save", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T1159, _T1159, _T1159, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.path = 2
     e.params.append(p4^)
     # library
     var p5 = SchemaParam("library", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T1160, _T1160, _T1160, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     e.params.append(p5^)
     # result_only
     var p6 = SchemaParam("result_only", SCHEMA_TRUTHY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -46093,6 +47072,7 @@ def _params_445() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", _T995, _T995, "", _T995, _T995, _T995, _T996, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 4
+    p0.untyped_parts = 64
     p0.positional = True
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p0_f0.spellings.append("mean")
@@ -46135,6 +47115,7 @@ def _params_445() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, "", _T995, _T995, "", _T995, _T995, _T995, _T996, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 7
+    p3.untyped_parts = 64
     p3.positional = True
     p3.fold = 1
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
@@ -46155,6 +47136,7 @@ def _params_445() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, "", _T995, _T995, "", _T995, _T995, _T995, _T996, "", "")
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 8
+    p4.untyped_parts = 64
     p4.positional = True
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p4_f0.spellings.append("two-sided")
@@ -46198,6 +47180,7 @@ def _params_445() -> SchemaEstimator:
     var p8 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p8.untyped_parts = 64
     p8.positional = True
     p8.enum_text = String(_T7)
     p8.fold = 2
@@ -46215,6 +47198,7 @@ def _params_445() -> SchemaEstimator:
     var p10 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p10, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p10.untyped_parts = 64
     p10.enum_text = String(_T14)
     e.params.append(p10^)
     return e^
@@ -46292,6 +47276,7 @@ def _params_446() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", _T995, _T995, "", _T995, _T995, _T995, _T996, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 4
+    p0.untyped_parts = 64
     p0.positional = True
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p0_f0.spellings.append("mean")
@@ -46326,6 +47311,7 @@ def _params_446() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", _T995, _T995, "", _T995, _T995, _T995, _T996, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 8
+    p2.untyped_parts = 64
     p2.positional = True
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
     p2_f0.spellings.append("two-sided")
@@ -46361,6 +47347,7 @@ def _params_446() -> SchemaEstimator:
     var p5 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.positional = True
     p5.enum_text = String(_T7)
     p5.fold = 2
@@ -46371,6 +47358,7 @@ def _params_446() -> SchemaEstimator:
     schema_kind_texts(p6, e.name, _T1005, _T1005, _T1005, "", _T1005, _T1005, _T1005, _T11, "", "")
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 11
+    p6.untyped_parts = 64
     p6.positional = True
     p6.spellings.append("independent")
     p6.codes.append(0.0)
@@ -46387,6 +47375,7 @@ def _params_446() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -46456,6 +47445,7 @@ def _params_447() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", _T995, _T995, "", _T995, _T995, _T995, _T996, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 4
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
@@ -46476,6 +47466,7 @@ def _params_447() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1010, _T1010, _T1010, _T1011, _T1010, "", "", _T379, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 2
+    p1.untyped_parts = 7
     p1.length = -1
     p1.required = True
     p1.positional = True
@@ -46486,6 +47477,7 @@ def _params_447() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T1010, _T1010, _T1010, _T1011, _T1010, "", "", _T379, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 3
+    p2.untyped_parts = 7
     p2.length = -1
     p2.required = True
     p2.positional = True
@@ -46522,6 +47514,7 @@ def _params_447() -> SchemaEstimator:
     var p6 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT_DATA, SCHEMA_STAGE_FIT_DATA)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.positional = True
     p6.enum_text = String(_T7)
     p6.fold = 2
@@ -46530,6 +47523,7 @@ def _params_447() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -46609,6 +47603,7 @@ def _params_448() -> SchemaEstimator:
     var p4 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.positional = True
     p4.enum_text = String(_T7)
     p4.fold = 2
@@ -46617,6 +47612,7 @@ def _params_448() -> SchemaEstimator:
     var p5 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T14)
     e.params.append(p5^)
     return e^
@@ -46680,6 +47676,7 @@ def _params_449() -> SchemaEstimator:
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, "", "", "", "", "", "", "", _T90, "", "")
     p3.untyped_rule = 0
+    p3.untyped_parts = 1
     p3.refuse_text = String(_T1163)
     e.params.append(p3^)
     # sample_weight
@@ -46687,12 +47684,14 @@ def _params_449() -> SchemaEstimator:
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, "", "", "", "", "", "", "", _T90, "", "")
     p4.untyped_rule = 0
+    p4.untyped_parts = 1
     p4.refuse_text = String(_T1164)
     e.params.append(p4^)
     # numeric_mode
     var p5 = SchemaParam("numeric_mode", SCHEMA_MODE, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T3, _T3, _T3, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T7)
     p5.fold = 2
     e.params.append(p5^)
@@ -46700,6 +47699,7 @@ def _params_449() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -46900,6 +47900,7 @@ def _params_455() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T1167, _T1167, _T1167, "", _T1167, _T1167, _T1167, _T1167, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
+    p0.untyped_parts = 64
     p0.positional = True
     p0.spellings.append("inference")
     p0.codes.append(0.0)
@@ -46941,6 +47942,7 @@ def _params_456() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T1167, _T1167, _T1167, "", _T1167, _T1167, _T1167, _T1167, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
+    p0.untyped_parts = 64
     p0.positional = True
     p0.spellings.append("inference")
     p0.codes.append(0.0)
@@ -46952,6 +47954,7 @@ def _params_456() -> SchemaEstimator:
     var p1 = SchemaParam("name", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1169, _T1169, _T1169, "", _T1169, _T1169, _T1169, _T1169, "", "")
+    p1.untyped_parts = 64
     p1.required = True
     p1.positional = True
     e.params.append(p1^)
@@ -47017,6 +48020,7 @@ def _params_458() -> SchemaEstimator:
     var p0 = SchemaParam("profile", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1170, _T1170, _T1170, "", _T1170, _T1170, _T1170, _T1170, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -47024,6 +48028,7 @@ def _params_458() -> SchemaEstimator:
     var p1 = SchemaParam("vendor", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1171, _T1171, _T1171, "", "", _T1171, _T1171, _T1171, "", "")
+    p1.untyped_parts = 64
     p1.positional = True
     e.params.append(p1^)
     return e^
@@ -47060,6 +48065,7 @@ def _params_459() -> SchemaEstimator:
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1172, _T1172, _T1172, "", "", _T1172, _T1172, _T1172, "", "")
     p0.tree_structure = True
+    p0.untyped_parts = 64
     e.params.append(p0^)
     return e^
 
@@ -47113,6 +48119,7 @@ def _params_460() -> SchemaEstimator:
     var p0 = SchemaParam("mode", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1173, _T1173, _T1173, "", "", _T1173, _T1173, _T1173, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -47419,6 +48426,7 @@ def _params_469() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T1177, _T1177, _T1177, "", _T1177, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 8
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.spellings.append("min")
@@ -47476,6 +48484,7 @@ def _params_470() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T1180, _T1180, _T1180, "", _T1180, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 8
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.spellings.append("<f4")
@@ -47561,6 +48570,7 @@ def _params_471() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -47600,6 +48610,7 @@ def _params_472() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T117, _T118, _T119, "", "", _T1184, _T1184, _T1185, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 5
+    p0.untyped_parts = 66
     p0.none_number = 0.0
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
     p0.forms.append(p0_f0^)
@@ -47621,6 +48632,7 @@ def _params_472() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1186, _T1186, _T1186, "", _T1186, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 6
+    p1.untyped_parts = 64
     p1.spellings.append("cart")
     p1.codes.append(0.0)
     p1.spellings.append("quantile")
@@ -47723,6 +48735,7 @@ def _params_472() -> SchemaEstimator:
     schema_kind_texts(p12, e.name, _T1194, _T1194, _T1194, "", "", _T4, _T5, _T6, "", "")
     p12.pack = SCHEMA_PACK_WORD_BITS
     p12.index = 14
+    p12.untyped_parts = 64
     p12.spellings.append("ascending")
     p12.codes.append(1.0)
     p12.spellings.append("descending")
@@ -47767,6 +48780,7 @@ def _params_472() -> SchemaEstimator:
     var p15 = SchemaParam("divergence", SCHEMA_ENUM, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p15.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("iv"))
     schema_kind_texts(p15, e.name, _T1201, _T1201, _T1201, "", _T1201, _T9, _T10, _T11, "", "")
+    p15.untyped_parts = 64
     p15.spellings.append("iv")
     p15.codes.append(0.0)
     p15.enum_text = String(_T1202)
@@ -47775,6 +48789,7 @@ def _params_472() -> SchemaEstimator:
     var p16 = SchemaParam("solver", SCHEMA_ENUM, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p16.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("cp"))
     schema_kind_texts(p16, e.name, _T1203, _T1203, _T1203, "", _T1203, _T9, _T10, _T11, "", "")
+    p16.untyped_parts = 64
     p16.spellings.append("cp")
     p16.codes.append(0.0)
     p16.spellings.append("mip")
@@ -47803,12 +48818,14 @@ def _params_472() -> SchemaEstimator:
     p19.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p19, e.name, "", "", "", "", "", "", "", _T1208, "", "")
     p19.untyped_rule = 0
+    p19.untyped_parts = 3
     p19.refuse_text = String(_T1209)
     e.params.append(p19^)
     # cat_unknown
     var p20 = SchemaParam("cat_unknown", SCHEMA_REFUSE_UNLESS_DEFAULT, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p20.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p20, e.name, "", "", "", "", "", _T1210, _T1211, _T1212, "", "")
+    p20.untyped_parts = 64
     p20.refuse_text = String(_T1213)
     e.params.append(p20^)
     # class_weight
@@ -47816,6 +48833,7 @@ def _params_472() -> SchemaEstimator:
     p21.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p21, e.name, "", "", "", "", "", _T1214, _T1215, "", "", "")
     p21.untyped_rule = 0
+    p21.untyped_parts = 64
     p21.refuse_text = String(_T1216)
     e.params.append(p21^)
     # outlier_detector
@@ -47823,6 +48841,7 @@ def _params_472() -> SchemaEstimator:
     p22.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p22, e.name, "", "", "", "", "", _T4, _T5, _T6, "", "")
     p22.untyped_rule = 0
+    p22.untyped_parts = 64
     p22.refuse_text = String(_T1217)
     e.params.append(p22^)
     # split_digits
@@ -47844,6 +48863,7 @@ def _params_472() -> SchemaEstimator:
     p25.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p25, e.name, "", "", "", "", "", "", "", _T1208, "", "")
     p25.untyped_rule = 0
+    p25.untyped_parts = 3
     p25.refuse_text = String(_T1220)
     e.params.append(p25^)
     # max_pvalue_policy
@@ -47852,6 +48872,7 @@ def _params_472() -> SchemaEstimator:
     schema_kind_texts(p26, e.name, _T1221, _T1221, _T1221, "", _T1221, _T9, _T10, _T11, "", "")
     p26.pack = SCHEMA_PACK_WORD_BITS
     p26.index = 15
+    p26.untyped_parts = 64
     p26.spellings.append("consecutive")
     p26.codes.append(0.0)
     p26.spellings.append("all")
@@ -47862,6 +48883,7 @@ def _params_472() -> SchemaEstimator:
     var p27 = SchemaParam("mip_solver", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p27.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("bop"))
     schema_kind_texts(p27, e.name, _T1223, _T1223, _T1223, "", _T1223, _T9, _T10, _T11, "", "")
+    p27.untyped_parts = 64
     e.params.append(p27^)
     # time_limit
     var p28 = SchemaParam("time_limit", SCHEMA_NUMBER, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -47880,6 +48902,7 @@ def _params_472() -> SchemaEstimator:
     var p30 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p30.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p30, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p30.untyped_parts = 64
     p30.enum_text = String(_T14)
     e.params.append(p30^)
     return e^
@@ -48016,6 +49039,7 @@ def _params_473() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T1228, _T1228, _T1228, "", _T1228, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
+    p0.untyped_parts = 64
     p0.spellings.append("woe")
     p0.codes.append(0.0)
     p0.spellings.append("event_rate")
@@ -48032,6 +49056,7 @@ def _params_473() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", _T1231, "", _T1231, _T1232, _T1233, _T1234, "", "")
     p1.pack = SCHEMA_PACK_WORD
     p1.index = 28
+    p1.untyped_parts = 64
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p1.forms.append(p1_f0^)
     var p1_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
@@ -48049,6 +49074,7 @@ def _params_473() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", _T1236, "", _T1236, _T1232, _T1233, _T1234, "", "")
     p2.pack = SCHEMA_PACK_WORD
     p2.index = 29
+    p2.untyped_parts = 64
     var p2_f0 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
     p2.forms.append(p2_f0^)
     var p2_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
@@ -48075,6 +49101,7 @@ def _params_473() -> SchemaEstimator:
     var p5 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T14)
     e.params.append(p5^)
     return e^
@@ -48155,6 +49182,7 @@ def _params_474() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -48202,6 +49230,7 @@ def _params_475() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", "", _T1189, _T1189, _T1189, "", _T1241, _T507, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 3
+    p0.untyped_parts = 7
     p0.length = -1
     p0.required = True
     p0.positional = True
@@ -48213,6 +49242,7 @@ def _params_475() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1242, _T1242, _T1242, "", "", _T4, _T5, _T6, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 5
+    p1.untyped_parts = 64
     p1.spellings.append("pdo_odds")
     p1.codes.append(1.0)
     p1.spellings.append("min_max")
@@ -48255,6 +49285,7 @@ def _params_475() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -48336,6 +49367,7 @@ def _params_476() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -48397,6 +49429,7 @@ def _params_477() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", _T1252, _T1252, _T1252, _T1252, "", "", _T1253, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 3
+    p0.untyped_parts = 3
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_INT)
     p0_f0.word_index.append(29)
     p0_f0.word_what.append(0)
@@ -48412,6 +49445,7 @@ def _params_477() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1255, _T1255, _T1255, "", _T1255, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 5
+    p1.untyped_parts = 64
     p1.spellings.append("quantile")
     p1.codes.append(0.0)
     p1.spellings.append("uniform")
@@ -48429,6 +49463,7 @@ def _params_477() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -48504,6 +49539,7 @@ def _params_478() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", _T1252, _T1252, _T1252, _T1252, "", "", _T1253, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 3
+    p0.untyped_parts = 3
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_INT)
     p0_f0.word_index.append(29)
     p0_f0.word_what.append(0)
@@ -48519,6 +49555,7 @@ def _params_478() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1255, _T1255, _T1255, "", _T1255, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 5
+    p1.untyped_parts = 64
     p1.spellings.append("quantile")
     p1.codes.append(0.0)
     p1.spellings.append("uniform")
@@ -48536,6 +49573,7 @@ def _params_478() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -48616,6 +49654,7 @@ def _params_479() -> SchemaEstimator:
     var p0 = SchemaParam("alternative", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("two-sided"))
     schema_kind_texts(p0, e.name, _T1263, _T1263, _T1263, "", _T1263, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.positional = True
     e.params.append(p0^)
     # method
@@ -48624,6 +49663,7 @@ def _params_479() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1264, _T1264, _T1264, "", _T1264, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 5
+    p1.untyped_parts = 64
     p1.positional = True
     p1.spellings.append("auto")
     p1.codes.append(0.0)
@@ -48646,6 +49686,7 @@ def _params_479() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1266, _T1266, _T1266, "", _T1266, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 7
+    p3.untyped_parts = 64
     p3.spellings.append("propagate")
     p3.codes.append(0.0)
     p3.spellings.append("raise")
@@ -48666,6 +49707,7 @@ def _params_479() -> SchemaEstimator:
     var p5 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T14)
     e.params.append(p5^)
     return e^
@@ -48729,6 +49771,7 @@ def _params_480() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -48799,6 +49842,7 @@ def _params_481() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1276, _T1276, _T1276, "", _T1276, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 5
+    p1.untyped_parts = 64
     p1.spellings.append("nonrobust")
     p1.codes.append(0.0)
     p1.spellings.append("HC0")
@@ -48822,6 +49866,7 @@ def _params_481() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -48949,6 +49994,7 @@ def _params_482() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -49001,6 +50047,7 @@ def _params_483() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -49063,6 +50110,7 @@ def _params_484() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -49122,6 +50170,7 @@ def _params_485() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1289, _T1289, _T1289, "", "", _T4, _T5, _T6, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 37
+    p1.untyped_parts = 64
     p1.positional = True
     p1.none_number = -1.0
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -49156,6 +50205,7 @@ def _params_485() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1291, _T1291, _T1291, "", _T1291, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 39
+    p3.untyped_parts = 64
     p3.positional = True
     p3.spellings.append("pad")
     p3.codes.append(0.0)
@@ -49175,6 +50225,7 @@ def _params_485() -> SchemaEstimator:
     var p5 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T14)
     e.params.append(p5^)
     return e^
@@ -49228,6 +50279,7 @@ def _params_486() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1289, _T1289, _T1289, "", "", _T4, _T5, _T6, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 37
+    p1.untyped_parts = 64
     p1.positional = True
     p1.none_number = -1.0
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -49260,6 +50312,7 @@ def _params_486() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -49324,6 +50377,7 @@ def _params_487() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1291, _T1291, _T1291, "", _T1291, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 42
+    p3.untyped_parts = 64
     p3.positional = True
     p3.spellings.append("constant")
     p3.codes.append(0.0)
@@ -49350,6 +50404,7 @@ def _params_487() -> SchemaEstimator:
     var p5 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T14)
     e.params.append(p5^)
     return e^
@@ -49417,6 +50472,7 @@ def _params_488() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 8
     p3.untyped_rule = 0
+    p3.untyped_parts = 69
     p3.positional = True
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p3_f0.word_index.append(78)
@@ -49456,6 +50512,7 @@ def _params_488() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T1291, _T1291, _T1291, "", _T1291, _T9, _T10, _T11, "", "")
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 42
+    p4.untyped_parts = 64
     p4.positional = True
     p4.spellings.append("constant")
     p4.codes.append(0.0)
@@ -49482,6 +50539,7 @@ def _params_488() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -49521,6 +50579,7 @@ def _params_489() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 8
     p0.untyped_rule = 0
+    p0.untyped_parts = 68
     p0.required = True
     p0.positional = True
     var p0_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
@@ -49577,6 +50636,7 @@ def _params_489() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -49619,6 +50679,7 @@ def _params_490() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", _T1298, _T1299, _T1299, "", "", _T507, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 6
+    p1.untyped_parts = 7
     p1.length = -1
     p1.required = True
     p1.positional = True
@@ -49646,6 +50707,7 @@ def _params_490() -> SchemaEstimator:
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 8
     p3.untyped_rule = 0
+    p3.untyped_parts = 68
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p3_f0.word_index.append(78)
     p3_f0.word_what.append(4)
@@ -49685,6 +50747,7 @@ def _params_490() -> SchemaEstimator:
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 53
     p4.untyped_rule = 0
+    p4.untyped_parts = 64
     var p4_f0 = SchemaForm(SCHEMA_ACCEPT_BOOL)
     p4_f0.word_index.append(53)
     p4_f0.word_what.append(0)
@@ -49746,6 +50809,7 @@ def _params_490() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -49790,6 +50854,7 @@ def _params_491() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, "", "", _T1298, _T1299, _T1299, "", "", _T507, "", "")
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 6
+    p1.untyped_parts = 7
     p1.length = -1
     p1.required = True
     p1.positional = True
@@ -49801,6 +50866,7 @@ def _params_491() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T1291, _T1291, _T1291, "", _T1291, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 56
+    p2.untyped_parts = 64
     p2.positional = True
     p2.spellings.append("band")
     p2.codes.append(2.0)
@@ -49852,6 +50918,7 @@ def _params_491() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T1291, _T1291, _T1291, "", _T1291, _T9, _T10, _T11, "", "")
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 58
+    p4.untyped_parts = 64
     p4.positional = True
     p4.spellings.append("zpk")
     p4.codes.append(0.0)
@@ -49882,6 +50949,7 @@ def _params_491() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -49959,6 +51027,7 @@ def _params_492() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", _T1298, _T1299, _T1299, "", "", _T507, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 6
+    p2.untyped_parts = 7
     p2.length = -1
     p2.required = True
     p2.positional = True
@@ -49970,6 +51039,7 @@ def _params_492() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1291, _T1291, _T1291, "", _T1291, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 56
+    p3.untyped_parts = 64
     p3.positional = True
     p3.spellings.append("band")
     p3.codes.append(2.0)
@@ -50021,6 +51091,7 @@ def _params_492() -> SchemaEstimator:
     schema_kind_texts(p5, e.name, _T1291, _T1291, _T1291, "", _T1291, _T9, _T10, _T11, "", "")
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 58
+    p5.untyped_parts = 64
     p5.positional = True
     p5.spellings.append("zpk")
     p5.codes.append(0.0)
@@ -50051,6 +51122,7 @@ def _params_492() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -50128,6 +51200,7 @@ def _params_493() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, "", "", _T1298, _T1299, _T1299, "", "", _T507, "", "")
     p2.pack = SCHEMA_PACK_AUX
     p2.index = 6
+    p2.untyped_parts = 7
     p2.length = -1
     p2.required = True
     p2.positional = True
@@ -50139,6 +51212,7 @@ def _params_493() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1291, _T1291, _T1291, "", _T1291, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 56
+    p3.untyped_parts = 64
     p3.positional = True
     p3.spellings.append("band")
     p3.codes.append(2.0)
@@ -50190,6 +51264,7 @@ def _params_493() -> SchemaEstimator:
     schema_kind_texts(p5, e.name, _T1291, _T1291, _T1291, "", _T1291, _T9, _T10, _T11, "", "")
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 58
+    p5.untyped_parts = 64
     p5.positional = True
     p5.spellings.append("zpk")
     p5.codes.append(0.0)
@@ -50220,6 +51295,7 @@ def _params_493() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -50277,6 +51353,7 @@ def _params_494() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -50315,6 +51392,7 @@ def _params_495() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -50359,6 +51437,7 @@ def _params_496() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 8
     p1.untyped_rule = 0
+    p1.untyped_parts = 69
     p1.positional = True
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p1_f0.word_index.append(78)
@@ -50440,6 +51519,7 @@ def _params_496() -> SchemaEstimator:
     schema_kind_texts(p5, e.name, _T1304, _T1304, "", "", "", _T1305, _T1306, _T1307, "", "")
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 46
+    p5.untyped_parts = 64
     p5.positional = True
     p5.none_number = 0.0
     var p5_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -50473,6 +51553,7 @@ def _params_496() -> SchemaEstimator:
     schema_kind_texts(p7, e.name, _T1309, _T1309, _T1309, "", _T1309, _T9, _T10, _T11, "", "")
     p7.pack = SCHEMA_PACK_WORD_BITS
     p7.index = 48
+    p7.untyped_parts = 64
     p7.positional = True
     p7.spellings.append("density")
     p7.codes.append(1.0)
@@ -50494,6 +51575,7 @@ def _params_496() -> SchemaEstimator:
     schema_kind_texts(p9, e.name, _T1311, _T1311, _T1311, "", _T1311, _T9, _T10, _T11, "", "")
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 49
+    p9.untyped_parts = 64
     p9.positional = True
     p9.spellings.append("mean")
     p9.codes.append(0.0)
@@ -50505,6 +51587,7 @@ def _params_496() -> SchemaEstimator:
     var p10 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p10, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p10.untyped_parts = 64
     p10.enum_text = String(_T14)
     e.params.append(p10^)
     return e^
@@ -50555,6 +51638,7 @@ def _params_497() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 8
     p1.untyped_rule = 0
+    p1.untyped_parts = 69
     p1.positional = True
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p1_f0.word_index.append(78)
@@ -50608,6 +51692,7 @@ def _params_497() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1304, _T1304, "", "", "", _T1305, _T1306, _T1307, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 46
+    p3.untyped_parts = 64
     p3.positional = True
     p3.none_number = 0.0
     var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -50641,6 +51726,7 @@ def _params_497() -> SchemaEstimator:
     schema_kind_texts(p5, e.name, _T1309, _T1309, _T1309, "", _T1309, _T9, _T10, _T11, "", "")
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 48
+    p5.untyped_parts = 64
     p5.positional = True
     p5.spellings.append("density")
     p5.codes.append(1.0)
@@ -50660,6 +51746,7 @@ def _params_497() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -50710,6 +51797,7 @@ def _params_498() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 8
     p1.untyped_rule = 0
+    p1.untyped_parts = 69
     p1.positional = True
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p1_f0.word_index.append(78)
@@ -50791,6 +51879,7 @@ def _params_498() -> SchemaEstimator:
     schema_kind_texts(p5, e.name, _T1304, _T1304, "", "", "", _T1305, _T1306, _T1307, "", "")
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 46
+    p5.untyped_parts = 64
     p5.positional = True
     p5.none_number = 0.0
     var p5_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -50824,6 +51913,7 @@ def _params_498() -> SchemaEstimator:
     schema_kind_texts(p7, e.name, _T1313, _T1313, _T1313, "", "", _T4, _T5, _T6, "", "")
     p7.pack = SCHEMA_PACK_WORD_BITS
     p7.index = 50
+    p7.untyped_parts = 64
     p7.positional = True
     p7.none_number = -1.0
     var p7_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -50863,6 +51953,7 @@ def _params_498() -> SchemaEstimator:
     schema_kind_texts(p10, e.name, _T1315, _T1315, _T1315, "", _T1315, _T9, _T10, _T11, "", "")
     p10.pack = SCHEMA_PACK_WORD_BITS
     p10.index = 48
+    p10.untyped_parts = 64
     p10.positional = True
     p10.spellings.append("spectrum")
     p10.codes.append(0.0)
@@ -50874,6 +51965,7 @@ def _params_498() -> SchemaEstimator:
     var p11 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p11, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p11.untyped_parts = 64
     p11.enum_text = String(_T14)
     e.params.append(p11^)
     return e^
@@ -50927,6 +52019,7 @@ def _params_499() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 8
     p1.untyped_rule = 0
+    p1.untyped_parts = 69
     p1.positional = True
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p1_f0.word_index.append(78)
@@ -51042,6 +52135,7 @@ def _params_499() -> SchemaEstimator:
     schema_kind_texts(p9, e.name, _T1315, _T1315, _T1315, "", _T1315, _T9, _T10, _T11, "", "")
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 48
+    p9.untyped_parts = 64
     p9.positional = True
     p9.spellings.append("spectrum")
     p9.codes.append(0.0)
@@ -51053,6 +52147,7 @@ def _params_499() -> SchemaEstimator:
     var p10 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p10, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p10.untyped_parts = 64
     p10.enum_text = String(_T14)
     e.params.append(p10^)
     return e^
@@ -51106,6 +52201,7 @@ def _params_500() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 8
     p1.untyped_rule = 0
+    p1.untyped_parts = 69
     p1.positional = True
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p1_f0.word_index.append(78)
@@ -51187,6 +52283,7 @@ def _params_500() -> SchemaEstimator:
     schema_kind_texts(p5, e.name, _T1304, _T1304, "", "", "", _T1305, _T1306, _T1307, "", "")
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 46
+    p5.untyped_parts = 64
     p5.positional = True
     p5.none_number = 0.0
     var p5_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -51220,6 +52317,7 @@ def _params_500() -> SchemaEstimator:
     schema_kind_texts(p7, e.name, _T1309, _T1309, _T1309, "", _T1309, _T9, _T10, _T11, "", "")
     p7.pack = SCHEMA_PACK_WORD_BITS
     p7.index = 48
+    p7.untyped_parts = 64
     p7.positional = True
     p7.spellings.append("density")
     p7.codes.append(1.0)
@@ -51241,6 +52339,7 @@ def _params_500() -> SchemaEstimator:
     schema_kind_texts(p9, e.name, _T1291, _T1291, _T1291, "", _T1291, _T9, _T10, _T11, "", "")
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 52
+    p9.untyped_parts = 64
     p9.positional = True
     p9.spellings.append("psd")
     p9.codes.append(0.0)
@@ -51259,6 +52358,7 @@ def _params_500() -> SchemaEstimator:
     var p10 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p10, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p10.untyped_parts = 64
     p10.enum_text = String(_T14)
     e.params.append(p10^)
     return e^
@@ -51312,6 +52412,7 @@ def _params_501() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 8
     p1.untyped_rule = 0
+    p1.untyped_parts = 69
     p1.positional = True
     var p1_f0 = SchemaForm(SCHEMA_ACCEPT_TEXT)
     p1_f0.word_index.append(78)
@@ -51393,6 +52494,7 @@ def _params_501() -> SchemaEstimator:
     schema_kind_texts(p5, e.name, _T1304, _T1304, "", "", "", _T1305, _T1306, _T1307, "", "")
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 46
+    p5.untyped_parts = 64
     p5.positional = True
     p5.none_number = 0.0
     var p5_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
@@ -51426,6 +52528,7 @@ def _params_501() -> SchemaEstimator:
     schema_kind_texts(p7, e.name, _T1309, _T1309, _T1309, "", _T1309, _T9, _T10, _T11, "", "")
     p7.pack = SCHEMA_PACK_WORD_BITS
     p7.index = 48
+    p7.untyped_parts = 64
     p7.positional = True
     p7.spellings.append("density")
     p7.codes.append(1.0)
@@ -51447,6 +52550,7 @@ def _params_501() -> SchemaEstimator:
     schema_kind_texts(p9, e.name, _T1311, _T1311, _T1311, "", _T1311, _T9, _T10, _T11, "", "")
     p9.pack = SCHEMA_PACK_WORD_BITS
     p9.index = 49
+    p9.untyped_parts = 64
     p9.positional = True
     p9.spellings.append("mean")
     p9.codes.append(0.0)
@@ -51458,6 +52562,7 @@ def _params_501() -> SchemaEstimator:
     var p10 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p10, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p10.untyped_parts = 64
     p10.enum_text = String(_T14)
     e.params.append(p10^)
     return e^
@@ -51502,6 +52607,7 @@ def _params_502() -> SchemaEstimator:
     var p0 = SchemaParam("wavelet", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1319, _T1319, _T1319, "", _T1319, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -51511,6 +52617,7 @@ def _params_502() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1291, _T1291, _T1291, "", _T1291, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 42
+    p1.untyped_parts = 64
     p1.positional = True
     p1.spellings.append("zero")
     p1.codes.append(0.0)
@@ -51557,6 +52664,7 @@ def _params_502() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -51594,6 +52702,7 @@ def _params_503() -> SchemaEstimator:
     var p0 = SchemaParam("wavelet", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1319, _T1319, _T1319, "", _T1319, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -51603,6 +52712,7 @@ def _params_503() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1291, _T1291, _T1291, "", _T1291, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 42
+    p1.untyped_parts = 64
     p1.positional = True
     p1.spellings.append("zero")
     p1.codes.append(0.0)
@@ -51649,6 +52759,7 @@ def _params_503() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -51690,6 +52801,7 @@ def _params_504() -> SchemaEstimator:
     var p0 = SchemaParam("wavelet", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1319, _T1319, _T1319, "", _T1319, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -51699,6 +52811,7 @@ def _params_504() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1291, _T1291, _T1291, "", _T1291, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 42
+    p1.untyped_parts = 64
     p1.positional = True
     p1.spellings.append("zero")
     p1.codes.append(0.0)
@@ -51759,6 +52872,7 @@ def _params_504() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -51795,6 +52909,7 @@ def _params_505() -> SchemaEstimator:
     var p0 = SchemaParam("wavelet", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1319, _T1319, _T1319, "", _T1319, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -51804,6 +52919,7 @@ def _params_505() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1291, _T1291, _T1291, "", _T1291, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 42
+    p1.untyped_parts = 64
     p1.positional = True
     p1.spellings.append("zero")
     p1.codes.append(0.0)
@@ -51850,6 +52966,7 @@ def _params_505() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -51888,6 +53005,7 @@ def _params_506() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, "", "", _T1298, _T1299, _T1299, "", "", _T507, "", "")
     p0.pack = SCHEMA_PACK_AUX
     p0.index = 6
+    p0.untyped_parts = 7
     p0.length = -1
     p0.required = True
     p0.positional = True
@@ -51897,6 +53015,7 @@ def _params_506() -> SchemaEstimator:
     var p1 = SchemaParam("wavelet", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1323, _T1323, _T1323, "", _T1323, _T9, _T10, _T11, "", "")
+    p1.untyped_parts = 64
     p1.required = True
     p1.positional = True
     e.params.append(p1^)
@@ -51914,6 +53033,7 @@ def _params_506() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1291, _T1291, _T1291, "", _T1291, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 39
+    p3.untyped_parts = 64
     p3.positional = True
     p3.spellings.append("conv")
     p3.codes.append(0.0)
@@ -51939,6 +53059,7 @@ def _params_506() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -52002,6 +53123,7 @@ def _params_507() -> SchemaEstimator:
     var p3 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.enum_text = String(_T14)
     e.params.append(p3^)
     return e^
@@ -52078,6 +53200,7 @@ def _params_508() -> SchemaEstimator:
     var p5 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     p5.enum_text = String(_T14)
     e.params.append(p5^)
     return e^
@@ -52182,6 +53305,7 @@ def _params_509() -> SchemaEstimator:
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, "", "", "", "", "", "", _T375, _T376, "", "")
     p6.untyped_rule = 0
+    p6.untyped_parts = 2
     p6.positional = True
     p6.c_refuse_default_text = String(_T1328)
     e.params.append(p6^)
@@ -52233,6 +53357,7 @@ def _params_509() -> SchemaEstimator:
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p11, e.name, "", "", "", "", "", "", _T375, _T376, "", "")
     p11.untyped_rule = 0
+    p11.untyped_parts = 2
     p11.positional = True
     p11.c_refuse_default_text = String(_T1330)
     e.params.append(p11^)
@@ -52256,11 +53381,13 @@ def _params_509() -> SchemaEstimator:
     p14.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p14, e.name, "", "", "", "", "", _T1331, _T1332, _T1333, "", "")
     p14.untyped_rule = 1
+    p14.untyped_parts = 64
     e.params.append(p14^)
     # device
     var p15 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p15.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p15, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p15.untyped_parts = 64
     p15.enum_text = String(_T14)
     e.params.append(p15^)
     return e^
@@ -52435,6 +53562,7 @@ def _params_510() -> SchemaEstimator:
     var p8 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p8.untyped_parts = 64
     p8.enum_text = String(_T14)
     e.params.append(p8^)
     return e^
@@ -52524,6 +53652,7 @@ def _params_511() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_AUX
     p1.index = 2
     p1.untyped_rule = 0
+    p1.untyped_parts = 7
     p1.length = -1
     p1.positional = True
     p1.has_element_min = True
@@ -52579,6 +53708,7 @@ def _params_511() -> SchemaEstimator:
     schema_kind_texts(p6, e.name, _T1346, _T1346, _T1346, "", _T1347, _T9, _T10, _T11, "", "")
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 8
+    p6.untyped_parts = 64
     p6.positional = True
     p6.spellings.append("complex")
     p6.codes.append(0.0)
@@ -52606,11 +53736,13 @@ def _params_511() -> SchemaEstimator:
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, "", "", "", "", "", _T1331, _T1332, _T1333, "", "")
     p8.untyped_rule = 1
+    p8.untyped_parts = 64
     e.params.append(p8^)
     # device
     var p9 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p9.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p9, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p9.untyped_parts = 64
     p9.enum_text = String(_T14)
     e.params.append(p9^)
     return e^
@@ -52784,6 +53916,7 @@ def _params_512() -> SchemaEstimator:
     schema_kind_texts(p5, e.name, _T1350, _T1350, _T1350, "", _T1351, _T9, _T10, _T11, "", "")
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 3
+    p5.untyped_parts = 64
     p5.positional = True
     p5.spellings.append("length")
     p5.codes.append(0.0)
@@ -52812,6 +53945,7 @@ def _params_512() -> SchemaEstimator:
     var p7 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p7, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p7.untyped_parts = 64
     p7.enum_text = String(_T14)
     e.params.append(p7^)
     return e^
@@ -52878,6 +54012,7 @@ def _params_513() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T1354, _T1354, _T1354, "", _T1355, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 3
+    p0.untyped_parts = 64
     p0.positional = True
     p0.spellings.append("scm")
     p0.codes.append(0.0)
@@ -52905,6 +54040,7 @@ def _params_513() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -52993,6 +54129,7 @@ def _params_514() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, "", _T1363, _T1363, "", "", _T822, _T823, _T824, "", "")
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 3
+    p4.untyped_parts = 64
     p4.int_code = True
     p4.positional = True
     p4.none_number = -9.223372036854776e+18
@@ -53015,6 +54152,7 @@ def _params_514() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -53081,6 +54219,7 @@ def _params_515() -> SchemaEstimator:
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 3
     p1.untyped_rule = 0
+    p1.untyped_parts = 64
     p1.int_code = True
     p1.positional = True
     p1.spellings.append("power")
@@ -53105,6 +54244,7 @@ def _params_515() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1367, _T1367, _T1367, "", _T1367, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 5
+    p3.untyped_parts = 64
     p3.spellings.append("angular")
     p3.codes.append(0.0)
     p3.spellings.append("cycles")
@@ -53115,6 +54255,7 @@ def _params_515() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -53217,6 +54358,7 @@ def _params_516() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1371, _T1371, _T1371, "", _T1371, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 5
+    p3.untyped_parts = 64
     p3.spellings.append("angular")
     p3.codes.append(0.0)
     p3.spellings.append("cycles")
@@ -53227,6 +54369,7 @@ def _params_516() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -53297,6 +54440,7 @@ def _params_517() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1373, _T1373, _T1373, "", _T1374, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 7
+    p1.untyped_parts = 64
     p1.spellings.append("baluev")
     p1.codes.append(0.0)
     p1.spellings.append("davies")
@@ -53315,6 +54459,7 @@ def _params_517() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T1377, _T1377, _T1377, "", _T1378, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 8
+    p2.untyped_parts = 64
     p2.spellings.append("standard")
     p2.codes.append(0.0)
     p2.refused.append("psd")
@@ -53331,6 +54476,7 @@ def _params_517() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1371, _T1371, _T1371, "", _T1371, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 5
+    p3.untyped_parts = 64
     p3.spellings.append("angular")
     p3.codes.append(0.0)
     p3.spellings.append("cycles")
@@ -53341,6 +54487,7 @@ def _params_517() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -53446,6 +54593,7 @@ def _params_518() -> SchemaEstimator:
     schema_kind_texts(p6, e.name, _T1350, _T1350, _T1350, "", _T1351, _T9, _T10, _T11, "", "")
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 4
+    p6.untyped_parts = 64
     p6.positional = True
     p6.spellings.append("length")
     p6.codes.append(0.0)
@@ -53468,6 +54616,7 @@ def _params_518() -> SchemaEstimator:
     schema_kind_texts(p8, e.name, _T1384, _T1384, _T1384, "", _T1385, _T9, _T10, _T11, "", "")
     p8.pack = SCHEMA_PACK_WORD_BITS
     p8.index = 5
+    p8.untyped_parts = 64
     p8.positional = True
     p8.spellings.append("power")
     p8.codes.append(0.0)
@@ -53495,11 +54644,13 @@ def _params_518() -> SchemaEstimator:
     p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p11, e.name, "", "", "", "", "", _T1331, _T1332, _T1333, "", "")
     p11.untyped_rule = 1
+    p11.untyped_parts = 64
     e.params.append(p11^)
     # device
     var p12 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p12.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p12, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p12.untyped_parts = 64
     p12.enum_text = String(_T14)
     e.params.append(p12^)
     return e^
@@ -53638,6 +54789,7 @@ def _params_519() -> SchemaEstimator:
     var p6 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.enum_text = String(_T14)
     e.params.append(p6^)
     return e^
@@ -53693,6 +54845,7 @@ def _params_520() -> SchemaEstimator:
     var p0 = SchemaParam("function", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T487, _T487, _T487, "", _T488, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -53701,6 +54854,7 @@ def _params_520() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1387, _T1387, _T1387, "", _T1388, _T9, _T10, _T11, "", "")
     p1.json_text = True
+    p1.untyped_parts = 64
     p1.required = True
     p1.positional = True
     e.params.append(p1^)
@@ -53709,6 +54863,7 @@ def _params_520() -> SchemaEstimator:
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T1387, _T1387, _T1387, "", _T1388, _T9, _T10, _T11, "", "")
     p2.json_text = True
+    p2.untyped_parts = 64
     p2.required = True
     p2.positional = True
     e.params.append(p2^)
@@ -53716,6 +54871,7 @@ def _params_520() -> SchemaEstimator:
     var p3 = SchemaParam("container", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T487, _T487, _T487, "", _T488, _T9, _T10, _T11, "", "")
+    p3.untyped_parts = 64
     p3.required = True
     e.params.append(p3^)
     return e^
@@ -53754,6 +54910,7 @@ def _params_521() -> SchemaEstimator:
     var p0 = SchemaParam("index", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T374, _T374, _T374, "", _T1389, "", _T891, _T892, "", "")
+    p0.untyped_parts = 2
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -53762,12 +54919,14 @@ def _params_521() -> SchemaEstimator:
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1390, _T1390, _T1390, "", "", "", _T375, _T376, "", "")
     p1.none_flag_word = 4
+    p1.untyped_parts = 2
     e.params.append(p1^)
     # missing_text
     var p2 = SchemaParam("missing_text", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T1391, _T1391, _T1391, "", "", _T4, _T5, _T6, "", "")
     p2.none_flag_word = 6
+    p2.untyped_parts = 64
     e.params.append(p2^)
     return e^
 
@@ -53810,6 +54969,7 @@ def _params_522() -> SchemaEstimator:
     var p0 = SchemaParam("names", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T374, _T374, _T374, "", _T1389, "", _T891, _T892, "", "")
+    p0.untyped_parts = 2
     p0.required = True
     p0.positional = True
     e.params.append(p0^)
@@ -53900,6 +55060,7 @@ def _params_524() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # use_continuity
@@ -53924,6 +55085,7 @@ def _params_524() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T1398, _T1398, _T1398, "", _T1398, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 6
+    p2.untyped_parts = 64
     p2.positional = True
     p2.spellings.append("two-sided")
     p2.codes.append(0.0)
@@ -53956,6 +55118,7 @@ def _params_524() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T1403, _T1403, _T1403, "", _T1403, _T834, _T835, _T836, "", "")
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 10
+    p4.untyped_parts = 64
     p4.positional = True
     p4.spellings.append("auto")
     p4.codes.append(-1.0)
@@ -53974,6 +55137,7 @@ def _params_524() -> SchemaEstimator:
     schema_kind_texts(p5, e.name, _T1406, _T1406, _T1406, "", _T1406, _T9, _T10, _T11, "", "")
     p5.pack = SCHEMA_PACK_WORD_BITS
     p5.index = 7
+    p5.untyped_parts = 64
     p5.spellings.append("propagate")
     p5.codes.append(0.0)
     p5.spellings.append("omit")
@@ -54053,6 +55217,7 @@ def _params_525() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # alternative
@@ -54061,6 +55226,7 @@ def _params_525() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1398, _T1398, _T1398, "", _T1398, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 6
+    p1.untyped_parts = 64
     p1.positional = True
     p1.spellings.append("two-sided")
     p1.codes.append(0.0)
@@ -54092,6 +55258,7 @@ def _params_525() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1406, _T1406, _T1406, "", _T1406, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 7
+    p3.untyped_parts = 64
     p3.spellings.append("propagate")
     p3.codes.append(0.0)
     p3.spellings.append("omit")
@@ -54166,6 +55333,7 @@ def _params_526() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # zero_method
@@ -54174,6 +55342,7 @@ def _params_526() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1412, _T1412, _T1412, "", _T1412, _T9, _T10, _T11, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 12
+    p1.untyped_parts = 64
     p1.positional = True
     p1.spellings.append("wilcox")
     p1.codes.append(0.0)
@@ -54206,6 +55375,7 @@ def _params_526() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1398, _T1398, _T1398, "", _T1398, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 6
+    p3.untyped_parts = 64
     p3.positional = True
     p3.spellings.append("two-sided")
     p3.codes.append(0.0)
@@ -54222,6 +55392,7 @@ def _params_526() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T1403, _T1403, _T1403, "", _T1403, _T834, _T835, _T836, "", "")
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 10
+    p4.untyped_parts = 64
     p4.positional = True
     p4.spellings.append("auto")
     p4.codes.append(-1.0)
@@ -54255,6 +55426,7 @@ def _params_526() -> SchemaEstimator:
     schema_kind_texts(p6, e.name, _T1406, _T1406, _T1406, "", _T1406, _T9, _T10, _T11, "", "")
     p6.pack = SCHEMA_PACK_WORD_BITS
     p6.index = 7
+    p6.untyped_parts = 64
     p6.spellings.append("propagate")
     p6.codes.append(0.0)
     p6.spellings.append("omit")
@@ -54335,6 +55507,7 @@ def _params_527() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # axis
@@ -54373,6 +55546,7 @@ def _params_527() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1406, _T1406, _T1406, "", _T1406, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 7
+    p3.untyped_parts = 64
     p3.spellings.append("propagate")
     p3.codes.append(0.0)
     p3.spellings.append("omit")
@@ -54388,6 +55562,7 @@ def _params_527() -> SchemaEstimator:
     schema_kind_texts(p4, e.name, _T1398, _T1398, _T1398, "", _T1398, _T9, _T10, _T11, "", "")
     p4.pack = SCHEMA_PACK_WORD_BITS
     p4.index = 6
+    p4.untyped_parts = 64
     p4.spellings.append("two-sided")
     p4.codes.append(0.0)
     p4.spellings.append("less")
@@ -54496,6 +55671,7 @@ def _params_528() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # axis
@@ -54520,6 +55696,7 @@ def _params_528() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T1406, _T1406, _T1406, "", _T1406, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 7
+    p2.untyped_parts = 64
     p2.positional = True
     p2.spellings.append("propagate")
     p2.codes.append(0.0)
@@ -54536,6 +55713,7 @@ def _params_528() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1398, _T1398, _T1398, "", _T1398, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 6
+    p3.untyped_parts = 64
     p3.positional = True
     p3.spellings.append("two-sided")
     p3.codes.append(0.0)
@@ -54620,6 +55798,7 @@ def _params_529() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # axis
@@ -54644,6 +55823,7 @@ def _params_529() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T1406, _T1406, _T1406, "", _T1406, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 7
+    p2.untyped_parts = 64
     p2.positional = True
     p2.spellings.append("propagate")
     p2.codes.append(0.0)
@@ -54660,6 +55840,7 @@ def _params_529() -> SchemaEstimator:
     schema_kind_texts(p3, e.name, _T1398, _T1398, _T1398, "", _T1398, _T9, _T10, _T11, "", "")
     p3.pack = SCHEMA_PACK_WORD_BITS
     p3.index = 6
+    p3.untyped_parts = 64
     p3.positional = True
     p3.spellings.append("two-sided")
     p3.codes.append(0.0)
@@ -54744,6 +55925,7 @@ def _params_530() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # axis
@@ -54767,6 +55949,7 @@ def _params_530() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T1434, _T1434, _T1434, "", _T1434, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 10
+    p2.untyped_parts = 64
     p2.spellings.append("bh")
     p2.codes.append(0.0)
     p2.spellings.append("by")
@@ -54810,6 +55993,7 @@ def _params_531() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # alpha
@@ -54827,6 +56011,7 @@ def _params_531() -> SchemaEstimator:
     schema_kind_texts(p2, e.name, _T1436, _T1436, _T1436, "", _T1436, _T9, _T10, _T11, "", "")
     p2.pack = SCHEMA_PACK_WORD_BITS
     p2.index = 10
+    p2.untyped_parts = 64
     p2.positional = True
     p2.spellings.append("b")
     p2.codes.append(0.0)
@@ -54980,6 +56165,7 @@ def _params_532() -> SchemaEstimator:
     schema_kind_texts(p0, e.name, _T1443, _T1443, _T1443, "", _T1443, _T9, _T10, _T11, "", "")
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 0
+    p0.untyped_parts = 64
     p0.spellings.append("two-sided")
     p0.codes.append(0.0)
     p0.spellings.append("less")
@@ -55062,6 +56248,7 @@ def _params_533() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1446, _T1446, _T1446, "", "", _T4, _T5, _T6, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 7
+    p1.untyped_parts = 64
     p1.positional = True
     p1.spellings.append("wilcoxon")
     p1.codes.append(1.0)
@@ -55099,6 +56286,7 @@ def _params_533() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -55239,6 +56427,7 @@ def _params_534() -> SchemaEstimator:
     schema_kind_texts(p1, e.name, _T1446, _T1446, _T1446, "", "", _T4, _T5, _T6, "", "")
     p1.pack = SCHEMA_PACK_WORD_BITS
     p1.index = 7
+    p1.untyped_parts = 64
     p1.positional = True
     p1.spellings.append("wilcoxon")
     p1.codes.append(1.0)
@@ -55276,6 +56465,7 @@ def _params_534() -> SchemaEstimator:
     var p4 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.enum_text = String(_T14)
     e.params.append(p4^)
     return e^
@@ -55379,6 +56569,7 @@ def _params_535() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -55451,6 +56642,7 @@ def _params_536() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -55546,6 +56738,7 @@ def _params_537() -> SchemaEstimator:
     var p2 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.enum_text = String(_T14)
     e.params.append(p2^)
     return e^
@@ -55627,6 +56820,7 @@ def _params_538() -> SchemaEstimator:
     var p1 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.enum_text = String(_T14)
     e.params.append(p1^)
     return e^
@@ -55701,6 +56895,7 @@ def _params_539() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -55775,6 +56970,7 @@ def _params_540() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     return e^
@@ -55846,6 +57042,7 @@ def _params_541() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # d
@@ -55942,6 +57139,7 @@ def _params_542() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_DEVICE, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T13, _T13, _T13, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.enum_text = String(_T14)
     e.params.append(p0^)
     # D
@@ -56024,11 +57222,13 @@ def _params_543() -> SchemaEstimator:
     var p0 = SchemaParam("lanes", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1499, _T1499, _T1499, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     e.params.append(p0^)
     # profile
     var p1 = SchemaParam("profile", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1500, _T1500, _T1500, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     e.params.append(p1^)
     # quick
     var p2 = SchemaParam("quick", SCHEMA_TRUTHY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -56065,6 +57265,7 @@ def _params_543() -> SchemaEstimator:
     var p6 = SchemaParam("out", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p6.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p6, e.name, _T1159, _T1159, _T1159, "", "", _T4, _T5, _T6, "", "")
+    p6.untyped_parts = 64
     p6.path = 2
     e.params.append(p6^)
     # as_json
@@ -56079,6 +57280,7 @@ def _params_543() -> SchemaEstimator:
     var p8 = SchemaParam("units", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p8, e.name, _T1505, _T1505, _T1505, "", "", _T4, _T5, _T6, "", "")
+    p8.untyped_parts = 64
     e.params.append(p8^)
     return e^
 
@@ -56117,6 +57319,7 @@ def _params_544() -> SchemaEstimator:
     var p0 = SchemaParam("lanes", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1499, _T1499, _T1499, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     e.params.append(p0^)
     # as_json
     var p1 = SchemaParam("as_json", SCHEMA_TRUTHY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -56160,17 +57363,20 @@ def _params_545() -> SchemaEstimator:
     var p0 = SchemaParam("scope", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("default"))
     schema_kind_texts(p0, e.name, _T1506, _T1506, _T1506, "", "", _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.positional = True
     e.params.append(p0^)
     # lanes
     var p1 = SchemaParam("lanes", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1499, _T1499, _T1499, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     e.params.append(p1^)
     # library
     var p2 = SchemaParam("library", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T1160, _T1160, _T1160, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.path = 1
     e.params.append(p2^)
     # as_json
@@ -56217,6 +57423,7 @@ def _params_546() -> SchemaEstimator:
     var p0 = SchemaParam("a", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1507, _T1507, _T1507, "", _T1507, _T1508, _T10, _T1509, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.path = 1
@@ -56225,6 +57432,7 @@ def _params_546() -> SchemaEstimator:
     var p1 = SchemaParam("b", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1507, _T1507, _T1507, "", _T1507, _T9, _T10, _T11, "", "")
+    p1.untyped_parts = 64
     p1.required = True
     p1.positional = True
     p1.path = 1
@@ -56233,21 +57441,25 @@ def _params_546() -> SchemaEstimator:
     var p2 = SchemaParam("commitment_a", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T1510, _T1510, _T1510, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     e.params.append(p2^)
     # commitment_b
     var p3 = SchemaParam("commitment_b", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T1510, _T1510, _T1510, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     e.params.append(p3^)
     # challenge_commitment_a
     var p4 = SchemaParam("challenge_commitment_a", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T1510, _T1510, _T1510, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     e.params.append(p4^)
     # challenge_commitment_b
     var p5 = SchemaParam("challenge_commitment_b", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p5, e.name, _T1510, _T1510, _T1510, "", "", _T4, _T5, _T6, "", "")
+    p5.untyped_parts = 64
     e.params.append(p5^)
     # as_json
     var p6 = SchemaParam("as_json", SCHEMA_TRUTHY, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
@@ -56296,6 +57508,7 @@ def _params_547() -> SchemaEstimator:
     var p0 = SchemaParam("doc", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1507, _T1507, _T1507, "", _T1507, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.path = 2
@@ -56334,6 +57547,7 @@ def _params_548() -> SchemaEstimator:
     var p0 = SchemaParam("doc", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1507, _T1507, _T1507, "", _T1507, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.path = 2
@@ -56342,6 +57556,7 @@ def _params_548() -> SchemaEstimator:
     var p1 = SchemaParam("challenge_from_a", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1511, _T1511, _T1511, "", _T1511, _T9, _T10, _T11, "", "")
+    p1.untyped_parts = 64
     p1.required = True
     p1.positional = True
     e.params.append(p1^)
@@ -56349,6 +57564,7 @@ def _params_548() -> SchemaEstimator:
     var p2 = SchemaParam("challenge_from_b", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T1511, _T1511, _T1511, "", _T1511, _T9, _T10, _T11, "", "")
+    p2.untyped_parts = 64
     p2.required = True
     p2.positional = True
     e.params.append(p2^)
@@ -56462,6 +57678,7 @@ def _params_551() -> SchemaEstimator:
     var p0 = SchemaParam("expect", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1512, _T1512, _T1512, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.path = 1
     e.params.append(p0^)
     # as_json
@@ -56506,6 +57723,7 @@ def _params_552() -> SchemaEstimator:
     var p0 = SchemaParam("produced", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1507, _T1507, _T1507, "", _T1507, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.path = 1
@@ -56514,6 +57732,7 @@ def _params_552() -> SchemaEstimator:
     var p1 = SchemaParam("confirmed", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1507, _T1507, _T1507, "", _T1507, _T9, _T10, _T11, "", "")
+    p1.untyped_parts = 64
     p1.required = True
     p1.positional = True
     p1.path = 1
@@ -56522,6 +57741,7 @@ def _params_552() -> SchemaEstimator:
     var p2 = SchemaParam("out", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T1513, _T1513, _T1513, "", _T1513, _T9, _T10, _T11, "", "")
+    p2.untyped_parts = 64
     p2.required = True
     p2.positional = True
     p2.path = 2
@@ -56562,11 +57782,13 @@ def _params_553() -> SchemaEstimator:
     var p0 = SchemaParam("lanes", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1499, _T1499, _T1499, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     e.params.append(p0^)
     # keep
     var p1 = SchemaParam("keep", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1159, _T1159, _T1159, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.path = 2
     e.params.append(p1^)
     # repeats
@@ -56627,11 +57849,13 @@ def _params_554() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1514, _T1514, _T1514, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     e.params.append(p0^)
     # out
     var p1 = SchemaParam("out", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1515, _T1515, _T1515, "", _T1515, _T9, _T10, _T11, "", "")
+    p1.untyped_parts = 64
     p1.required = True
     p1.path = 2
     e.params.append(p1^)
@@ -56639,6 +57863,7 @@ def _params_554() -> SchemaEstimator:
     var p2 = SchemaParam("expect", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T1516, _T1516, _T1516, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.path = 1
     e.params.append(p2^)
     return e^
@@ -56677,28 +57902,33 @@ def _params_555() -> SchemaEstimator:
     var p0 = SchemaParam("device", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1514, _T1514, _T1514, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     e.params.append(p0^)
     # formats
     var p1 = SchemaParam("formats", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1517, _T1517, _T1517, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     e.params.append(p1^)
     # output
     var p2 = SchemaParam("output", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T1159, _T1159, _T1159, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.path = 2
     e.params.append(p2^)
     # compare_left
     var p3 = SchemaParam("compare_left", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p3, e.name, _T1516, _T1516, _T1516, "", "", _T4, _T5, _T6, "", "")
+    p3.untyped_parts = 64
     p3.path = 1
     e.params.append(p3^)
     # compare_right
     var p4 = SchemaParam("compare_right", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p4, e.name, _T1516, _T1516, _T1516, "", "", _T4, _T5, _T6, "", "")
+    p4.untyped_parts = 64
     p4.path = 1
     e.params.append(p4^)
     return e^
@@ -56739,17 +57969,20 @@ def _params_556() -> SchemaEstimator:
     var p0 = SchemaParam("vendor", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1518, _T1518, _T1518, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     e.params.append(p0^)
     # expect
     var p1 = SchemaParam("expect", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1519, _T1519, _T1519, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.path = 1
     e.params.append(p1^)
     # out
     var p2 = SchemaParam("out", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T1159, _T1159, _T1159, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.path = 2
     e.params.append(p2^)
     # as_json
@@ -56796,12 +58029,14 @@ def _params_557() -> SchemaEstimator:
     var p0 = SchemaParam("compare", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1519, _T1519, _T1519, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.path = 1
     e.params.append(p0^)
     # output
     var p1 = SchemaParam("output", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1515, _T1515, _T1515, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.path = 2
     e.params.append(p1^)
     return e^
@@ -56839,12 +58074,14 @@ def _params_558() -> SchemaEstimator:
     var p0 = SchemaParam("compare", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1519, _T1519, _T1519, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.path = 1
     e.params.append(p0^)
     # output
     var p1 = SchemaParam("output", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1515, _T1515, _T1515, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.path = 2
     e.params.append(p1^)
     return e^
@@ -56882,6 +58119,7 @@ def _params_559() -> SchemaEstimator:
     var p0 = SchemaParam("out", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1520, _T1520, _T1520, "", _T1520, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.path = 2
@@ -56890,6 +58128,7 @@ def _params_559() -> SchemaEstimator:
     var p1 = SchemaParam("from_card", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1521, _T1521, _T1521, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.path = 1
     e.params.append(p1^)
     # force
@@ -56935,6 +58174,7 @@ def _params_560() -> SchemaEstimator:
     var p0 = SchemaParam("bundle", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1520, _T1520, _T1520, "", _T1520, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.path = 1
@@ -56943,6 +58183,7 @@ def _params_560() -> SchemaEstimator:
     var p1 = SchemaParam("report", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1159, _T1159, _T1159, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.path = 1
     e.params.append(p1^)
     return e^
@@ -56980,6 +58221,7 @@ def _params_561() -> SchemaEstimator:
     var p0 = SchemaParam("bundle", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1520, _T1520, _T1520, "", _T1520, _T9, _T10, _T11, "", "")
+    p0.untyped_parts = 64
     p0.required = True
     p0.positional = True
     p0.path = 1
@@ -56988,6 +58230,7 @@ def _params_561() -> SchemaEstimator:
     var p1 = SchemaParam("report", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1159, _T1159, _T1159, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.path = 1
     e.params.append(p1^)
     # self_check
@@ -57041,18 +58284,21 @@ def _params_562() -> SchemaEstimator:
     var p0 = SchemaParam("lanes", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p0, e.name, _T1522, _T1522, _T1522, "", "", _T4, _T5, _T6, "", "")
+    p0.untyped_parts = 64
     p0.positional = True
     e.params.append(p0^)
     # out
     var p1 = SchemaParam("out", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p1, e.name, _T1159, _T1159, _T1159, "", "", _T4, _T5, _T6, "", "")
+    p1.untyped_parts = 64
     p1.path = 2
     e.params.append(p1^)
     # from_doc
     var p2 = SchemaParam("from_doc", SCHEMA_IGNORED, SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_CONSTRUCT)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     schema_kind_texts(p2, e.name, _T1159, _T1159, _T1159, "", "", _T4, _T5, _T6, "", "")
+    p2.untyped_parts = 64
     p2.path = 1
     e.params.append(p2^)
     # as_json

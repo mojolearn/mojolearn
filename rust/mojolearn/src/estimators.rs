@@ -28,11 +28,11 @@ use crate::runtime::{
     AdmitResult, ArrayRef, AttributeResult, SparseMatrix, SparseOutput, HeldArrays,
 };
 #[allow(unused_imports)]
-use crate::runtime::{count_of, dict_of, split_pairs, Windows};
+use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 708660634707873339;
+pub const SCHEMA_HASH: i64 = 204094383815827558;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -4998,8 +4998,8 @@ static M_STL__FIT: MethodCell = MethodCell::new(c"STL", c"fit");
 impl STL {
     /// `fit` of the Python class: no input -> the estimator, fitted in place. `inner_iter`, `outer_iter` by name in [`Options`].
     pub fn fit(&mut self) -> Result<STLDecomposeResult> {
-        self.inner.fit_spec(M_STL__FIT.get()?, View::none(), None, None)?;
-        Ok(STLDecomposeResult { observed: self.inner.attr_stored(c"observed")?, seasonal: self.inner.attr_stored(c"seasonal")?, trend: self.inner.attr_stored(c"trend")?, resid: self.inner.attr_stored(c"resid")?, weights: self.inner.attr_stored(c"weights")? })
+        let mut fields = self.inner.fit_result(M_STL__FIT.get()?, View::none(), None, None)?;
+        Ok(STLDecomposeResult { observed: fields.take("observed"), seasonal: fields.take("seasonal"), trend: fields.take("trend"), resid: fields.take("resid"), weights: fields.take("weights") })
     }
 
     /// [`Self::fit`] with [`Options`]: the method's keywords, `inner_iter` by name, `outer_iter` by name.
@@ -5008,8 +5008,8 @@ impl STL {
     /// - `inner_iter` (int|None, default `None`): Inner loop iterations. None uses 2 when ``robust`` and 5 otherwise.
     /// - `outer_iter` (int|None, default `None`): Outer (robustness) iterations. None uses 15 when ``robust`` and 0 otherwise.
     pub fn fit_with<'a>(&mut self, options: &Options<'a>) -> Result<STLDecomposeResult> {
-        self.inner.fit_spec(M_STL__FIT.get()?, View::none(), None, Some(options))?;
-        Ok(STLDecomposeResult { observed: self.inner.attr_stored(c"observed")?, seasonal: self.inner.attr_stored(c"seasonal")?, trend: self.inner.attr_stored(c"trend")?, resid: self.inner.attr_stored(c"resid")?, weights: self.inner.attr_stored(c"weights")? })
+        let mut fields = self.inner.fit_result(M_STL__FIT.get()?, View::none(), None, Some(options))?;
+        Ok(STLDecomposeResult { observed: fields.take("observed"), seasonal: fields.take("seasonal"), trend: fields.take("trend"), resid: fields.take("resid"), weights: fields.take("weights") })
     }
 
     crate::runtime::members! {
@@ -7655,14 +7655,7 @@ impl SmallByteLanguageModelTrainer {
     crate::runtime::members! {
         #[doc = " Number of completed training steps (`scalar`, I64)."] ro step_() -> i64 = attribute_i64(c"step_");
         #[doc = " A copy of the current flat float32 parameters (an open session downloads them) (`[p]`, F32)."] ro parameters_() -> Matrix<f32> = attribute_matrix(c"parameters_");
-    }
-
-    /// A copy of the data_schedule descriptor (a dict), as checkpoints keep it (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn data_schedule(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"data_schedule")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
+        #[doc = " A copy of the data_schedule descriptor (a dict), as checkpoints keep it (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro data_schedule() -> String = present_text(c"data_schedule");
     }
 
     crate::runtime::estimator_members!("SmallByteLanguageModelTrainer", ["cpu", "gpu"], ["identical", "fast"]);
@@ -7784,14 +7777,7 @@ impl LanguageModelTrainer {
     crate::runtime::members! {
         #[doc = " Number of completed training steps (`scalar`, I64)."] ro step_() -> i64 = attribute_i64(c"step_");
         #[doc = " A copy of the current flat float32 parameters (an open session downloads them) (`[p]`, F32)."] ro parameters_() -> Matrix<f32> = attribute_matrix(c"parameters_");
-    }
-
-    /// A copy of the data_schedule descriptor (a dict), as checkpoints keep it (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn data_schedule(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"data_schedule")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
+        #[doc = " A copy of the data_schedule descriptor (a dict), as checkpoints keep it (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro data_schedule() -> String = present_text(c"data_schedule");
     }
 
     crate::runtime::estimator_members!("LanguageModelTrainer", ["cpu", "gpu"], ["identical", "fast"]);
@@ -8056,38 +8042,14 @@ impl CausalLM {
         #[doc = " 'cpu' or 'gpu' (`scalar`, text)."] ro device() -> Vec<String> = attribute_text(c"device");
         #[doc = " 'float32', 'bfloat16' or 'int8' (`scalar`, text)."] ro weight_format() -> Vec<String> = attribute_text(c"weight_format");
         #[doc = " The hash of the model's weights and settings, 64 lower-case hex digits (identical mode only; computed at each read) (`scalar`, text)."] ro digest_() -> Vec<String> = attribute_text(c"digest_");
-    }
-
-    /// The ModelPlan as JSON (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn plan(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"plan")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    crate::runtime::members! {
+        #[doc = " The ModelPlan as JSON (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro plan() -> String = present_text(c"plan");
         #[doc = " Hidden size (`scalar`, I64)."] ro d_model() -> i64 = attribute_i64(c"d_model");
         #[doc = " Vocabulary size (`scalar`, I64)."] ro vocab_size() -> i64 = attribute_i64(c"vocab_size");
         #[doc = " Layer count (`scalar`, I64)."] ro n_layers() -> i64 = attribute_i64(c"n_layers");
         #[doc = " The position limit, or None (`scalar`, I64)."] ro max_positions() -> i64 = attribute_i64(c"max_positions");
         #[doc = " The final norm's epsilon (`scalar`, F64)."] ro norm_eps() -> f64 = attribute_f64(c"norm_eps");
-    }
-
-    /// Checkpoint tensors the plan did not use (a JSON list) (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn unused_names(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"unused_names")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    /// The configuration (JSON) (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn config(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"config")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
+        #[doc = " Checkpoint tensors the plan did not use (a JSON list) (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro unused_names() -> String = present_text(c"unused_names");
+        #[doc = " The configuration (JSON) (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro config() -> String = present_text(c"config");
     }
 
     crate::runtime::estimator_members!("CausalLM", ["cpu", "gpu"], ["identical", "fast"]);
@@ -8286,38 +8248,14 @@ impl ParallelCausalLM {
         #[doc = " 'cpu' or 'gpu' (`scalar`, text)."] ro device() -> Vec<String> = attribute_text(c"device");
         #[doc = " 'float32', 'bfloat16' or 'int8' (`scalar`, text)."] ro weight_format() -> Vec<String> = attribute_text(c"weight_format");
         #[doc = " The hash of the model's weights and settings, 64 lower-case hex digits (identical mode only; computed at each read) (`scalar`, text)."] ro digest_() -> Vec<String> = attribute_text(c"digest_");
-    }
-
-    /// The ModelPlan as JSON (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn plan(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"plan")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    crate::runtime::members! {
+        #[doc = " The ModelPlan as JSON (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro plan() -> String = present_text(c"plan");
         #[doc = " Hidden size (`scalar`, I64)."] ro d_model() -> i64 = attribute_i64(c"d_model");
         #[doc = " Vocabulary size (`scalar`, I64)."] ro vocab_size() -> i64 = attribute_i64(c"vocab_size");
         #[doc = " Layer count (`scalar`, I64)."] ro n_layers() -> i64 = attribute_i64(c"n_layers");
         #[doc = " The position limit, or None (`scalar`, I64)."] ro max_positions() -> i64 = attribute_i64(c"max_positions");
         #[doc = " The final norm's epsilon (`scalar`, F64)."] ro norm_eps() -> f64 = attribute_f64(c"norm_eps");
-    }
-
-    /// Checkpoint tensors the plan did not use (a JSON list) (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn unused_names(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"unused_names")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    /// The configuration (JSON) (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn config(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"config")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
+        #[doc = " Checkpoint tensors the plan did not use (a JSON list) (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro unused_names() -> String = present_text(c"unused_names");
+        #[doc = " The configuration (JSON) (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro config() -> String = present_text(c"config");
     }
 
     crate::runtime::estimator_members!("ParallelCausalLM", ["cpu", "gpu"], ["identical", "fast"]);
@@ -8668,17 +8606,7 @@ impl Tokenizer {
         #[doc = " The Unicode version of the normalization tables (`scalar`, text)."] ro unicode_version() -> Vec<String> = attribute_text(c"unicode_version");
         #[doc = " Template ids before the text (`[b]`, I64)."] ro bos_ids() -> Matrix<i64> = attribute_matrix(c"bos_ids");
         #[doc = " Template ids after the text (`[e]`, I64)."] ro eos_ids() -> Matrix<i64> = attribute_matrix(c"eos_ids");
-    }
-
-    /// {content: id} of the added tokens (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn added(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"added")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    crate::runtime::members! {
+        #[doc = " {content: id} of the added tokens (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro added() -> String = present_text(c"added");
         #[doc = " The device as given, or None (`scalar`, text)."] ro device() -> Vec<String> = attribute_text(c"device");
     }
 
@@ -8830,46 +8758,11 @@ impl ModelPlan {
         #[doc = " The final norm's checkpoint name, or None (`scalar`, text)."] ro norm_name() -> Vec<String> = attribute_text(c"norm_name");
         #[doc = " The head's checkpoint name, or None (`scalar`, text)."] ro head_name() -> Vec<String> = attribute_text(c"head_name");
         #[doc = " The config's model_type (`scalar`, text)."] ro model_type() -> Vec<String> = attribute_text(c"model_type");
-    }
-
-    /// The block options (JSON) (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn block_options(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"block_options")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    /// The block kwargs (JSON) (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn block_kwargs(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"block_kwargs")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    /// The layer map (JSON) (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn layer_map(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"layer_map")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    /// The configuration (JSON) (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn config(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"config")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    /// [tokenizer, note] (JSON) (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn family(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"family")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
+        #[doc = " The block options (JSON) (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro block_options() -> String = present_text(c"block_options");
+        #[doc = " The block kwargs (JSON) (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro block_kwargs() -> String = present_text(c"block_kwargs");
+        #[doc = " The layer map (JSON) (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro layer_map() -> String = present_text(c"layer_map");
+        #[doc = " The configuration (JSON) (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro config() -> String = present_text(c"config");
+        #[doc = " [tokenizer, note] (JSON) (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro family() -> String = present_text(c"family");
     }
 
     crate::runtime::estimator_members!("ModelPlan", ["cpu", "gpu"], ["identical", "fast"]);
@@ -8953,17 +8846,7 @@ impl BpeTokenizer {
         #[doc = " Number of ids: the ranks plus <|endoftext|> (`scalar`, I64)."] ro n_vocab() -> i64 = attribute_i64(c"n_vocab");
         #[doc = " The id of <|endoftext|>, n_vocab - 1 (`scalar`, I64)."] ro eot_token() -> i64 = attribute_i64(c"eot_token");
         #[doc = " Where the vocabulary was loaded from (`scalar`, text)."] ro vocabulary_source() -> Vec<String> = attribute_text(c"vocabulary_source");
-    }
-
-    /// The vocabulary's identity: schema, sha256 (of the canonical rank file), n_ranks, n_vocab, endoftext_id (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn identity(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"identity")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    crate::runtime::members! {
+        #[doc = " The vocabulary's identity: schema, sha256 (of the canonical rank file), n_ranks, n_vocab, endoftext_id (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro identity() -> String = present_text(c"identity");
         #[doc = " The special token's text (`scalar`, text)."] ro endoftext() -> Vec<String> = attribute_text(c"ENDOFTEXT");
     }
 
@@ -9012,17 +8895,7 @@ impl GPT2Tokenizer {
         #[doc = " Number of ids: the ranks plus <|endoftext|> (`scalar`, I64)."] ro n_vocab() -> i64 = attribute_i64(c"n_vocab");
         #[doc = " The id of <|endoftext|>, n_vocab - 1 (`scalar`, I64)."] ro eot_token() -> i64 = attribute_i64(c"eot_token");
         #[doc = " Where the vocabulary was loaded from (`scalar`, text)."] ro vocabulary_source() -> Vec<String> = attribute_text(c"vocabulary_source");
-    }
-
-    /// The vocabulary's identity: schema, sha256 (of the canonical rank file), n_ranks, n_vocab, endoftext_id (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn identity(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"identity")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    crate::runtime::members! {
+        #[doc = " The vocabulary's identity: schema, sha256 (of the canonical rank file), n_ranks, n_vocab, endoftext_id (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro identity() -> String = present_text(c"identity");
         #[doc = " The special token's text (`scalar`, text)."] ro endoftext() -> Vec<String> = attribute_text(c"ENDOFTEXT");
     }
 
@@ -9097,27 +8970,10 @@ impl TrainedBpeVocabulary {
         #[doc = " Number of ranks; <|endoftext|> takes the id after the last one (`scalar`, I64)."] ro n_tokens() -> i64 = attribute_i64(c"n_tokens");
         #[doc = " How many merge selections had two or more pairs at the top count (`scalar`, I64)."] ro n_ties_broken() -> i64 = attribute_i64(c"n_ties_broken");
         #[doc = " The rule that settles equal counts (`scalar`, text)."] ro tie_break() -> Vec<String> = attribute_text(c"tie_break");
-    }
-
-    /// The BpeTokenizer.identity of this vocabulary, without loading it (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn identity(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"identity")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    crate::runtime::members! {
+        #[doc = " The BpeTokenizer.identity of this vocabulary, without loading it (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro identity() -> String = present_text(c"identity");
         #[doc = " Token byte strings in rank order (rank = id), the 256 single bytes first (`[n]`, U8)."] ro tokens() -> Vec<Vec<u8>> = attribute_byte_items(c"tokens");
         #[doc = " (left_id, right_id, new_id) in the order the merges were made (`[m,3]`, I64)."] ro merges() -> Matrix<i64> = attribute_matrix(c"merges");
-    }
-
-    /// Training statistics, including n_ties_broken and tie_break (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn stats(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"stats")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
+        #[doc = " Training statistics, including n_ties_broken and tie_break (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro stats() -> String = present_text(c"stats");
     }
 
     crate::runtime::estimator_members!("TrainedBpeVocabulary", ["cpu", "gpu"], ["identical", "fast"]);
@@ -9151,25 +9007,8 @@ impl TokenizedCorpus {
         #[doc = " Number of token ids in the vocabulary, <|endoftext|> included (`scalar`, I64)."] ro n_vocab() -> i64 = attribute_i64(c"n_vocab");
         #[doc = " Directory holding tokens.i32 (the int32 ids) and manifest.json (`scalar`, text)."] ro tokens_dir() -> Vec<String> = attribute_text(c"tokens_dir");
         #[doc = " The vocabulary's canonical rank file (`scalar`, text)."] ro vocabulary_path() -> Vec<String> = attribute_text(c"vocabulary_path");
-    }
-
-    /// The vocabulary identity record (schema, sha256, n_vocab) (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn vocabulary(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"vocabulary")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    /// The parsed token manifest (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn manifest(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"manifest")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    crate::runtime::members! {
+        #[doc = " The vocabulary identity record (schema, sha256, n_vocab) (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro vocabulary() -> String = present_text(c"vocabulary");
+        #[doc = " The parsed token manifest (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro manifest() -> String = present_text(c"manifest");
         #[doc = " SHA-256 hex digest of the token file (tokens.i32) the manifest pins (`scalar`, text)."] ro _content_sha256() -> Vec<String> = attribute_text(c"_content_sha256");
     }
 
@@ -9208,17 +9047,7 @@ impl TokenBatches {
         #[doc = " `describe` of the Python class: no input -> its named outputs ([`Outputs`]: `description`)."] ro describe() -> Outputs = call_result(M_TOKENBATCHES__DESCRIBE.get()?, View::none(), None, None);
         #[doc = " `data_schedule` of the Python class: no input -> its named outputs ([`Outputs`]: `schedule`)."] ro data_schedule() -> Outputs = call_result(M_TOKENBATCHES__DATA_SCHEDULE.get()?, View::none(), None, None);
         #[doc = " [`Self::data_schedule`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `extra` (dict|None, default `None`): Entries added to the record (Python's keyword arguments, here one dict of numbers)."] ro data_schedule_with['a](options: &Options<'a>) -> Outputs = call_result(M_TOKENBATCHES__DATA_SCHEDULE.get()?, View::none(), None, Some(options));
-    }
-
-    /// The vocabulary identity record (schema, sha256, n_vocab) (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn vocabulary(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"vocabulary")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    crate::runtime::members! {
+        #[doc = " The vocabulary identity record (schema, sha256, n_vocab) (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro vocabulary() -> String = present_text(c"vocabulary");
         #[doc = " Rows per batch (`scalar`, I64)."] ro batch() -> i64 = attribute_i64(c"batch");
         #[doc = " Tokens per row (`scalar`, I64)."] ro length() -> i64 = attribute_i64(c"length");
         #[doc = " The training range's first token (`scalar`, I64)."] ro lo() -> i64 = attribute_i64(c"lo");
@@ -9227,17 +9056,7 @@ impl TokenBatches {
         #[doc = " The token directory (`scalar`, text)."] ro dir() -> Vec<String> = attribute_text(c"dir");
         #[doc = " SHA-256 of manifest.json (`scalar`, text)."] ro manifest_sha256() -> Vec<String> = attribute_text(c"manifest_sha256");
         #[doc = " SHA-256 of tokens.i32 (`scalar`, text)."] ro sha256() -> Vec<String> = attribute_text(c"sha256");
-    }
-
-    /// The parsed token manifest (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn manifest(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"manifest")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    crate::runtime::members! {
+        #[doc = " The parsed token manifest (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro manifest() -> String = present_text(c"manifest");
         #[doc = " Every token id of the corpus (the mapped tokens.i32) (`[n]`, I32)."] ro ids_all() -> Matrix<i32> = attribute_matrix(c"ids_all");
     }
 
@@ -10765,14 +10584,7 @@ impl NonlinearMixedEffects {
         #[doc = " Its standard errors (from_nmtran only) (`[b,b]`, F64)."] ro nm_sigma_se_() -> Matrix<f64> = attribute_matrix(c"nm_sigma_se_");
         #[doc = " THETA(1), ..., OMEGA(1,1), ..., SIGMA(1,1), ... (from_nmtran only) (`[t]`, text)."] ro nm_parameter_names_() -> Vec<String> = attribute_text(c"nm_parameter_names_");
         #[doc = " Every THETA outside its $THETA bounds (from_nmtran only) (`scalar`, text)."] ro nm_bounds_message_() -> Vec<String> = attribute_text(c"nm_bounds_message_");
-    }
-
-    /// The control stream's specification (from_nmtran only) (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn nmtran_spec_(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"nmtran_spec_")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
+        #[doc = " The control stream's specification (from_nmtran only) (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro nmtran_spec_() -> String = present_text(c"nmtran_spec_");
     }
 
     crate::runtime::estimator_members!("NonlinearMixedEffects", ["cpu", "gpu"], ["identical", "fast"]);
@@ -19985,41 +19797,10 @@ impl GraphIR {
 
     crate::runtime::members! {
         #[doc = " The model's ONNX opset (`scalar`, I64)."] ro opset() -> i64 = attribute_i64(c"opset");
-    }
-
-    /// The graph inputs as (name, dtype, shape), a symbolic axis as its name (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn inputs(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"inputs")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    /// The graph outputs as (name, dtype, shape) (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn outputs(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"outputs")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    /// The nodes in topological order: op, domain, name, inputs, outputs and attrs (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn nodes(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"nodes")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    /// The initializers by name: name, dtype, shape and data {buffer, start, stop} (`scalar`, text).
-    ///
-    /// A (the core's bytes, decoded once). JSON document's text
-    pub fn initializers(&self) -> Result<String> {
-        let bytes = self.inner.attribute_bytes(c"initializers")?;
-        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
-    }
-
-    crate::runtime::members! {
+        #[doc = " The graph inputs as (name, dtype, shape), a symbolic axis as its name (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro inputs() -> String = present_text(c"inputs");
+        #[doc = " The graph outputs as (name, dtype, shape) (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro outputs() -> String = present_text(c"outputs");
+        #[doc = " The nodes in topological order: op, domain, name, inputs, outputs and attrs (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro nodes() -> String = present_text(c"nodes");
+        #[doc = " The initializers by name: name, dtype, shape and data {buffer, start, stop} (`scalar`, text).\n\n A (the core's text). JSON document's text"] ro initializers() -> String = present_text(c"initializers");
         #[doc = " The model file the graph was read from (`scalar`, text)."] ro source() -> Vec<String> = attribute_text(c"source");
     }
 
@@ -22098,7 +21879,7 @@ impl CategoricalHMMBuilder {
 
 }
 
-/// Python's `ConvergenceMonitor` (`CategoricalHMM.monitor_`): its fitted fields read as stored, its settings as the parameter values.
+/// Python's `ConvergenceMonitor` (`CategoricalHMM.monitor_`): its fitted fields as presented, its settings as the parameter values (get_params' form), each as the core answers the composed object (one read).
 #[derive(Clone, Debug, PartialEq)]
 pub struct CategoricalHMMConvergenceMonitor {
     /// The fitted `monitor_history_`.
@@ -22108,11 +21889,11 @@ pub struct CategoricalHMMConvergenceMonitor {
     /// The fitted `monitor_converged_`.
     pub converged: Option<FunctionOutput>,
     /// The parameter `tol`.
-    pub tol: ParamValue,
+    pub tol: Option<FunctionOutput>,
     /// The parameter `n_iter`.
-    pub n_iter: ParamValue,
+    pub n_iter: Option<FunctionOutput>,
     /// The parameter `verbose`.
-    pub verbose: ParamValue,
+    pub verbose: Option<FunctionOutput>,
 }
 
 static M_CATEGORICALHMM__FIT: MethodCell = MethodCell::new(c"CategoricalHMM", c"fit");
@@ -22148,7 +21929,8 @@ impl CategoricalHMM {
 
     /// The fit's convergence monitor, its three fields read as attributes (`scalar`, F64).
     pub fn monitor_(&self) -> Result<CategoricalHMMConvergenceMonitor> {
-        Ok(CategoricalHMMConvergenceMonitor { history: self.inner.attr_stored(c"monitor_history_")?, iter: self.inner.attr_stored(c"monitor_iter_")?, converged: self.inner.attr_stored(c"monitor_converged_")?, tol: self.inner.get_param("tol")?, n_iter: self.inner.get_param("n_iter")?, verbose: self.inner.get_param("verbose")? })
+        let mut fields = self.inner.present_fields(c"monitor_")?;
+        Ok(CategoricalHMMConvergenceMonitor { history: fields.take("history"), iter: fields.take("iter"), converged: fields.take("converged"), tol: fields.take("tol"), n_iter: fields.take("n_iter"), verbose: fields.take("verbose") })
     }
 
     crate::runtime::estimator_members!("CategoricalHMM", ["cpu", "gpu"], ["identical", "fast"]);
@@ -22189,7 +21971,7 @@ impl GaussianHMMBuilder {
 
 }
 
-/// Python's `ConvergenceMonitor` (`GaussianHMM.monitor_`): its fitted fields read as stored, its settings as the parameter values.
+/// Python's `ConvergenceMonitor` (`GaussianHMM.monitor_`): its fitted fields as presented, its settings as the parameter values (get_params' form), each as the core answers the composed object (one read).
 #[derive(Clone, Debug, PartialEq)]
 pub struct GaussianHMMConvergenceMonitor {
     /// The fitted `monitor_history_`.
@@ -22199,11 +21981,11 @@ pub struct GaussianHMMConvergenceMonitor {
     /// The fitted `monitor_converged_`.
     pub converged: Option<FunctionOutput>,
     /// The parameter `tol`.
-    pub tol: ParamValue,
+    pub tol: Option<FunctionOutput>,
     /// The parameter `n_iter`.
-    pub n_iter: ParamValue,
+    pub n_iter: Option<FunctionOutput>,
     /// The parameter `verbose`.
-    pub verbose: ParamValue,
+    pub verbose: Option<FunctionOutput>,
 }
 
 static M_GAUSSIANHMM__FIT: MethodCell = MethodCell::new(c"GaussianHMM", c"fit");
@@ -22241,7 +22023,8 @@ impl GaussianHMM {
 
     /// The fit's convergence monitor, its three fields read as attributes (`scalar`, F64).
     pub fn monitor_(&self) -> Result<GaussianHMMConvergenceMonitor> {
-        Ok(GaussianHMMConvergenceMonitor { history: self.inner.attr_stored(c"monitor_history_")?, iter: self.inner.attr_stored(c"monitor_iter_")?, converged: self.inner.attr_stored(c"monitor_converged_")?, tol: self.inner.get_param("tol")?, n_iter: self.inner.get_param("n_iter")?, verbose: self.inner.get_param("verbose")? })
+        let mut fields = self.inner.present_fields(c"monitor_")?;
+        Ok(GaussianHMMConvergenceMonitor { history: fields.take("history"), iter: fields.take("iter"), converged: fields.take("converged"), tol: fields.take("tol"), n_iter: fields.take("n_iter"), verbose: fields.take("verbose") })
     }
 
     crate::runtime::estimator_members!("GaussianHMM", ["cpu", "gpu"], ["identical", "fast"]);
@@ -23363,7 +23146,7 @@ impl WaveletPacket {
         #[doc = " [`Self::get_level`] with [`Options`]: the method's keywords, `level` by name, `order` by name, `decompose` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `level` (int, default `None`): The level, from 1 to maxlevel.\n - `order` (str, default `'natural'`): 'natural' ('aa', 'ad', 'da', 'dd') or 'freq' (frequency order, pywt's Gray-code order).\n - `decompose` (bool, default `True`): Accepted for pywt compatibility; every node exists since the fit."] ro get_level_with['a](options: &Options<'a>) -> Outputs = call_result(M_WAVELETPACKET__GET_LEVEL.get()?, View::none(), None, Some(options));
     }
 
-    /// `__getitem__` of the Python class: no input -> its named outputs ([`Outputs`]: `data`, `path`).
+    /// `__getitem__` of the Python class: no input -> its named outputs ([`Outputs`]: `data`, `path`). `path` by name in [`Options`].
     pub fn get(&self, ind: i64) -> Result<Outputs> {
         let options = Options::new().keyword("ind", ind);
         self.inner.call_result(M_WAVELETPACKET____GETITEM__.get()?, View::none(), None, Some(&options))
@@ -24909,15 +24692,7 @@ impl CauseSpecificCoxFitter {
         #[doc = " Their standard errors (`[c,p]`, F64)."] ro standard_errors_() -> Matrix<f64> = attribute_matrix(c"standard_errors_");
         #[doc = " Number of subjects (`scalar`, I64)."] ro n_samples_() -> i64 = attribute_i64(c"n_samples_");
         #[doc = " Covariates (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
-    }
-
-    /// Cause -> its fitted Cox model (`scalar`, I64).
-    ///
-    /// Python's dict keyed by `causes_`, as (key, value) pairs in order.
-    pub fn fitters_(&self) -> Result<Vec<(f64, Estimator)>> {
-        let keys = self.inner.attribute_matrix::<f64>(c"causes_")?.into_vec();
-        let values = self.inner.attr_estimators(c"fitters_")?;
-        dict_of(keys, values)
+        #[doc = " Cause -> its fitted Cox model (`scalar`, I64).\n\n Python's dict keyed by `causes_`, as (key, value) pairs in order."] ro fitters_() -> Vec<(String, Estimator)> = present_named(c"fitters_");
     }
 
     crate::runtime::estimator_members!("CauseSpecificCoxFitter", ["cpu", "gpu"], ["identical", "fast"]);

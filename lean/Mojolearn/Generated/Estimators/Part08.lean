@@ -718,34 +718,34 @@ def fit (m : UnobservedComponents) (startParams : Arg := .unset) (method : Arg :
   let _ ← Runtime.call m.model 1690 "fit" Option.none Option.none Option.none (Runtime.given #[("start_params", startParams), ("method", method), ("maxiter", maxiter), ("disp", disp), ("callback", callback)] kwargs)
 
 /-- The fitted variances per series, in the order of param_names ((n_params,) in Python for one series). (Python's `params`, shape [s,k].) -/
-def params (m : UnobservedComponents) : IO Value := Runtime.attr m.model "params" 0
+def params (m : UnobservedComponents) : IO Value := Runtime.attrDense m.model "params" 0
 
 /-- The names of the variances: sigma2.irregular, sigma2.level, sigma2.trend, sigma2.seasonal (those in the model). (Python's `param_names`, shape [k].) -/
-def paramNames (m : UnobservedComponents) : IO Value := Runtime.attr m.model "param_names" 0
+def paramNames (m : UnobservedComponents) : IO Value := Runtime.attr m.model "param_names"
 
 /-- The exact diffuse log-likelihood at params, per series (a float in Python for one series). (Python's `llf`, shape [s].) -/
-def llf (m : UnobservedComponents) : IO Value := Runtime.attr m.model "llf" 0
+def llf (m : UnobservedComponents) : IO Value := Runtime.attrDense m.model "llf" 0
 
 /-- -2 llf + 2 n_params, per series. (Python's `aic`, shape [s].) -/
-def aic (m : UnobservedComponents) : IO Value := Runtime.attr m.model "aic" 0
+def aic (m : UnobservedComponents) : IO Value := Runtime.attrDense m.model "aic" 0
 
 /-- -2 llf + n_params log(nobs_effective), per series. (Python's `bic`, shape [s].) -/
-def bic (m : UnobservedComponents) : IO Value := Runtime.attr m.model "bic" 0
+def bic (m : UnobservedComponents) : IO Value := Runtime.attrDense m.model "bic" 0
 
 /-- The observed steps after the diffuse burn-in, per series. (Python's `nobs_effective`, shape [s].) -/
-def nobsEffective (m : UnobservedComponents) : IO Value := Runtime.attr m.model "nobs_effective" 0
+def nobsEffective (m : UnobservedComponents) : IO Value := Runtime.attrDense m.model "nobs_effective" 0
 
 /-- The optimizer's record per series, the dict {'iterations', 'converged'} of Python as two columns: iterations, then converged (1.0 when the simplex met its tolerance). (Python's `mle_retvals`, shape [s,2].) -/
-def mleRetvals (m : UnobservedComponents) : IO Value := Runtime.attr m.model "mle_retvals" 0
+def mleRetvals (m : UnobservedComponents) : IO Value := Runtime.attrDense m.model "mle_retvals" 0
 
 /-- The observations per series. (Python's `nobs`, shape scalar.) -/
-def nobs (m : UnobservedComponents) : IO Value := Runtime.attr m.model "nobs" 0
+def nobs (m : UnobservedComponents) : IO Value := Runtime.attr m.model "nobs"
 
 /-- The smoothed states, (n_series * k_states) x nobs row-major as Python's (k_states, nobs) or (n_series, k_states, nobs): the level, then the trend, then the seasonal states. (Python's `smoothed_state`, shape [r,o].) -/
-def smoothedState (m : UnobservedComponents) : IO Value := Runtime.attr m.model "smoothed_state" 0
+def smoothedState (m : UnobservedComponents) : IO Value := Runtime.attrDense m.model "smoothed_state" 0
 
 /-- Their covariances, (n_series * k_states * k_states) x nobs row-major as Python's (k_states, k_states, nobs) or (n_series, k_states, k_states, nobs). (Python's `smoothed_state_cov`, shape [r,o].) -/
-def smoothedStateCov (m : UnobservedComponents) : IO Value := Runtime.attr m.model "smoothed_state_cov" 0
+def smoothedStateCov (m : UnobservedComponents) : IO Value := Runtime.attrDense m.model "smoothed_state_cov" 0
 
 mojolearn_common UnobservedComponents "UnobservedComponents"
 
@@ -804,52 +804,52 @@ def atRiskCounts (m : KaplanMeierFitter) (X : NDArray) (kwargs : Kwargs := #[]) 
   Runtime.call m.model 1697 "at_risk_counts" (Option.some X) Option.none Option.none kwargs
 
 /-- Times at which the estimate is given. (Python's `timeline_`, shape [m].) -/
-def timeline_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "timeline_" 0
+def timeline_ (m : KaplanMeierFitter) : IO Value := Runtime.attrDense m.model "timeline_" 1
 
 /-- lifelines' name for timeline_. (Python's `timeline`, shape [m].) -/
-def timeline (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "timeline" 0
+def timeline (m : KaplanMeierFitter) : IO Value := Runtime.attrDense m.model "timeline" 1
 
 /-- Estimated probability of surviving past each time. (Python's `survival_function_`, shape [m].) -/
-def survivalFunction_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "survival_function_" 0
+def survivalFunction_ (m : KaplanMeierFitter) : IO Value := Runtime.attrDense m.model "survival_function_" 1
 
 /-- One minus the survival function. (Python's `cumulative_density_`, shape [m].) -/
-def cumulativeDensity_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "cumulative_density_" 0
+def cumulativeDensity_ (m : KaplanMeierFitter) : IO Value := Runtime.attrDense m.model "cumulative_density_" 1
 
 /-- Greenwood's sum at each time. (Python's `variance_`, shape [m].) -/
-def variance_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "variance_" 0
+def variance_ (m : KaplanMeierFitter) : IO Value := Runtime.attrDense m.model "variance_" 1
 
 /-- Lower and upper band at each time. (Python's `confidence_interval_`, shape [m,2].) -/
-def confidenceInterval_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "confidence_interval_" 0
+def confidenceInterval_ (m : KaplanMeierFitter) : IO Value := Runtime.attrDense m.model "confidence_interval_" 1
 
 /-- lifelines' second name for confidence_interval_. (Python's `confidence_interval_survival_function_`, shape [m,2].) -/
-def confidenceIntervalSurvivalFunction_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "confidence_interval_survival_function_" 0
+def confidenceIntervalSurvivalFunction_ (m : KaplanMeierFitter) : IO Value := Runtime.attrDense m.model "confidence_interval_survival_function_" 1
 
 /-- The band of the cumulative density. (Python's `confidence_interval_cumulative_density_`, shape [m,2].) -/
-def confidenceIntervalCumulativeDensity_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "confidence_interval_cumulative_density_" 0
+def confidenceIntervalCumulativeDensity_ (m : KaplanMeierFitter) : IO Value := Runtime.attrDense m.model "confidence_interval_cumulative_density_" 1
 
 /-- One row per unique time: time, removed, observed, censored, entering, at risk (weighted). (Python's `event_table_`, shape [r,6].) -/
-def eventTable_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "event_table_" 0
+def eventTable_ (m : KaplanMeierFitter) : IO Value := Runtime.attrDense m.model "event_table_" 1
 
 /-- lifelines' name for event_table_. (Python's `event_table`, shape [r,6].) -/
-def eventTable (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "event_table" 0
+def eventTable (m : KaplanMeierFitter) : IO Value := Runtime.attrDense m.model "event_table" 1
 
 /-- The median read on the lower and on the upper band. (Python's `median_confidence_interval_`, shape [2].) -/
-def medianConfidenceInterval_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "median_confidence_interval_" 0
+def medianConfidenceInterval_ (m : KaplanMeierFitter) : IO Value := Runtime.attrDense m.model "median_confidence_interval_" 1
 
 /-- First time at which the survival function is at most 0.5 (inf if never). (Python's `median_survival_time_`, shape scalar.) -/
-def medianSurvivalTime_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "median_survival_time_" 0
+def medianSurvivalTime_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "median_survival_time_"
 
 /-- Level used by the last fit. (Python's `alpha_`, shape scalar.) -/
-def alpha_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "alpha_"
 
 /-- Number of subjects in the fit. (Python's `n_samples_`, shape scalar.) -/
-def nSamples_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "n_samples_" 0
+def nSamples_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "n_samples_"
 
 /-- Name of the estimate. (Python's `label_`, shape scalar.) -/
-def label_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "label_" 0
+def label_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "label_"
 
 /-- The ci_labels passed to fit. (Python's `ci_labels_`, shape [c].) -/
-def ciLabels_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "ci_labels_" 0
+def ciLabels_ (m : KaplanMeierFitter) : IO Value := Runtime.attr m.model "ci_labels_"
 
 mojolearn_common KaplanMeierFitter "KaplanMeierFitter"
 
@@ -928,88 +928,88 @@ def logLikelihoodRatioTest (m : CoxPHFitter) (kwargs : Kwargs := #[]) : IO Value
   Runtime.call m.model 1706 "log_likelihood_ratio_test" Option.none Option.none Option.none kwargs
 
 /-- The coefficients. (Python's `params_`, shape [p].) -/
-def params_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "params_" 0
+def params_ (m : CoxPHFitter) : IO Value := Runtime.attrDense m.model "params_" 1
 
 /-- exp(params_). (Python's `hazard_ratios_`, shape [p].) -/
-def hazardRatios_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "hazard_ratios_" 0
+def hazardRatios_ (m : CoxPHFitter) : IO Value := Runtime.attrDense m.model "hazard_ratios_" 1
 
 /-- Standard errors (robust when asked). (Python's `standard_errors_`, shape [p].) -/
-def standardErrors_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "standard_errors_" 0
+def standardErrors_ (m : CoxPHFitter) : IO Value := Runtime.attrDense m.model "standard_errors_" 1
 
 /-- The inverse of the negative Hessian in the covariates' units. (Python's `variance_matrix_`, shape [p,p].) -/
-def varianceMatrix_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "variance_matrix_" 0
+def varianceMatrix_ (m : CoxPHFitter) : IO Value := Runtime.attrDense m.model "variance_matrix_" 1
 
 /-- The coefficients' intervals. (Python's `confidence_intervals_`, shape [p,2].) -/
-def confidenceIntervals_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "confidence_intervals_" 0
+def confidenceIntervals_ (m : CoxPHFitter) : IO Value := Runtime.attrDense m.model "confidence_intervals_" 1
 
 /-- lifelines' summary columns, one row per coefficient: coef, exp(coef), se(coef), coef lower, coef upper, exp(coef) lower, exp(coef) upper, cmp to, z, p, -log2(p) (Python's dict of arrays keyed by those names; the bounds' keys carry the level). (Python's `summary`, shape [p,11].) -/
-def summary (m : CoxPHFitter) : IO Value := Runtime.attr m.model "summary" 0
+def summary (m : CoxPHFitter) : IO Value := Runtime.attrDense m.model "summary" 1
 
 /-- The unique durations, ascending. (Python's `baseline_timeline_`, shape [u].) -/
-def baselineTimeline_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "baseline_timeline_" 0
+def baselineTimeline_ (m : CoxPHFitter) : IO Value := Runtime.attrDense m.model "baseline_timeline_" 1
 
 /-- Breslow's baseline hazard at each unique duration (a vector without strata). (Python's `baseline_hazard_`, shape [u,k].) -/
-def baselineHazard_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "baseline_hazard_" 0
+def baselineHazard_ (m : CoxPHFitter) : IO Value := Runtime.attrDense m.model "baseline_hazard_" 1
 
 /-- Its cumulative sum. (Python's `baseline_cumulative_hazard_`, shape [u,k].) -/
-def baselineCumulativeHazard_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "baseline_cumulative_hazard_" 0
+def baselineCumulativeHazard_ (m : CoxPHFitter) : IO Value := Runtime.attrDense m.model "baseline_cumulative_hazard_" 1
 
 /-- exp(-baseline_cumulative_hazard_). (Python's `baseline_survival_`, shape [u,k].) -/
-def baselineSurvival_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "baseline_survival_" 0
+def baselineSurvival_ (m : CoxPHFitter) : IO Value := Runtime.attrDense m.model "baseline_survival_" 1
 
 /-- Times at which predictions are given. (Python's `timeline_`, shape [t].) -/
-def timeline_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "timeline_" 0
+def timeline_ (m : CoxPHFitter) : IO Value := Runtime.attrDense m.model "timeline_" 1
 
 /-- The stratum labels in the column order of the baseline (empty when fitted without strata: Python's None). (Python's `strata_`, shape [k].) -/
-def strata_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "strata_" 0
+def strata_ (m : CoxPHFitter) : IO Value := Runtime.attrDense m.model "strata_" 1
 
 /-- Column means used to standardize the covariates. (Python's `norm_mean_`, shape [p].) -/
-def normMean_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "norm_mean_" 0
+def normMean_ (m : CoxPHFitter) : IO Value := Runtime.attrDense m.model "norm_mean_" 1
 
 /-- Column standard deviations used to standardize the covariates. (Python's `norm_std_`, shape [p].) -/
-def normStd_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "norm_std_" 0
+def normStd_ (m : CoxPHFitter) : IO Value := Runtime.attrDense m.model "norm_std_" 1
 
 /-- Gradient of the penalized log partial likelihood at the fit (standardized units). (Python's `score_`, shape [p].) -/
-def score_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "score_" 0
+def score_ (m : CoxPHFitter) : IO Value := Runtime.attrDense m.model "score_" 1
 
 /-- Log partial likelihood of the fit (penalty subtracted). (Python's `log_likelihood_`, shape scalar.) -/
-def logLikelihood_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "log_likelihood_" 0
+def logLikelihood_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "log_likelihood_"
 
 /-- Log partial likelihood with every coefficient zero. (Python's `log_likelihood_null_`, shape scalar.) -/
-def logLikelihoodNull_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "log_likelihood_null_" 0
+def logLikelihoodNull_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "log_likelihood_null_"
 
 /-- The fit's log partial likelihood, as log_likelihood_ratio_test reads it. (Python's `_ll_answer`, shape scalar.) -/
-def _llAnswer (m : CoxPHFitter) : IO Value := Runtime.attr m.model "_ll_answer" 0
+def _llAnswer (m : CoxPHFitter) : IO Value := Runtime.attr m.model "_ll_answer"
 
 /-- The null model's log partial likelihood, as log_likelihood_ratio_test reads it. (Python's `_ll_null_answer`, shape scalar.) -/
-def _llNullAnswer (m : CoxPHFitter) : IO Value := Runtime.attr m.model "_ll_null_answer" 0
+def _llNullAnswer (m : CoxPHFitter) : IO Value := Runtime.attr m.model "_ll_null_answer"
 
 /-- -2 log_likelihood_ + 2 n_features. (Python's `AIC_partial_`, shape scalar.) -/
-def AICPartial_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "AIC_partial_" 0
+def AICPartial_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "AIC_partial_"
 
 /-- Harrell's concordance of the partial hazards with the durations. (Python's `concordance_index_`, shape scalar.) -/
-def concordanceIndex_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "concordance_index_" 0
+def concordanceIndex_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "concordance_index_"
 
 /-- Newton-Raphson iterations. (Python's `iterations_`, shape scalar.) -/
-def iterations_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "iterations_" 0
+def iterations_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "iterations_"
 
 /-- Whether a convergence rule stopped the iterations. (Python's `converged_`, shape scalar.) -/
-def converged_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "converged_" 0
+def converged_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "converged_"
 
 /-- Subjects of the fit. (Python's `n_samples_`, shape scalar.) -/
-def nSamples_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "n_samples_" 0
+def nSamples_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "n_samples_"
 
 /-- Covariates of the fit. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- Observed events of the fit. (Python's `n_events_`, shape scalar.) -/
-def nEvents_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "n_events_" 0
+def nEvents_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "n_events_"
 
 /-- Level of the intervals. (Python's `alpha_`, shape scalar.) -/
-def alpha_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "alpha_"
 
 /-- Whether the standard errors are the robust (sandwich) ones. (Python's `robust_`, shape scalar.) -/
-def robust_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "robust_" 0
+def robust_ (m : CoxPHFitter) : IO Value := Runtime.attr m.model "robust_"
 
 mojolearn_common CoxPHFitter "CoxPHFitter"
 
@@ -1050,40 +1050,40 @@ def cumulativeDensityAtTimes (m : AalenJohansenFitter) (X : NDArray) (label : Ar
   Runtime.call m.model 1708 "cumulative_density_at_times" (Option.some X) Option.none Option.none (Runtime.given #[("label", label)] kwargs)
 
 /-- Times at which the estimate is given. (Python's `timeline_`, shape [m].) -/
-def timeline_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "timeline_" 0
+def timeline_ (m : AalenJohansenFitter) : IO Value := Runtime.attrDense m.model "timeline_" 1
 
 /-- lifelines' name for timeline_. (Python's `timeline`, shape [m].) -/
-def timeline (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "timeline" 0
+def timeline (m : AalenJohansenFitter) : IO Value := Runtime.attrDense m.model "timeline" 1
 
 /-- Estimated cumulative incidence of the cause of interest. (Python's `cumulative_density_`, shape [m].) -/
-def cumulativeDensity_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "cumulative_density_" 0
+def cumulativeDensity_ (m : AalenJohansenFitter) : IO Value := Runtime.attrDense m.model "cumulative_density_" 1
 
 /-- Delta-method variance (empty when calculate_variance=False). (Python's `variance_`, shape [m].) -/
-def variance_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "variance_" 0
+def variance_ (m : AalenJohansenFitter) : IO Value := Runtime.attrDense m.model "variance_" 1
 
 /-- Lower and upper band on the log(-log) scale (empty when calculate_variance=False). (Python's `confidence_interval_`, shape [m,2].) -/
-def confidenceInterval_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "confidence_interval_" 0
+def confidenceInterval_ (m : AalenJohansenFitter) : IO Value := Runtime.attrDense m.model "confidence_interval_" 1
 
 /-- One row per unique time: time, removed, events of any cause, events of the cause, censored, entering, at risk. (Python's `event_table_`, shape [r,7].) -/
-def eventTable_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "event_table_" 0
+def eventTable_ (m : AalenJohansenFitter) : IO Value := Runtime.attrDense m.model "event_table_" 1
 
 /-- lifelines' name for event_table_. (Python's `event_table`, shape [r,7].) -/
-def eventTable (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "event_table" 0
+def eventTable (m : AalenJohansenFitter) : IO Value := Runtime.attrDense m.model "event_table" 1
 
 /-- The cause the estimate is for. (Python's `event_of_interest_`, shape scalar.) -/
-def eventOfInterest_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "event_of_interest_" 0
+def eventOfInterest_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "event_of_interest_"
 
 /-- Level used by the last fit. (Python's `alpha_`, shape scalar.) -/
-def alpha_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "alpha_"
 
 /-- Number of subjects. (Python's `n_samples_`, shape scalar.) -/
-def nSamples_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "n_samples_" 0
+def nSamples_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "n_samples_"
 
 /-- Name of the estimate. (Python's `label_`, shape scalar.) -/
-def label_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "label_" 0
+def label_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "label_"
 
 /-- The ci_labels passed to fit. (Python's `ci_labels_`, shape [c].) -/
-def ciLabels_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "ci_labels_" 0
+def ciLabels_ (m : AalenJohansenFitter) : IO Value := Runtime.attr m.model "ci_labels_"
 
 mojolearn_common AalenJohansenFitter "AalenJohansenFitter"
 
@@ -1124,91 +1124,91 @@ def predictCumulativeIncidence (m : FineGrayFitter) (X : NDArray) (times : Arg :
   Runtime.call m.model 1710 "predict_cumulative_incidence" (Option.some X) Option.none Option.none (Runtime.given #[("times", times)] kwargs)
 
 /-- Coefficients (log subdistribution hazard ratios). (Python's `params_`, shape [p].) -/
-def params_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "params_" 0
+def params_ (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "params_" 1
 
 /-- exp(params_). (Python's `hazard_ratios_`, shape [p].) -/
-def hazardRatios_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "hazard_ratios_" 0
+def hazardRatios_ (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "hazard_ratios_" 1
 
 /-- Standard errors (the sandwich over subjects with robust=True). (Python's `standard_errors_`, shape [p].) -/
-def standardErrors_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "standard_errors_" 0
+def standardErrors_ (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "standard_errors_" 1
 
 /-- The naive variance in the covariates' units. (Python's `variance_matrix_`, shape [p,p].) -/
-def varianceMatrix_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "variance_matrix_" 0
+def varianceMatrix_ (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "variance_matrix_" 1
 
 /-- The coefficients' intervals. (Python's `confidence_intervals_`, shape [p,2].) -/
-def confidenceIntervals_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "confidence_intervals_" 0
+def confidenceIntervals_ (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "confidence_intervals_" 1
 
 /-- lifelines' summary columns, one row per coefficient (as CoxPHFitter.summary). (Python's `summary`, shape [p,11].) -/
-def summary (m : FineGrayFitter) : IO Value := Runtime.attr m.model "summary" 0
+def summary (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "summary" 1
 
 /-- The rows' unique stop times. (Python's `baseline_timeline_`, shape [u].) -/
-def baselineTimeline_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "baseline_timeline_" 0
+def baselineTimeline_ (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "baseline_timeline_" 1
 
 /-- Breslow baseline of the subdistribution hazard (at the covariate means). (Python's `baseline_hazard_`, shape [u].) -/
-def baselineHazard_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "baseline_hazard_" 0
+def baselineHazard_ (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "baseline_hazard_" 1
 
 /-- Its cumulative sum. (Python's `baseline_cumulative_hazard_`, shape [u].) -/
-def baselineCumulativeHazard_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "baseline_cumulative_hazard_" 0
+def baselineCumulativeHazard_ (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "baseline_cumulative_hazard_" 1
 
 /-- exp(-baseline_cumulative_hazard_). (Python's `baseline_survival_`, shape [u].) -/
-def baselineSurvival_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "baseline_survival_" 0
+def baselineSurvival_ (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "baseline_survival_" 1
 
 /-- The default times of predict_cumulative_incidence. (Python's `timeline_`, shape [u].) -/
-def timeline_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "timeline_" 0
+def timeline_ (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "timeline_" 1
 
 /-- Empty (the model has no strata: Python's None). (Python's `strata_`, shape [0].) -/
-def strata_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "strata_" 0
+def strata_ (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "strata_" 1
 
 /-- Column means of the rows. (Python's `norm_mean_`, shape [p].) -/
-def normMean_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "norm_mean_" 0
+def normMean_ (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "norm_mean_" 1
 
 /-- Column standard deviations of the rows. (Python's `norm_std_`, shape [p].) -/
-def normStd_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "norm_std_" 0
+def normStd_ (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "norm_std_" 1
 
 /-- Gradient at the fit (standardized units). (Python's `score_`, shape [p].) -/
-def score_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "score_" 0
+def score_ (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "score_" 1
 
 /-- The distinct causes in the data. (Python's `causes_`, shape [c].) -/
-def causes_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "causes_" 0
+def causes_ (m : FineGrayFitter) : IO Value := Runtime.attrDense m.model "causes_" 1
 
 /-- Weighted partial log-likelihood at the fit. (Python's `log_likelihood_`, shape scalar.) -/
-def logLikelihood_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "log_likelihood_" 0
+def logLikelihood_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "log_likelihood_"
 
 /-- Weighted partial log-likelihood with every coefficient zero. (Python's `log_likelihood_null_`, shape scalar.) -/
-def logLikelihoodNull_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "log_likelihood_null_" 0
+def logLikelihoodNull_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "log_likelihood_null_"
 
 /-- -2 log_likelihood_ + 2 n_features. (Python's `AIC_partial_`, shape scalar.) -/
-def AICPartial_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "AIC_partial_" 0
+def AICPartial_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "AIC_partial_"
 
 /-- Newton-Raphson iterations. (Python's `iterations_`, shape scalar.) -/
-def iterations_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "iterations_" 0
+def iterations_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "iterations_"
 
 /-- Whether a convergence rule stopped the iterations. (Python's `converged_`, shape scalar.) -/
-def converged_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "converged_" 0
+def converged_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "converged_"
 
 /-- Number of subjects. (Python's `n_samples_`, shape scalar.) -/
-def nSamples_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "n_samples_" 0
+def nSamples_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "n_samples_"
 
 /-- Covariates. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- Event rows of the expansion. (Python's `n_events_`, shape scalar.) -/
-def nEvents_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "n_events_" 0
+def nEvents_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "n_events_"
 
 /-- Level of the intervals. (Python's `alpha_`, shape scalar.) -/
-def alpha_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "alpha_"
 
 /-- Whether the standard errors are the sandwich ones. (Python's `robust_`, shape scalar.) -/
-def robust_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "robust_" 0
+def robust_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "robust_"
 
 /-- Number of weighted rows the subjects were written as. (Python's `n_rows_`, shape scalar.) -/
-def nRows_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "n_rows_" 0
+def nRows_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "n_rows_"
 
 /-- The cause the model is for. (Python's `event_of_interest_`, shape scalar.) -/
-def eventOfInterest_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "event_of_interest_" 0
+def eventOfInterest_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "event_of_interest_"
 
 /-- Jumps of the censoring distribution the weights follow. (Python's `censoring_jumps_`, shape scalar.) -/
-def censoringJumps_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "censoring_jumps_" 0
+def censoringJumps_ (m : FineGrayFitter) : IO Value := Runtime.attr m.model "censoring_jumps_"
 
 mojolearn_common FineGrayFitter "FineGrayFitter"
 
@@ -1249,23 +1249,22 @@ def predictCumulativeIncidence (m : CauseSpecificCoxFitter) (X : NDArray) (times
   Runtime.call m.model 1712 "predict_cumulative_incidence" (Option.some X) Option.none Option.none (Runtime.given #[("times", times), ("event_of_interest", eventOfInterest)] kwargs)
 
 /-- The distinct causes, ascending. (Python's `causes_`, shape [c].) -/
-def causes_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attr m.model "causes_" 0
+def causes_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attrDense m.model "causes_" 1
 
 /-- Coefficients of every cause's model. (Python's `params_`, shape [c,p].) -/
-def params_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attr m.model "params_" 0
+def params_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attrDense m.model "params_" 1
 
 /-- Their standard errors. (Python's `standard_errors_`, shape [c,p].) -/
-def standardErrors_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attr m.model "standard_errors_" 0
+def standardErrors_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attrDense m.model "standard_errors_" 1
 
 /-- Number of subjects. (Python's `n_samples_`, shape scalar.) -/
-def nSamples_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attr m.model "n_samples_" 0
+def nSamples_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attr m.model "n_samples_"
 
 /-- Covariates. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- Cause -> its fitted Cox model. (Python's `fitters_`, shape scalar.) -/
-def fitters_ (m : CauseSpecificCoxFitter) : IO Value := do
-  return Runtime.containDict #["int"] (← Runtime.attr m.model "causes_" 0) (← Runtime.attr m.model "fitters_" 0)
+def fitters_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attr m.model "fitters_"
 
 mojolearn_common CauseSpecificCoxFitter "CauseSpecificCoxFitter"
 
@@ -1324,58 +1323,58 @@ def predictExpectation (m : WeibullAFTFitter) (X : NDArray) (kwargs : Kwargs := 
   Runtime.call m.model 1718 "predict_expectation" (Option.some X) Option.none Option.none kwargs
 
 /-- Coefficients: the covariates' and the intercept of the location, then the ancillary intercept. (Python's `params_`, shape [k].) -/
-def params_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "params_" 0
+def params_ (m : WeibullAFTFitter) : IO Value := Runtime.attrDense m.model "params_" 1
 
 /-- Standard errors. (Python's `standard_errors_`, shape [k].) -/
-def standardErrors_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "standard_errors_" 0
+def standardErrors_ (m : WeibullAFTFitter) : IO Value := Runtime.attrDense m.model "standard_errors_" 1
 
 /-- Variance matrix of params_. (Python's `variance_matrix_`, shape [k,k].) -/
-def varianceMatrix_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "variance_matrix_" 0
+def varianceMatrix_ (m : WeibullAFTFitter) : IO Value := Runtime.attrDense m.model "variance_matrix_" 1
 
 /-- Intervals of params_. (Python's `confidence_intervals_`, shape [k,2].) -/
-def confidenceIntervals_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "confidence_intervals_" 0
+def confidenceIntervals_ (m : WeibullAFTFitter) : IO Value := Runtime.attrDense m.model "confidence_intervals_" 1
 
 /-- lifelines' summary columns, one row per parameter (as CoxPHFitter.summary). (Python's `summary`, shape [k,11].) -/
-def summary (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "summary" 0
+def summary (m : WeibullAFTFitter) : IO Value := Runtime.attrDense m.model "summary" 1
 
 /-- Gradient at the fit. (Python's `score_`, shape [k].) -/
-def score_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "score_" 0
+def score_ (m : WeibullAFTFitter) : IO Value := Runtime.attrDense m.model "score_" 1
 
 /-- Column means of X. (Python's `norm_mean_`, shape [p].) -/
-def normMean_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "norm_mean_" 0
+def normMean_ (m : WeibullAFTFitter) : IO Value := Runtime.attrDense m.model "norm_mean_" 1
 
 /-- Column standard deviations of X. (Python's `norm_std_`, shape [p].) -/
-def normStd_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "norm_std_" 0
+def normStd_ (m : WeibullAFTFitter) : IO Value := Runtime.attrDense m.model "norm_std_" 1
 
 /-- The unique durations, the default times of the curves. (Python's `timeline_`, shape [t].) -/
-def timeline_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "timeline_" 0
+def timeline_ (m : WeibullAFTFitter) : IO Value := Runtime.attrDense m.model "timeline_" 1
 
 /-- Log-likelihood at the fit. (Python's `log_likelihood_`, shape scalar.) -/
-def logLikelihood_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "log_likelihood_" 0
+def logLikelihood_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "log_likelihood_"
 
 /-- Akaike information criterion. (Python's `AIC_`, shape scalar.) -/
-def AIC_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "AIC_" 0
+def AIC_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "AIC_"
 
 /-- Bayesian information criterion. (Python's `BIC_`, shape scalar.) -/
-def BIC_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "BIC_" 0
+def BIC_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "BIC_"
 
 /-- Newton iterations taken. (Python's `iterations_`, shape scalar.) -/
-def iterations_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "iterations_" 0
+def iterations_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "iterations_"
 
 /-- Whether a convergence test stopped the iterations. (Python's `converged_`, shape scalar.) -/
-def converged_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "converged_" 0
+def converged_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "converged_"
 
 /-- Level of the intervals. (Python's `alpha_`, shape scalar.) -/
-def alpha_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "alpha_"
 
 /-- Number of subjects. (Python's `n_samples_`, shape scalar.) -/
-def nSamples_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "n_samples_" 0
+def nSamples_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "n_samples_"
 
 /-- Covariates. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- lifelines' (parameter, covariate) names of params_. (Python's `param_names_`, shape [q].) -/
-def paramNames_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "param_names_" 0
+def paramNames_ (m : WeibullAFTFitter) : IO Value := Runtime.attr m.model "param_names_"
 
 mojolearn_common WeibullAFTFitter "WeibullAFTFitter"
 
@@ -1434,58 +1433,58 @@ def predictExpectation (m : ExponentialAFTFitter) (X : NDArray) (kwargs : Kwargs
   Runtime.call m.model 1724 "predict_expectation" (Option.some X) Option.none Option.none kwargs
 
 /-- Coefficients: the covariates' and the intercept of the location. (Python's `params_`, shape [k].) -/
-def params_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "params_" 0
+def params_ (m : ExponentialAFTFitter) : IO Value := Runtime.attrDense m.model "params_" 1
 
 /-- Standard errors. (Python's `standard_errors_`, shape [k].) -/
-def standardErrors_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "standard_errors_" 0
+def standardErrors_ (m : ExponentialAFTFitter) : IO Value := Runtime.attrDense m.model "standard_errors_" 1
 
 /-- Variance matrix of params_. (Python's `variance_matrix_`, shape [k,k].) -/
-def varianceMatrix_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "variance_matrix_" 0
+def varianceMatrix_ (m : ExponentialAFTFitter) : IO Value := Runtime.attrDense m.model "variance_matrix_" 1
 
 /-- Intervals of params_. (Python's `confidence_intervals_`, shape [k,2].) -/
-def confidenceIntervals_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "confidence_intervals_" 0
+def confidenceIntervals_ (m : ExponentialAFTFitter) : IO Value := Runtime.attrDense m.model "confidence_intervals_" 1
 
 /-- lifelines' summary columns, one row per parameter. (Python's `summary`, shape [k,11].) -/
-def summary (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "summary" 0
+def summary (m : ExponentialAFTFitter) : IO Value := Runtime.attrDense m.model "summary" 1
 
 /-- Gradient at the fit. (Python's `score_`, shape [k].) -/
-def score_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "score_" 0
+def score_ (m : ExponentialAFTFitter) : IO Value := Runtime.attrDense m.model "score_" 1
 
 /-- Column means of X. (Python's `norm_mean_`, shape [p].) -/
-def normMean_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "norm_mean_" 0
+def normMean_ (m : ExponentialAFTFitter) : IO Value := Runtime.attrDense m.model "norm_mean_" 1
 
 /-- Column standard deviations of X. (Python's `norm_std_`, shape [p].) -/
-def normStd_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "norm_std_" 0
+def normStd_ (m : ExponentialAFTFitter) : IO Value := Runtime.attrDense m.model "norm_std_" 1
 
 /-- The unique durations. (Python's `timeline_`, shape [t].) -/
-def timeline_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "timeline_" 0
+def timeline_ (m : ExponentialAFTFitter) : IO Value := Runtime.attrDense m.model "timeline_" 1
 
 /-- Log-likelihood at the fit. (Python's `log_likelihood_`, shape scalar.) -/
-def logLikelihood_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "log_likelihood_" 0
+def logLikelihood_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "log_likelihood_"
 
 /-- Akaike information criterion. (Python's `AIC_`, shape scalar.) -/
-def AIC_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "AIC_" 0
+def AIC_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "AIC_"
 
 /-- Bayesian information criterion. (Python's `BIC_`, shape scalar.) -/
-def BIC_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "BIC_" 0
+def BIC_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "BIC_"
 
 /-- Newton iterations taken. (Python's `iterations_`, shape scalar.) -/
-def iterations_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "iterations_" 0
+def iterations_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "iterations_"
 
 /-- Whether a convergence test stopped the iterations. (Python's `converged_`, shape scalar.) -/
-def converged_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "converged_" 0
+def converged_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "converged_"
 
 /-- Level of the intervals. (Python's `alpha_`, shape scalar.) -/
-def alpha_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "alpha_"
 
 /-- Number of subjects. (Python's `n_samples_`, shape scalar.) -/
-def nSamples_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "n_samples_" 0
+def nSamples_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "n_samples_"
 
 /-- Covariates. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- lifelines' (parameter, covariate) names of params_. (Python's `param_names_`, shape [q].) -/
-def paramNames_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "param_names_" 0
+def paramNames_ (m : ExponentialAFTFitter) : IO Value := Runtime.attr m.model "param_names_"
 
 mojolearn_common ExponentialAFTFitter "ExponentialAFTFitter"
 
@@ -1544,58 +1543,58 @@ def predictExpectation (m : LogNormalAFTFitter) (X : NDArray) (kwargs : Kwargs :
   Runtime.call m.model 1730 "predict_expectation" (Option.some X) Option.none Option.none kwargs
 
 /-- Coefficients: the covariates' and the intercept of mu_, then sigma_'s intercept. (Python's `params_`, shape [k].) -/
-def params_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "params_" 0
+def params_ (m : LogNormalAFTFitter) : IO Value := Runtime.attrDense m.model "params_" 1
 
 /-- Standard errors. (Python's `standard_errors_`, shape [k].) -/
-def standardErrors_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "standard_errors_" 0
+def standardErrors_ (m : LogNormalAFTFitter) : IO Value := Runtime.attrDense m.model "standard_errors_" 1
 
 /-- Variance matrix of params_. (Python's `variance_matrix_`, shape [k,k].) -/
-def varianceMatrix_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "variance_matrix_" 0
+def varianceMatrix_ (m : LogNormalAFTFitter) : IO Value := Runtime.attrDense m.model "variance_matrix_" 1
 
 /-- Intervals of params_. (Python's `confidence_intervals_`, shape [k,2].) -/
-def confidenceIntervals_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "confidence_intervals_" 0
+def confidenceIntervals_ (m : LogNormalAFTFitter) : IO Value := Runtime.attrDense m.model "confidence_intervals_" 1
 
 /-- lifelines' summary columns, one row per parameter. (Python's `summary`, shape [k,11].) -/
-def summary (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "summary" 0
+def summary (m : LogNormalAFTFitter) : IO Value := Runtime.attrDense m.model "summary" 1
 
 /-- Gradient at the fit. (Python's `score_`, shape [k].) -/
-def score_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "score_" 0
+def score_ (m : LogNormalAFTFitter) : IO Value := Runtime.attrDense m.model "score_" 1
 
 /-- Column means of X. (Python's `norm_mean_`, shape [p].) -/
-def normMean_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "norm_mean_" 0
+def normMean_ (m : LogNormalAFTFitter) : IO Value := Runtime.attrDense m.model "norm_mean_" 1
 
 /-- Column standard deviations of X. (Python's `norm_std_`, shape [p].) -/
-def normStd_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "norm_std_" 0
+def normStd_ (m : LogNormalAFTFitter) : IO Value := Runtime.attrDense m.model "norm_std_" 1
 
 /-- The unique durations. (Python's `timeline_`, shape [t].) -/
-def timeline_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "timeline_" 0
+def timeline_ (m : LogNormalAFTFitter) : IO Value := Runtime.attrDense m.model "timeline_" 1
 
 /-- Log-likelihood at the fit. (Python's `log_likelihood_`, shape scalar.) -/
-def logLikelihood_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "log_likelihood_" 0
+def logLikelihood_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "log_likelihood_"
 
 /-- Akaike information criterion. (Python's `AIC_`, shape scalar.) -/
-def AIC_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "AIC_" 0
+def AIC_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "AIC_"
 
 /-- Bayesian information criterion. (Python's `BIC_`, shape scalar.) -/
-def BIC_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "BIC_" 0
+def BIC_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "BIC_"
 
 /-- Newton iterations taken. (Python's `iterations_`, shape scalar.) -/
-def iterations_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "iterations_" 0
+def iterations_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "iterations_"
 
 /-- Whether a convergence test stopped the iterations. (Python's `converged_`, shape scalar.) -/
-def converged_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "converged_" 0
+def converged_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "converged_"
 
 /-- Level of the intervals. (Python's `alpha_`, shape scalar.) -/
-def alpha_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "alpha_"
 
 /-- Number of subjects. (Python's `n_samples_`, shape scalar.) -/
-def nSamples_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "n_samples_" 0
+def nSamples_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "n_samples_"
 
 /-- Covariates. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- lifelines' (parameter, covariate) names of params_. (Python's `param_names_`, shape [q].) -/
-def paramNames_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "param_names_" 0
+def paramNames_ (m : LogNormalAFTFitter) : IO Value := Runtime.attr m.model "param_names_"
 
 mojolearn_common LogNormalAFTFitter "LogNormalAFTFitter"
 
@@ -1654,58 +1653,58 @@ def predictExpectation (m : LogLogisticAFTFitter) (X : NDArray) (kwargs : Kwargs
   Runtime.call m.model 1736 "predict_expectation" (Option.some X) Option.none Option.none kwargs
 
 /-- Coefficients: the covariates' and the intercept of alpha_, then beta_'s intercept. (Python's `params_`, shape [k].) -/
-def params_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "params_" 0
+def params_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attrDense m.model "params_" 1
 
 /-- Standard errors. (Python's `standard_errors_`, shape [k].) -/
-def standardErrors_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "standard_errors_" 0
+def standardErrors_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attrDense m.model "standard_errors_" 1
 
 /-- Variance matrix of params_. (Python's `variance_matrix_`, shape [k,k].) -/
-def varianceMatrix_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "variance_matrix_" 0
+def varianceMatrix_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attrDense m.model "variance_matrix_" 1
 
 /-- Intervals of params_. (Python's `confidence_intervals_`, shape [k,2].) -/
-def confidenceIntervals_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "confidence_intervals_" 0
+def confidenceIntervals_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attrDense m.model "confidence_intervals_" 1
 
 /-- lifelines' summary columns, one row per parameter. (Python's `summary`, shape [k,11].) -/
-def summary (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "summary" 0
+def summary (m : LogLogisticAFTFitter) : IO Value := Runtime.attrDense m.model "summary" 1
 
 /-- Gradient at the fit. (Python's `score_`, shape [k].) -/
-def score_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "score_" 0
+def score_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attrDense m.model "score_" 1
 
 /-- Column means of X. (Python's `norm_mean_`, shape [p].) -/
-def normMean_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "norm_mean_" 0
+def normMean_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attrDense m.model "norm_mean_" 1
 
 /-- Column standard deviations of X. (Python's `norm_std_`, shape [p].) -/
-def normStd_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "norm_std_" 0
+def normStd_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attrDense m.model "norm_std_" 1
 
 /-- The unique durations. (Python's `timeline_`, shape [t].) -/
-def timeline_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "timeline_" 0
+def timeline_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attrDense m.model "timeline_" 1
 
 /-- Log-likelihood at the fit. (Python's `log_likelihood_`, shape scalar.) -/
-def logLikelihood_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "log_likelihood_" 0
+def logLikelihood_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "log_likelihood_"
 
 /-- Akaike information criterion. (Python's `AIC_`, shape scalar.) -/
-def AIC_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "AIC_" 0
+def AIC_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "AIC_"
 
 /-- Bayesian information criterion. (Python's `BIC_`, shape scalar.) -/
-def BIC_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "BIC_" 0
+def BIC_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "BIC_"
 
 /-- Newton iterations taken. (Python's `iterations_`, shape scalar.) -/
-def iterations_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "iterations_" 0
+def iterations_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "iterations_"
 
 /-- Whether a convergence test stopped the iterations. (Python's `converged_`, shape scalar.) -/
-def converged_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "converged_" 0
+def converged_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "converged_"
 
 /-- Level of the intervals. (Python's `alpha_`, shape scalar.) -/
-def alpha_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "alpha_" 0
+def alpha_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "alpha_"
 
 /-- Number of subjects. (Python's `n_samples_`, shape scalar.) -/
-def nSamples_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "n_samples_" 0
+def nSamples_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "n_samples_"
 
 /-- Covariates. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- lifelines' (parameter, covariate) names of params_. (Python's `param_names_`, shape [q].) -/
-def paramNames_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "param_names_" 0
+def paramNames_ (m : LogLogisticAFTFitter) : IO Value := Runtime.attr m.model "param_names_"
 
 mojolearn_common LogLogisticAFTFitter "LogLogisticAFTFitter"
 
@@ -1768,25 +1767,25 @@ def predictSurvivalFunction (m : RandomSurvivalForest) (X : NDArray) (returnArra
   Runtime.call m.model 1740 "predict_survival_function" (Option.some X) Option.none Option.none (Runtime.given #[("return_array", returnArray), ("numeric_mode", numericMode)] kwargs)
 
 /-- The distinct event times of the training data, ascending. (Python's `unique_times_`, shape [t].) -/
-def uniqueTimes_ (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "unique_times_" 0
+def uniqueTimes_ (m : RandomSurvivalForest) : IO Value := Runtime.attrDense m.model "unique_times_" 0
 
 /-- Each tree's first node (int32). (Python's `_offsets`, shape [k].) -/
-def _offsets (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "_offsets" 0
+def _offsets (m : RandomSurvivalForest) : IO Value := Runtime.attrDense m.model "_offsets" 2
 
 /-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
-def _colid (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "_colid" 0
+def _colid (m : RandomSurvivalForest) : IO Value := Runtime.attrDense m.model "_colid" 2
 
 /-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
-def _quesval (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "_quesval" 0
+def _quesval (m : RandomSurvivalForest) : IO Value := Runtime.attrDense m.model "_quesval" 0
 
 /-- Each node's left child (int32). (Python's `_left`, shape [m].) -/
-def _left (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "_left" 0
+def _left (m : RandomSurvivalForest) : IO Value := Runtime.attrDense m.model "_left" 2
 
 /-- The leaves' curves over unique_times_ (float32). (Python's `_curves`, shape [c].) -/
-def _curves (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "_curves" 0
+def _curves (m : RandomSurvivalForest) : IO Value := Runtime.attrDense m.model "_curves" 0
 
 /-- The number of features seen during fit. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : RandomSurvivalForest) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common RandomSurvivalForest "RandomSurvivalForest"
 
@@ -1871,46 +1870,46 @@ def predictWithLeaves (m : DecisionTreeClassifier) (X : NDArray) (kwargs : Kwarg
   Runtime.call m.model 1747 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
 
 /-- The tree's first node and its end (2 values, int32). (Python's `_offsets`, shape [t].) -/
-def _offsets (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "_offsets" 0
+def _offsets (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.model "_offsets" 2
 
 /-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
-def _colid (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "_colid" 0
+def _colid (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.model "_colid" 2
 
 /-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
-def _quesval (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "_quesval" 0
+def _quesval (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.model "_quesval" 0
 
 /-- Each node's left child (int32; a leaf has none). (Python's `_left_child`, shape [m].) -/
-def _leftChild (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "_left_child" 0
+def _leftChild (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.model "_left_child" 2
 
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
-def _leaves (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "_leaves" 0
+def _leaves (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.model "_leaves" 0
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- Number of classes (a list, one count per output, for a fit on a 2-D `y`). (Python's `n_classes_`, shape [o].) -/
-def nClasses_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "n_classes_" 0
+def nClasses_ (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.model "n_classes_" 3
 
 /-- Class labels seen in `fit`. (Python's `classes_`, shape [c].) -/
-def classes_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "classes_" 0
+def classes_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "classes_"
 
 /-- The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`). (Python's `n_classes_per_output_`, shape [o].) -/
-def nClassesPerOutput_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "n_classes_per_output_" 0
+def nClassesPerOutput_ (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.model "n_classes_per_output_" 3
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "fit_loop_"
 
 /-- The engine predict runs: 'sequential' or 'parallel_groves'. (Python's `inference_engine_`, shape scalar.) -/
-def inferenceEngine_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "inference_engine_" 0
+def inferenceEngine_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "inference_engine_"
 
 /-- Impurity importances (a DecisionTree's fit does not compute them). (Python's `feature_importances_`, shape [d].) -/
-def featureImportances_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "feature_importances_" 0
+def featureImportances_ (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.model "feature_importances_" 0
 
 /-- Out-of-bag score (a DecisionTree has none). (Python's `oob_score_`, shape scalar.) -/
-def oobScore_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "oob_score_" 0
+def oobScore_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "oob_score_"
 
 /-- Out-of-bag class probabilities (a DecisionTree has none). (Python's `oob_decision_function_`, shape [n,c].) -/
-def oobDecisionFunction_ (m : DecisionTreeClassifier) : IO Value := Runtime.attr m.model "oob_decision_function_" 0
+def oobDecisionFunction_ (m : DecisionTreeClassifier) : IO Value := Runtime.attrDense m.model "oob_decision_function_" 1
 
 mojolearn_common DecisionTreeClassifier "DecisionTreeClassifier"
 
@@ -1991,37 +1990,37 @@ def predictWithLeaves (m : DecisionTreeRegressor) (X : NDArray) (kwargs : Kwargs
   Runtime.call m.model 1753 "predict_with_leaves" (Option.some X) Option.none Option.none kwargs
 
 /-- The tree's first node and its end (2 values, int32). (Python's `_offsets`, shape [t].) -/
-def _offsets (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "_offsets" 0
+def _offsets (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.model "_offsets" 2
 
 /-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
-def _colid (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "_colid" 0
+def _colid (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.model "_colid" 2
 
 /-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
-def _quesval (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "_quesval" 0
+def _quesval (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.model "_quesval" 0
 
 /-- Each node's left child (int32; a leaf has none). (Python's `_left_child`, shape [m].) -/
-def _leftChild (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "_left_child" 0
+def _leftChild (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.model "_left_child" 2
 
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
-def _leaves (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "_leaves" 0
+def _leaves (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.model "_leaves" 0
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- The number of trees the last fit's loop built and the time in milliseconds the loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "fit_loop_"
 
 /-- The engine predict runs: 'sequential' or 'parallel_groves'. (Python's `inference_engine_`, shape scalar.) -/
-def inferenceEngine_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "inference_engine_" 0
+def inferenceEngine_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "inference_engine_"
 
 /-- Impurity importances (a DecisionTree's fit does not compute them). (Python's `feature_importances_`, shape [d].) -/
-def featureImportances_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "feature_importances_" 0
+def featureImportances_ (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.model "feature_importances_" 0
 
 /-- Out-of-bag score (a DecisionTree has none). (Python's `oob_score_`, shape scalar.) -/
-def oobScore_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "oob_score_" 0
+def oobScore_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "oob_score_"
 
 /-- Out-of-bag predictions (a DecisionTree has none). (Python's `oob_prediction_`, shape [n].) -/
-def oobPrediction_ (m : DecisionTreeRegressor) : IO Value := Runtime.attr m.model "oob_prediction_" 0
+def oobPrediction_ (m : DecisionTreeRegressor) : IO Value := Runtime.attrDense m.model "oob_prediction_" 1
 
 mojolearn_common DecisionTreeRegressor "DecisionTreeRegressor"
 
@@ -2094,37 +2093,37 @@ def getFeatureNamesOut (m : RandomTreesEmbedding) (inputFeatures : Arg := .unset
   Runtime.call m.model 1758 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- Number of trees. (Python's `n_trees_`, shape scalar.) -/
-def nTrees_ (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "n_trees_" 0
+def nTrees_ (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "n_trees_"
 
 /-- Width of the embedding: the total number of leaves. (Python's `n_output_features_`, shape scalar.) -/
-def nOutputFeatures_ (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "n_output_features_" 0
+def nOutputFeatures_ (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "n_output_features_"
 
 /-- Each tree's first node (trees + 1 values, int32). (Python's `_offsets`, shape [t].) -/
-def _offsets (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "_offsets" 0
+def _offsets (m : RandomTreesEmbedding) : IO Value := Runtime.attrDense m.model "_offsets" 2
 
 /-- Each node's split feature (int32). (Python's `_colid`, shape [m].) -/
-def _colid (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "_colid" 0
+def _colid (m : RandomTreesEmbedding) : IO Value := Runtime.attrDense m.model "_colid" 2
 
 /-- Each node's split threshold (float32). (Python's `_quesval`, shape [m].) -/
-def _quesval (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "_quesval" 0
+def _quesval (m : RandomTreesEmbedding) : IO Value := Runtime.attrDense m.model "_quesval" 0
 
 /-- Each node's left child (int32; a leaf has none). (Python's `_left_child`, shape [m].) -/
-def _leftChild (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "_left_child" 0
+def _leftChild (m : RandomTreesEmbedding) : IO Value := Runtime.attrDense m.model "_left_child" 2
 
 /-- Each node's leaf values, nodes x outputs (float32). (Python's `_leaves`, shape [m,o].) -/
-def _leaves (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "_leaves" 0
+def _leaves (m : RandomTreesEmbedding) : IO Value := Runtime.attrDense m.model "_leaves" 0
 
 /-- Each node's output column in the embedding (int32). (Python's `_node_col`, shape [m].) -/
-def _nodeCol (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "_node_col" 0
+def _nodeCol (m : RandomTreesEmbedding) : IO Value := Runtime.attrDense m.model "_node_col" 2
 
 /-- Each tree's first node (int32: the first trees offsets). (Python's `_tree_base`, shape [t].) -/
-def _treeBase (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "_tree_base" 0
+def _treeBase (m : RandomTreesEmbedding) : IO Value := Runtime.attrDense m.model "_tree_base" 2
 
 /-- The fitted forest. (Python's `forest_`, shape scalar.) -/
-def forest_ (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "forest_" 0
+def forest_ (m : RandomTreesEmbedding) : IO Value := Runtime.attr m.model "forest_"
 
 mojolearn_common RandomTreesEmbedding "RandomTreesEmbedding"
 
@@ -2179,28 +2178,28 @@ def predictProba (m : HostForest) (X : NDArray) (kwargs : Kwargs := #[]) : IO Va
   Runtime.call m.model 1760 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- Number of features the model expects. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : HostForest) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : HostForest) : IO Value := Runtime.attr m.model "n_features_in_"
 
 /-- Number of trees in the model. (Python's `n_trees`, shape scalar.) -/
-def nTrees (m : HostForest) : IO Value := Runtime.attr m.model "n_trees" 0
+def nTrees (m : HostForest) : IO Value := Runtime.attr m.model "n_trees"
 
 /-- SHA-256 hex digest of the model arrays' bytes, in save order: identifies the exact model used for a prediction. (Python's `model_sha256`, shape scalar.) -/
-def modelSha256 (m : HostForest) : IO Value := Runtime.attr m.model "model_sha256" 0
+def modelSha256 (m : HostForest) : IO Value := Runtime.attr m.model "model_sha256"
 
 /-- Class labels (classifiers only). (Python's `classes_`, shape [c].) -/
-def classes_ (m : HostForest) : IO Value := Runtime.attr m.model "classes_" 0
+def classes_ (m : HostForest) : IO Value := Runtime.attr m.model "classes_"
 
 /-- Number of classes (classifiers only). (Python's `n_classes_`, shape scalar.) -/
-def nClasses_ (m : HostForest) : IO Value := Runtime.attr m.model "n_classes_" 0
+def nClasses_ (m : HostForest) : IO Value := Runtime.attr m.model "n_classes_"
 
 /-- Name of the estimator class that saved the model. (Python's `estimator`, shape scalar.) -/
-def estimator (m : HostForest) : IO Value := Runtime.attr m.model "estimator" 0
+def estimator (m : HostForest) : IO Value := Runtime.attr m.model "estimator"
 
 /-- The device recorded in the file. (Python's `device`, shape scalar.) -/
-def device (m : HostForest) : IO Value := Runtime.attr m.model "device" 0
+def device (m : HostForest) : IO Value := Runtime.attr m.model "device"
 
 /-- The inference engine the file named: 'sequential' or 'parallel_groves'. (Python's `inference_engine`, shape scalar.) -/
-def inferenceEngine (m : HostForest) : IO Value := Runtime.attr m.model "inference_engine" 0
+def inferenceEngine (m : HostForest) : IO Value := Runtime.attr m.model "inference_engine"
 
 mojolearn_common HostForest "HostForest"
 
@@ -2255,22 +2254,22 @@ def fitTransform (m : TSNE) (X : NDArray) (y : Option NDArray := Option.none) (k
   Runtime.call m.model 1762 "fit_transform" (Option.some X) y Option.none kwargs
 
 /-- The embedding of the training rows. (Python's `embedding_`, shape [n,c].) -/
-def embedding_ (m : TSNE) : IO Value := Runtime.attr m.model "embedding_" 0
+def embedding_ (m : TSNE) : IO Value := Runtime.attrDense m.model "embedding_" 0
 
 /-- Kullback-Leibler divergence after optimization. (Python's `kl_divergence_`, shape scalar.) -/
-def klDivergence_ (m : TSNE) : IO Value := Runtime.attr m.model "kl_divergence_" 0
+def klDivergence_ (m : TSNE) : IO Value := Runtime.attr m.model "kl_divergence_"
 
 /-- The learning rate used, after resolving 'auto'. (Python's `learning_rate_`, shape scalar.) -/
-def learningRate_ (m : TSNE) : IO Value := Runtime.attr m.model "learning_rate_" 0
+def learningRate_ (m : TSNE) : IO Value := Runtime.attr m.model "learning_rate_"
 
 /-- Number of iterations run (always `max_iter`). (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : TSNE) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : TSNE) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The number of iterations the last fit ran (gradient steps, n_iter_) and the time in milliseconds its iteration loop took, from the start of the first iteration to the end of the last. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : TSNE) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : TSNE) : IO Value := Runtime.attr m.model "fit_loop_"
 
 /-- Number of features seen during `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : TSNE) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : TSNE) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common TSNE "TSNE"
 
@@ -2353,28 +2352,28 @@ def score (m : MiniBatchKMeans) (X : NDArray) (sampleWeight : Option NDArray := 
   Runtime.call m.model 1770 "score" (Option.some X) Option.none sampleWeight kwargs
 
 /-- Cluster centers. (Python's `cluster_centers_`, shape [k,d].) -/
-def clusterCenters_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "cluster_centers_" 0
+def clusterCenters_ (m : MiniBatchKMeans) : IO Value := Runtime.attrDense m.model "cluster_centers_" 0
 
 /-- Weighted number of rows assigned to each center over the fit. (Python's `counts_`, shape [k].) -/
-def counts_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "counts_" 0
+def counts_ (m : MiniBatchKMeans) : IO Value := Runtime.attrDense m.model "counts_" 0
 
 /-- Cluster of each training row. (Python's `labels_`, shape [n].) -/
-def labels_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "labels_" 0
+def labels_ (m : MiniBatchKMeans) : IO Value := Runtime.attrDense m.model "labels_" 2
 
 /-- Sum of squared distances of the training rows to their nearest center. (Python's `inertia_`, shape scalar.) -/
-def inertia_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "inertia_" 0
+def inertia_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "inertia_"
 
 /-- Number of mini-batch steps run. (Python's `n_steps_`, shape scalar.) -/
-def nSteps_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "n_steps_" 0
+def nSteps_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "n_steps_"
 
 /-- Number of passes over the data (set by fit). (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- The number of iterations the last fit ran (mini-batch steps, as `n_steps_`) and the time in milliseconds its iteration loop took. (Python's `fit_loop_`, shape [2].) -/
-def fitLoop_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "fit_loop_" 0
+def fitLoop_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "fit_loop_"
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : MiniBatchKMeans) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common MiniBatchKMeans "MiniBatchKMeans"
 
@@ -2449,22 +2448,22 @@ def getFeatureNamesOut (m : BisectingKMeans) (inputFeatures : Arg := .unset) (kw
   Runtime.call m.model 1777 "get_feature_names_out" Option.none Option.none Option.none (Runtime.given #[("input_features", inputFeatures)] kwargs)
 
 /-- Leaf cluster centers. (Python's `cluster_centers_`, shape [k,d].) -/
-def clusterCenters_ (m : BisectingKMeans) : IO Value := Runtime.attr m.model "cluster_centers_" 0
+def clusterCenters_ (m : BisectingKMeans) : IO Value := Runtime.attrDense m.model "cluster_centers_" 0
 
 /-- Cluster of each training row. (Python's `labels_`, shape [n].) -/
-def labels_ (m : BisectingKMeans) : IO Value := Runtime.attr m.model "labels_" 0
+def labels_ (m : BisectingKMeans) : IO Value := Runtime.attrDense m.model "labels_" 2
 
 /-- Sum of squared distances of the training rows to their cluster center. (Python's `inertia_`, shape scalar.) -/
-def inertia_ (m : BisectingKMeans) : IO Value := Runtime.attr m.model "inertia_" 0
+def inertia_ (m : BisectingKMeans) : IO Value := Runtime.attr m.model "inertia_"
 
 /-- The bisecting tree, root first, one (left, right, label) row per node: an inner node holds its two children's row indices; a leaf has left == -1 and holds its cluster label. (Python's `tree_nodes_`, shape [m,3].) -/
-def treeNodes_ (m : BisectingKMeans) : IO Value := Runtime.attr m.model "tree_nodes_" 0
+def treeNodes_ (m : BisectingKMeans) : IO Value := Runtime.attrDense m.model "tree_nodes_" 2
 
 /-- The center of every node of the bisecting tree, in tree_nodes_ order. (Python's `tree_centers_`, shape [m,d].) -/
-def treeCenters_ (m : BisectingKMeans) : IO Value := Runtime.attr m.model "tree_centers_" 0
+def treeCenters_ (m : BisectingKMeans) : IO Value := Runtime.attrDense m.model "tree_centers_" 0
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : BisectingKMeans) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : BisectingKMeans) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common BisectingKMeans "BisectingKMeans"
 
@@ -2517,19 +2516,19 @@ def predict (m : MeanShift) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1780 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The centers found. (Python's `cluster_centers_`, shape [k,d].) -/
-def clusterCenters_ (m : MeanShift) : IO Value := Runtime.attr m.model "cluster_centers_" 0
+def clusterCenters_ (m : MeanShift) : IO Value := Runtime.attrDense m.model "cluster_centers_" 0
 
 /-- Cluster of each training row. (Python's `labels_`, shape [n].) -/
-def labels_ (m : MeanShift) : IO Value := Runtime.attr m.model "labels_" 0
+def labels_ (m : MeanShift) : IO Value := Runtime.attrDense m.model "labels_" 2
 
 /-- Bandwidth used, given or estimated. (Python's `bandwidth_`, shape scalar.) -/
-def bandwidth_ (m : MeanShift) : IO Value := Runtime.attr m.model "bandwidth_" 0
+def bandwidth_ (m : MeanShift) : IO Value := Runtime.attr m.model "bandwidth_"
 
 /-- Largest number of iterations over the seeds. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : MeanShift) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : MeanShift) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : MeanShift) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : MeanShift) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common MeanShift "MeanShift"
 
@@ -2592,25 +2591,25 @@ def fitPredict (m : OPTICS) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1782 "fit_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Cluster of each training row; -1 for noise. (Python's `labels_`, shape [n].) -/
-def labels_ (m : OPTICS) : IO Value := Runtime.attr m.model "labels_" 0
+def labels_ (m : OPTICS) : IO Value := Runtime.attrDense m.model "labels_" 2
 
 /-- Distance at which each row becomes a core point. (Python's `core_distances_`, shape [n].) -/
-def coreDistances_ (m : OPTICS) : IO Value := Runtime.attr m.model "core_distances_" 0
+def coreDistances_ (m : OPTICS) : IO Value := Runtime.attrDense m.model "core_distances_" 0
 
 /-- Reachability distance of each row. (Python's `reachability_`, shape [n].) -/
-def reachability_ (m : OPTICS) : IO Value := Runtime.attr m.model "reachability_" 0
+def reachability_ (m : OPTICS) : IO Value := Runtime.attrDense m.model "reachability_" 0
 
 /-- The cluster ordering of the rows. (Python's `ordering_`, shape [n].) -/
-def ordering_ (m : OPTICS) : IO Value := Runtime.attr m.model "ordering_" 0
+def ordering_ (m : OPTICS) : IO Value := Runtime.attrDense m.model "ordering_" 2
 
 /-- The row each row was reached from. (Python's `predecessor_`, shape [n].) -/
-def predecessor_ (m : OPTICS) : IO Value := Runtime.attr m.model "predecessor_" 0
+def predecessor_ (m : OPTICS) : IO Value := Runtime.attrDense m.model "predecessor_" 2
 
 /-- Start and end of each cluster in the ordering ('xi' extraction). (Python's `cluster_hierarchy_`, shape [m,2].) -/
-def clusterHierarchy_ (m : OPTICS) : IO Value := Runtime.attr m.model "cluster_hierarchy_" 0
+def clusterHierarchy_ (m : OPTICS) : IO Value := Runtime.attrDense m.model "cluster_hierarchy_" 2
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : OPTICS) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : OPTICS) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common OPTICS "OPTICS"
 
@@ -2665,25 +2664,25 @@ def predict (m : AffinityPropagation) (X : NDArray) (kwargs : Kwargs := #[]) : I
   Runtime.call m.model 1785 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The exemplars' rows (empty with affinity='precomputed'). (Python's `cluster_centers_`, shape [k,d].) -/
-def clusterCenters_ (m : AffinityPropagation) : IO Value := Runtime.attr m.model "cluster_centers_" 0
+def clusterCenters_ (m : AffinityPropagation) : IO Value := Runtime.attrDense m.model "cluster_centers_" 0
 
 /-- Row index of each exemplar. (Python's `cluster_centers_indices_`, shape [k].) -/
-def clusterCentersIndices_ (m : AffinityPropagation) : IO Value := Runtime.attr m.model "cluster_centers_indices_" 0
+def clusterCentersIndices_ (m : AffinityPropagation) : IO Value := Runtime.attrDense m.model "cluster_centers_indices_" 2
 
 /-- Cluster of each training row. (Python's `labels_`, shape [n].) -/
-def labels_ (m : AffinityPropagation) : IO Value := Runtime.attr m.model "labels_" 0
+def labels_ (m : AffinityPropagation) : IO Value := Runtime.attrDense m.model "labels_" 2
 
 /-- The similarity matrix the messages ran on. (Python's `affinity_matrix_`, shape [n,n].) -/
-def affinityMatrix_ (m : AffinityPropagation) : IO Value := Runtime.attr m.model "affinity_matrix_" 0
+def affinityMatrix_ (m : AffinityPropagation) : IO Value := Runtime.attrDense m.model "affinity_matrix_" 0
 
 /-- Diagonals of the final messages: the availabilities A[i, i], then the responsibilities R[i, i]. (Python's `message_diag_`, shape [m].) -/
-def messageDiag_ (m : AffinityPropagation) : IO Value := Runtime.attr m.model "message_diag_" 0
+def messageDiag_ (m : AffinityPropagation) : IO Value := Runtime.attrDense m.model "message_diag_" 0
 
 /-- Number of iterations run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : AffinityPropagation) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : AffinityPropagation) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : AffinityPropagation) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : AffinityPropagation) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common AffinityPropagation "AffinityPropagation"
 
@@ -2768,58 +2767,58 @@ def score (m : BayesianGaussianMixture) (X : NDArray) (kwargs : Kwargs := #[]) :
   Runtime.call m.model 1791 "score" (Option.some X) Option.none Option.none kwargs
 
 /-- Weight of each component. (Python's `weights_`, shape [k].) -/
-def weights_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "weights_" 0
+def weights_ (m : BayesianGaussianMixture) : IO Value := Runtime.attrDense m.model "weights_" 0
 
 /-- Mean of each component. (Python's `means_`, shape [k,d].) -/
-def means_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "means_" 0
+def means_ (m : BayesianGaussianMixture) : IO Value := Runtime.attrDense m.model "means_" 0
 
 /-- Precision of each component's mean. (Python's `mean_precision_`, shape [k].) -/
-def meanPrecision_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "mean_precision_" 0
+def meanPrecision_ (m : BayesianGaussianMixture) : IO Value := Runtime.attrDense m.model "mean_precision_" 0
 
 /-- Each component's log-probability constant. (Python's `log_constants_`, shape [k].) -/
-def logConstants_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "log_constants_" 0
+def logConstants_ (m : BayesianGaussianMixture) : IO Value := Runtime.attrDense m.model "log_constants_" 0
 
 /-- Prior on the means (the mean of X when None was given). (Python's `mean_prior_`, shape [d].) -/
-def meanPrior_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "mean_prior_" 0
+def meanPrior_ (m : BayesianGaussianMixture) : IO Value := Runtime.attrDense m.model "mean_prior_" 0
 
 /-- Dirichlet concentration of each component's weight used by the fit. (Python's `weight_concentration_prior_`, shape scalar.) -/
-def weightConcentrationPrior_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "weight_concentration_prior_" 0
+def weightConcentrationPrior_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "weight_concentration_prior_"
 
 /-- Precision prior on the means used by the fit. (Python's `mean_precision_prior_`, shape scalar.) -/
-def meanPrecisionPrior_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "mean_precision_prior_" 0
+def meanPrecisionPrior_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "mean_precision_prior_"
 
 /-- Prior on the Wishart degrees of freedom used by the fit. (Python's `degrees_of_freedom_prior_`, shape scalar.) -/
-def degreesOfFreedomPrior_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "degrees_of_freedom_prior_" 0
+def degreesOfFreedomPrior_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "degrees_of_freedom_prior_"
 
 /-- Covariance of each component, in the shape of `covariance_type`. (Python's `covariances_`, shape [k,d,d].) -/
-def covariances_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "covariances_" 0
+def covariances_ (m : BayesianGaussianMixture) : IO Value := Runtime.attrDense m.model "covariances_" 0
 
 /-- Cholesky factors of the precisions, in the shape of `covariance_type`. (Python's `precisions_cholesky_`, shape [k,d,d].) -/
-def precisionsCholesky_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "precisions_cholesky_" 0
+def precisionsCholesky_ (m : BayesianGaussianMixture) : IO Value := Runtime.attrDense m.model "precisions_cholesky_" 0
 
 /-- The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution'. (Python's `weight_concentration_`, shape [2,k].) -/
-def weightConcentration_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "weight_concentration_" 0
+def weightConcentration_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "weight_concentration_"
 
 /-- Wishart degrees of freedom of each component (one value for 'tied'). (Python's `degrees_of_freedom_`, shape [k].) -/
-def degreesOfFreedom_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "degrees_of_freedom_" 0
+def degreesOfFreedom_ (m : BayesianGaussianMixture) : IO Value := Runtime.attrDense m.model "degrees_of_freedom_" 0
 
 /-- Prior on the covariances, in the shape of `covariance_type`. (Python's `covariance_prior_`, shape [d,d].) -/
-def covariancePrior_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "covariance_prior_" 0
+def covariancePrior_ (m : BayesianGaussianMixture) : IO Value := Runtime.attrDense m.model "covariance_prior_" 0
 
 /-- Lower bound of the best fit's evidence. (Python's `lower_bound_`, shape scalar.) -/
-def lowerBound_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "lower_bound_" 0
+def lowerBound_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "lower_bound_"
 
 /-- Iterations of the best fit. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- Whether the best fit converged. (Python's `converged_`, shape scalar.) -/
-def converged_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "converged_" 0
+def converged_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "converged_"
 
 /-- Component of each training row. (Python's `labels_`, shape [n].) -/
-def labels_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "labels_" 0
+def labels_ (m : BayesianGaussianMixture) : IO Value := Runtime.attrDense m.model "labels_" 2
 
 /-- Number of features seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : BayesianGaussianMixture) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common BayesianGaussianMixture "BayesianGaussianMixture"
 
@@ -2880,28 +2879,28 @@ def fitTransform (m : Harmony) (X : NDArray) (y : NDArray) (kwargs : Kwargs := #
   Runtime.call m.model 1793 "fit_transform" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The batch-corrected embedding. (Python's `embedding_`, shape [n,d].) -/
-def embedding_ (m : Harmony) : IO Value := Runtime.attr m.model "embedding_" 0
+def embedding_ (m : Harmony) : IO Value := Runtime.attrDense m.model "embedding_" 0
 
 /-- Soft cluster assignment of each cell (rows sum to one). (Python's `R_`, shape [n,k].) -/
-def R_ (m : Harmony) : IO Value := Runtime.attr m.model "R_" 0
+def R_ (m : Harmony) : IO Value := Runtime.attrDense m.model "R_" 0
 
 /-- Unit-norm cluster centroids of the last round. (Python's `cluster_centers_`, shape [k,d].) -/
-def clusterCenters_ (m : Harmony) : IO Value := Runtime.attr m.model "cluster_centers_" 0
+def clusterCenters_ (m : Harmony) : IO Value := Runtime.attrDense m.model "cluster_centers_" 0
 
 /-- Objective after the initialization and after each round. (Python's `objective_`, shape [m].) -/
-def objective_ (m : Harmony) : IO Value := Runtime.attr m.model "objective_" 0
+def objective_ (m : Harmony) : IO Value := Runtime.attr m.model "objective_"
 
 /-- Number of rounds run. (Python's `n_iter_`, shape scalar.) -/
-def nIter_ (m : Harmony) : IO Value := Runtime.attr m.model "n_iter_" 0
+def nIter_ (m : Harmony) : IO Value := Runtime.attr m.model "n_iter_"
 
 /-- Whether the objective converged before max_iter_harmony rounds. (Python's `converged_`, shape scalar.) -/
-def converged_ (m : Harmony) : IO Value := Runtime.attr m.model "converged_" 0
+def converged_ (m : Harmony) : IO Value := Runtime.attr m.model "converged_"
 
 /-- Number of clusters used. (Python's `n_clusters_`, shape scalar.) -/
-def nClusters_ (m : Harmony) : IO Value := Runtime.attr m.model "n_clusters_" 0
+def nClusters_ (m : Harmony) : IO Value := Runtime.attr m.model "n_clusters_"
 
 /-- Number of embedding dimensions seen in `fit`. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : Harmony) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : Harmony) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common Harmony "Harmony"
 

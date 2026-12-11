@@ -93,43 +93,43 @@ def unpinWeights (m : Conv2d) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 768 "unpin_weights" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- The weights (out, in / groups, kh, kw), row-major. (Python's `weight_`, shape [out_channels,in_per_group*kh*kw].) -/
-def weight_ (m : Conv2d) : IO Value := Runtime.attr m.model "weight_" 0
+def weight_ (m : Conv2d) : IO Value := Runtime.attrDense m.model "weight_" 0
 
 /-- The bias (zeros without one). (Python's `bias_`, shape [out_channels].) -/
-def bias_ (m : Conv2d) : IO Value := Runtime.attr m.model "bias_" 0
+def bias_ (m : Conv2d) : IO Value := Runtime.attrDense m.model "bias_" 0
 
 /-- Gradient of the weights from the last backward; None before one. (Python's `grad_weight_`, shape [out_channels,in_per_group*kh*kw].) -/
-def gradWeight_ (m : Conv2d) : IO Value := Runtime.attr m.model "grad_weight_" 0
+def gradWeight_ (m : Conv2d) : IO Value := Runtime.attrDense m.model "grad_weight_" 0
 
 /-- Gradient of the bias from the last backward; None before one. (Python's `grad_bias_`, shape [out_channels].) -/
-def gradBias_ (m : Conv2d) : IO Value := Runtime.attr m.model "grad_bias_" 0
+def gradBias_ (m : Conv2d) : IO Value := Runtime.attrDense m.model "grad_bias_" 0
 
 /-- Channels of the input. (Python's `in_channels`, shape scalar.) -/
-def inChannels (m : Conv2d) : IO Value := Runtime.attr m.model "in_channels" 0
+def inChannels (m : Conv2d) : IO Value := Runtime.attr m.model "in_channels"
 
 /-- Channels of the output. (Python's `out_channels`, shape scalar.) -/
-def outChannels (m : Conv2d) : IO Value := Runtime.attr m.model "out_channels" 0
+def outChannels (m : Conv2d) : IO Value := Runtime.attr m.model "out_channels"
 
 /-- Channel groups. (Python's `groups`, shape scalar.) -/
-def groups (m : Conv2d) : IO Value := Runtime.attr m.model "groups" 0
+def groups (m : Conv2d) : IO Value := Runtime.attr m.model "groups"
 
 /-- The window as a pair (height, width). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : Conv2d) : IO Value := Runtime.attr m.model "kernel_size" 0
+def kernelSize (m : Conv2d) : IO Value := Runtime.attr m.model "kernel_size"
 
 /-- The step between windows as a pair. (Python's `stride`, shape [2].) -/
-def stride (m : Conv2d) : IO Value := Runtime.attr m.model "stride" 0
+def stride (m : Conv2d) : IO Value := Runtime.attr m.model "stride"
 
 /-- The spacing between kernel taps as a pair. (Python's `dilation`, shape [2].) -/
-def dilation (m : Conv2d) : IO Value := Runtime.attr m.model "dilation" 0
+def dilation (m : Conv2d) : IO Value := Runtime.attr m.model "dilation"
 
 /-- The padding as a pair (height, width) when given as sizes; 'same' or 'valid' as given. (Python's `padding`, shape [2].) -/
-def padding (m : Conv2d) : IO Value := Runtime.attr m.model "padding" 0
+def padding (m : Conv2d) : IO Value := Runtime.attr m.model "padding"
 
 /-- Whether the layer adds a learned bias. (Python's `bias`, shape scalar.) -/
-def bias (m : Conv2d) : IO Value := Runtime.attr m.model "bias" 0
+def bias (m : Conv2d) : IO Value := Runtime.attr m.model "bias"
 
 /-- Features of the rows fit saw. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : Conv2d) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : Conv2d) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common Conv2d "Conv2d"
 
@@ -222,46 +222,46 @@ def unpinWeights (m : Conv1d) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 779 "unpin_weights" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- The weights (out, in / groups, 1, k), row-major. (Python's `weight_`, shape [out_channels,in_per_group*k].) -/
-def weight_ (m : Conv1d) : IO Value := Runtime.attr m.model "weight_" 0
+def weight_ (m : Conv1d) : IO Value := Runtime.attrDense m.model "weight_" 0
 
 /-- The weights as (out, in / groups, k): the same words. (Python's `weight1d_`, shape [out_channels,in_per_group*k].) -/
-def weight1d_ (m : Conv1d) : IO Value := Runtime.attr m.model "weight1d_" 0
+def weight1d_ (m : Conv1d) : IO Value := Runtime.attrDense m.model "weight1d_" 0
 
 /-- The bias (zeros without one). (Python's `bias_`, shape [out_channels].) -/
-def bias_ (m : Conv1d) : IO Value := Runtime.attr m.model "bias_" 0
+def bias_ (m : Conv1d) : IO Value := Runtime.attrDense m.model "bias_" 0
 
 /-- Gradient of the weights from the last backward; None before one. (Python's `grad_weight_`, shape [out_channels,in_per_group*k].) -/
-def gradWeight_ (m : Conv1d) : IO Value := Runtime.attr m.model "grad_weight_" 0
+def gradWeight_ (m : Conv1d) : IO Value := Runtime.attrDense m.model "grad_weight_" 0
 
 /-- Gradient of the bias from the last backward; None before one. (Python's `grad_bias_`, shape [out_channels].) -/
-def gradBias_ (m : Conv1d) : IO Value := Runtime.attr m.model "grad_bias_" 0
+def gradBias_ (m : Conv1d) : IO Value := Runtime.attrDense m.model "grad_bias_" 0
 
 /-- Channels of the input. (Python's `in_channels`, shape scalar.) -/
-def inChannels (m : Conv1d) : IO Value := Runtime.attr m.model "in_channels" 0
+def inChannels (m : Conv1d) : IO Value := Runtime.attr m.model "in_channels"
 
 /-- Channels of the output. (Python's `out_channels`, shape scalar.) -/
-def outChannels (m : Conv1d) : IO Value := Runtime.attr m.model "out_channels" 0
+def outChannels (m : Conv1d) : IO Value := Runtime.attr m.model "out_channels"
 
 /-- Channel groups. (Python's `groups`, shape scalar.) -/
-def groups (m : Conv1d) : IO Value := Runtime.attr m.model "groups" 0
+def groups (m : Conv1d) : IO Value := Runtime.attr m.model "groups"
 
 /-- The window as the pair (1, length). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : Conv1d) : IO Value := Runtime.attr m.model "kernel_size" 0
+def kernelSize (m : Conv1d) : IO Value := Runtime.attr m.model "kernel_size"
 
 /-- The step between windows as the pair (1, step). (Python's `stride`, shape [2].) -/
-def stride (m : Conv1d) : IO Value := Runtime.attr m.model "stride" 0
+def stride (m : Conv1d) : IO Value := Runtime.attr m.model "stride"
 
 /-- The spacing between kernel taps as the pair (1, spacing). (Python's `dilation`, shape [2].) -/
-def dilation (m : Conv1d) : IO Value := Runtime.attr m.model "dilation" 0
+def dilation (m : Conv1d) : IO Value := Runtime.attr m.model "dilation"
 
 /-- The padding as the pair (0, length) when given as sizes; 'same' or 'valid' as given. (Python's `padding`, shape [2].) -/
-def padding (m : Conv1d) : IO Value := Runtime.attr m.model "padding" 0
+def padding (m : Conv1d) : IO Value := Runtime.attr m.model "padding"
 
 /-- Whether the layer adds a learned bias. (Python's `bias`, shape scalar.) -/
-def bias (m : Conv1d) : IO Value := Runtime.attr m.model "bias" 0
+def bias (m : Conv1d) : IO Value := Runtime.attr m.model "bias"
 
 /-- Features of the rows fit saw. (Python's `n_features_in_`, shape scalar.) -/
-def nFeaturesIn_ (m : Conv1d) : IO Value := Runtime.attr m.model "n_features_in_" 0
+def nFeaturesIn_ (m : Conv1d) : IO Value := Runtime.attr m.model "n_features_in_"
 
 mojolearn_common Conv1d "Conv1d"
 
@@ -322,19 +322,19 @@ def setIndices (m : MaxPool2d) (value : NDArray) (kwargs : Kwargs := #[]) : IO V
   Runtime.callRich m.model 784 "set_indices" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "value" value) #[("none", 7)]
 
 /-- The flat h * W + w of each winner of the last forward; None before one. (Python's `indices_`, shape [n,c*oh*ow].) -/
-def indices_ (m : MaxPool2d) : IO Value := Runtime.attr m.model "indices_" 0
+def indices_ (m : MaxPool2d) : IO Value := Runtime.attrDense m.model "indices_" 2
 
 /-- The window as a pair (height, width). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : MaxPool2d) : IO Value := Runtime.attr m.model "kernel_size" 0
+def kernelSize (m : MaxPool2d) : IO Value := Runtime.attr m.model "kernel_size"
 
 /-- The step between windows as a pair (kernel_size when None was given). (Python's `stride`, shape [2].) -/
-def stride (m : MaxPool2d) : IO Value := Runtime.attr m.model "stride" 0
+def stride (m : MaxPool2d) : IO Value := Runtime.attr m.model "stride"
 
 /-- The padding as a pair. (Python's `padding`, shape [2].) -/
-def padding (m : MaxPool2d) : IO Value := Runtime.attr m.model "padding" 0
+def padding (m : MaxPool2d) : IO Value := Runtime.attr m.model "padding"
 
 /-- The spacing between window taps as a pair. (Python's `dilation`, shape [2].) -/
-def dilation (m : MaxPool2d) : IO Value := Runtime.attr m.model "dilation" 0
+def dilation (m : MaxPool2d) : IO Value := Runtime.attr m.model "dilation"
 
 mojolearn_common MaxPool2d "MaxPool2d"
 
@@ -391,16 +391,16 @@ def fit (m : AvgPool2d) (X : NDArray) (y : Option NDArray := Option.none) (kwarg
   Runtime.callRich m.model 788 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- The window as a pair (height, width). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : AvgPool2d) : IO Value := Runtime.attr m.model "kernel_size" 0
+def kernelSize (m : AvgPool2d) : IO Value := Runtime.attr m.model "kernel_size"
 
 /-- The step between windows as a pair (kernel_size when None was given). (Python's `stride`, shape [2].) -/
-def stride (m : AvgPool2d) : IO Value := Runtime.attr m.model "stride" 0
+def stride (m : AvgPool2d) : IO Value := Runtime.attr m.model "stride"
 
 /-- The padding as a pair. (Python's `padding`, shape [2].) -/
-def padding (m : AvgPool2d) : IO Value := Runtime.attr m.model "padding" 0
+def padding (m : AvgPool2d) : IO Value := Runtime.attr m.model "padding"
 
 /-- The spacing between window taps as a pair (1, 1). (Python's `dilation`, shape [2].) -/
-def dilation (m : AvgPool2d) : IO Value := Runtime.attr m.model "dilation" 0
+def dilation (m : AvgPool2d) : IO Value := Runtime.attr m.model "dilation"
 
 mojolearn_common AvgPool2d "AvgPool2d"
 
@@ -459,19 +459,19 @@ def setIndices (m : MaxPool1d) (value : NDArray) (kwargs : Kwargs := #[]) : IO V
   Runtime.callRich m.model 793 "set_indices" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "value" value) #[("none", 7)]
 
 /-- The flat position of each winner of the last forward ((N, C, 1, OL) words); None before one. (Python's `indices_`, shape [n,c*ol].) -/
-def indices_ (m : MaxPool1d) : IO Value := Runtime.attr m.model "indices_" 0
+def indices_ (m : MaxPool1d) : IO Value := Runtime.attrDense m.model "indices_" 2
 
 /-- The window as the pair (1, length). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : MaxPool1d) : IO Value := Runtime.attr m.model "kernel_size" 0
+def kernelSize (m : MaxPool1d) : IO Value := Runtime.attr m.model "kernel_size"
 
 /-- The step between windows as the pair (1, step). (Python's `stride`, shape [2].) -/
-def stride (m : MaxPool1d) : IO Value := Runtime.attr m.model "stride" 0
+def stride (m : MaxPool1d) : IO Value := Runtime.attr m.model "stride"
 
 /-- The padding as the pair (0, length). (Python's `padding`, shape [2].) -/
-def padding (m : MaxPool1d) : IO Value := Runtime.attr m.model "padding" 0
+def padding (m : MaxPool1d) : IO Value := Runtime.attr m.model "padding"
 
 /-- The spacing between window taps as the pair (1, spacing). (Python's `dilation`, shape [2].) -/
-def dilation (m : MaxPool1d) : IO Value := Runtime.attr m.model "dilation" 0
+def dilation (m : MaxPool1d) : IO Value := Runtime.attr m.model "dilation"
 
 mojolearn_common MaxPool1d "MaxPool1d"
 
@@ -526,16 +526,16 @@ def fit (m : AvgPool1d) (X : NDArray) (y : Option NDArray := Option.none) (kwarg
   Runtime.callRich m.model 797 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- The window as the pair (1, length). (Python's `kernel_size`, shape [2].) -/
-def kernelSize (m : AvgPool1d) : IO Value := Runtime.attr m.model "kernel_size" 0
+def kernelSize (m : AvgPool1d) : IO Value := Runtime.attr m.model "kernel_size"
 
 /-- The step between windows as the pair (1, step). (Python's `stride`, shape [2].) -/
-def stride (m : AvgPool1d) : IO Value := Runtime.attr m.model "stride" 0
+def stride (m : AvgPool1d) : IO Value := Runtime.attr m.model "stride"
 
 /-- The padding as the pair (0, length). (Python's `padding`, shape [2].) -/
-def padding (m : AvgPool1d) : IO Value := Runtime.attr m.model "padding" 0
+def padding (m : AvgPool1d) : IO Value := Runtime.attr m.model "padding"
 
 /-- The spacing between window taps as a pair (1, 1). (Python's `dilation`, shape [2].) -/
-def dilation (m : AvgPool1d) : IO Value := Runtime.attr m.model "dilation" 0
+def dilation (m : AvgPool1d) : IO Value := Runtime.attr m.model "dilation"
 
 mojolearn_common AvgPool1d "AvgPool1d"
 
@@ -614,31 +614,31 @@ def loadStateDict (m : BatchNorm2d) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 807 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- The scale per channel. (Python's `weight_`, shape [num_features].) -/
-def weight_ (m : BatchNorm2d) : IO Value := Runtime.attr m.model "weight_" 0
+def weight_ (m : BatchNorm2d) : IO Value := Runtime.attrDense m.model "weight_" 0
 
 /-- The shift per channel. (Python's `bias_`, shape [num_features].) -/
-def bias_ (m : BatchNorm2d) : IO Value := Runtime.attr m.model "bias_" 0
+def bias_ (m : BatchNorm2d) : IO Value := Runtime.attrDense m.model "bias_" 0
 
 /-- Running mean; None without track_running_stats. (Python's `running_mean_`, shape [num_features].) -/
-def runningMean_ (m : BatchNorm2d) : IO Value := Runtime.attr m.model "running_mean_" 0
+def runningMean_ (m : BatchNorm2d) : IO Value := Runtime.attrDense m.model "running_mean_" 0
 
 /-- Running (unbiased) variance; None without track_running_stats. (Python's `running_var_`, shape [num_features].) -/
-def runningVar_ (m : BatchNorm2d) : IO Value := Runtime.attr m.model "running_var_" 0
+def runningVar_ (m : BatchNorm2d) : IO Value := Runtime.attrDense m.model "running_var_" 0
 
 /-- Gradient of the scale from the last backward; None before one. (Python's `grad_weight_`, shape [num_features].) -/
-def gradWeight_ (m : BatchNorm2d) : IO Value := Runtime.attr m.model "grad_weight_" 0
+def gradWeight_ (m : BatchNorm2d) : IO Value := Runtime.attrDense m.model "grad_weight_" 0
 
 /-- Gradient of the shift from the last backward; None before one. (Python's `grad_bias_`, shape [num_features].) -/
-def gradBias_ (m : BatchNorm2d) : IO Value := Runtime.attr m.model "grad_bias_" 0
+def gradBias_ (m : BatchNorm2d) : IO Value := Runtime.attrDense m.model "grad_bias_" 0
 
 /-- Channels. (Python's `num_features`, shape scalar.) -/
-def numFeatures (m : BatchNorm2d) : IO Value := Runtime.attr m.model "num_features" 0
+def numFeatures (m : BatchNorm2d) : IO Value := Runtime.attr m.model "num_features"
 
 /-- Training batches counted into the running statistics. (Python's `num_batches_tracked_`, shape scalar.) -/
-def numBatchesTracked_ (m : BatchNorm2d) : IO Value := Runtime.attr m.model "num_batches_tracked_" 0
+def numBatchesTracked_ (m : BatchNorm2d) : IO Value := Runtime.attr m.model "num_batches_tracked_"
 
 /-- 1 in training mode, 0 after eval(). (Python's `training`, shape scalar.) -/
-def training (m : BatchNorm2d) : IO Value := Runtime.attr m.model "training" 0
+def training (m : BatchNorm2d) : IO Value := Runtime.attr m.model "training"
 
 mojolearn_common BatchNorm2d "BatchNorm2d"
 
@@ -717,31 +717,31 @@ def loadStateDict (m : BatchNorm1d) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 817 "load_state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("self", 6)]
 
 /-- The scale per channel. (Python's `weight_`, shape [num_features].) -/
-def weight_ (m : BatchNorm1d) : IO Value := Runtime.attr m.model "weight_" 0
+def weight_ (m : BatchNorm1d) : IO Value := Runtime.attrDense m.model "weight_" 0
 
 /-- The shift per channel. (Python's `bias_`, shape [num_features].) -/
-def bias_ (m : BatchNorm1d) : IO Value := Runtime.attr m.model "bias_" 0
+def bias_ (m : BatchNorm1d) : IO Value := Runtime.attrDense m.model "bias_" 0
 
 /-- Running mean; None without track_running_stats. (Python's `running_mean_`, shape [num_features].) -/
-def runningMean_ (m : BatchNorm1d) : IO Value := Runtime.attr m.model "running_mean_" 0
+def runningMean_ (m : BatchNorm1d) : IO Value := Runtime.attrDense m.model "running_mean_" 0
 
 /-- Running (unbiased) variance; None without track_running_stats. (Python's `running_var_`, shape [num_features].) -/
-def runningVar_ (m : BatchNorm1d) : IO Value := Runtime.attr m.model "running_var_" 0
+def runningVar_ (m : BatchNorm1d) : IO Value := Runtime.attrDense m.model "running_var_" 0
 
 /-- Gradient of the scale from the last backward; None before one. (Python's `grad_weight_`, shape [num_features].) -/
-def gradWeight_ (m : BatchNorm1d) : IO Value := Runtime.attr m.model "grad_weight_" 0
+def gradWeight_ (m : BatchNorm1d) : IO Value := Runtime.attrDense m.model "grad_weight_" 0
 
 /-- Gradient of the shift from the last backward; None before one. (Python's `grad_bias_`, shape [num_features].) -/
-def gradBias_ (m : BatchNorm1d) : IO Value := Runtime.attr m.model "grad_bias_" 0
+def gradBias_ (m : BatchNorm1d) : IO Value := Runtime.attrDense m.model "grad_bias_" 0
 
 /-- Channels. (Python's `num_features`, shape scalar.) -/
-def numFeatures (m : BatchNorm1d) : IO Value := Runtime.attr m.model "num_features" 0
+def numFeatures (m : BatchNorm1d) : IO Value := Runtime.attr m.model "num_features"
 
 /-- Training batches counted into the running statistics. (Python's `num_batches_tracked_`, shape scalar.) -/
-def numBatchesTracked_ (m : BatchNorm1d) : IO Value := Runtime.attr m.model "num_batches_tracked_" 0
+def numBatchesTracked_ (m : BatchNorm1d) : IO Value := Runtime.attr m.model "num_batches_tracked_"
 
 /-- 1 in training mode, 0 after eval(). (Python's `training`, shape scalar.) -/
-def training (m : BatchNorm1d) : IO Value := Runtime.attr m.model "training" 0
+def training (m : BatchNorm1d) : IO Value := Runtime.attr m.model "training"
 
 mojolearn_common BatchNorm1d "BatchNorm1d"
 
@@ -798,16 +798,16 @@ def fit (m : Dropout2d) (X : NDArray) (y : Option NDArray := Option.none) (kwarg
   Runtime.callRich m.model 823 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- The scale of every element in the last training forward; None otherwise. (Python's `mask_`, shape [n,c*h*w].) -/
-def mask_ (m : Dropout2d) : IO Value := Runtime.attr m.model "mask_" 0
+def mask_ (m : Dropout2d) : IO Value := Runtime.attrDense m.model "mask_" 0
 
 /-- Probability that a channel is zeroed. (Python's `p`, shape scalar.) -/
-def p (m : Dropout2d) : IO Value := Runtime.attr m.model "p" 0
+def p (m : Dropout2d) : IO Value := Runtime.attr m.model "p"
 
 /-- Training forwards so far (the mask stream's counter). (Python's `calls_`, shape scalar.) -/
-def calls_ (m : Dropout2d) : IO Value := Runtime.attr m.model "calls_" 0
+def calls_ (m : Dropout2d) : IO Value := Runtime.attr m.model "calls_"
 
 /-- 1 in training mode, 0 after eval(). (Python's `training`, shape scalar.) -/
-def training (m : Dropout2d) : IO Value := Runtime.attr m.model "training" 0
+def training (m : Dropout2d) : IO Value := Runtime.attr m.model "training"
 
 mojolearn_common Dropout2d "Dropout2d"
 
@@ -854,7 +854,7 @@ def fit (m : AdaptiveAvgPool2d) (X : NDArray) (y : Option NDArray := Option.none
   Runtime.callRich m.model 827 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- None: an average pool keeps no winners. (Python's `indices_`, shape scalar.) -/
-def indices_ (m : AdaptiveAvgPool2d) : IO Value := Runtime.attr m.model "indices_" 0
+def indices_ (m : AdaptiveAvgPool2d) : IO Value := Runtime.attr m.model "indices_"
 
 mojolearn_common AdaptiveAvgPool2d "AdaptiveAvgPool2d"
 
@@ -905,7 +905,7 @@ def setIndices (m : AdaptiveMaxPool2d) (value : NDArray) (kwargs : Kwargs := #[]
   Runtime.callRich m.model 832 "set_indices" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "value" value) #[("none", 7)]
 
 /-- The winners' positions of the last forward; None before one. (Python's `indices_`, shape [n,c*oh*ow].) -/
-def indices_ (m : AdaptiveMaxPool2d) : IO Value := Runtime.attr m.model "indices_" 0
+def indices_ (m : AdaptiveMaxPool2d) : IO Value := Runtime.attrDense m.model "indices_" 2
 
 mojolearn_common AdaptiveMaxPool2d "AdaptiveMaxPool2d"
 
@@ -984,58 +984,58 @@ def fit (m : BasicBlock) (X : NDArray) (y : Option NDArray := Option.none) (kwar
   Runtime.callRich m.model 842 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockOne "X" X ++ Runtime.blockOpt "y" y) #[("self", 6)]
 
 /-- Channels of the input. (Python's `inplanes`, shape scalar.) -/
-def inplanes (m : BasicBlock) : IO Value := Runtime.attr m.model "inplanes" 0
+def inplanes (m : BasicBlock) : IO Value := Runtime.attr m.model "inplanes"
 
 /-- Channels of the output. (Python's `planes`, shape scalar.) -/
-def planes (m : BasicBlock) : IO Value := Runtime.attr m.model "planes" 0
+def planes (m : BasicBlock) : IO Value := Runtime.attr m.model "planes"
 
 /-- 1 in training mode, 0 after eval(). (Python's `training`, shape scalar.) -/
-def training (m : BasicBlock) : IO Value := Runtime.attr m.model "training" 0
+def training (m : BasicBlock) : IO Value := Runtime.attr m.model "training"
 
 /-- conv1's weights (planes, inplanes, 3, 3), row-major. (Python's `conv1.weight_`, shape [planes,inplanes*9].) Its core name is `conv1.weight_`. -/
-def conv1Weight_ (m : BasicBlock) : IO Value := Runtime.attr m.model "conv1.weight_" 0
+def conv1Weight_ (m : BasicBlock) : IO Value := Runtime.attrDense m.model "conv1.weight_" 0
 
 /-- bn1's scale. (Python's `bn1.weight_`, shape [planes].) Its core name is `bn1.weight_`. -/
-def bn1Weight_ (m : BasicBlock) : IO Value := Runtime.attr m.model "bn1.weight_" 0
+def bn1Weight_ (m : BasicBlock) : IO Value := Runtime.attrDense m.model "bn1.weight_" 0
 
 /-- bn1's shift. (Python's `bn1.bias_`, shape [planes].) Its core name is `bn1.bias_`. -/
-def bn1Bias_ (m : BasicBlock) : IO Value := Runtime.attr m.model "bn1.bias_" 0
+def bn1Bias_ (m : BasicBlock) : IO Value := Runtime.attrDense m.model "bn1.bias_" 0
 
 /-- bn1's running mean. (Python's `bn1.running_mean_`, shape [planes].) Its core name is `bn1.running_mean_`. -/
-def bn1RunningMean_ (m : BasicBlock) : IO Value := Runtime.attr m.model "bn1.running_mean_" 0
+def bn1RunningMean_ (m : BasicBlock) : IO Value := Runtime.attrDense m.model "bn1.running_mean_" 0
 
 /-- bn1's running variance. (Python's `bn1.running_var_`, shape [planes].) Its core name is `bn1.running_var_`. -/
-def bn1RunningVar_ (m : BasicBlock) : IO Value := Runtime.attr m.model "bn1.running_var_" 0
+def bn1RunningVar_ (m : BasicBlock) : IO Value := Runtime.attrDense m.model "bn1.running_var_" 0
 
 /-- conv2's weights (planes, planes, 3, 3), row-major. (Python's `conv2.weight_`, shape [planes,planes*9].) Its core name is `conv2.weight_`. -/
-def conv2Weight_ (m : BasicBlock) : IO Value := Runtime.attr m.model "conv2.weight_" 0
+def conv2Weight_ (m : BasicBlock) : IO Value := Runtime.attrDense m.model "conv2.weight_" 0
 
 /-- bn2's scale. (Python's `bn2.weight_`, shape [planes].) Its core name is `bn2.weight_`. -/
-def bn2Weight_ (m : BasicBlock) : IO Value := Runtime.attr m.model "bn2.weight_" 0
+def bn2Weight_ (m : BasicBlock) : IO Value := Runtime.attrDense m.model "bn2.weight_" 0
 
 /-- bn2's shift. (Python's `bn2.bias_`, shape [planes].) Its core name is `bn2.bias_`. -/
-def bn2Bias_ (m : BasicBlock) : IO Value := Runtime.attr m.model "bn2.bias_" 0
+def bn2Bias_ (m : BasicBlock) : IO Value := Runtime.attrDense m.model "bn2.bias_" 0
 
 /-- bn2's running mean. (Python's `bn2.running_mean_`, shape [planes].) Its core name is `bn2.running_mean_`. -/
-def bn2RunningMean_ (m : BasicBlock) : IO Value := Runtime.attr m.model "bn2.running_mean_" 0
+def bn2RunningMean_ (m : BasicBlock) : IO Value := Runtime.attrDense m.model "bn2.running_mean_" 0
 
 /-- bn2's running variance. (Python's `bn2.running_var_`, shape [planes].) Its core name is `bn2.running_var_`. -/
-def bn2RunningVar_ (m : BasicBlock) : IO Value := Runtime.attr m.model "bn2.running_var_" 0
+def bn2RunningVar_ (m : BasicBlock) : IO Value := Runtime.attrDense m.model "bn2.running_var_" 0
 
 /-- The shortcut convolution's weights (planes, inplanes, 1, 1); only with a downsample. (Python's `downsample.0.weight_`, shape [planes,inplanes].) Its core name is `downsample.0.weight_`. -/
-def downsample0Weight_ (m : BasicBlock) : IO Value := Runtime.attr m.model "downsample.0.weight_" 0
+def downsample0Weight_ (m : BasicBlock) : IO Value := Runtime.attrDense m.model "downsample.0.weight_" 0
 
 /-- The shortcut batch norm's scale; only with a downsample. (Python's `downsample.1.weight_`, shape [planes].) Its core name is `downsample.1.weight_`. -/
-def downsample1Weight_ (m : BasicBlock) : IO Value := Runtime.attr m.model "downsample.1.weight_" 0
+def downsample1Weight_ (m : BasicBlock) : IO Value := Runtime.attrDense m.model "downsample.1.weight_" 0
 
 /-- The shortcut batch norm's shift; only with a downsample. (Python's `downsample.1.bias_`, shape [planes].) Its core name is `downsample.1.bias_`. -/
-def downsample1Bias_ (m : BasicBlock) : IO Value := Runtime.attr m.model "downsample.1.bias_" 0
+def downsample1Bias_ (m : BasicBlock) : IO Value := Runtime.attrDense m.model "downsample.1.bias_" 0
 
 /-- The shortcut batch norm's running mean; only with a downsample. (Python's `downsample.1.running_mean_`, shape [planes].) Its core name is `downsample.1.running_mean_`. -/
-def downsample1RunningMean_ (m : BasicBlock) : IO Value := Runtime.attr m.model "downsample.1.running_mean_" 0
+def downsample1RunningMean_ (m : BasicBlock) : IO Value := Runtime.attrDense m.model "downsample.1.running_mean_" 0
 
 /-- The shortcut batch norm's running variance; only with a downsample. (Python's `downsample.1.running_var_`, shape [planes].) Its core name is `downsample.1.running_var_`. -/
-def downsample1RunningVar_ (m : BasicBlock) : IO Value := Runtime.attr m.model "downsample.1.running_var_" 0
+def downsample1RunningVar_ (m : BasicBlock) : IO Value := Runtime.attrDense m.model "downsample.1.running_var_" 0
 
 mojolearn_common BasicBlock "BasicBlock"
 
@@ -1116,10 +1116,10 @@ def nextStream (m : Generator) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 855 "next_stream" Option.none Option.none Option.none kwargs
 
 /-- The next stream a draw with stream=None uses. (Python's `counter_`, shape scalar.) -/
-def counter_ (m : Generator) : IO Value := Runtime.attr m.model "counter_" 0
+def counter_ (m : Generator) : IO Value := Runtime.attr m.model "counter_"
 
 /-- The seed in use, as its 64 bits. (Python's `seed_`, shape scalar.) -/
-def seed_ (m : Generator) : IO Value := Runtime.attr m.model "seed_" 0
+def seed_ (m : Generator) : IO Value := Runtime.attr m.model "seed_"
 
 mojolearn_common Generator "Generator"
 
@@ -1190,25 +1190,25 @@ def setCached (m : GCNConv) (value : Arg := .unset) (kwargs : Kwargs := #[]) : I
   Runtime.callRich m.model 862 "set_cached" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Weight (out_channels, in_channels). (Python's `weight_`, shape [f,d].) -/
-def weight_ (m : GCNConv) : IO Value := Runtime.attr m.model "weight_" 0
+def weight_ (m : GCNConv) : IO Value := Runtime.attrDense m.model "weight_" 0
 
 /-- Bias (zeros without bias). (Python's `bias_`, shape [f].) -/
-def bias_ (m : GCNConv) : IO Value := Runtime.attr m.model "bias_" 0
+def bias_ (m : GCNConv) : IO Value := Runtime.attrDense m.model "bias_" 0
 
 /-- Weight gradient of the last backward. (Python's `grad_weight_`, shape [f,d].) -/
-def gradWeight_ (m : GCNConv) : IO Value := Runtime.attr m.model "grad_weight_" 0
+def gradWeight_ (m : GCNConv) : IO Value := Runtime.attrDense m.model "grad_weight_" 0
 
 /-- Bias gradient of the last backward. (Python's `grad_bias_`, shape [f].) -/
-def gradBias_ (m : GCNConv) : IO Value := Runtime.attr m.model "grad_bias_" 0
+def gradBias_ (m : GCNConv) : IO Value := Runtime.attrDense m.model "grad_bias_" 0
 
 /-- Features per input node. (Python's `in_channels`, shape scalar.) -/
-def inChannels (m : GCNConv) : IO Value := Runtime.attr m.model "in_channels" 0
+def inChannels (m : GCNConv) : IO Value := Runtime.attr m.model "in_channels"
 
 /-- Features per output node. (Python's `out_channels`, shape scalar.) -/
-def outChannels (m : GCNConv) : IO Value := Runtime.attr m.model "out_channels" 0
+def outChannels (m : GCNConv) : IO Value := Runtime.attr m.model "out_channels"
 
 /-- Whether the graph is keyed by identity only. (Python's `cached`, shape scalar.) -/
-def cached (m : GCNConv) : IO Value := Runtime.attr m.model "cached" 0
+def cached (m : GCNConv) : IO Value := Runtime.attr m.model "cached"
 
 mojolearn_common GCNConv "GCNConv"
 
@@ -1281,43 +1281,43 @@ def setCached (m : SAGEConv) (value : Arg := .unset) (kwargs : Kwargs := #[]) : 
   Runtime.callRich m.model 869 "set_cached" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- The neighbour projection's weight (out_channels, in_channels). (Python's `lin_l.weight_`, shape [f,d].) Its core name is `lin_l.weight_`. -/
-def linLWeight_ (m : SAGEConv) : IO Value := Runtime.attr m.model "lin_l.weight_" 0
+def linLWeight_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "lin_l.weight_" 0
 
 /-- The neighbour projection's bias (zeros without bias). (Python's `lin_l.bias_`, shape [f].) Its core name is `lin_l.bias_`. -/
-def linLBias_ (m : SAGEConv) : IO Value := Runtime.attr m.model "lin_l.bias_" 0
+def linLBias_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "lin_l.bias_" 0
 
 /-- Its weight gradient of the last backward. (Python's `lin_l.grad_weight_`, shape [f,d].) Its core name is `lin_l.grad_weight_`. -/
-def linLGradWeight_ (m : SAGEConv) : IO Value := Runtime.attr m.model "lin_l.grad_weight_" 0
+def linLGradWeight_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "lin_l.grad_weight_" 0
 
 /-- Its bias gradient of the last backward. (Python's `lin_l.grad_bias_`, shape [f].) Its core name is `lin_l.grad_bias_`. -/
-def linLGradBias_ (m : SAGEConv) : IO Value := Runtime.attr m.model "lin_l.grad_bias_" 0
+def linLGradBias_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "lin_l.grad_bias_" 0
 
 /-- Root weight; None without root_weight. (Python's `weight_r_`, shape [f,d].) -/
-def weightR_ (m : SAGEConv) : IO Value := Runtime.attr m.model "weight_r_" 0
+def weightR_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "weight_r_" 0
 
 /-- Root weight gradient of the last backward. (Python's `grad_weight_r_`, shape [f,d].) -/
-def gradWeightR_ (m : SAGEConv) : IO Value := Runtime.attr m.model "grad_weight_r_" 0
+def gradWeightR_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "grad_weight_r_" 0
 
 /-- The source projection's weight; None without project. (Python's `lin.weight_`, shape [d,d].) Its core name is `lin.weight_`. -/
-def linWeight_ (m : SAGEConv) : IO Value := Runtime.attr m.model "lin.weight_" 0
+def linWeight_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "lin.weight_" 0
 
 /-- The source projection's bias. (Python's `lin.bias_`, shape [d].) Its core name is `lin.bias_`. -/
-def linBias_ (m : SAGEConv) : IO Value := Runtime.attr m.model "lin.bias_" 0
+def linBias_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "lin.bias_" 0
 
 /-- Its weight gradient of the last backward. (Python's `lin.grad_weight_`, shape [d,d].) Its core name is `lin.grad_weight_`. -/
-def linGradWeight_ (m : SAGEConv) : IO Value := Runtime.attr m.model "lin.grad_weight_" 0
+def linGradWeight_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "lin.grad_weight_" 0
 
 /-- Its bias gradient of the last backward. (Python's `lin.grad_bias_`, shape [d].) Its core name is `lin.grad_bias_`. -/
-def linGradBias_ (m : SAGEConv) : IO Value := Runtime.attr m.model "lin.grad_bias_" 0
+def linGradBias_ (m : SAGEConv) : IO Value := Runtime.attrDense m.model "lin.grad_bias_" 0
 
 /-- Features per input node. (Python's `in_channels`, shape scalar.) -/
-def inChannels (m : SAGEConv) : IO Value := Runtime.attr m.model "in_channels" 0
+def inChannels (m : SAGEConv) : IO Value := Runtime.attr m.model "in_channels"
 
 /-- Features per output node. (Python's `out_channels`, shape scalar.) -/
-def outChannels (m : SAGEConv) : IO Value := Runtime.attr m.model "out_channels" 0
+def outChannels (m : SAGEConv) : IO Value := Runtime.attr m.model "out_channels"
 
 /-- Whether the graph is keyed by identity only. (Python's `cached`, shape scalar.) -/
-def cached (m : SAGEConv) : IO Value := Runtime.attr m.model "cached" 0
+def cached (m : SAGEConv) : IO Value := Runtime.attr m.model "cached"
 
 mojolearn_common SAGEConv "SAGEConv"
 
@@ -1378,43 +1378,43 @@ def toDevice (m : MoEBlock) (a : NDArray) (session : Arg := .unset) (kwargs : Kw
   Runtime.callRich m.model 874 "to_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("session", session)] kwargs) (Runtime.blockOne "a" a) #[("tensor", 1)]
 
 /-- Router weights (E, D). (Python's `router`, shape [e,d].) -/
-def router (m : MoEBlock) : IO Value := Runtime.attr m.model "router" 0
+def router (m : MoEBlock) : IO Value := Runtime.attrDense m.model "router" 0
 
 /-- Gate and up projections (E, 2F, D). (Python's `gate_up_proj`, shape [e,2f,d].) -/
-def gateUpProj (m : MoEBlock) : IO Value := Runtime.attr m.model "gate_up_proj" 0
+def gateUpProj (m : MoEBlock) : IO Value := Runtime.attrDense m.model "gate_up_proj" 0
 
 /-- Down projections (E, D, F). (Python's `down_proj`, shape [e,d,f].) -/
-def downProj (m : MoEBlock) : IO Value := Runtime.attr m.model "down_proj" 0
+def downProj (m : MoEBlock) : IO Value := Runtime.attrDense m.model "down_proj" 0
 
 /-- Router logits of the last forward. (Python's `router_logits_`, shape [t,e].) -/
-def routerLogits_ (m : MoEBlock) : IO Value := Runtime.attr m.model "router_logits_" 0
+def routerLogits_ (m : MoEBlock) : IO Value := Runtime.attrDense m.model "router_logits_" 0
 
 /-- Experts chosen for each token by the last forward. (Python's `selected_experts_`, shape [t,k].) -/
-def selectedExperts_ (m : MoEBlock) : IO Value := Runtime.attr m.model "selected_experts_" 0
+def selectedExperts_ (m : MoEBlock) : IO Value := Runtime.attrDense m.model "selected_experts_" 3
 
 /-- Routing weights of the chosen experts. (Python's `routing_weights_`, shape [t,k].) -/
-def routingWeights_ (m : MoEBlock) : IO Value := Runtime.attr m.model "routing_weights_" 0
+def routingWeights_ (m : MoEBlock) : IO Value := Runtime.attrDense m.model "routing_weights_" 0
 
 /-- Router gradient of the last backward. (Python's `router_grad_`, shape [e,d].) -/
-def routerGrad_ (m : MoEBlock) : IO Value := Runtime.attr m.model "router_grad_" 0
+def routerGrad_ (m : MoEBlock) : IO Value := Runtime.attrDense m.model "router_grad_" 0
 
 /-- gate_up_proj gradient of the last backward. (Python's `gate_up_proj_grad_`, shape [e,2f,d].) -/
-def gateUpProjGrad_ (m : MoEBlock) : IO Value := Runtime.attr m.model "gate_up_proj_grad_" 0
+def gateUpProjGrad_ (m : MoEBlock) : IO Value := Runtime.attrDense m.model "gate_up_proj_grad_" 0
 
 /-- down_proj gradient of the last backward. (Python's `down_proj_grad_`, shape [e,d,f].) -/
-def downProjGrad_ (m : MoEBlock) : IO Value := Runtime.attr m.model "down_proj_grad_" 0
+def downProjGrad_ (m : MoEBlock) : IO Value := Runtime.attrDense m.model "down_proj_grad_" 0
 
 /-- hidden_size. (Python's `D`, shape scalar.) -/
-def D (m : MoEBlock) : IO Value := Runtime.attr m.model "D" 0
+def D (m : MoEBlock) : IO Value := Runtime.attr m.model "D"
 
 /-- intermediate_size. (Python's `F`, shape scalar.) -/
-def F (m : MoEBlock) : IO Value := Runtime.attr m.model "F" 0
+def F (m : MoEBlock) : IO Value := Runtime.attr m.model "F"
 
 /-- num_experts. (Python's `E`, shape scalar.) -/
-def E (m : MoEBlock) : IO Value := Runtime.attr m.model "E" 0
+def E (m : MoEBlock) : IO Value := Runtime.attr m.model "E"
 
 /-- top_k. (Python's `k`, shape scalar.) -/
-def k (m : MoEBlock) : IO Value := Runtime.attr m.model "k" 0
+def k (m : MoEBlock) : IO Value := Runtime.attr m.model "k"
 
 mojolearn_common MoEBlock "MoEBlock"
 
@@ -1475,16 +1475,16 @@ def toDevice (m : Embedding) (a : NDArray) (session : Arg := .unset) (kwargs : K
   Runtime.callRich m.model 878 "to_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("session", session)] kwargs) (Runtime.blockOne "a" a) #[("tensor", 1)]
 
 /-- The table. (Python's `weight`, shape [v,d].) -/
-def weight (m : Embedding) : IO Value := Runtime.attr m.model "weight" 0
+def weight (m : Embedding) : IO Value := Runtime.attrDense m.model "weight" 0
 
 /-- Number of rows V. (Python's `num_embeddings`, shape scalar.) -/
-def numEmbeddings (m : Embedding) : IO Value := Runtime.attr m.model "num_embeddings" 0
+def numEmbeddings (m : Embedding) : IO Value := Runtime.attr m.model "num_embeddings"
 
 /-- Row width d. (Python's `embedding_dim`, shape scalar.) -/
-def embeddingDim (m : Embedding) : IO Value := Runtime.attr m.model "embedding_dim" 0
+def embeddingDim (m : Embedding) : IO Value := Runtime.attr m.model "embedding_dim"
 
 /-- The padding row, normalized to [0, V); None when no padding row is set. (Python's `padding_idx`, shape scalar.) -/
-def paddingIdx (m : Embedding) : IO Value := Runtime.attr m.model "padding_idx" 0
+def paddingIdx (m : Embedding) : IO Value := Runtime.attr m.model "padding_idx"
 
 mojolearn_common Embedding "Embedding"
 
@@ -1715,19 +1715,19 @@ def toDevice (m : LayerNorm) (a : NDArray) (session : Arg := .unset) (kwargs : K
   Runtime.callRich m.model 882 "to_device" Option.none Option.none Option.none 0 #[] (Runtime.given #[("session", session)] kwargs) (Runtime.blockOne "a" a) #[("tensor", 1)]
 
 /-- Elementwise scale; None without elementwise_affine. (Python's `weight`, shape [d].) -/
-def weight (m : LayerNorm) : IO Value := Runtime.attr m.model "weight" 0
+def weight (m : LayerNorm) : IO Value := Runtime.attrDense m.model "weight" 0
 
 /-- Elementwise shift; None without a bias. (Python's `bias`, shape [d].) -/
-def bias (m : LayerNorm) : IO Value := Runtime.attr m.model "bias" 0
+def bias (m : LayerNorm) : IO Value := Runtime.attrDense m.model "bias" 0
 
 /-- Gradient of weight from the last backward; None before one. (Python's `weight_grad`, shape [d].) -/
-def weightGrad (m : LayerNorm) : IO Value := Runtime.attr m.model "weight_grad" 0
+def weightGrad (m : LayerNorm) : IO Value := Runtime.attrDense m.model "weight_grad" 0
 
 /-- Gradient of bias from the last backward; None before one. (Python's `bias_grad`, shape [d].) -/
-def biasGrad (m : LayerNorm) : IO Value := Runtime.attr m.model "bias_grad" 0
+def biasGrad (m : LayerNorm) : IO Value := Runtime.attrDense m.model "bias_grad" 0
 
 /-- Added to the variance inside the square root. (Python's `eps`, shape scalar.) -/
-def eps (m : LayerNorm) : IO Value := Runtime.attr m.model "eps" 0
+def eps (m : LayerNorm) : IO Value := Runtime.attr m.model "eps"
 
 mojolearn_common LayerNorm "LayerNorm"
 
@@ -1863,67 +1863,67 @@ def leave (m : SGD) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 902 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
-def t (m : SGD) : IO Value := Runtime.attr m.model "t" 0
+def t (m : SGD) : IO Value := Runtime.attr m.model "t"
 
 /-- The learning rate read at every step. (Python's `lr`, shape scalar.) -/
-def lr (m : SGD) : IO Value := Runtime.attr m.model "lr" 0
+def lr (m : SGD) : IO Value := Runtime.attr m.model "lr"
 
 /-- The learning rate the last step used; None before a step. (Python's `lr_`, shape scalar.) -/
-def lr_ (m : SGD) : IO Value := Runtime.attr m.model "lr_" 0
+def lr_ (m : SGD) : IO Value := Runtime.attr m.model "lr_"
 
 /-- The pre-clip total norm of the last step; None without a clip. (Python's `total_norm_`, shape scalar.) -/
-def totalNorm_ (m : SGD) : IO Value := Runtime.attr m.model "total_norm_" 0
+def totalNorm_ (m : SGD) : IO Value := Runtime.attr m.model "total_norm_"
 
 /-- The clip coefficient of the last step; None without a clip. (Python's `clip_coef_`, shape scalar.) -/
-def clipCoef_ (m : SGD) : IO Value := Runtime.attr m.model "clip_coef_" 0
+def clipCoef_ (m : SGD) : IO Value := Runtime.attr m.model "clip_coef_"
 
 /-- Whether the last step packed the tensors into one flat buffer; None before a step. (Python's `packed_`, shape scalar.) -/
-def packed_ (m : SGD) : IO Value := Runtime.attr m.model "packed_" 0
+def packed_ (m : SGD) : IO Value := Runtime.attr m.model "packed_"
 
 /-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
-def stepState_ (m : SGD) : IO Value := Runtime.attr m.model "step_state_" 0
+def stepState_ (m : SGD) : IO Value := Runtime.attrDense m.model "step_state_" 0
 
 /-- True once the optimizer state lives on the device. (Python's `resident_`, shape scalar.) -/
-def resident_ (m : SGD) : IO Value := Runtime.attr m.model "resident_" 0
+def resident_ (m : SGD) : IO Value := Runtime.attr m.model "resident_"
 
 /-- Floats in the parameter registry. (Python's `n_total`, shape scalar.) -/
-def nTotal (m : SGD) : IO Value := Runtime.attr m.model "n_total" 0
+def nTotal (m : SGD) : IO Value := Runtime.attr m.model "n_total"
 
 /-- First moment (SGD's momentum buffer), flat over all parameters (read from the device when stale). (Python's `exp_avg`, shape [n].) -/
-def expAvg (m : SGD) : IO Value := Runtime.attr m.model "exp_avg" 0
+def expAvg (m : SGD) : IO Value := Runtime.attrDense m.model "exp_avg" 0
 
 /-- Second moment, flat over all parameters. (Python's `exp_avg_sq`, shape [n].) -/
-def expAvgSq (m : SGD) : IO Value := Runtime.attr m.model "exp_avg_sq" 0
+def expAvgSq (m : SGD) : IO Value := Runtime.attrDense m.model "exp_avg_sq" 0
 
 /-- Per tensor: whether its momentum buffer was initialized. (Python's `buf_initialized`, shape [j].) -/
-def bufInitialized (m : SGD) : IO Value := Runtime.attr m.model "buf_initialized" 0
+def bufInitialized (m : SGD) : IO Value := Runtime.attrDense m.model "buf_initialized" 2
 
 /-- The schedule given, or None. (Python's `lr_schedule`, shape scalar.) -/
-def lrSchedule (m : SGD) : IO Value := Runtime.attr m.model "lr_schedule" 0
+def lrSchedule (m : SGD) : IO Value := Runtime.attr m.model "lr_schedule"
 
 /-- As constructed. (Python's `momentum`, shape scalar.) -/
-def momentum (m : SGD) : IO Value := Runtime.attr m.model "momentum" 0
+def momentum (m : SGD) : IO Value := Runtime.attr m.model "momentum"
 
 /-- As constructed. (Python's `dampening`, shape scalar.) -/
-def dampening (m : SGD) : IO Value := Runtime.attr m.model "dampening" 0
+def dampening (m : SGD) : IO Value := Runtime.attr m.model "dampening"
 
 /-- As constructed. (Python's `weight_decay`, shape scalar.) -/
-def weightDecay (m : SGD) : IO Value := Runtime.attr m.model "weight_decay" 0
+def weightDecay (m : SGD) : IO Value := Runtime.attr m.model "weight_decay"
 
 /-- As constructed. (Python's `nesterov`, shape scalar.) -/
-def nesterov (m : SGD) : IO Value := Runtime.attr m.model "nesterov" 0
+def nesterov (m : SGD) : IO Value := Runtime.attr m.model "nesterov"
 
 /-- As constructed. (Python's `maximize`, shape scalar.) -/
-def maximize (m : SGD) : IO Value := Runtime.attr m.model "maximize" 0
+def maximize (m : SGD) : IO Value := Runtime.attr m.model "maximize"
 
 /-- As constructed. (Python's `accumulation_steps`, shape scalar.) -/
-def accumulationSteps (m : SGD) : IO Value := Runtime.attr m.model "accumulation_steps" 0
+def accumulationSteps (m : SGD) : IO Value := Runtime.attr m.model "accumulation_steps"
 
 /-- As constructed. (Python's `numeric_mode`, shape scalar.) -/
-def numericMode (m : SGD) : IO Value := Runtime.attr m.model "numeric_mode" 0
+def numericMode (m : SGD) : IO Value := Runtime.attr m.model "numeric_mode"
 
 /-- As constructed. (Python's `device`, shape scalar.) -/
-def device (m : SGD) : IO Value := Runtime.attr m.model "device" 0
+def device (m : SGD) : IO Value := Runtime.attr m.model "device"
 
 mojolearn_common SGD "SGD"
 
@@ -2057,64 +2057,64 @@ def leave (m : Adam) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 922 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
-def t (m : Adam) : IO Value := Runtime.attr m.model "t" 0
+def t (m : Adam) : IO Value := Runtime.attr m.model "t"
 
 /-- The learning rate read at every step. (Python's `lr`, shape scalar.) -/
-def lr (m : Adam) : IO Value := Runtime.attr m.model "lr" 0
+def lr (m : Adam) : IO Value := Runtime.attr m.model "lr"
 
 /-- The learning rate the last step used. (Python's `lr_`, shape scalar.) -/
-def lr_ (m : Adam) : IO Value := Runtime.attr m.model "lr_" 0
+def lr_ (m : Adam) : IO Value := Runtime.attr m.model "lr_"
 
 /-- The pre-clip total norm of the last step. (Python's `total_norm_`, shape scalar.) -/
-def totalNorm_ (m : Adam) : IO Value := Runtime.attr m.model "total_norm_" 0
+def totalNorm_ (m : Adam) : IO Value := Runtime.attr m.model "total_norm_"
 
 /-- The clip coefficient of the last step. (Python's `clip_coef_`, shape scalar.) -/
-def clipCoef_ (m : Adam) : IO Value := Runtime.attr m.model "clip_coef_" 0
+def clipCoef_ (m : Adam) : IO Value := Runtime.attr m.model "clip_coef_"
 
 /-- Whether the last step packed the tensors. (Python's `packed_`, shape scalar.) -/
-def packed_ (m : Adam) : IO Value := Runtime.attr m.model "packed_" 0
+def packed_ (m : Adam) : IO Value := Runtime.attr m.model "packed_"
 
 /-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
-def stepState_ (m : Adam) : IO Value := Runtime.attr m.model "step_state_" 0
+def stepState_ (m : Adam) : IO Value := Runtime.attrDense m.model "step_state_" 0
 
 /-- True once the state lives on the device. (Python's `resident_`, shape scalar.) -/
-def resident_ (m : Adam) : IO Value := Runtime.attr m.model "resident_" 0
+def resident_ (m : Adam) : IO Value := Runtime.attr m.model "resident_"
 
 /-- Floats in the registry. (Python's `n_total`, shape scalar.) -/
-def nTotal (m : Adam) : IO Value := Runtime.attr m.model "n_total" 0
+def nTotal (m : Adam) : IO Value := Runtime.attr m.model "n_total"
 
 /-- First moment. (Python's `exp_avg`, shape [n].) -/
-def expAvg (m : Adam) : IO Value := Runtime.attr m.model "exp_avg" 0
+def expAvg (m : Adam) : IO Value := Runtime.attrDense m.model "exp_avg" 0
 
 /-- Second moment. (Python's `exp_avg_sq`, shape [n].) -/
-def expAvgSq (m : Adam) : IO Value := Runtime.attr m.model "exp_avg_sq" 0
+def expAvgSq (m : Adam) : IO Value := Runtime.attrDense m.model "exp_avg_sq" 0
 
 /-- Per-tensor init words. (Python's `buf_initialized`, shape [j].) -/
-def bufInitialized (m : Adam) : IO Value := Runtime.attr m.model "buf_initialized" 0
+def bufInitialized (m : Adam) : IO Value := Runtime.attrDense m.model "buf_initialized" 2
 
 /-- The schedule given, or None. (Python's `lr_schedule`, shape scalar.) -/
-def lrSchedule (m : Adam) : IO Value := Runtime.attr m.model "lr_schedule" 0
+def lrSchedule (m : Adam) : IO Value := Runtime.attr m.model "lr_schedule"
 
 /-- As constructed. (Python's `betas`, shape scalar.) -/
-def betas (m : Adam) : IO Value := Runtime.attr m.model "betas" 0
+def betas (m : Adam) : IO Value := Runtime.attr m.model "betas"
 
 /-- As constructed. (Python's `eps`, shape scalar.) -/
-def eps (m : Adam) : IO Value := Runtime.attr m.model "eps" 0
+def eps (m : Adam) : IO Value := Runtime.attr m.model "eps"
 
 /-- As constructed. (Python's `weight_decay`, shape scalar.) -/
-def weightDecay (m : Adam) : IO Value := Runtime.attr m.model "weight_decay" 0
+def weightDecay (m : Adam) : IO Value := Runtime.attr m.model "weight_decay"
 
 /-- As constructed. (Python's `maximize`, shape scalar.) -/
-def maximize (m : Adam) : IO Value := Runtime.attr m.model "maximize" 0
+def maximize (m : Adam) : IO Value := Runtime.attr m.model "maximize"
 
 /-- As constructed. (Python's `accumulation_steps`, shape scalar.) -/
-def accumulationSteps (m : Adam) : IO Value := Runtime.attr m.model "accumulation_steps" 0
+def accumulationSteps (m : Adam) : IO Value := Runtime.attr m.model "accumulation_steps"
 
 /-- As constructed. (Python's `numeric_mode`, shape scalar.) -/
-def numericMode (m : Adam) : IO Value := Runtime.attr m.model "numeric_mode" 0
+def numericMode (m : Adam) : IO Value := Runtime.attr m.model "numeric_mode"
 
 /-- As constructed. (Python's `device`, shape scalar.) -/
-def device (m : Adam) : IO Value := Runtime.attr m.model "device" 0
+def device (m : Adam) : IO Value := Runtime.attr m.model "device"
 
 mojolearn_common Adam "Adam"
 
@@ -2248,64 +2248,64 @@ def leave (m : AdamW) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 942 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
-def t (m : AdamW) : IO Value := Runtime.attr m.model "t" 0
+def t (m : AdamW) : IO Value := Runtime.attr m.model "t"
 
 /-- The learning rate read at every step. (Python's `lr`, shape scalar.) -/
-def lr (m : AdamW) : IO Value := Runtime.attr m.model "lr" 0
+def lr (m : AdamW) : IO Value := Runtime.attr m.model "lr"
 
 /-- The learning rate the last step used. (Python's `lr_`, shape scalar.) -/
-def lr_ (m : AdamW) : IO Value := Runtime.attr m.model "lr_" 0
+def lr_ (m : AdamW) : IO Value := Runtime.attr m.model "lr_"
 
 /-- The pre-clip total norm of the last step. (Python's `total_norm_`, shape scalar.) -/
-def totalNorm_ (m : AdamW) : IO Value := Runtime.attr m.model "total_norm_" 0
+def totalNorm_ (m : AdamW) : IO Value := Runtime.attr m.model "total_norm_"
 
 /-- The clip coefficient of the last step. (Python's `clip_coef_`, shape scalar.) -/
-def clipCoef_ (m : AdamW) : IO Value := Runtime.attr m.model "clip_coef_" 0
+def clipCoef_ (m : AdamW) : IO Value := Runtime.attr m.model "clip_coef_"
 
 /-- Whether the last step packed the tensors. (Python's `packed_`, shape scalar.) -/
-def packed_ (m : AdamW) : IO Value := Runtime.attr m.model "packed_" 0
+def packed_ (m : AdamW) : IO Value := Runtime.attr m.model "packed_"
 
 /-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
-def stepState_ (m : AdamW) : IO Value := Runtime.attr m.model "step_state_" 0
+def stepState_ (m : AdamW) : IO Value := Runtime.attrDense m.model "step_state_" 0
 
 /-- True once the state lives on the device. (Python's `resident_`, shape scalar.) -/
-def resident_ (m : AdamW) : IO Value := Runtime.attr m.model "resident_" 0
+def resident_ (m : AdamW) : IO Value := Runtime.attr m.model "resident_"
 
 /-- Floats in the registry. (Python's `n_total`, shape scalar.) -/
-def nTotal (m : AdamW) : IO Value := Runtime.attr m.model "n_total" 0
+def nTotal (m : AdamW) : IO Value := Runtime.attr m.model "n_total"
 
 /-- First moment. (Python's `exp_avg`, shape [n].) -/
-def expAvg (m : AdamW) : IO Value := Runtime.attr m.model "exp_avg" 0
+def expAvg (m : AdamW) : IO Value := Runtime.attrDense m.model "exp_avg" 0
 
 /-- Second moment. (Python's `exp_avg_sq`, shape [n].) -/
-def expAvgSq (m : AdamW) : IO Value := Runtime.attr m.model "exp_avg_sq" 0
+def expAvgSq (m : AdamW) : IO Value := Runtime.attrDense m.model "exp_avg_sq" 0
 
 /-- Per-tensor init words. (Python's `buf_initialized`, shape [j].) -/
-def bufInitialized (m : AdamW) : IO Value := Runtime.attr m.model "buf_initialized" 0
+def bufInitialized (m : AdamW) : IO Value := Runtime.attrDense m.model "buf_initialized" 2
 
 /-- The schedule given, or None. (Python's `lr_schedule`, shape scalar.) -/
-def lrSchedule (m : AdamW) : IO Value := Runtime.attr m.model "lr_schedule" 0
+def lrSchedule (m : AdamW) : IO Value := Runtime.attr m.model "lr_schedule"
 
 /-- As constructed. (Python's `betas`, shape scalar.) -/
-def betas (m : AdamW) : IO Value := Runtime.attr m.model "betas" 0
+def betas (m : AdamW) : IO Value := Runtime.attr m.model "betas"
 
 /-- As constructed. (Python's `eps`, shape scalar.) -/
-def eps (m : AdamW) : IO Value := Runtime.attr m.model "eps" 0
+def eps (m : AdamW) : IO Value := Runtime.attr m.model "eps"
 
 /-- As constructed. (Python's `weight_decay`, shape scalar.) -/
-def weightDecay (m : AdamW) : IO Value := Runtime.attr m.model "weight_decay" 0
+def weightDecay (m : AdamW) : IO Value := Runtime.attr m.model "weight_decay"
 
 /-- As constructed. (Python's `maximize`, shape scalar.) -/
-def maximize (m : AdamW) : IO Value := Runtime.attr m.model "maximize" 0
+def maximize (m : AdamW) : IO Value := Runtime.attr m.model "maximize"
 
 /-- As constructed. (Python's `accumulation_steps`, shape scalar.) -/
-def accumulationSteps (m : AdamW) : IO Value := Runtime.attr m.model "accumulation_steps" 0
+def accumulationSteps (m : AdamW) : IO Value := Runtime.attr m.model "accumulation_steps"
 
 /-- As constructed. (Python's `numeric_mode`, shape scalar.) -/
-def numericMode (m : AdamW) : IO Value := Runtime.attr m.model "numeric_mode" 0
+def numericMode (m : AdamW) : IO Value := Runtime.attr m.model "numeric_mode"
 
 /-- As constructed. (Python's `device`, shape scalar.) -/
-def device (m : AdamW) : IO Value := Runtime.attr m.model "device" 0
+def device (m : AdamW) : IO Value := Runtime.attr m.model "device"
 
 mojolearn_common AdamW "AdamW"
 
@@ -2391,28 +2391,28 @@ def leave (m : RMSprop) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 952 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
-def t (m : RMSprop) : IO Value := Runtime.attr m.model "t" 0
+def t (m : RMSprop) : IO Value := Runtime.attr m.model "t"
 
 /-- The learning rate read at every step. (Python's `lr`, shape scalar.) -/
-def lr (m : RMSprop) : IO Value := Runtime.attr m.model "lr" 0
+def lr (m : RMSprop) : IO Value := Runtime.attr m.model "lr"
 
 /-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
-def stepState_ (m : RMSprop) : IO Value := Runtime.attr m.model "step_state_" 0
+def stepState_ (m : RMSprop) : IO Value := Runtime.attrDense m.model "step_state_" 0
 
 /-- Whether the state is resident on the device. (Python's `resident_`, shape scalar.) -/
-def resident_ (m : RMSprop) : IO Value := Runtime.attr m.model "resident_" 0
+def resident_ (m : RMSprop) : IO Value := Runtime.attr m.model "resident_"
 
 /-- Running average of squared gradients. (Python's `square_avg`, shape [n].) -/
-def squareAvg (m : RMSprop) : IO Value := Runtime.attr m.model "square_avg" 0
+def squareAvg (m : RMSprop) : IO Value := Runtime.attrDense m.model "square_avg" 0
 
 /-- The state buffers, synchronized from the device. (Python's `state`, shape [n].) -/
-def state (m : RMSprop) : IO Value := Runtime.attr m.model "state" 0
+def state (m : RMSprop) : IO Value := Runtime.attr m.model "state"
 
 /-- The schedule set, or None. (Python's `lr_schedule`, shape scalar.) -/
-def lrSchedule (m : RMSprop) : IO Value := Runtime.attr m.model "lr_schedule" 0
+def lrSchedule (m : RMSprop) : IO Value := Runtime.attr m.model "lr_schedule"
 
 /-- Floats over all parameters. (Python's `n_total`, shape scalar.) -/
-def nTotal (m : RMSprop) : IO Value := Runtime.attr m.model "n_total" 0
+def nTotal (m : RMSprop) : IO Value := Runtime.attr m.model "n_total"
 
 mojolearn_common RMSprop "RMSprop"
 
@@ -2496,25 +2496,25 @@ def leave (m : Adagrad) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 962 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
-def t (m : Adagrad) : IO Value := Runtime.attr m.model "t" 0
+def t (m : Adagrad) : IO Value := Runtime.attr m.model "t"
 
 /-- The learning rate. (Python's `lr`, shape scalar.) -/
-def lr (m : Adagrad) : IO Value := Runtime.attr m.model "lr" 0
+def lr (m : Adagrad) : IO Value := Runtime.attr m.model "lr"
 
 /-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
-def stepState_ (m : Adagrad) : IO Value := Runtime.attr m.model "step_state_" 0
+def stepState_ (m : Adagrad) : IO Value := Runtime.attrDense m.model "step_state_" 0
 
 /-- Whether the state is resident on the device. (Python's `resident_`, shape scalar.) -/
-def resident_ (m : Adagrad) : IO Value := Runtime.attr m.model "resident_" 0
+def resident_ (m : Adagrad) : IO Value := Runtime.attr m.model "resident_"
 
 /-- Accumulated squared gradients. (Python's `sum`, shape [n].) -/
-def sum (m : Adagrad) : IO Value := Runtime.attr m.model "sum" 0
+def sum (m : Adagrad) : IO Value := Runtime.attrDense m.model "sum" 0
 
 /-- The state buffers. (Python's `state`, shape [n].) -/
-def state (m : Adagrad) : IO Value := Runtime.attr m.model "state" 0
+def state (m : Adagrad) : IO Value := Runtime.attr m.model "state"
 
 /-- The schedule set, or None. (Python's `lr_schedule`, shape scalar.) -/
-def lrSchedule (m : Adagrad) : IO Value := Runtime.attr m.model "lr_schedule" 0
+def lrSchedule (m : Adagrad) : IO Value := Runtime.attr m.model "lr_schedule"
 
 mojolearn_common Adagrad "Adagrad"
 
@@ -2594,25 +2594,25 @@ def leave (m : Lion) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 972 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
-def t (m : Lion) : IO Value := Runtime.attr m.model "t" 0
+def t (m : Lion) : IO Value := Runtime.attr m.model "t"
 
 /-- The learning rate. (Python's `lr`, shape scalar.) -/
-def lr (m : Lion) : IO Value := Runtime.attr m.model "lr" 0
+def lr (m : Lion) : IO Value := Runtime.attr m.model "lr"
 
 /-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
-def stepState_ (m : Lion) : IO Value := Runtime.attr m.model "step_state_" 0
+def stepState_ (m : Lion) : IO Value := Runtime.attrDense m.model "step_state_" 0
 
 /-- Whether the state is resident on the device. (Python's `resident_`, shape scalar.) -/
-def resident_ (m : Lion) : IO Value := Runtime.attr m.model "resident_" 0
+def resident_ (m : Lion) : IO Value := Runtime.attr m.model "resident_"
 
 /-- Momentum buffer. (Python's `exp_avg`, shape [n].) -/
-def expAvg (m : Lion) : IO Value := Runtime.attr m.model "exp_avg" 0
+def expAvg (m : Lion) : IO Value := Runtime.attrDense m.model "exp_avg" 0
 
 /-- The state buffers. (Python's `state`, shape [n].) -/
-def state (m : Lion) : IO Value := Runtime.attr m.model "state" 0
+def state (m : Lion) : IO Value := Runtime.attr m.model "state"
 
 /-- The schedule set, or None. (Python's `lr_schedule`, shape scalar.) -/
-def lrSchedule (m : Lion) : IO Value := Runtime.attr m.model "lr_schedule" 0
+def lrSchedule (m : Lion) : IO Value := Runtime.attr m.model "lr_schedule"
 
 mojolearn_common Lion "Lion"
 
@@ -2694,22 +2694,22 @@ def leave (m : Adafactor) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 981 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
-def t (m : Adafactor) : IO Value := Runtime.attr m.model "t" 0
+def t (m : Adafactor) : IO Value := Runtime.attr m.model "t"
 
 /-- The learning rate. (Python's `lr`, shape scalar.) -/
-def lr (m : Adafactor) : IO Value := Runtime.attr m.model "lr" 0
+def lr (m : Adafactor) : IO Value := Runtime.attr m.model "lr"
 
 /-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
-def stepState_ (m : Adafactor) : IO Value := Runtime.attr m.model "step_state_" 0
+def stepState_ (m : Adafactor) : IO Value := Runtime.attrDense m.model "step_state_" 0
 
 /-- Whether the state is resident on the device. (Python's `resident_`, shape scalar.) -/
-def resident_ (m : Adafactor) : IO Value := Runtime.attr m.model "resident_" 0
+def resident_ (m : Adafactor) : IO Value := Runtime.attr m.model "resident_"
 
 /-- Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector. (Python's `state`, shape [k].) -/
-def state (m : Adafactor) : IO Value := Runtime.attr m.model "state" 0
+def state (m : Adafactor) : IO Value := Runtime.attr m.model "state"
 
 /-- The schedule set, or None. (Python's `lr_schedule`, shape scalar.) -/
-def lrSchedule (m : Adafactor) : IO Value := Runtime.attr m.model "lr_schedule" 0
+def lrSchedule (m : Adafactor) : IO Value := Runtime.attr m.model "lr_schedule"
 
 mojolearn_common Adafactor "Adafactor"
 
@@ -2805,25 +2805,25 @@ def leave (m : LAMB) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 992 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
-def t (m : LAMB) : IO Value := Runtime.attr m.model "t" 0
+def t (m : LAMB) : IO Value := Runtime.attr m.model "t"
 
 /-- The learning rate. (Python's `lr`, shape scalar.) -/
-def lr (m : LAMB) : IO Value := Runtime.attr m.model "lr" 0
+def lr (m : LAMB) : IO Value := Runtime.attr m.model "lr"
 
 /-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
-def stepState_ (m : LAMB) : IO Value := Runtime.attr m.model "step_state_" 0
+def stepState_ (m : LAMB) : IO Value := Runtime.attrDense m.model "step_state_" 0
 
 /-- Whether the state is resident on the device. (Python's `resident_`, shape scalar.) -/
-def resident_ (m : LAMB) : IO Value := Runtime.attr m.model "resident_" 0
+def resident_ (m : LAMB) : IO Value := Runtime.attr m.model "resident_"
 
 /-- bit0 trust_clip, bit1 always_adapt, bit2 grad_averaging, bit3 bias_correction, bit4 the global gradient-norm clip. (Python's `flags`, shape scalar.) -/
-def flags (m : LAMB) : IO Value := Runtime.attr m.model "flags" 0
+def flags (m : LAMB) : IO Value := Runtime.attr m.model "flags"
 
 /-- The state buffers. (Python's `state`, shape [n].) -/
-def state (m : LAMB) : IO Value := Runtime.attr m.model "state" 0
+def state (m : LAMB) : IO Value := Runtime.attr m.model "state"
 
 /-- The schedule set, or None. (Python's `lr_schedule`, shape scalar.) -/
-def lrSchedule (m : LAMB) : IO Value := Runtime.attr m.model "lr_schedule" 0
+def lrSchedule (m : LAMB) : IO Value := Runtime.attr m.model "lr_schedule"
 
 mojolearn_common LAMB "LAMB"
 
@@ -2905,22 +2905,22 @@ def leave (m : Adamax) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1002 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
-def t (m : Adamax) : IO Value := Runtime.attr m.model "t" 0
+def t (m : Adamax) : IO Value := Runtime.attr m.model "t"
 
 /-- The learning rate. (Python's `lr`, shape scalar.) -/
-def lr (m : Adamax) : IO Value := Runtime.attr m.model "lr" 0
+def lr (m : Adamax) : IO Value := Runtime.attr m.model "lr"
 
 /-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
-def stepState_ (m : Adamax) : IO Value := Runtime.attr m.model "step_state_" 0
+def stepState_ (m : Adamax) : IO Value := Runtime.attrDense m.model "step_state_" 0
 
 /-- Whether the state is resident on the device. (Python's `resident_`, shape scalar.) -/
-def resident_ (m : Adamax) : IO Value := Runtime.attr m.model "resident_" 0
+def resident_ (m : Adamax) : IO Value := Runtime.attr m.model "resident_"
 
 /-- The state buffers. (Python's `state`, shape [n].) -/
-def state (m : Adamax) : IO Value := Runtime.attr m.model "state" 0
+def state (m : Adamax) : IO Value := Runtime.attr m.model "state"
 
 /-- The schedule set, or None. (Python's `lr_schedule`, shape scalar.) -/
-def lrSchedule (m : Adamax) : IO Value := Runtime.attr m.model "lr_schedule" 0
+def lrSchedule (m : Adamax) : IO Value := Runtime.attr m.model "lr_schedule"
 
 mojolearn_common Adamax "Adamax"
 
@@ -3006,22 +3006,22 @@ def leave (m : NAdam) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 1012 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
-def t (m : NAdam) : IO Value := Runtime.attr m.model "t" 0
+def t (m : NAdam) : IO Value := Runtime.attr m.model "t"
 
 /-- The learning rate. (Python's `lr`, shape scalar.) -/
-def lr (m : NAdam) : IO Value := Runtime.attr m.model "lr" 0
+def lr (m : NAdam) : IO Value := Runtime.attr m.model "lr"
 
 /-- The whole step state the next step reads, as float32 words (float64 values as their two halves). (Python's `step_state_`, shape [w].) -/
-def stepState_ (m : NAdam) : IO Value := Runtime.attr m.model "step_state_" 0
+def stepState_ (m : NAdam) : IO Value := Runtime.attrDense m.model "step_state_" 0
 
 /-- Whether the state is resident on the device. (Python's `resident_`, shape scalar.) -/
-def resident_ (m : NAdam) : IO Value := Runtime.attr m.model "resident_" 0
+def resident_ (m : NAdam) : IO Value := Runtime.attr m.model "resident_"
 
 /-- The state buffers. (Python's `state`, shape [n].) -/
-def state (m : NAdam) : IO Value := Runtime.attr m.model "state" 0
+def state (m : NAdam) : IO Value := Runtime.attr m.model "state"
 
 /-- The schedule set, or None. (Python's `lr_schedule`, shape scalar.) -/
-def lrSchedule (m : NAdam) : IO Value := Runtime.attr m.model "lr_schedule" 0
+def lrSchedule (m : NAdam) : IO Value := Runtime.attr m.model "lr_schedule"
 
 mojolearn_common NAdam "NAdam"
 
@@ -3115,22 +3115,22 @@ def loadStateDict (m : GradScaler) (state : Arg := .unset) (kwargs : Kwargs := #
   Runtime.callRich m.model 1026 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
 
 /-- The current scale (get_scale()). (Python's `_scale`, shape scalar.) -/
-def _scale (m : GradScaler) : IO Value := Runtime.attr m.model "_scale" 0
+def _scale (m : GradScaler) : IO Value := Runtime.attr m.model "_scale"
 
 /-- The current growth factor. (Python's `_growth_factor`, shape scalar.) -/
-def _growthFactor (m : GradScaler) : IO Value := Runtime.attr m.model "_growth_factor" 0
+def _growthFactor (m : GradScaler) : IO Value := Runtime.attr m.model "_growth_factor"
 
 /-- The current backoff factor. (Python's `_backoff_factor`, shape scalar.) -/
-def _backoffFactor (m : GradScaler) : IO Value := Runtime.attr m.model "_backoff_factor" 0
+def _backoffFactor (m : GradScaler) : IO Value := Runtime.attr m.model "_backoff_factor"
 
 /-- The current growth interval. (Python's `_growth_interval`, shape scalar.) -/
-def _growthInterval (m : GradScaler) : IO Value := Runtime.attr m.model "_growth_interval" 0
+def _growthInterval (m : GradScaler) : IO Value := Runtime.attr m.model "_growth_interval"
 
 /-- Consecutive steps without an inf or NaN gradient. (Python's `_growth_tracker`, shape scalar.) -/
-def _growthTracker (m : GradScaler) : IO Value := Runtime.attr m.model "_growth_tracker" 0
+def _growthTracker (m : GradScaler) : IO Value := Runtime.attr m.model "_growth_tracker"
 
 /-- Whether the scaler is enabled. (Python's `_enabled`, shape scalar.) -/
-def _enabled (m : GradScaler) : IO Value := Runtime.attr m.model "_enabled" 0
+def _enabled (m : GradScaler) : IO Value := Runtime.attr m.model "_enabled"
 
 mojolearn_common GradScaler "GradScaler"
 
@@ -3227,16 +3227,16 @@ def lrs (m : StepLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1030 "lrs" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- The rate of steps 1 .. step_size, as stored (float32-rounded). (Python's `base_lr`, shape scalar.) -/
-def baseLr (m : StepLR) : IO Value := Runtime.attr m.model "base_lr" 0
+def baseLr (m : StepLR) : IO Value := Runtime.attr m.model "base_lr"
 
 /-- Steps between decays. (Python's `step_size`, shape scalar.) -/
-def stepSize (m : StepLR) : IO Value := Runtime.attr m.model "step_size" 0
+def stepSize (m : StepLR) : IO Value := Runtime.attr m.model "step_size"
 
 /-- Decay factor, as stored. (Python's `gamma`, shape scalar.) -/
-def gamma (m : StepLR) : IO Value := Runtime.attr m.model "gamma" 0
+def gamma (m : StepLR) : IO Value := Runtime.attr m.model "gamma"
 
 /-- As constructed. (Python's `device`, shape scalar.) -/
-def device (m : StepLR) : IO Value := Runtime.attr m.model "device" 0
+def device (m : StepLR) : IO Value := Runtime.attr m.model "device"
 
 mojolearn_common StepLR "StepLR"
 
@@ -3281,13 +3281,13 @@ def lrs (m : ExponentialLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Va
   Runtime.call m.model 1034 "lrs" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- The rate of step 1, as stored (float32-rounded). (Python's `base_lr`, shape scalar.) -/
-def baseLr (m : ExponentialLR) : IO Value := Runtime.attr m.model "base_lr" 0
+def baseLr (m : ExponentialLR) : IO Value := Runtime.attr m.model "base_lr"
 
 /-- Decay per step, as stored. (Python's `gamma`, shape scalar.) -/
-def gamma (m : ExponentialLR) : IO Value := Runtime.attr m.model "gamma" 0
+def gamma (m : ExponentialLR) : IO Value := Runtime.attr m.model "gamma"
 
 /-- As constructed. (Python's `device`, shape scalar.) -/
-def device (m : ExponentialLR) : IO Value := Runtime.attr m.model "device" 0
+def device (m : ExponentialLR) : IO Value := Runtime.attr m.model "device"
 
 mojolearn_common ExponentialLR "ExponentialLR"
 
@@ -3342,28 +3342,28 @@ def lrs (m : OneCycleLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value
   Runtime.call m.model 1038 "lrs" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- Peak rate, as stored. (Python's `max_lr`, shape scalar.) -/
-def maxLr (m : OneCycleLR) : IO Value := Runtime.attr m.model "max_lr" 0
+def maxLr (m : OneCycleLR) : IO Value := Runtime.attr m.model "max_lr"
 
 /-- Steps of the cycle. (Python's `total_steps`, shape scalar.) -/
-def totalSteps (m : OneCycleLR) : IO Value := Runtime.attr m.model "total_steps" 0
+def totalSteps (m : OneCycleLR) : IO Value := Runtime.attr m.model "total_steps"
 
 /-- Fraction of the cycle spent rising. (Python's `pct_start`, shape scalar.) -/
-def pctStart (m : OneCycleLR) : IO Value := Runtime.attr m.model "pct_start" 0
+def pctStart (m : OneCycleLR) : IO Value := Runtime.attr m.model "pct_start"
 
 /-- 'cos' or 'linear'. (Python's `anneal_strategy`, shape scalar.) -/
-def annealStrategy (m : OneCycleLR) : IO Value := Runtime.attr m.model "anneal_strategy" 0
+def annealStrategy (m : OneCycleLR) : IO Value := Runtime.attr m.model "anneal_strategy"
 
 /-- Initial rate = max_lr / div_factor. (Python's `div_factor`, shape scalar.) -/
-def divFactor (m : OneCycleLR) : IO Value := Runtime.attr m.model "div_factor" 0
+def divFactor (m : OneCycleLR) : IO Value := Runtime.attr m.model "div_factor"
 
 /-- Final rate = initial / final_div_factor. (Python's `final_div_factor`, shape scalar.) -/
-def finalDivFactor (m : OneCycleLR) : IO Value := Runtime.attr m.model "final_div_factor" 0
+def finalDivFactor (m : OneCycleLR) : IO Value := Runtime.attr m.model "final_div_factor"
 
 /-- As given. (Python's `three_phase`, shape scalar.) -/
-def threePhase (m : OneCycleLR) : IO Value := Runtime.attr m.model "three_phase" 0
+def threePhase (m : OneCycleLR) : IO Value := Runtime.attr m.model "three_phase"
 
 /-- As constructed. (Python's `device`, shape scalar.) -/
-def device (m : OneCycleLR) : IO Value := Runtime.attr m.model "device" 0
+def device (m : OneCycleLR) : IO Value := Runtime.attr m.model "device"
 
 mojolearn_common OneCycleLR "OneCycleLR"
 
@@ -3412,22 +3412,22 @@ def config (m : ConstantLR) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1042 "config" Option.none Option.none Option.none kwargs
 
 /-- As stored (float32-rounded). (Python's `peak_lr`, shape scalar.) -/
-def peakLr (m : ConstantLR) : IO Value := Runtime.attr m.model "peak_lr" 0
+def peakLr (m : ConstantLR) : IO Value := Runtime.attr m.model "peak_lr"
 
 /-- Warmup steps. (Python's `warmup_steps`, shape scalar.) -/
-def warmupSteps (m : ConstantLR) : IO Value := Runtime.attr m.model "warmup_steps" 0
+def warmupSteps (m : ConstantLR) : IO Value := Runtime.attr m.model "warmup_steps"
 
 /-- None (ConstantLR does not use it). (Python's `total_steps`, shape scalar.) -/
-def totalSteps (m : ConstantLR) : IO Value := Runtime.attr m.model "total_steps" 0
+def totalSteps (m : ConstantLR) : IO Value := Runtime.attr m.model "total_steps"
 
 /-- 0.0 (ConstantLR does not use it). (Python's `min_lr`, shape scalar.) -/
-def minLr (m : ConstantLR) : IO Value := Runtime.attr m.model "min_lr" 0
+def minLr (m : ConstantLR) : IO Value := Runtime.attr m.model "min_lr"
 
 /-- 'constant' (the config's kind). (Python's `kind`, shape scalar.) -/
-def kind (m : ConstantLR) : IO Value := Runtime.attr m.model "kind" 0
+def kind (m : ConstantLR) : IO Value := Runtime.attr m.model "kind"
 
 /-- As constructed. (Python's `device`, shape scalar.) -/
-def device (m : ConstantLR) : IO Value := Runtime.attr m.model "device" 0
+def device (m : ConstantLR) : IO Value := Runtime.attr m.model "device"
 
 mojolearn_common ConstantLR "ConstantLR"
 
@@ -3476,22 +3476,22 @@ def config (m : WarmupLinearLR) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1046 "config" Option.none Option.none Option.none kwargs
 
 /-- As stored (float32-rounded). (Python's `peak_lr`, shape scalar.) -/
-def peakLr (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "peak_lr" 0
+def peakLr (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "peak_lr"
 
 /-- Warmup steps. (Python's `warmup_steps`, shape scalar.) -/
-def warmupSteps (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "warmup_steps" 0
+def warmupSteps (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "warmup_steps"
 
 /-- Last step of the decay, or None. (Python's `total_steps`, shape scalar.) -/
-def totalSteps (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "total_steps" 0
+def totalSteps (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "total_steps"
 
 /-- As stored (float32-rounded). (Python's `min_lr`, shape scalar.) -/
-def minLr (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "min_lr" 0
+def minLr (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "min_lr"
 
 /-- 'linear' (the config's kind). (Python's `kind`, shape scalar.) -/
-def kind (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "kind" 0
+def kind (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "kind"
 
 /-- As constructed. (Python's `device`, shape scalar.) -/
-def device (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "device" 0
+def device (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "device"
 
 mojolearn_common WarmupLinearLR "WarmupLinearLR"
 
