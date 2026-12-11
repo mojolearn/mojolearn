@@ -1410,6 +1410,15 @@ bool matches(double expected, double actual, double tolerance, bool f32) {
     return std::fabs(expected - actual) <= tolerance;
 }
 
+/// A copy of an array (AnyArray owns its bytes and only moves): a sparse part read as its own output.
+mojolearn::AnyArray copy_of(const mojolearn::AnyArray &a) {
+    std::vector<std::int64_t> shape(static_cast<std::size_t>(a.rank() > 0 ? a.rank() : 0));
+    for (std::size_t k = 0; k < shape.size(); ++k) shape[k] = a.extent(k);
+    mojolearn::AnyArray out(a.dtype(), a.rank(), shape.data());
+    if (a.bytes() > 0 && a.raw() != nullptr) std::memcpy(out.raw(), a.raw(), static_cast<std::size_t>(a.bytes()));
+    return out;
+}
+
 /// The output an expectation names, as the C runner reads the RESULT field of that name: the output itself, else
 /// "<output>.<segment>..." walked through the output's nested value (a list's item "total.0", a mapping's key, a
 /// sparse matrix's part "graph.indptr" / "indices" / "data"). nullptr when nothing answers it (the case fails and the
@@ -1435,9 +1444,9 @@ const mojolearn::Outputs::Entry *named_output(const mojolearn::Outputs &out, con
             part.name = name;
             part.kind = MOJOLEARN_OUTPUT_KIND_ARRAY;
             part.present = true;
-            if (seg == "indptr") part.array = s.indptr;
-            else if (seg == "indices") part.array = s.indices;
-            else if (seg == "data") part.array = s.data;
+            if (seg == "indptr") part.array = copy_of(s.indptr);
+            else if (seg == "indices") part.array = copy_of(s.indices);
+            else if (seg == "data") part.array = copy_of(s.data);
             else return nullptr;
             return &part;
         }
