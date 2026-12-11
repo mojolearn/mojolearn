@@ -987,8 +987,8 @@ structure MField where
   part : Nat := 0
   deriving Inhabited
 
-/-- mc_result_field / mc_attribute_field / mc_element: an answer Value as an MField. -/
-def mcField (v : Value) : Except String MField :=
+/-- mc_result_field / mc_attribute_field / mc_element: an answer Value that is not a container, as an MField. -/
+def mcLeaf (v : Value) : Except String MField :=
   match v with
   | .none => .ok { dtype := "NONE" }
   | .int i => .ok { values := #[Float.ofInt i.toInt] }
@@ -1013,6 +1013,31 @@ def mcField (v : Value) : Except String MField :=
   -- (version 2: a state output the adapter adopted, read as its handle, as C reads an ESTIMATOR field's words)
   | .estimator e => .ok { values := #[Float.ofInt (Runtime.stateHandle e).toInt] }
   | other => .error s!"an answer this runner reads no elements of: {other}"
+
+/-- An answer Value as an MField. A tuple or list of leaves (a RESULT field or attribute the core keeps as ONE flat
+field, its "@nesting" a TUPLE / LIST, which the adapter presents as Lean's tuple or list) is read as the C runner reads
+that field (src/capi/tests/member_cases_run.h mc_result_field / mc_attribute_field): its items' elements in order, shape
+[items] then the items' common shape (else the element count), the dtype and stored words only when every item shares
+one stored dtype. Was: every tuple / list answer failed "reads no elements of" (fit_loop_, band, estimators' lists). -/
+def mcField (v : Value) : Except String MField :=
+  match v with
+  | .tuple items | .list items => do
+    let fs ← items.mapM mcLeaf
+    let dt := ((fs[0]?).map (·.dtype)).getD ""
+    let oneDtype := fs.all (·.dtype == dt)
+    let first := ((fs[0]?).map (·.shape)).getD #[]
+    let shape := if fs.all (·.shape == first) then #[fs.size] ++ first
+                 else #[fs.foldl (fun n f => n + f.values.size) 0]
+    let texts := if !fs.isEmpty && fs.all (·.texts.isSome) then
+                   some (fs.foldl (fun a f => a ++ f.texts.getD #[]) #[])
+                 else Option.none
+    let part := ((fs[0]?).map (·.part)).getD 0
+    let words := oneDtype && part != 0 && fs.all (·.part == part)
+    return { dtype := if oneDtype then dt else "", shape := shape,
+             values := fs.foldl (fun a f => a ++ f.values) #[], texts := texts,
+             raw := if words then fs.foldl (fun b f => b ++ f.raw) ByteArray.empty else ByteArray.empty,
+             part := if words then part else 0 }
+  | other => mcLeaf other
 
 /-- mc_close: NaN matches NaN; tolerance = rtol = 0: the same float64 bits; an infinite want exactly; else
 |got - want| <= tolerance + rtol * |want| (abs: both taken sign-free first). -/
