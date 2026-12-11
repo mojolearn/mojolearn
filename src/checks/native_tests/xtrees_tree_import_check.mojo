@@ -568,14 +568,16 @@ def _catboost_export(name: String, format: Int) raises:
         for leaf in leaves:
             leaf_numbers.append(Float64(leaf))
         oracle_check_out(c, 1, leaf_numbers)
-        if len(c.outs) > 2:
+        # outs[2] is the probabilities unless it is the recorded ShapValues (word shap_out, lane cxc-catboost)
+        var shap_at = c.word("shap_out", -1)
+        if len(c.outs) > 2 and shap_at != 2:
             var proba = List[Float32](length=n * groups, fill=-1)
             import_predict(h, x_addr, Int(proba.unsafe_ptr()), n, d, IMP_KIND_OUTPUT, 0, internal_trees,
                            0.0, False, keys_addr, info_addr, keyed)
             oracle_check_out(c, 2, widen(proba))
         # lane cxc-catboost: TreeSHAP over every exported model, one-hot and CTR splits included (combination
         # classes). Each row's contributions plus the expected value sum to its margin (TreeSHAP's local accuracy;
-        # float32 sums, so to a relative 1e-4); when the generator recorded CatBoost's own ShapValues (outs[3],
+        # float32 sums, so to a relative 1e-4); when the generator recorded CatBoost's own ShapValues (outs[shap_out],
         # tools/oracle/gen_catboost_import.py) the contributions are checked against them as well.
         var contribs = import_shap_contribs_of(h, c.ins[0].words, n, d, groups, keys_addr, info_addr, keyed)
         for r in range(n):
@@ -586,8 +588,9 @@ def _catboost_export(name: String, format: Int) raises:
                 var m = Float64(margins[r * groups + j])
                 require(abs(total - m) <= 1e-4 * (1.0 + abs(m)), name + ": row " + String(r) + " output "
                         + String(j) + " contributions sum to " + String(total) + ", margin " + String(m))
-        if len(c.outs) > 3:
-            oracle_check_out(c, 3, widen(contribs))
+        if shap_at >= 0:
+            require(shap_at < len(c.outs), name + ": recorded ShapValues output")
+            oracle_check_out(c, shap_at, widen(contribs))
         _ = keys^
         _ = info^
     except e:

@@ -74,11 +74,21 @@ def exported_case(name, model, cats, probes):
     case.word("categories", len(cats))
     case.input([[0.0 if col in cats else val for col, val in enumerate(row)] for row in probes], len(probes[0]))
     case.output(margins, groups, 2e-6, 2e-7).output(leaves, leaves.shape[1], 0, 0)
+    outputs = 2
     if name in {"onehot", "multiclass"}:
         proba = reference.predict(probe_pool, prediction_type="Probability", thread_count=1)
         # ImportedTreeModel exposes the positive-class probability for a binary objective.
         case.output(proba[:, 1] if groups == 1 else proba, groups, 2e-6, 2e-7)
-    case.why("The raw score is returned as float32; discrete leaf IDs must match exactly.")
+        outputs += 1
+    # CatBoost's own TreeSHAP (ShapValues, the leaf weights as covers, one-hot and CTR splits credited through its
+    # combination classes): n x (d + 1), or n x k x (d + 1), the expected value last in each block, the layout of
+    # ImportedTreeModel.predict(pred_contribs=True). Its index is recorded so the check finds it after the optional
+    # probabilities.
+    shap = np.asarray(reference.get_feature_importance(data=probe_pool, type="ShapValues", thread_count=1))
+    case.word("shap_out", outputs)
+    case.output(shap.reshape(len(probes), -1), shap.reshape(len(probes), -1).shape[1], 2e-5, 2e-6)
+    case.why("The raw score is returned as float32; discrete leaf IDs must match exactly; the SHAP values are "
+             "float32 TreeSHAP sums against CatBoost's double ones.")
     (ROOT / (name + ".oracle")).write_text(fixture.text())
     if cats:
         lines = ["\t".join([str(col)] + [str(row[col]) for row in probes]) for col in cats]
