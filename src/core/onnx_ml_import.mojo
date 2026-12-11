@@ -1006,11 +1006,15 @@ def _forest_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, wi
     admitted.append(archive_i32_words(String("offsets"), lay.offsets))
     admitted.append(_f32_member(String("quesval"), lay.quesval, [len(lay.quesval)]))
     var file = native_archive_forest_members(admitted^, est, extra, False, meta_words)
+    # the construct values (core/archive_member_module.mojo's params text: "name\tkind\tvalue" lines, '#' a comment):
+    # the export's own, else the tree count; never empty (the reader refuses an empty text member)
     var params = String("")
     if meta.get(String(ONNX_META_ESTIMATOR)) == est:
         params = meta.get(String(ONNX_META_PARAMS))
-    elif not est.startswith("DecisionTree"):
-        params = "n_estimators\ti\t" + String(count) + "\n"
+    if params.byte_length() == 0:
+        params = String("# imported from an ONNX model\n")
+        if not est.startswith("DecisionTree"):
+            params += "n_estimators\ti\t" + String(count) + "\n"
     archive_add_named(file, archive_string(String("params"), params))
     return file^
 
