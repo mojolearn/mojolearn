@@ -396,10 +396,27 @@ def test_label_encoder_follows_the_order_rule_in_every_form(name):
         assert len(classes) == 2 and math.copysign(1.0, classes[0]) == -1.0  # the first zero seen is the class
 
 
-@pytest.mark.parametrize("y", [[1, "a"], [float("nan"), 1.0], [None, 1], [], np.zeros(0, np.float32),
+@pytest.mark.parametrize("y", [[float("nan"), 1.0], [], np.zeros(0, np.float32),
                                np.array([1.0, float("nan")], np.float32)])
 def test_label_encoder_refuses_mixed_missing_and_empty_forms(y):
     with pytest.raises(ValueError):
+        ml.LabelEncoder().fit(y)
+
+
+# adapters-a-owed (decided): a LIST of mixed types is the text labels numpy lays it out as, as scikit-learn reads it;
+# an OBJECT array of mixed types, or None among labels, is refused by the core in np.unique's words
+# (capi/mojolearn_core.h MOJOLEARN_TEXT_MIXED / MOJOLEARN_TEXT_NA), never by the adapter
+@pytest.mark.parametrize("y, want", [([1, "a"], ["1", "a"]), (["b", 2, "b"], ["2", "b"]), ((True, "x"), ["True", "x"])])
+def test_label_encoder_reads_a_mixed_list_as_numpys_text(y, want):
+    enc = ml.LabelEncoder().fit(y)
+    assert _values(np.asarray(enc.classes_)) == want
+
+
+@pytest.mark.parametrize("y, named", [(np.array([1, "a"], dtype=object), "int"),
+                                      (np.array(["a", 2.5], dtype=object), "float"),
+                                      ([None, 1], "NoneType"), (["a", None], "NoneType")])
+def test_label_encoder_refuses_mixed_objects_in_the_cores_words(y, named):
+    with pytest.raises(TypeError, match="'<' not supported between instances of '%s' and 'str'" % named):
         ml.LabelEncoder().fit(y)
 
 
