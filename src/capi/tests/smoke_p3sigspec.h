@@ -647,6 +647,13 @@ static void p3ss_sht_case(const char *est, const char *name) {
                   && asked_dtype == (inverse ? MOJOLEARN_DTYPE_F32 : MOJOLEARN_DTYPE_C64),
               "%s %s: sized %lld x %lld dtype %lld, the fixture's %lld x %ld", est, name, (long long)asked_rows,
               (long long)asked_cols, (long long)asked_dtype, batch, want_cols);
+        if (strcmp(est, "RealSHT") == 0) {
+            int64_t named_form[MOJOLEARN_X_FORM_WORDS];
+            OK(mojolearn_member_call_form_named(family, state, MOJOLEARN_OP_TRANSFORM, 0, c.in32[0], batch,
+                                                words_in, MOJOLEARN_DTYPE_F32, NULL, 0, 0, -1, 0, NULL, NULL,
+                                                NULL, NULL, NULL, 1, named_form));
+            CHECK(named_form[7] == MOJOLEARN_CALL_FORM_RESULT, "a keyword array must select the keyworded form");
+        }
         static float out[P3SS_SHT_CAP];
         /* the float32 (re, im) pair form: pairs=True (the fixture's words are the pairs) */
         const char *pk[1] = {"pairs"};

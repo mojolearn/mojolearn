@@ -214,7 +214,7 @@ static void ca_columns_form(void) {
     int64_t integers[2] = {4, 4};
     const double *tuples[2] = {c0, c1};
     int64_t rc = mojolearn_member_call_form_named(family, state, MOJOLEARN_OP_PREDICT, 0, NULL, 0, 0, -1, NULL, 0, 0,
-                                                  -1, 2, keys, kinds, numbers, integers, tuples, cols);
+                                                  -1, 2, keys, kinds, numbers, integers, tuples, 0, cols);
     CHECK(rc == 0, "mojolearn_member_call_form_named of X as its columns refused: %s", last_error());
     if (rc == 0) {
         CHECK(cols[0] == whole[0] && cols[1] == whole[1] && cols[2] == whole[2] && cols[3] == whole[3] &&
