@@ -373,7 +373,7 @@ class AdaptersStep(unittest.TestCase):
             env = smoke.installed_env({"A": "1"})
             self.assertNotIn("MOJOLEARN_LIB_DIR", env)
             self.assertNotIn("MOJOLEARN_LIB_NAME", env)
-            # the Mojo runtime of the same build (verify-smoke.yml sets it for core-verify) is still inherited
+            # a caller's Mojo runtime directory is still inherited (verify-smoke.yml no longer sets it: lane reuse-probe)
             self.assertEqual(env["MOJOLEARN_RUNTIME_LIB_DIR"], "/r")
             self.assertEqual(env["A"], "1")
             self.assertEqual(smoke.child_env()["MOJOLEARN_LIB_DIR"], "/x")  # the other steps are unchanged
@@ -388,9 +388,50 @@ class AdaptersStep(unittest.TestCase):
         text = SMOKE_SH.read_text()
         # both identical-mode sides: the core verify in place of the old lanes / frames / selftest steps
         # (audit deleted-api-audit P1: the check-model step, `verify --check MODEL`, in every default list)
-        self.assertEqual(
-            text.count("STEPS=${STEPS:-install,imports,core-verify,check-model,test-deps,tests,adapters}"), 2)
-        self.assertIn("STEPS=${STEPS:-install,imports,fast,check-model,test-deps,tests}", text)
+        # (audit reuse-probe, 2026-12-11: the public command `verify` and `units-load` in every identical list;
+        # units-load in the fast list too)
+        self.assertEqual(text.count(
+            "STEPS=${STEPS:-install,imports,core-verify,verify,units-load,check-model,test-deps,tests,adapters}"), 2)
+        self.assertIn("STEPS=${STEPS:-install,imports,units-load,fast,check-model,test-deps,tests}", text)
+
+    def test_the_public_verify_command_runs_from_the_installed_package(self):
+        # audit reuse-probe (2026-12-11): the verify step runs `python -m mojolearn verify` of the INSTALLED package
+        # (the venv's python -I, no library directory from the environment) and its tamper test, and holds it to
+        # every lane of the core-verify step's document
+        text = SMOKE_SH.read_text()
+        block = text[text.index("if want verify; then"):text.index("if want units-load; then")]
+        self.assertIn('"$VPY" -I -m mojolearn verify --json-out "$DIR/verify.json"', block)
+        self.assertIn('"$VPY" -I -m mojolearn verify --tamper-test', block)
+        for var in ("MOJOLEARN_LIB_DIR", "MOJOLEARN_LIB_NAME", "MOJOLEARN_RUNTIME_LIB_DIR", "PYTHONPATH"):
+            self.assertIn("-u " + var, block)
+        self.assertIn('comm -23 "$DIR/lanes.column" "$DIR/lanes.public"', block)
+        self.assertIn("case \"$vrc\" in 0|5) ;; *)", block)
+
+    def test_units_load_finds_a_front_without_a_unit_and_units_without_their_list(self):
+        # audit reuse-probe (2026-12-11): tools/ops/wheel_units_load.py's plan, on file names only
+        import importlib.util
+        import tempfile
+        spec = importlib.util.spec_from_file_location("wheel_units_load", ROOT / "tools" / "ops" / "wheel_units_load.py")
+        ul = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ul)
+        with tempfile.TemporaryDirectory() as td:
+            lib = Path(td)
+            (lib / "libmojolearn_core.so").write_bytes(b"x")
+            # the single library: nothing to open, nothing missing
+            self.assertEqual(ul.plan(str(lib)), ([], []))
+            (lib / "libmojolearn_unit_nbr.so").write_bytes(b"x")
+            jobs, problems = ul.plan(str(lib))
+            self.assertEqual([j[2] for j in jobs], ["mjunit_nbr_v1"])
+            self.assertTrue(any("no units.json" in p for p in problems))
+            (lib / "units.json").write_text('{"units": [{"unit": "nbr"}, {"unit": "lmbyte"}]}')
+            jobs, problems = ul.plan(str(lib))
+            self.assertTrue(any("libmojolearn_core.so: units not installed beside it: lmbyte" in p for p in problems))
+            (lib / "libmojolearn_unit_lmbyte.so").write_bytes(b"x")
+            (lib / "libmojolearn_core_sm_89_identical.so").write_bytes(b"x")
+            jobs, problems = ul.plan(str(lib))
+            self.assertTrue(any("libmojolearn_core_sm_89_identical.so: units not installed beside it: lmbyte, nbr" in p
+                                for p in problems))
+            self.assertEqual(len(jobs), 2)
 
 
 if __name__ == "__main__":
