@@ -2599,6 +2599,24 @@ static const char *ml_member_call(ml_est *e, int64_t op, const ml_input *x, cons
     return NULL;
 }
 
+/* audit adopt-jl-lean (core-forms B2): a fit's RESULT OBJECT (Python's DecomposeResult of STL.fit) as a Value.fields:
+ * its fields by Python name, read by the one nested reader, and "@result_class" (the Python class, a Value.text; the
+ * core keeps it beside the public fields). The RESULT stays the caller's to free. NULL on a refusal (t_err). Once per
+ * such fit. */
+static lean_object *ml_result_object(int64_t result) {
+    lean_object *v = ml_result_read(result, 0);
+    if (v == NULL || lean_is_scalar(v) || lean_obj_tag(v) != V_FIELDS || !ml_result_has(result, "@result_class")) {
+        return v;
+    }
+    lean_object *cls = ml_result_field(result, "@result_class");
+    if (cls == NULL) return (lean_dec(v), NULL);
+    lean_object *fields = lean_ctor_get(v, 0);
+    lean_inc(fields);
+    lean_dec(v);
+    fields = lean_array_push(fields, ml_pair(lean_mk_string("@result_class"), cls));
+    return ml_v_obj(V_FIELDS, fields);
+}
+
 /* lane thin5-g3: an answer of rank 0 in X's terms (one value of a vector X, form[8] 0) is the Lean scalar of its one
  * element; any other answer the NDArray as allocated (consumed either way). */
 static lean_object *ml_x_answer(lean_object *nd, int64_t rank, int64_t code, const void *dst) {
@@ -2728,14 +2746,24 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
             int64_t fshape[3] = {form[3] < 1 ? form[0] : form[4], form[5], form[6]};
             void *fdsts[1] = {dst};
             const int64_t *fshapes[1] = {fshape};
+            /* audit adopt-jl-lean (core-forms B2): a whole fit with no output is asked WITH a result, so a fit whose
+               schema states Python's result object (STL.fit's DecomposeResult) answers it (one field per attribute and
+               "@result_class"); every other such fit leaves *result 0 (the core's one method scan, once per fit; no
+               C call added). Was: no result asked, the result object unreachable from a Lean fit */
+            int ask_object = !partial && nd == NULL;
             why = ml_member_call(e, s.op, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, nd ? 1 : 0, fdsts,
-                                 &frank, fshapes, &fdtype, fflags, NULL, NULL,
+                                 &frank, fshapes, &fdtype, fflags, NULL, ask_object ? &result : NULL,
                                  !partial && (e->mask & MOJOLEARN_CAN_NOTICES) != 0);
             if (why != NULL) {
                 if (nd) lean_dec(nd);
                 goto done;
             }
-            answer =nd ? ml_x_answer(nd, form[8], form[2], dst) : ml_v_none();
+            if (result != 0) {
+                answer = ml_result_object(result);
+                if (answer == NULL) why = t_err;
+                goto done;
+            }
+            answer = nd ? ml_x_answer(nd, form[8], form[2], dst) : ml_v_none();
             if (answer == NULL) why = ml_fail("%s: a one-value answer of dtype %lld", mname, (long long)form[2]);
         }
         goto done;
