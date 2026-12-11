@@ -29,13 +29,19 @@ with the identical library and once with the fast one, MOJOLEARN_LIB_NAME):
   label_encoder.onnx   loads in both modes as LabelEncoder; transform equals onnxruntime's codes exactly, the
                        unseen labels included: they answer the file's default_int64, as ONNX does (an imported model
                        predicts what the file says; a LabelEncoder fitted by Mojolearn still refuses them).
-  rf_pipeline.onnx     refused in both modes in words: one ONNX-ML model per file is imported as one estimator, a
-                       pipeline of several is not.
+  rf_pipeline.onnx     (audit onnx-ext) StandardScaler + RandomForestClassifier as skl2onnx writes it (a Scaler
+                       feeding a TreeEnsembleClassifier): loads in both modes as RandomForestClassifier, the Scaler
+                       folded exactly into the trees' float32 tests; rows and the fold's edge equal onnxruntime's
+                       (labels exact, probabilities within FOREST_ATOL).
+
+Fixtures absent: the tests FAIL under CI (CI=true) or MOJOLEARN_REQUIRE_ONNX_FIXTURES=1, and skip, saying how to make
+them, in a development checkout.
 
     python3 -m pytest -q tests/api/test_onnx_external.py
 """
 import hashlib
 import json
+import os
 import pathlib
 
 import numpy as np
@@ -53,11 +59,20 @@ FOREST_ATOL = 1e-6
 LOGREG_ATOL = 1e-5
 
 
+#: audit onnx-ext: absent fixtures FAIL where the run must cover them (CI: GitHub Actions sets CI=true on every
+#: runner; a box run sets MOJOLEARN_REQUIRE_ONNX_FIXTURES=1) and SKIP, saying how to make them, in a development
+#: checkout (the generator needs scikit-learn, skl2onnx and onnxruntime, which the product never installs)
+REQUIRED = os.environ.get("CI", "").lower() in ("1", "true") or os.environ.get("MOJOLEARN_REQUIRE_ONNX_FIXTURES") == "1"
+
+
 def _doc(name):
     path = FIXTURES / name
     if not path.is_file():
-        pytest.fail("%s is missing: run python3 -I tools/fixtures/onnx_external/generate.py (its pinned versions) and "
-                    "commit tests/fixtures/onnx_external/" % path)
+        said = ("%s is missing: run python3 -I tools/fixtures/onnx_external/generate.py (its pinned versions) and "
+                "commit tests/fixtures/onnx_external/" % path)
+        if REQUIRED:
+            pytest.fail(said)
+        pytest.skip(said + " (a development checkout: CI and MOJOLEARN_REQUIRE_ONNX_FIXTURES=1 fail here instead)")
     return json.loads(path.read_text())
 
 
@@ -102,8 +117,14 @@ def test_random_forest_refuses_nan_where_onnxruntime_routes_it():
     model = _load("rf.onnx")
     x = _f32(doc["cases"]["nan"]["X"])
     assert np.isnan(x).any()
-    with pytest.raises(ValueError, match="NaN"):
+    # THE KNOWN DIFFERENCE (docs/evidence/onnx/README.md): onnxruntime routes a NaN by the file's
+    # nodes_missing_value_tracks_true; Mojolearn's forest has no missing-value arm and refuses a non-finite X in its
+    # admission's words (scikit-learn's "Input X contains NaN or infinity (<class>)."; the forest kernel's own "X
+    # contains NaN or infinity; the forest has no missing-value arm"), for every forest, imported or fitted here
+    with pytest.raises(ValueError, match=r"X contains NaN or infinity"):
         model.predict(x)
+    with pytest.raises(ValueError, match=r"X contains NaN or infinity"):
+        model.predict_proba(x)
 
 
 def test_random_forest_subnormal_input_equals_onnxruntime():
@@ -170,6 +191,15 @@ def test_label_encoder_fitted_here_still_refuses_an_unseen_label():
         fitted.transform(case["y"])
 
 
-def test_pipeline_is_refused_in_words():
-    with pytest.raises(ValueError, match="pipeline of several ONNX-ML models"):
-        _load("rf_pipeline.onnx")
+def test_scaler_and_forest_pipeline_equals_onnxruntime():
+    # audit onnx-ext: the Scaler is folded exactly into the trees' float32 tests (core/onnx_ml_import.mojo, section "a
+    # Scaler in front of a tree ensemble"): the loaded model is the forest of the whole pipeline. Labels exact,
+    # probabilities as rf.onnx's (FOREST_ATOL: the same four float32 tree words summed in another order)
+    doc = _doc("rf_pipeline.json")
+    model = _load("rf_pipeline.onnx")
+    assert type(model).__name__ == "RandomForestClassifier"
+    assert np.array_equal(np.asarray(model.classes_).astype(np.int64), np.asarray(doc["classes"], dtype=np.int64))
+    _same_classifier(model, doc["cases"]["rows"], FOREST_ATOL)
+    # the fold's edge: the largest float32 x whose scaled value passes tree 0's root test, and the float32 just past
+    # it, which onnxruntime sends to the other child: equal labels and probabilities
+    _same_classifier(model, doc["cases"]["fold_edge"], FOREST_ATOL)
