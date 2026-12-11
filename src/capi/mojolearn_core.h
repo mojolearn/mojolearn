@@ -2200,11 +2200,12 @@ int64_t mojolearn_estimator_get_param_sizes(int64_t state, const char *key, int6
                                             int64_t *texts_length);
 /* ABI 15 (lane core-forms, B4; same bump): scikit-learn's get_params(deep) WHOLE, in ONE RESULT (*result; free it with
  * mojolearn_result_free), read with the one nested reader: one field per key in mojolearn_estimator_param_names order
- * (deep as there; a key it leaves out is left out here): an int an int64 rank 0, a float float64 rank 0, a bool BOOL
+ * (deep as there; a key whose read is refused refuses the call): an int an int64 rank 0, a float float64 rank 0, a bool BOOL
  * rank 0, a text TEXT rank 0 (a list of texts TEXT rank 1), None MOJOLEARN_DTYPE_NONE, a tuple / list of numbers
  * float64 rank 1 (exact integers int64) listed in "@nesting" as a TUPLE where the parameter's stated type is a tuple,
  * else a LIST; an array float64 (int64) rank 1 / 2; date-times MOJOLEARN_DTYPE_DATETIME_NS; a dict a mapping of its
- * entries (a whole numeric key as its digits), a nested value (MOJOLEARN_VALUE_TREE) its nested fields; an estimator
+ * entries (each key a segment encoded as MOJOLEARN_NESTING_MAPPING states: a whole numeric key its digits, an empty
+ * dict an empty mapping listed there), a nested value (MOJOLEARN_VALUE_TREE) its nested fields; an estimator
  * the handle GIVEN (a MOJOLEARN_DTYPE_ESTIMATOR field: never a new state; the adapter answers its own model for it), an
  * estimator list a LIST of them ((name, handle) TUPLEs when named; 'drop' / 'passthrough' their TEXT). A lent array's
  * field holds its elements and "@lent.<key>" (int64) the address the caller lent (the adapter answers its own array).

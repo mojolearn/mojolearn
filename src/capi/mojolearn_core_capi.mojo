@@ -7231,7 +7231,8 @@ def _estimator_get_params_locked(state: Int, deep: Int, result: Int, mut lock: P
     """scikit-learn's get_params(deep) WHOLE, ONE RESULT (lane core-forms, B4; was every adapter's loop: Julia
     `get_params`, R `.ml_param_values`, MATLAB `get_params`, Lean `getParams`, the Mojo API, Go / Rust / C++: param_names
     then get_param (and E3's sizes and items) per key, 1 + 3N C calls). One field per key, in
-    mojolearn_estimator_param_names order (deep as there; a key whose read is refused is left out, as there), each
+    mojolearn_estimator_param_names order (deep as there; a key whose read is refused refuses the call, as Python's
+    get_params raises), each
     written by core/answer_fields.mojo `answer_value_fields` from the value get_param reads (`_param_value_named`: the
     index base applied): INT int64, FLOAT float64, BOOL BOOL, TEXT TEXT (TEXTS a TEXT rank 1), None NONE, NUMBERS float64
     rank 1 (INTEGERS int64) listed in "@nesting" as a TUPLE where the parameter's stated type is a tuple else a LIST,
@@ -7253,14 +7254,10 @@ def _estimator_get_params_locked(state: Int, deep: Int, result: Int, mut lock: P
         var nesting = ResultNesting()
         var named = entry[].record.named()
         for k in range(len(listed)):  # small-loop(the keys of one get_params)
-            var value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-            var readable = True
-            try:
-                value = _param_value_named(entry, listed[k])
-            except:
-                readable = False  # (not listed by param_names either: a key whose read is refused)
-            if not readable:
-                continue
+            # audit core-forms: a key param_names lists whose read is refused is the refusal of the whole get_params,
+            # as Python's get_params raises (was: left out silently, which hid a defect; Julia's skip was of its own
+            # reader's NotImplementedError for a value the C library answered by count only, which this read answers)
+            var value = _param_value_named(entry, listed[k])
             var lent_at = value.lent_data
             if value.lent_data != 0 and value.lent_dtype == MEMBER_F32:
                 value = lent_owned(value)  # (PW-4) a float32 view's elements as float64, as get_param_items reads it
