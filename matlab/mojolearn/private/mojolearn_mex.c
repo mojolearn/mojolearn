@@ -145,18 +145,31 @@ static char g_use[ML_NAME_CAP];         /* the name `use` chose before the load 
  * handle is not. A command that mints a RESULT (mojolearn_member_call_named, mojolearn_function_call,
  * mojolearn_estimator_result) or reads NEW state handles out of one (an ESTIMATOR field, a handle-valued attribute)
  * registers them here; every error path of this file (ml_fail, ml_raise_core*) frees them first, and mexFunction forgets
- * them when the command returns (its outputs then carry the states, which +mojolearn/Model.m adopts). Reset at the
- * entry of every command (the arrays are mxMalloc'd for that command only). Once per command, never per element. */
+ * them when the command returns (its outputs then carry the states, which +mojolearn/Model.m adopts). Lane
+ * adopt-r-matlab: a command that leaves the MEX any other way (an mxMalloc / mxCreate* that fails aborts it; an
+ * interrupt) leaves them here, and the next command frees them at its entry (the pairs' memory is malloc'd, kept). Once
+ * per command, never per element. */
 static int64_t g_held_result = 0;       /* a RESULT this command holds (0 none) */
+static int64_t g_held_error = 0;        /* the refusal RESULT being read on the error path (0 none; lane adopt-r-matlab) */
 static int64_t *g_held = NULL;          /* (family, state) pairs this command holds */
 static size_t g_held_n = 0, g_held_cap = 0;
 
+static void ml_fail(const char *fmt, ...); /* below, with the errors */
+
+/* lane adopt-r-matlab: the pairs live in malloc'd memory kept across commands (was mxMalloc'd per command): a command
+ * that leaves the MEX without returning and without this file's error path (an mxMalloc / mxCreate* that fails aborts
+ * the MEX; a Ctrl-C) leaves its held handles here, and the next command frees them first (mexFunction), so they are
+ * never lost. */
 static void ml_hold_state(int64_t family, int64_t state) {
     if (state == 0) return;
     if (g_held_n == g_held_cap) {
         size_t cap = g_held_cap ? 2 * g_held_cap : 16;
-        g_held = (int64_t *)(g_held == NULL ? mxMalloc(sizeof(int64_t) * 2 * cap)
-                                            : mxRealloc(g_held, sizeof(int64_t) * 2 * cap));
+        int64_t *grown = (int64_t *)realloc(g_held, sizeof(int64_t) * 2 * cap);
+        if (grown == NULL) {
+            (void)ml_member_free(family, state);
+            ml_fail("mojolearn_mex: out of memory holding a state");
+        }
+        g_held = grown;
         g_held_cap = cap;
     }
     g_held[2 * g_held_n] = family;
@@ -177,6 +190,8 @@ static void ml_release_held(void) {
     }
     g_held_n = 0;
     ml_result_release(g_held_result);
+    if (g_held_error != 0 && g_lib != NULL) (void)ml_result_free(g_held_error);
+    g_held_error = 0;
 }
 
 /* ---- 4. errors ------------------------------------------------------------------------------------------------ */
@@ -284,11 +299,15 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
     char *kind = NULL, *message = NULL, *text = NULL;
     mxArray *fields = NULL;
     if (erc == 0 && err != 0) {
+        /* (lane adopt-r-matlab: held while its parts are read, so an allocation that aborts the MEX here leaves it to
+           the next command's ml_release_held) */
+        g_held_error = err;
         kind = ml_refusal_text(err, "kind");
         message = ml_refusal_text(err, "message");
         text = ml_refusal_text(err, "text");
         fields = ml_refusal_struct(err);  /* (unused under Octave, which raises the whole text below) */
         (void)ml_result_free(err);
+        g_held_error = 0;
     }
     ml_result_release(result);
     ml_release_held();
@@ -4392,11 +4411,10 @@ static const ml_entry ml_commands[] = {
 #define ML_OUT_MAX 8
 
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
-    /* this command holds nothing yet (the last command's list was mxMalloc'd for it and is gone) */
-    g_held = NULL;
-    g_held_n = 0;
-    g_held_cap = 0;
-    g_held_result = 0;
+    /* this command holds nothing yet. Lane adopt-r-matlab: what the last command still held (it left the MEX without
+     * returning and without this file's error path, which frees them: an allocation that failed, an interrupt) is
+     * freed now; the pairs' memory is malloc'd and kept (ml_hold_state) */
+    if (g_held_n > 0 || g_held_result != 0) ml_release_held();
     if (nrhs < 1 || !mxIsChar(prhs[0])) ml_fail("mojolearn_mex: the first argument is a command name");
     char cmd[32];
     if (mxGetString(prhs[0], cmd, sizeof cmd) != 0) ml_fail("mojolearn_mex: unknown command");
