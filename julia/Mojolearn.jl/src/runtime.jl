@@ -4009,7 +4009,12 @@ function _result_field(result::Int64, name::String; times = nothing)
     # (parity-api: *cols MOJOLEARN_COLS_ZERO_WIDTH is a matrix of rows x 0, nothing to copy; cols 0 stays a vector)
     width = cols[] == _COLS_ZERO_WIDTH ? Int64(0) : max(cols[], 1)
     extents = r == 0 ? Int64[] : r <= 2 ? (r == 1 ? Int64[rows[]] : Int64[rows[], width]) : shape[1:r]
-    A, dst_dtype = _function_dst(code, r, extents)
+    # lane adopt-jl-lean (core-forms B6): a field of rank above 2 of a core real, uint8 or bool is asked COLUMN-MAJOR
+    # (MOJOLEARN_LAYOUT_COLUMN_MAJOR: the core writes Julia's own order in its one copy) into a plain Array of its
+    # extents; was row-major memory viewed through a PermutedDimsArray. Any other dtype keeps that view.
+    cm = r > 2 && (code in _CORE_CODES || code == _DTYPE_U8)
+    A, dst_dtype = cm ? (Array{_io_type(code)}(undef, Tuple(Int.(extents))...), code | _LAYOUT_COLUMN_MAJOR) :
+                        _function_dst(code, r, extents)
     # (a BOOL field asked as stored, BOOL, with the layout word the UInt8 array takes: its bytes, no conversion)
     is_bool && (dst_dtype = _DTYPE_BOOL | (dst_dtype & ~Int64(255)))
     if length(A) > 0
@@ -4019,5 +4024,6 @@ function _result_field(result::Int64, name::String; times = nothing)
                                                   result, name, pointer(A), length(A) * sizeof(eltype(A)), dst_dtype,
                                                   rows, cols, dtype))
     end
-    return is_bool ? _function_value(A, r) .!= 0x00 : _function_value(A, r)
+    value = cm ? A : _function_value(A, r)
+    return is_bool ? value .!= 0x00 : value
 end
