@@ -2545,10 +2545,13 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         bad = _bad_matrix("weights", weights, weights_len, 1)
     if bad.byte_length() == 0 and _weights_word_bad(weights_len, weights_dtype):
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64 (or a strided descriptor's), got " + String(weights_dtype)
-    if bad.byte_length() == 0 and (weights_len > 0 or (weights != 0 and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0)
-            ) and op != MEMBER_OP_SCORE:
-        bad = "weights are SCORE's sample_weight; operation " + String(op) + " takes none"
     var fitting = op == MEMBER_OP_FIT or op == MEMBER_OP_PARTIAL_FIT
+    # audit of lane behind-c-b (E1): a FIT / PARTIAL_FIT takes its sample_weight here as mojolearn_member_fit took it
+    # (`call.weights` below, read by `member_state_fit`); every adapter now fits through this one entry, so the old
+    # SCORE-only gate refused every weighted fit the package served. One compare more, refusal path only
+    if bad.byte_length() == 0 and (weights_len > 0 or (weights != 0 and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0)
+            ) and op != MEMBER_OP_SCORE and not fitting:
+        bad = "weights are SCORE's or a fit's sample_weight; operation " + String(op) + " takes none"
     if bad.byte_length() == 0 and not fitting:
         # (lane behind-c-a, E1: a fit's TEXT y is its labels, checked below as mojolearn_member_fit checks it)
         bad = _text_y_refusal(op, y_rows, y_cols, y_dtype)
