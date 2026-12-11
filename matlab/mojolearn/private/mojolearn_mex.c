@@ -3361,37 +3361,9 @@ static mxArray *ml_attribute_value(const char *est, int64_t state, const char *a
     return out;
 }
 
-/* A container attribute's items (ml_formed's "values") in the class the read gave them before the core wrote the
- * container (thin-g2 audit; Model.m `typed_item` at ff270fa293: an "int" item of an integer read kept the read's
- * integer class, of any other read it was a double; an untyped item was as read). thin2-core: the core writes an int
- * item of an int32 / uint8 read in that class and of an int64 read as int64 (the int32 branch here is deleted, thin3-g2),
- * but an int item of a FLOAT (or bool) read as int64 (Python's int), where MATLAB gave a double: that int64 cell becomes
- * a double here. thin4-g2: KEPT after thin3-core's "@read_dtype": the stated class is the read's (F64 / F32 / BOOL here),
- * the item still int64, so MATLAB's double is still this one conversion; the read's class is form[5] of the
- * attribute_form call cmd_attribute already makes (the same code "@read_dtype" states), so "@read_dtype" is not read a
- * second time. Once per container read, over its few items. */
-static void ml_items_as_read(mxArray *formed, int64_t attr_dtype) {
-    int64_t d = attr_dtype & 255;
-    if (d == MOJOLEARN_DTYPE_I64 || d == MOJOLEARN_DTYPE_I32 || d == MOJOLEARN_DTYPE_U8 || formed == NULL ||
-        !mxIsStruct(formed)) {
-        return;
-    }
-    mxArray *values = mxGetField(formed, 0, "values");
-    if (values == NULL || !mxIsCell(values)) return;
-    size_t n = mxGetNumberOfElements(values);
-    for (size_t k = 0; k < n; k++) {  /* the container's items (a handful) */
-        mxArray *v = mxGetCell(values, (mwIndex)k);
-        if (v == NULL || mxGetClassID(v) != mxINT64_CLASS || mxIsComplex(v)) continue;
-        size_t m = mxGetNumberOfElements(v);
-        mxArray *w = mxCreateNumericArray(mxGetNumberOfDimensions(v), mxGetDimensions(v), mxDOUBLE_CLASS, mxREAL);
-        const int64_t *src = (const int64_t *)mxGetData(v);
-        for (size_t i = 0; i < m; i++) {
-            mxGetPr(w)[i] = (double)src[i];
-        }
-        mxDestroyArray(v);
-        mxSetCell(values, (mwIndex)k, w);
-    }
-}
+/* (Deleted, lane adopt-r-matlab (core-forms B1, "every int item is int64 now"): `ml_items_as_read`, a container
+ * attribute's int items of a float read made double here: an int item is MATLAB's int64, as the core writes it (Python's
+ * int), whatever the read it came from; matlab/README.md states the change.) */
 
 /* 'attribute', handle, estimator, name, is_list, want -> the value; is_list (the manifest's "list": MLPClassifier's
  * coefs_) a column cell of its items. An attribute whose rank a setting decides (attribute_info's rank -2) at the
@@ -3457,7 +3429,6 @@ static void cmd_attribute(ML_ARGS) {
         g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
         plhs[0] = ml_formed(result);
         ml_result_release(result);
-        ml_items_as_read(plhs[0], form[5]);
         return;
     }
     if (kind == MOJOLEARN_PRESENT_LIST || kind == MOJOLEARN_PRESENT_OPTIONAL) {
