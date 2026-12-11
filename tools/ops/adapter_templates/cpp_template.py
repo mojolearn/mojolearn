@@ -488,9 +488,6 @@ INPUT_ORDER = ("X", "y", "sample_weight")
 # the inputs the C++ runtime passes (lane A3-CPP: a partial fit's `classes` too, as its keyword, ABI 10; W2-GEN T-CR,
 # ABI 11: every array-valued keyword input of offer.KEYWORD_INPUTS, exog and lengths, as a `const Value &` argument)
 CPP_INPUTS = {"X", "y", "sample_weight"} | set(plan.KEYWORD_INPUTS)
-# the MOJOLEARN_INPUT_* bit of a keyword input (capi/mojolearn_core.h; gen_member_schema.py INPUT_BITS)
-KEYWORD_INPUT_BITS = {"classes": "MOJOLEARN_INPUT_CLASSES", "exog": "MOJOLEARN_INPUT_EXOG",
-                      "lengths": "MOJOLEARN_INPUT_LENGTHS"}
 # an output dtype as the core's MOJOLEARN_DTYPE_* word (a two-output method's arrays)
 DTYPE_WORDS = {"F32": "MOJOLEARN_DTYPE_F32", "F64": "MOJOLEARN_DTYPE_F64", "I32": "MOJOLEARN_DTYPE_I32",
                "I64": "MOJOLEARN_DTYPE_I64"}
@@ -648,43 +645,33 @@ def method_form(e, m):
     return None, "C++ runtime: a call returning the model (other than fit / partial_fit) has no C++ form in this pass"
 
 
+#: the MOJOLEARN_INPUT_* bits of capi/mojolearn_core.h by value (gen_member_schema.py INPUT_BITS), in bit order: the
+#: names a method's inputs word is written in
+INPUT_BIT_NAMES = ((1, "MOJOLEARN_INPUT_X"), (2, "MOJOLEARN_INPUT_Y"), (4, "MOJOLEARN_INPUT_Y_CODES"),
+                   (8, "MOJOLEARN_INPUT_WEIGHTS"), (16, "MOJOLEARN_INPUT_Y_LABELS"), (32, "MOJOLEARN_INPUT_CLASSES"),
+                   (64, "MOJOLEARN_INPUT_EXOG"), (128, "MOJOLEARN_INPUT_LENGTHS"), (256, "MOJOLEARN_INPUT_NO_X"),
+                   (512, "MOJOLEARN_INPUT_X3"), (1024, "MOJOLEARN_INPUT_SCALARS"), (2048, "MOJOLEARN_INPUT_Y_OPTIONAL"),
+                   (4096, "MOJOLEARN_INPUT_SPARSE"), (8192, "MOJOLEARN_INPUT_Y_RAW"), (16384, "MOJOLEARN_INPUT_X4"),
+                   (32768, "MOJOLEARN_INPUT_Y_VECTOR"))
+
+
 def inputs_mask(m):
-    """The method's MOJOLEARN_INPUT_* mask as the core answers it (tools/ops/gen_member_schema.py `method_words`, the
-    one rule: an optional y is MOJOLEARN_INPUT_Y_OPTIONAL, a raw y MOJOLEARN_INPUT_Y_RAW, an X of rank 3
-    MOJOLEARN_INPUT_X3, and a method without a required X MOJOLEARN_INPUT_NO_X beside X when X is optional). Lane
-    A3-CPP: the optional-y bit was missing here, so the conformance runner saw UMAP.fit / SelectKBest.fit / PLSRegression.fit
-    / HighlyVariableGenes.fit words differ from the core's by 2048 (round-two log, cpp-ctest.log)."""
-    bits, has_x = [], False
-    # (lane mlb-fix: the CORE's words are made from the manifest's inputs; a label-set method's plan has no inputs of
-    # its own (its y is the variadic array), so the plan's `core_inputs` (the inputs the core's word is made from) are
-    # read where the plan gives them: plan.method_plan, FOR api-fix)
-    for i in m.get("core_inputs", m["inputs"]):
-        if i["name"] == "X":
-            bits.append("MOJOLEARN_INPUT_X")
-            has_x = not i.get("optional")
-            if len(shape_dims(i.get("shape"))) == 3:
-                bits.append("MOJOLEARN_INPUT_X3")
-        elif i["name"] == "y":
-            bits.append("MOJOLEARN_INPUT_Y")
-            if i.get("class_codes"):
-                bits.append("MOJOLEARN_INPUT_Y_CODES")
-            if i.get("labels"):
-                bits.append("MOJOLEARN_INPUT_Y_LABELS")
-            if i.get("optional"):
-                bits.append("MOJOLEARN_INPUT_Y_OPTIONAL")
-            if i.get("raw"):
-                bits.append("MOJOLEARN_INPUT_Y_RAW")
-        elif i["name"] == "sample_weight":
-            bits.append("MOJOLEARN_INPUT_WEIGHTS")
-        elif i["name"] in KEYWORD_INPUT_BITS:
-            # a partial fit's classes (ABI 10), exog and lengths (ABI 11): passed as the method's keywords
-            bits.append(KEYWORD_INPUT_BITS[i["name"]])
-        else:
-            raise Refused("cpp_template: input %s has no C++ form (the C++ runtime passes X, y, sample_weight and a "
-                          "partial fit's classes)" % i["name"])
-    if not has_x:
-        bits.append("MOJOLEARN_INPUT_NO_X")
-    return " | ".join(bits)
+    """The method's MOJOLEARN_INPUT_* mask as the core answers it: the manifest's `inputs_word`, the very word the
+    core's table is written from (tools/ops/gen_member_schema.py `method_words` plus the sparse bit), written as the
+    header's names. Lane r8-cpp-rust: this template rebuilt the mask from the inputs by a second rule, which missed
+    MOJOLEARN_INPUT_Y_VECTOR (32768) and MOJOLEARN_INPUT_SPARSE (4096): round 8's 395 "generated words are not the
+    core's" lines (and, before it, lane A3-CPP's missing Y_OPTIONAL). Deleted: that rule and the plan's `core_inputs`
+    it read for a label-set method; the manifest's word is the method's, whatever the plan does with its inputs."""
+    word = m.get("inputs_word")
+    if not isinstance(word, int) or isinstance(word, bool) or word < 0:
+        raise Refused("cpp_template: method %s has no inputs_word (the core's MOJOLEARN_INPUT_* mask): rerun "
+                      "tools/ops/gen_member_schema.py" % m.get("name"))
+    bits = [name for bit, name in INPUT_BIT_NAMES if word & bit]
+    rest = word & ~sum(bit for bit, _ in INPUT_BIT_NAMES)
+    if rest:
+        raise Refused("cpp_template: method %s's inputs word %d holds bits %d no MOJOLEARN_INPUT_* name says"
+                      % (m.get("name"), word, rest))
+    return " | ".join(bits) if bits else "0"
 
 
 def output_rank(m):
@@ -1306,8 +1293,10 @@ def _method_body(e, cls, m, form, names, name):
         takes_y = y is not None and not y.get("optional")
         ignored = (" (Python's y=None of this method is ignored there and is not a C++ argument)"
                    if y is not None and not takes_y else "")
-        index = (" (a model fitted on text labels answers the class index into classes_text(): %s_text gives the "
-                 "texts)" % shown_name) if (m["output"].get("role") == "class_codes" and fit_takes_labels(e)
+        # (audit r8-cpp-rust: the core answers a text-label fit's labels as its texts, DECIDED 2; a numeric read of them
+        # is refused in words naming the text form, so the doc names that form, not a class index)
+        index = (" (a model fitted on text labels answers its text labels: %s_text reads them; a numeric T is "
+                 "refused for it)" % shown_name) if (m["output"].get("role") == "class_codes" and fit_takes_labels(e)
                                             and input_of(m, "X") is not None) else ""
         args_doc = ", ".join(n for n, on in (("X", input_of(m, "X") is not None), ("y", takes_y)) if on)
         out.append("    /// %s(%s): %s %s rows, role %s%s%s, sized by the core for the call; T: the element type wanted "
@@ -1370,8 +1359,8 @@ def _method_body(e, cls, m, form, names, name):
         if has_x and m["output"].get("role") == "class_codes" and fit_takes_labels(e):
             text = cpp_name(shown_name + "_text", "method")
             claim("class %s" % cls, names, text, "the text form of method %s" % m["name"])
-            out.append("    /// %s(X): the labels of a model fitted on TEXT labels, as those texts (the class index "
-                       "the core answers, mapped through classes_text()); a model fitted on numeric labels is "
+            out.append("    /// %s(X): the labels of a model fitted on TEXT labels, as those texts (the core's "
+                       "text labels, read as it answers them); a model fitted on numeric labels is "
                        "refused (its %s answers the labels themselves)." % (text, shown_name))
             out += keyword_doc(m)
             out.append("    std::vector<std::string> %s(const Input &X, %sconst Keywords &keywords = Keywords()) {" % (

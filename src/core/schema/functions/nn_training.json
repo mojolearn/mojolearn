@@ -169,7 +169,7 @@
       ],
       "outputs": [
         {"name": "loss", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The mean loss (Python's float, rank 0)."},
-        {"name": "d_hidden", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(rows, width); only with return_grad."},
+        {"name": "d_hidden", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "(rows, width); only with return_grad."},
         {"name": "d_weight", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "(vocab, width); only with return_grad."}
       ]
     },

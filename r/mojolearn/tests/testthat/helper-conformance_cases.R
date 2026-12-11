@@ -248,7 +248,10 @@ mlc_build_cases <- function(file) {
 # ---- the function cases (r_template.function_conformance_r's rules) ----------------------------------------------
 # (lane arrow-y: DATETIME_NS, int64 nanoseconds since the epoch, passed as R's POSIXct seconds: the glue describes them
 # as DATETIME_F64 and the core makes the nanoseconds)
-mlc_case_dtypes <- c("F32", "F64", "I32", "I64", "TEXT", "C64", "C128", "U8", "I8", "U32", "DATETIME_NS")
+# (lane r8-cpp-rust: BOOL as R's logical, described by the glue as MOJOLEARN_DTYPE_BOOL; BF16 is the one word of the
+# case format's dtype table left out: R has no bfloat16 type, the generated wrapper LEFTs it, so the case is a LEFT
+# with that reason, never a failure)
+mlc_case_dtypes <- c("F32", "F64", "I32", "I64", "TEXT", "C64", "C128", "U8", "I8", "U32", "DATETIME_NS", "BOOL")
 mlc_elem <- function(x) if (is.character(x)) switch(x, inf = Inf, "-inf" = -Inf, nan = NaN, NA_real_) else as.double(x)
 
 # a case array (row-major data) as the R value `.ml_function_array` takes (r_template.case_array_r), or a reason
@@ -265,6 +268,8 @@ mlc_array <- function(a) {
     v <- as.POSIXct(nums / 1e9, origin = "1970-01-01", tz = "UTC")
   } else if (dtype == "U8") {
     v <- as.raw(as.integer(nums))
+  } else if (dtype == "BOOL") {
+    v <- nums != 0
   } else if (dtype %in% c("I32", "I64", "I8", "U32") && all(is.finite(nums) & nums == round(nums) &
                                                              abs(nums) <= 2147483647)) {
     v <- as.integer(nums)

@@ -1028,6 +1028,8 @@ enum ColumnKind {
     Numbers(Lent),
     Texts(Cells),
     Codes { codes: Lent, flags: i64, categories: Box<ColumnKind> },
+    // lane interchange: one Arrow C data interface chunk (struct ArrowArray *, struct ArrowSchema *), passed through
+    Arrow { array: *const c_void, schema: *const c_void, rows: usize },
 }
 
 /// One column of a [`Table`]: numbers lent by pointer, texts with missing values laid out once, or a categorical by its
@@ -1099,11 +1101,26 @@ impl<'a> TableColumn<'a> {
         self
     }
 
+    /// lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a column given as ONE Arrow C data interface
+    /// chunk, passed through as a MOJOLEARN_COLUMN_ARROW piece (the core reads it: numbers by pointer where it can, a
+    /// matrix from a fixed-size list, strings and dictionaries as GradientBoosting's categories; nulls as the core's
+    /// rule says). A table of such columns is also taken as a y, a sample_weight or a function's array. BORROWED: both
+    /// structs stay the caller's for `'a`; release them once after the last call ([`arrow_release`]).
+    ///
+    /// # Safety
+    /// `array` and `schema` must be live, unreleased Arrow C data interface structs that outlive `'a`.
+    pub unsafe fn arrow(array: *const c_void, schema: *const c_void) -> Self {
+        // SAFETY: the caller's live ArrowArray: its first word is the length (the Arrow C data interface)
+        let rows = if array.is_null() { 0 } else { unsafe { *array.cast::<i64>() }.max(0) as usize };
+        TableColumn::of(ColumnKind::Arrow { array, schema, rows })
+    }
+
     /// Its rows.
     pub fn rows(&self) -> usize {
         match &self.kind {
             ColumnKind::Numbers(l) | ColumnKind::Codes { codes: l, .. } => l.len,
             ColumnKind::Texts(c) => c.offsets.len() - 1,
+            ColumnKind::Arrow { rows, .. } => *rows,
         }
     }
 }
@@ -1268,6 +1285,12 @@ impl<'a> Table<'a> {
                 p.count = 1;
                 descs.push(d);
                 blocks.push(block);
+                p
+            }
+            ColumnKind::Arrow { array, schema, rows } => {
+                let mut p = blank_piece(sys::MOJOLEARN_COLUMN_ARROW, feature, *rows as i64);
+                p.data = *array;
+                p.aux = *schema;
                 p
             }
         })
@@ -5841,6 +5864,81 @@ impl<'b, 'a: 'b> From<&'b Described<'a>> for View<'b> {
     }
 }
 
+/// lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a DLPack tensor (`DLManagedTensor *`, or with
+/// `versioned` a `DLManagedTensorVersioned *`) DESCRIBED BY THE CORE (mojolearn_dlpack_describe) into the descriptor
+/// every array path reads: a host tensor by pointer (no copy; the same bits as the same values in a slice), a CUDA /
+/// ROCm tensor the core's device array (refused in words by every method that reads host arrays). `View::from(&d)`
+/// passes it where X, y or the weights go. BORROWED: the tensor stays the caller's; it must outlive every call that
+/// reads it, and its deleter is called once by the caller afterwards ([`dlpack_free`] calls it).
+pub struct Dlpack<'a> {
+    words: [i64; 22],
+    info: [i64; 4],
+    _borrow: PhantomData<&'a c_void>,
+}
+
+impl<'a> Dlpack<'a> {
+    /// The tensor at `managed` described by the core; its refusal (a device it cannot read, a dtype it has no word
+    /// for, an unknown DLPack major version) in its words.
+    ///
+    /// # Safety
+    /// `managed` must point to a live `DLManagedTensor` (or, with `versioned`, a `DLManagedTensorVersioned`) whose
+    /// memory outlives `'a`.
+    pub unsafe fn describe(managed: *const c_void, versioned: bool) -> Result<Dlpack<'a>> {
+        let mut d = Dlpack { words: [0; 22], info: [0; 4], _borrow: PhantomData };
+        let flags = if versioned { sys::MOJOLEARN_DLPACK_VERSIONED } else { 0 };
+        // SAFETY: the caller's tensor; the two out arrays are ours and hold 22 and 4 words
+        check("mojolearn_dlpack_describe", unsafe {
+            sys::mojolearn_dlpack_describe(managed, flags, d.words.as_mut_ptr(), d.info.as_mut_ptr())
+        })?;
+        Ok(d)
+    }
+
+    /// Whether the tensor may be written in place (not DLPack READ_ONLY).
+    pub fn writable(&self) -> bool {
+        self.info[1] != 0
+    }
+}
+
+impl<'b, 'a: 'b> From<&'b Dlpack<'a>> for View<'b> {
+    /// The described tensor where X, y or the weights go, with the core's dtype word.
+    fn from(d: &'b Dlpack<'a>) -> View<'b> {
+        let rank = d.info[2];
+        View {
+            data: d.words.as_ptr().cast::<c_void>(),
+            rows: if rank >= 1 { d.words[6] } else { 1 },
+            cols: if rank >= 2 { d.words[7..(6 + rank.min(8) as usize)].iter().product() } else { 1 },
+            dtype: d.info[0],
+            steps: 0,
+            matrix: false,
+            _borrow: PhantomData,
+        }
+    }
+}
+
+/// The DLPack tensor's deleter, called once by the core (mojolearn_dlpack_free).
+///
+/// # Safety
+/// `managed` must be a live managed tensor no call reads any more; it is invalid afterwards.
+pub unsafe fn dlpack_free(managed: *mut c_void, versioned: bool) {
+    let flags = if versioned { sys::MOJOLEARN_DLPACK_VERSIONED } else { 0 };
+    // SAFETY: the caller's contract above
+    unsafe {
+        sys::mojolearn_dlpack_free(managed, flags);
+    }
+}
+
+/// An Arrow C data interface array and its schema released once each (mojolearn_arrow_release; a released struct's
+/// release is NULL, so a second call does nothing).
+///
+/// # Safety
+/// `array` / `schema` must each be NULL or a struct of the Arrow C data interface no call reads any more.
+pub unsafe fn arrow_release(array: *mut c_void, schema: *mut c_void) {
+    // SAFETY: the caller's contract above
+    unsafe {
+        sys::mojolearn_arrow_release(array, schema);
+    }
+}
+
 mod sealed_array {
     pub trait Sealed {}
     impl Sealed for super::Bf16 {}
@@ -6436,7 +6534,9 @@ fn alloc_output(dtype: i64, count: usize) -> Result<(ArrayData, *mut c_void)> {
         sys::MOJOLEARN_DTYPE_I32 => ArrayData::I32(zeroed(count, what)?),
         // a DATETIME_NS output is int64 nanoseconds ([`NdArray::dtype`] says which)
         sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_DATETIME_NS => ArrayData::I64(zeroed(count, what)?),
-        sys::MOJOLEARN_DTYPE_U8 | sys::MOJOLEARN_DTYPE_TEXT => ArrayData::U8(zeroed(count, what)?),
+        // (lane r8-cpp-rust: a BOOL output, one byte 0 / 1 each, as its bytes; [`NdArray::dtype`] says BOOL. It was
+        // refused "no Rust form", a request the core serves)
+        sys::MOJOLEARN_DTYPE_U8 | sys::MOJOLEARN_DTYPE_TEXT | sys::MOJOLEARN_DTYPE_BOOL => ArrayData::U8(zeroed(count, what)?),
         // ABI 11: U32, I8, C64, C128, F16, BF16 are held as their bytes (native order) in one U8 buffer the core writes
         // once; [`NdArray::dtype`] names the element and the typed readers ([`NdArray::complex64`], ...) decode it
         sys::MOJOLEARN_DTYPE_U32
@@ -7065,7 +7165,10 @@ impl<'a> FunctionCall<'a> {
         for (((((name, kind), &rank), extents), &dtype), &form) in answered {
             dst_shapes.push(extents.as_ptr());
             let extents = extents.get(..usize::try_from(rank).unwrap_or(0).min(rank_max)).unwrap_or_default();
-            let known: Option<Vec<usize>> = extents.iter().map(|&e| usize::try_from(e).ok()).collect();
+            // (lane r8-cpp-rust: rank -1 is an output known after the call (read from the RESULT), never a rank-0 one:
+            // its empty extents made a one-element dst the core refused, "an array's rank is 0 .. 8, got -1")
+            let known: Option<Vec<usize>> =
+                if rank < 0 { None } else { extents.iter().map(|&e| usize::try_from(e).ok()).collect() };
             // out= (ABI 11): this output into the caller's buffer, described by ITS OWN rank 1 and length; the core
             // refuses another element count in its words (lane core-audit3 C2; deleted, lane del2: this runtime's
             // element-count check). A scan of the one or two given outputs per call

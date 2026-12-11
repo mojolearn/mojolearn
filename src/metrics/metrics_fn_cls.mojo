@@ -818,6 +818,8 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
         var pair = _pair(a, q, "accuracy_score")
         _accuracy_count(a, q, pair, True, res)
         return res.mint()
+    if td == MEMBER_LABELS_TEXT or pd == MEMBER_LABELS_TEXT:
+        return _accuracy_text_fraction(a, q)  # two compares per call, nothing per row (audit r8-jrlo)
     var held_t = List[Int32]()
     var held_p = List[Int32]()
     var ta = fn_i32_labels(a[FA_TRUE], q[FI_TRUE_DTYPE], n, fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]),
@@ -838,6 +840,36 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
     var value = metrics_accuracy_run(entry, weighted, ta, pa, a[FA_WEIGHTS], n)
     _ = len(held_t)  # read through its address above
     _ = len(held_p)
+    res.f64("score", value)
+    return res.mint()
+
+
+def _accuracy_text_fraction(a: FnWords, q: FnWords) raises -> Int:
+    """accuracy_score of TEXT labels with normalize=True (audit r8-jrlo, 2026-12-10; scikit-learn serves it: the
+    fraction of rows whose labels are equal, a float64; the int32 path refused text "must be an integer label array").
+    The pair as the COUNT form takes it (`_pair`: the multilabel refusals, each side's rank rule and THE core encoder,
+    the lengths, the label-type check, the weights), the union codes (`_present_codes`: equal codes exactly where the
+    labels are equal), then the R^2 table's MR_ACCURACY / MR_ACCURACY_WEIGHTED over them on the call's column, as
+    `_accuracy_float`'s normalize=True. Once per call: two encoder passes, a merge of the class lists, two row passes."""
+    var n = q[FI_N]
+    if n == 0:
+        raise Error("ValueError: mojolearn metrics: y_true is empty")
+    if q[FI_PRED_ROWS] == 0:
+        raise Error("ValueError: mojolearn metrics: y_pred is empty")
+    if q[FI_PRED_ROWS] != n:
+        # normalize=True's length words (`mc_pair_check`, as the integer path and the schema's mismatch_text)
+        raise Error("ValueError: mojolearn metrics: y_true has " + String(n) + " entries and y_pred has "
+                    + String(q[FI_PRED_ROWS]) + "; they must be the same length")
+    var pair = _pair(a, q, "accuracy_score")
+    var t = List[Int32]()
+    var p = List[Int32]()
+    _present_codes(pair, t, p)
+    var weighted = a[FA_WEIGHTS] != 0
+    var entry = fn_companion(a, FA_R2, "regression default table")
+    var value = metrics_accuracy_run(entry, weighted, Int(t.unsafe_ptr()), Int(p.unsafe_ptr()), a[FA_WEIGHTS], n)
+    _ = len(t)  # read through its address above
+    _ = len(p)
+    var res = FnOut()
     res.f64("score", value)
     return res.mint()
 

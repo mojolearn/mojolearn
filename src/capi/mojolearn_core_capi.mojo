@@ -175,7 +175,8 @@ from core.column_forward import (
     COLUMN_FORWARD_MODEL_SAVE_ENTRY, COLUMN_FORWARD_MODEL_LOAD_ENTRY, COLUMN_FORWARD_STATE_SAVE_ENTRY,
     COLUMN_FORWARD_STATE_LOAD_ENTRY,
     column_call2, column_call3, column_call4, column_call5, column_call6, column_call7, column_call8, column_call9,
-    column_call10, column_call11, column_call13, column_call21, column_call23, column_call27,
+    column_call10, column_call11, column_call13, column_call16, column_call21, column_call23,
+    column_call27,
     column_call36,
 )
 # THE PROCESS LOCK (wave 6 decision 5; lane lock-core's design, applied by lane dev-cpu-audit): core/process_lock.mojo.
@@ -288,6 +289,11 @@ comptime CAPI_DTYPE_I16_WORD = 17
 comptime CAPI_DTYPE_U16_WORD = 18
 comptime CAPI_DTYPE_U64_WORD = 19
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
+# lane interchange: DLPack and the Arrow C data interface at the C boundary
+from core.dlpack_in import dlpack_describe, dlpack_free
+from core.interchange_out import (
+    result_export_dlpack, result_export_arrow, lend_dlpack, lend_arrow, release_arrow_structs,
+)
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
 from core.member_schema_types import METHOD_X_VECTOR_ROW  # lane thin2-core (row 23): a rank-1 X's form
 # lane thin4-core (D1 a): X of any rank in the method's form, the answer in X's rank
@@ -989,6 +995,17 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
     `table_admit` into `held.x` (the dense float32 X, the keyed columns' keys and info rows, one block), `call.x` the
     dense X and `call.x_text` / `x_text_info` the keys, which only the Gbdt member reads (`family`): any other family
     is refused in words when the table holds a column that is not numbers. One more bit test for every other call."""
+    if ((call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0)
+            or (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0)
+            or (call.weights.data != 0 and (call.weights.dtype & MEMBER_LAYOUT_DEVICE) != 0)):
+        # lane interchange: a caller's DEVICE array (a CUDA / ROCm DLPack tensor described by mojolearn_dlpack_describe)
+        # as X, y or sample_weight is refused in words: an estimator reads host arrays (its GPU work is inside the core,
+        # on the library's own device) and the core never copies a device array to the host for the caller. Three bit
+        # tests per call
+        var which = String("X") if (call.x.data != 0 and (call.x.dtype & MEMBER_LAYOUT_DEVICE) != 0) else (
+            String("y") if (call.y.data != 0 and (call.y.dtype & MEMBER_LAYOUT_DEVICE) != 0) else String("sample_weight"))
+        raise Error("TypeError: " + which + " is a device array (MOJOLEARN_LAYOUT_DEVICE): an estimator reads host "
+            + "arrays; copy it to the host first (PyTorch: .cpu(), CuPy: .get(), JAX: jax.device_get)")
     if (call.x.dtype & MEMBER_LAYOUT_SPARSE) != 0 and sparse_parts_described(call.x.data):
         # lane core12 (last-py N2): a sparse X whose parts are strided descriptors, admitted once into the plain
         # descriptor every sparse reader takes (core/sparse_strided_parts.mojo); one AND for every other call
@@ -1039,7 +1056,11 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         # cores); the columns' own dtype is kept as the label dtype as the strided rule keeps it. One bit test for
         # every other call
         var t = table_numeric_array("y", call.y.data, ADMIT_ACCEPT_CORE_REALS, held.y)
-        if t.source != t.dtype and member_present_keeps_label_dtype(t.source):
+        # audit interchange (one label dtype per input dtype, whatever container): a column the strided y takes as it
+        # is (int32: ADMIT_ACCEPT_CORE_REALS) keeps its dtype when written too (several chunks), as one clean chunk
+        # read by pointer and a NumPy int32 y do (core/arrow_table_plan.mojo `table_label_word`, the same rule)
+        if t.source != t.dtype and t.source >= 0 and (member_present_keeps_label_dtype(t.source)
+                                                       or (ADMIT_ACCEPT_CORE_REALS & (1 << t.source)) != 0):
             held.y_source = t.source
         call.y = MemberMatrix(t.address, t.rows, t.cols, t.dtype | (MEMBER_Y_MATRIX if t.rank == 2 else 0))
     elif (call.y.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.y.data != 0:
@@ -7541,9 +7562,13 @@ def _c_views(n: Int, keys: Int, data: Int, ranks: Int, shapes: Int, dtypes: Int,
         var address = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=data)[i] if data != 0 else 0
         var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)[i] if shapes != 0 else 0
         var rank = Int(rk[i])
-        if address == 0 and (rank == 0 or at == 0) and data != 0:
+        if address == 0 and (rank == 0 or at == 0 or keys == 0) and data != 0:
             # not given (an optional array left out), or a None item of an ARRAY LIST (lane core12: NULL data with
-            # rank 0 is the one None form in every language; an empty array has rank >= 1 and its shape)
+            # rank 0 is the one None form in every language; an empty array has rank >= 1 and its shape). A NULL DST
+            # (keys 0) is an output kept in the RESULT whatever its words say (lane r8-cpp-rust: they are the sizing
+            # answer's, passed back as given: rank -1 for an output the entry shapes, extent -1 for a data-sized one;
+            # read as an array they were refused "an array's rank is 0 .. 8, got -1" / "extent 0 is -1", 1,559 C++
+            # function-case lines of round 8, though the header and this function's note say NULL keeps it)
             given.views.append(FunctionView.no_array())
             continue
         if address != 0 and dtypes != 0 and (Int(t[i]) & ADMIT_LAYOUT_STRIDED) != 0:
@@ -7779,8 +7804,30 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
         var named = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, order,
                              "mojolearn_function_outputs", function=function)
         if named.refusal.byte_length() > 0:
+            # audit r8-cpp-rust: as mojolearn_function_call forwards a call given other libraries' estimators, its
+            # sizing question goes there too (refusal path only)
+            var nested = _nested_column(n, kinds, integers, handles)
+            if nested == _NESTED_CPU or nested == _NESTED_IDENTICAL:
+                return _forward_outputs(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
+                                        array_keys, ranks, shapes, dst_ranks, dst_shapes, dst_dtypes,
+                                        _nested_library(nested))
             return _named_refusal(named)
         _ = _take_index_base(named)  # lane wiring-core: the reserved base value is no value of the function's
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            # lane r8-go-py (round 8: 19 parallel_classical.* cases in Go and Python, "missing 2 required positional
+            # arguments" where the C runner, which sizes nothing, met "has no kernel on this library's column"): the
+            # call refuses a route this column does not serve FIRST (core/function_call.mojo step 0), before the keys;
+            # the sizing now answers the same words in the same order. Only in the CPU library, which forwards no
+            # refused function call (a GPU library's sizing stays as it was: its call may forward to the CPU library)
+            var plan = function_plan_at(function)
+            # (audit r8-go-py: the call's step 0 refuses the C path's c_pending BEFORE the route, so the sizing does too;
+            # was the route's words for a function refused by both)
+            if plan[].layout.c_pending.byte_length() > 0:
+                _free_made_all(named)
+                return _refused(plan[].layout.c_pending)
+            if not plan[].route.served:
+                _free_made_all(named)
+                return _refused(plan[].route.refusal)
         var sizes = List[Int]()
         try:
             var given = _c_views(n_arrays, array_keys, 0, ranks, shapes, 0, "mojolearn_function_outputs array")
@@ -7799,6 +7846,37 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
             for a in range(FUNCTION_RANK_MAX):  # small-loop(one output's axes: 8)
                 s[FUNCTION_RANK_MAX * k + a] = Int64(sizes[at + 2 + a])
         return CAPI_OK
+    except error:
+        # audit r8-cpp-rust: the sizing refuses a function this column does not run in the call's words
+        # (core/function_route.mojo `_function_sizes_of`); on the marks the call forwards on, the question is
+        # forwarded to the library that runs the call, so the adapter gets that library's fixed sizes and its dsts
+        # are written in place (refusal path only; nothing in the CPU library)
+        var text = String(error)
+        if _cpu_marked(text) or column_forward_named_cpu(n, keys, kinds, texts) or _function_host_only(function):
+            return _forward_outputs(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
+                                    array_keys, ranks, shapes, dst_ranks, dst_shapes, dst_dtypes)
+        if _identical_marked(text):
+            return _forward_outputs(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
+                                    array_keys, ranks, shapes, dst_ranks, dst_shapes, dst_dtypes,
+                                    COLUMN_FORWARD_IDENTICAL_LIBRARY)
+        return _refused(text^)
+
+
+#: audit r8-cpp-rust: mojolearn_function_outputs forwarded as mojolearn_function_call is (a free entry number; 47 .. 59
+#: were unused)
+comptime _FW_FUNCTION_OUTPUTS = 47
+
+
+def _forward_outputs(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
+                     tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, ranks: Int, shapes: Int,
+                     dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int,
+                     library: Int = COLUMN_FORWARD_CPU_LIBRARY) -> Int:
+    """Audit r8-cpp-rust: the sizing question of a call this GPU library forwards (`_forward_function`'s marks), asked
+    of the library that runs it, in the caller's words. Once per such sizing."""
+    try:
+        return column_call16(_fwd(_FW_FUNCTION_OUTPUTS, "mojolearn_function_outputs", library), function, n, keys,
+                             kinds, numbers, integers, texts, tuples, handles, n_arrays, array_keys, ranks, shapes,
+                             dst_ranks, dst_shapes, dst_dtypes)
     except error:
         return _refused(String(error))
 
@@ -8123,6 +8201,89 @@ def mojolearn_array_contiguous(src: Int, dst: Int, dst_bytes: Int) abi("C") -> I
     in words and nothing is written. Any thread; once per copy."""
     try:
         array_contiguous(src, dst, dst_bytes)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+# ---- lane interchange (2026-12-10; ABI 15, same bump, no signature changed): DLPACK AND THE ARROW C DATA INTERFACE.
+# Each entry is the C shell of one core body (core/dlpack_in.mojo, core/interchange_out.mojo); none is reached by an
+# existing call: a caller that never asks pays nothing.
+
+
+@export
+def mojolearn_dlpack_describe(managed: Int, flags: Int, descriptor: Int, info: Int) abi("C") -> Int:
+    """A DLPack tensor described into the 22 words every array path reads (core/dlpack_in.mojo `dlpack_describe`):
+    a host tensor a `mojolearn_strided`, a CUDA / ROCm one a `mojolearn_device_array`; info[0] the dtype word to pass.
+    Borrowed: nothing copied, nothing released. Any thread."""
+    try:
+        dlpack_describe(managed, flags, descriptor, info)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_dlpack_free(managed: Int, flags: Int) abi("C") -> Int:
+    """The tensor's deleter, called once (core/dlpack_in.mojo `dlpack_free`); the caller calls this exactly once."""
+    dlpack_free(managed, flags)
+    return CAPI_OK
+
+
+@export
+def mojolearn_arrow_release(array: Int, schema: Int) abi("C") -> Int:
+    """An ArrowArray's and an ArrowSchema's release callbacks, each called when set (a released struct's release is
+    NULL: a second call does nothing, the Arrow rule). Either may be NULL."""
+    release_arrow_structs(array, schema)
+    return CAPI_OK
+
+
+@export
+def mojolearn_result_dlpack(result: Int, name: Int, flags: Int, managed: Int) abi("C") -> Int:
+    """RESULT field `name` handed out as a DLPack managed tensor over its own bytes (*managed; versioned with
+    MOJOLEARN_DLPACK_VERSIONED, READ_ONLY then): no copy; the result's bytes live until both mojolearn_result_free and
+    the tensor's deleter have run (core/interchange_out.mojo)."""
+    if name == 0 or managed == 0:
+        return _arguments("mojolearn_result_dlpack: name and managed must not be NULL")
+    try:
+        _put(managed, result_export_dlpack(result, _c_text(name), flags))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_result_arrow(result: Int, name: Int, array: Int, schema: Int) abi("C") -> Int:
+    """RESULT field `name` written into the caller's ArrowArray and ArrowSchema over its own bytes (no copy); the
+    result's bytes live until mojolearn_result_free and both releases have run (core/interchange_out.mojo)."""
+    if name == 0:
+        return _arguments("mojolearn_result_arrow: name must not be NULL")
+    try:
+        result_export_arrow(result, _c_text(name), array, schema)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_dlpack_lend(descriptor: Int, flags: Int, release: Int, context: Int, managed: Int) abi("C") -> Int:
+    """The caller's array (a `mojolearn_strided`) handed out as a DLPack managed tensor over its own bytes (*managed);
+    release(context) is called once when the tensor's deleter runs, never on a refusal (core/interchange_out.mojo)."""
+    if managed == 0:
+        return _arguments("mojolearn_dlpack_lend: managed must not be NULL")
+    try:
+        _put(managed, lend_dlpack(descriptor, flags, release, context))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
+def mojolearn_arrow_lend(descriptor: Int, release: Int, context: Int, array: Int, schema: Int) abi("C") -> Int:
+    """The caller's array (a `mojolearn_strided`) written into an ArrowArray and an ArrowSchema over its own bytes;
+    release(context) is called once when both are released, never on a refusal (core/interchange_out.mojo)."""
+    try:
+        lend_arrow(descriptor, release, context, array, schema)
         return CAPI_OK
     except error:
         return _refused(String(error))

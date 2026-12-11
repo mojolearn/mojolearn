@@ -69,6 +69,7 @@ const _DTYPE_U64 = Int64(19)
 const _DTYPE_DATETIME = Int64(20)
 # (lane behind-c-b, E1: `_CLASSES_GIVEN`, mojolearn_member_fit's classes word, deleted: every fit is one
 # mojolearn_member_call_named, which routes y as given)
+const _CALL_FORM_DST = Int64(0)             # call_form: a dst the caller lends (MOJOLEARN_CALL_FORM_DST)
 const _CALL_FORM_RESULT = Int64(1)          # call_form: no dst, the output is the RESULT's field
 # ABI 15 (lane adapters-thin, THE LIST FORM): no dst, the RESULT holds one array per output of the fit (a LIST)
 const _CALL_FORM_LIST = Int64(2)
@@ -153,6 +154,7 @@ const _TABLE_WORDS = 6
 const _COLUMN_WORDS = 12
 const _COLUMN_NUMBERS = Int64(1)            # data: a rank-1 mojolearn_strided
 const _COLUMN_CELLS = Int64(2)              # data: uint8 tags; aux: int64 words; text + offsets: the text cells
+const _COLUMN_ARROW = Int64(4)              # lane interchange: data an ArrowArray *, aux its ArrowSchema *
 const _COLUMN_CODES = Int64(5)              # data: a mojolearn_strided of codes; aux: `count` category pieces
 const _COLUMN_ONE_BASED = Int64(1)          # a CODES piece's flags: code c is category c - 1, 0 missing
 const _CELL_NONE = UInt8(0)                 # `nothing`: the missing category, not a number
@@ -199,6 +201,11 @@ const _fp_result_name = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_result_free = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 15 (lane adapters-thin, K1): the form of a RESULT (one call: form, public count, nested)
 const _fp_result_form = Ref{Ptr{Cvoid}}(C_NULL)
+# lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a DLPack tensor described by the core, its deleter
+# and Arrow's releases called once
+const _fp_dlpack_describe = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_dlpack_free = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_arrow_release = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 10
 const _fp_core_version = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_member_training_digest = Ref{Ptr{Cvoid}}(C_NULL)
@@ -269,6 +276,9 @@ const _ENTRIES = (
     :mojolearn_result_name => _fp_result_name,
     :mojolearn_result_free => _fp_result_free,
     :mojolearn_result_form => _fp_result_form,
+    :mojolearn_dlpack_describe => _fp_dlpack_describe,
+    :mojolearn_dlpack_free => _fp_dlpack_free,
+    :mojolearn_arrow_release => _fp_arrow_release,
     :mojolearn_core_version => _fp_core_version,
     :mojolearn_member_training_digest => _fp_member_training_digest,
     :mojolearn_member_used => _fp_member_used,
@@ -1511,6 +1521,7 @@ _strides(X::PermutedDimsArray) = _strides(parent(X)) === nothing ? nothing : str
 # dense-pointer branch beside the describer, its `accept` dtypes and `ranks`, which core11 made unnecessary: X of any
 # rank, y, sample_weight, a block entry, a label set and a function array are all admitted from their descriptor.)
 function _array_arg(A, arg::AbstractString)
+    A isa DLPackTensor && return _dlpack_arr(A)  # lane interchange: described by the core
     A isa Number && (A = fill(A))
     A isa Tuple && (A = collect(A))
     A isa AbstractArray || throw(ArgumentError("$arg must be an array; got $(typeof(A))"))
@@ -1518,6 +1529,76 @@ function _array_arg(A, arg::AbstractString)
 end
 
 _weights_arg(w) = _array_arg(w, "sample_weight")
+
+# ---- lane interchange (capi/mojolearn_core.h "DLPACK AND THE ARROW C DATA INTERFACE")
+
+"""
+    DLPackTensor(managed::Ptr{Cvoid}; versioned = false)
+
+A DLPack tensor (a `DLManagedTensor *`; with `versioned` a `DLManagedTensorVersioned *`), described by Mojolearn's core,
+given wherever an array goes. A tensor in host memory is read where it lies (no copy); a CUDA / ROCm tensor is refused
+by every method that reads host arrays. The tensor stays yours: keep it alive through the call and free it once after
+with [`dlpack_free`](@ref).
+"""
+struct DLPackTensor
+    words::Vector{Int64}     # 22 descriptor words, then 4 info words (the dtype word, writable, rank, 0)
+    managed::Ptr{Cvoid}
+    versioned::Bool
+end
+
+function DLPackTensor(managed::Ptr{Cvoid}; versioned::Bool = false)
+    words = zeros(Int64, 26)
+    rc = GC.@preserve words ccall(_fp_dlpack_describe[], Int64, (Ptr{Cvoid}, Int64, Ptr{Int64}, Ptr{Int64}), managed,
+                                  versioned ? Int64(1) : Int64(0), pointer(words), pointer(words, 23))
+    _check("mojolearn_dlpack_describe", rc)
+    return DLPackTensor(words, managed, versioned)
+end
+
+Base.size(t::DLPackTensor) = Tuple(Int(t.words[6 + k]) for k in 1:Int(t.words[25]))
+
+# the described tensor as a call's array: its 22 words where the array goes, the core's dtype word
+struct _DLPackHold
+    words::Vector{Int64}
+end
+_data_ptr(h::_DLPackHold) = Ptr{Cvoid}(pointer(h.words))
+
+function _dlpack_arr(t::DLPackTensor)
+    rank = t.words[25]
+    rows = rank >= 1 ? t.words[7] : Int64(1)
+    cols = rank >= 2 ? prod(t.words[8:(6 + rank)]) : Int64(1)
+    return _Arr(_DLPackHold(t.words), rows, cols, t.words[23], false, rank)
+end
+
+"""
+    dlpack_free(t::DLPackTensor)
+
+Call the DLPack tensor's deleter once, after the last call that reads it.
+"""
+dlpack_free(t::DLPackTensor) =
+    (ccall(_fp_dlpack_free[], Int64, (Ptr{Cvoid}, Int64), t.managed, t.versioned ? Int64(1) : Int64(0)); nothing)
+
+"""
+    ArrowColumn(array::Ptr{Cvoid}, schema::Ptr{Cvoid})
+
+One Arrow C data interface chunk (`struct ArrowArray *`, `struct ArrowSchema *` of its producer), a column of a table
+(a NamedTuple of columns) given as X or a fit's eval_set X: passed through to the core, which reads
+numbers in place where it can, a fixed-size list as a matrix, and strings and dictionaries as GradientBoosting's
+categories. Both structs stay yours: release them once after the call with [`arrow_release`](@ref).
+"""
+struct ArrowColumn
+    array::Ptr{Cvoid}
+    schema::Ptr{Cvoid}
+end
+
+Base.length(c::ArrowColumn) = c.array == C_NULL ? 0 : Int(unsafe_load(Ptr{Int64}(c.array)))  # the length word
+
+"""
+    arrow_release(c::ArrowColumn)
+
+Call the Arrow array's and schema's release callbacks once each (a released struct is left alone).
+"""
+arrow_release(c::ArrowColumn) =
+    (ccall(_fp_arrow_release[], Int64, (Ptr{Cvoid}, Ptr{Cvoid}), c.array, c.schema); nothing)
 
 # A SPARSE X (ABI 10, decision (g); capi/mojolearn_core.h `mojolearn_sparse`): one borrowed descriptor of twelve 8-byte
 # words (fifteen with MOJOLEARN_SPARSE_COUNTED, ABI 15: the extension always sets it and the three counts), passed where the dense pointer goes with x_dtype MOJOLEARN_LAYOUT_SPARSE. Julia's standard sparse matrix is
@@ -1672,6 +1753,15 @@ function _table_arg(X::NamedTuple, arg::AbstractString = "X")
     keep = Any[X]
     j = Int64(0)
     for col in values(X)  # driver-loop: over the table's columns
+        if col isa ArrowColumn
+            # lane interchange: the producer's structs, passed through as one ARROW piece (the core reads them)
+            j == 0 && (rows = Int64(length(col)))
+            push!(keep, col)
+            _piece!(block, _COLUMN_ARROW, j, Int64(length(col)), Int64(0), col.array, col.schema, C_NULL, C_NULL,
+                    Int64(0))
+            j += 1
+            continue
+        end
         col isa AbstractVector ||
             throw(ArgumentError("$arg: a table's column is a vector; column $(j + 1) is a $(typeof(col))"))
         j == 0 && (rows = Int64(length(col)))
@@ -1929,10 +2019,9 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
         # copied once by THE COPY RULE. Deleted: the Vector{Int64} copy of every ids X)
         ids = X isa Union{Vector{Int64},Vector{Int32},Vector{Float64},Vector{Float32}} ? X : Vector{Int64}(X)
         xa = _Arr(ids, Int64(1), Int64(length(ids)), _dword(eltype(ids)), ids !== X)
-    elseif X !== nothing
-        xa = _x_arg(X, s)
     end
-    wa = w === nothing ? _NO_ARR : _weights_arg(w)
+    # (audit r8-jrlo: a plain X and the weights are described after the plain-fit branch below, so a fit that takes
+    # that branch describes them once, in `_fit!`; was: here, and again in `_fit!`)
     # the array block: the declared arrays in order (an absent optional one is not given), a variadic list last; an
     # "arrays_named" Dict / NamedTuple keeps the caller's names
     akeys, adata, aranks, ashapes, adtypes = String[], Any[], Int64[], Vector{Int64}[], Int64[]
@@ -2007,6 +2096,10 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     end
     # the call's y: what the declared arrays left (lane mlb-fix: moved here from before the block)
     y = pop!(given, "y", nothing)
+    if ragged === nothing && X !== nothing && r.x_dtype !== :U8 && r.x_dtype !== :I64
+        xa = _x_arg(X, s)
+    end
+    wa = w === nothing ? _NO_ARR : _weights_arg(w)
     if y !== nothing
         ya = _y_arg(y)
     end
@@ -3472,6 +3565,8 @@ function _io_type(code::Integer)
     # adapters4 (genfix4 G4-4 / genfix5 G5-1, G5-2): a float16 model's outputs, attributes and RESULT fields as Float16
     # (before, _type answered UInt8 for it)
     code == _DTYPE_F16 && return Float16
+    # (lane r8-cpp-rust: a BF16 output as its raw 16 bits; it fell to _type's UInt8, a buffer of half its bytes)
+    code == _DTYPE_BF16 && return UInt16
     # lane doors-data D1: a classifier's classes_ / predict in its labels' own dtype (the core decides and writes it)
     code == _DTYPE_BOOL && return Bool
     code == _DTYPE_I16 && return Int16

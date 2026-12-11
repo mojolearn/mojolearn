@@ -23,6 +23,17 @@ function rc = run_tests(varargin)
 %   src/capi/tests/member_cases_run.h); a record kind this runner does not know is an error naming it.
 
 here = fileparts(mfilename('fullpath'));
+% GNU Octave warns "function .../+mojolearn/+linalg/qr.m shadows a built-in function" for every package function named
+% as a built-in (+fft/fft, +linalg/qr, +linalg/svd, +mcrisk/gamma, +image/resize, ...) when the package's folder is
+% added to the path: its load-path scan compares the bare file name with the built-ins and ignores the package. A
+% package function is reached only by its full name (mojolearn.linalg.qr), in Octave as in MATLAB (which does not
+% warn), so the built-in qr is unchanged: the warning is noise in the test output, not a clash, and the names rule
+% (a trailing underscore) applies to top-level names only. Off for this run (restored with the rest below).
+saved = warning();
+cleanup = onCleanup(@() warning(saved));
+if exist('OCTAVE_VERSION', 'builtin') > 0
+    warning('off', 'Octave:shadowed-function');
+end
 addpath(fileparts(here));  % matlab/mojolearn: +mojolearn and build_mojolearn
 shard = 1;
 nshard = 1;
@@ -36,8 +47,6 @@ if ~isempty(k) && k < numel(varargin)
     nshard = parts(2);
 end
 T = struct('passed', 0, 'failed', 0, 'skipped', 0);
-saved = warning();
-cleanup = onCleanup(@() warning(saved));
 % the core's warnings (a small fixture warns as Python does: Nystroem's n_components > n_samples) are not test output
 for w = {'UserWarning', 'RuntimeWarning', 'UndefinedMetricWarning', 'DataConversionWarning', 'DeprecationWarning', ...
          'ComplexWarning', 'NumericProfileSpeedWarning', 'FitFailedWarning', 'Warning'}
@@ -3084,7 +3093,9 @@ end
 % a function case's array (row-major data, its stated shape) as the MATLAB value the gateway takes, or a reason
 function [a, why] = case_array(m)
 types = struct('F32', 'single', 'F64', 'double', 'I32', 'int32', 'I64', 'int64', 'U8', 'uint8', 'I8', 'int8', ...
-               'U32', 'uint32', 'C64', 'single', 'C128', 'double', 'DATETIME_NS', 'int64');
+               'U32', 'uint32', 'C64', 'single', 'C128', 'double', 'DATETIME_NS', 'int64', 'BOOL', 'logical');
+% (lane r8-cpp-rust: BOOL as a logical array, the gateway's MOJOLEARN_DTYPE_BOOL form, as the member runner takes it;
+% BF16 is the one word of the case format's table with no MATLAB class: the case is LEFT with that reason)
 a = [];
 why = '';
 dtype = g(m, 'dtype', '');
@@ -3113,6 +3124,8 @@ x = nums(data);
 cls = types.(dtype);
 if any(strcmp(dtype, {'C64', 'C128'}))
     x = complex(cast(x(1:2:end), cls), cast(x(2:2:end), cls));
+elseif strcmp(dtype, 'BOOL')
+    x = x ~= 0;
 else
     x = cast(x, cls);
 end

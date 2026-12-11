@@ -1073,9 +1073,8 @@ def method_plan(m):
     # MultiLabelBinarizer's fit / transform / fit_transform take y as ONE ARRAY LIST of label sets, each block entry
     # named "y" (numbers or TEXT), no X: a RICH method of one variadic array; no adapter flattens or counts
     label_sets = m.get("python_ragged") == LABEL_SETS_RAGGED
-    # lane api-fix (mlb-fix's FOR api-fix (a)): the manifest's inputs as planned, the list the CORE's method word is
-    # made from (cpp_template.inputs_mask reads it: the core answers X | Y | Y_CODES | Y_LABELS for a label-set method)
-    core_inputs = inputs
+    # (Deleted, lane r8-cpp-rust: `core_inputs`, the inputs cpp_template rebuilt the core's method word from; the word
+    # is the manifest's `inputs_word`, passed through as stated)
     if label_sets:
         inputs = []
         arrays = [array_plan({"name": "y", "dtypes": list(LABEL_SETS_DTYPES), "variadic": True})]
@@ -1173,7 +1172,6 @@ def method_plan(m):
         "output_positions": bool(output.get("positions")),
         "form_outputs": form_outputs,
         "label_sets": label_sets,  # lane core9: y as an array list of label sets (above)
-        "core_inputs": core_inputs,  # lane api-fix (mlb-fix (a)): the inputs the core's method word is made from
         "rich": bool(m.get("call") == "admit" or arrays or m.get("x_dtype") or m.get("ragged")
                      or any(o["kind"] in RICH_KINDS for o in outputs)),
         "result_object_attributes": (ro.get("attributes") or []) if isinstance(ro, dict) else [],

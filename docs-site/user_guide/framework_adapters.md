@@ -78,29 +78,47 @@ curve = torch.from_numpy(np.asarray(model.loss_curve_))
 To continue a fit, call `fit` again with `resume=True`; it keeps the parameters, both optimizer moments
 and the training state. Across processes, save the model and load it back before resuming.
 
+## Arrays from PyTorch, JAX, TensorFlow and MAX
+
+Every estimator method and every function takes PyTorch tensors, JAX arrays and TensorFlow tensors as
+they are, and MAX buffers once `mojolearn.adapters.max` is imported. An array in host memory is read
+where it lies, through DLPack, without a copy. A JAX, TensorFlow or MAX array on a GPU is first copied
+to host memory by its own library (JAX and TensorFlow through NumPy, MAX through `Buffer.to(CPU())`).
+A PyTorch or CuPy array on a GPU is refused with a message; copy it to the host first (`x.cpu()`,
+`x.get()`).
+
+When the first array argument of a call is a PyTorch, JAX, TensorFlow or MAX array, the arrays the
+call returns are arrays of that library, over Mojolearn's output memory without a copy:
+
+- the methods that return arrays: `predict`, `predict_proba`, `predict_log_proba`,
+  `decision_function`, `transform`, `fit_transform`, `inverse_transform`, `score_samples`,
+  `kneighbors` and every other method that returns arrays computed from its input;
+- every function (`mojolearn.fft`, `mojolearn.linalg`, `mojolearn.signal`, `mojolearn.stats`,
+  `mojolearn.metrics` and the others) that returns arrays.
+
+The first array argument decides: X, else y, for a method; the first array for a function. Fitted
+attributes such as `coef_` and `classes_`, scalars and the estimator returned by `fit` are unchanged.
+An array of strings, objects or date-times, such as the string classes a classifier predicts, stays a
+NumPy array. NumPy arrays, lists, pandas, Polars and PyArrow inputs return what they returned before.
+Mojolearn's own `Array` hands its memory to any library through DLPack (`torch.from_dlpack(a)`) and
+the Arrow PyCapsule interface (`pyarrow.array(a)`).
+
 ## Train on MAX data
 
-`mojolearn.adapters.max` converts MAX buffers to the arrays Mojolearn takes and hands results back as
-MAX buffers:
+With `mojolearn.adapters.max` imported, MAX buffers go to Mojolearn as they are, and a call whose
+first array is a MAX buffer returns MAX buffers:
 
 ```python
 import mojolearn
 from mojolearn.adapters import max as ml_max
 
-x = ml_max.to_array(x_buffer)       # a max.driver.Buffer or a MAX Tensor
-y = ml_max.to_array(y_buffer)
-
-model = mojolearn.LinearRegression().fit(x, y)
-
-predictions = ml_max.to_buffer(model.predict(x))   # a max.driver.Buffer in host memory
+model = mojolearn.LinearRegression().fit(x_buffer, y_buffer)   # max.driver.Buffer or MAX Tensor
+predictions = model.predict(x_buffer)                          # a max.driver.Buffer in host memory
 ```
 
-`to_array` does not copy a buffer in host memory; a buffer on a GPU is first copied to host memory by
-MAX (`Buffer.to(CPU())`). `to_buffer` returns a host buffer over the result's memory, without a copy;
-move it to a GPU with `Buffer.to(device)`. Both take contiguous float32, float64, float16, int8, int32,
-int64, uint8, uint16 and uint32 data and refuse other element types and strided layouts instead of
-converting them; `to_buffer` also refuses a read-only array, which MAX would copy. A read-only
-view from `to_array` is accepted by Mojolearn's calls, which only read their inputs. The module needs MAX:
+`ml_max.to_array(buffer)` returns a NumPy array over a buffer's memory (a buffer on a GPU is first
+copied to host memory by MAX), and `ml_max.to_buffer(result)` returns a host MAX buffer over a
+result's memory, without a copy. The module needs MAX:
 
 ```sh
 pip install max

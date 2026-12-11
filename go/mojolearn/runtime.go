@@ -171,6 +171,9 @@ func Vector[T Number](data []T) *Matrix[T] {
 	return &Matrix[T]{Rows: len(data), Cols: 1, Data: data, vector: true}
 }
 
+// markVector marks m as an array of rank 1 (a RESULT field of rank 1: resultField).
+func (m *Matrix[T]) markVector() { m.vector = true }
+
 // At returns element (i, j).
 func (m *Matrix[T]) At(i, j int) T { return m.Data[i*m.Cols+j] }
 
@@ -1864,6 +1867,9 @@ type methodInfo struct {
 	// nothing by it. (ABI 14, lane adapters2: the generated yLabels, outDType, outDefault and outVector are gone: the
 	// core routes y and presents every output's dtype, rank and extents, mojolearn_member_output_form)
 	yLabels bool
+	// x3: the schema's rank-3 X (MOJOLEARN_INPUT_X3), as coreMethod reads it for the conformance tests' fixtures (the
+	// C runner's MOJOLEARN_X_STEPS(cols) form); the runtime routes nothing by it (lane r8-go-py)
+	x3 bool
 
 	// outputs: the names of a RESULT method's outputs in Python's tuple order (ABI 11, call form "result": several
 	// outputs, X-less or keyword-sized rows): callTuple reads them by name; their C strings made once (outOnce)
@@ -3438,6 +3444,13 @@ func (m *Model) attribute(name string) (Array, error) {
 		return nil, err
 	}
 	kind, rank, dt := form[0], int(form[1]), form[5]
+	if kind == C.MOJOLEARN_PRESENT_RESULT && DType(dt) == Text {
+		// audit r8-go-py (round 8 KeywordLabelsTargets: ExtraTreesClassifier / GaussianProcessClassifier classes_ of
+		// a fit on text, "an output of dtype 5 has no Go matrix type"): a CONTAINER attribute's form is
+		// PRESENT_RESULT (read nested by attributeNested), while the plain read stays served (core/
+		// member_container_result.mojo): its TEXT values are read as every TEXT attribute is, as Labels
+		kind = C.MOJOLEARN_PRESENT_TEXTS
+	}
 	switch kind {
 	case C.MOJOLEARN_PRESENT_NONE:
 		return nil, nil
@@ -4882,7 +4895,8 @@ func coreMethod(estimator, method string) (*methodInfo, error) {
 		return nil, err
 	}
 	md := &methodInfo{name: method, op: int64(op), fitOutput: int64(fitOutput), query: int64(query),
-		takesY: inputs&C.MOJOLEARN_INPUT_Y != 0, yLabels: inputs&C.MOJOLEARN_INPUT_Y_LABELS != 0}
+		takesY: inputs&C.MOJOLEARN_INPUT_Y != 0, yLabels: inputs&C.MOJOLEARN_INPUT_Y_LABELS != 0,
+		x3: inputs&C.MOJOLEARN_INPUT_X3 != 0}
 	return md, nil
 }
 
@@ -5509,6 +5523,13 @@ func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 		a, dv, err = newTensorOf(DType(dt), []int{})
 	} else if rank <= 2 {
 		a, dv, err = newMatrixOf(DType(dt), int64(rows), width)
+		if rank == 1 && err == nil {
+			// audit r8-go-py (go-crash-probe: Generator.uniform(shape=4) "values: shape [4 1]", the C runner's [4]): a
+			// rank-1 field is a vector (Python's 1-D array), as Vector makes one; was an (n, 1) matrix
+			if v, ok := a.(interface{ markVector() }); ok {
+				v.markVector()
+			}
+		}
 	} else {
 		extents := make([]int, rank)
 		for i := range extents {

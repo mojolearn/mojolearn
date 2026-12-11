@@ -384,18 +384,44 @@ static void ml_cells_piece(SEXP s, int64_t feature, mojolearn_column *pc) {
     pc->offsets = offsets;
 }
 
+/* lane interchange: whether `col` is a nanoarrow_array (an external pointer to a struct ArrowArray whose tag is a
+ * nanoarrow_schema external pointer to its struct ArrowSchema): the Arrow C data interface as R's nanoarrow and arrow
+ * packages hand it over (nanoarrow::as_nanoarrow_array). */
+static int ml_is_arrow(SEXP col) {
+    return TYPEOF(col) == EXTPTRSXP && Rf_inherits(col, "nanoarrow_array") &&
+           TYPEOF(R_ExternalPtrTag(col)) == EXTPTRSXP && R_ExternalPtrAddr(col) != NULL &&
+           R_ExternalPtrAddr(R_ExternalPtrTag(col)) != NULL;
+}
+
+/* A column's rows: a nanoarrow_array's length word (the ArrowArray's first int64), else R's length */
+static int64_t ml_arrow_rows(SEXP col) {
+    if (ml_is_arrow(col)) return *(const int64_t *)R_ExternalPtrAddr(col);
+    return (int64_t)XLENGTH(col);
+}
+
 /* The table X of a "mojolearn_table" data frame (above): *rows its rows, *cols its columns, *dtype MOJOLEARN_X_TABLE */
 static const void *ml_table(SEXP X, int64_t *rows, int64_t *cols, int64_t *dtype) {
     if (!Rf_inherits(X, "mojolearn_table")) {
         Rf_error("mojolearn: X is a list; give a matrix or a data frame (R/model.R marks a table)");
     }
     R_xlen_t p = XLENGTH(X);
-    int64_t n = p > 0 ? (int64_t)XLENGTH(VECTOR_ELT(X, 0)) : 0;
+    int64_t n = p > 0 ? ml_arrow_rows(VECTOR_ELT(X, 0)) : 0;
     mojolearn_column *pieces = (mojolearn_column *)ml_alloc(p > 0 ? (int64_t)p : 1, sizeof(mojolearn_column));
     for (R_xlen_t j = 0; j < p; j++) {  /* driver-loop: over the table's columns */
         SEXP col = VECTOR_ELT(X, j);
         mojolearn_column *pc = &pieces[j];
-        if (Rf_isFactor(col)) {
+        if (ml_is_arrow(col)) {
+            /* lane interchange: a nanoarrow_array column (the Arrow C data interface: its external pointer holds the
+             * struct ArrowArray *, its tag the nanoarrow_schema's struct ArrowSchema *), passed through as one ARROW
+             * piece; the core reads it (numbers in place where it can, a fixed-size list as a matrix, strings and
+             * dictionaries as categories). The array is the caller's R object, alive for the .Call. */
+            memset(pc, 0, sizeof *pc);
+            pc->kind = MOJOLEARN_COLUMN_ARROW;
+            pc->feature = (int64_t)j;
+            pc->rows = ml_arrow_rows(col);
+            pc->data = R_ExternalPtrAddr(col);
+            pc->aux = R_ExternalPtrAddr(R_ExternalPtrTag(col));
+        } else if (Rf_isFactor(col)) {
             mojolearn_column *cat = (mojolearn_column *)ml_alloc(1, sizeof(mojolearn_column));
             ml_cells_piece(Rf_getAttrib(col, R_LevelsSymbol), (int64_t)j, cat);
             memset(pc, 0, sizeof *pc);
@@ -2582,6 +2608,30 @@ SEXP ml_attribute(SEXP state, SEXP name) {
         return out;
     }
     return ml_attribute_value(h, attribute, -1, rank, extents);
+}
+
+/* lane r8-jrlo (round 8; as Go's AttributeResult and Rust's): an attribute the manifest marks "result" (a
+ * meta-estimator's classes_, cv_results_, best_params_: the core's plain read refuses it in words, "classes_ is a
+ * RESULT: read it with mojolearn_estimator_result") is its RESULT (mojolearn_estimator_result): its fields and form
+ * (ml_result_fields_as, the result freed), read by R/model.R `.ml_result_value` as ml_attribute's RESULT branch is. */
+SEXP ml_attribute_result(SEXP state, SEXP name) {
+    ml_handle *h = ml_live(state);
+    const char *attribute = ml_string(name, "attribute");
+    int64_t result = 0;
+    ML_CHECK("estimator_result", mojolearn_estimator_result(h->state, attribute, &result));
+    /* (audit r8-jrlo, as Go's AttributeResult: the RESULT's form decides the read; a VALUE / FIELDS / CSR one is read
+     * by the one nested reader, any other form, an estimator-valued one included (R reads those through
+     * `.ml_attribute_models`), is refused in words with the result freed, never read as fields. Once per read.) */
+    int64_t form[4] = {0, 0, 0, 0};
+    int64_t rc = mojolearn_result_form(result, form);
+    if (rc != 0) ml_raise_core_freeing("result_form", rc, result);
+    if (form[0] != MOJOLEARN_RESULT_FORM_VALUE && form[0] != MOJOLEARN_RESULT_FORM_FIELDS &&
+            form[0] != MOJOLEARN_RESULT_FORM_CSR) {
+        (void)mojolearn_result_free(result);
+        Rf_error("TypeError: mojolearn: attribute %s answered a RESULT of form %lld, which this package does not read "
+                 "(MOJOLEARN_RESULT_FORM_*)", attribute, (long long)form[0]);
+    }
+    return ml_result_fields_as(result, 1);
 }
 
 /* (thin3-g2: ml_attribute_flat, a "container_rows" attribute's flat read, is deleted: such an attribute is the core's

@@ -799,6 +799,8 @@ def _writable(obj):
     holder (memoryview, hold) is read through its memoryview."""
     if type(obj) is tuple:
         obj = obj[0]
+    if type(obj) is _DLPackHeld:
+        return obj.writable  # audit interchange: a DLPack input (`_dlpack_in`); one type compare otherwise
     ai = getattr(obj, "__array_interface__", None)
     if ai is not None:
         return not (isinstance(ai.get("data"), tuple) and ai["data"][1])
@@ -911,28 +913,9 @@ def _descriptor(found):
     return held
 
 
-def _device_of(obj):
-    """The device an array with no host buffer lives on, as words for a refusal ("CUDA (__cuda_array_interface__)",
-    "DLPack device type 2"), else None. Read only for an object that has neither __array_interface__ nor a buffer, and
-    only when its class IS one of the declared array libraries' own classes (`_library_of`: CuPy's ndarray, a PyTorch
-    tensor, a JAX array; exact type identity, never a module string): their CUDA interface is an attribute and their
-    `__dlpack_device__` is library code (their `__dlpack__`, which would hand over the pointer, is never called). An
-    object of any other type is never asked (lane owed-py, audit fix-py: a caller's `__dlpack_device__` /
-    `__cuda_array_interface__` property ran here): `_laid_out` refuses it in words naming the native alternatives.
-    (audit owed-py: the device libraries' classes and a framework adapter's registered class, `_device_framework`, the
-    one admission `_on_device` and `_device_array` use too)"""
-    if _device_framework(type(obj)) is None:
-        return None
-    if hasattr(obj, "__cuda_array_interface__"):
-        return "CUDA, __cuda_array_interface__"
-    probe = getattr(type(obj), "__dlpack_device__", None)
-    if probe is None:
-        return None
-    try:
-        kind = int(probe(obj)[0])
-    except Exception:  # noqa: BLE001 (an exporter whose device cannot be read is no device array here)
-        return None
-    return None if kind == 1 else "DLPack device type %d" % kind  # (kDLCPU 1 is host memory)
+# (Deleted, lane interchange: `_device_of`, the device probe of a refusal (`__cuda_array_interface__`,
+# `__dlpack_device__`). An admitted library's array goes through its DLPack export, described by the core, which
+# refuses a device array in words where host arrays are read: `_dlpack_in`.)
 
 
 def _strided_in(obj, arg):
@@ -968,26 +951,18 @@ def _strided_in(obj, arg):
         order = ">" if mv.format[:1] in (">", "!") else ("<" if mv.format[:1] == "<" else _NATIVE_ORDER)
         return _describe((mv, hold), hold.address, order + key[0] + str(key[1]), tuple(mv.shape),
                          tuple(mv.strides) if mv.ndim else (), arg)
-    # (lane owed-py: a PyTorch tensor by exact type identity, `_library_of`; was the class's declared module, so a
-    # caller's class posing as "torch" had its `detach()` called)
-    if _library_of(type(obj)) == "torch" and hasattr(obj, "detach") and hasattr(obj, "device"):
-        # a Torch tensor (old package: bindings/native_torch_admission_door.mojo native_torch_numpy, moved by lane
-        # old-python-core): a host tensor is read through its detached numpy VIEW (no copy; requires_grad does not
-        # matter to a read), a device tensor is refused in words, never handed to numpy's asarray (whose error is
-        # torch's). Reached only by an object with no __array_interface__ and no buffer: a numpy array never pays it.
-        if getattr(obj.device, "type", "cpu") != "cpu":
-            raise TypeError("%s: Torch input must be a host buffer; copy device tensors to CPU explicitly" % arg)
-        view = obj.detach().numpy()
-        found = _strided_in(view, arg)
-        found.keep = (found.keep, view, obj)
-        return found
-    device = _device_of(obj)
-    if device is not None:
-        # lane fix-py (round5 test_boundary_device, 2; old test_device_array_refusal.py): an array that lives on a
-        # device and has no host buffer is refused in words naming the argument and the device; no device pointer is
-        # read and no `__dlpack__` is called. Reached only by an object with no __array_interface__ and no buffer
-        raise TypeError("%s lives on a device (%s) and has no host buffer: an estimator reads host arrays; copy it to "
-                        "the host first (cupy: obj.get(); PyTorch: obj.cpu())" % (arg, device))
+    root = _device_framework(type(obj))
+    if root is not None and (root == "tensorflow" or type(obj) in _DLPACK_SOURCES
+                             or _type_lookup(type(obj), "__dlpack__") is not None):
+        # lane interchange: a PyTorch / CuPy / JAX / TensorFlow / registered MAX array (exact type identity) through
+        # its own DLPack export, described by the core (`_dlpack_in`): a host tensor by pointer; a device one served
+        # through the host copy its own library makes where the old package served it (JAX, TensorFlow, MAX:
+        # `_HOST_FORMS`), else refused in words by the core (PyTorch CUDA, CuPy: refused before too). Was: PyTorch's
+        # `.detach().numpy()` view, JAX / TensorFlow laid out by numpy.asarray, a PyTorch / CuPy device array refused
+        # here (`_device_of`, deleted). (audit interchange: only a class with a DLPack export takes it; another class
+        # of these libraries, e.g. torch.Size, is laid out by numpy.asarray below as before.) Reached only by an
+        # object with no __array_interface__ and no buffer: a numpy array never pays it
+        return _dlpack_in(obj, arg, root)
     if _np is None:
         raise TypeError("%s must be an array: an object with __array_interface__ or the buffer protocol (a numpy "
                         "array, array.array, memoryview); install numpy to pass a list or another sequence" % arg)
@@ -1662,7 +1637,8 @@ class Array:
     memoryview, and (Python 3.12+) the buffer protocol.
 
     ``Array`` is a container, not a NumPy replacement: it has no arithmetic operators, no broadcasting and no fancy
-    indexing. :meth:`from_buffer`, :meth:`from_list`, :meth:`copy`, :meth:`astype`, :meth:`reshape`, :meth:`ravel`,
+    indexing. It is not an array-API namespace (it has no ``__array_namespace__``); it hands its memory, without a copy,
+    to any library that reads DLPack (``torch.from_dlpack(a)``, ``numpy.from_dlpack(a)``) or Arrow (``pyarrow.array(a)``). :meth:`from_buffer`, :meth:`from_list`, :meth:`copy`, :meth:`astype`, :meth:`reshape`, :meth:`ravel`,
     the reductions :meth:`min`, :meth:`max`, :meth:`sum` and :meth:`argmax`, and :attr:`real` / :attr:`imag` let you
     build and inspect arrays without NumPy. Without NumPy a complex result is its (real, imaginary) pairs on a last
     axis of 2.
@@ -1885,6 +1861,34 @@ class Array:
 
     def __buffer__(self, flags):  # PEP 688 (Python 3.12+)
         return self._view
+
+    # lane interchange (capi mojolearn_dlpack_lend / mojolearn_arrow_lend): the Array handed to another library through
+    # the standard protocols, over its own bytes (no copy): `torch.from_dlpack(a)`, `numpy.from_dlpack(a)`,
+    # `jax.dlpack.from_dlpack(a)`, `pyarrow.array(a)`, `polars.Series(a)`. The core makes the managed tensor or the
+    # Arrow structs (`_lent_capsule`); this Array is kept alive until the consumer releases them. Mojolearn is a
+    # consumer of the array API standard, not a namespace provider: an Array has no `__array_namespace__`.
+
+    def __dlpack__(self, *, stream=None, max_version=None, dl_device=None, copy=None):
+        """This array as a DLPack capsule over its own memory (host memory: `stream` must be None)."""
+        if stream is not None:
+            raise BufferError("an Array is host memory: stream must be None, got %r" % (stream,))
+        if dl_device is not None and tuple(dl_device) != (1, 0):
+            raise BufferError("an Array is host memory (kDLCPU, 0); it is not exported to device %r" % (dl_device,))
+        if copy:
+            raise BufferError("an Array is exported without a copy (copy=True is not served: copy it first)")
+        versioned = max_version is not None and int(max_version[0]) >= 1
+        return _lent_capsule(self, "dlpack", versioned)
+
+    def __dlpack_device__(self):
+        return (1, 0)  # kDLCPU, device 0
+
+    def __arrow_c_array__(self, requested_schema=None):
+        """(ArrowSchema capsule, ArrowArray capsule) over this array's memory: a primitive array (rank 0 / 1) or a
+        fixed-size list of its rows (rank 2). `requested_schema` is not cast to (the consumer casts)."""
+        return _lent_capsule(self, "arrow", False)
+
+    def __arrow_c_schema__(self):
+        return _lent_capsule(self, "arrow", False)[0]
 
     @property
     def dtype(self):
@@ -2516,7 +2520,11 @@ def _pack(named, key, x, vtype):
         # type like any value). The old package's admission read np.array(0.5) as 0.5. One ndim read per array value
         x = x.item()
         t = type(x)
-    elif vtype and id(t) in _LISTED_IDS and "array" in str(vtype).split("|"):
+    elif vtype and id(t) in _LISTED_IDS and "array" in str(vtype).split("|") and not (
+            issubclass(t, dict) and "dict" in str(vtype).split("|")):
+        # (audit r8-go-py: a dict where the parameter also takes a dict, "array|dict", stays the dict below:
+        # SmallByteLanguageModelTrainer(parameters=array) sends `_delivered_block`'s {name: count} DICT; read as its
+        # keys' list the core refused "Byte-LM parameters must be a float32 buffer")
         # lane fix-py (round5 test_boundary_value_forms test_preference_python_sequence_kinds, 12; the old door's
         # sequence read, bindings/member_xcluster_boundary_door.mojo `affinity_preference_prepare`): where a parameter
         # takes an array, a range, a builtin iterator of a list / tuple / range, or a dict (its keys) is the list of
@@ -3253,27 +3261,9 @@ def _bunch_method(method, spec):
 LAYOUT_DEVICE = _W["LAYOUT_DEVICE"]
 _DEVICE_ARRAY_WORDS = _W["DEVICE_ARRAY_WORDS"]
 #: DLPack's device types (dlpack.h DLDeviceType): host memory is no device array
-_DL_HOST = frozenset((1, 3))  # kDLCPU, kDLCUDAHost
-#: DLPack device type -> MOJOLEARN_VENDOR_* (kDLCUDA 2, kDLMetal 8, kDLROCM 10); any other device type is sent as its
-#: own number and refused by the core in words ("an unknown device")
-_DL_VENDOR = {2: 2, 8: 1, 10: 3, 13: 2}  # (13: kDLCUDAManaged)
-#: DLPack (code, bits) -> MOJOLEARN_DTYPE_* (kDLInt 0, kDLUInt 1, kDLFloat 2, kDLBfloat 4); any other is sent as 255
-#: and refused by the core in words ("not one this method takes")
-_DL_DTYPE = {(2, 32): 0, (2, 64): 1, (2, 16): 6, (4, 16): 7, (0, 8): 10, (0, 32): 2, (0, 64): 3, (1, 8): 4, (1, 32): 9}
-
-
-class _DLDevice(ctypes.Structure):
-    _fields_ = [("device_type", ctypes.c_int32), ("device_id", ctypes.c_int32)]
-
-
-class _DLDataType(ctypes.Structure):
-    _fields_ = [("code", ctypes.c_uint8), ("bits", ctypes.c_uint8), ("lanes", ctypes.c_uint16)]
-
-
-class _DLTensor(ctypes.Structure):
-    """dlpack.h DLTensor (the first member of DLManagedTensor, which a "dltensor" capsule points to)."""
-    _fields_ = [("data", c_void_p), ("device", _DLDevice), ("ndim", ctypes.c_int32), ("dtype", _DLDataType),
-                ("shape", POINTER(c_int64)), ("strides", POINTER(c_int64)), ("byte_offset", ctypes.c_uint64)]
+_DL_HOST = frozenset((1, 3, 11))  # kDLCPU, kDLCUDAHost, kDLROCMHost (lane interchange: the core's host types)
+# (Deleted, lane interchange: `_DL_VENDOR`, `_DL_DTYPE`, `_DLDevice`, `_DLDataType`, `_DLTensor`: the DLPack layout read
+# in Python. The core reads it: core/dlpack_in.mojo `dlpack_dtype`, `dlpack_describe`.)
 
 
 class _DeviceArray:
@@ -3310,45 +3300,285 @@ def _device_framework(t):
 def _device_array(obj):
     """`obj` as a _DeviceArray when it lives on a device (DLPack's device is not host memory), else None (a host
     array: the ordinary array path; and any object that is not a device framework's own class, `_device_framework`,
-    whose hooks never run). Reads the layout through DLPack once; converts and copies nothing."""
+    whose hooks never run). Lane interchange: its DLPack export described by the CORE (`_dlpack_described`,
+    capi mojolearn_dlpack_describe: the 22 device-array words, a Metal or unknown device refused there in words);
+    converts and copies nothing."""
     t = type(obj)
     if _device_framework(t) is None:
         return None
-    probe = getattr(t, "__dlpack_device__", None)  # (the class's own method: library code)
+    probe = _type_lookup(t, "__dlpack_device__")  # (the class's own method: library code)
     if probe is None:
         return None
-    kind, ordinal = probe(obj)
-    if int(kind) in _DL_HOST:
+    kind = int(probe(obj)[0])
+    if kind in _DL_HOST:
         return None
-    src = obj.detach() if _library_of(t) == "torch" and hasattr(obj, "detach") else obj  # (a grad tensor)
-    return _dlpack_lent(obj, src, kind, ordinal)
+    desc, info, keep = _dlpack_described(obj, "array")
+    rank = int(info[2])
+    return _DeviceArray(desc, rank, tuple(int(desc[6 + a]) for a in range(rank)), int(desc[1]), keep)
 
 
-def _dlpack_lent(obj, src, kind, ordinal):
-    """The _DeviceArray of `src`'s DLPack export (`src.__dlpack__()`, called only for an admitted class's object or,
-    in the tests, a NumPy array) on device (`kind`, `ordinal`); `obj` kept alive with it. Audit owed-py: split out of
-    `_device_array`, unchanged, so the 22 descriptor words are checked without a GPU from NumPy's own export."""
-    capsule = src.__dlpack__()
-    t = _DLTensor.from_address(_CAPSULE_POINTER(capsule, b"dltensor"))
-    rank = int(t.ndim)
-    shape = tuple(int(t.shape[a]) for a in range(rank))
-    item = (int(t.dtype.bits) * int(t.dtype.lanes)) // 8
-    if t.strides:
-        strides = tuple(int(t.strides[a]) * item for a in range(rank))
-    else:  # DLPack's NULL strides: C order
-        strides, step = [0] * rank, item
-        for a in range(rank - 1, -1, -1):
-            strides[a] = step
-            step *= shape[a]
-    dtype = _DL_DTYPE.get((int(t.dtype.code), int(t.dtype.bits)), 255) if int(t.dtype.lanes) == 1 else 255
+# ---- lane interchange (capi/mojolearn_core.h "DLPACK AND THE ARROW C DATA INTERFACE"): DLPACK IN. An admitted array
+# library's OWN object (`_device_framework`: PyTorch, CuPy, JAX, TensorFlow, a registered MAX Buffer, by exact type
+# identity) hands its memory over through ITS OWN DLPack export (library code; a caller's hook never runs), and the
+# CORE reads the managed tensor (mojolearn_dlpack_describe): a host tensor becomes the strided descriptor every array
+# path reads (by pointer when the argument takes its dtype; the same bits as the same values given as a NumPy array),
+# a CUDA / ROCm tensor the core's device array (read device to device by a Program's run, refused in words by every
+# estimator method and function: no host copy is ever made of it). The capsule is never consumed here: it stays in the
+# call's keep and its own destructor calls the tensor's deleter once when the call is over (the DLPack rule for an
+# unconsumed capsule). Per library only: which object exports (PyTorch's detached view: its export refuses a tensor
+# that requires grad) and, for TensorFlow, its module function (its tensors have no `__dlpack__` method).
+
+_dlpack_describe_c = _C["mojolearn_dlpack_describe"]
+_dlpack_free_c = _C["mojolearn_dlpack_free"]
+_dlpack_lend_c = _C["mojolearn_dlpack_lend"]
+_arrow_lend_c = _C["mojolearn_arrow_lend"]
+_arrow_release_c = _C["mojolearn_arrow_release"]
+_DLPACK_VERSIONED = 1  # capi MOJOLEARN_DLPACK_VERSIONED
+_DLPACK_READ_ONLY = 2  # capi MOJOLEARN_DLPACK_READ_ONLY
+#: CPython's capsule calls, as private prototypes (the capsule's address as an int: usable inside a destructor)
+_CAPSULE_NAME = ctypes.PYFUNCTYPE(c_char_p, ctypes.py_object)(("PyCapsule_GetName", ctypes.pythonapi))
+_CAPSULE_NAME_AT = ctypes.PYFUNCTYPE(c_char_p, c_void_p)(("PyCapsule_GetName", ctypes.pythonapi))
+_CAPSULE_POINTER_AT = ctypes.PYFUNCTYPE(c_void_p, c_void_p, c_char_p)(("PyCapsule_GetPointer", ctypes.pythonapi))
+_CAPSULE_NEW = ctypes.PYFUNCTYPE(ctypes.py_object, c_void_p, c_char_p, c_void_p)(("PyCapsule_New", ctypes.pythonapi))
+_DLTENSOR, _DLTENSOR_VERSIONED = b"dltensor", b"dltensor_versioned"
+#: {a framework adapter's registered class: the library call that gives the object holding its memory} (MAX's Tensor:
+#: its `driver_tensor`, registered by mojolearn.adapters.max); every other class exports itself
+_DLPACK_SOURCES = {}
+
+
+def _dlpack_capsule(obj):
+    """(capsule, the managed tensor's address, its flags word) of an admitted library object's own DLPack export,
+    asked for DLPack 1.x first (a library that does not take `max_version` gives its 0.x capsule)."""
+    root = _device_framework(type(obj))
+    if root == "tensorflow":
+        capsule = sys.modules["tensorflow"].experimental.dlpack.to_dlpack(obj)
+    else:
+        source = _DLPACK_SOURCES.get(type(obj))  # (a framework adapter's class: MAX's Tensor -> its driver buffer)
+        src = obj.detach() if root == "torch" else (source(obj) if source is not None else obj)
+        export = _type_lookup(type(src), "__dlpack__")  # (the class's own method: library code)
+        if export is None:
+            raise TypeError("an array of %s has no DLPack export (__dlpack__), so Mojolearn cannot read it; pass "
+                            "numpy.asarray(obj)" % root)
+        try:
+            capsule = export(src, max_version=(1, 0))
+        except TypeError:
+            capsule = export(src)  # a DLPack 0.x exporter: no max_version keyword
+    name = _CAPSULE_NAME(capsule)
+    if name not in (_DLTENSOR, _DLTENSOR_VERSIONED):
+        raise TypeError("an array of %s exported a capsule named %r, not a DLPack tensor (it was consumed already?)"
+                        % (root, name))
+    return capsule, _CAPSULE_POINTER(capsule, name), (_DLPACK_VERSIONED if name == _DLTENSOR_VERSIONED else 0)
+
+
+def _dlpack_described(obj, arg):
+    """(the 22 descriptor words, info[4], what keeps the memory alive) of an admitted library object, described by the
+    core from its DLPack export (module note above). info[0] is the dtype word to pass (LAYOUT_STRIDED, or
+    LAYOUT_DEVICE | dtype), info[1] 1 when writable, info[2] the rank. The core's refusal names `arg`."""
+    capsule, managed, flags = _dlpack_capsule(obj)
     desc = (c_int64 * _DEVICE_ARRAY_WORDS)()
-    desc[0] = (t.data or 0) + int(t.byte_offset)
-    desc[1], desc[2] = dtype, rank
-    desc[3], desc[4], desc[5] = _DL_VENDOR.get(int(kind), int(kind) + 1000), int(ordinal), 0
-    for a in range(rank):  # driver-loop: over the array's axes (at most eight; the core refuses more)
-        if a < 8:
-            desc[6 + a], desc[14 + a] = shape[a], strides[a]
-    return _DeviceArray(desc, rank, shape, dtype, (obj, src, capsule))
+    info = (c_int64 * 4)()
+    rc = _dlpack_describe_c(managed, flags, desc, info)
+    if rc:
+        word, sep, rest = _text_of_error("mojolearn_dlpack_describe", rc).partition(": ")
+        raise _exception(word + sep + arg + ": " + rest if sep else word)  # (the core's words, the argument named)
+    return desc, info, (desc, obj, capsule)
+
+
+#: audit interchange (AGENTS.md part 4, _common.md: a request the old package served is served): {library: the ONE call
+#: of that library that gives an array's host form}, for the libraries whose DEVICE arrays the old package served
+#: through a host copy their own library made: JAX and TensorFlow (numpy.asarray, i.e. their own __array__, the old
+#: `_laid_out`) and MAX (`Buffer.to(CPU())`, the old `mojolearn.adapters.max.to_array`; registered by that adapter).
+#: Read by `_dlpack_in` for a device array of such a library, and for an object of it whose own DLPack export refuses
+#: (a sharded JAX array, a TensorFlow variable or ragged tensor: numpy.asarray laid them out before). No arithmetic,
+#: one library call. A PyTorch CUDA tensor and a CuPy array have none: they were refused in words before and still are.
+_HOST_FORMS = {
+    "jax": lambda a: _np.asarray(a),
+    "jaxlib": lambda a: _np.asarray(a),
+    "tensorflow": lambda a: _np.asarray(a),
+}
+
+
+class _DLPackHeld:
+    """What keeps a DLPack input alive through the call (the core's words, the library's object, its capsule) and
+    whether the core may write it in place (`_writable`: a scaler's copy=False X). Audit interchange: writable only
+    when the library lends memory it lets be written (PyTorch: `.numpy()`'s view was writable before; a MAX host
+    Buffer) and the export does not say READ_ONLY; a JAX or TensorFlow array was a copy before, never written."""
+    __slots__ = ("desc", "obj", "capsule", "writable")
+
+    def __init__(self, desc, obj, capsule, writable):
+        self.desc, self.obj, self.capsule, self.writable = desc, obj, capsule, writable
+
+
+def _dlpack_in(obj, arg, root, host_form=True):
+    """An admitted library object (`root` its library) as the call's array (`_strided_in`): a host tensor its strided
+    descriptor (an `_In` over the core's words, LAYOUT_STRIDED; `_descriptor` reads it as the `_Strided` it is), no
+    copy. A device tensor of a library with a host form (`_HOST_FORMS`: JAX, TensorFlow, MAX) is served through that
+    one host copy its library makes, as the old package served it; any other device tensor keeps its device-array
+    descriptor (LAYOUT_DEVICE | dtype), which the core refuses in words wherever host arrays are read."""
+    hosted = _HOST_FORMS.get(root) if host_form else None
+    if hosted is None:
+        described = _dlpack_described(obj, arg)
+    else:
+        try:
+            described = _dlpack_described(obj, arg)
+        except Exception:  # noqa: BLE001 (the library's own export refused it: its host form laid it out before)
+            described = None
+        if described is None or int(described[1][0]) != LAYOUT_STRIDED:
+            host = hosted(obj)  # the one host copy, made by the caller's own library
+            found = _strided_in(host, arg) if root != "max" else _dlpack_in(host, arg, root, False)
+            found.keep = (found.keep, host, obj)
+            found.copied = True
+            return found
+    desc, info, keep = described
+    rank = int(info[2])
+    rows = int(desc[6]) if rank else 1
+    cols = int(desc[7]) if rank >= 2 else 1
+    view = _Strided.from_buffer(desc)  # (the same 22 words)
+    held = _DLPackHeld(desc, obj, keep[2], int(info[1]) == 1 and root in ("torch", "max"))
+    return _In(ctypes.addressof(desc), rows, cols, int(info[0]), (view, held), False, rank)
+
+
+# ---- lane interchange: DLPACK AND ARROW OUT of this package's own Array (`Array.__dlpack__`, `__arrow_c_array__`): the
+# core makes the managed tensor or the Arrow structs over the Array's bytes (capi mojolearn_dlpack_lend / _arrow_lend)
+# and calls `_lend_release(context)` ONCE when the consumer has released the last of them; the Array is held in
+# `_LENT` until then. A capsule the consumer never consumed is released by its destructor (`_capsule_destructor`: the
+# tensor's deleter, or the Arrow struct's release, called once). Layout and lifetime only.
+
+#: {context: (the Array, its descriptor)} of the exports the core still holds
+_LENT = {}
+_LENT_KEYS = iter(range(1, 1 << 62))
+#: {address: the ctypes ArrowSchema / ArrowArray a capsule points at} until that capsule goes
+_ARROW_HELD = {}
+
+
+@ctypes.CFUNCTYPE(None, c_void_p)
+def _lend_release(context):
+    """The lend's release, called once by the core (any thread; ctypes takes the GIL)."""
+    _LENT.pop(context, None)
+
+
+@ctypes.CFUNCTYPE(None, c_void_p)
+def _capsule_destructor(address):
+    """A capsule's destructor: an UNCONSUMED DLPack capsule calls its tensor's deleter once (a consumed one is renamed
+    "used_dltensor" and is the consumer's); an Arrow capsule releases its struct when the consumer did not move it
+    out (a moved struct's release is NULL: nothing is called) and lets the struct's memory go."""
+    name = _CAPSULE_NAME_AT(address)
+    if name == _DLTENSOR or name == _DLTENSOR_VERSIONED:
+        _dlpack_free_c(_CAPSULE_POINTER_AT(address, name), _DLPACK_VERSIONED if name == _DLTENSOR_VERSIONED else 0)
+    elif name == b"arrow_array" or name == b"arrow_schema":
+        pointer = _CAPSULE_POINTER_AT(address, name)
+        if name == b"arrow_array":
+            _arrow_release_c(pointer, None)
+        else:
+            _arrow_release_c(None, pointer)
+        _ARROW_HELD.pop(pointer, None)
+
+
+_CAPSULE_DESTRUCTOR = ctypes.cast(_capsule_destructor, c_void_p).value
+_LEND_RELEASE = ctypes.cast(_lend_release, c_void_p).value
+
+
+def _lent_capsule(array, kind, versioned):
+    """`array` (an Array) as a DLPack capsule (`kind` "dlpack") or an (ArrowSchema, ArrowArray) capsule pair ("arrow")
+    over its own bytes, made by the core; the core's refusal (a dtype the form has none of) raised in its words."""
+    found = _strided_in(array, "array")
+    d = _descriptor(found)
+    key = next(_LENT_KEYS)
+    _LENT[key] = (array, found.keep)
+    if kind == "dlpack":
+        managed = c_int64(0)
+        flags = (_DLPACK_VERSIONED if versioned else 0) | (_DLPACK_READ_ONLY if array._view.readonly else 0)
+        rc = _dlpack_lend_c(ctypes.addressof(d), flags, _LEND_RELEASE, key, byref(managed))
+        if rc:
+            _LENT.pop(key, None)  # (the core never calls the release of a refused lend)
+            _raise("mojolearn_dlpack_lend", rc)
+        return _CAPSULE_NEW(managed.value, _DLTENSOR_VERSIONED if versioned else _DLTENSOR, _CAPSULE_DESTRUCTOR)
+    schema, arr = _ArrowSchemaC(), _ArrowArrayC()
+    rc = _arrow_lend_c(ctypes.addressof(d), _LEND_RELEASE, key, ctypes.addressof(arr), ctypes.addressof(schema))
+    if rc:
+        _LENT.pop(key, None)
+        _raise("mojolearn_arrow_lend", rc)
+    _ARROW_HELD[ctypes.addressof(schema)] = schema
+    _ARROW_HELD[ctypes.addressof(arr)] = arr
+    return (_CAPSULE_NEW(ctypes.addressof(schema), b"arrow_schema", _CAPSULE_DESTRUCTOR),
+            _CAPSULE_NEW(ctypes.addressof(arr), b"arrow_array", _CAPSULE_DESTRUCTOR))
+
+
+# ---- lane interchange: SAME TYPE OUT AS IN (scikit-learn's convention for array-API inputs). When a call's FIRST array
+# argument (X, else y, of an estimator method; the first of a method's array block; the first array of a function) is
+# an admitted library's own array (`_device_framework`, exact type identity), every array the call answers is handed to
+# that library through DLPack: the library's own `from_dlpack` over the core's output bytes (a NumPy array or this
+# package's Array: no copy). A NumPy input, a list, a pandas / Polars / pyarrow input and every other input are
+# answered as before. Mixed inputs: the first array argument's library decides. A scalar, a string, an estimator and
+# None are returned as they are; a tuple or list of outputs is walked (its items only). Device: an estimator method or
+# a function refuses a device array in words (the core), so a device input never reaches an answer here; a Program's
+# run on device arrays answers the device arrays its framework allocated (`_device_run`).
+
+#: {library: its own from_dlpack} (looked up in sys.modules: the caller's input proves the library is imported)
+_FROM_DLPACK = {
+    "torch": lambda a: sys.modules["torch"].from_dlpack(a),
+    "cupy": lambda a: sys.modules["cupy"].from_dlpack(a),
+    "jax": lambda a: sys.modules["jax"].dlpack.from_dlpack(a),
+    "jaxlib": lambda a: sys.modules["jax"].dlpack.from_dlpack(a),
+    "tensorflow": lambda a: sys.modules["tensorflow"].experimental.dlpack.from_dlpack(a.__dlpack__()),
+}
+
+
+def _first_array(arrays):
+    """The first array of a call's arrays (a sequence, or a dict of named arrays: its first value), skipping None.
+    Read once per call."""
+    if isinstance(arrays, dict):
+        arrays = arrays.values()
+    for a in arrays:  # small-loop(the call's array arguments, until the first given one)
+        if a is not None:
+            return a
+    return None
+
+
+def _answer_library(obj):
+    """The library whose arrays the call answers in (`_FROM_DLPACK`'s key), or None (answered as before). One dict
+    lookup per call (`_device_framework`: two)."""
+    if obj is None:
+        return None
+    root = _device_framework(type(obj))
+    return root if root in _FROM_DLPACK else None
+
+
+def _answered(value, root):
+    """A method's answer in the caller's array library (`_same_type`) when its first array argument chose one, else as
+    it is: one compare for every other call."""
+    return value if root is None else _same_type(value, root)
+
+
+def _same_type(value, root):
+    """`value` with every NumPy array / Array in it (itself, or the items of a tuple / list of outputs) made the
+    caller's library's array by its own from_dlpack (no copy). Driver loop over the call's outputs only."""
+    convert = _FROM_DLPACK[root]
+
+    def one(a):
+        t = type(a)
+        if t is Array or (_NDARRAY is not None and t is _NDARRAY):
+            # audit interchange: only numbers and booleans have a DLPack form; an answer of strings (a classifier's
+            # str classes), objects or date-times stays the array it was before (scikit-learn's array-API rule keeps
+            # such classes in NumPy too), and an answer the library cannot borrow (DLPack's own refusal, BufferError:
+            # read-only memory under a 0.x consumer, a dtype the library has no type for) is answered as before
+            kind = a.typestr[1] if t is Array else a.dtype.kind
+            if kind not in "biufc":
+                return a
+            try:
+                return convert(a)
+            except BufferError:
+                return a
+        if t is tuple:
+            return tuple(one(x) for x in a)  # driver-loop: over the call's outputs
+        if t is list:
+            return [one(x) for x in a]  # driver-loop: over the call's outputs
+        return a
+    return one(value)
+
+
+# (Deleted, lane interchange: `_dlpack_lent`, the DLTensor read in Python (its dtype, vendor and stride tables). The
+# core reads the managed tensor: `_dlpack_described`, capi mojolearn_dlpack_describe.)
 
 
 def _program_output_specs(est):
@@ -3491,18 +3721,9 @@ def _torch_answer(value, tensors, torch=None):
     here."""
     if torch is None:
         torch = _torch_admitted()
-
-    def one(a):
-        if a is None or _library_of(type(a)) == "torch":  # (audit owed-py: exact type, not the declared module)
-            return a
-        if _np is not None:
-            return torch.from_numpy(_np.ascontiguousarray(a))
-        return torch.as_tensor(a)
-    if isinstance(value, tuple):
-        return tuple(one(a) for a in value)
-    if isinstance(value, list):
-        return [one(a) for a in value]
-    return one(value)
+    # lane interchange: the one output path of every PyTorch answer (`_same_type`: torch.from_dlpack over the core's
+    # output, no copy); was torch.from_numpy(numpy.ascontiguousarray(a)) here, torch.as_tensor without NumPy
+    return _same_type(value, "torch")
 
 
 # (Deleted, lane thin5-core D3: `_per_key`, `_chains`, `_unchain`, the bayes diagnostics' dict of arrays and (chain,
@@ -5786,15 +6007,19 @@ class _Estimator:
     def _apply(self, slot, X, y, w, kw, inputs=None):
         """One call of a fitted estimator by slot: a rows output sized by mojolearn_member_outputs and written by
         the core into the array returned, or SCORE's one number. `inputs`: the array-valued inputs sent as named
-        values (`_with_inputs`)."""
+        values (`_with_inputs`). Lane interchange: its arrays answered in the caller's array library when X (else y)
+        is a PyTorch / CuPy / JAX / TensorFlow / MAX array (`_answered`: the scikit-learn array-API convention,
+        through DLPack, no copy); NumPy and every other input as before. (Audit interchange: applied at each return,
+        never in a wrapper: a wrapper frame moved every warning's `stacklevel` off the user's line.)"""
+        root = _answer_library(X if X is not None else y)
         _usable(slot)
         d = self.__dict__
         if slot.sparse_out and _sparse_layout(X) is not None:
-            return self._sparse_call(slot, X, kw)
+            return _answered(self._sparse_call(slot, X, kw), root)
         if isinstance(X, _Ragged):
             # lane thin3-core (row 31): a ragged X's items go as the call's ARRAY LIST, answered in a RESULT (the joined
             # X's sizes are the core's); one isinstance test for every other call
-            return self._named(slot, X, None, w, kw, inputs)
+            return _answered(self._named(slot, X, None, w, kw, inputs), root)
         # audit runtime-decisions: X given as its columns (`_Columns`: NonlinearMixedEffects.predict(ID, TIME)) goes as
         # named arrays the core stacks; the call's rows for the output's sizing are a column's length (a shape read)
         X, y, cols_x, cols_y = _columns_apart(X, y)
@@ -5830,7 +6055,7 @@ class _Estimator:
                     or (form[7] == CALL_FORM_KEYWORDS and kw)):
                 # (lane adapters-thin, row 1: MOJOLEARN_CALL_FORM_LIST, a fit of several outputs: the core answers one
                 # array per output in the RESULT; the list is read as the RESULT says, nothing cut here)
-                return self._result_call(h, slot.op, x, ya, _NO_IN, named, slot.flags)
+                return _answered(self._result_call(h, slot.op, x, ya, _NO_IN, named, slot.flags), root)
             rows, cols, code, rank = form[0], form[1], form[2], form[3]
             # (lane thin4-core, D1 a: the 17-word form's answer rank and extents in X's terms, words 8 .. 16: the dst is
             # allocated in X's shape, the same C-order bytes; a rank-0 answer is Python's scalar)
@@ -5839,7 +6064,7 @@ class _Estimator:
             self._call(slot, h, x, ya, _NO_IN, named, dst, rows, cols, code, None, rank == 1, block=block)
             if shaped and form[8] == 0:
                 return out.item() if hasattr(out, "item") else out[()]
-        return out
+        return _answered(out, root)
 
     def _label_sets(self, slot, y):
         """THE LABEL SETS (lane api-fix, from mlb-fix's FOR api-fix; plan `label_sets`: MultiLabelBinarizer fit /
@@ -5958,7 +6183,11 @@ class _Estimator:
         order, or a dict for named arrays), one dst per tensor / int output (one int64) and state output (two int64:
         family, handle), a RESULT for data / tensors outputs and the call's `*value` for a scalar. `specs`: each
         param's (key bytes, value type, reading). Returns the method's outputs as Python's: one itself, several a
-        tuple, none the estimator ("self") or None."""
+        tuple, none the estimator ("self") or None. Lane interchange: its arrays answered in the library of the first
+        array of `arrays` when it is a PyTorch / CuPy / JAX / TensorFlow / MAX array (`_answered`); every other call
+        as before. (Audit interchange: at the return, never in a wrapper frame, which moved `_block_call`'s warnings
+        off the user's line.)"""
+        root = _answer_library(_first_array(arrays))
         _usable(slot)
         d = self.__dict__
         last = -1
@@ -5970,7 +6199,8 @@ class _Estimator:
             key, vtype, reading = specs[k]
             _pack_value(named, key, values[k], vtype, reading)
         n, _keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
-        return self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep, into=into)
+        return _answered(self._block_call(slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep,
+                                          into=into), root)
 
     def _block_call(self, slot, n, kinds, numbers, integers, texts, tuples, handles, arrays, keep, x=None,
                     keywords=None, into=None):
@@ -7077,6 +7307,15 @@ def _out_buffer(obj, key):
 
 
 def _function_call(f, arrays, values, outs=()):
+    """`_function_call_body`, its arrays answered in the library of its first array argument when that is a PyTorch /
+    CuPy / JAX / TensorFlow / MAX array (`_same_type`, lane interchange: fft, linalg, signal, stats and every other
+    function family alike); every other call as before."""
+    root = _answer_library(_first_array(v for _key, v in arrays))
+    out = _function_call_body(f, arrays, values, outs)
+    return out if root is None else _same_type(out, root)
+
+
+def _function_call_body(f, arrays, values, outs=()):
     """ONE CALL of a function: its arrays (a tuple of (key, value); None: an absent optional one), its values (a
     tuple of (key, value, default): a value that is its default object is not sent), and `outs` ((output name, the
     caller's array or None) for each parameter that names an output's dst: written in place and returned). Returns
@@ -7321,7 +7560,9 @@ def _function_call(f, arrays, values, outs=()):
         if result.value:
             _result_free(result.value)
     del keep, ins, held
-    _warn(notes, 3)
+    # audit interchange: 4, the user's line: _function_call_body <- _function_call (the lane's same-type frame) <- the
+    # public function <- the user (was 3 before that frame came; the one caller of this body is `_function_call`)
+    _warn(notes, 4)
     if per_key:
         return keyed
     if f.states or f.texts:
@@ -7535,7 +7776,10 @@ def _present_of(result, n):
     rows, cols, dtype = c_int64(), c_int64(), c_int64()
     if _result_get(result, _PRESENT_KEY, None, 0, -1, byref(rows), byref(cols), byref(dtype)):
         return None
-    count = max(rows.value * cols.value, 0)
+    # (lane r8-go-py, round 8: lfilter / sosfilt zf, lu_factor a, rank_genes_groups pts_rest still KeyError with
+    # "@present" in the RESULT: the field is rank 1, which the sizing answers as rows n, cols 0 (core/capi
+    # `_function_present`: ResultArray(rank 1, rows n, cols 0)); rows * cols was 0, so every output read as present)
+    count = max(rows.value * (cols.value if cols.value > 0 else 1), 0)
     buf = ctypes.create_string_buffer(max(count, n, 1))
     for k in range(count, max(count, n)):  # driver-loop: over the outputs @present does not cover (none: exist)
         buf[k] = b"\x01"

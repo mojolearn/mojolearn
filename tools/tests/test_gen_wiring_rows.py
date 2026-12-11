@@ -340,7 +340,7 @@ def test_positions_outputs_expected_with_the_index_base():
          "by_key_outputs": [], "outputs": [{"name": "members", "nested": False}], "sizes_outputs": [],
          "bool_outputs": [], "state_rows_outputs": [], "text_outputs": []}
     assert 'positions = String["members"]' in julia_template.function_slot(f)
-    runner = (ROOT / "julia" / "Mojolearn.jl" / "test" / "runtests.jl").read_text(encoding="utf-8")
+    runner = (ROOT / "julia" / "Mojolearn.jl" / "test" / "testsets.jl").read_text(encoding="utf-8")
     assert 'Mojolearn._FUNCTIONS[slot_i].positions' in runner
     # (thin6-g2, fixed at the merge: the core's "no position" is -1 in every base and is not shifted)
     assert '(x["name"] in positions && e >= 0 ? 1 : 0)' in runner

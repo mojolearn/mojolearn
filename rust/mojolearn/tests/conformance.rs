@@ -19,7 +19,7 @@ use std::sync::OnceLock;
 
 use mojolearn::estimators::registry;
 use mojolearn::{
-    call_function, column, ArrayData, ArrayRef, Attribute, DateTimes, Device, Error, Estimator, FunctionOutput, Labels, MatrixView,
+    call_function, column, ArrayData, ArrayRef, Attribute, Bf16, DateTimes, Device, Error, Estimator, FunctionOutput, Labels, MatrixView,
     Mode, Options, Output, Outputs, PackedText, Params, SavedState, Target, Value,
 };
 
@@ -282,13 +282,19 @@ fn case_value(kind: &str, v: &Node, cols: usize) -> Result<CaseValue, String> {
                     if row.items().len() != width {
                         return Err(format!("an array value whose rows are not {width} numbers each"));
                     }
-                    data.extend(numbers_of(row, false).ok_or_else(no)?);
+                    // (lane r8-cpp-rust: an element may be the format's number words inf / -inf / nan, as the C runner
+                    // reads them)
+                    data.extend(numbers_of(row, true).ok_or_else(no)?);
                 }
                 CaseValue::Array { data, cols: width }
-            } else if cols > 0 {
-                return Err(format!("an array value whose rows are not {cols} numbers each"));
             } else {
-                CaseValue::Array { data: numbers_of(v, false).ok_or_else(no)?, cols: 0 }
+                // a flat value: its columns stated (row-major, an empty one 0 x cols), else a vector (lane r8-cpp-rust:
+                // a flat value with cols was refused, as C++ did)
+                let data = numbers_of(v, true).ok_or_else(no)?;
+                if cols > 0 && data.len() % cols != 0 {
+                    return Err(format!("a flat array value of {} numbers with {cols} columns stated", data.len()));
+                }
+                CaseValue::Array { data, cols }
             }
         }
         _ => return Err(format!("a conformance value of kind {kind:?} the Rust runner does not map")),
@@ -441,6 +447,8 @@ struct FnCase {
     arrays: Vec<FnArray>,
     expect: Vec<FnExpect>,
     refusal: Option<String>,
+    /// lane r8-cpp-rust: the column the case is for ("" / "any": every column), as the C runner's case_skip reads it
+    column: String,
 }
 
 /// One function's generic case.
@@ -452,7 +460,28 @@ struct FunctionCase {
     refusal: Option<Refusal>,
     twice: bool,
     cases: Vec<FnCase>,
+    /// audit r8-cpp-rust: the record's "verify" values (the core verify lane's succeeding call) when they need no made
+    /// state and no array: the other values the stated refusal is given beside its param when no inline case succeeds
+    verify_base: Option<FnCase>,
 }
+
+/// audit r8-cpp-rust: the stated refusals no replay could reach (no succeeding case, no verify values, no refused case
+/// of the same words; or a function this column does not run), counted and printed. Round 8's C++ log had 17; the
+/// verify values and same-words refused cases reach 8 of them. A function this column does not run is LEFT by its
+/// column refusal (parallel_classical's 3 on a CPU library); any other LEFT one must be of this list, else the run
+/// fails: tokenizer_for and diffusion_pseudotime (their verify values make an estimator state), read_pairs,
+/// verify_compare and verify_challenge (they read files), single_cell_plan (no case). As the C++ runner's list.
+const SCHEMA_REFUSALS_LEFT_OK: [&str; 6] = [
+    "lm_corpus.tokenizer_for",
+    "manifold.diffusion_pseudotime",
+    "adapters.medimage.read_pairs",
+    "verify_compare",
+    "verify_challenge",
+    "adapters.single_cell.single_cell_plan",
+];
+static SCHEMA_REFUSALS_LEFT: AtomicUsize = AtomicUsize::new(0);
+/// audit r8-cpp-rust: function cases of another column (the C runner's case_skip), not replayed: counted and printed.
+static FUNCTION_CASES_OTHER_COLUMN: AtomicUsize = AtomicUsize::new(0);
 
 /// The case file as the tests replay it.
 #[derive(Debug, Default)]
@@ -475,10 +504,12 @@ struct Cases {
     records: Vec<(char, usize, usize)>,
 }
 
-/// The kinds of the C array dtypes the crate hands as given (BF16 has no element type here); an expectation may name
-/// BF16 too.
-/// (lane arrow-y: DATETIME_NS, resample's datetime array, as [`DateTimes`]: int64 nanoseconds, 8 bytes each)
-const ARRAY_DTYPES: [&str; 11] = ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "C64", "C128", "TEXT", "DATETIME_NS"];
+/// The case format's dtype words, every one (tools/ops/conformance_cases.py DTYPES, THE ONE dtype table): the crate
+/// hands each as given (BF16 as [`Bf16`] raw bits, BOOL as `bool` bytes described at the call, DATETIME_NS as
+/// [`DateTimes`]). (lane r8-cpp-rust: BF16 and BOOL were missing, so every conformance test panicked reading the file
+/// at tanimoto_similarity's BOOL array.)
+const ARRAY_DTYPES: [&str; 13] =
+    ["F32", "F64", "I32", "I64", "U8", "BF16", "U32", "I8", "C64", "C128", "TEXT", "BOOL", "DATETIME_NS"];
 
 fn case_path() -> String {
     std::env::var("MOJOLEARN_CASES")
@@ -772,7 +803,6 @@ fn fn_case(c: &Node) -> Result<FnCase, String> {
     for a in c.get("arrays").items() {
         let dtype = a.get("dtype").str_or("").to_owned();
         if !ARRAY_DTYPES.contains(&dtype.as_str()) {
-            // BF16: the crate has no bfloat16 element type (ArrayElement), so it cannot hand such an array as given
             return Err(format!("array {} has dtype {dtype:?} (the Rust case form takes {})", a.get("key").str_or(""), ARRAY_DTYPES.join(" / ")));
         }
         let text = dtype == "TEXT";
@@ -790,7 +820,7 @@ fn fn_case(c: &Node) -> Result<FnCase, String> {
     for x in c.get("expect").items() {
         let dtype = x.get("dtype").text().map(str::to_owned);
         if let Some(d) = &dtype {
-            if !ARRAY_DTYPES.contains(&d.as_str()) && d != "BF16" {
+            if !ARRAY_DTYPES.contains(&d.as_str()) {
                 return Err(format!("expects {} of dtype {d:?}, which the Rust case form does not name", x.get("name").str_or("")));
             }
         }
@@ -814,6 +844,7 @@ fn fn_case(c: &Node) -> Result<FnCase, String> {
         arrays,
         expect,
         refusal: c.get("refusal").text().filter(|t| !t.is_empty()).map(str::to_owned),
+        column: c.get("column").str_or("").to_owned(),
     })
 }
 
@@ -825,7 +856,7 @@ fn function_record(f: &Node, out: &mut Cases) -> Result<(), String> {
         kinds_known(k.get("values"), &path)?;
         for a in k.get("arrays").items().iter().chain(k.get("expect").items()) {
             if let Some(d) = a.get("dtype").text() {
-                if !ARRAY_DTYPES.contains(&d) && d != "BF16" {
+                if !ARRAY_DTYPES.contains(&d) {
                     return Err(format!("{path}: the unknown dtype word {d:?}"));
                 }
             }
@@ -856,12 +887,23 @@ fn function_record(f: &Node, out: &mut Cases) -> Result<(), String> {
         }
     }
     let skip = f.get("skip");
+    // audit r8-cpp-rust: the verify lane's values, read as a case (values only: one that makes a state or takes arrays
+    // is not a stand-in here)
+    let v = f.get("verify");
+    let verify_base = if v.truthy() && !v.get("makes").truthy() && v.get("arrays").items().is_empty()
+        && !v.get("values").items().is_empty()
+    {
+        fn_case(v).ok()
+    } else {
+        None
+    };
     out.functions.push(FunctionCase {
         skip: skip.truthy().then(|| skip.text().map_or_else(|| format!("{skip:?}"), str::to_owned)),
         unknown_keyword: f.get("unknown_keyword").str_or("").to_owned(),
         refusal,
         twice: f.get("twice").truthy(),
         cases,
+        verify_base,
         path,
     });
     Ok(())
@@ -1340,6 +1382,9 @@ enum CaseArray {
     I8(Vec<i8>),
     C64(Vec<[f32; 2]>),
     C128(Vec<[f64; 2]>),
+    // lane r8-cpp-rust: bfloat16 as its raw bits (the case's integers, as the C stores them) and BOOL as bytes 0 / 1
+    Bf16(Vec<Bf16>),
+    Bool(Vec<bool>),
     Text(PackedText),
     // lane arrow-y: int64 nanoseconds, passed as datetimes (ArrayRef::datetimes, rank 1)
     DateTime(DateTimes),
@@ -1357,6 +1402,8 @@ impl CaseArray {
             "I8" => CaseArray::I8(a.data.iter().map(|&v| v as i8).collect()),
             "C64" => CaseArray::C64(a.data.chunks_exact(2).map(|p| [p[0] as f32, p[1] as f32]).collect()),
             "C128" => CaseArray::C128(a.data.chunks_exact(2).map(|p| [p[0], p[1]]).collect()),
+            "BF16" => CaseArray::Bf16(a.data.iter().map(|&v| Bf16(v as u16)).collect()),
+            "BOOL" => CaseArray::Bool(a.data.iter().map(|&v| v != 0.0).collect()),
             "TEXT" => CaseArray::Text(PackedText::new(&a.texts)?),
             "DATETIME_NS" => CaseArray::DateTime(DateTimes::from_nanoseconds(a.data.iter().map(|&v| v as i64).collect())),
             _ => CaseArray::F64(a.data.clone()),
@@ -1384,6 +1431,8 @@ impl CaseArray {
             CaseArray::I8(v) => ArrayRef::of(v, shape),
             CaseArray::C64(v) => ArrayRef::of(v, shape),
             CaseArray::C128(v) => ArrayRef::of(v, shape),
+            CaseArray::Bf16(v) => ArrayRef::of(v, shape),
+            CaseArray::Bool(v) => ArrayRef::bools(v, shape),
             // a TEXT array: rank 1, its values (header: "rank 1 [values]")
             CaseArray::Text(t) => Ok(ArrayRef::from(t)),
             CaseArray::DateTime(d) => Ok(ArrayRef::datetimes(d)),
@@ -1399,6 +1448,9 @@ fn call_case(path: &str, case: Option<&FnCase>, extra: Option<(&str, Value)>) ->
     let mut values: Vec<(&str, Value)> =
         case.map(|c| c.values.iter().map(|(k, v)| (k.as_str(), value(v))).collect()).unwrap_or_default();
     if let Some(extra) = extra {
+        // (audit r8-cpp-rust: the stated refusal's param REPLACES the case's own value of it, as the C++ runner sets it;
+        // it was given twice when the case gives it, as the verify values give mc_barrier's flag)
+        values.retain(|(k, _)| *k != extra.0);
         values.push(extra);
     }
     call_function(path, &views, &values)
@@ -1418,6 +1470,12 @@ fn numbers(out: &FunctionOutput) -> Vec<f64> {
         FunctionOutput::Array(a) if a.complex128().is_some() => {
             a.complex128().unwrap_or_default().iter().flat_map(|p| [p[0], p[1]]).collect()
         }
+        // lane r8-cpp-rust: a BF16 output (held as its bytes) is its raw 16-bit words, as the case states them and the C
+        // runner compares them (it read each byte as a number)
+        FunctionOutput::Array(a) if a.dtype() == mojolearn_sys::MOJOLEARN_DTYPE_BF16 => match a.data() {
+            ArrayData::U8(v) => v.chunks_exact(2).map(|p| f64::from(u16::from_ne_bytes([p[0], p[1]]))).collect(),
+            _ => Vec::new(),
+        },
         FunctionOutput::Array(a) => match a.data() {
             ArrayData::F32(v) => v.iter().map(|&x| f64::from(x)).collect(),
             ArrayData::F64(v) => v.clone(),
@@ -1443,22 +1501,36 @@ fn numbers(out: &FunctionOutput) -> Vec<f64> {
 /// The same outputs, bit for bit: the same names in the same order, the same shapes and the same element bits (a NaN
 /// output equals itself; `==` on the outputs would call two identical NaN outputs different).
 fn same_bits(a: &Outputs, b: &Outputs) -> bool {
-    a.len() == b.len()
-        && a.iter().zip(b.iter()).all(|((na, oa), (nb, ob))| {
-            let shapes = match (oa, ob) {
-                (FunctionOutput::Array(x), FunctionOutput::Array(y)) => x.shape() == y.shape(),
-                (FunctionOutput::Scalar(_), FunctionOutput::Scalar(_)) => true,
-                (FunctionOutput::Texts(x), FunctionOutput::Texts(y)) => x == y,
-                (FunctionOutput::Text(x), FunctionOutput::Text(y)) => x == y,
-                (FunctionOutput::Fields(x), FunctionOutput::Fields(y)) => same_bits(x, y),
-                _ => false,
-            };
-            let (va, vb) = (numbers(oa), numbers(ob));
-            na == nb
-                && shapes
-                && va.len() == vb.len()
-                && va.iter().zip(&vb).all(|(x, y)| x.to_bits() == y.to_bits())
-        })
+    a.len() == b.len() && a.iter().zip(b.iter()).all(|((na, oa), (nb, ob))| na == nb && same_output(oa, ob))
+}
+
+/// One output of two equal calls, bit for bit. Audit r8-cpp-rust: a nested List / Tuple / Map, a Bool, a None, a
+/// Sparse, a Given and a States output fell to "different" (round 8's one "same call twice" line was lm_corpus.prepare,
+/// whose TokenizedCorpus is a NEW state each call). NEW states are distinct objects by design, as Python's two calls
+/// return two objects: the same count of them is the same answer (the C runner compares only expected outputs).
+fn same_output(oa: &FunctionOutput, ob: &FunctionOutput) -> bool {
+    let shapes = match (oa, ob) {
+        (FunctionOutput::Array(x), FunctionOutput::Array(y)) => x.shape() == y.shape() && x.dtype() == y.dtype(),
+        (FunctionOutput::Scalar(_), FunctionOutput::Scalar(_)) => true,
+        (FunctionOutput::Texts(x), FunctionOutput::Texts(y)) => x == y,
+        (FunctionOutput::Text(x), FunctionOutput::Text(y)) => x == y,
+        (FunctionOutput::Fields(x), FunctionOutput::Fields(y)) | (FunctionOutput::Map(x), FunctionOutput::Map(y)) => {
+            return same_bits(x, y);
+        }
+        (FunctionOutput::List(x), FunctionOutput::List(y)) | (FunctionOutput::Tuple(x), FunctionOutput::Tuple(y)) => {
+            return x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same_output(p, q));
+        }
+        (FunctionOutput::Sparse(x), FunctionOutput::Sparse(y)) => {
+            x.rows == y.rows && x.cols == y.cols && x.indptr == y.indptr && x.indices == y.indices
+        }
+        (FunctionOutput::None, FunctionOutput::None) => true,
+        (FunctionOutput::Bool(x), FunctionOutput::Bool(y)) => x == y,
+        (FunctionOutput::Given(x), FunctionOutput::Given(y)) => x == y,
+        (FunctionOutput::States(x), FunctionOutput::States(y)) => return x.len() == y.len(),
+        _ => false,
+    };
+    let (va, vb) = (numbers(oa), numbers(ob));
+    shapes && va.len() == vb.len() && va.iter().zip(&vb).all(|(x, y)| x.to_bits() == y.to_bits())
 }
 
 /// The MOJOLEARN_DTYPE_* word of a case dtype name (gen_function_schema.py CASE_C_TYPES' words).
@@ -1472,6 +1544,7 @@ fn dtype_word(name: &str) -> Option<i64> {
         "U8" => sys::MOJOLEARN_DTYPE_U8,
         "TEXT" => sys::MOJOLEARN_DTYPE_TEXT,
         "BF16" => sys::MOJOLEARN_DTYPE_BF16,
+        "BOOL" => sys::MOJOLEARN_DTYPE_BOOL,
         "U32" => sys::MOJOLEARN_DTYPE_U32,
         "I8" => sys::MOJOLEARN_DTYPE_I8,
         "C64" => sys::MOJOLEARN_DTYPE_C64,
@@ -1529,11 +1602,31 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
     // same call twice gives the same outputs; the schema's refusal and the unknown keyword in the function's words,
     // with the first case's arrays where the function requires arrays (a function with required arrays and no case
     // owes one: owes_case, its C smoke covers it)
-    report(each(&cases().functions, |f, failures| {
+    let failures = each(&cases().functions, |f, failures| {
         if f.skip.is_some() {
             return;
         }
+        // lane r8-cpp-rust: a case of another column is not replayed (the C runner's case_skip: "gpu" cases on a CPU
+        // column); an unknown column word fails
+        let col = match column() {
+            Ok(c) => c,
+            Err(e) => {
+                failures.push(format!("{}: the library's column: {e}", f.path));
+                return;
+            }
+        };
+        let mut here = Vec::new();
         for (k, case) in f.cases.iter().enumerate() {
+            match member_cases::column_matches(&case.column, &col) {
+                Some(true) => here.push((k, case)),
+                // (audit r8-cpp-rust: counted and printed below, never silent)
+                Some(false) => {
+                    FUNCTION_CASES_OTHER_COLUMN.fetch_add(1, Ordering::Relaxed);
+                }
+                None => failures.push(format!("{} case {k}: a column word {:?} this runner does not know", f.path, case.column)),
+            }
+        }
+        for &(k, case) in &here {
             let what = format!("{} case {k} ({})", f.path, case.source);
             let got = call_case(&f.path, Some(case), None);
             if let Some(text) = &case.refusal {
@@ -1602,7 +1695,19 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
                 }
             }
         }
-        let first = f.cases.first();
+        // the arrays of the first case of this column that SUCCEEDS (a refused case's own values would be refused
+        // first, in other words), as the C++ runner takes them
+        let succeeding = here.iter().map(|&(_, c)| c).find(|c| c.refusal.is_none());
+        // audit r8-cpp-rust: with no succeeding case, the function's other values come from a refused case of this
+        // column refused in the stated refusal's very words (its values reach that check: forecast_arima's estimator,
+        // require_vocabulary's tokenizer, verify_install_reference's produced), else from the verify lane's values (a
+        // succeeding call: cheby1 / cheby2, mc_barrier / mc_american), so the stated refusal is compared, not LEFT
+        let first = succeeding
+            .or_else(|| {
+                let text = f.refusal.as_ref().map(|r| r.text.as_str())?;
+                here.iter().map(|&(_, c)| c).find(|c| c.refusal.as_deref() == Some(text))
+            })
+            .or(f.verify_base.as_ref());
         if first.is_none() {
             match required_arrays(&f.path) {
                 Ok(0) => {}
@@ -1617,9 +1722,40 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
         expect_refused(failures, &format!("{} bogus=True", f.path), got, &f.unknown_keyword);
         if let Some(r) = &f.refusal {
             let got = call_case(&f.path, first, Some((r.param.as_str(), value(&r.value)))).map(|_| ());
+            // lane r8-cpp-rust (as C++): with no succeeding case to give the function's other values, a function that
+            // requires some is refused for them first (the core's order: keys, missing, then each param): that stated
+            // refusal cannot be reached here and is LEFT with the core's words
+            if first.is_none() {
+                if let Err(e) = &got {
+                    let words = e.text().to_string();
+                    // (also a function this column does not run: its column refusal comes before any param)
+                    let missing = words.contains("() missing ") && words.contains(" required ");
+                    let other_column = words.contains("has no kernel on this library's column");
+                    if (missing || other_column) && words != r.text {
+                        println!("LEFT: {}: its stated refusal needs values no succeeding case gives ({words})", f.path);
+                        SCHEMA_REFUSALS_LEFT.fetch_add(1, Ordering::Relaxed);
+                        if !other_column && !SCHEMA_REFUSALS_LEFT_OK.contains(&f.path.as_str()) {
+                            failures.push(format!(
+                                "{}: its stated refusal was LEFT, and it is not one of the functions stated to have no \
+                                 values that reach it (SCHEMA_REFUSALS_LEFT_OK)",
+                                f.path
+                            ));
+                        }
+                        return;
+                    }
+                }
+            }
             expect_refused(failures, &format!("{} {}={:?}", f.path, r.param, r.value), got, &r.text);
         }
-    }));
+    });
+    // audit r8-cpp-rust: the LEFT stated refusals counted and printed (each a listed function's or another column's)
+    let left = SCHEMA_REFUSALS_LEFT.load(Ordering::Relaxed);
+    println!("function stated refusals LEFT: {left} (each a listed function or another column's)");
+    println!(
+        "function cases of another column, not replayed here: {}",
+        FUNCTION_CASES_OTHER_COLUMN.load(Ordering::Relaxed)
+    );
+    report(failures);
 }
 
 /// A fit on rows x outputs labels answers a list-form method's per-output form as one (n, k_j) part per output, k_j the

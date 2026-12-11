@@ -1,11 +1,18 @@
 --- a/core/philox_neural.mojo
 +++ b/core/philox_neural.mojo
-@@ -261,6 +261,8 @@
-     ctx.synchronize()
-     ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out_buf)
-     ctx.synchronize()
+@@ -315,6 +315,8 @@
+         ctx.synchronize()
+         ctx.enqueue_copy(dst_ptr=out_ptr, src_buf=out_buf)
+         ctx.synchronize()
++        if n > 0:  # SABOTAGE: the first draw moved by 1/128
++            out_ptr[0] = out_ptr[0] + Float32(0.0078125)
+         _ = out_buf^
+         _ = in_buf^
+         return n
+@@ -370,4 +372,6 @@
+         neural_rng_kernel_cell(gid_, _l1_a0, _l1_a1, _l1_a2, _l1_a3, _l1_a4, _l1_a5, _l1_a6, _l1_a7, _l1_a8, _l1_a9)
+
+     host_launch(_launch_1, launch_count(((n + NRNG_TPB - 1) // NRNG_TPB, 1, 1), (NRNG_TPB, 1, 1)), 0)
 +    if n > 0:  # SABOTAGE: the first draw moved by 1/128
 +        out_ptr[0] = out_ptr[0] + Float32(0.0078125)
-     _ = out_buf^
-     _ = in_buf^
      return n

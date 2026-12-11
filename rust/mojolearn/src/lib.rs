@@ -39,6 +39,8 @@ pub use runtime::{
     Bf16, Described,
     // lane thin9-g1: a dict value with text values
     DictValue,
+    // lane interchange: a DLPack tensor described by the core; the tensor's deleter and Arrow's releases, once
+    Dlpack, dlpack_free, arrow_release,
 };
 // adapters3 (item 4): an ndarray view of any strides, described for the core (the strided descriptor)
 #[cfg(feature = "ndarray")]

@@ -194,9 +194,9 @@
         {"name": "groups", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The group label of each result row in the labels' own form: int64 for integer labels, float64 for float ones, TEXT for text labels."},
         {"name": "names", "kind": "data", "dtype": "I32", "entry": true, "shape": "[...]", "doc": "Each row's gene (column) indices by score descending, a tie to the lower index: rows x n_genes."},
         {"name": "scores", "kind": "data", "dtype": "F32", "entry": true, "shape": "[...]", "doc": "The scores in that order."},
-        {"name": "pvals", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Two-sided p-values."},
-        {"name": "pvals_adj", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "Adjusted p-values (per row over the genes)."},
-        {"name": "logfoldchanges", "kind": "data", "dtype": "F32", "entry": true, "shape": "[...]", "doc": "log2 fold changes of log1p expression (Scanpy's)."},
+        {"name": "pvals", "kind": "data", "dtype": "F64", "entry": true, "entry_omits": true, "shape": "[...]", "doc": "Two-sided p-values (not with method 'logreg', which answers scores only, as Scanpy's)."},
+        {"name": "pvals_adj", "kind": "data", "dtype": "F64", "entry": true, "entry_omits": true, "shape": "[...]", "doc": "Adjusted p-values (per row over the genes; not with method 'logreg')."},
+        {"name": "logfoldchanges", "kind": "data", "dtype": "F32", "entry": true, "entry_omits": true, "shape": "[...]", "doc": "log2 fold changes of log1p expression (Scanpy's; not with method 'logreg')."},
         {"name": "pts", "kind": "data", "dtype": "F32", "entry": true, "shape": "[...]", "when": {"int": 9, "not": 0}, "doc": "With pts: each pts group's fraction of cells with a nonzero value, genes in column order."},
         {"name": "pts_groups", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "when": {"int": 9, "not": 0}, "doc": "With pts: the labels of the pts rows (the labels' own dtype)."},
         {"name": "pts_rest", "kind": "data", "dtype": "F32", "entry": true, "shape": "[...]", "when": {"int": 9, "not": 0}, "entry_omits": true, "doc": "With pts against 'rest': the same fraction over the rest of the cells."}
