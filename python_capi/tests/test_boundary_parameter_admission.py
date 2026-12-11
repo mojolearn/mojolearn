@@ -90,8 +90,10 @@ CLASSES = [
     ("SpectralEmbedding", {"n_components": 2, "n_neighbors": 5}, ["n_components", "n_neighbors", "gamma",
                                                                   "random_state"], None),
 ]
-# Every parameter is admitted by its type whatever solver the fit takes (scikit-learn validates TruncatedSVD's n_iter
-# and random_state under algorithm='arpack' too): a hooked value is refused at fit on the default solver.
+# Every parameter is admitted by its type whatever solver the fit takes (scikit-learn validates every parameter at fit,
+# TruncatedSVD's n_iter and random_state under a solver that does not read them too): a hooked value is refused at fit
+# on the default solver ('covariance_eigh'). The core owes it: src/core/schema/decomposition.json gives both a
+# "read_when" algorithm='randomized', under which the core skips the value unread.
 POISONED = [(name, kw, field) for name, kw, fields, _q in CLASSES for field in fields]
 
 
