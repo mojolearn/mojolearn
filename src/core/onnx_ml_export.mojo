@@ -193,7 +193,9 @@ def _label_attr(labels: _Labels) -> OnnxAttr:
 
 
 def _label_type(labels: _Labels) -> Int:
-    return ONNX_DT_INT64 if len(labels.ints) > 0 else ONNX_DT_STRING
+    if len(labels.ints) > 0:
+        return ONNX_DT_INT64
+    return ONNX_DT_STRING
 
 
 def _hex(word: UInt64) -> String:

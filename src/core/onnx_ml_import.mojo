@@ -109,7 +109,7 @@ comptime _MODE_LT = 1
 comptime _MODE_GTE = 2
 comptime _MODE_GT = 3
 
-comptime _F32_MAX = 3.4028234663852886e38
+comptime _F32_MAX: Float64 = 3.4028234663852886e38
 
 
 # ---- the sniff and the entry
@@ -615,7 +615,8 @@ def _legacy_trees(buf: List[UInt8], n: RawNode, classifier: Bool, k: Int) raises
         raise _refuse(n, "its nodes_* attributes are not all of one length")
     var trees = _Trees(k)
     var slot = Dict[Int, Int]()  # (tree, node) -> reference
-    var ordered = List[Int]()    # the distinct tree ids, ascending
+    var ordered = List[Int]()    # the distinct tree ids (sorted ascending below)
+    var seen_tree = Dict[Int, Bool]()
     for i in range(count):  # cpu-route: model file parsing (the nodes, once per import)
         var key = _key(n, tree_ids[i], node_ids[i])
         if slot.get(key):
@@ -631,19 +632,16 @@ def _legacy_trees(buf: List[UInt8], n: RawNode, classifier: Bool, k: Int) raises
             trees.yes.append(-1)
             trees.no.append(-1)
             slot[key] = 2 * (len(trees.feat) - 1)
-        var seen = False
-        for t in range(len(ordered)):  # small-loop(the distinct tree ids seen so far)
-            if ordered[t] == tree_ids[i]:
-                seen = True
-                break
-        if not seen:
+        if not seen_tree.get(tree_ids[i]):
+            seen_tree[tree_ids[i]] = True
             ordered.append(tree_ids[i])
     # the children, and which nodes are children (a tree's root is its one node no node names as a child)
     var child = Dict[Int, Bool]()
     for i in range(count):  # cpu-route: model file parsing (the nodes, once per import)
         if modes[i] == "LEAF":
             continue
-        var at = slot.get(_key(n, tree_ids[i], node_ids[i])).value() // 2
+        var own = slot.get(_key(n, tree_ids[i], node_ids[i]))
+        var at = own.value() // 2
         var y = slot.get(_key(n, tree_ids[i], yes_ids[i]))
         var f = slot.get(_key(n, tree_ids[i], no_ids[i]))
         if not y or not f:
@@ -653,21 +651,22 @@ def _legacy_trees(buf: List[UInt8], n: RawNode, classifier: Bool, k: Int) raises
         trees.no[at] = f.value()
         child[_key(n, tree_ids[i], yes_ids[i])] = True
         child[_key(n, tree_ids[i], no_ids[i])] = True
+    # each tree's root, in one pass over the nodes
+    var root_of = Dict[Int, Int]()  # tree id -> its root's reference
+    for i in range(count):  # cpu-route: model file parsing (the nodes, once per import)
+        var key = _key(n, tree_ids[i], node_ids[i])
+        if child.get(key):
+            continue
+        if root_of.get(tree_ids[i]):
+            raise _refuse(n, "tree " + String(tree_ids[i]) + " has more than one root")
+        var found = slot.get(key)
+        root_of[tree_ids[i]] = found.value()
     sort_ints(ordered)
     for t in range(len(ordered)):  # small-loop(the trees)
-        var root = -1
-        for i in range(count):  # cpu-route: model file parsing (the nodes of every tree, once per import)
-            if tree_ids[i] != ordered[t]:
-                continue
-            var key = _key(n, tree_ids[i], node_ids[i])
-            if child.get(key):
-                continue
-            if root >= 0:
-                raise _refuse(n, "tree " + String(ordered[t]) + " has more than one root")
-            root = slot.get(key).value()
-        if root < 0:
+        var root = root_of.get(ordered[t])
+        if not root:
             raise _refuse(n, "tree " + String(ordered[t]) + " has no root (its children form a cycle)")
-        trees.roots.append(root)
+        trees.roots.append(root.value())
     # the leaf weights: (tree, node, target or class, weight), summed per leaf as ONNX sums them
     var w_tree = List[Int]()
     var w_node = List[Int]()
@@ -690,7 +689,7 @@ def _legacy_trees(buf: List[UInt8], n: RawNode, classifier: Bool, k: Int) raises
             raise _refuse(n, "a weight names node " + String(w_node[i]) + " of tree " + String(w_tree[i])
                 + ", which is not a leaf")
         if w_id[i] < 0 or w_id[i] >= k:
-            raise _refuse(n, "a weight names " + ("class " if classifier else "target ") + String(w_id[i])
+            raise _refuse(n, "a weight names " + (String("class ") if classifier else String("target ")) + String(w_id[i])
                 + " of " + String(k))
         var at = (r // 2) * k + w_id[i]
         var exact = True
@@ -814,7 +813,8 @@ def _layout(n: RawNode, trees: _Trees, scale: Int, base: List[Float64], features
                         exact = False
                     if not exact:
                         _inexact(n, "a leaf value (" + String(trees.leaves[leaf * k + c]) + " scaled by "
-                            + String(scale) + (" plus its base value" if len(base) > 0 else "") + ") is not a float32")
+                            + String(scale) + (String(" plus its base value") if len(base) > 0 else String(""))
+                            + ") is not a float32")
                     out.leaves.append(Float64(Float32(v)))
             else:
                 var node = r // 2
@@ -856,7 +856,8 @@ def _layout(n: RawNode, trees: _Trees, scale: Int, base: List[Float64], features
 
 
 def sort_ints(mut v: List[Int]):
-    """Ascending insertion sort (a forest's tree ids: few hundred at most; once per import)."""
+    """Ascending insertion sort of a forest's tree ids, once per import: linear on ids already ascending (every writer
+    we know, ours included, writes tree t as id t), quadratic only for a file that lists its trees out of order."""
     for i in range(1, len(v)):  # small-loop(the tree ids)
         var x = v[i]
         var j = i - 1
@@ -971,7 +972,7 @@ def _forest_file(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, wi
     _ = _a_reals(buf, n, String("base_values"), base)
     if len(base) != 0 and len(base) != k:
         raise _refuse(n, "base_values holds " + String(len(base)) + " values for " + String(k)
-            + (" classes" if classifier else " target"))
+            + (String(" classes") if classifier else String(" target")))
     if classifier and k == 2:
         var ids = List[Int]()
         _ = _a_ints(buf, n, String("class_ids"), ids)
