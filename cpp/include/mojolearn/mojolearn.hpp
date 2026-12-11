@@ -5268,7 +5268,9 @@ private:
             Outputs::Entry &e = result.entries_[k];
             e.name = names_[k];
             e.kind = kinds_[k];
-            e.present = out_dtypes[k] >= 0;
+            // the header's rule (mojolearn_function_outputs): only rank >= 0 with dtype -1 is absent; rank -1 with dtype
+            // -1 is an output the entry types per call, read from the RESULT (lane r8-cpp-rust)
+            e.present = out_dtypes[k] >= 0 || out_ranks[k] < 0;
             const std::int64_t *s = &out_shapes[k * MOJOLEARN_FUNCTION_RANK_MAX];
             dst_shapes[k] = s;
             // a given out= goes to the core as this output's dst WHATEVER the sizing answer says: the core refuses one
