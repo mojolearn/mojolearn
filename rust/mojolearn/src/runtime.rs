@@ -7382,7 +7382,10 @@ impl<'a> FunctionCall<'a> {
         for ((((name, kind), &rank), extents), &dtype) in answered {
             dst_shapes.push(extents.as_ptr());
             let extents = extents.get(..usize::try_from(rank).unwrap_or(0).min(rank_max)).unwrap_or_default();
-            let known: Option<Vec<usize>> = extents.iter().map(|&e| usize::try_from(e).ok()).collect();
+            // (lane r8-cpp-rust: rank -1 is an output known after the call (read from the RESULT), never a rank-0 one:
+            // its empty extents made a one-element dst the core refused, "an array's rank is 0 .. 8, got -1")
+            let known: Option<Vec<usize>> =
+                if rank < 0 { None } else { extents.iter().map(|&e| usize::try_from(e).ok()).collect() };
             // out= (ABI 11): this output into the caller's buffer, described by ITS OWN rank 1 and length; the core
             // refuses another element count in its words (lane core-audit3 C2; deleted, lane del2: this runtime's
             // element-count check). A scan of the one or two given outputs per call
