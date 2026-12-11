@@ -11,20 +11,39 @@
 # and hands the binary to the adapters' tests (AT_MOJO_SMOKE_BIN), which only run it. One build job at a time on the
 # box is kept: the smoke is a compile of the job that holds the lock, never of a second job.
 #
-#   mojo_smoke_build <out binary>   compile the smoke from the tree in the working directory with the host column's
+#   mojo_smoke_build <out binary> [owner pid]
+#                                   compile the smoke from the tree in the working directory with the host column's
 #                                   flags (tools/ops/capi_build.sh --print-flags), one compiler thread; the CALLER
 #                                   holds the build lock. Writes <out binary>.done ("rc=<n> secs=<s>") when it is over,
 #                                   and its peak (GNU time) to <out binary>.time when /usr/bin/time exists. Foreground:
-#                                   callers start it in the background with the lock's descriptors closed.
+#                                   the build jobs start it in the background in a session of its own (setsid) that
+#                                   keeps the lock's descriptor, so the lock passes to it when the job's builds end.
+#                                   [owner pid]: the job that started it (audit lane cxb-checks, 2026-12-11). A job
+#                                   cancelled by tools/box_persist_run.sh gets TERM, then KILL, on ITS process group
+#                                   only; the compile's own session is outside that group, so it would go on for up to
+#                                   MOJO_SMOKE_TIMEOUT holding the build lock and its memory for a result nobody reads.
+#                                   A watcher in the session stops the whole session (pkill -s) once the owner is gone.
 #   mojo_smoke_peak_kb [default]    the largest of the last three measured peaks (row `mojo-smoke` of
 #                                   ${CPU_CHECKS_HOME:-/root/cpu-checks}/peaks.tsv), else the default (60 GiB)
 #   mojo_smoke_record_peak <out binary>  append the measured peak to that peaks.tsv as a `mojo-smoke` row
 MOJO_SMOKE_SRC=src/mojo_api/tests/mojo_api_smoke.mojo
 
 mojo_smoke_build() {
-    local out=$1 s rc flags
+    local out=$1 owner=${2:-} s rc flags watch="" sid
     s=$(date +%s)
     rm -f "$out" "$out.done"
+    if [ -n "$owner" ]; then
+        # this shell's session (the setsid one: every process of the compile, GNU timeout's own group included); the
+        # watcher closes the lock's descriptors (7: capi_release_build_job.sh, 9: compile_round_job.sh) so neither it
+        # nor its sleep holds the lock after the compile is over
+        sid=$(ps -o sid= -p "$$" | tr -d ' ')
+        if [[ "$sid" =~ ^[0-9]+$ ]] && [ "$sid" -gt 1 ]; then
+            ( while kill -0 "$owner" 2> /dev/null; do sleep 15; done
+              echo "mojo_smoke_build: the job (pid $owner) that started this compile is gone: stopping session $sid"
+              pkill -TERM -s "$sid" ) 7>&- 9>&- &
+            watch=$!
+        fi
+    fi
     if flags=$(bash tools/ops/capi_build.sh --target host --mode identical --print-flags); then
         # $flags is the column's flag line, split into words on purpose (bash). A deadline (MOJO_SMOKE_TIMEOUT, default
         # 10800 s, the adapters' AT_MOJO_TIMEOUT) so a hung compile cannot hold the build lock until the waiters give up
@@ -41,6 +60,7 @@ mojo_smoke_build() {
         echo "mojo_smoke_build: tools/ops/capi_build.sh --print-flags failed"
         rc=2
     fi
+    [ -z "$watch" ] || kill "$watch" 2> /dev/null
     echo "rc=$rc secs=$(( $(date +%s) - s ))" > "$out.done"
     return "$rc"
 }

@@ -137,7 +137,10 @@ export MOJOLEARN_HOST_MATH_PYTHON="$WT/.pixi/envs/pkg/bin/python3"
 # units (the libraries' ledger estimate and capi_split.py's --reserve-gib keep its peak out of their admission, the one
 # budget of compile_round_job.sh's COMPILE_ROUND_BESIDE), else right AFTER the libraries; either way the lock passes to
 # it when the libraries are done (its process keeps the lock's descriptor; the kernel drops the lock when it ends), and
-# pack, audit, the CPU column and the other adapters' tests run beside its tail. CAPI_MOJO_SMOKE_BESIDE=0 forces AFTER.
+# pack, audit, the CPU column and the other adapters' tests run beside its tail. CAPI_MOJO_SMOKE_BESIDE (default 1, the
+# same switch and default as compile_round_job.sh's smoke, beside its COMPILE_ROUND_BESIDE=1): =0 forces AFTER. Both
+# defaults are on and unproven: the first box run decides (a `mojo build` crash beside this job's own compiles turns the
+# default off, with the reproducer to Modular).
 . "$TOOLS/tools/ops/mojo_smoke_lib.sh"
 SMOKE=0; SMOKE_BESIDE=0; SMOKE_PID=""; SMOKE_NOTE="not compiled (no adapter tests, no host library or no mojo adapter)"
 SMOKE_BIN="$WT/build/mojo-smoke/mojo_api_smoke"
@@ -162,8 +165,10 @@ fi
 smoke_start() {  # the compile in its own session (setsid), holding the build lock's descriptor 7 (header above)
     mkdir -p "$(dirname "$SMOKE_BIN")"
     rm -f "$SMOKE_BIN" "$SMOKE_BIN.done" "$SMOKE_BIN.time"   # nothing of an earlier compile reads as this one's
-    setsid -w bash -c 'cd "$2" && . "$1" && mojo_smoke_build "$3"; rc=$?; mojo_smoke_record_peak "$3"; rm -f "$4"; exit $rc' \
-        _ "$TOOLS/tools/ops/mojo_smoke_lib.sh" "$WT" "$SMOKE_BIN" "$BASE/ledger/$TAG-mojo-smoke" \
+    # $5, this job's pid: the compile stops itself when this job is gone (a cancel reaches only this job's process
+    # group, not the compile's session: tools/ops/mojo_smoke_lib.sh)
+    setsid -w bash -c 'cd "$2" && . "$1" && mojo_smoke_build "$3" "$5"; rc=$?; mojo_smoke_record_peak "$3"; rm -f "$4"; exit $rc' \
+        _ "$TOOLS/tools/ops/mojo_smoke_lib.sh" "$WT" "$SMOKE_BIN" "$BASE/ledger/$TAG-mojo-smoke" "$$" \
         > "$RES/logs/mojo-smoke.log" 2>&1 < /dev/null 8>&- 9>&- &
     SMOKE_PID=$!
     # in the box's memory ledger (tools/ops/box_mem_sched.sh) while it runs: other jobs' units count its peak
@@ -297,8 +302,12 @@ if [ "$SMOKE" = 1 ]; then
     if [ "$(cat "$RES/rc/capi-host-identical" 2> /dev/null)" != 0 ]; then
         # no CPU library, so no adapter tests to run the smoke: its compile is not worth the lock
         # (by its session: setsid made one, and GNU timeout inside it leads a process group of its own)
-        if smoke_running; then pkill -TERM -s "$SMOKE_PID" 2> /dev/null; say "Mojo smoke compile stopped: capi-host-identical did not build"; fi
-        SMOKE_NOTE="stopped or not started: capi-host-identical did not build"
+        # (and waited for, so the lock released below is not released under a compile that is still going)
+        if smoke_running; then
+            pkill -TERM -s "$SMOKE_PID" 2> /dev/null; wait "$SMOKE_PID" 2> /dev/null
+            say "Mojo smoke compile stopped: capi-host-identical did not build"
+        fi
+        SMOKE_NOTE="not run: stopped or not started, capi-host-identical did not build"
     elif [ -z "$SMOKE_PID" ]; then
         smoke_start
     fi
@@ -434,7 +443,8 @@ if [ "${CAPI_ADAPTER_TESTS:-1}" = 1 ]; then
     if [ "$(cat "$RES/rc/capi-host-identical" 2> /dev/null)" = 0 ]; then
         # the Mojo adapter's unit runs the smoke this job compiled (or is still compiling: it waits for its .done) and
         # takes no lock (tools/ops/mojo_smoke_lib.sh); the other adapters start at once
-        smoke_env=(); [ -n "$SMOKE_PID" ] && smoke_env=(AT_MOJO_SMOKE_BIN="$SMOKE_BIN" AT_MOJO_SMOKE_LOG="$RES/logs/mojo-smoke.log")
+        smoke_env=(); [ -n "$SMOKE_PID" ] && smoke_env=(AT_MOJO_SMOKE_BIN="$SMOKE_BIN" AT_MOJO_SMOKE_LOG="$RES/logs/mojo-smoke.log"
+                                                        AT_MOJO_SMOKE_PID="$SMOKE_PID")
         env ${smoke_env[@]+"${smoke_env[@]}"} MOJOLEARN_RESULTS_DIR="$RES/adapters" AT_LIB_DIR="$PWD/build/capi" \
             AT_RUNTIME_LIB_DIR="$ENV_DIR/lib" AT_BLOCKING="${CAPI_ADAPTER_BLOCKING:-0}" \
             bash tools/ops/adapter_tests_job.sh > "$RES/logs/adapter-tests.log" 2>&1
@@ -449,7 +459,16 @@ printf '%s\n' 'adapters/SUMMARY.md' 'adapters/logs/*' >> "$RES/persist-keep.txt"
 # the Mojo smoke's compile ends before this job does (it holds the build lock until then)
 if [ -n "$SMOKE_PID" ]; then
     wait "$SMOKE_PID" 2> /dev/null
-    SMOKE_NOTE="$SMOKE_NOTE; $(cat "$SMOKE_BIN.done" 2> /dev/null || echo 'stopped before it finished') (logs/mojo-smoke.log)"
+    # its verdict leads the line: a failed, stopped or timed-out compile is red here, never read as passed or skipped
+    # (with CAPI_ADAPTER_BLOCKING=1 the mojo adapter's red unit, which reads the same .done, fails the job above)
+    sdone=$(cat "$SMOKE_BIN.done" 2> /dev/null)
+    case "$sdone" in
+        "rc=0 "*) SMOKE_NOTE="green: compiled; $SMOKE_NOTE; $sdone" ;;
+        "rc=124 "*|"rc=137 "*) SMOKE_NOTE="red: stopped at its ${MOJO_SMOKE_TIMEOUT:-10800}s deadline (MOJO_SMOKE_TIMEOUT); $SMOKE_NOTE; $sdone" ;;
+        rc=*) SMOKE_NOTE="red: did not compile; $SMOKE_NOTE; $sdone" ;;
+        *) case "$SMOKE_NOTE" in "not run:"*) ;; *) SMOKE_NOTE="red: ended without a result (stopped or killed); $SMOKE_NOTE" ;; esac ;;
+    esac
+    SMOKE_NOTE="$SMOKE_NOTE (logs/mojo-smoke.log)"
     printf '%s\n' 'logs/mojo-smoke.log' >> "$RES/persist-keep.txt"
 fi
 WALL=$(( $(date +%s) - START ))
