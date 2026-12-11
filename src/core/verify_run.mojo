@@ -2170,7 +2170,7 @@ def _load_call(lane: VerifyLane, c: Int, path: String, expected: String) raises 
     formats, core/onnx_ml_import.mojo) as class `expected` ("" any), on this library's column; the state minted as the
     call's one made state (the lane frees it). A file that cannot be read or loaded is refused in words naming the
     lane's call. Once per such call."""
-    var at = verify_scratch_text(path) if path.startswith(VERIFY_DIR_MARK) else path.copy()
+    var at = verify_scratch_text(path)  # "{verify_dir}" replaced; any other text as it is
     var bytes = List[UInt8]()
     try:
         with open(at, "r") as fh:
