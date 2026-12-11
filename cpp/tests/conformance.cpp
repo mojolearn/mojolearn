@@ -305,16 +305,22 @@ bool case_value(const std::string &kind, const Node &v, std::int64_t cols, Value
         bool nested = !rows.empty();
         for (const Node &row : rows) nested = nested && row.kind() == 'a';
         std::vector<double> flat;
+        // lane r8-cpp-rust: an element is a number or a number word ("inf" / "-inf" / "nan": the format's words, as
+        // the C runner reads them; BayesianGaussianMixture's covariance_prior inf, MeanShift's nan seeds, GEE's nan
+        // endog were LEFT), and a flat value with its columns stated is that many columns, row-major (an empty one
+        // with 3 columns is 0 x 3: SVGP's empty inducing points; was LEFT)
         if (!nested) {
-            if (cols != 0) {
-                why = "a flat array value with " + std::to_string(cols) + " columns stated";
+            for (const Node &x : rows) {
+                double d = 0.0;
+                if (!stated_float(x, d)) return false;
+                flat.push_back(d);
+            }
+            if (cols != 0 && (cols < 0 || flat.size() % static_cast<std::size_t>(cols) != 0)) {
+                why = "a flat array value of " + std::to_string(flat.size()) + " numbers with " +
+                      std::to_string(cols) + " columns stated";
                 return false;
             }
-            for (const Node &x : rows) {
-                if (!x.is_number()) return false;
-                flat.push_back(x.number());
-            }
-            out = Value::array(std::move(flat), 0);
+            out = Value::array(std::move(flat), cols);
             return true;
         }
         const std::size_t width = rows[0].items().size();
@@ -325,11 +331,12 @@ bool case_value(const std::string &kind, const Node &v, std::int64_t cols, Value
                 return false;
             }
             for (const Node &x : xs) {
-                if (!x.is_number()) {
+                double d = 0.0;
+                if (!stated_float(x, d)) {
                     why = "an array value that is no matrix of numbers";
                     return false;
                 }
-                flat.push_back(x.number());
+                flat.push_back(d);
             }
         }
         out = Value::array(std::move(flat), cols != 0 ? cols : static_cast<std::int64_t>(width));
