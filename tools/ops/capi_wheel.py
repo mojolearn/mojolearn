@@ -917,6 +917,20 @@ def audit_set(infos):
             front = "libmojolearn_core" + UNIT_RE.match(n).group(2)
             if front not in shipped:
                 problems.append("%s: the unit %s ships without its front %s" % (platform, n, front))
+        # (lane reuse-probe, 2026-12-11: Linux ships the split library too) EVERY FRONT HOLDS EVERY UNIT: the map
+        # (tools/ops/capi_units.json) gives every column the same units, and a front opens a unit only at its first use,
+        # so a unit missing beside one front (or a single library packed beside split ones) would load, import and pass
+        # a quick verify, and fail only when a user first reaches that family
+        if units:
+            by_front = {}
+            for n in units:
+                by_front.setdefault("libmojolearn_core" + UNIT_RE.match(n).group(2), set()).add(UNIT_RE.match(n).group(1))
+            names = set().union(*by_front.values())
+            for front in sorted(n for n in shipped if LIB_RE.match(n)):
+                lacking = sorted(names - by_front.get(front, set()))
+                if lacking:
+                    problems.append("%s: the front %s ships without the units %s that the other fronts carry"
+                                    % (platform, front, ", ".join(lacking[:6]) + (" ..." if len(lacking) > 6 else "")))
         unit_docs = [i["units"] for i in group if i.get("units")]
         if units or unit_docs:
             if len(unit_docs) != 1:
