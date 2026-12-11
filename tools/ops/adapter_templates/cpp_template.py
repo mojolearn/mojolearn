@@ -179,7 +179,11 @@ MODEL_MEMBERS = {
     # adapters4: another model's held arrays (G4-2), a rows output in the core's dtype (G4-4)
     "held_of", "call_rows_any",
     # lane thin9-g1: the attribute setter over mojolearn_estimator_set_attribute (api-fix: 19 assignable attributes)
-    "set_attribute"}
+    "set_attribute",
+    # lane adopt-go-cpp: the one C call, the core's whole answers (core-forms B1, B4), the B6 read and the blob's class
+    "call_named", "invoke", "present", "get_params", "attribute_column_major", "state_class_of",
+    # audit adopt-go-cpp: the kept presented forms (call_form's cache) and the members that ask them
+    "call_form", "output_extent", "KeptForm", "forms_", "n_forms_", "form_next_"}
 # Names every generated scope keeps free: a member or field of one of these names would hide the type or namespace the
 # generated declarations after it name (std::optional<Value> ...)
 SCOPE_RESERVED = RUNTIME_NAMES | {"std", "mojolearn"}
@@ -1185,9 +1189,16 @@ def _method_body(e, cls, m, form, names, name):
                    % (shown_name, shown, m["result_object"].get("class"), labels_doc if labels_y else ""))
         out += keyword_doc(m)
         out.append("    %s %s(%s) {" % (struct, name, params))
-        out.append("        fit_with(%s, %s, %s, %s, keywords, %s%s);" % (
-            lit, X, yy, w, "MOJOLEARN_OP_PARTIAL_FIT" if form == "partial_fit" else "0", extra))
-        out.append("        return %s{%s};" % (struct, reads))
+        if form == "fit":
+            # lane adopt-go-cpp (core-forms B2): the fit's ONE call answers the result object in its RESULT (call_result:
+            # mojolearn_member_call_form's RESULT for a result-object fit), each field moved out by name; was the fit,
+            # then one stored_attribute read per field
+            attrs = m["result_object"]["attributes"]
+            out.append("        Outputs answer = call_result(%s, %s, %s, %s, keywords%s);" % (lit, X, yy, w, extra))
+            out.append("        return %s{%s};" % (struct, ", ".join("answer.take_entry(%s)" % cstr(a) for a in attrs)))
+        else:
+            out.append("        fit_with(%s, %s, %s, %s, keywords, MOJOLEARN_OP_PARTIAL_FIT%s);" % (lit, X, yy, w, extra))
+            out.append("        return %s{%s};" % (struct, reads))
         out.append("    }")
         return out
     if form == "fit":
@@ -1408,14 +1419,14 @@ def attribute_nested(a):
 
 def keyed_state_cpp(a, attributes):
     """(C++ map type, expression) of a STATE attribute keyed by another (plan "keyed_states": SurvivalX's fitters_ by
-    causes_), the one container the adapter still builds (two reads, Model::keyed_states), or None."""
+    causes_): Model::keyed_states, the core's one answer (lane adopt-go-cpp, core-forms B1: mojolearn_estimator_present;
+    was the keys read and the states read), or None. The key type is the keys attribute's (a text one std::string)."""
     keys = a.get("keyed_states")
     if not keys:
         return None
     source = next((x for x in attributes if x.get("name") == keys), {})
     ktype = "std::string" if source.get("dtype") == "text" else "double"
-    return ("std::map<%s, Estimator>" % ktype,
-            "keyed_states<%s>(%s, %s)" % (ktype, cstr(keys), cstr(a["name"])))
+    return ("std::map<%s, Estimator>" % ktype, "keyed_states<%s>(%s)" % (ktype, cstr(a["name"])))
 
 
 def function_forms_cpp(f):
@@ -1556,7 +1567,7 @@ def attribute_lines(cls, a, form, element, names):
         out.append("    NestedValue %s() { return nested_attribute(%s); }" % (name, key))
     elif form == "keyed_states":
         ctype, expr = a["_keyed_cpp"]
-        out.append("    /// Python's dict of new models keyed by %s (two reads, in order)." % a["keyed_states"])
+        out.append("    /// Python's dict of new models keyed by %s (one core answer)." % a["keyed_states"])
         out.append("    %s %s() { return %s; }" % (ctype, name, expr))
     elif form == "compose":
         comp = a["compose"]
@@ -1569,15 +1580,18 @@ def attribute_lines(cls, a, form, element, names):
             members = [cpp_name(f, "composed field") for f in list(fields) + list(params)]
             if len(set(members)) != len(members):
                 raise Refused("cpp_template: %s's composed object has two members of one C++ name" % a["name"])
-            out.append("    /// Python's %s: its fitted fields read as stored (Outputs::Entry), its settings as Values."
-                       % comp.get("class"))
+            out.append("    /// Python's %s as the core presents it (one present(): its fitted fields as presented, its "
+                       "settings as get_params writes them, each an Outputs::Entry)." % comp.get("class"))
             out.append("    struct %s {" % struct)
-            out += ["        Outputs::Entry %s;" % cpp_name(f, "composed field") for f in fields]
-            out += ["        Value %s;" % cpp_name(p, "composed field") for p in params]
+            out += ["        Outputs::Entry %s;" % cpp_name(f, "composed field") for f in list(fields) + list(params)]
             out.append("    };")
-        reads = ["stored_attribute(%s)" % cstr(src) for src in fields.values()]
-        reads += ["get_param(%s)" % cstr(src) for src in params.values()]
-        out.append("    %s %s() { return %s{%s}; }" % (struct, name, struct, ", ".join(reads)))
+        # audit adopt-go-cpp (core-forms B1): ONE present() of the attribute, each member the answer's entry of its
+        # Python key, moved out (was one stored_attribute per field and one get_param per setting, 1 + 2k C calls)
+        reads = ["answer.take_entry(%s)" % cstr(k) for k in list(fields) + list(params)]
+        out.append("    %s %s() {" % (struct, name))
+        out.append("        Outputs answer = present(%s);" % key)
+        out.append("        return %s{%s};" % (struct, ", ".join(reads)))
+        out.append("    }")
     elif form == "stored":
         out.append("    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).")
         out.append("    Outputs::Entry %s() { return stored_attribute(%s); }" % (name, key))

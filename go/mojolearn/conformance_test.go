@@ -309,9 +309,19 @@ func expectRefusal(t *testing.T, err error, want string) {
 	if !strings.Contains(e.Text, want) {
 		t.Errorf("want the refusal %q, got %q", want, e.Text)
 	}
-	if k := kindOf(want); k != "" && e.Kind != k {
+	if k := wantKind(want); k != "" && e.Kind != k {
 		t.Errorf("want Kind %q, got %q (%s)", k, e.Kind, e.Text)
 	}
+}
+
+// wantKind is the class word a case's expected refusal text starts with ("ValueError: ..."), "" when it starts with
+// none (the test's expectation only: the runtime reads the core's kind, lane adopt-go-cpp B8).
+func wantKind(text string) string {
+	word, _, found := strings.Cut(text, ": ")
+	if !found || word == "" || word[0] < 'A' || word[0] > 'Z' || strings.ContainsAny(word, " .,'\"()") {
+		return ""
+	}
+	return word
 }
 
 func mustModel(t *testing.T, name string, opts []Option) *Model {

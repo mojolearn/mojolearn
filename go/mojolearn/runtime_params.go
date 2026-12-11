@@ -71,8 +71,7 @@ const (
 	paramFloat                          // float64 (an int too): Float
 	paramBool                           // bool: Bool
 	paramStr                            // string: Str (a path too)
-	paramNumbers                        // []float64: Numbers (a constructor's tuple or list of numbers)
-	paramVector                         // []float64: VectorValue (a method keyword's array of numbers)
+	paramNumbers                        // []float64: untypedNumbers (the core chooses tuple, list or array; B5)
 	paramTexts                          // []string: Texts
 	paramMatrix                         // *Matrix[float64]: MatrixValue
 	paramEstimator                      // Estimator: Nested
@@ -86,7 +85,7 @@ const (
 	paramGridKind                       // []Grid: GridParam entries, one nested value per grid parameter
 )
 
-var paramKindNames = [...]string{"int", "float64", "bool", "string", "[]float64", "[]float64", "[]string",
+var paramKindNames = [...]string{"int", "float64", "bool", "string", "[]float64", "[]string",
 	"*Matrix[float64]", "Estimator", "[]ListItem", "Value", "int64", "[]int64", "[][]byte", "[][]string",
 	"string (decimal digits)", "[]Grid"}
 
@@ -98,8 +97,8 @@ func (k paramKind) String() string {
 	return fmt.Sprintf("paramKind(%d)", uint8(k))
 }
 
-// kindOfType is the kind of an Opt's element type (paramNumbers for []float64: paramVector in a method's Args), and
-// whether it is a parameter type. Asked once per struct field per process (paramSetOf).
+// kindOfType is the kind of an Opt's element type, and whether it is a parameter type. Asked once per struct field per
+// process (paramSetOf).
 func kindOfType(t reflect.Type) (paramKind, bool) {
 	switch t {
 	case reflect.TypeOf(int(0)):
@@ -175,23 +174,19 @@ type paramSet struct {
 	err    error
 }
 
-type paramKey struct {
-	typ     reflect.Type
-	keyword bool
-}
-
-// paramSets caches every packed form by (type, keyword): read once per type per process.
+// paramSets caches every packed form by its struct type: read once per type per process. (Lane adopt-go-cpp, B5:
+// deleted paramKey's `keyword` half, which read a method's Args again so its []float64 became an ARRAY.)
 var paramSets sync.Map
 
 // paramsOf is the packed form of the constructor parameter struct S (an estimatorInfo's params).
-func paramsOf[S any]() *paramSet { return paramSetOf(reflect.TypeOf((*S)(nil)).Elem(), false) }
+func paramsOf[S any]() *paramSet { return paramSetOf(reflect.TypeOf((*S)(nil)).Elem()) }
 
 // argsOf is the packed form of the method keyword struct S (a methodInfo's args).
-func argsOf[S any]() *paramSet { return paramSetOf(reflect.TypeOf((*S)(nil)).Elem(), true) }
+func argsOf[S any]() *paramSet { return paramSetOf(reflect.TypeOf((*S)(nil)).Elem()) }
 
-// paramSetOf reads struct type t once (keyword: a method's Args, whose []float64 is a VectorValue) and caches it.
-func paramSetOf(t reflect.Type, keyword bool) *paramSet {
-	key := paramKey{t, keyword}
+// paramSetOf reads struct type t once and caches it.
+func paramSetOf(t reflect.Type) *paramSet {
+	key := t
 	if s, ok := paramSets.Load(key); ok {
 		return s.(*paramSet)
 	}
@@ -210,14 +205,14 @@ func paramSetOf(t reflect.Type, keyword bool) *paramSet {
 			}
 			name, option, _ := strings.Cut(tag, ",")
 			kind, known := kindOfType(f.Type.Field(0).Type)
+			// (lane adopt-go-cpp, core-forms B5: deleted, a method keyword's []float64 made an ARRAY and a
+			// constructor's a NUMBERS here: the core chooses by the parameter's stated type, untypedNumbers)
 			switch {
 			case option == "decimal" && kind == paramStr:
 				kind = paramDecimal
 			case !known:
 				s.err = newError("TypeError", fmt.Sprintf("mojolearn: %s.%s holds a %s, no parameter type", t,
 					f.Name, f.Type.Field(0).Type))
-			case keyword && kind == paramNumbers:
-				kind = paramVector
 			}
 			if !known {
 				break
@@ -300,7 +295,7 @@ func argsValues(want *paramSet, method string, a any, keys []string, values []Va
 		if t == nil {
 			return keys, values, newError("TypeError", "mojolearn: Args(nil) holds no keywords")
 		}
-		s = paramSetOf(t, true)
+		s = paramSetOf(t)
 	} else if t != s.typ {
 		return keys, values, newError("TypeError", fmt.Sprintf("mojolearn: %s takes its keywords as a %s, not a %v",
 			method, s.typ, t))
@@ -323,9 +318,9 @@ func argsValues(want *paramSet, method string, a any, keys []string, values []Va
 	return keys, values, err
 }
 
-// goKind is the kind a Go value is sent as when no field states one; numbers: a []float64's kind (paramNumbers for a
-// constructor, paramVector for a method keyword).
-func goKind(v any, numbers paramKind) (paramKind, bool) {
+// goKind is the kind a Go value is sent as when no field states one (a []float64 untyped: the core chooses its kind by
+// the parameter's stated type, B5).
+func goKind(v any) (paramKind, bool) {
 	switch v.(type) {
 	case int, int64, int32:
 		return paramInt, true
@@ -336,7 +331,7 @@ func goKind(v any, numbers paramKind) (paramKind, bool) {
 	case string:
 		return paramStr, true
 	case []float64:
-		return numbers, true
+		return paramNumbers, true
 	case []string:
 		return paramTexts, true
 	case *Matrix[float64]:
@@ -358,7 +353,7 @@ func goKind(v any, numbers paramKind) (paramKind, bool) {
 // valueOf is v, given by name for the parameter name (Set / Arg), as the core's value: a Value as it is, nil as
 // None, else by the kind of the struct's field of that name (by v's Go type when the struct holds no such field). A
 // Go value of another type is refused in words (a TypeError).
-func (s *paramSet) valueOf(name string, v any, numbers paramKind) (Value, error) {
+func (s *paramSet) valueOf(name string, v any) (Value, error) {
 	switch x := v.(type) {
 	case nil:
 		return None(), nil
@@ -367,7 +362,7 @@ func (s *paramSet) valueOf(name string, v any, numbers paramKind) (Value, error)
 	}
 	k, ok := s.kindOf(name)
 	if !ok || k == paramValue {
-		if k, ok = goKind(v, numbers); !ok {
+		if k, ok = goKind(v); !ok {
 			return Value{}, newError("TypeError", fmt.Sprintf("mojolearn: %s: a Go %T is no parameter value", name, v))
 		}
 	}
@@ -415,11 +410,7 @@ func convertParam(name string, v any, k paramKind) (Value, error) {
 		}
 	case paramNumbers:
 		if x, ok := v.([]float64); ok {
-			return Numbers(x...), nil
-		}
-	case paramVector:
-		if x, ok := v.([]float64); ok {
-			return VectorValue(x), nil
+			return untypedNumbers(x), nil
 		}
 	case paramTexts:
 		if x, ok := v.([]string); ok {
@@ -481,7 +472,7 @@ func paramOptions(s *paramSet, given []Option) ([]Option, error) {
 				continue
 			}
 		}
-		v, err := s.valueOf(o.key, o.raw, paramNumbers)
+		v, err := s.valueOf(o.key, o.raw)
 		if err != nil {
 			return nil, err
 		}
