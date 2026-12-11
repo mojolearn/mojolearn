@@ -20,6 +20,9 @@ lane of every column (the union of the taken cells and the new ones). This modul
     python3 tools/release_changed.py pack OUT DEST         a column's run as one record file (what a later run reuses)
     python3 tools/release_changed.py store OUT --column C  pack it into this machine's record store
     python3 tools/release_changed.py priors --column C     the record files a run of column C may reuse from
+    python3 tools/release_changed.py probe-plan OUT        THE VERSION PROBE (below): writes OUT/probe/word, prints the
+                                                           units of a column run to probe (none without bound keys)
+    python3 tools/release_changed.py probe-fact OUT        the fact of the probe's runs: OUT/version-probe.json
 
 A PRIOR is a recorded column: a core_verify_column.sh OUT directory or a record file (`pack`). A unit is UNCHANGED
 against a prior only when every check below holds; anything unknown, missing or unreadable is CHANGED, and a unit
@@ -54,13 +57,44 @@ CHANGED against every prior is run. THE SEVEN INVARIANTS (cicd-eval-AUDIT.md sec
 THE VERSION (audit changed-only, 2026-12-10, D1). The version's one literal is core/package_version.mojo, compiled
 into the C root (the split FRONT) only; every other reader asks core/package_version_read.mojo at run time, so a split
 unit's key and bytes do not move with a release, and the front is keyed without the literal when its proof holds
-(tools/ops/capi_split.py KEY_VERSION_MODULE). Across versions a unit is taken only when both keys keyed the front so
-and the build's keys mark the unit `version_free` (no lane of it digests bytes that embed the version: a saved program,
-a recipe record, a runtime report, a capture). THAT FACT HAS NO PRODUCER YET (OWED, cicd/changed-only AUDIT: a
-generated per-lane fact; the import graph cannot prove it, because the lanes run in the front's hubs and reach family
-code through plans, entry tables and seams), so today every unit is CHANGED across a release, as before; reuse takes
-effect between runs of one version (a column recorded in advance, a refreeze after the references are recorded). A
-SINGLE library carries the version in its one compile: across a release its bytes move and every unit is CHANGED.
+(tools/ops/capi_split.py KEY_VERSION_MODULE). A lane's ANSWER can still move with the version where its digest covers
+bytes that embed it (a saved program, a recipe record, a runtime report, a capture); the import graph cannot say which
+(the lanes run in the front's hubs and reach family code through plans, entry tables and seams), so a RUN says it:
+
+THE VERSION PROBE (lane reuse-probe, 2026-12-11). On the CPU column (tools/ops/core_verify_column.sh --version-probe,
+which the release build job passes) each unit that ran is run ONCE MORE on the same bytes with only the version word
+replaced (`probe_word`: every number moved and `+versionprobe` added, through the C root's INTERNAL entry mojolearn_core_version_probe:
+tools/ops/core_verify_probe.py says why a run-time word and not a probe build), side by side as the column's units
+run. `probe-fact` compares each lane's digest with the column's own run: equal is `free`, moved is `bearing`, anything
+else (no digest on a side, a refused or failed probe, a probe document that does not carry the probe word) `unknown`.
+The fact, per unit with its key and its source key (capi_split.py `source_key`), is OUT/version-probe.json; `pack`
+stores it in the column's record, so it is kept with the release's records (tools/release_evidence_set.py commits
+core-verify/cpu.record.json.gz) and read from there. A unit taken from a prior carries the prior's fact for the same
+key (OUT/units/<unit>/version-fact.json, written by `plan`): content that was probed is never probed again.
+THE DECIDER reads the fact (`_version_fact`): across a version a unit is taken only when both keys keyed the front
+without the version and a fact holds EVERY lane the unit's table holds now `free`, the fact bound to the unit's bytes:
+  - on the column it was taken on: the fact's unit key equals the prior's (and, by invariant 2, the build's);
+  - on another column (the GPU columns read the CPU column's facts: `fact_sources`): only in `identical`, by the unit's
+    SOURCE key (its sources, the front's less the version, its references, its table, the units it reaches, the
+    toolchain pin and build steps; not the target, mode, flags, build environment or C compiler), equal in the fact,
+    the prior and the build. Why that is sound: in `identical` every
+    lane's digest on a GPU column equals the CPU column's (the cross-vendor admission, every release); a CPU digest that
+    does not move with the version, on the same sources, leaves a GPU digest that did move no way to have agreed with
+    it at the prior's version. In `fast` nothing is compared across vendors, so nothing transfers.
+    The argument from the code (audit reuse-probe, 2026-12-11): the version reaches a lane only as a WORD, the process
+    slot core/package_version_read.mojo `package_version()` answers (the C root's literal is read by the handshake's
+    publication and mojolearn_core_version only, which no lane calls), and that word is the same on every device; a
+    lane's digest covers it only through bytes the lane writes (a saved program, a record, a report). The GPU prior
+    reused at the new version is admitted against the CPU column's digest at the new version: if it agreed with the CPU
+    digest at its own version and the CPU digest did not move, a GPU digest that moves with the word would have to
+    have equalled a word-free CPU digest, which the bytes cannot; if it did not agree, the new admission fails loudly
+    (a mismatch, never a silent take). A lane with no CPU digest (NOT_ON_COLUMN on the CPU column) is `unknown` in the
+    fact, so its unit is never taken across a version. The probe word moves every number of the version (`probe_word`),
+    so a lane that reads only part of it is not called free.
+    `fast` columns read no fact at all, their own included (`_version_fact`).
+A lane with no fact, an `unknown` or `bearing` lane, a fact of other bytes or of other lanes than the table holds now:
+CHANGED on a version bump. A SINGLE library carries the version in its one compile: across a release its bytes move
+and every unit is CHANGED whatever the fact says (the release builds the split form: capi_release_build_job.sh).
 
 Also bound and compared (audit changed-only): the library's name (a record of another column's library is refused by
 name), and the runtime libraries the shipped keys name beside the library (tools/ops/capi_wheel.py pack: the Mojo
@@ -89,6 +123,12 @@ KEYS_FORMAT = "mojolearn.verify-unit-keys.v2"            # tools/ops/capi_split.
 RECORD_FORMAT = "mojolearn.core-verify-column-record.v1"
 EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
 PLAN_FORMAT = "mojolearn.verify-reuse-plan.v1"
+#: THE VERSION PROBE (module note): the fact's format, the probe word's suffix, and the column whose facts every column
+#: reads (the CPU column is the one the probe runs on)
+FACT_FORMAT = "mojolearn.verify-version-probe.v1"
+PROBE_SUFFIX = "+versionprobe"
+FACTS_COLUMN = "cpu"
+FREE, BEARING, UNKNOWN = "free", "bearing", "unknown"
 #: the last recorded release's column records, in the tree (tools/release_evidence_set.py writes them; the release
 #: tag's commit holds them, so a box's worktree of a later commit reads them without a download)
 TREE_RECORDS = "bench/results/release_evidence/core-verify"
@@ -231,14 +271,16 @@ def label(path):
 
 def load_record(path):
     """A prior: a core_verify_column.sh OUT directory or a record file (`pack`). Returns {"label", "library_form",
-    "keys", "units": {unit: {"rc", "doc", "log"}}} or None when it cannot be read (a prior that cannot be read
-    takes no part: its units are CHANGED against it)."""
+    "keys", "units": {unit: {"rc", "doc", "log"}}, "version_probe": its fact or None} or None when it cannot be read
+    (a prior that cannot be read takes no part: its units are CHANGED against it)."""
     p = Path(path)
     try:
         if p.is_dir():
             keys = None
             if (p / "unit-keys.json").is_file():   # core_verify_column.sh copies the keys only when they were bound
                 keys = json.loads((p / "unit-keys.json").read_text())
+            # THE VERSION PROBE's fact of this run (`probe-fact`), when the run probed
+            fact = json.loads((p / "version-probe.json").read_text()) if (p / "version-probe.json").is_file() else None
             units = {}
             for d in sorted((p / "units").iterdir()) if (p / "units").is_dir() else []:
                 rc = (d / "rc").read_text().strip() if (d / "rc").is_file() else ""
@@ -246,7 +288,7 @@ def load_record(path):
                 log = (d / "core-verify.log").read_text(errors="replace") if (d / "core-verify.log").is_file() else ""
                 units[d.name] = {"rc": int(rc) if re.fullmatch(r"-?\d+", rc) else None, "doc": doc, "log": log}
             form = (p / "library-form").read_text().strip() if (p / "library-form").is_file() else ""
-            return {"label": label(p), "library_form": form, "keys": keys, "units": units}
+            return {"label": label(p), "library_form": form, "keys": keys, "units": units, "version_probe": fact}
         doc = json.loads(gzip.decompress(p.read_bytes()) if p.name.endswith(".gz") else p.read_bytes())
     except (OSError, ValueError, EOFError) as e:
         print("release_changed: prior %s cannot be read (%s): it takes no part" % (p, e), file=sys.stderr)
@@ -255,7 +297,7 @@ def load_record(path):
         print("release_changed: prior %s is not %s: it takes no part" % (p, RECORD_FORMAT), file=sys.stderr)
         return None
     return {"label": label(p), "library_form": doc.get("library_form") or "", "keys": doc.get("keys"),
-            "units": doc.get("units") or {}}
+            "units": doc.get("units") or {}, "version_probe": doc.get("version_probe")}
 
 
 def tree_record(column, root=ROOT):
@@ -274,7 +316,62 @@ def prior_records(column, store=STORE, root=ROOT):
 
 
 # ---------------------------------------------------------------------------------------- THE DECISION
-def _unit_against(unit, now, prior, lanes_now, allow_owed):
+def _fact_row(doc, unit):
+    """The unit's row of a version-probe fact, or None when DOC is no fact of FACT_FORMAT or holds no such row."""
+    if not isinstance(doc, dict) or doc.get("format") != FACT_FORMAT:
+        return None
+    if not doc.get("probe_word") or doc.get("probe_word") == doc.get("base_version"):
+        return None   # a probe that changed no word proves nothing
+    row = (doc.get("units") or {}).get(unit)
+    return row if isinstance(row, dict) and isinstance(row.get("lanes"), dict) else None
+
+
+def _version_fact(unit, nk, nu, pk, pu, prior, facts, lanes_now):
+    """THE VERSION PROBE's fact, read (module note): '' when a fact holds every lane of UNIT's table now `free` for
+    these bytes, else why not. Candidates: the prior's own fact, then FACTS (the CPU column's records' facts:
+    `fact_sources`). Same column: the fact's library, target and mode are the build's and its unit key the prior's.
+    Another column: `identical` on both sides, and the unit's SOURCE key equal in the fact, the prior and the build."""
+    if lanes_now is None:
+        return "the current index does not say which lanes unit %s holds" % unit
+    # `identical` only, on every path (audit reuse-probe, 2026-12-11): a `fast` column is never taken across a version
+    # on this fact, its own or another column's (was: only the other-column path checked the mode)
+    if nk.get("mode") != "identical" or pk.get("mode") != "identical":
+        return "the version-probe fact is read for identical columns only (this column: %s)" % nk.get("mode")
+    want = sorted(lanes_now)
+    why = []
+    for doc in [prior.get("version_probe")] + list(facts or []):
+        row = _fact_row(doc, unit)
+        if row is None:
+            continue
+        same_column = ((doc.get("library"), doc.get("target"), doc.get("mode"))
+                       == (nk.get("library"), nk.get("target"), nk.get("mode")))
+        if same_column:
+            if not row.get("key") or row.get("key") != pu.get("key"):
+                why.append("a fact of other bytes of unit %s on this column" % unit)
+                continue
+        else:
+            sk = row.get("source_key")
+            if not (nk.get("mode") == "identical" and doc.get("mode") == "identical"):
+                why.append("a fact of another column, not transferable outside identical")
+                continue
+            if not sk or sk != nu.get("source_key") or sk != pu.get("source_key"):
+                why.append("a fact of another column over other sources of unit %s" % unit)
+                continue
+        lanes = row["lanes"]
+        if sorted(lanes) != want:
+            why.append("a fact of other lanes than unit %s's table holds now (%d, now %d)" % (unit, len(lanes), len(want)))
+            continue
+        moved = sorted(lane for lane, v in lanes.items() if v != FREE)
+        if moved:
+            why.append("the probe found %d lane%s of unit %s not version-free (%s)" % (
+                len(moved), "" if len(moved) == 1 else "s", unit, ", ".join(
+                    "%s %s" % (lane, lanes[lane]) for lane in moved[:3])))
+            continue
+        return ""
+    return "; ".join(why) or "no version-probe fact of unit %s" % unit
+
+
+def _unit_against(unit, now, prior, lanes_now, allow_owed, facts=()):
     """[why CHANGED] of UNIT against one PRIOR; [] when the prior's record of it may be taken."""
     nk, pk = now["keys"], prior.get("keys")
     why = []
@@ -296,17 +393,21 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed):
     # a split unit's bytes and key do not move with it, and the front is keyed without it (tools/ops/capi_split.py
     # KEY_VERSION_MODULE, "front_less_version"). A unit's answer can still move with the version where a lane's digest
     # covers bytes that embed it (a saved program, a recipe record, a runtime report): such a unit is CHANGED across a
-    # version. Across a version a unit is taken only when BOTH keys keyed the front without the version and the
-    # build's keys say the unit is `version_free` (the generated fact; absent: CHANGED). A single library carries the
-    # version in its one compile: its bytes move and the bytes check below makes every unit CHANGED.
+    # version. Across a version a unit is taken only when BOTH keys keyed the front without the version and THE VERSION
+    # PROBE's fact holds every lane of it version-free on these bytes (`_version_fact`; lane reuse-probe: was a
+    # `version_free` mark in the keys that nothing produced). A single library carries the version in its one compile:
+    # its bytes move and the bytes check below makes every unit CHANGED.
     if nk.get("version") in (None, "-"):
         return ["the build's keys name no version"]
     if pk.get("version") != nk.get("version"):
-        free = (isinstance(nu, dict) and isinstance(pu, dict) and nu.get("version_free") is True
-                and nu.get("front_less_version") is True and pu.get("front_less_version") is True)
-        if not free:
-            return ["the prior is of version %s, now %s, and unit %s is not known to be version-free (a lane of it may "
-                    "digest bytes that embed the version)" % (pk.get("version"), nk.get("version"), unit)]
+        if not (isinstance(nu, dict) and isinstance(pu, dict) and nu.get("front_less_version") is True
+                and pu.get("front_less_version") is True):
+            return ["the prior is of version %s, now %s, and the front of one of them was keyed with the version"
+                    % (pk.get("version"), nk.get("version"))]
+        not_free = _version_fact(unit, nk, nu, pk, pu, prior, facts, lanes_now)
+        if not_free:
+            return ["the prior is of version %s, now %s, and unit %s is not known to be version-free: %s" % (
+                pk.get("version"), nk.get("version"), unit, not_free)]
     # invariant 2
     if not isinstance(nu, dict) or not nu.get("key"):
         return ["the build wrote no key for unit %s" % unit]
@@ -364,10 +465,11 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed):
     return why
 
 
-def decide(units, now, priors, allow_owed=False, lanes=None, workers_n=None):
+def decide(units, now, priors, allow_owed=False, lanes=None, workers_n=None, facts=()):
     """THE DECISION. UNITS: the verify units the column runs. NOW: {"keys", "bound", "why", "form"} (`bind` plus the
     run's form line). PRIORS: loaded records (`load_record`), in preference order. LANES: {unit: [lane]} of the
-    current index (`index_lanes`). Returns the plan: {"format", "changed": [unit], "unchanged": [unit],
+    current index (`index_lanes`). FACTS: version-probe facts beside the priors' own (`load_facts`: the CPU column's
+    records), read only across a version. Returns the plan: {"format", "changed": [unit], "unchanged": [unit],
     "units": {unit: {"changed", "why", "from", "lanes"}}}. A unit is UNCHANGED only when some prior passes every
     check of `_unit_against`; with no prior, or keys not bound, every unit is CHANGED (invariants 1, 3, 7)."""
     lanes = lanes if lanes is not None else {}
@@ -382,7 +484,7 @@ def decide(units, now, priors, allow_owed=False, lanes=None, workers_n=None):
             row["why"] = ["no prior record (record all)"]
         else:
             for p in priors:
-                why = _unit_against(unit, now, p, lanes.get(unit), allow_owed)
+                why = _unit_against(unit, now, p, lanes.get(unit), allow_owed, facts)
                 if not why:
                     row["changed"], row["from"], row["why"] = False, p["label"], []
                     row["key"] = now["keys"]["units"][unit]["key"]
@@ -405,6 +507,160 @@ def load_priors(paths, workers_n=None):
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(paths), workers_n or workers()))) as pool:
         loaded = list(pool.map(load_record, paths))
     return [r for r in loaded if r is not None]
+
+
+def fact_sources(column=FACTS_COLUMN, store=STORE, root=ROOT):
+    """The records whose version-probe facts every column reads (module note): the CPU column's on this machine and the
+    last recorded release's in the tree (`prior_records`)."""
+    return prior_records(column, store, root)
+
+
+def load_fact(path):
+    """The version-probe fact of a record file or a run's OUT directory, or None (a record without one, unreadable)."""
+    p = Path(path)
+    try:
+        if p.is_dir():
+            f = p / "version-probe.json"
+            return json.loads(f.read_text()) if f.is_file() else None
+        doc = json.loads(gzip.decompress(p.read_bytes()) if p.name.endswith(".gz") else p.read_bytes())
+    except (OSError, ValueError, EOFError):
+        return None
+    return doc.get("version_probe") if isinstance(doc, dict) else None
+
+
+def load_facts(paths, workers_n=None):
+    """The facts of PATHS, read side by side (each a whole record file); those without one are left out."""
+    paths = [Path(p) for p in paths]
+    if not paths:
+        return []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(paths), workers_n or workers()))) as pool:
+        return [f for f in pool.map(load_fact, paths) if isinstance(f, dict)]
+
+
+def carry_facts(plan, priors, now, out):
+    """THE VERSION PROBE, never twice on one content: each UNCHANGED unit's row of the fact of the prior it was taken
+    from, when that row is of the same unit key (the same bytes: invariant 2 and 3 held for the take), as
+    OUT/units/<unit>/version-fact.json; `probe-plan` then probes only the units without one. Returns the count."""
+    by_label = {p["label"]: p for p in priors}
+    n = 0
+    for unit in plan["unchanged"]:
+        prior = by_label.get(plan["units"][unit]["from"]) or {}
+        row = _fact_row(prior.get("version_probe"), unit)
+        key = ((now.get("keys") or {}).get("units") or {}).get(unit, {}).get("key")
+        if row is None or not key or row.get("key") != key:
+            continue
+        carried = dict(row, carried_from=plan["units"][unit]["from"])
+        (Path(out) / "units" / unit / "version-fact.json").write_text(json.dumps(carried, indent=1, sort_keys=True) + "\n")
+        n += 1
+    return n
+
+
+def probe_word(version):
+    """The probe's version word for a library of VERSION (never VERSION itself). EVERY numeric part is moved, not only
+    a suffix added (audit reuse-probe, 2026-12-11): a lane that reads only part of the version (major.minor, a number
+    compare, a fixed-width cut) would not move under `<version>+versionprobe` and be called free, then move at the next
+    real bump; here each number is raised by one (0.9.1 -> 1.10.2) and the suffix added, so the word differs from the
+    version in every component, in length and in its local part. A version with no number keeps the suffix form."""
+    moved = re.sub(r"\d+", lambda m: str(int(m.group(0)) + 1), str(version))
+    if moved == str(version):
+        moved = "probe-" + moved
+    return "%s%s" % (moved, PROBE_SUFFIX)
+
+
+def _run_doc(d):
+    """A unit directory's (rc, document) or (None, None)."""
+    try:
+        rc = int((d / "rc").read_text().strip())
+        doc = json.loads((d / "core-verify.json").read_text())
+    except (OSError, ValueError):
+        return None, None
+    return rc, (doc if isinstance(doc, dict) else None)
+
+
+def probe_plan(out):
+    """The units of a column run (OUT) to probe: every unit that passed (0, or 5 with lanes OWED) with a document and no
+    carried fact; none when the run's keys were not bound (a fact of unbound bytes binds nothing). Writes
+    OUT/probe/word. Returns (word or None, [unit], why)."""
+    out = Path(out)
+    keys_path = out / "unit-keys.json"
+    if not keys_path.is_file():
+        return None, [], "the run's keys were not bound to its bytes: no fact could be bound, nothing is probed"
+    try:
+        version = json.loads(keys_path.read_text()).get("version")
+    except (OSError, ValueError):
+        version = None
+    if not version or version == "-":
+        return None, [], "the run's keys name no version"
+    word = probe_word(version)
+    (out / "probe").mkdir(parents=True, exist_ok=True)
+    (out / "probe" / "word").write_text(word + "\n")
+    units = []
+    for d in sorted((out / "units").iterdir()) if (out / "units").is_dir() else []:
+        rc, doc = _run_doc(d)
+        if rc in (0, 5) and doc is not None and not (d / "version-fact.json").is_file():
+            units.append(d.name)
+    return word, units, ""
+
+
+def compare_lanes(run_doc, probe_doc, word):
+    """{lane: free | bearing | unknown} of one unit: the run's digest against the probe's, lane by lane. Every lane is
+    `unknown` when the probe's document does not carry the probe word in its provenance (the word did not reach the
+    lanes: the probe proves nothing)."""
+    def digests(doc):
+        return {str(c.get("lane")): str(c.get("digest") or "") for c in (doc or {}).get("cells") or []
+                if isinstance(c, dict)}
+    run, probe = digests(run_doc), digests(probe_doc)
+    reached = isinstance(probe_doc, dict) and (probe_doc.get("provenance") or {}).get("version") == word
+    out = {}
+    for lane, d in run.items():
+        p = probe.get(lane, "")
+        if not reached or not d or not p or d == "-" or p == "-":
+            out[lane] = UNKNOWN
+        else:
+            out[lane] = FREE if d == p else BEARING
+    return out
+
+
+def probe_fact(out, workers_n=None):
+    """THE FACT (module note): OUT/version-probe.json from the carried rows (units/<unit>/version-fact.json) and the
+    probe's runs (probe/units/<unit>/), each unit with the run's key and source key. A unit neither carried nor probed
+    has no row (CHANGED on a version bump). Units are compared side by side. Returns the document, or None without
+    bound keys."""
+    out = Path(out)
+    try:
+        keys = json.loads((out / "unit-keys.json").read_text())
+        word = (out / "probe" / "word").read_text().strip() if (out / "probe" / "word").is_file() else ""
+    except (OSError, ValueError):
+        return None
+    if not isinstance(keys, dict) or keys.get("schema") != KEYS_FORMAT:
+        return None
+    key_units = keys.get("units") or {}
+
+    def one(d):
+        unit = d.name
+        ku = key_units.get(unit) or {}
+        carried = d / "version-fact.json"
+        if carried.is_file():
+            try:
+                row = json.loads(carried.read_text())
+            except (OSError, ValueError):
+                row = None
+            if isinstance(row, dict) and row.get("key") == ku.get("key"):
+                return unit, row
+            return unit, None
+        rc, doc = _run_doc(d)
+        prc, pdoc = _run_doc(out / "probe" / "units" / unit)
+        if rc not in (0, 5) or doc is None or not word:
+            return unit, None
+        lanes = compare_lanes(doc, pdoc if prc is not None else None, word)
+        return unit, {"key": ku.get("key"), "source_key": ku.get("source_key"), "lanes": lanes, "probe_rc": prc}
+    dirs = sorted(p for p in (out / "units").iterdir() if p.is_dir()) if (out / "units").is_dir() else []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(dirs) or 1, workers_n or workers()))) as pool:
+        rows = {u: r for u, r in pool.map(one, dirs) if r is not None and r.get("key")}
+    doc = {"format": FACT_FORMAT, "base_version": keys.get("version"), "probe_word": word or None,
+           "library": keys.get("library"), "target": keys.get("target"), "mode": keys.get("mode"), "units": rows}
+    (out / "version-probe.json").write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+    return doc
 
 
 def materialize(plan, priors, out):
@@ -433,6 +689,9 @@ def pack(out_dir, dest):
         raise SystemExit("release_changed: %s is not a column run" % out_dir)
     units = {u: r for u, r in rec["units"].items() if r.get("rc") in (0, 5) and isinstance(r.get("doc"), dict)}
     doc = {"format": RECORD_FORMAT, "library_form": rec["library_form"], "keys": rec["keys"], "units": units}
+    # THE VERSION PROBE's fact travels with the record (module note): kept with the release's records, read from there
+    if isinstance(rec.get("version_probe"), dict):
+        doc["version_probe"] = rec["version_probe"]
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.name + ".tmp")
@@ -466,13 +725,24 @@ def _priors(args):
     return load_priors(paths)
 
 
+def _facts(args, priors):
+    """The version-probe facts beside the priors' own: --facts, else the --facts-column's records (default the CPU
+    column's: `fact_sources`); none when there is no prior (nothing could be taken)."""
+    if not priors:
+        return []
+    paths = list(getattr(args, "facts", None) or [])
+    if not paths and getattr(args, "facts_column", ""):
+        paths = fact_sources(args.facts_column)
+    return load_facts(paths)
+
+
 def cmd_plan(args):
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     units = [u for u in re.split(r"[\s,]+", args.units or "") if u]
     now = _now(args)
     priors = _priors(args)
-    plan = decide(units, now, priors, allow_owed=args.allow_owed, lanes=index_lanes())
+    plan = decide(units, now, priors, allow_owed=args.allow_owed, lanes=index_lanes(), facts=_facts(args, priors))
     (out / "library-form").write_text(now["form"] + "\n")
     (out / "unit-keys.json").unlink(missing_ok=True)
     if now["bound"]:
@@ -481,8 +751,10 @@ def cmd_plan(args):
     for u in units:
         shutil.rmtree(out / "units" / u, ignore_errors=True)
     materialize(plan, priors, out)
+    carried = carry_facts(plan, priors, now, out) if now["bound"] else 0
     (out / "reuse-plan.json").write_text(json.dumps(plan, indent=1, sort_keys=True) + "\n")
     print("reuse keys: %s" % ("bound to the bytes under test" if now["bound"] else "NOT bound: " + now["why"]))
+    print("version-probe facts carried from the priors: %d units" % carried)
     for u in plan["changed"]:
         print("CHANGED %s (%d lanes): %s" % (u, len(plan["units"][u]["lanes"]), "; ".join(plan["units"][u]["why"])[:400]))
     print("reuse: %d of %d units taken (%d lanes), %d run (%d lanes); priors %d" % (
@@ -495,7 +767,8 @@ def cmd_changed(args):
     lanes = index_lanes()
     units = [u for u in re.split(r"[\s,]+", args.units or "") if u] or [u for u, ls in lanes.items() if ls]
     now = _now(args)
-    plan = decide(units, now, _priors(args), allow_owed=args.allow_owed, lanes=lanes)
+    priors = _priors(args)
+    plan = decide(units, now, priors, allow_owed=args.allow_owed, lanes=lanes, facts=_facts(args, priors))
     if args.json:
         Path(args.json).write_text(json.dumps(plan, indent=1, sort_keys=True) + "\n")
     for u in plan["changed"]:
@@ -515,6 +788,10 @@ def main(argv=None):
         p.add_argument("--prior", action="append", default=[], help="a column run (OUT) or record file; repeatable")
         p.add_argument("--units", default="", help="the units (space or comma list); `changed`: default every unit")
         p.add_argument("--allow-owed", action="store_true", help="a prior unit that exited 5 (lanes OWED) may be taken")
+        p.add_argument("--facts", action="append", default=[],
+                       help="a record file or run OUT whose version-probe fact is read beside the priors'; repeatable")
+        p.add_argument("--facts-column", default=FACTS_COLUMN,
+                       help="with no --facts: this column's records (store, then the tree's) give the facts; '' none")
         if name == "plan":
             p.add_argument("--out", required=True)
         else:
@@ -529,7 +806,30 @@ def main(argv=None):
     p.add_argument("--column", required=True)
     p = sub.add_parser("priors")
     p.add_argument("--column", required=True)
+    p = sub.add_parser("probe-plan", help="THE VERSION PROBE: write OUT/probe/word, print the units to probe")
+    p.add_argument("out")
+    p = sub.add_parser("probe-fact", help="THE VERSION PROBE: OUT/version-probe.json from the probe's runs")
+    p.add_argument("out")
     args = ap.parse_args(argv)
+    if args.cmd == "probe-plan":
+        word, units, why = probe_plan(args.out)
+        if word is None:
+            print("release_changed: no version probe: %s" % why, file=sys.stderr)
+        print(" ".join(units))
+        return 0
+    if args.cmd == "probe-fact":
+        doc = probe_fact(args.out)
+        if doc is None:
+            print("version probe: no fact (the run's keys were not bound)")
+            return 0
+        counts = {FREE: 0, BEARING: 0, UNKNOWN: 0}
+        for row in doc["units"].values():
+            for v in row["lanes"].values():
+                counts[v] = counts.get(v, 0) + 1
+        print("version probe: %d units with a fact (%d carried); lanes free %d, version-bearing %d, unknown %d" % (
+            len(doc["units"]), sum(1 for r in doc["units"].values() if r.get("carried_from")), counts[FREE],
+            counts[BEARING], counts[UNKNOWN]))
+        return 0
     if args.cmd == "plan":
         return cmd_plan(args)
     if args.cmd == "changed":

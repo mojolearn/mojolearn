@@ -252,7 +252,7 @@ def _trainer_state_hash(q: _IntP) raises -> Int:
     var entry = member_state_find(handle)
     if entry[].family != MEMBER_FAMILY_CROSS_VENDOR:
         raise Error(_TRAINER_TEXT)
-    var slot = cross_vendor_slot(entry[].state, False)
+    var slot = cross_vendor_slot(entry[].state)
     if slot[].kind != CROSS_KIND_TRAINER:
         raise Error(_TRAINER_TEXT)
     var c = cross_trainer(slot[].cell)
