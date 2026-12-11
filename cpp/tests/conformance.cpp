@@ -1367,6 +1367,16 @@ double element(const mojolearn::AnyArray &a, std::int64_t k) {
         const std::complex<double> z = a.data<std::complex<double>>()[k / 2];
         return k % 2 == 0 ? z.real() : z.imag();
     }
+    case MOJOLEARN_DTYPE_BF16: {
+        // lane r8-cpp-rust: a BF16 element as its raw 16 bits (the case states them so, as the C runner compares
+        // them; linalg.to_bf16 read NaN here)
+        std::uint16_t bits = 0;
+        std::memcpy(&bits, static_cast<const unsigned char *>(a.raw()) + 2 * k, sizeof bits);
+        return static_cast<double>(bits);
+    }
+    case MOJOLEARN_DTYPE_BOOL:
+        // lane r8-cpp-rust: one byte, 0 / 1
+        return static_cast<double>(static_cast<const unsigned char *>(a.raw())[k]);
     default:
         return std::numeric_limits<double>::quiet_NaN();
     }
