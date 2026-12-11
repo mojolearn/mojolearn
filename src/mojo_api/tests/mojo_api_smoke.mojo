@@ -611,6 +611,7 @@ def abi10_case() raises:
     values.append(named_int(0))
     var mixture = Member("GaussianMixture", keys^, values^)
     mixture.fit(f32_matrix(x, rows, _D, "X"), MemberMatrix(), MemberMatrix(), 0)
+    _ = len(x)  # (the fit read x through f32_matrix's view: named again so x outlives it, AGENTS.md part 6; was its last use)
     var shape = mixture.attribute_shape("covariances_")
     _require(shape[0] == 3 and shape[1] == 2 and shape[2] == _D and shape[3] == _D,
              "GaussianMixture(full) covariances_ shape rank " + String(shape[0]))
