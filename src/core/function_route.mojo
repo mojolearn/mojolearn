@@ -328,6 +328,21 @@ def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[S
             per_key_sizes[FUNCTION_SIZE_WORDS * k] = -1
             per_key_sizes[FUNCTION_SIZE_WORDS * k + 1] = lay.outputs[plan[].visible[k]].dtype
         return per_key_sizes^
+    if lay.c_pending.byte_length() > 0 or not plan[].route.served:
+        # lane r8-cpp-rust: a function this column does not run (the C path's refusal, or no kernel here: the call
+        # refuses it FIRST, before any argument, or forwards it to the library that runs it) is sized without
+        # admitting its arguments: every array output after the call (rank -1, read from the RESULT), every scalar
+        # in `values`. The sizing refused a call's arguments first ("fit_svm() missing 3 required positional
+        # arguments"), so an adapter that sizes before it calls (C++, Rust, Go) never reached the call's own words:
+        # round 8, 25 parallel_classical C++ cases expected the column refusal.
+        var after = List[Int](length=FUNCTION_SIZE_WORDS * len(plan[].visible), fill=0)
+        for k in range(len(plan[].visible)):  # small-loop(the function's visible outputs)
+            ref o = lay.outputs[plan[].visible[k]]
+            if o.kind != FUNCTION_OUTPUT_SCALAR:
+                after[FUNCTION_SIZE_WORDS * k] = -1
+            after[FUNCTION_SIZE_WORDS * k + 1] = (MEMBER_BOOL if o.kind == FUNCTION_OUTPUT_SCALAR
+                                                  and o.text_form == FUNCTION_TEXT_BOOL else o.dtype)
+        return after^
     var given_at = List[Int]()
     var view_of = function_admit_keys(plan[], keys, array_keys, given_at)
     # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays), as the call

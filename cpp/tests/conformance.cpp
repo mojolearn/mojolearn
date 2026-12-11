@@ -1270,7 +1270,13 @@ struct FunctionCase {
     std::vector<FunctionExpect> expect;
     bool refused = false;
     std::string refusal;  // the exact refusal text when `refused`
+    // lane r8-cpp-rust: the column the case is for ("" / "any" every column; "gpu", "gpu_identical", ...), as the C
+    // runner's case_skip (capi/tests/function_smoke.c) reads it: a case of another column is not replayed here
+    std::string column;
 };
+
+// member_cases_run.hpp (included below): 1 this column, 0 another, -1 a word this runner does not know
+int mc_column_matches(const std::string &word, const mojolearn::Column &col);
 
 bool function_case(const Node &c, FunctionCase &out, std::string &why) {
     out.source = c.get("source").text();
@@ -1316,6 +1322,7 @@ bool function_case(const Node &c, FunctionCase &out, std::string &why) {
     }
     out.refused = c.get("refusal").kind() == 's' && !c.get("refusal").text().empty();
     out.refusal = c.get("refusal").text();
+    out.column = c.get("column").text();
     return true;
 }
 
@@ -1484,7 +1491,7 @@ std::int64_t required_arrays(const std::string &path) {
     return n;
 }
 
-void function_record(const Node &f) {
+void function_record(const Node &f, const mojolearn::Column &col) {
     const std::string path = f.get("function").text();
     if (f.get("skip").truthy()) {
         note(path + ": " + (f.get("skip").kind() == 's' ? f.get("skip").text() : std::string("skip")));
@@ -1508,6 +1515,15 @@ void function_record(const Node &f) {
             note(path + ": case " + std::to_string(j) + " (" + records[j].get("source").text() + "): " + why);
             continue;
         }
+        // lane r8-cpp-rust: a case of another column (the C runner's case_skip; round 8: bootstrap / permutation_test
+        // case 2, column "gpu", replayed on the CPU column met the column refusal); an unknown word fails
+        const int here = mc_column_matches(c.column, col);
+        if (here < 0) {
+            check::fail(__LINE__, path + ": case " + std::to_string(j) + ": a column word " + c.column +
+                                      " this runner does not know");
+            continue;
+        }
+        if (here == 0) continue;
         cases.push_back(std::move(c));
     }
     struct Call {
@@ -1709,7 +1725,7 @@ int main(int argc, char **argv) {
     for (std::size_t k = shard; k < cases.members.size(); k += count) member_record(cases.members[k], fixtures, col);
 
     // the functions' inline cases, sharded as the estimators' (each function an independent unit)
-    for (std::size_t k = shard; k < cases.functions.size(); k += count) function_record(cases.functions[k]);
+    for (std::size_t k = shard; k < cases.functions.size(); k += count) function_record(cases.functions[k], col);
 
     // the member cases (M records), sharded as the estimators' (each case an independent unit)
     std::size_t replayed = 0, mine = 0;
