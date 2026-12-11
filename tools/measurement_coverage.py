@@ -316,6 +316,8 @@ API_NOT_MEASURED = (
                                               "no array compute)"),
     ("mojolearn.importers.onnx.read", "one-time model import (an ONNX file parse, disk-bound); the imported "
                                       "program's compute is ops.Program, timed by neural/program-run"),
+    ("mojolearn.exporters.onnx.write", "one-time model export (an ONNX file write, disk-bound); no array compute "
+                                       "beyond copying the fitted arrays out"),
     ("mojolearn.*LanguageModelConfig", "a config record (the decoder's dimensions); no compute"),
     ("mojolearn.TokenizedCorpus", "a prepared-corpus record (cached token ids and vocabulary); no compute"),
     ("mojolearn.TokenBatches", "a batch supplier record over a tokenized corpus; its compute is the training lane's"),
