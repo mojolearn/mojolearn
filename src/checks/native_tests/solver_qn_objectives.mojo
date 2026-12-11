@@ -329,6 +329,7 @@ def one_vs_rest_case(driver: LinearSvcDriver, x: List[Float32]) raises:
     for value in flags:  # independent row verdicts
         failed += value
     require(failed == 0, "one-vs-rest decision or argmax label differs on " + String(failed) + " rows")
+    _ = multi^  # (audit lane cxb-checks, 2026-12-11) the row checks read its coefficients and biases through mp, ip
     _ = codes^
     _ = rest^
     _ = scores^
