@@ -3296,6 +3296,9 @@ inline std::vector<Outputs::Entry> read_fields(std::int64_t handle, std::int64_t
 inline Adopted load_state(const void *bytes, std::int64_t length, const std::string &expected);
 /// One mojolearn_state_load (defined with the model files, below; declared here for Model::restore).
 inline Adopted load_blob(const void *bytes, std::int64_t length, const std::string &expected);
+/// The class a state blob holds, read from the blob by the core (mojolearn_state_class; defined below; declared here for
+/// Model::save_blob).
+inline std::string state_class_of(const std::vector<unsigned char> &blob);
 
 /// Does model class M state whether the core serves its model file (a generated class's `has_model_file`, from the
 /// manifest's "model_file")? A class that says false has no mojolearn::load (refused when the program is compiled).
@@ -3361,7 +3364,7 @@ inline WarningHandler set_warning_handler(WarningHandler handler) noexcept {
 /// class or another library build in its words at the restore. (Deleted: the model-file / block-form choice, the
 /// export walk and the labels copy.)
 struct SavedModel {
-    std::string estimator;               // the Python class name
+    std::string estimator;               // the Python class name the blob holds (read from the blob by the core)
     std::vector<unsigned char> blob;     // the core's state blob
 };
 
@@ -3892,10 +3895,12 @@ public:
     SavedModel save_blob() {
         require();
         SavedModel saved;
-        saved.estimator = estimator_;
         saved.blob = detail::answer<std::vector<unsigned char>>(
             [&](auto buf, std::int64_t cap, std::int64_t *n) { return mojolearn_state_save(family_, state_, buf, cap, n); },
             "state_save");
+        // lane adopt-go-cpp (core-forms R15): the class is the one THE BLOB HOLDS, read from it by the core
+        // (mojolearn_state_class, one call per save; was this model's own name set beside the blob)
+        saved.estimator = detail::state_class_of(saved.blob);
         return saved;
     }
 
@@ -4644,7 +4649,23 @@ private:
         call_named(m.op, flags, X, y, w, kw, block, detail::DstBlock{}, &value, &kept.handle);  // (the one C call)
         if (fit) read_notices();  // reached only after the fit succeeded
         if (value_out != nullptr) *value_out = value;
-        return detail::read_result(kept.handle);
+        Outputs out = detail::read_result(kept.handle);
+        if (fit && kept.handle != 0) {
+            // core-forms B2: a fit's result object names its Python class in "@result_class" (a form field the reader
+            // does not list): kept as an entry of that name (one read, only after a fit that kept a RESULT)
+            std::string cls = detail::result_text_field(kept.handle, "@result_class");
+            if (!cls.empty()) {
+                Outputs::Entry e;
+                e.name = "@result_class";
+                e.kind = MOJOLEARN_OUTPUT_KIND_DATA;
+                e.present = true;
+                e.is_text = true;
+                e.texts.push_back(cls);
+                e.text = std::move(cls);
+                out.entries_.push_back(std::move(e));
+            }
+        }
+        return out;
     }
 
     template <class T>
@@ -5002,9 +5023,11 @@ public:
                         const Keywords &keywords, double &value) {
         const detail::Method m = method(method_name);
         value = std::numeric_limits<double>::quiet_NaN();
-        if (m.op == MOJOLEARN_OP_PARTIAL_FIT ||
-            (m.op == MOJOLEARN_OP_FIT && m.fit_output == 0 && keywords.arrays().empty())) {
-            fit_with(m, X, y, sample_weight, keywords, m.op == MOJOLEARN_OP_PARTIAL_FIT ? MOJOLEARN_OP_PARTIAL_FIT : 0);
+        // (lane adopt-go-cpp, core-forms B2: a plain fit is call_result's one call too, with a RESULT asked, so a fit
+        // whose schema states Python's result object, STL.fit's DecomposeResult, answers its fields; any other fit
+        // keeps none. Deleted: the plain fit's detour through fit_with, which asked no RESULT.)
+        if (m.op == MOJOLEARN_OP_PARTIAL_FIT) {
+            fit_with(m, X, y, sample_weight, keywords, MOJOLEARN_OP_PARTIAL_FIT);
             return Outputs();
         }
         return call_result(m, X, y, sample_weight, keywords, {}, &value);
@@ -5184,11 +5207,20 @@ inline Adopted load_blob(const void *bytes, std::int64_t length, const std::stri
     check_library();
     Adopted loaded;
     std::int64_t family = -1, state = 0;
-    check(mojolearn_state_load(bytes, length, MOJOLEARN_DEVICE_DEFAULT, expected.c_str(), &family, &state),
+    // expected "": NULL, no class expected: the state is made of the class the blob holds (core-forms R15)
+    check(mojolearn_state_load(bytes, length, MOJOLEARN_DEVICE_DEFAULT, expected.empty() ? nullptr : expected.c_str(),
+                               &family, &state),
           "state_load");
     loaded = Adopted(std::string(), family, state, true);
     loaded.estimator = state_class(state);
     return loaded;
+}
+
+inline std::string state_class_of(const std::vector<unsigned char> &blob) {
+    const void *bytes = blob.empty() ? nullptr : blob.data();
+    const std::int64_t length = static_cast<std::int64_t>(blob.size());
+    return answer([&](auto buf, std::int64_t cap, std::int64_t *n) { return mojolearn_state_class(bytes, length, buf, cap, n); },
+                  "state_class");
 }
 
 inline std::vector<unsigned char> read_file(const std::string &path) {
