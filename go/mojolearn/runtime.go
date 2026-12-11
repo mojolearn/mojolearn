@@ -2879,6 +2879,7 @@ func (m *Model) invoke(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []s
 	if len(values) > 0 {
 		var err error
 		if p, err = pack(keys, values); err != nil {
+			m.scratch.dst[0], m.scratch.shape[0] = nil, nil // (no output buffer held past a refused pack either)
 			return 0, math.NaN(), err
 		}
 		defer p.free()
