@@ -75,8 +75,9 @@ THE DECIDER reads the fact (`_version_fact`): across a version a unit is taken o
 without the version and a fact holds EVERY lane the unit's table holds now `free`, the fact bound to the unit's bytes:
   - on the column it was taken on: the fact's unit key equals the prior's (and, by invariant 2, the build's);
   - on another column (the GPU columns read the CPU column's facts: `fact_sources`): only in `identical`, by the unit's
-    SOURCE key (its sources, the front's less the version, its references, its table, the units it reaches; not the
-    target, flags or toolchain), equal in the fact, the prior and the build. Why that is sound: in `identical` every
+    SOURCE key (its sources, the front's less the version, its references, its table, the units it reaches, the
+    toolchain pin and build steps; not the target, mode, flags, build environment or C compiler), equal in the fact,
+    the prior and the build. Why that is sound: in `identical` every
     lane's digest on a GPU column equals the CPU column's (the cross-vendor admission, every release); a CPU digest that
     does not move with the version, on the same sources, leaves a GPU digest that did move no way to have agreed with
     it at the prior's version. In `fast` nothing is compared across vendors, so nothing transfers.
