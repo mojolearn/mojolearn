@@ -76,4 +76,3 @@ adapters.medimage.read_pairs	covered-by:identity.cover2.medimage.read-image	Read
 adapters.medimage.write_nifti	host-io	Writes a label map as a NIfTI / Analyze / MGH file on the host: no device arithmetic.
 adapters.medimage.write_dicom	host-io	Writes a label map as a DICOM series on the host: no device arithmetic.
 adapters.medimage.write_mask	host-io	Writes a label map in its image's format on the host (write_nifti or write_dicom): no device arithmetic.
-exporters.onnx.write	host-io	Writes a fitted estimator's own model-file words as an ONNX-ML file on the host: no device arithmetic; the loaded file's predictions are the RandomForest*, LinearRegression and LogisticRegression lanes' kernels on the same words.

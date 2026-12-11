@@ -7979,7 +7979,11 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
                      # of another session, to Session.load_optimizer_state)
                      # a make call's "fit": the FIT method of its class run on the lane's fixture right after the
                      # construction (core VerifyCall.make_fit: an MCMC's run over a UserModel the calls saved)
-                     "fit"}
+                     "fit",
+                     # lane onnx-ext (2026-12-11): instead of "method", "load": a "{verify_dir}" file an earlier call
+                     # wrote, loaded by the C library's model load as schema class "class" (core VerifyCall.load_path /
+                     # load_as, core/verify_run.mojo `_load_call`); its "as" names the loaded state for later calls
+                     "load", "class"}
 # (lane wire5-gen, leftovers3 W-LO10: genfix2's "before_make" call key is GONE: core VerifyCall.before_make and
 # `_calls_before` were removed by leftovers3; the one mechanism is the lane's own "files", which a tamper changes)
 
@@ -8151,7 +8155,7 @@ def _verify_call_make(by_name, cm, n_made, where):
     return copy.deepcopy(cm)
 
 
-def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_class=None, fpaths=None):
+def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_class=None, fpaths=None, fschemas=None):
     """nn1 W9's multi-call form: [{"on": -1 (the lane's state) or a make, "method": a served method of the state's
     class, "values": [function-case values, or {"key", "ref": an earlier call's "as" or "make:<k>"}], "arrays": [case
     arrays or {"key", "from": "x" | "y" | "codes"}], "as": "$name", "digest": true}], exactly one call digested;
@@ -8159,7 +8163,11 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
     genfix2 (leftovers2 W-LO6): `make_classes[k]` is make k's schema class when known (an estimator make, a function
     make's "state"): a call on make k must name a served method of it, and a "$name" call's maker is read in the
     class its own call ran on (lane wire5-gen, leftovers3 W-LO10: a "$name" call runs on the class its maker's state
-    output names, "kind_name", so a later "$name" call's maker is read in THAT class)."""
+    output names, "kind_name", so a later "$name" call's maker is read in THAT class).
+    lane onnx-ext (2026-12-11): `fschemas` {function path: its schema}: a "$name" a FUNCTION call made (its "as") is a
+    state when that function's schema has a state output; a later call "on" it runs the class the output's
+    "kind_name" names (importers.onnx.read's GraphIR, import_model's ImportedProgram). Its state exists only after
+    that call, so it can read a file an earlier call wrote, which a "make" (run before every call) cannot."""
     if not isinstance(calls, list) or not calls:
         problem(where, "calls is a nonempty list of {on, method, values, arrays, as, digest}")
         return None
@@ -8181,7 +8189,20 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
         w = "%s calls[%d]" % (where, k)
         if not isinstance(c, dict) or not _keys(c, VERIFY_CALLS_KEYS, w):
             return None
-        if "function" in c or "make" in c:
+        if "load" in c or "class" in c:
+            # lane onnx-ext (2026-12-11): THE LOAD CALL {"load": "{verify_dir}/<file>", "class": a schema class, "as":
+            # "$name"}: the class is the state later calls "on" "$name" run on (as a make call's), checked here
+            lc = (by_class or {}).get(c.get("class"))
+            if set(c) - {"load", "class", "as", "note"} or not isinstance(c.get("load"), str) \
+                    or not c["load"].startswith("{verify_dir}/") or not isinstance(c.get("as"), str):
+                problem(w, "a load call is {\"load\": \"{verify_dir}/<file>\", \"class\": a schema class, \"as\": "
+                           "\"$name\"} (no method, values, arrays or digest: later calls run on \"$name\")")
+            elif lc is None or "c_pending" in lc or "params" not in lc:
+                problem(w, "class %r is no schema class the C path makes" % (c.get("class"),))
+            else:
+                made_by_call[c["as"]] = lc
+            ran_on.append(None)
+        elif "function" in c or "make" in c:
             # lane verify-in-core round 3 (sub-lane P3): a FUNCTION call or a MAKE call (VERIFY_CALLS_KEYS note): no
             # method, no "on"; a function call's path must be served, a make's class the schema's and its keyword
             # names its parameters
@@ -8228,7 +8249,7 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                 ran_on.append(mc)
             else:
                 _verify_call_target(c, k, w, t, on, cls, methods, served, make_classes, as_index, also_names, calls,
-                                    ran_on, by_class, n_made)
+                                    ran_on, by_class, n_made, fschemas)
         if isinstance(c.get("as"), str):
             as_index[c["as"]] = k
         for v in c.get("values", []) if isinstance(c.get("values", []), list) else [None]:
@@ -8310,9 +8331,10 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
 
 
 def _verify_call_target(c, k, w, t, on, cls, methods, served, make_classes, as_index, also_names, calls, ran_on,
-                        by_class, n_made):
+                        by_class, n_made, fschemas=None):
     """One METHOD call's target and method check of `_verify_calls` (the body it had before lane verify-in-core round 3
-    moved it here unchanged, so a function or make call can skip it); appends the class the call ran on to `ran_on`."""
+    moved it here unchanged, so a function or make call can skip it); appends the class the call ran on to `ran_on`.
+    `fschemas` (lane onnx-ext): {function path: schema}, for an "on" naming the state a FUNCTION call made."""
     if True:
         if on == -1 and c.get("method") not in methods:
             problem(w, "method %r is no served method of %s" % (c.get("method"), t.get("name")))
@@ -8332,6 +8354,11 @@ def _verify_call_target(c, k, w, t, on, cls, methods, served, make_classes, as_i
                                   {x.get("name") for x in owner_methods if isinstance(x, dict)}]
             by_method = {m.get("name"): m for m in owner_methods if isinstance(m, dict)}
             maker = by_method.get(calls[made_by].get("method")) if made_by is not None else None
+            if made_by is not None and isinstance(calls[made_by].get("function"), str):
+                # lane onnx-ext (2026-12-11): the state a FUNCTION call made (core/verify_run.mojo `_call_function`
+                # mints a state output as a made state, kept in `outs` for VerifyCall.on_call and freed with the
+                # lane's other made states): the maker is that function's schema, its state output names the class
+                maker = (fschemas or {}).get(calls[made_by]["function"])
             state_out = next((o for o in (maker.get("outputs") or []) if isinstance(o, dict)
                               and o.get("kind") == "state"), None) if maker is not None else None
             if made_by is None and c["on"] in also_names:
@@ -8673,7 +8700,7 @@ def check_conformance_verify(estimators, functions=(), classes=None):
         calls = None
         if "calls" in cv:
             calls = _verify_calls(t, cv["calls"], len(makes), where + " calls", first=cv.get("calls_first") is True,
-                                  make_classes=make_classes, by_class=by_name, fpaths=set(by_path))
+                                  make_classes=make_classes, by_class=by_name, fpaths=set(by_path), fschemas=by_path)
             if "call" in cv:
                 problem(where, "calls replaces call (nn1 W9: the digested call is the one with \"digest\")")
         if not fit and call is None and calls is None:
