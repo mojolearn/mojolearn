@@ -17316,7 +17316,6 @@ def _estimator_76() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
-    m1.shape_form = 1
     m1.sparse_rule = 0
     m1.rows_independent = True
     e.methods.append(m1^)
@@ -22093,7 +22092,6 @@ def _estimator_99() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
-    m1.shape_form = 1
     m1.sparse_rule = 0
     m1.rows_independent = True
     e.methods.append(m1^)
@@ -40137,7 +40135,6 @@ def _estimator_195() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 4097, 1, 2, 1)
-    m1.shape_form = 1
     m1.sparse_rule = 3
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 4097, 1, 0, 0)
@@ -41123,7 +41120,6 @@ def _estimator_198() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 257, 1, 2, 1)
-    m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict_proba", 5, 0, 257, 1, 0, 0)
@@ -96450,7 +96446,6 @@ def _estimator_375() -> SchemaEstimator:
     m0.sparse_rule = 0
     e.methods.append(m0^)
     var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
-    m1.shape_form = 1
     m1.sparse_rule = 0
     m1.rows_independent = True
     e.methods.append(m1^)

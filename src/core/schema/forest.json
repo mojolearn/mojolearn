@@ -652,6 +652,7 @@
             "X:F32[n,d]"
           ],
           "output": "I32[n]",
+          "squeeze_single_output": true,
           "role": "class_codes"
         },
         {
