@@ -110,6 +110,24 @@
        {"set_params": [{"key": "confidence_level", "kind": "numbers", "tuple": [0.5, 0.7, 0.9]}], "on": "$scr"},
        {"method": "predict_interval", "on": "$scr", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}],
         "expect": [{"of": "y_pred_intervals", "same_as": "$p0.y_pred_intervals"}]}
+     ]},
+    {"name": "conformal_prefit_set_params_keeps_its_fitted_estimator",
+     "fixture": "audit r8-core (core/member_host_params.mojo `_set_plain`, conformal/conformal_member.mojo `_export_walk`'s carry form): SplitConformalRegressor(estimator = a FITTED LinearRegression, prefit True), conformalized; set_params(estimator = another fitted LinearRegression): scikit-learn keeps the fitted estimator_ until the next conformalize, so predict_interval answers the first intervals (the plain walk named estimator_ by its construction index, which the new construction resolved to the NEW estimator); conformalize again then takes the new one",
+     "calls": [
+       {"make": {"estimator": "LinearRegression"}, "as": "$lr"},
+       {"method": "fit", "on": "$lr", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 1, "data": [1, 3, 5, 7, 9, 11]}]},
+       {"make": {"estimator": "LinearRegression"}, "as": "$lr2"},
+       {"method": "fit", "on": "$lr2", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 10, 20, 30, 40, 50]}]},
+       {"make": {"estimator": "SplitConformalRegressor", "construct": [{"param": "estimator", "ref": "$lr"}, {"param": "confidence_level", "kind": "numbers", "value": [0.5, 0.7, 0.9]}, {"param": "prefit", "kind": "bool", "value": true}]}, "as": "$scr"},
+       {"method": "conformalize", "on": "$scr", "arrays": [{"key": "X_conformalize", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0]}, {"key": "y_conformalize", "dtype": "F32", "rows": 4, "cols": 0, "data": [2, 5, 8, 11]}]},
+       {"method": "predict_interval", "on": "$scr", "as": "$p0", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}],
+        "expect": [{"of": "y_pred_intervals", "shape": [6, 2, 3]}]},
+       {"set_params": [{"key": "estimator", "ref": "$lr2"}], "on": "$scr"},
+       {"method": "predict_interval", "on": "$scr", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}],
+        "expect": [{"of": "y_pred_intervals", "same_as": "$p0.y_pred_intervals"}]},
+       {"method": "conformalize", "on": "$scr", "arrays": [{"key": "X_conformalize", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0]}, {"key": "y_conformalize", "dtype": "F32", "rows": 4, "cols": 0, "data": [2, 5, 8, 11]}]},
+       {"method": "predict_interval", "on": "$scr", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}],
+        "expect": [{"of": "y_pred_intervals", "shape": [6, 2, 3]}]}
      ]}
   ]
 }
