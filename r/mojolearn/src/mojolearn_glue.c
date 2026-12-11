@@ -1998,7 +1998,7 @@ static int ml_form_key(int64_t op, int64_t flags, int64_t n_kw, const ml_inputs 
  * mojolearn_core_capi.mojo `_dst_extents_refuse`); else asked (`ml_call_form`, raising its refusal) and kept when
  * keyed (0). A steady predict is ONE C call (was two). */
 static int ml_formed(ml_handle *h, int64_t op, int64_t flags, const ml_inputs *in, int64_t n_kw, int64_t *form) {
-    int64_t key[ML_FORM_KEY];
+    int64_t key[ML_FORM_KEY] = {0};
     int keyed = ml_form_key(op, flags, n_kw, in, key);
     uint64_t gen = g_ml_form_gen;
     if (keyed) {

@@ -2940,7 +2940,7 @@ static int ml_form_key(int64_t family, int64_t state, int64_t op, int64_t flags,
  * ONE C call (was two). */
 static int ml_formed_call_form(int64_t family, int64_t state, int64_t op, int64_t flags, const ml_inputs *in,
                                int64_t n_kw, int64_t *form) {
-    int64_t key[ML_FORM_KEY];
+    int64_t key[ML_FORM_KEY] = {0};
     int keyed = ml_form_key(family, state, op, flags, n_kw, in, key);
     uint64_t gen = g_form_gen;
     if (keyed) {

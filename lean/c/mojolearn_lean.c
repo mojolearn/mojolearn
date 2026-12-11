@@ -230,6 +230,19 @@ static const char *ml_category(int64_t c) { return (c >= 0 && c < ML_NCATEGORIES
 
 /* ---- 5. the estimator object ------------------------------------------------------------------------------------ */
 
+/* THE KEPT FORMS (lane predict-cache, Andrew 2026-12-11; the model is Go's `presentedForm`, audit adopt-go-cpp): a PLAIN
+ * call's presented form (`ml_plain_call`; no y, X a strided descriptor) kept on its estimator by its key (ML_FORM_KEY
+ * words: op, flags, the keyword count, X's dtype word, rows and cols, then the descriptor's words 1 .. 13: element dtype,
+ * rank, unit, flags, count and the eight extents; never its strides or data pointer) and the generation it was asked at
+ * (g_form_gen). At most ML_FORM_SLOTS per estimator, the oldest replaced first. */
+#define ML_FORM_SLOTS 8
+#define ML_FORM_KEY 19
+typedef struct ml_kept_form {
+    int64_t key[ML_FORM_KEY];
+    uint64_t gen;
+    int64_t form[MOJOLEARN_X_FORM_WORDS];
+} ml_kept_form;
+
 typedef struct ml_est {
     int64_t family, state, mask;
     pthread_mutex_t lock;
@@ -243,6 +256,10 @@ typedef struct ml_est {
     /* lane lean4b: the arrays the construction KEPT (an optimizer's params: the manifest's "held_arrays"), an Array
      * NDArray in the declared order: a method's "held" array block entries are these (the core writes them in place) */
     lean_object *held;
+    /* lane predict-cache: its plain calls' presented forms (`ml_formed`), read and written under `lock`; a new object
+     * (made, loaded, restored, cloned) keeps none (calloc) */
+    int n_forms, next_form;
+    ml_kept_form forms[ML_FORM_SLOTS];
 } ml_est;
 
 static void ml_est_finalize(void *p) {
@@ -2574,6 +2591,72 @@ static int64_t ml_call_form(const ml_est *e, int64_t op, int64_t flags, const ml
                                y->cols, y->dtype, n_kw, form);
 }
 
+/* lane predict-cache: the count of this file's calls that may change a state (a fit, a partial step, any other op, any
+ * call with a query word, set_params, set_attribute, a function call, which may fit the estimators it is given): a kept
+ * form is used only while the count is the one it was asked at. Process-wide (a nested state another estimator holds
+ * may be fitted through that one), read and bumped atomically: tasks call from several threads. */
+static uint64_t g_form_gen = 0;
+static void ml_state_may_change(void) { (void)__atomic_add_fetch(&g_form_gen, 1, __ATOMIC_ACQ_REL); }
+
+/* A PLAIN call (lane predict-cache): an op that changes no state (predict, predict_proba, decision, score, transform,
+ * inverse_transform, predict_std, score_samples, names) with no query word. Every method that changes its state outside
+ * a fit carries a query word (a decode session's step / decode / forward / sync_state / close, a layer verb:
+ * core/schema/*.json), so a plain call never changes its own form. Two compares. */
+static int ml_plain_call(int64_t op, int64_t flags) {
+    if ((flags & (int64_t)MOJOLEARN_QUERY_MASK) != 0) return 0;
+    return op == MOJOLEARN_OP_PREDICT || op == MOJOLEARN_OP_PREDICT_PROBA || op == MOJOLEARN_OP_DECISION ||
+           op == MOJOLEARN_OP_SCORE || op == MOJOLEARN_OP_TRANSFORM || op == MOJOLEARN_OP_INVERSE_TRANSFORM ||
+           op == MOJOLEARN_OP_PREDICT_STD || op == MOJOLEARN_OP_SCORE_SAMPLES || op == MOJOLEARN_OP_NAMES;
+}
+
+/* THE FORM OF A CALL, KEPT OR ASKED (lane predict-cache): a plain call's form (no y, X its strided descriptor
+ * `ml_input_set` made) from the estimator's kept forms while g_form_gen is the one it was asked at (*kept 1: the call then
+ * passes MOJOLEARN_CALL_CHECK_DST, so the core sizes the answer inside the one call and refuses a dst of other extents
+ * before anything is written, src/capi/mojolearn_core_capi.mojo `_dst_extents_refuse`); else asked (`ml_call_form`, its
+ * answer returned) and kept when keyed (*kept 0). A steady predict is ONE C call (was two). Under the estimator's lock. */
+static int64_t ml_formed(ml_est *e, int64_t op, int64_t flags, const ml_input *x, const ml_input *y, int64_t n_kw,
+                         int64_t *form, int *kept) {
+    int64_t key[ML_FORM_KEY] = {0};
+    int keyed = ml_plain_call(op, flags) && !y->given && x->given && x->ptr == (const void *)&x->s &&
+                (x->dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    *kept = 0;
+    if (keyed) {
+        const int64_t *w = (const int64_t *)x->ptr;  /* the mojolearn_strided's 22 words; word 0 its data pointer */
+        key[0] = op;
+        key[1] = flags;
+        key[2] = n_kw;
+        key[3] = x->dtype;
+        key[4] = x->rows;
+        key[5] = x->cols;
+        memcpy(key + 6, w + 1, (ML_FORM_KEY - 6) * sizeof(int64_t));
+    }
+    uint64_t gen = __atomic_load_n(&g_form_gen, __ATOMIC_ACQUIRE);
+    if (keyed) {
+        for (int i = 0; i < e->n_forms; i++) {  /* small-loop(the estimator's few kept forms) */
+            if (e->forms[i].gen == gen && memcmp(e->forms[i].key, key, sizeof key) == 0) {
+                memcpy(form, e->forms[i].form, sizeof e->forms[i].form);
+                *kept = 1;
+                return 0;
+            }
+        }
+    }
+    int64_t rc = ml_call_form(e, op, flags, x, y, n_kw, form);
+    if (rc != 0 || !keyed) return rc;
+    int slot = -1;
+    for (int i = 0; i < e->n_forms; i++) {  /* small-loop(a stale form of the same key: replaced in place) */
+        if (memcmp(e->forms[i].key, key, sizeof key) == 0) slot = i;
+    }
+    if (slot < 0 && e->n_forms < ML_FORM_SLOTS) slot = e->n_forms++;
+    if (slot < 0) {
+        slot = e->next_form;
+        e->next_form = (e->next_form + 1) % ML_FORM_SLOTS;
+    }
+    memcpy(e->forms[slot].key, key, sizeof key);
+    e->forms[slot].gen = gen;
+    memcpy(e->forms[slot].form, form, sizeof e->forms[slot].form);
+    return 0;
+}
+
 /* THE ONE MEMBER CALL (lane adopt-jl-lean; audit of behind-c-b (6): the Lean C file made its
  * mojolearn_member_call_named in five places, each with the refusal and notice test): x / y / w as `ml_input_set`
  * described them (`zero_absent`: an absent one's dtype word 0, as the rich form sends it), the named values `pk`, the
@@ -2594,6 +2677,8 @@ static const char *ml_member_call(ml_est *e, int64_t op, const ml_input *x, cons
                                       na ? adata : NULL, na ? aranks : NULL, na ? ashapes : NULL, na ? adtypes : NULL,
                                       nd, nd ? dsts : NULL, nd ? dranks : NULL, nd ? dshapes : NULL,
                                       nd ? ddtypes : NULL, flags, value, result);
+    /* lane predict-cache: a call that may change a state marks the kept forms stale (two compares for a plain one) */
+    if (!ml_plain_call(op, flags)) ml_state_may_change();
     if (rc != 0 && rc != MOJOLEARN_NOTICED) return ml_core_text("mojolearn_member_call_named", rc);
     if (rc == MOJOLEARN_NOTICED || notices) ml_notices(e, 0);
     return NULL;
@@ -2773,10 +2858,14 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     if (s.op == MOJOLEARN_OP_NAMES) flags = 0;
     double value = NAN;
     int scalar = s.output == MOJOLEARN_OUTPUT_SCALAR;
-    int to_result = s.op == MOJOLEARN_OP_NAMES || s.output == MOJOLEARN_OUTPUT_RESULT || s.n_outputs > 1 || !x.given;
+    int to_result0 = s.op == MOJOLEARN_OP_NAMES || s.output == MOJOLEARN_OUTPUT_RESULT || s.n_outputs > 1 || !x.given;
+    int to_result = to_result0;
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
+    int kept = 0;  /* lane predict-cache: the form kept on the estimator (`ml_formed`), its call made with CHECK_DST */
+  formed:
+    to_result = to_result0;
     if (!scalar && !to_result) {
-        rc = ml_call_form(e, s.op, flags, &x, &y, pk.n, form);
+        rc = ml_formed(e, s.op, flags, &x, &y, pk.n, form, &kept);
         if (rc != 0) {
             why = ml_core_text("mojolearn_member_call_form", rc);
             goto done;
@@ -2784,6 +2873,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
         /* RESULT, or (K2) THE LIST FORM (an answer this call's keywords size is answered RESULT by the core: lane
            behind-c-b, E2; the KEYWORDS test of form[7] here deleted) */
         to_result = form[7] == MOJOLEARN_CALL_FORM_RESULT || form[7] == MOJOLEARN_CALL_FORM_LIST;
+        if (to_result) kept = 0;  /* (a RESULT or LIST call is sized by the core: nothing to check) */
     }
     void *dst = NULL;
     int64_t dbytes = 0, drank = 0, dshape[3] = {0}, ddtype = 0;
@@ -2859,8 +2949,19 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     why = nl > 0 ? ml_member_call(e, s.op, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, nl, ldsts, lranks,
                                   lshapes, ldtypes, flags, NULL, NULL, 0)
                  : ml_member_call(e, s.op, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, nd ? 1 : 0, dsts,
-                                  &drank, dshapes, &ddtype, flags, scalar ? &value : NULL,
-                                  (scalar || to_result) ? &result : NULL, 0);
+                                  &drank, dshapes, &ddtype, kept ? flags | MOJOLEARN_CALL_CHECK_DST : flags,
+                                  scalar ? &value : NULL, (scalar || to_result) ? &result : NULL, 0);
+    if (why != NULL && kept) {
+        /* lane predict-cache: a kept form's call refused: the estimator's kept forms are dropped and the form asked
+           again (its refusal answered, as the uncached call's), then the call made again (its refusal answered) */
+        if (nd) lean_dec(nd);
+        if (result != 0) (void)ml_result_free(result);
+        result = 0;
+        e->n_forms = 0;
+        e->next_form = 0;
+        why = NULL;
+        goto formed;
+    }
     if (why != NULL) {
         if (nd) lean_dec(nd);
         goto done;
@@ -3425,6 +3526,7 @@ LEAN_EXPORT lean_obj_res ml_lean_set_params(b_lean_obj_arg est, b_lean_obj_arg v
         ml_enter(e);
         int64_t rc = ml_estimator_set_params(e->state, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers, pk.texts,
                                              pk.tuples, pk.handles);
+        ml_state_may_change();  /* (lane predict-cache: the kept forms go stale, `ml_formed`) */
         if (rc != 0) {
             why = ml_core_text("mojolearn_estimator_set_params", rc);
         } else {
@@ -3474,6 +3576,7 @@ LEAN_EXPORT lean_obj_res ml_lean_set_attribute(b_lean_obj_arg est, b_lean_obj_ar
     ml_input_set(&v);
     ml_enter(e);
     int64_t rc = ml_estimator_set_attribute(e->cls, e->state, lean_string_cstr(name), v.ptr, v.rows, v.cols, v.dtype);
+    ml_state_may_change();  /* (lane predict-cache: the kept forms go stale, `ml_formed`) */
     if (rc != 0) why = ml_core_text("mojolearn_estimator_set_attribute", rc);
     ml_leave(e);
     if (why) return ml_io_error_text(why);
@@ -4236,6 +4339,8 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
     rc = ml_function_call(f->id, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers, pk.texts, pk.tuples, pk.handles,
                           na, blk.keys, blk.ptrs, blk.ranks, blk.shapes, blk.dtypes, no, dsts, dranks, dshapes, ddtypes,
                           n_values ? vals : NULL, n_values, &result);
+    /* (lane predict-cache: a function may fit or change the estimators it is given: the kept forms go stale) */
+    ml_state_may_change();
     if (rc != 0) {
         why = ml_core_text("mojolearn_function_call", rc);
         goto done;
