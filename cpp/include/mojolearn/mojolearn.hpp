@@ -4347,29 +4347,14 @@ private:
     /// The elements of get_params()[key] (mojolearn_estimator_get_param_items: the counts first, then every part in
     /// one call), into `v` in the form the Value factories hold them. Under the caller's lock.
     void read_param_items(const char *key, Value &v) {
-        std::int64_t count = 0, texts_length = 0;
-        detail::check(mojolearn_estimator_get_param_items(state_, key, nullptr, 0, nullptr, 0, nullptr, 0, &count,
-                                                          &texts_length),
-                      "estimator_get_param_items");
-        const std::size_t n = static_cast<std::size_t>(count < 0 ? 0 : count);
-        std::size_t n_numbers = 0, n_integers = 0;
-        switch (v.kind_) {
-        case MOJOLEARN_VALUE_NUMBERS:
-        case MOJOLEARN_VALUE_ARRAY:
-            n_numbers = n;
-            break;
-        case MOJOLEARN_VALUE_DICT:
-            n_numbers = texts_length > 0 ? n : 2 * n;  // text keys: the values; numeric keys: the keys, then the values
-            break;
-        case MOJOLEARN_VALUE_INTEGERS:
-        case MOJOLEARN_VALUE_ESTIMATOR_LIST:
-            n_integers = n;
-            break;
-        default:
-            break;
-        }
-        std::vector<double> numbers(n_numbers);
-        std::vector<std::int64_t> integers(n_integers);
+        // lane behind-c-a (E3): every part sized by the core (mojolearn_estimator_get_param_sizes: the doubles, the
+        // integers and the text bytes get_param_items writes). (Deleted: this adapter's per-kind table, a DICT's 2n or n
+        // numbers and which kinds carry integers, and the sizing call of get_param_items.)
+        std::int64_t count = 0, texts_length = 0, n_numbers = 0, n_integers = 0;
+        detail::check(mojolearn_estimator_get_param_sizes(state_, key, &n_numbers, &n_integers, &texts_length),
+                      "estimator_get_param_sizes");
+        std::vector<double> numbers(static_cast<std::size_t>(n_numbers < 0 ? 0 : n_numbers));
+        std::vector<std::int64_t> integers(static_cast<std::size_t>(n_integers < 0 ? 0 : n_integers));
         std::string texts(texts_length > 0 ? static_cast<std::size_t>(texts_length) + 1 : 0, '\0');
         detail::check(mojolearn_estimator_get_param_items(
                           state_, key, numbers.empty() ? nullptr : numbers.data(),
