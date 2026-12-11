@@ -1249,7 +1249,27 @@ typedef struct mojolearn_device_array {
  * positions one with no array / list / tuple form, else ARRAY ("array", rank 1 a vector, rank 2 a matrix) or NUMBERS
  * ("tuple" / "list"); any other type refuses it in the parameter's words. A TEXT is a TEXTS list of one where the type
  * takes "texts" and not "str", else the TEXT. Construction, set_params, method keywords and function values. No
- * adapter reads the manifest's value type to choose a kind. */
+ * adapter reads the manifest's value type to choose a kind.
+ * ABI 15 (lane core-asks, same bump, signatures unchanged): THE ONE RULE FOR EVERY UNTYPED VALUE. A function's values
+ * are read by the function's own params exactly as a construction's and a method keyword's are (its schema states each
+ * named argument's value type; resolved once when the call's values are decoded), so no adapter chooses a function
+ * value's kind either. And the flag is also or-ed into four forms a language holds whose reading the parameter's type
+ * decides (each sent as the language holds it):
+ *   a BYTE STRING      MOJOLEARN_VALUE_BYTES of ONE item: one BYTES item where the type takes "bytes"; else, where it
+ *                      takes "array", the NUMBERS of its byte values; else the object "<bytes object>", refused at the
+ *                      parameter's stage.
+ *   a NAME             MOJOLEARN_VALUE_CALLABLE (a function, or a class: numbers[i] 1 for a type, 0 for a function) or
+ *                      MOJOLEARN_VALUE_OBJECT (a type the language holds as an object: a NumPy dtype), texts[i] its
+ *                      repr / description as always, tuples[i] the address of its NUL-ended NAME: the TEXT of the name
+ *                      where the parameter is stated "callable_by_name" (a function) / "type_as_name" (a type), else the
+ *                      CALLABLE / OBJECT it is.
+ *   a LISTED CONTAINER a TREE whose root is a LIST of its items, the root node's text the container's description
+ *                      ("<range object>"): where the type takes "array", its items as a list is read (all numbers a
+ *                      NUMBERS, all texts a TEXTS, else the TREE list); else that object, refused at the parameter's
+ *                      stage. A dict is a TREE whose root is a DICT: the list of its KEYS where the type takes "array"
+ *                      and not "dict", else the dict.
+ *   a TUPLE WITH None  a TREE whose root is a TUPLE of INT / FLOAT / NONE leaves: where the type takes "tuple", NUMBERS
+ *                      with MOJOLEARN_NONE_NAN_BITS for each None; else the same TREE with a LIST root. */
 #define MOJOLEARN_VALUE_UNTYPED 1024
 #define MOJOLEARN_HANDLE_DROP -1
 #define MOJOLEARN_HANDLE_PASSTHROUGH -2

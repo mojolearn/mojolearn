@@ -285,6 +285,8 @@ from core.member_schema_types import SCHEMA_ATTR_PENDING  # lane core-forms (B1)
 from core.member_schema_types import SCHEMA_INPUT_ROWS_INDEPENDENT  # lane core-forms (T1)
 from core.member_untyped import UNTYPED_MARK
 from core.member_untyped import UNTYPED_BOOLS_MARK  # lane core-forms (B5): an untyped bool array
+# lane core-asks (items 2, 4): a function's / a type's name, and a function's untyped values resolved at decode
+from core.member_untyped import UNTYPED_FUNCTION_MARK, UNTYPED_TYPE_MARK, untyped_resolve_given
 #: lane core-forms (B5): the element dtype words (capi MOJOLEARN_DTYPE_*; core/member_abi.mojo MEMBER_*) an untyped
 #: numeric container is read as INTEGERS from (its exact elements kept), besides MEMBER_I32 / _I64 / _U8 / _BOOL32
 comptime CAPI_DTYPE_BOOL_WORD = 16
@@ -4393,13 +4395,18 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
     var values = List[SchemaValue](capacity=n)
     # (W6) `made_states`: the `_IterableCV` states FOLD_PAIRS values made (the caller `_c_named` frees them on a refusal)
     var base1_at = List[Int]()  # lane wiring-core: the values given 1-based (MOJOLEARN_VALUE_BASE1); none: no heap
+    # lane core-asks (item 4): some value was given UNTYPED, so a function's values are resolved by its params below
+    var any_untyped = False
     for i in range(n):  # small-loop(the caller's named values, once per construction or fit)
         if keys != 0:
             named.append(_c_text(key_words[i]))
         else:
             named.append(order[i].copy())  # D1: the i-th parameter in the schema's order (no text read)
         var kind = Int(kind_words[i])
+        # lane core-asks (item 2): an untyped TREE or BYTES value, decoded by its own branch below, then marked
+        var untyped_here = False
         if kind >= CAPI_VALUE_UNTYPED and (kind & CAPI_VALUE_UNTYPED) != 0:
+            any_untyped = True
             # lane adapters-thin (rows 25, 26; MOJOLEARN_VALUE_UNTYPED): R's / MATLAB's double, decoded as a FLOAT marked
             # untyped (core/member_untyped.mojo UNTYPED_MARK); the schema reader decides int or float by the param's
             # value type. One compare for every other value
@@ -4442,13 +4449,41 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 var u_text = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i]) if texts != 0 else String("")
                 values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, UNTYPED_MARK, u_text^))
                 continue
-            if kind != SCHEMA_VALUE_FLOAT:
-                return _Named.refused(what + ": " + named[i] + " is UNTYPED (MOJOLEARN_VALUE_UNTYPED) with kind "
-                    + String(kind) + "; the flag marks a FLOAT value, a STRIDED NUMBERS value or a TEXT only")
-            values.append(SchemaValue(SCHEMA_VALUE_FLOAT, number_words[i], UNTYPED_MARK, String("")))
-            if untyped_base1:
-                base1_at.append(i)
-            continue
+            if kind == CAPI_VALUE_CALLABLE or kind == CAPI_VALUE_OBJECT:
+                # lane core-asks (item 2 b; was python_capi `_pack`'s "callable_by_name" / "type_name" reads): a function
+                # or a type GIVEN WITH ITS NAME (tuples[i] the address of the NUL-ended name; numbers[i] 1 for a type,
+                # 0 for a function; an OBJECT is a type): the CALLABLE / OBJECT as always (texts[i] its repr /
+                # description), marked with its name; the reader takes the name's TEXT where the parameter takes a
+                # function's / a type's name (core/member_untyped.mojo `_untyped_python_forms`)
+                var name_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+                if name_at == 0:
+                    return _Named.refused(what + ": " + named[i] + " is an UNTYPED CALLABLE / OBJECT with no name "
+                        + "(tuples[" + String(i) + "] is NULL)")
+                var shown = String("<function>") if kind == CAPI_VALUE_CALLABLE else String("<object>")
+                if texts != 0 and MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] != 0:
+                    shown = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
+                var by_name = SchemaValue(SCHEMA_VALUE_CALLABLE if kind == CAPI_VALUE_CALLABLE else SCHEMA_VALUE_OBJECT,
+                                          0.0, shown^)
+                by_name.integer = (UNTYPED_TYPE_MARK if (kind == CAPI_VALUE_OBJECT or number_words[i] != 0.0)
+                                   else UNTYPED_FUNCTION_MARK)
+                by_name.keys = [_c_text(name_at)]
+                values.append(by_name^)
+                continue
+            if kind == CAPI_VALUE_TREE or kind == CAPI_VALUE_BYTES:
+                # lane core-asks (item 2 a, c, d): a byte string (BYTES of one item), a listed container (a TREE whose
+                # root LIST holds its items and whose root text is its description), a dict (a TREE whose root is a
+                # DICT) or a tuple holding None among numbers (a TREE whose root is a TUPLE): decoded by its own branch
+                # below and marked there; read by the parameter's stated type. One compare for every other value
+                untyped_here = True
+            else:
+                if kind != SCHEMA_VALUE_FLOAT:
+                    return _Named.refused(what + ": " + named[i] + " is UNTYPED (MOJOLEARN_VALUE_UNTYPED) with kind "
+                        + String(kind) + "; the flag marks a FLOAT, a STRIDED NUMBERS, a TEXT, a BYTES, a TREE, a "
+                        + "CALLABLE or an OBJECT value only")
+                values.append(SchemaValue(SCHEMA_VALUE_FLOAT, number_words[i], UNTYPED_MARK, String("")))
+                if untyped_base1:
+                    base1_at.append(i)
+                continue
         # lane wiring-core (coordinator's rule: no adapter shifts an index): MOJOLEARN_VALUE_BASE1 or-ed into a kind
         # says the value's positions count from 1 (Julia, R): a TREE's explicit folds' rows (`tree_fold_words`), or an INT /
         # INTEGERS / NUMBERS / ARRAY of positions (`base1_at`: 1 taken off each element once, after the loop; -1, "no
@@ -4577,6 +4612,20 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             tree.exact = node_words^
             tree.numbers = node_doubles^
             tree.texts = node_texts^
+            if untyped_here:
+                # lane core-asks (item 2 c, d): an UNTYPED TREE (a listed container, a dict, a tuple holding None) is
+                # marked and read by the parameter's stated type (core/member_untyped.mojo `_untyped_python_forms`);
+                # never read as folds here. A flat dict is the DICT value, marked, as every dict TREE is decoded below.
+                # One Bool test for every other TREE
+                if (Int(tree.exact[0]) & 255) == TREE_DICT:
+                    var u_dict = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+                    if (_tree_dict(tree, named[i], u_dict).byte_length() == 0 and len(u_dict.texts) == 0):
+                        u_dict.integer = UNTYPED_MARK
+                        values.append(u_dict^)
+                        continue
+                tree.integer = UNTYPED_MARK
+                values.append(tree^)
+                continue
             # lane adapters-thin (rows 7, 8): EXPLICIT FOLDS GIVEN AS A TREE (a LIST / TUPLE of (train, test) sides of
             # INT nodes) are read here as FOLD_PAIRS are (was every adapter's folds detection and folds words):
             # core/member_param_tree.mojo `tree_fold_words`; any other TREE pays the root's kind compare and stays a TREE
@@ -4758,6 +4807,13 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             var bytes_value = SchemaValue(SCHEMA_VALUE_BYTES, Float64(b_count), Int64(b_count), String(""))
             bytes_value.texts = items^
             bytes_value.exact = sizes^
+            if untyped_here:
+                # lane core-asks (item 2 a; was python_capi `_pack`'s "bytes" / "array" reads): ONE byte string, marked:
+                # one BYTES item, its byte values or the object, by the parameter's stated type
+                if b_count != 1:
+                    return _Named.refused(what + ": " + named[i] + " is an UNTYPED BYTES value of " + String(b_count)
+                        + " items; the flag marks one byte string")
+                bytes_value.integer = UNTYPED_MARK
             values.append(bytes_value^)
             continue
         if kind == CAPI_VALUE_INTEGERS or kind == CAPI_VALUE_TEXTS or kind == CAPI_VALUE_DATETIMES:
@@ -4940,6 +4996,18 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
         for k in range(len(values[at].exact)):  # small-loop(the value's exact positions, once per call)
             if values[at].exact[k] != -1:
                 values[at].exact[k] -= 1
+    if any_untyped and function >= 0:
+        # lane core-asks (item 4; was Julia `_pack!` / `_names_keywords` and Lean `ml_pack_values`, which chose a function
+        # value's kind from the manifest's value type): a FUNCTION's untyped values are read by the function's own params
+        # (its params schema states each named argument's value type, `untyped_parts` / `untyped_rule`, generated by
+        # gen_function_schema.py through gen_member_schema.py `mojo_param`) with the SAME rule a construction's and a
+        # method keyword's are (core/member_untyped.mojo `untyped_resolve_given`), once, here, so every later reader of
+        # the call's values (sizing, the reader, labels, per-key calls) meets the resolved kind. Only a call given an
+        # untyped value pays the plan read
+        try:
+            untyped_resolve_given(function_plan_at(function)[].params, named, values)
+        except error:
+            return _Named.refused_whole(String(error))
     var decoded = _Named(named^, values^)
     for b in range(len(base1_at)):  # small-loop(the 1-based values of one call: none or a few)
         decoded.shifted.append(decoded.keys[base1_at[b]].copy())  # lane core-audit3: shifted once, here
