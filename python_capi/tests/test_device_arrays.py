@@ -174,6 +174,41 @@ def test_a_device_array_given_to_an_estimator_is_refused_by_the_core(registered)
         ml.Ridge().fit(_OnDevice(a, kind=2, capsule=capsule), np.ones(4, dtype=np.float32))
 
 
+def test_a_device_array_of_a_library_with_a_host_form_is_served_through_its_copy(registered):
+    # audit interchange (a request the old package served is served): a device array of a library whose host form is
+    # registered (`_HOST_FORMS`: JAX, TensorFlow, MAX) is read through the ONE host copy that library makes, with the
+    # NumPy arrays' prediction bytes; the core never sees the device words
+    a = np.arange(12, dtype=np.float32).reshape(4, 3) / np.float32(4)
+    y = np.array([1.0, 0.0, 2.0, 3.0], dtype=np.float32)
+    m, keep = _tensor(a, 2)
+    capsule = lambda: rt._CAPSULE_NEW(ctypes.addressof(m), b"dltensor", None)  # noqa: E731
+    copies = []
+    rt._HOST_FORMS["standin"] = lambda obj: copies.append(obj) or obj.arr.copy()
+    try:
+        x = _OnDevice(a, kind=2, capsule=capsule)
+        found = rt._array_in(x, "X")
+        assert found.copied and found.dtype == rt.LAYOUT_STRIDED and len(copies) == 1
+        got = ml.Ridge().fit(x, y).predict(a)
+        assert np.asarray(got).tobytes() == np.asarray(ml.Ridge().fit(a, y).predict(a)).tobytes()
+    finally:
+        rt._HOST_FORMS.pop("standin", None)
+
+
+def test_a_dlpack_input_is_written_in_place_only_where_its_library_lets_it_be(registered):
+    # audit interchange: a JAX / TensorFlow / unknown library's array was a copy before (never written by a copy=False
+    # scaler); a PyTorch host tensor's memory was writable (`.numpy()`'s view) and stays so
+    a = np.ones((2, 2), dtype=np.float32)
+    found = rt._array_in(_OnDevice(a), "X")
+    assert not rt._writable(found.keep[1])
+
+
+def test_an_answer_with_no_dlpack_form_stays_as_it_was(registered):
+    # audit interchange: string classes (a classifier's str labels) and objects are no DLPack type: answered as before
+    labels = np.array(["a", "b"])
+    out = rt._same_type((labels, np.ones(2, dtype=np.float32)), "standin")
+    assert out[0] is labels and out[1][0] == "standin"
+
+
 def test_the_first_array_arguments_library_decides_the_answer(registered):
     x = np.ones((2, 2), dtype=np.float32)
     assert rt._answer_library(_OnDevice(x)) == "standin"

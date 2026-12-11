@@ -799,6 +799,8 @@ def _writable(obj):
     holder (memoryview, hold) is read through its memoryview."""
     if type(obj) is tuple:
         obj = obj[0]
+    if type(obj) is _DLPackHeld:
+        return obj.writable  # audit interchange: a DLPack input (`_dlpack_in`); one type compare otherwise
     ai = getattr(obj, "__array_interface__", None)
     if ai is not None:
         return not (isinstance(ai.get("data"), tuple) and ai["data"][1])
@@ -949,14 +951,18 @@ def _strided_in(obj, arg):
         order = ">" if mv.format[:1] in (">", "!") else ("<" if mv.format[:1] == "<" else _NATIVE_ORDER)
         return _describe((mv, hold), hold.address, order + key[0] + str(key[1]), tuple(mv.shape),
                          tuple(mv.strides) if mv.ndim else (), arg)
-    if _device_framework(type(obj)) is not None:
+    root = _device_framework(type(obj))
+    if root is not None and (root == "tensorflow" or type(obj) in _DLPACK_SOURCES
+                             or _type_lookup(type(obj), "__dlpack__") is not None):
         # lane interchange: a PyTorch / CuPy / JAX / TensorFlow / registered MAX array (exact type identity) through
-        # its own DLPack export, described by the core (`_dlpack_in`): a host tensor by pointer, a device one the core's
-        # device array (refused in words by every estimator method and function, never copied to the host). Was:
-        # PyTorch's `.detach().numpy()` view, JAX / TensorFlow laid out by numpy.asarray, and a device array refused
-        # here by its `__cuda_array_interface__` / `__dlpack_device__` (`_device_of`, deleted). Reached only by an
+        # its own DLPack export, described by the core (`_dlpack_in`): a host tensor by pointer; a device one served
+        # through the host copy its own library makes where the old package served it (JAX, TensorFlow, MAX:
+        # `_HOST_FORMS`), else refused in words by the core (PyTorch CUDA, CuPy: refused before too). Was: PyTorch's
+        # `.detach().numpy()` view, JAX / TensorFlow laid out by numpy.asarray, a PyTorch / CuPy device array refused
+        # here (`_device_of`, deleted). (audit interchange: only a class with a DLPack export takes it; another class
+        # of these libraries, e.g. torch.Size, is laid out by numpy.asarray below as before.) Reached only by an
         # object with no __array_interface__ and no buffer: a numpy array never pays it
-        return _dlpack_in(obj, arg)
+        return _dlpack_in(obj, arg, root)
     if _np is None:
         raise TypeError("%s must be an array: an object with __array_interface__ or the buffer protocol (a numpy "
                         "array, array.array, memoryview); install numpy to pass a list or another sequence" % arg)
@@ -3374,17 +3380,58 @@ def _dlpack_described(obj, arg):
     return desc, info, (desc, obj, capsule)
 
 
-def _dlpack_in(obj, arg):
-    """An admitted library object as the call's array (`_strided_in`): a host tensor its strided descriptor (an `_In`
-    over the core's words, LAYOUT_STRIDED; `_descriptor` reads it as the `_Strided` it is), a device tensor its
-    device-array descriptor (LAYOUT_DEVICE | dtype), which the core refuses in words wherever host arrays are read.
-    Nothing copied."""
-    desc, info, keep = _dlpack_described(obj, arg)
+#: audit interchange (AGENTS.md part 4, _common.md: a request the old package served is served): {library: the ONE call
+#: of that library that gives an array's host form}, for the libraries whose DEVICE arrays the old package served
+#: through a host copy their own library made: JAX and TensorFlow (numpy.asarray, i.e. their own __array__, the old
+#: `_laid_out`) and MAX (`Buffer.to(CPU())`, the old `mojolearn.adapters.max.to_array`; registered by that adapter).
+#: Read by `_dlpack_in` for a device array of such a library, and for an object of it whose own DLPack export refuses
+#: (a sharded JAX array, a TensorFlow variable or ragged tensor: numpy.asarray laid them out before). No arithmetic,
+#: one library call. A PyTorch CUDA tensor and a CuPy array have none: they were refused in words before and still are.
+_HOST_FORMS = {
+    "jax": lambda a: _np.asarray(a),
+    "jaxlib": lambda a: _np.asarray(a),
+    "tensorflow": lambda a: _np.asarray(a),
+}
+
+
+class _DLPackHeld:
+    """What keeps a DLPack input alive through the call (the core's words, the library's object, its capsule) and
+    whether the core may write it in place (`_writable`: a scaler's copy=False X). Audit interchange: writable only
+    when the library lends memory it lets be written (PyTorch: `.numpy()`'s view was writable before; a MAX host
+    Buffer) and the export does not say READ_ONLY; a JAX or TensorFlow array was a copy before, never written."""
+    __slots__ = ("desc", "obj", "capsule", "writable")
+
+    def __init__(self, desc, obj, capsule, writable):
+        self.desc, self.obj, self.capsule, self.writable = desc, obj, capsule, writable
+
+
+def _dlpack_in(obj, arg, root, host_form=True):
+    """An admitted library object (`root` its library) as the call's array (`_strided_in`): a host tensor its strided
+    descriptor (an `_In` over the core's words, LAYOUT_STRIDED; `_descriptor` reads it as the `_Strided` it is), no
+    copy. A device tensor of a library with a host form (`_HOST_FORMS`: JAX, TensorFlow, MAX) is served through that
+    one host copy its library makes, as the old package served it; any other device tensor keeps its device-array
+    descriptor (LAYOUT_DEVICE | dtype), which the core refuses in words wherever host arrays are read."""
+    hosted = _HOST_FORMS.get(root) if host_form else None
+    if hosted is None:
+        described = _dlpack_described(obj, arg)
+    else:
+        try:
+            described = _dlpack_described(obj, arg)
+        except Exception:  # noqa: BLE001 (the library's own export refused it: its host form laid it out before)
+            described = None
+        if described is None or int(described[1][0]) != LAYOUT_STRIDED:
+            host = hosted(obj)  # the one host copy, made by the caller's own library
+            found = _strided_in(host, arg) if root != "max" else _dlpack_in(host, arg, root, False)
+            found.keep = (found.keep, host, obj)
+            found.copied = True
+            return found
+    desc, info, keep = described
     rank = int(info[2])
     rows = int(desc[6]) if rank else 1
     cols = int(desc[7]) if rank >= 2 else 1
     view = _Strided.from_buffer(desc)  # (the same 22 words)
-    return _In(ctypes.addressof(desc), rows, cols, int(info[0]), (view, keep), False, rank)
+    held = _DLPackHeld(desc, obj, keep[2], int(info[1]) == 1 and root in ("torch", "max"))
+    return _In(ctypes.addressof(desc), rows, cols, int(info[0]), (view, held), False, rank)
 
 
 # ---- lane interchange: DLPACK AND ARROW OUT of this package's own Array (`Array.__dlpack__`, `__arrow_c_array__`): the
@@ -3501,7 +3548,17 @@ def _same_type(value, root):
     def one(a):
         t = type(a)
         if t is Array or (_NDARRAY is not None and t is _NDARRAY):
-            return convert(a)
+            # audit interchange: only numbers and booleans have a DLPack form; an answer of strings (a classifier's
+            # str classes), objects or date-times stays the array it was before (scikit-learn's array-API rule keeps
+            # such classes in NumPy too), and an answer the library cannot borrow (DLPack's own refusal, BufferError:
+            # read-only memory under a 0.x consumer, a dtype the library has no type for) is answered as before
+            kind = a.typestr[1] if t is Array else a.dtype.kind
+            if kind not in "biufc":
+                return a
+            try:
+                return convert(a)
+            except BufferError:
+                return a
         if t is tuple:
             return tuple(one(x) for x in a)  # driver-loop: over the call's outputs
         if t is list:
