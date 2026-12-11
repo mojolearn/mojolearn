@@ -142,9 +142,13 @@ OP_PARTIAL_FIT = 11
 # THE KEPT FORMS (lane predict-cache, Andrew 2026-12-11; the model is Go's `presentedForm`, audit adopt-go-cpp): a PLAIN
 # call (an op that changes no state: capi MOJOLEARN_OP_PREDICT 4, _PREDICT_PROBA 5, _DECISION 6, _SCORE 7, _TRANSFORM 9,
 # _INVERSE_TRANSFORM 10, _PREDICT_STD 12, _SCORE_SAMPLES 13, _NAMES 64; no query word) keeps its presented form on the
-# estimator (`Estimator._kept_form`) while no call that may change a state has run since (`_FORM_GEN`: a fit, a partial
-# step, any other op, any call with a query word, set_params, set_attribute, a function call, which may fit the
-# estimators it is given; process-wide, since a nested state another estimator holds may be fitted through that one).
+# estimator (`Estimator._kept_form`) while no call that may change its state has run since. AUDIT predict-cache, THE
+# RULE: the estimator's OWN call that may change its state (a fit, a partial step, any other op, any call with a query
+# word, set_params, set_attribute) drops ITS kept forms (`_own_changed`, under its lock); `_FORM_GEN`, which every kept
+# form must also match, is bumped only by a function call (which may fit the estimators it is given). Nothing else
+# reaches a state through another estimator: a meta-estimator CLONES the nested estimators it is given when it is made
+# (capi/mojolearn_core.h MOJOLEARN_VALUE_ESTIMATOR) and the states an attribute hands back are new states. (Was bumped,
+# under a lock, by every fit of any estimator: a serving loop lost its forms whenever another estimator fitted.)
 # Every method that changes its state outside a fit carries a query word (a decode session's step / decode / forward /
 # sync_state / close, a layer verb: core/schema/*.json), so a plain call never changes its own form.
 _PLAIN_OPS = frozenset((4, 5, 6, 7, 9, 10, 12, 13, 64))
@@ -5649,7 +5653,7 @@ class _Estimator:
         with d["_lock"]:
             rc = _set_attribute(self._NAME_B, self._live(), name.encode("utf-8"), found.addr, found.rows, found.cols,
                                 found.dtype)
-            _state_may_change()  # (lane predict-cache: the kept forms go stale, `_kept_form`)
+            self._own_changed()  # (lane predict-cache: its kept forms go stale, `_kept_form`)
             if rc:
                 _raise("estimator_set_attribute", rc)
             d.pop(name, None)  # a cached read of it is stale now
@@ -5715,7 +5719,7 @@ class _Estimator:
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
         with d["_lock"]:
             rc = _set_params(self._live(), n, keys, kinds, numbers, integers, texts, tuples, handles)
-            _state_may_change()  # (lane predict-cache: the kept forms go stale, `_kept_form`)
+            self._own_changed()  # (lane predict-cache: its kept forms go stale, `_kept_form`)
             if rc:
                 _raise("estimator_set_params", rc)
             d["_lent"].update(held)  # in place: the finalizer holds the same dict
@@ -5945,7 +5949,7 @@ class _Estimator:
                                         ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers,
                                         integers, texts, tuples, _h, 0, None, None, None, None, None, n_dst, dsts,
                                         ranks, shapes, dtypes, slot.fit_output | CALL_NOTICES, None, None)
-                _state_may_change()  # (lane predict-cache: a fit: the kept forms go stale)
+                self._own_changed()  # (lane predict-cache: a fit: its kept forms go stale)
                 del dkeep
                 if rc and rc != NOTICED:
                     _raise("fit", rc)
@@ -6009,6 +6013,11 @@ class _Estimator:
             forms[key] = (gen, form)
         return form, False
 
+    def _own_changed(self):
+        """A call of this estimator that may change its state ran (audit predict-cache): ITS kept forms are dropped (the
+        per-estimator count, kept as the forms themselves), never another estimator's. Under the estimator's lock."""
+        self.__dict__["_forms"].clear()
+
     def _form_again(self, h, slot, ya, x, n_keywords):
         """A kept form's call was refused (lane predict-cache): the estimator's kept forms dropped and the form asked
         again (kept again), or None when the ask refuses (the caller raises the call's own refusal)."""
@@ -6044,7 +6053,7 @@ class _Estimator:
                                 texts, tuples, handles, 0, None, None, None, None, None, 0, None, None, None, None,
                                 flags | CALL_NOTICES, byref(value), byref(result))
         if flags & _QUERY_MASK or op not in _PLAIN_OPS:
-            _state_may_change()  # (lane predict-cache: a fit's or a query method's RESULT: the kept forms go stale)
+            self._own_changed()  # (lane predict-cache: a fit's or a query method's RESULT: its kept forms go stale)
         text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
         try:
             if text is not None:
@@ -6082,7 +6091,7 @@ class _Estimator:
                                 ya.rows, ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers,
                                 integers, texts, tuples, handles, 0, None, None, None, None, None, 0, None, None, None,
                                 None, CALL_NOTICES, byref(value), byref(result))
-        _state_may_change()  # (lane predict-cache: a fit: the kept forms go stale)
+        self._own_changed()  # (lane predict-cache: a fit: its kept forms go stale)
         text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
         fields, notes = {}, ()
         try:
@@ -6290,7 +6299,7 @@ class _Estimator:
                                     None, (slot.fit_output if fit else slot.flags)
                                     | CALL_NOTICES, byref(value), byref(result))
             if fit or slot.flags & _QUERY_MASK or slot.op not in _PLAIN_OPS:
-                _state_may_change()  # (lane predict-cache: a call that may change a state: the kept forms go stale)
+                self._own_changed()  # (lane predict-cache: a call that may change its state: its kept forms go stale)
             # (read before any other call on this thread; wire6 W6-2: MOJOLEARN_NOTICED is success)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             notes = ()
@@ -6432,7 +6441,7 @@ class _Estimator:
                                     slot.flags | CALL_NOTICES, byref(value),
                                     byref(result))
             if slot.flags & _QUERY_MASK or slot.op not in _PLAIN_OPS:
-                _state_may_change()  # (lane predict-cache: a call that may change a state: the kept forms go stale)
+                self._own_changed()  # (lane predict-cache: a call that may change its state: its kept forms go stale)
             # (read before any other call on this thread; wire6 W6-2: MOJOLEARN_NOTICED is success)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             notes = ()
@@ -6553,7 +6562,7 @@ class _Estimator:
                                     texts, tuples, handles, na, akeys, aaddr, aranks, ashapes, adtypes, 0, None,
                                     None, None, None, (OP_PARTIAL_FIT if slot.op == OP_PARTIAL_FIT else 0)
                                     | CALL_NOTICES, None, None)
-            _state_may_change()  # (lane predict-cache: a fit: the kept forms go stale)
+            self._own_changed()  # (lane predict-cache: a fit: its kept forms go stale)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             if text is not None:
                 raise _exception(text)
@@ -6574,7 +6583,7 @@ class _Estimator:
             rc = _member_call_named(d["_family"], h, slot.op, None, 0, 0, 0, None, 0, 0, 0, None, 0, 0, 0, None, None,
                                     None, None, None, None, None, na, akeys, aaddr, aranks, ashapes, adtypes, 0, None,
                                     None, None, None, slot.fit_output | CALL_NOTICES, None, byref(result))
-            _state_may_change()  # (lane predict-cache: a fit: the kept forms go stale)
+            self._own_changed()  # (lane predict-cache: a fit: its kept forms go stale)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             if result.value:
                 _result_free(result.value)
@@ -6637,7 +6646,7 @@ class _Estimator:
                                     None, None, None, None, 0, None, None, None, None, slot.flags | CALL_NOTICES,
                                     byref(value), byref(result))
             if slot.flags & _QUERY_MASK or slot.op not in _PLAIN_OPS:
-                _state_may_change()  # (lane predict-cache: a call that may change a state: the kept forms go stale)
+                self._own_changed()  # (lane predict-cache: a call that may change its state: its kept forms go stale)
             # (wire6 W6-2: MOJOLEARN_NOTICED is success; its warnings read below)
             text = _text_of_error("call_named", rc) if rc and rc != NOTICED else None
             fields = {}
@@ -6756,7 +6765,7 @@ class _Estimator:
                                 slot.flags | CALL_NOTICES | (CALL_CHECK_DST if (plain or kept) and dst is not None else 0),
                                 value, None if plain else byref(result))
         if slot.flags & _QUERY_MASK or slot.op not in _PLAIN_OPS:
-            _state_may_change()  # (lane predict-cache: a call that may change a state: the kept forms go stale)
+            self._own_changed()  # (lane predict-cache: a call that may change its state: its kept forms go stale)
         del block  # (the arrays' words were read through the block's pointers during the call)
         # the refusal text is read BEFORE any other call on this thread (capi/mojolearn_core.h THREADS: "read
         # mojolearn_core_last_error ... before that thread's next call that may refuse"); wire6 W6-2: MOJOLEARN_NOTICED
