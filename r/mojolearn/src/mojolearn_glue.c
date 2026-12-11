@@ -1286,9 +1286,8 @@ static void ml_result_notices(SEXP out, int64_t result) {
  * list(data, shape, column_major) (R/model.R `.ml_function_array`: data a double or integer vector, shape its
  * extents, column_major TRUE for an R matrix; an array of rank above 2 comes row-major). Returns the visible outputs
  * as a named list: a scalar a number, an array of rank 0-2 an R vector / matrix the core wrote in R's layout, a
- * data-sized output or one of rank above 2 copied from the RESULT (rank above 2: a row-major double vector with the
- * attribute "ml_row_major_dims", which the R runtime turns into an R array); an output absent for these values is
- * NULL. */
+ * data-sized output or one of rank above 2 copied from the RESULT (rank above 2: the R array, written column-major by
+ * the core, a complex one too: ml_result_field_as); an output absent for these values is NULL. */
 /* An ARRAY BLOCK of a call (a function's arrays, a member method's C54 arrays: lane wire-gen, ABI 13), each array as
  * R/model.R `.ml_function_array` hands it, R_alloc'd for this .Call: keys, data, ranks, shapes, dtype words. */
 typedef struct {
@@ -1675,7 +1674,7 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
             if (mojolearn_result_shape(result, oname[k], &frank, fshape) != 0) continue;
         }
         /* kept in the RESULT: one copy in R's dtype and layout (ml_result_field: a TEXT field, get_feature_names_out's
-         * names, as a character vector, ABI 10 decision (a); rank above 2 the row-major doubles R/model.R reshapes) */
+         * names, as a character vector, ABI 10 decision (a); rank above 2 the R array, column-major) */
         int raw = 0;
         for (R_xlen_t j = 0; j < XLENGTH(raw_fields); j++) raw |= !strcmp(CHAR(STRING_ELT(raw_fields, j)), oname[k]);
         SET_VECTOR_ELT(out, (R_xlen_t)k, raw ? ml_result_raw(result, oname[k]) : ml_result_field(result, oname[k]));
@@ -2014,9 +2013,8 @@ static SEXP ml_result_states(int64_t result, const char *name, int64_t n) {
 /* Field `name` of RESULT `result` as R holds it, copied once by the core in R's dtype and layout: a TEXT field (names)
  * a character vector; a BYTE field a logical; an int32 field an integer vector / matrix; every other (float32 / float64
  * values, int64 indices and counts: exact below 2^53) a double vector / matrix; rank 0 one number; rank above 2 an R
- * array the core writes column-major (thin4-g2; a complex one the row-major pairs with "ml_row_major_dims", R/model.R
- * `.ml_function_output` makes the R array). A refusal frees the result first (ml_raise_core_freeing). Returned
- * unprotected. */
+ * array the core writes column-major (thin4-g2; a complex one too, as two planes: lane adopt-r-matlab, B6 / B7). A
+ * refusal frees the result first (ml_raise_core_freeing). Returned unprotected. */
 static SEXP ml_result_field_as(int64_t result, const char *name, int ints);
 static SEXP ml_result_field(int64_t result, const char *name) { return ml_result_field_as(result, name, 0); }
 
@@ -2082,24 +2080,29 @@ static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
     }
     SEXP obj;
     if (dtype == MOJOLEARN_DTYPE_C64 || dtype == MOJOLEARN_DTYPE_C128) {
-        /* ABI 11 (THE ONE dtype table): a COMPLEX field, read by the core into float64 as its (re, im) parts, which is
-         * R's Rcomplex layout: one copy straight into an R complex vector; a matrix or more keeps the row-major order
-         * with "ml_row_major_dims" (R/model.R `.ml_function_output` makes the R array, as for rank above 2) */
+        /* ABI 11 (THE ONE dtype table): a COMPLEX field into an R complex vector / array, one copy by the core. Lane
+         * adopt-r-matlab (core-forms B6 / B7): at ANY rank in R's COLUMN-MAJOR order, the R vector described as TWO
+         * PLANES of one strided descriptor (MOJOLEARN_STRIDED_IMAG_PLANE: Rcomplex is (re, im) doubles, so the real
+         * plane is the vector, the imaginary plane 8 bytes on, every byte stride a multiple of 16), its dim set here.
+         * (Deleted: the row-major (re, im) read with "ml_row_major_dims" and R/model.R's aperm of it.) */
         obj = PROTECT(Rf_allocVector(CPLXSXP, (R_xlen_t)(rows * width)));
         if (rows * width > 0) {
-            rc = mojolearn_result_get(result, name, COMPLEX(obj), rows * width * 16, MOJOLEARN_DTYPE_F64, &rows, &cols,
-                                      &dtype);
+            mojolearn_strided *planes = ml_strided(COMPLEX(obj), MOJOLEARN_DTYPE_C128, MOJOLEARN_STRIDED_IMAG_PLANE,
+                                                   rank, shape, 16, 1);
+            planes->count = (int64_t)(intptr_t)((char *)COMPLEX(obj) + sizeof(double));
+            rc = mojolearn_result_get(result, name, planes, 0, MOJOLEARN_DTYPE_C128 | MOJOLEARN_LAYOUT_STRIDED, &rows,
+                                      &cols, &dtype);
         }
         if (rank >= 2) {
             SEXP dims = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)rank));
             for (int64_t a = 0; a < rank; a++) INTEGER(dims)[a] = (int)shape[a];
-            Rf_setAttrib(obj, Rf_install("ml_row_major_dims"), dims);
+            Rf_setAttrib(obj, R_DimSymbol, dims);
             UNPROTECT(1); /* dims: held by obj */
         }
     } else if (rank > 2) {
         /* thin4-g2 (thin2-core row 37, thin3-core): a field of rank above 2 written by the core in COLUMN-MAJOR order
          * (float64) straight into the R array, its dim set here. (Deleted: the row-major read with
-         * "ml_row_major_dims" and R/model.R's aperm of it, for a real field; a complex one keeps that form.) */
+         * "ml_row_major_dims" and R/model.R's aperm of it.) */
         obj = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)(rows * width)));
         if (rows * width > 0) {
             rc = mojolearn_result_get(result, name, REAL(obj), rows * width * 8,
@@ -2561,15 +2564,17 @@ static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item
     void *dst;
     int64_t want, bytes;
     if (rank == 3) {
-        /* ABI 10 (decision (f)): a rank-3 attribute (GaussianMixture's covariances_ by covariance_type): the row-major
-         * doubles with their extents (attribute "ml_row_major_dims"): R/model.R makes the R array (one aperm) */
+        /* ABI 10 (decision (f)): a rank-3 attribute (GaussianMixture's covariances_ by covariance_type) as the R array
+         * of its extents. Lane adopt-r-matlab (core-forms B6: MOJOLEARN_LAYOUT_COLUMN_MAJOR at any rank): written by
+         * the core in R's column-major order straight into it, its dim set here. (Deleted: the row-major read with
+         * "ml_row_major_dims" and R/model.R's aperm copy of it.) */
         out = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)(rows * cols)));
         dst = (void *)REAL(out);
-        want = MOJOLEARN_DTYPE_F64;
+        want = MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
         bytes = rows * cols * 8;
         SEXP dims = PROTECT(Rf_allocVector(INTSXP, 3));
         for (int a = 0; a < 3; a++) INTEGER(dims)[a] = (int)extents[a];
-        Rf_setAttrib(out, Rf_install("ml_row_major_dims"), dims);
+        Rf_setAttrib(out, R_DimSymbol, dims);
         UNPROTECT(1); /* dims: held by out */
     } else if (dtype == MOJOLEARN_DTYPE_BOOL32) {
         /* thin5-g2 (thin4-core D2): classes_ of a fit on R logicals, BOOL32: R's logical, written in its 4 bytes */
