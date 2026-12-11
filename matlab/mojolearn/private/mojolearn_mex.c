@@ -2254,12 +2254,12 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
         /* (a DATETIMES parameter's answer: {ml_datetime_ns: its int64 nanoseconds, MATLAB's layout}, which Model.m
          * `param_value` wraps as a datetime, as 'get_param' answered it) */
         mxArray *ticks = ml_matrix(rank == 2 ? shape[0] : count, rank == 2 ? shape[1] : 1, mxINT64_CLASS);
-        int64_t *stored = rank == 2 ? (int64_t *)mxMalloc(sizeof(int64_t) * (size_t)(count > 0 ? count : 1))
-                                    : (int64_t *)mxGetData(ticks);
-        if (count > 0) rc = ml_result_get(result, name, stored, count * 8, -1, &rows, &cols, &dtype);
+        /* (audit of lane adopt-r-matlab: a matrix of date-times written COLUMN-MAJOR by the core in its own dtype, the
+         * N-d pass by element size; was read as stored and reordered here, a second copy) */
+        if (count > 0) rc = ml_result_get(result, name, mxGetData(ticks), count * 8,
+                                          MOJOLEARN_DTYPE_DATETIME_NS | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols,
+                                          &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
-        /* (a matrix of date-times, read as stored, reordered once: the core's column-major pass converts the reals) */
-        if (rank == 2) ml_reorder((const unsigned char *)stored, (unsigned char *)mxGetData(ticks), 2, shape, 8, 1);
         static const char *tf[] = {"ml_datetime_ns"};
         mxArray *out = mxCreateStructMatrix(1, 1, 1, tf);
         mxSetField(out, 0, "ml_datetime_ns", ticks);
@@ -2353,18 +2353,13 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
              * thin3-g2 NEEDS 3, done). (Deleted: the (1, a, b) reorder here.) */
             rc = ml_result_get(result, name, mxGetData(out), count * (int64_t)ml_elem(want),
                                want | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols, &dtype);
-        } else if (rank != 2) {
-            /* lane adopt-r-matlab (core-forms B6): a narrow dtype the core keeps as stored (uint32, int8, int16, uint16,
-             * uint64) straight into the MATLAB array: a vector as stored, a field of rank above 2 COLUMN-MAJOR in its own
-             * dtype (result_store `_result_copy_column_major_nd`). (Deleted: its read into scratch and ml_reorder.) */
-            rc = ml_result_get(result, name, mxGetData(out), count * (int64_t)ml_elem(want),
-                               rank > 2 ? (want | MOJOLEARN_LAYOUT_COLUMN_MAJOR) : want, &rows, &cols, &dtype);
         } else {
-            /* (a MATRIX of such a dtype: the core's column-major matrix pass converts the four reals, uint8 and bool
-             * only, so it is read as stored and reordered here once) */
-            unsigned char *tmp = (unsigned char *)mxMalloc((size_t)count * ml_elem(want));
-            rc = ml_result_get(result, name, tmp, count * (int64_t)ml_elem(want), -1, &rows, &cols, &dtype);
-            if (rc == 0) ml_reorder(tmp, (unsigned char *)mxGetData(out), 2, shape, ml_elem(want), 1);
+            /* lane adopt-r-matlab (core-forms B6): a narrow dtype the core keeps as stored (uint32, int8, int16, uint16,
+             * uint64) straight into the MATLAB array in its own dtype, COLUMN-MAJOR at any rank (result_store
+             * `_result_copy_column_major_nd`; a matrix too since the audit of the lane extended the core's pass to
+             * these dtypes by element size). (Deleted: its read into scratch and ml_reorder, a matrix's included.) */
+            rc = ml_result_get(result, name, mxGetData(out), count * (int64_t)ml_elem(want),
+                               want | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols, &dtype);
         }
     }
     if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
@@ -3299,28 +3294,19 @@ static mxArray *ml_attribute_value(const char *est, int64_t state, const char *a
     if (as == MOJOLEARN_DTYPE_F16 || as == MOJOLEARN_DTYPE_BF16) as = MOJOLEARN_DTYPE_F32;
     mxArray *out = ml_numeric(nd, dims, ml_class(as), mxREAL);
     if (n <= 0) return out;
-    if (ml_direct(as) || r != 2) {
-        /* lane adopt-r-matlab (core-forms B6: MOJOLEARN_LAYOUT_COLUMN_MAJOR at ANY RANK): written by the core straight
-         * into the MATLAB array in its column-major order, a rank 3 .. 8 attribute too (Conv2d weight_, covariances_),
-         * in `as` (the four reals) or as stored (a narrow dtype). (Deleted: the row-major read into scratch and
-         * ml_reorder of a rank-3+ attribute.) */
-        int64_t read_as = ml_direct(as) ? as : dtype;
-        if (ml_elem(read_as) != ml_elem(as)) ml_fail("mojolearn: attribute %s of dtype %lld is not read as %lld",
-                                                     attribute, (long long)dtype, (long long)as);
-        /* (a narrow-dtype vector as stored, -1: the order is the same either way) */
-        int64_t word = (ml_direct(as) || r > 2) ? (read_as | MOJOLEARN_LAYOUT_COLUMN_MAJOR) : -1;
-        ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, mxGetData(out), n * (int64_t)ml_elem(as), word,
-                                           &rows, &cols, &dtype));
-        return out;
-    }
-    /* (a MATRIX of a narrow dtype: the core's column-major matrix pass converts the four reals, uint8 and bool only, so
-     * it is read as stored and reordered here once) */
-    size_t elem = ml_elem(dtype);
-    unsigned char *tmp = (unsigned char *)mxMalloc((size_t)n * elem);
-    ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, tmp, n * (int64_t)elem, -1, &rows, &cols, &dtype));
-    if (elem != ml_elem(as)) ml_fail("mojolearn: attribute %s of dtype %lld is not read as %lld", attribute,
-                                     (long long)dtype, (long long)as);
-    ml_reorder(tmp, (unsigned char *)mxGetData(out), r, ext, elem, 1);
+    /* lane adopt-r-matlab (core-forms B6: MOJOLEARN_LAYOUT_COLUMN_MAJOR at ANY RANK): written by the core straight into
+     * the MATLAB array in its column-major order, a rank 3 .. 8 attribute too (Conv2d weight_, covariances_), in `as`
+     * (the four reals) or as stored (a narrow dtype: a matrix too since the audit of the lane extended the core's N-d
+     * pass to the narrow integer dtypes by element size). (Deleted: the row-major read into scratch and ml_reorder of a
+     * rank-3+ attribute and, by the audit, of a narrow-dtype matrix.) */
+    int64_t read_as = ml_direct(as) ? as : dtype;
+    if (ml_elem(read_as) != ml_elem(as)) ml_fail("mojolearn: attribute %s of dtype %lld is not read as %lld",
+                                                 attribute, (long long)dtype, (long long)as);
+    /* (a narrow-dtype vector, one row or one column, as stored, -1: the order is the same either way) */
+    int64_t word = (ml_direct(as) || r > 2 || (r == 2 && ext[0] > 1 && ext[1] > 1))
+                       ? (read_as | MOJOLEARN_LAYOUT_COLUMN_MAJOR) : -1;
+    ML_CHECK("attribute", ml_attr_read(est, state, attribute, item, mxGetData(out), n * (int64_t)ml_elem(as), word,
+                                       &rows, &cols, &dtype));
     return out;
 }
 

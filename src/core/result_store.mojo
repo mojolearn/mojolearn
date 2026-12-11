@@ -848,7 +848,12 @@ def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) ra
     # lane thin3-core (thin3-g2 NEEDS 3): a field of rank above 2 is read column-major whatever its first extent (a
     # (1, a, b) field was answered row-major by the rows > 1 gate), and a uint8 / bool field of any rank too (read in
     # its own dtype by the N-d pass: member_convert's column pass takes the four reals)
-    var bytes_field = wanted == field.dtype and (field.dtype == MEMBER_U8 or field.dtype == MEMBER_BOOL)
+    # audit adopt-r-matlab: every dtype read AS STORED that is not one of the four reals member_convert's column pass
+    # takes goes through the same N-d pass, by element size: uint8 and bool as before, and int8, int16, uint16, uint32,
+    # uint64, datetime ns (was MATLAB's gateway reorder of a narrow-integer matrix): one copy, no conversion
+    var four_reals = field.dtype == MEMBER_F32 or field.dtype == MEMBER_F64 or field.dtype == MEMBER_I32 or (
+        field.dtype == MEMBER_I64)
+    var bytes_field = wanted == field.dtype and not four_reals and result_item_bytes(wanted) > 0
     if column_asked and (field.rank > 2 or (bytes_field and column_major)):
         # lane thin2-core (row 37; was MATLAB's mex copy loop and Julia's PermutedDimsArray): a field of rank above 2
         # read COLUMN-MAJOR (Fortran order: the first axis fastest), written by the core in one pass

@@ -5546,6 +5546,12 @@ def _attribute_column_major_nd(entry: MemberStatePtr, e: SchemaEstimator, which:
     var wanted = dst_dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
     # (a uint8 / bool matrix too: member_convert's column pass takes the four reals, as result_copy's rule)
     var byte_dtype = wanted == MEMBER_U8 or wanted == _MEMBER_BOOL_WORD
+    # audit adopt-r-matlab: a matrix of any other dtype read AS STORED that the column pass does not take (int8, int16,
+    # uint16, uint32, uint64, datetime ns) goes through the same N-d pass by element size: was MATLAB's gateway reading
+    # it row-major and reordering it, a second copy
+    if wanted == attr.dtype and wanted != MEMBER_F32 and wanted != MEMBER_F64 and wanted != MEMBER_I32 and (
+            wanted != MEMBER_I64) and result_item_bytes(wanted) > 0:
+        byte_dtype = True
     var shape = schema_attribute_shape(entry[].plan, entry[].record, entry[].state, e, which)
     if shape[0] <= 2 and not byte_dtype:
         return False
