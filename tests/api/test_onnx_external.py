@@ -40,6 +40,7 @@ them, in a development checkout.
     python3 -m pytest -q tests/api/test_onnx_external.py
 """
 import hashlib
+from importlib import metadata
 import json
 import os
 import pathlib
@@ -47,7 +48,11 @@ import pathlib
 import numpy as np
 import pytest
 
-mojolearn = pytest.importorskip("mojolearn")
+REQUIRED = os.environ.get("CI", "").lower() in ("1", "true") or os.environ.get("MOJOLEARN_REQUIRE_ONNX_FIXTURES") == "1"
+if REQUIRED:
+    import mojolearn
+else:
+    mojolearn = pytest.importorskip("mojolearn")
 
 FIXTURES = pathlib.Path(__file__).resolve().parents[1] / "fixtures" / "onnx_external"
 COLUMN = mojolearn.column()
@@ -62,7 +67,6 @@ LOGREG_ATOL = 1e-5
 #: audit onnx-ext: absent fixtures FAIL where the run must cover them (CI: GitHub Actions sets CI=true on every
 #: runner; a box run sets MOJOLEARN_REQUIRE_ONNX_FIXTURES=1) and SKIP, saying how to make them, in a development
 #: checkout (the generator needs scikit-learn, skl2onnx and onnxruntime, which the product never installs)
-REQUIRED = os.environ.get("CI", "").lower() in ("1", "true") or os.environ.get("MOJOLEARN_REQUIRE_ONNX_FIXTURES") == "1"
 
 
 def _doc(name):
@@ -87,7 +91,15 @@ def _load(name):
 
 def test_fixture_files_are_the_generated_ones():
     prov = _doc("PROVENANCE.json")
-    assert prov["files"], "PROVENANCE.json lists no file"
+    models = ("rf", "zero_threshold", "logreg", "label_encoder", "rf_pipeline")
+    assert set(prov["files"]) == {name + ext for name in models for ext in (".onnx", ".json")}
+    if REQUIRED:
+        assert prov["pinned"] and prov["packages"] == prov["pins"], prov["packages"]
+        installed = metadata.distribution("mojolearn").locate_file("mojolearn/__init__.py")
+        assert pathlib.Path(mojolearn.__file__).resolve() == installed.resolve()
+    expected_mode = os.environ.get("MOJOLEARN_EXPECT_ONNX_MODE")
+    if expected_mode:
+        assert MODE == expected_mode, COLUMN
     for name, digest in prov["files"].items():
         assert hashlib.sha256((FIXTURES / name).read_bytes()).hexdigest() == digest, name
 
@@ -142,7 +154,10 @@ def test_random_forest_on_the_float32_threshold_equals_onnxruntime():
     case = _doc("rf.json")["cases"]["threshold"]
     x = _f32(case["X"])
     t = np.array([int(case["threshold"]["onnx_f32_hex"], 16)], dtype=np.uint32).view(np.float32)[0]
-    assert x[0, case["threshold"]["feature"]] == t
+    feature = case["threshold"]["feature"]
+    assert x[0, feature] == t and x[1, feature] == np.nextafter(t, np.float32(np.inf))
+    reference = _f32(case["ort"]["probabilities"])
+    assert np.max(np.abs(reference[0] - reference[1])) > 2 * FOREST_ATOL
     _same_classifier(_load("rf.onnx"), case, FOREST_ATOL)
 
 
@@ -202,4 +217,7 @@ def test_scaler_and_forest_pipeline_equals_onnxruntime():
     _same_classifier(model, doc["cases"]["rows"], FOREST_ATOL)
     # the fold's edge: the largest float32 x whose scaled value passes tree 0's root test, and the float32 just past
     # it, which onnxruntime sends to the other child: equal labels and probabilities
-    _same_classifier(model, doc["cases"]["fold_edge"], FOREST_ATOL)
+    edge = doc["cases"]["fold_edge"]
+    reference = _f32(edge["ort"]["probabilities"])
+    assert np.max(np.abs(reference[0] - reference[1])) > 2 * FOREST_ATOL
+    _same_classifier(model, edge, FOREST_ATOL)

@@ -57,12 +57,17 @@ the difference needs a missing-value direction per node in the forest's layout (
 attribute at import) and one NaN test per node visit in the forest kernels on every column, chosen once per model so
 a model without missing values pays nothing.
 
-Regenerate (on a Linux machine with the pinned versions):
+Generate the fixtures on Linux with Python 3.11. Set `WHEEL` to the absolute path of the candidate wheel for this host.
 
-    python3 -m venv /tmp/onnx-ext && . /tmp/onnx-ext/bin/activate
-    pip install numpy==1.26.4 scikit-learn==1.5.2 skl2onnx==1.17.0 onnx==1.16.2 onnxruntime==1.19.2
+    python3.11 -m venv "$HOME/.venvs/onnx-ext"
+    . "$HOME/.venvs/onnx-ext/bin/activate"
+    python3 -m pip install "$WHEEL" pytest numpy==1.26.4 scikit-learn==1.5.2 skl2onnx==1.17.0 onnx==1.16.2 onnxruntime==1.19.2
     python3 -I tools/fixtures/onnx_external/generate.py
-    python3 -m pytest -q tests/api/test_onnx_external.py      # with the installed mojolearn wheel
+    MOJOLEARN_REQUIRE_ONNX_FIXTURES=1 MOJOLEARN_LIB_NAME=mojolearn_core MOJOLEARN_EXPECT_ONNX_MODE=identical python3 -I -m pytest -q tests/api/test_onnx_external.py
+
+For the fast column, install the candidate wheel on its matching GPU host, transfer the generated fixture directory
+unchanged, and repeat the test in a fresh process with `MOJOLEARN_LIB_NAME` set to the wheel's fast GPU library
+and `MOJOLEARN_EXPECT_ONNX_MODE=fast`. Both processes read the same exported bytes and reference answers.
 
 The generator refuses other versions unless `--any-version` is given (then `PROVENANCE.json` records what ran), and it
 refuses a fixture that does not show what it is for (a NaN, subnormal or threshold row that is not where the test
