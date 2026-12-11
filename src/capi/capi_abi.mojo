@@ -193,4 +193,7 @@ comptime CAPI_STATE_NO_SET_PARAMS = 576460752303423488
 #: words, before anything is written. Without the bit nothing more is done (a caller that sized pays no second probe).
 #: Bit 60: above the step count's bits 16-47 and MOJOLEARN_SIZE_FIT_OUTPUT, below MOJOLEARN_CALL_NOTICES.
 comptime CAPI_CALL_CHECK_DST = 1152921504606846976
+#: lane core-forms (R13): mojolearn_estimator_attribute_items' *items given as this word asks the core to refuse an
+#: attribute that is no list in its one text ("TypeError: <Class>.<attribute> is not a list attribute"), not answer -1
+comptime CAPI_ITEMS_REFUSE = -2
 comptime CAPI_NOTICED = 3

@@ -1634,6 +1634,11 @@ const WORDS: [&str; 44] = [
     "or_served", "contains_all", "hex",
 ];
 
+/// The words of src/capi/tests/member_cases_core_forms.json (audit core-forms, 2026-12-10): a case naming one is
+/// SKIPPED with the reason until Rust's adoption lane teaches it
+const CORE_FORMS_PENDING: [&str; 8] =
+    ["present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm", "named_fit"];
+
 // [mc_files]: the case's files under {case_dir} (version 2 `hex`: its bytes)
 fn write_files(c: &mut Case<'_>, files: &Node) -> bool {
     for f in files.items() {
@@ -1680,6 +1685,12 @@ fn run_case(r: &Node, col: &mojolearn::Column, failures: &mut Vec<String>) -> Re
         // version 2: every word the case uses must be one this runner implements (a partly updated runner never passes
         // a case by ignoring a key)
         for w in r.get("words").items() {
+            if CORE_FORMS_PENDING.contains(&w.str_or("")) {
+                // audit core-forms: SKIPPED with the reason (counted and printed as every skip) until Rust's adoption
+                // lane teaches the word; then it moves to WORDS
+                return skipped(&c, format!("word {}: a core-forms word this runner learns with Rust's adoption of \
+                                            the core's answers (core-forms-ADOPT.md)", w.str_or("?")));
+            }
             if !WORDS.contains(&w.str_or("")) {
                 c.fail(format!("a word this runner does not implement: {}", w.str_or("?")));
                 return Ok(());

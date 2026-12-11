@@ -86,10 +86,14 @@ the model loads, never ignored.
 
 ### Batching
 
-Each request is answered by one core call, also inside a batch the dynamic batcher formed: the requests of a batch
-are not joined into one X, because the core does not yet say for each method whether a row's answer depends on its
-own row only (a signal filter or a forecast answers rows that depend on their neighbours). A request's input is
-passed to the core without a copy, and an answer the core can size is written straight into the response.
+The core states for each method whether every answer row depends on its own input row alone
+(`MOJOLEARN_INPUT_ROWS_INDEPENDENT`; today the tree, forest and extra-trees `predict` / `predict_proba` and the
+StandardScaler / MinMaxScaler `transform` / `inverse_transform`). For such a method, the requests of a batch the
+dynamic batcher formed are answered by ONE core call: their X (host memory, the same dtype and width) copied once
+into one X and the answer cut once into the responses. If the core refuses that call, each request is served again
+on its own, so each gets its own answer or its own refusal. Every other method answers each request by one core call
+(a signal filter or a forecast answers rows that depend on their neighbours, so joining requests would change them):
+the request's input is passed without a copy, and an answer the core can size is written straight into the response.
 `max_batch_size` > 0 still lets a client send many rows in one request, which is one core call.
 
 ### Errors

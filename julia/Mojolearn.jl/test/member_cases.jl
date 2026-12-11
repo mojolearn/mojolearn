@@ -92,7 +92,15 @@ const MC_WORDS = Set(["ref", "refs", "dict", "array_value", "vector", "construct
                       "ref_scale", "ref_shift", "ref_plus", "ref_minus", "case_dir_expect", "or_served",
                       "contains_all", "hex", "framework"])
 # (lane thin9-g2: "framework" left this table: the package's `from_framework` makes it)
-const MC_WORDS_CANNOT = Dict{String,String}()
+#: audit core-forms (2026-12-10): the words of src/capi/tests/member_cases_core_forms.json (the core's whole answers:
+#: mojolearn_estimator_present, _get_params, the closed words as a refusal, the items refusal, the state blob's class,
+#: a column-major read at any rank, a fit's result object) are SKIPPED, counted and printed with this reason, until the
+#: Julia adoption lane (core-forms-ADOPT.md) teaches this runner each one; then the word moves to MC_WORDS
+const MC_CORE_FORMS_PENDING = "a core-forms word this runner learns with Julia's adoption of the core's answers " *
+                              "(core-forms-ADOPT.md)"
+const MC_WORDS_CANNOT = Dict{String,String}(w => MC_CORE_FORMS_PENDING for w in
+                                            ("present", "get_params", "closed", "items_refuse", "state_save",
+                                             "state_load", "attribute_cm", "named_fit"))
 
 # [mc_fail]
 function mc_fail(c::McCase, msg::AbstractString)

@@ -248,6 +248,8 @@ def mojo_name(define):
              "MOJOLEARN_STRIDED_EPOCH_RATA_DIE": ("admission", "ADMIT_STRIDED_EPOCH_RATA_DIE"),
              # lane old-python-core r3 NA: int32 elements with R's NA (INT32_MIN read as NaN)
              "MOJOLEARN_STRIDED_INT_NA": ("admission", "ADMIT_STRIDED_INT_NA"),
+             # lane core-forms (B7): a complex array given as two planes (MATLAB / Octave's split complex)
+             "MOJOLEARN_STRIDED_IMAG_PLANE": ("admission", "ADMIT_STRIDED_IMAG_PLANE"),
              "MOJOLEARN_LAYOUT_Y_MATRIX": ("present", "MEMBER_Y_MATRIX"),
              "MOJOLEARN_CALL_FORM_DST": ("present_entry", "PRESENT_CALL_DST"),
              "MOJOLEARN_CALL_FORM_RESULT": ("present_entry", "PRESENT_CALL_RESULT"),
@@ -271,8 +273,10 @@ def mojo_name(define):
              # lane thin5-core (D2 a): mojolearn_member_output_form_x's form words (lane thin4-core, ABI 15 addition)
              "MOJOLEARN_X_FORM_WORDS": ("capi", "CAPI_X_FORM_WORDS"),
              "MOJOLEARN_CALL_CHECK_DST": ("capi", "CAPI_CALL_CHECK_DST"),  # lane core12 (last-g1 (c))
+             "MOJOLEARN_ITEMS_REFUSE": ("capi", "CAPI_ITEMS_REFUSE"),  # lane core-forms (R13)
              "MOJOLEARN_NESTING_LIST": ("nesting", "RESULT_FORM_LIST"),
              "MOJOLEARN_NESTING_TUPLE": ("nesting", "RESULT_FORM_TUPLE"),
+             "MOJOLEARN_NESTING_MAPPING": ("nesting", "RESULT_FORM_MAPPING"),  # audit core-forms: an empty mapping
              # audit interchange: the DLPack flags words
              "MOJOLEARN_DLPACK_VERSIONED": ("dlpack", "DLPACK_VERSIONED"),
              "MOJOLEARN_DLPACK_READ_ONLY": ("interchange", "OUT_DLPACK_READ_ONLY")}

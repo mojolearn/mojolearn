@@ -2651,6 +2651,18 @@ def _mc_other_side(c: MCase, r: CaseRecord, x: Int, path: String, what: String) 
     return w^
 
 
+def _mc_core_forms_pending(word: String) -> Bool:
+    """Audit core-forms (2026-12-10): the words of src/capi/tests/member_cases_core_forms.json, SKIPPED with the reason
+    until the Mojo API's adoption lane teaches each one."""
+    var pending: List[String] = [
+        "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm", "named_fit",
+    ]
+    for k in range(len(pending)):  # small-loop(the pending words)
+        if pending[k] == word:
+            return True
+    return False
+
+
 def _mc_word_known(word: String) -> Bool:
     """mc_word_known: the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS: every one)."""
     var known: List[String] = [
@@ -3189,6 +3201,12 @@ def replay_member(r: CaseRecord) raises -> Int:
     var words = r.get(0, "words")
     for k in range(r.size(words)):  # small-loop(the case's version-2 words)
         var word = r.text(r.at(words, k))
+        if _mc_core_forms_pending(word):
+            # audit core-forms: SKIPPED with the reason (printed; counted by the caller's `skipped`) until the Mojo
+            # API's adoption lane teaches the word; then it moves to _mc_word_known
+            print("SKIP member case " + c.lane + "." + c.name + ": word " + word + ": a core-forms word this runner "
+                + "learns with the Mojo API's adoption of the core's answers (core-forms-ADOPT.md)")
+            return 0
         if not _mc_word_known(word):
             _mc_fail(c, "a word this runner does not implement: " + word)
             return -1

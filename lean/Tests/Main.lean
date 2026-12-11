@@ -1952,6 +1952,10 @@ def mcWordsKnown : Array String :=
     "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus",
     "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex"]
 
+/-- audit core-forms: the words of member_cases_core_forms.json, SKIPPED with the reason until Lean adopts them. -/
+def mcCoreFormsPending : Array String :=
+  #["present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm", "named_fit"]
+
 /-- mc_run_case: one M record, counted passed / failed / skipped (another column, or a word Lean cannot run). -/
 def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
   let lane := (r.get "lane").text
@@ -1965,6 +1969,12 @@ def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
     skip t label "another column"
     return
   | some true => pure ()
+  -- audit core-forms (2026-12-10): a word of src/capi/tests/member_cases_core_forms.json SKIPS the case with the
+  -- reason (counted and printed by `skip`) until Lean's adoption lane teaches it; then it moves to mcWordsKnown
+  let pending := ((r.get "words").items.map J.text).filter fun w => mcCoreFormsPending.contains w
+  if let some w := pending[0]? then
+    skip t label s!"word {w}: a core-forms word this runner learns with Lean's adoption of the core's answers (core-forms-ADOPT.md)"
+    return
   -- version 2 (mc_word_known): every word the case uses must be one this runner implements (a partly updated runner
   -- never passes a case by ignoring a key)
   let unknown := ((r.get "words").items.map J.text).filter fun w => !mcWordsKnown.contains w

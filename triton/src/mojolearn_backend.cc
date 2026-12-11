@@ -44,8 +44,11 @@
 //
 // COPIES (each stated; nothing per row, per element or per step, except the text packing that Triton's BYTES format
 //   itself requires):
-//   - ONE CORE CALL PER REQUEST (audit triton, 2026-12-10: the requests of a dynamic batch are not joined, because the
-//     core states no row-independence of a method: InstanceStateCreate's TOMBSTONE). An input that Triton holds in
+//   - ONE CORE CALL PER REQUEST (audit triton, 2026-12-10: the requests of a dynamic batch are not joined where the
+//     core states no row-independence of a method: InstanceStateCreate's TOMBSTONE), except a method the core states
+//     row independent (MOJOLEARN_INPUT_ROWS_INDEPENDENT, audit core-forms): its batch is ONE call (ServeJoined: the
+//     requests' X copied once into one X, the answer cut once into the responses; a refused joined call is served
+//     again request by request, so each request gets its own words). An input that Triton holds in
 //     one buffer (every tensor a client sends whole): no copy; X is the request's own buffer. An input Triton holds in
 //     several host buffers: ONE memcpy per buffer into one host buffer (the header has no list-of-blocks form for a
 //     dense array: Collect).
@@ -82,6 +85,7 @@
 //   mojolearn_select.c chose it); device='cpu' asked of a GPU library and numeric_mode='identical' asked of a fast one
 //   are forwarded by the core itself. The backend loads no second library.
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -259,6 +263,10 @@ struct InstanceState {
     int64_t query = -1;
     std::vector<std::string> core_outputs;  // the method's output names (mojolearn_estimator_method_output)
     std::vector<std::string> field_of;      // per configured output: the RESULT field it is read from
+    // audit core-forms (T1): the core states each output row of the method depends on its own input row and the
+    // fitted state alone (MOJOLEARN_INPUT_ROWS_INDEPENDENT in mojolearn_estimator_method's inputs word): only then are
+    // the requests of a dynamic batch joined into one core call (ServeJoined)
+    bool rows_independent = false;
 };
 
 // A RESULT handle freed when it goes (mojolearn_result_free: 0 is nothing to free).
@@ -590,6 +598,8 @@ TRITONSERVER_Error *InstanceStateCreate(TRITONBACKEND_ModelInstance *instance, M
         rc = mojolearn_estimator_method(s->cls.c_str(), m->method.c_str(), 0, nullptr, 0, nullptr, &s->op,
                                         &s->fit_output, &inputs, &s->output_kind, &output_dtype, &role, &s->query);
         if (rc != 0) err = CoreError(rc, "mojolearn_estimator_method");
+        // the core's row-independence word (audit core-forms, T1): read here, once per instance
+        s->rows_independent = (inputs & MOJOLEARN_INPUT_ROWS_INDEPENDENT) != 0;
     }
     if (err == nullptr) {
         rc = mojolearn_estimator_method_output(s->cls.c_str(), m->method.c_str(), -1, nullptr, 0, &n_outputs, nullptr,
@@ -621,10 +631,9 @@ TRITONSERVER_Error *InstanceStateCreate(TRITONBACKEND_ModelInstance *instance, M
     // when max_batch_size > 0, the op is not a fit, the output kind is MOJOLEARN_OUTPUT_ROWS and the inputs are X / y
     // only) was the backend's INFERENCE: MOJOLEARN_OUTPUT_ROWS says the answer has one row per input row, not that a
     // row's answer depends on its own row only (a signal filter, a forecast over a horizon, an ECG detector answer rows
-    // that depend on their neighbours, and joining two requests' rows would change both answers silently). The core
-    // states no such fact today, so each request is one core call (see Execute). Owed to the core (behind-c-a): a
-    // per-method row-independence word in mojolearn_estimator_method; the batched form returns when the backend can
-    // ask it. Code recoverable at 8745db0579 (Collect over k requests, Scatter).
+    // that depend on their neighbours, and joining two requests' rows would change both answers silently). Code
+    // recoverable at 8745db0579 (Collect over k requests, Scatter). Audit core-forms (2026-12-10): the core now STATES
+    // it (MOJOLEARN_INPUT_ROWS_INDEPENDENT, read above), and the join returns for those methods only (ServeJoined).
     *out = s;
     return nullptr;
 }
@@ -1074,6 +1083,123 @@ TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request *request
     return nullptr;
 }
 
+// THE ROW-INDEPENDENT JOIN (audit core-forms, T1; the batched form of 8745db0579 for the methods the core states row
+// independent, MOJOLEARN_INPUT_ROWS_INDEPENDENT: the tree / forest / extra-trees predict and predict_proba, the
+// StandardScaler / MinMaxScaler transform and inverse_transform). The k requests of a dynamic batch are ONE core call:
+// each request's X (host memory, every request the same dtype and the same trailing extents, no other input given)
+// copied once into one joined X (one memcpy per request), the core's answer written into one buffer (the DST form the
+// core answers for the joined X, its first extent the batch's rows) and cut into the requests' responses (one memcpy
+// per request). Two copies of the batch, paid only when Triton joins requests (max_batch_size > 0) for such a method,
+// for one call where k were made.
+// Answers false with NOTHING written or sent when the batch does not qualify, the core's form for the joined X is not
+// the DST form, or the joined call is REFUSED: the caller then serves each request alone, so each request gets its
+// own answer or its own refusal (one request's bad value never refuses its neighbours: a refusal is of the whole
+// call, a NaN X or an overflowing transform). On true, `errors[r]` holds a failure of request r's response alone.
+bool ServeJoined(InstanceState *s, TRITONBACKEND_Request **requests, uint32_t k, TRITONBACKEND_Response **responses,
+                 std::vector<TRITONSERVER_Error *> *errors) {
+    ModelState *m = s->model;
+    if (!s->rows_independent || k < 2 || m->max_batch_size <= 0 || m->function >= 0 || s->op == MOJOLEARN_OP_FIT ||
+        m->outputs.size() != 1 || s->core_outputs.size() != 1 || m->outputs[0].dtype == TRITONSERVER_TYPE_BYTES ||
+        CoreDtype(m->outputs[0].dtype) < 0) {
+        return false;
+    }
+    std::vector<Tensor> xs(k);
+    std::vector<int64_t> rows(k, 0);
+    int64_t total = 0;
+    for (uint32_t r = 0; r < k; ++r) {  // driver-loop: over the batch's requests (their inputs read, nothing copied)
+        for (const IoSpec &in : m->inputs) {  // driver-loop: over the configured inputs (a few)
+            Tensor t;
+            bool given = false;
+            TRITONSERVER_Error *err = Collect(requests[r], in.name, &t, &given);
+            if (err != nullptr) {
+                TRITONSERVER_ErrorDelete(err);  // served alone, where it is answered in its own words
+                return false;
+            }
+            if (!given) continue;
+            if (in.name != kSlotX || t.device || t.shape.empty()) return false;  // only a host X is joined
+            xs[r] = std::move(t);
+        }
+        const Tensor &x = xs[r];
+        if (x.data == nullptr || x.shape.empty()) return false;  // a request without X: served alone
+        if (r > 0 && (x.dtype != xs[0].dtype || x.shape.size() != xs[0].shape.size() ||
+                      !std::equal(x.shape.begin() + 1, x.shape.end(), xs[0].shape.begin() + 1))) {
+            return false;  // requests of different widths or dtypes: each its own call
+        }
+        rows[r] = x.first();
+        total += rows[r];
+    }
+    // THE JOINED X: one memcpy per request (Triton's buffers are dense C order)
+    int64_t row_bytes = xs[0].elsize();
+    for (size_t i = 1; i < xs[0].shape.size(); ++i) row_bytes *= xs[0].shape[i];
+    Tensor joined;
+    joined.name = kSlotX;
+    joined.dtype = xs[0].dtype;
+    joined.shape = xs[0].shape;
+    joined.shape[0] = total;
+    joined.gathered.resize(static_cast<size_t>(total * row_bytes));
+    size_t offset = 0;
+    for (uint32_t r = 0; r < k; ++r) {  // driver-loop: over the batch's requests (one memcpy each)
+        const size_t size = static_cast<size_t>(rows[r] * row_bytes);
+        if (size > 0) std::memcpy(joined.gathered.data() + offset, xs[r].data, size);
+        offset += size;
+    }
+    joined.data = joined.gathered.data();
+    joined.Describe();
+
+    // THE FORM for the joined X: the DST form, its answer laid out by the batch's rows, else each request alone
+    const int64_t query = s->query >= 0 ? s->query + 1 : 0;
+    int64_t form[MOJOLEARN_X_FORM_WORDS] = {};
+    if (mojolearn_member_output_form_x(s->family, s->state, s->op, query, &joined.host, MOJOLEARN_LAYOUT_STRIDED, 0, -1,
+                                       form) != 0) {
+        return false;
+    }
+    std::vector<int64_t> answer(form + 9, form + 9 + form[8]);
+    const bool dst_form = form[7] == MOJOLEARN_CALL_FORM_DST || (form[7] == MOJOLEARN_CALL_FORM_KEYWORDS && m->keys.empty());
+    if (!dst_form || answer.empty() || answer[0] != total) return false;
+    const IoSpec &out = m->outputs[0];
+    int64_t answer_row_bytes = static_cast<int64_t>(TRITONSERVER_DataTypeByteSize(out.dtype));
+    for (size_t i = 1; i < answer.size(); ++i) answer_row_bytes *= answer[i];
+    std::vector<char> scratch(static_cast<size_t>(total * answer_row_bytes));
+    int64_t dst_shape[2] = {form[0], form[1]};
+    int64_t dst_rank = 2;
+    if (answer.size() <= 2) {
+        dst_rank = static_cast<int64_t>(answer.size());
+        for (size_t i = 0; i < answer.size(); ++i) dst_shape[i] = answer[i];
+    }
+    void *dsts[1] = {scratch.data()};
+    const int64_t dst_ranks[1] = {dst_rank};
+    const int64_t *dst_shapes[1] = {dst_shape};
+    const int64_t dst_dtypes[1] = {CoreDtype(out.dtype)};
+    double value = std::numeric_limits<double>::quiet_NaN();
+    const int64_t rc = mojolearn_member_call_named(
+        s->family, s->state, s->op, &joined.host, total, 0, MOJOLEARN_LAYOUT_STRIDED, nullptr, 0, 0, 0, nullptr, 0, 0,
+        m->n_named(), m->keys_or_null(), m->kinds_or_null(), m->numbers_or_null(), nullptr, m->texts_or_null(),
+        nullptr, nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr, 1, dsts, dst_ranks, dst_shapes, dst_dtypes,
+        query | MOJOLEARN_CALL_NOTICES, &value, nullptr);
+    if (rc != 0 && rc != MOJOLEARN_NOTICED) return false;  // refused: each request alone, in its own words
+    if (rc == MOJOLEARN_NOTICED) LogStateNotices(s);
+
+    // THE ANSWER CUT into the requests' responses: one memcpy per request
+    std::vector<int64_t> piece(answer);
+    offset = 0;
+    for (uint32_t r = 0; r < k; ++r) {  // driver-loop: over the batch's requests (one memcpy each)
+        const size_t size = static_cast<size_t>(rows[r] * answer_row_bytes);
+        if (responses[r] != nullptr && Requested(requests[r], out.name)) {
+            piece[0] = rows[r];
+            void *buffer = nullptr;
+            TRITONSERVER_Error *err = HostOutput(responses[r], out, piece.data(), static_cast<uint32_t>(piece.size()),
+                                                 static_cast<uint64_t>(size), &buffer);
+            if (err != nullptr) {
+                (*errors)[r] = err;
+            } else if (size > 0) {
+                std::memcpy(buffer, scratch.data() + offset, size);
+            }
+        }
+        offset += size;
+    }
+    return true;
+}
+
 // ONE CORE CALL of the function for one request.
 TRITONSERVER_Error *ServeFunction(InstanceState *s, TRITONBACKEND_Request *request, TRITONBACKEND_Response *response) {
     ModelState *m = s->model;
@@ -1321,13 +1447,19 @@ TRITONBACKEND_ISPEC TRITONSERVER_Error *TRITONBACKEND_ModelInstanceExecute(TRITO
         TRITONSERVER_ErrorDelete(err);
     };
 
-    // ONE CORE CALL PER REQUEST (audit triton: the core states no row-independence of a method, so the requests of a
-    // dynamic batch are never joined into one X here; InstanceStateCreate's TOMBSTONE)
+    // ONE CORE CALL FOR THE BATCH where the core states the method row independent (audit core-forms, T1:
+    // ServeJoined), else, or when the joined call is refused, ONE CORE CALL PER REQUEST (audit triton: a method the core
+    // states nothing of is never joined; InstanceStateCreate's TOMBSTONE)
     const uint64_t compute_start = NowNs();
     const bool function = s->model->function >= 0;
-    for (uint32_t r = 0; r < request_count; ++r) {  // driver-loop: over the batch's requests, one core call each
-        answer(r, 1,
-               function ? ServeFunction(s, requests[r], responses[r]) : ServeMethod(s, requests[r], responses[r]));
+    std::vector<TRITONSERVER_Error *> joined_errors(request_count, nullptr);
+    if (!function && ServeJoined(s, requests, request_count, responses.data(), &joined_errors)) {
+        for (uint32_t r = 0; r < request_count; ++r) answer(r, 1, joined_errors[r]);  // a response's own failure
+    } else {
+        for (uint32_t r = 0; r < request_count; ++r) {  // driver-loop: over the batch's requests, one core call each
+            answer(r, 1,
+                   function ? ServeFunction(s, requests[r], responses[r]) : ServeMethod(s, requests[r], responses[r]));
+        }
     }
     const uint64_t compute_end = NowNs();
 

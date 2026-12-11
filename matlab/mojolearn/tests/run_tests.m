@@ -1005,10 +1005,16 @@ w = {'ref', 'refs', 'dict', 'array_value', 'vector', 'construct_lists', 'from', 
      'case_dir_expect', 'or_served', 'contains_all', 'hex', 'framework'};
 end
 
-function why = mc_words_cannot(word) %#ok<INUSD>
+function why = mc_words_cannot(word)
 % the version-2 words MATLAB cannot run, each with its reason ('' for any other word). (Lane thin9-g2: 'framework'
-% left it: mojolearn.Model.from_framework makes it; none is left.)
+% left it: mojolearn.Model.from_framework makes it.) Audit core-forms (2026-12-10): the words of
+% src/capi/tests/member_cases_core_forms.json are SKIPPED with this reason (counted, printed) until MATLAB's adoption
+% lane teaches each one; then it moves to mc_words_known.
 why = '';
+if any(strcmp(word, {'present', 'get_params', 'closed', 'items_refuse', 'state_save', 'state_load', ...
+                     'attribute_cm', 'named_fit'}))
+    why = 'a core-forms word this runner learns with MATLAB''s adoption of the core''s answers (core-forms-ADOPT.md)';
+end
 end
 
 function T = replay_members(T, shard, nshard, column)

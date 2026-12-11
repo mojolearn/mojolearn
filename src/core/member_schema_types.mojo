@@ -301,7 +301,10 @@ comptime SCHEMA_INPUT_Y_OPTIONAL = 2048    # y may be left out ("y:...?", Python
 # scikit-learn's DataConversionWarning, as `column_or_1d(y, warn=True)` does (core/member_state_ops.mojo
 # `member_state_fit`). capi MOJOLEARN_INPUT_Y_VECTOR; tools/ops/gen_member_schema.py INPUT_BITS "y_vector"
 comptime SCHEMA_INPUT_Y_VECTOR = 32768
-comptime SCHEMA_OUTPUT_SELF = 0            # the method returns the estimator (fit, partial_fit)
+# lane core-forms (T1): no input bit of the schema's inputs: SchemaMethod.rows_independent answered in
+# mojolearn_estimator_method's *inputs (capi MOJOLEARN_INPUT_ROWS_INDEPENDENT; tools/ops/gen_member_schema.py INPUT_BITS)
+comptime SCHEMA_INPUT_ROWS_INDEPENDENT = 65536
+comptime SCHEMA_OUTPUT_SELF = 0           # the method returns the estimator (fit, partial_fit)
 comptime SCHEMA_OUTPUT_ROWS = 1            # rows x (mojolearn_member_outputs columns) of the output dtype
 comptime SCHEMA_OUTPUT_SCALAR = 2          # one float64 (the call's value: score)
 # lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.6 "ragged outputs"): the outputs' sizes are known only after the call
@@ -828,6 +831,12 @@ struct SchemaParam(Copyable, Movable):
     # untyped double (1 an int and no float, 2 both, 0 no int); -1 (the default): derived from kind_texts (INT / FLOAT
     # taken); GEN writes `pJ.untyped_rule = <n>` only where the stated type says otherwise
     var untyped_rule: Int
+    # lane core-forms (B5; capi MOJOLEARN_VALUE_UNTYPED on a STRIDED NUMBERS or a TEXT value; was R `.ml_values`, MATLAB
+    # `ml_value_of` / `ml_type_has`, Julia `_pack!`, Lean `ml_pack_values`, each choosing a kind from the manifest's value
+    # type): the stated value type's container words, SCHEMA_UNTYPED_* bits (array, list, tuple, integers, bools_mask,
+    # texts, str); 0 none. Read by core/member_untyped.mojo `untyped_resolve` for an untyped container. GEN writes
+    # `pJ.untyped_parts = <bits>` where any is set
+    var untyped_parts: Int
     # "python_dict_lift": the class a dict given here is lifted to (torch's param groups -> "ParamGroup"; core
     # member_host_lift_groups), "" none; GEN writes `pJ.dict_lift = String("<Class>")`
     var dict_lift: String
@@ -1005,6 +1014,7 @@ struct SchemaParam(Copyable, Movable):
         self.json_text = False
         self.tree_structure = False
         self.untyped_rule = -1
+        self.untyped_parts = 0
         self.dict_lift = String("")
         self.positions = False
         self.numbers_tuple = False
@@ -1476,6 +1486,23 @@ struct SchemaMethod(Copyable, Movable):
     var out_given_at: List[Int]
     var out_given_param: List[String]
     var out_given_text: List[String]
+    # lane core-forms (B2; was Julia `_result_object`, R `.ml_result_object`, Go / C++ result_object records: one
+    # attribute read per field after the call): the method answers Python's result object (STL.fit's DecomposeResult):
+    # its class and the attributes it holds, read after the call by the core into the call's RESULT (capi
+    # mojolearn_member_call_named; mojolearn_member_call_form answers MOJOLEARN_CALL_FORM_RESULT for it). Empty for every
+    # other method. GEN: the method's "result_object" {"class", "attributes"}
+    var result_object_class: String
+    var result_object_attributes: List[String]
+    # lane core-forms (T1; the triton audit's ask, behind-c-CORE-ENTRIES.md): every output ROW of this method is a
+    # function of its own input row and the fitted state alone, so the answer for two X stacked is the two answers
+    # stacked, bit for bit (a serving batch may join requests into one call). False unless the schema states it for
+    # the algorithm (a wrong true gives wrong answers). GEN: the method's "rows_independent": true
+    var rows_independent: Bool
+    # lane core-forms (B3; was Julia `_grid_candidate`, R / MATLAB / Lean the raw positions): a ParameterGrid /
+    # ParameterSampler method whose RESULT answers each candidate as its VALUES (capi `_grid_candidate_values`), never
+    # its positions: SCHEMA_GRID_CANDIDATES_ONE (__getitem__: one candidate's FIELDS), _LIST (__iter__: a LIST of
+    # them), 0 none. GEN: the method's "grid_candidates": "one" / "list"
+    var grid_candidates: Int
     # lane thin4-core (D1 f; was python_capi `_shaped`'s key): a method answered as the PAIR (first, {name: value})
     # (schema "answer_pair"; core/member_result.mojo `member_result_pair_dict`): the first output's name ("" none: one
     # length test per RESULT call) and the outputs of the dict, in its key order
@@ -1604,6 +1631,10 @@ struct SchemaMethod(Copyable, Movable):
         self.per_output = String("")
         self.out_given_at = List[Int]()
         self.out_given_param = List[String]()
+        self.result_object_class = String("")
+        self.result_object_attributes = List[String]()
+        self.rows_independent = False
+        self.grid_candidates = 0
         self.out_given_text = List[String]()
         self.pair_first = String("")
         self.pair_dict = List[String]()
@@ -1814,9 +1845,38 @@ struct SchemaAttribute(Copyable, Movable):
     # index of the list attribute whose item i is THIS list's item i's shape (core/member_schema_run.mojo
     # `schema_attribute_item_shape`); -1 none. GEN: "item_shapes_from" (an attribute name)
     var item_shapes_at: Int
+    # lane core-forms (B1, mojolearn_estimator_present: every attribute ANSWER the manifest assembled, answered by the
+    # core; was Julia `attribute` / `_compose` / `_text_value`, R `.ml_compose` / `.ml_text_value`, MATLAB Model.m
+    # `compose` / `keyed_map` / `text_value`, Lean `containDict`, Go / C++ / Rust compose records and keyed states):
+    #   compose_names / compose_sources / compose_params: Python's composed object (monitor_): field k named
+    #     compose_names[k], the attribute (compose_params[k] False) or construction parameter (True) compose_sources[k];
+    #     compose_class its Python class ("" unstated). GEN: "compose" {"class", "fields", "params"}
+    #   text_form: the U8 bytes' form, SCHEMA_TEXT_FORM_* (0 none). GEN: "text" utf8 / json / bool / uint8
+    #   keyed_from_at: a STATE attribute keyed by another attribute's values (its index; -1 none). GEN: "container"
+    #     "dict" with "state" and "keys_from"
+    #   answer_param: the attribute is the construction's value of the same name (get_params). GEN: "param"
+    #   class_value / has_class_value: the class's constant text. GEN: "class_value"
+    var compose_names: List[String]
+    var compose_sources: List[String]
+    var compose_params: List[Bool]
+    var compose_class: String
+    var text_form: Int
+    var keyed_from_at: Int
+    var answer_param: Bool
+    var class_value: String
+    var has_class_value: Bool
 
     def __init__(out self, var name: String, source: Int, block: Int, index: Int, rank: Int, dtype: Int):
         self.name = name^
+        self.compose_names = List[String]()
+        self.compose_sources = List[String]()
+        self.compose_params = List[Bool]()
+        self.compose_class = String("")
+        self.text_form = 0
+        self.keyed_from_at = -1
+        self.answer_param = False
+        self.class_value = String("")
+        self.has_class_value = False
         self.assignable = False
         self.item_types_of = List[String]()
         self.item_shapes_at = -1
@@ -1889,6 +1949,22 @@ comptime SCHEMA_CONTAINER_ROWS_TUPLE = 7  # a rank-2 read as the tuple of its ro
 # lane thin7-core (item 1; was the "dict_keys" attribute every adapter mapped by hand): a vector read's elements as ONE
 # mapping over item_keys (element k under key k; item k's type by item_types_of / item_types); no values: an empty one
 comptime SCHEMA_CONTAINER_MAPPING = 8
+#: SchemaParam.untyped_parts (lane core-forms, B5; tools/ops/gen_member_schema.py UNTYPED_PARTS): the container words of a
+#: parameter's stated value type an UNTYPED container is read by
+comptime SCHEMA_UNTYPED_ARRAY = 1
+comptime SCHEMA_UNTYPED_LIST = 2
+comptime SCHEMA_UNTYPED_TUPLE = 4
+comptime SCHEMA_UNTYPED_INTEGERS = 8
+comptime SCHEMA_UNTYPED_BOOLS_MASK = 16
+comptime SCHEMA_UNTYPED_TEXTS = 32
+comptime SCHEMA_UNTYPED_STR = 64
+#: SchemaAttribute.text_form (lane core-forms, B1; tools/ops/gen_member_schema.py TEXT_FORMS): a U8 attribute's bytes
+#: answered as one text (NULs at the end cut; "json" the JSON text itself, never parsed), as booleans, or as the bytes
+comptime SCHEMA_TEXT_FORM_NONE = 0
+comptime SCHEMA_TEXT_FORM_UTF8 = 1
+comptime SCHEMA_TEXT_FORM_JSON = 2
+comptime SCHEMA_TEXT_FORM_BOOL = 3
+comptime SCHEMA_TEXT_FORM_UINT8 = 4
 #: SchemaAttribute.item_types (the manifest's item type names)
 comptime SCHEMA_ITEM_INT = 0
 comptime SCHEMA_ITEM_FLOAT = 1
