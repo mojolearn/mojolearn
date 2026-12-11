@@ -8032,7 +8032,7 @@ impl<'a> FunctionCall<'a> {
                         items.push((shown, field));
                     }
                 }
-                None => {} // absent for these values
+                (None, None) => {} // absent for these values
             }
         }
         // ABI 11: a function's WARNINGS are on its RESULT (mojolearn_result_notice); no RESULT, none kept
