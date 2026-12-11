@@ -1890,7 +1890,6 @@ _rich_array(a, dtypes::Vector{String}, key::String) = a isa NamedTuple ? _table_
 function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.rich::_Rich)
     _usable(s)
     h = _live(m)
-    noticed = Ref(false)  # (adapters3, wire6 W6-2: set when the call left warnings on the state)
     given = Dict{String,Any}(get(r.aliases, String(k), String(k)) => v for (k, v) in pairs(kwargs) if !(v isa _Unset))
     slots = [n for n in r.order if !haskey(given, n)]
     k = min(length(args), length(slots))
@@ -2022,12 +2021,11 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     any_dst = false
     flags = s.query >= 0 ? s.query + 1 : Int64(0)
     value = Ref{Float64}(0.0)
-    result = Ref{Int64}(0)
-    notes = nothing
-    fields = Dict{String,Any}()
-    xd, yd, wd = xa.data, ya.data, wa.data
-    _serially(m) do
-        GC.@preserve words two akeys adata ashapes xd yd wd begin
+    # THE ONE MEMBER CALL (`_member_call`; audit of lane behind-c-b, the collapse: this form's own ccall, its RESULT read
+    # and free are deleted): the array block, one dst per tensor / int / state output (the words below), the RESULT read
+    # by name (lane adapters-thin, K1: each output by its name, nested by "@nesting": a list output's items)
+    got, notes, noticed = _serially(m) do
+        GC.@preserve words two begin
             for (i, o) in enumerate(r.outputs)
                 kind = o[2]
                 if kind === :tensor || kind === :int || kind === :state
@@ -2038,42 +2036,13 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
                 want |= kind in (:tensors, :data, :array)
             end
             shapes = Ptr{Int64}[kind === :state ? pointer(two) : Ptr{Int64}(C_NULL) for (_, kind) in r.outputs]
-            kp = Ptr{UInt8}[pointer(k) for k in akeys]
-            dp = Ptr{Cvoid}[_data_ptr(d) for d in adata]
-            sp = Ptr{Int64}[pointer(sh) for sh in ashapes]
-            na = Int64(length(akeys))
-            GC.@preserve shapes kp dp sp dsts dranks dtypes aranks adtypes begin
-                _with_named(kw) do n, keys, kinds, numbers, integers, texts, tuples, handles
-                    rc = ccall(_fp_member_call_named[], Int64,
-                               (Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64,
-                                Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64},
-                                Ptr{Int64}, Ptr{Ptr{UInt8}}, Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64,
-                                Ptr{Ptr{UInt8}}, Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64,
-                                Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64, Ptr{Float64},
-                                Ptr{Int64}),
-                               m.family, h, s.op, _ptr(xa), xa.rows, xa.cols, xa.dtype, _ptr(ya), ya.rows, ya.cols,
-                               ya.dtype, _ptr(wa), wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts,
-                               tuples, handles, na, na > 0 ? kp : C_NULL, na > 0 ? dp : C_NULL,
-                               na > 0 ? aranks : C_NULL, na > 0 ? sp : C_NULL, na > 0 ? adtypes : C_NULL,
-                               any_dst ? Int64(nout) : Int64(0), any_dst ? dsts : C_NULL, any_dst ? dranks : C_NULL,
-                               any_dst ? shapes : C_NULL, any_dst ? dtypes : C_NULL, flags | _CALL_NOTICES, value,
-                               want ? result : Ptr{Int64}(C_NULL))
-                    noticed[] = _noticed_rc("call_named", rc)
-                end
-            end
-        end
-        if result[] != 0
-            try
-                notes = _result_notices(result[])
-                # (lane adapters-thin, K1: each output by its name, nested by "@nesting": a list output's items)
-                fields = _result_by_name(result[])
-            finally
-                ccall(_fp_result_free[], Int64, (Int64,), result[])
-            end
+            _member_call(m, h, s.op, flags, xa, ya, wa, kw, (akeys, adata, aranks, ashapes, adtypes),
+                         any_dst ? Int64(nout) : Int64(0), dsts, dranks, shapes, dtypes, value, want, _result_by_name)
         end
     end
+    fields = got === nothing ? Dict{String,Any}() : got
     notes === nothing || isempty(notes) || _emit_notices(notes)
-    noticed[] && _warn_notices(m)
+    noticed && _warn_notices(m)
     names, vals = Symbol[], Any[]
     for (i, (name, kind, cls, when)) in enumerate(r.outputs)
         kind in (:self, :none) && continue
@@ -2182,6 +2151,22 @@ function _x_answer(dst, held)
     return PermutedDimsArray(reshape(buf, reverse(Tuple(ext))...), Tuple(r:-1:1))
 end
 
+# THE FORMED CALL (audit of lane behind-c-b, the collapse: was written twice, in `_fit!` for a fit output and in
+# `_apply` for a call): the form of the coming call asked with its own arguments (`_call_form`), then the one call into
+# the array of that form in the shape the core reports (`_form_x_array`: the member's own form where X's terms agree
+# with it, words 9 .. 17 otherwise), or, for a RESULT or LIST form (TEXT labels, a call whose keywords size its answer,
+# a fit of several outputs), the RESULT call read by the one nested reader. Two C calls, as each copy made. `fit`: a
+# fit's warnings and weights (a call's RESULT form takes none: SCORE never comes here). Under the state's lock.
+function _formed_call(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named; fit::Bool = false)
+    form = _call_form(m, h, op, flags, xa, ya, kw)
+    (form[8] == _CALL_FORM_RESULT || form[8] == _CALL_FORM_LIST) &&
+        return _list_or_value(_call!(m, h, op, flags, xa, ya, fit ? wa : _NO_ARR, kw, nothing, 0, 0, nothing, true;
+                                     fit = fit))
+    dst, code, held = _form_x_array(form)
+    _call!(m, h, op, flags, xa, ya, wa, kw, dst, form[2], code, nothing, false; fit = fit)
+    return _x_answer(dst, held)
+end
+
 # ---- fit
 
 # The y of a fit: AS THE CALLER HOLDS IT (`_y_arg`; ABI 14, core-labels-out row 4): the core routes it by the method's
@@ -2216,17 +2201,13 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     # fit: the RESULT asked at once, no form ask; ABI 10, audit-p3-m-trees SHARED NEED 2)
     every_result = s.output == _OUTPUT.result || s.call === :result
     out = _serially(m) do
-        form = s.fit_output == 0 || every_result ? nothing : _call_form(m, h, s.op, s.fit_output, xa, ya, kw)
-        # TEXT labels: the core writes the LABELS into a RESULT field (no dst holds text; nothing mapped here);
-        # THE LIST FORM (ABI 15, lane adapters-thin K2): one array per output, a RESULT call read nested
-        if every_result || (form !== nothing && (form[8] == _CALL_FORM_RESULT || form[8] == _CALL_FORM_LIST))
-            r = _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, nothing, 0, 0, nothing, true; fit = true)
-            return every_result ? r : _list_or_value(r)
-        end
-        dst, dst_dtype = form === nothing ? (nothing, Int64(0)) : _form_array(form)
-        _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, dst, form === nothing ? 0 : form[2], dst_dtype, nothing, false;
-               fit = true)
-        dst
+        every_result && return _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, nothing, 0, 0, nothing, true; fit = true)
+        # a fit with no output: the one call, nothing to size
+        s.fit_output == 0 && return _call!(m, h, s.op, Int64(0), xa, ya, wa, kw, nothing, 0, 0, nothing, false; fit = true)
+        # the training rows' output: THE FORMED CALL (`_formed_call`; audit of lane behind-c-b, the collapse: the form
+        # and the call as `_apply` makes them, the answer in the shape the core reports, words 9 .. 17, where it was
+        # the member's own form here; TEXT labels and THE LIST FORM a RESULT call read nested)
+        _formed_call(m, h, s.op, s.fit_output, xa, ya, wa, kw; fit = true)
     end
     _after_fit!(m)
     (out === nothing && !every_result) && return m
@@ -2350,15 +2331,8 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     # keywords size its answer) the RESULT field of the call, or (THE LIST FORM, ABI 15, lane adapters-thin K2: a fit of
     # several outputs) the RESULT call's list of arrays. (Deleted: `_split_outputs`, the counts read after the call and
     # the column cut; lane behind-c-b: the X-less rows rule, the `xform` choice of the ask and the keywords rule.)
-    out = _serially(m) do
-        form = _call_form(m, h, s.op, flags, xa, ya, kw)
-        (form[8] == _CALL_FORM_RESULT || form[8] == _CALL_FORM_LIST) &&
-            return _list_or_value(_call!(m, h, s.op, flags, xa, ya, _NO_ARR, kw, nothing, 0, 0, nothing, true))
-        dst, code, held = _form_x_array(form)
-        _call!(m, h, s.op, flags, xa, ya, wa, kw, dst, form[2], code, nothing, false)
-        _x_answer(dst, held)
-    end
-    return out
+    # (audit of lane behind-c-b, the collapse: THE FORMED CALL, `_formed_call`, the one copy `_fit!` shares)
+    return _serially(() -> _formed_call(m, h, s.op, flags, xa, ya, wa, kw), m)
 end
 
 # Python's positional keywords given positionally (the generated method's optional arguments after its inputs, the
@@ -2447,55 +2421,73 @@ end
 # its keywords / X / RESULT test, the choice of entry.)
 function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, dst_dtype, value, want_result::Bool;
                 fit::Bool = false)
-    xd, yd, wd = xa.data, ya.data, wa.data
-    rows = out === nothing ? 0 : size(out, 1)      # the rows the core answered (the two-call protocol)
     vp = value === nothing ? Ptr{Float64}(C_NULL) : value
-    # (adapters3, wire6 W6-2: the call asks for its warnings; `noticed` set when it left some)
-    flags |= _CALL_NOTICES
-    noticed = Ref(false)
-    keep = want_result || !isempty(kw.keys)
-    # (got, notes): the call's value and, when it kept a RESULT, that RESULT's warnings (ABI 11), raised after the call,
-    # outside the lock; a call without a RESULT allocates nothing for them
-    got, notes = _serially(m) do
-        GC.@preserve xd yd wd out value begin
-            shape = Int64[rows, oc]
-            ndst = out === nothing ? 0 : 1
+    nd = out === nothing ? Int64(0) : Int64(1)
+    # (got, notes, noticed): the call's value, the warnings of the RESULT it kept (ABI 11; raised after the call, outside
+    # the lock), and whether it left warnings on the state (adapters3, wire6 W6-2). A RESULT is asked when the method's
+    # outputs are one or the call has keywords (its warnings ride on it); any other call asks none.
+    got, notes, noticed = _serially(m) do
+        GC.@preserve out begin
+            # the one dst: the rows the core answered (the two-call protocol) and its columns
+            shape = Int64[out === nothing ? 0 : size(out, 1), oc]
             dsts = Ptr{Cvoid}[_data_ptr(out)]
             ranks = Int64[out isa AbstractVector ? 1 : 2]
             dtypes = Int64[dst_dtype]
-            result = Ref{Int64}(0)
-            GC.@preserve shape dsts ranks dtypes begin
+            GC.@preserve shape begin
                 shapes = Ptr{Int64}[pointer(shape)]
-                GC.@preserve shapes begin _with_named(kw) do n, keys, kinds, numbers, integers, texts, tuples, handles
-                    rc = ccall(_fp_member_call_named[], Int64,
-                               (Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64,
-                                Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64},
-                                Ptr{Int64}, Ptr{Ptr{UInt8}}, Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64,
-                                Ptr{Ptr{UInt8}}, Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64,
-                                Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64, Ptr{Float64},
-                                Ptr{Int64}),
-                               m.family, h, op, _ptr(xa), xa.rows, xa.cols, xa.dtype, _ptr(ya), ya.rows, ya.cols,
-                               ya.dtype, _ptr(wa), wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts,
-                               tuples, handles, 0, C_NULL, C_NULL, C_NULL, C_NULL, C_NULL, ndst, dsts, ranks,
-                               shapes, dtypes, flags, vp, keep ? result : Ptr{Int64}(C_NULL))
-                    noticed[] = _noticed_rc("call_named", rc)
-                end end
-            end
-            # the RESULT the call kept (a method whose outputs are one): its fields read by name, then freed; a
-            # result kept by any other method is freed at once
-            r = result[]
-            r == 0 && return nothing, nothing
-            try
-                found = _result_notices(r)
-                return (want_result ? _result_value(r) : nothing), found
-            finally
-                ccall(_fp_result_free[], Int64, (Int64,), r)
+                _member_call(m, h, op, flags, xa, ya, wa, kw, nothing, nd, dsts, ranks, shapes, dtypes, vp,
+                             want_result || !isempty(kw.keys), want_result ? _result_value : nothing)
             end
         end
     end
     notes === nothing || isempty(notes) || _emit_notices(notes)
-    noticed[] && !(fit && _has(m.mask, _CAN_NOTICES)) && _warn_notices(m)
+    noticed && !(fit && _has(m.mask, _CAN_NOTICES)) && _warn_notices(m)
     return got
+end
+
+# THE ONE MEMBER CALL (audit of lane behind-c-b, the collapse: `_call!` (every fit, partial step and call of a slot) and
+# `_call_rich` (the rich form) make their C call here, so this runtime holds ONE mojolearn_member_call_named and one
+# error and RESULT path): X, y and weights as held, the keywords, the array block `blk` (nothing: none; else the tuple
+# (keys, data, ranks, shapes, dtypes) as `_call_rich` lays it out), the dst block (`nd` outputs: `dsts`, `dranks`,
+# `dshapes`, `dtypes`; 0: none), `vp` (SCORE's number) and `keep` (ask a RESULT). The RESULT, when one was kept, is read
+# by `reader` (the one nested reader's presentation: `_result_value`, `_result_by_name`; nothing: its warnings only) and
+# freed on every path. Answers (the reader's value, the RESULT's warnings, whether the call left warnings on the state).
+# Called under the state's lock (`_serially`). No allocation for a call without an array block.
+function _member_call(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, blk, nd::Int64, dsts, dranks, dshapes,
+                      dtypes, vp, keep::Bool, reader)
+    xd, yd, wd = xa.data, ya.data, wa.data
+    na = blk === nothing ? Int64(0) : Int64(length(blk[1]))
+    kp = na == 0 ? nothing : Ptr{UInt8}[pointer(k) for k in blk[1]]
+    dp = na == 0 ? nothing : Ptr{Cvoid}[_data_ptr(d) for d in blk[2]]
+    sp = na == 0 ? nothing : Ptr{Int64}[pointer(s) for s in blk[4]]
+    result = Ref{Int64}(0)
+    noticed = Ref(false)
+    GC.@preserve xd yd wd blk kp dp sp dsts dranks dshapes dtypes begin
+        _with_named(kw) do n, keys, kinds, numbers, integers, texts, tuples, handles
+            rc = ccall(_fp_member_call_named[], Int64,
+                       (Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64,
+                        Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64},
+                        Ptr{Int64}, Ptr{Ptr{UInt8}}, Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64,
+                        Ptr{Ptr{UInt8}}, Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64,
+                        Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64, Ptr{Float64},
+                        Ptr{Int64}),
+                       m.family, h, op, _ptr(xa), xa.rows, xa.cols, xa.dtype, _ptr(ya), ya.rows, ya.cols,
+                       ya.dtype, _ptr(wa), wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts,
+                       tuples, handles, na, na > 0 ? kp : C_NULL, na > 0 ? dp : C_NULL,
+                       na > 0 ? blk[3] : C_NULL, na > 0 ? sp : C_NULL, na > 0 ? blk[5] : C_NULL,
+                       nd, nd > 0 ? dsts : C_NULL, nd > 0 ? dranks : C_NULL, nd > 0 ? dshapes : C_NULL,
+                       nd > 0 ? dtypes : C_NULL, flags | _CALL_NOTICES, vp, keep ? result : Ptr{Int64}(C_NULL))
+            noticed[] = _noticed_rc("call_named", rc)
+        end
+    end
+    r = result[]
+    r == 0 && return nothing, nothing, noticed[]
+    try
+        found = _result_notices(r)
+        return (reader === nothing ? nothing : reader(r)), found, noticed[]
+    finally
+        ccall(_fp_result_free[], Int64, (Int64,), r)
+    end
 end
 
 # ---- attributes by name
@@ -3658,6 +3650,13 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             # the RESULT's fields by name, once (ABI 11: an entry-made output, a per-item output's items, warnings)
             fields = r == 0 ? String[] : _result_names(r)
             r == 0 || append!(notes, _result_notices(r))
+            # audit of lane behind-c-b: an output the CALL left out (a "none_when_result" scalar: CatBoost's learning_rate
+            # when has_rate is 0; an "entry_omits" array: lfilter's zf without zi) is known only after the call, in the
+            # RESULT's uint8 "@present" (one byte per visible output; the core adds it only when one is absent).
+            # mojolearn_function_call_form's MOJOLEARN_CALL_FORM_NONE covers what is absent BEFORE the call; a SCALAR
+            # keeps its slot whether it exists or not (header). Read from the names already in hand: no probe call, one
+            # field read only when the core wrote the field.
+            present = "@present" in fields ? _items_of(_result_field(r, "@present")) : nothing
             # (lane adapters-thin K3: a nested output by name, from ONE nested read of the RESULT's dotted fields (a cut,
             # a list's items), made the first time an output has no field of its own name; every other output is read
             # once below, not copied a second time)
@@ -3670,12 +3669,12 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                     # an output absent for these values is `nothing`, as the core forms it (MOJOLEARN_CALL_FORM_NONE: its
                     # scalar's NaN and an absent dst's bytes are not read; lane behind-c-b, E4: was the RESULT's
                     # "@present" read after the call, `_result_present`)
-                    sforms[k] == _CALL_FORM_NONE && continue
+                    (sforms[k] == _CALL_FORM_NONE || (present !== nothing && present[k] == 0)) && continue
                     # (thin6-core M3: a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL; its value word 0 / 1 is a
                     # Bool by that dtype word, no manifest list: thin6-g2 deleted `f.bools`)
                     sdtypes[k] >= 0 && (outputs[k] = sdtypes[k] == _DTYPE_BOOL ? values_out[scalar] != 0 :
                                                      values_out[scalar])
-                elseif sforms[k] == _CALL_FORM_NONE
+                elseif sforms[k] == _CALL_FORM_NONE || (present !== nothing && present[k] == 0)
                     # (an absent array output: `nothing`)
                 elseif dsts[k] !== nothing
                     given = get(given_dst, name, nothing)
@@ -3871,9 +3870,8 @@ function _result_names(r::Int64)
     return names
 end
 
-# (lane behind-c-b, E4: `_result_present`, the RESULT's "@present" field read after a function call, deleted:
-# mojolearn_function_call_form answers an absent output MOJOLEARN_CALL_FORM_NONE before the call; two C calls fewer for a
-# call that kept a RESULT)
+# (lane behind-c-b, E4: `_result_present`, the probe of the RESULT's "@present" field, deleted: `_function_call` reads
+# the field from the names it already holds, only when the core wrote it; one C call fewer for a call that kept a RESULT)
 
 # Values the core packs back to back, each NUL-ended (a TEXT field, attribute or item), as Strings (`buf` is taken).
 _split_texts(buf::Vector{UInt8}) = String[String(t) for t in split(String(buf), '\0'; keepempty = true)][1:end-1]

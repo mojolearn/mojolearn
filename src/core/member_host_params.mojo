@@ -13,7 +13,7 @@ bodies:
   member_host_set_params(plan, state, record, keys, values)
                                                        scikit-learn's set_params of a state made by name, the fit
                                                        carried over (the C entry's body, the old member state freed)
-  member_host_carry_fit(from_plan, from_state, to_plan, to_state, classes)
+  member_host_carry_fit(from_plan, from_state, to_plan, to_state, classes, carry_flags)
                                                        every fitted block imported into the new state (the SAVE /
                                                        RESTORE walk)
   member_host_param_value(record, key)                 get_params()[key] (the named value, else the default; Python's
@@ -79,6 +79,7 @@ from core.meta_words import (
     MetaNested, META_BLOCK_NESTED, META_EXPORT_RELEASE, META_ITERIMP, meta_admit_search_serves,
 )
 from core.member_held_block import MEMBER_BLOCK_HELD  # audit iterimp-save: a conformal class's carried held states
+from core.member_held_block import MEMBER_HELD_CARRY  # audit r8-core: the carry form of that walk
 from core.member_host_door import (
     MemberNamed, member_host_new_named, member_host_new_admitted, member_host_nested_fit, member_host_names,
     member_host_set_params_refusal,
@@ -753,6 +754,15 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
         classes = shape[2]
     except:
         fitted = False
+    # lane r8-core (smoke round 8, iterimp_save.conformal_set_params_keeps_its_held_estimator: predict_interval after
+    # set_params refused "call conformalize first"): a conformal class's fit and conformalize are PREDICT-op methods
+    # (core/schema/conformal.json), so the door's `_fit_steps` never keeps a fitted shape for it and the shape read
+    # above always refused: the new state was made unfitted and its walk (estimator_, conformity scores, quantiles,
+    # the conformalized word) was never carried. Its fit lives in the member, as the save rule already says
+    # (core/member_meta_archive.mojo `_held_family`, `meta_archive_save`): its walk is always carried (an unfitted one
+    # walks its empty words). One compare per set_params; nothing for any other family
+    # (audit r8-core: named `held_walk`, not `held`, which the ENSEMBLE branch below declares as the META's state view)
+    var held_walk = plan.family == MEMBER_FAMILY_CONFORMAL
     var merged_keys = base_keys^
     var merged_values = base_values^
     for i in range(len(given_keys)):  # small-loop(the given parameters, once per call)
@@ -766,18 +776,32 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             merged_keys.append(given_keys[i].copy())
             merged_values.append(given_values[i].copy())
     var made = _made_with_grids(record.index, merged_keys, merged_values, grid_keys, grid_values)
-    if fitted:
+    if fitted or held_walk:
         # the fit goes with the state: the new state imports every fitted block of the old one. Where the member refuses
         # the carry (the values change what its blocks mean), the new state WAITS for the next fit and the old one keeps
         # its fit (lane core-params, row 16: was the Python adapter's `_check_values` + pending names + `_replace_state`)
         try:
-            member_host_carry_fit(plan, state, made.plan, made.state, classes)
+            # audit r8-core: a conformal class's walk is exported in the CARRY form (MEMBER_HELD_CARRY): a prefit
+            # estimator_ (the construction's copy, which the old state's `given` owns) is handed over as owned, so the
+            # new state keeps the very fitted estimator_ the old one used until its next fit / conformalize, as
+            # scikit-learn does after set_params(estimator=other); the plain walk named it by its construction index,
+            # which the NEW construction resolved to the NEW estimator (or refused). 0 for every other family
+            member_host_carry_fit(plan, state, made.plan, made.state, classes,
+                                  MEMBER_HELD_CARRY if held_walk else 0)
         except error:
+            _carry_release(plan, state, made.plan, made.state)  # lane iterimp-save: the old state's nested states back
+            _free_made(made)  # a carry refused part-way may have imported some blocks: the waiting state is made anew
+            if held_walk:
+                # audit r8-core: a conformal class's fit and conformalize are PREDICT-op methods, which never apply a
+                # waiting replacement (core/member_state_ops.mojo applies it on the FIT paths only): a waiting state
+                # would never take effect. The refusal is raised; the caller's state keeps its fit and its values
+                # untouched (the export walk changes nothing on the old state; the new one was freed above)
+                raise Error("NotImplementedError: mojolearn core C API: set_params of a fitted " + record.name
+                    + " cannot carry its fit into the new parameters (" + String(error) + "); the estimator keeps "
+                    + "its fit and its parameters")
             var words = ("NotImplementedError: mojolearn core C API: set_params of a fitted " + record.name
                 + " cannot carry its fit into the new parameters (" + String(error) + "); the new parameters take "
                 + "effect at the next fit, which fits again")
-            _carry_release(plan, state, made.plan, made.state)  # lane iterimp-save: the old state's nested states back
-            _free_made(made)  # a carry refused part-way may have imported some blocks: the waiting state is made anew
             var waiting = _made_with_grids(record.index, merged_keys, merged_values, grid_keys, grid_values)
             _wait(record, waiting^, words^, len(grid_keys) > 0, cv_given)
             return
@@ -789,7 +813,7 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             made.record.labels = record.labels.copy()
             made.record.fitted_shape = record.fitted_shape.copy()
             made.record.call_refusal = record.call_refusal.copy()
-            made.record.fitted = True
+            made.record.fitted = True if fitted else record.fitted  # r8-core: a held walk keeps the record's word
             _keep_available(made.record, record)
         except error:
             _carry_release(plan, state, made.plan, made.state)
@@ -817,9 +841,11 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             # audit iterimp-save: a conformal class's held estimator_ / estimators_ (its walk's MEMBER_BLOCK_HELD,
             # taken OWNED by the new state's import) are the new state's now: the old one lets go of them, else its
             # FREE below freed the states the new one predicts with (conformal/conformal_member.mojo `_export`)
+            # audit r8-core: with MEMBER_HELD_CARRY the old state also lets go of the construction copies the carry
+            # handed over (a prefit estimator_ / estimators_), now the new state's
             var release = MemberCall(plan.route, state)
             release.block = MEMBER_BLOCK_HELD
-            release.flags = META_EXPORT_RELEASE
+            release.flags = META_EXPORT_RELEASE | MEMBER_HELD_CARRY
             _ = member_call(plan.member, MEMBER_OP_EXPORT, release)
     # the old member state goes (its META plan store entry with it), the new one takes the owner's place: the caller's
     # handle and its holders stay
@@ -1062,14 +1088,15 @@ def _carry_release(from_plan: MemberPlan, from_state: Int, to_plan: MemberPlan, 
 
 
 def member_host_carry_fit(from_plan: MemberPlan, from_state: Int, to_plan: MemberPlan, to_state: Int,
-                          classes: Int) raises:
+                          classes: Int, carry_flags: Int = 0) raises:
     """Every fitted block of `from_state` imported into `to_state` (the header's SAVE / RESTORE walk: export by index,
     import by the name it answers, the last with MEMBER_IMPORT_DONE and the class count). Each block is copied once by
     the member's IMPORT; nothing else is read. Once per set_params of a fitted state; serial by nature (one member
-    state, one block after the other)."""
+    state, one block after the other). `carry_flags`: or-ed into every export's flags (MEMBER_HELD_CARRY for a
+    conformal class only, core/member_held_block.mojo; 0 for every other family)."""
     var count = MemberCall(from_plan.route, from_state)
     count.block = 0
-    count.flags = MEMBER_BLOCK_BY_INDEX
+    count.flags = MEMBER_BLOCK_BY_INDEX | carry_flags
     _ = member_call(from_plan.member, MEMBER_OP_EXPORT, count)
     var n = count.out_cols
     if n <= 0:
@@ -1077,7 +1104,7 @@ def member_host_carry_fit(from_plan: MemberPlan, from_state: Int, to_plan: Membe
     for i in range(n):  # small-loop(the fitted blocks of one state)
         var exported = MemberCall(from_plan.route, from_state)
         exported.block = i
-        exported.flags = MEMBER_BLOCK_BY_INDEX
+        exported.flags = MEMBER_BLOCK_BY_INDEX | carry_flags
         _ = member_call(from_plan.member, MEMBER_OP_EXPORT, exported)
         var view = exported.dst
         if view.given() and view.home != MEMBER_HOME_HOST:

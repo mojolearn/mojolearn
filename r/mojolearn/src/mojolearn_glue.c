@@ -1525,11 +1525,27 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
                                                       n_out,
                                                       (void *const *)dsts, dranks, dshapes, ddtypes, values, n_out,
                                                       &result));
-    /* an output absent for these values (MOJOLEARN_CALL_FORM_NONE, known before the call) stays NULL: its scalar's NaN
-     * and its dst's bytes are not read (lane behind-c-b, E4: was the RESULT's "@present" read here) */
+    /* an output absent for these values stays NULL: its scalar's NaN and its dst's bytes are not read. Absent BEFORE the
+     * call: MOJOLEARN_CALL_FORM_NONE (lane behind-c-b, E4). Absent only AFTER it (a "none_when_result" scalar:
+     * CatBoost's learning_rate when has_rate is 0; an "entry_omits" array: lfilter's zf without zi): the RESULT's uint8
+     * "@present", one byte per visible output, kept by the core only when one is absent (audit of lane behind-c-b:
+     * restored; a SCALAR keeps its slot whether it exists or not). Read by name: a RESULT without the field has every
+     * output. Once per call that kept a RESULT. */
+    unsigned char *present = NULL;
+    if (result != 0) {
+        int64_t prank = 0, pshape[MOJOLEARN_FUNCTION_RANK_MAX];
+        if (mojolearn_result_shape(result, "@present", &prank, pshape) == 0) {
+            int64_t prows = 0, pcols = 0, pdtype = 0;
+            present = (unsigned char *)ml_alloc(n_out > 0 ? n_out : 1, 1);
+            memset(present, 1, (size_t)(n_out > 0 ? n_out : 1));
+            int64_t prc = mojolearn_result_get(result, "@present", present, n_out > 0 ? n_out : 1, MOJOLEARN_DTYPE_U8,
+                                               &prows, &pcols, &pdtype);
+            if (prc != 0) ml_raise_core_freeing("result_get", prc, result);
+        }
+    }
     int64_t scalar = 0;
     for (int64_t k = 0; k < n_out; k++) {
-        if (sforms[k] == MOJOLEARN_CALL_FORM_NONE) {
+        if (sforms[k] == MOJOLEARN_CALL_FORM_NONE || (present != NULL && present[k] == 0)) {
             if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) scalar++;
             SET_VECTOR_ELT(out, (R_xlen_t)k, R_NilValue);  /* absent for these values: NULL */
             continue;

@@ -1426,6 +1426,16 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # (the branch below, `member_labels_encode_columns`), as MultiOutputClassifier already reads several outputs
         # of codes (ensemble/meta_admit_vote.mojo `meta_vote_renew`). One compare (`classes > 0`) for every other fit
         labels = True
+    if not labels and not partial and call.classes > 0 and call.y.given() and named >= 0 and (
+            record.mask & MEMBER_LABEL_TRANSFORMER) != 0 and _fit_takes_labels(e, keys, values):
+        # lane r8-core (owed-core audit doubt: LabelEncoder / LabelBinarizer / MultiLabelBinarizer reached the fitted
+        # digest with no stored labels): a label transformer fitted on CLASS CODES (classes > 0: the C smoke's fixture
+        # fit, capi_smoke.c `case_fit_of`, hands its y_codes so) kept no labels, so its classes_ was absent (the code
+        # fit's class count is no Prep shape entry) and outside the digest. Its y IS labels (scikit-learn's
+        # LabelEncoder.fit takes any integer y; classes_ = np.unique(y)): the codes are encoded as labels (the branch
+        # below), as a labelled fit keeps them, so classes_ is there and hashed. One compare (`classes > 0`) for every
+        # other fit; a label transformer's fit has no partial form
+        labels = True
     var x_held = List[Float32]()
     var y_held = List[Float32]()
     var w_held = List[Float32]()
@@ -2902,12 +2912,9 @@ def member_host_list_dst_sizes(plan: MemberPlan, record: MemberSchemaRecord, sta
         + "mojolearn_member_list_counts), or ask its form (MOJOLEARN_CALL_FORM_LIST) and read the list from the RESULT")
 
 
-def member_host_list_refuse(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int,
-                            query: Int) raises:
-    """A ONE-DST call of a list-form method (mojolearn_member_call; src/mojo_api's typed one-array method): refused in
-    the core's words when the fit has several outputs (`member_host_list_dst_sizes` with one dst). One compare for
-    every other operation."""
-    _ = member_host_list_dst_sizes(plan, record, state, operation, query, 1)
+# (Deleted by the audit of lane behind-c-a: member_host_list_refuse, mojolearn_member_call's one-dst list-form refusal:
+# that entry forwards to the named call's body, which checks a dst call by `member_host_list_dst_sizes` itself; grep
+# -rnw member_host_list_refuse: no other user.)
 
 
 def member_host_call_list_dsts(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,

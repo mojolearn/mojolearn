@@ -839,7 +839,8 @@ def method_info(m):
     if any(i["name"] == "X" for i in m.get("inputs") or []) and any(m.get(k) for k in plan.X_FORM_KEYS):
         # lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): the method states an x form (x_vector_row / _column,
         # x_lead_rows, x_any_rank): an X the gateway describes (a shaped [n] vector, an array of rank 3 .. 8) is sized
-        # by mojolearn_member_output_form_x (mojolearn_mex.c `ml_form_x`), the answer in X's terms; written only then
+        # by mojolearn_member_call_form (lane behind-c-b E2) and presented in X's terms (mojolearn_mex.c
+        # `ml_x_terms_dst`); written only then
         extra += ", 'xform', true"
     # (lane adapters-thin K2: no 'split_by': THE LIST FORM is the core's (Model.apply_plain reads the list nested); K6:
     # no 'nested': a nested_result RESULT arrives with dotted names. "iterated" (LeavePOut.split over split_window): the

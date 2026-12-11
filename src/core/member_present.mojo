@@ -48,6 +48,11 @@ from core.member_schema_run import (
     schema_attribute_read, schema_attribute_items, schema_attribute_rank, schema_attribute_shape,
     schema_sentinel_count,
 )
+from core.member_schema_run import schema_attribute_item  # lane r8-core: a multi-output classes_ as one RESULT
+from core.result_store import ResultArray, ResultNesting  # lane r8-core (`member_present_label_list`)
+from std.memory import unsafe_memcpy  # lane r8-core
+from core.member_abi import MEMBER_BOOL, MEMBER_BOOL32, member_dtype_bytes  # audit r8-core: classes_ in y's dtype
+from core.member_convert import member_convert  # audit r8-core (a leaf: member_abi and the host pool only)
 
 #: Or-ed into y's dtype word of a fit (and into the `y_dtype` of a sizing ask, core/member_present_entry.mojo): y is a
 #: MATRIX (rank 2) even with one column (capi MOJOLEARN_LAYOUT_Y_MATRIX; beside MOJOLEARN_LAYOUT_COLUMN_MAJOR 256,
@@ -233,12 +238,16 @@ def member_present_attribute(plan: MemberPlan, record: MemberSchemaRecord, state
             answer[1] = 1
         answer[2] = items if items > 0 else 0
         return answer^
-    if a.source == SCHEMA_ATTR_LABELS and len(record.labels) > 1 and record.name == e.name:
+    var outputs = member_present_label_outputs(plan, record, state, e, which)
+    if outputs > 1:
         # lane labels-2d: a multi-output fit's classes_ is scikit-learn's list of each output's classes, read item by
-        # item (core/member_schema_run.mojo `schema_attribute_item`). One compare for every other attribute
+        # item (core/member_schema_run.mojo `schema_attribute_item`), or whole as a RESULT of the items "<j>"
+        # (`member_present_label_list`, mojolearn_estimator_result). Lane r8-core: a multi-output fit on CLASS CODES
+        # (no labels kept) is the same list, as `schema_attribute_items` already counts it; it was presented as one
+        # array of every output's codes in turn. One compare for every other attribute
         answer[0] = PRESENT_LIST
         answer[1] = 1
-        answer[2] = len(record.labels)
+        answer[2] = outputs
         return answer^
     var read = schema_attribute_read(plan, record, state, e, which)
     if read.none:
@@ -333,3 +342,72 @@ def member_present_attribute(plan: MemberPlan, record: MemberSchemaRecord, state
     answer[1] = 1
     answer[2] = n
     return answer^
+
+
+def member_present_label_outputs(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                                 which: Int) raises -> Int:
+    """The output count of a MULTI-OUTPUT fit's classes_ (lane r8-core), -1 for any other attribute or a one-output
+    fit: a labelled fit's label lists, or a fit on class codes counted by `schema_attribute_items` (its
+    n_classes_per_output_). One compare for an attribute that is not the labels; one export at most for a code fit,
+    once per read."""
+    ref a = e.attributes[which]
+    if a.source != SCHEMA_ATTR_LABELS or record.name != e.name:
+        return -1
+    if len(record.labels) > 1:
+        return len(record.labels)
+    if len(record.labels) == 0:
+        var items = schema_attribute_items(plan, record, state, e, which)
+        return items if items > 1 else -1
+    return -1
+
+
+def member_present_label_list(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
+                              which: Int) raises -> List[ResultArray]:
+    """THE CLASSES OF A MULTI-OUTPUT FIT AS ONE RESULT (lane r8-core; smoke round 8 owed_core.classes_per_output_*:
+    the C runner's read of classes_ found no item "0"): the items "<j>", output j's classes (numbers in the labels'
+    own dtype, int64 codes 0 .. k_j-1 of a fit on codes, TEXT values), and "@nesting" declaring the root a LIST of the
+    outputs, the form MultiOutputClassifier.classes_ answers (core/member_result.mojo `member_result_cut_by`; spec
+    docs/plans/CONFORMANCE_MEMBER_CASES.md section 5: a read of one value answers it at the RESULT's root). The caller
+    (capi mojolearn_estimator_result) appends "@form". Refused in words for a one-output fit (read it with
+    mojolearn_estimator_attribute). Each class word copied once; once per RESULT read, never on a fit or a call."""
+    var outputs = member_present_label_outputs(plan, record, state, e, which)
+    if outputs <= 1:
+        raise Error("ValueError: mojolearn core C API: " + e.name + "." + e.attributes[which].name + " of a one-output "
+            + "fit is not handle-valued: read it with mojolearn_estimator_attribute")
+    var arrays = List[ResultArray](capacity=outputs + 3)
+    for j in range(outputs):  # small-loop(the outputs of one fit)
+        if j < len(record.labels) and record.labels[j].is_text():
+            var count = record.labels[j].count()
+            var text = record.labels[j].text_bytes()
+            if len(text) == 0:
+                text.append(UInt8(0))  # (no value: one byte of storage, as the cut writes an empty part)
+            arrays.append(ResultArray(String(j), SCHEMA_DTYPE_TEXT, 1, count, 0, text^))
+            continue
+        var item = schema_attribute_item(plan, record, state, e, which, j)
+        var k = len(item.owned)  # int64 / float64 words (the labels' or the codes'), never a view of the state
+        # audit r8-core: each output's classes in the dtype of the fit's y (scikit-learn's np.unique keeps y's dtype),
+        # as the one-output classes_ is presented (`member_present_label_dtype`, read in `member_present_attribute`);
+        # R's 4-byte logical as one-byte booleans (the RESULT's bool form). The table's int64 / float64 words
+        # converted once (core/member_convert.mojo, the label dtypes it writes from those two sources)
+        var shown = member_present_label_dtype(record.y_dtype, item.dtype)
+        if shown == MEMBER_BOOL32:
+            shown = MEMBER_BOOL
+        elif shown == SCHEMA_DTYPE_TEXT:
+            shown = item.dtype  # (numeric words of a TEXT-word fit: none today; kept as stored)
+        var width = member_dtype_bytes(shown)
+        var data = List[UInt8](length=max(k * width, 8), fill=UInt8(0))
+        if k > 0 and shown == item.dtype:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr())),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(item.owned.unsafe_ptr())),
+                          count=k * 8)
+        elif k > 0:
+            member_convert(Int(item.owned.unsafe_ptr()), item.dtype, k, Int(data.unsafe_ptr()), shown, 1, k, False)
+        _ = len(item.owned)  # read through its address above
+        _ = len(data)  # written through its address above
+        arrays.append(ResultArray(String(j), shown, 1, k, 0, data^))
+    var nesting = ResultNesting()
+    nesting.as_list(String(""), outputs)
+    var declared = nesting.fields()
+    for d in range(len(declared)):  # small-loop(the nesting fields)
+        arrays.append(declared[d].copy())
+    return arrays^

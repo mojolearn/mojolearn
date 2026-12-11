@@ -1850,9 +1850,12 @@ struct Member(Movable):
         field (was mojolearn_member_output_form with MOJOLEARN_SIZE_FIT_OUTPUT, the steps word, the X-less rows rule and
         the caller's `targets`: the core's now). One sizing call."""
         var form = Array[Int64, 17](fill=Int64(0))  # MOJOLEARN_X_FORM_WORDS
-        capi_check(mojolearn_member_call_form(self.state_family, self.handle, MEMBER_OP_FIT, operation, x.data, x.rows,
-                                              x.cols, x.dtype, y.data, y.rows, y.cols, y.dtype, 0,
-                                              Int(form.unsafe_ptr())))
+        # (audit of lane behind-c-b: the flags carry X's step count as the coming fit's do, `_call_named`: a dense rank-3
+        # view's t rides in MOJOLEARN_X_STEPS, which call_form keeps in its sizing ask; was dropped, a steps method's fit
+        # output sized as t = 1)
+        capi_check(mojolearn_member_call_form(self.state_family, self.handle, MEMBER_OP_FIT,
+                                              operation | (x.steps << CAPI_STEPS_SHIFT), x.data, x.rows, x.cols,
+                                              x.dtype, y.data, y.rows, y.cols, y.dtype, 0, Int(form.unsafe_ptr())))
         var out = List[Int](capacity=8)
         for i in range(8):  # small-loop(the form's eight words)
             out.append(Int(form[i]))
