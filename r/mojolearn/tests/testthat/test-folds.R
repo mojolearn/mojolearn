@@ -3,7 +3,7 @@
 # (lane core12; lane del-g2: no MOJOLEARN_VALUE_BASE1 on the TREE kind). Layout only (no library call).
 
 test_that("a cv given as folds is packed as a TREE, unmarked", {
-  v <- mojolearn:::.ml_values("KFold", list(cv = list(list(1:3, 4:5))), types = NULL, readings = NULL)
+  v <- mojolearn:::.ml_values("KFold", list(cv = list(list(1:3, 4:5))), readings = NULL)
   expect_equal(v$kinds[[1L]], 16L)
   words <- v$tuples[[1L]][[1L]]
   # pre-order: the LIST of 1 pair (20 | 1 << 8), the pair (20 | 2 << 8), the train side (20 | 3 << 8), its 3 INT nodes,

@@ -82,21 +82,97 @@ typedef struct {
 
 /* ---- errors ------------------------------------------------------------------------------------ */
 
-/* A refusal of the core raised as R's error with the core's text. `result`: a RESULT handle held when it was met (0:
- * none): the refusal's text is read FIRST (the header's THREADS: before this thread's next call that may refuse), then
- * the result is freed, then the error raised. Lane thin9-g2 (py-thin's one length-first reader): the text is asked at
- * its length (mojolearn_core_last_error(NULL, 0)) and read whole; it was cut at a 2048-byte stack buffer, which lost an
- * import refusal's trailing field lines ("@problem", "@source"). */
-static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) {
-    int64_t len = mojolearn_core_last_error(NULL, 0);
-    char *text = len > 0 ? (char *)R_alloc((size_t)len + 1, 1) : NULL;
-    if (text != NULL) {
-        text[0] = '\0';
-        (void)mojolearn_core_last_error(text, len + 1);
+/* A RESULT HELD WHILE R ALLOCATES (lane adopt-r-matlab; audit r8-jrlo: `ml_result_list` lost the result handle when an
+ * R allocation failed, Rf_allocVector / R_alloc longjmp past the C that would free it). THE PATTERN THIS GLUE USES FOR
+ * EVERY HANDLE IT HOLDS (ml_adopt): the handle sits in an external pointer with a C finalizer (R_RegisterCFinalizerEx,
+ * onexit TRUE), PROTECTed while the RESULT is read, so a longjmp from any allocation leaves it to the finalizer and the
+ * normal path frees it at once (ml_result_release). The address is a malloc'd cell holding the handle; `g_ml_held` is
+ * the cell of the RESULT being read (R calls this glue from one thread, one .Call at a time), so a refusal path that
+ * frees the result itself (ml_result_drop, ml_raise_core_freeing) zeroes the cell first and the finalizer never frees
+ * it twice. Once per RESULT read: one small R object, no core call. */
+static int64_t *g_ml_held = NULL;
+
+static void ml_held_finalize(SEXP ptr) {
+    int64_t *cell = (int64_t *)R_ExternalPtrAddr(ptr);
+    if (cell == NULL) return;
+    R_ClearExternalPtr(ptr);
+    if (*cell != 0) (void)mojolearn_result_free(*cell);  /* (a finalizer never raises: the code is not read) */
+    if (g_ml_held == cell) g_ml_held = NULL;
+    free(cell);
+}
+
+/* `result` held by a new guard, returned PROTECTed (the caller UNPROTECTs one slot after ml_result_release). */
+static SEXP ml_result_hold(int64_t result) {
+    SEXP ptr = PROTECT(R_MakeExternalPtr(NULL, R_NilValue, R_NilValue));
+    R_RegisterCFinalizerEx(ptr, ml_held_finalize, TRUE);
+    int64_t *cell = (int64_t *)malloc(sizeof(int64_t));
+    if (cell == NULL) {
+        (void)mojolearn_result_free(result);
+        Rf_error("mojolearn: out of memory for a result guard");
     }
-    if (result != 0) (void)mojolearn_result_free(result);
-    if (text == NULL) Rf_error("mojolearn core: %s failed (code %lld) with no error text", what, (long long)rc);
-    Rf_error("%s", text);
+    *cell = result;
+    R_SetExternalPtrAddr(ptr, cell);
+    g_ml_held = cell;
+    return ptr;
+}
+
+/* The held result freed now (the normal path), the guard left empty for its finalizer. */
+static void ml_result_release(SEXP ptr) {
+    if (TYPEOF(ptr) != EXTPTRSXP) return;  /* (R_NilValue: no result was held) */
+    int64_t *cell = (int64_t *)R_ExternalPtrAddr(ptr);
+    if (cell == NULL) return;
+    if (*cell != 0) (void)mojolearn_result_free(*cell);
+    *cell = 0;
+    if (g_ml_held == cell) g_ml_held = NULL;
+}
+
+/* `result` freed by a refusal path, its guard (if it is the one held) emptied first. */
+static void ml_result_drop(int64_t result) {
+    if (result == 0) return;
+    if (g_ml_held != NULL && *g_ml_held == result) *g_ml_held = 0;
+    (void)mojolearn_result_free(result);
+}
+
+static SEXP ml_result_list(int64_t result, int how); /* below, with the RESULT fields */
+
+/* A refusal of the core raised as R's condition of its class. `result`: a RESULT handle held when it was met (0: none).
+ * Lane adopt-r-matlab (core-forms B8 / B8b): the refusal's PARTS are the core's (mojolearn_core_last_error_result, read
+ * FIRST, the header's THREADS: before this thread's next call that may refuse): "kind" (the class word), "message"
+ * (the text before its field lines), "text", one field per "@<name>" line and "problems" (TUPLEs name, op, why), read
+ * by the one RESULT reader (ml_result_list, the error RESULT held by its guard) and freed; then `result` is freed and
+ * R/model.R `.ml_raise` raises them as the condition (class kind, "mojolearn_error"; its fields; e$problems). Nothing
+ * here or in R parses the text (deleted: R/frames.R `.ml_condition`'s parse). A refusal met while reading the error
+ * RESULT itself (`g_ml_raising`) raises the plain text, as before. */
+static int g_ml_raising = 0;
+static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) {
+    int64_t err = 0;
+    int64_t erc = g_ml_raising ? 1 : mojolearn_core_last_error_result(&err);
+    if (erc != 0 || err == 0) {
+        /* (no parts: the plain text, length first; lane thin9-g2's one reader) */
+        int64_t len = mojolearn_core_last_error(NULL, 0);
+        char *text = len > 0 ? (char *)R_alloc((size_t)len + 1, 1) : NULL;
+        if (text != NULL) {
+            text[0] = '\0';
+            (void)mojolearn_core_last_error(text, len + 1);
+        }
+        ml_result_drop(result);
+        if (err != 0) (void)mojolearn_result_free(err);
+        g_ml_raising = 0;
+        if (text == NULL) Rf_error("mojolearn core: %s failed (code %lld) with no error text", what, (long long)rc);
+        Rf_error("%s", text);
+    }
+    ml_result_drop(result);
+    g_ml_raising = 1;
+    SEXP held = ml_result_hold(err);
+    SEXP parts = PROTECT(ml_result_list(err, 0));
+    ml_result_release(held);
+    g_ml_raising = 0;
+    SEXP ns = PROTECT(R_FindNamespace(Rf_mkString("mojolearn")));
+    SEXP raise = PROTECT(Rf_findFun(Rf_install(".ml_raise"), ns));
+    SEXP call = PROTECT(Rf_lang2(raise, parts));
+    Rf_eval(call, ns);  /* never returns: `.ml_raise` stops */
+    UNPROTECT(5);
+    Rf_error("mojolearn core: %s failed (code %lld)", what, (long long)rc);
 }
 
 static void ml_raise_core(const char *what, int64_t rc) { ml_raise_core_freeing(what, rc, 0); }
@@ -636,7 +712,7 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
 
 static size_t ml_elem(int64_t dtype) {
     /* (thin5-g2: BOOL one byte, as the header states; BOOL32 4. Lane arrow-y: the header's whole width table, so a
-     * field read as stored (ml_result_raw, ml_raw_item) of DATETIME_NS (resample's datetime array), U64, C64 / C128,
+     * field read as stored (ml_result_raw) of DATETIME_NS (resample's datetime array), U64, C64 / C128,
      * the 2-byte and the 1-byte dtypes holds all its bytes; it read 4 for each of them) */
     switch (dtype) {
         case MOJOLEARN_DTYPE_C128: return 16;
@@ -704,7 +780,7 @@ static void ml_release(SEXP ptr) {
     /* a nonzero return is a handle the store no longer knows: nothing to do about it in a finalizer */
     (void)mojolearn_member_free(h->family, h->state);
     /* (ABI 11: the protected slot, the LENT buffers ml_keep_lent hung there, stays with the pointer until R collects it:
-     * a state handed out by this one, ml_attribute_states, holds this pointer for the buffers it may borrow) */
+     * a state handed out by this one, ml_result_models, holds this pointer for the buffers it may borrow) */
     free(h);
 }
 
@@ -723,12 +799,11 @@ static ml_handle *ml_live(SEXP ptr) {
              * "native state was freed; refit the model" */
             SEXP cls = Rf_getAttrib(ptr, Rf_install("mojolearn_class"));
             const char *name = (Rf_isString(cls) && XLENGTH(cls) == 1) ? CHAR(STRING_ELT(cls, 0)) : "";
-            int64_t len = 0;
-            ML_CHECK("estimator_closed_text", mojolearn_estimator_closed_text(name, NULL, 0, &len));
-            char *text = (char *)R_alloc((size_t)(len > 0 ? len : 0) + 1, 1);
-            ML_CHECK("estimator_closed_text", mojolearn_estimator_closed_text(name, text, len + 1, &len));
-            text[len] = '\0';
-            Rf_error("%s", text);
+            /* lane adopt-r-matlab (core-forms B8b): the words asked AS A REFUSAL (buf NULL, cap -1): they become this
+             * thread's last refusal, raised from its parts as every refusal is (ml_raise_core: its class word the
+             * condition's class, the core's). One call; was the text read in two and parsed in R. */
+            int64_t crc = mojolearn_estimator_closed_text(name, NULL, -1, NULL);
+            ml_raise_core("estimator_closed_text", crc != 0 ? crc : 1);
         }
         Rf_error("mojolearn: this model's native state does not survive saveRDS / readRDS, save / load or "
                  "a new R session (the core's state lives in the process that fitted it): save it with "
@@ -812,7 +887,12 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
         out->handles[i] = NULL;
         if ((kind & MOJOLEARN_VALUE_STRIDED) != 0 &&
             ((kind & ~(int64_t)MOJOLEARN_VALUE_STRIDED) == MOJOLEARN_VALUE_ARRAY ||
-             (kind & ~(int64_t)MOJOLEARN_VALUE_STRIDED) == MOJOLEARN_VALUE_INTEGERS)) {
+             (kind & ~(int64_t)MOJOLEARN_VALUE_STRIDED) == MOJOLEARN_VALUE_INTEGERS ||
+             (kind & ~(int64_t)MOJOLEARN_VALUE_STRIDED) == MOJOLEARN_VALUE_NUMBERS)) {
+            /* lane adopt-r-matlab (core-forms B5): R/model.R `.ml_values` sends EVERY numeric or logical vector / matrix
+             * value this way, as NUMBERS | STRIDED | UNTYPED (MOJOLEARN_VALUE_UNTYPED rides in the kind word given to
+             * the core): the core chooses ARRAY / NUMBERS / INTEGERS / a BOOLS mask by the parameter's stated type. R's
+             * logical is described as MOJOLEARN_DTYPE_BOOL32 (its 4-byte storage), so the core sees a bool array. */
             /* lane thin8-g2 (mrun-g2: R's ARRAY / INTEGERS matrix values were copied row-major by R/model.R): the
              * matrix AS R HOLDS IT, one mojolearn_strided (rank 2, column-major byte strides) of R's doubles, int32
              * (MOJOLEARN_STRIDED_INT_NA: the core reads NA as NaN and refuses it where it takes whole numbers) or
@@ -823,17 +903,20 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
             /* lane del-g2 (core12: an INTEGERS value given float64 is read element by element as whole numbers): a
              * VECTOR (no dim) is described too, rank 1 (R/model.R's bools_mask positions, R's doubles as they are) */
             int vector = Rf_isNull(dim);
-            if ((TYPEOF(tv) != REALSXP && TYPEOF(tv) != INTSXP) ||
+            if ((TYPEOF(tv) != REALSXP && TYPEOF(tv) != INTSXP && TYPEOF(tv) != LGLSXP) ||
                 (!vector && (TYPEOF(dim) != INTSXP || XLENGTH(dim) != 2))) {
-                Rf_error("mojolearn: %s: a described value is a double or integer vector or matrix", out->keys[i]);
+                Rf_error("mojolearn: %s: a described value is a double, integer or logical vector or matrix",
+                         out->keys[i]);
             }
-            int ints = TYPEOF(tv) == INTSXP;
+            int ints = TYPEOF(tv) == INTSXP, bools = TYPEOF(tv) == LGLSXP;
             int64_t ext[2] = {vector ? (int64_t)XLENGTH(tv) : INTEGER(dim)[0], vector ? 1 : INTEGER(dim)[1]};
-            mojolearn_strided *d = ml_strided(ints ? (const void *)INTEGER(tv) : (const void *)REAL(tv),
+            mojolearn_strided *d = ml_strided(ints ? (const void *)INTEGER(tv)
+                                                   : bools ? (const void *)LOGICAL(tv) : (const void *)REAL(tv),
                                               ints ? MOJOLEARN_DTYPE_I32
+                                                   : bools ? MOJOLEARN_DTYPE_BOOL32
                                                    : (LOGICAL(bits)[i] == TRUE ? MOJOLEARN_DTYPE_I64 : MOJOLEARN_DTYPE_F64),
                                               ints ? MOJOLEARN_STRIDED_INT_NA : 0, vector ? 1 : 2, ext,
-                                              ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
+                                              (ints || bools) ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
             out->tuples[i] = (const double *)(const void *)d;
             out->integers[i] = (int64_t)XLENGTH(tv);
             continue;
@@ -995,6 +1078,24 @@ static SEXP ml_result_field(int64_t result, const char *name); /* below, with th
 static SEXP ml_result_list(int64_t result, int how); /* below, with the RESULT fields */
 #define ML_LIST_INTS 1   /* ml_result_list: a container attribute's int items R integers */
 #define ML_LIST_DOTTED 2 /* ml_result_list: only the dotted fields (a function's nested outputs' items) */
+#define ML_LIST_GIVEN 4  /* ml_result_list: an ESTIMATOR field is a handle the caller gave (ml_result_field_as) */
+#define ML_LIST_BYTES 8  /* ml_result_list: a uint8 field of rank 0 / 1 is a byte string, R's raw (ml_result_field_as) */
+
+/* THE DIRECTORY OF A RESULT (audit adopt-r-matlab, item 1; mojolearn_result_fields, with mojolearn_result_form's
+ * count and names' bytes): every public field's name, dtype, rank, extents, stored bytes and their address in ONE call,
+ * so a k-field RESULT is read in 2 calls (form, fields) plus one copy call only where the core must convert or reorder
+ * (a matrix, rank above 2, complex, another dtype); a field read AS STORED of rank 0 / 1 is copied from its address
+ * (memcpy, readable until mojolearn_result_free). Was 1 + 4k: count, then per field its name, shape, size and copy. */
+typedef struct {
+    int64_t count;          /* the public fields */
+    const int64_t *words;   /* MOJOLEARN_RESULT_FIELD_WORDS per field, R_alloc'd */
+    const char *names;      /* the names NUL-ended back to back, R_alloc'd */
+} ml_dir;
+static void ml_result_dir(int64_t result, const int64_t *form, ml_dir *d); /* below, with the RESULT fields */
+static const char *ml_dir_name(const ml_dir *d, int64_t i);
+static SEXP ml_result_field_at(int64_t result, const ml_dir *d, int64_t i, int how);
+static SEXP ml_result_list_of(int64_t result, int how, const int64_t *form, const ml_dir *d);
+static SEXP ml_result_raw_at(int64_t result, const ml_dir *d, int64_t i);
 static SEXP ml_adopt(int64_t family, int64_t state, const char *estimator); /* below, with the handle-valued attributes */
 
 /* ABI 9: the nested estimators of named values (R/model.R `.ml_values`' `handles`: a list of one entry per value,
@@ -1235,9 +1336,8 @@ static void ml_result_notices(SEXP out, int64_t result) {
  * list(data, shape, column_major) (R/model.R `.ml_function_array`: data a double or integer vector, shape its
  * extents, column_major TRUE for an R matrix; an array of rank above 2 comes row-major). Returns the visible outputs
  * as a named list: a scalar a number, an array of rank 0-2 an R vector / matrix the core wrote in R's layout, a
- * data-sized output or one of rank above 2 copied from the RESULT (rank above 2: a row-major double vector with the
- * attribute "ml_row_major_dims", which the R runtime turns into an R array); an output absent for these values is
- * NULL. */
+ * data-sized output or one of rank above 2 copied from the RESULT (rank above 2: the R array, written column-major by
+ * the core, a complex one too: ml_result_field_as); an output absent for these values is NULL. */
 /* An ARRAY BLOCK of a call (a function's arrays, a member method's C54 arrays: lane wire-gen, ABI 13), each array as
  * R/model.R `.ml_function_array` hands it, R_alloc'd for this .Call: keys, data, ranks, shapes, dtype words. */
 typedef struct {
@@ -1256,7 +1356,6 @@ typedef struct {
 
 static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab);
 static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP raw_fields, SEXP by_key);
-static const char *ml_result_name_at(int64_t result, int64_t index); /* below, with the RESULT fields */
 static SEXP ml_result_raw(int64_t result, const char *name);
 
 /* (lane wire-gen: `raw_fields` the outputs kept in the RESULT read as raw bytes: a "uint8" output; character(0) none.
@@ -1551,6 +1650,8 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
                                                       n_out,
                                                       (void *const *)dsts, dranks, dshapes, ddtypes, values, n_out,
                                                       &result));
+    /* (lane adopt-r-matlab, audit r8-jrlo: the result held by its guard while R allocates the outputs read from it) */
+    SEXP held = result != 0 ? ml_result_hold(result) : PROTECT(R_NilValue);
     /* an output absent for these values stays NULL: its scalar's NaN and its dst's bytes are not read. Absent BEFORE the
      * call: MOJOLEARN_CALL_FORM_NONE (lane behind-c-b, E4). Absent only AFTER it (a "none_when_result" scalar:
      * CatBoost's learning_rate when has_rate is 0; an "entry_omits" array: lfilter's zf without zi): the RESULT's uint8
@@ -1569,6 +1670,23 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
             if (prc != 0) ml_raise_core_freeing("result_get", prc, result);
         }
     }
+    /* audit adopt-r-matlab (item 1): the RESULT's form and directory, read once, the first time an output needs them (a
+     * RESULT that holds only the call's notices reads neither: its form alone, below) */
+    int64_t form[4] = {0, 0, 0, 0};
+    ml_dir d = {0, NULL, NULL};
+    int have_form = 0, have_dir = 0;
+#define ML_FN_DIR()                                                                    \
+    do {                                                                               \
+        if (!have_dir) {                                                               \
+            if (!have_form) {                                                          \
+                int64_t frc_ = mojolearn_result_form(result, form);                    \
+                if (frc_ != 0) ml_raise_core_freeing("result_form", frc_, result);     \
+                have_form = 1;                                                         \
+            }                                                                          \
+            ml_result_dir(result, form, &d);                                           \
+            have_dir = 1;                                                              \
+        }                                                                              \
+    } while (0)
     int64_t scalar = 0;
     for (int64_t k = 0; k < n_out; k++) {
         if (sforms[k] == MOJOLEARN_CALL_FORM_NONE || (present != NULL && present[k] == 0)) {
@@ -1588,23 +1706,22 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
         for (R_xlen_t j = 0; j < XLENGTH(by_key); j++) keyed |= !strcmp(CHAR(STRING_ELT(by_key, j)), oname[k]);
         if (keyed && result != 0) {
             /* adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
-             * RESULT field no output of the function names, as a named list in the RESULT's order */
-            int64_t count = 0;
-            int64_t rc = mojolearn_result_count(result, &count);
-            if (rc != 0) ml_raise_core_freeing("result_count", rc, result);
+             * RESULT field no output of the function names, as a named list in the RESULT's order (audit adopt-r-matlab:
+             * from the directory, read once per call; was the count, then a name call and four per field) */
+            ML_FN_DIR();
             int64_t n_keyed = 0;
-            const char **fnames = (const char **)ml_alloc(count > 0 ? count : 1, sizeof(char *));
-            for (int64_t i = 0; i < count; i++) {
-                const char *name = ml_result_name_at(result, i);
+            int64_t *fat = (int64_t *)ml_alloc(d.count > 0 ? d.count : 1, sizeof(int64_t));
+            for (int64_t i = 0; i < d.count; i++) {
+                const char *name = ml_dir_name(&d, i);
                 int named = 0;  /* (ABI 15: the core's public names only; no '@' / notices filter here) */
                 for (int64_t q = 0; q < n_out && !named; q++) named = !strcmp(name, oname[q]);
-                if (!named) fnames[n_keyed++] = name;
+                if (!named) fat[n_keyed++] = i;
             }
             SEXP fields = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)n_keyed));
             SEXP fields_names = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n_keyed));
             for (int64_t i = 0; i < n_keyed; i++) {
-                SET_STRING_ELT(fields_names, (R_xlen_t)i, Rf_mkCharCE(fnames[i], CE_UTF8));
-                SET_VECTOR_ELT(fields, (R_xlen_t)i, ml_result_field(result, fnames[i]));
+                SET_STRING_ELT(fields_names, (R_xlen_t)i, Rf_mkCharCE(ml_dir_name(&d, fat[i]), CE_UTF8));
+                SET_VECTOR_ELT(fields, (R_xlen_t)i, ml_result_field_at(result, &d, fat[i], 0));
             }
             Rf_setAttrib(fields, R_NamesSymbol, fields_names);
             SET_VECTOR_ELT(out, (R_xlen_t)k, fields);
@@ -1615,37 +1732,45 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
          * from the RESULT below; an absent one is NONE above: lane behind-c-b, E4, the sizing's "rank 0, dtype -1"
          * test of absence deleted) */
         if (dsts[k] != NULL || result == 0) continue;
-        {
-            /* (lane adapters-thin K3: an output with no field of its own name, a nested output read from "ml_tree"
-             * below or a sizes output the core left out, stays NULL here) */
-            int64_t frank = 0, fshape[MOJOLEARN_FUNCTION_RANK_MAX];
-            if (mojolearn_result_shape(result, oname[k], &frank, fshape) != 0) continue;
+        /* (lane adapters-thin K3: an output with no field of its own name, a nested output read from "ml_tree" below
+         * or a sizes output the core left out, stays NULL here; audit adopt-r-matlab: looked up in the directory, no
+         * shape call) */
+        ML_FN_DIR();
+        int64_t at = -1;
+        for (int64_t i = 0; i < d.count && at < 0; i++) {  /* (the RESULT's few names) */
+            if (!strcmp(ml_dir_name(&d, i), oname[k])) at = i;
         }
+        if (at < 0) continue;
         /* kept in the RESULT: one copy in R's dtype and layout (ml_result_field: a TEXT field, get_feature_names_out's
-         * names, as a character vector, ABI 10 decision (a); rank above 2 the row-major doubles R/model.R reshapes) */
+         * names, as a character vector, ABI 10 decision (a); rank above 2 the R array, column-major) */
         int raw = 0;
         for (R_xlen_t j = 0; j < XLENGTH(raw_fields); j++) raw |= !strcmp(CHAR(STRING_ELT(raw_fields, j)), oname[k]);
-        SET_VECTOR_ELT(out, (R_xlen_t)k, raw ? ml_result_raw(result, oname[k]) : ml_result_field(result, oname[k]));
+        SET_VECTOR_ELT(out, (R_xlen_t)k, raw ? ml_result_raw_at(result, &d, at) : ml_result_field_at(result, &d, at, 0));
     }
     if (result != 0) {
         /* ABI 15 (lane adapters-thin K3): a NESTED result (a cut output's "<out>.<j>", a list output's "<out>.<i>")
          * rides whole on attr "ml_tree" (ml_result_list: its fields and form); R/model.R reads each nested output by
-         * its name with `.ml_result_read` (no cut, no "<list>_<name>_<i>" parsing). One form call per call. */
-        int64_t form[4] = {0, 0, 0, 0};
-        int64_t frc = mojolearn_result_form(result, form);
-        if (frc != 0) ml_raise_core_freeing("result_form", frc, result);
+         * its name with `.ml_result_read` (no cut, no "<list>_<name>_<i>" parsing). One form call per call (already
+         * read with the directory when an output was read from it). */
+        if (!have_form) {
+            int64_t frc = mojolearn_result_form(result, form);
+            if (frc != 0) ml_raise_core_freeing("result_form", frc, result);
+            have_form = 1;
+        }
         if (form[2] != 0) {
-            SEXP tree = PROTECT(ml_result_list(result, ML_LIST_DOTTED));
+            ML_FN_DIR();
+            SEXP tree = PROTECT(ml_result_list_of(result, ML_LIST_DOTTED, form, &d));
             Rf_setAttrib(out, Rf_install("ml_tree"), tree);
             UNPROTECT(1);
         }
         ml_result_notices(out, result);
     }
-    (void)mojolearn_result_free(result);
+    ml_result_release(held);
     Rf_setAttrib(out, R_NamesSymbol, out_names);
-    UNPROTECT(2);
+    UNPROTECT(3);
     return out;
 }
+#undef ML_FN_DIR
 
 /* A TEST PROBE of THE TEXT BUFFER PROTOCOL (ABI 9 amended; tests/testthat/test-sizing.R; not exported): output
  * `index`'s name of function `id` asked with a buffer of `cap` bytes, as list(rc, length, name): a short buffer is
@@ -1746,11 +1871,63 @@ static int64_t ml_y_word(SEXP y, int64_t y_dtype) {
     return (TYPEOF(dim) == INTSXP && XLENGTH(dim) == 2) ? (y_dtype | MOJOLEARN_LAYOUT_Y_MATRIX) : y_dtype;
 }
 
+/* THE ONE MEMBER CALL (lane adopt-r-matlab; behind-c-b AUDIT (6): R's call side repeated the 37-argument call, its
+ * input packing and its check at seven call sites in ml_fit, ml_call, ml_call_named and ml_call_rich). A call's inputs
+ * (ml_inputs_of: X as R holds it, y with its matrix word for a fit, the weights) and its keywords (ml_keywords_of) are
+ * packed once each, then ml_member_call makes the ONE mojolearn_member_call_named, asks for the call's warnings
+ * (MOJOLEARN_CALL_NOTICES) and raises a refusal (ML_CHECK_N). The four .Call entries keep only what differs: what the
+ * call answers (a dst sized by the core, a RESULT, a score) and how R wraps it. C calls per operation unchanged. */
+typedef struct {
+    ml_sparse_counted sp; /* (a sparse X's descriptor: `x` may point into it) */
+    const void *x;
+    int64_t rows, cols, x_dtype;
+    const void *y;
+    int64_t ny, ycols, y_dtype;
+    const void *w;
+    int64_t nw, w_dtype;
+} ml_inputs;
+
+static void ml_inputs_of(int64_t op, SEXP X, SEXP y, SEXP weights, ml_inputs *in) {
+    in->x = ml_x(X, &in->sp, &in->rows, &in->cols, &in->x_dtype);
+    in->ny = 0;
+    in->ycols = 0;
+    in->y_dtype = MOJOLEARN_DTYPE_F32;
+    in->y = ml_y(y, &in->ny, &in->ycols, &in->y_dtype);
+    /* ABI 14 (row 4) / ABI 15 (lane forms-c item 2a): a FIT's y R holds as a matrix carries MOJOLEARN_LAYOUT_Y_MATRIX
+       (the core keeps the rank with the fit; an (n, 1) matrix for a vector-y method raises its DataConversionWarning) */
+    if (in->y != NULL && (op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT)) in->y_dtype = ml_y_word(y, in->y_dtype);
+    in->nw = 0;
+    in->w_dtype = 0;
+    in->w = ml_weights(weights, &in->nw, &in->w_dtype);
+}
+
+/* A call's keywords (NULL: none) as R/model.R `.ml_values` sorts them: `parts` 7 (a fit's: no nested models) or 8
+ * (their states too, laid in by ml_handles_of). */
+static void ml_keywords_of(SEXP keywords, R_xlen_t parts, ml_named *kw) {
+    ml_named none = {0, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+    *kw = none;
+    if (Rf_isNull(keywords)) return;
+    if (TYPEOF(keywords) != VECSXP || XLENGTH(keywords) != parts) Rf_error("mojolearn: the call's keywords are malformed");
+    ml_named_of(VECTOR_ELT(keywords, 0), VECTOR_ELT(keywords, 1), VECTOR_ELT(keywords, 2), VECTOR_ELT(keywords, 3),
+                VECTOR_ELT(keywords, 4), VECTOR_ELT(keywords, 5), VECTOR_ELT(keywords, 6), 0, kw);
+    if (parts == 8) ml_handles_of(VECTOR_ELT(keywords, 7), kw);
+}
+
+static void ml_member_call(ml_handle *h, int64_t op, const ml_inputs *in, const ml_named *kw, const ml_arrays *ab,
+                           int64_t n_dst, void *const *dsts, const int64_t *dranks, const int64_t *const *dshapes,
+                           const int64_t *ddtypes, int64_t flags, double *value, int64_t *result) {
+    int arrays = ab != NULL && ab->n > 0;
+    ML_CHECK_N("member_call_named", mojolearn_member_call_named(
+        h->family, h->state, op, in->x, in->rows, in->cols, in->x_dtype, in->y, in->ny, in->ycols, in->y_dtype, in->w,
+        in->nw, in->w_dtype, kw->n, kw->n > 0 ? kw->keys : NULL, kw->kinds, kw->numbers, kw->integers, kw->texts,
+        kw->tuples, kw->handles, arrays ? ab->n : 0, arrays ? ab->keys : NULL,
+        arrays ? (const void *const *)ab->data : NULL, arrays ? ab->ranks : NULL, arrays ? ab->shapes : NULL,
+        arrays ? ab->dtypes : NULL, n_dst, n_dst > 0 ? dsts : NULL, n_dst > 0 ? dranks : NULL,
+        n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, value, result));
+}
+
 SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keywords, SEXP flags_) {
     ml_handle *h = ml_live(state);
-    int64_t rows, cols, ny, ycols, nw, y_dtype, x_dtype;
-    ml_sparse_counted sp;
-    const void *xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
     int64_t flags = (int64_t)Rf_asReal(flags_);
     int64_t op = (int64_t)Rf_asInteger(fit_output);
     /* adapters3 (wire6 W6-2): a partial step asks for its warnings; ABI 15 (lane old-python-core r2): a WHOLE fit too
@@ -1762,18 +1939,12 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
     int64_t fop = (flags & (int64_t)MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT ? MOJOLEARN_OP_PARTIAL_FIT
                                                                                       : MOJOLEARN_OP_FIT;
     flags = (flags & ~(int64_t)MOJOLEARN_QUERY_MASK) | op | MOJOLEARN_CALL_NOTICES;
-    const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
     /* ABI 14 (row 4): y AS R HOLDS IT, its rank stated (MOJOLEARN_LAYOUT_Y_MATRIX for a matrix); the core routes it by
-       the method's schema (labels, targets, as given) */
-    if (yv != NULL) y_dtype = ml_y_word(y, y_dtype);
-    int64_t w_dtype = 0;
-    const void *w = ml_weights(weights, &nw, &w_dtype);
-    ml_named kw = {0, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
-    if (!Rf_isNull(keywords)) {
-        if (TYPEOF(keywords) != VECSXP || XLENGTH(keywords) != 7) Rf_error("mojolearn: the fit keywords are malformed");
-        ml_named_of(VECTOR_ELT(keywords, 0), VECTOR_ELT(keywords, 1), VECTOR_ELT(keywords, 2), VECTOR_ELT(keywords, 3),
-                    VECTOR_ELT(keywords, 4), VECTOR_ELT(keywords, 5), VECTOR_ELT(keywords, 6), 0, &kw);
-    }
+       the method's schema (labels, targets, as given): ml_inputs_of */
+    ml_inputs in;
+    ml_inputs_of(fop, X, y, weights, &in);
+    ml_named kw;
+    ml_keywords_of(keywords, 7, &kw);
     SEXP out = R_NilValue;
     void *dst = NULL;
     int64_t dst_dtype = 0, drank = 2;
@@ -1784,14 +1955,11 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
         /* ASK the PRESENTED FORM (lane behind-c-b, E2: mojolearn_member_call_form, op FIT with the output in the query
            field, from the settings, THIS X and y), ALLOCATE in its dtype, then the fit writes it */
         int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
-        ml_call_form(h, fop, flags, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, kw.n, form);
+        ml_call_form(h, fop, flags, in.x, in.rows, in.cols, in.x_dtype, in.y, in.ny, in.ycols, in.y_dtype, kw.n, form);
         if (ML_RESULT_FORMED(form[7])) {
             /* the output is the core's RESULT field (text labels; a list of outputs) */
             int64_t result = 0;
-            ML_CHECK_N("fit", mojolearn_member_call_named(
-                h->family, h->state, fop, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype,
-                kw.n, kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0,
-                NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, &result));
+            ml_member_call(h, fop, &in, &kw, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, &result);
             g_ml_noticed = 0;  /* (a fit's notices: read after every fit by R/model.R) */
             return ml_first_field(result);
         }
@@ -1805,11 +1973,7 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
     }
     /* lane behind-c-b (E1; was mojolearn_member_fit with its classes word): the fit and its output's one dst */
     int64_t n_dst = op != 0 ? 1 : 0;
-    ML_CHECK_N("fit", mojolearn_member_call_named(
-        h->family, h->state, fop, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
-        kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0, NULL, NULL,
-        NULL, NULL, NULL, n_dst, n_dst > 0 ? (void *const *)&dst : NULL, n_dst > 0 ? &drank : NULL,
-        n_dst > 0 ? &dshape : NULL, n_dst > 0 ? &dst_dtype : NULL, flags, &value, NULL));
+    ml_member_call(h, fop, &in, &kw, NULL, n_dst, (void *const *)&dst, &drank, &dshape, &dst_dtype, flags, &value, NULL);
     g_ml_noticed = 0;  /* (a fit's notices: read after every fit by R/model.R) */
     if (op == 0) return R_NilValue;
     UNPROTECT(1);
@@ -1828,22 +1992,16 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     /* ABI 8: the method's query (ml_method's 7th word; -1 none) travels as mojolearn_member_call's flags = query + 1 */
     int64_t query = (int64_t)Rf_asInteger(query_);
     int64_t flags = (query >= 0 ? query + 1 : 0) | MOJOLEARN_X_STEPS((int64_t)Rf_asInteger(steps_));
-    int64_t rows, cols, ny = 0, ycols = 0, y_dtype = MOJOLEARN_DTYPE_F32, x_dtype;
-    ml_sparse_counted sp;
-    const void *xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
-    const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
+    /* ABI 8 (lane PASS2-WIRE): sample_weight only for SCORE (R/model.R passes NULL otherwise), cast once by the core */
+    ml_inputs in;
+    ml_inputs_of(op, X, y, weights, &in);
+    ml_named kw;
+    ml_keywords_of(R_NilValue, 7, &kw);
     g_ml_noticed = 0;  /* (adapters3, wire6 W6-2: the calls below ask for their warnings, MOJOLEARN_CALL_NOTICES) */
     if (op == MOJOLEARN_OP_SCORE) {
         double value = 0.0;
-        /* ABI 8 (lane PASS2-WIRE): score's sample_weight (NULL: none), doubles cast once by the core */
-        int64_t nw = 0;
-        int64_t w_dtype = 0;
-        const void *w = ml_weights(weights, &nw, &w_dtype);
         /* lane behind-c-b (E1): through mojolearn_member_call_named (was mojolearn_member_call) */
-        ML_CHECK_N("score", mojolearn_member_call_named(
-            h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, 0, NULL, NULL,
-            NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
-            flags | MOJOLEARN_CALL_NOTICES, &value, NULL));
+        ml_member_call(h, op, &in, &kw, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, NULL);
         SEXP score = PROTECT(Rf_ScalarReal(value));
         ml_mark_noticed(score);
         UNPROTECT(1);
@@ -1854,18 +2012,15 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
        form: the labels in the fit's y dtype, or the TEXT labels in a RESULT field (CALL_FORM_RESULT). Lane behind-c-b
        (E2): asked with this call's own arguments (`ml_call_form`; a method without X is sized by y by the core) */
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
-    ml_call_form(h, op, flags, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, 0, form);
+    ml_call_form(h, op, flags, in.x, in.rows, in.cols, in.x_dtype, in.y, in.ny, in.ycols, in.y_dtype, 0, form);
     /* thin5-g2: a method stating an x form presents its answer in X's terms (`ml_x_terms_dst`; lane last-g2: a matrix X
        too, now described like every X; a sparse or table X as before); every other method as before (one compare) */
-    int xform = Rf_asLogical(xform_) == TRUE && xv != NULL && (x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    int xform = Rf_asLogical(xform_) == TRUE && in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
     int to_dst = xform ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
     if (!to_dst) {
         double value = 0.0;
         int64_t result = 0;
-        ML_CHECK_N("call", mojolearn_member_call_named(
-            h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, NULL, 0, 0, 0, NULL, NULL, NULL,
-            NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
-            flags | MOJOLEARN_CALL_NOTICES, &value, &result));
+        ml_member_call(h, op, &in, &kw, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, &result);
         SEXP first = PROTECT(ml_first_field(result));
         ml_mark_noticed(first);
         UNPROTECT(1);
@@ -1885,10 +2040,7 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
     const int64_t *dshape = extent;
     /* lane behind-c-b (E1): the call and its one dst through mojolearn_member_call_named (was mojolearn_member_call:
        a call with no keyword, one dst and no RESULT runs its body at its cost) */
-    ML_CHECK_N("call", mojolearn_member_call_named(
-        h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, NULL, 0, 0, 0, NULL, NULL, NULL,
-        NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, (void *const *)&dst, &drank, &dshape, &dst_dtype,
-        flags | MOJOLEARN_CALL_NOTICES, NULL, NULL));
+    ml_member_call(h, op, &in, &kw, NULL, 1, (void *const *)&dst, &drank, &dshape, &dst_dtype, flags, NULL, NULL);
     ml_mark_noticed(out);
     UNPROTECT(1);
     return out;
@@ -1935,7 +2087,7 @@ static SEXP ml_bytes_logical(const unsigned char *buf, int64_t rank, int64_t row
  * before it are freed by their finalizers. Returned unprotected. */
 static SEXP ml_result_states(int64_t result, const char *name, int64_t n) {
     if (n < 0 || n > INT_MAX) {
-        (void)mojolearn_result_free(result);
+        ml_result_drop(result);
         Rf_error("mojolearn: the result field %s holds %lld states", name, (long long)n);
     }
     int64_t *handles = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
@@ -1961,21 +2113,155 @@ static SEXP ml_result_states(int64_t result, const char *name, int64_t n) {
 /* Field `name` of RESULT `result` as R holds it, copied once by the core in R's dtype and layout: a TEXT field (names)
  * a character vector; a BYTE field a logical; an int32 field an integer vector / matrix; every other (float32 / float64
  * values, int64 indices and counts: exact below 2^53) a double vector / matrix; rank 0 one number; rank above 2 an R
- * array the core writes column-major (thin4-g2; a complex one the row-major pairs with "ml_row_major_dims", R/model.R
- * `.ml_function_output` makes the R array). A refusal frees the result first (ml_raise_core_freeing). Returned
- * unprotected. */
-static SEXP ml_result_field_as(int64_t result, const char *name, int ints);
+ * array the core writes column-major (thin4-g2; a complex one too, as two planes: lane adopt-r-matlab, B6 / B7). A
+ * refusal frees the result first (ml_raise_core_freeing). Returned unprotected. */
+static SEXP ml_result_field_as(int64_t result, const char *name, int how);
 static SEXP ml_result_field(int64_t result, const char *name) { return ml_result_field_as(result, name, 0); }
 
-/* `ints` 1 (a container attribute's items, thin-g2 audit): an int64 field of rank 0 .. 2 is an R integer, as every
- * plain attribute read of an int64 is (ml_attribute_value) and as R's `.ml_contain` made a container's "int" items
- * before (as.integer); 0 (a method's or a function's RESULT): an int64 field is a double, as before. */
-static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
-    int64_t rank = 0, shape[MOJOLEARN_FUNCTION_RANK_MAX], rows = 0, cols = 0, dtype = 0;
-    memset(shape, 0, sizeof shape);
-    int64_t rc = mojolearn_result_shape(result, name, &rank, shape);
+#define ML_FW MOJOLEARN_RESULT_FIELD_WORDS
+
+/* Field i's name in a directory (field 0's starts at 0, each later one where the one before ended). */
+static const char *ml_dir_name(const ml_dir *d, int64_t i) {
+    return d->names + (i == 0 ? 0 : d->words[ML_FW * (i - 1)]);
+}
+
+/* The directory of `result` (audit adopt-r-matlab, item 1): `form` the mojolearn_result_form words already read, NULL
+ * to read them here (one call), then mojolearn_result_fields (one call). R_alloc'd: freed when the .Call returns. A
+ * refusal frees the result first. */
+static void ml_result_dir(int64_t result, const int64_t *form, ml_dir *d) {
+    int64_t f[4] = {0, 0, 0, 0};
+    int64_t rc = 0;
+    if (form == NULL) {
+        rc = mojolearn_result_form(result, f);
+        if (rc != 0) ml_raise_core_freeing("result_form", rc, result);
+        form = f;
+    }
+    int64_t count = form[1], bytes = form[3];
+    if (count < 0 || count > INT_MAX || bytes < 0 || bytes > INT_MAX) {
+        ml_result_drop(result);
+        Rf_error("mojolearn: the result answered %lld fields of %lld name bytes", (long long)count, (long long)bytes);
+    }
+    int64_t *words = (int64_t *)R_alloc((size_t)(count > 0 ? count : 1) * ML_FW, sizeof(int64_t));
+    char *names = (char *)R_alloc((size_t)(bytes > 0 ? bytes : 1), 1);
+    int64_t length = 0;
+    rc = mojolearn_result_fields(result, words, count, names, bytes, &length);
+    if (rc != 0) ml_raise_core_freeing("result_fields", rc, result);
+    d->count = count;
+    d->words = words;
+    d->names = names;
+}
+
+/* *rows / *cols of a listed field as mojolearn_result_get answers them, from its directory words: rank 0 its element
+ * count (the stored bytes over the element's; a handle field one), rank 1 a vector, rank 2 rows x cols (a zero-width
+ * field MOJOLEARN_COLS_ZERO_WIDTH), rank above 2 the row-major flat view; a TEXT field its values and its bytes. */
+static void ml_w_rows_cols(const int64_t *w, int64_t *rows, int64_t *cols) {
+    int64_t dtype = w[1], rank = w[2];
+    const int64_t *e = w + 3;
+    *cols = 0;
+    if (w[13]) {
+        *rows = e[0];
+        *cols = MOJOLEARN_COLS_ZERO_WIDTH;
+    } else if (dtype == MOJOLEARN_DTYPE_TEXT) {
+        *rows = rank == 0 ? 1 : e[0];
+        *cols = w[11];
+    } else if (rank == 0) {
+        *rows = dtype == MOJOLEARN_DTYPE_NONE ? 0 : dtype == MOJOLEARN_DTYPE_ESTIMATOR ? 1
+                                                                                    : w[11] / (int64_t)ml_elem(dtype);
+    } else {
+        *rows = e[0];
+        if (rank >= 2) {
+            int64_t c = 1;
+            for (int64_t a = 1; a < rank; a++) c *= e[a];  /* (the field's axes: at most 8) */
+            *cols = c;
+        }
+    }
+}
+
+/* The body of every field read: field `name` described by `w` (the directory's MOJOLEARN_RESULT_FIELD_WORDS, or a
+ * probe's: ml_result_field_as), `rows` x `cols` as a get answers them. Below. */
+static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w, int64_t rows, int64_t cols, int how);
+
+/* Field i of a directory read as ml_result_field_as reads it: no name, shape or sizing call (the directory has them). */
+static SEXP ml_result_field_at(int64_t result, const ml_dir *d, int64_t i, int how) {
+    const int64_t *w = d->words + ML_FW * i;
+    int64_t rows = 0, cols = 0;
+    ml_w_rows_cols(w, &rows, &cols);
+    return ml_result_field_w(result, ml_dir_name(d, i), w, rows, cols, how);
+}
+
+/* The stored bytes of a listed field (directory word 12; NULL for a probed field, read with mojolearn_result_get):
+ * row-major as stored, readable until mojolearn_result_free. Used only for a read AS STORED of rank 0 / 1, where
+ * row-major and R's column-major are the same order. */
+static const void *ml_w_stored(const int64_t *w) { return w[12] != 0 ? (const void *)(intptr_t)w[12] : NULL; }
+
+/* An int64 field (`n` elements of rank 0 .. 2) of an attribute's or a parameter's answer (lane adopt-r-matlab, B1 /
+ * B4: get_params' ints were an R integer, or a bit64::integer64 beyond R's integers, `.ml_param_value`'s rule): copied
+ * once by the core as int64, then an R integer vector when every element fits one (one change of type, as the BOOL
+ * field's), else a double vector carrying the exact words in attr "ml_int64" (R/model.R `.ml_result_read` makes a
+ * bit64::integer64 of them when bit64 is installed). A refusal frees the result first. Returned unprotected. */
+static SEXP ml_result_int64(int64_t result, const char *name, int64_t rank, const int64_t *shape, int64_t n,
+                            const void *stored) {
+    int64_t *words = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
+    int64_t rows = 0, cols = 0, dtype = 0;
+    if (n > 0 && stored != NULL && rank <= 1) {
+        memcpy(words, stored, (size_t)n * sizeof(int64_t));  /* (audit adopt-r-matlab: as stored, from the directory) */
+    } else if (n > 0) {
+        int64_t rc = mojolearn_result_get(result, name, words, n * 8, MOJOLEARN_DTYPE_I64 |
+                                          (rank == 2 ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0), &rows, &cols, &dtype);
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+    }
+    int fits = 1;
+    for (int64_t i = 0; i < n && fits; i++) fits = words[i] > INT_MIN && words[i] <= INT_MAX;  /* (INT_MIN is R's NA) */
+    SEXP obj = PROTECT(Rf_allocVector(fits ? INTSXP : REALSXP, (R_xlen_t)n));
+    if (fits) {
+        int *dst = INTEGER(obj);  /* taken once */
+        for (int64_t i = 0; i < n; i++) dst[i] = (int)words[i];
+    } else {
+        double *dst = REAL(obj);
+        for (int64_t i = 0; i < n; i++) dst[i] = (double)words[i];
+        SEXP bits = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
+        if (n > 0) memcpy(REAL(bits), words, (size_t)n * sizeof(int64_t));
+        Rf_setAttrib(obj, Rf_install("ml_int64"), bits);
+        UNPROTECT(1); /* bits: held by obj */
+    }
+    if (rank == 2) {
+        SEXP dims = PROTECT(Rf_allocVector(INTSXP, 2));
+        INTEGER(dims)[0] = (int)shape[0];
+        INTEGER(dims)[1] = (int)shape[1];
+        Rf_setAttrib(obj, R_DimSymbol, dims);
+        UNPROTECT(1); /* dims: held by obj */
+    }
+    UNPROTECT(1);
+    return obj;
+}
+
+/* `how` (ml_result_list's words): ML_LIST_INTS (a container attribute's items, thin-g2 audit; lane adopt-r-matlab: every
+ * answer of mojolearn_estimator_present / _get_params): an int64 field of rank 0 .. 2 is an R integer, as every plain
+ * attribute read of an int64 is (ml_attribute_value) and as R's `.ml_contain` made a container's "int" items before
+ * (as.integer), a bit64 one where it does not fit (ml_result_int64); without it (a method's or a function's RESULT) an
+ * int64 field is a double, as before. ML_LIST_GIVEN (lane adopt-r-matlab, core-forms B1 / B3 / B4 and the AUDIT ADDENDA:
+ * a MOJOLEARN_DTYPE_ESTIMATOR field of present, get_params or a grid candidate is the handle the caller GAVE, never a
+ * new state): its handle words as doubles of class "mojolearn_given_handle", which R/model.R `.ml_given` answers as the
+ * R model they came from; never adopted (adopting a given handle would free the caller's state twice). */
+static SEXP ml_result_field_as(int64_t result, const char *name, int how) {
+    /* (a field read by name without a directory, an '@' form field: its words probed, two calls, no address) */
+    int64_t w[ML_FW], rows = 0, cols = 0, dtype = 0, rank = 0;
+    memset(w, 0, sizeof w);
+    int64_t rc = mojolearn_result_shape(result, name, &rank, w + 3);
     if (rc == 0) rc = mojolearn_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype);
     if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+    w[1] = dtype;
+    w[2] = rank;
+    w[13] = cols == MOJOLEARN_COLS_ZERO_WIDTH;
+    return ml_result_field_w(result, name, w, rows, cols, how);
+}
+
+static SEXP ml_result_field_w(int64_t result, const char *name, const int64_t *w, int64_t rows, int64_t cols, int how) {
+    int64_t rank = w[2], dtype = w[1], shape[MOJOLEARN_FUNCTION_RANK_MAX];
+    memcpy(shape, w + 3, sizeof shape);
+    const void *stored = ml_w_stored(w);  /* (audit adopt-r-matlab: a listed field's bytes as stored, else NULL) */
+    int64_t rc = 0;
+    int ints = (how & ML_LIST_INTS) != 0;
     if (cols == MOJOLEARN_COLS_ZERO_WIDTH && rows >= 0 && rows <= INT_MAX) {
         /* parity-api (2026-12-09): a ZERO-WIDTH field (scikit-learn's (n, 0)): an R matrix of rows x 0, nothing to copy
          * (cols 0 alone is a vector) */
@@ -1987,15 +2273,65 @@ static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
         return empty;
     }
     if (rows < 0 || cols < 0 || rows > INT_MAX || cols > INT_MAX) {
-        (void)mojolearn_result_free(result);
+        ml_result_drop(result);
         Rf_error("mojolearn: the result field %s is %lld x %lld", name, (long long)rows, (long long)cols);
     }
     if (dtype == MOJOLEARN_DTYPE_NONE) return R_NilValue; /* ABI 11: Python's None (GEN's R glue need (b)) */
+    if (dtype == MOJOLEARN_DTYPE_ESTIMATOR && (how & ML_LIST_GIVEN)) {
+        /* (the handles the caller gave: their words, never adopted; R/model.R `.ml_given`) */
+        int64_t n = rows * (cols > 0 ? cols : 1);
+        int64_t *words = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
+        if (n > 0) rc = mojolearn_result_get(result, name, words, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+        SEXP given = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
+        for (int64_t i = 0; i < n; i++) REAL(given)[i] = (double)words[i];  /* (a handful of handles) */
+        Rf_setAttrib(given, R_ClassSymbol, Rf_mkString("mojolearn_given_handle"));
+        UNPROTECT(1);
+        return given;
+    }
     if (dtype == MOJOLEARN_DTYPE_ESTIMATOR) return ml_result_states(result, name, rows * (cols > 0 ? cols : 1));
+    if (dtype == MOJOLEARN_DTYPE_I64 && ints && rank <= 2) {
+        return ml_result_int64(result, name, rank, shape, rows * (cols > 0 ? cols : 1), stored);
+    }
+    if (dtype == MOJOLEARN_DTYPE_U8 && (how & ML_LIST_BYTES) && rank <= 1) {
+        /* (lane adopt-r-matlab, B1: an attribute's bytes, a byte string of a "ragged" list or a "uint8" text, as R's raw
+         * vector, as ml_attribute_raw read them: copied as stored; audit adopt-r-matlab: from the directory's address) */
+        if (stored == NULL || w[11] < 0 || w[11] > (int64_t)R_XLEN_T_MAX) return ml_result_raw(result, name);
+        SEXP rv = PROTECT(Rf_allocVector(RAWSXP, (R_xlen_t)w[11]));
+        if (w[11] > 0) memcpy(RAW(rv), stored, (size_t)w[11]);
+        UNPROTECT(1);
+        return rv;
+    }
+    if (dtype == MOJOLEARN_DTYPE_DATETIME_NS && ints && rank <= 1) {
+        /* (lane adopt-r-matlab, B4: a DATETIMES parameter's answer, R's POSIXct as get_param_times gave it: whole
+         * seconds since 1970, floored as numpy's astype, NaT NA; one change of unit of the value's few elements) */
+        int64_t n = rows * (cols > 0 ? cols : 1);
+        int64_t *ns = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
+        if (n > 0 && stored != NULL) memcpy(ns, stored, (size_t)n * sizeof(int64_t));  /* (as stored: the directory's) */
+        else if (n > 0) rc = mojolearn_result_get(result, name, ns, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+        SEXP when = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
+        double *wd = REAL(when);  /* taken once */
+        for (int64_t i = 0; i < n; i++) {
+            int64_t s = ns[i] / 1000000000LL;
+            if (ns[i] % 1000000000LL < 0) s -= 1;  /* (floored) */
+            wd[i] = ns[i] == INT64_MIN ? NA_REAL : (double)s;
+        }
+        SEXP cls = PROTECT(Rf_allocVector(STRSXP, 2));
+        SET_STRING_ELT(cls, 0, Rf_mkChar("POSIXct"));
+        SET_STRING_ELT(cls, 1, Rf_mkChar("POSIXt"));
+        Rf_setAttrib(when, R_ClassSymbol, cls);
+        SEXP tz_symbol = Rf_install("tzone");
+        SEXP tz = PROTECT(Rf_mkString("UTC"));
+        Rf_setAttrib(when, tz_symbol, tz);
+        UNPROTECT(3);
+        return when;
+    }
     if (dtype == MOJOLEARN_DTYPE_TEXT) {
         /* rows values, cols their bytes (every NUL included): copied as stored, split at the NULs */
         char *buf = (char *)ml_alloc(cols > 0 ? cols : 1, 1);
-        if (cols > 0) rc = mojolearn_result_get(result, name, buf, cols, -1, &rows, &cols, &dtype);
+        if (cols > 0 && stored != NULL) memcpy(buf, stored, (size_t)cols);  /* (as stored: the directory's address) */
+        else if (cols > 0) rc = mojolearn_result_get(result, name, buf, cols, -1, &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         return ml_split_text(buf, cols);
     }
@@ -2010,7 +2346,9 @@ static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
          * transpose; a byte ATTRIBUTE keeps it, FOR thin7-core R1.) */
         int64_t n = rows * width;
         unsigned char *buf = (unsigned char *)ml_alloc(n > 0 ? n : 1, 1);
-        if (n > 0) {
+        if (n > 0 && stored != NULL && rank <= 1) {
+            memcpy(buf, stored, (size_t)n);  /* (a vector or one flag as stored: the same order; the directory's) */
+        } else if (n > 0) {
             rc = mojolearn_result_get(result, name, buf, n, MOJOLEARN_DTYPE_BOOL | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows,
                                       &cols, &dtype);
         }
@@ -2029,24 +2367,29 @@ static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
     }
     SEXP obj;
     if (dtype == MOJOLEARN_DTYPE_C64 || dtype == MOJOLEARN_DTYPE_C128) {
-        /* ABI 11 (THE ONE dtype table): a COMPLEX field, read by the core into float64 as its (re, im) parts, which is
-         * R's Rcomplex layout: one copy straight into an R complex vector; a matrix or more keeps the row-major order
-         * with "ml_row_major_dims" (R/model.R `.ml_function_output` makes the R array, as for rank above 2) */
+        /* ABI 11 (THE ONE dtype table): a COMPLEX field into an R complex vector / array, one copy by the core. Lane
+         * adopt-r-matlab (core-forms B6 / B7): at ANY rank in R's COLUMN-MAJOR order, the R vector described as TWO
+         * PLANES of one strided descriptor (MOJOLEARN_STRIDED_IMAG_PLANE: Rcomplex is (re, im) doubles, so the real
+         * plane is the vector, the imaginary plane 8 bytes on, every byte stride a multiple of 16), its dim set here.
+         * (Deleted: the row-major (re, im) read with "ml_row_major_dims" and R/model.R's aperm of it.) */
         obj = PROTECT(Rf_allocVector(CPLXSXP, (R_xlen_t)(rows * width)));
         if (rows * width > 0) {
-            rc = mojolearn_result_get(result, name, COMPLEX(obj), rows * width * 16, MOJOLEARN_DTYPE_F64, &rows, &cols,
-                                      &dtype);
+            mojolearn_strided *planes = ml_strided(COMPLEX(obj), MOJOLEARN_DTYPE_C128, MOJOLEARN_STRIDED_IMAG_PLANE,
+                                                   rank, shape, 16, 1);
+            planes->count = (int64_t)(intptr_t)((char *)COMPLEX(obj) + sizeof(double));
+            rc = mojolearn_result_get(result, name, planes, 0, MOJOLEARN_DTYPE_C128 | MOJOLEARN_LAYOUT_STRIDED, &rows,
+                                      &cols, &dtype);
         }
         if (rank >= 2) {
             SEXP dims = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)rank));
             for (int64_t a = 0; a < rank; a++) INTEGER(dims)[a] = (int)shape[a];
-            Rf_setAttrib(obj, Rf_install("ml_row_major_dims"), dims);
+            Rf_setAttrib(obj, R_DimSymbol, dims);
             UNPROTECT(1); /* dims: held by obj */
         }
     } else if (rank > 2) {
         /* thin4-g2 (thin2-core row 37, thin3-core): a field of rank above 2 written by the core in COLUMN-MAJOR order
          * (float64) straight into the R array, its dim set here. (Deleted: the row-major read with
-         * "ml_row_major_dims" and R/model.R's aperm of it, for a real field; a complex one keeps that form.) */
+         * "ml_row_major_dims" and R/model.R's aperm of it.) */
         obj = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)(rows * width)));
         if (rows * width > 0) {
             rc = mojolearn_result_get(result, name, REAL(obj), rows * width * 8,
@@ -2064,7 +2407,11 @@ static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
         obj = ml_result(rows, width, dtype == MOJOLEARN_DTYPE_BOOL32 ? MOJOLEARN_DTYPE_BOOL32
                                      : whole ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64, &dst_dtype, &dst);
         if (rank < 2) Rf_setAttrib(obj, R_DimSymbol, R_NilValue); /* a vector (or one number) */
-        if (rows * width > 0) {
+        if (rows * width > 0 && stored != NULL && rank <= 1 && (dst_dtype & 255) == dtype) {
+            /* (audit adopt-r-matlab: a number or a vector R holds in its stored dtype, float64 / int32 / bool32: its
+             * bytes from the directory's address, no copy call) */
+            memcpy(dst, stored, (size_t)(rows * width) * ml_elem(dtype));
+        } else if (rows * width > 0) {
             rc = mojolearn_result_get(result, name, dst, rows * width * (int64_t)ml_elem(dst_dtype & 255), dst_dtype,
                                       &rows, &cols, &dtype);
         }
@@ -2074,15 +2421,8 @@ static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
     return obj;
 }
 
-/* The name of field `index` of a result (THE TEXT BUFFER PROTOCOL: asked into ML_NAME_CAP bytes, again at its length
- * when longer), R_alloc'd. */
-static const char *ml_result_name_at(int64_t result, int64_t index) {
-    char *name = NULL;
-    int64_t length = 0, rc = 0;
-    ML_TEXT_READ(rc, name, length, ML_NAME_CAP, mojolearn_result_name(result, index, ML_TB, ML_TC, &length));
-    if (rc != 0) ml_raise_core_freeing("result_name", rc, result);
-    return name;
-}
+/* (Deleted, audit adopt-r-matlab: ml_result_name_at, a field's name by index through mojolearn_result_name: every
+ * reader takes the names from the directory, ml_dir_name.) */
 
 /* EVERY PUBLIC field of a result as a named list (ml_result_field each; ABI 15, lane adapters-thin K1: the core leaves
  * out the '@' fields and the notices, no name is filtered here) with THE FORM the core answers (mojolearn_result_form)
@@ -2092,30 +2432,38 @@ static const char *ml_result_name_at(int64_t result, int64_t index) {
  * Returned unprotected. Once per call; the fields are few. `how`: ML_LIST_INTS (a container attribute's int items R
  * integers, ml_result_field_as), ML_LIST_DOTTED (only the dotted fields, the nested outputs' items: a function's
  * whole-RESULT reading for its nested outputs, thin-g2 audit; reading every field there read an ESTIMATOR field a
- * second time, adopting its NEW states twice, two finalizers freeing each). */
-static SEXP ml_result_list(int64_t result, int how) {
-    int64_t count = 0;
-    int64_t rc = mojolearn_result_count(result, &count);
-    if (rc != 0) ml_raise_core_freeing("result_count", rc, result);
-    if (count < 0 || count > INT_MAX) {
-        (void)mojolearn_result_free(result);
-        Rf_error("mojolearn: the result answered %lld fields", (long long)count);
-    }
+ * second time, adopting its NEW states twice, two finalizers freeing each), ML_LIST_GIVEN (an attribute's or the
+ * parameters' answer: an ESTIMATOR field the handle the caller gave). `known` the form already read (ml_present), else
+ * NULL: it is read here. */
+static SEXP ml_result_list_formed(int64_t result, int how, const int64_t *known) {
+    /* audit adopt-r-matlab (item 1): the form (unless known) and the directory, two calls, then each field copied from
+     * its listed words (was: count, form, and per field its name, shape, size and copy) */
     int64_t form[4] = {0, 0, 0, 0};
-    rc = mojolearn_result_form(result, form);
-    if (rc != 0) ml_raise_core_freeing("result_form", rc, result);
-    const char **all = (const char **)ml_alloc(count > 0 ? count : 1, sizeof(char *));
+    if (known != NULL) {
+        memcpy(form, known, sizeof form);
+    } else {
+        int64_t rc = mojolearn_result_form(result, form);
+        if (rc != 0) ml_raise_core_freeing("result_form", rc, result);
+    }
+    ml_dir d;
+    ml_result_dir(result, form, &d);
+    return ml_result_list_of(result, how, form, &d);
+}
+
+/* ml_result_list_formed's list from the form and the directory already read (a function call reads them once for its
+ * outputs and its nested tree). Returned unprotected. */
+static SEXP ml_result_list_of(int64_t result, int how, const int64_t *form, const ml_dir *d) {
+    int64_t *all = (int64_t *)ml_alloc(d->count > 0 ? d->count : 1, sizeof(int64_t));
     int64_t kept = 0;
-    for (int64_t k = 0; k < count; k++) {
-        const char *name = ml_result_name_at(result, k);
-        if ((how & ML_LIST_DOTTED) && strchr(name, '.') == NULL) continue;
-        all[kept++] = name;
+    for (int64_t k = 0; k < d->count; k++) {
+        if ((how & ML_LIST_DOTTED) && strchr(ml_dir_name(d, k), '.') == NULL) continue;
+        all[kept++] = k;
     }
     SEXP out = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)kept));
     SEXP names = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)kept));
     for (int64_t k = 0; k < kept; k++) {
-        SET_STRING_ELT(names, (R_xlen_t)k, Rf_mkCharCE(all[k], CE_UTF8));
-        SET_VECTOR_ELT(out, (R_xlen_t)k, ml_result_field_as(result, all[k], (how & ML_LIST_INTS) != 0));
+        SET_STRING_ELT(names, (R_xlen_t)k, Rf_mkCharCE(ml_dir_name(d, all[k]), CE_UTF8));
+        SET_VECTOR_ELT(out, (R_xlen_t)k, ml_result_field_at(result, d, all[k], how));
     }
     Rf_setAttrib(out, R_NamesSymbol, names);
     SEXP fw = PROTECT(Rf_allocVector(INTSXP, 2));
@@ -2135,6 +2483,8 @@ static SEXP ml_result_list(int64_t result, int how) {
     return out;
 }
 
+static SEXP ml_result_list(int64_t result, int how) { return ml_result_list_formed(result, how, NULL); }
+
 /* EVERY field of a result (ml_result_list), then the result freed: a method whose outputs are a RESULT
  * (get_feature_names_out's names, a splitter's train / test, radius_neighbors' rows, a fit's data-sized outputs, a list
  * answer, a container attribute). */
@@ -2142,12 +2492,14 @@ static SEXP ml_result_fields(int64_t result) { return ml_result_fields_as(result
 
 /* As ml_result_fields; `ints` 1 for a container attribute's RESULT (ml_result_field_as). */
 static SEXP ml_result_fields_as(int64_t result, int ints) {
+    /* (lane adopt-r-matlab, audit r8-jrlo: the result held by its guard while R allocates the fields) */
+    SEXP held = ml_result_hold(result);
     SEXP out = PROTECT(ml_result_list(result, ints));
     /* ABI 11 (THE ONE LIST row 2; AUDIT-W2-GEN R3): the method's warnings ride on the list (attr "ml_notices"), as a
      * function call's do (R/model.R `.ml_warn_result` raises them); before, the RESULT was freed with them unread */
     ml_result_notices(out, result);
-    (void)mojolearn_result_free(result);
-    UNPROTECT(1);
+    ml_result_release(held);
+    UNPROTECT(2);
     return out;
 }
 
@@ -2177,35 +2529,27 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
         XLENGTH(dst_dtypes) < n_dst || XLENGTH(dst_ranks) < n_dst) {
         Rf_error("mojolearn: the method's outputs are malformed");
     }
-    int64_t rows, cols, x_dtype, ny = 0, ycols = 0, y_dtype = MOJOLEARN_DTYPE_F32, nw = 0;
-    ml_sparse_counted sp;
-    const void *xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
-    const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
-    /* ABI 15 (lane forms-c item 2a): a FIT's y R holds as a matrix carries MOJOLEARN_LAYOUT_Y_MATRIX here too (the fit
-       that keeps X's names, a RESULT fit), as ml_fit's: an (n, 1) matrix for a vector-y method raises its
-       DataConversionWarning; a vector never */
-    if (yv != NULL && (op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT)) y_dtype = ml_y_word(y, y_dtype);
-    int64_t w_dtype = 0;
-    const void *w = ml_weights(weights, &nw, &w_dtype);
-    ml_named kw = {0, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
-    if (!Rf_isNull(keywords)) {
-        if (TYPEOF(keywords) != VECSXP || XLENGTH(keywords) != 8) Rf_error("mojolearn: the method's keywords are malformed");
-        ml_named_of(VECTOR_ELT(keywords, 0), VECTOR_ELT(keywords, 1), VECTOR_ELT(keywords, 2), VECTOR_ELT(keywords, 3),
-                    VECTOR_ELT(keywords, 4), VECTOR_ELT(keywords, 5), VECTOR_ELT(keywords, 6), 0, &kw);
-        ml_handles_of(VECTOR_ELT(keywords, 7), &kw);
-    }
+    /* (a FIT's y R holds as a matrix carries MOJOLEARN_LAYOUT_Y_MATRIX here too, the fit that keeps X's names, a RESULT
+       fit: ml_inputs_of) */
+    ml_inputs in;
+    ml_inputs_of(op, X, y, weights, &in);
+    ml_named kw;
+    ml_keywords_of(keywords, 8, &kw);
     /* want_result: 1 keeps the call's RESULT; thin5-g2: 2 or-ed in, the method states an x form (R/model.R
-       `.ml_call_named`, the method data's `xform`) */
+       `.ml_call_named`, the method data's `xform`); lane adopt-r-matlab (core-forms B3): 4 or-ed in, a grid candidate's
+       values (the method data's `grid_candidates`): its ESTIMATOR fields are the handles the caller gave, read as their
+       words (ML_LIST_GIVEN), never adopted, its ints R integers (ML_LIST_INTS) */
     int wr = Rf_asInteger(want_result);
     int want = (wr & 1) != 0;
-    int xform = (wr & 2) != 0 && xv != NULL && (x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    int given = (wr & 4) != 0;
+    int xform = (wr & 2) != 0 && in.x != NULL && (in.x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     if (n_dst > 0) {
         /* ABI 14 (lane adapters2): the PRESENTED form; an output the core presents in a RESULT field (TEXT labels; an
            answer this call's keywords size) is read from the RESULT, no dst. Lane behind-c-b (E2): asked with this
            call's own arguments and keyword count (`ml_call_form`). thin5-g2: a method stating an x form given a vector
            or an array, an answer no R dst holds as written read from the RESULT (laid out by the core in X's terms) */
-        ml_call_form(h, op, flags, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, kw.n, form);
+        ml_call_form(h, op, flags, in.x, in.rows, in.cols, in.x_dtype, in.y, in.ny, in.ycols, in.y_dtype, kw.n, form);
         int to_dst = xform ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
         if (!to_dst) {
             n_dst = 0;
@@ -2241,14 +2585,10 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
     double value = 0.0;
     int64_t result = 0;
     g_ml_noticed = 0;  /* (adapters3, wire6 W6-2: the call asks for its warnings, MOJOLEARN_CALL_NOTICES) */
-    ML_CHECK_N("call_named", mojolearn_member_call_named(
-        h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
-        kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0, NULL, NULL,
-        NULL, NULL, NULL, n_dst, n_dst > 0 ? (void *const *)dsts : NULL, n_dst > 0 ? dranks : NULL,
-        n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, &value,
-        want ? &result : NULL));
+    ml_member_call(h, op, &in, &kw, NULL, n_dst, (void *const *)dsts, dranks, dshapes, ddtypes, flags, &value,
+                   want ? &result : NULL);
+    if (result != 0) SET_VECTOR_ELT(out, 2, ml_result_fields_as(result, given ? (ML_LIST_INTS | ML_LIST_GIVEN) : 0));
     SET_VECTOR_ELT(out, 1, Rf_ScalarReal(value));
-    if (result != 0) SET_VECTOR_ELT(out, 2, ml_result_fields(result));
     ml_mark_noticed(out);
     UNPROTECT(1);
     return out;
@@ -2265,12 +2605,26 @@ static SEXP ml_result_raw(int64_t result, const char *name) {
     if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
     int64_t bytes = fdtype == MOJOLEARN_DTYPE_TEXT ? fcols : frows * (fcols > 0 ? fcols : 1) * (int64_t)ml_elem(fdtype);
     if (bytes < 0 || bytes > (int64_t)R_XLEN_T_MAX) {
-        (void)mojolearn_result_free(result);
+        ml_result_drop(result);
         Rf_error("mojolearn: the result field %s holds %lld bytes", name, (long long)bytes);
     }
     SEXP rv = PROTECT(Rf_allocVector(RAWSXP, (R_xlen_t)bytes));
     if (bytes > 0) rc = mojolearn_result_get(result, name, RAW(rv), bytes, -1, &frows, &fcols, &fdtype);
     if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+    UNPROTECT(1);
+    return rv;
+}
+
+/* Field i of a directory AS STORED, as ml_result_raw reads it by name: its stored bytes (word 11) from their address
+ * (word 12), no call (audit adopt-r-matlab, item 1). Returned unprotected. */
+static SEXP ml_result_raw_at(int64_t result, const ml_dir *d, int64_t i) {
+    const int64_t *w = d->words + ML_FW * i;
+    const void *stored = ml_w_stored(w);
+    if ((stored == NULL && w[11] > 0) || w[11] < 0 || w[11] > (int64_t)R_XLEN_T_MAX) {
+        return ml_result_raw(result, ml_dir_name(d, i));
+    }
+    SEXP rv = PROTECT(Rf_allocVector(RAWSXP, (R_xlen_t)w[11]));
+    if (w[11] > 0) memcpy(RAW(rv), stored, (size_t)w[11]);
     UNPROTECT(1);
     return rv;
 }
@@ -2312,37 +2666,27 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
         !Rf_isString(raw_fields)) {
         Rf_error("mojolearn: the method's outputs are malformed");
     }
-    int64_t rows = 0, cols = 0, x_dtype = MOJOLEARN_DTYPE_F32, ny = 0, ycols = 0, y_dtype = MOJOLEARN_DTYPE_F32, nw = 0;
-    ml_sparse_counted sp;
-    const void *xv = NULL;
+    /* X, y (a fit's matrix y as ml_fit's) and the weights as every call packs them (ml_inputs_of); then an X of ids or
+       of R's raw bytes in their own form */
     int64_t ids_dtype = 0;
     const void *xi = Rf_isNull(X) ? NULL : ml_ids_tagged(X, &ids_dtype);
+    int x_own = xi != NULL || (!Rf_isNull(X) && TYPEOF(X) == RAWSXP);
+    ml_inputs in;
+    ml_inputs_of(op, x_own ? R_NilValue : X, y, weights, &in);
     if (xi != NULL) {
-        xv = xi;
-        rows = 1;
-        cols = (int64_t)XLENGTH(X);
-        x_dtype = ids_dtype;
-    } else if (!Rf_isNull(X) && TYPEOF(X) == RAWSXP) {
-        xv = (const void *)RAW(X);  /* R's raw bytes are uint8 as given: no copy */
-        rows = 1;
-        cols = (int64_t)XLENGTH(X);
-        x_dtype = MOJOLEARN_DTYPE_U8;
-    } else {
-        xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
+        in.x = xi;
+        in.rows = 1;
+        in.cols = (int64_t)XLENGTH(X);
+        in.x_dtype = ids_dtype;
+    } else if (x_own) {
+        in.x = (const void *)RAW(X);  /* R's raw bytes are uint8 as given: no copy */
+        in.rows = 1;
+        in.cols = (int64_t)XLENGTH(X);
+        in.x_dtype = MOJOLEARN_DTYPE_U8;
     }
     /* (thin4-g2: the int64-tagged y, a ragged X's lengths, is gone: the core takes the items as an array list) */
-    const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
-    /* ABI 15 (lane forms-c item 2a): a fit's matrix y (a fit given keyword arrays) as ml_fit's */
-    if (yv != NULL && (op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT)) y_dtype = ml_y_word(y, y_dtype);
-    int64_t w_dtype = 0;
-    const void *w = ml_weights(weights, &nw, &w_dtype);
-    ml_named kw = {0, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
-    if (!Rf_isNull(keywords)) {
-        if (TYPEOF(keywords) != VECSXP || XLENGTH(keywords) != 8) Rf_error("mojolearn: the method's keywords are malformed");
-        ml_named_of(VECTOR_ELT(keywords, 0), VECTOR_ELT(keywords, 1), VECTOR_ELT(keywords, 2), VECTOR_ELT(keywords, 3),
-                    VECTOR_ELT(keywords, 4), VECTOR_ELT(keywords, 5), VECTOR_ELT(keywords, 6), 0, &kw);
-        ml_handles_of(VECTOR_ELT(keywords, 7), &kw);
-    }
+    ml_named kw;
+    ml_keywords_of(keywords, 8, &kw);
     ml_arrays ab;
     ml_arrays_of(array_keys, arrays, &ab);
     int64_t n_dst = (int64_t)XLENGTH(out_kinds);
@@ -2367,13 +2711,10 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
     int64_t result = 0;
     int want = Rf_asLogical(want_result) == TRUE;
     g_ml_noticed = 0;  /* (adapters3, wire6 W6-2: the call asks for its warnings, MOJOLEARN_CALL_NOTICES) */
-    ML_CHECK_N("call_named", mojolearn_member_call_named(
-        h->family, h->state, op, xv, rows, cols, x_dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
-        kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, ab.n,
-        ab.n > 0 ? ab.keys : NULL, ab.n > 0 ? (const void *const *)ab.data : NULL, ab.n > 0 ? ab.ranks : NULL,
-        ab.n > 0 ? ab.shapes : NULL, ab.n > 0 ? ab.dtypes : NULL, any_dst ? n_dst : 0,
-        any_dst ? (void *const *)dsts : NULL, any_dst ? dranks : NULL, any_dst ? dshapes : NULL,
-        any_dst ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, &value, want ? &result : NULL));
+    ml_member_call(h, op, &in, &kw, &ab, any_dst ? n_dst : 0, (void *const *)dsts, dranks, dshapes, ddtypes, flags,
+                   &value, want ? &result : NULL);
+    /* (lane adopt-r-matlab, audit r8-jrlo: the result held by its guard while R allocates the answer) */
+    SEXP held = result != 0 ? ml_result_hold(result) : PROTECT(R_NilValue);
     /* lane adapt2: the held INOUT arrays the core wrote, back into their double vectors (one widening each) */
     for (int64_t b = 0; b < ab.n_back; b++) {  /* driver-loop: over the held arrays (a model's params) */
         double *dst = REAL(ab.back_data[b]);
@@ -2399,30 +2740,31 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
     }
     SET_VECTOR_ELT(out, 1, Rf_ScalarReal(value));
     if (result != 0) {
-        int64_t count = 0;
-        int64_t rc = mojolearn_result_count(result, &count);
-        if (rc != 0) ml_raise_core_freeing("result_count", rc, result);
+        /* (audit adopt-r-matlab, item 1: the directory, two calls; was the count, then a name call and four per field) */
+        ml_dir d;
+        ml_result_dir(result, NULL, &d);
+        int64_t count = d.count;
         SEXP fields = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)count));
         SEXP fnames = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)count));
         for (int64_t k = 0; k < count; k++) {
-            const char *name = ml_result_name_at(result, k);
+            const char *name = ml_dir_name(&d, k);
             SET_STRING_ELT(fnames, (R_xlen_t)k, Rf_mkCharCE(name, CE_UTF8));
             int raw = 0;
             for (R_xlen_t j = 0; j < XLENGTH(raw_fields); j++) raw |= !strcmp(CHAR(STRING_ELT(raw_fields, j)), name);
             if (raw) {
-                SET_VECTOR_ELT(fields, (R_xlen_t)k, ml_result_raw(result, name));
+                SET_VECTOR_ELT(fields, (R_xlen_t)k, ml_result_raw_at(result, &d, k));
             } else {
-                SET_VECTOR_ELT(fields, (R_xlen_t)k, ml_result_field(result, name));
+                SET_VECTOR_ELT(fields, (R_xlen_t)k, ml_result_field_at(result, &d, k, 0));
             }
         }
         ml_result_notices(fields, result);
-        (void)mojolearn_result_free(result);
+        ml_result_release(held);
         Rf_setAttrib(fields, R_NamesSymbol, fnames);
         SET_VECTOR_ELT(out, 2, fields);
         UNPROTECT(2);
     }
     ml_mark_noticed(out);
-    UNPROTECT(1);
+    UNPROTECT(2); /* out, held */
     return out;
 }
 
@@ -2504,15 +2846,17 @@ static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item
     void *dst;
     int64_t want, bytes;
     if (rank == 3) {
-        /* ABI 10 (decision (f)): a rank-3 attribute (GaussianMixture's covariances_ by covariance_type): the row-major
-         * doubles with their extents (attribute "ml_row_major_dims"): R/model.R makes the R array (one aperm) */
+        /* ABI 10 (decision (f)): a rank-3 attribute (GaussianMixture's covariances_ by covariance_type) as the R array
+         * of its extents. Lane adopt-r-matlab (core-forms B6: MOJOLEARN_LAYOUT_COLUMN_MAJOR at any rank): written by
+         * the core in R's column-major order straight into it, its dim set here. (Deleted: the row-major read with
+         * "ml_row_major_dims" and R/model.R's aperm copy of it.) */
         out = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)(rows * cols)));
         dst = (void *)REAL(out);
-        want = MOJOLEARN_DTYPE_F64;
+        want = MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR;
         bytes = rows * cols * 8;
         SEXP dims = PROTECT(Rf_allocVector(INTSXP, 3));
         for (int a = 0; a < 3; a++) INTEGER(dims)[a] = (int)extents[a];
-        Rf_setAttrib(out, Rf_install("ml_row_major_dims"), dims);
+        Rf_setAttrib(out, R_DimSymbol, dims);
         UNPROTECT(1); /* dims: held by out */
     } else if (dtype == MOJOLEARN_DTYPE_BOOL32) {
         /* thin5-g2 (thin4-core D2): classes_ of a fit on R logicals, BOOL32: R's logical, written in its 4 bytes */
@@ -2580,6 +2924,118 @@ SEXP ml_set_attribute(SEXP state, SEXP name, SEXP value) {
     return R_NilValue;
 }
 
+/* lane adopt-r-matlab (core-forms B1): the NEW states an attribute's answer holds (MOJOLEARN_RESULT_FORM_STATE / _STATES
+ * / _NAMED_STATES: "@handles" names the handle field, "family" their families, "@names" the field of each state's name):
+ * list(states, families, handles, names), every state adopted at once (its finalizer frees it) and holding `parent`
+ * (the header's LENT rule: a handed-out estimator may borrow its parent's LENT buffers), attr "list" TRUE unless one
+ * STATE. The families are read before the handles: once the handles are read every state is the caller's (read as
+ * ml_attribute_states read mojolearn_estimator_result's, which this replaces). Returned unprotected. */
+static SEXP ml_result_models(int64_t result, int64_t form, SEXP parent) {
+    SEXP hf = PROTECT(ml_result_field(result, "@handles"));
+    if (TYPEOF(hf) != STRSXP || XLENGTH(hf) != 1) {
+        ml_result_drop(result);
+        Rf_error("mojolearn: an answer of states names no handle field");
+    }
+    const char *hname = CHAR(STRING_ELT(hf, 0));
+    SEXP names = R_NilValue;
+    if (form == MOJOLEARN_RESULT_FORM_NAMED_STATES) {
+        SEXP nf = PROTECT(ml_result_field(result, "@names"));
+        if (TYPEOF(nf) != STRSXP || XLENGTH(nf) != 1) {
+            ml_result_drop(result);
+            Rf_error("mojolearn: an answer of named states names no names field");
+        }
+        names = ml_result_field(result, CHAR(STRING_ELT(nf, 0)));
+        UNPROTECT(1);
+    }
+    PROTECT(names);
+    int64_t rows = 0, cols = 0, dtype = 0, frows = 0, fcols = 0, fdtype = 0;
+    int64_t rc = mojolearn_result_get(result, hname, NULL, 0, -1, &rows, &cols, &dtype);
+    if (rc == 0) rc = mojolearn_result_get(result, "family", NULL, 0, -1, &frows, &fcols, &fdtype);
+    if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+    int64_t n = rows * (cols > 0 ? cols : 1);
+    if (n < 0 || n > INT_MAX || frows * (fcols > 0 ? fcols : 1) != n) {
+        ml_result_drop(result);
+        Rf_error("mojolearn: an attribute answered %lld states", (long long)n);
+    }
+    int64_t *handles = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
+    int64_t *families = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
+    static const char *list_names[] = {"states", "families", "handles", "names"};
+    SEXP out = PROTECT(ml_named_list(4, list_names));
+    SEXP states = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)n));
+    SEXP fams = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)n));
+    SEXP hs = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
+    SET_VECTOR_ELT(out, 0, states);
+    SET_VECTOR_ELT(out, 1, fams);
+    SET_VECTOR_ELT(out, 2, hs);
+    SET_VECTOR_ELT(out, 3, names);
+    Rf_setAttrib(out, Rf_install("list"), Rf_ScalarLogical(form != MOJOLEARN_RESULT_FORM_STATE));
+    if (n > 0) {
+        rc = mojolearn_result_get(result, "family", families, n * 8, MOJOLEARN_DTYPE_I64, &frows, &fcols, &fdtype);
+        if (rc == 0) rc = mojolearn_result_get(result, hname, handles, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols,
+                                               &dtype);
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+    }
+    /* (every R object the answer needs exists before the handles are read: from here only the adoptions allocate) */
+    for (int64_t i = 0; i < n; i++) {  /* each handle adopted at once (its finalizer frees it) */
+        REAL(hs)[i] = (double)handles[i];
+        INTEGER(fams)[i] = (int)families[i];
+        SEXP one = ml_adopt(families[i], handles[i], "");
+        R_SetExternalPtrProtected(one, parent);
+        SET_VECTOR_ELT(states, (R_xlen_t)i, one);
+        UNPROTECT(1);
+    }
+    UNPROTECT(6); /* hs, fams, states, out, names, hf */
+    return out;
+}
+
+/* lane adopt-r-matlab (core-forms B1): EVERY ATTRIBUTE ANSWER THE CORE ASSEMBLES (mojolearn_estimator_present: a class
+ * constant, the construction's value, a composed object such as monitor_, keyed states, a U8 text, a list of byte
+ * strings, a container / meta-estimator / handle-valued attribute): ONE core call, its RESULT read by the one nested
+ * reader (ML_LIST_INTS: int items R integers), or, for an answer of states, the adopted states (ml_result_models).
+ * `mode` (R/model.R `attribute` knows which answer it asked for): 1 the construction's value, whose nested estimator is
+ * the handle the caller GAVE (ML_LIST_GIVEN; any other answer's ESTIMATOR field is a NEW state, adopted as before), 2 a
+ * byte text or a list of byte strings, its uint8 fields R's raw (ML_LIST_BYTES). (Replaces: the manifest dispatch of
+ * R/model.R `attribute`, `.ml_compose`, and this glue's ml_attribute_result, ml_attribute_states, ml_attribute_raw;
+ * `.ml_text_value` stays: a "json" text parsed by jsonlite is R's presentation, and function outputs use it too.) */
+SEXP ml_present(SEXP state, SEXP name, SEXP mode_) {
+    ml_handle *h = ml_live(state);
+    const char *attribute = ml_string(name, "attribute");
+    int mode = Rf_asInteger(mode_);
+    /* (audit adopt-r-matlab, item 4, THE OWNERSHIP RULE: a MOJOLEARN_DTYPE_ESTIMATOR field of ANY present answer is a
+     * handle the caller GAVE, never a new state: the construction's value, and a composed object's params too
+     * (`_present_param`, mode 0), which this read as a NEW state and adopted: two owners of the caller's state, a double
+     * free. A present answer's NEW states are int64 beside "family", an answer of states read by ml_result_models.) */
+    int how = ML_LIST_INTS | ML_LIST_GIVEN | ((mode & 2) ? ML_LIST_BYTES : 0);
+    int64_t result = 0;
+    ML_CHECK("estimator_present", mojolearn_estimator_present(h->state, attribute, &result));
+    SEXP held = ml_result_hold(result);
+    int64_t form[4] = {0, 0, 0, 0};
+    int64_t rc = mojolearn_result_form(result, form);
+    if (rc != 0) ml_raise_core_freeing("result_form", rc, result);
+    int states = form[0] == MOJOLEARN_RESULT_FORM_STATE || form[0] == MOJOLEARN_RESULT_FORM_STATES ||
+                 form[0] == MOJOLEARN_RESULT_FORM_NAMED_STATES;
+    SEXP out = PROTECT(states ? ml_result_models(result, form[0], state)
+                              : ml_result_list_formed(result, how, form));
+    ml_result_release(held);
+    UNPROTECT(2);
+    return out;
+}
+
+/* lane adopt-r-matlab (core-forms B4): scikit-learn's get_params(deep) WHOLE (mojolearn_estimator_get_params): ONE core
+ * call, one field per key in the core's order, read by the one nested reader (a nested estimator the handle given).
+ * R/model.R `get_params`. (Replaces R/model.R's one ml_get_param per key, `.ml_param_values`.) */
+SEXP ml_get_params(SEXP state, SEXP deep) {
+    ml_handle *h = ml_live(state);
+    int64_t result = 0;
+    ML_CHECK("estimator_get_params", mojolearn_estimator_get_params(h->state, Rf_asLogical(deep) == TRUE ? 1 : 0,
+                                                                    &result));
+    SEXP held = ml_result_hold(result);
+    SEXP out = PROTECT(ml_result_list(result, ML_LIST_INTS | ML_LIST_GIVEN));
+    ml_result_release(held);
+    UNPROTECT(2);
+    return out;
+}
+
 SEXP ml_attribute(SEXP state, SEXP name) {
     ml_handle *h = ml_live(state);
     const char *attribute = ml_string(name, "attribute");
@@ -2610,62 +3066,15 @@ SEXP ml_attribute(SEXP state, SEXP name) {
     return ml_attribute_value(h, attribute, -1, rank, extents);
 }
 
-/* lane r8-jrlo (round 8; as Go's AttributeResult and Rust's): an attribute the manifest marks "result" (a
- * meta-estimator's classes_, cv_results_, best_params_: the core's plain read refuses it in words, "classes_ is a
- * RESULT: read it with mojolearn_estimator_result") is its RESULT (mojolearn_estimator_result): its fields and form
- * (ml_result_fields_as, the result freed), read by R/model.R `.ml_result_value` as ml_attribute's RESULT branch is. */
-SEXP ml_attribute_result(SEXP state, SEXP name) {
-    ml_handle *h = ml_live(state);
-    const char *attribute = ml_string(name, "attribute");
-    int64_t result = 0;
-    ML_CHECK("estimator_result", mojolearn_estimator_result(h->state, attribute, &result));
-    /* (audit r8-jrlo, as Go's AttributeResult: the RESULT's form decides the read; a VALUE / FIELDS / CSR one is read
-     * by the one nested reader, any other form, an estimator-valued one included (R reads those through
-     * `.ml_attribute_models`), is refused in words with the result freed, never read as fields. Once per read.) */
-    int64_t form[4] = {0, 0, 0, 0};
-    int64_t rc = mojolearn_result_form(result, form);
-    if (rc != 0) ml_raise_core_freeing("result_form", rc, result);
-    if (form[0] != MOJOLEARN_RESULT_FORM_VALUE && form[0] != MOJOLEARN_RESULT_FORM_FIELDS &&
-            form[0] != MOJOLEARN_RESULT_FORM_CSR) {
-        (void)mojolearn_result_free(result);
-        Rf_error("TypeError: mojolearn: attribute %s answered a RESULT of form %lld, which this package does not read "
-                 "(MOJOLEARN_RESULT_FORM_*)", attribute, (long long)form[0]);
-    }
-    return ml_result_fields_as(result, 1);
-}
+/* (Deleted, lane adopt-r-matlab (core-forms B1): ml_attribute_result, a "result" attribute's RESULT read with its own
+ * form refusal: R/model.R `attribute()` reads it with ml_present, which also reads an answer of states.) */
 
 /* (thin3-g2: ml_attribute_flat, a "container_rows" attribute's flat read, is deleted: such an attribute is the core's
  * nested RESULT, read by ml_attribute's MOJOLEARN_PRESENT_RESULT branch; the same R value, R/model.R) */
 
-/* lane wire-gen (ABI 13; manifest attribute "text" / "ragged_lengths"): a byte attribute's bytes AS STORED, as an R raw
- * vector (R/model.R decodes a "utf8" / "json" text, or keeps a byte string); `is_list` TRUE: an R list of its items'
- * bytes (a list of byte strings: TrainedBpeVocabulary's tokens). One copy per read. */
-static SEXP ml_raw_item(ml_handle *h, const char *attribute, int64_t item) {
-    int64_t rows = 0, cols = 0, dtype = 0;
-    ML_CHECK("attribute", ml_attr_read(h, attribute, item, NULL, 0, -1, &rows, &cols, &dtype));
-    int64_t n = dtype == MOJOLEARN_DTYPE_TEXT ? rows * cols : rows * cols * (int64_t)ml_elem(dtype);
-    if (n < 0 || n > (int64_t)R_XLEN_T_MAX) Rf_error("mojolearn: attribute %s holds %lld bytes", attribute, (long long)n);
-    SEXP out = PROTECT(Rf_allocVector(RAWSXP, (R_xlen_t)n));
-    int64_t got = 0;
-    if (n > 0) ML_CHECK("attribute", ml_attr_read(h, attribute, item, RAW(out), n, -1, &rows, &cols, &got));
-    UNPROTECT(1);
-    return out;
-}
-
-SEXP ml_attribute_raw(SEXP state, SEXP name, SEXP is_list) {
-    ml_handle *h = ml_live(state);
-    const char *attribute = ml_string(name, "attribute");
-    if (Rf_asLogical(is_list) == TRUE) {
-        int64_t items = 0;
-        ML_CHECK("attribute_items", mojolearn_estimator_attribute_items(h->estimator, h->state, attribute, &items));
-        if (items < 0 || items > INT_MAX) Rf_error("mojolearn: attribute %s has %lld items", attribute, (long long)items);
-        SEXP out = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)items));
-        for (int64_t i = 0; i < items; i++) SET_VECTOR_ELT(out, (R_xlen_t)i, ml_raw_item(h, attribute, i));
-        UNPROTECT(1);
-        return out;
-    }
-    return ml_raw_item(h, attribute, -1);
-}
+/* (Deleted, lane adopt-r-matlab (core-forms B1): ml_attribute_raw and its ml_raw_item, a "text" / "ragged_lengths"
+ * attribute's bytes read item by item: the core answers both whole (mojolearn_estimator_present: one TEXT, or a LIST of
+ * U8 fields the glue reads as raw vectors, ml_result_field_as), R/model.R `attribute()`'s ml_present.) */
 
 /* ---- ABI 10: handle-valued attributes, clone, set_params, get_param, model files ---------------------------- */
 
@@ -2717,65 +3126,9 @@ SEXP ml_name_state(SEXP state, SEXP estimator) {
     return R_NilValue;
 }
 
-/* ABI 10 (decision (d)): a HANDLE-VALUED attribute (best_estimator_, estimators_, kernel_) of a fitted state
- * (mojolearn_estimator_result): list(states = list(<state>...), families = <integer>), every state a NEW one the R
- * model owns (adopted at once: freed by its finalizer), in the attribute's order (rank 0: one). The result is freed. */
-SEXP ml_attribute_states(SEXP state, SEXP name) {
-    ml_handle *h = ml_live(state);
-    const char *attribute = ml_string(name, "attribute");
-    int64_t result = 0;
-    ML_CHECK("estimator_result", mojolearn_estimator_result(h->state, attribute, &result));
-    int64_t rows = 0, cols = 0, dtype = 0, frows = 0, fcols = 0, fdtype = 0;
-    int64_t rc = mojolearn_result_get(result, attribute, NULL, 0, -1, &rows, &cols, &dtype);
-    if (rc == 0) rc = mojolearn_result_get(result, "family", NULL, 0, -1, &frows, &fcols, &fdtype);
-    if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
-    int64_t n = rows * (cols > 0 ? cols : 1);
-    if (n < 0 || n > INT_MAX || frows * (fcols > 0 ? fcols : 1) != n) {
-        (void)mojolearn_result_free(result);
-        Rf_error("mojolearn: attribute %s answered %lld states", attribute, (long long)n);
-    }
-    int64_t *handles = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
-    int64_t *families = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
-    if (n > 0) {
-        /* the families first, then the handles (lane AUDIT-W2-CAPI): once the handles are read every state can be freed
-         * (mojolearn_member_free needs its family); freeing the RESULT never frees the states it names (the comment here
-         * said it did), so a refusal after the handles frees each state itself */
-        rc = mojolearn_result_get(result, "family", families, n * 8, MOJOLEARN_DTYPE_I64, &frows, &fcols, &fdtype);
-        if (rc == 0) rc = mojolearn_result_get(result, attribute, handles, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols,
-                                               &dtype);
-        /* no handle was read: nothing of the caller's can be named to free (a copy of int64 words into int64) */
-        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
-    }
-    (void)mojolearn_result_free(result);
-    /* (lane thin9-g2, mrun2-g2: "handles", the core's handle words as doubles, read by the member cases' `result`
-     * beside the families; R holds no handle number otherwise) */
-    static const char *names[] = {"states", "families", "handles"};
-    SEXP out = PROTECT(ml_named_list(3, names));
-    SEXP states = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)n));
-    SEXP fams = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)n));
-    SEXP hs = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
-    for (int64_t i = 0; i < n; i++) REAL(hs)[i] = (double)handles[i];
-    SET_VECTOR_ELT(out, 2, hs);
-    UNPROTECT(1);
-    for (int64_t i = 0; i < n; i++) {  /* each handle adopted at once (its finalizer frees it) */
-        SEXP one = ml_adopt(families[i], handles[i], "");
-        /* ABI 11 (the header's LENT rule; AUDIT-W2-GEN R1): a handed-out fitted estimator may borrow its parent's LENT
-         * buffers, so it holds the parent (and the parent's slot) while it lives */
-        R_SetExternalPtrProtected(one, state);
-        SET_VECTOR_ELT(states, (R_xlen_t)i, one);
-        UNPROTECT(1);
-        INTEGER(fams)[i] = (int)families[i];
-    }
-    SET_VECTOR_ELT(out, 0, states);
-    SET_VECTOR_ELT(out, 1, fams);
-    /* ABI 14 (lane adapters2, row 8): one state or a list of them is the core's presented form (STATE / STATES), set as
-     * the "list" attribute of the answer (R/model.R `.ml_attribute_models`; no manifest "list" in R) */
-    int64_t form[6] = {0, 0, 0, 0, 0, 0};
-    ML_CHECK("attribute_form", mojolearn_estimator_attribute_form(h->estimator, h->state, attribute, form));
-    Rf_setAttrib(out, Rf_install("list"), Rf_ScalarLogical(form[0] == MOJOLEARN_PRESENT_STATES));
-    UNPROTECT(3);
-    return out;
-}
+/* (Deleted, lane adopt-r-matlab (core-forms B1): ml_attribute_states, a handle-valued attribute's NEW states read from
+ * mojolearn_estimator_result, then a mojolearn_estimator_attribute_form call for one state or a list: ml_present answers
+ * both in one RESULT, its "@form" saying which, read by ml_result_models.) */
 
 /* ABI 10 (decision (e)): scikit-learn's clone (mojolearn_estimator_clone): a NEW UNFITTED state with the state's
  * parameters, nested estimators as the core cloned them; what R/model.R refits a fitted model's settings on (no named
@@ -2822,11 +3175,10 @@ SEXP ml_set_params(SEXP state, SEXP keys, SEXP kinds, SEXP numbers, SEXP integer
     return R_NilValue;
 }
 
-/* scikit-learn's get_params()[key] of the state (mojolearn_estimator_get_param, then mojolearn_estimator_get_param_items
- * for a value with elements): list(kind, number, integer, bits, text, handle, numbers, integers, integer_bits, texts):
- * `integer` the INT's value as a double, `bits` its exact int64 words (R/model.R makes a bit64::integer64 of them when
- * a double cannot hold it), `numbers` / `integers` (+ `integer_bits`) / `texts` the elements (NULL when the kind has
- * none). R/model.R turns it into the R value. */
+/* scikit-learn's get_params()[key] of the state as mojolearn_estimator_get_param answers it (the member-case runner's
+ * get_param word, tests/testthat/helper-member_cases.R `mc_get_param`): list(kind, number, integer, bits, text,
+ * handle): `integer` the INT's value as a double, `bits` its exact int64 words, `text` a TEXT's (the text buffer
+ * protocol). One core call (two for a text longer than ML_NAME_CAP). */
 SEXP ml_get_param(SEXP state, SEXP key_) {
     ml_handle *h = ml_live(state);
     const char *key = ml_string(key_, "key");
@@ -2838,9 +3190,8 @@ SEXP ml_get_param(SEXP state, SEXP key_) {
                  mojolearn_estimator_get_param(h->state, key, &kind, &number, &integer, ML_TB, ML_TC, &length,
                                                &handle));
     if (rc != 0) ml_raise_core("estimator_get_param", rc);
-    static const char *names[] = {"kind", "number", "integer", "bits", "text", "handle", "numbers", "integers",
-                                  "integer_bits", "texts"};
-    SEXP out = PROTECT(ml_named_list(10, names));
+    static const char *names[] = {"kind", "number", "integer", "bits", "text", "handle"};
+    SEXP out = PROTECT(ml_named_list(6, names));
     SET_VECTOR_ELT(out, 0, Rf_ScalarInteger((int)kind));
     SET_VECTOR_ELT(out, 1, Rf_ScalarReal(number));
     SET_VECTOR_ELT(out, 2, Rf_ScalarReal((double)integer));
@@ -2851,100 +3202,10 @@ SEXP ml_get_param(SEXP state, SEXP key_) {
     /* the TEXT (its *text_length bytes; 0 for every other kind: "") */
     SET_VECTOR_ELT(out, 4, Rf_ScalarString(Rf_mkCharLenCE(text, kind == MOJOLEARN_VALUE_TEXT ? (int)length : 0, CE_UTF8)));
     SET_VECTOR_ELT(out, 5, Rf_ScalarReal((double)handle));
-    if (kind == MOJOLEARN_VALUE_DATETIMES) {
-        /* ABI 15 (lane forms-c item 2f; mojolearn_estimator_get_param_times): a DATETIMES value's elements in R's own
-         * tick, whole SECONDS since 1970 (unit 7 's', count 1: the core converts and floors; NaT is INT64_MIN), as the
-         * doubles of `numbers`, which R/model.R wraps as POSIXct (`.ml_param_value`); nothing converted here but the
-         * int64 -> double of R's numeric vector */
-        int64_t count = 0;
-        ML_CHECK("estimator_get_param_times",
-                 mojolearn_estimator_get_param_times(h->state, key, 7, 1, 0, NULL, 0, &count));
-        if (count < 0 || count > INT_MAX) Rf_error("mojolearn: %s answered %lld times", key, (long long)count);
-        int64_t *ticks = (int64_t *)ml_alloc(count > 0 ? count : 1, sizeof(int64_t));
-        ML_CHECK("estimator_get_param_times",
-                 mojolearn_estimator_get_param_times(h->state, key, 7, 1, 0, ticks, count, &count));
-        SEXP tv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)count));
-        double *tvd = REAL(tv);  /* taken once */
-        for (int64_t k = 0; k < count; k++) tvd[k] = ticks[k] == INT64_MIN ? NA_REAL : (double)ticks[k];
-        SET_VECTOR_ELT(out, 6, tv);
-        UNPROTECT(2);
-        return out;
-    }
-    if (kind == MOJOLEARN_VALUE_TREE || kind == MOJOLEARN_VALUE_DICT) {
-        /* lane thin8-g2 (core8 g2 #6; mojolearn_estimator_get_param_tree): a NESTED value (a param_grid, param groups;
-         * core9 item 4: a DICT too, answered as a TREE_DICT of its text / number keys and values: the items branch's
-         * dict key split below is no longer reached)
-         * whole, in the TREE form a caller sends, sized by a first call: `integers` its 2n node words (as doubles: every
-         * word is a kind | count << 8 or an exact int / handle), `numbers` its n node numbers, `texts` its n node texts
-         * (a character vector). R/model.R `.ml_tree_value` decodes the nodes; nothing is decided here. */
-        int64_t n = 0, tlen = 0;
-        ML_CHECK("estimator_get_param_tree",
-                 mojolearn_estimator_get_param_tree(h->state, key, &n, NULL, NULL, NULL, 0, &tlen));
-        if (n < 1 || n > INT_MAX / 2 || tlen < 0) Rf_error("mojolearn: %s answered %lld nodes", key, (long long)n);
-        int64_t *words = (int64_t *)ml_alloc(2 * n, sizeof(int64_t));
-        char *tbuf = (char *)ml_alloc(tlen + 1, 1);
-        SEXP nv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
-        ML_CHECK("estimator_get_param_tree",
-                 mojolearn_estimator_get_param_tree(h->state, key, &n, words, REAL(nv), tbuf, tlen + 1, &tlen));
-        SEXP wv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)(2 * n)));
-        double *wvd = REAL(wv);  /* taken once */
-        for (int64_t k = 0; k < 2 * n; k++) wvd[k] = (double)words[k];  /* small-loop(the value's node words) */
-        SEXP tv = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n));
-        int64_t at = 0;
-        for (int64_t k = 0; k < n && at <= tlen; k++) {  /* small-loop(the value's node texts, NUL-ended back to back) */
-            int64_t len = 0;
-            while (at + len < tlen && tbuf[at + len] != '\0') len++;  /* small-loop(one node's text) */
-            SET_STRING_ELT(tv, (R_xlen_t)k, Rf_mkCharLenCE(tbuf + at, (int)len, CE_UTF8));
-            at += len + 1;
-        }
-        SET_VECTOR_ELT(out, 6, nv);
-        SET_VECTOR_ELT(out, 7, wv);
-        SET_VECTOR_ELT(out, 9, tv);
-        UNPROTECT(4);
-        return out;
-    }
-    /* (ABI 11: `number` is an ARRAY's column count) */
-    int is_ints = kind == MOJOLEARN_VALUE_INTEGERS;
-    int with_items = kind == MOJOLEARN_VALUE_NUMBERS || kind == MOJOLEARN_VALUE_ARRAY || is_ints ||
-                     kind == MOJOLEARN_VALUE_TEXTS || kind == MOJOLEARN_VALUE_ESTIMATOR_LIST;
-    if (with_items) {
-        /* lane behind-c-b (E3, mojolearn_estimator_get_param_sizes): the exact element counts of the value's three parts,
-           sized by the core (was the sizing call of mojolearn_estimator_get_param_items and this glue's per-kind table:
-           doubles 2 x count, integers for INTEGERS / ESTIMATOR_LIST only, none for a TEXTS value). One call, as before */
-        int64_t n_numbers = 0, n_ints = 0, tlen = 0, count = 0;
-        ML_CHECK("estimator_get_param_sizes", mojolearn_estimator_get_param_sizes(h->state, key, &n_numbers, &n_ints,
-                                                                                  &tlen));
-        if (n_numbers < 0 || n_numbers > INT_MAX || n_ints < 0 || n_ints > INT_MAX || tlen < 0) {
-            Rf_error("mojolearn: %s answered %lld items", key, (long long)(n_numbers > n_ints ? n_numbers : n_ints));
-        }
-        double *nums = (double *)ml_alloc(n_numbers > 0 ? n_numbers : 1, sizeof(double));
-        int64_t *ints = (int64_t *)ml_alloc(n_ints > 0 ? n_ints : 1, sizeof(int64_t));
-        char *tbuf = (char *)ml_alloc(tlen + 1, 1);
-        tbuf[0] = '\0';
-        ML_CHECK("estimator_get_param_items", mojolearn_estimator_get_param_items(
-            h->state, key, n_numbers > 0 ? nums : NULL, n_numbers, n_ints > 0 ? ints : NULL, n_ints,
-            tbuf, tlen + 1, &count, &tlen));
-        SEXP nv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n_numbers));
-        if (n_numbers > 0) memcpy(REAL(nv), nums, (size_t)n_numbers * sizeof(double));
-        SET_VECTOR_ELT(out, 6, nv);
-        UNPROTECT(1);
-        if (n_ints > 0 || is_ints || kind == MOJOLEARN_VALUE_ESTIMATOR_LIST) {
-            SEXP iv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n_ints));
-            SEXP ib = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n_ints));
-            double *ivd = REAL(iv);  /* taken once (REAL() is a call into R per use) */
-            for (int64_t k = 0; k < n_ints; k++) ivd[k] = (double)ints[k];  /* the parameter's elements */
-            if (n_ints > 0) memcpy(REAL(ib), ints, (size_t)n_ints * sizeof(int64_t));
-            SET_VECTOR_ELT(out, 7, iv);
-            SET_VECTOR_ELT(out, 8, ib);
-            UNPROTECT(2);
-        }
-        if (tlen > 0) {
-            /* items joined by "\x1f" (a dict's text keys, a TEXTS value's items, an estimator list's names) */
-            SEXP tv = PROTECT(Rf_ScalarString(Rf_mkCharLenCE(tbuf, (int)tlen, CE_UTF8)));
-            SET_VECTOR_ELT(out, 9, tv);
-            UNPROTECT(1);
-        }
-    }
+    /* (Deleted, lane adopt-r-matlab (core-forms B4): the value's elements, numbers / integers / texts, read by
+     * mojolearn_estimator_get_param_times, _get_param_tree or _get_param_sizes + _get_param_items, for R/model.R's
+     * per-key get_params decoding: get_params() reads the core's whole answer, `.ml_get_params`; the member-case
+     * runner's get_param word reads the kind, number, integer, handle and text only.) */
     UNPROTECT(1);
     return out;
 }
@@ -3037,20 +3298,47 @@ SEXP ml_save(SEXP state) {
     return raw;
 }
 
+/* lane adopt-r-matlab (core-forms R15): the class a state blob holds (mojolearn_state_class: the blob carries it; THE
+ * TEXT BUFFER PROTOCOL), one string. */
+SEXP ml_state_class(SEXP blob) {
+    ml_check_library();
+    if (TYPEOF(blob) != RAWSXP) Rf_error("mojolearn: a saved state's blob is a raw vector");
+    const void *bytes = XLENGTH(blob) > 0 ? (const void *)RAW(blob) : NULL;
+    int64_t length = 0, rc = 0;
+    char *buf = NULL;
+    ML_TEXT_READ(rc, buf, length, ML_NAME_CAP, mojolearn_state_class(bytes, (int64_t)XLENGTH(blob), ML_TB, ML_TC,
+                                                                      &length));
+    if (rc != 0) ml_raise_core("state_class", rc);
+    return Rf_ScalarString(Rf_mkCharLenCE(buf, (int)length, CE_UTF8));
+}
+
 /* The state a blob holds, as the R state of `estimator` (mojolearn_state_load, that class expected: another class or
- * another library build refused in the core's words). */
+ * another library build refused in the core's words). Lane adopt-r-matlab (core-forms R15): `estimator` NULL expects
+ * no class: the state is the blob's own class (mojolearn_state_class), the name its handle carries. */
 SEXP ml_restore(SEXP estimator, SEXP blob) {
     ml_check_library();
     if (TYPEOF(blob) != RAWSXP) Rf_error("mojolearn: a saved state's blob is a raw vector");
-    const char *name = ml_string(estimator, "estimator");
+    SEXP own = PROTECT(Rf_isNull(estimator) ? ml_state_class(blob) : estimator);
+    const char *name = ml_string(own, "estimator");
     if (strlen(name) >= ML_NAME_CAP) Rf_error("mojolearn: estimator name too long");
     int64_t family = -1, state = 0;
     ML_CHECK("state_load", mojolearn_state_load(XLENGTH(blob) > 0 ? (const void *)RAW(blob) : NULL,
-                                                (int64_t)XLENGTH(blob), MOJOLEARN_DEVICE_DEFAULT, name, &family,
-                                                &state));
+                                                (int64_t)XLENGTH(blob), MOJOLEARN_DEVICE_DEFAULT,
+                                                Rf_isNull(estimator) ? NULL : name, &family, &state));
     SEXP ptr = ml_adopt(family, state, name);
-    UNPROTECT(1);
+    UNPROTECT(2);
     return ptr;
+}
+
+/* lane adopt-r-matlab (core-forms R13; the member-case runner's items_refuse word, a test probe as ml_text_protocol is):
+ * a LIST attribute's item count asked with MOJOLEARN_ITEMS_REFUSE, so an attribute that is no list is refused in the
+ * core's one text. */
+SEXP ml_attribute_items(SEXP state, SEXP name) {
+    ml_handle *h = ml_live(state);
+    int64_t items = MOJOLEARN_ITEMS_REFUSE;
+    ML_CHECK("attribute_items", mojolearn_estimator_attribute_items(h->estimator, h->state,
+                                                                    ml_string(name, "attribute"), &items));
+    return Rf_ScalarReal((double)items);
 }
 
 /* ---- the column and the fitted digest (ABI 7, lane CAPI-DEVICES) ----------------------------------- */

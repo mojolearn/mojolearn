@@ -281,11 +281,16 @@ end
 % lane forms-b: the plan's containers (cell rows, rows, a Map, a sparse record, a cut output), explicit folds laid out as
 % THE FOLDS WORDS, a cv of folds through a real function call, a record argument sent as its parts
 function test_forms_b()
-% (thin6-g2: a method's / function's output container is the core's nested RESULT, read by read_result below; the one
-% container MATLAB builds is a keyed state attribute's map)
-m = mojolearn.Model.keyed_map({'a'; 'b'}, [2; 7]);
-check(isa(m, 'containers.Map') && strcmp(m(7), 'b'), 'a keyed state attribute: a Map from the keys read');
-check(isequal(mojolearn.Model.keyed_map([], [2; 7]), []), 'None stays []');
+% (thin6-g2: a method's / function's output container is the core's nested RESULT, read by read_result below; lane
+% adopt-r-matlab, core-forms B1: a keyed state attribute's map is made from the core's named states, Model.m
+% present_models: the test of `keyed_map` is deleted with it)
+% THE KEY SEGMENTS and the empty mapping (core-forms AUDIT ADDENDA): a caller's key decoded, an empty dict a struct
+s = mojolearn.Model.read_result({'d.a%2Eb', 'd.%s0', 'd.%r0%2E5', 'd.%T'}, {1, 2, 3, 4}, struct('ml_form', [1 0]));
+check(isequal(mojolearn.Model.path_parts('d.%i-1'), {'d', '-1'}), 'a negative int key segment');
+check(isstruct(s.d) && numel(fieldnames(s.d)) == 4, 'four decoded keys');
+meta = struct('ml_form', [1 1], 'nesting', {{'e'}}, 'nesting_forms', 3, 'nesting_counts', 0);
+e = mojolearn.Model.read_result({'x'}, {1}, meta);
+check(isstruct(e.e) && isempty(fieldnames(e.e)), 'MOJOLEARN_NESTING_MAPPING: an empty struct');
 % THE ONE NESTED RESULT READER (lane adapters-thin K1): VALUE the one field; a tuple "0", "1" under a root TUPLE a cell
 % row; rows "<i>.<j>" a cell of cell rows; dotted names nested; CSR a sparse matrix
 check(isequal(mojolearn.Model.read_result({'a'}, {5}, struct('ml_form', [0 0])), 5), 'VALUE: the one field');
@@ -1002,19 +1007,16 @@ w = {'ref', 'refs', 'dict', 'array_value', 'vector', 'construct_lists', 'from', 
      'function', 'result', 'states', 'training_digest', 'get_param', 'ctor', 'make_only', 'at', 'row', 'col', ...
      'apply', 'nan', 'absent', 'count', 'partition', 'distinct', 'not_in', 'less_than', 'at_most', 'ratio_to', ...
      'shape_any', 'ref_at', 'ref_row', 'ref_col', 'ref_apply', 'ref_scale', 'ref_shift', 'ref_plus', 'ref_minus', ...
-     'case_dir_expect', 'or_served', 'contains_all', 'hex', 'framework'};
+     'case_dir_expect', 'or_served', 'contains_all', 'hex', 'framework', ...
+     ... % lane adopt-r-matlab: the words of src/capi/tests/member_cases_core_forms.json (core-forms)
+     'present', 'get_params', 'closed', 'items_refuse', 'state_save', 'state_load', 'attribute_cm', 'named_fit'};
 end
 
-function why = mc_words_cannot(word)
+function why = mc_words_cannot(word) %#ok<INUSD>
 % the version-2 words MATLAB cannot run, each with its reason ('' for any other word). (Lane thin9-g2: 'framework'
-% left it: mojolearn.Model.from_framework makes it.) Audit core-forms (2026-12-10): the words of
-% src/capi/tests/member_cases_core_forms.json are SKIPPED with this reason (counted, printed) until MATLAB's adoption
-% lane teaches each one; then it moves to mc_words_known.
+% left it: mojolearn.Model.from_framework makes it. Lane adopt-r-matlab: the core-forms words left it, taught to
+% mc_call; none is left.)
 why = '';
-if any(strcmp(word, {'present', 'get_params', 'closed', 'items_refuse', 'state_save', 'state_load', ...
-                     'attribute_cm', 'named_fit'}))
-    why = 'a core-forms word this runner learns with MATLAB''s adoption of the core''s answers (core-forms-ADOPT.md)';
-end
 end
 
 function T = replay_members(T, shard, nshard, column)
@@ -1762,6 +1764,18 @@ end
 outs = cell(1, n);
 [outs{1:n}] = on.model.apply_method(method, args{:});
 out = struct('kind', 'answer', 'names', {names}, 'values', {outs});
+if g(call, 'named_fit', false) && isstruct(outs{1}) && isscalar(outs{1})
+    % lane adopt-r-matlab (core-forms B2 `named_fit`): the fit's result object, answered by the core in the fit's RESULT
+    % (Model.m fit_method), its fields by their Python names and "@result_class" its class (the method data's)
+    ro = rmfield(outs{1}, intersect(fieldnames(outs{1}), {'model'}));
+    rnames = fieldnames(ro)';
+    rvalues = struct2cell(ro)';
+    if isfield(mi, 'result_class')
+        rnames{end + 1} = '@result_class';
+        rvalues{end + 1} = mi.result_class;
+    end
+    out = struct('kind', 'answer', 'names', {rnames}, 'values', {rvalues});
+end
 end
 
 function state = mc_make(c, cls, construct, framework)
@@ -2400,13 +2414,33 @@ if isKey(slots, on_name)
     on = slots(on_name);  % (a containers.Map takes one level of indexing: the slot first, then its fields)
 end
 blob = on;
-if ~any(strcmp(op, {'make', 'load', 'function'})) && (~isstruct(on) || ~strcmp(on.kind, 'state'))
+if ~any(strcmp(op, {'make', 'load', 'function', 'state_load'})) && (~isstruct(on) || ~strcmp(on.kind, 'state'))
     mc_fail(c, 'on %s: no such state (refused, or never made)', on_name);
     return;
 end
 switch op
     case 'method'
         [answer, err] = mc_try(@() mc_method(c, on, name, call));
+    case 'present'
+        [answer, err] = mc_try(@() mc_present(c, on, name));
+    case 'get_params'
+        [answer, err] = mc_try(@() mc_get_params(on, name));
+    case 'closed'
+        [answer, err] = mc_try(@() mc_closed(on));
+    case 'items_refuse'
+        [answer, err] = mc_try(@() struct('kind', 'fields', 'names', {{'items'}}, 'values', ...
+            {{mojolearn.internal.mojolearn_mex('attribute_items', on.model.Handle, on.cls, name)}}));
+    case 'state_save'
+        [answer, err] = mc_try(@() mc_state_save(on));
+    case 'state_load'
+        if ~isstruct(blob) || ~isfield(blob, 'blob')
+            mc_fail(c, 'state_load %s: no saved blob (the state_save refused, or never made)', on_name);
+            return;
+        end
+        [answer, err] = mc_try(@() mc_state_load(blob));
+    case 'attribute_cm'
+        % (core-forms B6: m.attribute reads a rank-3 attribute column-major from the core, MATLAB's own order)
+        [answer, err] = mc_try(@() struct('kind', 'fields', 'names', {{name}}, 'values', {{on.model.attribute(name)}}));
     case 'attribute'
         [answer, err] = mc_try(@() struct('kind', 'fields', 'names', {{name}}, 'values', {{on.model.attribute(name)}}));
     case 'digest'
@@ -2495,18 +2529,22 @@ out = struct('kind', 'answer', 'names', {names}, 'values', {outs});
 end
 
 function out = mc_result(c, on, name)
-% version 2 `result`: a handle attribute's RESULT (mojolearn_estimator_result) through the gateway's attribute_states,
-% what m.attribute reads a state attribute with: its states adopted as models (deleted at the case's end), answered as
-% the RESULT's fields (the attribute's name: the handles; 'family': their families) beside the models
-[hs, fams, classes] = mojolearn.internal.mojolearn_mex('attribute_states', on.model.Handle, name, on.cls);
-if isstruct(hs)
+% version 2 `result`: a handle attribute's answer through the gateway's 'present' (lane adopt-r-matlab, core-forms B1:
+% mojolearn_estimator_present, what m.attribute reads a state attribute with; was its 'attribute_states', deleted): its
+% states adopted as models (deleted at the case's end), answered as the RESULT's fields (the attribute's name: the
+% handles; 'family': their families) beside the models
+r = mojolearn.internal.mojolearn_mex('present', on.model.Handle, name);
+if ~isfield(r, 'ml_states')
     % audit r8-core: a RESULT of fields, no states (a multi-output classes_, MultiOutputClassifier's: the items "0",
     % "1", CONFORMANCE_MEMBER_CASES.md section 5) answers its fields by the core's names, as the C runner reads them
     % (was refused here as broken)
-    out = struct('kind', 'fields', 'names', {hs.ml_fields}, ...
-                 'values', {cellfun(@(v) mojolearn.Model.adopt_field(v), hs.values, 'UniformOutput', false)});
+    out = struct('kind', 'fields', 'names', {r.names}, ...
+                 'values', {cellfun(@(v) mojolearn.Model.adopt_field(v), r.values, 'UniformOutput', false)});
     return;
 end
+hs = r.ml_states;
+fams = r.families;
+classes = r.classes;
 models = cell(1, numel(hs));
 for k = 1:numel(hs)
     models{k} = mojolearn.Model.adopt(hs(k), fams(k), classes{k}, true);
@@ -2514,6 +2552,66 @@ end
 c('owned') = [c('owned'), models];
 out = struct('kind', 'answer', 'names', {{name, 'family'}}, 'values', {{double(hs(:)), double(fams(:))}}, ...
              'models', {models});
+end
+
+% lane adopt-r-matlab (the core-forms words, src/capi/tests/member_cases_core_forms.json; the C runner's
+% member_cases_run.h is the model):
+function out = mc_present(c, on, name)
+% `present`: an attribute's answer whole through the gateway's 'present' (mojolearn_estimator_present), read by the one
+% nested reader; an answer of states adopted as models (deleted at the case's end)
+r = mojolearn.internal.mojolearn_mex('present', on.model.Handle, name, 0);
+if isfield(r, 'ml_states')
+    models = arrayfun(@(k) mojolearn.Model.adopt(r.ml_states(k), r.families(k), r.classes{k}, true), ...
+                      1:numel(r.ml_states), 'UniformOutput', false);
+    c('owned') = [c('owned'), models];
+    out = struct('kind', 'answer', 'names', {{name}}, 'values', {{models}});
+    return;
+end
+v = mojolearn.Model.read_result(r.names, r.values, r);
+if isstruct(v) && isscalar(v)
+    out = struct('kind', 'fields', 'names', {fieldnames(v)'}, 'values', {struct2cell(v)'});
+else
+    out = struct('kind', 'fields', 'names', {{name}}, 'values', {{v}});
+end
+end
+
+function out = mc_get_params(on, deep)
+% `get_params`: get_params(deep) whole (the gateway's 'get_params', mojolearn_estimator_get_params), a mapping by key;
+% name "deep" asks deep = true
+r = mojolearn.internal.mojolearn_mex('get_params', on.model.Handle, double(strcmp(deep, 'deep')));
+r.ml_form(1) = 1;
+v = mojolearn.Model.read_result(r.names, r.values, r);
+if ~isstruct(v), v = struct(); end
+out = struct('kind', 'fields', 'names', {fieldnames(v)'}, 'values', {struct2cell(v)'});
+end
+
+function out = mc_closed(on)
+% `closed`: the class's closed words as the core raises them (the gateway's 'closed': mojolearn_estimator_closed_text as
+% a refusal, raised from its parts): kind (the identifier's class word), message and text
+try
+    mojolearn.internal.mojolearn_mex('closed', on.cls);
+    error('mojolearn_test:fail', 'the closed words were not raised');
+catch err
+    if strcmp(err.identifier, 'mojolearn_test:fail'), rethrow(err); end
+    kind = regexprep(err.identifier, '^mojolearn:', '');
+    out = struct('kind', 'fields', 'names', {{'kind', 'message', 'text'}}, ...
+                 'values', {{kind, err.message, err.message}});
+end
+end
+
+function out = mc_state_save(on)
+% `state_save`: the state blob (the gateway's 'state_save') and the class it holds ('state_class', mojolearn_state_class)
+bytes = mojolearn.internal.mojolearn_mex('state_save', on.model.Handle, on.model.Family);
+out = struct('kind', 'fields', 'names', {{'class', 'length'}}, ...
+             'values', {{mojolearn.internal.mojolearn_mex('state_class', bytes), double(numel(bytes))}}, 'blob', bytes);
+end
+
+function out = mc_state_load(saved)
+% `state_load`: a state back from a state_save's blob with no class expected (the gateway's 'state_load', ''), a model
+% of the class the core names for it
+[h, f] = mojolearn.internal.mojolearn_mex('state_load', saved.blob, '');
+cls = mojolearn.internal.mojolearn_mex('class', h);
+out = struct('kind', 'state', 'model', mojolearn.Model.adopt(h, f, cls, true), 'cls', cls);
 end
 
 function out = mc_get_param(on, key)

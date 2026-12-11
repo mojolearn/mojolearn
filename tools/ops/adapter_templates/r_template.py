@@ -446,8 +446,8 @@ def rich_constructor(e, named, arrays_param, data_name):
 
 
 def method_data(m):
-    """A method's data for the runtime: its output form and shape rule, and (the fit method) its keyword params'
-    value types (R/model.R `.ml_keywords`)."""
+    """A method's data for the runtime: its output form and shape rule, its call form and what its answer holds (a grid
+    candidate's values, a result object)."""
     m = _method_of(m)
     # the core's method name as the element name (the runtime looks the method up by it): quoted where R cannot read
     # it bare (a protocol method's __len__; lane adapter-names: a reserved word, Tensor's `repeat`), r_key
@@ -459,12 +459,8 @@ def method_data(m):
     # rank, and the core routes it by the method's schema, MOJOLEARN_CLASSES_GIVEN)
     # (lane A2-R: no `y_optional` any more: a missing y always reaches the core, which refuses a required one in
     # Python's words and fits without an optional one; MOJOLEARN_INPUT_Y_OPTIONAL, ABI 9 amended)
-    # the keywords' value types, with the array-valued inputs (lane W2-GEN, offer.KEYWORD_INPUTS: exog, lengths,
-    # classes travel as named values under the input's name)
-    types = [(q["name"], q["value"]) for q in m["params"]]
-    types += list(m["keyword_input_types"])  # (adapters4, difference 7: the plan's one table)
-    if types:
-        text += ", params = c(%s)" % ", ".join("%s = %s" % (r_key(n), json.dumps(v)) for n, v in types)
+    # (lane adopt-r-matlab, core-forms B5: no `params`, the keywords' value types: R/model.R sends every keyword value
+    # untyped and the core reads it by the method's parameter types; no runtime reads them here)
     if m.get("query") is not None:
         text += ", query = %dL" % m["query"]  # the core's query word (C24); the glue reads it from the core too
     # lane W2-GEN (features 2, 3): the call form R takes (R/model.R `.ml_call_named`): "result" (every output kept in
@@ -482,6 +478,10 @@ def method_data(m):
         # presented in X's terms (the glue's `ml_x_terms_dst`; every form is asked of mojolearn_member_call_form, lane
         # behind-c-b E2), no steps word
         text += ", xform = TRUE"
+    if m.get("grid_candidates"):
+        # lane adopt-r-matlab (core-forms B3): the candidate's VALUES ("one") or every candidate's ("list") in the call's
+        # RESULT, a nested estimator the handle the caller gave (R/model.R `.ml_call_named`, the glue's want_result 4)
+        text += ", grid_candidates = %s" % json.dumps(m["grid_candidates"])
     if m["result_object_attributes"]:
         # feature 6: the method returns an object of those attribute reads (STL fit's DecomposeResult)
         text += ", result_object = c(%s), result_class = %s" % (
@@ -855,10 +855,9 @@ def mapped_names(estimators):
 
 def estimator_data(e):
     # (r_key: a reserved word or a name R cannot read bare is quoted; lane adapter-fix)
-    # (lane wiring-rows, plan "bools_mask": TotalCountNormalizer's columns) "integers|bools_mask" added: R/model.R
-    # `.ml_values` sends a logical vector as INTEGERS | MOJOLEARN_VALUE_BOOLS and an integer vector as INTEGERS
-    values = ", ".join("%s = %s" % (r_key(p["name"]), json.dumps(
-        p["value"] + ("|integers|bools_mask" if p.get("bools_mask") else ""))) for p in e["params"])
+    # (lane adopt-r-matlab, core-forms B5: the "values" table of each parameter's value type is no longer emitted: R's
+    # `.ml_values` sends every container untyped and the core reads it by the parameter's stated type; get_params is
+    # the core's whole answer, so no runtime reads the parameter names from here either)
     methods = ", ".join(method_data(m) for m in e["offered_methods"])
     attrs = ", ".join(json.dumps(a["name"]) for a in e["attributes"])
     # ABI 7: the devices and numeric modes its family has kernels for (the manifest's)
@@ -875,9 +874,9 @@ def estimator_data(e):
     if e["result_class_name"]:
         # lane wire-gen (G0): Python's results class whose instance is this fitted estimator (GEEResults): its R class
         family += ", result_r_class = %s" % json.dumps("mojolearn_" + snake(e["result_class_name"]))
-    return ("  %s = list(r_class = %s, role = %s, %s%s,\n    values = c(%s),\n    methods = list(%s),\n"
+    return ("  %s = list(r_class = %s, role = %s, %s%s,\n    methods = list(%s),\n"
             "    attributes = c(%s)%s%s)" % (r_key(e["name"]), json.dumps("mojolearn_" + snake(e["name"])),
-                                             json.dumps(e["role"]), served, family, values, methods, attrs,
+                                             json.dumps(e["role"]), served, family, methods, attrs,
                                              readings_data(e), attribute_forms(e)))
 
 
@@ -904,7 +903,7 @@ def attribute_forms(e):
         out += ",\n    states = c(%s)" % ", ".join(json.dumps(n) for n in states)
     # lane r8-jrlo (as go_template.py's accessor of a "result" attribute): a meta-estimator's RESULT attribute that is
     # no state (MultiOutputClassifier's classes_, a search's cv_results_), read by R/model.R `attribute()` through
-    # mojolearn_estimator_result (the glue's `ml_attribute_result`); the plain read refuses it in the core's words
+    # mojolearn_estimator_present (the glue's `ml_present`; lane adopt-r-matlab); the plain read refuses it in the core's words
     results = [a["name"] for a in e["attributes"] if a.get("result") and not a.get("state")]
     if results:
         out += ",\n    results = c(%s)" % ", ".join(json.dumps(n) for n in results)
@@ -1157,9 +1156,9 @@ def functions_r(plans):
             # adapters4 (genfix4 G4-1): an output of one RESULT field per key (a named list; src glue `by_key`)
             extra += ", by_key = c(%s)" % ", ".join(json.dumps(n) for n in f["by_key_outputs"])
         extra += function_forms_r(f)
-        rows.append("  %s = list(arrays = c(%s), values = c(%s), outputs = c(%s)%s)" % (
+        # (lane adopt-r-matlab, core-forms B5: no "values" table of the params' value types: R's `.ml_values` reads none)
+        rows.append("  %s = list(arrays = c(%s), outputs = c(%s)%s)" % (
             json.dumps(f["path"]), ", ".join(json.dumps(a["name"]) for a in f["arrays"]),
-            ", ".join("%s = %s" % (r_key(p["name"]), json.dumps(p["value"])) for p in f["params"]),
             ", ".join("%s = %s" % (r_key(o["name"]), json.dumps(o["kind"])) for o in f["outputs"]),
             extra))
     out += [",\n".join(rows), ")", ""]
@@ -1309,7 +1308,8 @@ def generated_r(plans):
            "# `classes` of a fit whose y holds numeric labels the core encodes (MOJOLEARN_CLASSES_LABELS).",
            ".ml_classes_labels <- %dL" % words["classes_labels"],
            "# ABI 11 (lane W2-GEN, decision (q)): the LENT flag or-ed into an ARRAY / INTEGERS value's kind at",
-           "# construction and set_params (0: a manifest without it; R/model.R `.ml_lend`), and the package version.",
+           "# construction and set_params (0: a manifest without it; R offers none lent since core-forms B5), and the",
+           "# package version.",
            ".ml_value_flags <- c(lent = %dL)" % int(words["value_lent"]),
            ".ml_package_version <- %s" % json.dumps(str(words["package_version"])), "",
            "# Per estimator: its R class, role, each parameter's value type (R/model.R .ml_values), its methods'",
