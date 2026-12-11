@@ -8163,7 +8163,10 @@ def _verify_columns(coverage, flags, fields):
     if rc:
         _raise("verify_coverage" if coverage else "verify_run", rc)
     try:
-        return {name: list(_result_field(result.value, name)) for name in fields}
+        # (lane fields-form: the RESULT's one read, each named field copied from it; a field it does not list is
+        # still read by name and raises as before)
+        directory = _result_form(result.value)[3]
+        return {name: list(_result_field(result.value, name, None, directory)) for name in fields}
     finally:
         _result_free(result.value)
 
