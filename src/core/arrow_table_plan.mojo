@@ -584,7 +584,12 @@ def table_label_word(descriptor: Int, accept: Int) raises -> Int:
     var dtype = _table_written(plan, accept, letter, width)
     if _by_pointer(plan, accept, source, dtype):
         return source  # lane interchange: read by pointer in its own dtype (`table_numeric_array`), one column
-    var word = source if (source != dtype and member_keeps_label_dtype(source)) else dtype
+    # audit interchange: a column dtype the reader takes as it is (int32 under the core reals) stays the label dtype when
+    # the table is written (several chunks), as when it is read by pointer above and as a strided y of it: one rule per
+    # input dtype (capi `_strided_in`'s table y, the same test)
+    var taken = accept if accept != 0 else ADMIT_ACCEPT_CORE_REALS
+    var word = source if (source != dtype and source >= 0 and (member_keeps_label_dtype(source)
+                                                               or (taken & (1 << source)) != 0)) else dtype
     return word | (_AT_Y_MATRIX if plan.cols > 1 else 0)
 
 

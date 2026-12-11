@@ -1025,7 +1025,11 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         # cores); the columns' own dtype is kept as the label dtype as the strided rule keeps it. One bit test for
         # every other call
         var t = table_numeric_array("y", call.y.data, ADMIT_ACCEPT_CORE_REALS, held.y)
-        if t.source != t.dtype and member_present_keeps_label_dtype(t.source):
+        # audit interchange (one label dtype per input dtype, whatever container): a column the strided y takes as it
+        # is (int32: ADMIT_ACCEPT_CORE_REALS) keeps its dtype when written too (several chunks), as one clean chunk
+        # read by pointer and a NumPy int32 y do (core/arrow_table_plan.mojo `table_label_word`, the same rule)
+        if t.source != t.dtype and t.source >= 0 and (member_present_keeps_label_dtype(t.source)
+                                                       or (ADMIT_ACCEPT_CORE_REALS & (1 << t.source)) != 0):
             held.y_source = t.source
         call.y = MemberMatrix(t.address, t.rows, t.cols, t.dtype | (MEMBER_Y_MATRIX if t.rank == 2 else 0))
     elif (call.y.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.y.data != 0:
