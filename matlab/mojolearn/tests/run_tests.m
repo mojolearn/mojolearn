@@ -310,6 +310,11 @@ check(issparse(s) && isequal(size(s), [2 3]) && full(s(1, 2)) == 5 && full(s(2, 
 % leaves the cell as it is
 folds = {{[1 2 3], [4 5]}, {[4 5], [1 2 3]}};
 check(isequal(mojolearn.Model.core_value(folds), folds), 'core_value leaves explicit folds a cell');
+splitter = mojolearn.model_selection.check_cv('cv', 2);
+again = mojolearn.model_selection.check_cv('cv', splitter);
+check(isequal(again, splitter), 'check_cv returns the given splitter');
+clear again;
+check(isequal(mojolearn.model_selection.check_cv('cv', splitter), splitter), 'the given splitter stays live');
 % a cv of explicit folds through the core (cross_validate, when this library serves it)
 try
     X = fixture_x();

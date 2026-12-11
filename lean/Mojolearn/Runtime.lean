@@ -747,6 +747,7 @@ param)` scalar handle as a model, the caller's own `Estimator` when it is the ha
 twice), 0 as `.none`. Ownership only. -/
 def functionStates (states : Array String) (handles : Array (String × Int64 × String)) (given : Kwargs)
     (v : Value) : IO Value := do
+  let _ := given  -- Retained for callers of this helper. Marked outputs already hold their input object.
   match v with
   | .fields fs =>
     let mut out : Array (String × Value) := #[]
@@ -755,13 +756,13 @@ def functionStates (states : Array String) (handles : Array (String × Int64 × 
         out := out.push (k, ← stateRows x)
       else
         match handles.find? (·.1 == k) with
-        | some (_, fam, gp) => out := out.push (k, ← answeredHandle fam gp given x)
+        | some (_, fam, _) => out := out.push (k, ← answeredHandle fam x)
         | Option.none => out := out.push (k, x)
     return .fields out
   | other =>
     if states.size > 0 then stateRows other
     else match handles[0]? with
-      | some (_, fam, gp) => answeredHandle fam gp given other
+      | some (_, fam, _) => answeredHandle fam other
       | Option.none => return other
 where
   stateRows (x : Value) : IO Value := do
@@ -775,15 +776,14 @@ where
         let h := match words[2 * j + 1]! with | .int i => i | _ => 0
         models := models.push (← adopt fam h)
       return .list models
-  answeredHandle (fam : Int64) (gp : String) (given : Kwargs) (x : Value) : IO Value := do
+  answeredHandle (fam : Int64) (x : Value) : IO Value := do
+    if let .estimator _ := x then return x
     let h := match x with
       | .int i => i
       | .array a => a.getInt 0
       | _ => 0
     if h == 0 then return .none
-    match given.find? (·.1 == gp) with
-    | some (_, .estimator e) => if stateHandle e == h then return .estimator e else adopt fam h
-    | _ => adopt fam h
+    adopt fam h
 
 /-- A whole argument's C-only parts (a record such as `read_smiles`' result, given as its named arrays): each a
 function array under its own name. -/

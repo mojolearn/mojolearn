@@ -1038,19 +1038,21 @@ classdef Model < handle
                     if isempty(i) || isequal(outs{i}, [])
                         continue;
                     end
+                    if ischar(outs{i})
+                        g = find(strcmp(names, outs{i}), 1);
+                        if isempty(g) || ~isa(values{g}, 'mojolearn.Model')
+                            error('mojolearn:given', 'Missing caller model for %s.', outs{i});
+                        end
+                        outs{i} = values{g};
+                        continue;
+                    end
                     h = int64(outs{i}(1));
                     if h == 0
                         outs{i} = [];
                         continue;
                     end
-                    given = spec.handle_given{s};
-                    g = find(strcmp(names, given), 1);
-                    if ~isempty(given) && ~isempty(g) && isa(values{g}, 'mojolearn.Model') && values{g}.live() == h
-                        outs{i} = values{g};
-                    else
-                        cls = mojolearn.internal.mojolearn_mex('class', h);
-                        outs{i} = mojolearn.Model.adopt(h, spec.handle_families(s), cls, false);
-                    end
+                    cls = mojolearn.internal.mojolearn_mex('class', h);
+                    outs{i} = mojolearn.Model.adopt(h, spec.handle_families(s), cls, false);
                 end
             end
             % (thin3-g2: no families output to cut: the core leaves it out of the RESULT)

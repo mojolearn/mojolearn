@@ -1191,9 +1191,7 @@ def function_forms_r(f):
     handles = [o for o in f["outputs"] if "handle_family" in o]
     if handles:
         out += ", handles = list(%s)" % ", ".join(
-            "%s = list(family = %d%s)" % (json.dumps(o["name"]), o["handle_family"],
-                                          (", given = %s" % json.dumps(o["given_param"])) if o.get("given_param")
-                                          else "")
+            "%s = list(family = %d)" % (json.dumps(o["name"]), o["handle_family"])
             for o in handles)
     if f["state_rows_outputs"]:
         # thin3-g2 (thin2-core rows 16-17, plan `state_rows_outputs`): an output of NEW state handles the core answers

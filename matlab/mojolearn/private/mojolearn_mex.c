@@ -4436,7 +4436,20 @@ static void cmd_function_call(ML_ARGS) {
     memset(&d, 0, sizeof d);
     if (result != 0) {
         ml_result_dir(result, &d);
-        int64_t pk = ml_dir_at(&d, "@present");
+        int64_t pk = -1;
+        for (int64_t i = d.count; i < d.listed; i++) {
+            const char *field = ml_dir_name(&d, i);
+            if (!strcmp(field, "@present")) pk = i;
+            else if (!strncmp(field, "@given.", 7)) {
+                const int64_t *w = d.words + ML_FW * i;
+                for (int64_t k = 0; k < n_out; k++) {
+                    if (!strcmp(oname[k], field + 7)) {
+                        mxSetCell(outs, (mwIndex)k, ml_cstr((const char *)(intptr_t)w[12]));
+                        break;
+                    }
+                }
+            }
+        }
         if (pk >= 0) {
             const int64_t *pw = d.words + ML_FW * pk;
             size_t pn = pw[11] > 0 ? (size_t)pw[11] : 0;
@@ -4457,6 +4470,8 @@ static void cmd_function_call(ML_ARGS) {
         }
         if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) {
             double x = values[scalar++];
+            const mxArray *given = mxGetCell(outs, (mwIndex)k);
+            if (given != NULL && mxIsChar(given)) continue;  /* caller's model */
             /* thin6-g2 (thin6-core M3): a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL, its value word 0 / 1:
              * MATLAB's logical by that dtype word (Model.m's "bool_outputs" map of the manifest's list is deleted) */
             if (sdtypes[k] == MOJOLEARN_DTYPE_BOOL) {

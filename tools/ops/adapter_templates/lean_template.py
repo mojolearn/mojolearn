@@ -1355,7 +1355,7 @@ def function_text(f, slot):
             slot, lean_string(f["path"]), arr, kw, lean_string(f["by_key_outputs"][0]))
     else:
         call = "Runtime.function %d %s (%s) %s" % (slot, lean_string(f["path"]), arr, kw)
-    states = outputs_states(f, kw)
+    states = outputs_states(f)
     if states:
         # lane forms-b round 2 ("state_family" / "handle_family"): answered states as models that own them
         call = "(%s =<< %s)" % (states, call)
@@ -1376,21 +1376,21 @@ def function_text(f, slot):
 # nested by the output's name.)
 
 
-def outputs_states(f, kw):
-    """Lane forms-b round 2 (wiring-core's "state_family" and "handle_family" + "given_param"): `Runtime.functionStates
-    states handles <kw>` (an IO function of the call's answer; `kw` the call's named values, where a given param is
-    found), or None when no output answers a state."""
+def outputs_states(f):
+    """Wrap newly owned state outputs. The result reader returns marked inputs as their original estimators."""
     # (lane thin3-g3, thin2-core rows 16-17: the core answers a state output as (family, handle) rows, plan
     # `state_rows_outputs`; no families output is named)
     rows = f["state_rows_outputs"] if "state_rows_outputs" in f else [
         o["name"] for o in f.get("outputs") or [] if isinstance(o.get("state_family"), str)]
     states = [lean_string(n) for n in rows]
-    handles = ["(%s, %d, %s)" % (lean_string(o["name"]), int(o["handle_family"]), lean_string(o.get("given_param") or ""))
+    # Preserve Runtime.functionStates' calling convention. The packed reader
+    # has already resolved any borrowed model from the function's own Kwargs.
+    handles = ['(%s, %d, "")' % (lean_string(o["name"]), int(o["handle_family"]))
                for o in f.get("outputs") or [] if "handle_family" in o]
     if not states and not handles:
         return None
-    return "Runtime.functionStates (#[%s] : Array String) (#[%s] : Array (String × Int64 × String)) %s" % (
-        ", ".join(states), ", ".join(handles), kw)
+    return "Runtime.functionStates (#[%s] : Array String) (#[%s] : Array (String × Int64 × String)) #[]" % (
+        ", ".join(states), ", ".join(handles))
 
 
 def function_parts(functions):

@@ -4430,27 +4430,35 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
      * without zi): the RESULT's form field "@present" (one uint8 per visible output, in mojolearn_function_output's
      * order; kept only when one is absent). Audit of lane behind-c-b: restored (a SCALAR keeps its slot whether it exists
      * or not). One test per call; the bytes read once. */
-    uint8_t *present;
-    present = NULL;
-    if (result != 0 && no > 0 && ml_result_has(result, "@present")) {
-        int64_t prows = 0, pcols = 0, pdtype = -1;
-        present = (uint8_t *)ml_salloc(&sc, (size_t)no);
-        if (present == NULL) {
-            why = ml_fail("out of memory");
-            goto done;
-        }
-        /* (lane fields-form: a form field of the RESULT's one read, its uint8 bytes copied: no call; the outputs it does
-         * not cover exist) */
-        int64_t at = ml_dir_find(result, "@present"), nb = 0;
-        const void *stored = at >= 0 ? ml_dir_bytes(at, &nb) : NULL;
-        memset(present, 1, (size_t)no);
-        if (stored != NULL && nb > 0) {
-            memcpy(present, stored, (size_t)(nb < no ? nb : no));
-        } else if (at < 0) {
-            rc = ml_result_get(result, "@present", present, no, MOJOLEARN_DTYPE_U8, &prows, &pcols, &pdtype);
-            if (rc != 0) {
-                why = ml_core_text("mojolearn_result_get", rc);
-                goto done;
+    const uint8_t *present = NULL;
+    int64_t present_count = 0;
+    lean_object **borrowed = NULL;
+    if (result != 0 && no > 0) {
+        if (ml_dir_load(result) != 0) { why = t_err; goto done; }
+        for (int64_t i = t_dir.form[1]; i < t_dir.listed; i++) {
+            const char *field = ml_dir_name(i);
+            if (!strcmp(field, "@present")) {
+                present = (const uint8_t *)ml_dir_bytes(i, &present_count);
+            } else if (!strncmp(field, "@given.", 7)) {
+                int64_t n = 0;
+                const char *param = (const char *)ml_dir_bytes(i, &n);
+                if (borrowed == NULL) borrowed = (lean_object **)ml_salloc(&sc, (size_t)no * sizeof *borrowed);
+                if (borrowed == NULL) { why = ml_fail("out of memory"); goto done; }
+                for (int64_t k = 0; k < no; k++) {
+                    if (strcmp(field + 7, f->names[k])) continue;
+                    for (size_t g = 0; g < lean_array_size(values); g++) {
+                        lean_object *pair = lean_array_get_core(values, g);
+                        if (param != NULL && !strcmp(param, lean_string_cstr(lean_ctor_get(pair, 0)))) {
+                            borrowed[k] = lean_ctor_get(pair, 1);
+                            break;
+                        }
+                    }
+                    if (borrowed[k] == NULL || lean_is_scalar(borrowed[k]) || lean_obj_tag(borrowed[k]) != V_ESTIMATOR) {
+                        why = ml_fail("missing caller model for %s", field);
+                        goto done;
+                    }
+                    break;
+                }
             }
         }
     }
@@ -4460,7 +4468,7 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
     j = 0;
     for (int64_t k = 0; k < no; k++) {
         lean_object *v = NULL;
-        if (dforms[k] == MOJOLEARN_CALL_FORM_NONE || (present != NULL && present[k] == 0)) {
+        if (dforms[k] == MOJOLEARN_CALL_FORM_NONE || (present != NULL && k < present_count && present[k] == 0)) {
             if (f->kinds[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) j++;  /* (its place in `values`) */
             if (outs[k] != NULL) {
                 lean_dec(outs[k]);
@@ -4469,7 +4477,10 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
             v = ml_v_none();
         } else if (f->kinds[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) {
             double x = vals[j++];
-            if (result != 0 && ml_result_has(result, f->names[k])) v = ml_result_field(result, f->names[k]);
+            if (borrowed != NULL && borrowed[k] != NULL) {
+                v = borrowed[k];
+                lean_inc(v);
+            } else if (result != 0 && ml_result_has(result, f->names[k])) v = ml_result_field(result, f->names[k]);
             /* lane thin6-g3 (thin6-core M3): a flag the core answers as MOJOLEARN_DTYPE_BOOL (its value word 0 / 1) is
              * Lean's Bool; read from the core's dtype word (was Runtime.lean `boolsOf` by the plan's names) */
             else if (ddtypes[k] == MOJOLEARN_DTYPE_BOOL) v = ml_v_bool(x != 0.0);
