@@ -1,0 +1,207 @@
+{
+ "cases": {
+  "fold_edge": {
+   "X": {
+    "f32_hex": [
+     "3f95c99d",
+     "3f87d90a",
+     "3f9a6a1a",
+     "3fab1eea",
+     "3f95c99e",
+     "3f87d90a",
+     "3f9a6a1a",
+     "3fab1eea"
+    ],
+    "shape": [
+     2,
+     4
+    ]
+   },
+   "fold_edge": {
+    "feature": 0,
+    "node": 0,
+    "offset_f32_hex": "3fc6643c",
+    "scale_f32_hex": "405a74fe",
+    "threshold_f32_hex": "bfa5e787",
+    "tree": 0
+   },
+   "ort": {
+    "label": [
+     0,
+     0
+    ],
+    "outputs": [
+     "label",
+     "probabilities"
+    ],
+    "probabilities": {
+     "f32_hex": [
+      "3f4d89d9",
+      "3e362762",
+      "3c9d89d9",
+      "3f307293",
+      "3e95423d",
+      "3c9d89d9"
+     ],
+     "shape": [
+      2,
+      3
+     ]
+    }
+   }
+  },
+  "rows": {
+   "X": {
+    "f32_hex": [
+     "3fee674f",
+     "3f87d90a",
+     "3f9a6a1a",
+     "3fab1eea",
+     "3fd1ae5a",
+     "3fe87ac0",
+     "3fec6a23",
+     "3ff25f1e",
+     "3ff2b27c",
+     "3ff4562f",
+     "3fb6960e",
+     "3ffd108a",
+     "3f961bd4",
+     "3f956150",
+     "3ff3ea7a",
+     "3fcc4152",
+     "3fa218c5",
+     "3f930987",
+     "3ffbbaad",
+     "3f937332",
+     "3fab55ac",
+     "3fb19d8d",
+     "3fadab46",
+     "3f883539",
+     "3ffbe47d",
+     "3f84a565",
+     "3f87956d",
+     "3f88e083",
+     "3fc6d10f",
+     "3fad9d0c",
+     "3faa6891",
+     "3fd1f1cd"
+    ],
+    "shape": [
+     8,
+     4
+    ]
+   },
+   "ort": {
+    "label": [
+     1,
+     2,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0
+    ],
+    "outputs": [
+     "label",
+     "probabilities"
+    ],
+    "probabilities": {
+     "f32_hex": [
+      "3ebb13b1",
+      "3f1d89d9",
+      "3c9d89d9",
+      "00000000",
+      "3e86b050",
+      "3f3ca7d8",
+      "3c579436",
+      "3f3ca1af",
+      "3e800000",
+      "3e0fc0fc",
+      "3f0a56a6",
+      "3ea37238",
+      "3e0fc0fc",
+      "3f28a77e",
+      "3e4da110",
+      "3e946e94",
+      "3f240f9b",
+      "3d8dc8dd",
+      "3e800000",
+      "3f300000",
+      "3d800000",
+      "3f03d0e4",
+      "3eee859b",
+      "3c9d89d9"
+     ],
+     "shape": [
+      8,
+      3
+     ]
+    }
+   },
+   "sklearn": {
+    "label": [
+     1,
+     2,
+     1,
+     1,
+     1,
+     1,
+     1,
+     0
+    ],
+    "probabilities": {
+     "f32_hex": [
+      "3ebb13b1",
+      "3f1d89d9",
+      "3c9d89d9",
+      "00000000",
+      "3e86b050",
+      "3f3ca7d8",
+      "3c579436",
+      "3f3ca1af",
+      "3e800000",
+      "3e0fc0fc",
+      "3f0a56a5",
+      "3ea37237",
+      "3e0fc0fc",
+      "3f28a77d",
+      "3e4da110",
+      "3e946e94",
+      "3f240f9a",
+      "3d8dc8dd",
+      "3e800000",
+      "3f300000",
+      "3d800000",
+      "3f03d0e4",
+      "3eee859b",
+      "3c9d89d9"
+     ],
+     "shape": [
+      8,
+      3
+     ]
+    }
+   }
+  }
+ },
+ "classes": [
+  0,
+  1,
+  2
+ ],
+ "info": {
+  "ir_version": 8,
+  "ops": [
+   "ai.onnx.ml:Scaler",
+   "ai.onnx.ml:TreeEnsembleClassifier"
+  ],
+  "opset_import": {
+   "": 17,
+   "ai.onnx.ml": 1
+  },
+  "producer": "skl2onnx 1.17.0"
+ },
+ "kind": "classifier",
+ "model": "rf_pipeline.onnx"
+}

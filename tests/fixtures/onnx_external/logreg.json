@@ -1,0 +1,159 @@
+{
+ "cases": {
+  "rows": {
+   "X": {
+    "f32_hex": [
+     "3fee674f",
+     "3f87d90a",
+     "3f9a6a1a",
+     "3fab1eea",
+     "3fd1ae5a",
+     "3fe87ac0",
+     "3fec6a23",
+     "3ff25f1e",
+     "3ff2b27c",
+     "3ff4562f",
+     "3fb6960e",
+     "3ffd108a",
+     "3f961bd4",
+     "3f956150",
+     "3ff3ea7a",
+     "3fcc4152",
+     "3fa218c5",
+     "3f930987",
+     "3ffbbaad",
+     "3f937332",
+     "3fab55ac",
+     "3fb19d8d",
+     "3fadab46",
+     "3f883539",
+     "3ffbe47d",
+     "3f84a565",
+     "3f87956d",
+     "3f88e083",
+     "3fc6d10f",
+     "3fad9d0c",
+     "3faa6891",
+     "3fd1f1cd"
+    ],
+    "shape": [
+     8,
+     4
+    ]
+   },
+   "ort": {
+    "label": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "outputs": [
+     "output_label",
+     "output_probability"
+    ],
+    "probabilities": {
+     "f32_hex": [
+      "3ea86858",
+      "3f195f85",
+      "3d93627d",
+      "3d18732e",
+      "3f03624f",
+      "3ee62cfc",
+      "3d3def6e",
+      "3f2fb6b7",
+      "3e88d4a4",
+      "3e8b4a1f",
+      "3ee41361",
+      "3e90a27f",
+      "3e791556",
+      "3eecbb1a",
+      "3e96ba3d",
+      "3ec98076",
+      "3eff857f",
+      "3ddbe82e",
+      "3eba859f",
+      "3f167690",
+      "3d446a04",
+      "3e8fe629",
+      "3f177697",
+      "3e025950"
+     ],
+     "shape": [
+      8,
+      3
+     ]
+    }
+   },
+   "sklearn": {
+    "label": [
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "probabilities": {
+     "f32_hex": [
+      "3ea8685a",
+      "3f195f83",
+      "3d936281",
+      "3d187333",
+      "3f03624e",
+      "3ee62cfe",
+      "3d3def71",
+      "3f2fb6b7",
+      "3e88d4a4",
+      "3e8b4a21",
+      "3ee41360",
+      "3e90a27f",
+      "3e791558",
+      "3eecbb18",
+      "3e96ba3d",
+      "3ec9807b",
+      "3eff857a",
+      "3ddbe82c",
+      "3eba85a1",
+      "3f16768f",
+      "3d446a06",
+      "3e8fe62c",
+      "3f177696",
+      "3e025951"
+     ],
+     "shape": [
+      8,
+      3
+     ]
+    }
+   }
+  }
+ },
+ "classes": [
+  0,
+  1,
+  2
+ ],
+ "info": {
+  "ir_version": 8,
+  "ops": [
+   ":Cast",
+   "ai.onnx.ml:LinearClassifier",
+   "ai.onnx.ml:Normalizer",
+   "ai.onnx.ml:ZipMap"
+  ],
+  "opset_import": {
+   "": 9,
+   "ai.onnx.ml": 1
+  },
+  "producer": "skl2onnx 1.17.0"
+ },
+ "kind": "classifier",
+ "model": "logreg.onnx"
+}

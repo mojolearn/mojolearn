@@ -61,7 +61,7 @@ Generate the fixtures on Linux with Python 3.11. Set `WHEEL` to the absolute pat
 
     python3.11 -m venv "$HOME/.venvs/onnx-ext"
     . "$HOME/.venvs/onnx-ext/bin/activate"
-    python3 -m pip install "$WHEEL" pytest numpy==1.26.4 scikit-learn==1.5.2 skl2onnx==1.17.0 onnx==1.16.2 onnxruntime==1.19.2
+    python3 -m pip install "$WHEEL" pytest numpy==1.26.4 scikit-learn==1.5.2 skl2onnx==1.17.0 onnx==1.16.2 onnxruntime==1.19.2 protobuf==4.25.5
     python3 -I tools/fixtures/onnx_external/generate.py
     MOJOLEARN_REQUIRE_ONNX_FIXTURES=1 MOJOLEARN_LIB_NAME=mojolearn_core MOJOLEARN_EXPECT_ONNX_MODE=identical python3 -I -m pytest -q tests/api/test_onnx_external.py
 

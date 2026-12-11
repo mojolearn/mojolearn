@@ -1,0 +1,48 @@
+{
+ "cases": {
+  "labels": {
+   "ort": {
+    "codes": [
+     1,
+     0,
+     -1,
+     2,
+     -1
+    ]
+   },
+   "sklearn": {
+    "refusal": "ValueError: y contains previously unseen labels: 'zebr'"
+   },
+   "unseen": [
+    2,
+    4
+   ],
+   "y": [
+    "dog",
+    "cat",
+    "zebra",
+    "fish",
+    ""
+   ]
+  }
+ },
+ "classes": [
+  "cat",
+  "dog",
+  "fish"
+ ],
+ "default_int64": -1,
+ "info": {
+  "ir_version": 8,
+  "ops": [
+   "ai.onnx.ml:LabelEncoder"
+  ],
+  "opset_import": {
+   "": 17,
+   "ai.onnx.ml": 2
+  },
+  "producer": "skl2onnx 1.17.0"
+ },
+ "kind": "label_encoder",
+ "model": "label_encoder.onnx"
+}

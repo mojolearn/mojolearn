@@ -63,7 +63,7 @@ import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 OUT = ROOT / "tests" / "fixtures" / "onnx_external"
-PINS = {"numpy": "1.26.4", "scikit-learn": "1.5.2", "skl2onnx": "1.17.0", "onnx": "1.16.2", "onnxruntime": "1.19.2"}
+PINS = {"numpy": "1.26.4", "scikit-learn": "1.5.2", "skl2onnx": "1.17.0", "onnx": "1.16.2", "onnxruntime": "1.19.2", "protobuf": "4.25.5"}
 #: the default domain's opset and ai.onnx.ml 3 (TreeEnsembleClassifier v3, LinearClassifier v1, LabelEncoder v2): the
 #: opsets Mojolearn's import reads (core/onnx_ml_import.mojo "VERSIONS READ"); ai.onnx.ml 5 would write TreeEnsemble
 OPSETS = {"": 17, "ai.onnx.ml": 3}

@@ -1,0 +1,46 @@
+{
+ "command": "python3 -I tools/fixtures/onnx_external/generate.py",
+ "files": {
+  "label_encoder.json": "2b0d6ece460be80909144d3cec9b8c7621a297669c6c47bae3dea07625cf5b05",
+  "label_encoder.onnx": "5f414e626ad90d2e4f85a8f90ad6293c8450c59199db4aaba670b83432a2d414",
+  "logreg.json": "2daa3d6620d4f4d26472dc2eeae06cb3ada2bad10c36a9a053aa941dc1c51d81",
+  "logreg.onnx": "17ebc0c44a35c30d56324a06649efc551e755c9e67117cee39f1b3403227ccdb",
+  "rf.json": "fb86d4a32f2947dfe2c7d0bc899ae8572eb45a226eb478e48bed17327bfc73f9",
+  "rf.onnx": "bf4c1fe634c20d8d0b1ced026a3b2f6a100af572c0e28e6fc70c45a3dc061751",
+  "rf_pipeline.json": "b4eff10faf598843eefa5e68a6fa9148c56165751d065dd6b7ff418ab3ee6371",
+  "rf_pipeline.onnx": "b3a258227acb233d3fce196a412582048a32a792ef7c392b0938b597cdbda6cf",
+  "zero_threshold.json": "7fc546cc41d180b41a22fdd15236daecadeecb0cfadf537ac19862f3b8d89287",
+  "zero_threshold.onnx": "d019e7ca7d1df3d23e2386a1358193449da41cd5db9a535e56cad77742fb556b"
+ },
+ "onnxruntime": {
+  "intra_op_num_threads": 1,
+  "providers": [
+   "CPUExecutionProvider"
+  ]
+ },
+ "opsets": {
+  "ai.onnx": 17,
+  "ai.onnx.ml": 3
+ },
+ "packages": {
+  "numpy": "1.26.4",
+  "onnx": "1.16.2",
+  "onnxruntime": "1.19.2",
+  "protobuf": "4.25.5",
+  "scikit-learn": "1.5.2",
+  "skl2onnx": "1.17.0"
+ },
+ "pinned": true,
+ "pins": {
+  "numpy": "1.26.4",
+  "onnx": "1.16.2",
+  "onnxruntime": "1.19.2",
+  "protobuf": "4.25.5",
+  "scikit-learn": "1.5.2",
+  "skl2onnx": "1.17.0"
+ },
+ "platform": "Linux-6.8.0-149-generic-x86_64-with-glibc2.35",
+ "python": "3.11.15",
+ "seed": 20261211,
+ "tool": "tools/fixtures/onnx_external/generate.py (lane onnx-ext, 2026-12-11)"
+}
