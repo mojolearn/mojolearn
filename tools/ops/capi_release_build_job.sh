@@ -461,13 +461,7 @@ if [ -n "$SMOKE_PID" ]; then
     wait "$SMOKE_PID" 2> /dev/null
     # its verdict leads the line: a failed, stopped or timed-out compile is red here, never read as passed or skipped
     # (with CAPI_ADAPTER_BLOCKING=1 the mojo adapter's red unit, which reads the same .done, fails the job above)
-    sdone=$(cat "$SMOKE_BIN.done" 2> /dev/null)
-    case "$sdone" in
-        "rc=0 "*) SMOKE_NOTE="green: compiled; $SMOKE_NOTE; $sdone" ;;
-        "rc=124 "*|"rc=137 "*) SMOKE_NOTE="red: stopped at its ${MOJO_SMOKE_TIMEOUT:-10800}s deadline (MOJO_SMOKE_TIMEOUT); $SMOKE_NOTE; $sdone" ;;
-        rc=*) SMOKE_NOTE="red: did not compile; $SMOKE_NOTE; $sdone" ;;
-        *) case "$SMOKE_NOTE" in "not run:"*) ;; *) SMOKE_NOTE="red: ended without a result (stopped or killed); $SMOKE_NOTE" ;; esac ;;
-    esac
+    case "$SMOKE_NOTE" in "not run:"*) ;; *) SMOKE_NOTE="$(mojo_smoke_verdict "$SMOKE_BIN"); $SMOKE_NOTE" ;; esac
     SMOKE_NOTE="$SMOKE_NOTE (logs/mojo-smoke.log)"
     printf '%s\n' 'logs/mojo-smoke.log' >> "$RES/persist-keep.txt"
 fi

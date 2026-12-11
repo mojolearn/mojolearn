@@ -134,12 +134,5 @@ fi
 if [ -n "$SMOKE_PID" ]; then
     wait "$SMOKE_PID" 2> /dev/null
     # the verdict leads the line: a failed, stopped or timed-out compile is red, never read as passed or skipped
-    sdone=$(cat "$SMOKE_BIN.done" 2> /dev/null)
-    case "$sdone" in
-        "rc=0 "*) sv=green ;;
-        "rc=124 "*|"rc=137 "*) sv="red: stopped at its ${MOJO_SMOKE_TIMEOUT:-10800}s deadline (MOJO_SMOKE_TIMEOUT)" ;;
-        rc=*) sv="red: did not compile" ;;
-        *) sv="red: ended without a result (stopped or killed)" ;;
-    esac
-    echo "MOJO SMOKE $sv ${sdone:+($sdone) }($O/mojo-smoke.log)"
+    echo "MOJO SMOKE $(mojo_smoke_verdict "$SMOKE_BIN") ($O/mojo-smoke.log)"
 fi

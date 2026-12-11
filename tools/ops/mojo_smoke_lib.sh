@@ -66,6 +66,17 @@ mojo_smoke_build() {
     return "$rc"
 }
 
+mojo_smoke_verdict() {  # <out binary>: "green" or "red: <why>" from its .done (none: stopped or killed before it)
+    local d
+    d=$(cat "$1.done" 2> /dev/null)
+    case "$d" in
+        "rc=0 "*) echo "green ($d)" ;;
+        "rc=124 "*|"rc=137 "*) echo "red: stopped at its ${MOJO_SMOKE_TIMEOUT:-10800}s deadline, MOJO_SMOKE_TIMEOUT ($d)" ;;
+        rc=*) echo "red: did not compile ($d)" ;;
+        *) echo "red: ended without a result (stopped or killed)" ;;
+    esac
+}
+
 mojo_smoke_peak_kb() {
     local v def=${1:-62914560}
     v=$(awk -F'\t' '$1 == "mojo-smoke" && $2 ~ /^[0-9]+$/ {a = b; b = d; d = $2} END {m = a; if (b > m) m = b; if (d > m) m = d; if (m > 0) print m}' \
