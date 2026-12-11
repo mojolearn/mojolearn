@@ -4552,11 +4552,25 @@ static const ml_entry ml_commands[] = {
  * max(nlhs, 1) arrays only), and the others are destroyed. */
 #define ML_OUT_MAX 8
 
+/* Audit adopt-r-matlab: the MEX unloaded (clear mex, clear functions, MATLAB's exit) with a command's handles still held
+ * (it left the MEX without returning and without this file's error path, and no command ran since): freed here, and the
+ * pairs' malloc'd memory with them. Registered at every entry (mexAtExit keeps the last; the same function). */
+static void ml_at_exit(void) {
+    if (g_held_n > 0 || g_held_result != 0 || g_held_error != 0) ml_release_held();
+    free(g_held);
+    g_held = NULL;
+    g_held_n = 0;
+    g_held_cap = 0;
+}
+
 void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[]) {
+    mexAtExit(ml_at_exit);
     /* this command holds nothing yet. Lane adopt-r-matlab: what the last command still held (it left the MEX without
      * returning and without this file's error path, which frees them: an allocation that failed, an interrupt) is
-     * freed now; the pairs' memory is malloc'd and kept (ml_hold_state) */
-    if (g_held_n > 0 || g_held_result != 0) ml_release_held();
+     * freed now; the pairs' memory is malloc'd and kept (ml_hold_state). Correct because no command re-enters this MEX
+     * (the MATLAB functions it calls, mexCallMATLAB / ml_call_matlab: isscalar, char, keys, values, mojolearn.Error,
+     * mojolearn.Model.warn, never call mojolearn_mex) and a command that returns clears the record (below). */
+    if (g_held_n > 0 || g_held_result != 0 || g_held_error != 0) ml_release_held();
     g_ml_given = 0;
     g_ml_bytes = 0;
     if (nrhs < 1 || !mxIsChar(prhs[0])) ml_fail("mojolearn_mex: the first argument is a command name");
