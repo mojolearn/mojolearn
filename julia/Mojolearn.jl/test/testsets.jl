@@ -625,11 +625,25 @@ end
                 @test out.kind === :NotImplementedError
                 continue
             end
-            @test size(out, 1) == fx.rows
+            if s.rich !== nothing && Tuple(Symbol(o[1]) for o in s.rich.outputs) == (:distances, :indices)
+                @test keys(out) == (:distances, :indices)
+                @test size(out.distances) == size(out.indices)
+                @test size(out.indices, 1) == fx.rows
+            else
+                @test size(out, 1) == fx.rows
+            end
             # sized as its base method where its shape is the base's (predict_log_proba as predict_proba)
             i = findfirst(t -> t.op == s.op && t.query < 0 && t.output == Mojolearn._OUTPUT.rows && t.shape === s.shape,
                           slots)
-            i === nothing || @test size(out) == size(Mojolearn._apply(m, slots[i], X, nothing, nothing, NamedTuple()))
+            if i !== nothing
+                base = Mojolearn._apply(m, slots[i], X, nothing, nothing, NamedTuple())
+                if out isa NamedTuple
+                    @test keys(out) == keys(base)
+                    @test map(size, out) == map(size, base)
+                else
+                    @test size(out) == size(base)
+                end
+            end
         end
     end
     asked == 0 && @info "no offered query method at this schema: the query sizing path is not replayed"
@@ -1202,6 +1216,10 @@ same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64
     u = Mojolearn._Named()
     Mojolearn._pack_tree!(u, "value", "a\0é"; leaves = true)
     @test u.handles[end][2] == 5 && u.texts[end] == UInt8[0x61, 0x00, 0xc3, 0xa9, 0x00]
+    record = Mojolearn.DigestRecord("Layer", Pair{String,Any}["field" => ("a\0b",)])
+    Mojolearn._pack_tree!(u, "value", record; leaves = true)
+    # Record, field name, tuple, text leaf, with one terminator per node in that order.
+    @test u.texts[end] == collect(codeunits("Layer\0field\0\0a\0b\0"))
     p = Float32[0.5, -1.0, 0.25]
     g = Float32[0.25, 0.5, -0.5]
     opt = SGD([p]; lr = 0.5)

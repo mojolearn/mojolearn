@@ -954,11 +954,20 @@ end
 # The core writes the structure text (core/runtime_digest_value.mojo). (Deleted: `_digest_parts`, the encoder.)
 function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::Integer = 0, leaves::Bool = false)
     words, numbers, texts = Int64[], Float64[], UInt8[]
+    # All three buffers use preorder. Emit the container's text slot before visiting its children.
+    function container!(j, kind, count, name = "")
+        words[2j + 1] = kind | (Int64(count) << 8)
+        if !isempty(name)
+            occursin('\0', name) && throw(ArgumentError("$key holds a text with a NUL character"))
+            append!(texts, codeunits(name))
+        end
+        push!(texts, 0x00)
+    end
     function node(x)  # driver-loop: over the value's nodes (its structure, never its array elements)
         j = length(numbers)
         push!(words, 0, 0)
         push!(numbers, 0.0)
-        kind, count, exact, text, raw = Int64(0), 0, Int64(0), "", nothing
+        kind, exact, text, raw = Int64(0), Int64(0), "", nothing
         if x === nothing
             kind = _VALUE.None
         elseif x isa Bool
@@ -979,38 +988,43 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
             push!(v.nested, x)
             kind, exact = _VALUE.estimator, _live(x)
         elseif x isa AbstractDict || x isa NamedTuple
-            kind, count = _TREE_DICT, length(x)
+            container!(j, _TREE_DICT, length(x))
             for (k, e) in pairs(x)
                 node(k isa Symbol ? String(k) : k)
                 node(e)
             end
+            return nothing
         elseif leaves && x isa AbstractVector{UInt8}
             # thin4-g2 (thin3-core, "MOJOLEARN_TREE_BYTES ... word 2 = its byte count + 1"): the bytes RAW, the core
             # writes their hex (the same digest). (Deleted: bytes2hex here.)
             kind, raw = _TREE_BYTES, x
         elseif !leaves && x isa Pair
             # (a fold given as train => test: a TUPLE of its two sides; digest reads a Pair as the struct it is)
-            kind, count = _TREE_TUPLE, 2
+            container!(j, _TREE_TUPLE, 2)
             node(first(x)); node(last(x))
+            return nothing
         elseif x isa Tuple || (x isa AbstractVector && !(eltype(x) <: Number && arrays !== nothing))
-            kind, count = x isa Tuple ? _TREE_TUPLE : _TREE_LIST, length(x)
+            container!(j, x isa Tuple ? _TREE_TUPLE : _TREE_LIST, length(x))
             foreach(node, x)
+            return nothing
         elseif x isa AbstractArray && (!leaves || eltype(x) <: Number)
             arrays === nothing && throw(ArgumentError("$key: an array inside a nested value is not taken by this call"))
             push!(arrays, x)
             kind, exact = _TREE_ARRAY, Int64(offset + length(arrays) - 1)   # (its position in the call's block)
         elseif leaves && x isa DigestRecord
-            kind, text, count = _TREE_RECORD, x.class, length(x.fields)
+            container!(j, _TREE_RECORD, length(x.fields), x.class)
             for (k, e) in x.fields
                 node(k); node(e)
             end
+            return nothing
         elseif leaves && isstructtype(typeof(x)) && !(x isa Number) && !(x isa AbstractArray)
             # a Julia struct is an object: its type's name and every field as Julia holds it (the core's object rule)
             T = typeof(x)
-            kind, text, count = _TREE_RECORD, string(nameof(T)), fieldcount(T)
+            container!(j, _TREE_RECORD, fieldcount(T), string(nameof(T)))
             for f in fieldnames(T)
                 node(String(f)); node(isdefined(x, f) ? getfield(x, f) : nothing)
             end
+            return nothing
         elseif leaves
             kind, text = _TREE_OTHER, string(nameof(typeof(x)))
         else
@@ -1028,7 +1042,7 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
         end
         raw === nothing ? append!(texts, codeunits(text)) : append!(texts, raw)
         push!(texts, 0x00)
-        words[2j + 1] = kind | (Int64(count) << 8)
+        words[2j + 1] = kind
         words[2j + 2] = exact
     end
     node(value)
