@@ -2933,65 +2933,9 @@ SEXP ml_name_state(SEXP state, SEXP estimator) {
     return R_NilValue;
 }
 
-/* ABI 10 (decision (d)): a HANDLE-VALUED attribute (best_estimator_, estimators_, kernel_) of a fitted state
- * (mojolearn_estimator_result): list(states = list(<state>...), families = <integer>), every state a NEW one the R
- * model owns (adopted at once: freed by its finalizer), in the attribute's order (rank 0: one). The result is freed. */
-SEXP ml_attribute_states(SEXP state, SEXP name) {
-    ml_handle *h = ml_live(state);
-    const char *attribute = ml_string(name, "attribute");
-    int64_t result = 0;
-    ML_CHECK("estimator_result", mojolearn_estimator_result(h->state, attribute, &result));
-    int64_t rows = 0, cols = 0, dtype = 0, frows = 0, fcols = 0, fdtype = 0;
-    int64_t rc = mojolearn_result_get(result, attribute, NULL, 0, -1, &rows, &cols, &dtype);
-    if (rc == 0) rc = mojolearn_result_get(result, "family", NULL, 0, -1, &frows, &fcols, &fdtype);
-    if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
-    int64_t n = rows * (cols > 0 ? cols : 1);
-    if (n < 0 || n > INT_MAX || frows * (fcols > 0 ? fcols : 1) != n) {
-        (void)mojolearn_result_free(result);
-        Rf_error("mojolearn: attribute %s answered %lld states", attribute, (long long)n);
-    }
-    int64_t *handles = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
-    int64_t *families = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
-    if (n > 0) {
-        /* the families first, then the handles (lane AUDIT-W2-CAPI): once the handles are read every state can be freed
-         * (mojolearn_member_free needs its family); freeing the RESULT never frees the states it names (the comment here
-         * said it did), so a refusal after the handles frees each state itself */
-        rc = mojolearn_result_get(result, "family", families, n * 8, MOJOLEARN_DTYPE_I64, &frows, &fcols, &fdtype);
-        if (rc == 0) rc = mojolearn_result_get(result, attribute, handles, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols,
-                                               &dtype);
-        /* no handle was read: nothing of the caller's can be named to free (a copy of int64 words into int64) */
-        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
-    }
-    (void)mojolearn_result_free(result);
-    /* (lane thin9-g2, mrun2-g2: "handles", the core's handle words as doubles, read by the member cases' `result`
-     * beside the families; R holds no handle number otherwise) */
-    static const char *names[] = {"states", "families", "handles"};
-    SEXP out = PROTECT(ml_named_list(3, names));
-    SEXP states = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)n));
-    SEXP fams = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)n));
-    SEXP hs = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
-    for (int64_t i = 0; i < n; i++) REAL(hs)[i] = (double)handles[i];
-    SET_VECTOR_ELT(out, 2, hs);
-    UNPROTECT(1);
-    for (int64_t i = 0; i < n; i++) {  /* each handle adopted at once (its finalizer frees it) */
-        SEXP one = ml_adopt(families[i], handles[i], "");
-        /* ABI 11 (the header's LENT rule; AUDIT-W2-GEN R1): a handed-out fitted estimator may borrow its parent's LENT
-         * buffers, so it holds the parent (and the parent's slot) while it lives */
-        R_SetExternalPtrProtected(one, state);
-        SET_VECTOR_ELT(states, (R_xlen_t)i, one);
-        UNPROTECT(1);
-        INTEGER(fams)[i] = (int)families[i];
-    }
-    SET_VECTOR_ELT(out, 0, states);
-    SET_VECTOR_ELT(out, 1, fams);
-    /* ABI 14 (lane adapters2, row 8): one state or a list of them is the core's presented form (STATE / STATES), set as
-     * the "list" attribute of the answer (R/model.R `.ml_attribute_models`; no manifest "list" in R) */
-    int64_t form[6] = {0, 0, 0, 0, 0, 0};
-    ML_CHECK("attribute_form", mojolearn_estimator_attribute_form(h->estimator, h->state, attribute, form));
-    Rf_setAttrib(out, Rf_install("list"), Rf_ScalarLogical(form[0] == MOJOLEARN_PRESENT_STATES));
-    UNPROTECT(3);
-    return out;
-}
+/* (Deleted, lane adopt-r-matlab (core-forms B1): ml_attribute_states, a handle-valued attribute's NEW states read from
+ * mojolearn_estimator_result, then a mojolearn_estimator_attribute_form call for one state or a list: ml_present answers
+ * both in one RESULT, its "@form" saying which, read by ml_result_models.) */
 
 /* ABI 10 (decision (e)): scikit-learn's clone (mojolearn_estimator_clone): a NEW UNFITTED state with the state's
  * parameters, nested estimators as the core cloned them; what R/model.R refits a fitted model's settings on (no named

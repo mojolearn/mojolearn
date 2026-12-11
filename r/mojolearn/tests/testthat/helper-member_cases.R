@@ -570,7 +570,10 @@ mc_public_function <- function(c, path, call) {
 mc_result <- function(on, name) {
   # (lane thin9-g2, mrun2-g2's doubt: the glue's attribute_states answers the handles and families beside the states;
   # each state wrapped as `.ml_attribute_models` wraps it. Was: one NaN per state and no family)
-  r <- mojolearn:::.ml_classed(.Call(mojolearn:::C_ml_attribute_states, mojolearn:::.state(on$model), name))
+  # (lane adopt-r-matlab, core-forms B1: the glue's present, whose answer of states holds the same handles and families;
+  # was its attribute_states, deleted)
+  r <- mojolearn:::.ml_classed(.Call(mojolearn:::C_ml_present, mojolearn:::.state(on$model), name))
+  if (!is.null(attr(r, "ml_form"))) stop(sprintf("%s is not a handle-valued attribute: its answer holds no states", name))
   models <- lapply(r$states, function(state) {
     cls <- mojolearn:::.ml_state_class(state)
     .Call(mojolearn:::C_ml_name_state, state, cls)
