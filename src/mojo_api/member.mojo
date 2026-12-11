@@ -90,7 +90,7 @@ from capi.mojolearn_core_capi import (
 # lane adopt-rust-mojo (core-forms B1, B4, R13, R15): every attribute answer in one RESULT, get_params whole, the class a
 # state blob holds, the RESULT's form (a states answer's handles are freed by `present`)
 from capi.mojolearn_core_capi import (
-    mojolearn_estimator_present, mojolearn_estimator_get_params, mojolearn_state_class,
+    mojolearn_estimator_get_params, mojolearn_state_class,
 )
 from capi.capi_abi import CAPI_ITEMS_REFUSE
 # lane behind-c-b (E2, E3): the form of the coming call (`fit_output_form`) and a get_param value's sizes (`get_param`)
