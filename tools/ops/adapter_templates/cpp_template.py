@@ -1293,8 +1293,10 @@ def _method_body(e, cls, m, form, names, name):
         takes_y = y is not None and not y.get("optional")
         ignored = (" (Python's y=None of this method is ignored there and is not a C++ argument)"
                    if y is not None and not takes_y else "")
-        index = (" (a model fitted on text labels answers the class index into classes_text(): %s_text gives the "
-                 "texts)" % shown_name) if (m["output"].get("role") == "class_codes" and fit_takes_labels(e)
+        # (audit r8-cpp-rust: the core answers a text-label fit's labels as its texts, DECIDED 2; a numeric read of them
+        # is refused in words naming the text form, so the doc names that form, not a class index)
+        index = (" (a model fitted on text labels answers its text labels: %s_text reads them; a numeric T is "
+                 "refused for it)" % shown_name) if (m["output"].get("role") == "class_codes" and fit_takes_labels(e)
                                             and input_of(m, "X") is not None) else ""
         args_doc = ", ".join(n for n, on in (("X", input_of(m, "X") is not None), ("y", takes_y)) if on)
         out.append("    /// %s(%s): %s %s rows, role %s%s%s, sized by the core for the call; T: the element type wanted "
@@ -1357,8 +1359,8 @@ def _method_body(e, cls, m, form, names, name):
         if has_x and m["output"].get("role") == "class_codes" and fit_takes_labels(e):
             text = cpp_name(shown_name + "_text", "method")
             claim("class %s" % cls, names, text, "the text form of method %s" % m["name"])
-            out.append("    /// %s(X): the labels of a model fitted on TEXT labels, as those texts (the class index "
-                       "the core answers, mapped through classes_text()); a model fitted on numeric labels is "
+            out.append("    /// %s(X): the labels of a model fitted on TEXT labels, as those texts (the core's "
+                       "text labels, read as it answers them); a model fitted on numeric labels is "
                        "refused (its %s answers the labels themselves)." % (text, shown_name))
             out += keyword_doc(m)
             out.append("    std::vector<std::string> %s(const Input &X, %sconst Keywords &keywords = Keywords()) {" % (
