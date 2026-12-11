@@ -3183,16 +3183,6 @@ function get_params(m::Estimator{N}) where {N}
     return out
 end
 
-# The address "@lent.<k>" of a get_params RESULT (the caller's memory the core reads), or 0 when the core wrote none
-# (the key's value is not lent). Lane fields-form: a form field of the RESULT's one read (no call; was a shape probe
-# and the field's read by name); absent from the read: 0.
-function _lent_address(rd::_ResultRead, k::String)
-    at = "@lent." * k
-    haskey(rd.index, at) || return Int64(0)
-    v = _read_field(rd, at)
-    return v isa Integer ? Int64(v) : Int64(0)
-end
-
 # ---- the identity digest and the column (ABI 7)
 
 """
@@ -3919,6 +3909,16 @@ struct _ResultRead
     names::Vector{String}  # public fields, then the form fields
     words::Vector{Int64}
     index::Dict{String,Int}
+end
+
+# The address "@lent.<k>" of a get_params RESULT (the caller's memory the core reads), or 0 when the core wrote none
+# (the key's value is not lent). Lane fields-form: a form field of the RESULT's one read (no call; was a shape probe
+# and the field's read by name); absent from the read: 0.
+function _lent_address(rd::_ResultRead, k::String)
+    at = "@lent." * k
+    haskey(rd.index, at) || return Int64(0)
+    v = _read_field(rd, at)
+    return v isa Integer ? Int64(v) : Int64(0)
 end
 
 const _READ_FIELDS = 16

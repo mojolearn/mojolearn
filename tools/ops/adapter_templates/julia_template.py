@@ -149,7 +149,8 @@ RUNTIME_NAMES = {
 # The fields of the runtime's `Estimator` (src/runtime.jl): an attribute of the same name cannot be a property
 # (`model.name`); it stays readable as attribute(model, :name).
 # (lane thin8-g2: "grid" deleted, the core answers the grid it holds)
-MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "fitted", "state_lock", "lent", "held")
+MODEL_FIELDS = ("handle", "family", "mask", "session", "params", "fitted", "state_lock", "lent", "held",
+                "kept_forms", "kept_next", "form_own")
 #: the Julia protocol of a method the manifest marks "protocol" (Python's __len__ / __iter__ / __getitem__ / __call__):
 #: Base's function, extended for the estimator's type (not a package-level name: it shadows nothing), and the runtime
 #: body; "call" makes the model a functor (`model(X; kwargs...)`, Julia's form of Python's model(X))
