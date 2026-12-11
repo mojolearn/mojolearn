@@ -957,9 +957,9 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
       state = if (is.null(r$dsts[[i]])) NULL else .ml_new_state_model(r$dsts[[i]], o$cls),
       tensors = if (is.null(r$fields[[o$name]])) NULL
                 else lapply(as.vector(r$fields[[o$name]]), function(id) .ml_tensor(model, id)),
-      data = .ml_text_value(.ml_function_output(r$fields[[o$name]]), o$text),
+      data = .ml_text_value(r$fields[[o$name]], o$text),
       scalar = r$value,
-      array = .ml_function_output(r$fields[[o$name]]),
+      array = r$fields[[o$name]],
       NULL)
     if (o$kind %in% c("self", "none")) next
     if (!is.null(val)) values[[o$name]] <- val
@@ -1275,16 +1275,15 @@ is_live <- function(model) {
 # (lane thin8-g2: `.ml_named_keywords`, the fit keywords padded with NULL handles, is deleted: `.ml_keywords` gives the
 # glue's 8-part list, the nested models' states included)
 
-# The fields of a method's RESULT (the glue copied each out: R/model.R reshapes a rank above 2), read by the one nested
-# reader (`.ml_result_read`): one field (VALUE) as itself, several as a named list (dotted names nested: a nested_result
-# method's "a.b" is result$a$b; ABI 15, lane adapters-thin K6: `.ml_nest` and its "a__b" split deleted).
+# The fields of a method's RESULT (the glue copied each out in R's layout at every rank: lane adopt-r-matlab, B6), read
+# by the one nested reader (`.ml_result_read`): one field (VALUE) as itself, several as a named list (dotted names
+# nested: a nested_result method's "a.b" is result$a$b; ABI 15, lane adapters-thin K6: `.ml_nest` and its "a__b" split
+# deleted). (Deleted, lane adopt-r-matlab: the per-field `.ml_function_output` reshape and its attribute copy.)
 .ml_result_value <- function(fields, meth = NULL) {
   if (is.null(fields)) return(NULL)
-  f <- lapply(fields, .ml_function_output)
-  attributes(f) <- c(attributes(f), attributes(fields)[grepl("^ml_", names(attributes(fields)))])
   # (several outputs arrive in Python's tuple order: lane thin8-g2, core8 g2b J6, the core keeps a RESULT's fields in
   # the schema's output order, `_result_in_output_order`; deleted: the reorder by the manifest's outputs here)
-  .ml_result_read(f)
+  .ml_result_read(fields)
 }
 
 # THE ONE NESTED RESULT READER (ABI 15, lane adapters-thin K1; capi/mojolearn_core.h mojolearn_result_form, the
@@ -1681,7 +1680,7 @@ attribute <- function(model, name) {
       names(models) <- as.character(unlist(keys))
       return(models)
     }
-    values <- .ml_function_output(.ml_classed(.Call(C_ml_attribute, .state(model), name)))
+    values <- .ml_classed(.Call(C_ml_attribute, .state(model), name))
     n <- min(length(values), length(answer$keys))
     return(stats::setNames(as.double(values)[seq_len(n)], answer$keys[seq_len(n)]))
   }
@@ -1704,7 +1703,7 @@ attribute <- function(model, name) {
   value <- .ml_classed(.Call(C_ml_attribute, .state(model), name))
   # ABI 15 (lane adapters-thin K4): a container attribute is the core's nested RESULT, read by the one nested reader
   # (a tuple / list an R list of items in their stated types, rows of pairs, a CSR a dgRMatrix)
-  if (!is.null(attr(value, "ml_form"))) .ml_result_value(value) else .ml_function_output(value)
+  if (!is.null(attr(value, "ml_form"))) .ml_result_value(value) else value
 }
 
 # Lane thin9-g2 (api-fix "FOR THE LANGUAGE LANES": every attribute the core declares assignable, the 19 new ones
@@ -2132,13 +2131,9 @@ print.mojolearn_model <- function(x, ...) {
   list(if (is.integer(a) || is.double(a)) a else as.double(a), as.integer(d), TRUE)
 }
 
-# An output of rank above 2 comes back row-major with its extents ("ml_row_major_dims"): the R array of those
-# extents (one aperm). Every other output is as the glue made it.
-.ml_function_output <- function(x) {
-  d <- attr(x, "ml_row_major_dims")
-  if (is.null(d)) return(x)
-  aperm(array(as.vector(x), dim = rev(d)), rev(seq_along(d)))
-}
+# (Deleted, lane adopt-r-matlab (core-forms B6): `.ml_function_output`, the aperm of an output or attribute the glue
+# read row-major with "ml_row_major_dims": the core writes every rank column-major into the R array, a complex one as
+# two planes, so the glue sets the dim itself.)
 
 # ONE CALL of the function at `path` (the generated `.ml_functions` wrappers): NULL arrays (an absent optional one)
 # are dropped; every param of the function is passed as given (defaults included: the core treats them as given,
@@ -2189,7 +2184,7 @@ print.mojolearn_model <- function(x, ...) {
   # the function's warnings (its RESULT's notices: ABI 11 mojolearn_result_notice), raised as Python raises them
   .ml_warn_result(out)
   tree <- attr(out, "ml_tree")
-  out <- lapply(out, .ml_function_output)
+  attributes(out) <- list(names = names(out))  # (the outputs alone: the glue's tree and notice attributes are read)
   if (!is.null(tree) && length(info$nested) > 0L) {
     # ABI 15 (lane adapters-thin K3): the outputs the core answers NESTED (a cut output, a list output's items), each
     # read by its name from the one nested reading of the RESULT (the glue's attr "ml_tree"); nothing is cut or parsed
@@ -2198,8 +2193,7 @@ print.mojolearn_model <- function(x, ...) {
   }
   # (the sizes outputs the core cut by and left out of the RESULT: never offered, plan "sizes_outputs")
   if (length(info$sizes) > 0L) out <- out[setdiff(names(out), info$sizes)]
-  # (adapters4, genfix4 G4-1: a fields-by-key output's fields of rank above 2 take their R extents the same way)
-  for (k in intersect(names(out), info$by_key)) out[[k]] <- lapply(out[[k]], .ml_function_output)
+  # (adapters4, genfix4 G4-1: a fields-by-key output's fields of rank above 2 arrive with their R extents, B6)
   # ABI 11: an output that is an estimator (MOJOLEARN_DTYPE_ESTIMATOR: from_nmtran, check_cv, get_scorer) is a NEW
   # state the caller owns: the glue adopts each handle into an external pointer with its finalizer (one, or a list);
   # here each becomes a model of the class the core names (`.ml_wrap_state`), as load_model's
