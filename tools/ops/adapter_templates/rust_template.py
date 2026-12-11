@@ -975,10 +975,9 @@ def attribute_type(a):
         return ("&'static str", "class_value"), None  # lane adapt2: the class's constant
     if answer == "param":
         return ("ParamValue", "param"), None  # lane adapt2: the construction value (get_param)
-    if answer == "dict_keys":
-        # lane adapt2: lack-b3 W-DICT; lane adopt-rust-mojo (B1): the core's mapping (mojolearn_estimator_present, each
-        # value typed by the core), was Vec<(String, f64)> paired here with the manifest's keys
-        return ("FunctionOutput", "dict"), None
+    # (Deleted, lane adopt-rust-mojo: the `answer == "dict_keys"` row and attribute_rs' "dict" body, with the runtime's
+    # attribute_dict: plan.attribute_answer answers no "dict_keys" since lane thin7-core (the dict is the core's
+    # "mapping" container, read nested: container_type), so both were unreachable.)
     if answer == "none_sentinel":
         return ("Option<Vec<Option<i64>>>", "sentinel"), None  # lane adapt2: lack-b2 W9
     if a.get("c_pending"):
@@ -1905,13 +1904,6 @@ def attribute_rs(e, a, typed, names):
         return text + ["    ///", "    /// The construction value (the record: `get_param`), no fitted read.",
                        "    pub fn %s(&self) -> Result<ParamValue> {" % ident,
                        "        self.inner.get_param(%s)" % rust_str(a["name"]), "    }", ""]
-    if call == "dict":
-        # lane adopt-rust-mojo (B1): ONE mojolearn_estimator_present, the core's mapping over the keys (deleted:
-        # `attribute_dict`, the float64 read paired here with the manifest's keys)
-        return text + ["    ///", "    /// Python's dict, as the core maps it ([`FunctionOutput::Map`] of its values by key; "
-                       "none: an empty map).",
-                       "    pub fn %s(&self) -> Result<FunctionOutput> {" % ident,
-                       "        self.inner.present_value(%s)" % c_lit(a["name"]), "    }", ""]
     if call == "sentinel":
         # ABI 14 (lane adapters2; core-labels-out row 9): the core's OPTIONAL items, no sentinel compared here
         return text + ["    ///", "    /// An entry Python holds as None is None; an attribute that is None is None.",
