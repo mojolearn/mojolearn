@@ -263,6 +263,11 @@ from core.member_param_tree import tree_fold_words
 from core.member_param_tree import TREE_BYTES  # lane thin3-core: a BYTES leaf with its length, hexed by the core
 from core.member_param_tree import TREE_DICT  # lane core9: a DICT get_param answered as a TREE
 from core.member_param_tree import TREE_LIST, TREE_TUPLE, TREE_RECORD  # lane fix-py: container nodes (UNTYPED test)
+# lane core-forms (B1 / B3 / B4): a named value and a presented attribute written as RESULT fields
+from core.answer_fields import (
+    answer_value_fields, answer_attribute_fields, answer_join, answer_text, answer_texts, answer_none, answer_i64,
+    answer_bool, ANSWER_DTYPE_ESTIMATOR,
+)
 from core.member_untyped import UNTYPED_MARK
 from core.array_contiguous import array_contiguous  # thin-core audit: a C-order copy of a described array
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
@@ -6732,7 +6737,12 @@ def _param_value(entry: MemberStatePtr, key: Int) raises -> SchemaValue:
     `member_host_param_value`: the named check, the value it was made or set_params with, else the default, Python's
     KeyError words). The C entry finds the state (`_entry_here`; lane dev-cpu: its caller forwards a CPU state's read
     first, so the state was passed in) and this decodes the key. Once per read."""
-    var wanted = _c_text(key)
+    return _param_value_named(entry, _c_text(key))
+
+
+def _param_value_named(entry: MemberStatePtr, wanted: String) raises -> SchemaValue:
+    """`_param_value`'s body for a key already decoded (lane core-forms, B4: get_params reads every key through it, so
+    the index base and the record's lookup are the one rule of every get_param read). Once per key read."""
     var value = member_host_param_value(entry[].record, wanted)
     # (thin-core audit: the untyped double's resolve here is deleted; the record keeps it resolved, nested states'
     # too: core/member_host_door.mojo `_made_record` -> core/member_untyped.mojo `untyped_resolve_given`)
@@ -6874,6 +6884,75 @@ def _estimator_get_param_sizes_locked(state: Int, key: Int, n_numbers: Int, n_in
         _put_or_skip(n_numbers, lent_len(value))
         _put_or_skip(n_integers, ints)
         _put_or_skip(texts_length, text_bytes)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+#: the forwarded-entry slots of lane core-forms' entries (counting down from 59: 60 .. 63 are taken, see
+#: _FW_SET_ATTRIBUTE): mojolearn_estimator_get_params, mojolearn_estimator_present
+comptime _FW_GET_PARAMS = 59
+comptime _FW_PRESENT = 58
+
+
+@export
+def mojolearn_estimator_get_params(state: Int, deep: Int, result: Int) abi("C") -> Int:
+    var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
+    var rc = _estimator_get_params_locked(state, deep, result, lock)
+    lock.give()
+    return rc
+
+
+def _estimator_get_params_locked(state: Int, deep: Int, result: Int, mut lock: ProcessLockHold) -> Int:
+    """scikit-learn's get_params(deep) WHOLE, ONE RESULT (lane core-forms, B4; was every adapter's loop: Julia
+    `get_params`, R `.ml_param_values`, MATLAB `get_params`, Lean `getParams`, the Mojo API, Go / Rust / C++: param_names
+    then get_param (and E3's sizes and items) per key, 1 + 3N C calls). One field per key, in
+    mojolearn_estimator_param_names order (deep as there; a key whose read is refused is left out, as there), each
+    written by core/answer_fields.mojo `answer_value_fields` from the value get_param reads (`_param_value_named`: the
+    index base applied): INT int64, FLOAT float64, BOOL BOOL, TEXT TEXT (TEXTS a TEXT rank 1), None NONE, NUMBERS float64
+    rank 1 (INTEGERS int64) listed in "@nesting" as a TUPLE where the parameter's stated type is a tuple else a LIST,
+    ARRAY rank 1 / 2, DATETIMES DATETIME_NS, a DICT / TREE nested, ESTIMATOR / ESTIMATOR_LIST the handles GIVEN
+    (MOJOLEARN_DTYPE_ESTIMATOR fields, never new states: the adapter maps each to its own model). A LENT value's field is
+    its elements, and "@lent.<key>" (int64) the caller's address it lends (the adapter answers its own array for it).
+    Once per get_params; nothing per element beyond the one copy of an array value."""
+    if state == 0 or result == 0:
+        return _arguments("mojolearn_estimator_get_params: state and result must not be 0 / NULL")
+    _put(result, 0)
+    try:
+        var entry = _entry_here(state, "mojolearn_estimator_get_params")
+        if column_forward_owned(entry[].library):  # a CPU state's (one compare), as get_param
+            return column_call3(_fwd(_FW_GET_PARAMS, "mojolearn_estimator_get_params", entry[].library), state, deep,
+                                result)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
+        var listed = member_host_param_names(entry[].record, deep != 0)
+        var fields = List[ResultArray]()
+        var nesting = ResultNesting()
+        var named = entry[].record.named()
+        for k in range(len(listed)):  # small-loop(the keys of one get_params)
+            var value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+            var readable = True
+            try:
+                value = _param_value_named(entry, listed[k])
+            except:
+                readable = False  # (not listed by param_names either: a key whose read is refused)
+            if not readable:
+                continue
+            var lent_at = value.lent_data
+            if value.lent_data != 0 and value.lent_dtype == MEMBER_F32:
+                value = lent_owned(value)  # (PW-4) a float32 view's elements as float64, as get_param_items reads it
+            var as_tuple = False
+            if named:
+                ref e = schema_estimator_ref(entry[].record.index)[]
+                for j in range(len(e.params)):  # small-loop(the estimator's params: the key's stated type)
+                    if e.params[j].name == listed[k] and e.params[j].numbers_tuple:
+                        as_tuple = True
+            answer_value_fields(value, listed[k], as_tuple, fields, nesting)
+            if lent_at != 0:
+                fields.append(answer_i64(String("@lent.") + listed[k], Int64(lent_at)))
+        var reserved = nesting.fields()
+        for i in range(len(reserved)):  # small-loop(the three nesting fields)
+            fields.append(reserved[i].copy())
+        _put(result, result_mint(-1, fields^))
         return CAPI_OK
     except error:
         return _refused(String(error))
