@@ -2579,8 +2579,11 @@ def _gofmt_pairs(pairs):
     """The `key: value,` lines of a composite literal, one pair per line, in gofmt's columns (audit go-api: the map
     functionsByPath was written with one blank after each key, and gofmt -l listed functions_generated.go). go/printer
     exprList: a pair starts a new alignment section (a formfeed) unless the previous key and this one are both at most
-    40 bytes wide, or this key's width is within a factor 2.5 of the geometric mean of the keys before it; within a
-    section the values start one blank past the widest `key:`."""
+    40 bytes wide, or this key's width is within a factor 2.5 of the geometric mean of the keys before it IN ITS SECTION;
+    within a section the values start one blank past the widest `key:`. Lane adopt-go-cpp (the generator's known gofmt
+    failure, functions_generated.go): exprList RESETS the geometric mean at every new section ("if nbreaks > 1 { lnsum
+    = 0; count = 0 }": the formfeed's linebreak answers two breaks), then adds the key that starts it; the mean was
+    kept over every key before, so a long key after a section break was split where gofmt aligns it."""
     sections, lnsum, count, prev = [], 0.0, 0, 0
     for key, value in pairs:
         size = len(key.encode("utf-8"))
@@ -2595,6 +2598,7 @@ def _gofmt_pairs(pairs):
             sections[-1].append((key, value))
         else:
             sections.append([(key, value)])
+            lnsum, count = 0.0, 0  # (a new section: the mean starts again with this key)
         lnsum += math.log(size)
         count += 1
         prev = size

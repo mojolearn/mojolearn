@@ -759,3 +759,15 @@ def test_an_admit_methods_positional_keywords_are_no_args_fields():
     assert "func (e *T) Step(x Array, lr float64, opts ...CallOption) (int64, error) {" in text
     assert '\ntype TStepArgs struct {\n\tMomentum Opt[float64] `ml:"momentum"` // M. Default: 0.0.\n}\n' in text
     assert "args: argsOf[TStepArgs]" in text
+
+
+def test_gofmt_pairs_start_the_mean_again_at_a_new_section():
+    # lane adopt-go-cpp (the generator's known gofmt failure, functions_generated.go's functionsByPath): go/printer's
+    # exprList resets the geometric mean of the key sizes at every new alignment section. Keys of 10, 10, 50 and 60
+    # bytes: 50 breaks (above 40, 5x the mean 10), and 60 then stays with 50 (1.2x the mean of its section, 50); a mean
+    # kept over every key before (about 17) split it off too
+    keys = ['"%s"' % ("k" * (n - 2)) for n in (10, 10, 50, 60)]
+    lines = go_template._gofmt_pairs([(k, "v%d" % i) for i, k in enumerate(keys)])
+    columns = [line.index(" v") for line in lines]
+    assert columns[0] == columns[1] == 12, lines
+    assert columns[2] == columns[3] == 62, lines
