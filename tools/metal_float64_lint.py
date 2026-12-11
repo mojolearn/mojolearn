@@ -17,9 +17,11 @@ blanked) of a function reachable from a device kernel:
   * reachability: by NAME over every tracked .mojo outside bench/, experiments/ and docs/ (a call is an
     identifier followed by `(` or `[` that names a `def`/`fn` in the corpus). Same-named functions of different
     modules merge, so it over-approximates: a flagged site is either fixed or allow-listed with a reason;
-  * guards: a line inside a `comptime if` block that cannot be compiled for Apple (`not <apple>`, or a test of
-    an NVIDIA / AMD / CUDA / HIP target with no Apple term), or in the `else:` of a positive Apple test, is not
-    flagged, and a call made only there is not followed.
+  * guards: a `comptime if` / `elif` condition is evaluated for an Apple target from the target tests it names
+    (`TARGET_HAS_APPLE_GPU`, `is_apple_gpu()`, the NVIDIA / AMD tests, `device_has_float64()`, `TARGET_COLUMN ==
+    COLUMN_<vendor>`, module-level `comptime` aliases of them, with `not` / `and` / `or`); a name it cannot decide
+    decides nothing. A body whose condition is false on Apple, an `elif` / `else` after a branch true on Apple, and
+    the `else:` of a test true on Apple are not flagged, and a call made only there is not followed.
 THE ALLOW LIST (tools/metal_float64_lint_allow.txt): `<path>:<function>  # <CLASS>: <reason>`, CLASS one of
 SAFE-NOT-APPLE (the function is never compiled into an Apple binding), SAFE-CONST (a Float64 compile-time constant
 converted at compile time: no float64 value reaches the kernel's IR), SAFE-HOST (the Float64 is on a host-only
