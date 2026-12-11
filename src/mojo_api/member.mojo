@@ -90,7 +90,7 @@ from capi.mojolearn_core_capi import (
 # lane adopt-rust-mojo (core-forms B1, B4, R13, R15): every attribute answer in one RESULT, get_params whole, the class a
 # state blob holds, the RESULT's form (a states answer's handles are freed by `present`)
 from capi.mojolearn_core_capi import (
-    mojolearn_estimator_present, mojolearn_estimator_get_params, mojolearn_state_class, mojolearn_result_form,
+    mojolearn_state_class,
 )
 from capi.capi_abi import CAPI_ITEMS_REFUSE
 # lane behind-c-b (E2, E3): the form of the coming call (`fit_output_form`) and a get_param value's sizes (`get_param`)
@@ -102,6 +102,11 @@ from mojo_api.capi_pack import (
     CAPI_DTYPE_NONE_WORD, TextBuffer, notices_into,
     CAPI_COLS_ZERO_WIDTH, CAPI_DEVICE_DEFAULT, CAPI_STEPS_SHIFT,
 )
+# lane fields-form: a RESULT's one read (`ResultDir`), its element count rule and first capacity; the answer-and-read
+# entries of `present` and `get_params`
+from mojo_api.capi_pack import ResultDir, RESULT_FIELD_WORDS, RESULT_READ_FIELDS, RESULT_READ_NAMES
+from mojo_api.capi_pack import dir_has, dir_size, dir_f64, dir_i64, dir_bytes, dir_text_bytes
+from capi.mojolearn_core_capi import mojolearn_estimator_present_read, mojolearn_estimator_get_params_read
 
 comptime _ARGS = "ValueError: mojolearn Mojo API: "
 #: capi/mojolearn_core.h MOJOLEARN_PRESENT_NONE (an attribute whose value is Python's None)
@@ -685,26 +690,36 @@ struct Notices(Movable):
         return len(self.texts)
 
 
-def result_nested_count(result: Int, path: String) raises -> Int:
+def result_nested_count(d: ResultDir, result: Int, path: String) raises -> Int:
     """THE NESTING OF A DOTTED RESULT (capi/mojolearn_core.h MOJOLEARN_NESTING_*; core/result_store.mojo, the one grammar
     every adapter reads): the item count of `path` when the RESULT's "@nesting" lists it (a LIST / TUPLE: its items
-    "<path>.0" ..; "" the root), else -1. Two reads by name (the '@' fields are read by name, never enumerated)."""
-    if result == 0 or not result_has(result, String("@nesting")) or not result_has(result, String("@nesting_counts")):
+    "<path>.0" ..; "" the root), else -1. Lane fields-form: the two form fields from the RESULT's one read `d` (no
+    call; was four reads by name)."""
+    if result == 0 or not dir_has(d, result, String("@nesting")) or not dir_has(d, result, String("@nesting_counts")):
         return -1
-    var paths = text_values(result_text_bytes(result, String("@nesting")))
-    var counts = result_i64(result, String("@nesting_counts"))
+    var paths = text_values(dir_text_bytes(d, result, String("@nesting")))
+    var counts = dir_i64(d, result, String("@nesting_counts"))
     for k in range(min(len(paths), len(counts))):  # small-loop(the nested paths)
         if paths[k] == path:
             return Int(counts[k])
     return -1
 
 
-def result_field_f64(result: Int, name: String) raises -> List[Float64]:
-    """Field `name`'s elements as float64 row-major (one copy by the core: mojolearn_result_get), empty when the RESULT
-    has no such field (a nested item with no field)."""
-    if not result_has(result, name):
+def result_field_f64(d: ResultDir, result: Int, name: String) raises -> List[Float64]:
+    """Field `name`'s elements as float64 row-major (from the RESULT's one read `d` when stored so, else one copy by
+    the core), empty when the RESULT has no such field (a nested item with no field)."""
+    if not dir_has(d, result, name):
         return List[Float64]()
-    return result_f64(result, name)
+    return dir_f64(d, result, name)
+
+
+def _dir_or_empty(result: Int) -> ResultDir:
+    """RESULT `result`'s one read (lane fields-form), or the empty directory when it cannot be read: every reader of
+    NamedOutputs then reads by name, refused in the core's words as before. Once per RESULT."""
+    try:
+        return ResultDir.read(result)
+    except:
+        return ResultDir()
 
 
 struct NamedOutputs(Movable):
@@ -715,18 +730,37 @@ struct NamedOutputs(Movable):
 
     var value: Float64
     var result: Int
+    # lane fields-form: the RESULT's ONE read (mojolearn_result_read: form words, names, every field's directory words
+    # and stored bytes' address), made when this value is made; every reader below answers from it and reads by name
+    # only a field it does not list or one the core must convert (was 2 to 3 calls per field read and a count call and
+    # two name calls per name list)
+    var dir: ResultDir
 
     def __init__(out self, value: Float64, result: Int):
         self.value = value
         self.result = result
+        self.dir = _dir_or_empty(result)
+
+    def __init__(out self, value: Float64, result: Int, var dir: ResultDir):
+        """A RESULT whose read was made with the call that answered it (mojolearn_estimator_present_read /
+        _get_params_read: the answer and its read in one call)."""
+        self.value = value
+        self.result = result
+        self.dir = dir^
 
     def __del__(deinit self):
         result_free(self.result)
+
+    def _at(self, name: String) -> Int:
+        """Field `name`'s index in the directory (public or form field), -1 when it lists none."""
+        return self.dir.at(self.result, name)
 
     def names(self) raises -> List[String]:
         """The RESULT's public field names in its order (none: an empty list)."""
         if self.result == 0:
             return List[String]()
+        if self.dir.result == self.result:
+            return self.dir.public_names()
         return result_names(self.result)
 
     def index(self, name: String) -> Int:
@@ -735,8 +769,11 @@ struct NamedOutputs(Movable):
         RESULT the entries cannot read answers -1)."""
         if self.result == 0:
             return -1
+        if self.dir.result == self.result:
+            var k = self.dir.index(name)
+            return k if k < Int(self.dir.form[1]) else -1
         try:
-            var all = result_names(self.result)
+            var all = self.names()
             for k in range(len(all)):  # small-loop(the result's fields)
                 if all[k] == name:
                     return k
@@ -750,23 +787,38 @@ struct NamedOutputs(Movable):
         """The RESULT's public field count (0: none kept)."""
         if self.result == 0:
             return 0
-        return len(result_names(self.result))
+        if self.dir.result == self.result:
+            return Int(self.dir.form[1])
+        return len(self.names())
 
     def name_at(self, k: Int) raises -> String:
         """Public field `k`'s name, in the RESULT's order."""
+        if self.result != 0 and self.dir.result == self.result:
+            var n = Int(self.dir.form[1])
+            if k < 0 or k >= n:
+                raise mojo_api_error("field " + String(k) + " of a result of " + String(n) + " fields")
+            return self.dir.names[k].copy()
         var all = self.names()
         if k < 0 or k >= len(all):
             raise mojo_api_error("field " + String(k) + " of a result of " + String(len(all)) + " fields")
         return all[k].copy()
 
+    def _size(self, name: String) raises -> List[Int]:
+        """[rows, cols, dtype] of field `name`: from the directory (no call), else the sizing read by name."""
+        return dir_size(self.dir, self.result, name)
+
     def dtype_of(self, name: String) raises -> Int:
-        """Field `name`'s MOJOLEARN_DTYPE_* as stored (mojolearn_result_get's sizing read)."""
+        """Field `name`'s MOJOLEARN_DTYPE_* as stored (the directory's; else mojolearn_result_get's sizing read)."""
         self._need(name)
-        return result_size(self.result, name)[2]
+        return self._size(name)[2]
 
     def shape_of(self, name: String) raises -> List[Int]:
-        """Field `name`'s extents, axis 0 first (rank of them: [] a rank-0 value; mojolearn_result_shape)."""
+        """Field `name`'s extents, axis 0 first (rank of them: [] a rank-0 value; the directory's, else
+        mojolearn_result_shape)."""
         self._need(name)
+        var k = self._at(name)
+        if k >= 0:
+            return self.dir.shape(k)
         return result_shape(self.result, name)
 
     def count_of(self, name: String) raises -> Int:
@@ -780,35 +832,46 @@ struct NamedOutputs(Movable):
     def bytes_of(self, name: String) raises -> List[UInt8]:
         """Field `name`'s bytes as stored (a TEXT field its NUL-ended values), copied once by the core."""
         self._need(name)
-        var size = result_size(self.result, name)
+        var size = self._size(name)
+        var k = self._at(name)
         if size[2] == CAPI_DTYPE_TEXT:
-            return result_text_bytes(self.result, name)
+            return self._text_bytes(name)
         var n = self.count_of(name) * _dtype_bytes(size[2])
         var out = List[UInt8](length=n, fill=0)
-        if n > 0:
+        if n > 0 and not (k >= 0 and self.dir.copy_into(k, Int(out.unsafe_ptr()), n)):
             var key = c_text(name)
             capi_check(mojolearn_result_get(self.result, Int(key.unsafe_ptr()), Int(out.unsafe_ptr()), n, -1, 0, 0, 0))
             _ = len(key)
         return out^
 
+    def _text_bytes(self, name: String) raises -> List[UInt8]:
+        """A TEXT field's bytes as stored: copied from the directory (no call), else read by name."""
+        return dir_text_bytes(self.dir, self.result, name)
+
     def has(self, name: String) -> Bool:
-        """Field `name` (public or '@') is in the RESULT (one sizing read)."""
-        return result_has(self.result, name)
+        """Field `name` (public or '@') is in the RESULT (the directory lists every public and form field: no call;
+        without one, one sizing read)."""
+        return dir_has(self.dir, self.result, name)
 
     def _need(self, name: String) raises:
-        if not result_has(self.result, name):
+        if not self.has(name):
             raise mojo_api_error("no field named '" + name + "' in this call's result")
 
     def f64(self, name: String) raises -> List[Float64]:
-        """Field `name`'s elements as float64, row-major (int64 indices and counts exact below 2**53), copied once by
-        the core."""
+        """Field `name`'s elements as float64, row-major (int64 indices and counts exact below 2**53): a float64 field
+        copied from its stored bytes (no call), any other copied once by the core."""
         self._need(name)
-        return result_f64(self.result, name)
+        return dir_f64(self.dir, self.result, name)
+
+    def _i64(self, name: String) raises -> List[Int64]:
+        """Field `name`'s elements as int64: an int64 field copied from its stored bytes (no call), any other copied
+        once by the core."""
+        return dir_i64(self.dir, self.result, name)
 
     def ints(self, name: String) raises -> List[Int]:
-        """Field `name`'s elements as Python's ints, copied once by the core as int64 (exact)."""
+        """Field `name`'s elements as Python's ints, copied once as int64 (exact)."""
         self._need(name)
-        var words = result_i64(self.result, name)
+        var words = self._i64(name)
         var out = List[Int](capacity=len(words))
         for i in range(len(words)):  # small-loop(the field's elements, once per read)
             out.append(Int(words[i]))
@@ -817,16 +880,18 @@ struct NamedOutputs(Movable):
     def texts(self, name: String) raises -> List[String]:
         """A TEXT field (get_feature_names_out's names) as Strings, split at its NULs."""
         self._need(name)
-        return text_values(result_text_bytes(self.result, name))
+        return text_values(self._text_bytes(name))
 
     def text(self, name: String) raises -> String:
         """A TEXT field the core declares of rank 0 (Sequential.layers' layer name) as ONE String; a field of any other
         rank is refused (read it with texts())."""
         self._need(name)
-        var size = result_size(self.result, name)
-        if size[2] != CAPI_DTYPE_TEXT or result_rank(self.result, name) != 0:
+        var size = self._size(name)
+        var k = self._at(name)
+        var rank = self.dir.word(k, 2) if k >= 0 else result_rank(self.result, name)
+        if size[2] != CAPI_DTYPE_TEXT or rank != 0:
             raise mojo_api_error("field '" + name + "' is not one text: read it with texts() or f64()")
-        var values = text_values(result_text_bytes(self.result, name))
+        var values = text_values(self._text_bytes(name))
         if len(values) == 0:
             return String("")
         return values[0].copy()
@@ -835,7 +900,7 @@ struct NamedOutputs(Movable):
 
     def count(self, path: String) raises -> Int:
         """The item count of `path` ("" the root) when the core lists it as a LIST / TUPLE in "@nesting", else -1."""
-        return result_nested_count(self.result, path)
+        return result_nested_count(self.dir, self.result, path)
 
     def int_at(self, name: String) raises -> Int:
         """A rank-0 field (an item the core wrote in its stated type "int") as an Int, exact (int64)."""
@@ -1776,8 +1841,9 @@ struct Member(Movable):
         capi_check(mojolearn_estimator_result(self.handle, Int(key.unsafe_ptr()), Int(out.unsafe_ptr())))
         _ = len(key)
         var answer = NamedOutputs(0.0, Int(out[0]))
-        var handles = result_i64(answer.result, name)
-        var families = result_i64(answer.result, String("family"))
+        # (lane fields-form: both word fields from the answer's one read, no call)
+        var handles = answer._i64(name)
+        var families = answer._i64(String("family"))
         var take = 0 if item < 0 else item
         if take >= len(handles) or take >= len(families):
             for k in range(min(len(handles), len(families))):  # small-loop(the handed-out states): none is taken
@@ -1806,18 +1872,26 @@ struct Member(Movable):
         name. An attribute that hands out NEW states (a keyed state map, a handle-valued one) is read with
         `attribute_state`: here its states are freed at once (each is a new state the caller owns) and the read is refused
         in words. One call where a composed object took 1 + 2k."""
+        # (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_present_read; was present, then the
+        # form, then each field by name: a param or text attribute is one call)
         var key = c_text(name)
         var out = Array[Int64, 1](fill=Int64(0))
-        capi_check(mojolearn_estimator_present(self.handle, Int(key.unsafe_ptr()), Int(out.unsafe_ptr())))
+        var d = ResultDir()
+        var words = List[Int64](length=RESULT_FIELD_WORDS * RESULT_READ_FIELDS, fill=Int64(0))
+        var bytes = List[UInt8](length=RESULT_READ_NAMES, fill=0)
+        var rc = mojolearn_estimator_present_read(self.handle, Int(key.unsafe_ptr()), Int(out.unsafe_ptr()),
+                                                  Int(d.form.unsafe_ptr()), Int(words.unsafe_ptr()), RESULT_READ_FIELDS,
+                                                  Int(bytes.unsafe_ptr()), RESULT_READ_NAMES)
         _ = len(key)
-        var answer = NamedOutputs(0.0, Int(out[0]))
-        var form = Array[Int64, 4](fill=Int64(0))
-        capi_check(mojolearn_result_form(answer.result, Int(form.unsafe_ptr())))
-        var kind = Int(form[0])
+        var answer = NamedOutputs(0.0, Int(out[0]), ResultDir())  # (owns the RESULT from here: freed on every path)
+        capi_check(rc)
+        d.take(answer.result, words^, bytes^)
+        answer.dir = d^
+        var kind = Int(answer.dir.form[0])
         if kind == 2 or kind == 3 or kind == 4:  # MOJOLEARN_RESULT_FORM_STATE / _STATES / _NAMED_STATES
             var field = answer.text(String("@handles")) if answer.has(String("@handles")) else name.copy()
-            var handles = result_i64(answer.result, field)
-            var families = result_i64(answer.result, String("family"))
+            var handles = answer._i64(field)
+            var families = answer._i64(String("family"))
             for k in range(min(len(handles), len(families))):  # small-loop(the handed-out states): each freed once
                 if handles[k] != 0:
                     _ = mojolearn_member_free(Int(families[k]), Int(handles[k]))
@@ -1829,9 +1903,19 @@ struct Member(Movable):
         per key in the core's order, read by name (`f64`, `ints`, `text`, `count`; a tuple / list of numbers one rank-1
         field, a dict its "<key>.<entry>" fields, an estimator the handle given (int64; never a new state)). One call
         where a reader of every key made 1 + N; a key whose read the core refuses refuses the call."""
+        # (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_get_params_read)
         var out = Array[Int64, 1](fill=Int64(0))
-        capi_check(mojolearn_estimator_get_params(self.handle, 1 if deep else 0, Int(out.unsafe_ptr())))
-        return NamedOutputs(0.0, Int(out[0]))
+        var d = ResultDir()
+        var words = List[Int64](length=RESULT_FIELD_WORDS * RESULT_READ_FIELDS, fill=Int64(0))
+        var bytes = List[UInt8](length=RESULT_READ_NAMES, fill=0)
+        var rc = mojolearn_estimator_get_params_read(self.handle, 1 if deep else 0, Int(out.unsafe_ptr()),
+                                                     Int(d.form.unsafe_ptr()), Int(words.unsafe_ptr()),
+                                                     RESULT_READ_FIELDS, Int(bytes.unsafe_ptr()), RESULT_READ_NAMES)
+        var answer = NamedOutputs(0.0, Int(out[0]), ResultDir())  # (owns the RESULT from here: freed on every path)
+        capi_check(rc)
+        d.take(answer.result, words^, bytes^)
+        answer.dir = d^
+        return answer^
 
     def attribute_optional(self, name: String) raises -> List[Optional[Int]]:
         """An int attribute whose items may be Python's None, in the core's PRESENTED FORM
@@ -2476,8 +2560,8 @@ struct Member(Movable):
         # the new states: (family, handle) int64 pairs the entry keeps under each state output's name
         # (core/member_state_ops.mojo `member_state_outputs`); an output not made this call has no field: (0, 0)
         for k in range(len(state_names)):  # driver-loop: over the method's state outputs (a few)
-            if answer.result != 0 and result_has(answer.result, state_names[k]):
-                var pair = result_i64(answer.result, state_names[k])
+            if answer.result != 0 and answer.has(state_names[k]):
+                var pair = answer._i64(state_names[k])  # (lane fields-form: from the answer's one read)
                 made.append(Int(pair[1]) if len(pair) > 1 else 0)
                 made.append(Int(pair[0]) if len(pair) > 0 else 0)
             else:
@@ -2485,9 +2569,9 @@ struct Member(Movable):
                 made.append(0)
         if lone_state and answer.result != 0:
             # a method whose ONE output is the state (`call_admit_state`): its only field, when made
-            var names = result_names(answer.result)
+            var names = answer.names()
             if len(names) > 0:
-                var pair = result_i64(answer.result, names[len(names) - 1])
+                var pair = answer._i64(names[len(names) - 1])
                 made.append(Int(pair[1]) if len(pair) > 1 else 0)
                 made.append(Int(pair[0]) if len(pair) > 0 else 0)
         return answer^

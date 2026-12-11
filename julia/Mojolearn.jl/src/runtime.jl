@@ -87,6 +87,10 @@ const _RESULT_FORM_STATES = Int64(3)
 const _RESULT_FORM_NAMED_STATES = Int64(4)
 const _NESTING_TUPLE = Int64(2)
 const _NESTING_MAPPING = Int64(3)           # audit core-forms: an EMPTY mapping at that path (count 0)
+# lane fields-form (capi/mojolearn_core.h): the words of one field in a RESULT's directory, the form words of
+# mojolearn_result_read
+const _RESULT_FIELD_WORDS = 14
+const _RESULT_READ_WORDS = 8
 const _DTYPE_ESTIMATOR = Int64(13)          # a handle the caller GAVE (B3 / B4 / B1 param answers): `_Given`
 # MOJOLEARN_ARRAY_INOUT (x_dtype): the caller's own float32 X, by pointer and writable (the core decides copy=False)
 const _ARRAY_INOUT = Int64(512)
@@ -192,11 +196,9 @@ const _fp_function_call_form = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_function_call = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_result_get = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_result_shape = Ref{Ptr{Cvoid}}(C_NULL)
-const _fp_result_count = Ref{Ptr{Cvoid}}(C_NULL)
-const _fp_result_name = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_result_free = Ref{Ptr{Cvoid}}(C_NULL)
-# ABI 15 (lane adapters-thin, K1): the form of a RESULT (one call: form, public count, nested)
-const _fp_result_form = Ref{Ptr{Cvoid}}(C_NULL)
+# lane fields-form: a whole RESULT (form words, its fields' and form fields' directory) in one call
+const _fp_result_read = Ref{Ptr{Cvoid}}(C_NULL)
 # lane interchange (header "DLPACK AND THE ARROW C DATA INTERFACE"): a DLPack tensor described by the core, its deleter
 # and Arrow's releases called once
 const _fp_dlpack_describe = Ref{Ptr{Cvoid}}(C_NULL)
@@ -239,8 +241,9 @@ const _fp_estimator_class = Ref{Ptr{Cvoid}}(C_NULL)
 # lane core12 (lane del-g2): the words of a call on a closed model of a class (read on the refusal path only)
 const _fp_estimator_closed_text = Ref{Ptr{Cvoid}}(C_NULL)
 # lane adopt-jl-lean (core-forms B1 / B4, behind-c B8): every attribute answer, get_params whole, a refusal's parts
-const _fp_estimator_present = Ref{Ptr{Cvoid}}(C_NULL)
-const _fp_estimator_get_params = Ref{Ptr{Cvoid}}(C_NULL)
+# lane fields-form: each of the two with its RESULT's read, ONE call
+const _fp_estimator_present_read = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_estimator_get_params_read = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_core_last_error_result = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 11 (THE ONE LIST row 2): the warnings a function's or a method's RESULT carries
 const _fp_result_notice = Ref{Ptr{Cvoid}}(C_NULL)
@@ -273,10 +276,8 @@ const _ENTRIES = (
     :mojolearn_function_call => _fp_function_call,
     :mojolearn_result_get => _fp_result_get,
     :mojolearn_result_shape => _fp_result_shape,
-    :mojolearn_result_count => _fp_result_count,
-    :mojolearn_result_name => _fp_result_name,
     :mojolearn_result_free => _fp_result_free,
-    :mojolearn_result_form => _fp_result_form,
+    :mojolearn_result_read => _fp_result_read,
     :mojolearn_dlpack_describe => _fp_dlpack_describe,
     :mojolearn_dlpack_free => _fp_dlpack_free,
     :mojolearn_arrow_release => _fp_arrow_release,
@@ -301,8 +302,8 @@ const _ENTRIES = (
     :mojolearn_estimator_new_framework => _fp_estimator_new_framework,
     :mojolearn_estimator_class => _fp_estimator_class,
     :mojolearn_estimator_closed_text => _fp_estimator_closed_text,
-    :mojolearn_estimator_present => _fp_estimator_present,
-    :mojolearn_estimator_get_params => _fp_estimator_get_params,
+    :mojolearn_estimator_present_read => _fp_estimator_present_read,
+    :mojolearn_estimator_get_params_read => _fp_estimator_get_params_read,
     :mojolearn_core_last_error_result => _fp_core_last_error_result,
     :mojolearn_result_notice => _fp_result_notice,
     :mojolearn_verify_run => _fp_verify_run,
@@ -475,7 +476,7 @@ function _core_error(what::AbstractString, rc::Int64)
     end
     (asked != 0 || r[] == 0) && return MojolearnError(:Error, "mojolearn core: $what failed (code $rc) with no error text")
     try
-        v = _result_tree(r[], _result_names(r[]), _result_form(r[])[3] == 1)
+        v = _result_tree(_result_read(r[]))  # (lane fields-form: the refusal's one read)
         fields = Dict{String,String}(String(k) => String(x) for (k, x) in pairs(v)
                                      if !(k in (:kind, :message, :text, :problems)))
         problems = Tuple{String,Union{Nothing,String},String}[
@@ -2262,7 +2263,7 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
         # (was: the fit, then one attribute read of two C calls per field, `_result_object`)
         isempty(s.result_object) ||
             return _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, nothing, 0, 0, nothing, true; fit = true,
-                          reader = r -> _result_tree(r, _result_names(r), _result_form(r)[3] == 1))
+                          reader = r -> _result_tree(_result_read(r)))
         # a fit with no output: the one call, nothing to size
         s.fit_output == 0 && return _call!(m, h, s.op, Int64(0), xa, ya, wa, kw, nothing, 0, 0, nothing, false; fit = true)
         # the training rows' output: THE FORMED CALL (`_formed_call`; audit of lane behind-c-b, the collapse: the form
@@ -2454,7 +2455,7 @@ _protocol_length(m::Estimator, s::_Method) = Int(_apply(m, s, nothing, nothing, 
 
 # A grid candidate RESULT (one: FIELDS by parameter name; the list: a LIST of them) as Python's dicts: Dict{String,Any}
 # each, nested dict values Dicts (`dicts`), a model the handle given (`_Given`, mapped by the caller).
-_candidates(r::Int64) = _result_tree(r, _result_names(r), _result_form(r)[3] == 1; dicts = true)
+_candidates(r::Int64) = _result_tree(_result_read(r); dicts = true)
 
 function _protocol_getindex(m::Estimator, s::_Method, i::Integer)
     s.grid || return _apply(m, s, nothing, nothing, nothing, (ind = Int64(i),))
@@ -2629,15 +2630,22 @@ _one_text(x) = x isa AbstractString ? String(x) : String(x[1])
 function _present(m::Estimator, h::Int64, name::String, dicts::Bool = false)
     r = Ref{Int64}(0)
     got = _serially(m) do
-        _check("estimator_present", ccall(_fp_estimator_present[], Int64, (Int64, Cstring, Ptr{Int64}), h, name, r))
+        # (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_present_read: its form, fields and
+        # "@handles" / "@names" form fields; was present, then the read)
+        form0, words0, buf0 = _read_buffers()
+        rc = ccall(_fp_estimator_present_read[], Int64,
+                   (Int64, Cstring, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Int64, Ptr{UInt8}, Int64),
+                   h, name, r, form0, words0, _READ_FIELDS, buf0, length(buf0))
         try
-            form = _result_form(r[])
+            _check("estimator_present", rc)  # (inside: an answer written before a refused read is freed below)
+            rd = _read_finish(r[], form0, words0, buf0)
+            form = rd.form
             if form[1] == _RESULT_FORM_STATE || form[1] == _RESULT_FORM_STATES || form[1] == _RESULT_FORM_NAMED_STATES
                 # ("@handles" / "@names": one TEXT value naming the field; core/member_result.mojo writes it rank 1)
-                handles = _result_field(r[], _one_text(_result_field(r[], "@handles")))
-                families = _result_field(r[], "family")
+                handles = _read_field(rd, _one_text(_read_field(rd, "@handles")))
+                families = _read_field(rd, "family")
                 keys = try
-                    form[1] == _RESULT_FORM_NAMED_STATES ? _result_field(r[], _one_text(_result_field(r[], "@names"))) :
+                    form[1] == _RESULT_FORM_NAMED_STATES ? _read_field(rd, _one_text(_read_field(rd, "@names"))) :
                     nothing
                 catch
                     # (the NEW states are this call's: freed before the refusal is raised)
@@ -2649,7 +2657,7 @@ function _present(m::Estimator, h::Int64, name::String, dicts::Bool = false)
                 end
                 return (handles, families, keys)
             end
-            value = dicts ? _result_tree(r[], _result_names(r[]), form[3] == 1; dicts = true) : _result_value(r[])
+            value = dicts ? _result_tree(rd; dicts = true) : _result_value(rd)
             return (value,)
         finally
             ccall(_fp_result_free[], Int64, (Int64,), r[])
@@ -2707,7 +2715,8 @@ function _state_attribute(m::Estimator, h::Int64, name::AbstractString)
         _check("estimator_result", ccall(_fp_estimator_result[], Int64, (Int64, Cstring, Ptr{Int64}), h, name, result))
         r = result[]
         try
-            (_result_field(r, String(name)), _result_field(r, "family"))
+            rd = _result_read(r)  # (lane fields-form: both fields from the one read, no call of their own)
+            (_read_field(rd, String(name)), _read_field(rd, "family"))
         finally
             ccall(_fp_result_free[], Int64, (Int64,), r)
         end
@@ -3016,16 +3025,22 @@ function get_params(m::Estimator{N}) where {N}
     h = _live(m)
     r = Ref{Int64}(0)
     tree = _serially(m) do
-        _check("estimator_get_params",
-               ccall(_fp_estimator_get_params[], Int64, (Int64, Int64, Ptr{Int64}), h, Int64(0), r))
+        # (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_get_params_read, its "@lent.<k>"
+        # form fields too; was get_params, then the read)
+        form0, words0, buf0 = _read_buffers()
+        rc = ccall(_fp_estimator_get_params_read[], Int64,
+                   (Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}, Int64, Ptr{UInt8}, Int64),
+                   h, Int64(0), r, form0, words0, _READ_FIELDS, buf0, length(buf0))
         try
+            _check("estimator_get_params", rc)  # (inside: an answer written before a refused read is freed below)
             times = (k, rank, ext) -> _param_times(m, h, k, rank == 2 ? Int(ext[2]) : 0, prod(@view ext[1:rank]))
-            t = _result_tree(r[], _result_names(r[]), _result_form(r[])[3] == 1; dicts = true, times = times)
+            rd = _read_finish(r[], form0, words0, buf0)
+            t = _result_tree(rd; dicts = true, times = times)
             # the caller's own lent objects: only a key this model lent (a handful), the address compared
             for (k, held) in m.lent  # driver-loop: over the model's lent values
                 k in _position_params(typeof(m)) && continue
                 held isa _Desc && (held = held.keep)
-                held isa AbstractArray && _lent_address(r[], k) == reinterpret(Int64, UInt64(UInt(pointer(held)))) ||
+                held isa AbstractArray && _lent_address(rd, k) == reinterpret(Int64, UInt64(UInt(pointer(held)))) ||
                     continue
                 i = findfirst(p -> String(first(p)) == k, m.params)
                 i === nothing || (t[k] = last(m.params[i]))
@@ -3048,12 +3063,12 @@ function get_params(m::Estimator{N}) where {N}
 end
 
 # The address "@lent.<k>" of a get_params RESULT (the caller's memory the core reads), or 0 when the core wrote none
-# (the key's value is not lent): one shape probe, a refusal of an absent field read as 0.
-function _lent_address(r::Int64, k::String)
+# (the key's value is not lent). Lane fields-form: a form field of the RESULT's one read (no call; was a shape probe
+# and the field's read by name); absent from the read: 0.
+function _lent_address(rd::_ResultRead, k::String)
     at = "@lent." * k
-    rank, shape = Ref{Int64}(0), zeros(Int64, _RANK_MAX)
-    ccall(_fp_result_shape[], Int64, (Int64, Cstring, Ptr{Int64}, Ptr{Int64}), r, at, rank, shape) == 0 || return Int64(0)
-    v = _result_field(r, at)
+    haskey(rd.index, at) || return Int64(0)
+    v = _read_field(rd, at)
     return v isa Integer ? Int64(v) : Int64(0)
 end
 
@@ -3675,15 +3690,18 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
         try
             r = result[]
             # the RESULT's fields by name, once (ABI 11: an entry-made output, a per-item output's items, warnings)
-            fields = r == 0 ? String[] : _result_names(r)
+            # (lane fields-form: the RESULT's ONE read, mojolearn_result_read: its public names, every field and its form
+            # fields ("@present"); was a count call, two name calls per field and three reads per field by name)
+            rd = r == 0 ? nothing : _result_read(r)
+            fields = rd === nothing ? String[] : _public_names(rd)
             r == 0 || append!(notes, _result_notices(r))
             # audit of lane behind-c-b: an output the CALL left out (a "none_when_result" scalar: CatBoost's learning_rate
             # when has_rate is 0; an "entry_omits" array: lfilter's zf without zi) is known only after the call, in the
             # RESULT's uint8 "@present" (one byte per visible output; the core adds it only when one is absent).
             # mojolearn_function_call_form's MOJOLEARN_CALL_FORM_NONE covers what is absent BEFORE the call; a SCALAR
-            # keeps its slot whether it exists or not (header). Read from the names already in hand: no probe call, one
-            # field read only when the core wrote the field.
-            present = "@present" in fields ? _items_of(_result_field(r, "@present")) : nothing
+            # keeps its slot whether it exists or not (header). Lane fields-form: a form field of the one read, listed
+            # after the public names (the public names never held it: it was never read), copied with no call.
+            present = rd !== nothing && haskey(rd.index, "@present") ? _items_of(_read_field(rd, "@present")) : nothing
             # (lane adapters-thin K3: a nested output by name, from ONE nested read of the RESULT's dotted fields (a cut,
             # a list's items), made the first time an output has no field of its own name; every other output is read
             # once below, not copied a second time)
@@ -3709,13 +3727,13 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                 elseif name in f.by_key
                     # adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank:
                     # every RESULT field no other output names
-                    outputs[k] = Dict{String,Any}(x => _result_field(r, x) for x in fields if !(x in f.out_names))
+                    outputs[k] = Dict{String,Any}(x => _read_field(rd, x) for x in fields if !(x in f.out_names))
                 elseif name in fields
                     # kept in the RESULT (a data-sized, entry-made or text output)
-                    outputs[k] = _result_field(r, name)
+                    outputs[k] = _read_field(rd, name)
                 elseif r != 0
                     # a nested output (a cut, a list's items): its value by name (absent for these values: nothing)
-                    tree === nothing && (tree = _result_by_name(r, filter(n -> occursin('.', n), fields)))
+                    tree === nothing && (tree = _result_by_name(rd, filter(n -> occursin('.', n), fields)))
                     outputs[k] = get(tree, name, nothing)
                 end
                 # lane wiring-core (parity-main G14 W3): a scalar I64 flag as a Bool
@@ -3754,36 +3772,133 @@ check_result(result_class::AbstractString; method = nothing) =
 # Every container attribute, list answer, nested_result method and cut / list function output arrives this way.
 # (Deleted: `_result_fields`' one-field rule, `_result_names`' '@' / notices filter, `_nest`, `_contain`,
 # `_split_outputs` x2, `_per_item_fields`.)
-function _result_form(r::Int64)
-    form = zeros(Int64, 4)
-    _check("result_form", ccall(_fp_result_form[], Int64, (Int64, Ptr{Int64}), r, form))
-    return form
+# THE ONE READ OF A RESULT (lane fields-form; capi/mojolearn_core.h mojolearn_result_read): its form words (`form`, as
+# mojolearn_result_form's: form[1] the answer form, form[2] the public count, form[3] nested), the public field names
+# in the core's order (`names`), then its '@' form fields ("@nesting", "@handles", "@names", "@present", ...), each
+# with its directory words (dtype, rank, extents, stored bytes, their address). ONE call for a RESULT of up to 16
+# fields and 1024 name bytes, two for a larger one. A listed field of rank 0 or 1 (and every TEXT / NONE / ESTIMATOR
+# field) is copied once from its stored bytes with no further C call; a matrix or higher rank is asked of the core by
+# name in Julia's column-major order (one call, as before: the core writes the layout). (Was mojolearn_result_form, a
+# count call, two name calls per field and three get / shape calls per field.)
+struct _ResultRead
+    r::Int64
+    form::Vector{Int64}
+    names::Vector{String}  # public fields, then the form fields
+    words::Vector{Int64}
+    index::Dict{String,Int}
 end
 
+const _READ_FIELDS = 16
+const _READ_NAMES = 1024
+
+function _result_read(r::Int64)
+    form, words, buf = _read_buffers()
+    _check("result_read", ccall(_fp_result_read[], Int64, (Int64, Ptr{Int64}, Ptr{Int64}, Int64, Ptr{UInt8}, Int64),
+                                r, form, words, _READ_FIELDS, buf, length(buf)))
+    return _read_finish(r, form, words, buf)
+end
+
+# The first read's buffers (form words, _READ_FIELDS fields' words, _READ_NAMES name bytes): for `_result_read`, or the
+# answer-and-read entries (mojolearn_estimator_present_read / _get_params_read) that fill them with the call.
+_read_buffers() = (zeros(Int64, _RESULT_READ_WORDS), zeros(Int64, _RESULT_FIELD_WORDS * _READ_FIELDS),
+                   Vector{UInt8}(undef, _READ_NAMES))
+
+# The read from a first one already made into `form`, `words`, `buf`: the second read only when the capacity was short.
+function _read_finish(r::Int64, form::Vector{Int64}, words::Vector{Int64}, buf::Vector{UInt8})
+    if form[7] == 0
+        # (the capacity was short: the sizes the core answered, then the whole read)
+        n = max(form[2] + form[5], 1)
+        words = zeros(Int64, _RESULT_FIELD_WORDS * n)
+        buf = Vector{UInt8}(undef, max(form[6], 1))
+        _check("result_read", ccall(_fp_result_read[], Int64,
+                                    (Int64, Ptr{Int64}, Ptr{Int64}, Int64, Ptr{UInt8}, Int64),
+                                    r, form, words, n, buf, length(buf)))
+        form[7] == 0 && throw(ErrorException("mojolearn core: result_read answered no directory"))
+    end
+    listed = Int(form[2] + form[5])
+    names = Vector{String}(undef, listed)
+    index = Dict{String,Int}()
+    start = 1
+    for i in 1:listed  # driver-loop: over the RESULT's fields, once per RESULT
+        stop = Int(words[_RESULT_FIELD_WORDS * (i - 1) + 1])  # the byte offset just past its NUL
+        names[i] = String(buf[start:stop-1])
+        index[names[i]] = i
+        start = stop + 1
+    end
+    return _ResultRead(r, form, names, words, index)
+end
+
+# The public names of a read, in the core's order.
+_public_names(rd::_ResultRead) = rd.names[1:Int(rd.form[2])]
+
 function _result_value(r::Int64)
-    form = _result_form(r)
-    names = _result_names(r)
+    return _result_value(_result_read(r))
+end
+
+function _result_value(rd::_ResultRead)
+    form = rd.form
+    names = _public_names(rd)
     nested = form[3] == 1
     if form[1] == _RESULT_FORM_VALUE && !nested
-        return isempty(names) ? nothing : _result_field(r, names[1])
+        return isempty(names) ? nothing : _read_field(rd, names[1])
     end
-    value = _result_tree(r, names, nested)
+    value = _result_tree(rd)
     return form[1] == _RESULT_FORM_CSR ? _csr_items(value) : value
 end
 
 # The RESULT's top-level values by name (a function's nested outputs, a rich call's outputs): one nested read.
-function _result_by_name(r::Int64, names::Vector{String} = _result_names(r))
-    value = _result_tree(r, names, _result_form(r)[3] == 1)
+function _result_by_name(rd::_ResultRead, names::Vector{String} = _public_names(rd))
+    value = _result_tree(rd, names)
     value isa NamedTuple && return Dict{String,Any}(String(k) => v for (k, v) in pairs(value))
     value isa AbstractDict && return Dict{String,Any}(string(k) => v for (k, v) in value)
     return Dict{String,Any}("" => value)
+end
+
+# Field `name` of a read as `_result_field` answers it: a listed TEXT / NONE / ESTIMATOR field, or one of rank 0 or 1
+# stored in a dtype Julia keeps as it is (BOOL as its bytes), copied from its stored bytes with no C call; any other
+# (a matrix or higher rank: the core writes Julia's column-major order; a dtype read as Float64; a field the read does
+# not list) read by name as before.
+function _read_field(rd::_ResultRead, name::String; times = nothing)
+    i = get(rd.index, name, 0)
+    i == 0 && return _result_field(rd.r, name; times = times)
+    w = @view rd.words[_RESULT_FIELD_WORDS*(i-1)+1:_RESULT_FIELD_WORDS*i]
+    dtype, rank, nbytes, addr = w[2], w[3], w[12], w[13]
+    if dtype == _DTYPE_TEXT
+        buf = Vector{UInt8}(undef, nbytes)
+        nbytes > 0 && unsafe_copyto!(pointer(buf), Ptr{UInt8}(UInt(addr)), nbytes)
+        texts = _split_texts(buf)
+        return rank == 0 ? (isempty(texts) ? "" : texts[1]) : texts
+    end
+    dtype == _DTYPE_NONE && return nothing
+    if dtype == _DTYPE_ESTIMATOR
+        n = rank == 0 ? 1 : Int(prod(@view w[4:3+rank]))
+        nbytes == 8n || return _result_field(rd.r, name; times = times)
+        hs = Vector{Int64}(undef, n)
+        n > 0 && unsafe_copyto!(pointer(hs), Ptr{Int64}(UInt(addr)), n)
+        return rank == 0 ? _Given(hs[1]) : _Given.(hs)
+    end
+    (times !== nothing && dtype == _DTYPE_DATETIME_NS) && return _result_field(rd.r, name; times = times)
+    is_bool = dtype == _DTYPE_BOOL
+    code = is_bool ? _DTYPE_U8 : dtype
+    if rank <= 1 && w[14] == 0 && (is_bool || dtype in _IO_DTYPES || dtype == _DTYPE_DATETIME_NS)
+        n = rank == 0 ? 1 : Int(w[4])
+        T = _io_type(code)
+        A = Vector{T}(undef, n)
+        nbytes == n * sizeof(T) || return _result_field(rd.r, name; times = times)
+        n > 0 && unsafe_copyto!(Ptr{UInt8}(pointer(A)), Ptr{UInt8}(UInt(addr)), nbytes)
+        value = _function_value(A, rank)
+        return is_bool ? value .!= 0x00 : value
+    end
+    return _result_field(rd.r, name; times = times)
 end
 
 # The fields placed by their dotted names (a mapping node is a Vector of name => value pairs, in the core's order), then
 # the "@nesting" paths applied deepest first (the root "" last), then every mapping made Julia's: a NamedTuple, or with
 # `dicts` (a caller's dict values: get_params, a grid candidate) a Dict as the old tree reader made it (String keys when
 # every key is a text). The path segments stay encoded until `_finish` decodes each key (`_key`).
-function _result_tree(r::Int64, names::Vector{String}, nested::Bool; dicts::Bool = false, times = nothing)
+# (lane fields-form: over the RESULT's one read, `_result_read`: its public names (or `names`, a part of them), each
+# field `_read_field`'s, and the nesting from its form fields)
+function _result_tree(rd::_ResultRead, names::Vector{String} = _public_names(rd); dicts::Bool = false, times = nothing)
     root = Pair{String,Any}[]
     for n in names  # driver-loop: over the RESULT's fields (once per call)
         node = root
@@ -3791,9 +3906,9 @@ function _result_tree(r::Int64, names::Vector{String}, nested::Bool; dicts::Bool
         for p in @view parts[1:end-1]
             node = _child!(node, String(p))
         end
-        push!(node, String(parts[end]) => _result_field(r, n; times = times))
+        push!(node, String(parts[end]) => _read_field(rd, n; times = times))
     end
-    return _finish(nested ? _nesting!(r, root; typed = dicts) : root, dicts)
+    return _finish(rd.form[3] == 1 ? _nesting!(rd, root; typed = dicts) : root, dicts)
 end
 
 # A handle the caller GAVE (a MOJOLEARN_DTYPE_ESTIMATOR field): mapped to the caller's own model by `_given`.
@@ -3871,10 +3986,11 @@ _items_of(x) = x === nothing ? Any[] : x isa AbstractArray ? Any[e for e in vec(
 # `typed` (a caller's own values: get_params, a grid candidate; audit adopt-jl-lean): a LIST / TUPLE whose items are ONE
 # numeric field keeps the dtype the core answered (Vector{Float64} / Vector{Int64}, or a Tuple of them), as the per-key
 # get_params read gave it; was made a Vector{Any} of its elements. No copy (`vec` of a Vector is itself).
-function _nesting!(r::Int64, root; typed::Bool = false)
-    paths = _items_of(_result_field(r, "@nesting"))
-    forms = _items_of(_result_field(r, "@nesting_forms"))
-    counts = _items_of(_result_field(r, "@nesting_counts"))
+function _nesting!(rd::_ResultRead, root; typed::Bool = false)
+    # (lane fields-form: the three nesting form fields from the RESULT's one read, no call; was each read by name)
+    paths = _items_of(_read_field(rd, "@nesting"))
+    forms = _items_of(_read_field(rd, "@nesting_forms"))
+    counts = _items_of(_read_field(rd, "@nesting_counts"))
     order = sortperm([isempty(p) ? -1 : count(==('.'), p) for p in paths]; rev = true)
     for k in order  # driver-loop: over the RESULT's nesting paths (a handful per call)
         path = String(paths[k])
@@ -3970,25 +4086,16 @@ function _verify_columns(coverage::Bool, flags::Int64, fields)
         _check("verify_run", ccall(_fp_verify_run[], Int64, (Int64, Int64, Ptr{Int64}), Int64(-1), flags, r))
     end
     try
-        return Dict{String,Any}(String(n) => _result_field(r[], String(n)) for n in fields)
+        # (lane fields-form: the RESULT's one read; each listed column of rank 0 / 1 copied from it, no call)
+        rd = _result_read(r[])
+        return Dict{String,Any}(String(n) => _read_field(rd, String(n)) for n in fields)
     finally
         ccall(_fp_result_free[], Int64, (Int64,), r[])
     end
 end
 
-# The names of a RESULT's PUBLIC fields in the core's order (ABI 15, lane adapters-thin: the core leaves out every '@'
-# field and the notices' fields; no name is filtered here).
-function _result_names(r::Int64)
-    count = Ref{Int64}(0)
-    _check("result_count", ccall(_fp_result_count[], Int64, (Int64, Ptr{Int64}), r, count))
-    names = String[]
-    for i in 0:count[]-1
-        push!(names, _text_answer("result_name") do buf, cap, len
-            ccall(_fp_result_name[], Int64, (Int64, Int64, Ptr{UInt8}, Int64, Ptr{Int64}), r, i, buf, cap, len)
-        end)
-    end
-    return names
-end
+# (Deleted, lane fields-form: `_result_names`, the public names by a count call and two name calls each; they are
+# `_public_names` of the RESULT's one read, `_result_read`.)
 
 # (lane behind-c-b, E4: `_result_present`, the probe of the RESULT's "@present" field, deleted: `_function_call` reads
 # the field from the names it already holds, only when the core wrote it; one C call fewer for a call that kept a RESULT)

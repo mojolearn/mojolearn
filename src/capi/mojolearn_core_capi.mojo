@@ -8538,24 +8538,110 @@ def mojolearn_result_fields(result: Int, words: Int, n_fields: Int, names: Int, 
                 + String(total) + " name bytes; words must hold " + String(count) + " x "
                 + String(_RESULT_FIELD_WORDS) + " words (n_fields " + String(n_fields) + ") and names "
                 + String(total) + " bytes (names_cap " + String(names_cap) + ")")
-        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words)
         var at = 0
         for i in range(count):  # small-loop(the public fields of one result)
-            ref field = kept[].arrays[kept[].public[i]]
-            _copy_text(field.name, names + at, names_cap - at)
-            at += field.name.byte_length() + 1
-            var base = _RESULT_FIELD_WORDS * i
-            w[base] = Int64(at)
-            w[base + 1] = Int64(field.dtype)
-            w[base + 2] = Int64(field.rank)
-            for a in range(FUNCTION_RANK_MAX):  # small-loop(one field's axes: 8)
-                w[base + 3 + a] = Int64(field.extent(a)) if a < field.rank else Int64(0)
-            w[base + 3 + FUNCTION_RANK_MAX] = Int64(field.byte_count())
-            w[base + 4 + FUNCTION_RANK_MAX] = Int64(Int(field.data.unsafe_ptr()) if len(field.data) > 0 else 0)
-            w[base + 5 + FUNCTION_RANK_MAX] = Int64(1 if field.zero_width else 0)
+            at = _result_field_words(kept, kept[].public[i], words, i, names, names_cap, at)
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+def _result_field_words(kept: FunctionResultPtr, index: Int, words: Int, slot: Int, names: Int, names_cap: Int,
+                        at: Int) -> Int:
+    """Field `index`'s MOJOLEARN_RESULT_FIELD_WORDS words at directory slot `slot` and its name NUL-ended at `names +
+    at` (mojolearn_result_fields, mojolearn_result_read); answers the names' end. The words the mint made, read in
+    place: no copy of the field's bytes. Once per field of one read."""
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words)
+    ref field = kept[].arrays[index]
+    _copy_text(field.name, names + at, names_cap - at)
+    var end = at + field.name.byte_length() + 1
+    var base = _RESULT_FIELD_WORDS * slot
+    w[base] = Int64(end)
+    w[base + 1] = Int64(field.dtype)
+    w[base + 2] = Int64(field.rank)
+    for a in range(FUNCTION_RANK_MAX):  # small-loop(one field's axes: 8)
+        w[base + 3 + a] = Int64(field.extent(a)) if a < field.rank else Int64(0)
+    w[base + 3 + FUNCTION_RANK_MAX] = Int64(field.byte_count())
+    w[base + 4 + FUNCTION_RANK_MAX] = Int64(Int(field.data.unsafe_ptr()) if len(field.data) > 0 else 0)
+    w[base + 5 + FUNCTION_RANK_MAX] = Int64(1 if field.zero_width else 0)
+    return end
+
+
+comptime _RESULT_READ_WORDS = 8  # capi/mojolearn_core.h MOJOLEARN_RESULT_READ_WORDS
+
+
+@export
+def mojolearn_result_read(result: Int, form: Int, words: Int, n_fields: Int, names: Int, names_cap: Int) abi("C") -> Int:
+    """Lane fields-form (2026-12-11, Andrew's approval of the adopt-r-matlab audit's ask): A WHOLE RESULT IN ONE CALL
+    (capi/mojolearn_core.h): form[MOJOLEARN_RESULT_READ_WORDS] (mojolearn_result_form's four words, the form fields'
+    count, every listed name's bytes, the filled mark) and, when `n_fields` and `names_cap` hold them, the directory of
+    the public fields then the '@' form fields (mojolearn_result_fields' words and names). A short capacity is no
+    refusal: the form words answer the sizes, nothing else is written, and the caller calls once more. Any thread."""
+    if form == 0:
+        return _arguments("mojolearn_result_read: form must not be NULL")
+    try:
+        var kept = result_at(result)
+        var public = len(kept[].public)
+        var formed = len(kept[].formed)
+        var public_bytes = _result_names_bytes(kept)
+        var total = public_bytes
+        for i in range(formed):  # small-loop(the form fields of one result: at most six)
+            total += kept[].arrays[kept[].formed[i]].name.byte_length() + 1
+        var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
+        f[0] = Int64(kept[].form)
+        f[1] = Int64(public)
+        f[2] = Int64(1 if kept[].nested else 0)
+        f[3] = Int64(public_bytes)
+        f[4] = Int64(formed)
+        f[5] = Int64(total)
+        f[7] = Int64(0)
+        var listed = public + formed
+        if listed == 0:
+            f[6] = Int64(1)  # nothing to list: the read is whole
+            return CAPI_OK
+        if words == 0 or names == 0 or n_fields < listed or names_cap < total:
+            f[6] = Int64(0)  # the capacity is short: sized above, nothing else written
+            return CAPI_OK
+        var at = 0
+        for i in range(public):  # small-loop(the public fields of one result)
+            at = _result_field_words(kept, kept[].public[i], words, i, names, names_cap, at)
+        for i in range(formed):  # small-loop(the form fields of one result: at most six)
+            at = _result_field_words(kept, kept[].formed[i], words, public + i, names, names_cap, at)
+        f[6] = Int64(1)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+def _minted_read(rc: Int, result: Int, form: Int, words: Int, n_fields: Int, names: Int, names_cap: Int) -> Int:
+    """The read of the RESULT a minting entry just wrote at `result` (mojolearn_result_read's answer), when it
+    succeeded; its refusal otherwise, untouched. Once per call."""
+    if rc != CAPI_OK:
+        return rc
+    var handle = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=result)[0])
+    return mojolearn_result_read(handle, form, words, n_fields, names, names_cap)
+
+
+@export
+def mojolearn_estimator_present_read(state: Int, name: Int, result: Int, form: Int, words: Int, n_fields: Int,
+                                     names: Int, names_cap: Int) abi("C") -> Int:
+    """Lane fields-form: mojolearn_estimator_present and mojolearn_result_read of its RESULT in ONE call (an attribute's
+    answer read whole in one C call where the two made two; capi/mojolearn_core.h). Any thread rules as present's."""
+    if form == 0:
+        return _arguments("mojolearn_estimator_present_read: form must not be NULL")
+    return _minted_read(mojolearn_estimator_present(state, name, result), result, form, words, n_fields, names,
+                        names_cap)
+
+
+@export
+def mojolearn_estimator_get_params_read(state: Int, deep: Int, result: Int, form: Int, words: Int, n_fields: Int,
+                                        names: Int, names_cap: Int) abi("C") -> Int:
+    """Lane fields-form: mojolearn_estimator_get_params and mojolearn_result_read of its RESULT in ONE call
+    (capi/mojolearn_core.h)."""
+    if form == 0:
+        return _arguments("mojolearn_estimator_get_params_read: form must not be NULL")
+    return _minted_read(mojolearn_estimator_get_params(state, deep, result), result, form, words, n_fields, names,
+                        names_cap)
 
 
 @export

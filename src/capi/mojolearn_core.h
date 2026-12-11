@@ -348,7 +348,11 @@ extern "C" {
  * table given as an array reads one null-free Arrow chunk by pointer where its dtype is taken (it was always written:
  * an int32 Arrow y now answers in int32, as a strided int32 y does); an Arrow fixed-size list "+w:N" is taken as the
  * matrix it is (it was refused); an Arrow uint64 X column is rounded once to float32, as a strided uint64 X is (twice
- * before: bits change above 2^53 only; a signed column keeps the strided int64 X's rounding, through float64). */
+ * before: bits change above 2^53 only; a signed column keeps the strided int64 X's rounding, through float64).
+ * Lane fields-form (2026-12-11; same bump, signatures unchanged: ABI 15 has not shipped): new entry
+ * mojolearn_result_read (a whole RESULT in one call: its form words, then the directory of its public and '@' form
+ * fields when the caller's capacity holds them; MOJOLEARN_RESULT_READ_WORDS 8), mojolearn_estimator_present_read and
+ * mojolearn_estimator_get_params_read (the answer and its read in one call). */
 /* 14 (2026-12-07, lane wire5-core: THE MOVE LANES' LOGIC BEHIND THE C INTERFACE, ONE BUMP for every addition;
  * docs/plans/WIRE_MOVE_CONTRACT.md). Every ABI 13 signature is unchanged. New entries: mojolearn_estimator_new_with_block
  * (construction, array block and construct fit in one call), mojolearn_state_save / mojolearn_state_load (THE STATE
@@ -2495,6 +2499,40 @@ int64_t mojolearn_result_form(int64_t result, int64_t *form);
 #define MOJOLEARN_RESULT_FIELD_WORDS 14
 int64_t mojolearn_result_fields(int64_t result, int64_t *words, int64_t n_fields, char *names, int64_t names_cap,
                                 int64_t *names_length);
+
+/* ABI 15 (lane fields-form, 2026-12-11; same bump, an addition: ABI 15 has not shipped): A WHOLE RESULT IN ONE CALL,
+ * so a small RESULT is read with ONE call after the call that minted it (was mojolearn_result_form, then
+ * mojolearn_result_fields, then each '@' form field by name). form[MOJOLEARN_RESULT_READ_WORDS], always written:
+ *   0 .. 3  mojolearn_result_form's four words (the answer form, the public field count P, 1 when nested, the public
+ *           names' bytes)
+ *   4       F, the count of the FORM FIELDS (every field whose name starts with '@': "@form", "@handles", "@names",
+ *           "@nesting", "@nesting_forms", "@nesting_counts"; the notices are not listed: mojolearn_result_notice)
+ *   5       the bytes of every listed name (public and form fields), each NUL-ended
+ *   6       1 when the directory below was written (the read is whole), 0 when `n_fields` < P + F or `names_cap` <
+ *           word 5: nothing else was written; call once more with words for P + F fields and word 5 name bytes
+ *   7       0 (reserved)
+ * `words` (MOJOLEARN_RESULT_FIELD_WORDS per field, as mojolearn_result_fields: name end, dtype, rank, eight extents,
+ * the bytes a read as stored copies, their ADDRESS (readable until mojolearn_result_free), the zero-width mark) and
+ * `names` hold fields 0 .. P-1, THE PUBLIC FIELDS in mojolearn_result_name's order, then P .. P+F-1, THE FORM FIELDS
+ * in their stored order (an adapter finds "@nesting" among those by index range, never by filtering public names). A
+ * caller passes a small capacity it keeps (say 16 fields and 1024 name bytes): a RESULT that fits is read whole in
+ * this one call, a larger one in two. A short capacity is no refusal (return 0); NULL words or names with any capacity
+ * ask the form words alone. Any thread (RESULT HANDLES); no copy of any field's bytes. */
+#define MOJOLEARN_RESULT_READ_WORDS 8
+int64_t mojolearn_result_read(int64_t result, int64_t *form, int64_t *words, int64_t n_fields, char *names,
+                              int64_t names_cap);
+
+/* ABI 15 (lane fields-form, 2026-12-11; same bump, additions): AN ANSWER AND ITS READ IN ONE CALL, for the two reads
+ * whose answer is a small RESULT on every attribute or parameter read: mojolearn_estimator_present (an attribute's
+ * whole answer) and mojolearn_estimator_get_params, each followed by mojolearn_result_read of the RESULT it wrote, so
+ * a param attribute, a text attribute or get_params of a few parameters is ONE C call. Arguments: the entry's, then
+ * mojolearn_result_read's (form NULL refused). A refused answer writes *result 0 and returns its refusal (nothing
+ * read); an answer written: *result holds the RESULT (the caller frees it, also when the read's capacity was short:
+ * form[6] 0, call mojolearn_result_read once more). Thread rules: the entry's. */
+int64_t mojolearn_estimator_present_read(int64_t state, const char *name, int64_t *result, int64_t *form,
+                                         int64_t *words, int64_t n_fields, char *names, int64_t names_cap);
+int64_t mojolearn_estimator_get_params_read(int64_t state, int64_t deep, int64_t *result, int64_t *form,
+                                            int64_t *words, int64_t n_fields, char *names, int64_t names_cap);
 
 /* ABI 15 (thin-core audit of lane adapters-thin, its remainder 4; same bump, no signature changed): A C-ORDER COPY OF A
  * DESCRIBED ARRAY. The elements of the array `src` describes (data, dtype, rank 0 .. 8, extents, byte strides of any
