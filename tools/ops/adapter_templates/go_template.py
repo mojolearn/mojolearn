@@ -1303,6 +1303,9 @@ def method_go(t, m, var, call_options, record=None):
         lines.append("// %s %s%s (the Python method %s).%s%s%s%s" % (
             go, verb, on, m["name"], y_doc, weights, classes, opts))
         lines.append("func (e *%s) %s(%sopts ...CallOption) error {" % (t, go, formals))
+        if go == "Fit":
+            # A promoted method panics on a nil outer receiver before the shared fit can refuse it.
+            lines.extend(["\tif e == nil {", "\t\treturn nilModel()", "\t}"])
         lines.append("\t_, err := e.base().fit(%s, %s, %s, opts)" % (var, x_arg, y_arg))
         lines.append("\treturn err")
         lines.append("}")
@@ -1863,8 +1866,7 @@ def record_go(names, t, struct, builder, fields, attrs, offered, answer=False, p
 # object, a tuple, a list form or a call form other than the plain one keeps its generated method.
 
 #: (Go name, Go positional arguments) -> the mixin of a FIT / PARTIAL_FIT that answers nothing (method_go's fit branch)
-FIT_MIXINS = {("Fit", ("x",)): "fitX", ("Fit", ("x", "y")): "fitXY", ("Fit", ("y",)): "fitY",
-              ("PartialFit", ("x",)): "partialFitX", ("PartialFit", ("x", "y")): "partialFitXY"}
+FIT_MIXINS = {("PartialFit", ("x",)): "partialFitX", ("PartialFit", ("x", "y")): "partialFitXY"}
 #: (Go name, arguments) -> the generic mixin of a FIT with a fit_output (method_go's FIT branch), over the answer type
 FIT_OUTPUT_MIXINS = {("FitTransform", ("x",)): "fitTransformerX", ("FitTransform", ("x", "y")): "fitTransformerXY",
                      ("FitPredict", ("x",)): "fitPredictorX", ("FitPredict", ("x", "y")): "fitPredictorXY"}
