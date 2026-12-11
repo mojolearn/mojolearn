@@ -475,8 +475,10 @@ def attribute_answer(a):
 #: should be in core"; capi/mojolearn_core.h ABI 15, "Lane adapters-thin"). What every adapter's hand-written runtime
 #: and template USED to decide is answered by the core; an adapter loads the library, converts its containers to C
 #: descriptors, makes one call and wraps the result. Each adapter keeps exactly these readers and no other:
-#:   ONE NESTED RESULT READER: mojolearn_result_form (form, public count, nested?) + mojolearn_result_count / _name (the
-#:     public fields only: no '@' or notices filter in any adapter) + the "@nesting" grammar (result_store.mojo): a
+#:   ONE NESTED RESULT READER: mojolearn_result_read (lane fields-form, ONE call: the form words, the public fields'
+#:     directory, then the '@' form fields' ("@nesting", "@handles", "@present", ...) after them: no '@' or notices
+#:     filter in any adapter, each listed field copied from its stored bytes; mojolearn_estimator_present_read /
+#:     _get_params_read the answer and its read in one call) + the "@nesting" grammar (result_store.mojo): a
 #:     VALUE form is the one field itself, FIELDS a mapping (dotted names nested), a nested path a LIST / TUPLE.
 #:     Every container, list answer, nested_result method and split function output arrives this way.
 #:   CONTAINER ATTRIBUTES (`core_nested`): mojolearn_estimator_attribute_form answers MOJOLEARN_PRESENT_RESULT 9; read
@@ -511,11 +513,15 @@ CORE_CONTAINERS = ("tuple", "list", "csr",
                    "records", "named", "ragged", "rows_tuple",
                    # lane thin7-core (item 1; was "dict_keys", each adapter's map): a vector read as one mapping over
                    # its item keys, each item typed by the core ("item_types_of": a param's int-ness)
-                   "mapping")
-#: The container only the Python template presents: a dict over the labels of another read (LogisticRegressionCV's
-#: scores_), a map of two reads as a state "dict" is (`keyed_states`): its keys are label VALUES (floats, negative
-#: ints, texts), which the RESULT's dotted names cannot carry; every other language answers the read as the core does.
-PYTHON_CONTAINERS = ("labels_dict",)
+                   "mapping",
+                   # audit core-asks (item 3): {label: the read} over another attribute's label VALUES
+                   # (LogisticRegressionCV.scores_, SCHEMA_CONTAINER_LABELS_DICT), its keys THE KEY SEGMENTS: every
+                   # language reads the core's ONE answer, a mapping in its own map type (the typed languages' nested
+                   # reader too; was their plain table while Python, Julia and Lean answered the map)
+                   "labels_dict")
+#: (Deleted, lane core-asks item 3: PYTHON_CONTAINERS, ("labels_dict",). The core answers LogisticRegressionCV.scores_
+#: as {label: the read} itself, its label keys written as THE KEY SEGMENTS: core/member_container_result.mojo
+#: `_labels_dict`, SCHEMA_CONTAINER_LABELS_DICT.)
 #: The languages whose numbers are untyped doubles: each ors MOJOLEARN_VALUE_UNTYPED (1024) into every top-level FLOAT
 #: value it sends by name, and the core applies their int-or-float rule (capi/mojolearn_core.h). (Inside a TREE each
 #: keeps its own reading: open decision 3 of adapters-dedup-PLAN.md.)
@@ -567,8 +573,9 @@ PYTHON_ONLY_KEYS = {
     # thin-core audit (test_python_only_keys_are_marked, 2026-12-09): a dict KEYED by another attribute's values is a
     # presentation of two core reads, not a decision: the core answers both reads (the states / the table, and the
     # key attribute) in one order, and nothing is computed from them
-    "keys_from": "a dict keyed by another attribute's values: Python's Python-only containers (ragged "
-                 "parameter_shapes, labels_dict scores_) and its keyed-states dict (fitters_ by causes_); Go, R and "
+    "keys_from": "a dict keyed by another attribute's values: the core's ragged parameter_shapes and labels_dict "
+                 "scores_ (both answered nested by the core for every language: audit core-asks) and the keyed-states "
+                 "dict (fitters_ by causes_); Go, R and "
                  "MATLAB build the same map from the same two core reads, and Julia, Rust, C++, Lean and Mojo answer "
                  "the two reads themselves (fitters_ as the core's list of states in causes_' order)",
     # function keys
@@ -775,14 +782,8 @@ def keyed_states(a):
     return None
 
 
-def python_container(x):
-    """Python's own presentation of a read (PYTHON_CONTAINERS), or None: {"container", "item_types", "item_keys",
-    "keys_from"}. Read by the Python template only; every other language answers the read as the core gives it."""
-    c = x.get("container")
-    if c not in PYTHON_CONTAINERS:
-        return None
-    return {"container": c, "item_types": list(x.get("item_types") or []), "item_keys": list(x.get("item_keys") or []),
-            "keys_from": x.get("keys_from")}
+# (Deleted, lane core-asks item 3: `python_container`, Python's own presentation of a "labels_dict" read; the core
+# answers it, core/member_container_result.mojo `_labels_dict`. Recoverable at this commit's parent.)
 
 
 def sparse_array(a):
@@ -1339,8 +1340,8 @@ def attribute_plan(a):
         "dense": dense_attribute(a),
         # a state attribute keyed by another attribute (`keyed_states`), or None
         "keyed_states": keyed_states(a),
-        # Python's own presentation (`python_container`: the Python template only), or None
-        "python_container": python_container(a),
+        # (Deleted, lane core-asks item 3: "python_container", Python's own presentation: its one container, labels_dict,
+        # is the core's, SCHEMA_CONTAINER_LABELS_DICT)
     })
 
 

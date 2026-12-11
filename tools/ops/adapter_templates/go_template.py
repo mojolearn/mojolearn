@@ -109,8 +109,8 @@ RUNTIME_NAMES = {
     "replayFunctionCase", "textLabels", "expectOwnRefusal", "fitted3",
     # ABI 11 (lane W2-GEN T-GM)
     "runtimeABI", "valueOptions", "lendable", "lentValue", "lend", "unpinAll", "estimatorClass", "wrapClass",
-    "typed", "callTuple", "callKeep", "resultNames", "appendList", "appendNamed", "rankAsGiven",
-    "outputNames", "outputAs", "estimatorWrapper",
+    "typed", "callTuple", "callKeep", "appendList", "appendNamed", "rankAsGiven",
+    "outputAs", "estimatorWrapper",
     # audit-w2-gen (runtime.go, conformance_test.go)
     "Callable", "categoryName", "resultNotices", "withNotices", "pinLent", "inheritNested", "emptyGiven", "yViewOf",
     "dataSized", "caseFit", "firstLabel", "sameShape", "realFloats", "complexFloats", "bf16Floats",
@@ -131,7 +131,10 @@ RUNTIME_NAMES = {
     "attributeItems", "attributeTexts",
     "dictOf", "outputForm", "applyForms", "valueF32Kind", "timesUnitNS", "wholeOf", "partOf",
     # lane adapters-thin (THE CORE FORMS: the one nested reader, the list form, digest's tree)
-    "attributeNested", "callList", "digestTree", "treeLeaf", "resultNesting", "readNesting", "nestOutputs",
+    "attributeNested", "callList", "digestTree", "treeLeaf", "resultNesting", "nestOutputs",
+    # lane fields-form (runtime.go: THE ONE READ OF A RESULT, mojolearn_result_read; readNesting became its method)
+    "resultRead", "readResultRaw", "readResult", "readAs", "shapedField", "readFields", "readNames", "fieldWords",
+    "readBuffers", "newReadBuffers", "finishRead", "readAnswerOf",
     "listedOutput", "xStrided", "inResult", "Windows", "newWindows", "countOf",
     # lane go-api (runtime_params.go: THE TYPED PARAMETER STRUCT again, brief go-typed; lane thin6-g1's exported
     # ParamTable / ParamRow / ParamKind and its ParamX kinds are unexported: the generated struct is the table)
@@ -151,13 +154,11 @@ RUNTIME_NAMES = {
     # lane g1-size2 (runtime_params.go: the generic shell; runtime_mixins.go's types are MIXIN_NAMES, below; runtime.go
     # estimatorWrapper's index). (Deleted: wrapper, baseOf, setParamTable.)
     "bound", "wrapAs", "restoreAs", "loadAs", "loadFileAs", "infoByClass", "infoByClassOnce",
-    # lane thin8-g1: the "@present" read of a function's RESULT
-    "presentOf",
     # lane thin9-g1: the one text-buffer reader, the one warning reader, the one array description, an import
     # refusal's problems, a framework's model, a dict with text values
     "answerBytes", "readWarnings", "describe", "tensorStrided", "Problem", "NewFramework", "MixedDict",
     # lane adopt-go-cpp: the one C call and its words, the core's refusal RESULT, the core forms' readers
-    "invoke", "callScratch", "dstBlock", "oneDst", "listDsts", "callMethod", "resultText", "refusalText",
+    "invoke", "callScratch", "dstBlock", "oneDst", "listDsts", "callMethod",
     "stateClass", "EstimatorRefs", "decodeSegment", "emptyMappings", "placeEmpty", "keyedStates", "readAnswer",
     "attributeColumnMajor", "closedError", "wantKind", "valueUntypedNumbers", "untypedNumbers", "resultMatrix",
     "resultVector",

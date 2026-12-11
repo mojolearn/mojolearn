@@ -179,6 +179,13 @@ def member_call_exog(e: SchemaEstimator, operation: Int, query: Int, fit: Bool, 
     _ = v.kind  # the value (and its words) alive past the copy
 
 
+def member_column_index(key: String, input: String) -> Int:
+    """k of a keyword "<input>.<k>" (an input given as its columns), else -1: `_column_index`, public for the C
+    library's form of a call given columns (lane core-asks, item 1: capi mojolearn_member_call_form_named sizes the
+    stacked input by the same names `member_call_columns` stacks)."""
+    return _column_index(key, input)
+
+
 def _column_index(key: String, input: String) -> Int:
     """k of a keyword "<input>.<k>" (k a decimal of one to four digits), else -1. A few byte compares per keyword."""
     var kb = key.as_bytes()

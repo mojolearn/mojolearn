@@ -388,38 +388,105 @@ inline void check_size(std::size_t have, std::int64_t rows, std::int64_t cols) {
 
 // ---- refusals (capi/mojolearn_core.h "RETURN AND ERRORS") ---------------------------------------------------------
 
-/// A TEXT field of a RESULT as one string (up to its first NUL), "" when it holds none or a read is refused: plain C
-/// reads, never a refusal read of their own (core_error's reads).
-inline std::string result_text_field(std::int64_t result, const char *name) {
-    std::int64_t rows = 0, cols = 0, dtype = 0;
-    if (mojolearn_result_get(result, name, nullptr, 0, -1, &rows, &cols, &dtype) != 0 || dtype != MOJOLEARN_DTYPE_TEXT ||
-        cols <= 0) {
-        return std::string();
-    }
-    std::string text(static_cast<std::size_t>(cols), '\0');
-    if (mojolearn_result_get(result, name, &text[0], cols, -1, &rows, &cols, &dtype) != 0) return std::string();
-    const std::size_t nul = text.find('\0');
-    if (nul != std::string::npos) text.resize(nul);
-    return text;
-}
+/// THE ONE READ OF A RESULT (lane fields-form; capi/mojolearn_core.h mojolearn_result_read): its form words, then the
+/// directory of its public fields (in its order) and of its '@' form fields ("@form", "@handles", "@names", "@nesting",
+/// "@present", "@result_class", "@given.<output>", ...): dtype, rank, extents, stored bytes and their address. ONE
+/// call for a RESULT of up to 16 fields and 1024 name bytes, two for a larger one (the first answers the sizes). Each
+/// listed field is copied once from its stored bytes with no further C call (copy_to); a field it does not list is
+/// read by name as before. (Was mojolearn_result_form, then two mojolearn_result_name and two to three get / shape
+/// calls per field, and each form field by name.) A result read takes no lock.
+struct ResultRead {
+    static constexpr std::int64_t W = MOJOLEARN_RESULT_FIELD_WORDS;
+    std::int64_t handle = 0;
+    std::int64_t form[MOJOLEARN_RESULT_READ_WORDS] = {0, 0, 0, 0, 0, 0, 0, 0};
+    std::vector<std::int64_t> words;
+    std::vector<std::string> names;
 
-/// Field `index`'s name of a RESULT by the text buffer protocol, "" when the read is refused (core_error's reads).
-inline std::string result_field_name(std::int64_t result, std::int64_t index) {
-    char small[128];
-    std::int64_t length = -1;
-    const std::int64_t cap = static_cast<std::int64_t>(sizeof small);
-    if (mojolearn_result_name(result, index, small, cap, &length) == 0 && length >= 0 && length < cap) {
-        return std::string(small, static_cast<std::size_t>(length));
+    /// The read, RAW (no refusal read of its own: core_error uses it): the call's return code, -1 for an answer it
+    /// cannot place.
+    std::int64_t read(std::int64_t result) {
+        prepare();
+        const std::int64_t rc = mojolearn_result_read(result, form, words.data(), kFields, &buf[0], kNames);
+        if (rc != 0) return rc;
+        return finish(result);
     }
-    if (length < 0) return std::string();
-    std::string name(static_cast<std::size_t>(length) + 1, '\0');
-    if (mojolearn_result_name(result, index, &name[0], length + 1, &length) != 0 || length < 0 ||
-        static_cast<std::size_t>(length) >= name.size()) {
-        return std::string();
+
+    static constexpr std::int64_t kFields = 16;   // the first read's capacity: fields
+    static constexpr std::int64_t kNames = 1024;  // and name bytes
+    std::string buf;  // the names' bytes as read
+
+    /// The first read's buffers (kFields fields, kNames name bytes), for read() or the answer-and-read entries
+    /// (mojolearn_estimator_present_read / _get_params_read) that fill them with the call that answers.
+    void prepare() {
+        words.assign(static_cast<std::size_t>(W * kFields), 0);
+        buf.assign(static_cast<std::size_t>(kNames), '\0');
     }
-    name.resize(static_cast<std::size_t>(length));
-    return name;
-}
+
+    /// The read from the first one already made into form, words and buf: the second read only when the capacity was
+    /// short. RAW: the return code, -1 for an answer it cannot place.
+    std::int64_t finish(std::int64_t result) {
+        handle = result;
+        std::int64_t rc = 0, fields = 0, bytes = 0;
+        if (form[6] == 0) {
+            // (the capacity was short: the sizes the core answered, then the whole read)
+            fields = std::max<std::int64_t>(form[1] + form[4], 1);
+            bytes = std::max<std::int64_t>(form[5], 1);
+            words.assign(static_cast<std::size_t>(W * fields), 0);
+            buf.assign(static_cast<std::size_t>(bytes), '\0');
+            rc = mojolearn_result_read(result, form, words.data(), fields, &buf[0], bytes);
+            if (rc != 0) return rc;
+            if (form[6] == 0) return -1;
+        }
+        const std::size_t listed = static_cast<std::size_t>(form[1] + form[4]);
+        names.clear();
+        names.reserve(listed);
+        std::size_t start = 0;
+        for (std::size_t k = 0; k < listed; ++k) {  // driver-loop: over the RESULT's fields, once per RESULT
+            const std::size_t end = static_cast<std::size_t>(words[k * W]);
+            if (end < start + 1 || end > buf.size()) return -1;
+            names.emplace_back(buf, start, end - 1 - start);
+            start = end;
+        }
+        return 0;
+    }
+
+    /// The public field count (fields 0 .. count()-1; the form fields follow).
+    std::int64_t count() const { return form[1]; }
+    /// The index of field `name` (public or form field), -1 when the read does not list it.
+    std::int64_t index_of(const std::string &name) const {
+        for (std::size_t k = 0; k < names.size(); ++k) {  // small-loop(a RESULT's few names)
+            if (names[k] == name) return static_cast<std::int64_t>(k);
+        }
+        return -1;
+    }
+    /// Field k's MOJOLEARN_RESULT_FIELD_WORDS words (name end, dtype, rank, eight extents, stored bytes, address,
+    /// zero-width mark).
+    const std::int64_t *at(std::int64_t k) const { return words.data() + k * W; }
+    /// Field k's stored bytes copied into dst (n bytes, n its stored byte count): no C call.
+    void copy_to(std::int64_t k, void *dst, std::int64_t n) const {
+        const std::int64_t *w = at(k);
+        if (n > 0 && w[12] != 0) {
+            std::memcpy(dst, reinterpret_cast<const void *>(static_cast<std::intptr_t>(w[12])), static_cast<std::size_t>(n));
+        }
+    }
+    /// A TEXT field as one string (up to its first NUL), "" when the read does not list it or it is not TEXT
+    /// (no C call).
+    std::string text(const std::string &name) const {
+        const std::int64_t k = index_of(name);
+        if (k < 0 || at(k)[1] != MOJOLEARN_DTYPE_TEXT || at(k)[11] <= 0) return std::string();
+        std::string t(static_cast<std::size_t>(at(k)[11]), '\0');
+        copy_to(k, &t[0], at(k)[11]);
+        const std::size_t nul = t.find('\0');
+        if (nul != std::string::npos) t.resize(nul);
+        return t;
+    }
+};
+
+// (Deleted, lane fields-form: result_text_field, a TEXT field by a sizing and a copy call; every caller reads
+// ResultRead::text from its RESULT's one read.)
+
+// (Deleted, lane fields-form: result_field_name, core_error's name reader by the text buffer protocol; the names
+// come from the refusal's one read.)
 
 /// THE CALLING THREAD'S LAST REFUSAL AS THE CORE ANSWERS IT (the core keeps it per thread; lane adopt-go-cpp, core-forms
 /// B8: mojolearn_core_last_error_result): kind() its "kind", what() its "message", fields() its other public fields
@@ -437,15 +504,19 @@ inline Error core_error(std::int64_t rc, const char *what) {
         std::int64_t handle;
         ~Freed() { (void)mojolearn_result_free(handle); }
     } freed{result};
-    std::string kind = result_text_field(result, "kind");
-    const std::string message = result_text_field(result, "message");
+    // (lane fields-form: the refusal's ONE read, raw, every part copied from it; was a count call, two name calls per
+    // field and two calls per text part. A refused read leaves the parts empty)
+    ResultRead read;
+    if (read.read(result) != 0) read = ResultRead();
+    std::string kind = read.text("kind");
+    const std::string message = read.text("message");
     std::vector<std::pair<std::string, std::string>> fields;
     std::vector<Error::Problem> problems;
-    std::int64_t count = 0;
-    if (mojolearn_result_count(result, &count) != 0) count = 0;
+    const std::int64_t count = static_cast<std::int64_t>(read.names.size()) < read.count()
+                                   ? 0 : read.count();
     static const std::string problems_prefix = "problems.";
     for (std::int64_t i = 0; i < count; ++i) {  // small-loop(a refusal's few fields)
-        const std::string name = result_field_name(result, i);
+        const std::string &name = read.names[static_cast<std::size_t>(i)];
         if (name.empty() || name == "kind" || name == "message" || name == "text" || name[0] == '@') continue;
         if (name.compare(0, problems_prefix.size(), problems_prefix) == 0) {
             // "problems.<k>.<j>": problem k's name (j 0), op (1, "" for a value: MOJOLEARN_DTYPE_NONE), why (2)
@@ -459,7 +530,7 @@ inline Error core_error(std::int64_t rc, const char *what) {
             }
             const std::size_t k = static_cast<std::size_t>(std::stoul(ks));
             if (problems.size() <= k) problems.resize(k + 1);
-            std::string value = result_text_field(result, name.c_str());
+            std::string value = read.text(name);
             if (js[0] == '0') {
                 problems[k].name = std::move(value);
             } else if (js[0] == '1') {
@@ -469,7 +540,7 @@ inline Error core_error(std::int64_t rc, const char *what) {
             }
             continue;
         }
-        fields.emplace_back(name, result_text_field(result, name.c_str()));
+        fields.emplace_back(name, read.text(name));
     }
     return Error(std::move(kind), message, std::move(fields), std::move(problems), rc);
 }
@@ -589,8 +660,33 @@ inline std::vector<VerifyColumn> verify_columns(bool coverage, std::int64_t flag
         std::int64_t handle;
         ~Freed() { (void)mojolearn_result_free(handle); }
     } freed{result};
+    // (lane fields-form: the RESULT's one read; a listed TEXT or int64 column copied from its stored bytes, no call; a
+    // column the read does not list, or of another stored dtype, read by name as before)
+    ResultRead read;
+    check(read.read(result), "result_read");
     std::vector<VerifyColumn> out;
     for (const char *name : fields) {
+        const std::int64_t k = read.index_of(name);
+        if (k >= 0 && (read.at(k)[1] == MOJOLEARN_DTYPE_TEXT || read.at(k)[1] == MOJOLEARN_DTYPE_I64)) {
+            VerifyColumn column;
+            const std::int64_t stored = std::max<std::int64_t>(read.at(k)[11], 0);
+            if (read.at(k)[1] == MOJOLEARN_DTYPE_TEXT) {
+                std::string raw(static_cast<std::size_t>(stored), '\0');
+                if (stored > 0) read.copy_to(k, &raw[0], stored);
+                std::size_t at = 0;
+                while (at < raw.size()) {
+                    std::size_t end = raw.find('\0', at);
+                    if (end == std::string::npos) end = raw.size();
+                    column.texts.emplace_back(raw, at, end - at);
+                    at = end + 1;
+                }
+            } else {
+                column.ints.assign(static_cast<std::size_t>(stored / 8), 0);
+                if (stored >= 8) read.copy_to(k, column.ints.data(), static_cast<std::int64_t>(column.ints.size() * 8));
+            }
+            out.push_back(std::move(column));
+            continue;
+        }
         std::int64_t rows = 0, cols = 0, dtype = -1;
         check(mojolearn_result_get(result, name, nullptr, 0, -1, &rows, &cols, &dtype), "result_get");
         VerifyColumn column;
@@ -2563,6 +2659,8 @@ struct NestedBuild;
 // handles_given (lane adopt-go-cpp, core-forms AUDIT ADDENDA): an ESTIMATOR field holds the handles THE CALLER GAVE
 // (get_params', present's): read as words, never owned (a function's or a method's are NEW states the caller owns)
 inline Outputs read_result(std::int64_t handle, bool handles_given = false);
+// lane fields-form: the same over the RESULT's one read (ResultRead, defined above)
+inline Outputs read_result(const ResultRead &r, bool handles_given);
 } // namespace detail
 
 /// The outputs of one call, by name: a function's visible outputs, or a method's (several outputs, data-sized ones
@@ -2688,6 +2786,7 @@ private:
     friend class detail::FunctionTable;
     friend class Model;
     friend Outputs detail::read_result(std::int64_t handle, bool handles_given);
+    friend Outputs detail::read_result(const detail::ResultRead &r, bool handles_given);
     std::vector<Entry> entries_;
     std::vector<Warning> warnings_;
 };
@@ -2792,6 +2891,34 @@ struct NestedBuild {
         std::vector<Node> children;
     };
 
+    /// A path segment as the caller's key it encodes (capi/mojolearn_core.h THE KEY SEGMENTS; audit core-asks, the
+    /// same rule as Go's decodeSegment): a whole-segment mark first ("%T" True, "%F" False, "%N" None), then the "%r" /
+    /// "%i" / "%s" prefix dropped, then "%2E" -> '.' and "%25" -> '%'. A segment with no '%' (every name the core
+    /// writes itself, an int key's digits) is answered as it is (one byte search). Once per mapping key.
+    static std::string decode_segment(const std::string &s) {
+        if (s.find('%') == std::string::npos) return s;
+        if (s == "%T") return "True";
+        if (s == "%F") return "False";
+        if (s == "%N") return "None";
+        std::string body = s;
+        if (body.size() >= 2 && body[0] == '%' && (body[1] == 'r' || body[1] == 'i' || body[1] == 's'))
+            body = body.substr(2);
+        std::string out;
+        out.reserve(body.size());
+        for (std::size_t k = 0; k < body.size(); ++k) {  // driver-loop: over one key's bytes
+            if (body.compare(k, 3, "%2E") == 0) {
+                out.push_back('.');
+                k += 2;
+            } else if (body.compare(k, 3, "%25") == 0) {
+                out.push_back('%');
+                k += 2;
+            } else {
+                out.push_back(body[k]);
+            }
+        }
+        return out;
+    }
+
     static Node &child(Node &at, std::string_view key) {
         for (Node &c : at.children) {  // driver-loop: over one container's few items
             if (c.key == key) return c;
@@ -2830,6 +2957,19 @@ struct NestedBuild {
         NestedValue v;
         v.form_ = NestedValue::Form::csr;
         v.csr_ = std::move(csr);
+        return v;
+    }
+
+    static NestedValue shared_table(const ResultRead &r, std::vector<Outputs::Entry> fields) {
+        NestedValue v;
+        v.form_ = NestedValue::Form::mapping;
+        if (!fields.empty()) {
+            auto table = leaf_value(std::make_shared<Outputs::Entry>(std::move(fields.front())));
+            for (std::int64_t i = 0; i < r.count(); ++i) {
+                v.keys_.push_back(decode_segment(r.names[static_cast<std::size_t>(i)]));
+                v.items_.push_back(table);
+            }
+        }
         return v;
     }
 
@@ -2889,7 +3029,10 @@ struct NestedBuild {
         v.form_ = NestedValue::Form::mapping;
         v.items_.reserve(node.children.size());
         for (Node &c : node.children) {  // driver-loop: over one mapping's keys
-            v.keys_.push_back(c.key);
+            // audit core-asks: the caller's key a segment encodes (THE KEY SEGMENTS), as Go's decodeSegment and
+            // Rust's segment read it (a label key of LogisticRegressionCV.scores_, a dict parameter's key); the path
+            // below keeps the segment as written
+            v.keys_.push_back(decode_segment(c.key));
             v.items_.push_back(build(c, path.empty() ? c.key : path + "." + c.key, nesting));
         }
         return v;
@@ -2980,26 +3123,8 @@ inline std::int64_t count_of(const Outputs &outputs, std::string_view name) {
     return static_cast<std::int64_t>(e.number);
 }
 
-/// A TEXT field read by name (its NUL-ended values), or empty when the RESULT has no such field.
-inline std::vector<std::string> result_texts(std::int64_t handle, const char *name) {
-    std::int64_t rows = 0, cols = 0, dtype = 0;
-    if (mojolearn_result_get(handle, name, nullptr, 0, -1, &rows, &cols, &dtype) != 0 || dtype != MOJOLEARN_DTYPE_TEXT) {
-        return {};
-    }
-    std::string raw(static_cast<std::size_t>(cols > 0 ? cols : 0), '\0');
-    if (cols > 0) check(mojolearn_result_get(handle, name, &raw[0], cols, -1, &rows, &cols, &dtype), "result_get");
-    std::vector<std::string> out;
-    std::size_t start = 0;
-    while (start < raw.size()) {  // driver-loop: over the field's few texts
-        std::size_t end = raw.find('\0', start);
-        if (end == std::string::npos) end = raw.size();
-        out.emplace_back(raw, start, end - start);
-        start = end + 1;
-    }
-    // a rank-0 TEXT of "" is one empty path (the root)
-    if (out.empty() && rows > 0) out.emplace_back();
-    return out;
-}
+// (Deleted, lane fields-form: result_texts, a TEXT field by name in two calls; read_texts answers it from the
+// RESULT's one read.)
 
 /// An int64 field read by name, or empty.
 inline std::vector<std::int64_t> result_words(std::int64_t handle, const char *name) {
@@ -3014,12 +3139,63 @@ inline std::vector<std::int64_t> result_words(std::int64_t handle, const char *n
     return out;
 }
 
-/// The RESULT's nesting (mojolearn_result_form's form[2] 1: its three fields read by name, once).
-inline Nesting read_nesting(std::int64_t handle) {
+/// The RESULT's one read, its refusal thrown in the core's words (lane fields-form).
+inline ResultRead read_whole(std::int64_t handle) {
+    ResultRead r;
+    check(r.read(handle), "result_read");
+    return r;
+}
+
+/// An answer and its read in ONE call (lane fields-form: mojolearn_estimator_present_read / _get_params_read):
+/// `call(form, words, n_fields, names, names_cap)` makes the call, writing its RESULT into `*handle` (the caller's
+/// guard, which frees it on every path, a refusal included); then the second read only when the capacity was short.
+template <class Call>
+inline ResultRead read_with(const std::int64_t *handle, const char *what, Call call) {
+    ResultRead r;
+    r.prepare();
+    check(call(r.form, r.words.data(), ResultRead::kFields, &r.buf[0], ResultRead::kNames), what);
+    check(r.finish(*handle), "result_read");
+    return r;
+}
+
+/// A TEXT field of the one read as its NUL-ended values (result_texts' answer, copied from the read: no C call), or
+/// empty when the read does not list it or it is not TEXT.
+inline std::vector<std::string> read_texts(const ResultRead &r, const std::string &name) {
+    const std::int64_t k = r.index_of(name);
+    if (k < 0 || r.at(k)[1] != MOJOLEARN_DTYPE_TEXT) return {};
+    const auto *data = reinterpret_cast<const char *>(static_cast<std::intptr_t>(r.at(k)[12]));
+    const std::string_view raw = data == nullptr ? std::string_view() :
+        std::string_view(data, static_cast<std::size_t>(r.at(k)[11]));
+    std::vector<std::string> out;
+    std::size_t start = 0;
+    while (start < raw.size()) {  // driver-loop: over the field's few texts
+        std::size_t end = raw.find('\0', start);
+        if (end == std::string::npos) end = raw.size();
+        out.emplace_back(raw.substr(start, end - start));
+        start = end + 1;
+    }
+    // a rank-0 TEXT of "" is one empty path (the root)
+    if (out.empty() && (r.at(k)[2] == 0 || r.at(k)[3] > 0)) out.emplace_back();
+    return out;
+}
+
+/// An int64 field of the one read (result_words' answer): its stored words when stored as int64 (no C call), else
+/// converted by the core by name; empty when the read does not list it.
+inline std::vector<std::int64_t> read_words(const ResultRead &r, const std::string &name) {
+    const std::int64_t k = r.index_of(name);
+    if (k < 0) return {};
+    if (r.at(k)[1] != MOJOLEARN_DTYPE_I64) return result_words(r.handle, name.c_str());
+    std::vector<std::int64_t> out(static_cast<std::size_t>(std::max<std::int64_t>(r.at(k)[11], 0) / 8));
+    if (!out.empty()) r.copy_to(k, out.data(), static_cast<std::int64_t>(out.size() * 8));
+    return out;
+}
+
+/// The RESULT's nesting (its three form fields, from its one read: no C call; lane fields-form, was each read by name).
+inline Nesting read_nesting(const ResultRead &r) {
     Nesting n;
-    n.paths = result_texts(handle, "@nesting");
-    n.forms = result_words(handle, "@nesting_forms");
-    n.counts = result_words(handle, "@nesting_counts");
+    n.paths = read_texts(r, "@nesting");
+    n.forms = read_words(r, "@nesting_forms");
+    n.counts = read_words(r, "@nesting_counts");
     return n;
 }
 
@@ -3155,11 +3331,8 @@ inline void read_result_notices(std::int64_t handle, std::vector<Warning> &into)
     });
 }
 
-/// The name of a RESULT's field `k` (mojolearn_result_name, the text buffer protocol).
-inline std::string result_name(std::int64_t handle, std::int64_t k) {
-    return answer([&](auto buf, std::int64_t cap, std::int64_t *n) { return mojolearn_result_name(handle, k, buf, cap, n); },
-                  "result_name");
-}
+// (Deleted, lane fields-form: result_name, a field's name by two mojolearn_result_name calls; the names come from the
+// RESULT's one read, ResultRead::names.)
 
 /// Every PUBLIC field of a RESULT handle (mojolearn_result_count / _name / _shape / _get: the core lists no '@' form
 /// field and no notices; lane adapters-thin, rows 13-15), in the result's order: its rank and extents, then ONE copy
@@ -3172,21 +3345,29 @@ inline std::string result_name(std::int64_t handle, std::int64_t k) {
 /// result: no fields. The caller holds the lock of the call that made it (a result may also be read from any thread:
 /// capi/mojolearn_core.h "RESULT HANDLES"); nothing here takes the runtime's lock (the class and describe reads take
 /// none). Once per call: a few C calls per field, nothing per element.
-inline std::vector<Outputs::Entry> read_fields(std::int64_t handle, std::int64_t count, bool handles_given = false);
+inline std::vector<Outputs::Entry> read_fields(const ResultRead &r, bool handles_given = false);
+
+/// Lane fields-form: every reader below works from the RESULT's ONE read (mojolearn_result_read): the form, each field
+/// copied from its stored bytes and the nesting from its form fields; a k-field RESULT is one call (was 1 + 4k).
+inline Outputs read_result(const ResultRead &r, bool handles_given);
 
 inline Outputs read_result(std::int64_t handle, bool handles_given) {
+    if (handle == 0) return Outputs();
+    return read_result(read_whole(handle), handles_given);
+}
+
+inline Outputs read_result(const ResultRead &r, bool handles_given) {
     Outputs out;
-    if (handle == 0) return out;
-    std::int64_t form[4] = {MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0};
-    check(mojolearn_result_form(handle, form), "result_form");
-    out.entries_ = read_fields(handle, form[1], handles_given);
+    const std::int64_t handle = r.handle;
+    const std::int64_t *form = r.form;
+    out.entries_ = read_fields(r, handles_given);
     // (the grammar: a dotted name is a path, its prefixes mappings unless "@nesting" says otherwise)
     bool dotted = form[2] != 0;
     for (const Outputs::Entry &e : out.entries_) dotted = dotted || e.name.find('.') != std::string::npos;
     if (dotted) {
         // the dotted fields placed by their paths; each top-level item stays an entry (a leaf as read, a container as
         // one entry holding its nested value)
-        const Nesting nesting = form[2] != 0 ? read_nesting(handle) : Nesting();
+        const Nesting nesting = form[2] != 0 ? read_nesting(r) : Nesting();
         NestedBuild::Node root = NestedBuild::place(out.entries_);
         out.entries_.clear();
         out.entries_.reserve(root.children.size());
@@ -3214,13 +3395,19 @@ inline Outputs read_result(std::int64_t handle, bool handles_given) {
 /// the one field (None when it is MOJOLEARN_DTYPE_NONE), FIELDS a mapping by name (dotted names nested by the
 /// grammar; a root the nesting lists as a LIST / TUPLE is that list / tuple), CSR a sparse matrix of its fields data,
 /// indices, indptr and shape. The RESULT's warnings go to `warnings` when given. Once per read: a few C calls per field.
+inline NestedValue read_nested(const ResultRead &r, std::vector<Warning> *warnings = nullptr);
+
 inline NestedValue read_nested(std::int64_t handle, std::vector<Warning> *warnings = nullptr) {
-    NestedValue v;
-    if (handle == 0) return v;
-    std::int64_t form[4] = {MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0};
-    check(mojolearn_result_form(handle, form), "result_form");
-    std::vector<Outputs::Entry> fields = read_fields(handle, form[1]);
+    if (handle == 0) return NestedValue();
+    return read_nested(read_whole(handle), warnings);
+}
+
+inline NestedValue read_nested(const ResultRead &r, std::vector<Warning> *warnings) {
+    const std::int64_t handle = r.handle;
+    const std::int64_t *form = r.form;
+    std::vector<Outputs::Entry> fields = read_fields(r);
     if (warnings != nullptr) read_result_notices(handle, *warnings);
+    if (form[0] == MOJOLEARN_RESULT_FORM_SHARED_TABLE) return NestedBuild::shared_table(r, std::move(fields));
     if (form[0] == MOJOLEARN_RESULT_FORM_CSR) {
         auto csr = std::make_shared<SparseResult>();
         csr->same_structure = false;
@@ -3242,33 +3429,36 @@ inline NestedValue read_nested(std::int64_t handle, std::vector<Warning> *warnin
     if (form[0] == MOJOLEARN_RESULT_FORM_VALUE && fields.size() == 1) {
         return NestedBuild::leaf_value(std::make_shared<Outputs::Entry>(std::move(fields[0])));
     }
-    const Nesting nesting = form[2] != 0 ? read_nesting(handle) : Nesting();
+    const Nesting nesting = form[2] != 0 ? read_nesting(r) : Nesting();
     NestedBuild::Node root = NestedBuild::place(fields);
     return NestedBuild::build(root, std::string(), nesting);
 }
 
-inline std::vector<Outputs::Entry> read_fields(std::int64_t handle, std::int64_t count, bool handles_given) {
+inline std::vector<Outputs::Entry> read_fields(const ResultRead &r, bool handles_given) {
+    const std::int64_t handle = r.handle;
+    const std::int64_t count = std::min<std::int64_t>(r.count(), r.form[0] == MOJOLEARN_RESULT_FORM_SHARED_TABLE
+        ? 1 : static_cast<std::int64_t>(r.names.size()));
     std::vector<Outputs::Entry> entries;
     entries.reserve(static_cast<std::size_t>(count < 0 ? 0 : count));
-    for (std::int64_t k = 0; k < count; ++k) {
+    for (std::int64_t k = 0; k < count; ++k) {  // driver-loop: over the RESULT's public fields, once per RESULT
         Outputs::Entry e;
-        e.name = result_name(handle, k);
+        e.name = r.names[static_cast<std::size_t>(k)];
         e.kind = MOJOLEARN_OUTPUT_KIND_DATA;
         e.present = true;
-        std::int64_t rank = 0, rows = 0, cols = 0, dtype = 0;
+        // (lane fields-form: dtype, rank, extents and stored bytes from the one read; each field copied from its
+        // stored bytes, no C call)
+        const std::int64_t *w = r.at(k);
+        const std::int64_t dtype = w[1], rank = w[2], stored = w[11];
         std::int64_t shape[MOJOLEARN_FUNCTION_RANK_MAX] = {0, 0, 0, 0, 0, 0, 0, 0};
-        check(mojolearn_result_get(handle, e.name.c_str(), nullptr, 0, -1, &rows, &cols, &dtype), "result_get");
+        for (int a = 0; a < 8; ++a) shape[a] = w[3 + a];
         if (dtype == MOJOLEARN_DTYPE_NONE) {
             e.present = false;  // Python's None: nothing to read (ABI 11)
             entries.push_back(std::move(e));
             continue;
         }
         if (dtype == MOJOLEARN_DTYPE_TEXT) {
-            std::string raw(static_cast<std::size_t>(cols), '\0');
-            if (cols > 0) {
-                check(mojolearn_result_get(handle, e.name.c_str(), &raw[0], cols, -1, &rows, &cols, &dtype),
-                      "result_get");
-            }
+            std::string raw(static_cast<std::size_t>(stored > 0 ? stored : 0), '\0');
+            if (stored > 0) r.copy_to(k, &raw[0], stored);
             std::size_t start = 0;
             while (start < raw.size()) {
                 std::size_t end = raw.find('\0', start);
@@ -3277,18 +3467,23 @@ inline std::vector<Outputs::Entry> read_fields(std::int64_t handle, std::int64_t
                 start = end + 1;
             }
             // (adapters3, wire6 W6-3: a TEXT field of rank 0 is one string)
-            if (mojolearn_result_shape(handle, e.name.c_str(), &rank, shape) == 0 && rank == 0) {
+            if (rank == 0) {
                 e.is_text = true;
                 e.text = e.texts.empty() ? std::string() : e.texts.front();
             }
             entries.push_back(std::move(e));
             continue;
         }
-        check(mojolearn_result_shape(handle, e.name.c_str(), &rank, shape), "result_shape");
         e.array = AnyArray(dtype, rank, shape);
         if (e.array.bytes() > 0) {
-            check(mojolearn_result_get(handle, e.name.c_str(), e.array.raw(), e.array.bytes(), -1, &rows, &cols, &dtype),
-                  "result_get");
+            if (e.array.bytes() == stored) {
+                r.copy_to(k, e.array.raw(), stored);
+            } else {
+                // (bytes that do not match the stored size: read by name, as before)
+                std::int64_t rows = 0, cols = 0, got = 0;
+                check(mojolearn_result_get(handle, e.name.c_str(), e.array.raw(), e.array.bytes(), -1, &rows, &cols, &got),
+                      "result_get");
+            }
         }
         if (dtype == MOJOLEARN_DTYPE_ESTIMATOR && !handles_given) {
             // NEW states the caller owns (capi/mojolearn_core.h ABI 11 "A function that returns an estimator"): each
@@ -3869,19 +4064,24 @@ public:
     Outputs present(const char *name) {
         require();
         detail::ResultGuard kept;
-        detail::check(mojolearn_estimator_present(state_, name, &kept.handle), "estimator_present");
-        std::int64_t form[4] = {MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0};
-        detail::check(mojolearn_result_form(kept.handle, form), "result_form");
+        // (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_present_read: its form, fields
+        // and "@handles"; was present, then the read)
+        const detail::ResultRead read = detail::read_with(
+            &kept.handle, "estimator_present",
+            [&](std::int64_t *f, std::int64_t *w, std::int64_t nf, char *nm, std::int64_t nb) {
+                return mojolearn_estimator_present_read(state_, name, &kept.handle, f, w, nf, nm, nb);
+            });
+        const std::int64_t *form = read.form;
         if (form[0] != MOJOLEARN_RESULT_FORM_STATE && form[0] != MOJOLEARN_RESULT_FORM_STATES &&
             form[0] != MOJOLEARN_RESULT_FORM_NAMED_STATES) {
-            return detail::read_result(kept.handle, true);  // (an ESTIMATOR field: the handle the caller gave)
+            return detail::read_result(read, true);  // (an ESTIMATOR field: the handle the caller gave)
         }
         // a state form: its NEW states owned at once (adopted_states: the field "@handles" names, else the attribute's
         // own), then the fields read as words; the states ride on the handles' entry (Outputs::take_models)
-        std::string handles = detail::result_text_field(kept.handle, "@handles");
+        std::string handles = read.text("@handles");
         if (handles.empty()) handles = name;
-        auto states = std::make_shared<std::vector<detail::Adopted>>(adopted_states(kept.handle, handles.c_str()));
-        Outputs out = detail::read_result(kept.handle, true);
+        auto states = std::make_shared<std::vector<detail::Adopted>>(adopted_states(read, handles));
+        Outputs out = detail::read_result(read, true);
         for (Outputs::Entry &e : out.entries_) {  // small-loop(the answer's few fields)
             if (e.name == handles) e.states = states;
         }
@@ -3896,8 +4096,13 @@ public:
     Outputs get_params(bool deep = false) {
         require();
         detail::ResultGuard kept;
-        detail::check(mojolearn_estimator_get_params(state_, deep ? 1 : 0, &kept.handle), "estimator_get_params");
-        return detail::read_result(kept.handle, true);  // (an ESTIMATOR field: the handle the caller gave, not owned)
+        // (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_get_params_read)
+        const detail::ResultRead read = detail::read_with(
+            &kept.handle, "estimator_get_params",
+            [&](std::int64_t *f, std::int64_t *w, std::int64_t nf, char *nm, std::int64_t nb) {
+                return mojolearn_estimator_get_params_read(state_, deep ? 1 : 0, &kept.handle, f, w, nf, nm, nb);
+            });
+        return detail::read_result(read, true);  // (an ESTIMATOR field: the handle the caller gave, not owned)
     }
 
     /// A fitted attribute read COLUMN-MAJOR in float64 at its full shape (core-forms B6: MOJOLEARN_DTYPE_F64 |
@@ -4163,8 +4368,14 @@ protected:
             call_named(m.op, flags, X, Input(), Input(), kw, block, detail::DstBlock{}, nullptr,
                        &kept.handle);  // (the one C call)
             parts.reserve(static_cast<std::size_t>(t));
+            // (lane fields-form: the part names from the RESULT's one read; was two name calls per part)
+            const detail::ResultRead read = detail::read_whole(kept.handle);
+            if (read.count() < t || static_cast<std::int64_t>(read.names.size()) < t) {
+                throw Error("RuntimeError: mojolearn: the core answered " + std::to_string(read.count()) + " parts for " +
+                            std::to_string(t) + " outputs");
+            }
             for (std::int64_t j = 0; j < t; ++j) {  // driver-loop: over the fit's outputs (t fields)
-                const std::string name = detail::result_name(kept.handle, j);
+                const std::string &name = read.names[static_cast<std::size_t>(j)];
                 parts.emplace_back(size.rows, counts[j]);
                 Matrix<T> &part = parts.back();
                 std::int64_t rows = 0, cols = 0, dtype = 0;
@@ -4475,7 +4686,7 @@ private:
     /// The NEW states a RESULT holds in its handle field `field` (one, or one per item) with its "family" field, each
     /// owned at once with its class (detail::Adopted) and a share of this model's lent buffers (estimators_attribute,
     /// keyed_states, present; lane adopt-go-cpp: estimators_attribute's body, moved here unchanged).
-    std::vector<detail::Adopted> adopted_states(std::int64_t result, const char *field);
+    std::vector<detail::Adopted> adopted_states(const detail::ResultRead &read, const std::string &field);
 
     void steal(Model &other) noexcept {
         family_ = other.family_;
@@ -4718,11 +4929,13 @@ private:
         call_named(m.op, flags, X, y, w, kw, block, detail::DstBlock{}, &value, &kept.handle);  // (the one C call)
         if (fit) read_notices();  // reached only after the fit succeeded
         if (value_out != nullptr) *value_out = value;
-        Outputs out = detail::read_result(kept.handle);
+        // (lane fields-form: the RESULT's one read serves its fields and its "@result_class" form field)
+        const detail::ResultRead read = kept.handle != 0 ? detail::read_whole(kept.handle) : detail::ResultRead();
+        Outputs out = kept.handle != 0 ? detail::read_result(read, false) : Outputs();
         if (fit && kept.handle != 0) {
-            // core-forms B2: a fit's result object names its Python class in "@result_class" (a form field the reader
-            // does not list): kept as an entry of that name (one read, only after a fit that kept a RESULT)
-            std::string cls = detail::result_text_field(kept.handle, "@result_class");
+            // core-forms B2: a fit's result object names its Python class in "@result_class" (a form field, listed after
+            // the public fields by the one read): kept as an entry of that name, no call of its own
+            std::string cls = read.text("@result_class");
             if (!cls.empty()) {
                 Outputs::Entry e;
                 e.name = "@result_class";
@@ -5136,12 +5349,21 @@ private:
     std::vector<std::pair<std::string, detail::Method>> methods_;
 };
 
-inline std::vector<detail::Adopted> Model::adopted_states(std::int64_t result, const char *field) {
-    // fields `field` (one NEW state handle, or one per item) and "family", int64, the same rank
+inline std::vector<detail::Adopted> Model::adopted_states(const detail::ResultRead &read, const std::string &field) {
+    // fields `field` (one NEW state handle, or one per item) and "family", int64, the same rank. Lane fields-form: their
+    // rank, extents and stored words from the RESULT's one read (no call; was a shape call and two get calls); a field
+    // the read does not list, or not stored as int64, read by name and converted by the core as before
+    const std::int64_t result = read.handle;
     std::vector<detail::Adopted> states;
+    const std::int64_t at = read.index_of(field), fam = read.index_of("family");
     std::int64_t rank = 0;
     std::int64_t shape[MOJOLEARN_FUNCTION_RANK_MAX] = {0, 0, 0, 0, 0, 0, 0, 0};
-    detail::check(mojolearn_result_shape(result, field, &rank, shape), "result_shape");
+    if (at >= 0) {
+        rank = read.at(at)[2];
+        for (int a = 0; a < 8; ++a) shape[a] = read.at(at)[3 + a];
+    } else {
+        detail::check(mojolearn_result_shape(result, field.c_str(), &rank, shape), "result_shape");
+    }
     const std::int64_t n = rank == 0 ? 1 : shape[0];
     std::vector<std::int64_t> handles(static_cast<std::size_t>(n < 0 ? 0 : n)), families(handles.size());
     std::int64_t rows = 0, cols = 0, dtype = 0;
@@ -5153,12 +5375,16 @@ inline std::vector<detail::Adopted> Model::adopted_states(std::int64_t result, c
         // a refused read of the RESULT just minted leaves its states unfreeable here (no family word to free them
         // by): a core defect if it ever happens, never a path of a working library.
         states.reserve(handles.size());
-        detail::check(mojolearn_result_get(result, field, handles.data(), bytes, MOJOLEARN_DTYPE_I64, &rows, &cols,
-                                           &dtype),
-                      "result_get");
-        detail::check(mojolearn_result_get(result, "family", families.data(), bytes, MOJOLEARN_DTYPE_I64, &rows,
-                                           &cols, &dtype),
-                      "result_get");
+        const auto words = [&](std::int64_t k, const char *name, std::int64_t *dst) {
+            if (k >= 0 && read.at(k)[1] == MOJOLEARN_DTYPE_I64 && read.at(k)[11] == bytes) {
+                read.copy_to(k, dst, bytes);
+                return;
+            }
+            detail::check(mojolearn_result_get(result, name, dst, bytes, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype),
+                          "result_get");
+        };
+        words(at, field.c_str(), handles.data());
+        words(fam, "family", families.data());
         for (std::size_t k = 0; k < handles.size(); ++k) {
             states.emplace_back(std::string(), families[k], handles[k], true);
         }
@@ -5178,7 +5404,7 @@ inline std::vector<Estimator> Model::estimators_attribute(const char *name) {
     {
         detail::ResultGuard kept;
         detail::check(mojolearn_estimator_result(state_, name, &kept.handle), "estimator_result");
-        states = adopted_states(kept.handle, name);
+        states = adopted_states(detail::read_whole(kept.handle), name);
     }
     std::vector<Estimator> out;
     out.reserve(states.size());
@@ -5196,21 +5422,36 @@ inline std::map<K, Estimator> Model::keyed_states(const char *name) {
         // the field "@handles" names and their keys' texts in the field "@names" names (a whole number its digits, a
         // float Python's repr). (Was: the keys attribute read, then estimators_attribute's read: two reads.)
         detail::ResultGuard kept;
-        detail::check(mojolearn_estimator_present(state_, name, &kept.handle), "estimator_present");
-        std::string handles = detail::result_text_field(kept.handle, "@handles");
-        const std::string names = detail::result_text_field(kept.handle, "@names");
+        // (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_present_read: "@handles" /
+        // "@names" among its form fields, the states and the names field copied from it; was present, then two calls
+        // per form word, three for the states and two for the names)
+        const detail::ResultRead read = detail::read_with(
+            &kept.handle, "estimator_present",
+            [&](std::int64_t *f, std::int64_t *w, std::int64_t nf, char *nm, std::int64_t nb) {
+                return mojolearn_estimator_present_read(state_, name, &kept.handle, f, w, nf, nm, nb);
+            });
+        std::string handles = read.text("@handles");
+        const std::string names = read.text("@names");
         if (handles.empty()) handles = name;
-        states = adopted_states(kept.handle, handles.c_str());
+        states = adopted_states(read, handles);
         if (!names.empty()) {
             // the names field alone, its TEXT bytes once (never the whole RESULT through read_result, which would take
             // the states a second time)
-            std::int64_t rows = 0, cols = 0, dtype = 0;
-            detail::check(mojolearn_result_get(kept.handle, names.c_str(), nullptr, 0, -1, &rows, &cols, &dtype),
-                          "result_get");
-            std::string raw(static_cast<std::size_t>(cols > 0 ? cols : 0), '\0');
-            if (!raw.empty()) {
-                detail::check(mojolearn_result_get(kept.handle, names.c_str(), &raw[0], cols, -1, &rows, &cols, &dtype),
+            const std::int64_t k = read.index_of(names);
+            std::string raw;
+            if (k >= 0 && read.at(k)[1] == MOJOLEARN_DTYPE_TEXT) {
+                raw.assign(static_cast<std::size_t>(std::max<std::int64_t>(read.at(k)[11], 0)), '\0');
+                if (!raw.empty()) read.copy_to(k, &raw[0], read.at(k)[11]);
+            } else {
+                std::int64_t rows = 0, cols = 0, dtype = 0;
+                detail::check(mojolearn_result_get(kept.handle, names.c_str(), nullptr, 0, -1, &rows, &cols, &dtype),
                               "result_get");
+                raw.assign(static_cast<std::size_t>(cols > 0 ? cols : 0), '\0');
+                if (!raw.empty()) {
+                    detail::check(mojolearn_result_get(kept.handle, names.c_str(), &raw[0], cols, -1, &rows, &cols,
+                                                       &dtype),
+                                  "result_get");
+                }
             }
             keys = split_texts(raw);
         }
@@ -5596,7 +5837,10 @@ private:
         // absent; ESTIMATOR states owned), with its warnings: a visible output takes its field by name (an entry's
         // output, a data-sized one, one an absent dst left there, a nested one); the fields of no visible output follow
         // the visible outputs, in the RESULT's order
-        Outputs kept_fields = read_result(kept.handle);
+        // (lane fields-form: the RESULT's ONE read, mojolearn_result_read: its fields and its form fields "@present" /
+        // "@given.<output>"; was the form, two name calls and two to three reads per field, then each form field by name)
+        const ResultRead read = read_whole(kept.handle);
+        Outputs kept_fields = read_result(read, false);
         result.warnings_ = std::move(kept_fields.warnings_);
         for (Outputs::Entry &field : kept_fields.entries_) {
             Outputs::Entry *visible = nullptr;
@@ -5627,9 +5871,13 @@ private:
         // field "@present" (uint8, one byte per visible output in this function's order; present only when one is
         // absent), read by name once per call that kept a RESULT. The sizing ask's dtype -1 told it before the call;
         // this is the core's answer after it (an absent scalar is told from a real NaN). No guess here.
-        // (the one by-name word reader, result_words: empty when the field is absent)
-        const std::vector<std::int64_t> present = n > 0 ? result_words(kept.handle, "@present")
-                                                        : std::vector<std::int64_t>();
+        // (lane fields-form: from the one read, its stored uint8 bytes; empty when the field is absent)
+        std::vector<unsigned char> present;
+        const std::int64_t pk = n > 0 ? read.index_of("@present") : -1;
+        if (pk >= 0 && read.at(pk)[11] > 0) {
+            present.resize(static_cast<std::size_t>(read.at(pk)[11]));
+            read.copy_to(pk, present.data(), read.at(pk)[11]);
+        }
         for (std::size_t k = 0; k < n && k < present.size(); ++k) {  // small-loop(the visible outputs)
             if (present[k] == 0) result.entries_[k].present = false;
         }
@@ -5639,7 +5887,7 @@ private:
         // that may be given, only for a function whose manifest names one
         for (const OutputForm &form : forms_) {  // small-loop(the function's output forms)
             if (!form.handle || *form.given == '\0') continue;
-            std::string param = result_text_field(kept.handle, ("@given." + std::string(form.name)).c_str());
+            std::string param = read.text("@given." + std::string(form.name));
             if (param.empty()) continue;
             for (std::size_t k = 0; k < n; ++k) {  // small-loop(the visible outputs)
                 Outputs::Entry &e = result.entries_[k];

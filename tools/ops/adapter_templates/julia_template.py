@@ -63,7 +63,7 @@ __getitem__) extends Base.length / Base.iterate / Base.getindex for the estimato
 A RENDERER (lane plans, 2026-12-07): `render` turns the manifest into call plans once (tools/ops/adapter_templates/
 plan.py `build_plans`) and this module reads only the plans; Julia's offer differences are JULIA_RULES (the class
 offered without a fit) and `julia_method_reason` (this runtime's forms, read from a method plan). The helpers tests call
-with a manifest method (`julia_call`, `julia_method_reason`, `method_types`, `slot_keywords`) make its plan first.
+with a manifest method (`julia_call`, `julia_method_reason`, `slot_keywords`) make its plan first.
 """
 import json
 import re
@@ -878,21 +878,6 @@ def constants_jl(plans):
 # ---- the estimators (src/estimators_generated.jl)
 
 
-def special_types(params):
-    """The value types the runtime needs to read a Julia value (src/runtime.jl `_pack!`): those of the parameters
-    whose value may be an array, a tuple / list of numbers or a dict (plan "structured"). Lane wiring-rows (plan
-    "bools_mask": TotalCountNormalizer's columns): "integers|bools_mask" added, so `_pack!` sends a Vector{Bool} as
-    INTEGERS | MOJOLEARN_VALUE_BOOLS and whole numbers as INTEGERS."""
-    return [(p["name"], p["value"] + ("|integers|bools_mask" if p.get("bools_mask") else ""))
-            for p in params if p["structured"]]
-
-
-def types_literal(pairs):
-    if not pairs:
-        return "_NO_TYPES"
-    return "Dict{String,String}(%s)" % ", ".join("%s => %s" % (jl_string(k), jl_string(v)) for k, v in pairs)
-
-
 def slot_name(e, m):
     return slot_of("_M_", e["name"], m["name"])
 
@@ -1132,10 +1117,6 @@ def constructor(e, rows=None, kw_docs=None):
         # the construction's one call (ABI 14)
         out.append("(::Type{%s})(%s; %s) = _construct(%s, %s, kwargs; block = _input_block(%s, %s), fits = true)" % (
             T, keyword(data_name), sig, T, given, jl_string(data_name), keyword(data_name)))
-    types = e["structured_params"]
-    if types:
-        out.append("_param_types(::Type{%s}) = %s" % (T, "_T_%s" % e["name"]))
-        out.insert(0, "const _T_%s = %s" % (e["name"], types_literal(types)))
     readings = e["readings"]
     if readings:
         out.append("_readings(::Type{%s}) = Dict{String,String}(%s)" % (T, ", ".join(
@@ -1180,22 +1161,10 @@ def named_constructor(e):
     kws = [keyword(p["name"]) if p.get("required") else "%s = _UNSET" % keyword(p["name"]) for p in e["params"]]
     given = "(%s%s)" % (", ".join("%s = %s" % (keyword(p["name"]), keyword(p["name"])) for p in e["params"]),
                         "," if len(e["params"]) == 1 else "") if e["params"] else "NamedTuple()"
-    types = e["structured_params"]
     doc = ['"""', "    %s(%s; %s)" % (ctor, cls, ", ".join(keyword(p["name"]) for p in e["params"])), "",
            " ".join([doc_line(e["doc"])] + renamed_doc(e.get("named_core", ctor), "method")), '"""']
-    return ['\n'.join(doc), "%s(::Type{%s}; %s) = _construct(%s, %s, kwargs; entry = %s, entry_types = %s)" % (
-        ctor, T, ", ".join(kws + ["kwargs..."]), T, given, jl_string(e["name"]),
-        types_literal(types) if types else "Dict{String,String}()")]
-
-
-def method_types(m):
-    """The value forms of a method's keywords (src/runtime.jl `_pack!`): its params' special forms, and the keyword
-    inputs (plan.KEYWORD_INPUTS: partial_fit's `classes`, whole numbers exact as INTEGERS, other numbers an ARRAY,
-    texts a TEXTS list; a forecaster's `exog` an ARRAY; `lengths` INTEGERS)."""
-    m = _plan_of(m)
-    # (adapters4, difference 7 closed: the plan's keyword_input_types, a keyword input added unless a param has its
-    # name, as in MATLAB and R; before, unless a param of a special value type had it)
-    return special_types(m["params"]) + list(m["keyword_input_types"])
+    return ['\n'.join(doc), "%s(::Type{%s}; %s) = _construct(%s, %s, kwargs; entry = %s)" % (
+        ctor, T, ", ".join(kws + ["kwargs..."]), T, given, jl_string(e["name"]))]
 
 
 def jl_strings(names):
@@ -1268,8 +1237,7 @@ def method_def(e, m, defs=None):
         # (every core real taken as given: plan.KEYWORD_ARRAY_DTYPES)
         kws.append("rich_kw = %s" % rich_literal(m, keyword_arrays=True))
         kws.append("array_kw = %s" % jl_strings([p["name"] for p in akw]))
-    lines = ['const %s = _Method(%s, %s, %s, %s%s)' % (slot, jl_string(e["name"]), jl_string(m["name"]), shape,
-                                                      types_literal(method_types(m)),
+    lines = ['const %s = _Method(%s, %s, %s%s)' % (slot, jl_string(e["name"]), jl_string(m["name"]), shape,
                                                       "; " + ", ".join(kws) if kws else "")]
     if m.get("julia_hidden"):
         # (a construct_input estimator's fit: its constructor calls it; no fit! of its own)
@@ -1628,7 +1596,7 @@ def function_slot(f):
         kws.append("handles = Dict{String,Tuple{Int64,String}}(%s)" % ", ".join(
             "%s => (%d, %s)" % (jl_string(o["name"]), o["handle_family"], jl_string(o.get("given_param") or ""))
             for o in handles))
-    return "_Function(%s, %s%s)" % (jl_string(f["path"]), types_literal(f["structured_params"]),
+    return "_Function(%s%s)" % (jl_string(f["path"]),
                                     "; " + ", ".join(kws) if kws else "")
 
 

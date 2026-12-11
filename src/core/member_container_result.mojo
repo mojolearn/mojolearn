@@ -37,12 +37,14 @@ from core.member_schema_types import (
     SCHEMA_ITEM_FLOAT, SCHEMA_ITEM_BOOL, SCHEMA_ITEM_STR, SCHEMA_DTYPE_TEXT,
 )
 from core.member_schema_types import SCHEMA_CONTAINER_MAPPING, SCHEMA_VALUE_INT  # lane thin7-core (item 1)
+from core.member_schema_types import SCHEMA_CONTAINER_LABELS_DICT  # lane core-asks (item 3)
+from core.result_keys import answer_text_key, answer_int_key, answer_float_key  # lane core-asks (item 3)
 from core.member_schema_run import (
     schema_attribute_read, schema_attribute_copy, schema_attribute_item, schema_attribute_items, schema_attribute_rank,
     SchemaAttributeRead,
 )
 from core.member_schema_run import schema_attribute_given_text  # lane core10 (mechanism 9)
-from core.result_store import ResultArray, ResultNesting
+from core.result_store import ResultArray, ResultNesting, RESULT_SHARED_TABLE
 from core.member_result import RESULT_FORM_CSR
 
 #: MOJOLEARN_DTYPE_BOOL (one byte, 0 false): a "bool" item
@@ -168,6 +170,8 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
         return out^
     if a.container == SCHEMA_CONTAINER_MAPPING:
         return _mapping(record, e, which, attr)  # lane thin7-core (item 1); one compare otherwise
+    if a.container == SCHEMA_CONTAINER_LABELS_DICT:
+        return _labels_dict(plan, record, state, e, which, attr)  # lane core-asks (item 3); one compare otherwise
     if a.container >= SCHEMA_CONTAINER_RECORDS:
         return _python_forms(plan, record, state, e, which, attr)  # lane thin4-core (D1 e); one compare otherwise
     var types = a.item_types.copy()
@@ -276,6 +280,55 @@ def _mapping(record: MemberSchemaRecord, e: SchemaEstimator, which: Int,
         out.append(_item(a.item_keys[k].copy(), bitcast[DType.float64](words[k]), bitcast[DType.int64](words[k]),
                          integral, t, int_dtype))
     out.append(_scalar(String(CONTAINER_READ_DTYPE_FIELD), MEMBER_I64, UInt64(attr.dtype)))
+    return out^
+
+
+def _labels_dict(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, which: Int,
+                 attr: SchemaAttributeRead) raises -> List[ResultArray]:
+    """A "labels_dict" container (lane core-asks, item 3; was python_capi `_contain_more` / `_Contained`, the last
+    container only Python presented: LogisticRegressionCV.scores_ / coefs_paths_ as {class label: the read}): ONE
+    MAPPING whose keys are the label VALUES the attribute `keys_from_at` holds (classes_, as the core presents it: a
+    text label its THE KEY SEGMENTS text key, an integer label its int key, a bool label "%T" / "%F", a real label its
+    float key, so a reader gives back Python's int / float / str / bool key), each key's field the WHOLE read as stored
+    (its rank, extents and dtype). The RESULT_SHARED_TABLE form owns one table for all keys; the first public field
+    holds its bytes. Binary fits expose only the second label, still as a mapping. Once per read."""
+    ref a = e.attributes[which]
+    if a.keys_from_at < 0:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + " has no labels attribute")
+    var labels = schema_attribute_read(plan, record, state, e, a.keys_from_at)
+    var keys = List[String]()
+    if labels.text:
+        var texts = _texts_of(labels)
+        for k in range(len(texts)):  # small-loop(the labels)
+            keys.append(answer_text_key(texts[k]))
+    elif not labels.none:
+        var integral = (labels.dtype == MEMBER_I64 or labels.dtype == MEMBER_I32 or labels.dtype == MEMBER_U8
+                        or labels.dtype == _DTYPE_BOOL)
+        var words = _read_words(labels, integral)
+        var n_labels = labels.rows * max(labels.cols, 1)
+        for k in range(n_labels):  # small-loop(the labels)
+            if labels.dtype == _DTYPE_BOOL:
+                keys.append(String("%T") if bitcast[DType.int64](words[k]) != 0 else String("%F"))
+            elif integral:
+                keys.append(answer_int_key(bitcast[DType.int64](words[k])))
+            else:
+                keys.append(answer_float_key(bitcast[DType.float64](words[k])))
+    var first = 1 if len(keys) == 2 else 0
+    var rank = schema_attribute_rank(record, a)
+    var n = attr.rows * max(attr.cols, 1)
+    var width = member_dtype_bytes(attr.dtype)
+    var out = List[ResultArray](capacity=len(keys) - first + 1)
+    for k in range(first, len(keys)):  # small-loop(the kept labels: one field each)
+        if k != first:
+            # Name only. result_field and the directory use the first field's storage for every public key.
+            out.append(ResultArray(keys[k].copy(), MEMBER_NONE, 0, 0, 0, List[UInt8]()))
+            continue
+        var data = List[UInt8](length=max(n * width, 8), fill=UInt8(0))
+        if n > 0:
+            schema_attribute_copy(attr, Int(data.unsafe_ptr()), n * width)
+        out.append(ResultArray(keys[k].copy(), attr.dtype, rank, attr.rows if rank >= 2 else n,
+                               max(attr.cols, 1) if rank >= 2 else 0, data^))
+    out.append(_scalar(String("@form"), MEMBER_I64, UInt64(RESULT_SHARED_TABLE)))
     return out^
 
 

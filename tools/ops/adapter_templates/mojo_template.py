@@ -1150,7 +1150,7 @@ def attribute_text(a):
     if a.get("nested") or a.get("keyed_states"):
         # lane adapters-thin (K4): a container attribute is the core's nested RESULT, read by name in Mojo's types
         # (lane thin5-g3: the records / named / ragged / rows_tuple containers too; the ff270fa293 flat accessor of
-        # `python_container_text` is deleted, and a labels_dict read, Python's own dict, is the plain read below)
+        # `python_container_text` is deleted; audit core-asks: a labels_dict read is the core's mapping too, NamedOutputs)
         contained = container_attribute_text(a, doc)
         if contained is not None:
             return contained
@@ -1239,6 +1239,16 @@ def container_attribute_text(a, doc):
         return ["    def %s(self) raises -> NamedOutputs:" % name,
                 '        """%s (Python\'s dict over the keys %s: each key\'s values by `.f64(key)`)."""' % (
                     doc, ", ".join(a.get("item_keys") or [])),
+                "        return self.member.attribute_result(String(%s))" % key]
+    if container == "labels_dict":
+        # audit core-asks (item 3): THE CORE'S MAPPING over another attribute's label VALUES
+        # (core/member_container_result.mojo `_labels_dict`: LogisticRegressionCV.scores_), one field per label, each
+        # the whole read; the first label left out for two labels. Read by key, as every language reads the same answer
+        # (was the plain table here while Python, Julia and Lean answered the map)
+        return ["    def %s(self) raises -> NamedOutputs:" % name,
+                '        """%s (Python\'s dict keyed by the values of %s: each label\'s table by `.f64(key)`, the key '
+                'the label as the core writes it: an int label its digits, `names()` lists them)."""' % (
+                    doc, a.get("keys_from") or "the labels"),
                 "        return self.member.attribute_result(String(%s))" % key]
     if a.get("list") or a.get("state") or a.get("text"):
         return None  # (a list of arrays, models or a text: the attribute's own accessors are the sequence)

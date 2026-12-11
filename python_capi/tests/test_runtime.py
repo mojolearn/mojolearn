@@ -137,7 +137,8 @@ def test_names_the_core_cannot_carry_are_refused():
     with pytest.raises(ValueError, match="NUL"):
         rt._pack(rt._Named(), b"name", "a\0b", "")  # a plain text value: only a NUL cannot be carried
     named = rt._pack(rt._Named(), b"class_weight", {"a\x1fb": 1.0, "c": 2.0}, "")
-    assert named.kinds == [rt._TREE_KIND] and named.integers == [5]  # the root and two (key, value) entries
+    # (lane core-asks item 2 c: a builtin dict goes UNTYPED; the core reads its keys where the type takes an array only)
+    assert named.kinds == [rt._TREE_KIND | rt.VALUE_UNTYPED] and named.integers == [5]  # the root and two entries
     with pytest.raises(ValueError, match="cannot"):
         rt._check_joined(b"estimators", ["a\x1fb"], "the name")  # a list's names ARE joined by the unit separator
 
@@ -549,10 +550,47 @@ def test_a_dict_param_is_sent_and_read_as_one_tree():
     # nested value is read back whole (lane adopt-py: from the one mojolearn_estimator_get_params RESULT, its keys by
     # THE KEY SEGMENTS), a whole numeric key as an int
     named = rt._pack(rt._Named(), b"class_weight", {0: 1.0, 1: 2.0}, "dict")
-    assert named.kinds[0] == rt._TREE_KIND
+    assert named.kinds[0] == rt._TREE_KIND | rt.VALUE_UNTYPED  # (lane core-asks item 2 c: the core decides)
     m = need("LogisticRegression")(class_weight={0: 1.0, 1: 2.0})
     got = m._core_param("class_weight")
     assert got == {0: 1.0, 1: 2.0} and all(type(k) is int for k in got)
+
+
+def test_the_four_forms_go_untyped_whatever_the_parameter():
+    # lane core-asks (item 2; was `_pack`'s reads of the parameter's value type): a byte string, a function of this
+    # package, a class and a tuple holding None go as Python holds them, marked
+    # MOJOLEARN_VALUE_UNTYPED, the same whatever value type the parameter states; the core reads each by that type
+    for vtype in ("", "array|None", "bytes", "tuple"):
+        named = rt._pack(rt._Named(), b"k", b"\x00ab", vtype)
+        assert named.kinds == [rt._BYTES_KIND | rt.VALUE_UNTYPED] and named.integers == [1]
+        named = rt._pack(rt._Named(), b"k", bytearray(b"\x00ab"), vtype)
+        assert named.kinds == [rt._BYTES_KIND | rt.VALUE_UNTYPED] and named.numbers == [1.0]
+        named = rt._pack(rt._Named(), b"k", (None, 1e-3), vtype)
+        assert named.kinds == [rt._TREE_KIND | rt.VALUE_UNTYPED] and named.integers == [3]
+        named = rt._pack(rt._Named(), b"k", int, vtype)
+        assert named.kinds == [rt._CALLABLE_KIND | rt.VALUE_UNTYPED] and named.numbers == [1.0]  # a type
+        assert named.tuples[0]  # its name's address
+
+
+def test_iterable_array_admission():
+    values = iter([1, 2, 3])
+    for refused in (values, range(2**100)):
+        named = rt._pack(rt._Named(), b"k", refused, "")
+        assert named.kinds == [rt._OBJECT_KIND]
+    assert next(values) == 1
+    for admitted in (values, range(2), {1: object(), 2: object()}):
+        named = rt._pack(rt._Named(), b"k", admitted, "array")
+        assert named.kinds == [rt._VALUE["tuple"]] and named.integers == [2]
+
+
+@pytest.mark.parametrize("labels", [("a.b", "@form", "notices"), ("0", "1")])
+def test_scores_keys_share_one_table(labels):
+    y = np.repeat(labels, 4)
+    x = np.arange(len(y) * 2, dtype=np.float64).reshape(-1, 2)
+    scores = gen.LogisticRegressionCV(cv=2).fit(x, y).scores_
+    assert set(scores) == (set(labels) if len(labels) > 2 else {"1"})
+    table = next(iter(scores.values()))
+    assert table.ndim == 2 and all(a is table for a in scores.values())
 
 
 def test_texts_and_integers_value_kinds():

@@ -54,7 +54,16 @@ package mojolearn
 #endif
 #endif
 #include <stdlib.h>
+#include <stdint.h>
+#include <string.h>
 #include "mojolearn_core.h"
+
+// lane fields-form: n bytes of a RESULT field from the address its one read lists (mojolearn_result_read's word 12,
+// readable until the RESULT is freed) into dst, a Go buffer of n bytes; the int64 address is turned into a pointer
+// here, in C, so Go never makes a pointer from an integer.
+static inline void ml_copy_from(void *dst, int64_t src, int64_t n) {
+	memcpy(dst, (const void *)(intptr_t)src, (size_t)n);
+}
 */
 import "C"
 
@@ -679,15 +688,15 @@ func lastError(what string, rc int64) *Error {
 		return &Error{Text: fmt.Sprintf("mojolearn core: %s failed (code %d) with no error text", what, rc)}
 	}
 	defer C.mojolearn_result_free(result)
-	e := &Error{Kind: resultText(result, "kind"), Text: resultText(result, "message")}
-	var count C.int64_t
-	if C.mojolearn_result_count(result, &count) != 0 {
-		return e
+	// (lane fields-form: the refusal's ONE read, raw (no refusal read of its own), every part copied from it; was a
+	// count call, two name calls per field and two calls per text part. A refused read leaves the parts empty)
+	read, rrc := readResultRaw(result)
+	if rrc != 0 {
+		return &Error{Text: fmt.Sprintf("mojolearn core: %s failed (code %d) and its refusal could not be read", what, rc)}
 	}
-	for i := C.int64_t(0); i < count; i++ { // small-loop(a refusal's few fields)
-		name := refusalText(func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
-			return C.mojolearn_result_name(result, i, buf, capacity, length)
-		})
+	e := &Error{Kind: read.text("kind"), Text: read.text("message")}
+	for i := 0; i < read.count(); i++ { // small-loop(a refusal's few fields)
+		name := read.names[i]
 		switch {
 		case name == "" || name == "kind" || name == "message" || name == "text" || name[0] == '@':
 		case strings.HasPrefix(name, "problems."):
@@ -701,7 +710,7 @@ func lastError(what string, rc int64) *Error {
 			for len(e.Problems) <= k { // small-loop(the refusal's problems)
 				e.Problems = append(e.Problems, Problem{})
 			}
-			v := resultText(result, name)
+			v := read.text(name)
 			switch j {
 			case 0:
 				e.Problems[k].Name = v
@@ -714,50 +723,17 @@ func lastError(what string, rc int64) *Error {
 			if e.Fields == nil {
 				e.Fields = map[string]string{}
 			}
-			e.Fields[name] = resultText(result, name)
+			e.Fields[name] = read.text(name)
 		}
 	}
 	return e
 }
 
-// resultText is a TEXT field of a RESULT (a refusal's, lastError; a function's "@given.<output>"), "" when it holds
-// none or its read is refused: its size, then its bytes, up to its first NUL (a TEXT of rank 0 is one string). Plain C
-// calls, no refusal read of its own.
-func resultText(result C.int64_t, name string) string {
-	cname := C.CString(name)
-	defer C.free(unsafe.Pointer(cname))
-	var rows, cols, dt C.int64_t
-	if C.mojolearn_result_get(result, cname, nil, 0, -1, &rows, &cols, &dt) != 0 || DType(dt) != Text || cols <= 0 {
-		return ""
-	}
-	buf := make([]byte, int(cols))
-	if C.mojolearn_result_get(result, cname, unsafe.Pointer(&buf[0]), cols, -1, &rows, &cols, &dt) != 0 {
-		return ""
-	}
-	if n := strings.IndexByte(string(buf), 0); n >= 0 {
-		buf = buf[:n]
-	}
-	return string(buf)
-}
+// (Deleted, lane fields-form: resultText, a TEXT field by a sizing and a copy call (a malloc and a free of its name
+// each read); every caller reads resultRead.text from its RESULT's one read.)
 
-// refusalText is a text by THE TEXT BUFFER PROTOCOL for lastError's reads (answerBytes' rule, with no refusal read
-// of its own): "" when the core refuses it.
-func refusalText(call func(*C.char, C.int64_t, *C.int64_t) C.int64_t) string {
-	buf := make([]byte, 64)
-	length := C.int64_t(-1)
-	rc := call(bytesPtr(buf), C.int64_t(len(buf)), &length)
-	if rc == 0 && length >= 0 && int64(length) < int64(len(buf)) {
-		return string(buf[:length])
-	}
-	if length < 0 {
-		return ""
-	}
-	buf = make([]byte, int(length)+1)
-	if call(bytesPtr(buf), C.int64_t(len(buf)), &length) != 0 || length < 0 || int(length) >= len(buf) {
-		return ""
-	}
-	return string(buf[:length])
-}
+// (Deleted, lane fields-form: refusalText, lastError's text buffer reader of a refusal's field names; the names come
+// from the refusal's one read, readResultRaw.)
 
 // ccall runs one C call that may refuse and, when it does, reads its text, both on one OS thread.
 func ccall(what string, f func() C.int64_t) error {
@@ -1935,10 +1911,8 @@ type methodInfo struct {
 	x3 bool
 
 	// outputs: the names of a RESULT method's outputs in Python's tuple order (ABI 11, call form "result": several
-	// outputs, X-less or keyword-sized rows): callTuple reads them by name; their C strings made once (outOnce)
+	// outputs, X-less or keyword-sized rows): callTuple reads them from the RESULT's one read, by name
 	outputs []string
-	outOnce sync.Once
-	outC    []*C.char
 
 	// sparseSame (lane wire-gen2, C60 "output" "same" / "csr", contract A3.6): a *CSR X is answered as a *CSR, read
 	// from the call's RESULT (sparseCall)
@@ -1989,16 +1963,8 @@ const (
 	opNames = C.MOJOLEARN_OP_NAMES
 )
 
-// outputNames is the C strings of md.outputs, made once per process.
-func (md *methodInfo) outputNames() []*C.char {
-	md.outOnce.Do(func() {
-		md.outC = make([]*C.char, len(md.outputs))
-		for i, n := range md.outputs {
-			md.outC[i] = C.CString(n)
-		}
-	})
-	return md.outC
-}
+// (Deleted, lane fields-form: outputNames, the C strings of md.outputs for callTuple's reads by name; callTuple reads
+// each output from its RESULT's one read, by its Go name.)
 
 // Warning is a warning a fit left, as Python raises it: its category ("UserWarning", "RuntimeWarning",
 // "UndefinedMetricWarning") and its text.
@@ -3043,20 +3009,26 @@ func (m *Model) sparseCall(md *methodInfo, x *CSR, opts []CallOption) (Array, er
 	// lane behind-c-a: each CSR part read ONCE in the CSR's element type, converted by the core (fieldAs:
 	// mojolearn_result_get's dst dtype); an absent part is X's own. (Deleted: the read of every field in its stored
 	// dtype and float64sOf / int64sOf, this runtime's conversion loops over the elements.)
-	if out.Data, err = fieldAs[float64](result, keyCString("data")); err != nil {
+	// (lane fields-form: the parts from the RESULT's one read, each as stored when in the CSR's type, else converted by
+	// the core by name; was a sizing and a copy call per part)
+	read, err := readResult(result)
+	if err != nil {
 		return nil, err
 	}
-	if v, err := fieldAs[int64](result, keyCString("indices")); err != nil {
+	if out.Data, err = readAs[float64](read, "data"); err != nil {
+		return nil, err
+	}
+	if v, err := readAs[int64](read, "indices"); err != nil {
 		return nil, err
 	} else if v != nil {
 		out.Indices = v
 	}
-	if v, err := fieldAs[int64](result, keyCString("indptr")); err != nil {
+	if v, err := readAs[int64](read, "indptr"); err != nil {
 		return nil, err
 	} else if v != nil {
 		out.Indptr = v
 	}
-	if s, err := fieldAs[int64](result, keyCString("shape")); err != nil {
+	if s, err := readAs[int64](read, "shape"); err != nil {
 		return nil, err
 	} else if len(s) == 2 {
 		out.Rows, out.Cols = int(s[0]), int(s[1])
@@ -3068,8 +3040,8 @@ func (m *Model) sparseCall(md *methodInfo, x *CSR, opts []CallOption) (Array, er
 }
 
 // fieldAs is RESULT field cname read in T's dtype, CONVERTED BY THE CORE (mojolearn_result_get's dst dtype: one copy,
-// no loop here), or nil when the RESULT holds no such field or its value is None (asked by its size first, as
-// presentOf asks "@present"). Lane behind-c-a.
+// no loop here), or nil when the RESULT holds no such field or its value is None (asked by its size first). Lane
+// behind-c-a.
 func fieldAs[T int64 | float64](result C.int64_t, cname *C.char) ([]T, error) {
 	var rows, cols, dt C.int64_t
 	if C.mojolearn_result_get(result, cname, nil, 0, -1, &rows, &cols, &dt) != 0 || dt == C.MOJOLEARN_DTYPE_NONE {
@@ -3224,7 +3196,9 @@ func (m *Model) callTuple(md *methodInfo, x, y Array, opts []CallOption) ([]Arra
 		return out, nil
 	}
 	defer C.mojolearn_result_free(result)
-	present, err := resultNames(result)
+	// (lane fields-form: the RESULT's one read names its fields and serves each output; was a count call, two name
+	// calls per field and three get / shape calls per output)
+	read, err := readResult(result)
 	if err != nil {
 		return nil, err
 	}
@@ -3236,13 +3210,13 @@ func (m *Model) callTuple(md *methodInfo, x, y Array, opts []CallOption) ([]Arra
 	if len(ws) > 0 {
 		m.warnings = ws
 	}
-	cnames := md.outputNames()
 	// driver-loop: over the method's outputs (one to a few)
 	for i, name := range md.outputs {
-		if !present[name] {
-			continue
+		k, ok := read.index[name]
+		if !ok || k >= read.count() {
+			continue // (not a public field of this RESULT: an output the call did not give)
 		}
-		if out[i], err = resultField(result, name, cnames[i]); err != nil {
+		if out[i], err = read.fieldAt(k); err != nil {
 			return nil, err
 		}
 	}
@@ -3311,26 +3285,198 @@ func (m *Model) callKeep(md *methodInfo, x, y Array, opts []CallOption) (C.int64
 	return result, nil
 }
 
-// resultNames is the set of a RESULT's PUBLIC field names (one name read per field; the core lists no '@' form field
-// and no notices: lane adapters-thin, rows 13-15).
-func resultNames(result C.int64_t) (map[string]bool, error) {
-	var count C.int64_t
-	if err := ccall("result_count", func() C.int64_t { return C.mojolearn_result_count(result, &count) }); err != nil {
-		return nil, err
-	}
-	out := make(map[string]bool, int(count))
-	// driver-loop: over the RESULT's fields (a handful)
-	for i := C.int64_t(0); i < count; i++ {
-		name, err := textOut("result_name", 64, func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
-			return C.mojolearn_result_name(result, i, buf, capacity, length)
-		})
-		if err != nil {
-			return nil, err
-		}
-		out[name] = true
-	}
-	return out, nil
+// The capacity of a RESULT's first read (lane fields-form): a RESULT of up to readFields fields and readNames name
+// bytes is read whole in ONE mojolearn_result_read call, a larger one in two (the first answers the sizes).
+const (
+	readFields = 16
+	readNames  = 1024
+	fieldWords = int(C.MOJOLEARN_RESULT_FIELD_WORDS)
+)
+
+// resultRead is THE ONE READ OF A RESULT (lane fields-form; capi/mojolearn_core.h mojolearn_result_read): its form
+// words, then the directory of its public fields (in its order) and of its '@' form fields ("@form", "@handles",
+// "@names", "@nesting", "@present", "@given.<output>", ...): dtype, rank, extents, stored bytes and their address. Each
+// listed field is copied once from those bytes with no further C call (field); a field it does not list is read by
+// name as before. (Was mojolearn_result_form, then two mojolearn_result_name and two to three get / shape calls per
+// field, and each form field by name.)
+type resultRead struct {
+	result C.int64_t
+	form   [8]C.int64_t
+	words  []C.int64_t
+	names  []string
+	index  map[string]int
 }
+
+// readResultRaw is the read with no refusal read of its own (lastError uses it): the return code of the refused call.
+func readResultRaw(result C.int64_t) (*resultRead, C.int64_t) {
+	b := newReadBuffers()
+	rc := C.mojolearn_result_read(result, &b.form[0], &b.words[0], readFields, b.namesPtr(), readNames)
+	if rc != 0 {
+		return nil, rc
+	}
+	return b.finish(result)
+}
+
+// readBuffers is the first read's buffers (lane fields-form): the form words, readFields fields' words, readNames
+// name bytes, filled by mojolearn_result_read or by the answer-and-read entries (mojolearn_estimator_present_read /
+// _get_params_read) with the call that answers.
+type readBuffers struct {
+	form  [8]C.int64_t
+	words []C.int64_t
+	names []byte
+}
+
+func newReadBuffers() *readBuffers {
+	return &readBuffers{words: make([]C.int64_t, fieldWords*readFields), names: make([]byte, readNames)}
+}
+
+func (b *readBuffers) namesPtr() *C.char { return (*C.char)(unsafe.Pointer(&b.names[0])) }
+
+// finish is the read from the first one already made into b: the second read only when the capacity was short (raw:
+// the return code of a refused read).
+func (b *readBuffers) finish(result C.int64_t) (*resultRead, C.int64_t) {
+	form, words, names := b.form, b.words, b.names
+	if form[6] == 0 {
+		// (the capacity was short: the sizes the core answered, then the whole read)
+		n := max(int(form[1]+form[4]), 1)
+		b := max(int(form[5]), 1)
+		words = make([]C.int64_t, fieldWords*n)
+		names = make([]byte, b)
+		rc := C.mojolearn_result_read(result, &form[0], &words[0], C.int64_t(n), (*C.char)(unsafe.Pointer(&names[0])), C.int64_t(b))
+		if rc != 0 {
+			return nil, rc
+		}
+		if form[6] == 0 {
+			return nil, -1
+		}
+	}
+	listed := int(form[1] + form[4])
+	r := &resultRead{result: result, form: form, words: words[:fieldWords*listed], names: make([]string, listed),
+		index: make(map[string]int, listed)}
+	start := 0
+	for i := 0; i < listed; i++ { // driver-loop: over the RESULT's fields, once per RESULT
+		end := int(words[fieldWords*i])
+		if end < start+1 || end > len(names) {
+			return nil, -1
+		}
+		r.names[i] = string(names[start : end-1])
+		r.index[r.names[i]] = i
+		start = end
+	}
+	return r, 0
+}
+
+// readResult is the read, its refusal in the core's words.
+func readResult(result C.int64_t) (*resultRead, error) {
+	var r *resultRead
+	err := ccall("result_read", func() C.int64_t {
+		var rc C.int64_t
+		r, rc = readResultRaw(result)
+		return rc
+	})
+	return r, err
+}
+
+// count is the public field count; listed the public and form fields.
+func (r *resultRead) count() int { return int(r.form[1]) }
+
+// bytesAt is field i's stored bytes, copied once into a Go slice.
+func (r *resultRead) bytesAt(i int) []byte {
+	w := r.words[fieldWords*i:]
+	n := int64(w[11])
+	if n <= 0 || w[12] == 0 {
+		return nil
+	}
+	b := make([]byte, n)
+	C.ml_copy_from(unsafe.Pointer(unsafe.SliceData(b)), w[12], C.int64_t(n))
+	return b
+}
+
+// text is a TEXT field of the read ("@handles", "@names", "@result_class", "@given.<output>", a refusal's parts) up
+// to its first NUL, "" when the read does not list it or it is not TEXT (resultText's answer, no C call).
+func (r *resultRead) text(name string) string {
+	i, ok := r.index[name]
+	if !ok || DType(r.words[fieldWords*i+1]) != Text {
+		return ""
+	}
+	b := r.bytesAt(i)
+	if n := strings.IndexByte(string(b), 0); n >= 0 {
+		b = b[:n]
+	}
+	return string(b)
+}
+
+// field is field `name` as resultField answers it (fieldAt); a field the read does not list is read by name.
+func (r *resultRead) field(name string) (Array, error) {
+	if i, ok := r.index[name]; ok {
+		return r.fieldAt(i)
+	}
+	return resultField(r.result, name, keyCString(name))
+}
+
+// fieldAt is field i as resultField answers it, its bytes copied ONCE from the address the read lists (no
+// mojolearn call): the sizing words resultField asks are made from the listed rank and extents.
+func (r *resultRead) fieldAt(i int) (Array, error) {
+	w := r.words[fieldWords*i : fieldWords*(i+1)]
+	rank, dt := w[2], w[1]
+	shape := w[3:11]
+	// mojolearn_result_get's rows / cols: rank 0 one value, rank 1 (n, 0), rank 2 (rows, cols) or zero-width (rows,
+	// MOJOLEARN_COLS_ZERO_WIDTH), rank 3+ its first extent and the product of the rest; a TEXT field's cols its bytes
+	rows, cols := C.int64_t(1), C.int64_t(0)
+	switch {
+	case DType(dt) == Text:
+		rows, cols = max(w[3], 1), w[11]
+	case rank == 0:
+	case w[13] != 0:
+		rows, cols = w[3], C.MOJOLEARN_COLS_ZERO_WIDTH
+	case rank == 1:
+		rows = w[3]
+	default:
+		rows, cols = w[3], 1
+		for a := 1; a < int(rank) && a < 8; a++ {
+			cols *= w[3+a]
+		}
+	}
+	name := r.names[i]
+	stored, addr := w[11], w[12]
+	return shapedField(name, rank, rows, cols, dt, shape, func(ptr unsafe.Pointer, n C.int64_t) error {
+		if n != stored || addr == 0 {
+			// (bytes that do not match the stored size: read by name, as before)
+			cname := keyCString(name)
+			var rr, cc, dd C.int64_t
+			return ccall("result_get", func() C.int64_t {
+				return C.mojolearn_result_get(r.result, cname, ptr, n, -1, &rr, &cc, &dd)
+			})
+		}
+		C.ml_copy_from(ptr, addr, n)
+		return nil
+	})
+}
+
+// readAs is field `name` in T's dtype: its stored bytes when stored as T (no C call), else fieldAs by name (the core
+// converts once); nil when absent (the read lists every public and form field) or None.
+func readAs[T int64 | float64](r *resultRead, name string) ([]T, error) {
+	i, ok := r.index[name]
+	if !ok {
+		return nil, nil
+	}
+	w := r.words[fieldWords*i:]
+	if w[1] == C.MOJOLEARN_DTYPE_NONE {
+		return nil, nil
+	}
+	if w[1] == C.int64_t(dtypeOf[T]()) {
+		n := int64(w[11]) / 8
+		out := make([]T, n)
+		if n > 0 && w[12] != 0 {
+			C.ml_copy_from(unsafe.Pointer(unsafe.SliceData(out)), w[12], C.int64_t(8*n))
+		}
+		return out, nil
+	}
+	return fieldAs[T](r.result, keyCString(name))
+}
+
+// (Deleted, lane fields-form: resultNames, a RESULT's public names by a count call and two name calls each;
+// resultRead lists them, names / index.)
 
 // resultOutputs copies every PUBLIC field of a RESULT into Outputs, in the RESULT's order (a RESULT read takes no
 // lock), less the names in skip (a function's outputs already read). THE ONE NESTED READER (lane adapters-thin, K1:
@@ -3338,26 +3484,46 @@ func resultNames(result C.int64_t) (map[string]bool, error) {
 // grammar (core/result_store.mojo), each top-level name one Output (a leaf as read, a container as Items / Map; the
 // root "" listed: one Output named "" holding the list).
 func resultOutputs(result C.int64_t, skip map[string]bool) (Outputs, error) {
-	var form [4]C.int64_t
-	if err := ccall("result_form", func() C.int64_t { return C.mojolearn_result_form(result, &form[0]) }); err != nil {
+	r, err := readResult(result)
+	if err != nil {
 		return nil, err
 	}
+	return r.outputs(skip)
+}
+
+// outputs is resultOutputs over the RESULT's one read (lane fields-form: the form, every field and the nesting from
+// ONE mojolearn_result_read call, each field copied once from its stored bytes).
+func (r *resultRead) outputs(skip map[string]bool) (Outputs, error) {
+	form := r.form
+	if form[0] == C.MOJOLEARN_RESULT_FORM_SHARED_TABLE {
+		count := r.count()
+		labels := make(Outputs, 0, count)
+		if count > 0 {
+			table, err := r.fieldAt(0)
+			if err != nil {
+				return nil, err
+			}
+			for _, name := range r.names[:count] {
+				labels = append(labels, Output{Name: decodeSegment(name), Array: table})
+			}
+		}
+		return Outputs{{Map: labels}}, nil
+	}
 	if form[0] == C.MOJOLEARN_RESULT_FORM_CSR {
-		// a CSR RESULT is one Sparse matrix: its four parts each read ONCE in the CSR's element type, converted by the
-		// core (fieldAs; lane behind-c-a: deleted, the read of every field in its stored dtype and float64sOf /
-		// int64sOf's conversion loops)
+		// a CSR RESULT is one Sparse matrix: its four parts each read ONCE in the CSR's element type (readAs: as stored
+		// when so, else converted by the core; lane behind-c-a: deleted, float64sOf / int64sOf's conversion loops)
 		s := &CSR{}
 		var err error
-		if s.Data, err = fieldAs[float64](result, keyCString("data")); err != nil {
+		if s.Data, err = readAs[float64](r, "data"); err != nil {
 			return nil, err
 		}
-		if s.Indices, err = fieldAs[int64](result, keyCString("indices")); err != nil {
+		if s.Indices, err = readAs[int64](r, "indices"); err != nil {
 			return nil, err
 		}
-		if s.Indptr, err = fieldAs[int64](result, keyCString("indptr")); err != nil {
+		if s.Indptr, err = readAs[int64](r, "indptr"); err != nil {
 			return nil, err
 		}
-		sh, err := fieldAs[int64](result, keyCString("shape"))
+		sh, err := readAs[int64](r, "shape")
 		if err != nil {
 			return nil, err
 		}
@@ -3366,21 +3532,16 @@ func resultOutputs(result C.int64_t, skip map[string]bool) (Outputs, error) {
 		}
 		return Outputs{{Sparse: s}}, nil
 	}
-	count := form[1]
-	out := make(Outputs, 0, int(count))
+	count := r.count()
+	out := make(Outputs, 0, count)
 	dotted := form[2] != 0
-	// driver-loop: over the RESULT's fields (a handful: two calls each, size then copy)
-	for i := C.int64_t(0); i < count; i++ {
-		name, err := textOut("result_name", 64, func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
-			return C.mojolearn_result_name(result, i, buf, capacity, length)
-		})
-		if err != nil {
-			return nil, err
-		}
+	// driver-loop: over the RESULT's fields (each copied from the one read, no call)
+	for i := 0; i < count; i++ {
+		name := r.names[i]
 		if skip[name] {
 			continue
 		}
-		a, err := resultField(result, name, keyCString(name)) // (a field name: interned, never a malloc per field)
+		a, err := r.fieldAt(i)
 		if err != nil {
 			return nil, err
 		}
@@ -3393,7 +3554,7 @@ func resultOutputs(result C.int64_t, skip map[string]bool) (Outputs, error) {
 	var nest resultNesting
 	if form[2] != 0 {
 		var err error
-		if nest, err = readNesting(result); err != nil {
+		if nest, err = r.nesting(); err != nil {
 			return nil, err
 		}
 	}
@@ -3412,9 +3573,11 @@ type resultNesting struct {
 	counts []int64
 }
 
-func readNesting(result C.int64_t) (resultNesting, error) {
+// nesting is the three nesting fields of the RESULT's one read (lane fields-form: form fields of the same call, copied
+// with no C call; was each read by name).
+func (r *resultRead) nesting() (resultNesting, error) {
 	var n resultNesting
-	paths, err := resultField(result, "@nesting", keyCString("@nesting"))
+	paths, err := r.field("@nesting")
 	if err != nil {
 		return n, err
 	}
@@ -3424,11 +3587,11 @@ func readNesting(result C.int64_t) (resultNesting, error) {
 	case TextValue:
 		n.paths = []string{string(p)}
 	}
-	// (the two word fields read as int64 by the core, fieldAs; lane behind-c-a: deleted int64sOf's loop)
-	if n.forms, err = fieldAs[int64](result, keyCString("@nesting_forms")); err != nil {
+	// (the two int64 word fields as stored; lane behind-c-a: deleted int64sOf's loop)
+	if n.forms, err = readAs[int64](r, "@nesting_forms"); err != nil {
 		return n, err
 	}
-	if n.counts, err = fieldAs[int64](result, keyCString("@nesting_counts")); err != nil {
+	if n.counts, err = readAs[int64](r, "@nesting_counts"); err != nil {
 		return n, err
 	}
 	return n, nil
@@ -3918,16 +4081,18 @@ func listConverted[T Number](m *Model, md *methodInfo, xv, wv arrayView, keys []
 	}
 	want := dtypeOf[T]()
 	parts := make([]*Matrix[T], len(counts))
+	// (lane fields-form: the part names from the RESULT's one read; was two name calls per part)
+	read, err := readResult(result)
+	if err != nil {
+		return nil, err
+	}
+	if read.count() < len(parts) {
+		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: the core answered %d parts for %d outputs",
+			read.count(), len(parts)))
+	}
 	// driver-loop: over the fit's outputs (t fields)
 	for j := range parts {
-		i := C.int64_t(j)
-		name, err := textOut("result_name", 64, func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
-			return C.mojolearn_result_name(result, i, buf, capacity, length)
-		})
-		if err != nil {
-			return nil, err
-		}
-		cn := keyCString(name)
+		cn := keyCString(read.names[j])
 		p := NewMatrix[T](rows, int(counts[j]))
 		if len(p.Data) > 0 {
 			var r, c, dt C.int64_t
@@ -4555,17 +4720,21 @@ func (m *Model) AttributeModels(name string) ([]*Model, error) {
 		return nil, err
 	}
 	defer C.mojolearn_result_free(result)
-	return m.statesOf(result, name, cn)
+	read, err := readResult(result)
+	if err != nil {
+		return nil, err
+	}
+	return m.statesOf(read, name)
 }
 
 // statesOf wraps the states a handle-valued attribute's RESULT holds (its "family" field and the field named as the
 // attribute: one handle each) as new models the caller owns (AttributeModels, AttributeResult; lane go-api: the body
-// of AttributeModels, moved here unchanged). The caller holds m.mu and frees the RESULT.
-func (m *Model) statesOf(result C.int64_t, name string, cn *C.char) ([]*Model, error) {
+// of AttributeModels, moved here unchanged). The caller holds m.mu and frees the RESULT. Lane fields-form: both fields
+// from the RESULT's one read (no call; was a shape and two get calls each).
+func (m *Model) statesOf(read *resultRead, name string) ([]*Model, error) {
 	// the family field first: every handle the RESULT holds is a NEW state this call owns until it is wrapped, and a
 	// state is freed by (family, handle); a read that fails after it frees them, never leaks them
-	fname := keyCString("family")
-	families, err := resultField(result, "family", fname)
+	families, err := read.field("family")
 	if err != nil {
 		return nil, err
 	}
@@ -4574,7 +4743,7 @@ func (m *Model) statesOf(result C.int64_t, name string, cn *C.char) ([]*Model, e
 		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: %s's attribute %s answered no int64 families",
 			m.name, name))
 	}
-	handles, err := resultField(result, name, cn)
+	handles, err := read.field(name)
 	h, ok := handles.(*Matrix[int64])
 	if err == nil && (!ok || len(h.Data) != len(f.Data)) {
 		err = newError("RuntimeError", fmt.Sprintf("mojolearn: %s's attribute %s answered no int64 handles", m.name,
@@ -4667,12 +4836,35 @@ func (m *Model) Present(name string) (Outputs, error) {
 	cn := keyCString(name)
 	state := C.int64_t(m.state.Load())
 	var result C.int64_t
-	err := m.do("estimator_present", func() C.int64_t { return C.mojolearn_estimator_present(state, cn, &result) })
+	// (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_present_read; was present, then the
+	// read)
+	b := newReadBuffers()
+	err := m.do("estimator_present", func() C.int64_t {
+		return C.mojolearn_estimator_present_read(state, cn, &result, &b.form[0], &b.words[0], readFields, b.namesPtr(),
+			readNames)
+	})
+	if result != 0 {
+		defer C.mojolearn_result_free(result) // (also after a refused read)
+	}
 	if err != nil {
 		return nil, err
 	}
-	defer C.mojolearn_result_free(result)
-	return m.readAnswer(result, name)
+	read, err := finishRead(b, result)
+	if err != nil {
+		return nil, err
+	}
+	return m.readAnswerOf(read, name)
+}
+
+// finishRead is readBuffers.finish with a refused second read in the core's words.
+func finishRead(b *readBuffers, result C.int64_t) (*resultRead, error) {
+	var r *resultRead
+	err := ccall("result_read", func() C.int64_t {
+		var rc C.int64_t
+		r, rc = b.finish(result)
+		return rc
+	})
+	return r, err
 }
 
 // readAnswer is an attribute's RESULT read by its form (AttributeResult, Present; audit go-api: the form decides the
@@ -4680,27 +4872,34 @@ func (m *Model) Present(name string) (Outputs, error) {
 // models (their handle field the one "@handles" names, else the attribute's own; "family" their families). A form
 // this package does not know is refused in words, never read as fields. The caller holds m.mu and frees the RESULT.
 func (m *Model) readAnswer(result C.int64_t, name string) (Outputs, error) {
-	var form [4]C.int64_t
-	if err := ccall("result_form", func() C.int64_t { return C.mojolearn_result_form(result, &form[0]) }); err != nil {
+	// (lane fields-form: the RESULT's ONE read, mojolearn_result_read: its form, fields and "@handles" form field)
+	read, err := readResult(result)
+	if err != nil {
 		return nil, err
 	}
+	return m.readAnswerOf(read, name)
+}
+
+// readAnswerOf is readAnswer over the RESULT's one read (made with the answer for Present).
+func (m *Model) readAnswerOf(read *resultRead, name string) (Outputs, error) {
+	form := read.form
 	switch form[0] {
-	case C.MOJOLEARN_RESULT_FORM_VALUE, C.MOJOLEARN_RESULT_FORM_FIELDS, C.MOJOLEARN_RESULT_FORM_CSR:
-		return resultOutputs(result, nil)
+	case C.MOJOLEARN_RESULT_FORM_VALUE, C.MOJOLEARN_RESULT_FORM_FIELDS, C.MOJOLEARN_RESULT_FORM_CSR, C.MOJOLEARN_RESULT_FORM_SHARED_TABLE:
+		return read.outputs(nil)
 	case C.MOJOLEARN_RESULT_FORM_STATE, C.MOJOLEARN_RESULT_FORM_STATES, C.MOJOLEARN_RESULT_FORM_NAMED_STATES:
 	default:
 		return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s's attribute %s answered a RESULT of form %d, which "+
 			"this package does not read (MOJOLEARN_RESULT_FORM_*)", m.name, name, int64(form[0])))
 	}
 	field := name
-	if h := resultText(result, "@handles"); h != "" {
+	if h := read.text("@handles"); h != "" {
 		field = h // (lane adopt-go-cpp: the field the core names as the handles', a keyed answer's NAMED_STATES)
 	}
-	models, err := m.statesOf(result, field, keyCString(field))
+	models, err := m.statesOf(read, field)
 	if err != nil {
 		return nil, err
 	}
-	rest, err := resultOutputs(result, map[string]bool{"family": true, field: true})
+	rest, err := read.outputs(map[string]bool{"family": true, field: true})
 	if err != nil {
 		for _, x := range models {
 			_ = x.Release()
@@ -4839,14 +5038,23 @@ func (m *Model) GetParams(deep bool) (Outputs, error) {
 		word = 1
 	}
 	var result C.int64_t
+	// (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_get_params_read)
+	b := newReadBuffers()
 	err := m.do("estimator_get_params", func() C.int64_t {
-		return C.mojolearn_estimator_get_params(state, word, &result)
+		return C.mojolearn_estimator_get_params_read(state, word, &result, &b.form[0], &b.words[0], readFields,
+			b.namesPtr(), readNames)
 	})
+	if result != 0 {
+		defer C.mojolearn_result_free(result) // (also after a refused read)
+	}
 	if err != nil {
 		return nil, err
 	}
-	defer C.mojolearn_result_free(result)
-	return resultOutputs(result, nil)
+	read, err := finishRead(b, result)
+	if err != nil {
+		return nil, err
+	}
+	return read.outputs(nil)
 }
 
 // CoreVersion returns the package version the loaded core library was generated with (mojolearn_core_version).
@@ -5426,7 +5634,6 @@ type function struct {
 	err     error
 	id      C.int64_t
 	names   []string
-	cnames  []*C.char
 	kinds   []C.int64_t
 	scalars int
 
@@ -5507,7 +5714,6 @@ func (f *function) resolve() error {
 				return
 			}
 			f.names = append(f.names, name)
-			f.cnames = append(f.cnames, C.CString(name))
 			f.kinds = append(f.kinds, kind)
 			if kind == C.MOJOLEARN_OUTPUT_KIND_SCALAR {
 				f.scalars++
@@ -5757,10 +5963,17 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	var kept Outputs
 	keptRead := false
 	// lane thin8-g1 (core8): the outputs the call found absent (the RESULT's "@present"; nil: every one exists)
+	// lane fields-form: the RESULT's ONE read (mojolearn_result_read), made once when the call kept a RESULT: its
+	// fields and its form fields ("@present", "@given.<output>"); was the "@present" probe (1 to 2 calls), then the
+	// form, names and fields of every read below
 	var present []byte
+	var rd *resultRead
 	if result != 0 {
-		if present, err = presentOf(result); err != nil {
+		if rd, err = readResult(result); err != nil {
 			return nil, err
+		}
+		if i, ok := rd.index["@present"]; ok {
+			present = rd.bytesAt(i) // (uint8, one byte per visible output; absent: every output exists)
 		}
 	}
 	for k := 0; k < nOut; k++ {
@@ -5787,7 +6000,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		}
 		if f.inResult(f.names[k]) {
 			if !keptRead {
-				if kept, err = resultOutputs(result, nil); err != nil {
+				if kept, err = rd.outputs(nil); err != nil {
 					return nil, err
 				}
 				keptRead = true
@@ -5806,14 +6019,14 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			for _, n := range f.names {
 				read[n] = true
 			}
-			fields, err := resultOutputs(result, read)
+			fields, err := rd.outputs(read)
 			if err != nil {
 				return nil, err
 			}
 			out[k].Fields = fields
 			continue
 		}
-		a, err := resultField(result, f.names[k], f.cnames[k])
+		a, err := rd.field(f.names[k])
 		if err != nil {
 			return nil, err
 		}
@@ -5827,8 +6040,8 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		// parameter's name; one read per such output, only for a function whose manifest names one)
 		var given map[string]string
 		for _, form := range f.forms { // small-loop(the function's output forms, a handful)
-			if form.handle && form.given != "" && result != 0 {
-				if name := resultText(result, "@given."+form.name); name != "" {
+			if form.handle && form.given != "" && rd != nil {
+				if name := rd.text("@given." + form.name); name != "" {
 					if given == nil {
 						given = map[string]string{}
 					}
@@ -5864,27 +6077,8 @@ func (t TextValue) view() (arrayView, error) {
 	return arrayView{}, newError("TypeError", "mojolearn: a text output is not an array input")
 }
 
-// presentOf is WHICH VISIBLE OUTPUTS EXIST for a function call's values, as the call found them (lane thin8-g1, after
-// core8): the RESULT's form field "@present" (uint8, one byte per visible output in the function's order, 1 exists /
-// 0 absent), written by the core only when one is absent (nil: every output exists). Read by name once per call that
-// kept a RESULT; an absent scalar is told from a real NaN by it, never guessed.
-func presentOf(result C.int64_t) ([]byte, error) {
-	var rows, cols, dt C.int64_t
-	name := keyCString("@present")
-	if C.mojolearn_result_get(result, name, nil, 0, -1, &rows, &cols, &dt) != 0 {
-		return nil, nil // (no such field: every output exists)
-	}
-	n := int64(rows) * max(int64(cols), 1)
-	if n <= 0 {
-		return nil, nil
-	}
-	b := make([]byte, n)
-	err := ccall("result_get", func() C.int64_t {
-		return C.mojolearn_result_get(result, name, unsafe.Pointer(unsafe.SliceData(b)), C.int64_t(n),
-			C.MOJOLEARN_DTYPE_U8, &rows, &cols, &dt)
-	})
-	return b, err
-}
+// (Deleted, lane fields-form: presentOf, the "@present" probe by a sizing and a copy call; the function call reads the
+// uint8 form field from its RESULT's one read.)
 
 // resultField copies field `name` of a RESULT once into a Go array of its dtype (a RESULT read takes no lock).
 func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
@@ -5900,17 +6094,26 @@ func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 	if err != nil {
 		return nil, err
 	}
+	return shapedField(name, rank, rows, cols, dt, shape, func(ptr unsafe.Pointer, n C.int64_t) error {
+		return ccall("result_get", func() C.int64_t {
+			return C.mojolearn_result_get(result, cname, ptr, n, -1, &rows, &cols, &dt)
+		})
+	})
+}
+
+// shapedField is a RESULT field as its Go array, from its rank, its sizing words (rows, cols: mojolearn_result_get's),
+// its dtype and extents, its stored bytes written by fill (n bytes, as stored) once into the array: resultField's
+// result_get by name, or resultRead's copy from the address its one read lists (lane fields-form).
+func shapedField(name string, rank, rows, cols, dt C.int64_t, shape []C.int64_t,
+	fill func(ptr unsafe.Pointer, n C.int64_t) error) (Array, error) {
+	var err error
 	if DType(dt) == Text {
 		// a TEXT field (get_feature_names_out's names, ABI 10): rows values, cols its BYTE count, copied as stored
 		// and split once into Labels. A U8 field (ABI 11: raw bytes, not only 0 / 1) is a Matrix[uint8] below.
 		n := int64(cols)
 		text := make([]byte, n)
 		if n > 0 {
-			ptr := unsafe.Pointer(unsafe.SliceData(text))
-			err = ccall("result_get", func() C.int64_t {
-				return C.mojolearn_result_get(result, cname, ptr, C.int64_t(n), -1, &rows, &cols, &dt)
-			})
-			if err != nil {
+			if err = fill(unsafe.Pointer(unsafe.SliceData(text)), C.int64_t(n)); err != nil {
 				return nil, err
 			}
 		}
@@ -5936,10 +6139,7 @@ func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 		}
 		words := make([]int64, n)
 		if n > 0 {
-			ptr := unsafe.Pointer(unsafe.SliceData(words))
-			if err := ccall("result_get", func() C.int64_t {
-				return C.mojolearn_result_get(result, cname, ptr, C.int64_t(8*n), -1, &rows, &cols, &dt)
-			}); err != nil {
+			if err := fill(unsafe.Pointer(unsafe.SliceData(words)), C.int64_t(8*n)); err != nil {
 				return nil, err
 			}
 		}
@@ -5988,11 +6188,7 @@ func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 	if dv.ptr == nil || count == 0 {
 		return a, nil
 	}
-	bytes := C.int64_t(count * elemSize(dv.dtype))
-	err = ccall("result_get", func() C.int64_t {
-		return C.mojolearn_result_get(result, cname, dv.ptr, bytes, -1, &rows, &cols, &dt)
-	})
-	if err != nil {
+	if err = fill(dv.ptr, C.int64_t(count*elemSize(dv.dtype))); err != nil {
 		return nil, err
 	}
 	return a, nil
@@ -6020,11 +6216,15 @@ func verifyColumns(coverage bool, flags int64, fields []string) (map[string]Arra
 		return nil, err
 	}
 	defer func() { C.mojolearn_result_free(result) }()
+	// (lane fields-form: the RESULT's one read, every column copied from it; a field it does not list read by name and
+	// refused in the core's words, as before)
+	read, err := readResult(result)
+	if err != nil {
+		return nil, err
+	}
 	out := make(map[string]Array, len(fields))
 	for _, name := range fields {
-		cname := C.CString(name)
-		a, ferr := resultField(result, name, cname)
-		C.free(unsafe.Pointer(cname))
+		a, ferr := read.field(name)
 		if ferr != nil {
 			return nil, ferr
 		}

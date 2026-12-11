@@ -166,6 +166,7 @@ comptime RESULT_FORM_FIELD = "@form"
 comptime RESULT_ANSWER_VALUE = 0
 comptime RESULT_ANSWER_FIELDS = 1
 comptime RESULT_ANSWER_CSR = 5
+comptime RESULT_SHARED_TABLE = 6
 
 
 struct ResultNesting(Movable):
@@ -353,6 +354,10 @@ struct FunctionResult(Movable):
     var public: List[Int]
     var form: Int
     var nested: Bool
+    # lane fields-form (2026-12-11; capi mojolearn_result_read): THE FORM FIELDS (the indexes of every field whose name
+    # starts with '@': "@form", "@handles", "@names", "@nesting", "@nesting_forms", "@nesting_counts"), in order, made in
+    # the same pass at mint, so the one read call lists them after the public fields and no reader asks one by name
+    var formed: List[Int]
     # lane interchange (2026-12-10; capi mojolearn_result_dlpack / _arrow): THE HOLDERS of the result's bytes, one int64
     # word changed atomically: 1 for the handle, plus one per field handed out as a DLPack tensor or an Arrow array (the
     # export reads the field's own bytes in place: no copy). The bytes are freed by whichever holder goes last
@@ -368,6 +373,7 @@ struct FunctionResult(Movable):
         self.public = List[Int]()
         self.form = -1
         self.nested = False
+        self.formed = List[Int]()
         self.holders = List[Int64](length=1, fill=Int64(1))
         self.reindex()
 
@@ -377,11 +383,13 @@ struct FunctionResult(Movable):
         call's own fields join). One pass over the few names, read in place (thin-core audit: no String copy per field:
         the mint runs on every RESULT call); the words are written to `self` after the pass."""
         var public = List[Int](capacity=len(self.arrays))
+        var formed = List[Int]()
         var form = -1
         var nested = False
         for i in range(len(self.arrays)):  # small-loop(the fields of one result, once at mint)
             var bytes = self.arrays[i].name.as_bytes()
             if len(bytes) > 0 and bytes[0] == UInt8(64):  # '@': a form word, never public
+                formed.append(i)  # lane fields-form: listed after the public fields by mojolearn_result_read
                 if self.arrays[i].name == RESULT_NESTING:
                     nested = True
                 elif (self.arrays[i].name == RESULT_FORM_FIELD and len(self.arrays[i].data) >= 8
@@ -397,6 +405,7 @@ struct FunctionResult(Movable):
             # so the one nested reader answers the 1-tuple / 1-list, never the bare item)
             form = RESULT_ANSWER_VALUE if len(public) == 1 and not nested else RESULT_ANSWER_FIELDS
         self.public = public^
+        self.formed = formed^
         self.form = form
         self.nested = nested
 
@@ -438,7 +447,8 @@ struct ResultStore(Defaultable, Movable):
 # V3 (lane wiring-core): FunctionResult gained `states`
 # V4 (lane adapters-thin): FunctionResult gained `public`, `form`, `nested` (made at mint)
 # V5 (lane interchange): FunctionResult gained `holders` (the exports that read its bytes in place)
-comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV5", 5]
+# V6 (lane fields-form): FunctionResult gained `formed` (its '@' form fields, listed by mojolearn_result_read)
+comptime _STORE = SharedSlot[ResultStore, "MojolearnFunctionResultsV6", 6]
 comptime _EntryPtr = MutPointer[ResultEntry, MutUntrackedOrigin]
 
 
@@ -628,6 +638,8 @@ def result_field(result: FunctionResultPtr, name: String) raises -> Int:
     fields, once per read (never per element)."""
     for i in range(len(result[].arrays)):  # small-loop(the fields of one result, once per read)
         if result[].arrays[i].name == name:
+            if result[].form == RESULT_SHARED_TABLE and name != "@form":
+                return result[].public[0]
             return i
     var names = String("")
     for i in range(len(result[].arrays)):  # small-loop(the fields' names, for the refusal only)

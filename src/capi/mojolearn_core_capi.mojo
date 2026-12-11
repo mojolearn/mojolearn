@@ -242,7 +242,7 @@ from core.function_route import (
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX, FUNCTION_PROCESS_STATE
 from core.function_call import FunctionOutputSpec, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_ARRAY  # lane behind-c-a (E4)
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
-from core.result_store import FunctionResultPtr  # audit adopt-py: mojolearn_result_fields' helper
+from core.result_store import FunctionResultPtr, RESULT_SHARED_TABLE
 from capi.capi_abi import (
     CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_QUERY_MASK, CAPI_X_STEPS_SHIFT, CAPI_X_STEPS_MAX,
     CAPI_VALUE_TENSORS, CAPI_FUNCTION_SIZE_WORDS, CAPI_MEMBER_RANK_MAX, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS,
@@ -287,6 +287,8 @@ from core.member_schema_types import SCHEMA_ATTR_PENDING  # lane core-forms (B1)
 from core.member_schema_types import SCHEMA_INPUT_ROWS_INDEPENDENT  # lane core-forms (T1)
 from core.member_untyped import UNTYPED_MARK
 from core.member_untyped import UNTYPED_BOOLS_MARK  # lane core-forms (B5): an untyped bool array
+# lane core-asks (items 2, 4): a function's / a type's name, and a function's untyped values resolved at decode
+from core.member_untyped import UNTYPED_BYTEARRAY_MARK, UNTYPED_FUNCTION_MARK, UNTYPED_TYPE_MARK, untyped_resolve_given
 #: lane core-forms (B5): the element dtype words (capi MOJOLEARN_DTYPE_*; core/member_abi.mojo MEMBER_*) an untyped
 #: numeric container is read as INTEGERS from (its exact elements kept), besides MEMBER_I32 / _I64 / _U8 / _BOOL32
 comptime CAPI_DTYPE_BOOL_WORD = 16
@@ -400,6 +402,7 @@ from core.member_host_params import (
 from core.member_call_forms import member_call_flag_choice, member_call_alias, member_call_block_keywords
 from core.member_call_forms import member_call_exog  # lane runtime-decisions (was python_capi `_exog_rows`)
 from core.member_call_forms import member_call_columns  # audit runtime-decisions (was `_columns` / `_structured_y`)
+from core.member_call_forms import member_column_index  # lane core-asks (item 1): a call form given its columns
 from core.member_call_forms import member_call_ragged  # lane thin3-core (row 31; was every adapter's ragged join)
 from core.member_call_forms import member_call_ragged_empty  # lane thin5-core (D4): the empty item list
 from core.member_call_forms import member_call_ids_x  # lane core10 (item 4): int64 ids given as other numbers
@@ -3339,6 +3342,16 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
       targets; X NULL with y given: y's rows (a method without X sized by y, as the label transformers' fits);
     - MOJOLEARN_CALL_FORM_KEYWORDS asked by a call with keywords (n_keywords > 0) answers MOJOLEARN_CALL_FORM_RESULT.
     One call, as the ask it replaces (two for a table y before). Locks: the two form entries' own."""
+    return _member_call_form(family, state, op, flags, x, rows, cols, x_dtype, x != 0, y, y_rows, y_cols, y_dtype,
+                             y != 0, n_keywords, form)
+
+
+def _member_call_form(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
+                      x_given: Bool, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, y_in: Bool, n_keywords: Int,
+                      form: Int) -> Int:
+    """mojolearn_member_call_form's body (lane core-asks, item 1: split out so mojolearn_member_call_form_named asks it
+    for an X / y the call STACKS from its named columns: `x_given` / `y_in` say an input is given, and its address is
+    read only for a described or table input, never for such a stacked block). Unchanged otherwise."""
     comptime assert CAPI_X_FORM_WORDS == 9 + 8, "call_form: form_x's words"
     if form == 0:
         return _arguments("mojolearn_member_call_form: form is NULL")
@@ -3373,7 +3386,7 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
                 + "output to size")
         ask_op = query  # the fit output's operation, asked from the settings and THIS input
         ask_flags = (fields - query) | CAPI_SIZE_FIT_OUTPUT
-    var y_given = y != 0 and y_rows > 0
+    var y_given = y_in and y_rows > 0
     var targets = y_cols if y_given else 0
     var y_word = y_dtype if y_given else -1
     try:
@@ -3394,12 +3407,12 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
         return _refused(String(error))
     var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
     var rc: Int
-    if x != 0 and x_dtype >= 0 and (x_dtype & ADMIT_LAYOUT_STRIDED) != 0:
+    if x_given and x_dtype >= 0 and (x_dtype & ADMIT_LAYOUT_STRIDED) != 0:
         rc = mojolearn_member_output_form_x(family, state, ask_op, ask_flags, x, x_dtype, targets, y_word, form)
     else:
         var ask_rows = rows
         var features = cols
-        if x == 0:
+        if not x_given:
             ask_rows = y_rows if y_given else 0
             features = 0
         rc = mojolearn_member_output_form(family, state, ask_op, ask_flags, ask_rows, features, targets, y_word, form)
@@ -3412,6 +3425,81 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
     if n_keywords > 0 and Int(f[7]) == PRESENT_CALL_KEYWORDS:
         f[7] = Int64(PRESENT_CALL_RESULT)  # a keyworded call reads a keyword-sized answer from the RESULT
     return CAPI_OK
+
+
+def _named_column_rows(i: Int, kind: Int, numbers: Int, integers: Int, tuples: Int) -> Int:
+    """The rows of named value i given as ONE COLUMN of an input ("X.<k>" / "y.<k>"): a described one
+    (MOJOLEARN_VALUE_STRIDED: tuples[i] a mojolearn_strided) its extent 0 (word 6); a dense ARRAY / INTEGERS /
+    DATETIMES its element count over its columns (integers[i] / numbers[i], 0 columns a vector). Only the words are
+    read, never the elements. -1 when nothing says it (the call refuses the column in its words)."""
+    if (kind & CAPI_VALUE_STRIDED) != 0:
+        var desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+        if desc == 0:
+            return -1
+        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[6])
+    if integers == 0:
+        return -1
+    var count = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)[i])
+    var columns = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)[i]) if numbers != 0 else 0
+    return count // max(columns, 1)
+
+
+@export
+def mojolearn_member_call_form_named(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int, cols: Int,
+                                     x_dtype: Int, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, n_keywords: Int,
+                                     keywords: Int, kinds: Int, numbers: Int, integers: Int, tuples: Int,
+                                     form: Int) abi("C") -> Int:
+    """THE FORM OF THE COMING CALL, ASKED WITH THE CALL'S KEYWORDS (lane core-asks, item 1; behind-c-CORE-ENTRIES.md
+    "audit adopt-py" 1; was python_capi `_columns_form`, the last mojolearn_member_output_form ask of an adapter): as
+    mojolearn_member_call_form, with the coming mojolearn_member_call_named's named values in place of its keyword
+    count (keywords, kinds, numbers, integers, tuples exactly as that call passes them; texts and handles are not read).
+    An input given as its COLUMNS ("X.0" .. "X.<k-1>", "y.0" .. "y.<k-1>": NonlinearMixedEffects.predict(ID, TIME)) is
+    sized as the call stacks it (core/member_call_forms.mojo `member_call_columns`): X rows x k float64 (its rows a
+    column's), y a float64 matrix of its k columns (MOJOLEARN_LAYOUT_Y_MATRIX for a fit). The keyword count of the
+    KEYWORDS rule is the call's own keywords: not the columns, not the reserved feature-names keywords. A call with no
+    column is exactly mojolearn_member_call_form. One pass over the keyword names, no element read; one call."""
+    if n_keywords < 0 or (n_keywords > 0 and (keywords == 0 or kinds == 0)):
+        return _arguments("mojolearn_member_call_form_named: keywords and kinds must hold n_keywords = "
+            + String(n_keywords) + " entries")
+    var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keywords)
+    var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
+    var x_columns = 0
+    var x_rows = -1
+    var y_columns = 0
+    var y_rows_of = -1
+    var own = 0
+    for i in range(n_keywords):  # small-loop(the call's keywords: their names, and a column's row word)
+        var key = _c_text(key_words[i])
+        var xk = member_column_index(key, String("X"))
+        var yk = member_column_index(key, String("y")) if xk < 0 else -1
+        if xk < 0 and yk < 0:
+            if key != _FEATURE_NAMES_KEYWORD and key != _FEATURE_NAMES_BY_NAME_KEYWORD:
+                own += 1
+            continue
+        var r = _named_column_rows(i, Int(kind_words[i]), numbers, integers, tuples)
+        if xk >= 0:
+            x_columns += 1
+            if x_rows < 0:
+                x_rows = r
+        else:
+            y_columns += 1
+            if y_rows_of < 0:
+                y_rows_of = r
+    if x_columns == 0 and y_columns == 0:
+        return _member_call_form(family, state, op, flags, x, rows, cols, x_dtype, x != 0, y, y_rows, y_cols, y_dtype,
+                                 y != 0, own, form)
+    if (x_columns > 0 and x_rows < 0) or (y_columns > 0 and y_rows_of < 0):
+        return _arguments("mojolearn_member_call_form_named: a column (\"X.<k>\" / \"y.<k>\") states no rows: give "
+            + "it as a described or dense array value")
+    if x_columns > 0:
+        return _member_call_form(family, state, op, flags, 0, x_rows, x_columns, MEMBER_F64, True,
+                                 y if y_columns == 0 else 0, y_rows if y_columns == 0 else y_rows_of,
+                                 y_cols if y_columns == 0 else y_columns,
+                                 y_dtype if y_columns == 0 else (MEMBER_F64 | (MEMBER_Y_MATRIX if op == MEMBER_OP_FIT
+                                                                              else 0)),
+                                 y != 0 or y_columns > 0, own, form)
+    return _member_call_form(family, state, op, flags, x, rows, cols, x_dtype, x != 0, 0, y_rows_of, y_columns,
+                             MEMBER_F64 | (MEMBER_Y_MATRIX if op == MEMBER_OP_FIT else 0), True, own, form)
 
 
 @export
@@ -4425,13 +4513,18 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
     var values = List[SchemaValue](capacity=n)
     # (W6) `made_states`: the `_IterableCV` states FOLD_PAIRS values made (the caller `_c_named` frees them on a refusal)
     var base1_at = List[Int]()  # lane wiring-core: the values given 1-based (MOJOLEARN_VALUE_BASE1); none: no heap
+    # lane core-asks (item 4): some value was given UNTYPED, so a function's values are resolved by its params below
+    var any_untyped = False
     for i in range(n):  # small-loop(the caller's named values, once per construction or fit)
         if keys != 0:
             named.append(_c_text(key_words[i]))
         else:
             named.append(order[i].copy())  # D1: the i-th parameter in the schema's order (no text read)
         var kind = Int(kind_words[i])
+        # lane core-asks (item 2): an untyped TREE or BYTES value, decoded by its own branch below, then marked
+        var untyped_here = False
         if kind >= CAPI_VALUE_UNTYPED and (kind & CAPI_VALUE_UNTYPED) != 0:
+            any_untyped = True
             # lane adapters-thin (rows 25, 26; MOJOLEARN_VALUE_UNTYPED): R's / MATLAB's double, decoded as a FLOAT marked
             # untyped (core/member_untyped.mojo UNTYPED_MARK); the schema reader decides int or float by the param's
             # value type. One compare for every other value
@@ -4474,13 +4567,41 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 var u_text = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i]) if texts != 0 else String("")
                 values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, UNTYPED_MARK, u_text^))
                 continue
-            if kind != SCHEMA_VALUE_FLOAT:
-                return _Named.refused(what + ": " + named[i] + " is UNTYPED (MOJOLEARN_VALUE_UNTYPED) with kind "
-                    + String(kind) + "; the flag marks a FLOAT value, a STRIDED NUMBERS value or a TEXT only")
-            values.append(SchemaValue(SCHEMA_VALUE_FLOAT, number_words[i], UNTYPED_MARK, String("")))
-            if untyped_base1:
-                base1_at.append(i)
-            continue
+            if kind == CAPI_VALUE_CALLABLE or kind == CAPI_VALUE_OBJECT:
+                # lane core-asks (item 2 b; was python_capi `_pack`'s "callable_by_name" / "type_name" reads): a function
+                # or a type GIVEN WITH ITS NAME (tuples[i] the address of the NUL-ended name; numbers[i] 1 for a type,
+                # 0 for a function; an OBJECT is a type): the CALLABLE / OBJECT as always (texts[i] its repr /
+                # description), marked with its name; the reader takes the name's TEXT where the parameter takes a
+                # function's / a type's name (core/member_untyped.mojo `_untyped_python_forms`)
+                var name_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+                if name_at == 0:
+                    return _Named.refused(what + ": " + named[i] + " is an UNTYPED CALLABLE / OBJECT with no name "
+                        + "(tuples[" + String(i) + "] is NULL)")
+                var shown = String("<function>") if kind == CAPI_VALUE_CALLABLE else String("<object>")
+                if texts != 0 and MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] != 0:
+                    shown = _c_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i])
+                var by_name = SchemaValue(SCHEMA_VALUE_CALLABLE if kind == CAPI_VALUE_CALLABLE else SCHEMA_VALUE_OBJECT,
+                                          0.0, shown^)
+                by_name.integer = (UNTYPED_TYPE_MARK if (kind == CAPI_VALUE_OBJECT or number_words[i] != 0.0)
+                                   else UNTYPED_FUNCTION_MARK)
+                by_name.keys = [_c_text(name_at)]
+                values.append(by_name^)
+                continue
+            if kind == CAPI_VALUE_TREE or kind == CAPI_VALUE_BYTES:
+                # lane core-asks (item 2 a, c, d): a byte string (BYTES of one item), a listed container (a TREE whose
+                # root LIST holds its items and whose root text is its description), a dict (a TREE whose root is a
+                # DICT) or a tuple holding None among numbers (a TREE whose root is a TUPLE): decoded by its own branch
+                # below and marked there; read by the parameter's stated type. One compare for every other value
+                untyped_here = True
+            else:
+                if kind != SCHEMA_VALUE_FLOAT:
+                    return _Named.refused(what + ": " + named[i] + " is UNTYPED (MOJOLEARN_VALUE_UNTYPED) with kind "
+                        + String(kind) + "; the flag marks a FLOAT, a STRIDED NUMBERS, a TEXT, a BYTES, a TREE, a "
+                        + "CALLABLE or an OBJECT value only")
+                values.append(SchemaValue(SCHEMA_VALUE_FLOAT, number_words[i], UNTYPED_MARK, String("")))
+                if untyped_base1:
+                    base1_at.append(i)
+                continue
         # lane wiring-core (coordinator's rule: no adapter shifts an index): MOJOLEARN_VALUE_BASE1 or-ed into a kind
         # says the value's positions count from 1 (Julia, R): a TREE's explicit folds' rows (`tree_fold_words`), or an INT /
         # INTEGERS / NUMBERS / ARRAY of positions (`base1_at`: 1 taken off each element once, after the loop; -1, "no
@@ -4609,6 +4730,20 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             tree.exact = node_words^
             tree.numbers = node_doubles^
             tree.texts = node_texts^
+            if untyped_here:
+                # lane core-asks (item 2 c, d): an UNTYPED TREE (a listed container, a dict, a tuple holding None) is
+                # marked and read by the parameter's stated type (core/member_untyped.mojo `_untyped_python_forms`);
+                # never read as folds here. A flat dict is the DICT value, marked, as every dict TREE is decoded below.
+                # One Bool test for every other TREE
+                if (Int(tree.exact[0]) & 255) == TREE_DICT:
+                    var u_dict = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+                    if (_tree_dict(tree, named[i], u_dict).byte_length() == 0 and len(u_dict.texts) == 0):
+                        u_dict.integer = UNTYPED_MARK
+                        values.append(u_dict^)
+                        continue
+                tree.integer = UNTYPED_MARK
+                values.append(tree^)
+                continue
             # lane adapters-thin (rows 7, 8): EXPLICIT FOLDS GIVEN AS A TREE (a LIST / TUPLE of (train, test) sides of
             # INT nodes) are read here as FOLD_PAIRS are (was every adapter's folds detection and folds words):
             # core/member_param_tree.mojo `tree_fold_words`; any other TREE pays the root's kind compare and stays a TREE
@@ -4790,6 +4925,13 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             var bytes_value = SchemaValue(SCHEMA_VALUE_BYTES, Float64(b_count), Int64(b_count), String(""))
             bytes_value.texts = items^
             bytes_value.exact = sizes^
+            if untyped_here:
+                # lane core-asks (item 2 a; was python_capi `_pack`'s "bytes" / "array" reads): ONE byte string, marked:
+                # one BYTES item, its byte values or the object, by the parameter's stated type
+                if b_count != 1:
+                    return _Named.refused(what + ": " + named[i] + " is an UNTYPED BYTES value of " + String(b_count)
+                        + " items; the flag marks one byte string")
+                bytes_value.integer = UNTYPED_BYTEARRAY_MARK if number_words[i] == 1.0 else UNTYPED_MARK
             values.append(bytes_value^)
             continue
         if kind == CAPI_VALUE_INTEGERS or kind == CAPI_VALUE_TEXTS or kind == CAPI_VALUE_DATETIMES:
@@ -4972,6 +5114,18 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
         for k in range(len(values[at].exact)):  # small-loop(the value's exact positions, once per call)
             if values[at].exact[k] != -1:
                 values[at].exact[k] -= 1
+    if any_untyped and function >= 0:
+        # lane core-asks (item 4; was Julia `_pack!` / `_names_keywords` and Lean `ml_pack_values`, which chose a function
+        # value's kind from the manifest's value type): a FUNCTION's untyped values are read by the function's own params
+        # (its params schema states each named argument's value type, `untyped_parts` / `untyped_rule`, generated by
+        # gen_function_schema.py through gen_member_schema.py `mojo_param`) with the SAME rule a construction's and a
+        # method keyword's are (core/member_untyped.mojo `untyped_resolve_given`), once, here, so every later reader of
+        # the call's values (sizing, the reader, labels, per-key calls) meets the resolved kind. Only a call given an
+        # untyped value pays the plan read
+        try:
+            untyped_resolve_given(function_plan_at(function)[].params, named, values)
+        except error:
+            return _Named.refused_whole(String(error))
     var decoded = _Named(named^, values^)
     for b in range(len(base1_at)):  # small-loop(the 1-based values of one call: none or a few)
         decoded.shifted.append(decoded.keys[base1_at[b]].copy())  # lane core-audit3: shifted once, here
@@ -6728,7 +6882,9 @@ def _named_device_home(n: Int, keys: Int, kinds: Int, texts: Int) -> Bool:
     for i in range(n):  # small-loop(the call's named values, a forwarded set_params only)
         if key_words[i] == 0 or _c_text(key_words[i]) != "device":
             continue
-        var kind = Int(kind_words[i])
+        # lane core-asks (items 2, 4: R, MATLAB and Julia send one text MOJOLEARN_VALUE_UNTYPED): the base kind, the
+        # UNTYPED bit off, as column_forward_named_device reads it (`& 63`); device='gpu' from those languages was missed
+        var kind = Int(kind_words[i]) & ~CAPI_VALUE_UNTYPED
         if kind == SCHEMA_VALUE_NONE:
             return True
         if kind == SCHEMA_VALUE_TEXT and texts != 0:
@@ -8382,24 +8538,120 @@ def mojolearn_result_fields(result: Int, words: Int, n_fields: Int, names: Int, 
                 + String(total) + " name bytes; words must hold " + String(count) + " x "
                 + String(_RESULT_FIELD_WORDS) + " words (n_fields " + String(n_fields) + ") and names "
                 + String(total) + " bytes (names_cap " + String(names_cap) + ")")
-        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words)
-        var at = 0
-        for i in range(count):  # small-loop(the public fields of one result)
-            ref field = kept[].arrays[kept[].public[i]]
-            _copy_text(field.name, names + at, names_cap - at)
-            at += field.name.byte_length() + 1
-            var base = _RESULT_FIELD_WORDS * i
-            w[base] = Int64(at)
-            w[base + 1] = Int64(field.dtype)
-            w[base + 2] = Int64(field.rank)
-            for a in range(FUNCTION_RANK_MAX):  # small-loop(one field's axes: 8)
-                w[base + 3 + a] = Int64(field.extent(a)) if a < field.rank else Int64(0)
-            w[base + 3 + FUNCTION_RANK_MAX] = Int64(field.byte_count())
-            w[base + 4 + FUNCTION_RANK_MAX] = Int64(Int(field.data.unsafe_ptr()) if len(field.data) > 0 else 0)
-            w[base + 5 + FUNCTION_RANK_MAX] = Int64(1 if field.zero_width else 0)
+        _ = _public_field_words(kept, words, names, names_cap)
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+def _public_field_words(kept: FunctionResultPtr, words: Int, names: Int, names_cap: Int) -> Int:
+    var at = 0
+    if kept[].form == RESULT_SHARED_TABLE:
+        for i in range(len(kept[].public)):  # small-loop(the label keys of one shared table)
+            at = _result_field_words(kept, kept[].public[i], kept[].public[0], words, i, names, names_cap, at)
+    else:
+        for i in range(len(kept[].public)):  # small-loop(the public fields of one result)
+            var index = kept[].public[i]
+            at = _result_field_words(kept, index, index, words, i, names, names_cap, at)
+    return at
+
+
+def _result_field_words(kept: FunctionResultPtr, index: Int, storage: Int, words: Int, slot: Int, names: Int, names_cap: Int,
+                        at: Int) -> Int:
+    """Field `index`'s MOJOLEARN_RESULT_FIELD_WORDS words at directory slot `slot` and its name NUL-ended at `names +
+    at` (mojolearn_result_fields, mojolearn_result_read); answers the names' end. The words the mint made, read in
+    place: no copy of the field's bytes. Once per field of one read."""
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words)
+    ref name = kept[].arrays[index].name
+    ref field = kept[].arrays[storage]
+    _copy_text(name, names + at, names_cap - at)
+    var end = at + name.byte_length() + 1
+    var base = _RESULT_FIELD_WORDS * slot
+    w[base] = Int64(end)
+    w[base + 1] = Int64(field.dtype)
+    w[base + 2] = Int64(field.rank)
+    for a in range(FUNCTION_RANK_MAX):  # small-loop(one field's axes: 8)
+        w[base + 3 + a] = Int64(field.extent(a)) if a < field.rank else Int64(0)
+    w[base + 3 + FUNCTION_RANK_MAX] = Int64(field.byte_count())
+    w[base + 4 + FUNCTION_RANK_MAX] = Int64(Int(field.data.unsafe_ptr()) if len(field.data) > 0 else 0)
+    w[base + 5 + FUNCTION_RANK_MAX] = Int64(1 if field.zero_width else 0)
+    return end
+
+
+comptime _RESULT_READ_WORDS = 8  # capi/mojolearn_core.h MOJOLEARN_RESULT_READ_WORDS
+
+
+@export
+def mojolearn_result_read(result: Int, form: Int, words: Int, n_fields: Int, names: Int, names_cap: Int) abi("C") -> Int:
+    """Lane fields-form (2026-12-11, Andrew's approval of the adopt-r-matlab audit's ask): A WHOLE RESULT IN ONE CALL
+    (capi/mojolearn_core.h): form[MOJOLEARN_RESULT_READ_WORDS] (mojolearn_result_form's four words, the form fields'
+    count, every listed name's bytes, the filled mark) and, when `n_fields` and `names_cap` hold them, the directory of
+    the public fields then the '@' form fields (mojolearn_result_fields' words and names). A short capacity is no
+    refusal: the form words answer the sizes, nothing else is written, and the caller calls once more. Any thread."""
+    if form == 0:
+        return _arguments("mojolearn_result_read: form must not be NULL")
+    try:
+        var kept = result_at(result)
+        var public = len(kept[].public)
+        var formed = len(kept[].formed)
+        var public_bytes = _result_names_bytes(kept)
+        var total = public_bytes
+        for i in range(formed):  # small-loop(the form fields of one result: at most six)
+            total += kept[].arrays[kept[].formed[i]].name.byte_length() + 1
+        var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
+        f[0] = Int64(kept[].form)
+        f[1] = Int64(public)
+        f[2] = Int64(1 if kept[].nested else 0)
+        f[3] = Int64(public_bytes)
+        f[4] = Int64(formed)
+        f[5] = Int64(total)
+        f[7] = Int64(0)
+        var listed = public + formed
+        if listed == 0:
+            f[6] = Int64(1)  # nothing to list: the read is whole
+            return CAPI_OK
+        if words == 0 or names == 0 or n_fields < listed or names_cap < total:
+            f[6] = Int64(0)  # the capacity is short: sized above, nothing else written
+            return CAPI_OK
+        var at = _public_field_words(kept, words, names, names_cap)
+        for i in range(formed):  # small-loop(the form fields of one result: at most six)
+            var index = kept[].formed[i]
+            at = _result_field_words(kept, index, index, words, public + i, names, names_cap, at)
+        f[6] = Int64(1)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+def _minted_read(rc: Int, result: Int, form: Int, words: Int, n_fields: Int, names: Int, names_cap: Int) -> Int:
+    """The read of the RESULT a minting entry just wrote at `result` (mojolearn_result_read's answer), when it
+    succeeded; its refusal otherwise, untouched. Once per call."""
+    if rc != CAPI_OK:
+        return rc
+    var handle = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=result)[0])
+    return mojolearn_result_read(handle, form, words, n_fields, names, names_cap)
+
+
+@export
+def mojolearn_estimator_present_read(state: Int, name: Int, result: Int, form: Int, words: Int, n_fields: Int,
+                                     names: Int, names_cap: Int) abi("C") -> Int:
+    """Lane fields-form: mojolearn_estimator_present and mojolearn_result_read of its RESULT in ONE call (an attribute's
+    answer read whole in one C call where the two made two; capi/mojolearn_core.h). Any thread rules as present's."""
+    if form == 0:
+        return _arguments("mojolearn_estimator_present_read: form must not be NULL")
+    return _minted_read(mojolearn_estimator_present(state, name, result), result, form, words, n_fields, names,
+                        names_cap)
+
+
+@export
+def mojolearn_estimator_get_params_read(state: Int, deep: Int, result: Int, form: Int, words: Int, n_fields: Int,
+                                        names: Int, names_cap: Int) abi("C") -> Int:
+    """Lane fields-form: mojolearn_estimator_get_params and mojolearn_result_read of its RESULT in ONE call
+    (capi/mojolearn_core.h)."""
+    if form == 0:
+        return _arguments("mojolearn_estimator_get_params_read: form must not be NULL")
+    return _minted_read(mojolearn_estimator_get_params(state, deep, result), result, form, words, n_fields, names,
+                        names_cap)
 
 
 @export

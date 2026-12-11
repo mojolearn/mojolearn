@@ -760,10 +760,13 @@ function mc_named_fit(c::McCase, on::McState, method::String, call)
     xa = X === nothing ? Mojolearn._NO_ARR : Mojolearn._x_arg(X, slot)
     ya = Mojolearn._y_arg(y)
     wa = w === nothing ? Mojolearn._NO_ARR : Mojolearn._weights_arg(w)
-    named = Mojolearn._keywords((; kw...), slot.types)
-    reader = r -> merge(Mojolearn._result_tree(r, Mojolearn._result_names(r), Mojolearn._result_form(r)[3] == 1),
-                        NamedTuple{(Symbol("@result_class"),)}((Mojolearn._one_text(Mojolearn._result_field(r,
-                                                                                         "@result_class")),)))
+    named = Mojolearn._keywords((; kw...))
+    # (lane fields-form: the RESULT's one read, its "@result_class" form field from the same read)
+    reader = r -> begin
+        rd = Mojolearn._result_read(r)
+        merge(Mojolearn._result_tree(rd),
+              NamedTuple{(Symbol("@result_class"),)}((Mojolearn._one_text(Mojolearn._read_field(rd, "@result_class")),)))
+    end
     got = Mojolearn._serially(m) do
         Mojolearn._call!(m, h, slot.op, slot.fit_output, xa, ya, wa, named, nothing, 0, 0, nothing, true; fit = true,
                          reader = reader)

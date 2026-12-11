@@ -155,7 +155,7 @@ def test_plain_estimators_are_one_table_defined_by_one_loop():
     assert "const _KW_DOCS = String[" in text and '\\n# Keywords\\n", (1,), "\\n\\n# Methods\\n' in text
     assert '((Symbol("alpha"), "alpha", false),), (Symbol("coef_"),), ("fit", "predict"), (' in text
     assert '(Symbol("fit!"), Symbol("_M_Est_fit"), 1, true, ' in text
-    assert 'const _M_Est_predict = _Method("Est", "predict", :one, _NO_TYPES)' in text
+    assert 'const _M_Est_predict = _Method("Est", "predict", :one)' in text
     assert "const Est = " not in text and "export Est\n" not in text and "_param_names(::Type{" not in text
     assert text.index("_define_estimators(_ESTIMATOR_ROWS, _KW_DOCS)") < text.index("const _M_Est_fit")
     runtime = (ROOT / PKG / "src" / "runtime.jl").read_text(encoding="utf-8")
@@ -169,7 +169,7 @@ def test_result_form_outputs_positions():
                                        {"name": "indices", "kind": "rows", "positions": True}])
     text = estimators_text(manifest([estimator(methods=[fit(), kn])]))
     # (lane thin8-g2: no `outputs` order: the core keeps a RESULT's fields in the output order)
-    assert 'const _M_Est_kneighbors = _Method("Est", "kneighbors", :one, _NO_TYPES; call = :result)' in text
+    assert 'const _M_Est_kneighbors = _Method("Est", "kneighbors", :one; call = :result)' in text
     assert "outputs = String" not in text
     # thin6-g2 (decided item 4): no positions list on a method (the core writes them in Julia's base, "none" -1)
     assert "positions = String" not in text
@@ -183,8 +183,8 @@ def test_names_form_and_x_less_result():
     names = method("get_feature_names_out", inputs=(), op="NAMES", form="result")
     sample = method("sample", inputs=())
     text = estimators_text(manifest([estimator(methods=[fit(), names, sample])]))
-    assert "_Method(\"Est\", \"get_feature_names_out\", :none, _NO_TYPES; call = :names" in text
-    assert "_Method(\"Est\", \"sample\", :one, _NO_TYPES; call = :result" in text
+    assert "_Method(\"Est\", \"get_feature_names_out\", :none; call = :names" in text
+    assert "_Method(\"Est\", \"sample\", :one; call = :result" in text
 
 
 def test_fit_without_x_keeps_fit_path():
@@ -199,8 +199,6 @@ def test_keyword_inputs_and_position_params():
     m = method("predict", inputs=("X", "exog", "lengths"),
                params=[{"name": "node", "value": "int", "positions": True}])
     assert jt.julia_method_reason(m) is None
-    types = dict(jt.method_types(m))
-    assert types["exog"] == "array" and types["lengths"] == "integers|array"
     assert 'position_params = String["node"]' in ", ".join(jt.slot_keywords({"name": "Est"}, m))
 
 
@@ -336,7 +334,7 @@ def test_function_slot_lists_positions_out():
          "params": [{"name": "out", "doc": "Out.", "value": "array|None", "default": None, "dst_of": "stacked"}],
          "outputs": [{"name": "stacked", "kind": "array"}, {"name": "order", "kind": "array", "positions": True}]}
     text = render(manifest([estimator()], functions=[f]))[PKG + "src/functions_generated.jl"]
-    assert 'const _F_signal_stack = _Function("signal.stack", Dict{String,String}("out" => "array|None"); ' in text
+    assert 'const _F_signal_stack = _Function("signal.stack"; ' in text
     assert ('lists = String["arrays"], named = String["arrays"], positions = String["order"], '
             'dst_of = Dict{String,String}("out" => "stacked")') in text
     assert "stack(arrays; out = nothing, kwargs...) = Mojolearn._function_call(Mojolearn._F_signal_stack, " \
@@ -359,8 +357,8 @@ def test_x_table_slot_and_doc():
     always sent; the core refuses it for a method that takes X as an array)."""
     given = method("embed", x_dtype="given")
     text = estimators_text(manifest([estimator(methods=[fit(), method("predict"), given])]))
-    assert 'const _M_Est_fit = _Method("Est", "fit", :none, _NO_TYPES)' in text
-    assert 'const _M_Est_predict = _Method("Est", "predict", :one, _NO_TYPES)' in text
+    assert 'const _M_Est_fit = _Method("Est", "fit", :none)' in text
+    assert 'const _M_Est_predict = _Method("Est", "predict", :one)' in text
     assert "x_table" not in text
     embed = next(line for line in text.splitlines() if line.startswith("const _M_Est_embed"))
     # lane last-g2: no slot carries the X dtype (every X is described; the core reads the method's dtypes)

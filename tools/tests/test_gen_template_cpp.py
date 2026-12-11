@@ -357,9 +357,11 @@ def test_core_containers_are_read_nested():
         ap = cpp.plan.attribute_plan(a)
         assert cpp.attribute_nested(ap), container
         assert cpp.attribute_form(ap)[0] == "nested", container
-    # labels_dict stays Python's own presentation: no nested read in C++
+    # audit core-asks (item 3): labels_dict is the core's mapping over the labels, read nested as every language reads
+    # it (was the plain table in C++ while Python, Julia and Lean answered the map)
     a = {"name": "scores_", "container": "labels_dict", "dtype": "F64", "rank": 1, "shape": "[1]", "doc": "S."}
-    assert not cpp.attribute_nested(cpp.plan.attribute_plan(a))
+    ap = cpp.plan.attribute_plan(a)
+    assert cpp.attribute_nested(ap) and cpp.attribute_form(ap)[0] == "nested"
 
 
 def test_layer3_no_case_data_is_generated_only_the_registry():

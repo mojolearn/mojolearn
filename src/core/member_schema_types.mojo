@@ -835,7 +835,8 @@ struct SchemaParam(Copyable, Movable):
     # `ml_value_of` / `ml_type_has`, Julia `_pack!`, Lean `ml_pack_values`, each choosing a kind from the manifest's value
     # type): the stated value type's container words, SCHEMA_UNTYPED_* bits (array, list, tuple, integers, bools_mask,
     # texts, str); 0 none. Read by core/member_untyped.mojo `untyped_resolve` for an untyped container. GEN writes
-    # `pJ.untyped_parts = <bits>` where any is set
+    # `pJ.untyped_parts = <bits>` where any is set. Lane core-asks (item 2): also bytes, dict and the two name words
+    # (callable_by_name, type_as_name), SCHEMA_UNTYPED_BYTES .. _DICT
     var untyped_parts: Int
     # "python_dict_lift": the class a dict given here is lifted to (torch's param groups -> "ParamGroup"; core
     # member_host_lift_groups), "" none; GEN writes `pJ.dict_lift = String("<Class>")`
@@ -1949,6 +1950,10 @@ comptime SCHEMA_CONTAINER_ROWS_TUPLE = 7  # a rank-2 read as the tuple of its ro
 # lane thin7-core (item 1; was the "dict_keys" attribute every adapter mapped by hand): a vector read's elements as ONE
 # mapping over item_keys (element k under key k; item k's type by item_types_of / item_types); no values: an empty one
 comptime SCHEMA_CONTAINER_MAPPING = 8
+# lane core-asks (item 3; was python_capi `_contain_more` / `_Contained`, Python's only container left): the read as
+# ONE MAPPING over the label VALUES the attribute `keys_from_at` holds (classes_), each key's field the whole read, the
+# first label left out for two labels (LogisticRegressionCV.scores_: {label: the table})
+comptime SCHEMA_CONTAINER_LABELS_DICT = 9
 #: SchemaParam.untyped_parts (lane core-forms, B5; tools/ops/gen_member_schema.py UNTYPED_PARTS): the container words of a
 #: parameter's stated value type an UNTYPED container is read by
 comptime SCHEMA_UNTYPED_ARRAY = 1
@@ -1958,6 +1963,13 @@ comptime SCHEMA_UNTYPED_INTEGERS = 8
 comptime SCHEMA_UNTYPED_BOOLS_MASK = 16
 comptime SCHEMA_UNTYPED_TEXTS = 32
 comptime SCHEMA_UNTYPED_STR = 64
+#: lane core-asks (item 2; was python_capi `_pack`'s reads of the parameter's value type): a byte string given untyped
+#: is ONE BYTES value where the type takes "bytes"; a function / a type given untyped is the TEXT of its name where the
+#: parameter states "callable_by_name" / "type_as_name"; a dict given untyped stays a dict where the type takes "dict"
+comptime SCHEMA_UNTYPED_BYTES = 128
+comptime SCHEMA_UNTYPED_FUNCTION_NAME = 256
+comptime SCHEMA_UNTYPED_TYPE_NAME = 512
+comptime SCHEMA_UNTYPED_DICT = 1024
 #: SchemaAttribute.text_form (lane core-forms, B1; tools/ops/gen_member_schema.py TEXT_FORMS): a U8 attribute's bytes
 #: answered as one text (NULs at the end cut; "json" the JSON text itself, never parsed), as booleans, or as the bytes
 comptime SCHEMA_TEXT_FORM_NONE = 0

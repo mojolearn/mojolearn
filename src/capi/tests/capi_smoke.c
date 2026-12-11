@@ -1999,6 +1999,7 @@ static void restore_case(void) {
 #include "smoke_index_base.h" /* lane coverage (round 4): the index base of positions outputs (wired by verify-forms) */
 #include "smoke_device_array.h" /* lane forms-c (F3): a caller's device array refused where this library cannot read it */
 #include "smoke_adapters_thin.h" /* lane adapters-thin: the list form and the RESULT form the core answers */
+#include "smoke_core_asks.h" /* lane core-asks: untyped forms, function values, a call given columns, labels_dict */
 /* lane cases-m: THE MEMBER CASES of the one case file (its M records, capi/tests/member_cases_<lane>.json), replayed by
    the fixed interpreter every language's runner carries (docs/plans/CONFORMANCE_MEMBER_CASES.md) */
 #include "member_cases_run.h"
@@ -2156,7 +2157,9 @@ int main(int argc, char **argv) {
         "device_array",
         /* lane cases-m: "adapters_thin" was run below but missing here (`capi_smoke adapters_thin` was refused); the
            member cases of the case file */
-        "adapters_thin", "member"};
+        "adapters_thin", "member",
+        /* lane core-asks: the untyped forms, a function's values, a call given columns, labels_dict */
+        "core_asks"};
     if (part) {
         int known = 0;
         for (size_t p = 0; p < sizeof PARTS / sizeof PARTS[0]; p++)
@@ -2305,6 +2308,7 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "index_base")) smoke_index_base();
     if (!part || !strcmp(part, "device_array")) smoke_device_array();
     if (!part || !strcmp(part, "adapters_thin")) smoke_adapters_thin();
+    if (!part || !strcmp(part, "core_asks")) smoke_core_asks();
     if (!part || !strcmp(part, "member")) member_cases_case(); /* lane cases-m: the M records */
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);

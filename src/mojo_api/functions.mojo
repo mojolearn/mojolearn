@@ -43,6 +43,8 @@ from mojo_api.capi_pack import (
 from mojo_api.member import mojo_api_error, text_labels, text_values, named_text
 # the one nested-RESULT reading and the one tree packer
 from mojo_api.member import result_nested_count, result_field_f64, TreeValue
+# lane fields-form: a RESULT's one read and its readers
+from mojo_api.capi_pack import ResultDir, dir_has, dir_size, dir_f64, dir_i64, dir_bytes, dir_text_bytes
 
 #: capi/mojolearn_core.h MOJOLEARN_OUTPUT_KIND_SCALAR (a visible output answered in `values`)
 comptime _OUTPUT_SCALAR = 0
@@ -560,15 +562,16 @@ struct _ArrayWords(Movable):
                 self.extents[8 * i + 1] = Int64(a.cols)
 
 
-def _push_field(mut out: FunctionOutputs, result: Int, name: String) raises:
+def _push_field(mut out: FunctionOutputs, d: ResultDir, result: Int, name: String) raises:
     """One RESULT field appended to `out` under its own name (a TEXT field as its values, every other dtype as its
-    float64 elements row-major, a complex one as its (re, im) parts)."""
-    var size = result_size(result, name)
+    float64 elements row-major, a complex one as its (re, im) parts). Lane fields-form: from the RESULT's one read `d`
+    (no call where it lists the field and its bytes are read as stored)."""
+    var size = dir_size(d, result, name)
     out.names.append(name.copy())
     out.exact.append(List[Int64]())  # (aligned with the names)
     out.lists.append(List[List[Float64]]())  # (aligned with the names)
     if size[2] == CAPI_DTYPE_TEXT:
-        out.texts.append(text_values(result_text_bytes(result, name)))
+        out.texts.append(text_values(dir_text_bytes(d, result, name)))
         out.present.append(True)
         out.values.append(List[Float64]())
         out.rows.append(size[0])
@@ -576,7 +579,7 @@ def _push_field(mut out: FunctionOutputs, result: Int, name: String) raises:
         return
     out.texts.append(List[String]())
     out.present.append(True)
-    out.values.append(result_f64(result, name))
+    out.values.append(dir_f64(d, result, name))
     out.rows.append(size[0])
     out.cols.append(size[1] if size[1] > 0 else 0)
 
@@ -619,18 +622,22 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
     var out = FunctionOutputs()
     var mapped = List[String]()  # the mapping outputs' "<name>." prefixes, read after the visible ones
     try:
-        # the RESULT's public names, read only when a mapping output or a by-key output needs them (lane mojo-audit:
-        # was one name walk, two entry calls a field, on every call that kept a RESULT)
+        # (lane fields-form: the RESULT's ONE read, mojolearn_result_read, once per call that kept a RESULT: its public
+        # names, every field's size and stored bytes, and its form fields ("@present", "@nesting"); each reader below
+        # answers from it, by name only a field it does not list or the core must convert)
+        var d = ResultDir.read(handle)
         var public = List[String]()
         var public_read = False
         if handle != 0 and len(by_key) > 0:
-            public = result_names(handle)
+            public = d.public_names()
             public_read = True
         # which visible outputs exist for these values: the "@present" form field (one byte per visible output) the
         # entry keeps when one is absent (FOR capi-root2 item 2); without it every output exists
         var present = List[Int64]()
-        if handle != 0 and result_has(handle, String("@present")):
-            present = result_i64(handle, String("@present"))
+        if handle != 0 and dir_has(d, handle, String("@present")):
+            var flags = dir_bytes(d, handle, String("@present"))
+            for i in range(len(flags)):  # small-loop(one byte per visible output)
+                present.append(Int64(Int(flags[i])))
         var s = 0
         for k in range(len(names)):  # small-loop(the function's visible outputs)
             ref name = names[k]
@@ -653,18 +660,18 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                 out.rows.append(0)
                 out.cols.append(0)
                 continue
-            var has = handle != 0 and result_has(handle, name)
+            var has = handle != 0 and dir_has(d, handle, name)
             # a field of the output's own name is read as its values even when "@nesting" lists it (a rank-1 LEAF
             # listed TUPLE / LIST: causal's band)
             var items = -1
             if handle != 0 and not has:
-                items = result_nested_count(handle, name)
+                items = result_nested_count(d, handle, name)
             if items >= 0:
                 # an output the core cut by its sizes or listed by item ("<name>.<i>" fields, "<name>" a LIST in
                 # "@nesting"): one float64 List per item (an item with no field is empty)
                 var parts = List[List[Float64]](capacity=items)
                 for j in range(items):  # driver-loop: over the output's items (one copy each)
-                    parts.append(result_field_f64(handle, name + "." + String(j)))
+                    parts.append(result_field_f64(d, handle, name + "." + String(j)))
                 out.lists[len(out.lists) - 1] = parts^
                 out.present.append(True)
                 out.values.append(List[Float64]())
@@ -678,7 +685,7 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                 var prefix = name + "."
                 var nested = False
                 if not public_read and handle != 0:
-                    public = result_names(handle)
+                    public = d.public_names()
                     public_read = True
                 for p in range(len(public)):  # small-loop(the RESULT's public fields)
                     if public[p].startswith(prefix):
@@ -691,21 +698,21 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                 if nested:
                     mapped.append(prefix^)
                 continue
-            var size = result_size(handle, name)
+            var size = dir_size(d, handle, name)
             if size[2] == CAPI_DTYPE_TEXT:
                 # a TEXT output: its NUL-ended values, split once
-                out.texts[len(out.texts) - 1] = text_values(result_text_bytes(handle, name))
+                out.texts[len(out.texts) - 1] = text_values(dir_text_bytes(d, handle, name))
                 out.present.append(True)
                 out.values.append(List[Float64]())
                 out.rows.append(size[0])
                 out.cols.append(0)
                 continue
-            var elements = result_f64(handle, name)  # (a complex field as its (re, im) parts)
+            var elements = dir_f64(d, handle, name)  # (a complex field as its (re, im) parts)
             # (lane arrow-y: a DATETIME_NS output's nanoseconds exact too)
             var words = size[2] == MEMBER_I64 or size[2] == MEMBER_ESTIMATOR or size[2] == MEMBER_DATETIME_NS
             if words and len(elements) > 0:
                 # the int64 words exact, once ("state_family" / "handle_family" outputs)
-                out.exact[len(out.exact) - 1] = result_i64(handle, name)
+                out.exact[len(out.exact) - 1] = dir_i64(d, handle, name)
             out.present.append(True)
             out.values.append(elements^)
             out.rows.append(size[0])
@@ -720,13 +727,13 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                         named = True
                         break
                 if not named:
-                    _push_field(out, handle, public[p])
+                    _push_field(out, d, handle, public[p])
         if len(mapped) > 0:
             # a mapping output's fields, each under its dotted name, in the RESULT's order
             for p in range(len(public)):  # small-loop(the RESULT's public fields)
                 for q in range(len(mapped)):  # small-loop(the call's mapping outputs: one or two)
                     if public[p].startswith(mapped[q]):
-                        _push_field(out, handle, public[p])
+                        _push_field(out, d, handle, public[p])
                         break
         if handle != 0:
             # the call's warnings (mojolearn_result_notice)
