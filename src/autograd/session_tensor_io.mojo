@@ -11,7 +11,7 @@ Session) and tensor ids of that session (C52 "type": "tensor"), and answers a te
 (C55 output kind "tensor"). Nothing is downloaded: the layer reads and writes the session tensor's own storage.
 
 THE CHECKS are the session's own: a session handle is resolved through the C state table and the session member's
-store (`_lookup`: a released, foreign or made-up handle is refused in its words), a closed session refused as the
+store (`_STORE.lookup`: a released, foreign or made-up handle is refused in its words), a closed session refused as the
 door refuses it ("this session is closed"), a tensor id through `OpsSession._slot` ("handle h is not a live tensor of
 this session"); a tensor's element count is checked against the call's need in the layer's words.
 
@@ -37,7 +37,7 @@ from autograd.tape import Tensor
 from autograd.ops_api import OpsSession
 # the session store and words from their leaves (sub-lane split-stack-nn: a layer resolves the session handle without
 # compiling the session member; the same store, a named shared slot)
-from autograd.session_store import _lookup, _SlotPtr
+from autograd.session_store import _STORE as _SESSION_STORE, _SlotPtr
 from autograd.session_words import SESSION_FAMILY, SESSION_KIND_SESSION
 
 
@@ -49,7 +49,7 @@ def _session_address_try(handle: Int) raises -> Tuple[Int, Int]:
     var entry = member_state_find(handle)
     if entry[].family != SESSION_FAMILY:
         return (0, 2)
-    var slot = _SlotPtr(unsafe_from_address=_lookup(entry[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_SESSION_STORE.lookup(entry[].state))
     if slot[].kind != SESSION_KIND_SESSION:
         return (0, 2)
     if slot[].addr == 0:
