@@ -771,9 +771,9 @@ static SEXP ml_result(int64_t rows, int64_t cols, int64_t dtype, int64_t *dst_dt
 }
 
 /* The rank the dst is described at: the member's presented rank (form[3]), except that a rank-1 answer of more than
- * one native column (one code per time step, one class code per output) is described as the rows x cols the member writes
- * (into `ml_form_result`'s vector, as the Python, Lean and MATLAB adapters describe it); a rank-1 descriptor reads as
- * one column and the core refuses it. */
+ * one native column (one code per time step, one class code per output) is described as the rows x cols the
+ * member writes (into `ml_form_result`'s vector, as the Python, Lean and MATLAB adapters describe it); a rank-1
+ * descriptor reads as one column and the core refuses it. */
 static int64_t ml_dst_rank(const int64_t *form) {
     return form[3] == 1 && form[1] <= 1 ? 1 : 2;
 }
