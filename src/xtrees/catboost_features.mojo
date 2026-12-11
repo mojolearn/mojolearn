@@ -297,11 +297,11 @@ def build_catboost_features(doc: JsonDoc) raises -> CatBoostFeatures:
                 raise Error("ValueError: invalid or duplicate CatBoost feature position")
             var name_node = doc.get(i, "feature_id")
             var name = doc.decoded_string(name_node) if name_node >= 0 else String("")
-            if len(name) == 0:
+            if name.byte_length() == 0:
                 var pool_name = doc.get(i, "feature_name")
                 if pool_name >= 0:
                     name = doc.decoded_string(pool_name)
-            any_name = any_name or len(name) > 0
+            any_name = any_name or name.byte_length() > 0
             flat_names[flat] = name^
             plan.raw_width = max(plan.raw_width, flat + 1)
             if group == 0:
