@@ -1803,20 +1803,8 @@ set_attribute <- function(model, name, value) {
 # container_rows RESULT, read by `.ml_result_read`, is the same R value: one unnamed list per row of its items in their
 # stated types, an int item an R integer by the glue's ints flag, as `as.integer` made it. Last at 5b26618883.)
 
-# A "compose" attribute: its fields (Python name -> attribute) read from the fitted state and its params (Python name ->
-# parameter) read from the core, one named list in that order.
-.ml_compose <- function(model, spec) {
-  out <- list()
-  for (k in names(spec$fields)) out[k] <- list(attribute(model, spec$fields[[k]]))
-  if (length(spec$params) > 0L) {
-    state <- .ml_used_state(model)
-    for (k in names(spec$params)) {
-      p <- spec$params[[k]]
-      out[k] <- list(.ml_param_value(.Call(C_ml_get_param, state, p), p, model$params))
-    }
-  }
-  out
-}
+# (Deleted, lane adopt-r-matlab (core-forms B1): `.ml_compose`, a "compose" attribute (monitor_) assembled from 1 + 2k
+# reads: the core answers it whole, `attribute()`'s ml_present.)
 
 # The class of a state the core made (made by name, loaded, cloned or minted by a fit: record.name), read from the core
 # (ABI 11, decision (m): mojolearn_estimator_class through the glue's `ml_class`, registered in src/init.c as
