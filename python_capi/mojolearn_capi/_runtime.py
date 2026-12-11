@@ -3330,6 +3330,9 @@ _CAPSULE_NAME_AT = ctypes.PYFUNCTYPE(c_char_p, c_void_p)(("PyCapsule_GetName", c
 _CAPSULE_POINTER_AT = ctypes.PYFUNCTYPE(c_void_p, c_void_p, c_char_p)(("PyCapsule_GetPointer", ctypes.pythonapi))
 _CAPSULE_NEW = ctypes.PYFUNCTYPE(ctypes.py_object, c_void_p, c_char_p, c_void_p)(("PyCapsule_New", ctypes.pythonapi))
 _DLTENSOR, _DLTENSOR_VERSIONED = b"dltensor", b"dltensor_versioned"
+#: {a framework adapter's registered class: the library call that gives the object holding its memory} (MAX's Tensor:
+#: its `driver_tensor`, registered by mojolearn.adapters.max); every other class exports itself
+_DLPACK_SOURCES = {}
 
 
 def _dlpack_capsule(obj):
@@ -3339,7 +3342,8 @@ def _dlpack_capsule(obj):
     if root == "tensorflow":
         capsule = sys.modules["tensorflow"].experimental.dlpack.to_dlpack(obj)
     else:
-        src = obj.detach() if root == "torch" else obj  # (PyTorch: the detached view, no copy)
+        source = _DLPACK_SOURCES.get(type(obj))  # (a framework adapter's class: MAX's Tensor -> its driver buffer)
+        src = obj.detach() if root == "torch" else (source(obj) if source is not None else obj)
         export = _type_lookup(type(src), "__dlpack__")  # (the class's own method: library code)
         if export is None:
             raise TypeError("an array of %s has no DLPack export (__dlpack__), so Mojolearn cannot read it; pass "

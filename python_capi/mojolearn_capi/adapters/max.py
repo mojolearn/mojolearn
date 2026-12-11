@@ -93,6 +93,11 @@ _runtime._DEVICE_FRAMEWORKS["max"] = (_max_empty, _max_synchronize)
 # audit owed-py: MAX's own Buffer class, by exact type, is the one class whose DLPack methods the runtime's device route
 # calls for MAX (`_runtime._device_framework`); any other object's hooks never run
 _runtime._DEVICE_CLASSES[_Buffer] = "max"
+# lane interchange: with this module imported, a MAX Buffer (and a realized MAX Tensor, through its driver buffer) is
+# taken by EVERY estimator method and function as it is, through its DLPack export described by the core (a host buffer
+# by pointer; a buffer on a GPU refused in words outside a program's run: never copied to the host), and a call whose
+# first array is a MAX Buffer answers MAX Buffers (`Buffer.from_dlpack` over the core's output: no copy)
+_runtime._FROM_DLPACK["max"] = _Buffer.from_dlpack  # (the Tensor class is registered at the end of this module)
 __all__.append("run")
 
 
@@ -135,6 +140,13 @@ def _max_tensor_class():
                 Tensor = None
         _tensor_class = Tensor
     return _tensor_class
+
+
+# lane interchange: a realized, unsharded MAX Tensor is read through its driver buffer (MAX's own accessor; MAX raises for
+# an unrealized or sharded tensor), by exact type, as a Buffer is
+if _max_tensor_class() is not None:
+    _runtime._DEVICE_CLASSES[_max_tensor_class()] = "max"
+    _runtime._DLPACK_SOURCES[_max_tensor_class()] = lambda tensor: tensor.driver_tensor
 
 
 def to_array(buffer):
