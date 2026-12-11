@@ -4902,11 +4902,37 @@ class _Contained:
         if self.container == "labels_dict":
             shaped = _contain_more(value, self.container, self.item_types, self.item_keys, keys)
         # (Deleted, lane thin4-core D1 e: "records", "named", "ragged" and "rows_tuple" are the core's nested RESULT)
+        # (Deleted, lane adopt-py (core-forms B1): the "dict" of states keyed by another read, `_keyed_states`; the core
+        # answers keyed states whole, `_KeyedAttribute`)
         else:
-            shaped = _keyed_states(value, keys, self.item_types)  # the only other wrap: a "dict" of states
+            raise NotImplementedError("mojolearn: the container %r has no Python form" % (self.container,))
         if obj.__dict__.get(self.name) is value:
             obj.__dict__[self.name] = shaped
         return shaped
+
+
+class _KeyedAttribute(_Attribute):
+    """States keyed by another attribute's values (plan.keyed_states: SurvivalX's fitters_ by causes_), answered whole by
+    the core (lane adopt-py, core-forms B1: mojolearn_estimator_present, the NEW states named by the keys' values,
+    RESULT_FORM_NAMED_STATES; each wrapped in its class by `_read_result`), as Python's dict; each key text in its stated
+    Python type (`item_types` cycled: int(cause)), a whole number's digits an int when no type is stated (the readers'
+    rule for a digit segment). One entry call where two reads were zipped (`_keyed_states`, deleted)."""
+
+    def __init__(self, name, item_types=(), doc=""):
+        super().__init__(name, -1, -1, doc)
+        self.casts = tuple(_ITEM_TYPES[t] for t in item_types)
+
+    def __get__(self, obj, cls=None):
+        if obj is None:
+            return self
+        states = obj._read_result(self.key, present=True)
+        if states is None:
+            return self._kept(obj, None)
+        casts = self.casts
+        out = {}
+        for k, (text, state) in enumerate(states.items()):  # driver-loop: over the keyed states (a few)
+            out[casts[k % len(casts)](text) if casts else _segment(text)] = state
+        return self._kept(obj, out)
 
 
 class _LiveAttribute:

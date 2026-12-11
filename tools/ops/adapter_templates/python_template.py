@@ -2549,8 +2549,12 @@ def _class_body(e):
                         head, a["name"], expr, pc["container"], tuple(pc["item_types"]), pc["keys_from"],
                         (", item_keys=%r" % (tuple(pc["item_keys"]),) if pc.get("item_keys") else ""))
                 else:
-                    out[-1] = "%s = _Contained(%r, %s, 'dict', %r, False, %r)" % (
-                        head, a["name"], expr, tuple(a.get("item_types") or ()), keyed)
+                    # lane adopt-py (core-forms B1): keyed states are the core's answer (mojolearn_estimator_present:
+                    # the states named by the key attribute's values, NAMED_STATES); only the keys' Python type is
+                    # stated here (their stated item type: int(cause)). Was `_Contained(..., 'dict', ..., keys_from)`,
+                    # two reads zipped here
+                    out[-1] = "%s = _KeyedAttribute(%r, %r, %r)" % (
+                        head, a["name"], tuple(a.get("item_types") or ()), doc)
             # (Deleted, lane thin4-core D1 d: the "split_fields" wrapper `_SplitFields`; the core cuts the RESULT
             # attribute's values by its lengths into the list, SchemaAttribute.split_values / split_lengths)
             # (Deleted, lane leftovers-b: the "spelling_of" wrapper `_SpellingOf`; the core answers the parameter as
@@ -2688,7 +2692,7 @@ def _estimators_lines(plans):
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
-            "                       _held_of, _Contained,",  # (lane thin6-core: `_contain` deleted, the core's)
+            "                       _held_of, _Contained, _KeyedAttribute,",  # (lane thin6-core: `_contain` deleted, the core's)
             # lane wiring-core: a method's Python answer forms (lane thin4-core D1 a / f: the rank forms and `_shaped`
             # are the core's)
             "                       _answer_form, _kw_given,",
