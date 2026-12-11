@@ -4,33 +4,42 @@ fixtures and expected values of core/tests/core_member_smoke.mojo (StandardScale
 oracle; KMeans two groups of 6 rows, seed 7) and capi/tests/capi_smoke.c (LinearRegression y = 1 + 2 x0 - 3 x1;
 Ridge alpha 1 without intercept: [7/8, 11/8]; RandomForestClassifier 10 trees split at x0 >= 10), plus the
 refusals: a NaN in X refused in the Python door's words, a wrong column count, an unrouted family, an empty X.
-No Python, no bindings/, no capi/. Build and run from the repository root (the CPU column's defines, as the core
-smoke test):
+No Python, no bindings/, nothing of the core compiled: the program links the built C library libmojolearn_core (lane
+mojo-link-c, 2026-12-11), as every other language's tests do, and runs on that library's column. Build and run from
+the repository root (src/mojo_api/LINKING.md; MOJOLEARN_LIB_DIR the library's directory, MOJOLEARN_LIB_NAME its name,
+mojolearn_core for the CPU column, MOJOLEARN_RUNTIME_LIB_DIR the Mojo runtime's):
 
-    pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -D MOJOLEARN_COLUMN_CPU=1 -I . \
-        -o build/core-only/mojo_api_smoke mojo_api/tests/mojo_api_smoke.mojo
-    env -i PATH=/usr/bin:/bin build/core-only/mojo_api_smoke
+    pixi run mojo build -j 1 -I src -o build/mojo_api_smoke \
+        -Xlinker -L$MOJOLEARN_LIB_DIR -Xlinker -l$MOJOLEARN_LIB_NAME \
+        -Xlinker -rpath -Xlinker $MOJOLEARN_LIB_DIR -Xlinker -rpath -Xlinker $MOJOLEARN_RUNTIME_LIB_DIR \
+        src/mojo_api/tests/mojo_api_smoke.mojo
+    build/mojo_api_smoke
 
-or with no Python adapter present: `bash tools/ops/core_only_build.sh mojo_api/tests/mojo_api_smoke.mojo`.
 It prints `mojo_api_smoke: PASS` and exits 0, or raises with the failed claim.
 """
 from std.math import sqrt, nan
 from std.collections import Optional
-from core.member_families import MEMBER_FAMILY_FFT
 from mojo_api.member import (
     Member, apply_int32, apply_float32, f32_matrix, out_matrix, named_int, named_text, named_integers, named_texts,
     named_tuple_texts,
 )
 from mojo_api.functions import DigestOf, FunctionOutputs
-from core.member_param_tree import tree_digest_structure  # lane adapters-thin: the core's structure text of a TREE
 # lane forms-b: explicit folds, the named-value list, the pinned float32 state value
 from mojo_api.member import FoldPairs, Value, lend_f32
 # lane forms-c: THE TABLE X and the notice categories
 from mojo_api.member import Table, notice_category_name
-from core.admission_table import TABLE_X, TABLE_COLUMN_WORDS, TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES
 from std.memory import ArcPointer
-from core.member_abi import MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_F32
-from core.member_schema_types import SchemaValue
+# lane mojo-link-c: the header's words (mojo_api/capi_extern.mojo), the adapter's values and the linked library's column
+# and schema (were core/member_families.mojo, core/admission_table.mojo, core/member_abi.mojo,
+# core/member_schema_types.mojo, core/member_schema_table.mojo SCHEMA_HASH and core/member_route_rule.mojo's compiled
+# MEMBER_ROUTE_MODE: the column is the linked library's, read at run time)
+from mojo_api.capi_extern import (
+    MEMBER_FAMILY_FFT, TABLE_X, TABLE_COLUMN_WORDS, TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES,
+    MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_F32, MODE_FAST, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT,
+    SCHEMA_VALUE_TEXT, TREE_LIST, mojolearn_core_schema_hash,
+)
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_pack import core_column
 from mojo_api.estimators_generated import (
     StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
     LinearDiscriminantAnalysis, SGD, ConstantLR,
@@ -41,8 +50,6 @@ from mojo_api.estimators_generated import (
 # replayed by mojo_api/tests/conformance_runner.mojo (the generated function_conformance_generated.mojo and
 # run_split_conformance are gone)
 from mojo_api.tests.conformance_runner import run_conformance_cases
-from core.member_schema_table import SCHEMA_HASH
-from core.member_route_rule import MEMBER_ROUTE_MODE
 
 comptime _N = 8
 comptime _D = 3
@@ -439,7 +446,7 @@ def function_case() raises:
     """The one case file's function cases (kind X) and split cases (kind S), replayed through the Mojo function call
     (mojo_api/functions.mojo) and Member's list form (mojo_api/tests/conformance_runner.mojo); the file's function
     schema must be the core's."""
-    var replayed = run_conformance_cases(SCHEMA_HASH)
+    var replayed = run_conformance_cases(mojolearn_core_schema_hash())
     print("mojo_api_smoke: conformance cases replayed: " + String(replayed))
 
 
@@ -461,8 +468,9 @@ def named_case() raises:
     """The generated structs are made BY NAME (lane ADAPTER-GEN): the schema they came from is the core's; a fit
     stage refusal arrives at fit with the core's text (Python's timing), an int above 2**53 is refused, never
     rounded."""
-    _require(MOJO_API_SCHEMA_HASH == SCHEMA_HASH, "generated from schema " + String(MOJO_API_SCHEMA_HASH)
-             + ", core built from " + String(SCHEMA_HASH))
+    var library_schema = mojolearn_core_schema_hash()  # the linked library's (was the core's, compiled in)
+    _require(MOJO_API_SCHEMA_HASH == library_schema, "generated from schema " + String(MOJO_API_SCHEMA_HASH)
+             + ", linked library built from " + String(library_schema))
     var x = List[Float32](length=12 * _D, fill=1.0)
     var model = KMeans(n_clusters=0)
     var text = String("")
@@ -527,8 +535,8 @@ def digest_case() raises:
     _require(text.byte_length() > 0, "an unfitted StandardScaler's digest was not refused")
     a.fit(x, _N, _D)
     b.fit(x, _N, _D)
-    comptime if MEMBER_ROUTE_MODE == 0:
-        # a fast binary's model has no digest, in digest_'s words (lane AUDIT-CAPIDEV)
+    if core_column()[2] == MODE_FAST:
+        # a fast library's model has no digest, in digest_'s words (lane AUDIT-CAPIDEV)
         var refused = String("")
         try:
             _ = a.digest()
@@ -561,7 +569,7 @@ def abi10_case() raises:
                 x[(g * _GROUP + i) * _D + j] = Float32(g * 10) + Float32(((i + j) % 3) - 1) * Float32(0.25)
     var model = KMeans(n_clusters=2, random_state=7)
     model.fit(x, rows, _D)
-    comptime if MEMBER_ROUTE_MODE != 0:
+    if core_column()[2] != MODE_FAST:
         var t = model.member.training_digest()
         _require(t.byte_length() == 64, "KMeans training digest length " + String(t.byte_length()))
     var used = model.member.used()
@@ -633,8 +641,19 @@ def second_wave_case() raises:
     d.tree.none()
     d.tree.integer(3)
     d.tree.text_value("ab")
-    var structure = tree_digest_structure(d.tree.value())
-    _require(structure == "l3;Ni3;s6162;", "digest structure text: " + structure)
+    # lane mojo-link-c: the TREE's node words as the C contract reads them (kind | count << 8, then the INT's value or a
+    # TEXT's byte length + 1), checked here; the structure text the core writes from them ("l3;Ni3;s6162;" for this
+    # value) is the core's, checked by its native check src/checks/native_tests/adapters_dedup_check.mojo (this
+    # program no longer compiles core/member_param_tree.mojo `tree_digest_structure` to call it in process)
+    var tree = d.tree.value()
+    var want_words: List[Int64] = [Int64(TREE_LIST | (3 << 8)), 0, Int64(SCHEMA_VALUE_NONE), 0, Int64(SCHEMA_VALUE_INT), 3,
+                                   Int64(SCHEMA_VALUE_TEXT), 3]
+    _require(len(tree.numbers) == 4 and len(tree.texts) == 4 and len(tree.exact) == len(want_words),
+             "digest TREE: " + String(len(tree.numbers)) + " nodes, " + String(len(tree.exact)) + " node words")
+    for k in range(len(want_words)):  # small-loop(the 8 node words of one fixture value)
+        _require(tree.exact[k] == want_words[k], "digest TREE node word " + String(k) + " is " + String(tree.exact[k])
+                 + ", not " + String(want_words[k]))
+    _require(tree.texts[3] == "ab", "digest TREE text leaf: " + tree.texts[3])
     var p: List[Float32] = [0.5, -1.0, 0.25]
     var g: List[Float32] = [0.25, 0.5, -0.5]
     var held = List[MemberMatrix]()
