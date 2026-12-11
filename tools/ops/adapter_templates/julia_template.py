@@ -1303,6 +1303,20 @@ def method_def(e, m, defs=None):
             return lines
         if m["protocol"] == "len":
             lines.append("%s(%s) = %s(model, %s)" % (base, model, body, slot))
+        elif m["protocol"] == "getitem" and not m.get("grid_candidates"):
+            # audit adopt-py (the Python template's getitem bug, in this layout too): only a GRID's __getitem__ is the
+            # candidate read (`_protocol_getindex`: keyword `ind`, the grid's choices); any other (HFConfig[key],
+            # WaveletPacket[path]) is its method called with its own one keyword, the key as given (was laid out as a
+            # grid read: `ind`, an Integer, and `r.choices`, so every such call was refused)
+            ps = [p["name"] for p in m.get("params", [])]
+            if len(ps) != 1:
+                raise ValueError("julia_template: %s.%s: __getitem__ takes one keyword (its key), the manifest gives %d"
+                                 % (e["name"], m["name"], len(ps)))
+            if m.get("rich"):
+                lines.append("%s(%s, key) = _call_rich(model, %s, (key,), pairs(NamedTuple()))" % (base, model, slot))
+            else:
+                lines.append("%s(%s, key) = _apply(model, %s, nothing, nothing, nothing, (%s = key,))" % (
+                    base, model, slot, keyword(ps[0])))
         elif m["protocol"] == "getitem":
             lines.append("%s(%s, i::Integer) = %s(model, %s, i)" % (base, model, body, slot))
             lines.append("Base.firstindex(%s) = 1" % model)

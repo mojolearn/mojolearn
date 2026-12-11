@@ -1258,10 +1258,16 @@ def _method_body(e, cls, m, form, names, name):
         out += keyword_doc(m)
         if protocol == "getitem":
             # Python's obj[ind]: the method's one keyword (its index) as C++'s at(ind), borrowed for the call
-            key = (m.get("params") or [{"name": "ind"}])[0]["name"]
+            first = (m.get("params") or [{"name": "ind"}])[0]
+            key = first["name"]
             # (the argument rule: never the local `index` or `keywords`)
             arg = free_argument(cpp_name(key, "parameter"), {"index", "keywords"})
-            out.append("    Outputs %s(std::int64_t %s, const Keywords &keywords = Keywords()) {" % (name, arg))
+            # audit adopt-py (the Python template's getitem bug, in this layout too): the key in ITS stated type: a
+            # text key (WaveletPacket[path]) a std::string; an index (a grid's ind) an int64. Was int64 for every
+            # __getitem__, so a node path went to the core as a number and was refused
+            texts = [t for t in str(first.get("value") or "int").split("|") if t != "None"] == ["str"]
+            out.append("    Outputs %s(%s %s, const Keywords &keywords = Keywords()) {" % (
+                name, "const std::string &" if texts else "std::int64_t", arg))
             out.append("        const Value index(%s);" % arg)
             out.append("        return call_result(%s, %s, %s, %s, keywords, {{%s, &index}});" % (
                 lit, X, yy, w, cstr(key)))
