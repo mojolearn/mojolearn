@@ -2445,10 +2445,14 @@ struct DstBlock {
     const std::int64_t *dtypes = nullptr;
 };
 
-/// THE STATE-CHANGE COUNT (audit adopt-go-cpp): bumped by every call of this header that may change a state (a fit, a
-/// partial step, a call with a query word or asking its warnings, set_params, set_attribute, a function call, which may
-/// fit the estimators it is given). A presented form a model kept (Model::call_form) is used only while the count is the
-/// one it was asked at.
+/// THE FUNCTION-CALL COUNT (audit adopt-go-cpp; audit predict-cache): bumped by every function call of this header
+/// (a function may fit the estimators it is given). A presented form a model kept (Model::call_form) is used only while
+/// the count is the one it was asked at. THE RULE (audit predict-cache): a model's OWN call that may change its state (a
+/// fit, a partial step, a call with a query word or asking its warnings, set_params, set_attribute) drops ITS kept forms
+/// (Model::own_changed: the per-model count, kept as the forms themselves); only a function call reaches a state through
+/// another handle: a meta-estimator CLONES the nested estimators it is given when it is made (capi/mojolearn_core.h
+/// MOJOLEARN_VALUE_ESTIMATOR) and the states an attribute hands back are new states. (Was bumped by every fit of any
+/// model: a serving loop lost its forms whenever another model fitted.)
 inline std::atomic<std::uint64_t> form_generation{0};
 inline void state_may_change() noexcept { form_generation.fetch_add(1); }
 
@@ -3484,7 +3488,7 @@ public:
         const detail::Pack p = detail::pack(params, {}, true);
         const std::int64_t rc = mojolearn_estimator_set_params(state_, p.size(), p.keys(), p.kinds(), p.numbers(),
                                                                p.integers(), p.texts(), p.tuples(), p.handles());
-        detail::state_may_change();  // (the kept presented forms: call_form)
+        own_changed();  // (its kept presented forms: call_form)
         detail::check(rc, "estimator_set_params");
         // ABI 11 (decision (q)): a value set again releases the buffer lent for it before; the new ARRAY / INTEGERS
         // values' buffers are held from now on (shared, no copy). A scan of a handful of keys per set_params call.
@@ -3772,7 +3776,7 @@ public:
         }
         const std::int64_t rc =
             mojolearn_estimator_set_attribute(estimator_, state_, name, src, values.rows(), values.cols(), dtype);
-        detail::state_may_change();  // (the kept presented forms: call_form)
+        own_changed();  // (its kept presented forms: call_form)
         detail::check(rc, "estimator_set_attribute");
     }
 
@@ -4112,11 +4116,13 @@ protected:
     Matrix<T> call_rows(const detail::Method &m, const Input &X, const Keywords &keywords, const Input &y = Input(),
                         std::initializer_list<detail::Named> extra = {}) {
         require();
-        const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
-        Matrix<T> result(size.rows, size.cols);
-        invoke(m, X, y, Input(), result.data(), size.rows, size.cols, detail::dtype_word<T>(), keywords, nullptr,
-               extra);
-        return result;
+        // (audit predict-cache: a kept form's refused call retried once with the extent asked again, with_extent)
+        return with_extent(m.op, detail::query_flags(m), X, y, 0, [&](const detail::Extent &size) {
+            Matrix<T> result(size.rows, size.cols);
+            invoke(m, X, y, Input(), result.data(), size.rows, size.cols, detail::dtype_word<T>(), keywords, nullptr,
+                   extra);
+            return result;
+        });
     }
 
     /// THE LIST FORM's typed companion (the generated `<method>_outputs`; lane thin3-g1: capi/mojolearn_core.h "THE LIST
@@ -4136,6 +4142,7 @@ protected:
         {
             const std::int64_t flags = detail::query_flags(m);
             const detail::Extent size = output_extent(m.op, flags, X, Input(), 0);
+            const bool kept_form = form_kept_;  // (audit predict-cache: the t 0 call's retry below)
             constexpr std::int64_t cap = 64;  // the header's limit of dsts per call
             std::int64_t counts[cap] = {};
             std::int64_t t = 0;
@@ -4143,7 +4150,19 @@ protected:
                           "member_list_counts");
             if (t == 0) {
                 parts.emplace_back(size.rows, size.cols);
-                invoke(m, X, Input(), Input(), parts[0].data(), size.rows, size.cols, detail::dtype_word<T>(),
+                detail::Extent again = size;
+                try {
+                    invoke(m, X, Input(), Input(), parts[0].data(), size.rows, size.cols, detail::dtype_word<T>(),
+                           keywords, nullptr, extra);
+                    return parts;
+                } catch (const Error &) {
+                    // audit predict-cache: a kept form's refused call retried once when the core answers another
+                    // extent (with_extent's rule), else the call's own refusal
+                    if (!kept_form || !extent_again(m.op, flags, X, Input(), 0, size, again)) throw;
+                }
+                parts.clear();
+                parts.emplace_back(again.rows, again.cols);
+                invoke(m, X, Input(), Input(), parts[0].data(), again.rows, again.cols, detail::dtype_word<T>(),
                        keywords, nullptr, extra);
                 return parts;
             }
@@ -4216,7 +4235,9 @@ protected:
                            std::initializer_list<detail::Named> extra = {}) {
         require();
         const bool keyworded = !keywords.empty() || !detail::none_given(extra);
-        const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, keyworded ? 1 : 0);
+        // (audit predict-cache: a kept form's refused call retried once with the extent asked again, with_extent)
+        return with_extent(m.op, detail::query_flags(m), X, y, keyworded ? 1 : 0, [&](const detail::Extent &size)
+                                                                                     -> AnyArray {
         if (size.result) {
             // lane fix-round2b, audit: an answer the call's keywords size asked WITH keywords, formed
             // MOJOLEARN_CALL_FORM_RESULT by the core (E2): one named call with no dst, its first array field as the core
@@ -4237,6 +4258,7 @@ protected:
         AnyArray result(size.dtype, 2, shape);
         invoke(m, X, y, Input(), result.raw(), size.rows, size.cols, size.dtype, keywords, nullptr, extra);
         return result;
+        });
     }
 
     /// One operation's rows output into the caller's view (in place when it is X's own buffer), which must have the
@@ -4410,7 +4432,8 @@ protected:
                       std::int64_t second_dtype, bool second_as_first,
                       std::initializer_list<detail::Named> extra = {}) {
         require();
-        const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
+        // (audit predict-cache: a kept form's refused call retried once with the extent asked again, with_extent)
+        return with_extent(m.op, detail::query_flags(m), X, y, 0, [&](const detail::Extent &size) {
         Outputs out;
         out.entries_.resize(2);
         Outputs::Entry &a = out.entries_[0];
@@ -4436,6 +4459,7 @@ protected:
         call_named(m.op, detail::query_flags(m), X, y, Input(), kw, block,
                    detail::DstBlock{2, dsts, ranks, shapes, dtypes}, &value, &kept.handle);  // (the one C call)
         return out;
+        });
     }
 
     /// One operation answering one number (score): y and sample_weight as the method takes them (a classifier fitted
@@ -4582,6 +4606,38 @@ private:
             forms_[slot] = asked;
         }
     }
+    /// Audit predict-cache: after a refused call sized from a KEPT form (call_named dropped the forms), the extent asked
+    /// again: true with `again` when the core answers another extent; false when it answers the same one or refuses the
+    /// ask (the caller then rethrows the call's own refusal). Error path only.
+    bool extent_again(std::int64_t op, std::int64_t flags, const Input &X, const Input &y, std::int64_t n_keywords,
+                      const detail::Extent &size, detail::Extent &again) {
+        try {
+            again = output_extent(op, flags, X, y, n_keywords);
+        } catch (const Error &) {
+            return false;
+        }
+        return again.rows != size.rows || again.cols != size.cols || again.dtype != size.dtype ||
+               again.result != size.result;
+    }
+
+    /// Audit predict-cache (Go and C++ dropped the forms on a refused kept-form call but did not retry: a valid call
+    /// failed once after a change the cache missed): `body(extent)` with the extent of the coming call; when it came
+    /// from a KEPT form and the call is refused, `body` once more with the extent the core answers again if that differs,
+    /// else the call's own refusal rethrown. As Rust, Julia and Python retry. Under the caller's lock.
+    template <class Body>
+    auto with_extent(std::int64_t op, std::int64_t flags, const Input &X, const Input &y, std::int64_t n_keywords,
+                     Body &&body) -> decltype(body(std::declval<const detail::Extent &>())) {
+        const detail::Extent size = output_extent(op, flags, X, y, n_keywords);
+        if (!form_kept_) return body(size);
+        detail::Extent again = size;
+        try {
+            return body(size);
+        } catch (const Error &) {
+            if (!extent_again(op, flags, X, y, n_keywords, size, again)) throw;
+        }
+        return body(again);
+    }
+
     static bool y_matrix(const Input &y) noexcept {
         const std::int64_t word = y.dtype();
         const bool described = (word & (MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_LAYOUT_SPARSE)) != 0;
@@ -4875,8 +4931,8 @@ private:
             call_flags, value, result);
         // (the kept presented forms go stale after a call that may change a state; no C call before the refusal read;
         // lane predict-cache: call_into's MOJOLEARN_CALL_CHECK_DST is no such word, it marked every call_into stale)
-        if ((flags & ~MOJOLEARN_CALL_CHECK_DST) != 0 || !detail::plain_query_op(op)) detail::state_may_change();
-        if (kept && rc != 0 && rc != MOJOLEARN_NOTICED) n_forms_ = 0;
+        if ((flags & ~MOJOLEARN_CALL_CHECK_DST) != 0 || !detail::plain_query_op(op)) own_changed();
+        if (kept && rc != 0 && rc != MOJOLEARN_NOTICED) own_changed();  // (a kept form refused: asked again next)
         detail::check(noticed(rc, flags), "call");
     }
 
@@ -4949,6 +5005,12 @@ private:
     // lane predict-cache: the last call_form answer came from forms_: the next call_named passes
     // MOJOLEARN_CALL_CHECK_DST (the core refuses a dst of other extents before writing) and, refused, drops forms_
     bool form_kept_ = false;
+    // audit predict-cache: a call of this model that may change its state ran: ITS kept forms dropped (never another
+    // model's). Under the caller's lock
+    void own_changed() noexcept {
+        n_forms_ = 0;
+        form_next_ = 0;
+    }
 
 protected:
     // lane adapt2 (nn2b2 W1, offer.held_arrays): the arrays the construction KEEPS (an optimizer's params), the caller's
