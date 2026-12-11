@@ -225,12 +225,8 @@ static void ml_raise_core(const char *what, int64_t rc) { ml_raise_core_freeing(
  * `.ml_noticed` raises them with their Python classes (`.ml_warn_notices`). No C call and no allocation when the call
  * left none. */
 static int g_ml_noticed = 0;
-#define ML_CHECK_N(what, call)                                    \
-    do {                                                          \
-        int64_t ml_rc_ = (call);                                  \
-        if (ml_rc_ == MOJOLEARN_NOTICED) g_ml_noticed = 1;        \
-        else if (ml_rc_ != 0) ml_raise_core(what, ml_rc_);        \
-    } while (0)
+/* (Deleted, lane predict-cache: ML_CHECK_N, the raising check of a call made with MOJOLEARN_CALL_NOTICES; its one
+   user, ml_member_call, is ml_member_call_rc's answer and one raise, so a kept form's call can be retried) */
 
 /* The answer `out` (protected by the caller) marked "ml_noticed" when the call left warnings; the flag cleared. */
 static void ml_mark_noticed(SEXP out) {
@@ -1895,7 +1891,7 @@ static int64_t ml_y_word(SEXP y, int64_t y_dtype) {
  * input packing and its check at seven call sites in ml_fit, ml_call, ml_call_named and ml_call_rich). A call's inputs
  * (ml_inputs_of: X as R holds it, y with its matrix word for a fit, the weights) and its keywords (ml_keywords_of) are
  * packed once each, then ml_member_call makes the ONE mojolearn_member_call_named, asks for the call's warnings
- * (MOJOLEARN_CALL_NOTICES) and raises a refusal (ML_CHECK_N). The four .Call entries keep only what differs: what the
+ * (MOJOLEARN_CALL_NOTICES) and raises a refusal (ml_member_call_rc's answer). The four .Call entries keep only what differs: what the
  * call answers (a dst sized by the core, a RESULT, a score) and how R wraps it. C calls per operation unchanged. */
 typedef struct {
     ml_sparse_counted sp; /* (a sparse X's descriptor: `x` may point into it) */
