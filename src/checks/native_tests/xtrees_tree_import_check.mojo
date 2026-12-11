@@ -483,8 +483,12 @@ def _catboost_export(name: String, format: Int) raises:
         var f = open(base + ".categories", "r")
         var text = f.read()
         f.close()
-        var lines = text.splitlines()
-        require(len(lines) == keyed, name + ": keyed columns")
+        var lines = text.split("\n")
+        var count = len(lines)
+        if count > 0 and lines[count - 1].byte_length() == 0:
+            count -= 1
+        require(count == keyed, name + ": expected " + String(keyed) + " keyed columns, read " + String(count)
+                + " in " + String(text.byte_length()) + " bytes from " + base + ".categories")
         for col in range(keyed):  # one info row and key buffer per categorical input column
             var fields = lines[col].split("\t")
             require(len(fields) == n + 1, name + ": probe categories")
