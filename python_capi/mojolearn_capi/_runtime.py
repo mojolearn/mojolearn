@@ -4921,17 +4921,8 @@ def _wp_node(path, data):
 # given: core/member_schema_run.mojo `_given_spelling`, every language alike.)
 
 
-def _contain_more(value, container, item_types, item_keys, keys):
-    """Lane wiring-core: "labels_dict", {label: the read} over the labels `keys`, the first left out for two labels
-    (LogisticRegressionCV.scores_): a map of two reads, as a state "dict" is (GLUE: its keys are label values the
-    RESULT's dotted names cannot carry). None stays. (Deleted, lane thin4-core D1 e: "records", "named" and "ragged",
-    which the core writes nested: core/member_container_result.mojo `_python_forms`.)"""
-    if value is None:
-        return None
-    labels = keys.tolist() if hasattr(keys, "tolist") else list(keys)
-    if len(labels) == 2:
-        labels = labels[1:]
-    return {label: value for label in labels}
+# (Deleted, lane core-asks item 3: `_contain_more`, the "labels_dict" {label: the read} over classes_, the first label
+# left out for two labels; the core writes it, core/member_container_result.mojo `_labels_dict`.)
 
 
 # (Deleted, lane core-asks item 3: `_Contained`, the wrapper of a "labels_dict" read; the core answers {label: the
