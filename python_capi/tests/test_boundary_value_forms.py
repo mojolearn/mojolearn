@@ -152,7 +152,7 @@ def _kmeans(**over):
 
 
 @pytest.mark.parametrize("variant", ["numeric", "text", "bytes", "extended_real", "zero_dimensional", "init_code",
-                                     "init_code_numpy", "centers"])
+                                     "init_code_numpy", "oversampling_float32", "centers"])
 def test_kmeans_scalar_forms_and_explicit_centers_answer_as_the_plain_values(variant):
     over = {}
     if variant == "numeric":
@@ -174,6 +174,8 @@ def test_kmeans_scalar_forms_and_explicit_centers_answer_as_the_plain_values(var
         # is the code 2 as init=2 is: the starting centers of init_centroids (core schema kmeans.json read_when codes
         # [2]; both were refused 'explicit KMeans starting centers need their given, rows and columns words')
         over = dict(init=np.int64(2))
+    elif variant == "oversampling_float32":
+        over = dict(oversampling_factor=np.float32(2))  # (audit adopt-py: a NumPy float is the plain float it holds)
     elif variant == "centers":
         over = dict(init=np.array([[0, 0], [10, 0]], dtype=np.float32), init_centroids=None)
     model = _kmeans(**over).fit(_KM_DATA)
@@ -182,8 +184,9 @@ def test_kmeans_scalar_forms_and_explicit_centers_answer_as_the_plain_values(var
 
 @pytest.mark.parametrize("field,value,message", [
     # (lane adopt-py: init=np.int64(2) is the code 2, served: `init_code_numpy` above; it is no array to refuse as
-    # "2-D" under the plain-value rule for NumPy scalars)
-    ("oversampling_factor", np.float32(2), "oversampling_factor must be a float"),
+    # "2-D" under the plain-value rule for NumPy scalars. Audit adopt-py (round 8: DID NOT RAISE): by the same rule
+    # oversampling_factor=np.float32(2) is the float 2.0 it holds, served: `oversampling_float32` above. A bool is no
+    # float: still refused)
     ("oversampling_factor", True, "oversampling_factor must be a float"),
 ])
 def test_kmeans_scalar_admission_does_not_widen_a_parameters_route(field, value, message):

@@ -2286,6 +2286,8 @@ _INT_IDS = _type_ids(int, *_np_types("int8", "int16", "int32", "int64", "uint8",
                                      "short", "ushort"))
 _REAL_IDS = _type_ids(float, *_np_types("float16", "float32", "float64", "longdouble"))
 _STR_IDS = _type_ids(str, *_np_types("str_"))
+#: audit adopt-py: NumPy's bytes_ scalar, a plain value read as the text its bytes hold (`_pack`)
+_NP_BYTES_IDS = _type_ids(*_np_types("bytes_"))
 #: fix-py audit: the items an object array of texts may hold, each written as the text it was before by C's own str()
 #: (a str, a number, a bool, None); an item of any other type is a caller's object whose __str__ is never run
 _PLAIN_TEXT_IDS = _STR_IDS | _INT_IDS | _REAL_IDS | _BOOL_IDS | _type_ids(type(None))
@@ -2592,6 +2594,15 @@ def _pack(named, key, x, vtype):
         if "\0" in x:
             raise ValueError("%s holds a NUL character" % key.decode())
         named.push(key, _STR_KIND, text=x.encode("utf-8"))
+    elif tid in _NP_BYTES_IDS:
+        # audit adopt-py (round 8, test_kmeans_scalar_forms...[bytes]: "tol holds elements of type |S6"): a NumPy bytes_
+        # SCALAR is a plain value (the fix-py rule for NumPy scalars), the text its bytes hold, read as np.str_ is (the
+        # old door read tol / random_state by float() / int(), which take bytes); was read as a one-element array of
+        # |S6 through its buffer and refused. Its bytes as they are (UTF-8; a NUL refused as a str's is)
+        x = bytes(x)  # (NumPy's own type, exact: no caller's hook)
+        if b"\0" in x:
+            raise ValueError("%s holds a NUL character" % key.decode())
+        named.push(key, _STR_KIND, text=x)
     elif issubclass(t, _Estimator):
         # the nested estimator AND the buffers it lent its state NOW (ABI 11, decision (q)): the core's clone borrows
         # them for the clone's life, which a later set_params or close() of the nested estimator does not end
