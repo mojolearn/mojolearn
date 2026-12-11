@@ -1487,7 +1487,12 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
         var loaded = _load_call(lane, c, vc.load_path, vc.load_as)
         _keep_result(vc, len(outs), loaded, fields)
         outs.append(-loaded.made[0])
-        _keep_picks(lane, c, loaded, outs)
+        try:
+            _keep_picks(lane, c, loaded, outs)  # (the generator gives a load call no picks: a no-op today)
+        except error:
+            # audit onnx-ext: the loaded state is not yet in the caller's minted list: freed here, once, on a refusal
+            _free_held(loaded.made)
+            raise error^
         return loaded^
     if vc.function.byte_length() > 0 or vc.make.byte_length() > 0:
         # lane verify-in-core round 3 (sub-lane P3): THE FUNCTION CALL (VerifyCall.function: lowbit.pack between a
@@ -2179,8 +2184,19 @@ def _load_call(lane: VerifyLane, c: Int, path: String, expected: String) raises 
         raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " cannot read the model file "
             + at + ": " + String(error))
     var made = List[Int]()
-    made.append(member_state_mint_made(meta_model_load_as(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0,
-                                                          len(bytes), _ROUNDTRIP_DEVICE, expected)))
+    try:
+        # (meta_model_load_as frees a state of another class before its refusal; member_state_mint_made frees the
+        # state on the table's refusal: nothing is left made on any refusal path here)
+        made.append(member_state_mint_made(meta_model_load_as(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0,
+                                                              len(bytes), _ROUNDTRIP_DEVICE, expected)))
+    except error:
+        # audit onnx-ext: a load the library refuses is the lane's FAILURE in words naming the lane, its call and the
+        # file (as an unreadable file above), never a skip
+        var as_words = String("any class")
+        if expected.byte_length() > 0:
+            as_words = String("a ") + expected
+        raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " cannot load the model file "
+            + at + " as " + as_words + ": " + String(error))
     _ = len(bytes)  # the load read these bytes through their address: alive past it (AGENTS.md part 6)
     return _CallDone(made^, List[ResultArray](), String("load"))
 
