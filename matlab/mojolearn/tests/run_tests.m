@@ -3079,7 +3079,9 @@ end
 % a function case's array (row-major data, its stated shape) as the MATLAB value the gateway takes, or a reason
 function [a, why] = case_array(m)
 types = struct('F32', 'single', 'F64', 'double', 'I32', 'int32', 'I64', 'int64', 'U8', 'uint8', 'I8', 'int8', ...
-               'U32', 'uint32', 'C64', 'single', 'C128', 'double', 'DATETIME_NS', 'int64');
+               'U32', 'uint32', 'C64', 'single', 'C128', 'double', 'DATETIME_NS', 'int64', 'BOOL', 'logical');
+% (lane r8-cpp-rust: BOOL as a logical array, the gateway's MOJOLEARN_DTYPE_BOOL form, as the member runner takes it;
+% BF16 is the one word of the case format's table with no MATLAB class: the case is LEFT with that reason)
 a = [];
 why = '';
 dtype = g(m, 'dtype', '');
@@ -3108,6 +3110,8 @@ x = nums(data);
 cls = types.(dtype);
 if any(strcmp(dtype, {'C64', 'C128'}))
     x = complex(cast(x(1:2:end), cls), cast(x(2:2:end), cls));
+elseif strcmp(dtype, 'BOOL')
+    x = x ~= 0;
 else
     x = cast(x, cls);
 end
