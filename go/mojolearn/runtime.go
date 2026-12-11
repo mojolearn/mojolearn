@@ -732,24 +732,8 @@ func lastError(what string, rc int64) *Error {
 // (Deleted, lane fields-form: resultText, a TEXT field by a sizing and a copy call (a malloc and a free of its name
 // each read); every caller reads resultRead.text from its RESULT's one read.)
 
-// refusalText is a text by THE TEXT BUFFER PROTOCOL for lastError's reads (answerBytes' rule, with no refusal read
-// of its own): "" when the core refuses it.
-func refusalText(call func(*C.char, C.int64_t, *C.int64_t) C.int64_t) string {
-	buf := make([]byte, 64)
-	length := C.int64_t(-1)
-	rc := call(bytesPtr(buf), C.int64_t(len(buf)), &length)
-	if rc == 0 && length >= 0 && int64(length) < int64(len(buf)) {
-		return string(buf[:length])
-	}
-	if length < 0 {
-		return ""
-	}
-	buf = make([]byte, int(length)+1)
-	if call(bytesPtr(buf), C.int64_t(len(buf)), &length) != 0 || length < 0 || int(length) >= len(buf) {
-		return ""
-	}
-	return string(buf[:length])
-}
+// (Deleted, lane fields-form: refusalText, lastError's text buffer reader of a refusal's field names; the names come
+// from the refusal's one read, readResultRaw.)
 
 // ccall runs one C call that may refuse and, when it does, reads its text, both on one OS thread.
 func ccall(what string, f func() C.int64_t) error {
