@@ -194,9 +194,9 @@ def _codes_meta(members: List[NativeArchiveDecoded], mut keys: List[String], mut
         vals.append(String("1"))
 
 
-def _label_attr(labels: _Labels) -> OnnxAttr:
+def _label_attr(labels: _Labels, int_name: String) -> OnnxAttr:
     if len(labels.ints) > 0:
-        return OnnxAttr.of_ints(String("classlabels_int64s"), labels.ints.copy())
+        return OnnxAttr.of_ints(int_name, labels.ints.copy())
     return OnnxAttr.of_texts(String("classlabels_strings"), labels.texts.copy())
 
 
@@ -330,7 +330,7 @@ def _forest(members: List[NativeArchiveDecoded], est: String, tag: String) raise
     attrs.append(OnnxAttr.of_ints(String("class_nodeids"), w_node^))
     attrs.append(OnnxAttr.of_ints(String("class_ids"), w_id^))
     attrs.append(OnnxAttr.of_floats(String("class_weights"), w_val^))
-    attrs.append(_label_attr(labels))
+    attrs.append(_label_attr(labels, String("classlabels_int64s")))
     var ins: List[String] = ["X"]
     var outn: List[String] = ["label", "scores"]
     nodes_out.append(onnx_node(String("TreeEnsembleClassifier"), String(ONNX_ML_DOMAIN), String("forest"), ins, outn,
@@ -424,7 +424,7 @@ def _logistic(members: List[NativeArchiveDecoded], est: String) raises -> List[U
     attrs.append(OnnxAttr.of_floats(String("intercepts"), bias^))
     attrs.append(OnnxAttr.of_int(String("multi_class"), 0))
     attrs.append(OnnxAttr.of_text(String("post_transform"), post))
-    attrs.append(_label_attr(labels))
+    attrs.append(_label_attr(labels, String("classlabels_ints")))
     var keys: List[String] = [String(ONNX_META_ESTIMATOR), String(ONNX_META_FIT_INTERCEPT), String(ONNX_META_MODE)]
     var vals: List[String] = [est.copy(), String("1") if fit_intercept else String("0"), _mode(members)]
     if labels.real:

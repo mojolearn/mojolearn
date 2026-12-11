@@ -34,7 +34,7 @@ from core.member_schema_types import SchemaValue
 from mojo_api.estimators_generated import (
     StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
     LinearDiscriminantAnalysis, SGD, ConstantLR,
-    STL, DecomposeResult,  # lane mojo-fit-result: a fit that returns Python's result object
+    ARIMA, STL, DecomposeResult,  # lane mojo-fit-result: a fit that returns Python's result object
     LabelEncoder,  # audit mojo-fit-result: a fit whose one array is y
 )
 # lane adapters-thin Layer 3: THE ONE CASE FILE (src/capi/tests/conformance.cases), its function and split cases
@@ -354,6 +354,46 @@ def stl_case() raises:
     _require(len(after) == 12 and Float64(after[11]) == result.trend[11], "STL.trend() after the returning fit")
 
 
+def arima_forecast_case() raises:
+    """The fitted model's three future steps equal predict's half-open range in both series."""
+    var series = List[Float32]()
+    for s in range(2):
+        for t in range(30):
+            series.append(Float32(s + 1) + Float32(t % 7) * 0.25 + Float32(t) * 0.05)
+    var model = ARIMA()
+    model.fit(series, 2, 30)
+    var forecast = model.forecast(3)
+    var predicted = model.predict(start=Optional[Int](30), end=Optional[Int](33))
+    var name = forecast.name_at(0)
+    var shape = forecast.shape_of(name)
+    _require(len(shape) == 2 and shape[0] == 2 and shape[1] == 3, "ARIMA forecast shape")
+    var points = forecast.f64(name)
+    var span = predicted.f64(predicted.name_at(0))
+    _require(len(points) == 6 and len(span) == 6, "ARIMA forecast and prediction lengths")
+    for i in range(6):
+        _require(points[i] == span[i], "ARIMA forecast differs from the future prediction range")
+
+    var unexpected: List[Float32] = [1, 2, 3, 4, 5, 6]
+    var refused = String("")
+    try:
+        _ = model.forecast(3, Optional[List[Float32]](unexpected^))
+    except error:
+        refused = String(error)
+    _require(refused.find("the model was fit without any regression") >= 0, "ARIMA must pass future regressors to the fitted model: " + refused)
+
+    var past = List[Float64]()
+    for i in range(60):
+        past.append(Float64(i % 5))
+        past.append(Float64(i % 3))
+    var regression = ARIMA()
+    regression.fit(series, 2, 30, exog=Optional[List[Float64]](past^), exog_cols=2)
+    var future: List[Float32] = [1, 0, 2, 1, 3, 2, 4, 1, 0, 0, 1, 2]
+    var with_exog = regression.forecast(3, Optional[List[Float32]](future^), exog_cols=2)
+    var dims = with_exog.shape_of(with_exog.name_at(0))
+    _require(len(dims) == 2 and dims[0] == 2 and dims[1] == 3, "ARIMA forecast with two regressors")
+
+
+
 def y_only_fit_case() raises:
     """Audit mojo-fit-result (coordinator, 2026-12-11): a fit whose one array is y, Python's LabelEncoder.fit(y), in
     its numeric-labels and TEXT forms (was LEFT "a method without X"): the one Member fit with no X; classes_ the
@@ -368,7 +408,7 @@ def y_only_fit_case() raises:
     var text = LabelEncoder()
     text.fit(texts)
     # (a fitted attribute: the unfitted state refuses it)
-    _require(len(text.numeric_mode_()) > 0, "LabelEncoder.fit(y) of TEXT labels: the fit's numeric_mode_ is read")
+    _require(text.numeric_mode_().byte_length() > 0, "LabelEncoder.fit(y) of TEXT labels: the fit's numeric_mode_ is read")
 
 
 def sizing_case() raises:
@@ -754,6 +794,7 @@ def main() raises:
     text_labels_case()
     stl_case()
     y_only_fit_case()
+    arima_forecast_case()
     function_case()
     unrouted_case()
     # the core's size rule for a query of another op's shape (a2-r RESULT, SHARED NEEDS 1) is on lane/pass3 (lane

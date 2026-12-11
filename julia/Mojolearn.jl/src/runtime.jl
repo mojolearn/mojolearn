@@ -126,7 +126,6 @@ const _PLAIN_OPS = (Int64(4), Int64(5), Int64(6), Int64(7), Int64(9), Int64(10),
 const _FORM_GENERATION = Threads.Atomic{UInt64}(0)
 _state_may_change() = (Threads.atomic_add!(_FORM_GENERATION, UInt64(1)); nothing)
 _own_changed!(m) = (m isa Estimator && (m.form_own += UInt64(1)); nothing)
-_form_gen(m::Estimator) = (m.form_own, _FORM_GENERATION[])
 const _FORM_SLOTS = 8                       # the forms a model keeps (its few plain methods at their few X shapes)
 # `rc` of a call made with _CALL_NOTICES: true when it left warnings, else checked as every rc (raising its refusal)
 _noticed_rc(what::String, rc::Int64) = rc == _NOTICED ? true : (_check(what, rc); false)
@@ -586,6 +585,8 @@ mutable struct Estimator{N} <: AbstractEstimator
 end
 
 # A model around a state handle the core just made (construction, clone, load, a handle-valued attribute): freed once
+_form_gen(m::Estimator) = (m.form_own, _FORM_GENERATION[])
+
 # from here on, whatever follows; its kind's capability mask read once.
 function _model(::Type{Estimator{N}}, handle::Int64, family::Int64, params::Vector{Pair{Symbol,Any}}) where {N}
     m = Estimator{N}(handle, family, Int64(0), _SESSION[], params, false, ReentrantLock(), Dict{String,Any}(), Any[],

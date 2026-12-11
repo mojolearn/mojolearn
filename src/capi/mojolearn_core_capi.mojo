@@ -2909,9 +2909,10 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # lane behind-c-a (E1): a plain fit with no keyword and no array too (was mojolearn_member_fit's alone: the
             # same `member_state_fit`), so every adapter fits through this one entry
             if (n_arrays > 0 or n_keywords > 0) and not declares and not label_sets:
-                fit_views = _fit_arrays_views(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, fit_keys,
-                                              block.admitted)
-                _array_one_refusal(entry, fit_keys)  # lane core10 (mechanism 6): eval_set's one pair, counted here
+                if n_arrays > 0:
+                    fit_views = _fit_arrays_views(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, fit_keys,
+                                                  block.admitted)
+                    _array_one_refusal(entry, fit_keys)  # lane core10 (mechanism 6): eval_set's one pair, counted here
                 member_fit_arrays(entry[].record, fit_keys, fit_views, call, fit_held)
             if call.y.supplied():
                 # interface version 14 (lane core-labels-out W1, row 4): y as given, routed by the fit method's schema

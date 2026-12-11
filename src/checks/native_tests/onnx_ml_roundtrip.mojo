@@ -334,7 +334,7 @@ def _hand_linear_classifier() raises:
     var labels: List[Int] = [0, 1, 2]
     a.append(OnnxAttr.of_floats(String("coefficients"), w^))
     a.append(OnnxAttr.of_floats(String("intercepts"), b^))
-    a.append(OnnxAttr.of_ints(String("classlabels_int64s"), labels^))
+    a.append(OnnxAttr.of_ints(String("classlabels_ints"), labels^))
     a.append(OnnxAttr.of_text(String("post_transform"), String("SOFTMAX")))
     var outputs: List[String] = ["label", "probabilities"]
     var lr = LogisticRegression.load(_model(String("LinearClassifier"), a^, outputs, False))

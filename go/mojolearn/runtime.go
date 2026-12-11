@@ -2016,7 +2016,6 @@ type Model struct {
 	forms    [formSlots]formEntry
 	nForms   int
 	formNext int
-
 }
 
 // formSlots is the presented forms a model keeps (a model's few plain methods at their few X shapes).
@@ -2300,7 +2299,8 @@ func newWithBlock(cname *C.char, p *packed, akeys []string, arrays []Array, x Ar
 func wrapState(name string, cname *C.char, family, state int64) *Model {
 	var mask C.int64_t
 	known := C.mojolearn_member_capabilities(C.int64_t(family), C.int64_t(state), &mask, nil, nil) == 0
-	m := &Model{name: name, cname: cname, family: family, notices: true}
+	m := &Model{name: name, cname: cname, family: family, notices: true,
+		scratch: callScratch{extents: new([2]C.int64_t)}}
 	m.state.Store(state)
 	if known {
 		m.notices = mask&C.MOJOLEARN_CAN_NOTICES != 0
@@ -2807,8 +2807,6 @@ func (m *Model) call(md *methodInfo, x, y Array, opts []CallOption) (Array, erro
 	return out, nil
 }
 
-
-
 // score runs a method whose output is one number (score: accuracy or R^2, weighted by SampleWeight). y is passed
 // as the caller holds it: a classifier's labels (numbers, or Labels for a fit on text), a regressor's targets.
 func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, error) {
@@ -2860,7 +2858,7 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 // at once with their own words, calls on one model one at a time (the header's ONE STATE ONE THREAD rule). Nothing
 // here is allocated per call.
 type callScratch struct {
-	extents [2]C.int64_t
+	extents *[2]C.int64_t // pointed to by the C shape table: a separate allocation containing only integers
 	dst     [1]unsafe.Pointer
 	rank    [1]C.int64_t
 	dtype   [1]C.int64_t

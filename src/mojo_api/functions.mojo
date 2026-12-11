@@ -628,7 +628,8 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
         var d = ResultDir.read(handle)
         var public = List[String]()
         var public_read = False
-        if handle != 0 and len(by_key) > 0:
+        var has_key = by_key.byte_length() != 0
+        if handle != 0 and has_key:
             public = d.public_names()
             public_read = True
         # which visible outputs exist for these values: the "@present" form field (one byte per visible output) the
@@ -653,7 +654,7 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                 out.rows.append(1)
                 out.cols.append(0)
                 continue
-            if len(by_key) > 0 and name == by_key:
+            if has_key and name == by_key:
                 # its fields follow the visible outputs (below)
                 out.present.append(handle != 0)
                 out.values.append(List[Float64]())
@@ -717,7 +718,7 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
             out.values.append(elements^)
             out.rows.append(size[0])
             out.cols.append(size[1] if size[1] > 0 else 0)
-        if len(by_key) > 0 and handle != 0:
+        if has_key and handle != 0:
             # every public RESULT field no visible output names, by its key, in the RESULT's order
             var visible = len(out.names)
             for p in range(len(public)):  # small-loop(the RESULT's fields: one per key read)

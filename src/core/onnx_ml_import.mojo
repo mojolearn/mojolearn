@@ -64,7 +64,7 @@ PER ATTRIBUTE (honoured; refused in words naming the node and the attribute):
   base_values        folded into every leaf (exact when every folded leaf is a float32; else as SUM's scaled leaves)
   post_transform     NONE for the trees and LinearRegressor; LOGISTIC / SOFTMAX for LinearClassifier as listed;
                      SOFTMAX_ZERO and PROBIT refused
-  class labels       classlabels_int64s / classlabels_strings (strictly increasing: Mojolearn keeps classes_ sorted);
+  class labels       classlabels_ints (linear), classlabels_int64s (trees) / classlabels_strings (strictly increasing: Mojolearn keeps classes_ sorted);
                      the binary single-score tree form (one class id for two labels: ONNX Runtime's binary rule) refused
   weights            target / class weights: float or double; a value that is not a float32 refused in `identical`
   the input          float32 X: exact. A double input (or no float32 Cast in front) is refused in `identical`: the
@@ -1185,11 +1185,17 @@ def _forest_class(n: RawNode, meta: _Meta, expected: String, classifier: Bool, t
 
 
 def _labels(buf: List[UInt8], n: RawNode, mut ints: List[Int], mut texts: List[String]) raises -> Int:
-    """classlabels_int64s or classlabels_strings (one of them), strictly increasing; their count."""
-    var has_i = _a_ints(buf, n, String("classlabels_int64s"), ints)
+    """Read the operator's integer or string class labels and check their order."""
+    var int_name = String("classlabels_int64s")
+    if n.op == "LinearClassifier" and _attr_at(n, String("classlabels_ints")) >= 0:
+        if _attr_at(n, int_name) >= 0:
+            raise _refuse(n, "gives both classlabels_ints and classlabels_int64s")
+        int_name = String("classlabels_ints")
+    # Earlier Mojolearn LinearClassifier exports used the tree spelling.
+    var has_i = _a_ints(buf, n, int_name, ints)
     var has_s = _a_texts(buf, n, String("classlabels_strings"), texts)
     if has_i and has_s and len(ints) > 0 and len(texts) > 0:
-        raise _refuse(n, "gives both classlabels_int64s and classlabels_strings")
+        raise _refuse(n, "gives both " + int_name + " and classlabels_strings")
     var k = len(ints) if len(ints) > 0 else len(texts)
     if k < 2:
         raise _refuse(n, "has fewer than two class labels")
