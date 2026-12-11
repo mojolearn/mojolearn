@@ -1274,6 +1274,29 @@ def output_columns(shape):
 STRUCTURED_VALUES = ("array", "tuple", "list", "dict")
 
 
+#: audit adopt-jl-lean (No refactor adds cost on a hot path): the dtypes a DENSE attribute is read in straight into the
+#: adapter's own buffer (mojolearn_estimator_attribute_shape_n, then mojolearn_estimator_attribute: one copy, as before
+#: core-forms B1), and the manifest keys that make an attribute anything but a plain dense array (those keep
+#: mojolearn_estimator_present: composed, keyed states, texts, dicts, containers, optional / None values, states)
+DENSE_DTYPES = ("F32", "F64", "I32", "I64")
+DENSE_NOT = ("container", "list", "result", "text", "none", "none_negative", "none_sentinel", "state", "state_family",
+             "compose", "self", "ragged_lengths", "item_keys", "keys_from", "csr_shape", "dict_keys", "class_value",
+             "param", "iter", "fields", "split_fields", "python_method", "converged", "dtype_from_block")
+
+
+def dense_attribute(a):
+    """The dtype ("F32" / "F64" / "I32" / "I64": the manifest's "as" where stated, else its "dtype") an attribute of
+    rank >= 1 is read in as ONE dense copy into the adapter's buffer, or None for every other attribute (read through
+    mojolearn_estimator_present). Decided here, at generation, so no adapter probes the form per call."""
+    if any(a.get(k) not in (None, False) for k in DENSE_NOT) or core_nested(a):
+        return None
+    rank = a.get("rank")
+    if not isinstance(rank, int) or rank < 1 or a.get("dtype") not in DENSE_DTYPES:
+        return None
+    want = a.get("as") or a["dtype"]
+    return want if want in DENSE_DTYPES else None
+
+
 def attribute_plan(a):
     """One fitted attribute: `answer` its presented form when it is not a plain read (offer's `attribute_answer`)."""
     c = a.get("compose")
@@ -1309,6 +1332,8 @@ def attribute_plan(a):
         # lane adapters-thin (THE CORE FORMS): the core answers this attribute nested (a tuple / list / csr container:
         # MOJOLEARN_PRESENT_RESULT, read with mojolearn_estimator_result and the one nested reader)
         "nested": core_nested(a),
+        # audit adopt-jl-lean: a dense array attribute's read dtype (one copy into the adapter's buffer), or None
+        "dense": dense_attribute(a),
         # a state attribute keyed by another attribute (`keyed_states`), or None
         "keyed_states": keyed_states(a),
         # Python's own presentation (`python_container`: the Python template only), or None

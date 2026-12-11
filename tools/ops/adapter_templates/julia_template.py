@@ -1110,6 +1110,11 @@ def constructor(e, rows=None, kw_docs=None):
             # (lane adopt-jl-lean, core-forms B1: the core answers the construction value; the mark says its dict
             # values are Julia's Dicts, as get_params gives them: src/runtime.jl `_present`'s `dicts`)
             answers.append("%s => (:param,)" % jl_string(a["name"]))
+        elif a.get("dense"):
+            # audit adopt-jl-lean (No refactor adds cost on a hot path): a dense array attribute (plan
+            # `dense_attribute`) is read in ONE copy straight into its Julia Array, src/runtime.jl `_dense` (as before
+            # core-forms B1); mojolearn_estimator_present would copy it twice (into the RESULT, then out)
+            answers.append("%s => (:dense, _DTYPE_%s)" % (jl_string(a["name"]), a["dense"]))
         # (lane adopt-jl-lean, core-forms B1: no (:dict_keys, keys) and no (:keyed, keys attribute) answers: the core
         # answers a mapping container and keyed states (NAMED_STATES), mojolearn_estimator_present. thin6-g2: no
         # (:rows, ...) answer. ABI 14: a "none_sentinel" attribute is the core's PRESENT_OPTIONAL / PRESENT_NONE form)

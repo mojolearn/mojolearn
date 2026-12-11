@@ -218,7 +218,10 @@ const _fp_estimator_new_with_block = Ref{Ptr{Cvoid}}(C_NULL)
 # or, for a method stating an x form, mojolearn_member_output_form_x, chosen here)
 const _fp_member_call_form = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_attribute_form = Ref{Ptr{Cvoid}}(C_NULL)
-const _fp_estimator_result = Ref{Ptr{Cvoid}}(C_NULL)
+# audit adopt-jl-lean: a DENSE array attribute read in one copy into its Julia Array (`_dense`)
+const _fp_estimator_attribute = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_estimator_attribute_shape_n = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_estimator_result =Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_get_param_items = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 15 (wave 3, lane parity-wiring): a DATETIMES parameter in Julia's own tick (ms from Rata Die day 0)
 const _fp_estimator_get_param_times = Ref{Ptr{Cvoid}}(C_NULL)
@@ -253,6 +256,8 @@ const _ENTRIES = (
     :mojolearn_member_call_form => _fp_member_call_form,
     :mojolearn_estimator_method => _fp_estimator_method,
     :mojolearn_estimator_attribute_form => _fp_estimator_attribute_form,
+    :mojolearn_estimator_attribute => _fp_estimator_attribute,
+    :mojolearn_estimator_attribute_shape_n => _fp_estimator_attribute_shape_n,
     :mojolearn_estimator_new_with_handles => _fp_estimator_new_with_handles,
     :mojolearn_estimator_new_with_block => _fp_estimator_new_with_block,
     :mojolearn_estimator_set_params => _fp_estimator_set_params,
@@ -2579,12 +2584,40 @@ function attribute(m::Estimator{N}, name::AbstractString) where {N}
     if answer !== nothing
         answer[1] === :class_value && return answer[2]
         answer[1] === :json_of && return _call_rich(m, answer[2], (), NamedTuple())
+        answer[1] === :dense && return _dense(m, _live(m), String(name), answer[2])
     end
     name in _selves(Estimator{N}) && return m
     # EVERY OTHER ANSWER IS THE CORE'S (lane adopt-jl-lean, core-forms B1: mojolearn_estimator_present): a construction
     # value (:param, a dict value a Dict as get_params gives it), a composed object (monitor_), keyed states (fitters_ by
     # causes_), a byte text, a list of byte strings, a container, a model or models, any plain attribute
     return _present(m, _live(m), String(name), answer !== nothing && answer[1] === :param)
+end
+
+# A DENSE array attribute (the generated `(:dense, code)` answer: plan `dense_attribute`, chosen at generation) in ONE
+# copy, written by the core straight into its Julia Array (audit adopt-jl-lean, AGENTS.md "No refactor adds cost on a
+# hot path": through mojolearn_estimator_present it was copied twice, into the RESULT and out): its rank and extents
+# (mojolearn_estimator_attribute_shape_n, the state's own: a covariance_type's rank too), then the copy in `code`,
+# COLUMN-MAJOR from rank 2 (B6: Julia's own order, no reorder here). Two C calls, as the form ask and read before B1.
+function _dense(m::Estimator{N}, h::Int64, name::String, code::Int64) where {N}
+    est = String(N)
+    return _serially(m) do
+        rank = Ref{Int64}(0)
+        ext = zeros(Int64, _RANK_MAX)
+        _check("estimator_attribute_shape_n",
+               ccall(_fp_estimator_attribute_shape_n[], Int64, (Cstring, Int64, Cstring, Ptr{Int64}, Ptr{Int64}, Int64),
+                     est, h, name, rank, ext, Int64(_RANK_MAX)))
+        r = Int(rank[])
+        A = Array{_type(code)}(undef, Tuple(Int.(ext[1:r]))...)
+        rows, cols, dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
+        if length(A) > 0
+            GC.@preserve A _check("estimator_attribute",
+                ccall(_fp_estimator_attribute[], Int64,
+                      (Cstring, Int64, Cstring, Ptr{Cvoid}, Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
+                      est, h, name, pointer(A), sizeof(A), r >= 2 ? code | _LAYOUT_COLUMN_MAJOR : code, rows, cols,
+                      dtype))
+        end
+        r == 0 ? A[] : A
+    end
 end
 
 # One TEXT value as a String (a TEXT field of rank 0, or the first of rank 1).

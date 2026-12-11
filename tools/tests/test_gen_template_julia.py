@@ -216,6 +216,18 @@ def test_public_name_positional_keywords_and_result_object():
     assert 'result_object = String["observed", "trend"]' in text
 
 
+def test_dense_attribute_read_in_one_copy():
+    """audit adopt-jl-lean: a plain numeric array attribute is answered (:dense, its read dtype) at generation (src/
+    runtime.jl `_dense`: one copy into the Julia Array); a text or container attribute is not (the core's present)."""
+    attrs = [{"name": "coef_", "shape": "[d]", "rank": 1, "dtype": "F32"},
+             {"name": "labels_", "shape": "[n]", "rank": 1, "dtype": "I32", "as": "I64"},
+             {"name": "names_", "shape": "[k]", "rank": 1, "dtype": "text"},
+             {"name": "n_iter_", "shape": "scalar", "rank": 0, "dtype": "I64"}]
+    text = estimators_text(manifest([estimator(attributes=attrs)]))
+    assert '"coef_" => (:dense, _DTYPE_F32)' in text and '"labels_" => (:dense, _DTYPE_I64)' in text
+    assert '"names_" => (:dense' not in text and '"n_iter_" => (:dense' not in text
+
+
 def test_grid_candidates_mark_the_slot():
     """lane adopt-jl-lean (core-forms B3): a method the manifest marks "grid_candidates" reads its RESULT as the
     candidates' values (src/runtime.jl `_candidates`): its slot says grid = true; no other slot does."""
