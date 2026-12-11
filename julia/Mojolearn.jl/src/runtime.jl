@@ -3824,10 +3824,6 @@ end
 # The public names of a read, in the core's order.
 _public_names(rd::_ResultRead) = rd.names[1:Int(rd.form[2])]
 
-function _result_form(r::Int64)
-    return _result_read(r).form
-end
-
 function _result_value(r::Int64)
     return _result_value(_result_read(r))
 end
