@@ -1310,12 +1310,14 @@ include("member_cases.jl")
     foreach(s -> println("  SKIPPED ", s), skipped)
 end
 
-@testset "explicit folds: (train, test) pairs travel as ONE TREE, rows as given, marked BASE1" begin
+@testset "explicit folds: (train, test) pairs travel as ONE TREE, rows as given, unmarked" begin
     # lane adapters-thin K7 rows 7, 8: the core recognises explicit folds in a TREE (no folds detection or words here)
+    # and shifts their rows once by the call's base (lane core12; lane del-g2 deleted the MOJOLEARN_VALUE_BASE1 mark
+    # and `_VALUE_BASE1` itself, as R's test-folds.R: audit r8-jrlo, this testset never ran and named the deleted const)
     v = Mojolearn._Named()
     folds = [([1, 2, 3], [4]), ([2, 3, 4], [1])]
     Mojolearn._pack!(v, "cv", folds, "")
-    @test v.kinds[end] == Mojolearn._VALUE_TREE | Mojolearn._VALUE_BASE1
+    @test v.kinds[end] == Mojolearn._VALUE_TREE
     words = v.handles[end]
     # LIST of 2, a TUPLE of 2, a LIST of 3 INT nodes, a LIST of 1, ...: rows as given (no shift here: the core's)
     @test words[1] == Mojolearn._TREE_LIST | (2 << 8) && words[3] == Mojolearn._TREE_TUPLE | (2 << 8)
