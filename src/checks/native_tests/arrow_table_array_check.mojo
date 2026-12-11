@@ -56,6 +56,9 @@ struct _Column(Movable):
         self.schema[7] = Int64(1)  # a release callback's address (the core never calls it)
         self.array = List[Int64](length=10, fill=Int64(0))
         self.array[0] = Int64(length)
+        # null_count (lane interchange: read by the zero-copy rule): -1, "not computed", when a bitmap is given (the
+        # fixtures' bitmaps hold nulls), 0 without one, as a producer states it
+        self.array[1] = Int64(-1) if len(self.validity) > 0 else Int64(0)
         self.array[2] = Int64(offset)
         self.array[3] = Int64(2)
         self.array[5] = Int64(Int(self.buffers.unsafe_ptr()))
@@ -309,7 +312,9 @@ def test_the_sizing_word_of_a_table_y() raises:
     var i32_values: List[Int] = [1, 2]
     var i32_column = _Column(105, 2, 0, _i32(i32_values), List[UInt8](), False)  # 'i': int32
     t = _table_of(i32_column, 2, pieces, table)
-    require(table_label_word(t, ADMIT_ACCEPT_CORE_REALS) == MEMBER_I64, "int32 labels are written int64")
+    # lane interchange: one null-free int32 chunk is read in place where the y reader takes int32 (the strided rule),
+    # so its labels keep int32, as a strided int32 y's do (was: written int64)
+    require(table_label_word(t, ADMIT_ACCEPT_CORE_REALS) == MEMBER_I32, "int32 labels read in place as int32")
     var f_values: List[Float64] = [1.5, 2.5]
     var f_column = _Column(102, 2, 0, _f32(f_values), List[UInt8](), False)  # 'f': float32
     t = _table_of(f_column, 2, pieces, table)
