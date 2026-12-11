@@ -519,6 +519,8 @@ def data_args(m, weighted, labels=False):
     True (numeric labels, List[Float64]) or TEXT (text labels, List[String]: the runtime packs them once and the core
     encodes them; `y_view` is then the List itself, handed to Member.fit_text / score_text)."""
     names = {i["name"]: i for i in m["inputs"]}
+    if "X" not in names and "y" in names:
+        return y_only_args(names["y"], labels)
     args = ["x: List[Float32]"]
     y_view = "MemberMatrix()"
     classes = "0"
@@ -553,6 +555,37 @@ def data_args(m, weighted, labels=False):
         args.append("sample_weight: List[Float32]")
         w_view = "weights_matrix(sample_weight, rows)"
     return args + tail, y_view, w_view, classes
+
+
+def y_only_args(y, labels):
+    """Audit mojo-fit-result (coordinator, 2026-12-11): the data arguments of a fit whose one array is y (`y_fit`: a
+    forecaster's series, a survival fitter's durations, a label encoder's labels), Python's `fit(y, ...)`: y first, in
+    each form the schema allows (data_args' words): class codes `y: List[Int32]` with their count `classes` (sent as
+    "__classes__"), numeric labels `List[Float64]` and TEXT labels `List[String]` (handed as given, the core encodes),
+    else float32 values: a series matrix `[s,o]` with its `rows` (series) and `cols` (observations), a vector or one
+    column by its length. X is `MemberMatrix()` (`_method_variant`); the same one Member call as a data fit's.
+    Returns (args, y_view, w_view, classes) as data_args."""
+    if y["class_codes"] and labels == TEXT:
+        return ["y: List[String]"], "y", "MemberMatrix()", "MEMBER_CLASSES_GIVEN"
+    if y["class_codes"] and labels:
+        return ["y: List[Float64]"], 'labels_matrix(y, len(y), "y")', "MemberMatrix()", "MEMBER_CLASSES_GIVEN"
+    if y["class_codes"]:
+        return ["y: List[Int32]", "classes: Int"], 'i32_matrix(y, len(y), "y")', "MemberMatrix()", "classes"
+    extents = (y.get("shape") or "[n]").strip("[]").split(",")
+    if len(extents) == 2 and extents[1].strip() != "1":
+        return (["y: List[Float32]", "rows: Int", "cols: Int"], 'f32_matrix(y, rows, cols, "y")', "MemberMatrix()",
+                "MEMBER_CLASSES_GIVEN")
+    return ["y: List[Float32]"], 'f32_matrix(y, len(y), 1, "y")', "MemberMatrix()", "MEMBER_CLASSES_GIVEN"
+
+
+def y_fit(m):
+    """Audit mojo-fit-result: a fit (no fit output) whose one array is y, every other input a keyword input
+    (plan.KEYWORD_INPUTS: ARIMA's exog): ARIMA, the Theta / ETS / Croston forecasters, GARCH, KaplanMeierFitter,
+    AalenJohansenFitter, LabelEncoder, LabelBinarizer. Its forms are `_method_blocks`' over `y_only_args`; it was
+    LEFT "a method without X"."""
+    names = [i["name"] for i in m["inputs"]]
+    return (m["op"] == "FIT" and m.get("fit_output") is None and "X" not in names and "y" in names
+            and all(n == "y" or n in plan.KEYWORD_INPUTS for n in names))
 
 
 # (lane behind-c-b, E2: `targets_word`, the y columns the template passed to `Member.fit_output_list` for the sizing ask,
@@ -756,7 +789,8 @@ def _method_variant(m, weighted, labels, fit_params):
         args = args + ["*"] + kw_args
     kw_args = kw_pos + kw_args
     op = "MEMBER_OP_" + m["op"]
-    x_view = 'f32_matrix(x, rows, cols, "X")'
+    # (audit mojo-fit-result: a y-only fit, `y_fit`, sends no X)
+    x_view = 'f32_matrix(x, rows, cols, "X")' if any(i["name"] == "X" for i in m["inputs"]) else "MemberMatrix()"
     form = m["output_form"]
     elem, elem_dtype, zero = ELEMENTS.get(m["output_dtype"] or "", (None, None, None))
     if m["output_dtype_from_block"] and m["output_dtype"] in ("F32", "F64", "F16") and form == "rows":
@@ -1788,7 +1822,9 @@ def mojo_offered(plans):
                 # Member.call_label_sets (label_sets_blocks), never the X-less named form below
                 keep.append(m)
                 continue
-            if xless_fit(m):
+            if xless_fit(m) or y_fit(m):
+                # (audit mojo-fit-result, coordinator 2026-12-11: a fit whose one array is y, `y_fit`, too: its y forms
+                # by `y_only_args`, through the same one Member fit call)
                 # lane mojo-fit-result (core-forms B2): an X-less fit is a method form of its keywords (_method_blocks,
                 # xless_fit_lines), returning Python's result object where the schema states one (STL.fit's
                 # DecomposeResult); was LEFT ("a method without X"). Audit mojo-fit-result: every X-less fit (VAR,

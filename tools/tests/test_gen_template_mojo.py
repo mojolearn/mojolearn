@@ -162,6 +162,44 @@ def test_result_fit_with_an_unreadable_field_is_left():
     assert "struct DecomposeResult(" not in text
 
 
+def test_y_only_fit_series_and_survival_forms():
+    # audit mojo-fit-result (coordinator, 2026-12-11): a fit whose one array is y (ARIMA, Theta, GARCH, KaplanMeier,
+    # ...) takes y first; a series matrix [s,o] with its rows and cols, a one-column y by its length; exog a keyword;
+    # the one Member fit with no X. It was LEFT "a method without X"
+    y = {"name": "y", "dtype": "F32", "shape": "[s,o]", "optional": False, "class_codes": False, "labels": False}
+    exog = {"name": "exog", "dtype": "F32", "shape": "[s,o,e]", "optional": True, "class_codes": False,
+            "labels": False}
+    fit = method(inputs=[y, exog], positional=["y", "exog"])
+    text = render(manifest([estimator("A", role="forecaster", methods=[fit])]))[OUT]
+    assert ("    def fit(mut self, y: List[Float32], rows: Int, cols: Int, *, exog: Optional[List[Float64]] = None, "
+            "exog_cols: Int = 0) raises:") in text
+    assert ('        self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), '
+            'MEMBER_CLASSES_GIVEN, fit_keys, fit_values)') in text
+    assert "A.fit: a method without X" not in text
+    durations = dict(y, shape="[n,1]")
+    km = method(inputs=[durations], positional=["y"])
+    text = render(manifest([estimator("K", methods=[km])]))[OUT]
+    assert "    def fit(mut self, y: List[Float32]) raises:" in text
+    assert ('        self.member.fit(MemberMatrix(), f32_matrix(y, len(y), 1, "y"), MemberMatrix(), '
+            'MEMBER_CLASSES_GIVEN)') in text
+
+
+def test_y_only_fit_of_labels_in_each_form():
+    # LabelEncoder.fit(y): class codes with their count, numeric labels, TEXT labels; the same one fit call each
+    y = {"name": "y", "dtype": "I32", "shape": "[n]", "optional": False, "class_codes": True, "labels": True}
+    fit = method(inputs=[y], positional=["y"])
+    text = render(manifest([estimator("LE", methods=[fit])]))[OUT]
+    assert "    def fit(mut self, y: List[Int32], classes: Int) raises:" in text
+    assert '        self.member.fit(MemberMatrix(), i32_matrix(y, len(y), "y"), MemberMatrix(), classes)' in text
+    assert "    def fit(mut self, y: List[Float64]) raises:" in text
+    assert ('        self.member.fit(MemberMatrix(), labels_matrix(y, len(y), "y"), MemberMatrix(), '
+            'MEMBER_CLASSES_GIVEN)') in text
+    assert "    def fit(mut self, y: List[String]) raises:" in text
+    assert ("        self.member.fit_text(MemberMatrix(), y, MemberMatrix(), List[String](), List[SchemaValue]())"
+            in text)
+    assert "LE.fit: a method without X" not in text
+
+
 def test_xless_fit_without_a_result_object_is_written():
     # audit mojo-fit-result: every X-less fit (VAR, ExponentialSmoothing, MixedLM, MCMC.run, ...) is the one Member fit
     # with no data and its keywords; it was LEFT "a method without X" (the lane wrote the X-less form for STL only)

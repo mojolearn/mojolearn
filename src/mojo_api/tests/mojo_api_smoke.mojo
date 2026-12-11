@@ -35,6 +35,7 @@ from mojo_api.estimators_generated import (
     StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
     LinearDiscriminantAnalysis, SGD, ConstantLR,
     STL, DecomposeResult,  # lane mojo-fit-result: a fit that returns Python's result object
+    LabelEncoder,  # audit mojo-fit-result: a fit whose one array is y
 )
 # lane adapters-thin Layer 3: THE ONE CASE FILE (src/capi/tests/conformance.cases), its function and split cases
 # replayed by mojo_api/tests/conformance_runner.mojo (the generated function_conformance_generated.mojo and
@@ -351,6 +352,23 @@ def stl_case() raises:
     # the accessors of the fit that returned it read the same state
     var after = model.trend()
     _require(len(after) == 12 and Float64(after[11]) == result.trend[11], "STL.trend() after the returning fit")
+
+
+def y_only_fit_case() raises:
+    """Audit mojo-fit-result (coordinator, 2026-12-11): a fit whose one array is y, Python's LabelEncoder.fit(y), in
+    its numeric-labels and TEXT forms (was LEFT "a method without X"): the one Member fit with no X; classes_ the
+    sorted distinct labels."""
+    var labels: List[Float64] = [3.0, 1.0, 3.0, 2.0]
+    var numeric = LabelEncoder()
+    numeric.fit(labels)
+    var classes = numeric.classes_()
+    _require(len(classes) == 3 and classes[0] == 1.0 and classes[1] == 2.0 and classes[2] == 3.0,
+             "LabelEncoder.fit(y) of numeric labels: classes_ is [1, 2, 3], got " + String(len(classes)) + " values")
+    var texts: List[String] = ["b", "a", "b"]
+    var text = LabelEncoder()
+    text.fit(texts)
+    # (a fitted attribute: the unfitted state refuses it)
+    _require(len(text.numeric_mode_()) > 0, "LabelEncoder.fit(y) of TEXT labels: the fit's numeric_mode_ is read")
 
 
 def sizing_case() raises:
@@ -735,6 +753,7 @@ def main() raises:
     core_admit_case()
     text_labels_case()
     stl_case()
+    y_only_fit_case()
     function_case()
     unrouted_case()
     # the core's size rule for a query of another op's shape (a2-r RESULT, SHARED NEEDS 1) is on lane/pass3 (lane
