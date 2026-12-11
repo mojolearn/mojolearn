@@ -272,12 +272,12 @@ test_that("functions take TEXT labels and int64 arrays (ABI 10, decision (c))", 
   paths <- names(get0(".ml_functions", envir = asNamespace("mojolearn"), ifnotfound = list()))
   if (!("metrics.accuracy_score" %in% paths)) skip("the library's schema has no metrics.accuracy_score")
   f <- get("metrics", envir = asNamespace("mojolearn"))$accuracy_score
-  # TEXT labels reach the core: accuracy_score's COUNT form takes them (src/metrics/metrics_fn_cls.mojo
-  # `_accuracy_count`, as the old package's accuracy_score: "With normalize=False, string labels are accepted too");
-  # its default fraction is the int32 kernel's, which refuses text in the core's words, as the old package did.
-  # (lane r8-jrlo: the test asked the default fraction of text labels, which no version served)
+  # TEXT labels reach the core in both forms, as scikit-learn serves them: the default fraction (src/metrics/
+  # metrics_fn_cls.mojo `_accuracy_text_fraction`, audit r8-jrlo: the int32 loader refused text before) and the
+  # COUNT form (`_accuracy_count`); a factor reaches the core as its labels (R/model.R `.ml_function_array`)
+  expect_equal(f(c("a", "b", "b", "a"), c("a", "a", "b", "a")), 0.75)
+  expect_equal(f(factor(c("x", "y")), c("x", "y")), 1)
   expect_equal(f(c("a", "b", "b", "a"), c("a", "a", "b", "a"), normalize = FALSE), 3)
   expect_equal(f(factor(c("x", "y")), c("x", "y"), normalize = FALSE), 2)
-  expect_error(f(c("a", "b", "b", "a"), c("a", "a", "b", "a")), "must be an integer label array", fixed = TRUE)
   expect_equal(f(c(0L, 1L, 1L, 0L), c(0L, 0L, 1L, 0L)), 0.75)
 })
