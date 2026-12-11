@@ -155,12 +155,12 @@ def _cvar(c: OracleCase) raises -> List[List[Float64]]:
                         Int(tgt.unsafe_ptr()), Int(none.unsafe_ptr()), Int(none.unsafe_ptr()), Int(w.unsafe_ptr()),
                         Int(info.unsafe_ptr())]
     _ = portfolio_host(PF_OP_CVAR, a, p, f)
+    _ = len(a)
     var res = List[List[Float64]]()
     var v: List[Float64] = [Float64(info[CI_RETURN]) if method == CM_MAX_RETURN else Float64(info[CI_CVAR])]
     var st: List[Float64] = [Float64(info[CI_STATUS])]
     res.append(v^)
     res.append(st^)
-    _ = len(a)
     _ = len(R)
     _ = len(mu)
     _ = len(lo)

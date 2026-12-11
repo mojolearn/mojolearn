@@ -804,6 +804,7 @@ def _gp_cases() raises:
     _ = gpr.call_named(MEMBER_OP_PREDICT, -1, f32_matrix(x, 20, 2, "X"), MemberMatrix(), MemberMatrix(),
                        one_key("return_cov"), one_value(named_bool(True)),
                        MemberMatrix(Int(mean2.unsafe_ptr()), 20, 1, MEMBER_F32), MemberMatrix(Int(again.unsafe_ptr()), 20, 20, MEMBER_F32))
+    _ = mean2^
     var plain_mean = apply_float32(gpr, MEMBER_OP_PREDICT, x, 20, 2)
     require(same_f32(mean, plain_mean), "predict(return_cov=True)'s mean differs from predict's")
     require(same_f32(cov, again), "predict(return_cov=True)'s covariance does not repeat")

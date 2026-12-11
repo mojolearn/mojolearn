@@ -93,6 +93,9 @@ def check_ecg_columns() raises:
         da.append(Int(ds[j].unsafe_ptr()))
     compare_host(m, Int(hcp.unsafe_ptr()), k, Int(guess.unsafe_ptr()), k, 10, Int(hm.unsafe_ptr()), ha)
     compare_device(m, Int(hcp.unsafe_ptr()), k, Int(guess.unsafe_ptr()), k, 10, Int(dm.unsafe_ptr()), da)
+    _ = sig^
+    _ = guess^
+    _ = hcp^
     for i in range(m * k):  # small-loop(every matching word)
         require(hm[i] == dm[i], "matching word " + String(i) + " differs between the columns")
     for j in range(CMP_WORDS):  # small-loop(the statistics)
@@ -177,6 +180,16 @@ def check_survival_columns() raises:
                    Int(codes.unsafe_ptr()), False, 3, Int(mean.unsafe_ptr()), Int(params.unsafe_ptr()), 1,
                    Int(bt.unsafe_ptr()), Int(bh.unsafe_ptr()), 3, 1, Int(times.unsafe_ptr()), 3,
                    Int(dcum.unsafe_ptr()), Int(dsur.unsafe_ptr()))
+    _ = ids^
+    _ = start^
+    _ = stop^
+    _ = x^
+    _ = codes^
+    _ = mean^
+    _ = params^
+    _ = bt^
+    _ = bh^
+    _ = times^
     for i in range(6):  # small-loop(the times x subjects words)
         require(hc[i] == dcum[i] and hs[i] == dsur[i], "path survival word " + String(i) + " differs")
 

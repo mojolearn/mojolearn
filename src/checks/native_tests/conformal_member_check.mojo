@@ -59,12 +59,12 @@ def _call(handle: Int, query: Int, x: List[Float32], rows: Int, y: List[Float32]
     var result = List[ResultArray]()
     member_host_call(entry[].plan, entry[].record, MEMBER_OP_PREDICT, call, List[String](), List[SchemaValue](),
                      MemberMatrix(), result)
+    _ = len(shapes)
     _ = len(arrays)
     _ = len(ranks)
     _ = len(dtypes)
     _ = len(x_shape)
     _ = len(y_shape)
-    _ = len(shapes)
     _ = len(x)
     _ = len(y)
     return result^

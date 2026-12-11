@@ -93,6 +93,7 @@ def test_returns_to_weights() raises:
                         Int(hi.unsafe_ptr()), Int(tgt.unsafe_ptr()), Int(w.unsafe_ptr()), Int(rc.unsafe_ptr()),
                         Int(info.unsafe_ptr())]
     _ = host_operation(PF_OP_QP, a, p, f)
+    _ = len(a)
     require(Int(info[PI_STATUS]) == PS_SOLVED, "min_variance status " + String(info[PI_STATUS]))
     var total = 0.0
     for j in range(_N):  # small-loop(over the assets)
@@ -103,7 +104,6 @@ def test_returns_to_weights() raises:
     var v_min = _variance(w, lw.covariance)
     require(v_min <= _variance(eq, lw.covariance) * (1.0 + 1e-4),
             "min_variance variance " + String(v_min) + " above the equal weights'")
-    _ = len(a)
     _ = len(mu_v)
     _ = len(lo)
     _ = len(hi)

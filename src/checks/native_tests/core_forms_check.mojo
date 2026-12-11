@@ -153,6 +153,7 @@ def test_b7_complex_two_planes_in_and_out() raises:
     var d = _desc(Int(re.unsafe_ptr()), MEMBER_C128, 3, 8, Int(im.unsafe_ptr()))
     var held = List[UInt64]()
     var got = admission_array(Int(d.unsafe_ptr()), ADMIT_ACCEPT_GIVEN, ADMIT_RANK_1, String("X"), False, False, held)
+    _ = d^
     require(got.dtype == MEMBER_C128 and got.copied, "two C128 planes are not read into C128 pairs")
     var p = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=got.address)
     require(p[0] == 1.0 and p[1] == 4.0 and p[2] == 2.0 and p[3] == 5.0 and p[4] == 3.0 and p[5] == 6.0,

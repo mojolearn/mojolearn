@@ -86,6 +86,7 @@ def test_label_dtypes_kept() raises:
                                   False, MEMBER_I32)
     except e:
         no_f16 = String(e)
+    _ = outh^
     require(no_f16.startswith("TypeError"), "integer labels into float16 refused: " + no_f16)
     _ = yh
     _ = hpred
@@ -99,6 +100,7 @@ def test_label_dtypes_kept() raises:
                                   MEMBER_I32)
     except e:
         refused = String(e)
+    _ = out8^
     require(refused.startswith("OverflowError"), "300 into uint8 refused: " + refused)
     _ = y
     _ = big
