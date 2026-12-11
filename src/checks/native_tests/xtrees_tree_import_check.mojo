@@ -19,6 +19,7 @@ margin is a sum of exact terms (the reference's own tree walk, done by hand from
     and feature names a model stores
 """
 from std.math import nan
+from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from checks.native_tests.oracle_fixture import ORACLE_ROOT, oracle_check_out, oracle_read, widen
@@ -72,21 +73,33 @@ def import_class_labels(handle: Int, mut text: Bool) raises -> List[Int64]:
         return device.import_class_labels(handle, text)
 
 
-def import_shap_contribs_of(handle: Int, x: List[Float32], n: Int, d: Int, k: Int) raises -> List[Float32]:
-    """The model's own contributions layout (n x k x (d + 1), the expected value last) from the stored covers, as
-    the member's predict(pred_contribs=True) computes them (xtrees/import_member.mojo `_predict`)."""
+def import_shap_contribs_of(handle: Int, x: List[Float32], n: Int, d: Int, k: Int, keys: Int = 0, info: Int = 0,
+                            keyed: Int = 0, inter: Bool = False, into: Int = 0) raises -> List[Float32]:
+    """The model's own contributions layout (n x k x (d + 1), the expected value last; with `inter` the n x k x
+    (d + 1) x (d + 1) interactions) from the stored covers, as the member's predict(pred_contribs=True) computes
+    them (xtrees/import_member.mojo `_predict`), the category keys as predict takes them. into != 0: written to
+    that caller's buffer instead (the returned list is then untouched)."""
     var ev = List[Float32](length=max(k, 1), fill=0.0)
     var meta = List[Int32](length=3, fill=0)
-    var out = List[Float32](length=n * k * (d + 1), fill=-12345.0)
+    var out = List[Float32](length=n * k * (d + 1) * ((d + 1) if inter else 1), fill=-12345.0)
+    var dst = into if into != 0 else Int(out.unsafe_ptr())
     comptime if CPU_COLUMN_BUILD:
         var e = shap_host.import_shap_prepare(handle, 0, 0, d, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()))
-        shap_host.import_shap_contribs(e, Int(x.unsafe_ptr()), Int(out.unsafe_ptr()), n, Int(meta[0]),
-                                       _path_width(meta), False)
+        try:
+            shap_host.import_shap_contribs(e, Int(x.unsafe_ptr()), dst, n, Int(meta[0]),
+                                           _path_width(meta), inter, keys, info, keyed)
+        except err:
+            shap_host.import_shap_release(e)
+            raise err^
         shap_host.import_shap_release(e)
     else:
         var e = shap_device.import_shap_prepare(handle, 0, 0, d, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()))
-        shap_device.import_shap_contribs(e, Int(x.unsafe_ptr()), Int(out.unsafe_ptr()), n, Int(meta[0]),
-                                         _path_width(meta), False)
+        try:
+            shap_device.import_shap_contribs(e, Int(x.unsafe_ptr()), dst, n, Int(meta[0]),
+                                             _path_width(meta), inter, keys, info, keyed)
+        except err:
+            shap_device.import_shap_release(e)
+            raise err^
         shap_device.import_shap_release(e)
     _ = ev^  # written by the prepare through its address
     return out^
@@ -560,6 +573,21 @@ def _catboost_export(name: String, format: Int) raises:
             import_predict(h, x_addr, Int(proba.unsafe_ptr()), n, d, IMP_KIND_OUTPUT, 0, internal_trees,
                            0.0, False, keys_addr, info_addr, keyed)
             oracle_check_out(c, 2, widen(proba))
+        # lane cxc-catboost: TreeSHAP over every exported model, one-hot and CTR splits included (combination
+        # classes). Each row's contributions plus the expected value sum to its margin (TreeSHAP's local accuracy;
+        # float32 sums, so to a relative 1e-4); when the generator recorded CatBoost's own ShapValues (outs[3],
+        # tools/oracle/gen_catboost_import.py) the contributions are checked against them as well.
+        var contribs = import_shap_contribs_of(h, c.ins[0].words, n, d, groups, keys_addr, info_addr, keyed)
+        for r in range(n):
+            for j in range(groups):
+                var total = Float64(0.0)
+                for col in range(d + 1):
+                    total += Float64(contribs[(r * groups + j) * (d + 1) + col])
+                var m = Float64(margins[r * groups + j])
+                require(abs(total - m) <= 1e-4 * (1.0 + abs(m)), name + ": row " + String(r) + " output "
+                        + String(j) + " contributions sum to " + String(total) + ", margin " + String(m))
+        if len(c.outs) > 3:
+            oracle_check_out(c, 3, widen(contribs))
         _ = keys^
         _ = info^
     except e:
@@ -700,7 +728,11 @@ def test_catboost_scalar_bias() raises:
 def test_catboost_numerical_tree_shap() raises:
     """Lane cxb-catboost: TreeSHAP over a CatBoost model with numerical splits, from its leaf weights (covers 3 and
     1 of 4): expected value 2 * (-2 * 3 + 3 * 1) / 4 + 0.5 = -1; a left row's contribution 2 * (-2 - -0.75) = -2.5,
-    a right row's 2 * (3 - -0.75) = 7.5 (each row sums to its margin). A one-hot model is refused by name."""
+    a right row's 2 * (3 - -0.75) = 7.5 (each row sums to its margin). Every path weight is 1 and every product
+    dyadic, so the float32 values are exact (recomputed by hand by lane cxc-catboost: z = 3/4 and 1/4, w = 1;
+    left row (1 - 3/4) * 2 * -2 + (0 - 1/4) * 2 * 3 = -2.5, right row (0 - 3/4) * 2 * -2 + (1 - 1/4) * 2 * 3 = 7.5).
+    Lane cxc-catboost: with the border at 0, the smallest subnormal input goes right in predict (`x > border` on the
+    stored bits) and in TreeSHAP (was: flushed to 0 and sent left)."""
     var tree = String("""{"features_info":{"float_features":[{"feature_index":0,"flat_feature_index":0,
 "feature_id":"x","borders":[1.5],"has_nans":false,"nan_value_treatment":"AsFalse"}]},
 "model_info":{"params":{"loss_function":{"type":"RMSE","params":{}}}},"scale_and_bias":[2,[0.5]],
@@ -711,18 +743,67 @@ def test_catboost_numerical_tree_shap() raises:
     var want: List[Float32] = [-2.5, -1.0, 7.5, -1.0]
     _same(import_shap_contribs_of(h, x, 2, 1, 1), want, "CatBoost numerical contributions")
     import_release(h)
-    var f = open(String(ORACLE_ROOT) + "/catboost_import/onehot.json", "r")
-    var onehot = f.read()
-    f.close()
-    var ho = _load(onehot)
-    var refused = False
+    var zero = tree.replace('"borders":[1.5]', '"borders":[0]').replace('"border":1.5', '"border":0')
+    require(zero != tree, "border 0 model")
+    var hz = _load(zero)
+    var tiny: List[Float32] = [bitcast[DType.float32](UInt32(1)), 0.0]
+    var margins: List[Float32] = [6.5, -3.5]
+    _same(_run(hz, tiny, 2, 1, IMP_KIND_MARGIN, 0, 1, 1), margins, "a subnormal input above border 0 goes right")
+    var want_tiny: List[Float32] = [7.5, -1.0, -2.5, -1.0]
+    _same(import_shap_contribs_of(hz, tiny, 2, 1, 1), want_tiny, "TreeSHAP sends the subnormal input right as predict")
+    import_release(hz)
+
+
+def test_catboost_one_hot_tree_shap() raises:
+    """Lane cxc-catboost: TreeSHAP over a one-hot split (was refused). One symmetric tree, splits [category == 7
+    (one-hot on input column 1), x > 0.5 (input column 0)], leaf index c + 2 x, values f(c, x) = 0, 4, 8, 16, every
+    leaf weight 1, scale 1, bias 0. Each split is credited to its own input column (CatBoost's classes {1} and {0}),
+    so the values are the two-player Shapley values of f over uniform covers, computed by hand:
+      E f = (0 + 4 + 8 + 16) / 4 = 7.
+      row (x 0, category 7):  v{c} = (4 + 16) / 2 = 10, v{x} = (0 + 4) / 2 = 2, f = 4;
+          phi_c = (10 - 7) / 2 + (4 - 2) / 2 = 2.5, phi_x = (2 - 7) / 2 + (4 - 10) / 2 = -5.5.
+      row (x 1, category 3):  v{c} = (0 + 8) / 2 = 4, v{x} = (8 + 16) / 2 = 12, f = 8;
+          phi_c = (4 - 7) / 2 + (8 - 12) / 2 = -3.5, phi_x = (12 - 7) / 2 + (8 - 4) / 2 = 4.5.
+    All terms are dyadic, so the float32 values are exact. The interaction values of such a model are refused by
+    name; a category that is not an exact integer is refused before the output is written."""
+    var token = String("7")
+    var hash = Int32(UInt32(category_key_text(Int(token.unsafe_ptr()), token.byte_length())))
+    var model = String("""{"features_info":{"float_features":[{"feature_index":0,"flat_feature_index":0,
+"feature_id":"x","borders":[0.5],"has_nans":false,"nan_value_treatment":"AsIs"}],
+"categorical_features":[{"feature_id":"c","feature_index":0,"flat_feature_index":1,"values":[HASH]}]},
+"model_info":{"params":{"loss_function":{"type":"RMSE","params":{}}}},"scale_and_bias":[1,[0]],
+"oblivious_trees":[{"leaf_weights":[1,1,1,1],"leaf_values":[0,4,8,16],"splits":[
+{"cat_feature_index":0,"value":HASH,"split_type":"OneHotFeature","split_index":1},
+{"float_feature_index":0,"border":0.5,"split_type":"FloatFeature","split_index":0}]}]}""").replace(
+        "HASH", String(hash))
+    var h = _load(model)
     try:
-        var xo: List[Float32] = [0.0, 0.0]
-        _ = import_shap_contribs_of(ho, xo, 1, 2, 1)
+        var x: List[Float32] = [0.0, 7.0, 1.0, 3.0]
+        var margins: List[Float32] = [4.0, 8.0]
+        _same(_run(h, x, 2, 2, IMP_KIND_MARGIN, 0, 1, 1), margins, "one-hot model margins")
+        var want: List[Float32] = [-5.5, 2.5, 7.0, 4.5, -3.5, 7.0]
+        _same(import_shap_contribs_of(h, x, 2, 2, 1), want, "one-hot TreeSHAP contributions")
+        var refused = False
+        try:
+            _ = import_shap_contribs_of(h, x, 2, 2, 1, inter=True)
+        except e:
+            refused = "interaction" in String(e)
+        require(refused, "interaction values over a one-hot split are refused by name")
+        var bad: List[Float32] = [0.0, 7.0, 1.0, 3.5]
+        var out = List[Float32](length=6, fill=-777.0)
+        refused = False
+        try:
+            _ = import_shap_contribs_of(h, bad, 2, 2, 1, into=Int(out.unsafe_ptr()))
+        except e:
+            refused = "feature 1 at row 1" in String(e)
+        require(refused, "a nonintegral category is refused by TreeSHAP")
+        for i in range(6):
+            require(out[i] == -777.0, "a refused TreeSHAP call leaves its output untouched")
+        _ = out^
     except e:
-        refused = "categorical" in String(e)
-    import_release(ho)
-    require(refused, "TreeSHAP over one-hot CatBoost splits is refused by name")
+        import_release(h)
+        raise e^
+    import_release(h)
 
 
 def test_refusals() raises:
