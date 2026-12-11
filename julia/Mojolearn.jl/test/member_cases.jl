@@ -630,7 +630,29 @@ end
 # `attribute` calls for a state attribute: its states as models (owned: closed at the case's end), answered as the
 # RESULT's fields (the attribute's name: the handles; "family": their families) beside the models
 function mc_result(c::McCase, on::McState, name::String)
-    got = Mojolearn._state_attribute(on.model, Mojolearn._live(on.model), name)
+    # audit r8-core: an attribute the core presents as no state (a multi-output classes_, MultiOutputClassifier's: a
+    # RESULT of the items "0", "1") is the RESULT itself, read whole by the runtime's one nested reader, as the C
+    # runner reads it (CONFORMANCE_MEMBER_CASES.md section 5: a read of one value answers it at the root); a state or
+    # states as before. Was `_state_attribute` for every attribute, which read no field `name` from such a RESULT
+    h = Mojolearn._live(on.model)
+    form = zeros(Int64, 6)
+    Mojolearn._serially(on.model) do
+        Mojolearn._check("attribute_form", ccall(Mojolearn._fp_estimator_attribute_form[], Int64,
+                                                 (Cstring, Int64, Cstring, Ptr{Int64}), on.cls, h, name, form))
+    end
+    if form[1] != Mojolearn._PRESENT_STATE && form[1] != Mojolearn._PRESENT_STATES
+        return McAnswer(Mojolearn._serially(on.model) do
+            r = Ref{Int64}(0)
+            Mojolearn._check("estimator_result", ccall(Mojolearn._fp_estimator_result[], Int64,
+                                                       (Int64, Cstring, Ptr{Int64}), h, name, r))
+            try
+                Mojolearn._result_value(r[])
+            finally
+                ccall(Mojolearn._fp_result_free[], Int64, (Int64,), r[])
+            end
+        end)
+    end
+    got = Mojolearn._state_attribute(on.model, h, name)
     models = Any[m for m in (got isa AbstractVector ? got : Any[got])]
     append!(c.owned, models)
     handles = Int64[getfield(m, :handle) for m in models]
