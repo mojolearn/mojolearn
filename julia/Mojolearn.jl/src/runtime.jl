@@ -2331,15 +2331,8 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     # keywords size its answer) the RESULT field of the call, or (THE LIST FORM, ABI 15, lane adapters-thin K2: a fit of
     # several outputs) the RESULT call's list of arrays. (Deleted: `_split_outputs`, the counts read after the call and
     # the column cut; lane behind-c-b: the X-less rows rule, the `xform` choice of the ask and the keywords rule.)
-    out = _serially(m) do
-        form = _call_form(m, h, s.op, flags, xa, ya, kw)
-        (form[8] == _CALL_FORM_RESULT || form[8] == _CALL_FORM_LIST) &&
-            return _list_or_value(_call!(m, h, s.op, flags, xa, ya, _NO_ARR, kw, nothing, 0, 0, nothing, true))
-        dst, code, held = _form_x_array(form)
-        _call!(m, h, s.op, flags, xa, ya, wa, kw, dst, form[2], code, nothing, false)
-        _x_answer(dst, held)
-    end
-    return out
+    # (audit of lane behind-c-b, the collapse: THE FORMED CALL, `_formed_call`, the one copy `_fit!` shares)
+    return _serially(() -> _formed_call(m, h, s.op, flags, xa, ya, wa, kw), m)
 end
 
 # Python's positional keywords given positionally (the generated method's optional arguments after its inputs, the
