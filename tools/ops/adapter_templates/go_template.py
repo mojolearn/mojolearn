@@ -151,8 +151,6 @@ RUNTIME_NAMES = {
     # lane g1-size2 (runtime_params.go: the generic shell; runtime_mixins.go's types are MIXIN_NAMES, below; runtime.go
     # estimatorWrapper's index). (Deleted: wrapper, baseOf, setParamTable.)
     "bound", "wrapAs", "restoreAs", "loadAs", "loadFileAs", "infoByClass", "infoByClassOnce",
-    # lane thin8-g1: the "@present" read of a function's RESULT
-    "presentOf",
     # lane thin9-g1: the one text-buffer reader, the one warning reader, the one array description, an import
     # refusal's problems, a framework's model, a dict with text values
     "answerBytes", "readWarnings", "describe", "tensorStrided", "Problem", "NewFramework", "MixedDict",

@@ -3044,8 +3044,8 @@ func (m *Model) sparseCall(md *methodInfo, x *CSR, opts []CallOption) (Array, er
 }
 
 // fieldAs is RESULT field cname read in T's dtype, CONVERTED BY THE CORE (mojolearn_result_get's dst dtype: one copy,
-// no loop here), or nil when the RESULT holds no such field or its value is None (asked by its size first, as
-// presentOf asks "@present"). Lane behind-c-a.
+// no loop here), or nil when the RESULT holds no such field or its value is None (asked by its size first). Lane
+// behind-c-a.
 func fieldAs[T int64 | float64](result C.int64_t, cname *C.char) ([]T, error) {
 	var rows, cols, dt C.int64_t
 	if C.mojolearn_result_get(result, cname, nil, 0, -1, &rows, &cols, &dt) != 0 || dt == C.MOJOLEARN_DTYPE_NONE {
@@ -6029,27 +6029,8 @@ func (t TextValue) view() (arrayView, error) {
 	return arrayView{}, newError("TypeError", "mojolearn: a text output is not an array input")
 }
 
-// presentOf is WHICH VISIBLE OUTPUTS EXIST for a function call's values, as the call found them (lane thin8-g1, after
-// core8): the RESULT's form field "@present" (uint8, one byte per visible output in the function's order, 1 exists /
-// 0 absent), written by the core only when one is absent (nil: every output exists). Read by name once per call that
-// kept a RESULT; an absent scalar is told from a real NaN by it, never guessed.
-func presentOf(result C.int64_t) ([]byte, error) {
-	var rows, cols, dt C.int64_t
-	name := keyCString("@present")
-	if C.mojolearn_result_get(result, name, nil, 0, -1, &rows, &cols, &dt) != 0 {
-		return nil, nil // (no such field: every output exists)
-	}
-	n := int64(rows) * max(int64(cols), 1)
-	if n <= 0 {
-		return nil, nil
-	}
-	b := make([]byte, n)
-	err := ccall("result_get", func() C.int64_t {
-		return C.mojolearn_result_get(result, name, unsafe.Pointer(unsafe.SliceData(b)), C.int64_t(n),
-			C.MOJOLEARN_DTYPE_U8, &rows, &cols, &dt)
-	})
-	return b, err
-}
+// (Deleted, lane fields-form: presentOf, the "@present" probe by a sizing and a copy call; the function call reads the
+// uint8 form field from its RESULT's one read.)
 
 // resultField copies field `name` of a RESULT once into a Go array of its dtype (a RESULT read takes no lock).
 func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
