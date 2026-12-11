@@ -555,13 +555,8 @@ def data_args(m, weighted, labels=False):
     return args + tail, y_view, w_view, classes
 
 
-def targets_word(m):
-    """The y columns of a method's coming call for the core's sizing (`Member.outputs`): the `targets` argument of a
-    "[n,t]" y, 1 for another y, 0 without one."""
-    for i in m["inputs"]:
-        if i["name"] == "y":
-            return "targets" if i["shape"].endswith(",t]") else "1"
-    return "0"
+# (lane behind-c-b, E2: `targets_word`, the y columns the template passed to `Member.fit_output_list` for the sizing ask,
+# deleted: mojolearn_member_call_form reads them from the y the fit passes)
 
 
 def mojo_reason(m):
@@ -785,12 +780,13 @@ def _method_variant(m, weighted, labels, fit_params):
         # output operation (the member answers from its constructor words, or refuses in its words), then allocated
         # ABI 10 (decision (e), lane A3-R): sized from the constructor settings and THIS input, fitted or not (the C
         # API's MOJOLEARN_SIZE_FIT_OUTPUT): a refit on wider X is never sized by the last fit. fix-csmoke audit: in the
-        # form the core presents (`Member.fit_output_list`: mojolearn_member_output_form, as the other eight adapters
-        # ask it): a dst form written by the one fit, a RESULT form (a width only the fit decides, a forecaster's
-        # forecast(y, h)) the one fit through mojolearn_member_call_named. `fit_outputs` refused those
+        # form the core presents (`Member.fit_output_list`: lane behind-c-b E2, mojolearn_member_call_form with the
+        # fit's own X and y, as the other eight adapters ask it; no targets word: the core reads y's columns from y): a
+        # dst form written by the one fit, a RESULT form (a width only the fit decides, a forecaster's forecast(y, h))
+        # the one fit through mojolearn_member_call_named. `fit_outputs` refused those
         return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], ", ".join(args), elem), doc,
-                "        return self.member.fit_output_list[DType.%s](%s, %s, %s, %s, MEMBER_OP_%s, %s, %s)" % (
-                    elem.lower(), x_view, y_view, w_view, classes, m["fit_output"], targets_word(m), elem_dtype)]
+                "        return self.member.fit_output_list[DType.%s](%s, %s, %s, %s, MEMBER_OP_%s, %s)" % (
+                    elem.lower(), x_view, y_view, w_view, classes, m["fit_output"], elem_dtype)]
     if form == "self" and m["op"] == "PARTIAL_FIT" and kw_args:
         # ABI 10/11: a partial fit with its keywords (Python's classes= as class_values, exog, lengths)
         return (["    def %s(mut self, %s) raises:" % (m["name"], ", ".join(args)), doc] + kw_body +

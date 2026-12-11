@@ -310,8 +310,11 @@ def test_x_form_info():
     assert "'xform'" not in mt.method_info(mt.plan.method_plan(method("pdf")))
     assert "'xform'" not in mt.method_info(mt.plan.method_plan(method("sample", inputs=(), x_any_rank=True)))
     mex = (ROOT / "matlab" / "mojolearn" / "private" / "mojolearn_mex.c").read_text()
-    assert "ml_member_output_form_x(family, state, op, flags, x->data, x->dtype, 0, -1, form)" in mex
-    assert "X(member_output_form_x)" in mex
+    # lane behind-c-b (E2): one ask, mojolearn_member_call_form with the call's own arguments; 'xform' picks only the
+    # presentation of an answer in X's terms (ml_x_terms_dst)
+    assert "ml_member_call_form(family, state, op, flags, x->data, x->rows, x->cols, x->dtype, yv, ny," in mex
+    assert "X(member_call_form)" in mex and "X(member_output_form_x)" not in mex
+    assert "int to_dst = by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);" in mex
     model = (ROOT / PKG / "Model.m").read_text()
     assert "double(result) + 2 * double(isfield(mi, 'xform'))" in model
 

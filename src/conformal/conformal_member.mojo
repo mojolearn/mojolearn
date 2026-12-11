@@ -58,7 +58,7 @@ from core.member_abi import (
     MEMBER_BLOCK_FAMILY, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32,
     MEMBER_DTYPE_MASK, MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT,
 )
-from core.member_held_block import MEMBER_BLOCK_HELD
+from core.member_held_block import MEMBER_BLOCK_HELD, MEMBER_HELD_CARRY
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels
 from core.member_schema import schema_find
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
@@ -1549,27 +1549,40 @@ def _export_walk(s: _StatePtr, call: _CallPtr) raises:
             + String(i))
     var name = _walk_name(i)
     call[].block = name
+    # audit r8-core: THE CARRY FORM (MEMBER_HELD_CARRY, a set_params carry only, core/member_held_block.mojo): a held
+    # state borrowed from the construction's copies (a prefit estimator_ / estimators_) is answered as owned, so the new
+    # state takes the very fitted state (the old one lets go of it after the carry, `_export`); the save walk (no flag)
+    # names it by its construction index as before. A borrowed estimator_ that is also one of borrowed estimators_
+    # (made by no path today) would be handed over twice: refused, nothing changed on this state
+    var carry = (call[].flags & MEMBER_HELD_CARRY) != 0
+    var est_owned = s[].own_est or (carry and s[].est_ != 0)
+    var ests_owned = s[].own_ests or (carry and len(s[].ests_) > 0)
+    if carry and not s[].own_est and not s[].own_ests and s[].est_ != 0:
+        for k in range(len(s[].ests_)):  # small-loop(the held models: three)
+            if s[].ests_[k] == s[].est_:
+                raise Error("RuntimeError: mojolearn core: " + _name(s[].kind) + " holds its estimator_ among its "
+                    + "estimators_; the carry cannot hand it over once")
     if name == CONF_BLOCK_WORDS:
         var est_mode = 0
         if s[].est_ != 0:
-            est_mode = -1 if s[].own_est else 0
-            if not s[].own_est:
+            est_mode = -1 if est_owned else 0
+            if not est_owned:
                 for k in range(len(s[].given)):  # small-loop(the construction's copies: one to three)
                     if s[].given[k] == s[].est_:
                         est_mode = k + 1
         var ests_mode = 0
         if len(s[].ests_) > 0:
-            ests_mode = -1 if s[].own_ests else 1
-        s[].walk = [Float64(est_mode), Float64(ests_mode), Float64(len(s[].ests_) if s[].own_ests else 0),
+            ests_mode = -1 if ests_owned else 1
+        s[].walk = [Float64(est_mode), Float64(ests_mode), Float64(len(s[].ests_) if ests_owned else 0),
                     Float64(s[].scores_rows), Float64(s[].scores_cols), 1.0 if s[].conformalized else 0.0,
                     bitcast[DType.float64](s[].class_seed)]
         call[].dst = _f64_view(s[].walk)
         return
     if name == MEMBER_BLOCK_HELD:
         s[].pair = List[Int64]()
-        if s[].own_est and s[].est_ != 0:
+        if est_owned and s[].est_ != 0:
             s[].pair.append(Int64(s[].est_))
-        if s[].own_ests:
+        if ests_owned:
             for k in range(len(s[].ests_)):  # small-loop(the held models: three, or the folds)
                 s[].pair.append(Int64(s[].ests_[k]))
         call[].dst = MemberMatrix(Int(s[].pair.unsafe_ptr()), 1, len(s[].pair), MEMBER_I64)
@@ -1693,6 +1706,21 @@ def _import(s: _StatePtr, call: _CallPtr) raises:
 
 def _export(s: _StatePtr, call: _CallPtr) raises:
     """A fitted attribute by name (module note); the index walk is THE WALK (`_export_walk`)."""
+    if (call[].flags == META_EXPORT_RELEASE | MEMBER_HELD_CARRY) and call[].block == MEMBER_BLOCK_HELD:
+        # audit r8-core: the old state after a CARRY (`_export_walk`'s carry form): the construction copies the carry
+        # handed over as owned (a prefit estimator_ / estimators_) are the new state's now: their `given` slots are
+        # emptied (its FREE skips 0) beside the owned ones let go. Once per carry
+        for k in range(len(s[].given)):  # small-loop(the construction's copies: one to three)
+            var handed = (not s[].own_est and s[].est_ != 0 and s[].given[k] == s[].est_)
+            if not s[].own_ests:
+                for j in range(len(s[].ests_)):  # small-loop(the held models: three)
+                    if s[].given[k] == s[].ests_[j]:
+                        handed = True
+            if handed:
+                s[].given[k] = 0
+        s[].own_est = False
+        s[].own_ests = False
+        return
     if call[].flags == META_EXPORT_RELEASE and call[].block == MEMBER_BLOCK_HELD:
         # audit iterimp-save (2026-12-10; THE NESTED ADOPTION, core/meta_words.mojo, as a META member answers it): the
         # held estimator_ / estimators_ change owner, nothing freed or copied. A set_params of a fitted state carries
