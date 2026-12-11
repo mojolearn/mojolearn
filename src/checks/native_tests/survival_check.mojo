@@ -218,6 +218,11 @@ def test_blocked_scans_many_times() raises:
         var want = z * z / v
         require(abs(r.statistic - want) <= 1e-10 * want, "log-rank weighting " + String(w) + ": " + String(r.statistic)
                 + " vs " + String(want))
+    # (audit lane cxb-checks, 2026-12-11) read by the last logrank call through their addresses: named after it
+    _ = dur^
+    _ = all_ev^
+    _ = wt^
+    _ = codes^
     _ = none^
 
 

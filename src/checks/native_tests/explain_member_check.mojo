@@ -77,6 +77,7 @@ def test_tree_shap_values_add_up_to_the_prediction() raises:
                          MemberMatrix(), out)
         _ = len(arrays)
         _ = len(ranks)
+        _ = len(shapes)  # (audit lane cxb-checks, 2026-12-11: call.array_shapes reads it through the call)
         _ = len(dtypes)
         _ = len(shape)
         require(len(out) == 1 and out[0].rows == 8 and out[0].cols == 2, "shap_values is (8, 2)")

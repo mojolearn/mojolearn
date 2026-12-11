@@ -117,6 +117,15 @@ def _unit_vpc() raises:
         _same(od[i], oh[i], "vpc output " + String(i))
     for g in range(8):  # small-loop(over the bins)
         require(cd[g] == ch[g], "vpc bin count " + String(g))
+    # (audit lane cxb-checks, 2026-12-11) the host vpc reads the inputs through the addresses _vpc_args took: named
+    # after it, or they are freed at their last named use (the argument list) before the call runs (AGENTS.md part 6)
+    _ = x^
+    _ = y^
+    _ = sim^
+    _ = pred^
+    _ = strata^
+    _ = pi^
+    _ = ci^
 
 
 def _unit_npde() raises:
@@ -142,6 +151,9 @@ def _unit_npde() raises:
         for i in range(4):  # small-loop(over the fixed outputs)
             _same(outs_d[i], outs_h[i], "npde output " + String(i) + " method " + String(method))
         _same(td, th, "npde tests method " + String(method))
+    _ = ids^  # (audit lane cxb-checks, 2026-12-11) the last host npde reads them through their addresses
+    _ = y^
+    _ = sim^
 
 
 def _unit_npde_large() raises:
@@ -174,6 +186,9 @@ def _unit_npde_large() raises:
         for i in range(4):  # small-loop(over the fixed outputs)
             _same(outs_d[i], outs_h[i], "large npde output " + String(i) + " method " + String(method))
         _same(td, th, "large npde tests method " + String(method))
+    _ = ids^  # (audit lane cxb-checks, 2026-12-11) the last host npde reads them through their addresses
+    _ = y^
+    _ = sim^
 
 
 def pmxd_unit(unit: Int) raises:

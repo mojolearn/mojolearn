@@ -73,6 +73,7 @@ def test_covariances_device_equals_host() raises:
         csp_covariances_host(Int(x.unsafe_ptr()), 3, 4, 50, est, Int(h.unsafe_ptr()))
         csp_covariances_device(ctx, Int(x.unsafe_ptr()), 3, 4, 50, est, Int(d.unsafe_ptr()))
         _same(h, d, "covariances estimator " + String(est))
+    _ = x^  # (audit lane cxb-checks, 2026-12-11) the last device call reads x through its address
 
 
 def main() raises:

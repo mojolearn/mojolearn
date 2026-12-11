@@ -139,6 +139,10 @@ def test_lombscargle_device_equals_host() raises:
             for i in range(count):
                 require(h[i] == d[i] or (h[i] != h[i] and d[i] != d[i]), "lombscargle op " + String(op) + " norm "
                         + String(norm) + ": device != host at " + String(i))
+    # (audit lane cxb-checks, 2026-12-11) the last runs read x, y and f through the request's addresses
+    _ = x^
+    _ = y^
+    _ = f^
 
 
 def main() raises:

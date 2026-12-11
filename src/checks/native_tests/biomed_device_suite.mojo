@@ -145,6 +145,7 @@ def check_combat_columns() raises:
         for i in range(90):  # small-loop(the harmonized words)
             require(hout[i] == dout[i], "ComBat form " + String(form) + ": harmonized word " + String(i)
                     + " differs")
+    _ = table^  # (audit lane cxb-checks, 2026-12-11) the last transform reads the table through its address
 
 
 def check_survival_columns() raises:
@@ -224,6 +225,13 @@ def check_path_columns() raises:
         for i in range(hp.r):  # small-loop(the path's alphas)
             require(hp.alphas[i] == dp.alphas[i] and hp.dev_ratio[i] == dp.dev_ratio[i]
                     and hp.n_nonzero[i] == dp.n_nonzero[i], "path alpha " + String(i) + " differs between the columns")
+    # (audit lane cxb-checks, 2026-12-11) the last device path reads these through their addresses: named after it
+    _ = x^
+    _ = tt^
+    _ = e^
+    _ = w^
+    _ = codes^
+    _ = entry^
 
 
 def _ip(values: List[Int]) -> MutPointer[Int, MutUntrackedOrigin]:
