@@ -7,14 +7,13 @@
 Run with the interpreter of a venv that holds the installed wheel and MAX (`pip install max`), from outside any
 checkout (tools/adapter_wheel_smoke.py phase `max` and the box smoke's adapters step do both). It imports
 `mojolearn.adapters.max` from the installed package and checks (lane interchange: arrays cross through DLPack, read by
-the core; the converter functions to_array / to_buffer are deleted):
+the core; audit interchange: to_array / to_buffer kept as thin forwards):
 
   - host: small float32 host Buffers go to LinearRegression AS THEY ARE (no copy: DLPack, described by the core); the
     fit and the prediction have the bytes of the same fit on the NumPy arrays, and the prediction comes back as a MAX
-    Buffer (the first array argument's library) over the core's output;
-  - device (only when MAX sees an accelerator): a Buffer on the accelerator given to an estimator is REFUSED in words
-    naming the device array (the core never copies a device array to the host), and the same data moved to the host
-    by MAX's own Buffer.to(CPU()) gives the host prediction's bytes;
+    Buffer (the first array argument's library) over the core's output; to_array / to_buffer give the same bytes;
+  - device (only when MAX sees an accelerator): a Buffer on the accelerator given to an estimator is SERVED through the
+    one host copy MAX makes (Buffer.to(CPU()), as the old to_array served it) with the host prediction's bytes;
   - forms: a strided Buffer slice and a bfloat16 Buffer are read as a strided NumPy array of the same values is (one
     conversion by the core), with the same prediction bytes as that NumPy array.
 
@@ -63,6 +62,10 @@ def _host(out):
     assert type(pred).__name__ == "Buffer", type(pred)
     got = np.from_dlpack(pred)
     assert got.tobytes() == np.asarray(want).tobytes(), "the fit on MAX buffers differs from NumPy's"
+    # audit interchange: the public to_array / to_buffer, kept as thin forwards (a NumPy view, a host Buffer)
+    ml_max = _front_end("max")
+    assert ml_max.to_array(xb).tobytes() == x.tobytes()
+    assert np.from_dlpack(ml_max.to_buffer(want)).tobytes() == np.asarray(want).tobytes()
     return dict(rows=8, features=3, prediction_bytes=len(got.tobytes()), answer=type(pred).__name__)
 
 
@@ -76,16 +79,12 @@ def _device(out):
     gpu = driver.Accelerator()
     x, y = _data()
     xd = driver.Buffer.from_dlpack(x).to(gpu)
-    try:
-        mojolearn.LinearRegression().fit(xd, y)
-    except TypeError as exc:
-        assert "device array" in str(exc), str(exc)
-    else:
-        raise AssertionError("a device Buffer given to an estimator was not refused")
-    host = xd.to(driver.CPU())
-    pred = np.from_dlpack(mojolearn.LinearRegression().fit(host, y).predict(host))
+    # audit interchange: a device Buffer given to an estimator is SERVED through the one host copy MAX makes (as the
+    # old to_array served it), with the host prediction's bytes; to_array of it is that host copy's NumPy view
+    pred = np.from_dlpack(mojolearn.LinearRegression().fit(xd, y).predict(xd))
     want = mojolearn.LinearRegression().fit(x, y).predict(x)
-    assert pred.tobytes() == np.asarray(want).tobytes()
+    assert pred.tobytes() == np.asarray(want).tobytes(), "a device Buffer's fit differs from NumPy's"
+    assert _front_end("max").to_array(xd).tobytes() == x.tobytes()
     return dict(device=str(gpu))
 
 

@@ -2,22 +2,25 @@
 #
 # Engineering notes (lane old-python-core, 2026-12-08: the old package's mojolearn.adapters.max,
 # bindings/mojolearn/adapters/max.py, last held at 78147d0095, moved onto the generated package unchanged in
-# behaviour). Lane interchange (2026-12-10): its array conversion (to_array, to_buffer) is deleted: arrays cross
-# through DLPack, read by the core. What stays is MAX's registration (its Buffer and Tensor classes by exact type, its
-# from_dlpack for answers) and the whole-program front end `run` (MAX allocates a program's device outputs). The MAX
-# entries it calls (max.driver.Buffer and its from_dlpack; max.dtype.DType's float32 / int32; the Tensor's
-# driver_tensor) are checked once at import and refused by name when renamed.
+# behaviour). Lane interchange (2026-12-10): arrays cross through DLPack, read by the core. What stays is MAX's
+# registration (its Buffer and Tensor classes by exact type, its from_dlpack for answers, its host copy of a GPU buffer
+# `_host_buffer`), the whole-program front end `run` (MAX allocates a program's device outputs) and (audit interchange)
+# the public `to_array` / `to_buffer` as thin forwards onto DLPack. The MAX entries it calls (max.driver.Buffer, its
+# from_dlpack and to; max.driver.CPU; max.dtype.DType's float32 / int32; the Tensor's driver_tensor) are checked once
+# at import and refused by name when renamed.
 """Use MAX buffers with Mojolearn.
 
 Importing ``mojolearn.adapters.max`` lets every Mojolearn estimator and function take a ``max.driver.Buffer`` (or a
-realized MAX ``Tensor``) as it is, without a copy, and answer MAX buffers when its first array argument is one.
+realized MAX ``Tensor``) as it is, and answer MAX buffers when its first array argument is one.
 
-- A buffer in host memory is read where it lies. A buffer on a GPU is accepted by :func:`run` and by an imported
-  program's ``run``; an estimator reads host memory, so move such a buffer with MAX's ``Buffer.to(CPU())`` first.
+- A buffer in host memory is read where it lies, without a copy. A buffer on a GPU given to an estimator or a
+  function is first copied to host memory by MAX itself (``Buffer.to(CPU())``): one copy, made by MAX.
 - :func:`run` runs an imported program (``mojolearn.import_model``) on MAX buffers that are on the GPU Mojolearn runs
   on, without a copy: the inputs are read on the device and the outputs are MAX buffers MAX allocates there.
+- :func:`to_array` and :func:`to_buffer` convert explicitly: a MAX buffer to a NumPy array over the same memory (a
+  GPU buffer copied to the host by MAX first), and a Mojolearn result to a host MAX buffer over the same memory.
 
-Importing ``mojolearn`` never imports MAX. This module needs MAX (``pip install max``).
+Importing ``mojolearn`` never imports MAX. This module needs MAX (``pip install max``); :func:`to_array` needs NumPy.
 """
 import sys as _sys
 
@@ -25,8 +28,8 @@ from ._optional import absent as _absent
 
 __all__ = []
 
-_MAX_ENTRIES = ("Buffer",)
-_BUFFER_MEMBERS = ("from_dlpack", "__dlpack__", "__dlpack_device__")
+_MAX_ENTRIES = ("Buffer", "CPU")  # (audit interchange: CPU again, for a GPU buffer's host copy, `_host_buffer`)
+_BUFFER_MEMBERS = ("from_dlpack", "__dlpack__", "__dlpack_device__", "to")
 _DTYPE_NAMES = ("float32", "int32")  # (the program run's output dtypes, `_max_empty`)
 
 
@@ -46,8 +49,9 @@ def _import_max():
                 if "Buffer" not in missing and not hasattr(max.driver.Buffer, name)]
     missing += ["DType." + name for name in _DTYPE_NAMES if not hasattr(max.dtype.DType, name)]
     if missing:
-        raise ImportError("mojolearn.adapters.max needs max.driver.Buffer (with DLPack) and max.dtype.DType as "
-                          "MAX 26.7 documents them; this MAX has no " + ", ".join(missing), name="max")
+        raise ImportError("mojolearn.adapters.max needs max.driver.Buffer (with DLPack), max.driver.CPU and "
+                          "max.dtype.DType as MAX 26.7 documents them; this MAX has no " + ", ".join(missing),
+                          name="max")
     return max.driver, max.dtype.DType
 
 
@@ -56,6 +60,7 @@ _driver, _DType = _import_max()
 from .. import _runtime  # noqa: E402  (after the refusal above, so a missing MAX is named first)
 
 _Buffer = _driver.Buffer
+_CPU = _driver.CPU
 _tensor_class = False  # the MAX Tensor class, resolved on the first input that is not a Buffer (None: absent)
 
 
@@ -78,10 +83,25 @@ _runtime._DEVICE_FRAMEWORKS["max"] = (_max_empty, _max_synchronize)
 _runtime._DEVICE_CLASSES[_Buffer] = "max"
 # lane interchange: with this module imported, a MAX Buffer (and a realized MAX Tensor, through its driver buffer) is
 # taken by EVERY estimator method and function as it is, through its DLPack export described by the core (a host buffer
-# by pointer; a buffer on a GPU refused in words outside a program's run: never copied to the host), and a call whose
-# first array is a MAX Buffer answers MAX Buffers (`Buffer.from_dlpack` over the core's output: no copy)
+# by pointer; a buffer on a GPU through the host copy MAX makes, `_host_buffer`: audit interchange, the old to_array's
+# one copy, as the old package served it), and a call whose first array is a MAX Buffer answers MAX Buffers
+# (`Buffer.from_dlpack` over the core's output: no copy)
 _runtime._FROM_DLPACK["max"] = _Buffer.from_dlpack  # (the Tensor class is registered at the end of this module)
 __all__.append("run")
+
+
+def _host_buffer(buffer):
+    """`buffer` (a Buffer, or a registered Tensor: its driver buffer) in host memory: itself when it is there, else
+    the one host copy MAX makes (`Buffer.to(CPU())`). One MAX call; nothing converted."""
+    source = _runtime._DLPACK_SOURCES.get(type(buffer))
+    if source is not None:
+        buffer = source(buffer)  # MAX's own accessor; MAX raises for an unrealized or sharded tensor
+    if int(buffer.__dlpack_device__()[0]) in _runtime._DL_HOST:
+        return buffer
+    return buffer.to(_CPU())  # the one copy, MAX's own: device memory to host memory
+
+
+_runtime._HOST_FORMS["max"] = _host_buffer
 
 
 def run(program, *buffers):
@@ -132,12 +152,64 @@ if _max_tensor_class() is not None:
     _runtime._DLPACK_SOURCES[_max_tensor_class()] = lambda tensor: tensor.driver_tensor
 
 
-# (Deleted, lane interchange: `to_array`, a MAX Buffer / Tensor as a NumPy view (a GPU buffer copied to the host by
-# MAX first). Every method and function takes the Buffer / Tensor itself through DLPack; a GPU buffer is refused in
-# words outside a program's run (copy it with MAX's Buffer.to(CPU()) when a host copy is wanted). Recoverable at this
-# commit's parent.)
+# audit interchange: `to_array` and `to_buffer` are PUBLIC names of this module (docs-site user_guide
+# framework_adapters.md); the lane deleted them. They are kept as thin forwards onto the DLPack path: one MAX or NumPy
+# call each, no element converted (their old dtype / contiguity refusals went with the conversion: DLPack carries the
+# layout, and every Mojolearn call takes the buffer itself).
+__all__ += ["to_array", "to_buffer"]
 
 
-# (Deleted, lane interchange: `to_buffer`, a NumPy array / Array as a MAX Buffer. A call whose first array is a MAX
-# Buffer answers MAX Buffers (`_runtime._FROM_DLPACK["max"]`); any other answer goes to MAX with MAX's own
-# `Buffer.from_dlpack(answer)` (a NumPy array and an Array both export DLPack). Recoverable at this commit's parent.)
+def to_array(buffer):
+    """Return a MAX buffer's data as a NumPy array.
+
+    Every Mojolearn call also takes the buffer itself; use this when NumPy's array is wanted.
+
+    Parameters
+    ----------
+    buffer : max.driver.Buffer or MAX Tensor
+        A buffer, or a realized, unsharded MAX ``Tensor`` (read through its buffer).
+
+    Returns
+    -------
+    numpy.ndarray
+        A view of the buffer's memory when the buffer is in host memory (no copy). For a buffer on a GPU, a view of
+        the host copy MAX makes with ``Buffer.to(CPU())``.
+
+    Examples
+    --------
+    >>> from mojolearn.adapters import max as ml_max
+    >>> x = ml_max.to_array(x_buffer)
+    """
+    tensor = _max_tensor_class()
+    if not isinstance(buffer, _Buffer) and (tensor is None or not isinstance(buffer, tensor)):
+        raise TypeError("mojolearn.adapters.max.to_array takes a max.driver.Buffer or a MAX Tensor; got "
+                        + type(buffer).__name__)
+    try:
+        import numpy
+    except ImportError as exc:
+        from ._optional import refuse_missing
+        refuse_missing(exc, "numpy", feature=__name__ + ".to_array", package="NumPy", extra="numpy")
+    return numpy.from_dlpack(_host_buffer(buffer))
+
+
+def to_buffer(result):
+    """Return a Mojolearn result as a MAX buffer over the same memory.
+
+    A call whose first array argument is a MAX buffer already answers MAX buffers; use this for any other result.
+
+    Parameters
+    ----------
+    result : mojolearn.Array or numpy.ndarray
+        An array, such as an estimator's prediction.
+
+    Returns
+    -------
+    max.driver.Buffer
+        A host buffer viewing ``result``'s memory (no copy). It keeps ``result`` alive.
+
+    Examples
+    --------
+    >>> from mojolearn.adapters import max as ml_max
+    >>> predictions = ml_max.to_buffer(model.predict(x))
+    """
+    return _Buffer.from_dlpack(result)  # MAX's own DLPack import (an Array and a NumPy array both export DLPack)
