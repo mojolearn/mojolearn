@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# Copyright 2026 Andrew Hendel. Part of mojolearn.
+# Copyright 2026 Andrew Hendel. Part of Mojolearn.
 """CatBoost tree traversal and raw scoring, shared by the host and GPU runners."""
 
 from std.memory import bitcast
