@@ -595,10 +595,24 @@ function mc_method(c::McCase, on::McState, method::String, call)
         end
     end
     if plain === nothing
-        X === nothing || push!(kw, :X => X)
-        y === nothing || push!(kw, :y => y)
+        # Explicit generated methods can take X or y positionally even when they also
+        # accept keywords (kneighbors, for example). Follow the actual Julia method.
+        args = f === on.model ? Any[] : Any[on.model]
+        for (key, v) in ((:X, X), (:y, y))
+            v === nothing && continue
+            if applicable(f, args..., v)
+                definition = which(f, Tuple{map(typeof, args)...,typeof(v)})
+                names = Base.method_argnames(definition)
+                index = length(args) + 2  # names includes the function itself
+                if index <= length(names) && names[index] === key
+                    push!(args, v)
+                    continue
+                end
+            end
+            push!(kw, key => v)
+        end
         w === nothing || push!(kw, :sample_weight => w)
-        return f(on.model; kw...)
+        return f(args...; kw...)
     end
     _, xform, takes_y = plain
     args = Any[]
