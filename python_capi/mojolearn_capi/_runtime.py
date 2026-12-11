@@ -119,8 +119,8 @@ _FEATURE_NAMES_IN = b"feature_names_in"
 LAYOUT_Y_MATRIX = _W["LAYOUT_Y_MATRIX"]
 LAYOUT_STRIDED = _W["LAYOUT_STRIDED"]
 VALUE_STRIDED = _W["VALUE_STRIDED"]
-#: lane wiring-rows (capi/mojolearn_core.h MOJOLEARN_VALUE_BOOLS): or-ed into an INTEGERS kind, a boolean array's 0 / 1
-VALUE_BOOLS = _W.get("VALUE_BOOLS", 128)
+# (Deleted, lane adopt-py (core-forms B5): VALUE_BOOLS, the INTEGERS flag this adapter set on a boolean mask; the core
+# reads a mask from the UNTYPED value, `_bools_mask_value`)
 #: leftovers3 W-LO9: a None inside NUMBERS / a DICT number is this NaN (a caller's own NaN stays a plain NaN)
 _NONE_NAN = _struct.unpack("<d", _struct.pack("<Q", _W["NONE_NAN_BITS"]))[0]
 LAYOUT_COLUMN_MAJOR = 256
