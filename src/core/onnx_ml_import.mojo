@@ -857,6 +857,10 @@ def _layout(n: RawNode, trees: _Trees, scale: Int, base: List[Float64], features
                         v = _sum2(v, base[c], exact)
                     if not _is_f32(v):
                         exact = False
+                    elif not own and v != 0.0 and abs(v) < 1.1754943508222875e-38:
+                        # audit onnx-port: the forest's fold flushes a subnormal leaf to zero in `identical`
+                        # (ensemble/forest_inference.mojo `forest_add`), so the leaf the file gives is not the one added
+                        exact = False
                     if not exact:
                         _inexact(n, "a leaf value (" + String(trees.leaves[leaf * k + c]) + " scaled by "
                             + String(scale) + (String(" plus its base value") if len(base) > 0 else String(""))
