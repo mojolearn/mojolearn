@@ -175,7 +175,7 @@ from core.column_forward import (
     COLUMN_FORWARD_MODEL_SAVE_ENTRY, COLUMN_FORWARD_MODEL_LOAD_ENTRY, COLUMN_FORWARD_STATE_SAVE_ENTRY,
     COLUMN_FORWARD_STATE_LOAD_ENTRY,
     column_call2, column_call3, column_call4, column_call5, column_call6, column_call7, column_call8, column_call9,
-    column_call10, column_call11, column_call13, column_call20, column_call21, column_call23, column_call27,
+    column_call10, column_call11, column_call13, column_call21, column_call23, column_call27,
     column_call36,
 )
 # THE PROCESS LOCK (wave 6 decision 5; lane lock-core's design, applied by lane dev-cpu-audit): core/process_lock.mojo.
