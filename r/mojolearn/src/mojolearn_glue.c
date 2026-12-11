@@ -2620,7 +2620,9 @@ static SEXP ml_result_raw(int64_t result, const char *name) {
 static SEXP ml_result_raw_at(int64_t result, const ml_dir *d, int64_t i) {
     const int64_t *w = d->words + ML_FW * i;
     const void *stored = ml_w_stored(w);
-    if (stored == NULL || w[11] < 0 || w[11] > (int64_t)R_XLEN_T_MAX) return ml_result_raw(result, ml_dir_name(d, i));
+    if ((stored == NULL && w[11] > 0) || w[11] < 0 || w[11] > (int64_t)R_XLEN_T_MAX) {
+        return ml_result_raw(result, ml_dir_name(d, i));
+    }
     SEXP rv = PROTECT(Rf_allocVector(RAWSXP, (R_xlen_t)w[11]));
     if (w[11] > 0) memcpy(RAW(rv), stored, (size_t)w[11]);
     UNPROTECT(1);

@@ -127,7 +127,7 @@
     X(function_describe) X(function_output) X(device_word)                                                              \
     X(function_call_form) X(function_call) X(result_get) X(result_shape) X(result_count)                               \
     X(result_name)                                                                                                      \
-    X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                                \
+    X(result_notice) X(result_free) X(result_form) X(result_fields) X(verify_run) X(verify_coverage)               \
     X(estimator_attribute_shape_n) X(estimator_get_param_times) X(estimator_index_base)                              \
     X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)                                \
     X(estimator_present) X(estimator_get_params) X(estimator_closed_text) X(state_class)
@@ -2210,12 +2210,115 @@ static mwSize ml_dims_of(int64_t rank, const int64_t *shape, mwSize *dims) {
  * change of type, not a computation); complex a complex single / double array; every other dtype its own MATLAB class,
  * rank 0 a scalar, rank 1 a column, rank 2 a matrix (written by the core in MATLAB's layout where it converts that
  * dtype, else read as stored and reordered once), rank above 2 an N-D array. A refusal frees the result first. */
+/* THE DIRECTORY OF A RESULT (audit adopt-r-matlab, item 1; mojolearn_result_fields, with mojolearn_result_form's count
+ * and names' bytes): every public field's name, dtype, rank, extents, stored bytes and their address in ONE call, so a
+ * k-field RESULT is read in 2 calls (form, fields) plus one copy call only where the core must convert or reorder (a
+ * matrix, rank above 2, complex, another dtype); a field read AS STORED of rank 0 / 1 is copied from its address
+ * (memcpy, readable until mojolearn_result_free). Was 1 + 4k: count, then per field its name, shape, size and copy. */
+#define ML_FW MOJOLEARN_RESULT_FIELD_WORDS
+typedef struct {
+    int64_t form[4];        /* mojolearn_result_form's words */
+    int64_t count;          /* the public fields */
+    const int64_t *words;   /* ML_FW per field, mxMalloc'd */
+    const char *names;      /* the names NUL-ended back to back, mxMalloc'd */
+} ml_dir;
+
+/* The directory of `result`: `form` the mojolearn_result_form words already read, NULL to read them here (one call),
+ * then mojolearn_result_fields (one call). A refusal frees the result first. */
+static void ml_result_dir(int64_t result, const int64_t *form, ml_dir *d) {
+    int64_t rc = 0;
+    if (form != NULL) {
+        memcpy(d->form, form, sizeof d->form);
+    } else {
+        memset(d->form, 0, sizeof d->form);
+        rc = ml_result_form(result, d->form);
+        if (rc != 0) ml_raise_core_freeing("result_form", rc, result);
+    }
+    int64_t count = d->form[1], bytes = d->form[3];
+    if (count < 0 || count > 1000000 || bytes < 0 || bytes > ((int64_t)1 << 40)) {
+        ml_result_release(result);
+        ml_fail("mojolearn: the result answered %lld fields of %lld name bytes", (long long)count, (long long)bytes);
+    }
+    int64_t *words = (int64_t *)mxMalloc(sizeof(int64_t) * ML_FW * (size_t)(count > 0 ? count : 1));
+    char *names = (char *)mxMalloc((size_t)(bytes > 0 ? bytes : 1));
+    int64_t length = 0;
+    rc = ml_result_fields(result, words, count, names, bytes, &length);
+    if (rc != 0) ml_raise_core_freeing("result_fields", rc, result);
+    d->count = count;
+    d->words = words;
+    d->names = names;
+}
+
+/* Field i's name in a directory (field 0's starts at 0, each later one where the one before ended). */
+static const char *ml_dir_name(const ml_dir *d, int64_t i) {
+    return d->names + (i == 0 ? 0 : d->words[ML_FW * (i - 1)]);
+}
+
+/* Field i's index in a directory by name, -1 when it lists none (an '@' form field is never listed). */
+static int64_t ml_dir_at(const ml_dir *d, const char *name) {
+    for (int64_t i = 0; i < d->count; i++) {  /* (the RESULT's few names) */
+        if (!strcmp(ml_dir_name(d, i), name)) return i;
+    }
+    return -1;
+}
+
+/* *rows / *cols of a listed field as mojolearn_result_get answers them, from its directory words: rank 0 its element
+ * count (the stored bytes over the element's; a handle field one), rank 1 a vector, rank 2 rows x cols (a zero-width
+ * field MOJOLEARN_COLS_ZERO_WIDTH), rank above 2 the row-major flat view; a TEXT field its values and its bytes. */
+static void ml_w_rows_cols(const int64_t *w, int64_t *rows, int64_t *cols) {
+    int64_t dtype = w[1], rank = w[2];
+    const int64_t *e = w + 3;
+    *cols = 0;
+    if (w[13]) {
+        *rows = e[0];
+        *cols = MOJOLEARN_COLS_ZERO_WIDTH;
+    } else if (dtype == MOJOLEARN_DTYPE_TEXT) {
+        *rows = rank == 0 ? 1 : e[0];
+        *cols = w[11];
+    } else if (rank == 0) {
+        *rows = dtype == MOJOLEARN_DTYPE_NONE ? 0 : dtype == MOJOLEARN_DTYPE_ESTIMATOR ? 1
+                                                                                    : w[11] / (int64_t)ml_elem(dtype);
+    } else {
+        *rows = e[0];
+        if (rank >= 2) {
+            int64_t c = 1;
+            for (int64_t a = 1; a < rank; a++) c *= e[a];  /* (the field's axes: at most 8) */
+            *cols = c;
+        }
+    }
+}
+
+static mxArray *ml_result_field_w(int64_t result, const char *name, const int64_t *w, int64_t rows, int64_t cols);
+
+/* Field i of a directory: no name, shape or sizing call (the directory has them). */
+static mxArray *ml_result_field_at(int64_t result, const ml_dir *d, int64_t i) {
+    const int64_t *w = d->words + ML_FW * i;
+    int64_t rows = 0, cols = 0;
+    ml_w_rows_cols(w, &rows, &cols);
+    return ml_result_field_w(result, ml_dir_name(d, i), w, rows, cols);
+}
+
+/* Field `name` read by name without a directory (an '@' form field, a named-states key field): its words probed, two
+ * calls, no address. */
 static mxArray *ml_result_field(int64_t result, const char *name) {
-    int64_t rank = 0, shape[ML_RANK_MAX], rows = 0, cols = 0, dtype = 0;
-    memset(shape, 0, sizeof shape);
-    int64_t rc = ml_result_shape(result, name, &rank, shape);
+    int64_t w[ML_FW], rows = 0, cols = 0, dtype = 0, rank = 0;
+    memset(w, 0, sizeof w);
+    int64_t rc = ml_result_shape(result, name, &rank, w + 3);
     if (rc == 0) rc = ml_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype);
     if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+    w[1] = dtype;
+    w[2] = rank;
+    w[13] = cols == MOJOLEARN_COLS_ZERO_WIDTH;
+    return ml_result_field_w(result, name, w, rows, cols);
+}
+
+static mxArray *ml_result_field_w(int64_t result, const char *name, const int64_t *w, int64_t rows, int64_t cols) {
+    int64_t rank = w[2], dtype = w[1], shape[ML_RANK_MAX];
+    memcpy(shape, w + 3, sizeof shape);
+    /* (audit adopt-r-matlab: a listed field's bytes as stored, row-major, else NULL: used for a read AS STORED of rank
+     * 0 / 1 only, where row-major and MATLAB's column-major are the same order) */
+    const void *stored = w[12] != 0 ? (const void *)(intptr_t)w[12] : NULL;
+    int64_t rc = 0;
     if (cols == MOJOLEARN_COLS_ZERO_WIDTH && rows >= 0) {
         /* parity-api (2026-12-09): a ZERO-WIDTH field (scikit-learn's (n, 0)): a rows x 0 matrix of the field's class,
          * nothing to copy (cols 0 alone is a vector) */
@@ -2230,7 +2333,8 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
     if (dtype == MOJOLEARN_DTYPE_NONE) return mxCreateDoubleMatrix(0, 0, mxREAL);
     if (dtype == MOJOLEARN_DTYPE_TEXT) {
         char *buf = (char *)mxMalloc(cols > 0 ? (size_t)cols : 1);
-        if (cols > 0) rc = ml_result_get(result, name, buf, cols, -1, &rows, &cols, &dtype);
+        if (cols > 0 && stored != NULL) memcpy(buf, stored, (size_t)cols);  /* (as stored: the directory's address) */
+        else if (cols > 0) rc = ml_result_get(result, name, buf, cols, -1, &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         if (rank == 0) {
             /* adapters3 (wire6 W6-3): a TEXT field of rank 0 is ONE char row (Sequential.layers' layer name) */
@@ -2256,9 +2360,12 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
         mxArray *ticks = ml_matrix(rank == 2 ? shape[0] : count, rank == 2 ? shape[1] : 1, mxINT64_CLASS);
         /* (audit of lane adopt-r-matlab: a matrix of date-times written COLUMN-MAJOR by the core in its own dtype, the
          * N-d pass by element size; was read as stored and reordered here, a second copy) */
-        if (count > 0) rc = ml_result_get(result, name, mxGetData(ticks), count * 8,
-                                          MOJOLEARN_DTYPE_DATETIME_NS | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols,
-                                          &dtype);
+        if (count > 0 && stored != NULL && rank <= 1) {
+            memcpy(mxGetData(ticks), stored, (size_t)count * 8);  /* (a vector as stored: the directory's address) */
+        } else if (count > 0) {
+            rc = ml_result_get(result, name, mxGetData(ticks), count * 8,
+                               MOJOLEARN_DTYPE_DATETIME_NS | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols, &dtype);
+        }
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         static const char *tf[] = {"ml_datetime_ns"};
         mxArray *out = mxCreateStructMatrix(1, 1, 1, tf);
@@ -2268,7 +2375,8 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
     if (dtype == MOJOLEARN_DTYPE_U8 && g_ml_bytes && rank <= 1) {
         /* (an answer's bytes: a byte string of a "ragged" list, a "uint8" text: a uint8 row as stored) */
         mxArray *out = mxCreateNumericMatrix(1, (mwSize)count, mxUINT8_CLASS, mxREAL);
-        if (count > 0) rc = ml_result_get(result, name, mxGetData(out), count, -1, &rows, &cols, &dtype);
+        if (count > 0 && stored != NULL) memcpy(mxGetData(out), stored, (size_t)count);  /* (the directory's address) */
+        else if (count > 0) rc = ml_result_get(result, name, mxGetData(out), count, -1, &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         return out;
     }
@@ -2331,15 +2439,20 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
          * a U8 one into its bytes, then each made 0 / 1. (Deleted: the row-major read and ml_reorder here.) */
         mxArray *out = mxCreateLogicalArray(nd, dims);
         mxLogical *dst = mxGetLogicals(out);
+        /* (audit adopt-r-matlab: a flag or a vector, rank 0 / 1, as stored from the directory's address: the same order) */
+        int flat = stored != NULL && w[2] <= 1;
         if (dtype == MOJOLEARN_DTYPE_BOOL) {
-            if (count > 0) rc = ml_result_get(result, name, dst, count, MOJOLEARN_DTYPE_BOOL | MOJOLEARN_LAYOUT_COLUMN_MAJOR,
-                                              &rows, &cols, &dtype);
+            if (count > 0 && flat) memcpy(dst, stored, (size_t)count);
+            else if (count > 0) rc = ml_result_get(result, name, dst, count,
+                                                   MOJOLEARN_DTYPE_BOOL | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols,
+                                                   &dtype);
             if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
             return out;
         }
         unsigned char *col = (unsigned char *)mxMalloc(count > 0 ? (size_t)count : 1);
-        if (count > 0) rc = ml_result_get(result, name, col, count, MOJOLEARN_DTYPE_U8 | MOJOLEARN_LAYOUT_COLUMN_MAJOR,
-                                          &rows, &cols, &dtype);
+        if (count > 0 && flat) memcpy(col, stored, (size_t)count);
+        else if (count > 0) rc = ml_result_get(result, name, col, count, MOJOLEARN_DTYPE_U8 | MOJOLEARN_LAYOUT_COLUMN_MAJOR,
+                                               &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
         for (int64_t i = 0; i < count; i++) dst[i] = col[i] != 0;
         return out;
@@ -2347,7 +2460,11 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
     int64_t want = (dtype == MOJOLEARN_DTYPE_F16 || dtype == MOJOLEARN_DTYPE_BF16) ? MOJOLEARN_DTYPE_F32 : dtype;
     mxArray *out = ml_numeric(nd, dims, ml_class(want), mxREAL);
     if (count > 0) {
-        if (ml_direct(want)) {
+        if (want == dtype && stored != NULL && w[2] <= 1) {
+            /* (audit adopt-r-matlab: a number or a vector in its own dtype, as stored from the directory's address: the
+             * same order, no copy call) */
+            memcpy(mxGetData(out), stored, (size_t)count * ml_elem(dtype));
+        } else if (ml_direct(want)) {
             /* thin3-g2 / thin4-g2 (thin2-core row 37, thin3-core): a field of any rank written by the core in COLUMN-MAJOR
              * order straight into the MATLAB array (the core reads a rank > 2 field so whatever its first extent:
              * thin3-g2 NEEDS 3, done). (Deleted: the (1, a, b) reorder here.) */
@@ -2366,49 +2483,33 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
     return out;
 }
 
-/* The name of field `index` of a result (THE TEXT BUFFER PROTOCOL: a fixed buffer, again at its length when longer). */
-static char *ml_result_name_at(int64_t result, int64_t index) {
-    char *name = NULL;
-    int64_t length = 0, rc = 0;
-    ML_TEXT_READ(rc, name, length, ML_NAME_CAP, ml_result_name(result, index, ML_TB, ML_TC, &length));
-    if (rc != 0) ml_raise_core_freeing("result_name", rc, result);
-    return name;
-}
+/* (Deleted, audit adopt-r-matlab: ml_result_name_at, a field's name by index through mojolearn_result_name: every
+ * reader takes the names from the directory, ml_dir_name.) */
 
 /* EVERY PUBLIC field of a result (names, values: two cell rows; ABI 15, lane adapters-thin K1: the core leaves out the
- * '@' fields and the notices, no name is filtered here). Not freed. Once per call; the fields are few. `dotted` 1: only
- * the dotted fields (the items of a function's nested outputs, cmd_function_call; thin-g2 audit: reading every field
- * there read an ESTIMATOR output a second time, holding and handing out its NEW states twice). */
-static void ml_result_public(int64_t result, mxArray **names, mxArray **values, int dotted) {
-    int64_t count = 0;
-    int64_t rc = ml_result_count(result, &count);
-    if (rc != 0) ml_raise_core_freeing("result_count", rc, result);
-    if (count < 0 || count > 1000000) {
-        ml_result_release(result);
-        ml_fail("mojolearn: the result answered %lld fields", (long long)count);
-    }
-    char **all = (char **)mxMalloc(sizeof(char *) * (count > 0 ? (size_t)count : 1));
+ * '@' fields and the notices, no name is filtered here), from its directory `d`. Not freed. Once per call; the fields
+ * are few. `dotted` 1: only the dotted fields (the items of a function's nested outputs, cmd_function_call; thin-g2
+ * audit: reading every field there read an ESTIMATOR output a second time, holding and handing out its NEW states
+ * twice). */
+static void ml_result_public(int64_t result, const ml_dir *d, mxArray **names, mxArray **values, int dotted) {
+    int64_t *all = (int64_t *)mxMalloc(sizeof(int64_t) * (d->count > 0 ? (size_t)d->count : 1));
     int64_t kept = 0;
-    for (int64_t k = 0; k < count; k++) {
-        char *name = ml_result_name_at(result, k);
-        if (dotted && strchr(name, '.') == NULL) continue;
-        all[kept++] = name;
+    for (int64_t k = 0; k < d->count; k++) {
+        if (dotted && strchr(ml_dir_name(d, k), '.') == NULL) continue;
+        all[kept++] = k;
     }
     *names = mxCreateCellMatrix(1, (mwSize)kept);
     *values = mxCreateCellMatrix(1, (mwSize)kept);
     for (int64_t k = 0; k < kept; k++) {
-        mxSetCell(*names, (mwIndex)k, ml_cstr(all[k]));
-        mxSetCell(*values, (mwIndex)k, ml_result_field(result, all[k]));
+        mxSetCell(*names, (mwIndex)k, ml_cstr(ml_dir_name(d, all[k])));
+        mxSetCell(*values, (mwIndex)k, ml_result_field_at(result, d, all[k]));
     }
 }
 
-/* THE FORM of a result (ABI 15, lane adapters-thin K1: mojolearn_result_form), a struct Model.m `read_result` reads:
- * ml_form [form, nested] and, for a NESTED result, its "@nesting" / "@nesting_forms" / "@nesting_counts" read by name
- * (nesting, nesting_forms, nesting_counts; [] otherwise). Not freed. One form call per RESULT. */
-static mxArray *ml_result_meta(int64_t result) {
-    int64_t form[4] = {0, 0, 0, 0};
-    int64_t rc = ml_result_form(result, form);
-    if (rc != 0) ml_raise_core_freeing("result_form", rc, result);
+/* THE FORM of a result (ABI 15, lane adapters-thin K1: mojolearn_result_form, read with the directory: `form`), a
+ * struct Model.m `read_result` reads: ml_form [form, nested] and, for a NESTED result, its "@nesting" /
+ * "@nesting_forms" / "@nesting_counts" read by name (nesting, nesting_forms, nesting_counts; [] otherwise). Not freed. */
+static mxArray *ml_result_meta(int64_t result, const int64_t *form) {
     static const char *fields[4] = {"ml_form", "nesting", "nesting_forms", "nesting_counts"};
     mxArray *s = mxCreateStructMatrix(1, 1, 4, fields);
     mxArray *f = mxCreateDoubleMatrix(1, 2, mxREAL);
@@ -2423,26 +2524,36 @@ static mxArray *ml_result_meta(int64_t result) {
     return s;
 }
 
-/* A whole RESULT as Model.m `read_result` reads it: the meta struct (ml_result_meta) with its public names and values
- * added (fields 'names', 'values'). Not freed. `dotted`: ml_result_public's. */
-static mxArray *ml_formed_as(int64_t result, int dotted) {
-    mxArray *s = ml_result_meta(result);
+/* A whole RESULT as Model.m `read_result` reads it from its directory: the meta struct (ml_result_meta) with its public
+ * names and values added (fields 'names', 'values'). Not freed. `dotted`: ml_result_public's. */
+static mxArray *ml_formed_dir(int64_t result, const ml_dir *d, int dotted) {
+    mxArray *s = ml_result_meta(result, d->form);
     mxArray *names = NULL, *values = NULL;
-    ml_result_public(result, &names, &values, dotted);
+    ml_result_public(result, d, &names, &values, dotted);
     mxAddField(s, "names");
     mxAddField(s, "values");
     mxSetField(s, 0, "names", names);
     mxSetField(s, 0, "values", values);
     return s;
 }
-static mxArray *ml_formed(int64_t result) { return ml_formed_as(result, 0); }
+
+/* As ml_formed_dir, the directory read here (`form` the form words already read, else NULL: two calls in all). */
+static mxArray *ml_formed_known(int64_t result, const int64_t *form, int dotted) {
+    ml_dir d;
+    ml_result_dir(result, form, &d);
+    return ml_formed_dir(result, &d, dotted);
+}
+static mxArray *ml_formed(int64_t result) { return ml_formed_known(result, NULL, 0); }
 
 /* EVERY public field of a result (names, values), its form (`meta`: ml_result_meta, when not NULL) and its notices,
- * then the result freed. */
-static void ml_result_fields(int64_t result, mxArray **names, mxArray **values, mxArray **ntexts, mxArray **ncats,
-                             mxArray **meta) {
-    if (meta != NULL) *meta = ml_result_meta(result);
-    ml_result_public(result, names, values, 0);
+ * then the result freed. (Was ml_result_fields; renamed by the audit of lane adopt-r-matlab: the core entry
+ * mojolearn_result_fields is this file's ml_result_fields pointer.) */
+static void ml_result_all(int64_t result, mxArray **names, mxArray **values, mxArray **ntexts, mxArray **ncats,
+                          mxArray **meta) {
+    ml_dir d;
+    ml_result_dir(result, NULL, &d);
+    if (meta != NULL) *meta = ml_result_meta(result, d.form);
+    ml_result_public(result, &d, names, values, 0);
     ml_result_notices(result, ntexts, ncats);
     ml_result_release(result);
 }
@@ -2922,7 +3033,7 @@ static void cmd_call_named(ML_ARGS) {
     if (result != 0) {
         /* (lane adapters-thin K1: the RESULT's form rides as a 7th output, Model.m `read_result`) */
         mxArray *meta = NULL;
-        ml_result_fields(result, &plhs[2], &plhs[3], &plhs[4], &plhs[5], &meta);
+        ml_result_all(result, &plhs[2], &plhs[3], &plhs[4], &plhs[5], &meta);
         if (nlhs > 6) plhs[6] = meta; else mxDestroyArray(meta);
     } else {
         plhs[2] = mxCreateCellMatrix(1, 0);
@@ -2952,6 +3063,16 @@ static mxArray *ml_result_raw(int64_t result, const char *name) {
     mxArray *out = mxCreateNumericMatrix(1, (mwSize)bytes, mxUINT8_CLASS, mxREAL);
     if (bytes > 0) rc = ml_result_get(result, name, mxGetData(out), bytes, -1, &rows, &cols, &dtype);
     if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+    return out;
+}
+
+/* Field i of a directory AS STORED, as ml_result_raw reads it by name: its stored bytes (word 11) from their address
+ * (word 12), no call (audit adopt-r-matlab, item 1). */
+static mxArray *ml_result_raw_at(int64_t result, const ml_dir *d, int64_t i) {
+    const int64_t *w = d->words + ML_FW * i;
+    if (w[11] < 0 || (w[12] == 0 && w[11] > 0)) return ml_result_raw(result, ml_dir_name(d, i));
+    mxArray *out = mxCreateNumericMatrix(1, (mwSize)w[11], mxUINT8_CLASS, mxREAL);
+    if (w[11] > 0) memcpy(mxGetData(out), (const void *)(intptr_t)w[12], (size_t)w[11]);
     return out;
 }
 
@@ -3091,27 +3212,24 @@ static void cmd_call_rich(ML_ARGS) {
     }
     plhs[1] = ml_scalar(value);
     if (result != 0) {
-        int64_t count = 0;
-        int64_t rc = ml_result_count(result, &count);
-        if (rc != 0) ml_raise_core_freeing("result_count", rc, result);
-        char **all = (char **)mxMalloc(sizeof(char *) * (count > 0 ? (size_t)count : 1));
-        int64_t kept = 0;
-        for (int64_t k = 0; k < count; k++) {
-            /* (ABI 15, lane adapters-thin K1: the core's public names leave out the notices' fields; thin6-g2b: the
-             * "notices" / "notice_categories" name filter here is deleted, as ml_result_public filters none) */
-            all[kept++] = ml_result_name_at(result, k);
-        }
+        /* (ABI 15, lane adapters-thin K1: the core's public names leave out the notices' fields; thin6-g2b: the
+         * "notices" / "notice_categories" name filter here is deleted, as ml_result_public filters none. Audit
+         * adopt-r-matlab, item 1: the directory, two calls; was the count, then a name call and four per field) */
+        ml_dir d;
+        ml_result_dir(result, NULL, &d);
+        int64_t kept = d.count;
         plhs[2] = mxCreateCellMatrix(1, (mwSize)kept);
         plhs[3] = mxCreateCellMatrix(1, (mwSize)kept);
         for (int64_t k = 0; k < kept; k++) {
+            const char *name = ml_dir_name(&d, k);
             int raw = 0;
             if (mxIsCell(raw_in)) {
                 for (size_t j = 0; j < mxGetNumberOfElements(raw_in); j++) {
-                    raw |= !strcmp(ml_text(mxGetCell(raw_in, (mwIndex)j), "a field name"), all[k]);
+                    raw |= !strcmp(ml_text(mxGetCell(raw_in, (mwIndex)j), "a field name"), name);
                 }
             }
-            mxSetCell(plhs[2], (mwIndex)k, ml_cstr(all[k]));
-            mxSetCell(plhs[3], (mwIndex)k, raw ? ml_result_raw(result, all[k]) : ml_result_field(result, all[k]));
+            mxSetCell(plhs[2], (mwIndex)k, ml_cstr(name));
+            mxSetCell(plhs[3], (mwIndex)k, raw ? ml_result_raw_at(result, &d, k) : ml_result_field_at(result, &d, k));
         }
         ml_result_notices(result, &plhs[4], &plhs[5]);
         ml_result_release(result);
@@ -3427,7 +3545,7 @@ static void cmd_present(ML_ARGS) {
     ml_result_notices(result, &plhs[1], &plhs[2]);
     if (form[0] != MOJOLEARN_RESULT_FORM_STATE && form[0] != MOJOLEARN_RESULT_FORM_STATES &&
         form[0] != MOJOLEARN_RESULT_FORM_NAMED_STATES) {
-        plhs[0] = ml_formed(result);
+        plhs[0] = ml_formed_known(result, form, 0);  /* (the form read above: one more call, the directory) */
         ml_result_release(result);
         return;
     }
@@ -4186,6 +4304,17 @@ static void cmd_function_call(ML_ARGS) {
             if (prc != 0) ml_raise_core_freeing("result_get", prc, result);
         }
     }
+    /* audit adopt-r-matlab (item 1): the RESULT's form and directory, read once, the first time an output needs them (a
+     * RESULT that holds only the call's notices reads neither) */
+    ml_dir d;
+    int have_dir = 0;
+#define ML_FN_DIR()                                    \
+    do {                                               \
+        if (!have_dir) {                               \
+            ml_result_dir(result, NULL, &d);           \
+            have_dir = 1;                              \
+        }                                              \
+    } while (0)
     int64_t scalar = 0;
     for (int64_t k = 0; k < n_out; k++) {
         if (sforms[k] == MOJOLEARN_CALL_FORM_NONE || (present != NULL && present[k] == 0)) {
@@ -4228,21 +4357,21 @@ static void cmd_function_call(ML_ARGS) {
             /* adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank: every
              * RESULT field no output of the function names, as two cell rows {names; values} (Model.m makes the
              * containers.Map: a key such as 'obs/cell_type.codes' is no struct field name) */
-            int64_t count = 0;
-            int64_t rc = ml_result_count(result, &count);
-            if (rc != 0) ml_raise_core_freeing("result_count", rc, result);
-            char **fnames = (char **)mxMalloc(sizeof(char *) * (count > 0 ? (size_t)count : 1));
+            /* (audit adopt-r-matlab, item 1: from the directory, read once per call; was the count, then a name call
+             * and four per field) */
+            ML_FN_DIR();
+            int64_t *fat = (int64_t *)mxMalloc(sizeof(int64_t) * (d.count > 0 ? (size_t)d.count : 1));
             int64_t n_keyed = 0;
-            for (int64_t i = 0; i < count; i++) {
-                char *name = ml_result_name_at(result, i);
+            for (int64_t i = 0; i < d.count; i++) {
+                const char *name = ml_dir_name(&d, i);
                 int named = 0;  /* (ABI 15: the core's public names only; no '@' / notices filter here) */
                 for (int64_t q = 0; q < n_out && !named; q++) named = !strcmp(name, oname[q]);
-                if (!named) fnames[n_keyed++] = name;
+                if (!named) fat[n_keyed++] = i;
             }
             mxArray *pair = mxCreateCellMatrix(2, (mwSize)n_keyed);
             for (int64_t i = 0; i < n_keyed; i++) {
-                mxSetCell(pair, (mwIndex)(2 * i), ml_cstr(fnames[i]));
-                mxSetCell(pair, (mwIndex)(2 * i + 1), ml_result_field(result, fnames[i]));
+                mxSetCell(pair, (mwIndex)(2 * i), ml_cstr(ml_dir_name(&d, fat[i])));
+                mxSetCell(pair, (mwIndex)(2 * i + 1), ml_result_field_at(result, &d, fat[i]));
             }
             mxSetCell(outs, (mwIndex)k, pair);
             continue;
@@ -4251,20 +4380,24 @@ static void cmd_function_call(ML_ARGS) {
          * from the RESULT below; an absent one is NONE above: lane behind-c-b, E4, the sizing's "rank 0, dtype -1" test
          * of absence deleted) */
         if (dsts[k] != NULL || result == 0) continue;
-        {
-            /* (lane adapters-thin K3: an output with no field of its own name, a nested output read from the 5th
-             * output below or a sizes output the core left out, stays [] here) */
-            int64_t frank = 0, fshape[ML_RANK_MAX];
-            if (ml_result_shape(result, oname[k], &frank, fshape) != 0) continue;
-        }
-        mxSetCell(outs, (mwIndex)k, ml_result_field(result, oname[k]));
+        /* (lane adapters-thin K3: an output with no field of its own name, a nested output read from the 5th output
+         * below or a sizes output the core left out, stays [] here; audit adopt-r-matlab: looked up in the directory,
+         * no shape call) */
+        ML_FN_DIR();
+        int64_t at = ml_dir_at(&d, oname[k]);
+        if (at < 0) continue;
+        mxSetCell(outs, (mwIndex)k, ml_result_field_at(result, &d, at));
     }
     plhs[0] = names;
     plhs[1] = outs;
     if (result != 0) {
         /* ABI 15 (lane adapters-thin K3): the whole RESULT as Model.m `read_result` reads it (ml_formed), a 5th output
-         * when asked: the nested outputs (a cut "<out>.<j>", a list "<out>.<i>") are read from it by name */
-        if (nlhs > 4) plhs[4] = ml_formed_as(result, 1);  /* (the dotted fields only: thin-g2 audit) */
+         * when asked: the nested outputs (a cut "<out>.<j>", a list "<out>.<i>") are read from it by name (the
+         * directory read once per call: audit adopt-r-matlab) */
+        if (nlhs > 4) {
+            ML_FN_DIR();
+            plhs[4] = ml_formed_dir(result, &d, 1);  /* (the dotted fields only: thin-g2 audit) */
+        }
         ml_result_notices(result, &plhs[2], &plhs[3]);
         ml_result_release(result);
     } else {
@@ -4273,6 +4406,7 @@ static void cmd_function_call(ML_ARGS) {
         if (nlhs > 4) plhs[4] = mxCreateDoubleMatrix(0, 0, mxREAL);
     }
 }
+#undef ML_FN_DIR
 
 /* 'version' -> the package version the library was generated with. */
 static void cmd_version(ML_ARGS) {
@@ -4283,7 +4417,7 @@ static void cmd_version(ML_ARGS) {
 
 /* 'verify', coverage, flags -> names, values (ABI 12, lane CORE-VERIFY): THE CORE VERIFY. coverage false:
  * mojolearn_verify_run over every lane with `flags` (0, or MOJOLEARN_VERIFY_FLAG_TAMPER); true: mojolearn_verify_coverage.
- * The RESULT's every field (ml_result_fields: two cell rows), the result freed. +mojolearn/verify.m (generated from the
+ * The RESULT's every field (ml_result_all: two cell rows), the result freed. +mojolearn/verify.m (generated from the
  * manifest) makes the table. The core compares and hashes; this reads. */
 static void cmd_verify(ML_ARGS) {
     (void)nlhs;
@@ -4297,9 +4431,9 @@ static void cmd_verify(ML_ARGS) {
     } else {
         ML_CHECK("verify_run", ml_verify_run(MOJOLEARN_VERIFY_ALL, flags, &result));
     }
-    g_held_result = result;  /* freed by an error path until ml_result_fields releases it */
+    g_held_result = result;  /* freed by an error path until ml_result_all releases it */
     mxArray *nt = NULL, *nc = NULL;
-    ml_result_fields(result, &plhs[0], &plhs[1], &nt, &nc, NULL);
+    ml_result_all(result, &plhs[0], &plhs[1], &nt, &nc, NULL);
     if (nt != NULL) mxDestroyArray(nt);  /* the verify's RESULT carries no warning the caller reads */
     if (nc != NULL) mxDestroyArray(nc);
 }
