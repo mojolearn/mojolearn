@@ -589,7 +589,8 @@ func newTensorOf(dt DType, extents []int) (Array, arrayView, error) {
 		a = &Tensor[int32]{Extents: extents, Data: make([]int32, count)}
 	case Int64, DatetimeNS:
 		a = &Tensor[int64]{Extents: extents, Data: make([]int64, count)}
-	case Uint8:
+	case Uint8, DType(C.MOJOLEARN_DTYPE_BOOL):
+		// (lane adopt-go-cpp: a rank-0 BOOL field, get_params' bool, is its one byte 0 / 1, as newMatrixOf's)
 		a = &Tensor[uint8]{Extents: extents, Data: make([]uint8, count)}
 	case Uint32:
 		a = &Tensor[uint32]{Extents: extents, Data: make([]uint32, count)}
@@ -2045,19 +2046,26 @@ func (m *Model) live() error {
 		// lane del-g1 (core12): the core's words for a closed model of this class (its schema's own, else "this
 		// <Class> has been closed"), asked on the refusal path only; no words of the adapter's own. m.cname is freed
 		// by release, so the class name is made here (once per refusal, off every loop). Lane adopt-go-cpp (core-forms
-		// B8b): asked AS A REFUSAL (buf NULL, cap -1), read as every refusal is (lastError: the core's kind and message;
+		// B8b): asked AS A REFUSAL (closedError), read as every refusal is (lastError: the core's kind and message;
 		// deleted: the text read and its kindOf parse)
-		cname := C.CString(m.name)
-		defer C.free(unsafe.Pointer(cname))
-		err := ccall("estimator_closed_text", func() C.int64_t {
-			return C.mojolearn_estimator_closed_text(cname, nil, -1, nil)
-		})
-		if err == nil {
-			err = &Error{Text: "mojolearn core: estimator_closed_text answered no refusal for a closed " + m.name}
-		}
-		return err
+		return closedError(m.name)
 	}
 	return nil
+}
+
+// closedError is the refusal of a call on a closed model of class `class`: the core's closed words left as the
+// thread's refusal (mojolearn_estimator_closed_text with buf NULL, cap -1: core-forms B8b) and read as every refusal is
+// (lastError). Refusal path only.
+func closedError(class string) error {
+	cname := C.CString(class)
+	defer C.free(unsafe.Pointer(cname))
+	err := ccall("estimator_closed_text", func() C.int64_t {
+		return C.mojolearn_estimator_closed_text(cname, nil, -1, nil)
+	})
+	if err == nil {
+		err = &Error{Text: "mojolearn core: estimator_closed_text answered no refusal for a closed " + class}
+	}
+	return err
 }
 
 // handle is the state handle of a model given as an estimator value.
@@ -4362,6 +4370,45 @@ func (m *Model) attributeShape(name string) ([]int, error) {
 	return shape, nil
 }
 
+// attributeColumnMajor is a fitted attribute read COLUMN-MAJOR in float64 at its full shape (core-forms B6:
+// MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR, the first axis fastest, written by the core in one pass): its
+// elements in that order and its extents. Go's arrays are row-major, so no accessor uses it; the member case
+// core_forms_gmm_covariances_column_major checks the core's order through it. Two reads: the shape, the words.
+func attributeColumnMajor(m *Model, name string) ([]float64, []int, error) {
+	if m == nil {
+		return nil, nil, nilModel()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.live(); err != nil {
+		return nil, nil, err
+	}
+	shape, err := m.attributeShape(name)
+	if err != nil {
+		return nil, nil, err
+	}
+	n := 1
+	for _, e := range shape {
+		n *= e
+	}
+	out := make([]float64, n)
+	if n == 0 {
+		return out, shape, nil
+	}
+	cn := keyCString(name)
+	state := C.int64_t(m.state.Load())
+	ptr := unsafe.Pointer(unsafe.SliceData(out))
+	var rows, cols, dt C.int64_t
+	err = m.do("attribute", func() C.int64_t {
+		return C.mojolearn_estimator_attribute(m.cname, state, cn, ptr, C.int64_t(8*n),
+			C.MOJOLEARN_DTYPE_F64|C.MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols, &dt)
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return out, shape, nil
+}
+
 // attributeTensor reads a fitted attribute whose rank the state decides (shape_by_state) or whose rank is above 2 as
 // a Tensor of its run-time shape, in dtype T: one shape read, then the words copied once (the generated accessors).
 func attributeTensor[T Number](m *Model, name string) (*Tensor[T], error) {
@@ -4505,8 +4552,41 @@ func (m *Model) AttributeResult(name string) (Outputs, error) {
 		return nil, err
 	}
 	defer C.mojolearn_result_free(result)
-	// audit go-api: the RESULT's form decides the read, one call (mojolearn_result_form; was: a "family" field means
-	// states, anything else fields), and a form this package does not know is refused in words, never read as fields
+	return m.readAnswer(result, name)
+}
+
+// Present is THE ATTRIBUTE'S WHOLE ANSWER, BY THE CORE (lane adopt-go-cpp, core-forms B1: ONE
+// mojolearn_estimator_present, read once by the one nested reader and freed): a plain attribute one Output named as
+// the attribute (its presented value), a class constant one text, a construction value as GetParams writes it, a
+// composed object its fields by Python name with "@result_class" left out, a container nested, and a state-valued
+// attribute (a fitted estimator, a list, a dict keyed by another attribute) ONE Output named as the attribute whose
+// Container is the []Estimator, new models the caller owns and releases, beside its other fields (a keyed one's key
+// names). The core refuses an unknown name in its words. One C call where the typed reads made one per field.
+func (m *Model) Present(name string) (Outputs, error) {
+	if m == nil {
+		return nil, nilModel()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.live(); err != nil {
+		return nil, err
+	}
+	cn := keyCString(name)
+	state := C.int64_t(m.state.Load())
+	var result C.int64_t
+	err := m.do("estimator_present", func() C.int64_t { return C.mojolearn_estimator_present(state, cn, &result) })
+	if err != nil {
+		return nil, err
+	}
+	defer C.mojolearn_result_free(result)
+	return m.readAnswer(result, name)
+}
+
+// readAnswer is an attribute's RESULT read by its form (AttributeResult, Present; audit go-api: the form decides the
+// read, one call, mojolearn_result_form): fields as Outputs by name, nested; the states of a state form wrapped as new
+// models (their handle field the one "@handles" names, else the attribute's own; "family" their families). A form
+// this package does not know is refused in words, never read as fields. The caller holds m.mu and frees the RESULT.
+func (m *Model) readAnswer(result C.int64_t, name string) (Outputs, error) {
 	var form [4]C.int64_t
 	if err := ccall("result_form", func() C.int64_t { return C.mojolearn_result_form(result, &form[0]) }); err != nil {
 		return nil, err
@@ -4519,11 +4599,15 @@ func (m *Model) AttributeResult(name string) (Outputs, error) {
 		return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s's attribute %s answered a RESULT of form %d, which "+
 			"this package does not read (MOJOLEARN_RESULT_FORM_*)", m.name, name, int64(form[0])))
 	}
-	models, err := m.statesOf(result, name, cn)
+	field := name
+	if h := resultText(result, "@handles"); h != "" {
+		field = h // (lane adopt-go-cpp: the field the core names as the handles', a keyed answer's NAMED_STATES)
+	}
+	models, err := m.statesOf(result, field, keyCString(field))
 	if err != nil {
 		return nil, err
 	}
-	rest, err := resultOutputs(result, map[string]bool{"family": true, name: true})
+	rest, err := resultOutputs(result, map[string]bool{"family": true, field: true})
 	if err != nil {
 		for _, x := range models {
 			_ = x.Release()
@@ -4637,6 +4721,38 @@ func (m *Model) SetParams(opts ...Option) error {
 	// the options a SavedState keeps: the new ones after the old (the core reads the last of a name)
 	m.opts = append(append([]Option(nil), m.opts...), opts...)
 	return nil
+}
+
+// GetParams is scikit-learn's get_params(deep) WHOLE (lane adopt-go-cpp, core-forms B4: ONE
+// mojolearn_estimator_get_params, read once by the one nested reader and freed): one Output per key in get_params'
+// order, as the core writes it: an int a rank-0 int64 and a float a rank-0 float64 (*Tensor of no extents), a bool a
+// rank-0 BOOL (its byte), a text a TextValue (a list of texts Labels), None Absent, a tuple or list of numbers Items
+// (Tuple for a tuple), an array a Matrix, a dict a Map by its keys, a nested value its nested fields, an estimator
+// EstimatorRefs (the handle given: never a new state). A key whose read the core refuses refuses the call (as
+// Python). One call where reading every key with Param makes one to three per key; Param stays the read of one key.
+func (m *Model) GetParams(deep bool) (Outputs, error) {
+	if m == nil {
+		return nil, nilModel()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.live(); err != nil {
+		return nil, err
+	}
+	state := C.int64_t(m.state.Load())
+	word := C.int64_t(0)
+	if deep {
+		word = 1
+	}
+	var result C.int64_t
+	err := m.do("estimator_get_params", func() C.int64_t {
+		return C.mojolearn_estimator_get_params(state, word, &result)
+	})
+	if err != nil {
+		return nil, err
+	}
+	defer C.mojolearn_result_free(result)
+	return resultOutputs(result, nil)
 }
 
 // CoreVersion returns the package version the loaded core library was generated with (mojolearn_core_version).

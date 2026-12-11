@@ -96,8 +96,8 @@ RUNTIME_NAMES = {
     "TimesValue", "Dst", "NamedArray", "Load",
     # unexported (runtime.go, conformance_test.go, runtime_test.go)
     "dtypeOf", "arrayView", "viewOf", "splitText", "packText", "newMatrixOf", "newTensorOf",
-    "elemSize", "newError", "kindOf", "lastError", "ccall", "bytesPtr", "textOut", "libOnce", "libErr",
-    "checkLibrary", "wrapState", "splitFields", "gridEntry", "packed", "pack", "estimatorInfo",
+    "elemSize", "newError", "lastError", "ccall", "bytesPtr", "textOut", "libOnce", "libErr",
+    "checkLibrary", "wrapState", "gridEntry", "packed", "pack", "estimatorInfo",
     "methodInfo", "nilModel", "newModel", "splitCall", "attributeAs", "attributeScalar",
     "attributeVector", "attributeTensor", "attributeAsLocked", "pinViews", "restoreModel", "loadModel", "loadModelFile", "coreMethod", "function",
     "fnArray", "resultField", "resultOutputs", "rank1or2", "digestCap", "digestRead", "abiVersion",
@@ -140,7 +140,7 @@ RUNTIME_NAMES = {
     "paramSetOf", "structOptions", "argsValues", "convertParam", "givenOptions", "goKind", "paramOptions",
     "paramInt", "paramFloat", "paramBool", "paramStr", "paramNumbers", "paramVector", "paramTexts",
     "paramMatrix", "paramEstimator", "paramEstimatorList", "paramValue", "paramTensor", "paramTensors", "paramBytes",
-    "paramTupleTexts", "paramDecimal", "paramGridKind", "presentedForm", "callNamedDsts", "listShapes",
+    "paramTupleTexts", "paramDecimal", "paramGridKind", "presentedForm", "listShapes",
     # thin5-g1 (runtime_params.go: the generated estimator's common bodies); lane go-api: newPlain for a class of no
     # parameter struct, selfOr / scalarAs for the methods of form self and the scalar non-SCORE ones
     "wrapped", "newFrom", "newPlain", "newOf", "newPlainOf", "restoreOf", "loadOf", "loadFileOf", "answerAs",
@@ -156,6 +156,10 @@ RUNTIME_NAMES = {
     # lane thin9-g1: the one text-buffer reader, the one warning reader, the one array description, an import
     # refusal's problems, a framework's model, a dict with text values
     "answerBytes", "readWarnings", "describe", "tensorStrided", "Problem", "NewFramework", "MixedDict",
+    # lane adopt-go-cpp: the one C call and its words, the core's refusal RESULT, the core forms' readers
+    "invoke", "callScratch", "dstBlock", "oneDst", "listDsts", "callMethod", "resultText", "refusalText",
+    "stateClass", "EstimatorRefs", "decodeSegment", "emptyMappings", "placeEmpty", "keyedStates", "readAnswer",
+    "attributeColumnMajor", "closedError", "wantKind",
 }
 # THE NAMES RULE OF A GENERATED TYPE (orchestrator's decision, audit left-rust, 2026-12-10; doc.go states it to users):
 # 1. a generated method or accessor keeps the CORE's name (Pascal of its Python name);
@@ -181,7 +185,9 @@ MODEL_HELPERS = {"Release", "IdentityDigest", "TrainingDigest", "RuntimeNumericM
                  "CallMethod", "OptionalItems",
                  # lane go-api: the reader of any RESULT attribute, and the *Model's unexported members the generated
                  # methods call (callSelf, callDynamic) or the accessors read through (attributeIsNone, statesOf)
-                 "AttributeResult", "callSelf", "callDynamic", "attributeIsNone", "statesOf"}
+                 "AttributeResult", "callSelf", "callDynamic", "attributeIsNone", "statesOf",
+                 # lane adopt-go-cpp: the core's whole answers (core-forms B1, B4) and the members the one call uses
+                 "Present", "GetParams", "readAnswer", "invoke", "oneDst", "callMethod", "scratch"}
 GO_WORDS = {"Model", "MarshalBinary"}
 # the names rule in the user's words, in the generated estimators file's header
 HEADER_NAMING = [
@@ -1660,10 +1666,15 @@ def dict_type(a):
 
 
 def dict_body(a):
-    """The body of a keyed state attribute's accessor: the keys read (keys_from, in the key type), the values read,
-    paired by dictOf (Python's dict(zip(keys, values)))."""
+    """The body of a keyed state attribute's accessor: a map of STATES is the core's one answer (lane adopt-go-cpp,
+    core-forms B1: runtime_forms.go keyedStates, ONE mojolearn_estimator_present; was the keys read, the states read and
+    dictOf); a map of numbers the keys read (keys_from, in the key type) and the values read, paired by dictOf (Python's
+    dict(zip(keys, values)))."""
     items = list(a.get("item_types") or [])
     kword = items[0] if items else ""
+    if a.get("state"):
+        key = {"int": "int64", "str": "string"}.get(kword, "float64")
+        return ["\treturn keyedStates[%s](e.base(), %s)" % (key, go_str(a["name"]))]
     keys = go_str(a["keyed_states"])
     if kword == "str":
         read_keys = "attributeTexts(e.base(), %s)" % keys

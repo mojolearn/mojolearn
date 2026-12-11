@@ -126,18 +126,17 @@ func namedKeywordArrays(named map[string]Array, opts []CallOption) []CallOption 
 }
 
 // callDynamic is CallMethod's call once the method's data is known (CallMethod: asked of the core by name; a generated
-// method: its own; lane go-api moved the body here unchanged): a plain fit or a partial fit is Model.fit, every other
-// call ONE mojolearn_member_call_named with the call's keyword arrays in its array block and a RESULT, read once.
+// method: its own; lane go-api moved the body here unchanged): every call, a plain fit and a partial step included,
+// ONE mojolearn_member_call_named with the call's keyword arrays in its array block and a RESULT, read once.
 func (m *Model) callDynamic(md *methodInfo, x, y Array, opts []CallOption) (Outputs, float64, error) {
 	if m == nil {
 		return nil, math.NaN(), nilModel()
 	}
-	// (lane behind-c-a E1: a plain fit given arrays is Model.fit's too, which sends them in the one call's array block;
-	// deleted: the scan of the options for arrays that sent it through a RESULT here)
-	if md.op == opPartialFit || (md.op == opFit && md.fitOutput == 0) {
-		_, err := m.fit(md, x, y, opts)
-		return Outputs{}, math.NaN(), err
-	}
+	// (lane behind-c-a E1: a plain fit given arrays takes them in the one call's array block. Lane adopt-go-cpp,
+	// core-forms B2: a plain fit and a partial step are this one call too (callMethod: the fit's flags, its warnings
+	// read), with a RESULT asked, so a fit whose schema states Python's result object (STL.fit's DecomposeResult)
+	// answers its fields here, read once; any other fit keeps none. Deleted: the detour through Model.fit, which asked
+	// no RESULT.)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if err := m.live(); err != nil {

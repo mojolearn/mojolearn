@@ -27,6 +27,7 @@ import "C"
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unsafe"
@@ -340,8 +341,71 @@ func attributeEstimator(m *Model, name string) (Estimator, error) {
 		m.EstimatorName(), name, len(es)))
 }
 
-// dictOf is Python's dict(zip(keys, values)) (plan "keyed_states": CauseSpecificCoxFitter.fitters_ keyed by causes_;
-// contract K4 "Kept"): a Go map of the two reads, which hold one value per key.
+// keyedStates is A STATE MAP KEYED BY ANOTHER ATTRIBUTE as the core answers it (lane adopt-go-cpp, core-forms B1:
+// plan "keyed_states", CauseSpecificCoxFitter.fitters_ keyed by causes_): ONE mojolearn_estimator_present
+// (Model.Present: the NAMED_STATES form, the new states and the field of their key names that "@names" names), Python's
+// dict with each key its text in the key's Go type (a whole number its digits, a float Python's repr: strconv, once
+// per key) and each value a new model the caller owns and releases. (Was: the keys attribute read, the states read and
+// dictOf's pairing, three reads, in the generated accessor.)
+func keyedStates[K int64 | float64 | string](m *Model, name string) (map[K]Estimator, error) {
+	out, err := m.Present(name)
+	if err != nil {
+		return nil, err
+	}
+	release := func() {
+		for _, o := range out {
+			if states, ok := o.Container.([]Estimator); ok {
+				for _, s := range states {
+					if s != nil {
+						_ = s.base().Release()
+					}
+				}
+			}
+		}
+	}
+	held, _ := out.Get(name)
+	states, _ := held.Container.([]Estimator)
+	var keys []string
+	for _, o := range out { // small-loop(the answer's few fields: the states and their key names)
+		switch v := o.Array.(type) {
+		case Labels:
+			keys = []string(v)
+		case TextValue:
+			keys = []string{string(v)}
+		}
+	}
+	if held.Absent && states == nil {
+		return nil, nil // (Python's None)
+	}
+	if len(keys) != len(states) {
+		release()
+		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: %s's attribute %s answered %d states and %d keys",
+			m.EstimatorName(), name, len(states), len(keys)))
+	}
+	dict := make(map[K]Estimator, len(keys))
+	for i, text := range keys { // small-loop(the dict's entries)
+		var key any
+		var perr error
+		switch any(*new(K)).(type) {
+		case string:
+			key = text
+		case int64:
+			key, perr = strconv.ParseInt(text, 10, 64)
+		default:
+			key, perr = strconv.ParseFloat(text, 64)
+		}
+		if perr != nil {
+			release()
+			return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: %s's attribute %s answered the key %q, which "+
+				"is not a %T", m.EstimatorName(), name, text, *new(K)))
+		}
+		dict[key.(K)] = states[i]
+	}
+	return dict, nil
+}
+
+// dictOf is Python's dict(zip(keys, values)) (plan "keyed_states" of values that are no states; contract K4 "Kept"):
+// a Go map of the two reads, which hold one value per key.
 func dictOf[K comparable, V any](keys []K, values []V) (map[K]V, error) {
 	if keys == nil && values == nil {
 		return nil, nil
