@@ -138,10 +138,11 @@ static void w1_call_named_case(void) {
                                         NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL,
                                         NULL, NULL, 1, akeys, arrays, rank3, shapes3, dtypes, 1, dsts, ranks, shapes,
                                         dtypes, 0, NULL, &result), "an array block on a member method");
-    REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_FIT, W1_X, W1N, W1D, MOJOLEARN_DTYPE_F32, NULL,
+    OK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_FIT, W1_X, W1N, W1D, MOJOLEARN_DTYPE_F32, NULL,
                                         0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL, NULL,
                                         NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL,
-                                        &result), "FIT through the named call");
+                                        &result));
+    CHECK(result == 0, "plain named StandardScaler.fit returned a result object");
     OK(mojolearn_member_free(family, state));
 }
 

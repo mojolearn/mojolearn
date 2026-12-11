@@ -74,20 +74,16 @@ static double p3s_len(int64_t family, int64_t state) {
     return rc ? NAN : value;
 }
 
-static int64_t p3s_field(int64_t result, const char *name, int64_t *buf);
-
-/* (p3s_n_splits / p3s_n_splits_text deleted with their last user, p3s_stored_values: lane cases2) */
-
-/* RESULT field `name` (int64) into buf; its element count, -1 when refused */
-static int64_t p3s_field(int64_t result, const char *name, int64_t *buf) {
-    int64_t rows = -1, cols = -1, dtype = -1;
-    if (mojolearn_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype) != 0) return -1;
-    int64_t count = rows * (cols > 0 ? cols : 1);
-    CHECK(dtype == MOJOLEARN_DTYPE_I64, "RESULT field %s has dtype %lld (expected int64)", name, (long long)dtype);
-    CHECK(count >= 0 && count <= P3S_CAP, "RESULT field %s has %lld elements", name, (long long)count);
-    if (count < 0 || count > P3S_CAP) return -1;
-    if (count > 0 && mojolearn_result_get(result, name, buf, count * 8, -1, &rows, &cols, &dtype) != 0) return -1;
-    return count;
+/* A grid result contains the chosen values, keyed by parameter name. Iteration
+   prefixes each field with its candidate index. The fixture values start at 1. */
+static int64_t p3s_grid_value(int64_t result, int index, const char *key) {
+    char field[64];
+    if (index >= 0) snprintf(field, sizeof field, "%d.%s", index, key);
+    else snprintf(field, sizeof field, "%s", key);
+    int64_t value = -1, dtype = -1;
+    OK(mojolearn_result_get(result, field, &value, sizeof value, MOJOLEARN_DTYPE_I64, NULL, NULL, &dtype));
+    CHECK(dtype == MOJOLEARN_DTYPE_I64, "grid field %s has dtype %lld", field, (long long)dtype);
+    return value;
 }
 
 /* lane thin3-core: every split method answers THE PAIRS FORM (core/schema/split.json "pairs"; core/member_result.mojo
@@ -467,22 +463,17 @@ static void p3s_param_grid(void) {
     int64_t result = p3s_iter(family, state, 0, 0);
     CHECK(result > 0, "iter(ParameterGrid) refused: %s", last_error());
     if (result > 0) {
-        int64_t buf[P3S_CAP];
-        static const int64_t dicts[6] = {0, 0, 0, 0, 0, 0};
-        static const int64_t choices[12] = {0, 0, 1, 0, 2, 0, 0, 1, 1, 1, 2, 1};
-        int64_t got = p3s_field(result, "dict", buf);
-        CHECK(p3s_same(buf, got, dicts, 6), "ParameterGrid dicts differ from the fixture's");
-        got = p3s_field(result, "choices", buf);
-        CHECK(p3s_same(buf, got, choices, 12), "ParameterGrid candidates differ from the fixture's two_keys order");
+        for (int i = 0; i < 6; i++) {
+            CHECK(p3s_grid_value(result, i, "a") == 1 + i / 3 && p3s_grid_value(result, i, "b") == 1 + i % 3,
+                  "ParameterGrid candidate %d differs from the fixture's two_keys order", i);
+        }
         OK(mojolearn_result_free(result));
     }
     result = p3s_iter(family, state, 1, -1);
     CHECK(result > 0, "ParameterGrid[-1] refused: %s", last_error());
     if (result > 0) {
-        int64_t buf[P3S_CAP];
-        static const int64_t last[2] = {2, 1};
-        int64_t got = p3s_field(result, "choices", buf);
-        CHECK(p3s_same(buf, got, last, 2), "ParameterGrid[-1] is not the fixture's last candidate (a=1, b=2)");
+        CHECK(p3s_grid_value(result, -1, "a") == 2 && p3s_grid_value(result, -1, "b") == 3,
+              "ParameterGrid[-1] is not the fixture's last candidate (a=2, b=3)");
         OK(mojolearn_result_free(result));
     }
     REFUSED(p3s_iter(family, state, 1, 6) < 0 ? 1 : 0, "ParameterGrid[6] of six");
@@ -496,17 +487,15 @@ static void p3s_param_grid(void) {
     OK(p3s_new("ParameterSampler", 2, k, kk, nn, ii, NULL, &family, &state));
     p3s_grid(state, 0, "alpha", 4);
     CHECK(p3s_len(family, state) == 2.0, "len(ParameterSampler(n_iter=2)): %s", last_error());
-    int64_t picks[2][2];
+    int64_t picks[2][2] = {{0}};
     for (int round = 0; round < 2; round++) {
         result = p3s_iter(family, state, 0, 0);
         CHECK(result > 0, "iter(ParameterSampler) refused: %s", last_error());
         if (result <= 0) continue;
-        int64_t buf[P3S_CAP];
-        int64_t got = p3s_field(result, "choices", buf);
-        CHECK(got == 2 && buf[0] != buf[1] && buf[0] >= 0 && buf[0] < 4 && buf[1] >= 0 && buf[1] < 4,
+        for (int i = 0; i < 2; i++) picks[round][i] = p3s_grid_value(result, i, "alpha");
+        CHECK(picks[round][0] != picks[round][1] && picks[round][0] >= 1 && picks[round][0] <= 4 &&
+              picks[round][1] >= 1 && picks[round][1] <= 4,
               "ParameterSampler(n_iter=2) did not sample two distinct candidates of four");
-        picks[round][0] = buf[0];
-        picks[round][1] = buf[1];
         OK(mojolearn_result_free(result));
     }
     CHECK(picks[0][0] == picks[1][0] && picks[0][1] == picks[1][1], "ParameterSampler(random_state=0) draws differ");
@@ -643,10 +632,10 @@ static void p3s_stored_rows(void) {
         int64_t result = p3s_iter(family_, state_, 0, 0);
         CHECK(result > 0, "iter(ParameterSampler) refused: %s", last_error());
         if (result > 0) {
-            int64_t buf[P3S_CAP];
-            int64_t got = p3s_field(result, "choices", buf);
-            CHECK(p3s_same(buf, got, P3S_ROWS_SAMPLER_CHOICES, P3S_ROWS_SAMPLER_COUNT),
-                  "ParameterSampler(random_state=0) candidates differ from the Python package's");
+            for (int i = 0; i < P3S_ROWS_SAMPLER_COUNT; i++) {
+                CHECK(p3s_grid_value(result, i, "alpha") == P3S_ROWS_SAMPLER_CHOICES[i] + 1,
+                      "ParameterSampler(random_state=0) candidate %d differs from the Python package's", i);
+            }
             OK(mojolearn_result_free(result));
         }
         OK(mojolearn_member_free(family_, state_));
