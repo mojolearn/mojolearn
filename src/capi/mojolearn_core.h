@@ -239,7 +239,8 @@
  *   mojolearn_estimator_class           buf may be NULL (asks the length); length may be NULL with a buf
  *   mojolearn_estimator_model_format    estimator may NOT be NULL; buf may be NULL (asks the length); length may be NULL
  *                                       with a buf
- *   mojolearn_estimator_closed_text     as mojolearn_estimator_model_format (lane core12)
+ *   mojolearn_estimator_closed_text     as mojolearn_estimator_model_format (lane core12); buf NULL with cap -1: the
+ *                                       words as the thread's refusal (B8b)
  *   mojolearn_estimator_grid            key may NOT be NULL; kinds, numbers by n; the rest as new_with_handles
  *   mojolearn_estimator_folds           train, test by n_train, n_test
  *   mojolearn_estimator_notice          buf (asks the length) and every out may be NULL
@@ -2041,7 +2042,10 @@ int64_t mojolearn_estimator_model_format(const char *estimator, char *buf, int64
  * close / reset / move: it holds no state the core could name), by the text buffer protocol: the class's own words
  * where its schema states them ("RuntimeError: ParallelCausalLM is closed"), else the core's one default "RuntimeError:
  * this <Class> has been closed" (the old package's). The adapter raises them as any refusal (the class word first), so
- * no language keeps words of its own. A schema read: any time, any thread; read on the refusal path only. */
+ * no language keeps words of its own. A schema read: any time, any thread; read on the refusal path only.
+ * ABI 15 (lane core-forms, B8b; same bump, signature unchanged): buf NULL with cap -1 asks the words AS A REFUSAL: they
+ * become the calling thread's last refusal and the call returns 1, a refusal (*length answered when given), so
+ * mojolearn_core_last_error_result answers their kind and message and no adapter classes a text. */
 int64_t mojolearn_estimator_closed_text(const char *estimator, char *buf, int64_t cap, int64_t *length);
 
 /* scikit-learn's set_params on a state made by name: the n named values (as mojolearn_estimator_new_with_handles

@@ -6175,14 +6175,20 @@ def mojolearn_estimator_closed_text(estimator: Int, buf: Int, cap: Int, length: 
     """Lane core12 (last-g1 (a)): the refusal words of a call on a CLOSED (freed, reset, moved-from) model of class
     `estimator` (a name), by the text buffer protocol (`*length` the byte count first, so a refused buffer still answers
     it). The adapter raises them as the core's refusal (the class word first). A schema read: no state; read on the
-    refusal path only."""
-    if buf == 0 and length == 0:
+    refusal path only.
+    Lane core-forms (B8b; was Julia `_live` + `_error_kind` / `_refusal_fields`, R `.ml_condition`: each classed the words
+    itself): buf NULL with cap -1 ASKS THE WORDS AS A REFUSAL: they become the calling thread's last refusal and the call
+    returns 1, a refusal (*length still answered when given), so mojolearn_core_last_error_result answers their kind
+    and message and no adapter classes a text. Refusal path only (one compare more)."""
+    if buf == 0 and length == 0 and cap != -1:
         return _arguments("mojolearn_estimator_closed_text: buf and length are both NULL")
     try:
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
         var text = schema_closed_text(e)
         if length != 0:
             _put(length, text.byte_length())
+        if buf == 0 and cap == -1:
+            return _refused(text^)  # B8b: the words as the thread's refusal
         _copy_name(text, buf, cap, "the closed words")
         return CAPI_OK
     except error:
