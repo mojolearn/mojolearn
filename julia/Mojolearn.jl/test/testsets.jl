@@ -329,6 +329,11 @@ fixture(case) = FIXTURES[case.fixture]
 case_x(fx) = permutedims(reshape(fx.x, fx.cols, fx.rows))
 slot(est, name) = Mojolearn._METHODS[findfirst(s -> s.estimator == est && s.name == name, Mojolearn._METHODS)]
 has_input(est, bit) = (slot(est, "fit").inputs & bit) != 0
+# a fit with no X input at all (a label transformer, a forecaster's series, a fit on the constructor's arrays). An
+# OPTIONAL X ("X:F32[n,d]?") sets NO_X beside X (IPWEstimator, the AFT fitters, the recurrent classifiers): its fit
+# keeps the fixture's X, as the C runner's case_fit_of does (lane r8-jrlo, round 8: NO_X alone dropped X, and
+# IPWEstimator refused "X is required when p is not given" in R's replay; Julia's had the same rule)
+no_x_at_all(est) = has_input(est, Mojolearn._INPUT.no_x) && !has_input(est, Mojolearn._INPUT.X)
 
 # a case's construct values with `extra` added (the extra value wins), as keywords
 function params_of(case, extra::Pair{Symbol}...)
@@ -387,7 +392,7 @@ function case_fit!(case, m; kw...)
         return cfit!(case, m, fx.y; kw...)
     elseif form == 4 || form == "y_pairs"
         return cfit!(case, m, case_x(fx), hcat(Float64.(fx.y_codes), fx.y); kw...)
-    elseif form == "y_only" || has_input(est, Mojolearn._INPUT.no_x)
+    elseif form == "y_only" || no_x_at_all(est)
         return cfit!(case, m, y; kw...)
     elseif form == "label_counts"
         return cfit!(case, m, ones(fx.rows, 1), y; kw...)
@@ -471,7 +476,7 @@ end
         y = case_y(est, fx)
         gpu_only_here(case) && continue
         @test refuses(() -> case_fit!(case, model_of(est, params_of(case)); bogus = true), case.unknown_keyword)
-        (get(case, :fit_form, "xy") == "xy" && !has_input(est, Mojolearn._INPUT.no_x)) || continue
+        (get(case, :fit_form, "xy") == "xy" && !no_x_at_all(est)) || continue
         if case.labels
             # numeric labels: the core encodes them, predicts them back in the fit's eltype and keeps classes_
             for labels in (Float64.(fx.y_codes) .* 10, Int32.(fx.y_codes) .* Int32(10))
@@ -571,7 +576,7 @@ end
         est = case.estimator
         (has_input(est, Mojolearn._INPUT.y) && !has_input(est, y_optional)) || continue
         X = case_x(fixture(case))
-        if has_input(est, Mojolearn._INPUT.no_x)
+        if no_x_at_all(est)
             # a fit of y alone (a label transformer, a forecaster): no y at all
             @test refuses(() -> cfit!(case, model_of(est, params_of(case))),
                           "TypeError: $est.fit() missing 1 required positional argument: 'y'"; exact = true)
@@ -1068,9 +1073,12 @@ end
         @info "LabelEncoder.transform is not offered at this schema"
     end
     if offers(:KFold, "split")
-        # a splitter (no fit): Base.split extended for its type, its folds read by name from the RESULT
+        # a splitter (no fit): Base.split extended for its type. The core answers its (train, test) pairs, one per split
+        # (the core's container, decided 2026-12-09; lane r8-jrlo: was the flat train / train_ends / test / test_ends
+        # fields read by name, which the core no longer answers), positions from 1: every row is tested once
         folds = split(KFold(n_splits = 3), X)
-        @test folds isa NamedTuple && hasproperty(folds, :train) && hasproperty(folds, :test)
+        @test length(folds) == 3 && all(f -> length(f) == 2, folds)
+        @test sort(vcat((collect(f[2]) for f in folds)...)) == collect(1:size(X, 1))
     else
         @info "KFold.split is not offered at this schema"
     end
