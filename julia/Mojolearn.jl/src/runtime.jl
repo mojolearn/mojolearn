@@ -639,8 +639,9 @@ end
 # What the generated file gives per estimator; an estimator without value forms or readings has these.
 const _NO_TYPES = Dict{String,String}()
 _param_types(::Type) = _NO_TYPES
-# lane adapt2 (offer.attribute_answer): name => (:class_value, text) | (:param,) | (:dict_keys, keys) | (:json_of, slot)
-# | (:keyed, keys attribute) (a state attribute keyed by another: plan `keyed_states`)
+# lane adapt2 (offer.attribute_answer): name => (:class_value, text) | (:param,) (the core answers it; its dicts are
+# Dicts) | (:json_of, slot). (lane adopt-jl-lean, core-forms B1: (:dict_keys, keys) and (:keyed, keys attribute) are
+# the core's present answers, no longer emitted)
 # (ABI 14, lane adapters2: a sentinel attribute is the core's PRESENT_OPTIONAL / PRESENT_NONE form, never decoded here;
 # ABI 15, lane adapters-thin: every other container attribute is the core's PRESENT_RESULT, read nested)
 _answers(::Type) = Dict{String,Tuple}()

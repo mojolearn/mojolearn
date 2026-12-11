@@ -1107,15 +1107,12 @@ def constructor(e, rows=None, kw_docs=None):
         if form == "class_value":
             answers.append("%s => (:class_value, %s)" % (jl_string(a["name"]), jl_string(str(a["class_value"]))))
         elif form == "param":
+            # (lane adopt-jl-lean, core-forms B1: the core answers the construction value; the mark says its dict
+            # values are Julia's Dicts, as get_params gives them: src/runtime.jl `_present`'s `dicts`)
             answers.append("%s => (:param,)" % jl_string(a["name"]))
-        elif form == "dict_keys":
-            answers.append("%s => (:dict_keys, %s)" % (jl_string(a["name"]), jl_strings(a["dict_keys"])))
-        # (thin6-g2, decided item 2: no (:rows, ...) answer: a "container_rows" attribute is the core's nested RESULT
-        # like every container attribute, read by the one nested reader)
-        elif a["keyed_states"]:
-            # plan `keyed_states`: a STATE attribute keyed by another (SurvivalX fitters_ by causes_): a Dict of the two
-            answers.append("%s => (:keyed, %s)" % (jl_string(a["name"]), jl_string(a["keyed_states"])))
-        # (a "none_sentinel" attribute is the core's PRESENT_OPTIONAL / PRESENT_NONE form: no answer here, ABI 14)
+        # (lane adopt-jl-lean, core-forms B1: no (:dict_keys, keys) and no (:keyed, keys attribute) answers: the core
+        # answers a mapping container and keyed states (NAMED_STATES), mojolearn_estimator_present. thin6-g2: no
+        # (:rows, ...) answer. ABI 14: a "none_sentinel" attribute is the core's PRESENT_OPTIONAL / PRESENT_NONE form)
     offered = {m["name"] for m in e["offered_methods"]}
     for attr, method in e["json_answers"]:
         # (an attribute Python builds from the hidden method's JSON document (plan "json_answers"): that document,
