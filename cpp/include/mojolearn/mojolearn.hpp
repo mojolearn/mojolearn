@@ -3258,11 +3258,8 @@ inline void read_result_notices(std::int64_t handle, std::vector<Warning> &into)
     });
 }
 
-/// The name of a RESULT's field `k` (mojolearn_result_name, the text buffer protocol).
-inline std::string result_name(std::int64_t handle, std::int64_t k) {
-    return answer([&](auto buf, std::int64_t cap, std::int64_t *n) { return mojolearn_result_name(handle, k, buf, cap, n); },
-                  "result_name");
-}
+// (Deleted, lane fields-form: result_name, a field's name by two mojolearn_result_name calls; the names come from the
+// RESULT's one read, ResultRead::names.)
 
 /// Every PUBLIC field of a RESULT handle (mojolearn_result_count / _name / _shape / _get: the core lists no '@' form
 /// field and no notices; lane adapters-thin, rows 13-15), in the result's order: its rank and extents, then ONE copy
