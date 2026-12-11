@@ -125,7 +125,7 @@
     X(estimator_class) X(estimator_set_params) X(estimator_get_param)                                                \
     X(estimator_get_param_items) X(estimator_get_param_sizes) X(estimator_notice) X(function_find)                    \
     X(function_describe) X(function_output) X(device_word)                                                              \
-    X(function_call_form) X(function_call) X(result_get) X(result_shape) X(result_count)                               \
+    X(function_call_form) X(function_call) X(result_get) X(result_shape)                                               \
     X(result_name)                                                                                                      \
     X(result_notice) X(result_free) X(result_form) X(result_fields) X(verify_run) X(verify_coverage)               \
     X(result_read) X(estimator_present_read) X(estimator_get_params_read)                                             \
