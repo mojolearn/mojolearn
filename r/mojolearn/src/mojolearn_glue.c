@@ -755,7 +755,7 @@ static void ml_release(SEXP ptr) {
     /* a nonzero return is a handle the store no longer knows: nothing to do about it in a finalizer */
     (void)mojolearn_member_free(h->family, h->state);
     /* (ABI 11: the protected slot, the LENT buffers ml_keep_lent hung there, stays with the pointer until R collects it:
-     * a state handed out by this one, ml_attribute_states, holds this pointer for the buffers it may borrow) */
+     * a state handed out by this one, ml_result_models, holds this pointer for the buffers it may borrow) */
     free(h);
 }
 
@@ -2982,11 +2982,10 @@ SEXP ml_set_params(SEXP state, SEXP keys, SEXP kinds, SEXP numbers, SEXP integer
     return R_NilValue;
 }
 
-/* scikit-learn's get_params()[key] of the state (mojolearn_estimator_get_param, then mojolearn_estimator_get_param_items
- * for a value with elements): list(kind, number, integer, bits, text, handle, numbers, integers, integer_bits, texts):
- * `integer` the INT's value as a double, `bits` its exact int64 words (R/model.R makes a bit64::integer64 of them when
- * a double cannot hold it), `numbers` / `integers` (+ `integer_bits`) / `texts` the elements (NULL when the kind has
- * none). R/model.R turns it into the R value. */
+/* scikit-learn's get_params()[key] of the state as mojolearn_estimator_get_param answers it (the member-case runner's
+ * get_param word, tests/testthat/helper-member_cases.R `mc_get_param`): list(kind, number, integer, bits, text,
+ * handle): `integer` the INT's value as a double, `bits` its exact int64 words, `text` a TEXT's (the text buffer
+ * protocol). One core call (two for a text longer than ML_NAME_CAP). */
 SEXP ml_get_param(SEXP state, SEXP key_) {
     ml_handle *h = ml_live(state);
     const char *key = ml_string(key_, "key");
@@ -2998,9 +2997,8 @@ SEXP ml_get_param(SEXP state, SEXP key_) {
                  mojolearn_estimator_get_param(h->state, key, &kind, &number, &integer, ML_TB, ML_TC, &length,
                                                &handle));
     if (rc != 0) ml_raise_core("estimator_get_param", rc);
-    static const char *names[] = {"kind", "number", "integer", "bits", "text", "handle", "numbers", "integers",
-                                  "integer_bits", "texts"};
-    SEXP out = PROTECT(ml_named_list(10, names));
+    static const char *names[] = {"kind", "number", "integer", "bits", "text", "handle"};
+    SEXP out = PROTECT(ml_named_list(6, names));
     SET_VECTOR_ELT(out, 0, Rf_ScalarInteger((int)kind));
     SET_VECTOR_ELT(out, 1, Rf_ScalarReal(number));
     SET_VECTOR_ELT(out, 2, Rf_ScalarReal((double)integer));
@@ -3011,100 +3009,10 @@ SEXP ml_get_param(SEXP state, SEXP key_) {
     /* the TEXT (its *text_length bytes; 0 for every other kind: "") */
     SET_VECTOR_ELT(out, 4, Rf_ScalarString(Rf_mkCharLenCE(text, kind == MOJOLEARN_VALUE_TEXT ? (int)length : 0, CE_UTF8)));
     SET_VECTOR_ELT(out, 5, Rf_ScalarReal((double)handle));
-    if (kind == MOJOLEARN_VALUE_DATETIMES) {
-        /* ABI 15 (lane forms-c item 2f; mojolearn_estimator_get_param_times): a DATETIMES value's elements in R's own
-         * tick, whole SECONDS since 1970 (unit 7 's', count 1: the core converts and floors; NaT is INT64_MIN), as the
-         * doubles of `numbers`, which R/model.R wraps as POSIXct (`.ml_param_value`); nothing converted here but the
-         * int64 -> double of R's numeric vector */
-        int64_t count = 0;
-        ML_CHECK("estimator_get_param_times",
-                 mojolearn_estimator_get_param_times(h->state, key, 7, 1, 0, NULL, 0, &count));
-        if (count < 0 || count > INT_MAX) Rf_error("mojolearn: %s answered %lld times", key, (long long)count);
-        int64_t *ticks = (int64_t *)ml_alloc(count > 0 ? count : 1, sizeof(int64_t));
-        ML_CHECK("estimator_get_param_times",
-                 mojolearn_estimator_get_param_times(h->state, key, 7, 1, 0, ticks, count, &count));
-        SEXP tv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)count));
-        double *tvd = REAL(tv);  /* taken once */
-        for (int64_t k = 0; k < count; k++) tvd[k] = ticks[k] == INT64_MIN ? NA_REAL : (double)ticks[k];
-        SET_VECTOR_ELT(out, 6, tv);
-        UNPROTECT(2);
-        return out;
-    }
-    if (kind == MOJOLEARN_VALUE_TREE || kind == MOJOLEARN_VALUE_DICT) {
-        /* lane thin8-g2 (core8 g2 #6; mojolearn_estimator_get_param_tree): a NESTED value (a param_grid, param groups;
-         * core9 item 4: a DICT too, answered as a TREE_DICT of its text / number keys and values: the items branch's
-         * dict key split below is no longer reached)
-         * whole, in the TREE form a caller sends, sized by a first call: `integers` its 2n node words (as doubles: every
-         * word is a kind | count << 8 or an exact int / handle), `numbers` its n node numbers, `texts` its n node texts
-         * (a character vector). R/model.R `.ml_tree_value` decodes the nodes; nothing is decided here. */
-        int64_t n = 0, tlen = 0;
-        ML_CHECK("estimator_get_param_tree",
-                 mojolearn_estimator_get_param_tree(h->state, key, &n, NULL, NULL, NULL, 0, &tlen));
-        if (n < 1 || n > INT_MAX / 2 || tlen < 0) Rf_error("mojolearn: %s answered %lld nodes", key, (long long)n);
-        int64_t *words = (int64_t *)ml_alloc(2 * n, sizeof(int64_t));
-        char *tbuf = (char *)ml_alloc(tlen + 1, 1);
-        SEXP nv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n));
-        ML_CHECK("estimator_get_param_tree",
-                 mojolearn_estimator_get_param_tree(h->state, key, &n, words, REAL(nv), tbuf, tlen + 1, &tlen));
-        SEXP wv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)(2 * n)));
-        double *wvd = REAL(wv);  /* taken once */
-        for (int64_t k = 0; k < 2 * n; k++) wvd[k] = (double)words[k];  /* small-loop(the value's node words) */
-        SEXP tv = PROTECT(Rf_allocVector(STRSXP, (R_xlen_t)n));
-        int64_t at = 0;
-        for (int64_t k = 0; k < n && at <= tlen; k++) {  /* small-loop(the value's node texts, NUL-ended back to back) */
-            int64_t len = 0;
-            while (at + len < tlen && tbuf[at + len] != '\0') len++;  /* small-loop(one node's text) */
-            SET_STRING_ELT(tv, (R_xlen_t)k, Rf_mkCharLenCE(tbuf + at, (int)len, CE_UTF8));
-            at += len + 1;
-        }
-        SET_VECTOR_ELT(out, 6, nv);
-        SET_VECTOR_ELT(out, 7, wv);
-        SET_VECTOR_ELT(out, 9, tv);
-        UNPROTECT(4);
-        return out;
-    }
-    /* (ABI 11: `number` is an ARRAY's column count) */
-    int is_ints = kind == MOJOLEARN_VALUE_INTEGERS;
-    int with_items = kind == MOJOLEARN_VALUE_NUMBERS || kind == MOJOLEARN_VALUE_ARRAY || is_ints ||
-                     kind == MOJOLEARN_VALUE_TEXTS || kind == MOJOLEARN_VALUE_ESTIMATOR_LIST;
-    if (with_items) {
-        /* lane behind-c-b (E3, mojolearn_estimator_get_param_sizes): the exact element counts of the value's three parts,
-           sized by the core (was the sizing call of mojolearn_estimator_get_param_items and this glue's per-kind table:
-           doubles 2 x count, integers for INTEGERS / ESTIMATOR_LIST only, none for a TEXTS value). One call, as before */
-        int64_t n_numbers = 0, n_ints = 0, tlen = 0, count = 0;
-        ML_CHECK("estimator_get_param_sizes", mojolearn_estimator_get_param_sizes(h->state, key, &n_numbers, &n_ints,
-                                                                                  &tlen));
-        if (n_numbers < 0 || n_numbers > INT_MAX || n_ints < 0 || n_ints > INT_MAX || tlen < 0) {
-            Rf_error("mojolearn: %s answered %lld items", key, (long long)(n_numbers > n_ints ? n_numbers : n_ints));
-        }
-        double *nums = (double *)ml_alloc(n_numbers > 0 ? n_numbers : 1, sizeof(double));
-        int64_t *ints = (int64_t *)ml_alloc(n_ints > 0 ? n_ints : 1, sizeof(int64_t));
-        char *tbuf = (char *)ml_alloc(tlen + 1, 1);
-        tbuf[0] = '\0';
-        ML_CHECK("estimator_get_param_items", mojolearn_estimator_get_param_items(
-            h->state, key, n_numbers > 0 ? nums : NULL, n_numbers, n_ints > 0 ? ints : NULL, n_ints,
-            tbuf, tlen + 1, &count, &tlen));
-        SEXP nv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n_numbers));
-        if (n_numbers > 0) memcpy(REAL(nv), nums, (size_t)n_numbers * sizeof(double));
-        SET_VECTOR_ELT(out, 6, nv);
-        UNPROTECT(1);
-        if (n_ints > 0 || is_ints || kind == MOJOLEARN_VALUE_ESTIMATOR_LIST) {
-            SEXP iv = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n_ints));
-            SEXP ib = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)n_ints));
-            double *ivd = REAL(iv);  /* taken once (REAL() is a call into R per use) */
-            for (int64_t k = 0; k < n_ints; k++) ivd[k] = (double)ints[k];  /* the parameter's elements */
-            if (n_ints > 0) memcpy(REAL(ib), ints, (size_t)n_ints * sizeof(int64_t));
-            SET_VECTOR_ELT(out, 7, iv);
-            SET_VECTOR_ELT(out, 8, ib);
-            UNPROTECT(2);
-        }
-        if (tlen > 0) {
-            /* items joined by "\x1f" (a dict's text keys, a TEXTS value's items, an estimator list's names) */
-            SEXP tv = PROTECT(Rf_ScalarString(Rf_mkCharLenCE(tbuf, (int)tlen, CE_UTF8)));
-            SET_VECTOR_ELT(out, 9, tv);
-            UNPROTECT(1);
-        }
-    }
+    /* (Deleted, lane adopt-r-matlab (core-forms B4): the value's elements, numbers / integers / texts, read by
+     * mojolearn_estimator_get_param_times, _get_param_tree or _get_param_sizes + _get_param_items, for R/model.R's
+     * per-key get_params decoding: get_params() reads the core's whole answer, `.ml_get_params`; the member-case
+     * runner's get_param word reads the kind, number, integer, handle and text only.) */
     UNPROTECT(1);
     return out;
 }
