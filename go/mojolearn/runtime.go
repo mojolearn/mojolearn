@@ -3342,7 +3342,7 @@ func (b *readBuffers) finish(result C.int64_t) (*resultRead, C.int64_t) {
 		b := max(int(form[5]), 1)
 		words = make([]C.int64_t, fieldWords*n)
 		names = make([]byte, b)
-		rc = C.mojolearn_result_read(result, &form[0], &words[0], C.int64_t(n), (*C.char)(unsafe.Pointer(&names[0])), C.int64_t(b))
+		rc := C.mojolearn_result_read(result, &form[0], &words[0], C.int64_t(n), (*C.char)(unsafe.Pointer(&names[0])), C.int64_t(b))
 		if rc != 0 {
 			return nil, rc
 		}
@@ -3419,8 +3419,7 @@ func (r *resultRead) field(name string) (Array, error) {
 func (r *resultRead) fieldAt(i int) (Array, error) {
 	w := r.words[fieldWords*i : fieldWords*(i+1)]
 	rank, dt := w[2], w[1]
-	shape := make([]C.int64_t, int(C.MOJOLEARN_FUNCTION_RANK_MAX))
-	copy(shape, w[3:11])
+	shape := w[3:11]
 	// mojolearn_result_get's rows / cols: rank 0 one value, rank 1 (n, 0), rank 2 (rows, cols) or zero-width (rows,
 	// MOJOLEARN_COLS_ZERO_WIDTH), rank 3+ its first extent and the product of the rest; a TEXT field's cols its bytes
 	rows, cols := C.int64_t(1), C.int64_t(0)
