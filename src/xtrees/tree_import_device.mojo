@@ -405,12 +405,12 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
         if cb.width != fo.n_features or keyed:
             var batch = cb.features.project(ctx, x_addr, n, d, keys_addr, info_addr, keyed)
             var width = cb.width
-            _catboost_predict_device(ctx, fo, batch.x.unsafe_ptr(), dst_addr, n, width, kind, t0, t1)
+            _catboost_predict_device(ctx, fo, batch.x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dst_addr, n, width, kind, t0, t1)
             _ = batch^
         else:
             var raw = ctx.enqueue_create_buffer[DType.float32](n * d)
             ctx.enqueue_copy(dst_buf=raw, src_ptr=F32P(unsafe_from_address=x_addr))
-            _catboost_predict_device(ctx, fo, raw.unsafe_ptr(), dst_addr, n, d, kind, t0, t1)
+            _catboost_predict_device(ctx, fo, raw.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dst_addr, n, d, kind, t0, t1)
             _ = raw^
         return
     var dx = ctx.enqueue_create_buffer[DType.float32](n * d)

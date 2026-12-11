@@ -18,16 +18,16 @@ comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
 
 
 def _project_kernel(n: Int64, d: Int32, raw_width: Int32, width: Int32, x: _F32P, hashes: _U32P,
-                    desc: _I32P, words: _U64P, out: _F32P):
+                    desc: _I32P, words: _U64P, dst: _F32P):
     var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if u < Int(n) * Int(width):
-        out[unsafe_offset=u] = cb_project_cell(u, Int(n), Int(d), Int(raw_width), Int(width), x, hashes, desc, words)
+        dst[unsafe_offset=u] = cb_project_cell(u, Int(n), Int(d), Int(raw_width), Int(width), x, hashes, desc, words)
 
 
-def _prefix_kernel(n: Int64, d: Int32, width: Int32, x: _F32P, out: _F32P):
+def _prefix_kernel(n: Int64, d: Int32, width: Int32, x: _F32P, dst: _F32P):
     var u = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if u < Int(n) * Int(width):
-        out[unsafe_offset=u] = x[unsafe_offset=(u // Int(width)) * Int(d) + u % Int(width)]
+        dst[unsafe_offset=u] = x[unsafe_offset=(u // Int(width)) * Int(d) + u % Int(width)]
 
 
 struct CatBoostProjectedBatch(Movable):
