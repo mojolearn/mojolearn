@@ -488,7 +488,7 @@ def _nap():
     var request = List[Int64](length=2, fill=Int64(0))
     var remaining = List[Int64](length=2, fill=Int64(0))
     request[1] = 50000000
-    _ = external_call["nanosleep", c_int](Int(request.unsafe_ptr()), Int(remaining.unsafe_ptr()))
+    _ = external_call["nanosleep", c_int](request.unsafe_ptr(), remaining.unsafe_ptr())
     _ = len(request)
     _ = len(remaining)
 
