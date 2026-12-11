@@ -2843,7 +2843,6 @@ func (m *Model) sparseCall(md *methodInfo, x *CSR, opts []CallOption) (Array, er
 	// lane behind-c-a: each CSR part read ONCE in the CSR's element type, converted by the core (fieldAs:
 	// mojolearn_result_get's dst dtype); an absent part is X's own. (Deleted: the read of every field in its stored
 	// dtype and float64sOf / int64sOf, this runtime's conversion loops over the elements.)
-	var err error
 	if out.Data, err = fieldAs[float64](result, keyCString("data")); err != nil {
 		return nil, err
 	}

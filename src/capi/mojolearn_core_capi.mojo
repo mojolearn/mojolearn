@@ -1253,7 +1253,7 @@ def mojolearn_core_last_error_result(result: Int) abi("C") -> Int:
                     for p in range(3):  # small-loop(a problem's name, op and why)
                         var part = String(parts[p]) if p < len(parts) else String("")
                         if p == 1 and part.byte_length() == 0:
-                            fields.append(ResultArray(base + "." + String(p), MEMBER_NONE, 0, 0, 0, List[UInt8]()))
+                            fields.append(ResultArray(base + "." + String(p), CAPI_DTYPE_NONE, 0, 0, 0, List[UInt8]()))
                         else:
                             fields.append(_refusal_text_field(base + "." + String(p), part))
                     nesting.as_tuple(base, 3)
