@@ -83,7 +83,11 @@ def admit(version, reports):
         cells = doc.get("cells") or []
         columns[column] = {"path": str(reports[column]), "sha256": sha, "provenance": doc.get("provenance"),
                            "counts": doc.get("counts"), "verdict": doc.get("verdict"),
-                           "lanes": len(cells), "ms": round(sum(int(c.get("ns") or 0) for c in cells) / 1e6, 3)}
+                           "lanes": len(cells), "ms": round(sum(int(c.get("ns") or 0) for c in cells) / 1e6, 3),
+                           # lane changed-only: the units this column took from a prior record of the same bytes
+                           # (tools/release_changed.py); their cells are compared below like every other cell
+                           "reused_units": sorted(u for u, i in (doc.get("units") or {}).items()
+                                                  if isinstance(i, dict) and i.get("status") == "reused")}
         for c in cells:
             key = (int(c.get("kind", 0)), str(c.get("lane")))
             outcome = str(c.get("outcome", "")).upper()

@@ -41,7 +41,7 @@ from core.native_json_value import (
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.member_schema_table import SCHEMA_PACKAGE_VERSION
+from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.sha256 import Sha256
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED
 from core.fn_entry_kit import fn_text
@@ -285,7 +285,7 @@ def catalog_verify_run[E: Exec & Movable & Deinitable, KIND: Int](
     var expected = String()
     var has_expected = False
     var versions = json_member(doc, entry, "versions")
-    var cell_versions = json_member(doc, versions, String(SCHEMA_PACKAGE_VERSION)) if versions >= 0 and doc.kind[versions] == JSON_OBJECT else -1
+    var cell_versions = json_member(doc, versions, package_version()) if versions >= 0 and doc.kind[versions] == JSON_OBJECT else -1
     var cell = json_member(doc, cell_versions, mode) if cell_versions >= 0 and doc.kind[cell_versions] == JSON_OBJECT else -1
     var digests = json_member(doc, cell, "digests") if cell >= 0 and doc.kind[cell] == JSON_OBJECT else -1
     if digests >= 0 and doc.kind[digests] == JSON_OBJECT and json_count(doc, digests) > 0:
@@ -296,7 +296,7 @@ def catalog_verify_run[E: Exec & Movable & Deinitable, KIND: Int](
     var out = JsonDoc()
     var o = json_add_object(out)
     json_put(out, o, "name", json_add_string(out, name))
-    json_put(out, o, "version", json_add_string(out, String(SCHEMA_PACKAGE_VERSION)))
+    json_put(out, o, "version", json_add_string(out, package_version()))
     json_put(out, o, "numeric_mode", json_add_string(out, mode))
     json_put(out, o, "vendor", json_add_string(out, member_used_vendor_name(MEMBER_ROUTE_VENDOR)))
     json_put(out, o, "digest", json_add_string(out, digest))

@@ -15,10 +15,13 @@ DO NOT USE OLD PYTHON ONLY CODE"; AGENTS.md "The old Python-only code is not use
 release"): the CORE RECORDS of the release's one verification and nothing of the old gates:
 
   core-verify/<column>.json.gz   each column's core verify evidence document (format
-                                 mojolearn.core-verify-evidence.v1: tools/ops/core_verify_column.sh's core-verify.json,
-                                 or the CPU column's verify-mojolearn_core.json from the release build), gzipped
+                                 mojolearn.core-verify-evidence.v1: tools/ops/core_verify_column.sh's core-verify.json;
+                                 the CPU column's from the release build's core-verify/cpu/), gzipped
                                  byte for byte; its manifest row keeps the sha256 of the original bytes, the one the
                                  admission recorded. Columns: cpu, metal, cuda, ptx, hip.
+  core-verify/<column>.record.json.gz   (optional; lane changed-only) the column's record (tools/release_changed.py
+                                 pack: its passed units' documents and its keys when they were bound to the bytes that
+                                 ran): the next release's column takes a unit unchanged against it
   core-verify/admit.json         the admission (tools/ops/core_verify_admit.py, mojolearn.core-verify-admit.v1)
   core-verify/ledger.json        the ledger over those records (tools/release_core_columns.py ledger)
   core-verify/references.json    a summary of the references the frozen source compiled into every library
@@ -100,6 +103,8 @@ class Context:
     date: str                         # the CHANGELOG publication date (or the record's day)
     rel: Path                         # the release evidence directory of this freeze
     columns: dict = dataclasses.field(default_factory=dict)    # column (admit word or release.py name) -> evidence
+    # lane changed-only: column -> its record file (tools/release_changed.py pack), what the next release reuses from
+    records: dict = dataclasses.field(default_factory=dict)
     admit: Path = None                # the admission document (core_verify_admit.py --out)
     ledger: Path = None               # the ledger rows written over those records (ledger.json)
     references: Path = None           # the frozen source's core/verify_references.json (a file)
@@ -112,6 +117,9 @@ class Context:
     steps: dict = dataclasses.field(default_factory=dict)       # step -> recorded {done/status, at, result/line, ...}
     audit: Path = None                # tools/ops/capi_wheel.py audit --json
     sums: Path = None                 # the candidate's SHA256SUMS
+    # audit changed-only (2026-12-10): the candidate's keys bundle (release_core_columns.KEYS_BUNDLE), kept whole so its
+    # sha256 (the manifest row's) is in the set: the gates took no keys whose bytes were not this file's
+    keys_bundle: Path = None
     published_check: Path = None      # tools/ops/capi_wheel.py published's published-report.json
     logs: list = dataclasses.field(default_factory=list)        # log files or directories, referenced not copied
     box_tags: list = dataclasses.field(default_factory=list)
@@ -135,6 +143,11 @@ def column_paths(ctx):
 #:         derived:<name>   computed here from the context (see DERIVED)
 ITEMS = (
     ("core-verify/{column}.json.gz", "verify-{column}", "always", "column:{column}"),
+    # lane changed-only (2026-12-10): each column's record (its passed units' documents, its keys when they were bound
+    # to the bytes that ran): the next release's columns take a unit unchanged against it (tools/release_changed.py
+    # prior_records reads it here, at TREE_RECORDS). Optional: a column without one only makes the next release record
+    # every unit of that column
+    ("core-verify/{column}.record.json.gz", "verify-{column}", "optional", "record:{column}"),
     ("core-verify/admit.json", "admit", "always", "ctx:admit"),
     ("core-verify/ledger.json", "admit", "always", "ctx:ledger"),
     ("core-verify/references.json", "freeze", "always", "derived:references"),
@@ -142,6 +155,9 @@ ITEMS = (
     ("steps.json", "record", "always", "derived:steps"),
     ("audit.json", "audit", "optional", "ctx:audit"),
     ("SHA256SUMS", "candidate", "optional", "ctx:sums"),
+    # audit changed-only: the candidate's keys bundle (no wheel, no SHA256SUMS line): its own sha256 is the manifest
+    # row's, the one tools/release_capi.py gave the gates (CORE_KEYS_SHA256). Optional: no bundle, every unit recorded
+    ("core-verify/unit-keys.json", "candidate", "optional", "ctx:keys_bundle"),
     ("publish/published-check.json", "published", "optional", "ctx:published_check"),
     ("release-provenance.json", "record", "optional", "staged:release-provenance.json"),
     ("alpha-manifest-{platform}.json", "publish-{platform}", "optional", "staged:alpha-manifest-{platform}.json"),
@@ -345,6 +361,11 @@ def resolve(ctx, dest, source):
         path = column_paths(ctx).get(name)
         if not path:
             return "missing", "no evidence document of the %s column" % name
+    elif kind == "record":
+        path = {CC.word(c): p for c, p in (ctx.records or {}).items() if p}.get(name)
+        if not path:
+            return "missing", "no record of the %s column" % name
+        path = Path(path)
     elif kind == "ctx":
         path = getattr(ctx, name, None)
         if not path:
@@ -393,9 +414,19 @@ def collect(ctx, root=ROOT):
                                 % (dest, value))
                 continue
             data = path.read_bytes()
+            doc_for_stale = None
+            if source.startswith("record:"):
+                # a record file is gzipped already: its JSON is the item (gzipped again below, mtime 0); it is of this
+                # release when its keys' version is this version
+                try:
+                    data = gzip.decompress(data)
+                    doc_for_stale = {"version": ((json.loads(data) or {}).get("keys") or {}).get("version")}
+                except (OSError, EOFError, ValueError) as e:
+                    problems.append("%s (from %s) is not a readable record: %s" % (dest, home_label(value), e))
+                    continue
             src, src_sha = home_label(value), sha256_bytes(data)
             if not source.startswith("staged:") and (dest.endswith(".json") or dest.endswith(".json.gz")):
-                why = stale(ctx, read_json(path))
+                why = stale(ctx, doc_for_stale if source.startswith("record:") else read_json(path))
                 if why:
                     problems.append("%s (from %s) is stale: %s" % (dest, src, why))
                     continue

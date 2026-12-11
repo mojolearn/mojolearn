@@ -5,7 +5,7 @@ capi/VERSION.txt (one line; tools/ops/gen_member_schema.py and tools/release_cap
 states the package version must say the same:
 
   GENERATED (written by the generators from capi/VERSION.txt; never edited by hand, fixed by running them):
-    capi/mojolearn_api.json "package_version", core/member_schema_hash.mojo SCHEMA_PACKAGE_VERSION
+    capi/mojolearn_api.json "package_version", core/package_version.mojo PACKAGE_VERSION
     (tools/ops/gen_member_schema.py); the adapters' constants (tools/ops/gen_adapters.py --lang all): Python
     __version__ (python_capi/pyproject.toml reads it), Mojo, Rust, Go, Julia, C++, R, Lean, MATLAB
   HAND (each language's own package manifest, which no generator writes; `--write` sets them):
@@ -32,7 +32,9 @@ V = r"([0-9][0-9A-Za-z.+-]*)"
 #: (path, regex whose group 1 is the version, kind): the first match in the file is the place
 PLACES = (
     ("src/capi/mojolearn_api.json", r'"package_version":\s*"' + V + '"', "generated"),
-    ("src/core/member_schema_hash.mojo", r'SCHEMA_PACKAGE_VERSION:\s*StaticString\s*=\s*"' + V + '"', "generated"),
+    # audit changed-only (2026-12-10, D1): the C library's one literal of the version (was member_schema_hash.mojo's
+    # SCHEMA_PACKAGE_VERSION, in every split unit's closure); imported by the C root only
+    ("src/core/package_version.mojo", r'PACKAGE_VERSION:\s*StaticString\s*=\s*"' + V + '"', "generated"),
     ("python_capi/mojolearn_capi/_generated_constants.py", r"^__version__\s*=\s*['\"]" + V + "['\"]", "generated"),
     ("src/mojo_api/estimators_generated.mojo", r'MOJO_API_PACKAGE_VERSION\s*=\s*"' + V + '"', "generated"),
     ("rust/mojolearn/src/estimators.rs", r'PACKAGE_VERSION:\s*&str\s*=\s*"' + V + '"', "generated"),

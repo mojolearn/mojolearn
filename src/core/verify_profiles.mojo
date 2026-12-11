@@ -30,7 +30,8 @@ from core.verify_types import (
 )
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.member_schema_hash import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION  # generated; the table's words (split-verify W6)
+from core.member_schema_hash import SCHEMA_HASH  # generated; the table's word (split-verify W6)
+from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.native_json_value import (
     JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, json_parse, json_member, json_kind, json_count, json_item,
     json_string, json_add_object, json_add_array, json_add_string, json_add_bool, json_add_int, json_put, json_push,
@@ -135,7 +136,7 @@ def _passes(outcome: Int) -> Bool:
 def _install(mut doc: JsonDoc) raises -> Int:
     """The install block of a core report: version, mode, vendor, column, schema hash."""
     var node = json_add_object(doc)
-    json_put(doc, node, String("version"), json_add_string(doc, String(SCHEMA_PACKAGE_VERSION)))
+    json_put(doc, node, String("version"), json_add_string(doc, package_version()))
     json_put(doc, node, String("numeric_mode"), json_add_string(doc, member_used_mode_name(MEMBER_ROUTE_MODE)))
     json_put(doc, node, String("vendor"), json_add_string(doc, member_used_vendor_name(MEMBER_ROUTE_VENDOR)))
     json_put(doc, node, String("column"), json_add_string(doc, String("cpu") if MEMBER_ROUTE_COLUMN_HOST
@@ -258,7 +259,7 @@ def verify_graph(vendor: String, expect_path: String, out_path: String, as_json:
     json_put(doc, backend, String("vendor"), json_add_string(doc, here))
     json_put(doc, backend, String("numeric_mode"), json_add_int(doc, 1 if member_used_mode_name(MEMBER_ROUTE_MODE)
                                                                 == "identical" else 0))
-    json_put(doc, backend, String("library"), json_add_string(doc, String(SCHEMA_PACKAGE_VERSION)))
+    json_put(doc, backend, String("library"), json_add_string(doc, package_version()))
     json_put(doc, backend, String("schema_hash"), json_add_string(doc, String(SCHEMA_HASH)))
     json_put(doc, root, String("backend"), backend)
     var rc = 0 if failed == 0 and cannot == 0 else 4

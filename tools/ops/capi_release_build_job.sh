@@ -10,7 +10,10 @@
 #       CAPI_VERSION  the release version the wheels must carry (default: the adapter's, checked against it)
 #       CAPI_PACK     1 (default) packs, audits and smokes the wheels once every library is built; 0 builds only
 #       CAPI_VERIFY   quick (default: a measurement build) or full (the release: every lane of the CPU column, must pass;
-#                     lanes OWED, with no recorded reference yet, pass: this run is the one they are recorded from)
+#                     lanes OWED, with no recorded reference yet, pass: this run is the one they are recorded from). The
+#                     column is tools/ops/core_verify_column.sh over the shipped bytes, CHANGED ONLY (lane changed-only):
+#                     units unchanged against this box's record or the last recorded release's are taken
+#       CAPI_RECORD_ALL  1: the CPU column takes no unit from a prior record (tools/release_capi.py --record-all)
 #
 # 1. one worktree of the sha, `pixi install`, the two generated sources written ONCE (tools/ops/capi_build.sh then runs
 #    with --no-generate);
@@ -211,19 +214,57 @@ if [ "$PACK" = 1 ]; then
         if python3 tools/ops/capi_wheel.py pack --platform linux --libs "$RES/libs" --out "$RES/dist" --modes "$MODES" \
                 --runtime-dir "$ENV_DIR/lib" --patchelf "$PATCHELF" ${CAPI_VERSION:+--version "$CAPI_VERSION"} > "$RES/logs/pack.log" 2>&1; then
             if python3 tools/ops/capi_wheel.py audit "$RES"/dist/*.whl --json "$RES/audit.json" ${CAPI_VERSION:+--version "$CAPI_VERSION"} > "$RES/logs/audit.log" 2>&1; then
+                # THE CPU COLUMN (CAPI_VERIFY=full, the release's one verification; lane changed-only, 2026-12-10: was
+                # the installed smoke's `verify --full`, one process over every lane, every release). Now the column
+                # tool every other column uses, tools/ops/core_verify_column.sh, over the SHIPPED bytes (the core
+                # wheel's mojolearn/lib/ unpacked, as the GPU gates do) with the SHIPPED keys capi_wheel.py pack wrote
+                # into dist/unit-keys/ (audit changed-only, D3: the built keys in libs/ name bytes pack rewrote with
+                # patchelf, so they never bound the unpacked libraries and nothing was ever reused): a unit UNCHANGED
+                # against this box's record of the column or the last recorded
+                # release's (tools/release_changed.py: keys bound to these bytes, the same bytes as the prior, a passed
+                # whole record) is taken, every other unit runs; CAPI_RECORD_ALL=1 runs every unit. --allow-owed: lanes
+                # with no recorded reference yet (exit 5) pass, this run is the one tools/release_capi.py records them
+                # from; a DIFFERS, an UNSTABLE or REFUSED lane, a crash, the tamper test or the catalog failing is red
+                # (a lane over the time budget is recorded and printed, never red: slow is not broken). Its record
+                # stays on the box for the next run and leaves with the results.
+                CRC=-
+                # the shipped keys leave with the wheels (tools/release_capi.py keys_bundle reads them from the fetch)
+                printf '%s\n' 'dist/unit-keys/*' >> "$RES/persist-keep.txt"
+                if [ "${CAPI_VERIFY:-quick}" = full ]; then
+                    CV="$RES/core-verify"; rm -rf "$CV/lib" "$CV/cpu"; mkdir -p "$CV"
+                    printf '%s\n' 'core-verify/cpu/core-verify.json' 'core-verify/cpu/column.record.json.gz' \
+                        'core-verify/cpu/reuse-plan.json' 'core-verify/cpu/SUMMARY.txt' >> "$RES/persist-keep.txt"
+                    reuse=()
+                    if [ "${CAPI_RECORD_ALL:-0}" != 1 ]; then
+                        while IFS= read -r p; do [ -n "$p" ] && reuse+=(--reuse-unchanged "$p"); done \
+                            < <(python3 tools/release_changed.py priors --column cpu 2> /dev/null)
+                    fi
+                    if python3 tools/release_core_columns.py unpack --wheels "$RES/dist" --match 'mojolearn_core-*.whl' \
+                            --out "$CV/lib" --keys-from "$RES/dist/unit-keys" > "$RES/logs/cpu-column-unpack.log" 2>&1; then
+                        PYTHON="$ENV_DIR/bin/python3" bash tools/ops/core_verify_column.sh --target host --mode identical \
+                            --allow-owed --lib-dir "$CV/lib" ${reuse[@]+"${reuse[@]}"} "$CV/cpu" > "$RES/logs/cpu-column.log" 2>&1
+                        CRC=$?
+                        python3 tools/release_changed.py store "$CV/cpu" --column cpu >> "$RES/logs/cpu-column.log" 2>&1
+                    else
+                        CRC=2
+                    fi
+                    rm -rf "$CV/lib"   # the shipped libraries are in the wheels; the evidence stays
+                fi
                 # the installed smoke: a fresh venv of the pixi environment's python (the box image's may lack venv),
-                # run from outside the worktree with no PYTHONPATH or library variables (capi_wheel.py clean_env)
-                # CAPI_VERIFY=full (the release: the CPU column of its one verification) verifies every lane and must
-                # pass (capi_wheel.py verify_passed): exit 0 VERIFIED, or 5 NO REFERENCE (lanes OWED: no reference is
-                # recorded yet, and this run is the one tools/release_capi.py records them from); a DIFFERS against a
-                # recorded reference, an UNSTABLE or REFUSED lane, a refused run or a crash is red. Otherwise (a
-                # measurement build) --quick, its exit recorded, a stale reference never red
-                vflags=(); [ "${CAPI_VERIFY:-quick}" = full ] && vflags=(--full --verify-must-pass)
-                if python3 "$WT/tools/ops/capi_wheel.py" smoke --python "$ENV_DIR/bin/python3" --wheels "$RES/dist" --out "$RES/smoke" --expect-auto mojolearn_core ${vflags[@]+"${vflags[@]}"} > "$RES/logs/smoke.log" 2>&1; then
+                # run from outside the worktree with no PYTHONPATH or library variables (capi_wheel.py clean_env):
+                # imports, the library choice and `verify --quick`; with the CPU column above (a release) the quick
+                # verify must pass (capi_wheel.py verify_passed: 0, or 5 with lanes OWED), otherwise (a measurement
+                # build) its exit is recorded and a stale reference is never red
+                vflags=(); [ "${CAPI_VERIFY:-quick}" = full ] && vflags=(--verify-must-pass)
+                if [ "$CRC" != - ] && [ "$CRC" != 0 ]; then
+                    PACK_RESULT="red: the CPU column (tools/ops/core_verify_column.sh, rc $CRC): $(tail -n 2 "$RES/core-verify/cpu/SUMMARY.txt" 2> /dev/null | tr '\n' ' ' | cut -c1-200)"
+                elif python3 "$WT/tools/ops/capi_wheel.py" smoke --python "$ENV_DIR/bin/python3" --wheels "$RES/dist" --out "$RES/smoke" --expect-auto mojolearn_core ${vflags[@]+"${vflags[@]}"} > "$RES/logs/smoke.log" 2>&1; then
                     VRC=$(grep -m 1 -o 'mojolearn_core import rc=0 verify rc=[0-9-]*' "$RES/logs/smoke.log" | sed 's/.*verify rc=//')
+                    COLUMN=""
+                    [ "$CRC" = 0 ] && COLUMN="; CPU column $(grep -m 1 '^verify rc=' "$RES/core-verify/cpu/SUMMARY.txt" 2> /dev/null | cut -d' ' -f2), $(grep -m 1 '^reuse:' "$RES/core-verify/cpu/SUMMARY.txt" 2> /dev/null | cut -c1-120) (core-verify/cpu)"
                     case "$VRC" in
-                        5) PACK_RESULT="green: packed, audited, smoked (CPU column; lanes OWED: no reference recorded yet, record them from smoke/verify-mojolearn_core.json)" ;;
-                        *) PACK_RESULT="green: packed, audited, smoked (CPU column, verify rc ${VRC:-?})" ;;
+                        5) PACK_RESULT="green: packed, audited, smoked (quick verify: lanes OWED, no reference recorded yet$COLUMN)" ;;
+                        *) PACK_RESULT="green: packed, audited, smoked (quick verify rc ${VRC:-?}$COLUMN)" ;;
                     esac
                 else PACK_RESULT="red: smoke: $(tail -n 3 "$RES/logs/smoke.log" | tr '\n' ' ' | cut -c1-200)"; fi
             else PACK_RESULT="red: audit: $(grep -m 3 'capi_wheel audit:' "$RES/logs/audit.log" | tr '\n' ' ' | cut -c1-200)"; fi

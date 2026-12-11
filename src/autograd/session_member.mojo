@@ -57,7 +57,7 @@ from core.member_abi import (
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_state_table import member_state_find
 from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_BOOL
-from core.member_schema_table import SCHEMA_PACKAGE_VERSION
+from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
@@ -1921,7 +1921,7 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         # save(path, *, verify=True) (bindings/autograd_program_save_pyapi_door.mojo:79): no input / output names
         # (an ImportedProgram's names are its importer's: NN2b)
         program_save_verified[E, KIND](sid, pid, a.text(0), List[String](), List[String](),
-                                       String(SCHEMA_PACKAGE_VERSION), _platform_word(), a.truthy(1))
+                                       package_version(), _platform_word(), a.truthy(1))
         return
     if query == SESSION_Q_PROGRAM_SAVE_TRAINING:
         # save_training(path, *, optimizer, source=None)

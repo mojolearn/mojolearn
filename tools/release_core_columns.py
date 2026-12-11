@@ -32,6 +32,13 @@ exec "$p" "$0" "$@"
 #                 columns.json's sha256; then tools/ops/core_verify_column.sh runs each GPU column (the core verify,
 #                 its tamper test and the per-lane time budget) and, with --then-gate, tools/ops/capi_gpu_gate_job.sh
 #                 smokes the installed wheels after it (CAPI_VERIFY=quick there: the full verify ran here, once).
+#                 CHANGED ONLY (lane changed-only, 2026-12-10; AGENTS.md "A release ... re-records only the families that
+#                 changed"): the candidate's keys bundle (KEYS_BUNDLE) goes beside the unpacked libraries, and each
+#                 column runs with this box's records of it and the last recorded release's as priors
+#                 (tools/release_changed.py decides each unit; --record-all / CORE_RECORD_ALL=1 runs every unit); the
+#                 column's record is kept on the box for its next run and leaves with the results.
+#   UNPACK        `release_core_columns.py unpack --wheels DIR --out LIB --keys-from DIR`: the same unpacking for the
+#                 CPU column of the release build (tools/ops/capi_release_build_job.sh).
 #
 # PARALLEL PLAN (AGENTS.md hard rules). The downloads run at once (one thread per file). The columns of one box run
 # one after another: they share the box's one GPU, and the core verify spreads its own lanes over every core of the
@@ -49,6 +56,8 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import release_changed as RC  # noqa: E402  (THE ONE DECISION of what changed: the priors and the column records)
 EVIDENCE_FORMAT = "mojolearn.core-verify-evidence.v1"
 ADMIT_FORMAT = "mojolearn.core-verify-admit.v1"
 ADMIT_TOOL = "tools/ops/core_verify_admit.py"
@@ -145,6 +154,14 @@ def evidence_row(column, path, version):
     if sel.get("quick") or sel.get("lanes") or sel.get("profile"):
         bad.append("a partial run (quick %s, lanes %s, profile %r): a column runs every lane" % (
             sel.get("quick"), len(sel.get("lanes") or []), sel.get("profile")))
+    # lane changed-only (2026-12-10): a column merged from units (core_verify_column.sh, some taken from prior records)
+    # holds every lane of this tree's index exactly once, or it is a partial column (a run of chosen --units). A document
+    # without "units" is one verify process over every lane (no --units, no --lanes, not quick: checked above)
+    if isinstance(doc.get("units"), dict):
+        want = sorted(lane for lanes in RC.index_lanes().values() for lane in lanes)
+        have = sorted(str(c.get("lane")) for c in doc.get("cells") or [] if isinstance(c, dict))
+        if not want or have != want:
+            bad.append("a partial column: %d cells, the index holds %d lanes" % (len(have), len(want)))
     if bad:
         return row("blocked-provenance", ["%s: %s" % (path, "; ".join(bad))], [path], column=w)
     sha = sha256(path)
@@ -222,9 +239,51 @@ def fetch(url, dest):
     return dest
 
 
+def unpack_libs(wheels, lib, drop=False):
+    """Unpack every mojolearn/lib/ member of WHEELS into LIB (DROP: delete each wheel after). Returns {library: sha256
+    per columns.json}."""
+    lib.mkdir(parents=True, exist_ok=True)
+    listed = {}
+    for w in wheels:
+        with zipfile.ZipFile(w) as z:
+            for n in z.namelist():
+                if n.startswith("mojolearn/lib/") and not n.endswith("/"):
+                    (lib / Path(n).name).write_bytes(z.read(n))
+                    if n.endswith("/columns.json"):
+                        for c in json.loads(z.read(n)).get("columns", []):
+                            listed[c["library"]] = c["sha256"]
+        if drop:
+            Path(w).unlink()
+    for n in lib.iterdir():
+        if n.suffix in (".so", ".dylib"):
+            os.chmod(n, 0o755)
+    return listed
+
+
+#: THE KEYS BUNDLE (lane changed-only, 2026-12-10): one asset of the candidate's GitHub release, {library file:
+#: the lib<name>.unit-keys.json tools/ops/capi_build.sh wrote beside it} (tools/release_capi.py step candidate). It is
+#: no wheel and no SHA256SUMS line: it ships nothing. A column writes each entry beside its library, where
+#: tools/release_changed.py binds it to the unpacked bytes (invariant 3): a keys file that does not describe those bytes
+#: takes no reuse, so the bundle cannot make a changed unit pass as unchanged.
+KEYS_BUNDLE = "unit-keys.json"
+
+
+def write_keys(bundle, lib):
+    """Each entry of a keys bundle ({library file: keys document}) as LIB/<library stem>.unit-keys.json; the count."""
+    n = 0
+    for fname, doc in sorted((bundle or {}).items()):
+        if not isinstance(doc, dict) or "/" in fname or not fname.startswith("lib"):
+            continue
+        stem = fname.rsplit(".", 1)[0]
+        (lib / ("%s.unit-keys.json" % stem)).write_text(json.dumps(doc, indent=1, sort_keys=True) + "\n")
+        n += 1
+    return n
+
+
 def candidate_libs(tag, repo, work):
     """Download the Linux candidate wheels of TAG (checked against SHA256SUMS, at once) and unpack every
-    mojolearn/lib/ member into WORK/lib. Returns (lib dir, {library: sha256 per columns.json})."""
+    mojolearn/lib/ member into WORK/lib; then the candidate's keys bundle (KEYS_BUNDLE; a candidate without one only
+    takes no reuse). Returns (lib dir, {library: sha256 per columns.json})."""
     work.mkdir(parents=True, exist_ok=True)
     base = "https://github.com/%s/releases/download/%s/" % (repo, tag)
     sums = fetch(base + "SHA256SUMS", work / "SHA256SUMS").read_text().split("\n")
@@ -242,21 +301,39 @@ def candidate_libs(tag, repo, work):
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(want)) as pool:
         wheels = list(pool.map(one, want))
     lib = work / "lib"
-    lib.mkdir(exist_ok=True)
-    listed = {}
-    for w in wheels:
-        with zipfile.ZipFile(w) as z:
-            for n in z.namelist():
-                if n.startswith("mojolearn/lib/") and not n.endswith("/"):
-                    (lib / Path(n).name).write_bytes(z.read(n))
-                    if n.endswith("/columns.json"):
-                        for c in json.loads(z.read(n)).get("columns", []):
-                            listed[c["library"]] = c["sha256"]
-        w.unlink()   # the wheels are the candidate's, held in its GitHub release
-    for n in lib.iterdir():
-        if n.suffix == ".so":
-            os.chmod(n, 0o755)
+    listed = unpack_libs(wheels, lib, drop=True)   # the wheels are the candidate's, held in its GitHub release
+    # AUDIT changed-only (2026-12-10): THE BUNDLE'S INTEGRITY. It is no SHA256SUMS line, so it was taken as fetched; now
+    # it is used only when its bytes are the ones tools/release_capi.py's candidate step wrote (CORE_KEYS_SHA256, kept
+    # in the release state and committed with the evidence set). A missing, unreadable or other-bytes bundle writes no
+    # keys: every unit of every column is recorded. Never an error that blocks the gate, never a silent reuse.
+    try:
+        got = fetch(base + KEYS_BUNDLE, work / KEYS_BUNDLE)
+    except OSError as e:
+        got = None
+        print("release_core_columns: no keys bundle (%s): every unit is recorded" % e)
+    print("release_core_columns: %s" % take_keys_bundle(got, lib, os.environ.get("CORE_KEYS_SHA256", "")))
     return lib, listed
+
+
+def take_keys_bundle(path, lib, want):
+    """The fetched keys bundle at PATH written beside the libraries in LIB only when its sha256 is WANT (the candidate
+    step's, CORE_KEYS_SHA256); otherwise nothing is written and every unit is recorded. Returns the line to print.
+    Never raises: a missing, unreadable or other-bytes bundle only turns reuse off (audit changed-only)."""
+    if path is None or not Path(path).is_file():
+        return "no keys bundle: every unit is recorded"
+    have = sha256(path)
+    if not want:
+        return "no CORE_KEYS_SHA256 given: the keys bundle is not used, every unit is recorded"
+    if have != want:
+        return "the keys bundle is %s, not the candidate step's %s: not used, every unit is recorded" % (
+            have[:16], want[:16])
+    try:
+        bundle = json.loads(Path(path).read_text())
+    except (OSError, ValueError) as e:
+        return "the keys bundle is unreadable (%s): every unit is recorded" % e
+    if not isinstance(bundle, dict):
+        return "the keys bundle is not a table of keys files: every unit is recorded"
+    return "%d keys files from the candidate's %s (sha256 %s)" % (write_keys(bundle, lib), KEYS_BUNDLE, have[:16])
 
 
 def job(argv):
@@ -268,6 +345,8 @@ def job(argv):
     ap.add_argument("--out", default=os.environ.get("MOJOLEARN_RESULTS_DIR", ""))
     ap.add_argument("--then-gate", action="store_true", default=os.environ.get("CORE_THEN_GATE") == "1",
                     help="then tools/ops/capi_gpu_gate_job.sh (installed wheels; CAPI_VERIFY=quick)")
+    ap.add_argument("--record-all", action="store_true", default=os.environ.get("CORE_RECORD_ALL") == "1",
+                    help="take no unit from a prior record: every unit of every column runs (CORE_RECORD_ALL=1)")
     args = ap.parse_args(argv)
     if not (args.candidate_tag and args.columns and args.out):
         ap.error("needs --candidate-tag (CAPI_CANDIDATE_TAG), --columns (CORE_COLUMNS) and --out (MOJOLEARN_RESULTS_DIR)")
@@ -285,6 +364,10 @@ def job(argv):
         lines.append("candidate libraries of %s: %s" % (args.candidate_tag, e))
         rc_all = 2
     record = {}
+    # the column records leave the box with the results (tools/box_persist.py keeps only what persist-keep.txt pins
+    # beyond its defaults): the record a later release reuses from, and the reuse decision
+    with open(res / "persist-keep.txt", "a") as keep:
+        keep.write("core-verify/*/column.record.json.gz\ncore-verify/*/reuse-plan.json\n")
     for c in columns:
         name = library(c)
         path = (lib / ("lib%s.so" % name)) if lib else None
@@ -293,10 +376,18 @@ def job(argv):
             rc = 2
             lines.append("%s: lib%s.so %s" % (c, name, "missing" if have is None else "is not columns.json's bytes"))
         else:
+            # THE CHANGED-ONLY COLUMN (lane changed-only, 2026-12-10): the priors are this box's own records of the
+            # column and the last recorded release's (tools/release_changed.py prior_records); each unit UNCHANGED
+            # against one of them is taken, the others run. --record-all (CORE_RECORD_ALL=1) passes none
+            priors = [] if args.record_all else RC.prior_records(c)
+            reuse = [a for p in priors for a in ("--reuse-unchanged", str(p))]
             with open(out / ("%s.log" % c), "w") as log:
                 rc = subprocess.run(["bash", str(ROOT / COLUMN_TOOL), "--target", target(c), "--mode", "identical",
-                                     "--lib-dir", str(lib), str(out / c)], stdout=log, stderr=subprocess.STDOUT,
-                                    cwd=str(ROOT), env=dict(os.environ, PYTHON=sys.executable)).returncode
+                                     "--lib-dir", str(lib), *reuse, str(out / c)], stdout=log,
+                                    stderr=subprocess.STDOUT, cwd=str(ROOT),
+                                    env=dict(os.environ, PYTHON=sys.executable)).returncode
+            stored = RC.store(out / c, c)   # this box's record of the column, for its next run
+            print("release_core_columns: %s %d priors; record %s" % (c, len(priors), stored or "not stored (no bound keys)"))
         record[c] = dict(library=name, library_sha256=have, rc=rc, evidence=str(out / c / "core-verify.json"))
         # the line tools/release.py reads (CORE_RECORDED_RE)
         print("RECORDED %s rc=%d admissible=%s" % (out / c / "core-verify.json", rc, "yes" if rc == 0 else "NO"),
@@ -325,10 +416,36 @@ def job(argv):
     return rc_all
 
 
+def unpack(argv):
+    """`unpack --wheels DIR --out LIB [--keys-from DIR]`: the Linux wheels of DIR unpacked into LIB as a column runs
+    them (the shipped bytes), with the keys files of DIR (lib*.unit-keys.json beside the built libraries) copied beside
+    them; tools/release_changed.py binds them to the unpacked bytes or takes no reuse (tools/ops/capi_release_build_job.sh,
+    the CPU column)."""
+    ap = argparse.ArgumentParser(prog="release_core_columns.py unpack")
+    ap.add_argument("--wheels", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--keys-from", default="")
+    ap.add_argument("--match", default="*.whl", help="the wheels to unpack (a glob; the CPU column: mojolearn_core-*)")
+    args = ap.parse_args(argv)
+    wheels = sorted(Path(args.wheels).glob(args.match))
+    if not wheels:
+        raise SystemExit("release_core_columns unpack: no wheel in %s" % args.wheels)
+    lib = Path(args.out)
+    listed = unpack_libs(wheels, lib)
+    n = 0
+    for k in sorted(Path(args.keys_from).glob("lib*.unit-keys.json")) if args.keys_from else []:
+        (lib / k.name).write_bytes(k.read_bytes())
+        n += 1
+    print("release_core_columns unpack: %d libraries listed, %d keys files -> %s" % (len(listed), n, lib))
+    return 0
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     if argv[:1] == ["job"]:
         return job(argv[1:])
+    if argv[:1] == ["unpack"]:
+        return unpack(argv[1:])
     if not argv or argv[0] not in ("ledger",):
         # tools/nvidia_central.sh submit runs the script with no arguments: the job, from its environment
         return job(argv)

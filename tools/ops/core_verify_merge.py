@@ -82,7 +82,9 @@ def merge(out, units):
     out = Path(out)
     counts = {k: 0 for k in COUNT_KEYS}
     cells, lines, info = [], [], {}
-    first = None
+    first, first_reused = None, False
+    provs = []  # (unit, provenance) of every unit document taken
+    ran_versions = set()  # audit changed-only: the version words of the units that ran (one library: one word)
     failed = []
     problems = []  # audit verify-parts: coverage and exit disagreements, each a failed column
     total, per_unit = index_counts()
@@ -117,16 +119,41 @@ def merge(out, units):
             if why is not None:
                 problems.append("unit %s: %s" % (u, why))
                 doc = None
+        # lane changed-only (2026-12-10): every unit's provenance (the library's version, schema, mode, column, vendor:
+        # compile-time constants of ONE library) must be the same; a unit taken from a prior record
+        # (tools/release_changed.py) whose provenance is not the units' that ran is a COVERAGE fault, never merged
+        # silently. The column's provenance is that of a unit that RAN when one did
+        # audit changed-only (D1): a reused unit may come from a prior of ANOTHER version when tools/release_changed.py
+        # found it version-free (its bytes and key are the prior's; only the version word of its document differs):
+        # the provenance is compared less "version" for a reused unit; every unit that ran must agree whole, and the
+        # column's version is the library's (a unit that ran, else the bound keys' version: column_version below)
+        if doc is not None:
+            prov = doc.get("provenance") or {}
+            cmp = {k: v for k, v in prov.items() if k != "version"}
+            if provs and cmp != {k: v for k, v in provs[0][1].items() if k != "version"}:
+                problems.append("unit %s: provenance %s is not unit %s's %s" % (
+                    u, json.dumps(prov, sort_keys=True)[:160], provs[0][0], json.dumps(provs[0][1], sort_keys=True)[:160]))
+            if status == "ran":
+                ran_versions.add(str(prov.get("version")))
+            provs.append((u, prov))
         if doc is None:
             status = ("timed out" if rc in TIMED_OUT else "crashed" if rc is not None and rc not in (0, 1, 4, 5)
                       else "no document")
             failed.append(u)
         else:
-            first = first or doc
+            if status == "ran" and (first is None or first_reused):
+                first, first_reused = doc, False
+            elif first is None:
+                first, first_reused = doc, True
             cells += doc.get("cells") or []
             for k in COUNT_KEYS:
                 counts[k] += int((doc.get("counts") or {}).get(k, 0))
         info[u] = {"exit": rc, "seconds": seconds, "status": status}
+        if status == "reused":
+            try:
+                info[u]["from"] = (d / "reused").read_text().strip()
+            except OSError:
+                pass
         lines.append("== unit %s: %s, exit %s, %d s" % (u, status, "-" if rc is None else rc, seconds))
         try:
             text = (d / "core-verify.log").read_text(errors="replace").splitlines()
@@ -142,6 +169,20 @@ def merge(out, units):
         problems.append("lanes in more than one cell: " + ", ".join(sorted(str(n) for n in twice)[:12]))
     if set(u for u, n in per_unit.items() if n > 0) <= set(units) and not failed and len(cells) != total:
         problems.append("the units' cells are %d lanes, the index %d" % (len(cells), total))
+    # audit changed-only: the column's version is the library's: the units that ran (one word), else the version the
+    # bound keys name (OUT/unit-keys.json, copied by tools/release_changed.py plan only when bound); a reused unit's
+    # document of another version never names the column's
+    keys_version = None
+    try:
+        keys_version = json.loads((out / "unit-keys.json").read_text()).get("version")
+    except (OSError, ValueError, AttributeError):
+        keys_version = None
+    if len(ran_versions) > 1:
+        problems.append("the units that ran name versions %s: not one library" % ", ".join(sorted(ran_versions)))
+    column_version = (sorted(ran_versions)[0] if ran_versions else keys_version)
+    if keys_version and ran_versions and keys_version not in ran_versions:
+        problems.append("the units that ran are of version %s, the bound keys %s" % (
+            ", ".join(sorted(ran_versions)), keys_version))
     verdict, code = verdict_of(counts)
     if problems and code != EXIT_MISMATCH:
         verdict, code = "CANNOT RUN", EXIT_CANNOT_RUN
@@ -149,7 +190,8 @@ def merge(out, units):
         verdict, code = "CANNOT RUN", EXIT_CANNOT_RUN
     merged = {
         "format": EVIDENCE_FORMAT,
-        "provenance": (first or {}).get("provenance") or {},
+        "provenance": dict((first or {}).get("provenance") or {},
+                           **({"version": column_version} if column_version and first else {})),
         "contract": (first or {}).get("contract") or "",
         "selection": dict((first or {}).get("selection") or {}, units=list(units), lanes=[]),
         "cells": cells,

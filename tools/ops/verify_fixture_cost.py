@@ -29,7 +29,8 @@ and flags a lane:
     python3 tools/ops/verify_fixture_cost.py --times report.json --slow [MS]
                                                                 the same, plus one SLOW line per lane over MS ms
                                                                 (default 2000, the CPU column's budget) and exit 4 when
-                                                                one is: a slow lane is a failing check (shrink its
+                                                                one is (a signal: the release columns record and print
+                                                                it, never fail on it: slow is not broken; shrink the
                                                                 fixture, never drop the lane); a fixture flag adds 1
 
 A lane that must keep a count above the budget says why in its schema entry: "cost_allow": "<reason>" on the
@@ -686,7 +687,8 @@ def main(argv=None):
                                                 "rank the lanes by their measured time")
     ap.add_argument("--slow", type=float, nargs="?", const=SLOW_MS, default=None, metavar="MS",
                     help="with --times: list every lane over MS milliseconds (default %g, the CPU column's budget) "
-                         "and exit %d when one is (a slow lane is a failing check: shrink its fixture, never drop "
+                         "and exit %d when one is (a signal for the caller: tools/ops/core_verify_column.sh records "
+                         "and prints it and never fails on it, slow is not broken; shrink the fixture, never drop "
                          "the lane)" % (SLOW_MS, RC_SLOW))
     args = ap.parse_args(argv)
     if args.slow is not None and not args.times:

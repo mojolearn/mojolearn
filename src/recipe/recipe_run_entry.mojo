@@ -80,7 +80,7 @@ from core.member_digest import member_digest_hex
 from core.member_meta_archive import meta_model_save_into
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used, member_used_vendor_name, member_used_mode_name
-from core.member_schema_table import SCHEMA_PACKAGE_VERSION
+from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.result_store import ResultArray
 from core.runtime_fn_entry import runtime_gpu_arch
 from core.sha256 import Sha256, sha256_hex_addr
@@ -1399,10 +1399,10 @@ def run_column(doc: JsonDoc, root: Int, data: RecipeData, save: String) -> Recip
         r.data_sha256 = recipe_data_sha256(data)
         r.env_keys = [String("version"), String("mode"), String("device"), String("column")]
         var label = runtime_gpu_arch() if not MEMBER_ROUTE_COLUMN_HOST else String("host processor")
-        r.env_values = [String(SCHEMA_PACKAGE_VERSION), member_used_mode_name(MEMBER_ROUTE_MODE),
+        r.env_values = [package_version(), member_used_mode_name(MEMBER_ROUTE_MODE),
                         label if label.byte_length() > 0 else device,
                         member_used_vendor_name(MEMBER_ROUTE_VENDOR) + " " + member_used_mode_name(MEMBER_ROUTE_MODE)]
-        r.version = String(SCHEMA_PACKAGE_VERSION)
+        r.version = package_version()
         r.vendor = used
         r.outputs = answers^
         if save.byte_length() > 0:
@@ -1678,7 +1678,7 @@ def _record_node(mut doc: JsonDoc, recipe_node: Int, recipe_sha: String, labels:
             data_sha = json_add_string(doc, results[i].data_sha256)
             break
     json_put(doc, node, "data_sha256", data_sha)
-    json_put(doc, node, "version", json_add_string(doc, String(SCHEMA_PACKAGE_VERSION)))
+    json_put(doc, node, "version", json_add_string(doc, package_version()))
     json_put(doc, node, "vendor", json_add_string(doc, vendor))
     json_put(doc, node, "machine", json_add_string(doc, _machine()))
     json_put(doc, node, "system", json_add_string(doc, _system()))
@@ -1907,11 +1907,11 @@ def _tamper(doc: JsonDoc, root: Int, labels: List[String], results: List[RecipeR
     var other = JsonDoc()
     var record = json_add_object(other)
     json_put(other, record, "format", json_add_string(other, String(RECIPE_RECORD_FORMAT)))
-    json_put(other, record, "version", json_add_string(other, String(SCHEMA_PACKAGE_VERSION) + "+another"))
+    json_put(other, record, "version", json_add_string(other, package_version() + "+another"))
     json_put(other, record, "recipe_sha256", json_add_string(other, recipe_sha))
     json_put(other, record, "data_sha256", json_add_string(other, data_sha))
     try:
-        recipe_check_against(String(SCHEMA_PACKAGE_VERSION), recipe_sha, data_sha, other, record)
+        recipe_check_against(package_version(), recipe_sha, data_sha, other, record)
         passed.append(False)
         words.append(String("a record of another version was accepted"))
     except problem:
@@ -2200,7 +2200,7 @@ def verify_recipe_text(recipe_arg: String, against_arg: String, record_out: Stri
                 data_sha = results[i].data_sha256.copy()
                 break
         try:
-            recipe_check_against(String(SCHEMA_PACKAGE_VERSION), recipe_sha, data_sha, other_doc, other)
+            recipe_check_against(package_version(), recipe_sha, data_sha, other_doc, other)
         except problem:
             var why = _strip_class(String(problem))
             report.lines.append("REFUSED --against " + against_arg + ": " + why)

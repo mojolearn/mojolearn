@@ -73,7 +73,8 @@ from core.verify_table import (
 from core.verify_profiles import outcome_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.member_schema_hash import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION  # generated; the table's words (split-verify W6)
+from core.member_schema_hash import SCHEMA_HASH  # generated; the table's word (split-verify W6)
+from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.sha256 import Sha256, sha256_hex_text
 from core.native_string import unsafe_string_from_utf8_cstr, library_last_error
 from core.native_json_value import (
@@ -214,7 +215,7 @@ def _provenance(mut doc: JsonDoc) raises -> Int:
     """This library's provenance block: version, the schema it serves and the table's, its mode, column and vendor
     (words and the C header's codes: capi/mojolearn_core.h MOJOLEARN_DEVICE_*, the vendor word)."""
     var node = json_add_object(doc)
-    json_put(doc, node, String("version"), json_add_string(doc, String(SCHEMA_PACKAGE_VERSION)))
+    json_put(doc, node, String("version"), json_add_string(doc, package_version()))
     json_put(doc, node, String("schema_hash"), json_add_string(doc, String(SCHEMA_HASH)))
     json_put(doc, node, String("table_schema_hash"), json_add_string(doc, String(VERIFY_TABLE_SCHEMA_HASH)))
     json_put(doc, node, String("numeric_mode"), json_add_string(doc, member_used_mode_name(MEMBER_ROUTE_MODE)))
@@ -394,7 +395,7 @@ def _env_line() -> String:
         vendor = member_used_vendor_name(MEMBER_ROUTE_VENDOR)
     except:
         pass
-    return (String("mojolearn ") + String(SCHEMA_PACKAGE_VERSION) + "  numeric_mode "
+    return (String("mojolearn ") + package_version() + "  numeric_mode "
             + member_used_mode_name(MEMBER_ROUTE_MODE) + "  column " + _column_word() + "  vendor " + vendor
             + "  schema " + String(SCHEMA_HASH))
 

@@ -34,8 +34,9 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
   build-linux       tools/cpu_central.sh build <commit> --version <version> on the CPU box (the orchestrator brings it up:
                     tools/cpu_central.sh up): every Linux column x mode built, the Linux wheels packed, audited and
                     smoked there (tools/ops/capi_release_build_job.sh); a rerun reads the job (summary) and, green,
-                    fetches the libraries and wheels (tools/box_persist.py fetch --extract). The job's full CPU verify
-                    is THE CPU COLUMN: a lane that DIFFERS from its recorded reference, an UNSTABLE or REFUSED lane or
+                    fetches the libraries and wheels (tools/box_persist.py fetch --extract). The job's
+                    tools/ops/core_verify_column.sh over the shipped core wheel's libraries (core-verify/cpu/) is
+                    THE CPU COLUMN: a lane that DIFFERS from its recorded reference, an UNSTABLE or REFUSED lane or
                     a crash makes the job red; lanes with no recorded reference yet (OWED, exit 5) pass the job, and
                     this step then stops owed until they are recorded from that report
                     (tools/ops/gen_verify_table.py --record), committed and --refreeze'd
@@ -76,6 +77,19 @@ THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a st
                     sums, the steps and the manifest (every wheel and item by sha256); committed, pushed, tagged
                     v<version>
 
+CHANGED ONLY (lane changed-only, 2026-12-10; AGENTS.md part 4 "A release rebuilds and re-records only the families
+that changed": the default; a full record is `--record-all`). Every column (cpu on the CPU box, metal on this Mac, cuda
+and ptx on the NVIDIA pod, hip on the AMD droplet) is tools/ops/core_verify_column.sh with priors: the machine's own
+records of that column and the last recorded release's (bench/results/release_evidence/core-verify/<column>.record.json.gz,
+committed by the record step). tools/release_changed.py decides each verify unit: it is taken from a prior only when
+the keys the build wrote beside the library are bound to the bytes under test, its key and its library bytes are the
+prior's (a single library: the whole library's), under the same harness and form, from a passed whole record of this
+version and mode; every other unit runs. The keys travel to the gates in the candidate's keys bundle
+(release_core_columns.KEYS_BUNDLE). The admission (admit) still compares every lane of every column, taken and new
+together. Each column's record (records/<column>.record.json.gz) goes into the evidence set for the next release.
+The version is compiled into every library, so against an earlier RELEASE every unit is CHANGED; reuse takes effect
+between runs of one version (a column recorded in advance, a refreeze after the references are recorded).
+
 PARALLEL PLAN: build-linux (the CPU box), build-macos + audit + smoke-macos (this Mac) and the two gates (their boxes)
 are independent once their inputs exist: a run launches every box job that is owed at once and never waits on one
 (a rerun reads them). Inside each job the units are spread over the box's cores (the job scripts' headers).
@@ -105,6 +119,7 @@ GATE_LANE = "release-gate"
 ADMIT_TOOL = ROOT / "tools" / "ops" / "core_verify_admit.py"
 sys.path.insert(0, str(ROOT / "tools"))
 import release_core_columns as CC  # noqa: E402  (the columns, the ledger over the new records, the box job)
+import release_changed as CHANGED  # noqa: E402  (THE ONE DECISION of which verify units changed; the column records)
 COLUMN_JOB = "tools/release_core_columns.py"
 # the columns of the release's verification: column word -> (where its report comes from, its core library)
 COLUMNS = {
@@ -316,6 +331,8 @@ class Release:
             cmd = ["bash", "tools/cpu_central.sh", "build", self.commit, "--version", self.version]
             if not isinstance(self, Candidate):
                 cmd.append("--full-verify")   # the CPU column of the release's one verification
+                if self.record_all:
+                    cmd.append("--record-all")   # every unit of the CPU column runs (no prior record taken)
             if self.args.modes:
                 cmd += ["--modes", self.args.modes]
             run(cmd, logs / "build-linux-submit.log", env=self.orch)
@@ -354,9 +371,13 @@ class Release:
                     raise Failed("%s does not match the job's SHA256SUMS" % src)
                 shutil.copy2(src, out / src.name)
         shutil.copy2(found[0], out / "SHA256SUMS")
-        verify = sorted(dest.rglob("verify-mojolearn_core.json"))
-        if verify and not isinstance(self, Candidate):   # a measurement build's --quick verify is no column record
+        # THE CPU COLUMN (lane changed-only, 2026-12-10): tools/ops/core_verify_column.sh's merged document of the job's
+        # core-verify/cpu/ (was the installed smoke's verify-mojolearn_core.json, every lane every time); a measurement
+        # build runs no column
+        verify = sorted(dest.rglob("core-verify/cpu/core-verify.json"))
+        if verify and not isinstance(self, Candidate):
             self.keep_report("cpu", verify[0])
+            self.keep_record("cpu", verify[0].parent / "column.record.json.gz")
             # THE CPU COLUMN'S OWED LANES (sub-lane R3, 2026-12-08): the job passed its full verify with lanes that
             # have no recorded reference yet (exit 5; a DIFFERS, UNSTABLE, REFUSED or crash made it red above). This
             # run is the one that records them: every library compiles the references in, so the frozen source
@@ -369,7 +390,7 @@ class Release:
                            "and src/core/verify_table.mojo, then `pixi run release %s --refreeze`" % (
                                len(owed), ", ".join(owed[:5]), report, self.version))
         elif not verify and not isinstance(self, Candidate):
-            raise Failed("%s left no CPU column evidence (verify-mojolearn_core.json) under %s" % (st["job"], dest))
+            raise Failed("%s left no CPU column evidence (core-verify/cpu/core-verify.json) under %s" % (st["job"], dest))
         return "%s green; %d Linux wheels in %s" % (st["job"], len(list(out.glob("*.whl"))), out)
 
     def step_build_macos(self):
@@ -417,13 +438,20 @@ class Release:
         # THE APPLE COLUMN: the core verify of every lane, its tamper test and the per-lane budget, under the Metal
         # lock (one Metal job on this Mac at a time; the core verify spreads its lanes over the cores itself)
         column = out / "core-verify-metal"
+        # CHANGED ONLY (lane changed-only, 2026-12-10): the priors are this Mac's records of the Apple column and the
+        # last recorded release's (tools/release_changed.py: a unit is taken only when the keys beside --macos-libs are
+        # bound to these bytes and its bytes and key are a passed prior's); --record-all passes none
+        priors = [] if self.record_all else CHANGED.prior_records("metal")
+        reuse = [a for p in priors for a in ("--reuse-unchanged", str(p))]
         rc = run([PY, "tools/mac_slot.py", "--wait-timeout", "3600", "metal", "--",
-                  "bash", CC.COLUMN_TOOL, "--target", "metal", "--mode", "identical", "--lib-dir", libs, column],
+                  "bash", CC.COLUMN_TOOL, "--target", "metal", "--mode", "identical", "--lib-dir", libs, *reuse, column],
                  self.rel / "logs" / "core-verify-metal.log", env=dict(os.environ, PYTHON=PY), check=False)
         if rc != 0:
             raise Failed("the Apple column (tools/ops/core_verify_column.sh --target metal) exited %d: %s" % (
                 rc, column / "SUMMARY.txt"))
+        CHANGED.store(column, "metal")   # this Mac's record of the column, for its next run
         self.keep_report("metal", column / "core-verify.json")
+        self.keep_record("metal", column / "column.record.json.gz")
         # the installed wheel: imports, the library choice, a quick verify (the full one is the column above, once)
         modes = (self.args.modes or "identical,fast").split(",")
         cmd = [PY, "tools/ops/capi_wheel.py", "smoke", "--wheels", self.dist("macos"), "--out", out,
@@ -433,6 +461,12 @@ class Release:
             cmd += ["--import-column", "mojolearn_core_metal_fast"]
         run(cmd, self.rel / "logs" / "smoke-macos.log")
         return "Apple column verified (%s); macOS wheel installed and smoked (%s)" % (column, out)
+
+    @property
+    def record_all(self):
+        """--record-all (lane changed-only): every column runs every unit; the default takes a unit unchanged against a
+        prior record of its column (tools/release_changed.py)."""
+        return bool(getattr(self.args, "record_all", False))
 
     # ---- candidate and gates
     @property
@@ -448,10 +482,36 @@ class Release:
         path.write_text("".join("%s  %s\n" % (lines[n], n) for n in sorted(lines)))
         return path
 
+    def keys_bundle(self):
+        """THE KEYS BUNDLE (release_core_columns.KEYS_BUNDLE; lane changed-only): {library file: its SHIPPED keys} of
+        every Linux library the build-linux job packed (tools/ops/capi_wheel.py pack wrote them into dist/unit-keys/
+        AFTER relocating the libraries: audit changed-only D3; the built keys in libs/ name bytes no wheel carries and
+        are never bundled), as one file the candidate carries beside its wheels. The gates unpack the Linux wheels
+        only, so no Apple keys belong here (the Apple column binds the keys beside --macos-libs itself). It ships
+        nothing (no wheel, no SHA256SUMS line); its own sha256 is kept in the state, given to the gates
+        (CORE_KEYS_SHA256: a fetched bundle of other bytes is not used) and committed with the evidence set. A gate
+        writes each entry beside its unpacked library, where tools/release_changed.py binds it to those bytes or
+        takes no reuse."""
+        bundle = {}
+        d = self.rel / "linux-build"
+        for p in sorted(d.rglob("unit-keys/lib*.unit-keys.json")) if d.is_dir() else []:
+            try:
+                doc = json.loads(p.read_text())
+            except (OSError, ValueError):
+                continue
+            if (isinstance(doc, dict) and doc.get("shipped_by") and str(doc.get("library", "")).startswith("lib")
+                    and doc["library"] not in bundle):
+                bundle[doc["library"]] = doc
+        path = self.rel / CC.KEYS_BUNDLE
+        path.write_text(json.dumps(bundle, indent=1, sort_keys=True) + "\n")
+        self.state["keys_bundle_sha256"] = sha256(path)
+        return path
+
     def step_candidate(self):
         if not self.done("audit"):
             raise Owed("the audit has not passed")
         sums = self.sums()
+        keys = self.keys_bundle()
         logs = self.rel / "logs"
         rc = run(["gh", "release", "view", self.candidate_tag, "--repo", REPO, "--json", "assets"],
                  logs / "candidate-view.log", check=False)
@@ -459,10 +519,10 @@ class Release:
             run(["gh", "release", "create", self.candidate_tag, "--repo", REPO, "--prerelease", "--target", self.commit,
                  "--title", "Release candidate %s (%s)" % (self.version, self.commit[:12]),
                  "--notes", "The exact wheels the release gates install and the publication uploads (SHA256SUMS).",
-                 *self.wheels(), sums], logs / "candidate-create.log")
+                 *self.wheels(), sums, keys], logs / "candidate-create.log")
         else:
             have = {a["name"] for a in json.loads((logs / "candidate-view.log").read_text()).get("assets", [])}
-            missing = [p for p in [*self.wheels(), sums] if p.name not in have]
+            missing = [p for p in [*self.wheels(), sums, keys] if p.name not in have]
             if missing:
                 run(["gh", "release", "upload", self.candidate_tag, "--repo", REPO, "--clobber", *missing],
                     logs / "candidate-upload.log")
@@ -508,6 +568,18 @@ class Release:
             adv.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(report, adv)
 
+    def keep_record(self, column, record):
+        """A column's record file (tools/release_changed.py pack: its passed units, its keys when bound) in this
+        release's directory: the record step commits it, and the next release's columns reuse from it (lane
+        changed-only). A column without one (taken whole by content, or run by an older tool) is only not reusable."""
+        record = Path(record)
+        dst = self.rel / "records" / ("%s.record.json.gz" % column)
+        if record.is_file():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(record, dst)
+        elif dst.is_file():
+            dst.unlink()   # never a record of other bytes beside this release's report
+
     def gate(self, vendor):
         step = "gate-" + vendor
         if not self.done("candidate"):
@@ -527,6 +599,12 @@ class Release:
                "CAPI_REPO=" + REPO, "CORE_COLUMNS=" + ",".join(cols), "CORE_THEN_GATE=1",
                # the library choice with no MOJOLEARN_LIB_NAME: the held NVIDIA pod is an L40S (sm_89), AMD an MI300X
                "CAPI_EXPECT_AUTO=" + GATE_COLUMNS[vendor][0]]
+        if self.record_all:
+            env.append("CORE_RECORD_ALL=1")   # lane changed-only: every unit of the columns runs
+        elif self.state.get("keys_bundle_sha256"):
+            # audit changed-only: the keys bundle's sha256 as the candidate step wrote it; the gate uses a fetched
+            # bundle only when it has these bytes (else every unit is recorded: never an error, never a silent reuse)
+            env.append("CORE_KEYS_SHA256=" + self.state["keys_bundle_sha256"])
         if not st.get("tag"):
             if vendor == "nvidia":
                 run(["bash", "tools/nvidia_central.sh", "sync", GATE_LANE, ROOT], logs / "gate-nvidia-sync.log", env=self.orch)
@@ -571,6 +649,7 @@ class Release:
                 raise Failed("%s verified %s bytes %s, not the candidate's %s" % (
                     step, COLUMNS[c][1], str(lib_sha)[:12], str(self.library_sha(COLUMNS[c][1]))[:12]))
             self.keep_report(c, reports[-1])
+            self.keep_record(c, reports[-1].parent / "column.record.json.gz")
         return "green (%s)" % st["tag"]
 
     def step_gate_nvidia(self):
@@ -696,11 +775,12 @@ class Release:
             version=self.version, commit=self.commit, tooling_commit=git("rev-parse", "HEAD"),
             date=dt.date.today().isoformat(), rel=self.rel,
             columns={c: self.rel / "reports" / ("%s.json" % c) for c in COLUMNS},
+            records={c: self.rel / "records" / ("%s.record.json.gz" % c) for c in COLUMNS},
             admit=self.rel / "admit.json", ledger=self.rel / "ledger.json", references=refs,
             references_ref="%s:src/core/verify_references.json" % self.commit if refs else "",
             publish=self.args.publish or "", published=sorted(p.name for p in self.wheels()),
             wheels={p.name: p for p in self.wheels()}, steps=dict(self.state.get("steps") or {}),
-            audit=self.rel / "audit.json", sums=self.rel / "SHA256SUMS",
+            audit=self.rel / "audit.json", sums=self.rel / "SHA256SUMS", keys_bundle=self.rel / CC.KEYS_BUNDLE,
             published_check=published[-1] if published else None,
             logs=[self.rel / "logs"], box_tags=[st["tag"] for st in self.state["steps"].values() if st.get("tag")],
             tools=dict(release_capi_py_sha256=sha256(Path(__file__)), candidate=self.candidate_tag))
@@ -795,8 +875,8 @@ def main(argv=None):
         ap.add_argument("--redo", default="")
         args = ap.parse_args(argv[1:])
         args.commit = git("rev-parse", "--verify", args.commit + "^{commit}")
-        args.version, args.only, args.plan, args.publish, args.macos_libs, args.refreeze = (
-            "", "native-checks,build-linux", False, None, "", False)
+        args.version, args.only, args.plan, args.publish, args.macos_libs, args.refreeze, args.record_all = (
+            "", "native-checks,build-linux", False, None, "", False, False)
         return Candidate(args).go()
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
@@ -808,6 +888,9 @@ def main(argv=None):
     ap.add_argument("--refreeze", action="store_true", help="move the frozen commit to HEAD")
     ap.add_argument("--macos-libs", default="", help="the Apple core libraries of the frozen commit")
     ap.add_argument("--modes", default="", help="identical,fast (default both)")
+    # lane changed-only (2026-12-10; AGENTS.md part 4: changed-only is the default, a full record the flag)
+    ap.add_argument("--record-all", action="store_true",
+                    help="every unit of every column runs (no unit taken from a prior record)")
     args = ap.parse_args(argv)
     if not VERSION_RE.match(args.version):
         ap.error("version must look like 0.9.2 (or 0.9.2a1)")
