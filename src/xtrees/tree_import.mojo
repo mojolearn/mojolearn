@@ -1013,7 +1013,8 @@ def imported_forest_load(text: String, format: Int) raises -> ImportedForest:
             fmt = IMP_FORMAT_LIGHTGBM
         else:
             raise Error("ValueError: the model is neither an XGBoost JSON model nor a LightGBM text model"
-                        " and has no CatBoost JSON signature (binary models are not read)")
+                        " and has no CatBoost JSON signature (save XGBoost and CatBoost models as JSON; UBJSON and"
+                        " binary models are not read)")
     if fmt == IMP_FORMAT_XGBOOST:
         return xgboost_load(json_parse(text))
     if fmt == IMP_FORMAT_CATBOOST:
@@ -1270,7 +1271,9 @@ def catboost_load(doc: JsonDoc) raises -> ImportedForest:
             raise Error("ValueError: CatBoost JSON model: scale must be finite")
         var bias = doc.next[scale]
         if Int(doc.kind[bias]) != J_NULL:
-            f.catboost_bias = _cb_values(doc, bias, False)
+            # Exports before vector biases wrote one number; CatBoost's JSON
+            # reader still accepts it (one output: the count check below).
+            f.catboost_bias = _cb_values(doc, bias, True)
     if len(f.catboost_bias) == 0:
         f.catboost_bias = List[Float64](length=f.n_groups, fill=0.0)
     if len(f.catboost_bias) != f.n_groups:
