@@ -592,6 +592,13 @@ def blockMany (key : String) (xs : Array NDArray) : Array (String × NDArray) :=
 /-- Named arrays, under their own names (a method whose arrays are named, a construction's named arrays). -/
 def blockNamed (xs : Array (String × NDArray)) : Array (String × NDArray) := xs
 
+/-- Append an optional function input only when the caller supplied its buffer. -/
+@[inline] def pushOptionalArray (xs : Array (String × Option NDArray)) (key : String) (a : Option NDArray) :
+    Array (String × Option NDArray) :=
+  match a with
+  | none => xs
+  | some x => xs.push (key, some x)
+
 /-- A function's NAMED array list: each item under "key.name". -/
 def listNamed (key : String) (xs : Array (String × NDArray)) : Array (String × Option NDArray) :=
   xs.map fun (n, a) => (key ++ "." ++ n, Option.some a)

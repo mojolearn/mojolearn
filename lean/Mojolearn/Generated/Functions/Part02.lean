@@ -24,7 +24,7 @@ def expm (A : NDArray) (numericMode : Arg := .unset) (device : Arg := .unset) (k
 
 /-- The action of the matrix exponential exp(t A) @ B (scipy.sparse.linalg.expm_multiply for a vector B), at one time, a 1-D array of times or a start / stop / num grid, with an optional constant input u. Arrays: `A` (F32), `B` (F32), `u` (F32, optional). Python's `linalg.expm_multiply`; returns its output. -/
 def expmMultiply (A : NDArray) (B : NDArray) (start : Arg := .unset) (stop : Arg := .unset) (num : Arg := .unset) (endpoint : Arg := .unset) (traceA : Arg := .unset) (t : Arg := .unset) (u : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 164 "linalg.expm_multiply" (#[("A", (Option.some A)), ("B", (Option.some B)), ("u", u)]) (Runtime.given #[("start", start), ("stop", stop), ("num", num), ("endpoint", endpoint), ("traceA", traceA), ("t", t), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 164 "linalg.expm_multiply" (Runtime.pushOptionalArray (#[("A", (Option.some A)), ("B", (Option.some B))]) "u" u) (Runtime.given #[("start", start), ("stop", stop), ("num", num), ("endpoint", endpoint), ("traceA", traceA), ("t", t), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 end Mojolearn.Linalg
 
@@ -32,7 +32,7 @@ namespace Mojolearn.LinalgFast
 
 /-- C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm). Arrays: `a` (F32/F64/I32/I64/BF16/I8), `b` (F32/F64/I32/I64/BF16/I8), `bias` (F32/F64/I32/I64/BF16/I8, optional), `residual` (F32/F64/I32/I64/BF16/I8, optional). Python's `linalg_fast.matmul_fused`; returns its output. -/
 def matmulFused (a : NDArray) (b : NDArray) (bias : Option NDArray := Option.none) (residual : Option NDArray := Option.none) (activation : Arg := .unset) (transposeA : Arg := .unset) (transposeB : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 165 "linalg_fast.matmul_fused" (#[("a", (Option.some a)), ("b", (Option.some b)), ("bias", bias), ("residual", residual)]) (Runtime.given #[("activation", activation), ("transpose_a", transposeA), ("transpose_b", transposeB), ("device", device)] kwargs)
+  Runtime.function 165 "linalg_fast.matmul_fused" (Runtime.pushOptionalArray (Runtime.pushOptionalArray (#[("a", (Option.some a)), ("b", (Option.some b))]) "bias" bias) "residual" residual) (Runtime.given #[("activation", activation), ("transpose_a", transposeA), ("transpose_b", transposeB), ("device", device)] kwargs)
 
 /-- Whether this library carries the fused-epilogue GEMM (matmul_fused). Python's `linalg_fast.has_fused`; returns its output. -/
 def hasFused (kwargs : Kwargs := #[]) : IO Value :=
@@ -184,27 +184,27 @@ def blackScholesMerton (flag : Arg) (S : NDArray) (K : NDArray) (t : NDArray) (r
 
 /-- The analytical delta (py_vollib's black_scholes_merton greeks). Arrays: `S` (F32), `K` (F32), `t` (F32), `r` (F32), `sigma` (F32), `q` (F32, optional). Python's `mcrisk.delta`; returns its output. -/
 def delta (flag : Arg) (S : NDArray) (K : NDArray) (t : NDArray) (r : NDArray) (sigma : NDArray) (q : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 196 "mcrisk.delta" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", q)]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 196 "mcrisk.delta" (Runtime.pushOptionalArray (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma))]) "q" q) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The analytical gamma (py_vollib's black_scholes_merton greeks). Arrays: `S` (F32), `K` (F32), `t` (F32), `r` (F32), `sigma` (F32), `q` (F32, optional). Python's `mcrisk.gamma`; returns its output. -/
 def gamma (flag : Arg) (S : NDArray) (K : NDArray) (t : NDArray) (r : NDArray) (sigma : NDArray) (q : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 197 "mcrisk.gamma" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", q)]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 197 "mcrisk.gamma" (Runtime.pushOptionalArray (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma))]) "q" q) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The analytical vega per one percentage point (py_vollib's units). Arrays: `S` (F32), `K` (F32), `t` (F32), `r` (F32), `sigma` (F32), `q` (F32, optional). Python's `mcrisk.vega`; returns its output. -/
 def vega (flag : Arg) (S : NDArray) (K : NDArray) (t : NDArray) (r : NDArray) (sigma : NDArray) (q : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 198 "mcrisk.vega" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", q)]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 198 "mcrisk.vega" (Runtime.pushOptionalArray (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma))]) "q" q) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The analytical theta per calendar day (py_vollib's units). Arrays: `S` (F32), `K` (F32), `t` (F32), `r` (F32), `sigma` (F32), `q` (F32, optional). Python's `mcrisk.theta`; returns its output. -/
 def theta (flag : Arg) (S : NDArray) (K : NDArray) (t : NDArray) (r : NDArray) (sigma : NDArray) (q : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 199 "mcrisk.theta" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", q)]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 199 "mcrisk.theta" (Runtime.pushOptionalArray (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma))]) "q" q) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The analytical rho per one percentage point (py_vollib's units). Arrays: `S` (F32), `K` (F32), `t` (F32), `r` (F32), `sigma` (F32), `q` (F32, optional). Python's `mcrisk.rho`; returns its output. -/
 def rho (flag : Arg) (S : NDArray) (K : NDArray) (t : NDArray) (r : NDArray) (sigma : NDArray) (q : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 200 "mcrisk.rho" (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma)), ("q", q)]) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 200 "mcrisk.rho" (Runtime.pushOptionalArray (#[("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("sigma", (Option.some sigma))]) "q" q) (Runtime.given #[("flag", flag), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- The Black-Scholes(-Merton) volatility of a price (py_vollib's implied_volatility); NaN where no volatility fits. Arrays: `price` (F32), `S` (F32), `K` (F32), `t` (F32), `r` (F32), `q` (F32, optional). Python's `mcrisk.implied_volatility`; returns its output. -/
 def impliedVolatility (price : NDArray) (S : NDArray) (K : NDArray) (t : NDArray) (r : NDArray) (flag : Arg) (q : Option NDArray := Option.none) (tol : Arg := .unset) (maxiter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 201 "mcrisk.implied_volatility" (#[("price", (Option.some price)), ("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r)), ("q", q)]) (Runtime.given #[("flag", flag), ("tol", tol), ("maxiter", maxiter), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 201 "mcrisk.implied_volatility" (Runtime.pushOptionalArray (#[("price", (Option.some price)), ("S", (Option.some S)), ("K", (Option.some K)), ("t", (Option.some t)), ("r", (Option.some r))]) "q" q) (Runtime.given #[("flag", flag), ("tol", tol), ("maxiter", maxiter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Paths of geometric Brownian motion by the Euler-Maruyama, Milstein or exact scheme. Python's `mcrisk.simulate_gbm`; returns its output. -/
 def simulateGbm (S0 : Arg) (mu : Arg) (sigma : Arg) (T : Arg) (nSteps : Arg) (nPaths : Arg) (method : Arg := .unset) (randomState : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -332,23 +332,23 @@ def getLargestConnectedComponentMask (img : NDArray) (connectivity : Arg := .uns
 
 /-- Fill the holes of a binary image (scipy.ndimage.binary_fill_holes). Arrays: `input` (F32), `structure` (F32, optional). Python's `medimg.binary_fill_holes`; returns its output. -/
 def binaryFillHoles (input : NDArray) («structure» : Option NDArray := Option.none) (output : Arg := .unset) (origin : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 231 "medimg.binary_fill_holes" (#[("input", (Option.some input)), ("structure", «structure»)]) (Runtime.given #[("output", output), ("origin", origin), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 231 "medimg.binary_fill_holes" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») (Runtime.given #[("output", output), ("origin", origin), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Binary erosion (scipy.ndimage.binary_erosion). Arrays: `input` (F32), `structure` (F32, optional). Python's `medimg.binary_erosion`; returns its output. -/
 def binaryErosion (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (mask : Arg := .unset) (output : Arg := .unset) (borderValue : Arg := .unset) (origin : Arg := .unset) (bruteForce : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 232 "medimg.binary_erosion" (#[("input", (Option.some input)), ("structure", «structure»)]) (Runtime.given #[("iterations", iterations), ("mask", mask), ("output", output), ("border_value", borderValue), ("origin", origin), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 232 "medimg.binary_erosion" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») (Runtime.given #[("iterations", iterations), ("mask", mask), ("output", output), ("border_value", borderValue), ("origin", origin), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Binary dilation (scipy.ndimage.binary_dilation). Arrays: `input` (F32), `structure` (F32, optional). Python's `medimg.binary_dilation`; returns its output. -/
 def binaryDilation (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (mask : Arg := .unset) (output : Arg := .unset) (borderValue : Arg := .unset) (origin : Arg := .unset) (bruteForce : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 233 "medimg.binary_dilation" (#[("input", (Option.some input)), ("structure", «structure»)]) (Runtime.given #[("iterations", iterations), ("mask", mask), ("output", output), ("border_value", borderValue), ("origin", origin), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 233 "medimg.binary_dilation" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») (Runtime.given #[("iterations", iterations), ("mask", mask), ("output", output), ("border_value", borderValue), ("origin", origin), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Binary opening (scipy.ndimage.binary_opening): iterations erosions, then as many dilations. Arrays: `input` (F32), `structure` (F32, optional). Python's `medimg.binary_opening`; returns its output. -/
 def binaryOpening (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (output : Arg := .unset) (origin : Arg := .unset) (mask : Arg := .unset) (borderValue : Arg := .unset) (bruteForce : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 234 "medimg.binary_opening" (#[("input", (Option.some input)), ("structure", «structure»)]) (Runtime.given #[("iterations", iterations), ("output", output), ("origin", origin), ("mask", mask), ("border_value", borderValue), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 234 "medimg.binary_opening" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») (Runtime.given #[("iterations", iterations), ("output", output), ("origin", origin), ("mask", mask), ("border_value", borderValue), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Binary closing (scipy.ndimage.binary_closing): iterations dilations, then as many erosions. Arrays: `input` (F32), `structure` (F32, optional). Python's `medimg.binary_closing`; returns its output. -/
 def binaryClosing (input : NDArray) («structure» : Option NDArray := Option.none) (iterations : Arg := .unset) (output : Arg := .unset) (origin : Arg := .unset) (mask : Arg := .unset) (borderValue : Arg := .unset) (bruteForce : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 235 "medimg.binary_closing" (#[("input", (Option.some input)), ("structure", «structure»)]) (Runtime.given #[("iterations", iterations), ("output", output), ("origin", origin), ("mask", mask), ("border_value", borderValue), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 235 "medimg.binary_closing" (Runtime.pushOptionalArray (#[("input", (Option.some input))]) "structure" «structure») (Runtime.given #[("iterations", iterations), ("output", output), ("origin", origin), ("mask", mask), ("border_value", borderValue), ("brute_force", bruteForce), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Rigid registration: the rotation and translation that best map fixed onto moving (multi-resolution gradient descent). Arrays: `fixed` (F32), `moving` (F32). Python's `medimg.register_rigid`; returns its output (several: `Value.fields` by name: matrix, offset, metric_values). -/
 def registerRigid (fixed : NDArray) (moving : NDArray) (metric : Arg := .unset) (learningRate : Arg := .unset) (numberOfIterations : Arg := .unset) (shrinkFactors : Arg := .unset) (smoothingSigmas : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
@@ -360,7 +360,7 @@ def registerAffine (fixed : NDArray) (moving : NDArray) (metric : Arg := .unset)
 
 /-- Deformable registration by Thirion's demons (SimpleITK DemonsRegistrationFilter): the displacement field. Arrays: `fixed` (F32), `moving` (F32), `initialDisplacementField` (F32, optional). Python's `medimg.demons_registration`; returns its output. -/
 def demonsRegistration (fixed : NDArray) (moving : NDArray) (numberOfIterations : Arg := .unset) (standardDeviations : Arg := .unset) (initialDisplacementField : Option NDArray := Option.none) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.function 238 "medimg.demons_registration" (#[("fixed", (Option.some fixed)), ("moving", (Option.some moving)), ("initial_displacement_field", initialDisplacementField)]) (Runtime.given #[("number_of_iterations", numberOfIterations), ("standard_deviations", standardDeviations), ("numeric_mode", numericMode), ("device", device)] kwargs)
+  Runtime.function 238 "medimg.demons_registration" (Runtime.pushOptionalArray (#[("fixed", (Option.some fixed)), ("moving", (Option.some moving))]) "initial_displacement_field" initialDisplacementField) (Runtime.given #[("number_of_iterations", numberOfIterations), ("standard_deviations", standardDeviations), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
 /-- Apply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o + offset. Arrays: `input` (F32), `matrix` (F32). Python's `medimg.affine_transform`; returns its output. -/
 def affineTransform (input : NDArray) (matrix : NDArray) (offset : Arg := .unset) (outputShape : Arg := .unset) (output : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

@@ -1314,13 +1314,22 @@ def function_text(f, slot):
                 shown.append("`%s` (%s)" % (camel(pname), dt))
             else:
                 args.append("(%s : Option NDArray := Option.none)" % c)
-                arrays.append(("one", pname, c))
+                arrays.append(("optional", pname, c))
                 shown.append("`%s` (%s, optional)" % (camel(pname), dt))
         else:
             args.append("(%s : Arg%s)" % (c, "" if kind == "required" else " := .unset"))
             values.append("(%s, %s)" % (lean_string(pname), c))
     args.append("(kwargs : Kwargs := #[])")
-    singles = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(n), e) for k, n, e in arrays if k == "one")
+    # Required inputs share one literal. An omitted optional input takes no slot in
+    # the core's sizing array; an explicit None list item still takes its own slot.
+    first_optional = next((i for i, item in enumerate(arrays) if item[0] == "optional"), len(arrays))
+    singles = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(n), e) for k, n, e in arrays[:first_optional]
+                                  if k == "one")
+    for kind, name, expr in arrays[first_optional:]:
+        if kind == "optional":
+            singles = "Runtime.pushOptionalArray (%s) %s %s" % (singles, lean_string(name), expr)
+        elif kind == "one":
+            singles = "(%s).push (%s, %s)" % (singles, lean_string(name), expr)
     lists = ["%s.map (fun a => (%s, Option.some a))" % (e, lean_string(n)) for k, n, e in arrays if k == "list"]
     lists += ["Runtime.listNamed %s %s" % (lean_string(n), e) for k, n, e in arrays if k == "named"]
     lists += ["Runtime.parts %s" % e for k, n, e in arrays if k == "parts"]

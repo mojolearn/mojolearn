@@ -283,8 +283,8 @@ def test_functions_and_namespaces():
     text = "\n".join(ln.function_text(functions[0], 3))
     assert ("def r2Score (yTrue : NDArray) (xs : Array NDArray) (sampleWeight : Option NDArray := Option.none) "
             "(multioutput : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=") in text
-    assert ('Runtime.function 3 "metrics.r2_score" (#[("y_true", (Option.some yTrue)), ("sample_weight", '
-            'sampleWeight)] ++ xs.map (fun a => ("xs", Option.some a))) '
+    assert ('Runtime.function 3 "metrics.r2_score" (Runtime.pushOptionalArray (#[("y_true", (Option.some yTrue))]) '
+            '"sample_weight" sampleWeight ++ xs.map (fun a => ("xs", Option.some a))) '
             '(Runtime.given #[("multioutput", multioutput)] kwargs)') in text
     parts = ln.function_parts(functions)
     assert "namespace Mojolearn.RuntimeModule" in parts["Functions.Part00"]
