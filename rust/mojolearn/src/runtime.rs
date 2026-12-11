@@ -4882,9 +4882,15 @@ impl Estimator {
         if self.attr_form(attribute)?[0] == sys::MOJOLEARN_PRESENT_NONE {
             return Ok(None);
         }
-        // (lane adopt-rust-mojo R13: the one items read, attr_items, a non-list refused by the core; was this function's
-        // own copy of the call, which read a non-list's -1 as no items)
-        let items = self.attr_items(attribute)?;
+        // (lane adopt-rust-mojo R13: the one items call, attr_items_given; was this function's own copy of it. Audit
+        // adopt-rust-mojo: -1 is an ANSWER here, not a misuse: core/member_schema_run.mojo `schema_attribute_items`
+        // answers a sentinel attribute holding NO sentinel (OneHotEncoder.drop_idx_ with a drop in every column) as no
+        // list, "read it whole", so it is read whole, every entry an integer. The lane's MOJOLEARN_ITEMS_REFUSE refused
+        // that read, and the code before it answered no items at all)
+        let items = self.attr_items_given(attribute, 0)?;
+        if items < 0 {
+            return Ok(Some(self.attribute_matrix::<i64>(attribute)?.into_vec().into_iter().map(Some).collect()));
+        }
         let state = self.state;
         let mut out = Vec::with_capacity(whole(items, "an attribute's items")?);
         // driver-loop: over the attribute's items (one per feature, once per read)
@@ -5015,10 +5021,16 @@ impl Estimator {
     /// THE CORE in its words (lane adopt-rust-mojo R13: *items given as MOJOLEARN_ITEMS_REFUSE, ABI 15: "TypeError:
     /// <Class>.<attr> is not a list attribute"; deleted: this crate's own refusal of the -1 answer and its text).
     fn attr_items(&self, attribute: &CStr) -> Result<i64> {
-        let mut items = sys::MOJOLEARN_ITEMS_REFUSE;
+        self.attr_items_given(attribute, sys::MOJOLEARN_ITEMS_REFUSE)
+    }
+
+    /// The one mojolearn_estimator_attribute_items call, *items given as `given`: MOJOLEARN_ITEMS_REFUSE (a non-list
+    /// refused by the core) or 0 (a non-list answered -1, for [`Estimator::attribute_optional`], where -1 is an answer).
+    fn attr_items_given(&self, attribute: &CStr, given: i64) -> Result<i64> {
+        let mut items = given;
         let state = self.state;
         let rc = self.locked(&[], || {
-            // SAFETY: NUL-terminated names; items a live local, given as MOJOLEARN_ITEMS_REFUSE (the core reads it).
+            // SAFETY: NUL-terminated names; items a live local, given as `given` (the core reads it).
             unsafe { sys::mojolearn_estimator_attribute_items(self.name.as_ptr(), state, attribute.as_ptr(), &mut items) }
         });
         check("estimator_attribute_items", rc)?;

@@ -1715,9 +1715,14 @@ struct Member(Movable):
         """The item count of LIST attribute `name` (MLPClassifier's coefs_; mojolearn_estimator_attribute_items); an
         attribute that is not a list is refused in the core's words ("TypeError: <Class>.<attribute> is not a list
         attribute"). Lane adopt-rust-mojo (R13): *items given as MOJOLEARN_ITEMS_REFUSE; was its -1 answered here."""
+        return self._attribute_items_given(name, CAPI_ITEMS_REFUSE)
+
+    def _attribute_items_given(self, name: String, given: Int) raises -> Int:
+        """The one mojolearn_estimator_attribute_items call, *items given as `given`: CAPI_ITEMS_REFUSE (a non-list
+        refused by the core) or 0 (a non-list answered -1: `attribute_optional`, where -1 is an answer)."""
         var est = self._named(name)
         var key = c_text(name)
-        var items = Array[Int64, 1](fill=Int64(CAPI_ITEMS_REFUSE))
+        var items = Array[Int64, 1](fill=Int64(given))
         capi_check(mojolearn_estimator_attribute_items(est, self.handle, Int(key.unsafe_ptr()), Int(items.unsafe_ptr())))
         _ = len(key)
         return Int(items[0])
@@ -1839,7 +1844,17 @@ struct Member(Movable):
         _ = len(key)
         if Int(form[0]) == _PRESENT_NONE:
             return List[Optional[Int]]()
-        var n = self.attribute_items(name)
+        # (audit adopt-rust-mojo: -1 is an ANSWER here: core/member_schema_run.mojo `schema_attribute_items` answers a
+        # sentinel attribute holding NO sentinel (OneHotEncoder.drop_idx_ with a drop in every column) as no list, "read
+        # it whole", so it is read whole as int64, every entry an integer. Through `attribute_items`, which the lane
+        # made refuse a non-list (R13), that read was refused; before it, it answered no items at all)
+        var n = self._attribute_items_given(name, 0)
+        if n < 0:
+            var ints = self.attribute_ints(name)
+            var entries = List[Optional[Int]](capacity=len(ints))
+            for k in range(len(ints)):  # small-loop(the attribute's entries, once per read)
+                entries.append(Optional[Int](ints[k]))
+            return entries^
         var out = List[Optional[Int]](capacity=n if n > 0 else 0)
         for k in range(n):  # driver-loop: over the attribute's items (one read each)
             var one = self.attribute_item_f64(name, k)
