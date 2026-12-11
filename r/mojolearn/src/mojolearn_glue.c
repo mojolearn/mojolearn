@@ -2119,14 +2119,25 @@ static int64_t ml_dir_find(const ml_dir *d, const char *name) {
  * mojolearn_result_form, then mojolearn_result_fields), a second only for a RESULT of more than 16 fields or 1024 name
  * bytes (the first answers the sizes). `form` (MOJOLEARN_RESULT_READ_WORDS, may be NULL) receives the form words.
  * R_alloc'd: freed when the .Call returns. A refusal frees the result first. */
+#define ML_READ_FIELDS 16   /* the first read's capacity: fields */
+#define ML_READ_NAMES 1024  /* and name bytes */
+static void ml_dir_finish(int64_t result, int64_t *form, int64_t *words, char *names, ml_dir *d);
+
 static void ml_result_dir(int64_t result, int64_t *form, ml_dir *d) {
     int64_t f[MOJOLEARN_RESULT_READ_WORDS] = {0, 0, 0, 0, 0, 0, 0, 0};
     if (form == NULL) form = f;
-    int64_t cap = 16, bytes = 1024;
-    int64_t *words = (int64_t *)R_alloc((size_t)cap * ML_FW, sizeof(int64_t));
-    char *names = (char *)R_alloc((size_t)bytes, 1);
-    int64_t rc = mojolearn_result_read(result, form, words, cap, names, bytes);
+    int64_t *words = (int64_t *)R_alloc((size_t)ML_READ_FIELDS * ML_FW, sizeof(int64_t));
+    char *names = (char *)R_alloc((size_t)ML_READ_NAMES, 1);
+    int64_t rc = mojolearn_result_read(result, form, words, ML_READ_FIELDS, names, ML_READ_NAMES);
     if (rc != 0) ml_raise_core_freeing("result_read", rc, result);
+    ml_dir_finish(result, form, words, names, d);
+}
+
+/* The directory from a first read already made (`form`, `words` of ML_READ_FIELDS fields, `names` of ML_READ_NAMES
+ * bytes: ml_result_dir's, or mojolearn_estimator_present_read's / _get_params_read's, the answer and its read in one
+ * call): the second read only when the capacity was short. A refusal frees the result first. */
+static void ml_dir_finish(int64_t result, int64_t *form, int64_t *words, char *names, ml_dir *d) {
+    int64_t rc = 0, cap = 0, bytes = 0;
     if (form[6] == 0) {
         /* (the capacity was short: the sizes the core answered, then the whole read) */
         cap = form[1] + form[4];
@@ -3020,13 +3031,18 @@ SEXP ml_present(SEXP state, SEXP name, SEXP mode_) {
      * (`_present_param`, mode 0), which this read as a NEW state and adopted: two owners of the caller's state, a double
      * free. A present answer's NEW states are int64 beside "family", an answer of states read by ml_result_models.) */
     int how = ML_LIST_INTS | ML_LIST_GIVEN | ((mode & 2) ? ML_LIST_BYTES : 0);
+    /* (lane fields-form: the answer, its form words and its directory in ONE call, mojolearn_estimator_present_read;
+     * was present, then form, then fields: a param or text attribute is one C call, as get_param / the bytes read was) */
     int64_t result = 0;
-    ML_CHECK("estimator_present", mojolearn_estimator_present(h->state, attribute, &result));
-    SEXP held = ml_result_hold(result);
-    /* (lane fields-form: the form words and the directory in ONE call, mojolearn_result_read; was form, then fields) */
     int64_t form[MOJOLEARN_RESULT_READ_WORDS] = {0, 0, 0, 0, 0, 0, 0, 0};
+    int64_t *words = (int64_t *)R_alloc((size_t)ML_READ_FIELDS * ML_FW, sizeof(int64_t));
+    char *dnames = (char *)R_alloc((size_t)ML_READ_NAMES, 1);
+    int64_t prc = mojolearn_estimator_present_read(h->state, attribute, &result, form, words, ML_READ_FIELDS, dnames,
+                                                   ML_READ_NAMES);
+    if (prc != 0) ml_raise_core_freeing("estimator_present", prc, result);  /* (a result written is freed first) */
+    SEXP held = ml_result_hold(result);
     ml_dir d;
-    ml_result_dir(result, form, &d);
+    ml_dir_finish(result, form, words, dnames, &d);
     int states = form[0] == MOJOLEARN_RESULT_FORM_STATE || form[0] == MOJOLEARN_RESULT_FORM_STATES ||
                  form[0] == MOJOLEARN_RESULT_FORM_NAMED_STATES;
     SEXP out = PROTECT(states ? ml_result_models(result, form[0], state, &d)
@@ -3041,11 +3057,19 @@ SEXP ml_present(SEXP state, SEXP name, SEXP mode_) {
  * R/model.R `get_params`. (Replaces R/model.R's one ml_get_param per key, `.ml_param_values`.) */
 SEXP ml_get_params(SEXP state, SEXP deep) {
     ml_handle *h = ml_live(state);
+    /* (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_get_params_read; was get_params, form,
+     * fields: get_params of one or two parameters is one C call, at or below the per-key get_param it replaced) */
     int64_t result = 0;
-    ML_CHECK("estimator_get_params", mojolearn_estimator_get_params(h->state, Rf_asLogical(deep) == TRUE ? 1 : 0,
-                                                                    &result));
+    int64_t form[MOJOLEARN_RESULT_READ_WORDS] = {0, 0, 0, 0, 0, 0, 0, 0};
+    int64_t *words = (int64_t *)R_alloc((size_t)ML_READ_FIELDS * ML_FW, sizeof(int64_t));
+    char *dnames = (char *)R_alloc((size_t)ML_READ_NAMES, 1);
+    int64_t prc = mojolearn_estimator_get_params_read(h->state, Rf_asLogical(deep) == TRUE ? 1 : 0, &result, form,
+                                                      words, ML_READ_FIELDS, dnames, ML_READ_NAMES);
+    if (prc != 0) ml_raise_core_freeing("estimator_get_params", prc, result);  /* (a result written is freed first) */
     SEXP held = ml_result_hold(result);
-    SEXP out = PROTECT(ml_result_list(result, ML_LIST_INTS | ML_LIST_GIVEN));
+    ml_dir d;
+    ml_dir_finish(result, form, words, dnames, &d);
+    SEXP out = PROTECT(ml_result_list_of(result, ML_LIST_INTS | ML_LIST_GIVEN, form, &d));
     ml_result_release(held);
     UNPROTECT(2);
     return out;
