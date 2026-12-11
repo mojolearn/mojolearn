@@ -1575,7 +1575,17 @@ void function_record(const Node &f, const mojolearn::Column &col) {
         if (!ran) continue;
         for (const FunctionExpect &x : c.expect) expect_output(out, x, what);
         if (twice) {
-            check::expect_ok(__LINE__, [&] { CHECK(same_bits(out, run(call, c.values))); }, what + ": the same call twice");
+            // (lane r8-cpp-rust: a difference names its case; round 8's one "FAIL line 1517" printed only the expression)
+            check::expect_ok(
+                __LINE__,
+                [&] {
+                    if (same_bits(out, run(call, c.values))) {
+                        check::pass();
+                    } else {
+                        check::fail(__LINE__, what + ": the same call twice gave other bits");
+                    }
+                },
+                what + ": the same call twice");
         }
     }
     // the unknown keyword and the schema's refusal, with the arrays of the first case that SUCCEEDS (a refused case's
