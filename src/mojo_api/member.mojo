@@ -769,6 +769,9 @@ struct NamedOutputs(Movable):
         RESULT the entries cannot read answers -1)."""
         if self.result == 0:
             return -1
+        if self.dir.result == self.result:
+            var k = self.dir.index(name)
+            return k if k < Int(self.dir.form[1]) else -1
         try:
             var all = self.names()
             for k in range(len(all)):  # small-loop(the result's fields)
@@ -784,10 +787,17 @@ struct NamedOutputs(Movable):
         """The RESULT's public field count (0: none kept)."""
         if self.result == 0:
             return 0
+        if self.dir.result == self.result:
+            return Int(self.dir.form[1])
         return len(self.names())
 
     def name_at(self, k: Int) raises -> String:
         """Public field `k`'s name, in the RESULT's order."""
+        if self.result != 0 and self.dir.result == self.result:
+            var n = Int(self.dir.form[1])
+            if k < 0 or k >= n:
+                raise mojo_api_error("field " + String(k) + " of a result of " + String(n) + " fields")
+            return self.dir.names[k].copy()
         var all = self.names()
         if k < 0 or k >= len(all):
             raise mojo_api_error("field " + String(k) + " of a result of " + String(len(all)) + " fields")

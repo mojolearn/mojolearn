@@ -620,13 +620,13 @@ struct ResultDir(Movable):
     reader then reading by name as before."""
 
     var result: Int
-    var form: List[Int64]
+    var form: Array[Int64, _READ_WORDS]
     var words: List[Int64]
     var names: List[String]  # the public fields, then the form fields
 
     def __init__(out self):
         self.result = 0
-        self.form = List[Int64](length=_READ_WORDS, fill=Int64(0))
+        self.form = Array[Int64, _READ_WORDS](fill=Int64(0))
         self.words = List[Int64]()
         self.names = List[String]()
 
@@ -661,10 +661,7 @@ struct ResultDir(Movable):
         var start = 0
         for i in range(n):  # driver-loop: over the RESULT's fields, once per RESULT
             var end = Int(words[_FIELD_WORDS * i])
-            var piece = List[UInt8](capacity=max(end - 1 - start, 0))
-            for b in range(start, end - 1):  # small-loop(one name's bytes)
-                piece.append(bytes[b])
-            names.append(text_of(piece, len(piece)))
+            names.append(String(StringSlice(unsafe_from_utf8=Span(bytes)[start:end - 1])))
             start = end
         self.result = result
         self.words = words^
