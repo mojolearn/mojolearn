@@ -6479,7 +6479,9 @@ impl<'a> From<&'a DateTimes> for View<'a> {
     /// A column of datetimes (rows x 1) as X of a method whose X is "given".
     fn from(d: &'a DateTimes) -> View<'a> {
         View {
-            data: or_null(&d.ns).cast::<c_void>(),
+            // a GIVEN X, empty included: a slice's pointer is never NULL (NULL is View::none, an absent X), so an empty
+            // column is refused as empty, never taken as absent (was or_null here and in View::complex64)
+            data: d.ns.as_ptr().cast::<c_void>(),
             rows: d.ns.len() as i64,
             cols: 1,
             dtype: sys::MOJOLEARN_DTYPE_DATETIME_NS,
@@ -6496,7 +6498,7 @@ impl<'a> View<'a> {
     pub fn complex64(data: &'a [[f32; 2]], rows: usize, cols: usize) -> Result<View<'a>> {
         shape_check(data.len(), rows, cols, "View::complex64")?;
         Ok(View {
-            data: or_null(data).cast::<c_void>(),
+            data: data.as_ptr().cast::<c_void>(),
             rows: word(rows, "X's rows")?,
             cols: word(cols, "X's columns")?,
             dtype: sys::MOJOLEARN_DTYPE_C64,
