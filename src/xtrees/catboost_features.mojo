@@ -17,6 +17,7 @@ from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 from gbdt.models.hash import calc_hash, cat_hash_chain_element
 from xtrees.tree_import_json import JsonDoc, J_ARR, J_OBJ, J_STR
+from xtrees.catboost_split import catboost_gt
 
 comptime _FLOAT = 0
 comptime _ONEHOT = 1
@@ -344,14 +345,18 @@ def build_catboost_features(doc: JsonDoc) raises -> CatBoostFeatures:
     return plan^
 
 
-def cb_validate_columns(categories: List[Int32], d: Int, info_addr: Int, keyed: Int) raises -> List[Int32]:
+def cb_validate_columns(categories: List[Int32], d: Int, info_addr: Int, keyed: Int,
+                        raw_width: Int = -1) raises -> List[Int32]:
     """Map category ordinals to the table's exact keys; validate each column in its declared role."""
     var mapping = List[Int32](length=len(categories), fill=Int32(-1))
     if keyed == 0:
         return mapping^
     if keyed < 0 or keyed > d or info_addr == 0:
         raise Error("ValueError: invalid CatBoost category column metadata")
-    var ordinal = List[Int32](length=d, fill=Int32(-1))
+    var used_width = d if raw_width < 0 else raw_width
+    if used_width > d:
+        raise Error("ValueError: CatBoost input has too few features")
+    var ordinal = List[Int32](length=used_width, fill=Int32(-1))
     for c in range(len(categories)):  # driver-loop(category metadata)
         ordinal[Int(categories[c])] = Int32(c)
     var info = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=info_addr)
@@ -362,6 +367,8 @@ def cb_validate_columns(categories: List[Int32], d: Int, info_addr: Int, keyed: 
         if flat <= previous or flat >= d:
             raise Error("ValueError: CatBoost keyed column indices must be ordered, unique and in range")
         previous = flat
+        if flat >= used_width:
+            continue
         var c = Int(ordinal[flat])
         var why = p + (4 if c >= 0 else 1)
         if info[why] != 0:
@@ -390,11 +397,11 @@ def _int_hash(value: Int) -> UInt32:
 
 
 def cb_category_hashes(categories: List[Int32], x_addr: Int, n: Int, d: Int, keys_addr: Int,
-                       info_addr: Int, keyed: Int) raises -> List[UInt32]:
+                       info_addr: Int, keyed: Int, raw_width: Int) raises -> List[UInt32]:
     """Hashes in category-major order. Strings already carry the original CityHash low 32 bits."""
     if n < 0 or d < 0 or (n > 0 and (x_addr == 0 or (keyed > 0 and keys_addr == 0))):
         raise Error("ValueError: invalid CatBoost prediction input buffers")
-    var keyed_at = cb_validate_columns(categories, d, info_addr, keyed)
+    var keyed_at = cb_validate_columns(categories, d, info_addr, keyed, raw_width)
     var cells = n * len(categories)
     var out = List[UInt32](unsafe_uninit_length=cells)
     if cells == 0:
@@ -444,14 +451,14 @@ def cb_category_hashes(categories: List[Int32], x_addr: Int, n: Int, d: Int, key
     return out^
 
 
-def cb_project_cell(u: Int, n: Int, d: Int, width: Int, x: _F32P, hashes: _U32P,
+def cb_project_cell(u: Int, n: Int, d: Int, raw_width: Int, width: Int, x: _F32P, hashes: _U32P,
                     descriptors: _I32P, words: _U64P) -> Float32:
     """One independent prepared cell, shared by host tasks and the GPU launch."""
     var r = u // width
     var col = u % width
-    if col < d:
+    if col < raw_width:
         return x[unsafe_offset=r * d + col]
-    var at = Int(descriptors[unsafe_offset=col - d])
+    var at = Int(descriptors[unsafe_offset=col - raw_width])
     if words[unsafe_offset=at] == UInt64(_ONEHOT):
         var c = Int(words[unsafe_offset=at + 1])
         return Float32(1) if hashes[unsafe_offset=c * n + r] == UInt32(words[unsafe_offset=at + 2]) else Float32(0)
@@ -469,8 +476,8 @@ def cb_project_cell(u: Int, n: Int, d: Int, width: Int, x: _F32P, hashes: _U32P,
         elif op == _CAT_EQ:
             part = UInt64(1) if hashes[unsafe_offset=index * n + r] == UInt32(arg) else UInt64(0)
         else:
-            var value = ftz(x[unsafe_offset=r * d + index])
-            part = UInt64(1) if value > _word_fp(arg) or (op == _FLOAT_GT_NAN_TRUE and value != value) else UInt64(0)
+            var bits = bitcast[DType.uint32](x[unsafe_offset=r * d + index])
+            part = UInt64(1) if catboost_gt(bits, UInt32(arg), op == _FLOAT_GT_NAN_TRUE) else UInt64(0)
         hash = calc_hash(hash, part)
         p += 3
     var bucket = hash & mask
@@ -486,10 +493,15 @@ def cb_project_cell(u: Int, n: Int, d: Int, width: Int, x: _F32P, hashes: _U32P,
 
 def cb_project_host(plan: CatBoostFeatures, x_addr: Int, n: Int, d: Int, keys_addr: Int,
                     info_addr: Int, keyed: Int) raises -> List[Float32]:
-    if d != plan.raw_width:
-        raise Error("ValueError: CatBoost input width differs from the saved model")
-    var categories = cb_category_hashes(plan.categories, x_addr, n, d, keys_addr, info_addr, keyed)
+    if d < plan.raw_width:
+        raise Error("ValueError: CatBoost input has too few features")
+    var raw_width = plan.raw_width
     var width = plan.width()
+    var categories = List[UInt32]()
+    if width != raw_width:
+        categories = cb_category_hashes(plan.categories, x_addr, n, d, keys_addr, info_addr, keyed, raw_width)
+    else:
+        _ = cb_validate_columns(plan.categories, d, info_addr, keyed, raw_width)
     var cells = n * width
     var result = List[Float32](unsafe_uninit_length=cells)
     if cells == 0:
@@ -501,10 +513,10 @@ def cb_project_host(plan: CatBoostFeatures, x_addr: Int, n: Int, d: Int, keys_ad
     var dst = _F32P(unsafe_from_address=Int(result.unsafe_ptr()))
     var workers = host_row_tasks(cells, 4)
     var chunk = (cells + workers - 1) // workers
-    def project(task: Int) {imm chunk, imm cells, imm dst, imm n, imm d, imm width,
+    def project(task: Int) {imm chunk, imm cells, imm dst, imm n, imm d, imm raw_width, imm width,
                             imm x, imm hashes, imm desc, imm words}:
         for u in range(task * chunk, min((task + 1) * chunk, cells)):
-            dst[u] = cb_project_cell(u, n, d, width, x, hashes, desc, words)
+            dst[u] = cb_project_cell(u, n, d, raw_width, width, x, hashes, desc, words)
     if workers == 1:
         project(0)
     else:
