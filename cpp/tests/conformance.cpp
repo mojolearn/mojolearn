@@ -1410,8 +1410,88 @@ bool matches(double expected, double actual, double tolerance, bool f32) {
     return std::fabs(expected - actual) <= tolerance;
 }
 
+/// The output an expectation names, as the C runner reads the RESULT field of that name: the output itself, else
+/// "<output>.<segment>..." walked through the output's nested value (a list's item "total.0", a mapping's key, a
+/// sparse matrix's part "graph.indptr" / "indices" / "data"). nullptr when nothing answers it (the case fails and the
+/// run goes on). Was: Outputs::at threw KeyError for every dotted name and the uncaught throw ended the whole run.
+const mojolearn::Outputs::Entry *named_output(const mojolearn::Outputs &out, const std::string &name,
+                                              mojolearn::Outputs::Entry &part) {
+    if (const mojolearn::Outputs::Entry *e = out.find(name)) return e;
+    const std::size_t dot = name.find('.');
+    if (dot == std::string::npos) return nullptr;
+    const mojolearn::Outputs::Entry *root = out.find(name.substr(0, dot));
+    if (root == nullptr || !root->tree) return nullptr;
+    const mojolearn::NestedValue *v = root->tree.get();
+    std::size_t at = dot + 1;
+    while (at <= name.size()) {  // driver-loop: over the name's few segments
+        const std::size_t end = std::min(name.find('.', at), name.size());
+        const std::string seg = name.substr(at, end - at);
+        at = end + 1;
+        using Form = mojolearn::NestedValue::Form;
+        if (v->form() == Form::csr) {
+            if (at <= name.size()) return nullptr;  // (a sparse part is a leaf)
+            const mojolearn::SparseResult &s = v->sparse();
+            part = mojolearn::Outputs::Entry{};
+            part.name = name;
+            part.kind = MOJOLEARN_OUTPUT_KIND_ARRAY;
+            part.present = true;
+            if (seg == "indptr") part.array = s.indptr;
+            else if (seg == "indices") part.array = s.indices;
+            else if (seg == "data") part.array = s.data;
+            else return nullptr;
+            return &part;
+        }
+        if (v->form() == Form::list || v->form() == Form::tuple) {
+            char *stop = nullptr;
+            const unsigned long k = std::strtoul(seg.c_str(), &stop, 10);
+            if (seg.empty() || stop == nullptr || *stop != '\0' || k >= v->size()) return nullptr;
+            v = &(*v)[k];
+        } else if (v->form() == Form::mapping) {
+            const mojolearn::NestedValue *next = nullptr;
+            for (std::size_t k = 0; k < v->size(); ++k) {  // small-loop(one mapping's keys)
+                if (v->key(k) == seg) next = &(*v)[k];
+            }
+            if (next == nullptr) return nullptr;
+            v = next;
+        } else {
+            return nullptr;
+        }
+    }
+    if (v->form() != mojolearn::NestedValue::Form::value) return nullptr;
+    return &v->entry();
+}
+
+/// A tuple / list output of numbers (trim_propensity's band (0.1, 0.9)) as the C runner reads its one flat RESULT
+/// field: its items' numbers in order, a float64 vector, in `part`. false when an item is not one number.
+bool flat_numbers(const mojolearn::Outputs::Entry &e, mojolearn::Outputs::Entry &part) {
+    using Form = mojolearn::NestedValue::Form;
+    if (!e.tree || (e.tree->form() != Form::list && e.tree->form() != Form::tuple)) return false;
+    std::vector<double> v;
+    for (const mojolearn::NestedValue &item : *e.tree) {  // small-loop(the container's few items)
+        if (item.form() != Form::value) return false;
+        const mojolearn::Outputs::Entry &leaf = item.entry();
+        if (leaf.kind != MOJOLEARN_OUTPUT_KIND_SCALAR) return false;
+        v.push_back(leaf.number);
+    }
+    const std::int64_t n = static_cast<std::int64_t>(v.size());
+    part = mojolearn::Outputs::Entry{};
+    part.name = e.name;
+    part.kind = MOJOLEARN_OUTPUT_KIND_ARRAY;
+    part.present = true;
+    part.array = mojolearn::AnyArray(MOJOLEARN_DTYPE_F64, 1, &n);
+    if (n > 0) std::memcpy(part.array.raw(), v.data(), v.size() * sizeof(double));
+    return true;
+}
+
 void expect_output(const mojolearn::Outputs &out, const FunctionExpect &x, const std::string &what) {
-    const mojolearn::Outputs::Entry &e = out.at(x.name);
+    mojolearn::Outputs::Entry part;
+    const mojolearn::Outputs::Entry *found = named_output(out, x.name, part);
+    if (found == nullptr) {
+        check::fail(__LINE__, what + ": no output " + x.name);
+        return;
+    }
+    mojolearn::Outputs::Entry flat;
+    const mojolearn::Outputs::Entry &e = flat_numbers(*found, flat) ? flat : *found;
     if (!e.present) {
         check::fail(__LINE__, what + ": output " + x.name + " is absent");
         return;
