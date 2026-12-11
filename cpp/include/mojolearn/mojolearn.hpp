@@ -2545,7 +2545,9 @@ namespace detail {
 class FunctionTable;
 struct Adopted;
 struct NestedBuild;
-inline Outputs read_result(std::int64_t handle);
+// handles_given (lane adopt-go-cpp, core-forms AUDIT ADDENDA): an ESTIMATOR field holds the handles THE CALLER GAVE
+// (get_params', present's): read as words, never owned (a function's or a method's are NEW states the caller owns)
+inline Outputs read_result(std::int64_t handle, bool handles_given = false);
 } // namespace detail
 
 /// The outputs of one call, by name: a function's visible outputs, or a method's (several outputs, data-sized ones
@@ -2660,7 +2662,7 @@ public:
 private:
     friend class detail::FunctionTable;
     friend class Model;
-    friend Outputs detail::read_result(std::int64_t handle);
+    friend Outputs detail::read_result(std::int64_t handle, bool handles_given);
     std::vector<Entry> entries_;
     std::vector<Warning> warnings_;
 };
@@ -3145,14 +3147,14 @@ inline std::string result_name(std::int64_t handle, std::int64_t k) {
 /// result: no fields. The caller holds the lock of the call that made it (a result may also be read from any thread:
 /// capi/mojolearn_core.h "RESULT HANDLES"); nothing here takes the runtime's lock (the class and describe reads take
 /// none). Once per call: a few C calls per field, nothing per element.
-inline std::vector<Outputs::Entry> read_fields(std::int64_t handle, std::int64_t count);
+inline std::vector<Outputs::Entry> read_fields(std::int64_t handle, std::int64_t count, bool handles_given = false);
 
-inline Outputs read_result(std::int64_t handle) {
+inline Outputs read_result(std::int64_t handle, bool handles_given) {
     Outputs out;
     if (handle == 0) return out;
     std::int64_t form[4] = {MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0};
     check(mojolearn_result_form(handle, form), "result_form");
-    out.entries_ = read_fields(handle, form[1]);
+    out.entries_ = read_fields(handle, form[1], handles_given);
     // (the grammar: a dotted name is a path, its prefixes mappings unless "@nesting" says otherwise)
     bool dotted = form[2] != 0;
     for (const Outputs::Entry &e : out.entries_) dotted = dotted || e.name.find('.') != std::string::npos;
@@ -3220,7 +3222,7 @@ inline NestedValue read_nested(std::int64_t handle, std::vector<Warning> *warnin
     return NestedBuild::build(root, std::string(), nesting);
 }
 
-inline std::vector<Outputs::Entry> read_fields(std::int64_t handle, std::int64_t count) {
+inline std::vector<Outputs::Entry> read_fields(std::int64_t handle, std::int64_t count, bool handles_given) {
     std::vector<Outputs::Entry> entries;
     entries.reserve(static_cast<std::size_t>(count < 0 ? 0 : count));
     for (std::int64_t k = 0; k < count; ++k) {
@@ -3263,7 +3265,7 @@ inline std::vector<Outputs::Entry> read_fields(std::int64_t handle, std::int64_t
             check(mojolearn_result_get(handle, e.name.c_str(), e.array.raw(), e.array.bytes(), -1, &rows, &cols, &dtype),
                   "result_get");
         }
-        if (dtype == MOJOLEARN_DTYPE_ESTIMATOR) {
+        if (dtype == MOJOLEARN_DTYPE_ESTIMATOR && !handles_given) {
             // NEW states the caller owns (capi/mojolearn_core.h ABI 11 "A function that returns an estimator"): each
             // owned at once with its class (mojolearn_estimator_class) and family (mojolearn_estimator_describe, a schema
             // read), so a later refusal or an Outputs never taken frees them. A refused class read of a state just minted
@@ -3786,9 +3788,10 @@ public:
     /// A list attribute (MLPClassifier's coefs_): one float64 Matrix per item.
     std::vector<Matrix<double>> list_attribute(const char *name) {
         require();
-        std::int64_t items = 0;
+        // lane adopt-go-cpp (core-forms R13): *items given as MOJOLEARN_ITEMS_REFUSE: an attribute that is not a list is
+        // refused by the core in its one text (deleted: this adapter's test of -1 and its own TypeError words)
+        std::int64_t items = MOJOLEARN_ITEMS_REFUSE;
         detail::check(mojolearn_estimator_attribute_items(estimator_, state_, name, &items), "attribute_items");
-        if (items < 0) throw Error("TypeError: mojolearn: " + std::string(name) + " is not a list attribute");
         std::vector<Matrix<double>> result;
         result.reserve(static_cast<std::size_t>(items));
         for (std::int64_t k = 0; k < items; ++k) {
@@ -3820,10 +3823,69 @@ public:
     }
 
     /// A STATE attribute keyed by another attribute (the manifest's "keys_from": CauseSpecificCoxFitter's fitters_ by
-    /// causes_; contract K4 "Kept"): the new models (estimators_attribute) paired with the keys read, in order, as
-    /// std::map (two reads; a count that differs is refused in words). K: double (numeric keys) or std::string.
+    /// causes_; contract K4 "Kept"): the core's one answer (mojolearn_estimator_present: the new models and their keys'
+    /// texts, lane adopt-go-cpp, core-forms B1) as std::map; a count that differs is refused in words. K: double
+    /// (numeric keys) or std::string.
     template <class K>
-    std::map<K, Estimator> keyed_states(const char *keys, const char *name);
+    std::map<K, Estimator> keyed_states(const char *name);
+
+    /// THE ATTRIBUTE'S WHOLE ANSWER, BY THE CORE (lane adopt-go-cpp, core-forms B1: ONE mojolearn_estimator_present,
+    /// read once by the one nested reader, detail::read_result): a plain attribute one entry named as the attribute (its
+    /// presented value), a class constant one text, a construction value as get_params writes it, a composed object its
+    /// fields by Python name, a container nested, a state-valued attribute its new models (take_models). The core
+    /// refuses an unknown name in its words. One C call where the typed reads make one per field.
+    Outputs present(const char *name) {
+        require();
+        detail::ResultGuard kept;
+        detail::check(mojolearn_estimator_present(state_, name, &kept.handle), "estimator_present");
+        std::int64_t form[4] = {MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0};
+        detail::check(mojolearn_result_form(kept.handle, form), "result_form");
+        if (form[0] != MOJOLEARN_RESULT_FORM_STATE && form[0] != MOJOLEARN_RESULT_FORM_STATES &&
+            form[0] != MOJOLEARN_RESULT_FORM_NAMED_STATES) {
+            return detail::read_result(kept.handle, true);  // (an ESTIMATOR field: the handle the caller gave)
+        }
+        // a state form: its NEW states owned at once (adopted_states: the field "@handles" names, else the attribute's
+        // own), then the fields read as words; the states ride on the handles' entry (Outputs::take_models)
+        std::string handles = detail::result_text_field(kept.handle, "@handles");
+        if (handles.empty()) handles = name;
+        auto states = std::make_shared<std::vector<detail::Adopted>>(adopted_states(kept.handle, handles.c_str()));
+        Outputs out = detail::read_result(kept.handle, true);
+        for (Outputs::Entry &e : out.entries_) {  // small-loop(the answer's few fields)
+            if (e.name == handles) e.states = states;
+        }
+        return out;
+    }
+
+    /// scikit-learn's get_params(deep) WHOLE (lane adopt-go-cpp, core-forms B4: ONE mojolearn_estimator_get_params,
+    /// read once by the one nested reader): one entry per key in get_params' order, as the core writes it (an int, a
+    /// float, a bool, a text, None absent, a tuple or list of numbers, an array, a dict nested by its keys, a nested
+    /// estimator the handle given). A key whose read the core refuses refuses the call (as Python). One call where
+    /// get_param per key makes one to three; get_param stays the read of one key.
+    Outputs get_params(bool deep = false) {
+        require();
+        detail::ResultGuard kept;
+        detail::check(mojolearn_estimator_get_params(state_, deep ? 1 : 0, &kept.handle), "estimator_get_params");
+        return detail::read_result(kept.handle, true);  // (an ESTIMATOR field: the handle the caller gave, not owned)
+    }
+
+    /// A fitted attribute read COLUMN-MAJOR in float64 at its full shape (core-forms B6: MOJOLEARN_DTYPE_F64 |
+    /// MOJOLEARN_LAYOUT_COLUMN_MAJOR, the first axis fastest, written by the core in one pass), and its extents: for a
+    /// caller that hands the array to column-major code (Eigen's default, LAPACK). Two reads: the shape, the words.
+    std::vector<double> attribute_column_major(const char *name, std::vector<std::int64_t> &extents) {
+        require();
+        extents = shape_of(name);
+        std::int64_t n = 1;
+        for (std::int64_t e : extents) n = detail::checked_count(n, e);  // driver-loop: over the axes (at most 8)
+        std::vector<double> out(static_cast<std::size_t>(n));
+        if (n > 0) {
+            std::int64_t rows = 0, cols = 0, dtype = 0;
+            detail::check(mojolearn_estimator_attribute(estimator_, state_, name, out.data(), n * 8,
+                                                        MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows,
+                                                        &cols, &dtype),
+                          "attribute");
+        }
+        return out;
+    }
 
     /// SAVE: the state as the core's ONE blob (ABI 14, core-state row 15: mojolearn_state_save, its two calls under
     /// one lock; fitted or not). The core refuses what it cannot save, in its words.
@@ -4374,6 +4436,11 @@ protected:
     }
 
 private:
+    /// The NEW states a RESULT holds in its handle field `field` (one, or one per item) with its "family" field, each
+    /// owned at once with its class (detail::Adopted) and a share of this model's lent buffers (estimators_attribute,
+    /// keyed_states, present; lane adopt-go-cpp: estimators_attribute's body, moved here unchanged).
+    std::vector<detail::Adopted> adopted_states(std::int64_t result, const char *field);
+
     void steal(Model &other) noexcept {
         family_ = other.family_;
         state_ = other.state_;
@@ -4965,44 +5032,50 @@ private:
     std::vector<std::pair<std::string, detail::Method>> methods_;
 };
 
+inline std::vector<detail::Adopted> Model::adopted_states(std::int64_t result, const char *field) {
+    // fields `field` (one NEW state handle, or one per item) and "family", int64, the same rank
+    std::vector<detail::Adopted> states;
+    std::int64_t rank = 0;
+    std::int64_t shape[MOJOLEARN_FUNCTION_RANK_MAX] = {0, 0, 0, 0, 0, 0, 0, 0};
+    detail::check(mojolearn_result_shape(result, field, &rank, shape), "result_shape");
+    const std::int64_t n = rank == 0 ? 1 : shape[0];
+    std::vector<std::int64_t> handles(static_cast<std::size_t>(n < 0 ? 0 : n)), families(handles.size());
+    std::int64_t rows = 0, cols = 0, dtype = 0;
+    const std::int64_t bytes = static_cast<std::int64_t>(handles.size() * sizeof(std::int64_t));
+    if (bytes > 0) {
+        // both fields first (a state is freed by its family and handle), then every handle owned at once: EVERY
+        // HANDLE IS A NEW STATE THE CALLER OWNS, so any later refusal frees each one (detail::Adopted). The one
+        // allocation is made BEFORE the handles are read (audit-a3-cpp: a bad_alloc after the reads leaked them);
+        // a refused read of the RESULT just minted leaves its states unfreeable here (no family word to free them
+        // by): a core defect if it ever happens, never a path of a working library.
+        states.reserve(handles.size());
+        detail::check(mojolearn_result_get(result, field, handles.data(), bytes, MOJOLEARN_DTYPE_I64, &rows, &cols,
+                                           &dtype),
+                      "result_get");
+        detail::check(mojolearn_result_get(result, "family", families.data(), bytes, MOJOLEARN_DTYPE_I64, &rows,
+                                           &cols, &dtype),
+                      "result_get");
+        for (std::size_t k = 0; k < handles.size(); ++k) {
+            states.emplace_back(std::string(), families[k], handles[k], true);
+        }
+        // ABI 11: each state's class as the core keeps it (mojolearn_estimator_class), read once per item under the
+        // same lock; every state is owned already, so a refused read frees them all (the Adopteds)
+        for (detail::Adopted &a : states) a.estimator = detail::state_class(a.state);
+    }
+    // ABI 11 (decision (q)): a handed-out state is a clone of a nested state, which may borrow the buffers lent to this
+    // model (its own and its nested models'): each holds a share of them (shared pointers, once per item)
+    for (detail::Adopted &a : states) a.lent = lent_;
+    return states;
+}
+
 inline std::vector<Estimator> Model::estimators_attribute(const char *name) {
     require();
     std::vector<detail::Adopted> states;
     {
         detail::ResultGuard kept;
         detail::check(mojolearn_estimator_result(state_, name, &kept.handle), "estimator_result");
-        // fields `name` (one NEW state handle, or one per item) and "family", int64, the same rank
-        std::int64_t rank = 0;
-        std::int64_t shape[MOJOLEARN_FUNCTION_RANK_MAX] = {0, 0, 0, 0, 0, 0, 0, 0};
-        detail::check(mojolearn_result_shape(kept.handle, name, &rank, shape), "result_shape");
-        const std::int64_t n = rank == 0 ? 1 : shape[0];
-        std::vector<std::int64_t> handles(static_cast<std::size_t>(n < 0 ? 0 : n)), families(handles.size());
-        std::int64_t rows = 0, cols = 0, dtype = 0;
-        const std::int64_t bytes = static_cast<std::int64_t>(handles.size() * sizeof(std::int64_t));
-        if (bytes > 0) {
-            // both fields first (a state is freed by its family and handle), then every handle owned at once: EVERY
-            // HANDLE IS A NEW STATE THE CALLER OWNS, so any later refusal frees each one (detail::Adopted). The one
-            // allocation is made BEFORE the handles are read (audit-a3-cpp: a bad_alloc after the reads leaked them);
-            // a refused read of the RESULT just minted leaves its states unfreeable here (no family word to free them
-            // by): a core defect if it ever happens, never a path of a working library.
-            states.reserve(handles.size());
-            detail::check(mojolearn_result_get(kept.handle, name, handles.data(), bytes, MOJOLEARN_DTYPE_I64, &rows,
-                                               &cols, &dtype),
-                          "result_get");
-            detail::check(mojolearn_result_get(kept.handle, "family", families.data(), bytes, MOJOLEARN_DTYPE_I64,
-                                               &rows, &cols, &dtype),
-                          "result_get");
-            for (std::size_t k = 0; k < handles.size(); ++k) {
-                states.emplace_back(std::string(), families[k], handles[k], true);
-            }
-            // ABI 11: each state's class as the core keeps it (mojolearn_estimator_class), read once per item under the
-            // same lock; every state is owned already, so a refused read frees them all (the Adopteds)
-            for (detail::Adopted &a : states) a.estimator = detail::state_class(a.state);
-        }
+        states = adopted_states(kept.handle, name);
     }
-    // ABI 11 (decision (q)): a handed-out state is a clone of a nested state, which may borrow the buffers lent to this
-    // model (its own and its nested models'): each holds a share of them (shared pointers, once per item)
-    for (detail::Adopted &a : states) a.lent = lent_;
     std::vector<Estimator> out;
     out.reserve(states.size());
     for (std::size_t k = 0; k < states.size(); ++k) out.emplace_back(std::move(states[k]));
@@ -5010,21 +5083,46 @@ inline std::vector<Estimator> Model::estimators_attribute(const char *name) {
 }
 
 template <class K>
-inline std::map<K, Estimator> Model::keyed_states(const char *keys, const char *name) {
-    std::vector<K> ks;
-    if constexpr (std::is_same_v<K, std::string>) {
-        ks = texts_attribute(keys);
-    } else {
-        const Matrix<double> m = attribute<double>(keys);
-        ks.assign(m.begin(), m.end());
+inline std::map<K, Estimator> Model::keyed_states(const char *name) {
+    require();
+    std::vector<detail::Adopted> states;
+    std::vector<std::string> keys;
+    {
+        // lane adopt-go-cpp (core-forms B1): ONE mojolearn_estimator_present, the NAMED_STATES form: the new states in
+        // the field "@handles" names and their keys' texts in the field "@names" names (a whole number its digits, a
+        // float Python's repr). (Was: the keys attribute read, then estimators_attribute's read: two reads.)
+        detail::ResultGuard kept;
+        detail::check(mojolearn_estimator_present(state_, name, &kept.handle), "estimator_present");
+        std::string handles = detail::result_text_field(kept.handle, "@handles");
+        const std::string names = detail::result_text_field(kept.handle, "@names");
+        if (handles.empty()) handles = name;
+        states = adopted_states(kept.handle, handles.c_str());
+        if (!names.empty()) {
+            // the names field alone, its TEXT bytes once (never the whole RESULT through read_result, which would take
+            // the states a second time)
+            std::int64_t rows = 0, cols = 0, dtype = 0;
+            detail::check(mojolearn_result_get(kept.handle, names.c_str(), nullptr, 0, -1, &rows, &cols, &dtype),
+                          "result_get");
+            std::string raw(static_cast<std::size_t>(cols > 0 ? cols : 0), '\0');
+            if (!raw.empty()) {
+                detail::check(mojolearn_result_get(kept.handle, names.c_str(), &raw[0], cols, -1, &rows, &cols, &dtype),
+                              "result_get");
+            }
+            keys = split_texts(raw);
+        }
     }
-    std::vector<Estimator> models = estimators_attribute(name);
-    if (ks.size() != models.size()) {
-        throw Error("RuntimeError: mojolearn: " + std::string(name) + " holds " + std::to_string(models.size()) +
-                    " models for " + std::to_string(ks.size()) + " keys of " + std::string(keys));
+    if (keys.size() != states.size()) {
+        throw Error("RuntimeError: mojolearn: " + std::string(name) + " answered " + std::to_string(states.size()) +
+                    " models for " + std::to_string(keys.size()) + " keys");
     }
     std::map<K, Estimator> out;
-    for (std::size_t k = 0; k < ks.size(); ++k) out.emplace(std::move(ks[k]), std::move(models[k]));
+    for (std::size_t k = 0; k < keys.size(); ++k) {  // small-loop(the dict's entries)
+        if constexpr (std::is_same_v<K, std::string>) {
+            out.emplace(std::move(keys[k]), Estimator(std::move(states[k])));
+        } else {
+            out.emplace(static_cast<K>(std::stod(keys[k])), Estimator(std::move(states[k])));
+        }
+    }
     return out;
 }
 

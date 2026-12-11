@@ -1404,14 +1404,14 @@ def attribute_nested(a):
 
 def keyed_state_cpp(a, attributes):
     """(C++ map type, expression) of a STATE attribute keyed by another (plan "keyed_states": SurvivalX's fitters_ by
-    causes_), the one container the adapter still builds (two reads, Model::keyed_states), or None."""
+    causes_): Model::keyed_states, the core's one answer (lane adopt-go-cpp, core-forms B1: mojolearn_estimator_present;
+    was the keys read and the states read), or None. The key type is the keys attribute's (a text one std::string)."""
     keys = a.get("keyed_states")
     if not keys:
         return None
     source = next((x for x in attributes if x.get("name") == keys), {})
     ktype = "std::string" if source.get("dtype") == "text" else "double"
-    return ("std::map<%s, Estimator>" % ktype,
-            "keyed_states<%s>(%s, %s)" % (ktype, cstr(keys), cstr(a["name"])))
+    return ("std::map<%s, Estimator>" % ktype, "keyed_states<%s>(%s)" % (ktype, cstr(a["name"])))
 
 
 def function_forms_cpp(f):
@@ -1552,7 +1552,7 @@ def attribute_lines(cls, a, form, element, names):
         out.append("    NestedValue %s() { return nested_attribute(%s); }" % (name, key))
     elif form == "keyed_states":
         ctype, expr = a["_keyed_cpp"]
-        out.append("    /// Python's dict of new models keyed by %s (two reads, in order)." % a["keyed_states"])
+        out.append("    /// Python's dict of new models keyed by %s (one core answer)." % a["keyed_states"])
         out.append("    %s %s() { return %s; }" % (ctype, name, expr))
     elif form == "compose":
         comp = a["compose"]

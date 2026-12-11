@@ -293,10 +293,11 @@ def test_containers_are_gos_slices_maps_and_csr():
     # lane g1-size2: fit_loop_ is the runtime's fitLoopAttr mixin
     assert "\tfitLoopAttr\n" in text and "fitLoopAttr{m}" in text and "func (e *T) FitLoop(" not in text
     assert "attributeTuple" not in text and "csrAttribute" not in text
-    # the one container the adapter still builds: a state attribute keyed by another (plan "keyed_states")
+    # a state attribute keyed by another (plan "keyed_states"): the core's one answer (lane adopt-go-cpp, core-forms B1:
+    # runtime_forms.go keyedStates over mojolearn_estimator_present; was the keys read, the states read and dictOf)
     assert "func (e *T) Fitters() (map[int64]Estimator, error) {" in text
-    assert '\tkeys, err := attributeItems[int64](e.base(), "causes_")' in text
-    assert '\tvalues, err := e.base().TypedEstimators("fitters_")' in text and "\treturn dictOf(keys, values)" in text
+    assert '\treturn keyedStates[int64](e.base(), "fitters_")' in text
+    assert "attributeItems[int64](e.base(), \"causes_\")" not in text
 
 
 def test_function_outputs_split_and_container():
