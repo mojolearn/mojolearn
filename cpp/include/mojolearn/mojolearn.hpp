@@ -5348,7 +5348,7 @@ public:
                  std::initializer_list<std::pair<const char *, const Output *>> given = {}) const {
         Outputs result = call_locked(names, arrays, n_arrays, values, given);
         // (contract K8 rows 16, 17, 32), once per call
-        if (!forms_.empty()) apply_forms(result, values);
+        if (!forms_.empty()) apply_forms(result);
         report(result.warnings_);
         return result;
     }
@@ -5360,7 +5360,7 @@ private:
         return w.empty() ? static_cast<std::int64_t>(e.number) : static_cast<std::int64_t>(w[0]);
     }
 
-    void apply_forms(Outputs &result, const Pack &values) const {
+    void apply_forms(Outputs &result) const {
         std::vector<std::string> gone;
         for (std::size_t f = 0; f < forms_.size(); ++f) {  // driver-loop: over the function's output forms (a handful)
             const OutputForm &form = forms_[f];
@@ -5373,15 +5373,11 @@ private:
             // round 2 (lane wiring-core's output keys): one handle (the caller's own, or NEW); NEW states as the core's
             // (family, handle) rows (each owned by the entry until Outputs::take_models; 0 a failed fit: skipped)
             if (form.handle) {
+                // core-forms R17: the caller's own model when the core marked the handle given (Entry::given, set by
+                // call_locked from the RESULT's "@given.<output>"); deleted: this adapter's compare of the handle with
+                // each given value's
                 const std::int64_t h = first_word(*e);
-                bool mine = false;
-                for (std::int64_t i = 0; i < values.size() && *form.given != '\0'; ++i) {  // the call's few values
-                    mine = mine || (std::string_view(values.keys()[i]) == form.given &&
-                                    values.kinds()[i] == MOJOLEARN_VALUE_ESTIMATOR && values.integers()[i] == h);
-                }
-                if (mine) {
-                    e->given = form.given;
-                } else if (h != 0) {
+                if (e->given.empty() && h != 0 && !e->states) {
                     auto states = std::make_shared<std::vector<Adopted>>();
                     states->emplace_back(state_class(h), form.handle_family, h, true);
                     e->states = std::move(states);
@@ -5554,6 +5550,24 @@ private:
                                                         : std::vector<std::int64_t>();
         for (std::size_t k = 0; k < n && k < present.size(); ++k) {  // small-loop(the visible outputs)
             if (present[k] == 0) result.entries_[k].present = false;
+        }
+        // lane adopt-go-cpp (core-forms R17): a handle output that is the model the caller GAVE is marked by the core,
+        // the RESULT's "@given.<output>" (the parameter's name): the caller's own model (Entry::given), never a new
+        // state here (a state the read took for it is let go unfreed: the caller owns it). One read per handle form
+        // that may be given, only for a function whose manifest names one
+        for (const OutputForm &form : forms_) {  // small-loop(the function's output forms)
+            if (!form.handle || *form.given == '\0') continue;
+            std::string param = result_text_field(kept.handle, ("@given." + std::string(form.name)).c_str());
+            if (param.empty()) continue;
+            for (std::size_t k = 0; k < n; ++k) {  // small-loop(the visible outputs)
+                Outputs::Entry &e = result.entries_[k];
+                if (e.name != form.name) continue;
+                if (e.states) {
+                    for (Adopted &a : *e.states) a.state = 0;
+                    e.states.reset();
+                }
+                e.given = param;
+            }
         }
         return result;
     }
