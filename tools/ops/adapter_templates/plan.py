@@ -475,8 +475,10 @@ def attribute_answer(a):
 #: should be in core"; capi/mojolearn_core.h ABI 15, "Lane adapters-thin"). What every adapter's hand-written runtime
 #: and template USED to decide is answered by the core; an adapter loads the library, converts its containers to C
 #: descriptors, makes one call and wraps the result. Each adapter keeps exactly these readers and no other:
-#:   ONE NESTED RESULT READER: mojolearn_result_form (form, public count, nested?) + mojolearn_result_count / _name (the
-#:     public fields only: no '@' or notices filter in any adapter) + the "@nesting" grammar (result_store.mojo): a
+#:   ONE NESTED RESULT READER: mojolearn_result_read (lane fields-form, ONE call: the form words, the public fields'
+#:     directory, then the '@' form fields' ("@nesting", "@handles", "@present", ...) after them: no '@' or notices
+#:     filter in any adapter, each listed field copied from its stored bytes; mojolearn_estimator_present_read /
+#:     _get_params_read the answer and its read in one call) + the "@nesting" grammar (result_store.mojo): a
 #:     VALUE form is the one field itself, FIELDS a mapping (dotted names nested), a nested path a LIST / TUPLE.
 #:     Every container, list answer, nested_result method and split function output arrives this way.
 #:   CONTAINER ATTRIBUTES (`core_nested`): mojolearn_estimator_attribute_form answers MOJOLEARN_PRESENT_RESULT 9; read
