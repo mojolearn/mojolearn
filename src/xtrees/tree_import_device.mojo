@@ -228,6 +228,15 @@ struct _DeviceForest(Movable):
     #: `ImportedForest.class_labels`)
     var class_labels: List[Int64]
     var class_labels_text: Bool
+    #: lane cxc-catboost: TreeSHAP's split identities and combination-class tables of a CatBoost model with one-hot
+    #: or CTR splits (xtrees/tree_import.mojo `ImportedForest.shap_feat`; one-word buffers for every other model),
+    #: uploaded with the forest; the class count and the refusal kept on the host
+    var shap_feat: DeviceBuffer[DType.int32]
+    var shap_cls_off: DeviceBuffer[DType.int32]
+    var shap_feat_off: DeviceBuffer[DType.int32]
+    var shap_feat_cls: DeviceBuffer[DType.int32]
+    var shap_classes: Int
+    var shap_refusal: String
 
     def __init__(out self, ctx: DeviceContext, id: Int, f: ImportedForest) raises:
         """Uploads every array of `f` (enqueued; the caller synchronizes
@@ -272,6 +281,12 @@ struct _DeviceForest(Movable):
         self.nan_refuse = f.nan_refuse.copy()
         self.class_labels = f.class_labels.copy()
         self.class_labels_text = f.class_labels_text
+        self.shap_feat = _up_i32(ctx, f.shap_feat)
+        self.shap_cls_off = _up_i32(ctx, f.shap_cls_off)
+        self.shap_feat_off = _up_i32(ctx, f.shap_feat_off)
+        self.shap_feat_cls = _up_i32(ctx, f.shap_feat_cls)
+        self.shap_classes = f.shap_classes
+        self.shap_refusal = f.shap_refusal
 
 
 struct _ImportDeviceRegistry(Defaultable, Movable):
@@ -286,9 +301,10 @@ struct _ImportDeviceRegistry(Defaultable, Movable):
 
 
 # V3 adds the CatBoost device tables (`_DeviceForest.catboost`) and the stored class labels (lane cxb-catboost) to
-# each entry, as the host registry's V3 / V4 do; name and version move together. Recorded as V2 in
-# tools/ops/hand_numbers_slots.tsv until `check_hand_numbers.py --record-slots` rewrites the row from this layout.
-comptime _IMPORT_DEVICE = SharedSlot[_ImportDeviceRegistry, "MojolearnTreesImportDeviceV3", 3]
+# each entry; V4 (lane cxc-catboost) TreeSHAP's split identities and class tables. Name and version move together.
+# Recorded as V2 in tools/ops/hand_numbers_slots.tsv until `check_hand_numbers.py --record-slots` rewrites the row
+# from this layout.
+comptime _IMPORT_DEVICE = SharedSlot[_ImportDeviceRegistry, "MojolearnTreesImportDeviceV4", 4]
 
 
 def import_device_lease(handle: Int) raises -> ArcPointer[_DeviceForest]:

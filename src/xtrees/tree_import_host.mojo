@@ -55,8 +55,9 @@ struct _ImportHostRegistry(Defaultable, Movable):
 
 
 # V3 includes the categorical projections in each imported forest held by the registry; V4 (lane cxb-catboost) the
-# stored class labels (`ImportedForest.class_labels`, `class_labels_text`). Name and version move together.
-comptime _IMPORT_HOST = SharedSlot[_ImportHostRegistry, "MojolearnTreesImportHostV4", 4]
+# stored class labels (`ImportedForest.class_labels`, `class_labels_text`); V5 (lane cxc-catboost) TreeSHAP's split
+# identities and class tables (`ImportedForest.shap_feat` ...). Name and version move together.
+comptime _IMPORT_HOST = SharedSlot[_ImportHostRegistry, "MojolearnTreesImportHostV5", 5]
 
 
 def import_lease(handle: Int) raises -> ArcPointer[ImportedForest]:
