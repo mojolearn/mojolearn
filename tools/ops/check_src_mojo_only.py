@@ -32,6 +32,7 @@ SRC = "src"
 ALLOWED = {
     ".mojo": ((), "a Mojo source of the core or its native checks"),
     ".patch": ((), "a sabotage / fault arm, applied with git apply --directory=src (data, never run)"),
+    ".categories": (("checks/oracle_fixtures/catboost_import",), "categorical inputs read by the CatBoost native oracle"),
     ".oracle": ((), "an oracle fixture a native check reads (written by tools/oracle/)"),
     ".json": ((), "data: the schema under core/schema/, fixtures, manifests"),
     ".tar": ((), "a packed fixture case (tools/fixture_packs.py)"),
