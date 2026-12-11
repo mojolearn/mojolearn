@@ -712,7 +712,12 @@ def test_out_is_the_callers_buffer():
 def test_the_old_module_layout():
     assert isinstance(gen.MODULES, dict)
     for module, names in gen.MODULES.items():
-        sub = getattr(ml, module)
+        # (lane adopt-py, round 8's failure "module 'mojolearn_capi' has no attribute 'mixedmodels.cov_struct'": a
+        # dotted module is reached part by part, as `import mojolearn_capi.mixedmodels.cov_struct` lays it out in
+        # __init__.py; getattr of the dotted name was never an attribute)
+        sub = ml
+        for part in module.split("."):  # driver-loop: over the module path's parts
+            sub = getattr(sub, part)
         for name in names:
             if name in gen.ESTIMATORS:
                 assert getattr(sub, name) is getattr(ml, name)  # every estimator is also top-level
