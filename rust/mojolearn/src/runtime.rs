@@ -3449,8 +3449,10 @@ struct OutForm {
 /// ([`Estimator::linked`]: it holds nested states, a [`StateRef`] of it was handed out, or the core made it from
 /// another state's data), this PROCESS-WIDE count: what crosses estimators, bumped by a linked estimator's change and
 /// by every function call (which may fit the estimators it is given). So a serving loop predicting on one estimator
-/// keeps its forms while another, unlinked estimator fits on another thread; a meta-estimator's forms go stale when
-/// its child is refit through the child's own handle, and the child's when the meta-estimator is fit.
+/// keeps its forms while another, unlinked estimator fits on another thread. (A meta-estimator CLONES the nested
+/// estimators it is given when it is made, capi/mojolearn_core.h MOJOLEARN_VALUE_ESTIMATOR, and the states an
+/// attribute hands back are new states: so only a function call reaches a state through another handle. A linked
+/// estimator's own change bumps the process-wide count too: conservative, and only linked estimators read it.)
 static FORM_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// Marks every LINKED estimator's kept presented forms stale ([`FORM_GENERATION`]). One atomic add, once per such call.
