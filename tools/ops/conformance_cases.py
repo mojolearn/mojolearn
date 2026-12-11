@@ -301,7 +301,12 @@ V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "
             "at", "row", "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than",
             "at_most", "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift",
             "ref_plus", "ref_minus", "case_dir_expect",
-            "or_served", "contains_all", "hex")
+            "or_served", "contains_all", "hex",
+            # lane core-forms: the core's whole answers (B1 present, B4 get_params, B8b closed, R13 items_refuse, R15
+            # state_save / state_load, B6 attribute_cm); member_cases_run.h implements each, every other runner when it
+            # adopts them
+            "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm",
+            "named_fit")
 #: the fill rules (section 8.2) and the keys each takes
 FILL_RULES = {"arange": ("start", "step"), "linspace": ("start", "stop"), "lcg": ("seed", "lo", "hi"),
               "tile": ("values",), "repeat": ("values", "times")}
@@ -334,9 +339,14 @@ CASE_KEYS = {"name", "fixture", "estimator", "construct", "column", "files", "re
 FILE_KEYS = {"source", "note", "cases"}
 CALL_FORMS = ("method", "attribute", "save", "load", "make", "clone", "set_params", "digest",
               # version 2 (lane cases2)
-              "function", "result", "training_digest", "get_param")
+              "function", "result", "training_digest", "get_param",
+              # lane core-forms (V2_WORDS above)
+              "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm")
 CALL_KEYS = set(CALL_FORMS) | {"on", "as", "values", "arrays", "expect", "refusal", "classes", "estimator", "note",
-                               "states"}
+                               "states",
+                               # lane core-forms (B2): a plain fit made through mojolearn_member_call_named with a
+                               # RESULT (its result object answered there)
+                               "named_fit"}
 EXPECT_KEYS = {"of", "column", "values", "tolerance", "rtol", "abs", "text", "contains", "not_contains", "dtype",
                "shape", "same_as", "differs_from", "finite", "range", "rows_sum", "monotone", "in_set", "note",
                # version 2
@@ -1165,12 +1175,45 @@ def _call(case, c, index, man):
     positions = frozenset()  # lane core8 (mrun-g2): the outputs the manifest marks as positions
     cls = None
     if op in ("method", "attribute", "save", "clone", "set_params", "digest", "result", "training_digest",
-              "get_param"):
+              "get_param", "present", "get_params", "closed", "items_refuse", "state_save", "attribute_cm"):
         n["on"] = c.get("on", "$self")
         cls = _state(case, n["on"], index)
         e = man.estimator(cls) if cls else None
-    if op in ("function", "result", "training_digest", "get_param"):
+    if op in ("function", "result", "training_digest", "get_param", "present", "get_params", "closed", "items_refuse",
+              "state_save", "state_load", "attribute_cm"):
         case.words.add(op)
+    if op in ("present", "items_refuse", "attribute_cm"):
+        # lane core-forms (B1, R13): an attribute of the state, by name (mojolearn_estimator_present /
+        # mojolearn_estimator_attribute_items with MOJOLEARN_ITEMS_REFUSE); the RESULT's fields are the core's paths
+        name = c[op]
+        if not isinstance(name, str) or not name:
+            case.fail("%s names the attribute" % op, index)
+        if e is not None and name not in _names(e.get("attributes")) and not lenient:
+            case.fail("%s has no attribute %s" % (cls, name), index)
+        n["name"] = name
+        outputs = {"items"} if op == "items_refuse" else ({name} if op == "attribute_cm" else None)
+    elif op == "get_params":
+        # lane core-forms (B4): true (deep=False) or "deep"; one field per key (dotted paths for nested values)
+        if c["get_params"] not in (True, "deep"):
+            case.fail("get_params is true or \"deep\"", index)
+        n["name"] = "deep" if c["get_params"] == "deep" else ""
+    elif op == "closed":
+        # lane core-forms (B8b): the class's closed words as the thread's refusal, read as its RESULT
+        if c["closed"] is not True:
+            case.fail("closed is true", index)
+        outputs = {"kind", "message", "text"}
+    elif op == "state_save":
+        # lane core-forms (R15): the state blob and the class it holds (mojolearn_state_class)
+        if c["state_save"] is not True:
+            case.fail("state_save is true", index)
+        outputs = {"class", "length"}
+    elif op == "state_load":
+        # lane core-forms (R15): a state from an earlier state_save's blob, no class expected
+        blob = c["state_load"]
+        if not isinstance(blob, str) or blob not in case.blobs:
+            case.fail("state_load names an earlier state_save's as", index)
+        n["on"] = blob
+        cls = case.blobs.get(blob) if isinstance(blob, str) else None
     if op == "function":
         # version 2 (lane cases2): a public function by path (mojolearn_function_find / _call; no dst, a RESULT)
         path = c["function"]
@@ -1217,6 +1260,13 @@ def _call(case, c, index, man):
         allowed = (_names(m.get("params")) | (_names(m.get("inputs")) - set(DIRECT))) if m is not None else None
         n["values"] = _values(case, c.get("values", []), allowed, lenient, index)
         n["arrays"] = _arrays(case, c.get("arrays", []), m, index, lenient)
+        if "named_fit" in c:
+            # lane core-forms (B2): the fit through mojolearn_member_call_named, a RESULT asked
+            if c["named_fit"] is not True or (m is not None and m.get("op") != "FIT"):
+                case.fail("named_fit is true, on a FIT method", index)
+            n["named_fit"] = True
+            case.words.add("named_fit")
+            outputs = None  # (its RESULT: the result object's attributes and "@result_class")
         if "classes" in c:
             if not _is_int(c["classes"]):
                 case.fail("classes is the fit's classes word (an integer)", index)
@@ -1295,16 +1345,16 @@ def _call(case, c, index, man):
         case.fail("values / arrays / classes are a method call's (values / arrays also a function call's)", index)
     if op == "function" and "classes" in c:
         case.fail("classes is a method call's", index)
-    n["as"] = _as(case, c, index, required=op in ("load", "make", "clone"))
+    n["as"] = _as(case, c, index, required=op in ("load", "make", "clone", "state_save", "state_load"))
     n["expect"] = _expect(case, c.get("expect", []), outputs, index, positions)
     if n["expect"] and _refused_everywhere(refusal):
         case.fail("a call refused on every column expects no outputs", index)
-    if n["expect"] and op in ("load", "make", "clone", "set_params"):
+    if n["expect"] and op in ("load", "make", "clone", "set_params", "state_load"):
         case.fail("%s answers a state, no outputs: read it with a later call" % op, index)
     if n["as"]:
-        if op in ("load", "make", "clone"):
+        if op in ("load", "make", "clone", "state_load"):
             case.states[n["as"]] = cls
-        elif op == "save":
+        elif op in ("save", "state_save"):
             case.blobs[n["as"]] = cls
             case.outputs[n["as"]] = outputs
         else:

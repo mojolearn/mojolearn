@@ -1078,7 +1078,11 @@ static int64_t mc_method(mc_case *c, const mc_slot *on, const char *method, int6
     out->kind = MC_RESULT;
     /* (version 2: a keyword that needs handles, an estimator list or tensor ids, goes through member_call_named, which
        takes them; member_fit has no handles column) */
-    if (((op == MOJOLEARN_OP_FIT && fit_output == 0 && nb == 0) || op == MOJOLEARN_OP_PARTIAL_FIT) && handles == NULL)
+    /* (lane core-forms, B2: `named_fit` sends a plain fit through mojolearn_member_call_named with a RESULT, as every
+       adapter fits now (E1): a fit's result object, STL.fit's DecomposeResult, is answered there) */
+    int named_fit = cr_kind(r, cr_get(r, call, "named_fit")) == 't';
+    if (((op == MOJOLEARN_OP_FIT && fit_output == 0 && nb == 0) || op == MOJOLEARN_OP_PARTIAL_FIT) && handles == NULL &&
+        !named_fit)
         return mojolearn_member_fit(on->family, on->state, x, xr, xc, xt, y, yr, yc, yt, w, wl, wt, classes,
                                     (op == MOJOLEARN_OP_PARTIAL_FIT ? MOJOLEARN_OP_PARTIAL_FIT : 0) | steps, 0, NULL, 0,
                                     0, 0, v.n, v.n ? v.keys : NULL, v.kinds, v.numbers, v.integers, v.texts, v.tuples);
@@ -1681,7 +1685,8 @@ static void mc_call(mc_case *c, int64_t call) {
     if (as && !*as) as = NULL;
     c->op = op ? op : "?";
     mc_slot *on = NULL;
-    if (op && strcmp(op, "make") != 0 && strcmp(op, "load") != 0 && strcmp(op, "function") != 0) {
+    if (op && strcmp(op, "make") != 0 && strcmp(op, "load") != 0 && strcmp(op, "function") != 0 &&
+        strcmp(op, "state_load") != 0) {
         on = mc_slot_named(c, on_name);
         if (on == NULL || on->kind != MC_STATE) {
             mc_fail(c, "on %s: no such state (refused, or never made)", on_name ? on_name : "?");
@@ -1801,6 +1806,115 @@ static void mc_call(mc_case *c, int64_t call) {
         if (mc_values_h(c, cr_get(r, call, "values"), &v, &handles) != 0) return;
         rc = mojolearn_estimator_set_params(on->state, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts, v.tuples,
                                             handles);
+    } else if (op && !strcmp(op, "present")) {
+        /* lane core-forms (B1): an attribute's answer, whole, in one RESULT (mojolearn_estimator_present) */
+        tmp.kind = MC_RESULT;
+        rc = mojolearn_estimator_present(on->state, name, &tmp.result);
+    } else if (op && !strcmp(op, "get_params")) {
+        /* lane core-forms (B4): get_params(deep) whole in one RESULT; name "deep" asks deep=True */
+        tmp.kind = MC_RESULT;
+        rc = mojolearn_estimator_get_params(on->state, name && !strcmp(name, "deep") ? 1 : 0, &tmp.result);
+    } else if (op && !strcmp(op, "closed")) {
+        /* lane core-forms (B8b): the closed words left as the thread's refusal (buf NULL, cap -1), then read as the
+           refusal's RESULT (mojolearn_core_last_error_result: kind, message, text) */
+        int64_t length = 0;
+        tmp.kind = MC_RESULT;
+        if (mojolearn_estimator_closed_text(on->cls, NULL, -1, &length) == 0) {
+            mc_fail(c, "mojolearn_estimator_closed_text(buf NULL, cap -1) answered, not refused");
+            return;
+        }
+        rc = mojolearn_core_last_error_result(&tmp.result);
+        if (rc == 0 && tmp.result == 0) {
+            mc_fail(c, "the closed words left no refusal on the thread");
+            return;
+        }
+    } else if (op && !strcmp(op, "attribute_cm")) {
+        /* lane core-forms (B6): the attribute read COLUMN-MAJOR (float64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR) at its full
+           rank (mojolearn_estimator_attribute_shape_n), turned back to row-major HERE, so an expectation compares it
+           with the row-major read (`same_as`): equal only if the core wrote the exact column-major order */
+        int64_t rank = 0, ext[8] = {0}, rows = 0, cols = 0, dtype = 0;
+        tmp.kind = MC_FIELDS;
+        tmp.field_names[0] = name;
+        tmp.n_fields = 1;
+        rc = mojolearn_estimator_attribute_shape_n(on->cls, on->state, name, &rank, ext, 8);
+        if (rc == 0) {
+            int64_t n = 1;
+            for (int64_t a = 0; a < rank; a++) n *= ext[a];
+            double *cm = (double *)cr_alloc((size_t)(n > 0 ? n : 1), sizeof(double));
+            mc_field *f = &tmp.fields[0];
+            memset(f, 0, sizeof *f);
+            f->dtype = MOJOLEARN_DTYPE_F64;
+            f->rank = rank;
+            for (int64_t a = 0; a < rank && a < 8; a++) f->shape[a] = ext[a];
+            f->count = n;
+            f->raw_bytes = n * 8;
+            f->raw = cr_alloc((size_t)(n > 0 ? n : 1), sizeof(double));
+            rc = mojolearn_estimator_attribute(on->cls, on->state, name, cm, n * 8,
+                                               MOJOLEARN_DTYPE_F64 | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols, &dtype);
+            for (int64_t q = 0; rc == 0 && q < n; q++) {
+                /* row-major element q: its coordinates (last axis fastest), then its column-major index */
+                int64_t rest = q, at = 0, step = 1, coord[8] = {0};
+                for (int64_t a = rank - 1; a >= 0; a--) {
+                    coord[a] = rest % ext[a];
+                    rest /= ext[a];
+                }
+                for (int64_t a = 0; a < rank; a++) {
+                    at += coord[a] * step;
+                    step *= ext[a];
+                }
+                ((double *)f->raw)[q] = cm[at];
+            }
+            free(cm);
+            if (rc == 0) mc_field_values(f);
+        }
+    } else if (op && !strcmp(op, "items_refuse")) {
+        /* lane core-forms (R13): *items given as MOJOLEARN_ITEMS_REFUSE: a list's count, else the core's refusal */
+        int64_t items = MOJOLEARN_ITEMS_REFUSE;
+        tmp.kind = MC_FIELDS;
+        tmp.field_names[0] = "items";
+        tmp.n_fields = 1;
+        rc = mojolearn_estimator_attribute_items(on->cls, on->state, name, &items);
+        if (rc == 0) mc_scalar_field((double)items, &tmp.fields[0]);
+    } else if (op && !strcmp(op, "state_save")) {
+        /* lane core-forms (R15): the state blob (mojolearn_state_save's two calls) and the class it holds, read from the
+           blob alone (mojolearn_state_class) */
+        int64_t length = 0;
+        tmp.kind = MC_FIELDS;
+        rc = mojolearn_state_save(on->family, on->state, NULL, 0, &length);
+        if (rc == 0 && length > 0) {
+            tmp.bytes = cr_alloc((size_t)length, 1);
+            tmp.length = length;
+            rc = mojolearn_state_save(on->family, on->state, tmp.bytes, length, &length);
+        }
+        if (rc == 0) {
+            char cls[256] = {0};
+            int64_t cls_length = 0;
+            rc = mojolearn_state_class(tmp.bytes, tmp.length, cls, (int64_t)sizeof cls, &cls_length);
+            tmp.field_names[0] = "class";
+            tmp.field_names[1] = "length";
+            tmp.n_fields = 2;
+            mc_text_field(cls, (int64_t)strlen(cls), &tmp.fields[0]);
+            mc_scalar_field((double)tmp.length, &tmp.fields[1]);
+        }
+    } else if (op && !strcmp(op, "state_load")) {
+        /* lane core-forms (R15): a state from a blob with NO expected class (the blob carries its own) */
+        const mc_slot *blob = mc_slot_named(c, on_name);
+        if (blob == NULL || blob->bytes == NULL) {
+            mc_fail(c, "state_load %s: no saved blob (the state_save refused, or never made)", on_name ? on_name : "?");
+            return;
+        }
+        int64_t family = -1, state = 0;
+        rc = mojolearn_state_load(blob->bytes, blob->length, MOJOLEARN_DEVICE_DEFAULT, NULL, &family, &state);
+        if (rc == 0 && state != 0) {
+            made = mc_slot_new(c, as, MC_STATE);
+            if (made == NULL) {
+                mojolearn_member_free(family, state);
+                return;
+            }
+            made->family = family;
+            made->state = state;
+            made->cls = mc_class(c, state, "");
+        }
     } else {
         mc_fail(c, "an op this runner does not know");
         return;
@@ -1875,7 +1989,9 @@ static int mc_word_known(const char *word) {
         "function", "result", "states", "training_digest", "get_param", "framework", "ctor", "make_only", "at", "row",
         "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than", "at_most",
         "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus",
-        "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex"};
+        "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex",
+        /* lane core-forms: the core's whole answers (B1, B4, B8b, R13, R15) */
+        "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm", "named_fit"};
     for (size_t k = 0; word && k < sizeof known / sizeof known[0]; k++)
         if (!strcmp(word, known[k])) return 1;
     return 0;
