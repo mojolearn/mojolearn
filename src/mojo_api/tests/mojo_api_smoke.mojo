@@ -34,6 +34,7 @@ from core.member_schema_types import SchemaValue
 from mojo_api.estimators_generated import (
     StandardScaler, MinMaxScaler, KMeans, LinearRegression, Ridge, RandomForestClassifier, MOJO_API_SCHEMA_HASH,
     LinearDiscriminantAnalysis, SGD, ConstantLR,
+    STL, DecomposeResult,  # lane mojo-fit-result: a fit that returns Python's result object
 )
 # lane adapters-thin Layer 3: THE ONE CASE FILE (src/capi/tests/conformance.cases), its function and split cases
 # replayed by mojo_api/tests/conformance_runner.mojo (the generated function_conformance_generated.mojo and
@@ -314,6 +315,39 @@ def text_labels_case() raises:
     except error:
         nul_refused = String(error)
     _require(nul_refused.find("holds a NUL byte") >= 0, "a NUL in a text label was not refused: " + nul_refused)
+
+
+def stl_case() raises:
+    """Lane mojo-fit-result (core-forms B2; Andrew, 2026-12-11): STL.fit returns Python's DecomposeResult, typed,
+    built from the fit's own RESULT. A caller that ignores the return (the fit as a statement) compiles and reads the
+    fitted-state accessors, which stay; a caller that keeps it reads trend / seasonal / resid from the struct. The
+    series is member_cases_core_forms.json's `core_forms_stl_result_object` (whole numbers: observed exact)."""
+    var series: List[Float64] = [1.0, 3.0, 2.0, 5.0, 2.0, 4.0, 3.0, 6.0, 3.0, 5.0, 4.0, 7.0]
+    # the existing caller: the return ignored, the components read through the accessors
+    var plain = STL(series, 0, period=Optional[Int](4))
+    plain.fit()
+    var trend = plain.trend()
+    var seasonal = plain.seasonal()
+    var resid = plain.resid()
+    _require(len(trend) == 12 and len(seasonal) == 12 and len(resid) == 12,
+             "STL accessors after a fit whose return is ignored: 12 values each, got " + String(len(trend)))
+    # the new caller: the fit's typed return
+    var model = STL(series, 0, period=Optional[Int](4))
+    var result: DecomposeResult = model.fit()
+    _require(len(result.observed) == 12 and len(result.trend) == 12 and len(result.seasonal) == 12
+             and len(result.resid) == 12 and len(result.weights) == 12,
+             "STL.fit's DecomposeResult: 12 values per field, got " + String(len(result.trend)))
+    for i in range(12):  # small-loop(the 12-point series)
+        _require(result.observed[i] == series[i], "DecomposeResult.observed[" + String(i) + "] is the series")
+        # an equal fit of the same source: the same values, by the return and by the accessors
+        _require(result.trend[i] == Float64(trend[i]) and result.seasonal[i] == Float64(seasonal[i])
+                 and result.resid[i] == Float64(resid[i]),
+                 "DecomposeResult and the accessors of an equal fit differ at " + String(i))
+        _require(abs(result.observed[i] - result.trend[i] - result.seasonal[i] - result.resid[i]) <= 1e-4,
+                 "observed = trend + seasonal + resid at " + String(i))
+    # the accessors of the fit that returned it read the same state
+    var after = model.trend()
+    _require(len(after) == 12 and Float64(after[11]) == result.trend[11], "STL.trend() after the returning fit")
 
 
 def sizing_case() raises:
@@ -697,6 +731,7 @@ def main() raises:
     forest_case()
     core_admit_case()
     text_labels_case()
+    stl_case()
     function_case()
     unrouted_case()
     # the core's size rule for a query of another op's shape (a2-r RESULT, SHARED NEEDS 1) is on lane/pass3 (lane
