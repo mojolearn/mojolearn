@@ -159,7 +159,10 @@ RUNTIME_NAMES = {
     # lane adopt-go-cpp: the one C call and its words, the core's refusal RESULT, the core forms' readers
     "invoke", "callScratch", "dstBlock", "oneDst", "listDsts", "callMethod", "resultText", "refusalText",
     "stateClass", "EstimatorRefs", "decodeSegment", "emptyMappings", "placeEmpty", "keyedStates", "readAnswer",
-    "attributeColumnMajor", "closedError", "wantKind", "valueUntypedNumbers", "untypedNumbers", "resultMatrix", "resultVector",
+    "attributeColumnMajor", "closedError", "wantKind", "valueUntypedNumbers", "untypedNumbers", "resultMatrix",
+    "resultVector",
+    # audit adopt-go-cpp: the kept presented forms (presentedForm's cache)
+    "formSlots", "formGen", "stateMayChange", "formKey", "formEntry",
 }
 # THE NAMES RULE OF A GENERATED TYPE (orchestrator's decision, audit left-rust, 2026-12-10; doc.go states it to users):
 # 1. a generated method or accessor keeps the CORE's name (Pascal of its Python name);
@@ -187,7 +190,9 @@ MODEL_HELPERS = {"Release", "IdentityDigest", "TrainingDigest", "RuntimeNumericM
                  # methods call (callSelf, callDynamic) or the accessors read through (attributeIsNone, statesOf)
                  "AttributeResult", "callSelf", "callDynamic", "attributeIsNone", "statesOf",
                  # lane adopt-go-cpp: the core's whole answers (core-forms B1, B4) and the members the one call uses
-                 "Present", "GetParams", "readAnswer", "invoke", "oneDst", "callMethod", "scratch"}
+                 "Present", "GetParams", "readAnswer", "invoke", "oneDst", "callMethod", "scratch",
+                 # audit adopt-go-cpp: the kept presented forms (presentedForm's cache, the *Model's fields)
+                 "forms", "nForms", "formNext"}
 GO_WORDS = {"Model", "MarshalBinary"}
 # the names rule in the user's words, in the generated estimators file's header
 HEADER_NAMING = [
@@ -1782,13 +1787,33 @@ def accessor_go(t, a, compose=None):
     return [doc + tail, "func (e *%s) %s() (%s, error) { return %s }" % (t, go, ret, expr), ""]
 
 
-def record_go(names, t, struct, builder, fields, attrs, offered, answer=False):
+def record_go(names, t, struct, builder, fields, attrs, offered, answer=False, present=None):
     """A struct of reads (ABI 11: a method's "result_object", an attribute's "compose") and its builder method on the
-    estimator. fields: [(Go field, ("attr", attribute name) | ("param", parameter name))]; attrs: the estimator's
-    attributes by name; offered: the attribute names that have an accessor. A field of no attribute the estimator has
-    is read with Attribute (an Array). answer (lane adopt-go-cpp, core-forms B2: a fit's result object): the builder
-    takes the fit's RESULT (`answer Outputs`) and a field of a Matrix type is read from it (runtime_forms.go
-    resultMatrix: no core call); any other field keeps its accessor's read."""
+    estimator. fields: [(Go field, ("attr", attribute name) | ("param", parameter name) | ("present", Python key))];
+    attrs: the estimator's attributes by name; offered: the attribute names that have an accessor. A field of no
+    attribute the estimator has is read with Attribute (an Array). answer (lane adopt-go-cpp, core-forms B2: a fit's
+    result object): the builder takes the fit's RESULT (`answer Outputs`) and a field of a Matrix type is read from it
+    (runtime_forms.go resultMatrix: no core call); any other field keeps its accessor's read. present (audit
+    adopt-go-cpp, core-forms B1: a composed attribute, HMM's monitor_): the builder makes ONE Model.Present of that
+    attribute and each field is the answer's Output of its Python key (fitted fields as presented, settings as
+    get_params writes them; was one accessor read per field and one Param per setting, 1 + 2k C calls)."""
+    if present is not None:
+        decl = ["// %s is Python's %s object of %s: its fields as the core presents the attribute %s (one Present: "
+                "fitted fields as presented, settings as GetParams writes them; a field the answer lacks is the zero Output)."
+                % (struct, struct, t, present), "type %s struct {" % struct]
+        body = ["// %s reads %s from ONE Present of %s (the caller holds no lock: Present takes the model's)." % (
+                    builder, struct, present),
+                "func (e *%s) %s() (*%s, error) {" % (t, builder, struct),
+                "\tanswer, err := e.base().Present(%s)" % go_str(present), "\tif err != nil {", "\t\treturn nil, err",
+                "\t}", "\tr := &%s{}" % struct]
+        width = max([len(f) for f, _ in fields] or [0])
+        names.fields += [("struct:%s" % struct, "%d:%s" % (k, src), field) for k, (field, (_, src)) in enumerate(fields)]
+        for field, (_kind, key) in fields:
+            decl.append("\t%s %s" % (field.ljust(width), "Output"))
+            body.append("\tr.%s, _ = answer.Get(%s)" % (field, go_str(key)))
+        decl += ["}", ""]
+        body += ["\treturn r, nil", "}", ""]
+        return decl, body
     decl = ["// %s is Python's %s object of %s: each field read once from the fitted model (an attribute) or its "
             "parameters (Param)." % (struct, struct, t), "type %s struct {" % struct]
     body = ["// %s reads %s once (the caller holds no lock: each read takes the model's)." % (builder, struct),
@@ -2249,9 +2274,13 @@ def estimator_go(names, e):
         compose = None
         if a["compose_given"]:
             c = a["compose"]
-            fields = ([(pascal(k), ("attr", v)) for k, v in c["fields"]] +
-                      [(pascal(k), ("param", v)) for k, v in c["params"]])
-            compose = record_struct(names, out, t, c["class"] or pascal(a["name"]), fields, attrs, offered_attrs)
+            # audit adopt-go-cpp (core-forms B1): ONE Present of the attribute, each field the answer's Output of its
+            # Python key (the core writes the composed object's fields and settings by those keys); was one accessor
+            # read per field and one Param per setting
+            fields = ([(pascal(k), ("present", k)) for k, _v in c["fields"]] +
+                      [(pascal(k), ("present", k)) for k, _v in c["params"]])
+            compose = record_struct(names, out, t, c["class"] or pascal(a["name"]), fields, attrs, offered_attrs,
+                                    present=a["name"])
         mixin = accessor_mixin(a) if compose is None else None
         if mixin is not None:
             # lane g1-size2: a shared fitted attribute is its mixin's accessor (runtime_mixins.go)
@@ -2285,7 +2314,7 @@ def estimator_go(names, e):
     return head + out, info
 
 
-def record_struct(names, out, t, cls, fields, attrs, offered, answer=False):
+def record_struct(names, out, t, cls, fields, attrs, offered, answer=False, present=None):
     """The struct of a "result_object" / "compose" (record_go), declared once per class of one field list (names.records:
     another field list of the same class name takes the estimator's name in front), and its builder method on t,
     appended to `out` (answer: a fit's result object, its builder reading the fit's RESULT, core-forms B2). Returns
@@ -2303,7 +2332,7 @@ def record_struct(names, out, t, cls, fields, attrs, offered, answer=False):
     builder = names.take(lower_first(t) + struct + "Of", "the reads of %s on %s" % (struct, t))
     # a builder is a method (e.<builder>): its name is the estimator's own, so it needs no package-wide name; taken
     # anyway so two records of one estimator never meet
-    decl, body = record_go(names, t, struct, builder, fields, attrs, offered, answer)
+    decl, body = record_go(names, t, struct, builder, fields, attrs, offered, answer, present)
     if declare:
         out.extend(decl)
     out.extend(body)

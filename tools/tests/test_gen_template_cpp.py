@@ -122,7 +122,11 @@ def test_attributes_none_compose_state_stored():
              {"name": "block_", "dtype_from_block": True, "doc": "B."}]
     text = header(estimator([fit()], attrs))
     assert "none_t nothing_() const noexcept { return none; }" in text
-    assert 'Monitor monitor_() { return Monitor{stored_attribute("history_"), get_param("tol")}; }' in text
+    # audit adopt-go-cpp (core-forms B1): ONE present() of the attribute, each member its Python key's entry
+    assert "        Outputs::Entry history;\n        Outputs::Entry tol;\n    };" in text
+    assert ('    Monitor monitor_() {\n        Outputs answer = present("monitor_");\n'
+            '        return Monitor{answer.take_entry("history"), answer.take_entry("tol")};\n    }') in text
+    assert 'stored_attribute("history_")' not in text and 'get_param("tol")' not in text
     assert 'std::vector<Estimator> best_estimator_() { return estimators_attribute("best_estimator_"); }' in text
     assert 'Outputs::Entry block_() { return stored_attribute("block_"); }' in text
 

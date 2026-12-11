@@ -181,7 +181,9 @@ MODEL_MEMBERS = {
     # lane thin9-g1: the attribute setter over mojolearn_estimator_set_attribute (api-fix: 19 assignable attributes)
     "set_attribute",
     # lane adopt-go-cpp: the one C call, the core's whole answers (core-forms B1, B4), the B6 read and the blob's class
-    "call_named", "invoke", "present", "get_params", "attribute_column_major", "state_class_of"}
+    "call_named", "invoke", "present", "get_params", "attribute_column_major", "state_class_of",
+    # audit adopt-go-cpp: the kept presented forms (call_form's cache) and the members that ask them
+    "call_form", "output_extent", "KeptForm", "forms_", "n_forms_", "form_next_"}
 # Names every generated scope keeps free: a member or field of one of these names would hide the type or namespace the
 # generated declarations after it name (std::optional<Value> ...)
 SCOPE_RESERVED = RUNTIME_NAMES | {"std", "mojolearn"}
@@ -1572,15 +1574,18 @@ def attribute_lines(cls, a, form, element, names):
             members = [cpp_name(f, "composed field") for f in list(fields) + list(params)]
             if len(set(members)) != len(members):
                 raise Refused("cpp_template: %s's composed object has two members of one C++ name" % a["name"])
-            out.append("    /// Python's %s: its fitted fields read as stored (Outputs::Entry), its settings as Values."
-                       % comp.get("class"))
+            out.append("    /// Python's %s as the core presents it (one present(): its fitted fields as presented, its "
+                       "settings as get_params writes them, each an Outputs::Entry)." % comp.get("class"))
             out.append("    struct %s {" % struct)
-            out += ["        Outputs::Entry %s;" % cpp_name(f, "composed field") for f in fields]
-            out += ["        Value %s;" % cpp_name(p, "composed field") for p in params]
+            out += ["        Outputs::Entry %s;" % cpp_name(f, "composed field") for f in list(fields) + list(params)]
             out.append("    };")
-        reads = ["stored_attribute(%s)" % cstr(src) for src in fields.values()]
-        reads += ["get_param(%s)" % cstr(src) for src in params.values()]
-        out.append("    %s %s() { return %s{%s}; }" % (struct, name, struct, ", ".join(reads)))
+        # audit adopt-go-cpp (core-forms B1): ONE present() of the attribute, each member the answer's entry of its
+        # Python key, moved out (was one stored_attribute per field and one get_param per setting, 1 + 2k C calls)
+        reads = ["answer.take_entry(%s)" % cstr(k) for k in list(fields) + list(params)]
+        out.append("    %s %s() {" % (struct, name))
+        out.append("        Outputs answer = present(%s);" % key)
+        out.append("        return %s{%s};" % (struct, ", ".join(reads)))
+        out.append("    }")
     elif form == "stored":
         out.append("    /// Its dtype is the read's (F64, I64 or TEXT per call): read as stored (Outputs::Entry).")
         out.append("    Outputs::Entry %s() { return stored_attribute(%s); }" % (name, key))

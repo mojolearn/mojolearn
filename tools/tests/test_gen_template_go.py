@@ -192,8 +192,12 @@ def test_compose_attribute_and_none_attribute():
                                               "params": {"tol": "tol"}}, "doc": "The monitor."},
              {"name": "gone_", "none": True, "dtype": "F64", "doc": "Always None."}]
     text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
-    assert "type Monitor struct {\n\tIter int64\n\tTol  any\n}" in text
-    assert 'r.Tol, err = e.base().Param("tol")' in text
+    # audit adopt-go-cpp (core-forms B1): ONE Present of the attribute, each field the answer's Output of its Python key
+    assert "type Monitor struct {\n\tIter Output\n\tTol  Output\n}" in text
+    assert "func (e *T) tMonitorOf() (*Monitor, error) {" in text
+    assert '\tanswer, err := e.base().Present("monitor_")' in text
+    assert '\tr.Iter, _ = answer.Get("iter")' in text and '\tr.Tol, _ = answer.Get("tol")' in text
+    assert 'e.base().Param("tol")' not in text and "e.NIter()" not in text
     assert "func (e *T) GoneUnderscore" not in text
     assert "func (e *T) Gone() (Array, error) { return nil, nil }" in text
 
