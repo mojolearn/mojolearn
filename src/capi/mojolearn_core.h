@@ -2189,7 +2189,8 @@ int64_t mojolearn_function_output(int64_t function, int64_t index, char *name_bu
  * that does not exist for these values answers rank 0 and dtype -1. An output the ENTRY makes answers rank -1 (its rank
  * and extents known after the call) with its dtype, which is -1 when the entry also decides the dtype per call (the
  * schema's "dtype": "entry": accuracy_score's score, the confusion matrices): rank -1 with dtype -1 EXISTS and is read
- * from the RESULT; only rank >= 0 with dtype -1 is absent. An entry output the entry writes for some calls only (the
+ * from the RESULT; only rank >= 0 with dtype -1 is absent. An array output the call keeps in the RESULT and takes no
+ * dst for (a result object's field, an item list, one cut by or cutting another) answers rank -1 too. An entry output the entry writes for some calls only (the
  * schema's and the manifest's "entry_omits": lfilter / sosfilt zf without zi, rank_genes_groups pts_rest, lu_factor's a
  * for a plain pair) cannot be told absent before the call: it is sized rank -1 and, when the entry left it out, is 0 in
  * the RESULT's "@present" (mojolearn_function_call); every adapter reads it absent there, as the language's
