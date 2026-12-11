@@ -65,7 +65,10 @@ read (lane gbdt-gaps-1, `_lgb_linear_leaves`).
 from std.math import isnan, isinf, nan, inf
 from std.memory import bitcast
 from checks.numerics import identical_log, identical_div, identical_mul, ftz
-from xtrees.tree_import_decimal import imp_decimal_to_f64, imp_decimal_to_f32
+from xtrees.catboost_features import CatBoostFeatures, build_catboost_features
+from xtrees.tree_import_json import (
+    JsonDoc, J_OBJ, J_ARR, J_STR, J_NUM, J_NULL, json_parse, _substr, imp_parse_int, imp_parse_f64,
+)
 
 # ------------------------------------------------------------------ codes --
 
@@ -76,6 +79,7 @@ comptime IMP_FORMAT_LIGHTGBM = 2
 #: (gbdt/models/model_text.mojo), read only by TreeExplainer's door (never
 #: by `format="auto"`, and ImportedTreeModel's door admits no such code)
 comptime IMP_FORMAT_GBDT = 3
+comptime IMP_FORMAT_CATBOOST = 4
 
 #: output transforms (xtrees/tree_import_units.mojo `imp_transform_unit`)
 comptime IMP_OBJ_IDENTITY = 0
@@ -135,6 +139,10 @@ struct ImportedForest(Movable):
     var scale: Float32
     var average: Bool
     var format: Int
+    var catboost_features: CatBoostFeatures
+    var catboost_leaf_bits: List[UInt64]
+    var catboost_scale: Float64
+    var catboost_bias: List[Float64]
     var objective_name: String
     var base: List[Float32]
     var tree_off: List[Int32]
@@ -190,6 +198,10 @@ struct ImportedForest(Movable):
         self.scale = 1.0
         self.average = False
         self.format = IMP_FORMAT_AUTO
+        self.catboost_features = CatBoostFeatures()
+        self.catboost_leaf_bits = List[UInt64]()
+        self.catboost_scale = 1.0
+        self.catboost_bias = List[Float64]()
         self.objective_name = String("")
         self.base = List[Float32]()
         self.tree_off = List[Int32]()
@@ -226,6 +238,9 @@ struct ImportedForest(Movable):
 
     def n_nodes(self) -> Int:
         return len(self.feat)
+
+    def prediction_width(self) -> Int:
+        return self.catboost_features.width() if self.format == IMP_FORMAT_CATBOOST else self.n_features
 
     def push_node(mut self, feat: Int, thr: Float32, left: Int, right: Int, flags: Int, value: Float32,
                   leaf_id: Int, cat_off: Int, cat_len: Int):
@@ -278,421 +293,6 @@ def imp_f32_down(t: Float64) -> Float32:
     return bitcast[DType.float32](bits + 1)
 
 
-def _substr(text: String, a: Int, b: Int) -> String:
-    var bs = text.as_bytes()
-    return String(StringSlice(unsafe_from_utf8=bs[a:b]))
-
-
-def _is_digit(c: UInt8) -> Bool:
-    return c >= 48 and c <= 57
-
-
-def imp_parse_int(text: String, a: Int, b: Int) raises -> Int:
-    """An optionally signed decimal integer in bytes [a, b); a float token
-    (`3.0`, `1E0`) is accepted when its value is integral."""
-    var bs = text.as_bytes()
-    var i = a
-    var neg = False
-    if i < b and (bs[i] == 45 or bs[i] == 43):
-        neg = bs[i] == 45
-        i += 1
-    if i >= b:
-        raise Error("ValueError: imported model: empty integer")
-    var v = 0
-    var j = i
-    while j < b and _is_digit(bs[j]):
-        if v > 922337203685477580:
-            raise Error("ValueError: imported model: integer out of range")
-        v = v * 10 + Int(bs[j]) - 48
-        j += 1
-    if j == b:
-        return -v if neg else v
-    var f = imp_parse_f64(text, a, b)
-    if isnan(f) or isinf(f) or Float64(Int(f)) != f:
-        raise Error("ValueError: imported model: expected an integer, got " + _substr(text, a, b))
-    return Int(f)
-
-
-def imp_parse_f64(text: String, a: Int, b: Int) raises -> Float64:
-    """A decimal number in bytes [a, b) (JSON or C `%g` spelling, `nan`,
-    `inf`, `-inf`, `NaN`, `Infinity`, `-Infinity`)."""
-    var bs = text.as_bytes()
-    var i = a
-    var neg = False
-    if i < b and (bs[i] == 45 or bs[i] == 43):
-        neg = bs[i] == 45
-        i += 1
-    if i < b and not _is_digit(bs[i]) and bs[i] != 46:
-        var word = _substr(text, i, b).lower()
-        if word == "nan":
-            return nan[DType.float64]()
-        if word == "inf" or word == "infinity":
-            return -inf[DType.float64]() if neg else inf[DType.float64]()
-        raise Error("ValueError: imported model: not a number: " + _substr(text, a, b))
-    if i >= b:
-        raise Error("ValueError: imported model: empty number")
-    return imp_decimal_to_f64(text, a, b)
-
-
-def imp_parse_f32(text: String, a: Int, b: Int) raises -> Float32:
-    """`imp_parse_f64`'s float32 form: the float32 nearest to the decimal
-    number, by ONE rounding (xtrees/tree_import_decimal.mojo), so a
-    shortest round-trip float32 string reads back as its own float32."""
-    return imp_decimal_to_f32(text, a, b)
-
-
-# ------------------------------------------------------------------- JSON --
-# A flat document: node i has a kind, a byte span (numbers and strings: the
-# token; containers: unused), its first child and next sibling, and, inside
-# an object, its member key's span. Built by one iterative scan (an explicit
-# stack: no recursion on the binding's import path).
-
-comptime J_NULL = 0
-comptime J_TRUE = 1
-comptime J_FALSE = 2
-comptime J_NUM = 3
-comptime J_STR = 4
-comptime J_ARR = 5
-comptime J_OBJ = 6
-
-
-struct JsonDoc(Movable):
-    var text: String
-    var kind: List[Int8]
-    var a: List[Int]
-    var b: List[Int]
-    var first: List[Int]
-    var last: List[Int]
-    var next: List[Int]
-    var count: List[Int]
-    var ka: List[Int]
-    var kb: List[Int]
-
-    def __init__(out self, text: String):
-        self.text = text
-        self.kind = List[Int8]()
-        self.a = List[Int]()
-        self.b = List[Int]()
-        self.first = List[Int]()
-        self.last = List[Int]()
-        self.next = List[Int]()
-        self.count = List[Int]()
-        self.ka = List[Int]()
-        self.kb = List[Int]()
-
-    def add(mut self, parent: Int, kind: Int, a: Int, b: Int, ka: Int, kb: Int) -> Int:
-        var i = len(self.kind)
-        self.kind.append(Int8(kind))
-        self.a.append(a)
-        self.b.append(b)
-        self.first.append(-1)
-        self.last.append(-1)
-        self.next.append(-1)
-        self.count.append(0)
-        self.ka.append(ka)
-        self.kb.append(kb)
-        if parent >= 0:
-            if self.last[parent] < 0:
-                self.first[parent] = i
-            else:
-                self.next[self.last[parent]] = i
-            self.last[parent] = i
-            self.count[parent] += 1
-        return i
-
-    def get(self, obj: Int, key: String) -> Int:
-        """The member `key` of object `obj`, or -1."""
-        if obj < 0 or Int(self.kind[obj]) != J_OBJ:
-            return -1
-        var kbytes = key.as_bytes()
-        var tb = self.text.as_bytes()
-        var n = len(kbytes)
-        var c = self.first[obj]
-        while c >= 0:  # driver-loop: over one object's members (model structure, not data)
-            if self.kb[c] - self.ka[c] == n:
-                var same = True
-                for j in range(n):  # small-loop(key bytes)
-                    if tb[self.ka[c] + j] != kbytes[j]:
-                        same = False
-                        break
-                if same:
-                    return c
-            c = self.next[c]
-        return -1
-
-    def need(self, obj: Int, key: String, where: String) raises -> Int:
-        var c = self.get(obj, key)
-        if c < 0:
-            raise Error("ValueError: XGBoost JSON model: " + where + " has no '" + key + "'")
-        return c
-
-    def string(self, i: Int) raises -> String:
-        if i < 0 or Int(self.kind[i]) != J_STR:
-            raise Error("ValueError: XGBoost JSON model: expected a string")
-        return _substr(self.text, self.a[i], self.b[i])
-
-    def number(self, i: Int) raises -> Float64:
-        """A number, a boolean (1 or 0), or a string holding one number
-        (XGBoost writes parameters as strings, `"5E-1"` or `"[5E-1]"`)."""
-        var k = Int(self.kind[i])
-        if k == J_NUM:
-            return imp_parse_f64(self.text, self.a[i], self.b[i])
-        if k == J_TRUE:
-            return 1.0
-        if k == J_FALSE:
-            return 0.0
-        if k == J_STR:
-            var a = self.a[i]
-            var b = self.b[i]
-            var tb = self.text.as_bytes()
-            if b - a >= 2 and tb[a] == 91 and tb[b - 1] == 93:
-                a += 1
-                b -= 1
-            return imp_parse_f64(self.text, a, b)
-        raise Error("ValueError: XGBoost JSON model: expected a number")
-
-    def number32(self, i: Int) raises -> Float32:
-        """`number` read directly to the nearest float32 (one rounding):
-        XGBoost's float32 values (split conditions, leaf values, hessian
-        sums, DART weights, base_score) are written as shortest round-trip
-        float32 strings, so each reads back as the source's own float32."""
-        var k = Int(self.kind[i])
-        if k == J_NUM:
-            return imp_parse_f32(self.text, self.a[i], self.b[i])
-        if k == J_TRUE:
-            return 1.0
-        if k == J_FALSE:
-            return 0.0
-        if k == J_STR:
-            var a = self.a[i]
-            var b = self.b[i]
-            var tb = self.text.as_bytes()
-            if b - a >= 2 and tb[a] == 91 and tb[b - 1] == 93:
-                a += 1
-                b -= 1
-            return imp_parse_f32(self.text, a, b)
-        raise Error("ValueError: XGBoost JSON model: expected a number")
-
-    def floats32(self, arr: Int) raises -> List[Float32]:
-        """`floats` read directly to float32 (`number32`)."""
-        var out = List[Float32]()
-        if arr < 0:
-            return out^
-        var k = Int(self.kind[arr])
-        if k == J_STR:
-            var a = self.a[arr]
-            var b = self.b[arr]
-            var tb = self.text.as_bytes()
-            if b - a >= 2 and tb[a] == 91 and tb[b - 1] == 93:
-                a += 1
-                b -= 1
-            var s = a
-            for j in range(a, b + 1):  # driver-loop: over one parameter string, once per load
-                if j == b or tb[j] == 44:
-                    if j > s:
-                        out.append(imp_parse_f32(self.text, s, j))
-                    s = j + 1
-            return out^
-        if k != J_ARR:
-            out.append(self.number32(arr))
-            return out^
-        var c = self.first[arr]
-        while c >= 0:  # driver-loop: over one array's elements, once per load
-            out.append(self.number32(c))
-            c = self.next[c]
-        return out^
-
-    def integer(self, i: Int) raises -> Int:
-        var k = Int(self.kind[i])
-        if k == J_NUM or k == J_STR:
-            return imp_parse_int(self.text, self.a[i], self.b[i])
-        if k == J_TRUE:
-            return 1
-        if k == J_FALSE:
-            return 0
-        raise Error("ValueError: XGBoost JSON model: expected an integer")
-
-    def strings(self, arr: Int) raises -> List[String]:
-        """An array of strings, as written between the quotes (lane
-        gbdt-gaps-1: XGBoost's `feature_names`); empty when absent."""
-        var out = List[String]()
-        if arr < 0:
-            return out^
-        if Int(self.kind[arr]) != J_ARR:
-            raise Error("ValueError: XGBoost JSON model: expected an array")
-        var c = self.first[arr]
-        while c >= 0:  # driver-loop: over one array's elements, once per load
-            out.append(self.string(c))
-            c = self.next[c]
-        return out^
-
-    def ints(self, arr: Int) raises -> List[Int]:
-        var out = List[Int]()
-        if arr < 0:
-            return out^
-        if Int(self.kind[arr]) != J_ARR:
-            raise Error("ValueError: XGBoost JSON model: expected an array")
-        var c = self.first[arr]
-        while c >= 0:  # driver-loop: over one array's elements, once per load
-            out.append(self.integer(c))
-            c = self.next[c]
-        return out^
-
-    def floats(self, arr: Int) raises -> List[Float64]:
-        var out = List[Float64]()
-        if arr < 0:
-            return out^
-        var k = Int(self.kind[arr])
-        if k == J_STR:
-            # a vector parameter in one string: "[a,b,...]"
-            var a = self.a[arr]
-            var b = self.b[arr]
-            var tb = self.text.as_bytes()
-            if b - a >= 2 and tb[a] == 91 and tb[b - 1] == 93:
-                a += 1
-                b -= 1
-            var s = a
-            for j in range(a, b + 1):  # driver-loop: over one parameter string, once per load
-                if j == b or tb[j] == 44:
-                    if j > s:
-                        out.append(imp_parse_f64(self.text, s, j))
-                    s = j + 1
-            return out^
-        if k != J_ARR:
-            out.append(self.number(arr))
-            return out^
-        var c = self.first[arr]
-        while c >= 0:  # driver-loop: over one array's elements, once per load
-            out.append(self.number(c))
-            c = self.next[c]
-        return out^
-
-
-def _ws(text: String, i: Int, n: Int) -> Int:
-    var bs = text.as_bytes()
-    var j = i
-    while j < n and (bs[j] == 32 or bs[j] == 9 or bs[j] == 10 or bs[j] == 13):
-        j += 1
-    return j
-
-
-def _str_end(text: String, i: Int, n: Int) raises -> Int:
-    """The index of the closing quote of the string whose content starts at i."""
-    var bs = text.as_bytes()
-    var j = i
-    while j < n:
-        if bs[j] == 92:
-            j += 2
-            continue
-        if bs[j] == 34:
-            return j
-        j += 1
-    raise Error("ValueError: XGBoost JSON model: unterminated string")
-
-
-def json_parse(text: String) raises -> JsonDoc:
-    """The document of one JSON text (a UTF-8 byte-order mark is skipped)."""
-    var doc = JsonDoc(text)
-    # the argument's bytes (the document keeps its own copy for the
-    # accessors), so `doc` is mutable while they are read
-    var bs = text.as_bytes()
-    var n = len(bs)
-    var i = 0
-    if n >= 3 and bs[0] == 0xEF and bs[1] == 0xBB and bs[2] == 0xBF:
-        i = 3
-    var stack = List[Int]()
-    var want_value = True
-    while True:  # driver-loop: one left-to-right scan of the model text (serial by nature)
-        i = _ws(text, i, n)
-        var top = stack[len(stack) - 1] if len(stack) > 0 else -1
-        if want_value:
-            if i >= n:
-                raise Error("ValueError: XGBoost JSON model: unexpected end of text")
-            var c = bs[i]
-            var ka = -1
-            var kb = -1
-            if top >= 0 and Int(doc.kind[top]) == J_OBJ:
-                if c == 125 and doc.count[top] == 0:
-                    _ = stack.pop()
-                    i += 1
-                    want_value = False
-                    continue
-                if c != 34:
-                    raise Error("ValueError: XGBoost JSON model: expected a member name at byte " + String(i))
-                ka = i + 1
-                kb = _str_end(text, ka, n)
-                i = _ws(text, kb + 1, n)
-                if i >= n or bs[i] != 58:
-                    raise Error("ValueError: XGBoost JSON model: expected ':' at byte " + String(i))
-                i = _ws(text, i + 1, n)
-                if i >= n:
-                    raise Error("ValueError: XGBoost JSON model: unexpected end of text")
-                c = bs[i]
-            elif top >= 0 and c == 93 and doc.count[top] == 0:
-                _ = stack.pop()
-                i += 1
-                want_value = False
-                continue
-            if c == 123:
-                stack.append(doc.add(top, J_OBJ, i, i, ka, kb))
-                i += 1
-                continue
-            if c == 91:
-                stack.append(doc.add(top, J_ARR, i, i, ka, kb))
-                i += 1
-                continue
-            if c == 34:
-                var e = _str_end(text, i + 1, n)
-                _ = doc.add(top, J_STR, i + 1, e, ka, kb)
-                i = e + 1
-                want_value = False
-                continue
-            if c == 116 and i + 4 <= n and _substr(doc.text, i, i + 4) == "true":
-                _ = doc.add(top, J_TRUE, i, i + 4, ka, kb)
-                i += 4
-                want_value = False
-                continue
-            if c == 102 and i + 5 <= n and _substr(doc.text, i, i + 5) == "false":
-                _ = doc.add(top, J_FALSE, i, i + 5, ka, kb)
-                i += 5
-                want_value = False
-                continue
-            if c == 110 and i + 4 <= n and _substr(doc.text, i, i + 4) == "null":
-                _ = doc.add(top, J_NULL, i, i + 4, ka, kb)
-                i += 4
-                want_value = False
-                continue
-            # a number token: digits, sign, point, exponent, or NaN / Infinity
-            var e = i
-            while e < n and (_is_digit(bs[e]) or bs[e] == 45 or bs[e] == 43 or bs[e] == 46
-                             or (bs[e] >= 65 and bs[e] <= 90) or (bs[e] >= 97 and bs[e] <= 122)):
-                e += 1
-            if e == i:
-                raise Error("ValueError: XGBoost JSON model: unexpected byte at " + String(i))
-            _ = doc.add(top, J_NUM, i, e, ka, kb)
-            i = e
-            want_value = False
-            continue
-        # after a value
-        if top < 0:
-            if i < n:
-                raise Error("ValueError: XGBoost JSON model: text after the document at byte " + String(i))
-            break
-        if i >= n:
-            raise Error("ValueError: XGBoost JSON model: unexpected end of text")
-        var c = bs[i]
-        if c == 44:
-            i += 1
-            want_value = True
-            continue
-        if (c == 125 and Int(doc.kind[top]) == J_OBJ) or (c == 93 and Int(doc.kind[top]) == J_ARR):
-            _ = stack.pop()
-            i += 1
-            continue
-        raise Error("ValueError: XGBoost JSON model: expected ',' or a closing bracket at byte " + String(i))
-    if len(doc.kind) == 0:
-        raise Error("ValueError: XGBoost JSON model: empty text")
-    return doc^
 
 
 # ------------------------------------------------------- tree validation --
@@ -1396,16 +996,25 @@ def imported_forest_load(text: String, format: Int) raises -> ImportedForest:
             i += 1
         if i < len(bs) and bs[i] == 123:
             var doc = json_parse(text)
-            if doc.get(0, "learner") >= 0:
+            var xgb = doc.get(0, "learner") >= 0
+            var cb = doc.get(0, "features_info") >= 0 and (
+                doc.get(0, "oblivious_trees") >= 0 or doc.get(0, "trees") >= 0)
+            if cb and xgb:
+                raise Error("ValueError: ambiguous tree model JSON: both CatBoost and XGBoost signatures")
+            if xgb:
                 return xgboost_load(doc)
+            if cb:
+                return catboost_load(doc)
             raise Error("ValueError: unrecognized tree model JSON: missing model format signature")
         elif i + 4 <= len(bs) and _substr(text, i, i + 4) == "tree":
             fmt = IMP_FORMAT_LIGHTGBM
         else:
             raise Error("ValueError: the model is neither an XGBoost JSON model nor a LightGBM text model"
-                        " (save XGBoost models as JSON; UBJSON and binary models are not read)")
+                        " and has no CatBoost JSON signature (binary models are not read)")
     if fmt == IMP_FORMAT_XGBOOST:
         return xgboost_load(json_parse(text))
+    if fmt == IMP_FORMAT_CATBOOST:
+        return catboost_load(json_parse(text))
     if fmt == IMP_FORMAT_LIGHTGBM:
         return lightgbm_load(text)
     if fmt == IMP_FORMAT_GBDT:
@@ -1413,6 +1022,237 @@ def imported_forest_load(text: String, format: Int) raises -> ImportedForest:
         # explainer's own code reaches it)
         return gbdt_text_load(text)
     raise Error("ValueError: unknown model format code " + String(fmt))
+
+
+struct _CatBoostTree(Movable):
+    var shape: _GbdtShape
+    var dim: Int
+    var values: List[Float64]
+    var weights: List[Float64]
+
+    def __init__(out self):
+        self.shape = _GbdtShape()
+        self.dim = 0
+        self.values = List[Float64]()
+        self.weights = List[Float64]()
+
+
+def _cb_split(mut shape: _GbdtShape, features: CatBoostFeatures, doc: JsonDoc, split: Int) raises -> Int:
+    var rule = features.split(doc, split)
+    var flags = IMP_F_LGB | (IMP_MT_NAN << IMP_F_MT_SHIFT)
+    if not rule[2]:
+        flags |= IMP_F_DEFAULT_LEFT
+    return shape.add_threshold(rule[0], rule[1], flags)
+
+
+def _cb_values(doc: JsonDoc, node: Int, allow_scalar: Bool) raises -> List[Float64]:
+    if node < 0:
+        raise Error("ValueError: CatBoost JSON model: missing leaf values or weights")
+    var values = List[Float64]()
+    if allow_scalar and Int(doc.kind[node]) == J_NUM:
+        values.append(doc.number(node))
+        return values^
+    if Int(doc.kind[node]) != J_ARR:
+        raise Error("ValueError: CatBoost JSON model: expected an array of numbers")
+    var child = doc.first[node]
+    while child >= 0:  # driver-loop: over the stored values of one tree, read once at import
+        if Int(doc.kind[child]) != J_NUM:
+            raise Error("ValueError: CatBoost JSON model: expected a numerical tree value")
+        values.append(doc.number(child))
+        child = doc.next[child]
+    return values^
+
+
+def _cb_symmetric(doc: JsonDoc, node: Int, features: CatBoostFeatures) raises -> _CatBoostTree:
+    # CatBoost GetObliviousModelTreesJson: a leaf's index is the bit for
+    # each split in file order, least significant first; outputs are adjacent.
+    var tree = _CatBoostTree()
+    var splits = doc.need(node, "splits", "an oblivious tree")
+    if Int(doc.kind[splits]) != J_NULL and Int(doc.kind[splits]) != J_ARR:
+        raise Error("ValueError: CatBoost JSON model: expected the splits array of a symmetric tree")
+    var depth = doc.count[splits]
+    if depth > 30:
+        raise Error("ValueError: CatBoost JSON model: expanded tree exceeds the signed node-index range")
+    var count = 1 << depth
+    tree.values = _cb_values(doc, doc.need(node, "leaf_values", "an oblivious tree"), False)
+    if len(tree.values) < count or len(tree.values) % count != 0:
+        raise Error("ValueError: CatBoost JSON model: leaf_values must hold every output of every leaf")
+    tree.dim = len(tree.values) // count
+    var weights = doc.get(node, "leaf_weights")
+    if weights >= 0 and Int(doc.kind[weights]) != J_NULL:
+        tree.weights = _cb_values(doc, weights, False)
+        if len(tree.weights) != count:
+            raise Error("ValueError: CatBoost JSON model: leaf_weights must hold one weight per leaf")
+    var levels = _GbdtShape()
+    var split = doc.first[splits]
+    while split >= 0:  # driver-loop: over the splits of one tree, once per level
+        _ = _cb_split(levels, features, doc, split)
+        split = doc.next[split]
+    tree.shape = _oblivious_shape(levels)
+    return tree^
+
+
+def _cb_asymmetric(doc: JsonDoc, root: Int, features: CatBoostFeatures) raises -> _CatBoostTree:
+    # CatBoost GetNonSymmetricModelTrees imports the JSON left child before
+    # the right and assigns leaf ids in that order. Use an explicit stack.
+    var tree = _CatBoostTree()
+    var pending = List[Tuple[Int, Int, Int]]()
+    pending.append((root, -1, 0))
+    while len(pending) > 0:  # driver-loop: over the nodes of one JSON tree, once per import
+        var work = pending.pop()
+        var node = work[0]
+        var value = doc.get(node, "value")
+        var split = doc.get(node, "split")
+        var at: Int
+        if value >= 0:
+            if split >= 0 or doc.get(node, "left") >= 0 or doc.get(node, "right") >= 0:
+                raise Error("ValueError: CatBoost JSON model: a leaf also declares a split or children")
+            var vals = _cb_values(doc, value, True)
+            if tree.dim == 0:
+                tree.dim = len(vals)
+            if tree.dim == 0 or len(vals) != tree.dim:
+                raise Error("ValueError: CatBoost JSON model: inconsistent leaf output dimensions")
+            at = tree.shape.add_leaf(len(tree.values) // tree.dim)
+            for j in range(tree.dim):  # small-loop: this leaf's output dimensions
+                tree.values.append(vals[j])
+            var weight = doc.need(node, "weight", "a nonsymmetric leaf")
+            if Int(doc.kind[weight]) != J_NUM:
+                raise Error("ValueError: CatBoost JSON model: expected a numerical leaf weight")
+            tree.weights.append(doc.number(weight))
+        else:
+            if split < 0:
+                raise Error("ValueError: CatBoost JSON model: a node must carry a split or a leaf value")
+            at = _cb_split(tree.shape, features, doc, split)
+            pending.append((doc.need(node, "right", "a split node"), at, 1))
+            pending.append((doc.need(node, "left", "a split node"), at, 0))
+        tree.shape.link(work[1], work[2], at)
+    return tree^
+
+
+def _cb_class_labels(doc: JsonDoc, info: Int, count: Int) raises:
+    # ImportedTreeModel exposes classes_ as 0..n_classes_-1. Do not
+    # silently give that mapping for a model trained under different labels.
+    var labels = doc.get(info, "class_params")
+    if labels < 0:
+        labels = doc.get(info, "multiclass_params")
+    if labels < 0:
+        return
+    if Int(doc.kind[labels]) != J_OBJ:
+        raise Error("ValueError: CatBoost JSON model: invalid class_params")
+    for part in range(2):  # small-loop: external labels and the mapping of scores to those labels
+        var arr = doc.get(labels, "class_names" if part == 0 else "class_to_label")
+        if arr < 0 or Int(doc.kind[arr]) == J_NULL:
+            continue
+        if Int(doc.kind[arr]) != J_ARR or (doc.count[arr] != 0 and doc.count[arr] != count):
+            raise Error("ValueError: CatBoost JSON model: invalid class label count")
+        var j = 0
+        var child = doc.first[arr]
+        while child >= 0:  # driver-loop: over the exported classifier's labels, at import
+            if Int(doc.kind[child]) != J_NUM or doc.number(child) != Float64(j):
+                raise Error("NotImplementedError: CatBoost JSON model: ImportedTreeModel requires integer class labels 0..n_classes-1")
+            j += 1
+            child = doc.next[child]
+
+
+def _cb_objective(mut f: ImportedForest, doc: JsonDoc) raises:
+    var info = doc.get(0, "model_info")
+    var params = doc.get(info, "params")
+    var loss = doc.get(params, "loss_function")
+    if loss < 0:
+        raise Error("ValueError: CatBoost JSON model: missing loss_function in model_info.params")
+    var name = doc.string(doc.need(loss, "type", "loss_function"))
+    f.objective_name = name
+    if name == "Logloss" or name == "CrossEntropy":
+        if f.n_groups != 1:
+            raise Error("ValueError: CatBoost JSON model: a binary classifier requires one output")
+        f.n_classes = 2
+        f.objective = IMP_OBJ_SIGMOID
+    elif name == "MultiClass" or name == "MultiClassOneVsAll":
+        if f.n_groups < 2:
+            raise Error("ValueError: CatBoost JSON model: a multiclass classifier requires multiple outputs")
+        f.n_classes = f.n_groups
+        f.objective = IMP_OBJ_SOFTMAX if name == "MultiClass" else IMP_OBJ_SIGMOID
+    elif name == "Poisson" or name == "Tweedie":
+        f.objective = IMP_OBJ_EXP
+    elif (name == "RMSE" or name == "MAE" or name == "Quantile" or name == "MultiQuantile" or name == "MAPE"
+          or name == "Huber" or name == "Lq" or name == "Expectile" or name == "LogCosh" or name == "FairLoss"
+          or name == "MultiRMSE" or name == "MultiRMSEWithMissingValues" or name == "Cox"
+          or name == "PairLogit" or name == "PairLogitPairwise" or name == "YetiRank" or name == "YetiRankPairwise"
+          or name == "QueryRMSE" or name == "QuerySoftMax" or name == "QueryCrossEntropy"
+          or name == "LambdaMart" or name == "StochasticRank" or name == "StochasticFilter"):
+        f.objective = IMP_OBJ_IDENTITY
+    else:
+        raise Error("NotImplementedError: CatBoost JSON model: unsupported loss function " + name)
+    if f.n_classes > 0:
+        _cb_class_labels(doc, info, f.n_classes)
+
+
+def catboost_load(doc: JsonDoc) raises -> ImportedForest:
+    """CatBoost's JSON export of symmetric and nonsymmetric tree ensembles."""
+    var f = ImportedForest()
+    f.format = IMP_FORMAT_CATBOOST
+    f.catboost_features = build_catboost_features(doc)
+    f.n_features = f.catboost_features.raw_width
+    f.feature_names = f.catboost_features.feature_names
+    f.has_cat = f.prediction_width() > f.n_features
+    var trees = doc.get(0, "oblivious_trees")
+    var symmetric = trees >= 0
+    if symmetric and doc.get(0, "trees") >= 0:
+        raise Error("ValueError: CatBoost JSON model: conflicting symmetric and nonsymmetric tree arrays")
+    if not symmetric:
+        trees = doc.need(0, "trees", "the model")
+    if Int(doc.kind[trees]) != J_ARR or doc.count[trees] == 0:
+        raise Error("ValueError: CatBoost JSON model: expected a nonempty tree array")
+    var node = doc.first[trees]
+    var covered = True
+    while node >= 0:  # driver-loop: over the stored ensemble in prediction order, once per load
+        var tr: _CatBoostTree
+        if symmetric:
+            tr = _cb_symmetric(doc, node, f.catboost_features)
+        else:
+            tr = _cb_asymmetric(doc, node, f.catboost_features)
+        if f.n_trees() == 0:
+            f.n_groups = tr.dim
+            f.per_iter = tr.dim
+        if tr.dim != f.n_groups:
+            raise Error("ValueError: CatBoost JSON model: inconsistent output dimension across trees")
+        if len(tr.shape.feat) > (2147483647 - f.n_nodes()) // tr.dim:
+            raise Error("ValueError: CatBoost JSON model: expanded ensemble exceeds the signed node-index range")
+        var covers = List[Float32]()
+        if covered and len(tr.weights) > 0:
+            covers = _leaf_covers(tr.shape, tr.weights)
+        elif covered:
+            covered = False
+            f.cover = List[Float32]()
+        for j in range(tr.dim):  # driver-loop: store each output as one group in this iteration
+            for u in range(len(tr.shape.feat)):  # driver-loop: over one tree's nodes at import
+                var leaf = Int(tr.shape.leaf[u])
+                var v = Float64(0.0) if leaf < 0 else tr.values[leaf * tr.dim + j]
+                f.push_node(Int(tr.shape.feat[u]), tr.shape.thr[u], Int(tr.shape.left[u]), Int(tr.shape.right[u]),
+                            Int(tr.shape.flags[u]), Float32(v), leaf if leaf >= 0 else u, 0, 0)
+                f.catboost_leaf_bits.append(bitcast[DType.uint64](v))
+                if covered:
+                    f.cover.append(covers[u])
+            f.close_tree(j, 1.0)
+        node = doc.next[node]
+    _cb_objective(f, doc)
+    var sb = doc.get(0, "scale_and_bias")
+    if sb >= 0:
+        if Int(doc.kind[sb]) != J_ARR or doc.count[sb] != 2:
+            raise Error("ValueError: CatBoost JSON model: expected [scale, bias] in scale_and_bias")
+        var scale = doc.first[sb]
+        if Int(doc.kind[scale]) != J_NUM:
+            raise Error("ValueError: CatBoost JSON model: expected a numerical scale")
+        f.catboost_scale = doc.number(scale)
+        var bias = doc.next[scale]
+        if Int(doc.kind[bias]) != J_NULL:
+            f.catboost_bias = _cb_values(doc, bias, False)
+    if len(f.catboost_bias) == 0:
+        f.catboost_bias = List[Float64](length=f.n_groups, fill=0.0)
+    if len(f.catboost_bias) != f.n_groups:
+        raise Error("ValueError: CatBoost JSON model: expected one bias per output")
+    f.base = List[Float32](length=f.n_groups, fill=0.0)
+    return f^
 
 
 def imported_forest_read(source: String, is_path: Bool, format: Int) raises -> ImportedForest:
@@ -1605,7 +1445,6 @@ struct _GbdtShape(Movable):
         """A split on `bin > bin` of `feature`: LightGBM's rule `x <= thr`
         LEFT with missing type NaN, its default direction the side the
         model's NaN substitution lands on (the conversion notes above)."""
-        var me = len(self.feat)
         var nb = len(borders[feature])
         var fl = IMP_F_LGB | (IMP_MT_NAN << IMP_F_MT_SHIFT)
         var t = inf[DType.float32]()
@@ -1616,6 +1455,10 @@ struct _GbdtShape(Movable):
         else:
             # never right: every value (and every substitution) is at most +inf
             fl |= IMP_F_DEFAULT_LEFT
+        return self.add_threshold(feature, t, fl)
+
+    def add_threshold(mut self, feature: Int, t: Float32, fl: Int) -> Int:
+        var me = len(self.feat)
         self.feat.append(Int32(feature))
         self.thr.append(t)
         self.left.append(-1)
@@ -1634,6 +1477,13 @@ struct _GbdtShape(Movable):
 
 
 def _gbdt_oblivious_shape(tr: _GbdtTree, borders: List[List[Float32]], treat: List[Int]) raises -> _GbdtShape:
+    var levels = _GbdtShape()
+    for i in range(tr.depth):  # driver-loop: one split rule per level, at import
+        _ = levels.add_split(tr.feature[i], tr.bin[i], borders, treat)
+    return _oblivious_shape(levels)
+
+
+def _oblivious_shape(levels: _GbdtShape) -> _GbdtShape:
     """The full tree of an oblivious tree, pre-order (an explicit stack: no
     recursion on the binding's import path)."""
     var sh = _GbdtShape()
@@ -1650,11 +1500,11 @@ def _gbdt_oblivious_shape(tr: _GbdtTree, borders: List[List[Float32]], treat: Li
         var prefix = px.pop()
         var parent = pa.pop()
         var side = sd.pop()
-        if level == tr.depth:
+        if level == len(levels.feat):
             var at = sh.add_leaf(prefix)
             sh.link(parent, side, at)
             continue
-        var me = sh.add_split(tr.feature[level], tr.bin[level], borders, treat)
+        var me = sh.add_threshold(Int(levels.feat[level]), levels.thr[level], Int(levels.flags[level]))
         sh.link(parent, side, me)
         # the right child (bit `level` set) is pushed first so the left
         # subtree is laid out first
@@ -1720,7 +1570,7 @@ def _gbdt_non_symmetric_shape(tr: _GbdtTree, borders: List[List[Float32]], treat
     return sh^
 
 
-def _gbdt_covers(sh: _GbdtShape, tr: _GbdtTree) -> List[Float32]:
+def _leaf_covers(sh: _GbdtShape, weights: List[Float64]) -> List[Float32]:
     """Node covers from the leaf weights: a leaf's weight, a split's the sum
     of its two children (pre-order: children follow their parent, so one
     reverse pass), in float64, each rounded once to float32."""
@@ -1728,7 +1578,7 @@ def _gbdt_covers(sh: _GbdtShape, tr: _GbdtTree) -> List[Float32]:
     var c64 = List[Float64](length=n, fill=0.0)
     for i in range(n - 1, -1, -1):  # driver-loop: over one tree's nodes, once per load
         if Int(sh.feat[i]) < 0:
-            c64[i] = tr.weights[Int(sh.leaf[i])]
+            c64[i] = weights[Int(sh.leaf[i])]
         else:
             c64[i] = c64[Int(sh.left[i])] + c64[Int(sh.right[i])]
     var out = List[Float32](capacity=n)
@@ -1929,7 +1779,7 @@ def gbdt_text_load(text: String) raises -> ImportedForest:
             sh = _gbdt_non_symmetric_shape(tr, borders, treat, ti)
         var cov = List[Float32]()
         if covered:
-            cov = _gbdt_covers(sh, tr)
+            cov = _leaf_covers(sh, tr.weights)
         var count = len(sh.feat)
         if f.n_nodes() + count * dim > 2147483647:
             raise Error(who + "the model's expanded trees exceed 2^31 nodes")
