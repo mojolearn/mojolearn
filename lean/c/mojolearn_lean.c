@@ -56,7 +56,8 @@
  * entries the core joins, and the core writes a digest value's structure text.)
  *
  * LANE ADAPTERS-THIN (2026-12-09, ABI 15; capi/mojolearn_core.h "lane adapters-thin"): THE CORE DECIDES. One nested
- * RESULT reader (ml_result_read: mojolearn_result_form, the public names, "@nesting") answers every RESULT: a list form
+ * RESULT reader (ml_result_value; lane fields-form: over the RESULT's one mojolearn_result_read, its form, public
+ * names and "@nesting" form fields) answers every RESULT: a list form
  * method answer, a container attribute (MOJOLEARN_PRESENT_RESULT), a function output the core cut or listed, a CSR. Every
  * construction ARRAY is LENT (no size rule), explicit folds and every dict (lane del2) are TREE values, digest(value) is
  * ONE TREE (no structure encoder), a rank-3 X is its strided descriptor (no X_STEPS), a named estimator list goes with
@@ -127,7 +128,8 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(result_name) X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                   \
     X(estimator_get_param_times) X(member_list_counts)                                                               \
     X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)                               \
-    X(estimator_present) X(estimator_get_params) X(state_class) X(estimator_closed_text) X(core_last_error_result)
+    X(estimator_present) X(estimator_get_params) X(state_class) X(estimator_closed_text) X(core_last_error_result)   \
+    X(result_read) X(estimator_present_read) X(estimator_get_params_read)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -1814,7 +1816,107 @@ static void ml_notices(const ml_est *e, int64_t result) {
     }
 }
 
+/* ---- THE ONE READ OF A RESULT (lane fields-form; capi/mojolearn_core.h mojolearn_result_read): the form words and the
+ * directory of the RESULT being read (its public fields, then its '@' form fields: "@nesting", "@handles", "@names",
+ * "@present", ...), read in ONE call when a reader starts on it (`ml_dir_load`) and kept for this thread until that
+ * RESULT is freed (`ml_result_release`) or another is read: every reader below (names, has, field, ints, form) answers
+ * from it with no C call, and reads by name only a field it does not list or one the core must convert. Was
+ * mojolearn_result_form, a count call, two name calls per field, a shape probe per `has` and two to three reads per
+ * field. */
+typedef struct {
+    int64_t result;          /* the RESULT the directory is of (0: none) */
+    int64_t form[MOJOLEARN_RESULT_READ_WORDS];
+    int64_t listed;          /* public fields, then form fields */
+    int64_t *words;          /* MOJOLEARN_RESULT_FIELD_WORDS per field (owned) */
+    char *names;             /* the names NUL-ended back to back (owned) */
+} ml_rdir;
+static __thread ml_rdir t_dir = {0, {0}, 0, NULL, NULL};
+
+static void ml_dir_drop(void) {
+    free(t_dir.words);
+    free(t_dir.names);
+    memset(&t_dir, 0, sizeof t_dir);
+}
+
+/* The directory of `result` on this thread: kept when it is the one read last, else read (one call, two for a RESULT of
+ * more than 16 fields or 1024 name bytes). 0, or -1 with t_err. */
+#define ML_READ_FIELDS 16   /* the first read's capacity: fields */
+#define ML_READ_NAMES 1024  /* and name bytes */
+static int ml_dir_take(int64_t result, int64_t rc, int64_t *words, char *names);
+
+static int ml_dir_load(int64_t result) {
+    if (result != 0 && t_dir.result == result) return 0;
+    ml_dir_drop();
+    int64_t *words = (int64_t *)malloc(sizeof(int64_t) * MOJOLEARN_RESULT_FIELD_WORDS * ML_READ_FIELDS);
+    char *names = (char *)malloc(ML_READ_NAMES);
+    if (words == NULL || names == NULL) return (free(words), free(names), ml_fail("out of memory"), -1);
+    int64_t rc = ml_result_read(result, t_dir.form, words, ML_READ_FIELDS, names, ML_READ_NAMES);
+    return ml_dir_take(result, rc, words, names);
+}
+
+/* The directory kept from a first read already made into t_dir.form, `words` (ML_READ_FIELDS fields) and `names`
+ * (ML_READ_NAMES bytes), both malloc'd and taken here: ml_dir_load's, or mojolearn_estimator_present_read's /
+ * _get_params_read's (the answer and its read in one call; `rc` the read's code); the second read only when the
+ * capacity was short. 0, or -1 with t_err (the buffers freed). */
+static int ml_dir_take(int64_t result, int64_t rc, int64_t *words, char *names) {
+    int64_t cap = 0, bytes = 0;
+    if (rc == 0 && t_dir.form[6] == 0) {
+        /* (the capacity was short: the sizes the core answered, then the whole read) */
+        cap = t_dir.form[1] + t_dir.form[4];
+        bytes = t_dir.form[5] > 0 ? t_dir.form[5] : 1;
+        free(words);
+        free(names);
+        words = (int64_t *)malloc(sizeof(int64_t) * MOJOLEARN_RESULT_FIELD_WORDS * (size_t)(cap > 0 ? cap : 1));
+        names = (char *)malloc((size_t)bytes);
+        if (words == NULL || names == NULL) return (free(words), free(names), ml_fail("out of memory"), -1);
+        rc = ml_result_read(result, t_dir.form, words, cap, names, bytes);
+        if (rc == 0 && t_dir.form[6] == 0) rc = -1;
+    }
+    if (rc != 0) {
+        free(words);
+        free(names);
+        memset(&t_dir, 0, sizeof t_dir);
+        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_read", rc));
+        return -1;
+    }
+    t_dir.result = result;
+    t_dir.listed = t_dir.form[1] + t_dir.form[4];
+    t_dir.words = words;
+    t_dir.names = names;
+    return 0;
+}
+
+static const char *ml_dir_name(int64_t i) {
+    return t_dir.names + (i == 0 ? 0 : t_dir.words[MOJOLEARN_RESULT_FIELD_WORDS * (i - 1)]);
+}
+
+/* Field `name`'s index in `result`'s directory (loaded here if need be), -1 when it lists none or cannot be read. */
+static int64_t ml_dir_find(int64_t result, const char *name) {
+    if (ml_dir_load(result) != 0) return -1;
+    for (int64_t i = 0; i < t_dir.listed; i++) {  /* (the RESULT's few names) */
+        if (!strcmp(ml_dir_name(i), name)) return i;
+    }
+    return -1;
+}
+
+/* Field i's stored bytes (its directory words 11, 12), readable until the RESULT is freed. */
+static const void *ml_dir_bytes(int64_t i, int64_t *n) {
+    const int64_t *w = t_dir.words + MOJOLEARN_RESULT_FIELD_WORDS * i;
+    *n = w[11];
+    return w[12] != 0 ? (const void *)(intptr_t)w[12] : NULL;
+}
+
+/* The RESULT freed (every reader's last use of it): its directory forgotten first, so a later RESULT given the same
+ * handle is read afresh. */
+static void ml_result_release(int64_t result) {
+    if (result == 0) return;
+    if (t_dir.result == result) ml_dir_drop();
+    (void)ml_result_free(result);
+}
+
 static int ml_result_has(int64_t result, const char *name) {
+    /* (lane fields-form: the RESULT's one read lists every public and form field: no shape probe) */
+    if (ml_dir_load(result) == 0) return ml_dir_find(result, name) >= 0;
     int64_t rank = 0, shape[8];
     return ml_result_shape(result, name, &rank, shape) == 0;
 }
@@ -1830,8 +1932,12 @@ static lean_object *ml_find_state(b_lean_obj_arg v, int64_t h);
 static lean_object *ml_given_field(int64_t result, const char *name, int64_t rank, int64_t n) {
     int64_t *h = (int64_t *)calloc((size_t)(n > 0 ? n : 1), sizeof(int64_t));
     if (h == NULL) return (ml_fail("out of memory"), NULL);
-    int64_t rows = 0, cols = 0, dtype = -1;
-    int64_t rc = n > 0 ? ml_result_get(result, name, h, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype) : 0;
+    int64_t rows = 0, cols = 0, dtype = -1, rc = 0;
+    /* (lane fields-form: the handles' int64 words as stored, from the RESULT's one read: no call) */
+    int64_t at = n > 0 ? ml_dir_find(result, name) : -1, nstored = 0;
+    const void *stored = at >= 0 ? ml_dir_bytes(at, &nstored) : NULL;
+    if (stored != NULL && nstored == n * 8) memcpy(h, stored, (size_t)n * 8);
+    else if (n > 0) rc = ml_result_get(result, name, h, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
     if (rc != 0) {
         free(h);
         snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_get", rc));
@@ -1861,8 +1967,24 @@ static lean_object *ml_given_field(int64_t result, const char *name, int64_t ran
  * copied into once (the RESULT is the core's). NULL on a refusal (t_err). */
 static lean_object *ml_result_field(int64_t result, const char *name) {
     int64_t rank = 0, shape[8] = {0}, rows = 0, cols = 0, dtype = -1;
-    int64_t rc = ml_result_shape(result, name, &rank, shape);
-    if (rc == 0) rc = ml_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype);
+    int64_t rc = 0;
+    /* (lane fields-form: a listed field's dtype, rank, extents and stored bytes from the RESULT's one read: no shape or
+     * sizing call, and its bytes copied from the read's address where they are read as stored) */
+    const void *stored = NULL;
+    int64_t nstored = 0;
+    int64_t at = ml_dir_find(result, name);
+    if (at >= 0) {
+        const int64_t *w = t_dir.words + MOJOLEARN_RESULT_FIELD_WORDS * at;
+        dtype = w[1];
+        rank = w[2];
+        for (int a = 0; a < 8; a++) shape[a] = w[3 + a];
+        stored = ml_dir_bytes(at, &nstored);
+        rows = rank == 0 ? 1 : shape[0];
+        cols = dtype == MOJOLEARN_DTYPE_TEXT ? nstored : rank >= 2 ? shape[1] : 0;
+    } else {
+        rc = ml_result_shape(result, name, &rank, shape);
+        if (rc == 0) rc = ml_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype);
+    }
     if (rc != 0) {
         snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_get", rc));
         return NULL;
@@ -1871,7 +1993,12 @@ static lean_object *ml_result_field(int64_t result, const char *name) {
     if (dtype == MOJOLEARN_DTYPE_TEXT) {
         char *buf = (char *)malloc((size_t)cols + 1);
         if (buf == NULL) return (ml_fail("out of memory"), NULL);
-        rc = ml_result_get(result, name, buf, cols, -1, &rows, &cols, &dtype);
+        if (at >= 0) {
+            if (cols > 0 && stored != NULL) memcpy(buf, stored, (size_t)cols);
+            rc = 0;
+        } else {
+            rc = ml_result_get(result, name, buf, cols, -1, &rows, &cols, &dtype);
+        }
         if (rc != 0) {
             free(buf);
             snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_get", rc));
@@ -1901,7 +2028,12 @@ static lean_object *ml_result_field(int64_t result, const char *name) {
     int64_t bytes = 0;
     lean_object *nd = ml_nd_alloc(dtype, (int)rank, shape, &data, &bytes);
     if (nd == NULL) return NULL;
-    rc = ml_result_get(result, name, data, bytes, -1, &rows, &cols, &dtype);
+    if (at >= 0 && bytes == nstored) {
+        if (bytes > 0 && stored != NULL) memcpy(data, stored, (size_t)bytes);  /* (as stored, row-major: no call) */
+        rc = 0;
+    } else {
+        rc = ml_result_get(result, name, data, bytes, -1, &rows, &cols, &dtype);
+    }
     if (rc != 0) {
         lean_dec(nd);
         snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_get", rc));
@@ -1920,8 +2052,17 @@ static lean_object *ml_result_field(int64_t result, const char *name) {
 /* The NEW states of field `field` (int64 handles; their families in the field "family"), adopted as Estimator objects:
  * one Value.estimator, or (as_list) a Value.list of them. NULL on a refusal (every handle not yet adopted is freed). */
 static lean_object *ml_wrap_states(int64_t result, const char *field, int as_list) {
-    int64_t rows = 0, cols = 0, dtype = -1;
-    int64_t rc = ml_result_get(result, field, NULL, 0, -1, &rows, &cols, &dtype);
+    int64_t rows = 0, cols = 0, dtype = -1, rc = 0;
+    /* (lane fields-form: both word fields' sizes and int64 words from the RESULT's one read: no call; a field not
+     * listed, or not stored as int64, read by name and converted by the core as before) */
+    int64_t hk = ml_dir_find(result, field), fk = ml_dir_find(result, "family");
+    if (hk >= 0) {
+        const int64_t *w = t_dir.words + MOJOLEARN_RESULT_FIELD_WORDS * hk;
+        rows = w[2] == 0 ? 1 : w[3];
+        cols = w[2] >= 2 ? w[4] : 0;
+    } else {
+        rc = ml_result_get(result, field, NULL, 0, -1, &rows, &cols, &dtype);
+    }
     if (rc != 0) {
         snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_get", rc));
         return NULL;
@@ -1935,8 +2076,17 @@ static lean_object *ml_wrap_states(int64_t result, const char *field, int as_lis
         free(fam);
         return (ml_fail("out of memory"), NULL);
     }
-    rc = ml_result_get(result, field, h, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
-    if (rc == 0 && ml_result_has(result, "family")) {
+    int64_t nh = 0, nf = 0;
+    const void *hs = hk >= 0 ? ml_dir_bytes(hk, &nh) : NULL;
+    const void *fs = fk >= 0 ? ml_dir_bytes(fk, &nf) : NULL;
+    if (hs != NULL && nh == n * 8 && t_dir.words[MOJOLEARN_RESULT_FIELD_WORDS * hk + 1] == MOJOLEARN_DTYPE_I64) {
+        memcpy(h, hs, (size_t)n * 8);
+    } else if (n > 0) {
+        rc = ml_result_get(result, field, h, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
+    }
+    if (rc == 0 && fs != NULL && nf == n * 8 && t_dir.words[MOJOLEARN_RESULT_FIELD_WORDS * fk + 1] == MOJOLEARN_DTYPE_I64) {
+        memcpy(fam, fs, (size_t)n * 8);
+    } else if (rc == 0 && n > 0 && ml_result_has(result, "family")) {
         rc = ml_result_get(result, "family", fam, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
     }
     if (rc != 0) {
@@ -2006,12 +2156,30 @@ static void ml_nest_close(ml_nest *t) {
 
 /* field `k`'s name, malloc'ed (THE TEXT BUFFER PROTOCOL: *length first), or NULL (t_err) */
 static char *ml_result_name_dup(int64_t result, int64_t k) {
-    ml_text_ctx c = {result, k, NULL, NULL};
-    return ml_text_read(ml_tx_result_name, &c, "mojolearn_result_name", NULL);
+    /* (lane fields-form: from the RESULT's one read, no call; was two mojolearn_result_name calls) */
+    if (ml_dir_load(result) != 0) return NULL;
+    if (k < 0 || k >= t_dir.listed) return (ml_fail("a RESULT has no field %lld", (long long)k), NULL);
+    const char *name = ml_dir_name(k);
+    size_t len = strlen(name);
+    char *s = (char *)malloc(len + 1);
+    if (s == NULL) return (ml_fail("out of memory"), NULL);
+    memcpy(s, name, len + 1);
+    return s;
 }
 
-/* an int64 field read whole into a malloc'ed buffer of *n values, or NULL (t_err) */
+/* an int64 field read whole into a malloc'ed buffer of *n values, or NULL (t_err); lane fields-form: its stored words
+ * from the RESULT's one read when stored as int64 (no call), else converted by the core by name */
 static int64_t *ml_result_ints(int64_t result, const char *name, int64_t *n) {
+    int64_t at = ml_dir_find(result, name);
+    if (at >= 0 && t_dir.words[MOJOLEARN_RESULT_FIELD_WORDS * at + 1] == MOJOLEARN_DTYPE_I64) {
+        int64_t nb = 0;
+        const void *stored = ml_dir_bytes(at, &nb);
+        *n = nb / 8;
+        int64_t *w = (int64_t *)calloc((size_t)(*n > 0 ? *n : 1), sizeof(int64_t));
+        if (w == NULL) return (ml_fail("out of memory"), NULL);
+        if (*n > 0 && stored != NULL) memcpy(w, stored, (size_t)*n * 8);
+        return w;
+    }
     int64_t rows = 0, cols = 0, dtype = -1;
     int64_t rc = ml_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype);
     *n = rc == 0 ? rows * (cols ? cols : 1) : 0;
@@ -2029,11 +2197,10 @@ static int64_t *ml_result_ints(int64_t result, const char *name, int64_t *n) {
 static int ml_nest_open(ml_nest *t, int64_t result, int nested) {
     memset(t, 0, sizeof *t);
     t->result = result;
-    int64_t rc = ml_result_count(result, &t->n);
-    if (rc != 0) {
-        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_count", rc));
-        return -1;
-    }
+    /* (lane fields-form: the public count, names and "@nesting" from the RESULT's one read: no call) */
+    if (ml_dir_load(result) != 0) return -1;
+    t->n = t_dir.form[1];
+    int64_t rc = 0;
     t->names = (char **)calloc((size_t)(t->n > 0 ? t->n : 1), sizeof(char *));
     if (t->names == NULL) return (ml_fail("out of memory"), -1);
     for (int64_t k = 0; k < t->n; k++) {  /* driver-loop: over the RESULT's field names (a handful) */
@@ -2043,9 +2210,15 @@ static int ml_nest_open(ml_nest *t, int64_t result, int nested) {
     }
     if (!nested) return 0;
     int64_t rows = 0, cols = 0, dtype = -1, nf = 0, nc = 0;
-    rc = ml_result_get(result, "@nesting", NULL, 0, -1, &rows, &cols, &dtype);
+    int64_t at = ml_dir_find(result, "@nesting");
+    const void *stored = at >= 0 ? ml_dir_bytes(at, &cols) : NULL;
+    if (at < 0) rc = ml_result_get(result, "@nesting", NULL, 0, -1, &rows, &cols, &dtype);
     char *buf = rc == 0 ? (char *)malloc((size_t)cols + 1) : NULL;
-    if (buf != NULL) rc = ml_result_get(result, "@nesting", buf, cols, -1, &rows, &cols, &dtype);
+    if (buf != NULL && at >= 0) {
+        if (cols > 0 && stored != NULL) memcpy(buf, stored, (size_t)cols);
+    } else if (buf != NULL) {
+        rc = ml_result_get(result, "@nesting", buf, cols, -1, &rows, &cols, &dtype);
+    }
     if (buf == NULL || rc != 0) {
         free(buf);
         snprintf(t_err, sizeof t_err, "%s", rc != 0 ? ml_core_text("mojolearn_result_get", rc) : "out of memory");
@@ -2247,8 +2420,16 @@ static lean_object *ml_nest_node(const ml_nest *t, const char *path) {
 /* A sparse RESULT (MOJOLEARN_RESULT_FORM_CSR: "data", "indices", "indptr", "shape") as a CSR NDArray over the three
  * arrays the RESULT was read into (Buffer.sparse: three objects, then layout, flags, index and pointer dtype tags) */
 static lean_object *ml_result_csr(int64_t result) {
-    int64_t shape[2] = {0, 0}, rows = 0, cols = 0, dtype = -1;
-    int64_t rc = ml_result_get(result, "shape", shape, 16, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
+    int64_t shape[2] = {0, 0}, rows = 0, cols = 0, dtype = -1, rc = 0;
+    /* (lane fields-form: the shape's int64 words from the RESULT's one read when stored so; the three arrays by
+     * ml_result_field, from the same read) */
+    int64_t at = ml_dir_find(result, "shape"), ns = 0;
+    const void *stored = at >= 0 ? ml_dir_bytes(at, &ns) : NULL;
+    if (stored != NULL && ns == 16 && t_dir.words[MOJOLEARN_RESULT_FIELD_WORDS * at + 1] == MOJOLEARN_DTYPE_I64) {
+        memcpy(shape, stored, 16);
+    } else {
+        rc = ml_result_get(result, "shape", shape, 16, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
+    }
     if (rc != 0) {
         snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_get", rc));
         return NULL;
@@ -2307,12 +2488,9 @@ static lean_object *ml_result_output(ml_nest *t, int64_t result, const char *nam
  * `n` visible outputs (`names`) names, each by its key in its own dtype and rank, as a Value.fields in the RESULT's
  * order (the public fields the core names). Once per call. */
 static lean_object *ml_result_keyed(int64_t result, char *const *names, int64_t n) {
-    int64_t count = 0;
-    int64_t rc = ml_result_count(result, &count);
-    if (rc != 0) {
-        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_count", rc));
-        return NULL;
-    }
+    /* (lane fields-form: the public count from the RESULT's one read; each name and field from it too) */
+    if (ml_dir_load(result) != 0) return NULL;
+    int64_t count = t_dir.form[1];
     lean_object *fields = ml_empty_array();
     for (int64_t k = 0; k < count; k++) {  /* small-loop(the RESULT's public fields) */
         /* lane thin9-g3: the one name reader (ml_result_name_dup, THE TEXT BUFFER PROTOCOL; was a second copy here
@@ -2342,15 +2520,13 @@ static lean_object *ml_result_keyed(int64_t result, char *const *names, int64_t 
  * CSR a sparse NDArray; FIELDS a Value.fields of the public fields, dotted names nested by the grammar. `method`: a
  * method's answer, whose LIST FORM (MOJOLEARN_CALL_FORM_LIST: one "<output>" key holding a list of arrays) answers the
  * list itself. The notices are written to stderr. NULL on a refusal (t_err). */
-static lean_object *ml_result_read(int64_t result, int method) {
+static lean_object *ml_result_value(int64_t result, int method) {
     ml_notices(NULL, result);
-    int64_t fw[4] = {MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0};
-    int64_t rc = ml_result_form(result, fw);
-    if (rc != 0) {
-        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_form", rc));
-        return NULL;
-    }
-    int64_t form = fw[0], rows, cols, dtype;
+    /* (lane fields-form: the form words with the directory, ONE mojolearn_result_read; every reader below answers from
+     * it: no name, has, shape or form-field call) */
+    if (ml_dir_load(result) != 0) return NULL;
+    const int64_t *fw = t_dir.form;
+    int64_t form = fw[0];
     /* (Removed, lane thin2-g3: the Lean-side re-read of a NESTED RESULT answering VALUE (a container attribute of 0 or 1
      * items). The core answers FIELDS for every RESULT carrying "@nesting" (core/result_store.mojo `reindex`: VALUE
      * only for one public field and no nesting; core/member_container_result.mojo lists the root "" for every list /
@@ -2384,13 +2560,18 @@ static lean_object *ml_result_read(int64_t result, int method) {
     if (first == NULL) return NULL;
     const char *attribute = first;
     char handles[ML_NAME_CAP] = "", names[ML_NAME_CAP] = "";
-    if (ml_result_has(result, "@handles")) {
-        if (ml_result_get(result, "@handles", handles, sizeof handles - 1, -1, &rows, &cols, &dtype) != 0) {
-            handles[0] = '\0';
+    /* (lane fields-form: "@handles" / "@names" are form fields of the one read: their TEXT bytes copied, no call; a word
+     * longer than the buffer is no word, as the refused copy made it) */
+    static const char *const words[2] = {"@handles", "@names"};
+    char *into[2] = {handles, names};
+    for (int q = 0; q < 2; q++) {  /* small-loop(the two form words) */
+        int64_t at = ml_dir_find(result, words[q]), nb = 0;
+        const void *stored = at >= 0 ? ml_dir_bytes(at, &nb) : NULL;
+        if (stored != NULL && t_dir.words[MOJOLEARN_RESULT_FIELD_WORDS * at + 1] == MOJOLEARN_DTYPE_TEXT && nb > 0 &&
+            nb < ML_NAME_CAP) {
+            memcpy(into[q], stored, (size_t)nb);
+            into[q][nb] = '\0';
         }
-    }
-    if (ml_result_has(result, "@names")) {
-        if (ml_result_get(result, "@names", names, sizeof names - 1, -1, &rows, &cols, &dtype) != 0) names[0] = '\0';
     }
     const char *hf = handles[0] ? handles : attribute;
     lean_object *list = ml_wrap_states(result, hf, form != MOJOLEARN_RESULT_FORM_STATE);
@@ -2604,7 +2785,7 @@ static const char *ml_member_call(ml_est *e, int64_t op, const ml_input *x, cons
  * core keeps it beside the public fields). The RESULT stays the caller's to free. NULL on a refusal (t_err). Once per
  * such fit. */
 static lean_object *ml_result_object(int64_t result) {
-    lean_object *v = ml_result_read(result, 0);
+    lean_object *v = ml_result_value(result, 0);
     if (v == NULL || lean_is_scalar(v) || lean_obj_tag(v) != V_FIELDS || !ml_result_has(result, "@result_class")) {
         return v;
     }
@@ -2726,7 +2907,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
             why = ml_member_call(e, MOJOLEARN_OP_FIT, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL,
                                  NULL, NULL, NULL, fflags, NULL, &result, (e->mask & MOJOLEARN_CAN_NOTICES) != 0);
             if (why != NULL) goto done;
-            answer = result ? ml_result_read(result, 1) : ml_v_none();
+            answer = result ? ml_result_value(result, 1) : ml_v_none();
             if (answer == NULL) why = t_err;
         } else {
             void *dst = NULL;
@@ -2877,7 +3058,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
         answer = ml_x_answer(nd, form[8], ddtype, dst);
         if (answer == NULL) why = ml_fail("%s: a one-value answer of dtype %lld", mname, (long long)ddtype);
     } else if (result != 0) {
-        answer = ml_result_read(result, 1);
+        answer = ml_result_value(result, 1);
         if (answer == NULL) why = t_err;
     } else {
         answer = scalar ? ml_v_float(value) : ml_v_none();
@@ -2886,7 +3067,7 @@ done:
     for (int64_t j = 0; lnds != NULL && j < nl; j++) {  /* (a list-form call that refused: its NDArrays, once each) */
         if (lnds[j] != NULL) lean_dec(lnds[j]);
     }
-    if (result != 0) (void)ml_result_free(result);
+    ml_result_release(result);
     if (entered) ml_leave(e);
     ml_sfree(&sc);
     if (why != NULL) {
@@ -3007,7 +3188,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
          * answers every output, the RESULT read whole as ml_lean_call reads it (one field itself, several a
          * Value.fields, its notices printed once by the reader); no RESULT: the call's *value. Once per call; the
          * generated wrappers always name their outputs and are unchanged. */
-        answer = result != 0 ? ml_result_read(result, 1) : ml_v_float(value);
+        answer = result != 0 ? ml_result_value(result, 1) : ml_v_float(value);
         if (answer == NULL) why = t_err;
         goto done;
     }
@@ -3095,7 +3276,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
     }
 done:
     ml_nest_close(&nest);
-    if (result != 0) (void)ml_result_free(result);
+    ml_result_release(result);
     if (entered) ml_leave(e);
     ml_block_free(&blk);
     ml_sfree(&sc);
@@ -3115,7 +3296,7 @@ static lean_object *ml_given_value(ml_est *e, const char *key, int64_t kind, int
 /* ONE ATTRIBUTE ANSWER, ONE C CALL (lane adopt-jl-lean, core-forms B1: mojolearn_estimator_present; was
  * `ml_attribute_value`'s form ask and its read per kind or per list item, the RESULT attribute flag the generated code
  * passed, and Runtime.lean `containDict` / `typedItem` over a second read for a keyed one): the RESULT read by the one
- * nested reader (`ml_result_read`: a value, a list, a mapping, the NEW states of a state attribute, NAMED_STATES as
+ * nested reader (`ml_result_value`: a value, a list, a mapping, the NEW states of a state attribute, NAMED_STATES as
  * fields by name, a given model as the caller's own) and freed on every path. */
 LEAN_EXPORT lean_obj_res ml_lean_attribute(b_lean_obj_arg est, b_lean_obj_arg name, lean_obj_arg world) {
     (void)world;
@@ -3124,12 +3305,24 @@ LEAN_EXPORT lean_obj_res ml_lean_attribute(b_lean_obj_arg est, b_lean_obj_arg na
     int64_t result = 0;
     lean_object *v = NULL;
     ml_enter(e);
-    int64_t rc = ml_estimator_present(e->state, lean_string_cstr(name), &result);
+    /* (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_present_read, kept as this thread's
+     * directory: a param or text attribute is one C call; was present, then form, names and each field by name) */
+    ml_dir_drop();
+    int64_t *dwords = (int64_t *)malloc(sizeof(int64_t) * MOJOLEARN_RESULT_FIELD_WORDS * ML_READ_FIELDS);
+    char *dnames = (char *)malloc(ML_READ_NAMES);
+    int64_t rc = dwords != NULL && dnames != NULL
+                     ? ml_estimator_present_read(e->state, lean_string_cstr(name), &result, t_dir.form, dwords,
+                                                 ML_READ_FIELDS, dnames, ML_READ_NAMES)
+                     : -1;
     if (rc != 0) {
-        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_present", rc));
+        free(dwords);
+        free(dnames);
+        if (dwords == NULL || dnames == NULL) ml_fail("out of memory");
+        else snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_present", rc));
+        ml_result_release(result);  /* (a result written before a refused read: freed) */
     } else {
-        v = ml_result_read(result, 0);
-        (void)ml_result_free(result);
+        if (ml_dir_take(result, 0, dwords, dnames) == 0) v = ml_result_value(result, 0);
+        ml_result_release(result);
     }
     ml_leave(e);
     if (v == NULL) return ml_io_error_text(t_err);
@@ -3230,8 +3423,8 @@ LEAN_EXPORT lean_obj_res ml_lean_closed_words(b_lean_obj_arg cls, lean_obj_arg w
         return ml_io_error_text(rc != 0 ? ml_core_text("mojolearn_core_last_error_result", rc)
                                         : ml_fail("closed words: the thread holds no refusal"));
     }
-    lean_object *v = ml_result_read(result, 0);
-    (void)ml_result_free(result);
+    lean_object *v = ml_result_value(result, 0);
+    ml_result_release(result);
     if (v == NULL) return ml_io_error_text(t_err);
     return lean_io_result_mk_ok(v);
 }
@@ -3248,21 +3441,31 @@ LEAN_EXPORT lean_obj_res ml_lean_get_params(b_lean_obj_arg est, uint8_t deep, le
     int64_t result = 0;
     lean_object *v = NULL;
     ml_enter(e);
-    int64_t rc = ml_estimator_get_params(e->state, deep ? 1 : 0, &result);
+    /* (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_get_params_read, kept as this thread's
+     * directory; was get_params, form, then a name call per field and the nesting fields by name) */
+    ml_dir_drop();
+    int64_t *dwords = (int64_t *)malloc(sizeof(int64_t) * MOJOLEARN_RESULT_FIELD_WORDS * ML_READ_FIELDS);
+    char *dnames = (char *)malloc(ML_READ_NAMES);
+    int64_t rc = dwords != NULL && dnames != NULL
+                     ? ml_estimator_get_params_read(e->state, deep ? 1 : 0, &result, t_dir.form, dwords,
+                                                    ML_READ_FIELDS, dnames, ML_READ_NAMES)
+                     : -1;
     if (rc != 0) {
-        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_get_params", rc));
+        free(dwords);
+        free(dnames);
+        if (dwords == NULL || dnames == NULL) ml_fail("out of memory");
+        else snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_get_params", rc));
+        ml_result_release(result);  /* (a result written before a refused read: freed) */
     } else {
         ml_nest t;
-        int64_t fw[4] = {MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0};
-        rc = ml_result_form(result, fw);
-        if (rc != 0) {
-            snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_form", rc));
-        } else if (ml_nest_open(&t, result, fw[2] != 0) == 0) {
+        if (ml_dir_take(result, 0, dwords, dnames) != 0) {
+            /* (t_err written) */
+        } else if (ml_nest_open(&t, result, t_dir.form[2] != 0) == 0) {
             /* (always the mapping of the keys: one key's RESULT is no VALUE here) */
             v = ml_nest_node(&t, "");
             ml_nest_close(&t);
         }
-        (void)ml_result_free(result);
+        ml_result_release(result);
     }
     lean_object *pairs = NULL;
     if (v != NULL && (lean_is_scalar(v) || lean_obj_tag(v) != V_FIELDS)) {
@@ -3296,7 +3499,7 @@ LEAN_EXPORT lean_obj_res ml_lean_get_params(b_lean_obj_arg est, uint8_t deep, le
 
 /* (Deleted, lane adapters-thin K2: ml_lean_split, the per-output cut of a split method's answer by its counts
  * attribute. The core answers a fit of several outputs in THE LIST FORM (MOJOLEARN_CALL_FORM_LIST): ml_lean_call makes
- * the RESULT call and ml_result_read answers the list.) */
+ * the RESULT call and ml_result_value answers the list.) */
 
 /* a non-empty Value.list / .tuple of maps only (param groups) */
 static int ml_all_maps(b_lean_obj_arg v) {
@@ -4320,7 +4523,7 @@ done:
         if (outs[k] != NULL) lean_dec(outs[k]);
     }
     ml_nest_close(&nest);
-    if (result != 0) (void)ml_result_free(result);
+    ml_result_release(result);
     if (f == &tmp && tmp.resolved) ml_fslot_drop(&tmp);
     ml_block_free(&blk);
     ml_sfree(&sc);
@@ -4423,8 +4626,8 @@ LEAN_EXPORT lean_obj_res ml_lean_verify(uint8_t coverage, uint32_t flags, lean_o
     lean_object *v = NULL;
     const char *why = NULL;
     if (rc != 0) why = ml_core_text(coverage ? "mojolearn_verify_coverage" : "mojolearn_verify_run", rc);
-    else if ((v = ml_result_read(result, 0)) == NULL) why = t_err;
-    if (result != 0) (void)ml_result_free(result);
+    else if ((v = ml_result_value(result, 0)) == NULL) why = t_err;
+    ml_result_release(result);
     if (why) return ml_io_error_text(why);
     return lean_io_result_mk_ok(v);
 }
