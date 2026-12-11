@@ -124,8 +124,9 @@ impl Case<'_> {
     }
 }
 
-// [mc_column_matches]: Some(true) this column, Some(false) another, None a word this runner does not know
-fn column_matches(word: &str, col: &mojolearn::Column) -> Option<bool> {
+// [mc_column_matches]: Some(true) this column, Some(false) another, None a word this runner does not know (the function
+// cases read it too, lane r8-cpp-rust)
+pub(super) fn column_matches(word: &str, col: &mojolearn::Column) -> Option<bool> {
     let gpu = col.device == Device::Gpu;
     let fast = col.mode == Mode::Fast;
     Some(match word {

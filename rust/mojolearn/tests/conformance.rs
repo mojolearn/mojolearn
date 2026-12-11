@@ -441,6 +441,8 @@ struct FnCase {
     arrays: Vec<FnArray>,
     expect: Vec<FnExpect>,
     refusal: Option<String>,
+    /// lane r8-cpp-rust: the column the case is for ("" / "any": every column), as the C runner's case_skip reads it
+    column: String,
 }
 
 /// One function's generic case.
@@ -815,6 +817,7 @@ fn fn_case(c: &Node) -> Result<FnCase, String> {
         arrays,
         expect,
         refusal: c.get("refusal").text().filter(|t| !t.is_empty()).map(str::to_owned),
+        column: c.get("column").str_or("").to_owned(),
     })
 }
 
@@ -1542,7 +1545,24 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
         if f.skip.is_some() {
             return;
         }
+        // lane r8-cpp-rust: a case of another column is not replayed (the C runner's case_skip: "gpu" cases on a CPU
+        // column); an unknown column word fails
+        let col = match column() {
+            Ok(c) => c,
+            Err(e) => {
+                failures.push(format!("{}: the library's column: {e}", f.path));
+                return;
+            }
+        };
+        let mut here = Vec::new();
         for (k, case) in f.cases.iter().enumerate() {
+            match member_cases::column_matches(&case.column, &col) {
+                Some(true) => here.push((k, case)),
+                Some(false) => {}
+                None => failures.push(format!("{} case {k}: a column word {:?} this runner does not know", f.path, case.column)),
+            }
+        }
+        for &(k, case) in &here {
             let what = format!("{} case {k} ({})", f.path, case.source);
             let got = call_case(&f.path, Some(case), None);
             if let Some(text) = &case.refusal {
@@ -1611,7 +1631,9 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
                 }
             }
         }
-        let first = f.cases.first();
+        // the arrays of the first case of this column that SUCCEEDS (a refused case's own values would be refused
+        // first, in other words), as the C++ runner takes them
+        let first = here.iter().map(|&(_, c)| c).find(|c| c.refusal.is_none());
         if first.is_none() {
             match required_arrays(&f.path) {
                 Ok(0) => {}
