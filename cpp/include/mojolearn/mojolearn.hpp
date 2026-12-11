@@ -159,15 +159,30 @@ struct Special {
 inline constexpr Special drop_step{MOJOLEARN_HANDLE_DROP};
 inline constexpr Special passthrough_step{MOJOLEARN_HANDLE_PASSTHROUGH};
 
-/// A refusal: what() is the core's full text ("ValueError: n_clusters must be ..."), kind() its Python class word
-/// ("ValueError"; empty when the text has none), code() the C return (1: the core refused; 2: the library refused the
-/// arguments; 0: this adapter refused before any call).
+/// A refusal: what() is its message ("ValueError: n_clusters must be ..."), kind() its Python class word
+/// ("ValueError"), code() the C return (1: the core refused; 2: the library refused the arguments; 0: this adapter
+/// refused before any call). A refusal of the core is THE CORE'S ANSWER (mojolearn_core_last_error_result, lane
+/// adopt-go-cpp, core-forms B8: its "kind", "Error" when the text names no class; its "message"; its field lines
+/// "@<name>: <value>" as fields(); its "problems" list), read by detail::core_error: no text of the core is parsed here.
 class Error : public std::runtime_error {
 public:
-    /// A refusal from its text. Its FIELDS (core/refusal_fields.mojo: trailing lines "\n@<name>: <value>", the named
-    /// values a refusal carries besides its message; an import refusal's "source", the path it was given, as Python's
-    /// UnsupportedModel.source) are taken off the text: what() is the message, field(name) each value.
-    explicit Error(const std::string &text, std::int64_t code = 0) : Error(split_fields(text), code) {}
+    /// One construct an import refused (Python's UnsupportedModel.problems item): its name, its op ("" for a value)
+    /// and why.
+    struct Problem {
+        std::string name, op, why;
+    };
+
+    /// This adapter's own refusal, from its own text (a class word, ": ", its words): kind() is that class word ("" when
+    /// the text starts with none); it carries no fields. (Lane adopt-go-cpp, B8: deleted split_fields, the parse of a
+    /// core text's "@<name>: <value>" lines, which the core answers now.)
+    explicit Error(const std::string &text, std::int64_t code = 0)
+        : std::runtime_error(text), kind_(kind_of(text)), code_(code) {}
+
+    /// A refusal of the core as it answers it (detail::core_error): its kind, message, fields and problems.
+    Error(std::string kind, const std::string &message, std::vector<std::pair<std::string, std::string>> fields,
+          std::vector<Problem> problems, std::int64_t code)
+        : std::runtime_error(message), kind_(std::move(kind)), code_(code), fields_(std::move(fields)),
+          problems_(std::move(problems)) {}
 
     const std::string &kind() const noexcept { return kind_; }
     std::int64_t code() const noexcept { return code_; }
@@ -181,52 +196,12 @@ public:
     /// Every field of the refusal (name, value), in the core's order.
     const std::vector<std::pair<std::string, std::string>> &fields() const noexcept { return fields_; }
 
-    /// One construct an import refused (Python's UnsupportedModel.problems item): its name, its op ("" for a value)
-    /// and why.
-    struct Problem {
-        std::string name, op, why;
-    };
-    /// The refused constructs of an import refusal, in graph order (lane core10 M2: one "problem" field line each,
-    /// "<name>\t<op>\t<why>"); empty for any other refusal. Read on the refusal path only.
-    std::vector<Problem> problems() const {
-        std::vector<Problem> out;
-        for (const auto &f : fields_) {  // small-loop(a refusal's few fields)
-            if (f.first != "problem") continue;
-            const std::size_t a = f.second.find('\t');
-            const std::size_t b = a == std::string::npos ? a : f.second.find('\t', a + 1);
-            if (b == std::string::npos) continue;
-            out.push_back({f.second.substr(0, a), f.second.substr(a + 1, b - a - 1), f.second.substr(b + 1)});
-        }
-        return out;
-    }
+    /// The refused constructs of an import refusal, in graph order (the core's "problems" list); empty for any other
+    /// refusal. (Lane adopt-go-cpp, B8: deleted the parse of the "problem" field lines.)
+    const std::vector<Problem> &problems() const noexcept { return problems_; }
 
 private:
-    struct Split {
-        std::string text;
-        std::vector<std::pair<std::string, std::string>> fields;
-    };
-
-    Error(Split s, std::int64_t code)
-        : std::runtime_error(s.text), kind_(kind_of(s.text)), code_(code), fields_(std::move(s.fields)) {}
-
-    // The text without its trailing field lines, and those fields in their order (on the refusal path only).
-    static Split split_fields(const std::string &full) {
-        Split s{full, {}};
-        for (;;) {  // small-loop(a refusal's few field lines)
-            const std::size_t at = s.text.rfind("\n@");
-            if (at == std::string::npos) break;
-            const std::size_t colon = s.text.find(": ", at + 2);
-            if (colon == std::string::npos) break;
-            std::string name = s.text.substr(at + 2, colon - at - 2);
-            std::string value = s.text.substr(colon + 2);
-            if (name.find('\n') != std::string::npos || value.find('\n') != std::string::npos) break;
-            s.fields.insert(s.fields.begin(), std::make_pair(std::move(name), std::move(value)));
-            s.text.erase(at);
-        }
-        return s;
-    }
-
-    // The text before the first ": " when it is one identifier (the Python class word), else "".
+    // The class word of THIS ADAPTER'S OWN text: the text before the first ": " when it is one identifier, else "".
     static std::string kind_of(const std::string &text) {
         const std::size_t end = text.find(": ");
         if (end == std::string::npos || end == 0) return std::string();
@@ -242,6 +217,7 @@ private:
     std::string kind_;
     std::int64_t code_;
     std::vector<std::pair<std::string, std::string>> fields_;
+    std::vector<Problem> problems_;
 };
 
 template <class T>
@@ -412,19 +388,90 @@ inline void check_size(std::size_t have, std::int64_t rows, std::int64_t cols) {
 
 // ---- refusals (capi/mojolearn_core.h "RETURN AND ERRORS") ---------------------------------------------------------
 
-/// The calling thread's last refusal text as an Error (the core keeps it per thread), read now: build it BEFORE any
-/// other C call on this thread.
+/// A TEXT field of a RESULT as one string (up to its first NUL), "" when it holds none or a read is refused: plain C
+/// reads, never a refusal read of their own (core_error's reads).
+inline std::string result_text_field(std::int64_t result, const char *name) {
+    std::int64_t rows = 0, cols = 0, dtype = 0;
+    if (mojolearn_result_get(result, name, nullptr, 0, -1, &rows, &cols, &dtype) != 0 || dtype != MOJOLEARN_DTYPE_TEXT ||
+        cols <= 0) {
+        return std::string();
+    }
+    std::string text(static_cast<std::size_t>(cols), '\0');
+    if (mojolearn_result_get(result, name, &text[0], cols, -1, &rows, &cols, &dtype) != 0) return std::string();
+    const std::size_t nul = text.find('\0');
+    if (nul != std::string::npos) text.resize(nul);
+    return text;
+}
+
+/// Field `index`'s name of a RESULT by the text buffer protocol, "" when the read is refused (core_error's reads).
+inline std::string result_field_name(std::int64_t result, std::int64_t index) {
+    char small[128];
+    std::int64_t length = -1;
+    const std::int64_t cap = static_cast<std::int64_t>(sizeof small);
+    if (mojolearn_result_name(result, index, small, cap, &length) == 0 && length >= 0 && length < cap) {
+        return std::string(small, static_cast<std::size_t>(length));
+    }
+    if (length < 0) return std::string();
+    std::string name(static_cast<std::size_t>(length) + 1, '\0');
+    if (mojolearn_result_name(result, index, &name[0], length + 1, &length) != 0 || length < 0 ||
+        static_cast<std::size_t>(length) >= name.size()) {
+        return std::string();
+    }
+    name.resize(static_cast<std::size_t>(length));
+    return name;
+}
+
+/// THE CALLING THREAD'S LAST REFUSAL AS THE CORE ANSWERS IT (the core keeps it per thread; lane adopt-go-cpp, core-forms
+/// B8: mojolearn_core_last_error_result): kind() its "kind", what() its "message", fields() its other public fields
+/// (one per "@<name>: <value>" line), problems() its "problems" list of (name, op, why) tuples, read by their paths
+/// "problems.<k>.<j>". Read now: build it BEFORE any other C call on this thread. (Deleted: the read of the text and
+/// Error's split_fields / problems parse of it.) Refusal path only.
 inline Error core_error(std::int64_t rc, const char *what) {
-    const std::int64_t length = mojolearn_core_last_error(nullptr, 0);
-    if (length <= 0) {
+    std::int64_t result = 0;
+    if (mojolearn_core_last_error_result(&result) != 0 || result == 0) {
         return Error("RuntimeError: mojolearn core: " + std::string(what) + " failed (code " + std::to_string(rc) +
                          ") with no error text",
                      rc);
     }
-    std::string text(static_cast<std::size_t>(length) + 1, '\0');
-    (void)mojolearn_core_last_error(&text[0], length + 1);
-    text.resize(static_cast<std::size_t>(length));
-    return Error(text, rc);
+    struct Freed {  // (the RESULT freed on every path, an allocation's throw included)
+        std::int64_t handle;
+        ~Freed() { (void)mojolearn_result_free(handle); }
+    } freed{result};
+    std::string kind = result_text_field(result, "kind");
+    const std::string message = result_text_field(result, "message");
+    std::vector<std::pair<std::string, std::string>> fields;
+    std::vector<Error::Problem> problems;
+    std::int64_t count = 0;
+    if (mojolearn_result_count(result, &count) != 0) count = 0;
+    static const std::string problems_prefix = "problems.";
+    for (std::int64_t i = 0; i < count; ++i) {  // small-loop(a refusal's few fields)
+        const std::string name = result_field_name(result, i);
+        if (name.empty() || name == "kind" || name == "message" || name == "text" || name[0] == '@') continue;
+        if (name.compare(0, problems_prefix.size(), problems_prefix) == 0) {
+            // "problems.<k>.<j>": problem k's name (j 0), op (1, "" for a value: MOJOLEARN_DTYPE_NONE), why (2)
+            const std::size_t dot = name.find('.', problems_prefix.size());
+            if (dot == std::string::npos) continue;
+            const std::string ks = name.substr(problems_prefix.size(), dot - problems_prefix.size());
+            const std::string js = name.substr(dot + 1);
+            if (ks.empty() || js.size() != 1 || js[0] < '0' || js[0] > '2' ||
+                ks.find_first_not_of("0123456789") != std::string::npos || ks.size() > 9) {
+                continue;
+            }
+            const std::size_t k = static_cast<std::size_t>(std::stoul(ks));
+            if (problems.size() <= k) problems.resize(k + 1);
+            std::string value = result_text_field(result, name.c_str());
+            if (js[0] == '0') {
+                problems[k].name = std::move(value);
+            } else if (js[0] == '1') {
+                problems[k].op = std::move(value);
+            } else {
+                problems[k].why = std::move(value);
+            }
+            continue;
+        }
+        fields.emplace_back(name, result_text_field(result, name.c_str()));
+    }
+    return Error(std::move(kind), message, std::move(fields), std::move(problems), rc);
 }
 
 /// Throws the calling thread's last refusal text as an Error.
@@ -4339,12 +4386,15 @@ private:
     void require() const {
         if (state_ == 0) {
             // lane del-g1 (core12): the core's words for a closed model of this class (its schema's own, else "this
-            // <Class> has been closed"), asked on the refusal path only; no words of the adapter's own
-            throw Error(detail::answer(
-                [&](auto buf, std::int64_t cap, std::int64_t *n) {
-                    return mojolearn_estimator_closed_text(estimator_, buf, cap, n);
-                },
-                "estimator_closed_text"));
+            // <Class> has been closed"), asked on the refusal path only; no words of the adapter's own. Lane
+            // adopt-go-cpp (core-forms B8b): asked AS A REFUSAL (buf NULL, cap -1) and read as every refusal is
+            // (detail::core_error: the core's kind and message; deleted: the text read and its class-word parse)
+            const std::int64_t rc = mojolearn_estimator_closed_text(estimator_, nullptr, -1, nullptr);
+            if (rc == 0) {
+                throw Error("RuntimeError: mojolearn core: estimator_closed_text answered no refusal for a closed " +
+                            std::string(estimator_));
+            }
+            detail::raise_core(rc, "estimator_closed_text");
         }
     }
 
