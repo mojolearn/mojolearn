@@ -192,7 +192,11 @@ jobs:
           set -euo pipefail
           # lane changed-only (2026-12-10): one units.json for the directory, the rows (and fronts) of every build's
           # units-<key>.json (capi_split.py writes one per out directory; each matrix job had its own)
-          pixi run -e default python3 -c 'import glob, json; parts = [json.load(open(p)) for p in sorted(glob.glob("libs/units-*.json"))]; parts and open("libs/units.json", "w").write(json.dumps({"schema": parts[0].get("schema"), "fronts": {k: v for d in parts for k, v in (d.get("fronts") or {}).items()}, "units": sorted((r for d in parts for r in d.get("units") or []), key=lambda r: r.get("file", ""))}, indent=1) + "\n")'
+          # audit changed-only: a merge that fails is never an error that blocks the build: libs/ is then packed as
+          # before the lane (no units.json), and the Apple column, finding the keys' form not the directory's, records
+          # every unit (never a silent reuse)
+          pixi run -e default python3 -c 'import glob, json; parts = [json.load(open(p)) for p in sorted(glob.glob("libs/units-*.json"))]; parts and open("libs/units.json", "w").write(json.dumps({"schema": parts[0].get("schema"), "fronts": {k: v for d in parts for k, v in (d.get("fronts") or {}).items()}, "units": sorted((r for d in parts for r in d.get("units") or []), key=lambda r: r.get("file", ""))}, indent=1) + "\n")' \
+            || { rm -f libs/units.json; echo "units.json merge failed: packed without it; the Apple column records every unit"; }
           rm -f libs/units-*.json
           ls -l libs
           pixi run -e default python3 tools/ops/capi_wheel.py columns libs
