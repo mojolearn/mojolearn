@@ -400,6 +400,7 @@ from core.member_host_params import (
 from core.member_call_forms import member_call_flag_choice, member_call_alias, member_call_block_keywords
 from core.member_call_forms import member_call_exog  # lane runtime-decisions (was python_capi `_exog_rows`)
 from core.member_call_forms import member_call_columns  # audit runtime-decisions (was `_columns` / `_structured_y`)
+from core.member_call_forms import member_column_index  # lane core-asks (item 1): a call form given its columns
 from core.member_call_forms import member_call_ragged  # lane thin3-core (row 31; was every adapter's ragged join)
 from core.member_call_forms import member_call_ragged_empty  # lane thin5-core (D4): the empty item list
 from core.member_call_forms import member_call_ids_x  # lane core10 (item 4): int64 ids given as other numbers
@@ -3309,6 +3310,16 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
       targets; X NULL with y given: y's rows (a method without X sized by y, as the label transformers' fits);
     - MOJOLEARN_CALL_FORM_KEYWORDS asked by a call with keywords (n_keywords > 0) answers MOJOLEARN_CALL_FORM_RESULT.
     One call, as the ask it replaces (two for a table y before). Locks: the two form entries' own."""
+    return _member_call_form(family, state, op, flags, x, rows, cols, x_dtype, x != 0, y, y_rows, y_cols, y_dtype,
+                             y != 0, n_keywords, form)
+
+
+def _member_call_form(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
+                      x_given: Bool, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, y_in: Bool, n_keywords: Int,
+                      form: Int) -> Int:
+    """mojolearn_member_call_form's body (lane core-asks, item 1: split out so mojolearn_member_call_form_named asks it
+    for an X / y the call STACKS from its named columns: `x_given` / `y_in` say an input is given, and its address is
+    read only for a described or table input, never for such a stacked block). Unchanged otherwise."""
     comptime assert CAPI_X_FORM_WORDS == 9 + 8, "call_form: form_x's words"
     if form == 0:
         return _arguments("mojolearn_member_call_form: form is NULL")
@@ -3343,7 +3354,7 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
                 + "output to size")
         ask_op = query  # the fit output's operation, asked from the settings and THIS input
         ask_flags = (fields - query) | CAPI_SIZE_FIT_OUTPUT
-    var y_given = y != 0 and y_rows > 0
+    var y_given = y_in and y_rows > 0
     var targets = y_cols if y_given else 0
     var y_word = y_dtype if y_given else -1
     try:
@@ -3364,12 +3375,12 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
         return _refused(String(error))
     var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
     var rc: Int
-    if x != 0 and x_dtype >= 0 and (x_dtype & ADMIT_LAYOUT_STRIDED) != 0:
+    if x_given and x_dtype >= 0 and (x_dtype & ADMIT_LAYOUT_STRIDED) != 0:
         rc = mojolearn_member_output_form_x(family, state, ask_op, ask_flags, x, x_dtype, targets, y_word, form)
     else:
         var ask_rows = rows
         var features = cols
-        if x == 0:
+        if not x_given:
             ask_rows = y_rows if y_given else 0
             features = 0
         rc = mojolearn_member_output_form(family, state, ask_op, ask_flags, ask_rows, features, targets, y_word, form)
@@ -3382,6 +3393,81 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
     if n_keywords > 0 and Int(f[7]) == PRESENT_CALL_KEYWORDS:
         f[7] = Int64(PRESENT_CALL_RESULT)  # a keyworded call reads a keyword-sized answer from the RESULT
     return CAPI_OK
+
+
+def _named_column_rows(i: Int, kind: Int, numbers: Int, integers: Int, tuples: Int) -> Int:
+    """The rows of named value i given as ONE COLUMN of an input ("X.<k>" / "y.<k>"): a described one
+    (MOJOLEARN_VALUE_STRIDED: tuples[i] a mojolearn_strided) its extent 0 (word 6); a dense ARRAY / INTEGERS /
+    DATETIMES its element count over its columns (integers[i] / numbers[i], 0 columns a vector). Only the words are
+    read, never the elements. -1 when nothing says it (the call refuses the column in its words)."""
+    if (kind & CAPI_VALUE_STRIDED) != 0:
+        var desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+        if desc == 0:
+            return -1
+        return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[6])
+    if integers == 0:
+        return -1
+    var count = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)[i])
+    var columns = Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)[i]) if numbers != 0 else 0
+    return count // max(columns, 1)
+
+
+@export
+def mojolearn_member_call_form_named(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int, cols: Int,
+                                     x_dtype: Int, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, n_keywords: Int,
+                                     keywords: Int, kinds: Int, numbers: Int, integers: Int, tuples: Int,
+                                     form: Int) abi("C") -> Int:
+    """THE FORM OF THE COMING CALL, ASKED WITH THE CALL'S KEYWORDS (lane core-asks, item 1; behind-c-CORE-ENTRIES.md
+    "audit adopt-py" 1; was python_capi `_columns_form`, the last mojolearn_member_output_form ask of an adapter): as
+    mojolearn_member_call_form, with the coming mojolearn_member_call_named's named values in place of its keyword
+    count (keywords, kinds, numbers, integers, tuples exactly as that call passes them; texts and handles are not read).
+    An input given as its COLUMNS ("X.0" .. "X.<k-1>", "y.0" .. "y.<k-1>": NonlinearMixedEffects.predict(ID, TIME)) is
+    sized as the call stacks it (core/member_call_forms.mojo `member_call_columns`): X rows x k float64 (its rows a
+    column's), y a float64 matrix of its k columns (MOJOLEARN_LAYOUT_Y_MATRIX for a fit). The keyword count of the
+    KEYWORDS rule is the call's own keywords: not the columns, not the reserved feature-names keywords. A call with no
+    column is exactly mojolearn_member_call_form. One pass over the keyword names, no element read; one call."""
+    if n_keywords < 0 or (n_keywords > 0 and (keywords == 0 or kinds == 0)):
+        return _arguments("mojolearn_member_call_form_named: keywords and kinds must hold n_keywords = "
+            + String(n_keywords) + " entries")
+    var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keywords)
+    var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
+    var x_columns = 0
+    var x_rows = -1
+    var y_columns = 0
+    var y_rows_of = -1
+    var own = 0
+    for i in range(n_keywords):  # small-loop(the call's keywords: their names, and a column's row word)
+        var key = _c_text(key_words[i])
+        var xk = member_column_index(key, String("X"))
+        var yk = member_column_index(key, String("y")) if xk < 0 else -1
+        if xk < 0 and yk < 0:
+            if key != _FEATURE_NAMES_KEYWORD and key != _FEATURE_NAMES_BY_NAME_KEYWORD:
+                own += 1
+            continue
+        var r = _named_column_rows(i, Int(kind_words[i]), numbers, integers, tuples)
+        if xk >= 0:
+            x_columns += 1
+            if x_rows < 0:
+                x_rows = r
+        else:
+            y_columns += 1
+            if y_rows_of < 0:
+                y_rows_of = r
+    if x_columns == 0 and y_columns == 0:
+        return _member_call_form(family, state, op, flags, x, rows, cols, x_dtype, x != 0, y, y_rows, y_cols, y_dtype,
+                                 y != 0, own, form)
+    if (x_columns > 0 and x_rows < 0) or (y_columns > 0 and y_rows_of < 0):
+        return _arguments("mojolearn_member_call_form_named: a column (\"X.<k>\" / \"y.<k>\") states no rows: give "
+            + "it as a described or dense array value")
+    if x_columns > 0:
+        return _member_call_form(family, state, op, flags, 0, x_rows, x_columns, MEMBER_F64, True,
+                                 y if y_columns == 0 else 0, y_rows if y_columns == 0 else y_rows_of,
+                                 y_cols if y_columns == 0 else y_columns,
+                                 y_dtype if y_columns == 0 else (MEMBER_F64 | (MEMBER_Y_MATRIX if op == MEMBER_OP_FIT
+                                                                              else 0)),
+                                 y != 0 or y_columns > 0, own, form)
+    return _member_call_form(family, state, op, flags, x, rows, cols, x_dtype, x != 0, 0, y_rows_of, y_columns,
+                             MEMBER_F64 | (MEMBER_Y_MATRIX if op == MEMBER_OP_FIT else 0), True, own, form)
 
 
 @export

@@ -1683,6 +1683,20 @@ int64_t mojolearn_member_y_word(const void *y, int64_t y_dtype, int64_t *word);
 int64_t mojolearn_member_call_form(int64_t family, int64_t state, int64_t op, int64_t flags, const void *x,
                                    int64_t rows, int64_t cols, int64_t x_dtype, const void *y, int64_t y_rows,
                                    int64_t y_cols, int64_t y_dtype, int64_t n_keywords, int64_t *form);
+/* ABI 15 (lane core-asks, item 1; unreleased, so added in the same bump): THE FORM OF THE COMING CALL, ASKED WITH ITS
+ * KEYWORDS. As mojolearn_member_call_form, with the coming mojolearn_member_call_named's named values (n_keywords,
+ * keywords, kinds, numbers, integers, tuples exactly as that call passes them; texts and handles are not read) in place
+ * of its keyword count. An input given as its COLUMNS (the named values "X.0" .. "X.<k-1>" / "y.0" .. "y.<k-1>", each
+ * one vector as the language holds it: NonlinearMixedEffects.predict(ID=..., TIME=...)) is sized as the call stacks
+ * it: X rows x k float64 (a column's rows: a described column's extent 0, a dense one's integers[i] over numbers[i]),
+ * y a float64 matrix of its k columns (MOJOLEARN_LAYOUT_Y_MATRIX for a fit); x / y are then NULL. The KEYWORDS rule
+ * counts the call's own keywords (not the columns, not the reserved "feature_names_in" / "feature_names_by_name"). A
+ * call given no column is answered exactly as mojolearn_member_call_form. One call; no element is read. */
+int64_t mojolearn_member_call_form_named(int64_t family, int64_t state, int64_t op, int64_t flags, const void *x,
+                                         int64_t rows, int64_t cols, int64_t x_dtype, const void *y, int64_t y_rows,
+                                         int64_t y_cols, int64_t y_dtype, int64_t n_keywords,
+                                         const char *const *keywords, const int64_t *kinds, const double *numbers,
+                                         const int64_t *integers, const double *const *tuples, int64_t *form);
 int64_t mojolearn_member_list_counts(int64_t family, int64_t state, int64_t op, int64_t flags, int64_t *counts,
                                      int64_t cap, int64_t *t);
 
