@@ -155,6 +155,37 @@ struct CatBoostFeatures(Movable):
         return (Int(self.columns[b]), self.borders[b], self.nan_right[b])
 
 
+def cb_column_combination(plan: CatBoostFeatures, col: Int) -> List[Int]:
+    """The input columns (flat feature indices, ascending, distinct) that CatBoost's ShapValues credits for a split
+    on prepared column `col` (lane cxc-catboost): CatBoost's MapBinFeaturesToClasses
+    (catboost/libs/fstr/shap_prepared_trees.cpp) gives a float feature its flat index, a one-hot feature its
+    categorical feature's flat index, and a CTR the flat indices of its projection's categorical features only
+    (`cat_feature_value` elements; the projection's exact-value and float-border elements are not credited). Its
+    UnpackInternalShaps (shap_values.cpp) then splits a class's value equally among these columns. Empty for a CTR
+    whose projection holds no `cat_feature_value` element (CatBoost would divide by zero there)."""
+    var out = List[Int]()
+    if col < plan.raw_width:
+        out.append(col)
+        return out^
+    var at = Int(plan.descriptors[col - plan.raw_width])
+    if plan.words[at] == UInt64(_ONEHOT):
+        out.append(Int(plan.categories[Int(plan.words[at + 1])]))
+        return out^
+    var first_bucket = Int(plan.words[at + 1])
+    var p = at + 4
+    while p < first_bucket:  # small-loop(the projection's components, once per load)
+        if Int(plan.words[p]) == _RAW_CAT:
+            var flat = Int(plan.categories[Int(plan.words[p + 1])])
+            # ascending insert without duplicates (a projection names a categorical feature once)
+            var i = 0
+            while i < len(out) and out[i] < flat:  # small-loop(a projection's few features)
+                i += 1
+            if i == len(out) or out[i] != flat:
+                out.insert(i, flat)
+        p += 3
+    return out^
+
+
 def _components(doc: JsonDoc, ctr: Int, floats: Dict[Int, Int], nan_right: Dict[Int, Bool],
                 cats: Dict[Int, Int], mut words: List[UInt64]) raises:
     var arr = _array(doc, ctr, "elements")

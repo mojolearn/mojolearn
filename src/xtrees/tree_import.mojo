@@ -68,7 +68,7 @@ read (lane gbdt-gaps-1, `_lgb_linear_leaves`).
 from std.math import isnan, isinf, nan, inf
 from std.memory import bitcast
 from checks.numerics import identical_log, identical_div, identical_mul, ftz
-from xtrees.catboost_features import CatBoostFeatures, build_catboost_features
+from xtrees.catboost_features import CatBoostFeatures, build_catboost_features, cb_column_combination
 from xtrees.tree_import_json import (
     JsonDoc, J_OBJ, J_ARR, J_STR, J_NUM, J_NULL, json_parse, _substr, imp_parse_int, imp_parse_f64,
 )
@@ -83,12 +83,13 @@ comptime IMP_FORMAT_LIGHTGBM = 2
 #: by `format="auto"`, and ImportedTreeModel's door admits no such code)
 comptime IMP_FORMAT_GBDT = 3
 comptime IMP_FORMAT_CATBOOST = 4
-#: lane cxb-catboost: the one refusal of TreeSHAP over a CatBoost model with one-hot or CTR splits (its splits read
-#: projected category columns, and the explainer entries take no category keys); the host and device SHAP units and
-#: the member raise it. A CatBoost model whose splits are all numerical is explained.
+#: lane cxc-catboost (was lane cxb-catboost's refusal of all TreeSHAP over one-hot / CTR splits): the SHAP values of
+#: such a model are served (combination classes, `ImportedForest.shap_feat`); only the interaction values are
+#: refused, because how CatBoost's ShapInteractionValues credits a combination class to pairs of input columns is not
+#: established here. The host and device SHAP runners raise it.
 comptime IMP_CATBOOST_CATEGORICAL_SHAP = (
-    "NotImplementedError: TreeSHAP over an imported CatBoost model with categorical (one-hot or CTR) splits is not"
-    " supported; a CatBoost model whose splits are all on numerical features is explained"
+    "NotImplementedError: SHAP interaction values over an imported CatBoost model with categorical (one-hot or CTR)"
+    " splits are not supported; its SHAP values (pred_contribs, TreeExplainer.shap_values) are"
 )
 
 #: output transforms (xtrees/tree_import_units.mojo `imp_transform_unit`)
@@ -205,6 +206,21 @@ struct ImportedForest(Movable):
     #: predict refuses a NaN there, "no NaNs in the learn dataset"); empty for
     #: every XGBoost and LightGBM model
     var nan_refuse: List[Int32]
+    #: lane cxc-catboost: TreeSHAP over a CatBoost model with one-hot or CTR splits. A split's DECISION column is
+    #: `feat` (a column of the prepared matrix, xtrees/catboost_features.mojo); its IDENTITY on the SHAP path is
+    #: shap_feat[node], a combination class (CatBoost's MapBinFeaturesToClasses: the set of input columns the split
+    #: is credited to, `cb_column_combination`; equal sets share one class), -1 for a leaf. Class c credits input
+    #: columns shap_cls_feat[shap_cls_off[c] .. shap_cls_off[c + 1]) equally (CatBoost's UnpackInternalShaps);
+    #: input column f receives classes shap_feat_cls[shap_feat_off[f] .. shap_feat_off[f + 1]), ascending.
+    #: shap_refusal: the reason TreeSHAP refuses this model (a CTR credited to no categorical column), else empty.
+    #: All empty (shap_classes 0) for every other model, whose SHAP identity is `feat` itself.
+    var shap_feat: List[Int32]
+    var shap_classes: Int
+    var shap_cls_off: List[Int32]
+    var shap_cls_feat: List[Int32]
+    var shap_feat_off: List[Int32]
+    var shap_feat_cls: List[Int32]
+    var shap_refusal: String
 
     def __init__(out self):
         self.n_features = 0
@@ -250,6 +266,13 @@ struct ImportedForest(Movable):
         self.lin_hi = List[Float32]()
         self.lin_lo = List[Float32]()
         self.nan_refuse = List[Int32]()
+        self.shap_feat = List[Int32]()
+        self.shap_classes = 0
+        self.shap_cls_off = List[Int32]()
+        self.shap_cls_feat = List[Int32]()
+        self.shap_feat_off = List[Int32]()
+        self.shap_feat_cls = List[Int32]()
+        self.shap_refusal = String("")
 
     def n_trees(self) -> Int:
         return len(self.tree_off) - 1
@@ -1329,7 +1352,70 @@ def catboost_load(doc: JsonDoc) raises -> ImportedForest:
     f.base = List[Float32](capacity=f.n_groups)
     for j in range(f.n_groups):  # small-loop: one base per output, once per load
         f.base.append(Float32(f.catboost_bias[j]))
+    if f.has_cat:
+        _cb_shap_classes(f)
     return f^
+
+
+def _cb_shap_classes(mut f: ImportedForest) raises:
+    """Lane cxc-catboost: the SHAP identity of every split of a CatBoost model with one-hot or CTR splits
+    (`ImportedForest.shap_feat`) and the class tables, once per load. A class is numbered at the first split (node
+    order) whose credited column set is new; the numbering only names slots, and every column folds its classes in
+    ascending class order on every column."""
+    var width = f.prediction_width()
+    var class_of_col = List[Int32](length=max(width, 1), fill=Int32(-1))
+    var keys = Dict[String, Int]()
+    var combos = List[List[Int]]()
+    var nn = f.n_nodes()
+    f.shap_feat = List[Int32](capacity=nn)
+    for g in range(nn):  # driver-loop: over the model's nodes, once per load
+        var col = Int(f.feat[g])
+        if col < 0:
+            f.shap_feat.append(Int32(-1))
+            continue
+        if col >= width:
+            raise Error("ValueError: CatBoost JSON model: a split reads a column past the prepared input")
+        if class_of_col[col] < 0:
+            var combo = cb_column_combination(f.catboost_features, col)
+            if len(combo) == 0 and f.shap_refusal.byte_length() == 0:
+                f.shap_refusal = String(
+                    "NotImplementedError: TreeExplainer: this CatBoost model has a CTR split whose projection holds"
+                    " no categorical feature value (only exact values or float borders); CatBoost's ShapValues"
+                    " credits such a split to no input column, so its SHAP values are not defined"
+                )
+            var key = String("")
+            for i in range(len(combo)):  # small-loop(a class's few columns)
+                key += String(combo[i]) + ","
+            if key not in keys:
+                keys[key] = len(combos)
+                combos.append(combo.copy())
+            class_of_col[col] = Int32(keys[key])
+        f.shap_feat.append(class_of_col[col])
+    var nc = len(combos)
+    f.shap_classes = nc
+    f.shap_cls_off = List[Int32](capacity=nc + 1)
+    f.shap_cls_off.append(0)
+    var d = f.n_features
+    var per_feature = List[Int](length=max(d, 1), fill=0)
+    for c in range(nc):  # driver-loop: over the classes, once per load
+        for i in range(len(combos[c])):  # small-loop(a class's few columns)
+            var col = combos[c][i]
+            if col < 0 or col >= d:
+                raise Error("ValueError: CatBoost JSON model: a split is credited to a column past the input")
+            f.shap_cls_feat.append(Int32(col))
+            per_feature[col] += 1
+        f.shap_cls_off.append(Int32(len(f.shap_cls_feat)))
+    f.shap_feat_off = List[Int32](capacity=d + 1)
+    f.shap_feat_off.append(0)
+    for col in range(d):  # driver-loop: over the input columns, once per load
+        f.shap_feat_off.append(f.shap_feat_off[col] + Int32(per_feature[col]))
+    f.shap_feat_cls = List[Int32](length=max(len(f.shap_cls_feat), 1), fill=Int32(0))
+    var fill = List[Int](length=max(d, 1), fill=0)
+    for c in range(nc):  # driver-loop: classes ascending, so each column's classes are ascending
+        for i in range(len(combos[c])):  # small-loop(a class's few columns)
+            var col = combos[c][i]
+            f.shap_feat_cls[Int(f.shap_feat_off[col]) + fill[col]] = Int32(c)
+            fill[col] += 1
 
 
 def imported_forest_read(source: String, is_path: Bool, format: Int) raises -> ImportedForest:

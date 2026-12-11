@@ -12,14 +12,22 @@ comptime U64P = MutPointer[UInt64, MutAnyOrigin]
 
 
 @always_inline
+def catboost_node_right(node: Int, xv: Float32, thr: F32P, flags: I32P) -> Bool:
+    """Split `node`'s decision for the RAW input value xv (never flushed): `x > border` on the stored float32 bits,
+    NaN right only for a nan_right split (no IMP_F_DEFAULT_LEFT) whose border is not +inf. The one body of the
+    CatBoost decision: the scorers (`catboost_leaf`) and TreeSHAP (xtrees/shap_imported.mojo `_shap_child`) call it,
+    so the explanation walks the branch the prediction takes, subnormal inputs included (lane cxc-catboost)."""
+    var nan_right = (Int(flags[node]) & IMP_F_DEFAULT_LEFT) == 0
+    return catboost_gt(bitcast[DType.uint32](xv), bitcast[DType.uint32](thr[node]), nan_right)
+
+
+@always_inline
 def catboost_leaf(t: Int, row: Int, x: F32P, off: I32P, feat: I32P, thr: F32P, left: I32P,
                  right: I32P, flags: I32P) -> Int:
     var root = Int(off[t])
     var node = root
     while feat[node] >= 0:  # tree walk: each split selects the next model node
-        var bits = bitcast[DType.uint32](x[row + Int(feat[node])])
-        var nan_right = (Int(flags[node]) & IMP_F_DEFAULT_LEFT) == 0
-        var go_right = catboost_gt(bits, bitcast[DType.uint32](thr[node]), nan_right)
+        var go_right = catboost_node_right(node, x[row + Int(feat[node])], thr, flags)
         node = root + Int(right[node] if go_right else left[node])
     return node
 
