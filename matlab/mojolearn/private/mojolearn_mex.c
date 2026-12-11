@@ -388,12 +388,8 @@ static mxArray *ml_version_value(void) {
  * command raises them at its end (`ml_warn_noticed`, through +mojolearn/Model.m `warn`: MATLAB's warning with the Python
  * class as its id). Nothing is read when the call left none. */
 static int g_noticed = 0;
-#define ML_CHECK_N(what, call)                              \
-    do {                                                    \
-        int64_t ml_rc_ = (call);                            \
-        if (ml_rc_ == MOJOLEARN_NOTICED) g_noticed = 1;     \
-        else if (ml_rc_ != 0) ml_raise_core((what), ml_rc_); \
-    } while (0)
+/* (Deleted, lane predict-cache: ML_CHECK_N, the raising check of a call made with MOJOLEARN_CALL_NOTICES; its one
+   user, ml_member_call, is ml_member_call_rc's answer and one raise, so a kept form's call can be retried) */
 static void ml_warn_noticed(int64_t family, int64_t state);
 
 /* ---- 1. load and check ------------------------------------------------------------------------------------------ */
@@ -2826,7 +2822,7 @@ static void ml_x_vector_dims(mxArray *a) {
 /* THE ONE MEMBER CALL (lane adopt-r-matlab; behind-c-b AUDIT (6): the gateway repeated the 37-argument call and its
  * input packing at seven call sites in cmd_fit, cmd_call, cmd_call_named and cmd_call_rich). A call's inputs
  * (ml_inputs_of: X described, y as given, the weights) are packed once and ml_member_call makes the ONE
- * mojolearn_member_call_named with MOJOLEARN_CALL_NOTICES and the refusal check (ML_CHECK_N); the commands keep only
+ * mojolearn_member_call_named with MOJOLEARN_CALL_NOTICES and the refusal check (ml_member_call_rc); the commands keep only
  * what differs: what the call answers (a dst sized by the core, a RESULT, a score) and how MATLAB wraps it. `in` is
  * never copied once packed: X's descriptor points into its own ml_xarg. C calls per operation unchanged. */
 typedef struct {
