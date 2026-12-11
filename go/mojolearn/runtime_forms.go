@@ -404,6 +404,28 @@ func keyedStates[K int64 | float64 | string](m *Model, name string) (map[K]Estim
 	return dict, nil
 }
 
+// resultMatrix is a field of a fit's result object as the struct's Matrix type (lane adopt-go-cpp, core-forms B2: STL.fit's
+// DecomposeResult, answered in the fit's RESULT and read once by callDynamic; was one accessor read per field after the
+// fit): the field's array as the core answered it, nil for an absent or None field; another type is refused in words
+// (outputAs). No core call.
+func resultMatrix[T Number](answer Outputs, name string) (*Matrix[T], error) {
+	o, ok := answer.Get(name)
+	if !ok || o.Absent || o.Array == nil {
+		return nil, nil
+	}
+	return outputAs[T](o.Array, name)
+}
+
+// resultVector is resultMatrix's elements, for a struct field of a slice type (a rank-1 field): the array's own
+// slice, no copy; nil for an absent or None field.
+func resultVector[T Number](answer Outputs, name string) ([]T, error) {
+	m, err := resultMatrix[T](answer, name)
+	if err != nil || m == nil {
+		return nil, err
+	}
+	return m.Data, nil
+}
+
 // dictOf is Python's dict(zip(keys, values)) (plan "keyed_states" of values that are no states; contract K4 "Kept"):
 // a Go map of the two reads, which hold one value per key.
 func dictOf[K comparable, V any](keys []K, values []V) (map[K]V, error) {

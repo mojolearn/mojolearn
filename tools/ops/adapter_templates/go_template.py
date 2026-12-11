@@ -159,7 +159,7 @@ RUNTIME_NAMES = {
     # lane adopt-go-cpp: the one C call and its words, the core's refusal RESULT, the core forms' readers
     "invoke", "callScratch", "dstBlock", "oneDst", "listDsts", "callMethod", "resultText", "refusalText",
     "stateClass", "EstimatorRefs", "decodeSegment", "emptyMappings", "placeEmpty", "keyedStates", "readAnswer",
-    "attributeColumnMajor", "closedError", "wantKind", "valueUntypedNumbers", "untypedNumbers",
+    "attributeColumnMajor", "closedError", "wantKind", "valueUntypedNumbers", "untypedNumbers", "resultMatrix", "resultVector",
 }
 # THE NAMES RULE OF A GENERATED TYPE (orchestrator's decision, audit left-rust, 2026-12-10; doc.go states it to users):
 # 1. a generated method or accessor keeps the CORE's name (Pascal of its Python name);
@@ -1165,6 +1165,19 @@ def method_go(t, m, var, call_options, record=None):
     opts += method_forms_doc(m)
     if record is not None:
         struct, builder = record
+        if m["op"] == "FIT":
+            # lane adopt-go-cpp (core-forms B2): the fit's ONE call answers the result object in its RESULT (callDynamic:
+            # the fit's call with a RESULT asked), its fields read from that answer (record_go's builder of `answer`);
+            # was the fit, then one accessor read per field
+            return ["// %s runs the Python method %s%s and returns its result, Python's %s: %s, answered by the fit's "
+                    "call.%s" % (go, m["public"], on, struct, ", ".join(m["result_object"].get("attributes", [])), opts),
+                    "func (e *%s) %s(%sopts ...CallOption) (*%s, error) {" % (t, go, formals, struct),
+                    "\tanswer, _, err := e.base().callDynamic(%s, %s, %s, opts)" % (var, x_arg, y_arg),
+                    "\tif err != nil {",
+                    "\t\treturn nil, err",
+                    "\t}",
+                    "\treturn e.%s(answer)" % builder,
+                    "}", ""]
         lines = ["// %s runs the Python method %s%s and returns its result, Python's %s: the fitted state's %s read "
                  "once after the call.%s" % (go, m["public"], on, struct, ", ".join(
                      m["result_object"].get("attributes", [])), opts),
@@ -1769,16 +1782,18 @@ def accessor_go(t, a, compose=None):
     return [doc + tail, "func (e *%s) %s() (%s, error) { return %s }" % (t, go, ret, expr), ""]
 
 
-def record_go(names, t, struct, builder, fields, attrs, offered):
+def record_go(names, t, struct, builder, fields, attrs, offered, answer=False):
     """A struct of reads (ABI 11: a method's "result_object", an attribute's "compose") and its builder method on the
     estimator. fields: [(Go field, ("attr", attribute name) | ("param", parameter name))]; attrs: the estimator's
     attributes by name; offered: the attribute names that have an accessor. A field of no attribute the estimator has
-    is read with Attribute (an Array)."""
+    is read with Attribute (an Array). answer (lane adopt-go-cpp, core-forms B2: a fit's result object): the builder
+    takes the fit's RESULT (`answer Outputs`) and a field of a Matrix type is read from it (runtime_forms.go
+    resultMatrix: no core call); any other field keeps its accessor's read."""
     decl = ["// %s is Python's %s object of %s: each field read once from the fitted model (an attribute) or its "
             "parameters (Param)." % (struct, struct, t), "type %s struct {" % struct]
     body = ["// %s reads %s once (the caller holds no lock: each read takes the model's)." % (builder, struct),
-            "func (e *%s) %s() (*%s, error) {" % (t, builder, struct), "\tvar err error",
-            "\tr := &%s{}" % struct]
+            "func (e *%s) %s(%s) (*%s, error) {" % (t, builder, "answer Outputs" if answer else "", struct),
+            "\tvar err error", "\tr := &%s{}" % struct]
     # gofmt's form: the field types in one column, aligned with blanks
     width = max([len(f) for f, _ in fields] or [0])
     # identifiers(): each field its own core name (its position and source), so two fields of one Go name collide
@@ -1790,6 +1805,10 @@ def record_go(names, t, struct, builder, fields, attrs, offered):
             ty, expr = accessor_parts(attrs[name], attrs)[:2]
             if expr == "nil, nil":
                 ty, expr = "Array", None
+            elif answer and ty.startswith("*Matrix[") and ty.endswith("]"):
+                expr = "resultMatrix[%s](answer, %s)" % (ty[len("*Matrix["):-1], go_str(name))
+            elif answer and ty.startswith("[]") and ty[2:] in GO_ELEMS.values():
+                expr = "resultVector[%s](answer, %s)" % (ty[2:], go_str(name))
             else:
                 expr = "e.%s()" % accessor_name(attrs[name])
         else:
@@ -2194,7 +2213,8 @@ def estimator_go(names, e):
             # ABI 11 (STL fit's DecomposeResult): Python returns this object of the fitted state's attributes
             ro = m["result_object"]
             fields = [(pascal(x), ("attr", x)) for x in ro.get("attributes", [])]
-            record = record_struct(names, out, t, ro.get("class") or "Result", fields, attrs, offered_attrs)
+            record = record_struct(names, out, t, ro.get("class") or "Result", fields, attrs, offered_attrs,
+                                   answer=m["op"] == "FIT")
         if m["call_form"] == "admit":
             names.current = "type:%s.%s" % (t, go_method_name(m))  # one wrapper, one argument scope
             out += admit_method_go(names, t, m, var, call_made, call_options[:1] if keywords else [])
@@ -2265,10 +2285,11 @@ def estimator_go(names, e):
     return head + out, info
 
 
-def record_struct(names, out, t, cls, fields, attrs, offered):
+def record_struct(names, out, t, cls, fields, attrs, offered, answer=False):
     """The struct of a "result_object" / "compose" (record_go), declared once per class of one field list (names.records:
     another field list of the same class name takes the estimator's name in front), and its builder method on t,
-    appended to `out`. Returns (struct type, builder)."""
+    appended to `out` (answer: a fit's result object, its builder reading the fit's RESULT, core-forms B2). Returns
+    (struct type, builder)."""
     key = tuple((f, k) for f, k in fields)
     have = names.records.get(cls)
     if have is not None and have[0] == key:
@@ -2282,7 +2303,7 @@ def record_struct(names, out, t, cls, fields, attrs, offered):
     builder = names.take(lower_first(t) + struct + "Of", "the reads of %s on %s" % (struct, t))
     # a builder is a method (e.<builder>): its name is the estimator's own, so it needs no package-wide name; taken
     # anyway so two records of one estimator never meet
-    decl, body = record_go(names, t, struct, builder, fields, attrs, offered)
+    decl, body = record_go(names, t, struct, builder, fields, attrs, offered, answer)
     if declare:
         out.extend(decl)
     out.extend(body)

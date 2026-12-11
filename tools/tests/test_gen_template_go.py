@@ -180,7 +180,10 @@ def test_result_object_is_a_struct_of_reads():
     text = render(manifest([estimator(methods=[fit], attributes=attrs)]))[ESTIMATORS]
     assert "type DecomposeResult struct {\n\tObserved []float64\n\tTrend    []float64\n}" in text
     assert "func (e *T) Fit(x Array, opts ...CallOption) (*DecomposeResult, error) {" in text
-    assert "if r.Observed, err = e.Observed(); err != nil {" in text
+    # lane adopt-go-cpp (core-forms B2): the fit's one call answers the object; its fields read from that answer
+    assert "\tanswer, _, err := e.base().callDynamic(tFitMethod, x, nil, opts)" in text
+    assert "func (e *T) tDecomposeResultOf(answer Outputs) (*DecomposeResult, error) {" in text
+    assert 'if r.Observed, err = resultVector[float64](answer, "observed"); err != nil {' in text
 
 
 def test_compose_attribute_and_none_attribute():
