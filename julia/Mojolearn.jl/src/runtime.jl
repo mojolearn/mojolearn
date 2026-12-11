@@ -3796,10 +3796,20 @@ _given_models(m::Estimator) = foldl((d, p) -> _given_models!(d, last(p)), m.para
 
 # Every `_Given` of a read value made the caller's own model (`models`, `_given_models`); a handle this model was not
 # given is refused in the old reader's words (`what`: the read). Once per read, over the value's structure.
+# (audit adopt-jl-lean: `models` given as the model is built into its Dict at the FIRST handle met and kept for the
+# rest of the walk, `_LazyModels`; was rebuilt from the model's values at every handle, once per element of a list.)
+mutable struct _LazyModels
+    m::Estimator
+    d::Union{Nothing,Dict{Int64,Any}}
+end
+_models(l::_LazyModels) = l.d === nothing ? (l.d = _given_models(l.m)) : l.d
+_models(d::AbstractDict) = d
+_given(x, m::Estimator, what::AbstractString) = _given(x, _LazyModels(m, nothing), what)
+
 function _given(x, models, what::AbstractString)
     if x isa _Given
         # (`models` a Dict, or the model whose given values hold them: read only when a handle is met)
-        found = get(models isa Estimator ? _given_models(models) : models, x.handle, nothing)
+        found = get(_models(models), x.handle, nothing)
         found === nothing || return found
         throw(MojolearnError(:NotImplementedError, "NotImplementedError: $what holds a model this Julia model was " *
                                                    "not given (a loaded or returned model)"))
