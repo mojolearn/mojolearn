@@ -126,7 +126,8 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(function_output) X(function_call_form) X(function_call) X(result_get) X(result_shape) X(result_count)         \
     X(result_name) X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                   \
     X(estimator_attribute_shape_n) X(estimator_get_param_times) X(member_list_counts)                                \
-    X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)
+    X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)                               \
+    X(estimator_present) X(estimator_get_params)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -3236,16 +3237,88 @@ static lean_object *ml_attribute_value(ml_est *e, const char *name, int result_a
     return v;
 }
 
-LEAN_EXPORT lean_obj_res ml_lean_attribute(b_lean_obj_arg est, b_lean_obj_arg name, uint8_t result_attr,
-                                           lean_obj_arg world) {
+static lean_object *ml_given_value(ml_est *e, const char *key, int64_t kind, int64_t integer, int64_t handle);
+
+/* ONE ATTRIBUTE ANSWER, ONE C CALL (lane adopt-jl-lean, core-forms B1: mojolearn_estimator_present; was
+ * `ml_attribute_value`'s form ask and its read per kind or per list item, the RESULT attribute flag the generated code
+ * passed, and Runtime.lean `containDict` / `typedItem` over a second read for a keyed one): the RESULT read by the one
+ * nested reader (`ml_result_read`: a value, a list, a mapping, the NEW states of a state attribute, NAMED_STATES as
+ * fields by name, a given model as the caller's own) and freed on every path. */
+LEAN_EXPORT lean_obj_res ml_lean_attribute(b_lean_obj_arg est, b_lean_obj_arg name, lean_obj_arg world) {
     (void)world;
     ML_ENSURE();
     ml_est *e = ml_est_of(est);
+    int64_t result = 0;
+    lean_object *v = NULL;
     ml_enter(e);
-    lean_object *v = ml_attribute_value(e, lean_string_cstr(name), result_attr);
+    int64_t rc = ml_estimator_present(e->state, lean_string_cstr(name), &result);
+    if (rc != 0) {
+        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_present", rc));
+    } else {
+        v = ml_result_read(result, 0);
+        (void)ml_result_free(result);
+    }
     ml_leave(e);
     if (v == NULL) return ml_io_error_text(t_err);
     return lean_io_result_mk_ok(v);
+}
+
+/* scikit-learn's get_params(deep) WHOLE in ONE call (lane adopt-jl-lean, core-forms B4: mojolearn_estimator_get_params;
+ * was Runtime.lean `getParams`: param_names then one get_param per key, 1 + N to 1 + 3N calls): the RESULT's fields by
+ * key, read by the one nested reader (a model given the caller's own Estimator), as an Array (String x Value) in the
+ * core's order. A key whose value the model was GIVEN as a model, a list or a nested value answers that given value,
+ * as get_param does (`ml_given_value`). The RESULT freed on every path. */
+LEAN_EXPORT lean_obj_res ml_lean_get_params(b_lean_obj_arg est, uint8_t deep, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    ml_est *e = ml_est_of(est);
+    int64_t result = 0;
+    lean_object *v = NULL;
+    ml_enter(e);
+    int64_t rc = ml_estimator_get_params(e->state, deep ? 1 : 0, &result);
+    if (rc != 0) {
+        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_get_params", rc));
+    } else {
+        ml_nest t;
+        int64_t fw[4] = {MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0};
+        rc = ml_result_form(result, fw);
+        if (rc != 0) {
+            snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_form", rc));
+        } else if (ml_nest_open(&t, result, fw[2] != 0) == 0) {
+            /* (always the mapping of the keys: one key's RESULT is no VALUE here) */
+            v = ml_nest_node(&t, "");
+            ml_nest_close(&t);
+        }
+        (void)ml_result_free(result);
+    }
+    lean_object *pairs = NULL;
+    if (v != NULL && (lean_is_scalar(v) || lean_obj_tag(v) != V_FIELDS)) {
+        lean_dec(v);
+        v = NULL;
+        ml_fail("get_params: the core's RESULT is not a mapping of the keys");
+    }
+    if (v != NULL) {
+        pairs = lean_ctor_get(v, 0);  /* (V_FIELDS: its Array (String x Value)) */
+        lean_inc(pairs);
+        lean_dec(v);
+        for (size_t j = 0; j < lean_array_size(pairs); j++) {  /* small-loop(the model's keys) */
+            lean_object *p = lean_array_get_core(pairs, j);
+            lean_object *given = ml_given_value(e, lean_string_cstr(lean_ctor_get(p, 0)), -1, 0, 0);
+            if (given == NULL) continue;
+            int tag = lean_is_scalar(given) ? -1 : (int)lean_obj_tag(given);
+            if (tag == V_ESTIMATOR || tag == V_ESTIMATORS || tag == V_TREE || tag == V_LIST || tag == V_TUPLE ||
+                tag == V_MAP) {
+                lean_object *key = lean_ctor_get(p, 0);
+                lean_inc(key);
+                pairs = lean_array_set(pairs, lean_box(j), ml_pair(key, given));
+            } else {
+                lean_dec(given);
+            }
+        }
+    }
+    ml_leave(e);
+    if (pairs == NULL) return ml_io_error_text(t_err);
+    return lean_io_result_mk_ok(pairs);
 }
 
 /* (Deleted, lane adapters-thin K2: ml_lean_split, the per-output cut of a split method's answer by its counts
