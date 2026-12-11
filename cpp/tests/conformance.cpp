@@ -970,7 +970,7 @@ std::int64_t dtype_word(const std::string &name) {
         {"I64", MOJOLEARN_DTYPE_I64}, {"U8", MOJOLEARN_DTYPE_U8},   {"U32", MOJOLEARN_DTYPE_U32},
         {"I8", MOJOLEARN_DTYPE_I8},   {"C64", MOJOLEARN_DTYPE_C64}, {"C128", MOJOLEARN_DTYPE_C128},
         {"TEXT", MOJOLEARN_DTYPE_TEXT}, {"text", MOJOLEARN_DTYPE_TEXT}, {"BF16", MOJOLEARN_DTYPE_BF16},
-        {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS}};  // (lane arrow-y: resample's datetime array, 8 bytes)
+        {"BOOL", MOJOLEARN_DTYPE_BOOL}, {"DATETIME_NS", MOJOLEARN_DTYPE_DATETIME_NS}};  // (lane arrow-y: resample's datetime array, 8 bytes)
     for (const auto &w : words) {
         if (name == w.first) return w.second;
     }
@@ -985,10 +985,19 @@ struct CaseArray {
     std::vector<std::int64_t> shape;  // empty: rows x cols (a vector when cols is 0)
     std::variant<std::vector<float>, std::vector<double>, std::vector<std::int32_t>, std::vector<std::int64_t>,
                  std::vector<std::uint8_t>, std::vector<std::uint32_t>, std::vector<std::int8_t>,
-                 std::vector<std::complex<float>>, std::vector<std::complex<double>>, std::string>
+                 std::vector<std::complex<float>>, std::vector<std::complex<double>>, std::string,
+                 // lane r8-cpp-rust: BF16, its raw 16 bits (the case's integers, as the C stores them)
+                 std::vector<std::uint16_t>>
         data;
     bool datetime = false;  // lane arrow-y: a DATETIME_NS array, its int64 nanoseconds in `data`
+    bool boolean = false;   // lane r8-cpp-rust: a BOOL array, its bytes 0 / 1 in `data` (std::uint8_t)
 
+    /// The case's extents: its shape, else rows x cols (a vector when cols is 0).
+    std::vector<std::int64_t> extents() const {
+        if (!shape.empty()) return shape;
+        if (cols > 0) return {rows, cols};
+        return {rows};
+    }
     template <class T>
     Input view(const std::vector<T> &d) const {
         if (!shape.empty()) return Input::shaped(d.data(), shape);
@@ -1001,7 +1010,15 @@ struct CaseArray {
                 using D = std::decay_t<decltype(d)>;
                 if constexpr (std::is_same_v<D, std::string>) {
                     return Input::texts(d.data(), rows);
+                } else if constexpr (std::is_same_v<D, std::vector<std::uint16_t>>) {
+                    // BF16 as given: the raw words viewed with MOJOLEARN_DTYPE_BF16 (C++17 has no bfloat16 type)
+                    const std::vector<std::int64_t> e = extents();
+                    return Input::raw(d.data(), MOJOLEARN_DTYPE_BF16, static_cast<std::int64_t>(e.size()), e.data());
                 } else {
+                    if constexpr (std::is_same_v<D, std::vector<std::uint8_t>>) {
+                        // BOOL: one byte 0 / 1 per element, DESCRIBED as MOJOLEARN_DTYPE_BOOL (Input::bools' form)
+                        if (boolean) return Input::strided(d.data(), MOJOLEARN_DTYPE_BOOL, extents(), {});
+                    }
                     if constexpr (std::is_same_v<D, std::vector<std::int64_t>>) {
                         if (datetime) {
                             // lane arrow-y: datetimes pass only as Input::datetimes (MOJOLEARN_DTYPE_DATETIME_NS); a
@@ -1106,6 +1123,16 @@ bool case_array(const Node &a, CaseArray &out, std::string &why) {
         ok = elements(data, d, inner);
         out.data = std::move(d);
         out.datetime = true;
+    } else if (dtype == "BF16") {
+        std::vector<std::uint16_t> d;
+        ok = elements(data, d, inner);
+        out.data = std::move(d);
+    } else if (dtype == "BOOL") {
+        std::vector<std::uint8_t> d;
+        ok = elements(data, d, inner);
+        for (std::uint8_t &b : d) b = b != 0 ? 1 : 0;
+        out.data = std::move(d);
+        out.boolean = true;
     } else if (dtype == "C64") {
         std::vector<std::complex<float>> d;
         ok = complex_elements(data, d, inner);
@@ -1123,8 +1150,8 @@ bool case_array(const Node &a, CaseArray &out, std::string &why) {
         }
         out.data = std::move(d);
     } else {
-        // BF16: C++17 has no bfloat16 element type (mojolearn::Input passes none)
-        why += "no C++ element type holds it";
+        // every word of the case format's dtype table (tools/ops/conformance_cases.py DTYPES) is read above
+        why += "a dtype word the case format does not name";
         return false;
     }
     why += inner;
