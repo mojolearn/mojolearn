@@ -373,7 +373,6 @@ _model_save = _C["mojolearn_model_save"]
 _model_format = _C["mojolearn_model_format"]
 _estimator_result = _C["mojolearn_estimator_result"]
 _estimator_clone = _C["mojolearn_estimator_clone"]
-_result_count = _C["mojolearn_result_count"]
 _result_form_c = _C["mojolearn_result_form"]  # lane adapters-thin
 _array_contiguous = _C["mojolearn_array_contiguous"]  # thin-core audit
 _result_name = _C["mojolearn_result_name"]
