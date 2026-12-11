@@ -33,7 +33,6 @@ The state is owned here, in a process-wide store of fixed chunks (core/covarianc
 the glue entry's registry under its handle, released at FREE. Serial by nature: bookkeeping; the kernels split the
 rows across the column's cores or the device.
 """
-from std.sys.info import size_of
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_CAPABILITIES,
     MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT,
@@ -43,7 +42,7 @@ from core.member_abi import (
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from xtrees.tree_import import (
     IMP_FORMAT_AUTO, IMP_FORMAT_LIGHTGBM, IMP_FORMAT_XGBOOST, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES,
     IMP_META_PER_ITER, IMP_META_OBJECTIVE, IMP_META_FORMAT, IMP_OBJ_ARGMAX, IMP_META_CLASSES,
@@ -97,8 +96,6 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
 struct ImportMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
     var glue: EntryRef
     var handle: Int
     var meta: List[Int32]
@@ -113,8 +110,6 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
     var classes: List[Int64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.glue = entry_ref_unresolved()
         self.handle = 0
         self.meta = List[Int32]()
@@ -138,75 +133,20 @@ struct ImportMemberSlot(Copyable, Movable, Defaultable):
         return max(Int(self.meta[IMP_META_PER_ITER]), 1)
 
 
-struct ImportMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[ImportMemberSlot]]
-    var free: List[Int]
-    var count: Int
+#: a released, foreign or made-up handle's refusal, in this family's own public words ("this " + _NAME + " has been
+#: closed"; pinned by core/schema/explain.json `closed_text`), the store's `gone` parameter
+comptime _CLOSED = "RuntimeError: this ImportedTreeModel has been closed"
 
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[ImportMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[ImportMemberStore, "MojolearnImportedTreeMemberStoreV2", 2]  # name V2 with version 2 (lane concurrency, THE RULE)
+# THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as ImportMemberStore /
+# _slot_address / _mint / _lookup (same lock, same handle words, the same refusal words through the store's `gone`
+# parameter, the same family word). NEW builds the whole state outside the lock and mints it (was: minted with glue,
+# handle and meta, then the scalars, texts and labels written after the lookup that followed); FREE's state comes back
+# from the release and its model handle is released from it after the unlock. V3 / 3: the slot moved (generation /
+# live from the slot to the store's cell; the store became MemberStoreTable[ImportMemberSlot]); V2 / 2: lane
+# concurrency.
+comptime _STORE = MemberStore[ImportMemberSlot, "MojolearnImportedTreeMemberStoreV3", 3, "ImportedTreeModel", _CHUNK, _INDEX_SPAN, _CLOSED]
 comptime _Slot = MutPointer[ImportMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[ImportMemberSlot]()
-
-
-def _mint(glue: EntryRef, handle: Int, var meta: List[Int32]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live ImportedTreeModel member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[ImportMemberSlot](length=_CHUNK, fill=ImportMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].glue = glue
-        slot[].handle = handle
-        slot[].meta = meta^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released or made-up handle is refused (never a stale read). With
-    `release` the slot is freed and the model handle it held is answered by `_release_model`."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("RuntimeError: this " + _NAME + " has been closed")
-        var address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("RuntimeError: this " + _NAME + " has been closed")
-        if release:
-            slot[].live = False
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
 
 
 def _option(call: _Call, k: Int, default: Float64) -> Float64:
@@ -396,7 +336,7 @@ def _outputs(call: _Call) raises:
         call[].out_cols = 1
         call[].out_dtype = MEMBER_F32
         return
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     var d = call[].x.cols if call[].x.cols > 0 else slot[].features()
     var a = _ask(slot, call, d)
     call[].out_cols = a.width
@@ -447,7 +387,7 @@ def import_member_model(state: Int) raises -> Int:
     """The glue registry handle of a live ImportedTreeModel member state (lane misc-a2: TreeExplainer over an imported
     model, core/explain_member.mojo, prepares its SHAP over this handle as the door's `_construct_imported` does);
     "this ImportedTreeModel has been closed" for a freed state. Once per explainer construction."""
-    var slot = _Slot(unsafe_from_address=_lookup(state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(state))
     return slot[].handle
 
 
@@ -516,18 +456,22 @@ def _new(call: _Call) raises:
     var classes = List[Int64](capacity=max(n_classes, 0))
     for c in range(n_classes):  # small-loop(the class labels 0 .. n - 1, once per load)
         classes.append(Int64(c))
+    # the whole state, built here outside the store's lock, then minted (core/member_store.mojo)
+    var state = ImportMemberSlot()
+    state.glue = glue
+    state.handle = handle
+    state.meta = meta^
+    state.scalars = scalars^
+    state.objective = objective^
+    state.format_name = format_name^
+    state.names = names^
+    state.names_count = names_count
+    state.classes = classes^
     try:
-        call[].state = _mint(glue, handle, meta^)
+        call[].state = _STORE.mint(state^)
     except error:
         xt_handle_release(glue, XT_IMPORT_RELEASE, handle)
         raise error^
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
-    slot[].scalars = scalars^
-    slot[].objective = objective^
-    slot[].format_name = format_name^
-    slot[].names = names^
-    slot[].names_count = names_count
-    slot[].classes = classes^
 
 
 def _import_member(operation: Int, address: Int) raises -> Int:
@@ -546,27 +490,16 @@ def _import_member(operation: Int, address: Int) raises -> Int:
         _outputs(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        # lane concurrency: the slot is read and cleared BEFORE its index goes on the free list (was: `_lookup(state,
-        # True)` first, so a construction on another thread could mint the index in between and this free wiped the
-        # new state and released its model handle); the kmeans order: look up, clear, release, then free the index
-        var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
-        var handle = slot[].handle
-        var glue = slot[].glue
-        slot[].handle = 0
-        slot[].meta = List[Int32]()
-        slot[].objective = List[UInt8]()
-        slot[].format_name = List[UInt8]()
-        slot[].names = List[UInt8]()
-        slot[].names_count = -1
-        slot[].classes = List[Int64]()
-        try:
-            if handle > 0:
-                xt_handle_release(glue, XT_IMPORT_RELEASE, handle)
-        finally:
-            _ = _lookup(call[].state, True)
+        # lane concurrency's rule (nothing of this state is left in the cell when its index goes on the free list, so
+        # a construction on another thread that mints the index never meets it), now the store's: the release swaps
+        # the state out under the lock (lane stores-rest), and its model handle is released from the returned state
+        # after the unlock (a stale handle is refused before anything is released, as the lookup refused it)
+        var gone = _STORE.release(call[].state)
+        if gone.handle > 0:
+            xt_handle_release(gone.glue, XT_IMPORT_RELEASE, gone.handle)
         call[].state = 0
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_PREDICT:
         _predict(slot, call)
     elif operation == MEMBER_OP_EXPORT:

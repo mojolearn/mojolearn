@@ -58,7 +58,6 @@ Serial by nature: the programs and the steps are Gauss-Seidel sweeps (x_prep/ite
 stage runs across the cores or the device inside the RUN.
 """
 from std.memory import unsafe_memcpy, bitcast
-from std.sys.info import size_of
 from core.entry_table import EntryRef
 from core.meta_iterimp_words import MetaIterImpSteps  # audit verify-parts: moved there, imported back
 from core.member_plan_own import member_plan_own_read  # lane nested-meta P3 a4: the estimator's own words
@@ -84,7 +83,7 @@ from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MOD
 from core.member_schema_cache import schema_estimator_ref
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 # lane untangle3 (O6): the META member's ITERIMP words from core, its entry and the steps' loan through its seam (the meta
 # unit compiles the member), so the prep stack imports no META member code
 from core.meta_words import META_ITERIMP, META_PARAM_COUNT
@@ -161,8 +160,6 @@ def _posterior_family(family: Int) -> Bool:
 
 # ---------------------------------------------------------------- the state
 struct _OwnerSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
     var words: List[Float64]
     var inner: Int
     var inner_plan: MemberPlan
@@ -232,8 +229,6 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
     var load_words: List[Float32]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.nested_aux = List[Float32]()
         self.save_ints = List[Int64]()
         self.save_f32 = List[Float32]()
@@ -289,93 +284,19 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
         self.initial_keep = List[Float32]()
 
 
-struct _OwnerStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[_OwnerSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[_OwnerSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
+#: a released or made-up handle's refusal, in this family's own words (the store's `gone` parameter)
+comptime _OWNER_GONE = "RuntimeError: mojolearn: this IterativeImputer member state was released"
 
 # One store per process by name: this file is compiled into the C library only (SECOND BINARY: none).
-# V2 (lane lack-a2): the slot gained initial_words / initial_keep; a new name, so a V1 binary in the same process
-# never reads a V2 slot
-comptime _STORE = SharedSlot[_OwnerStore, "MojolearnIterImpOwnerStoreV5", 5]  # V5: the save walk's words (lane iterimp-save, 2026-12-10); V4: _OwnerSlot.nested_aux and the MemberPlan change (lane nested-meta, 2026-12-09); V3: rt4r2-rest slot fields
+# THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as _OwnerStore /
+# _slot_address / _mint / _lookup / _release (same lock, same handle words, the same refusal words through `gone`,
+# chunk 64 kept); FREE's state is dropped after the store's unlock (was: under it). The too-many refusal now reads the
+# store's one form "too many live IterativeImputer member states" (was "... IterativeImputer states"). V6 / 6: the slot
+# moved (generation / live from the slot to the store's cell; the store became MemberStoreTable[_OwnerSlot]). V5: the
+# save walk's words (lane iterimp-save, 2026-12-10); V4: _OwnerSlot.nested_aux and the MemberPlan change (lane
+# nested-meta, 2026-12-09); V3: rt4r2-rest slot fields; V2 (lane lack-a2): initial_words / initial_keep.
+comptime _STORE = MemberStore[_OwnerSlot, "MojolearnIterImpOwnerStoreV6", 6, "IterativeImputer", _CHUNK, _INDEX_SPAN, _OWNER_GONE]
 comptime _SlotPtr = MutPointer[_OwnerSlot, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[_OwnerSlot]()
-
-
-def _mint(var slot: _OwnerSlot) raises -> Int:
-    """Keep `slot` in a free slot of the store (its generation bumped, live) and return its handle. Once per NEW."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live IterativeImputer states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[_OwnerSlot](length=_CHUNK, fill=_OwnerSlot()))
-            index = store[].count
-            store[].count += 1
-        var at = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot.generation = at[].generation + 1
-        slot.live = True
-        var generation = slot.generation
-        at[] = slot^
-        return generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int) raises -> Int:
-    """The slot address of the live state `handle` names; a released or made-up handle is refused in words."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("RuntimeError: mojolearn: this IterativeImputer member state was released")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("RuntimeError: mojolearn: this IterativeImputer member state was released")
-        return address
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _release(handle: Int) raises:
-    """The slot goes (its generation kept, so the handle stays refused)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("RuntimeError: mojolearn: this IterativeImputer member state was released")
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("RuntimeError: mojolearn: this IterativeImputer member state was released")
-        var generation = slot[].generation
-        slot[] = _OwnerSlot()
-        slot[].generation = generation
-        store[].free.append(index)
-    finally:
-        shared_slot_unlock(lock)
 
 
 # ---------------------------------------------------------------- NEW / FREE
@@ -467,7 +388,7 @@ def _new(call: _CallPtr) raises:
     slot.inner_plan = inner.copy()
     var handle = 0
     try:
-        handle = _mint(slot^)
+        handle = _STORE.mint(slot^)
     except error:
         member_free(inner, made)  # the slot was not kept: its inner state goes here
         raise error^
@@ -498,13 +419,13 @@ def _drop_fit(slot: _SlotPtr):
 
 
 def _free(call: _CallPtr) raises:
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     _drop_fit(slot)
     if slot[].inner != 0:
         var inner = MemberCall(slot[].inner_plan.route, slot[].inner)
         member_free(slot[].inner_plan, inner)
         slot[].inner = 0
-    _release(call[].state)
+    _ = _STORE.release(call[].state)  # the state is dropped here, after the store's unlock
     call[].state = 0
 
 
@@ -729,7 +650,7 @@ def _ridge_steps(slot: _SlotPtr, posterior: Bool) -> List[IterImpStep]:
 def meta_iterimp_steps(state: Int) raises -> MetaIterImpSteps:
     """The fitted steps of C IterativeImputer state `state` (`MetaIterImpSteps`); an unfitted state is refused in
     scikit-learn's NotFittedError words. Once per attribute read; nothing is kept."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(state))
     if not slot[].fitted:
         raise Error("NotFittedError: This IterativeImputer instance is not fitted yet. Call 'fit' with appropriate "
             + "arguments before using this estimator.")
@@ -829,7 +750,7 @@ def _outputs(call: _CallPtr) raises:
     var keep_empty = False
     var indicator = True
     if call[].state != 0:
-        var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state))
+        var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         if slot[].fitted:
             call[].out_cols = slot[].out_cols
             return
@@ -1045,7 +966,7 @@ def meta_iterimp_nested_plan(state: Int) raises -> MemberPlan:
     this library's route), for the archive's load of a saved state's steps (core/member_meta_archive.mojo `_load_member`
     through core/seam_verify.mojo `seam_meta_iterimp_nested_plan`). Fitted or not (the load asks between its imports).
     Refused in words for a state with the built-in ridge (it has no step states). Once per loaded imputer with step states (the archive copies it per step)."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(state))
     if not slot[].has_member:
         raise Error("ValueError: mojolearn: the model bytes hold imputation step states for an IterativeImputer whose "
             + "estimator is the built-in Bayesian ridge (a damaged file)")
@@ -1570,7 +1491,7 @@ def _owner(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_OUTPUTS:
         _outputs(call)
         return 0
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_TRANSFORM:

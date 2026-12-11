@@ -71,7 +71,7 @@ record of the estimator), after `tok_member_adopt` takes the slot out of pending
 and gives the record the state's REAL parameters (lane lm1b: get_params and a clone answer what Python's object holds,
 never a placeholder).
 
-SECOND BINARY: compiled into the C library only; its store is a process slot by name, `MojolearnLmTokenizerStoreV1`: a
+SECOND BINARY: compiled into the C library only; its store is a process slot by name, `MojolearnLmTokenizerStoreV2`: a
 second C library in the process has its own store and handles (a foreign handle is refused by the generation check).
 The bodies keep no state (the GPU column's tables live on the state, freed with it; the GPU context is the image's
 device context slot, `bpe_gpu_ctx`, which the device-work lock serializes per device).
@@ -85,7 +85,7 @@ is one gather. Nothing per id, byte or row here beyond the body's own loop.
 from std.ffi import c_int, external_call
 from std.memory import alloc, unsafe_memcpy
 from std.pathlib import cwd
-from std.sys.info import CompilationTarget, size_of
+from std.sys.info import CompilationTarget
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8,
@@ -97,7 +97,7 @@ from core.member_abi import (
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_posix_transport_run import posix_errno
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_text import schema_float_repr
 from core.sha256 import sha256_hex_addr, sha256_hex_text
@@ -262,8 +262,6 @@ def tok_kind_name(kind: Int) -> String:
 
 
 struct TokSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
     var kind: Int
     # a state a method or a function made (a state output): live in this store but not yet a C state; only its
     # adoption (`tok_state_mint`, tokenizer/corpus_entry.mojo) reaches it, once (module note "ADOPTION")
@@ -322,8 +320,6 @@ struct TokSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = 0
         self.pending = False
         self.bpe = 0
@@ -369,21 +365,13 @@ struct TokSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64](length=6, fill=0.0)
 
 
-struct TokStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[TokSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[TokSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[TokStore, "MojolearnLmTokenizerStoreV1", 1]
+# THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as TokStore /
+# _slot_address / _mint / _lookup and the store half of _release_slot (same lock, same handle words, same refusals,
+# same family word).
+# THE ADOPTION's pending / kind test and its write stay under the store's lock through `hold` (one slot fetch, one
+# lock, as before). V2 / 2: the slot moved (generation / live from the slot to the store's cell; the store became
+# MemberStoreTable[TokSlot]).
+comptime _STORE = MemberStore[TokSlot, "MojolearnLmTokenizerStoreV2", 2, "LM_TOKENIZER", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[TokSlot, MutUntrackedOrigin]
 comptime TokSlotPtr = MutPointer[TokSlot, MutUntrackedOrigin]
 #: the family's number (docs/plans/C_LIBRARY_NN_SURFACE.md section 8; core/member_families.mojo
@@ -391,41 +379,10 @@ comptime TokSlotPtr = MutPointer[TokSlot, MutUntrackedOrigin]
 comptime TOK_FAMILY = 70
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never grows.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[TokSlot]()
-
-
-def _mint(var slot_in: TokSlot) raises -> Int:
-    """A live slot for `slot_in`, its member handle (generation * span + index + 1). Once per construction."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live LM_TOKENIZER member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[TokSlot](length=_CHUNK, fill=TokSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot_in.generation = slot[].generation + 1
-        slot_in.live = True
-        slot[] = slot_in^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
 def _mint_pending(var slot_in: TokSlot) raises -> Int:
     """A state output's slot (module note "ADOPTION"): kept pending until `tok_state_mint` adopts it."""
     slot_in.pending = True
-    return _mint(slot_in^)
+    return _STORE.mint(slot_in^)
 
 
 # lane lm1b (2026-12-07): the ADOPTION TOKEN (a NUL byte, "lm1-adopt:" and the handle, given to a construction by
@@ -438,22 +395,19 @@ def _mint_pending(var slot_in: TokSlot) raises -> Int:
 def tok_member_adopt(handle: Int, kind: Int) raises -> Int:
     """THE ADOPTION of a pending slot (module note "ADOPTION"): the pending slot of `handle`, of `kind`, made a state
     (no longer pending); its slot address, for the adopter to read the state's real parameters. A handle that names no
-    pending slot of that kind is refused (never a second adoption of one slot). Once per state output."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
+    pending slot of that kind is refused (never a second adoption of one slot). Once per state output. The handle
+    test, the pending / kind test and the write are one step under the store's lock (`hold`)."""
+    var held = _STORE.hold(handle)
     try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
+        if held.state == 0:
             raise Error("RuntimeError: mojolearn core: an LM_TOKENIZER adoption names no pending state")
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        if (not slot[].live or not slot[].pending or slot[].kind != kind
-                or slot[].generation != handle // _INDEX_SPAN):
+        var slot = _SlotPtr(unsafe_from_address=held.state)
+        if not slot[].pending or slot[].kind != kind:
             raise Error("RuntimeError: mojolearn core: an LM_TOKENIZER adoption names no pending state")
         slot[].pending = False
-        return Int(slot)
+        return held.state
     finally:
-        shared_slot_unlock(lock)
+        held.unlock()
 
 
 def _release_resources(mut slot: TokSlot):
@@ -477,56 +431,18 @@ def _release_resources(mut slot: TokSlot):
         slot.map_bytes = 0
 
 
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
-    if release:
-        return _release_slot(handle)
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        return address
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _release_slot(handle: Int) raises -> Int:
-    """`_lookup`'s release (once per free): the slot's contents are swapped out under the lock and its resources (the
-    GPU column's device tables, the token file's mapping) released AFTER the unlock (lane concurrency; was: inside the
-    store's spin lock). Kept apart from the per-call lookup, which builds no empty slot."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    var old = TokSlot()
-    var address = 0
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        old.generation = slot[].generation
-        swap(slot[], old)  # the slot keeps an empty value of its generation (live False)
-        store[].free.append(index)
-    finally:
-        shared_slot_unlock(lock)
+def _release_slot(handle: Int) raises:
+    """The release (once per free): the state is swapped out under the store's lock (core/member_store.mojo) and its
+    resources (the host tokenizer handle, the GPU column's device tables, the token file's mapping) released AFTER the
+    unlock (lane concurrency's rule, now the store's)."""
+    var old = _STORE.release(handle)
     _release_resources(old)
-    return address
 
 
 def tok_member_slot(handle: Int) raises -> Int:
     """The slot address of a live member handle of this store, for tokenizer/corpus_entry.mojo (the functions read a
     BpeTokenizer / TrainedBpeVocabulary state they are given). Once per function call."""
-    return _lookup(handle, False)
+    return _STORE.lookup(handle)
 
 
 # ---------------------------------------------------------------- words and texts
@@ -1571,7 +1487,7 @@ def _new(call: _CallPtr) raises:
         var form = Int(w.word(TOK_W_FORM, -1.0))
         if form == TOK_FORM_TOKENS:
             # BpeTokenizer.from_token_bytes(tokens) (lane lm1b; tokenizer/tokenizer_bytes_schema.mojo packed them)
-            call[].state = _mint(tok_tokenizer_from_words(call[].params, call[].param_count))
+            call[].state = _STORE.mint(tok_tokenizer_from_words(call[].params, call[].param_count))
             return
         var na = w.text_len(TOK_W_PATH_A)
         var nb = w.text_len(TOK_W_PATH_B)
@@ -1581,9 +1497,9 @@ def _new(call: _CallPtr) raises:
         var a = w.text_at(TOK_TOKENIZER_WORDS, na)
         if form == TOK_FORM_FILES:
             var b = w.text_at(TOK_TOKENIZER_WORDS + na, nb)
-            call[].state = _mint(tok_tokenizer_from_files(a, b))
+            call[].state = _STORE.mint(tok_tokenizer_from_files(a, b))
         else:
-            call[].state = _mint(tok_tokenizer_from_ranks(a))
+            call[].state = _STORE.mint(tok_tokenizer_from_ranks(a))
         return
     if kind == TOK_KIND_TRAINER:
         # the constructor's checks are the schema's (core/schema/lm_tokenizer.json: the door's `_trainer_init` words)
@@ -1592,23 +1508,23 @@ def _new(call: _CallPtr) raises:
         slot.vocab_size = Int(w.word(TOK_W_VOCAB_SIZE, 32000.0))
         slot.min_frequency = Int(w.word(TOK_W_MIN_FREQUENCY, 2.0))
         slot.backend = Int(w.word(TOK_W_BACKEND, 0.0))
-        call[].state = _mint(slot^)
+        call[].state = _STORE.mint(slot^)
         return
     if kind == TOK_KIND_CORPUS:
         var na = w.text_len(TOK_W_CORPUS_DIR)
         var nb = w.text_len(TOK_W_CORPUS_VOCAB)
         var a = w.text_at(TOK_CORPUS_WORDS, na)
         var b = w.text_at(TOK_CORPUS_WORDS + na, nb)
-        call[].state = _mint(tok_corpus_slot(a, b))
+        call[].state = _STORE.mint(tok_corpus_slot(a, b))
         return
     if kind == TOK_KIND_BATCHES:
         var na = w.text_len(TOK_W_BATCHES_DIR)
         var a = w.text_at(TOK_BATCHES_WORDS, na)
-        call[].state = _mint(tok_batches_slot(a, Int(w.word(TOK_W_BATCHES_BATCH, 0.0)),
+        call[].state = _STORE.mint(tok_batches_slot(a, Int(w.word(TOK_W_BATCHES_BATCH, 0.0)),
                                               Int(w.word(TOK_W_BATCHES_LENGTH, 0.0)), String(""), 0, String("")))
         return
     if kind == TOK_KIND_TRAINED:
-        call[].state = _mint(tok_trained_from_words(call[].params, call[].param_count))
+        call[].state = _STORE.mint(tok_trained_from_words(call[].params, call[].param_count))
         return
     raise Error("member ABI: unknown LM_TOKENIZER member kind " + String(kind))
 
@@ -1749,7 +1665,7 @@ def tok_member_pending(var slot: TokSlot) raises -> Int:
 def tok_member_drop(handle: Int):
     """A pending slot that was never adopted (its adoption refused): released. Refusal path only."""
     try:
-        _ = _lookup(handle, True)
+        _release_slot(handle)
     except:
         pass
 
@@ -1900,13 +1816,13 @@ def _tok_member(operation: Int, address: Int) raises -> Int:
         _new(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _release_slot(call[].state)
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         raise Error("NotImplementedError: mojolearn core: an LM_TOKENIZER member's outputs are data-sized: call the "
             + "method with mojolearn_member_call_named and read its RESULT")
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind
     if operation == MEMBER_OP_EXPORT:
         _export(slot, call)

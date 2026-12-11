@@ -239,7 +239,6 @@ only mint, free and the handle lookup; resident handles are released after
 the lock. Serial by nature here: the store's bookkeeping; the kernels are
 the family's.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.member_schema_text import schema_float_repr
 from x_decomp.ipca_native_api import (
@@ -289,7 +288,8 @@ from core.member_families import MEMBER_FAMILY_XDECOMP
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore, MEMBER_STORE_GONE
 from x_decomp.decomp_kit_run import DKit, DK_SCALE, DK_ADDS
 from x_decomp.mcd_run import mcd_fit_run, mcd_labels_run, mcd_mahal, mcd_score_run
 from x_decomp.als_run import (
@@ -494,8 +494,6 @@ comptime _INDEX_SPAN = 16777216
 
 
 struct XDecompMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
     var words: List[Float64]
     var fitted: Bool
     var count: Int
@@ -537,8 +535,6 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
     var als_found: Int
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.words = List[Float64]()
         self.fitted = False
         self.count = 0
@@ -575,58 +571,27 @@ struct XDecompMemberSlot(Copyable, Movable, Defaultable):
         self.als_found = -1
 
 
-struct XDecompMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[XDecompMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[XDecompMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[XDecompMemberStore, "MojolearnXDecompMemberStoreV6", 6]  # V6: slot als_ids / als_scores / als_found (lane AUDIT-P3-M-XDEC); V5: slot looped / loop_ms (lane P3-M-XDEC); V4: slot saved (lane cfix-e); V3: users/release_owed (lane FZ)
+# THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as
+# XDecompMemberStore / _slot_address / _mint / _lookup (same lock, same handle words, same refusals, same family
+# word). The pool route's call counted in flight (THE REFIT RELEASE) stays one step under the lookup's lock through
+# `hold` (`_lookup_pinned`); the store's other lock steps (`_release_or_owe`, `_publish_handle`, `_unpin`, the kept
+# pseudo-inverse, the manifold keeps) take the same word through `lock_word()`. FREE's device handles are freed from
+# the state the release returns, after the unlock (as before). V7 / 7: the slot moved (generation / live from the slot
+# to the store's cell; the store became MemberStoreTable[XDecompMemberSlot]). V6: slot als_ids / als_scores /
+# als_found (lane AUDIT-P3-M-XDEC); V5: slot looped / loop_ms (lane P3-M-XDEC); V4: slot saved (lane cfix-e); V3:
+# users / release_owed (lane FZ).
+comptime _STORE = MemberStore[XDecompMemberSlot, "MojolearnXDecompMemberStoreV7", 7, "XDecomp", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[XDecompMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[XDecompMemberSlot]()
-
-
 def _mint(var words: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live XDecomp member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[XDecompMemberSlot](length=_CHUNK, fill=XDecompMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].words = words^
-        slot[].users = 0
-        slot[].release_owed = False
-        slot[].clear()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
+    """A new state of these NEW words, built outside the store's lock (no fit, no device handle, no call in flight,
+    no release owed), then minted. Once per construction."""
+    var state = XDecompMemberSlot()
+    state.words = words^
+    return _STORE.mint(state^)
 
 
 def _is_rp(kind: Int) -> Bool:
@@ -668,48 +633,31 @@ def _free_handles(entry: EntryRef, handles: List[Int], pool: Bool) raises:
         raise Error(failure)
 
 
-def _lookup(handle: Int, release: Bool, pin: Bool = False) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read.
-    `pin` (a call on the pool route): a kind a refit releases from outside
-    (`_refit_released`) counts this call in flight under the same lock; the
-    caller `_unpin`s it when the call ends (THE REFIT RELEASE)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    var address = 0
-    var held = List[Int]()
-    var entry = entry_ref_unresolved()
-    var pool = False
-    shared_slot_lock(lock)
+def _lookup_pinned(handle: Int, pin: Bool) raises -> Int:
+    """The state address of a live handle (refused as the store refuses: never a stale read). `pin` (a call on the
+    pool route): a kind a refit releases from outside (`_refit_released`) counts this call in flight under the same
+    lock as the handle test (`hold`); the caller `_unpin`s it when the call ends (THE REFIT RELEASE). One slot fetch
+    and one lock either way, once per member call."""
+    if not pin:
+        return _STORE.lookup(handle)
+    var held = _STORE.hold(handle)
     try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            # Taken out under the lock, released after it (the device free
-            # is the kernel's, never under this store's lock).
-            held = slot[].handles.copy()
-            entry = slot[].handle_entry
-            pool = len(slot[].words) > 0 and _pooled(slot[].kind())
-            slot[].handles = List[Int](length=_HANDLES, fill=-1)
-            slot[].handle_entry = entry_ref_unresolved()
-            slot[].live = False
-            slot[].users = 0
-            slot[].release_owed = False
-            slot[].clear()
-            slot[].words = List[Float64]()
-            store[].free.append(index)
-        elif pin and _refit_released(slot[].kind()):
+        if held.state == 0:
+            raise Error(MEMBER_STORE_GONE)
+        var slot = _Slot(unsafe_from_address=held.state)
+        if _refit_released(slot[].kind()):
             slot[].users += 1
+        return held.state
     finally:
-        shared_slot_unlock(lock)
-    if len(held) > 0:
-        _free_handles(entry, held, pool)
-    return address
+        held.unlock()
+
+
+def _free(handle: Int) raises:
+    """FREE: the state swapped out under the store's lock (core/member_store.mojo `release`), its resident device
+    state freed after the unlock (the device free is the kernel's, never under this store's lock), as before."""
+    var gone = _STORE.release(handle)
+    var pool = len(gone.words) > 0 and _pooled(gone.kind())
+    _free_handles(gone.handle_entry, gone.handles, pool)
 
 
 def _release(slot: _Slot) raises:
@@ -727,7 +675,7 @@ def _release(slot: _Slot) raises:
 # thread held its entry through its native call (rp_native_door.mojo:191, :204 `_ = held`; als_native_door.mojo
 # `door.keep` of the entry, kept to :143 / :222 `door.keep_alive()`), so its capsule
 # (bindings/native_resident_capsule.mojo) freed the buffer when that query finished, and at once when none ran.
-# Here: a call on the pool route of such a kind is counted in flight (`_lookup(..., pin=True)`, `_unpin`), and
+# Here: a call on the pool route of such a kind is counted in flight (`_lookup_pinned(..., True)`, `_unpin`), and
 # XDECOMP_DEVICE_RELEASE frees the copies now when none runs, else leaves them to the last running call. Peak:
 # the old door's (no concurrent query: freed before the new fit allocates; one running: freed when it ends).
 
@@ -752,8 +700,7 @@ def _take_handles(slot: _Slot) -> List[Int]:
 def _release_or_owe(slot: _Slot) raises:
     """XDECOMP_DEVICE_RELEASE (a refit's first step): this state's device copies freed now when no call runs on
     it, else owed to the last running call (`_unpin`), which keeps reading live buffers until it ends."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var lock = _STORE.lock_word()
     var held = List[Int]()
     var entry = entry_ref_unresolved()
     shared_slot_lock(lock)
@@ -775,8 +722,7 @@ def _publish_handle(slot: _Slot, k: Int, handle: Int, entry: EntryRef) raises ->
     (lane FZ). When another call running on this state at the same time kept one first (two first queries on
     two threads), that one is returned and the caller frees `handle` (one copy kept, none leaked: the old
     record's hold replaced its entry and the loser's capsule freed that buffer). Once per state and slot."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var lock = _STORE.lock_word()
     var kept = handle
     shared_slot_lock(lock)
     try:
@@ -791,10 +737,9 @@ def _publish_handle(slot: _Slot, k: Int, handle: Int, entry: EntryRef) raises ->
 
 
 def _unpin(slot: _Slot) raises:
-    """The end of a call `_lookup` pinned: one call fewer in flight; the last one does a release owed meanwhile
-    (the device free after the lock, as `_lookup`'s)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    """The end of a call `_lookup_pinned` pinned: one call fewer in flight; the last one does a release owed
+    meanwhile (the device free after the lock, as `_free`'s)."""
+    var lock = _STORE.lock_word()
     var held = List[Int]()
     var entry = entry_ref_unresolved()
     shared_slot_lock(lock)
@@ -1037,7 +982,7 @@ def _partial_ipca(slot: _Slot, call: _Call) raises:
         if ipca_reads_previous(seen):  # RUN, as the door
             if previous_state == 0:
                 raise Error("member ABI: an IncrementalPCA partial_fit after the first batch reads the previous state")
-            var prior = _Slot(unsafe_from_address=_lookup(previous_state, False))
+            var prior = _Slot(unsafe_from_address=_STORE.lookup(previous_state))
             if not prior[].fitted or prior[].kind() != XDECOMP_KIND_IPCA:
                 raise Error("NotFittedError: the previous IncrementalPCA state is not fitted")
             previous_count = prior[].count
@@ -2716,7 +2661,7 @@ def _partial_lda(slot: _Slot, call: _Call) raises:
             if previous_state == 0:
                 raise Error("member ABI: a LatentDirichletAllocation partial_fit after the first batch reads the "
                     + "previous state")
-            var prior = _Slot(unsafe_from_address=_lookup(previous_state, False))
+            var prior = _Slot(unsafe_from_address=_STORE.lookup(previous_state))
             if not prior[].fitted or prior[].kind() != XDECOMP_KIND_LDA:
                 raise Error("NotFittedError: the previous LatentDirichletAllocation state is not fitted")
             if (call[].flags & MEMBER_STATE_UNTESTED) != 0:
@@ -2963,8 +2908,7 @@ def _rp_lazy_inverse(slot: _Slot, call: _Call, kc: Int, d: Int) raises:
     store's lock, first one kept (the other's words are dropped: the same bits), and a call reads block 1 only after
     this returns, when it is filled and never replaced until a refit. Per inverse call on such a state: one lock and
     one compare; the routine runs once per fitted state."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var lock = _STORE.lock_word()
     var filled = False
     shared_slot_lock(lock)
     try:
@@ -3238,8 +3182,7 @@ def _mani_fitted(slot: _Slot, call: _Call, mut run: MRun, i: Int) raises -> Int:
     """`mk_fitted`: fitted matrix i as the RUN reads a fitted owner (never moved). Read under the store's lock: a
     concurrent query of the same state may be keeping a copy of this matrix (`_mani_keep`); a block once non-empty
     is never replaced, so the address read here stays valid while the state is held."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var lock = _STORE.lock_word()
     var device = -1
     var host = 0
     shared_slot_lock(lock)
@@ -3264,8 +3207,7 @@ def _mani_keep(slot: _Slot, call: _Call, mut run: MRun, a: Int, i: Int) raises:
     var fi = run.mats[a].fitted
     if fi < 0:
         return
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var lock = _STORE.lock_word()
     shared_slot_lock(lock)
     try:
         if len(slot[].blocks[i]) == 0:
@@ -3285,8 +3227,7 @@ def _mani_keep_one(slot: _Slot, call: _Call, mut run: MRun) raises:
     a zero another call kept first wins, ours is freed at the RUN's close, as the old `mk_finish` kept one per
     binding)."""
     if len(run.images) > 0 and run.images[0].dev_one_made and run.images[0].dev_one >= 0:
-        var store = _STORE.get_or_create_ptr()
-        var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+        var lock = _STORE.lock_word()
         shared_slot_lock(lock)
         try:
             if slot[].handles[_MANI_ONE] < 0:
@@ -4410,7 +4351,7 @@ def _outputs(call: _Call) raises:
             return
         raise Error("NotFittedError: a " + _kind_name(kind) + " member with this n_components knows its output width "
                     + "after its fit")
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
         # lane fix-classical (smoke 2afcec3334: "MinCovDet.get_precision's output is not sized by the core", 5 verify
         # lanes): a schema query asked AS ITSELF by the core's sizing (core/member_host_door.mojo
@@ -4476,7 +4417,7 @@ def _capabilities(call: _Call) raises -> Int:
     # Kind-exact (`member_kind_capabilities`): an NMF state answers inverse
     # only when its route's image exports it (NMF_CAP_INVERSE at admit).
     # A random projection answers inverse always (2026-12-06; see its arm below).
-    var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = held[].kind()
     if kind == XDECOMP_KIND_FA:
         return mask | MEMBER_CAN_SCORE | MEMBER_CAN_SCORE_SAMPLES
@@ -4516,7 +4457,7 @@ def _rows_bits(call: _Call) raises -> Int:
     if not seq_rows_route(call[].route):
         return 0
     if call[].state != 0:
-        var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         if not _rows_kind(held[].kind()):
             return 0
     return MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
@@ -4607,7 +4548,7 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words^)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _free(call[].state)
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -4616,12 +4557,12 @@ def _xdecomp_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_EXPORT and (call[].flags & XDECOMP_DEVICE_RELEASE) != 0:
         # a refit about to allocate: this held state's device copies go now, or when the last call still
         # running on it ends (THE REFIT RELEASE); a later query re-uploads
-        _release_or_owe(_Slot(unsafe_from_address=_lookup(call[].state, False)))
+        _release_or_owe(_Slot(unsafe_from_address=_STORE.lookup(call[].state)))
         return 0
     # A call on the pool route of a kind a refit releases is counted in flight (one lock word more per call,
     # none on a host image or another kind) so that release never frees a buffer it reads.
     var pool_route = (call[].route.flags & XDECOMP_ROUTE_POOL) != 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False, pool_route))
+    var slot = _Slot(unsafe_from_address=_lookup_pinned(call[].state, pool_route))
     var pinned = pool_route and _refit_released(slot[].kind())
     try:
         _xdecomp_operate(operation, slot, call)

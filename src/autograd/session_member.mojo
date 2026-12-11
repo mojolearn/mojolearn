@@ -38,7 +38,7 @@ is instantiated (`comptime if`): the CPU library compiles no device call.
 SECOND BINARY: the sessions live in autograd/ops_api.mojo's process-wide store (`MojolearnAutogradOpsSessions*V2`,
 shared by name with a Python image loaded in the same process); a C session is reached only through this member's
 store (the C ABI has no way to name a Python session id), so neither binary ever closes the other's session. This
-store (`MojolearnNnSessionMemberStoreV1`) is reached only from the C library.
+store (`MojolearnNnSessionMemberStoreV4`) is reached only from the C library.
 
 THE GIL / THREADS: MEMBER_GIL_DOOR: the session is not thread-safe (as in Python): the C library serializes calls
 under its process-wide adapter lock (capi/mojolearn_core.h THREADS).
@@ -173,7 +173,7 @@ from autograd.batch_source_schema import SESSION_KIND_BATCH_SOURCE
 # the state store (slots, the shared-slot store, mint and lookup): moved unchanged to the leaf autograd/session_store.mojo
 # (sub-lane split-stack-nn: a layer that reads a session tensor resolves the handle without compiling this member)
 from autograd.session_store import (
-    _CHUNK, _INDEX_SPAN, SessionSlot, SessionMemberStore, _STORE, _SlotPtr, _slot_address, _mint, _lookup,
+    SessionSlot, _STORE, _SlotPtr,
 )
 
 # The queries of the Program and BatchSource methods (core/schema/nn_session.json), clear of the door's _SOP_* codes
@@ -226,8 +226,8 @@ comptime _I64P = UnsafePointer[Int64, MutUntrackedOrigin]
 comptime _IP = UnsafePointer[Int, MutUntrackedOrigin]
 
 
-# (SessionSlot, SessionMemberStore, _STORE, _SlotPtr, _slot_address, _mint, _lookup: autograd/session_store.mojo,
-# imported at the top)
+# (SessionSlot, _STORE (core/member_store.mojo's MemberStore: mint / lookup / release), _SlotPtr:
+# autograd/session_store.mojo, imported at the top)
 
 
 def _class_name(kind: Int) -> String:
@@ -265,7 +265,7 @@ def _owned_make(slot: _SlotPtr, state: Int, query: Int, a: SessionArgs, mut sink
     made.owner = state
     made.pid = id
     try:
-        sink.out_state = _mint(made^)
+        sink.out_state = _STORE.mint(made^)
     except error:
         owned_close(kind, id)
         raise error^
@@ -286,7 +286,7 @@ def _owner_slot(program: _SlotPtr) raises -> _SlotPtr:
     """A Program's session slot (refused in the door's words when the session is gone or closed)."""
     if program[].pid == 0:
         raise Error("ValueError: this Program was freed")
-    var owner = _SlotPtr(unsafe_from_address=_lookup(program[].owner, False))
+    var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(program[].owner))
     if owner[].addr == 0:
         raise Error("ValueError: this session is closed")
     return owner
@@ -300,7 +300,7 @@ def _program_of_handle(handle: Int, what: String) raises -> _SlotPtr:
     var entry = member_state_find(handle)
     if entry[].family != SESSION_FAMILY:
         raise Error("TypeError: " + what + " must be a Program")
-    var slot = _SlotPtr(unsafe_from_address=_lookup(entry[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(entry[].state))
     if slot[].kind != SESSION_KIND_PROGRAM and slot[].kind != SESSION_KIND_IMPORTED:
         raise Error("TypeError: " + what + " must be a Program")
     if slot[].pid == 0:
@@ -313,7 +313,7 @@ def _source_of_handle(handle: Int, what: String) raises -> _SlotPtr:
     var entry = member_state_find(handle)
     if entry[].family != SESSION_FAMILY:
         raise Error("TypeError: " + what + " takes a mojolearn.ops.BatchSource")
-    var slot = _SlotPtr(unsafe_from_address=_lookup(entry[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(entry[].state))
     if slot[].kind != SESSION_KIND_BATCH_SOURCE:
         raise Error("TypeError: " + what + " takes a mojolearn.ops.BatchSource")
     return slot
@@ -979,7 +979,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         made.kind = SESSION_KIND_PROGRAM
         made.owner = handle
         made.pid = pid
-        sink.out_state = _mint(made^)
+        sink.out_state = _STORE.mint(made^)
         sink.out_state_kind = SESSION_KIND_PROGRAM
         return
     if query == _SOP_LOAD_PROGRAM:
@@ -991,7 +991,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         made.kind = SESSION_KIND_PROGRAM
         made.owner = handle
         made.pid = pid
-        sink.out_state = _mint(made^)
+        sink.out_state = _STORE.mint(made^)
         sink.out_state_kind = SESSION_KIND_PROGRAM
         return
     if query == _SOP_LOAD_CONTROL:
@@ -1008,21 +1008,21 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         made_body.pid = r.ids[0]
         var minted = List[Int]()
         try:
-            minted.append(_mint(made_body^))
+            minted.append(_STORE.mint(made_body^))
             var made_cond = SessionSlot()
             made_cond.kind = SESSION_KIND_PROGRAM
             made_cond.owner = handle
             made_cond.pid = r.ids[1]
-            minted.append(_mint(made_cond^))
+            minted.append(_STORE.mint(made_cond^))
             if r.kind == 0:
                 var made_else = SessionSlot()
                 made_else.kind = SESSION_KIND_PROGRAM
                 made_else.owner = handle
                 made_else.pid = r.ids[2]
-                minted.append(_mint(made_else^))
+                minted.append(_STORE.mint(made_else^))
         except error:
             for k in range(len(minted)):  # small-loop(the states made before the refusal: at most two)
-                _ = _lookup(minted[k], True)
+                _ = _STORE.release(minted[k])
             for j in range(len(r.ids)):  # small-loop(the loaded programs: two or three)
                 s[].program_free(r.ids[j])
             raise error^
@@ -1078,7 +1078,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         made.owner = handle
         made.pid = loaded.program
         made.array_at = loaded.array.copy()  # lane driver-gaps: THE ARRAY POSITION the next fit continues at
-        sink.out_state = _mint(made^)
+        sink.out_state = _STORE.mint(made^)
         sink.out_state_kind = SESSION_KIND_PROGRAM
         sink.put_int(1, "optimizer", loaded.optimizer)
         sink.put_ids("parameters", loaded.params)
@@ -1094,7 +1094,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
     if query == _SOP_SCAN:
         # ops door:1119: (cell, xs, init_state, *, params, reverse, lengths, counter, checkpoint_every)
         var cell = _program_of_handle(a.handle_of(0), "scan: cell")
-        var cell_owner = _SlotPtr(unsafe_from_address=_lookup(cell[].owner, False))
+        var cell_owner = _SlotPtr(unsafe_from_address=_STORE.lookup(cell[].owner))
         if cell_owner[].addr == 0:
             raise Error("ValueError: scan: the cell's Session is closed")
         var one_state = a.is_int(2)
@@ -1121,7 +1121,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
     if query == _SOP_CHECKPOINT:
         # ops door:1156: (segment, *inputs, params=None, counter=0, recompute=True); `inputs` a tensor list (C52)
         var segment = _program_of_handle(a.handle_of(0), "checkpoint: segment")
-        var seg_owner = _SlotPtr(unsafe_from_address=_lookup(segment[].owner, False))
+        var seg_owner = _SlotPtr(unsafe_from_address=_STORE.lookup(segment[].owner))
         if seg_owner[].addr == 0:
             raise Error("ValueError: checkpoint: the segment's Session is closed")
         var given = not a.nil(2)
@@ -1359,7 +1359,7 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
 
 def _program_copy[E: Exec & Movable & Deinitable](program: _SlotPtr, which: String) raises -> OpsProgram:
     """`_cbw_program` (ops door:610): the description of a Program of a live session of this column."""
-    var owner = _SlotPtr(unsafe_from_address=_lookup(program[].owner, False))
+    var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(program[].owner))
     if owner[].addr == 0:
         raise Error("ValueError: custom_op: the session that captured the " + which + " program is closed")
     var o = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
@@ -1724,7 +1724,7 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
     named arrays of the method (`targets`, the validation set) after them."""
     if query == SESSION_Q_PROGRAM_FREE:
         if slot[].pid != 0:
-            var owner = _SlotPtr(unsafe_from_address=_lookup(slot[].owner, False))
+            var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].owner))
             if owner[].addr != 0:
                 var o = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
                 o[].program_free(slot[].pid)
@@ -2477,7 +2477,7 @@ def _program_state_export[E: Exec & Movable & Deinitable](slot: _SlotPtr, call: 
         return
     if slot[].pid == 0:
         raise Error("AttributeError: this " + _class_name(kind) + " was freed: it has no graph or parameters")
-    var owner = _SlotPtr(unsafe_from_address=_lookup(slot[].owner, False))
+    var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].owner))
     if owner[].addr == 0:
         raise Error("AttributeError: this " + _class_name(kind) + "'s session is closed: it has no graph or parameters")
     var o = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
@@ -2607,7 +2607,7 @@ def session_member_graph_adopt(reader: Int, source: String) raises -> Int:
         raise error^
     made.reader = reader
     made.source = source  # lane nn2b2's import_model(source=graph) / verify_catalog_entry read it back
-    return _mint(made^)
+    return _STORE.mint(made^)
 
 
 # ---------------------------------------------------------------- the entry
@@ -2628,10 +2628,10 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
             made.record = record
             made.sid = _open_session(record)
             made.addr = Int(ops_session[E, KIND](made.sid))
-            call[].state = _mint(made^)
+            call[].state = _STORE.mint(made^)
             return 0
         if kind == SESSION_KIND_BATCH_SOURCE:
-            call[].state = _mint(_source_new(call[].params, call[].param_count))
+            call[].state = _STORE.mint(_source_new(call[].params, call[].param_count))
             return 0
         if kind == OWNED_KIND_DISTRIBUTED or kind == OWNED_KIND_PARTITIONED:
             raise Error("TypeError: " + _class_name(kind) + " is not made by its constructor: Program."
@@ -2642,7 +2642,7 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
                "mojolearn.import_model makes an ImportedProgram" if kind == SESSION_KIND_IMPORTED else
                "mojolearn.importers.onnx.read makes a GraphIR")))
     if operation == MEMBER_OP_FREE:
-        var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         if slot[].kind == SESSION_KIND_SESSION and slot[].addr != 0:
             var sid = slot[].sid
             slot[].addr = 0
@@ -2652,7 +2652,7 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
                 pass  # a session the caller closed already: nothing to release
         elif (slot[].kind == SESSION_KIND_PROGRAM or slot[].kind == SESSION_KIND_IMPORTED) and slot[].pid != 0:
             try:
-                var owner = _SlotPtr(unsafe_from_address=_lookup(slot[].owner, False))
+                var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].owner))
                 if owner[].addr != 0:
                     var o = UnsafePointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=owner[].addr)
                     o[].program_free(slot[].pid)
@@ -2663,7 +2663,7 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
                     if owner[].addr != 0:
                         owner[].addr = 0
                         ops_session_close[E, KIND](sid)
-                    _ = _lookup(slot[].owner, True)
+                    _ = _STORE.release(slot[].owner)
             except:
                 pass  # the owner was released first (its holders rule keeps it, so only on a misuse)
         elif slot[].kind == SESSION_KIND_BATCH_SOURCE:
@@ -2682,19 +2682,19 @@ def _session_member[E: Exec & Movable & Deinitable, KIND: Int](operation: Int, a
             except:
                 pass  # closed by its close() already (the door's close_quiet)
             slot[].pid = 0
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         call[].out_cols = 1
         return 0
     if operation == MEMBER_OP_EXPORT:
-        _session_export[E](_SlotPtr(unsafe_from_address=_lookup(call[].state, False)), call)
+        _session_export[E](_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state)), call)
         return 0
     if operation != MEMBER_OP_PREDICT or (call[].flags & MEMBER_FAMILY_QUERY) == 0:
         member_unsupported("neural session", operation)
         return 0
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     var a = SessionArgs(call[].values, call[].value_count)
     var arrays = SessionArrays(call[].arrays, call[].array_count, call[].array_ranks, call[].array_shapes,
                                call[].array_dtypes)
@@ -2922,14 +2922,14 @@ def session_member_program_new(session_state: Int, pid: Int, kind: Int) raises -
     output (C55). The caller wraps the handle into a C state of family 62 holding the session (C53 keep)."""
     if kind != SESSION_KIND_PROGRAM and kind != SESSION_KIND_IMPORTED:
         raise Error("RuntimeError: mojolearn core: a session program state is kind 2 or 4, got " + String(kind))
-    var owner = _SlotPtr(unsafe_from_address=_lookup(session_state, False))
+    var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(session_state))
     if owner[].kind != SESSION_KIND_SESSION or owner[].addr == 0:
         raise Error("ValueError: this session is closed")
     var made = SessionSlot()
     made.kind = kind
     made.owner = session_state
     made.pid = pid
-    return _mint(made^)
+    return _STORE.mint(made^)
 
 
 # ---------------------------------------------------------------- import_model and importers.onnx.read (lane nn2b2)
@@ -2959,7 +2959,7 @@ def session_member_import[E: Exec & Movable & Deinitable, KIND: Int](
     made_session.sid = _open_session(False)
     made_session.addr = Int(ops_session[E, KIND](made_session.sid))
     var sid = made_session.sid
-    var session_state = _mint(made_session^)
+    var session_state = _STORE.mint(made_session^)
     try:
         var source = label if label.byte_length() > 0 else path
         var r: OnnxImport
@@ -2996,13 +2996,13 @@ def session_member_import[E: Exec & Movable & Deinitable, KIND: Int](
         # by a program slot), made once here and read by every run (`_program_execute`'s int_outs): no per-run parse
         for q in range(len(r.out_names)):  # driver-loop: over the graph's outputs (descriptors, once)
             program.ints.append(1 if r.out_int32[q] != 0 else 0)
-        return _mint(program^)
+        return _STORE.mint(program^)
     except error:
         try:
-            var owner = _SlotPtr(unsafe_from_address=_lookup(session_state, False))
+            var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(session_state))
             owner[].addr = 0
             ops_session_close[E, KIND](sid)
-            _ = _lookup(session_state, True)
+            _ = _STORE.release(session_state)
         except:
             pass  # the first refusal is raised
         raise error^
@@ -3028,7 +3028,7 @@ def session_member_graph_info(handle: Int) raises -> Tuple[Int, String]:
     var entry = member_state_find(handle)
     if entry[].family != SESSION_FAMILY:
         raise Error("TypeError: import_model requires a graph returned by the native ONNX reader")
-    var slot = _SlotPtr(unsafe_from_address=_lookup(entry[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(entry[].state))
     if slot[].kind != SESSION_KIND_GRAPH or slot[].reader == 0:
         raise Error("TypeError: import_model requires a graph returned by the native ONNX reader")
     return (slot[].reader, slot[].source.copy())

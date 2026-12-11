@@ -51,8 +51,9 @@ from gbdt.gbdt_member import GbdtMemberImage, _member as gbdt_member
 from ensemble.forest_member_run import fm_member, FM_HEAD
 
 comptime CASES = 5
-# V8 (hand-numbers, 2026-12-08): ForestMemberStore's layout moved again (version 8). V7: lane fix-slots.
-comptime _FOREST_STORE: StaticString = "MojolearnForestMemberStoreV10Hostent5Test"
+# V8 (hand-numbers, 2026-12-08): ForestMemberStore's layout moved again (version 8). V7: lane fix-slots. V11 (lane
+# stores-rest): the store became MemberStoreTable[ForestMemberSlot].
+comptime _FOREST_STORE: StaticString = "MojolearnForestMemberStoreV11Hostent5Test"
 
 
 struct _NoImage(GbdtMemberImage):
