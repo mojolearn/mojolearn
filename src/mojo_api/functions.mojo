@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE MOJO ADAPTER'S FUNCTION CALL (lane A2-R, 2026-12-06; OVER THE C ENTRIES since lane mojo-over-c, 2026-12-09):
-one call of a public function of the core through the C root's entries (capi/mojolearn_core_capi.mojo
-mojolearn_function_find / _describe / _output / _call, called in process: mojo_api/member.mojo module note), so a Mojo
-user gets the same admission, refusal texts and outputs as every language, the core's process lock (taken by
-core/function_route.mojo `function_run` behind the entry) and the CPU column's forward of a GPU build (a host-only
-function, or one asked device='cpu', runs in the CPU library beside it: the entry forwards it).
+one call of a public function of the core through the exported C entries of the linked library (mojolearn_function_find
+/ _describe / _output / _call, mojo_api/capi_extern.mojo: mojo_api/member.mojo module note), so a Mojo user gets the
+same admission, refusal texts and outputs as every language, the core's process lock (taken behind the entry) and the
+CPU column's forward of a GPU library (a host-only function, or one asked device='cpu', runs in the CPU library beside
+it: the entry forwards it).
 
   id        `function_id(path)`: mojolearn_function_find, ONCE per path (keep the id; a call looks nothing up by name).
             Its visible outputs' names and kinds are read ONCE per id per process (mojolearn_function_describe /
@@ -22,23 +22,22 @@ THREADS: the core takes the process-wide lock itself for a function call (core/f
 a caller may call from any thread and serializes nothing. Serial by nature (one call); the function's body is parallel
 inside as its family is.
 """
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
-# THE ONE dtype table's codes (core/member_abi.mojo; capi/mojolearn_core.h MOJOLEARN_DTYPE_*)
-from core.member_abi import MEMBER_C64, MEMBER_C128
-from core.member_abi import MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_BF16
-from core.member_abi import MEMBER_BOOL  # (lane r8-cpp-rust: FunctionArray.bools)
-from core.member_abi import MEMBER_ESTIMATOR
-from core.member_abi import MEMBER_DATETIME_NS  # (lane arrow-y)
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from std.memory import ArcPointer
-from capi.mojolearn_core_capi import (
+from std.ffi import _Global
+# lane mojo-link-c: the header's words and the library's entries (mojo_api/capi_extern.mojo, generated from the
+# headers: THE ONE dtype table's codes, capi/mojolearn_core.h MOJOLEARN_DTYPE_*) and the adapter's own values
+# (mojo_api/values.mojo); were core/member_abi.mojo, core/member_schema_types.mojo, core/shared_slot.mojo and the C
+# root itself, called in process
+from mojo_api.capi_extern import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_C64, MEMBER_C128, MEMBER_U8, MEMBER_I8, MEMBER_U32,
+    MEMBER_BF16, MEMBER_BOOL, MEMBER_ESTIMATOR, MEMBER_DATETIME_NS, SCHEMA_VALUE_ESTIMATOR, CAPI_DTYPE_TEXT,
     mojolearn_function_find, mojolearn_function_describe, mojolearn_function_output, mojolearn_function_call,
     mojolearn_member_free,
 )
+from mojo_api.values import SchemaValue, slot_lock, slot_unlock
 from mojo_api.capi_pack import (
     c_named, c_text, text_of, capi_check, CKeys, result_has, result_size, result_f64, result_i64, result_text_bytes,
-    result_names, notices_into, result_free, CAPI_DTYPE_TEXT, TextBuffer,
+    result_names, notices_into, result_free, TextBuffer,
 )
 from mojo_api.member import mojo_api_error, text_labels, text_values, named_text
 # the one nested-RESULT reading and the one tree packer
@@ -470,13 +469,17 @@ struct _FunctionMeta(Defaultable, Movable):
     var metas: List[ArcPointer[_OutputsMeta]]
 
     def __init__(out self):
-        # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
+        # side-effect free besides building the value (a std `_Global`'s first creation may run it twice)
         self.lock = List[Int64](length=1, fill=Int64(0))
         self.ids = List[Int]()
         self.metas = List[ArcPointer[_OutputsMeta]]()
 
 
-comptime _FUNCTION_META = SharedSlot[_FunctionMeta, "MojolearnMojoApiFunctionMetaV2", 2]
+# lane mojo-link-c: a std `_Global` of this adapter (was core/shared_slot.mojo's SharedSlot; V3: the value is no longer
+# behind the SharedSlot layout word, so a process holding the old V2 slot never reads it as this one)
+comptime _FUNCTION_META = _Global[
+    StorageType=_FunctionMeta, name="MojolearnMojoApiFunctionMetaV3", init_fn=_FunctionMeta.__init__
+]
 
 
 def _read_meta(id: Int, mut names: List[String], mut kinds: List[Int]) raises:
@@ -503,26 +506,26 @@ def _function_meta(id: Int) raises -> ArcPointer[_OutputsMeta]:
     `function_plan_at`.)"""
     var slot = _FUNCTION_META.get_or_create_ptr()
     var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
-    shared_slot_lock(word)
+    slot_lock(word)
     for k in range(len(slot[].ids)):  # small-loop(the function ids this process called: a few)
         if slot[].ids[k] == id:
             var known = slot[].metas[k].copy()
-            shared_slot_unlock(word)
+            slot_unlock(word)
             return known^
-    shared_slot_unlock(word)
+    slot_unlock(word)
     var read_names = List[String]()
     var read_kinds = List[Int]()
     _read_meta(id, read_names, read_kinds)  # (outside the lock: the entries take their own; a second reader repeats it)
     var made = ArcPointer[_OutputsMeta](_OutputsMeta(read_names^, read_kinds^))
-    shared_slot_lock(word)
+    slot_lock(word)
     for k in range(len(slot[].ids)):  # small-loop(the function ids this process called)
         if slot[].ids[k] == id:
             var known = slot[].metas[k].copy()
-            shared_slot_unlock(word)
+            slot_unlock(word)
             return known^
     slot[].ids.append(id)
     slot[].metas.append(made.copy())
-    shared_slot_unlock(word)
+    slot_unlock(word)
     return made^
 
 
