@@ -82,7 +82,12 @@ const _CALL_FORM_SCALAR = Int64(5)
 # ABI 15 (lane adapters-thin, THE FORM OF A RESULT: mojolearn_result_form's form[1]; "@nesting" forms of its paths)
 const _RESULT_FORM_VALUE = Int64(0)
 const _RESULT_FORM_CSR = Int64(5)
+const _RESULT_FORM_STATE = Int64(2)         # lane adopt-jl-lean (B1): mojolearn_estimator_present's state forms
+const _RESULT_FORM_STATES = Int64(3)
+const _RESULT_FORM_NAMED_STATES = Int64(4)
 const _NESTING_TUPLE = Int64(2)
+const _NESTING_MAPPING = Int64(3)           # audit core-forms: an EMPTY mapping at that path (count 0)
+const _DTYPE_ESTIMATOR = Int64(13)          # a handle the caller GAVE (B3 / B4 / B1 param answers): `_Given`
 # MOJOLEARN_ARRAY_INOUT (x_dtype): the caller's own float32 X, by pointer and writable (the core decides copy=False)
 const _ARRAY_INOUT = Int64(512)
 const _OP_TRANSFORM = Int64(9)
@@ -3848,8 +3853,10 @@ function _result_by_name(r::Int64, names::Vector{String} = _result_names(r))
 end
 
 # The fields placed by their dotted names (a mapping node is a Vector of name => value pairs, in the core's order), then
-# the "@nesting" paths applied deepest first (the root "" last), then every mapping made Julia's.
-function _result_tree(r::Int64, names::Vector{String}, nested::Bool)
+# the "@nesting" paths applied deepest first (the root "" last), then every mapping made Julia's: a NamedTuple, or with
+# `dicts` (a caller's dict values: get_params, a grid candidate) a Dict as the old tree reader made it (String keys when
+# every key is a text). The path segments stay encoded until `_finish` decodes each key (`_key`).
+function _result_tree(r::Int64, names::Vector{String}, nested::Bool; dicts::Bool = false)
     root = Pair{String,Any}[]
     for n in names  # driver-loop: over the RESULT's fields (once per call)
         node = root
@@ -3859,7 +3866,42 @@ function _result_tree(r::Int64, names::Vector{String}, nested::Bool)
         end
         push!(node, String(parts[end]) => _result_field(r, n))
     end
-    return _finish(nested ? _nesting!(r, root) : root)
+    return _finish(nested ? _nesting!(r, root) : root, dicts)
+end
+
+# A handle the caller GAVE (a MOJOLEARN_DTYPE_ESTIMATOR field): mapped to the caller's own model by `_given`.
+struct _Given
+    handle::Int64
+end
+
+# The caller's models inside a value it gave (an Estimator, or one inside a Dict / NamedTuple / Vector / Tuple / Pair),
+# by the handle each had when given (the core answers that handle). Once per read; over the given value's structure.
+function _given_models!(models::Dict{Int64,Any}, x)
+    if x isa Estimator
+        getfield(x, :handle) == 0 || (models[getfield(x, :handle)] = x)
+    elseif x isa AbstractDict || x isa NamedTuple || x isa AbstractVector || x isa Tuple || x isa Pair
+        # driver-loop: over the caller's value's structure
+        x isa AbstractArray{<:Number} || foreach(e -> _given_models!(models, e), x isa AbstractDict ? values(x) : x)
+    end
+    return models
+end
+_given_models(m::Estimator) = foldl((d, p) -> _given_models!(d, last(p)), m.params; init = Dict{Int64,Any}())
+
+# Every `_Given` of a read value made the caller's own model (`models`, `_given_models`); a handle this model was not
+# given is refused in the old reader's words (`what`: the read). Once per read, over the value's structure.
+function _given(x, models::Dict{Int64,Any}, what::AbstractString)
+    if x isa _Given
+        haskey(models, x.handle) && return models[x.handle]
+        throw(MojolearnError(:NotImplementedError, "NotImplementedError: $what holds a model this Julia model was " *
+                                                   "not given (a loaded or returned model)"))
+    end
+    x isa NamedTuple && return map(e -> _given(e, models, what), x)
+    x isa Dict{String,Any} && return Dict{String,Any}(k => _given(e, models, what) for (k, e) in x)
+    x isa AbstractDict && return Dict{Any,Any}(k => _given(e, models, what) for (k, e) in x)
+    x isa Tuple && return map(e -> _given(e, models, what), x)
+    x isa Vector{Any} && return Any[_given(e, models, what) for e in x]
+    x isa AbstractVector{_Given} && return Any[_given(e, models, what) for e in x]
+    return x
 end
 
 function _child!(node::Vector{Pair{String,Any}}, key::String)
@@ -3896,31 +3938,71 @@ function _nesting!(r::Int64, root)
         path = String(paths[k])
         parent, key, node = nothing, "", root
         for seg in (isempty(path) ? SubString{String}[] : split(path, '.'))
+            # (audit core-forms EMPTY MAPPING: a mapping on the way that holds no field yet is made and placed, so an
+            # empty dict inside a dict that holds nothing else is not lost)
             parent, key = node, String(seg)
-            node = _node_at(node, key)
+            node = node isa Vector{Pair{String,Any}} ? _child_any!(node, key) : _node_at(node, key)
         end
         n = Int(counts[k])
-        # a container's items by position (an item with no field an empty mapping); a leaf field's elements
-        items = node isa Vector{Pair{String,Any}} ? Any[_node_at(node, string(i)) for i in 0:n-1] :
-                node isa AbstractArray ? Any[e for e in vec(node)] : Any[node]
-        made = Int(forms[k]) == _NESTING_TUPLE ? Tuple(items) : items
+        form = Int(forms[k])
+        if form == _NESTING_MAPPING
+            # MOJOLEARN_NESTING_MAPPING (count 0): an EMPTY mapping at that path (was made a list of 0 items)
+            made = Pair{String,Any}[]
+        else
+            # a container's items by position (an item with no field an empty mapping); a leaf field's elements
+            items = node isa Vector{Pair{String,Any}} ? Any[_node_at(node, string(i)) for i in 0:n-1] :
+                    node isa AbstractArray ? Any[e for e in vec(node)] : Any[node]
+            made = form == _NESTING_TUPLE ? Tuple(items) : items
+        end
         parent === nothing ? (root = made) : _place!(parent, key, made)
     end
     return root
 end
 
-function _finish(x)
+# The node at `key` of a mapping, made and placed (an empty mapping) when absent.
+function _child_any!(node::Vector{Pair{String,Any}}, key::String)
+    i = findfirst(p -> first(p) == key, node)
+    i === nothing || return last(node[i])
+    child = Pair{String,Any}[]
+    push!(node, key => child)
+    return child
+end
+
+# THE KEY SEGMENTS (header beside MOJOLEARN_NESTING_MAPPING; core/result_store.mojo): a path segment decoded, in the
+# header's order: a whole-segment mark ("%T" true, "%F" false, "%N" nothing), then "%r" (a float key: Python's repr),
+# "%i" (a negative int key), "%s" (a text that is empty or all digits), then "%2E" -> '.' and "%25" -> '%'; a segment of
+# decimal digits alone is an Int key (a list position, an int dict key). Names the core writes itself hold no '%'.
+function _key(k::String)
+    '%' in k || return (!isempty(k) && all(isdigit, k)) ? parse(Int, k) : k
+    k == "%T" && return true
+    k == "%F" && return false
+    k == "%N" && return nothing
+    unescape(s) = replace(replace(s, "%2E" => "."), "%25" => "%")
+    startswith(k, "%r") && return parse(Float64, unescape(k[3:end]))
+    startswith(k, "%i") && return parse(Int, k[3:end])
+    startswith(k, "%s") && return unescape(k[3:end])
+    return unescape(k)
+end
+
+# A placed tree made Julia's: a mapping a NamedTuple of its (text) keys, a Dict where a key is not a text (an Int key
+# from digits, a decoded number / Bool / nothing key); with `dicts`, every mapping a Dict (Dict{String,Any} when every
+# key is a text, as `_tree_julia` made a caller's dict).
+function _finish(x, dicts::Bool = false)
     if x isa Vector{Pair{String,Any}}
+        ks = Any[_key(first(p)) for p in x]
+        vals = Any[_finish(last(p), dicts) for p in x]
+        texts = all(k -> k isa String, ks)
+        if dicts
+            texts && return Dict{String,Any}(String(k) => v for (k, v) in zip(ks, vals))
+            return Dict{Any,Any}(zip(ks, vals))
+        end
         isempty(x) && return NamedTuple()
-        ks = String[first(p) for p in x]
-        vals = Any[_finish(last(p)) for p in x]
-        digit(k) = !isempty(k) && all(isdigit, k)
-        any(digit, ks) || return NamedTuple{Tuple(Symbol.(ks))}(Tuple(vals))
-        return Dict{Any,Any}((digit(k) ? parse(Int, k) : k) => v for (k, v) in zip(ks, vals))
+        texts && return NamedTuple{Tuple(Symbol.(ks))}(Tuple(vals))
+        return Dict{Any,Any}(zip(ks, vals))
     elseif x isa Tuple
-        return map(_finish, x)
+        return map(e -> _finish(e, dicts), x)
     elseif x isa Vector{Any}
-        return Any[_finish(e) for e in x]
+        return Any[_finish(e, dicts) for e in x]
     end
     return x
 end
@@ -3997,6 +4079,17 @@ function _result_field(result::Int64, name::String)
     end
     # (lane W2-GEN feature 10: a C64 / C128 / U8 / U32 / I8 field in its own Julia type; DATETIME_NS as Int64 ns)
     dtype[] == _DTYPE_NONE && return nothing
+    if dtype[] == _DTYPE_ESTIMATOR
+        # lane adopt-jl-lean (core-forms B3 / B4 / B1): a HANDLE the caller GAVE (a grid candidate's model, a
+        # get_params model): its int64 words copied once, each a `_Given` that `_given` maps to the caller's own model
+        n = rank[] == 0 ? 1 : Int(prod(@view shape[1:rank[]]))
+        hs = Vector{Int64}(undef, n)
+        n > 0 && GC.@preserve hs _check("result_get", ccall(_fp_result_get[], Int64,
+                                                            (Int64, Cstring, Ptr{Cvoid}, Int64, Int64, Ptr{Int64},
+                                                             Ptr{Int64}, Ptr{Int64}),
+                                                            result, name, pointer(hs), 8n, -1, rows, cols, dtype))
+        return rank[] == 0 ? _Given(hs[1]) : _Given.(hs)
+    end
     # thin3-g2 (thin2-core rows 29, 32): a BOOL field (a "bool" text output, a logical column) is Julia's Bool: its
     # bytes read as stored, then a BitArray (rank 0 a Bool), as `_text_value` made a "bool" output before
     is_bool = dtype[] == _DTYPE_BOOL
