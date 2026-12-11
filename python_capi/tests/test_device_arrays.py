@@ -132,7 +132,7 @@ def test_device_words_from_the_core():
 def test_metal_and_unknown_devices_are_refused_by_the_core(device_type, words):
     m, keep = _tensor(np.zeros(4, dtype=np.float32), device_type)
     rc, _d, _info = _describe(ctypes.addressof(m))
-    assert rc != 0 and words in rt._text_of_error("describe", rc)
+    assert rc != 0 and words in rt._text_of_error("describe", rc).text
 
 
 def test_an_unknown_major_version_and_a_read_only_tensor():
@@ -140,7 +140,7 @@ def test_an_unknown_major_version_and_a_read_only_tensor():
     m, keep = _tensor(a, 1, code=2, bits=64)
     v = _Versioned(2, 0, None, None, 0, m.tensor)
     rc, _d, _info = _describe(ctypes.addressof(v), rt._DLPACK_VERSIONED)
-    assert rc != 0 and "version 2.0" in rt._text_of_error("describe", rc)
+    assert rc != 0 and "version 2.0" in rt._text_of_error("describe", rc).text
     v = _Versioned(1, 0, None, None, 1, m.tensor)  # DLPACK_FLAG_BITMASK_READ_ONLY
     rc, d, info = _describe(ctypes.addressof(v), rt._DLPACK_VERSIONED)
     assert rc == 0 and info[0] == rt.LAYOUT_STRIDED and info[1] == 0 and d[1] == 1
