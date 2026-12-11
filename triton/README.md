@@ -86,11 +86,11 @@ the model loads, never ignored.
 
 ### Batching
 
-With `max_batch_size` > 0 and `dynamic_batching`, the requests of one batch are answered by ONE core call when the
-method answers rows of X row by row from the fitted model (`predict`, `predict_proba`, `transform`, ...: the core
-says so for each method). A fit method (`fit_transform`, `fit_predict`), a score and a function are called once per
-request. A batch of one request is passed without a copy; the requests of a larger batch are copied once into one
-buffer, and the answer once into each response.
+Each request is answered by one core call, also inside a batch the dynamic batcher formed: the requests of a batch
+are not joined into one X, because the core does not yet say for each method whether a row's answer depends on its
+own row only (a signal filter or a forecast answers rows that depend on their neighbours). A request's input is
+passed to the core without a copy, and an answer the core can size is written straight into the response.
+`max_batch_size` > 0 still lets a client send many rows in one request, which is one core call.
 
 ### Errors
 

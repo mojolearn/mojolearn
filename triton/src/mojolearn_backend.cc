@@ -27,15 +27,16 @@
 //
 // COPIES (each stated; nothing per row, per element or per step, except the text packing that Triton's BYTES format
 //   itself requires):
-//   - a batch of ONE request whose input is one buffer: no copy; X is the request's own buffer.
-//   - a batch of SEVERAL requests (the dynamic batcher), or one request whose input Triton holds in several buffers:
-//     ONE memcpy per buffer into one host buffer, so the core is called ONCE for the whole batch.
+//   - ONE CORE CALL PER REQUEST (audit triton, 2026-12-10: the requests of a dynamic batch are not joined, because the
+//     core states no row-independence of a method: InstanceStateCreate's TOMBSTONE). An input that Triton holds in
+//     one buffer (every tensor a client sends whole): no copy; X is the request's own buffer. An input Triton holds in
+//     several host buffers: ONE memcpy per buffer into one host buffer (the header has no list-of-blocks form for a
+//     dense array: Collect).
 //   - an answer of the DST form (mojolearn_member_output_form_x answers MOJOLEARN_CALL_FORM_DST): written by the core
-//     straight into Triton's response buffer for a batch of one request; for several requests into one host buffer
-//     and then one memcpy per request into its response buffer.
+//     straight into Triton's response buffer (no copy).
 //   - an answer the core keeps in a RESULT (several outputs, a list-form or keyword-sized answer, a fit's output, a
-//     Program's run, a function's outputs): ONE copy by mojolearn_result_get, into the response buffer (or, for
-//     several requests, into one host buffer and one memcpy per request).
+//     function's data-sized or entry-made output): ONE copy by mojolearn_result_get, into the response buffer.
+//   - a Program's run on GPU inputs: the core writes Triton's GPU output buffers device to device (no host copy).
 //   - a TEXT answer (a classifier's labels) is repacked once into Triton's BYTES elements (a 4-byte length, then the
 //     bytes): the form Triton defines, which the core does not write.
 //
@@ -241,7 +242,6 @@ struct InstanceState {
     int64_t query = -1;
     std::vector<std::string> core_outputs;  // the method's output names (mojolearn_estimator_method_output)
     std::vector<std::string> field_of;      // per configured output: the RESULT field it is read from
-    bool batchable = false;                 // one core call for a batch of several requests
 };
 
 // A RESULT handle freed when it goes (mojolearn_result_free: 0 is nothing to free).
@@ -600,13 +600,14 @@ TRITONSERVER_Error *InstanceStateCreate(TRITONBACKEND_ModelInstance *instance, M
     for (const IoSpec &o : m->outputs) {  // driver-loop: over the configured outputs
         s->field_of.push_back(m->outputs.size() == 1 && s->core_outputs.size() == 1 ? s->core_outputs[0] : o.name);
     }
-
-    // ONE CORE CALL PER BATCH: a method that answers rows of its X (or y) row by row from the fitted state; a fit
-    // (fit_transform, fit_predict), a scalar answer and a call with block arrays are answered per request
-    bool slot_inputs_only = true;
-    for (const IoSpec &in : m->inputs) slot_inputs_only = slot_inputs_only && (in.name == kSlotX || in.name == kSlotY);
-    s->batchable = m->max_batch_size > 0 && s->op != MOJOLEARN_OP_FIT && s->output_kind == MOJOLEARN_OUTPUT_ROWS &&
-                   slot_inputs_only;
+    // TOMBSTONE (audit triton, 2026-12-10): the "batchable" rule (one core call for the requests of a dynamic batch
+    // when max_batch_size > 0, the op is not a fit, the output kind is MOJOLEARN_OUTPUT_ROWS and the inputs are X / y
+    // only) was the backend's INFERENCE: MOJOLEARN_OUTPUT_ROWS says the answer has one row per input row, not that a
+    // row's answer depends on its own row only (a signal filter, a forecast over a horizon, an ECG detector answer rows
+    // that depend on their neighbours, and joining two requests' rows would change both answers silently). The core
+    // states no such fact today, so each request is one core call (see Execute). Owed to the core (behind-c-a): a
+    // per-method row-independence word in mojolearn_estimator_method; the batched form returns when the backend can
+    // ask it. Code recoverable at 8745db0579 (Collect over k requests, Scatter).
     *out = s;
     return nullptr;
 }
@@ -617,12 +618,11 @@ TRITONSERVER_Error *InstanceStateCreate(TRITONBACKEND_ModelInstance *instance, M
 struct Tensor {
     std::string name;
     TRITONSERVER_DataType dtype = TRITONSERVER_TYPE_INVALID;
-    std::vector<int64_t> shape;  // the call's shape: the requests' first extents summed for a batch of several
-    std::vector<int64_t> rows;   // each request's first extent (1 for a rank-0 input)
+    std::vector<int64_t> shape;  // the request's shape, as Triton gives it
     const void *data = nullptr;  // the request's own buffer, or `gathered`
     bool device = false;
     int64_t device_id = 0;
-    std::vector<char> gathered;  // THE ONE COPY of a batch of several requests (or of a request in several buffers)
+    std::vector<char> gathered;  // THE ONE COPY of a request whose input Triton holds in several buffers
     mojolearn_strided host{};
     mojolearn_device_array dev{};
 
@@ -660,102 +660,67 @@ struct Tensor {
     }
 };
 
-// The input `name` of requests[0 .. k): one request whose input is one buffer is taken as it is; several requests (a
-// batch: their first extents summed, the other extents equal) or several buffers are gathered by one memcpy per
-// buffer into one host buffer. A GPU buffer is taken only alone (one request, one buffer): it is never copied here.
-TRITONSERVER_Error *Collect(TRITONBACKEND_Request **requests, uint32_t k, const std::string &name, Tensor *t,
-                            bool *given) {
+// The input `name` of one request: an input Triton holds in one buffer (every input a client sends as one tensor) is
+// taken as it is, by pointer; an input Triton holds in several host buffers is gathered by one memcpy per buffer into
+// one host buffer (the core's strided descriptor is one block of memory; the header offers no list of blocks for a
+// dense X: its chunked form is the TABLE X, column pieces the core converts into its float32 X, a copy either way and
+// a different admission). A GPU input is taken only as one buffer: it is never copied here.
+TRITONSERVER_Error *Collect(TRITONBACKEND_Request *request, const std::string &name, Tensor *t, bool *given) {
     *given = false;
-    std::vector<TRITONBACKEND_Input *> ins(k, nullptr);
-    uint32_t present = 0;
-    for (uint32_t r = 0; r < k; ++r) {  // driver-loop: over the batch's requests
-        TRITONSERVER_Error *err = TRITONBACKEND_RequestInput(requests[r], name.c_str(), &ins[r]);
-        if (err != nullptr) {
-            TRITONSERVER_ErrorDelete(err);  // an optional input this request does not give
-            ins[r] = nullptr;
-        } else {
-            ++present;
-        }
-    }
-    if (present == 0) return nullptr;
-    if (present != k) {
-        return Refuse(TRITONSERVER_ERROR_INVALID_ARG,
-                      "input " + name + " is given by some requests of the batch and not by others");
+    TRITONBACKEND_Input *in = nullptr;
+    TRITONSERVER_Error *err = TRITONBACKEND_RequestInput(request, name.c_str(), &in);
+    if (err != nullptr) {
+        TRITONSERVER_ErrorDelete(err);  // an optional input this request does not give
+        return nullptr;
     }
     t->name = name;
-    uint64_t total_bytes = 0;
-    uint32_t total_buffers = 0;
-    for (uint32_t r = 0; r < k; ++r) {  // driver-loop: over the batch's requests
-        TRITONSERVER_DataType dtype = TRITONSERVER_TYPE_INVALID;
-        const int64_t *shape = nullptr;
-        uint32_t dims = 0, buffers = 0;
-        uint64_t bytes = 0;
-        RETURN_IF_ERROR(TRITONBACKEND_InputProperties(ins[r], nullptr, &dtype, &shape, &dims, &bytes, &buffers));
-        if (dims > 8) {
-            return Refuse(TRITONSERVER_ERROR_INVALID_ARG,
-                          "input " + name + " has " + std::to_string(dims) + " axes; a core array has at most 8");
-        }
-        if (r == 0) {
-            t->dtype = dtype;
-            t->shape.assign(shape, shape + dims);
-            if (CoreDtype(dtype) < 0) {
-                return Refuse(TRITONSERVER_ERROR_UNSUPPORTED,
-                              "input " + name + " is " + TRITONSERVER_DataTypeString(dtype) +
-                                  "; the core takes numbers and booleans as arrays (TYPE_STRING inputs are not "
-                                  "taken by this backend)");
-            }
-        } else {
-            bool same = dtype == t->dtype && dims == t->shape.size() && dims > 0;
-            for (uint32_t i = 1; same && i < dims; ++i) same = shape[i] == t->shape[i];
-            if (!same) {
-                return Refuse(TRITONSERVER_ERROR_INVALID_ARG,
-                              "input " + name + " differs in dtype or in an axis after the first between the "
-                              "requests of one batch");
-            }
-            t->shape[0] += shape[0];
-        }
-        t->rows.push_back(dims > 0 ? shape[0] : 1);
-        total_bytes += bytes;
-        total_buffers += buffers;
+    const int64_t *shape = nullptr;
+    uint32_t dims = 0, buffers = 0;
+    uint64_t bytes = 0;
+    RETURN_IF_ERROR(TRITONBACKEND_InputProperties(in, nullptr, &t->dtype, &shape, &dims, &bytes, &buffers));
+    if (dims > 8) {
+        return Refuse(TRITONSERVER_ERROR_INVALID_ARG,
+                      "input " + name + " has " + std::to_string(dims) + " axes; a core array has at most 8");
     }
-    if (k == 1 && total_buffers == 1) {
+    t->shape.assign(shape, shape + dims);
+    if (CoreDtype(t->dtype) < 0) {
+        return Refuse(TRITONSERVER_ERROR_UNSUPPORTED,
+                      "input " + name + " is " + TRITONSERVER_DataTypeString(t->dtype) +
+                          "; the core takes numbers and booleans as arrays (TYPE_STRING inputs are not taken by this "
+                          "backend)");
+    }
+    if (buffers == 1) {
         const void *buffer = nullptr;
         uint64_t size = 0;
         TRITONSERVER_MemoryType memory = TRITONSERVER_MEMORY_CPU;
         int64_t memory_id = 0;
-        RETURN_IF_ERROR(TRITONBACKEND_InputBuffer(ins[0], 0, &buffer, &size, &memory, &memory_id));
+        RETURN_IF_ERROR(TRITONBACKEND_InputBuffer(in, 0, &buffer, &size, &memory, &memory_id));
         t->data = buffer;
         t->device = memory == TRITONSERVER_MEMORY_GPU;
         t->device_id = memory_id;
-    } else {
-        t->gathered.resize(static_cast<size_t>(total_bytes));
-        size_t offset = 0;
-        for (uint32_t r = 0; r < k; ++r) {  // driver-loop: over the batch's requests
-            uint32_t buffers = 0;
-            RETURN_IF_ERROR(TRITONBACKEND_InputProperties(ins[r], nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                          &buffers));
-            for (uint32_t b = 0; b < buffers; ++b) {  // driver-loop: over one request's buffers (one copy each)
-                const void *buffer = nullptr;
-                uint64_t size = 0;
-                TRITONSERVER_MemoryType memory = TRITONSERVER_MEMORY_CPU;
-                int64_t memory_id = 0;
-                RETURN_IF_ERROR(TRITONBACKEND_InputBuffer(ins[r], b, &buffer, &size, &memory, &memory_id));
-                if (memory == TRITONSERVER_MEMORY_GPU) {
-                    return Refuse(TRITONSERVER_ERROR_UNSUPPORTED,
-                                  "input " + name + " is in GPU memory in several pieces (a batch of several "
-                                  "requests, or a request in several buffers); a GPU input goes to the core as ONE "
-                                  "device array and is never copied here: send it as one tensor of one request "
-                                  "(max_batch_size 0, or no dynamic batching)");
-                }
-                if (offset + size > t->gathered.size()) {
-                    return Refuse(TRITONSERVER_ERROR_INTERNAL, "input " + name + "'s buffers exceed its byte size");
-                }
-                if (size > 0) std::memcpy(t->gathered.data() + offset, buffer, static_cast<size_t>(size));
-                offset += static_cast<size_t>(size);
-            }
-        }
-        t->data = t->gathered.data();
+        *given = true;
+        return nullptr;
     }
+    t->gathered.resize(static_cast<size_t>(bytes));
+    size_t offset = 0;
+    for (uint32_t b = 0; b < buffers; ++b) {  // driver-loop: over the request's buffers (one copy each)
+        const void *buffer = nullptr;
+        uint64_t size = 0;
+        TRITONSERVER_MemoryType memory = TRITONSERVER_MEMORY_CPU;
+        int64_t memory_id = 0;
+        RETURN_IF_ERROR(TRITONBACKEND_InputBuffer(in, b, &buffer, &size, &memory, &memory_id));
+        if (memory == TRITONSERVER_MEMORY_GPU) {
+            return Refuse(TRITONSERVER_ERROR_UNSUPPORTED,
+                          "input " + name + " is in GPU memory in several buffers; a GPU input goes to the core as "
+                          "ONE device array and is never copied here: send it as one tensor");
+        }
+        if (offset + size > t->gathered.size()) {
+            return Refuse(TRITONSERVER_ERROR_INTERNAL, "input " + name + "'s buffers exceed its byte size");
+        }
+        if (size > 0) std::memcpy(t->gathered.data() + offset, buffer, static_cast<size_t>(size));
+        offset += static_cast<size_t>(size);
+    }
+    t->data = t->gathered.data();
     *given = true;
     return nullptr;
 }
@@ -797,41 +762,11 @@ TRITONSERVER_Error *HostOutput(TRITONBACKEND_Response *response, const IoSpec &o
 
 // ---- outputs -----------------------------------------------------------------------------------------------------
 
-// One answer laid out for several requests: `bytes` of `shape` (first extent the batch's rows), cut by the requests'
-// rows into their responses (one memcpy each).
-TRITONSERVER_Error *Scatter(const IoSpec &out, const char *bytes, const std::vector<int64_t> &shape,
-                            TRITONBACKEND_Request **requests, uint32_t k, TRITONBACKEND_Response **responses,
-                            const std::vector<int64_t> &rows) {
-    int64_t total = 0;
-    for (int64_t r : rows) total += r;
-    if (shape.empty() || shape[0] != total) {
-        return Refuse(TRITONSERVER_ERROR_INTERNAL,
-                      "output " + out.name + " is not laid out by the batch's rows (" + std::to_string(total) +
-                          "): it cannot be cut into the requests' answers");
-    }
-    int64_t row_bytes = static_cast<int64_t>(TRITONSERVER_DataTypeByteSize(out.dtype));
-    for (size_t i = 1; i < shape.size(); ++i) row_bytes *= shape[i];
-    std::vector<int64_t> piece(shape);
-    size_t offset = 0;
-    for (uint32_t r = 0; r < k; ++r) {  // driver-loop: over the batch's requests (one memcpy each)
-        const size_t size = static_cast<size_t>(rows[r] * row_bytes);
-        if (responses[r] != nullptr && Requested(requests[r], out.name)) {
-            piece[0] = rows[r];
-            void *buffer = nullptr;
-            RETURN_IF_ERROR(HostOutput(responses[r], out, piece.data(), static_cast<uint32_t>(piece.size()), size,
-                                       &buffer));
-            if (size > 0) std::memcpy(buffer, bytes + offset, size);
-        }
-        offset += size;
-    }
-    return nullptr;
-}
-
 // A TEXT field (NUL-ended UTF-8 values back to back) as Triton BYTES elements (a 4-byte little-endian length, then
 // the bytes): the form Triton defines, built once per response.
 TRITONSERVER_Error *EmitText(int64_t result, const std::string &field, const IoSpec &out, const int64_t *shape,
-                             int64_t rank, TRITONBACKEND_Request **requests, uint32_t k,
-                             TRITONBACKEND_Response **responses, const std::vector<int64_t> &rows) {
+                             int64_t rank, TRITONBACKEND_Request *request, TRITONBACKEND_Response *response) {
+    if (response == nullptr || !Requested(request, out.name)) return nullptr;
     if (out.dtype != TRITONSERVER_TYPE_BYTES) {
         return Refuse(TRITONSERVER_ERROR_INVALID_ARG,
                       "output " + out.name + ": the core answers text: declare its data_type TYPE_STRING");
@@ -851,54 +786,37 @@ TRITONSERVER_Error *EmitText(int64_t result, const std::string &field, const IoS
         spans.emplace_back(start, end - start);
         start = end + 1;
     }
-    std::vector<int64_t> full(shape, shape + rank);
-    std::vector<int64_t> per(rows);
-    if (k == 1) per.assign(1, static_cast<int64_t>(spans.size()));
-    int64_t total = 0;
-    for (int64_t r : per) total += r;
-    if (total != static_cast<int64_t>(spans.size())) {
-        return Refuse(TRITONSERVER_ERROR_INTERNAL, "output " + out.name + " holds " + std::to_string(spans.size()) +
-                                                       " texts for " + std::to_string(total) + " rows");
-    }
-    size_t at = 0;
-    for (uint32_t r = 0; r < k; ++r) {  // driver-loop: over the batch's requests
-        const size_t n = static_cast<size_t>(per[r]);
-        if (responses[r] != nullptr && Requested(requests[r], out.name)) {
-            uint64_t size = 0;
-            for (size_t i = at; i < at + n; ++i) size += 4 + spans[i].second;
-            std::vector<int64_t> piece = full.empty() ? std::vector<int64_t>{static_cast<int64_t>(n)} : full;
-            if (k > 1) piece[0] = static_cast<int64_t>(n);
-            void *buffer = nullptr;
-            RETURN_IF_ERROR(HostOutput(responses[r], out, piece.data(), static_cast<uint32_t>(piece.size()), size,
-                                       &buffer));
-            char *p = static_cast<char *>(buffer);
-            for (size_t i = at; i < at + n; ++i) {
-                const uint32_t len = static_cast<uint32_t>(spans[i].second);
-                const unsigned char word[4] = {static_cast<unsigned char>(len), static_cast<unsigned char>(len >> 8),
-                                               static_cast<unsigned char>(len >> 16),
-                                               static_cast<unsigned char>(len >> 24)};
-                std::memcpy(p, word, 4);
-                std::memcpy(p + 4, raw.data() + spans[i].first, len);
-                p += 4 + len;
-            }
-        }
-        at += n;
+    // the response's shape: the field's own (the core's); a rank-0 field holding several texts is a vector of them
+    std::vector<int64_t> piece(shape, shape + rank);
+    if (piece.empty()) piece.push_back(static_cast<int64_t>(spans.size()));
+    uint64_t size = 0;
+    for (const auto &span : spans) size += 4 + span.second;
+    void *buffer = nullptr;
+    RETURN_IF_ERROR(HostOutput(response, out, piece.data(), static_cast<uint32_t>(piece.size()), size, &buffer));
+    char *p = static_cast<char *>(buffer);
+    for (const auto &span : spans) {  // Triton's BYTES form: a 4-byte length, then the bytes (one pass)
+        const uint32_t len = static_cast<uint32_t>(span.second);
+        const unsigned char word[4] = {static_cast<unsigned char>(len), static_cast<unsigned char>(len >> 8),
+                                       static_cast<unsigned char>(len >> 16), static_cast<unsigned char>(len >> 24)};
+        std::memcpy(p, word, 4);
+        std::memcpy(p + 4, raw.data() + span.first, len);
+        p += 4 + len;
     }
     return nullptr;
 }
 
 // Field `field` of a RESULT into output `out`: ONE copy by mojolearn_result_get, in the output's dtype (the core
-// converts), straight into the response buffer for one request, else into one host buffer cut by the requests' rows.
+// converts), straight into the response buffer.
 TRITONSERVER_Error *EmitField(int64_t result, const std::string &field, const IoSpec &out,
-                              TRITONBACKEND_Request **requests, uint32_t k, TRITONBACKEND_Response **responses,
-                              const std::vector<int64_t> &rows) {
+                              TRITONBACKEND_Request *request, TRITONBACKEND_Response *response) {
+    if (response == nullptr || !Requested(request, out.name)) return nullptr;
     int64_t rank = 0;
     int64_t shape[8] = {0, 0, 0, 0, 0, 0, 0, 0};
     CORE_CHECK("mojolearn_result_shape", mojolearn_result_shape(result, field.c_str(), &rank, shape));
     int64_t frows = 0, fcols = 0, fdtype = 0;
     CORE_CHECK("mojolearn_result_get", mojolearn_result_get(result, field.c_str(), nullptr, 0, -1, &frows, &fcols,
                                                                 &fdtype));
-    if (fdtype == MOJOLEARN_DTYPE_TEXT) return EmitText(result, field, out, shape, rank, requests, k, responses, rows);
+    if (fdtype == MOJOLEARN_DTYPE_TEXT) return EmitText(result, field, out, shape, rank, request, response);
     if (fdtype == MOJOLEARN_DTYPE_NONE) return nullptr;  // Python's None: the output is absent from the response
     const int64_t word = CoreDtype(out.dtype);
     if (word < 0) {
@@ -907,24 +825,14 @@ TRITONSERVER_Error *EmitField(int64_t result, const std::string &field, const Io
     }
     uint64_t bytes = TRITONSERVER_DataTypeByteSize(out.dtype);
     for (int64_t i = 0; i < rank; ++i) bytes *= static_cast<uint64_t>(shape[i]);
-    if (k == 1) {
-        if (responses[0] == nullptr || !Requested(requests[0], out.name)) return nullptr;
-        void *buffer = nullptr;
-        RETURN_IF_ERROR(HostOutput(responses[0], out, shape, static_cast<uint32_t>(rank), bytes, &buffer));
-        if (bytes > 0) {
-            CORE_CHECK("mojolearn_result_get",
-                           mojolearn_result_get(result, field.c_str(), buffer, static_cast<int64_t>(bytes), word,
-                                                nullptr, nullptr, nullptr));
-        }
-        return nullptr;
-    }
-    std::vector<char> scratch(static_cast<size_t>(bytes));
+    void *buffer = nullptr;
+    RETURN_IF_ERROR(HostOutput(response, out, shape, static_cast<uint32_t>(rank), bytes, &buffer));
     if (bytes > 0) {
-        CORE_CHECK("mojolearn_result_get", mojolearn_result_get(result, field.c_str(), scratch.data(),
-                                                                    static_cast<int64_t>(bytes), word, nullptr,
-                                                                    nullptr, nullptr));
+        CORE_CHECK("mojolearn_result_get", mojolearn_result_get(result, field.c_str(), buffer,
+                                                                static_cast<int64_t>(bytes), word, nullptr, nullptr,
+                                                                nullptr));
     }
-    return Scatter(out, scratch.data(), std::vector<int64_t>(shape, shape + rank), requests, k, responses, rows);
+    return nullptr;
 }
 
 // One scalar (a score, a function's scalar output) as a float64 [1] output.
@@ -944,16 +852,15 @@ TRITONSERVER_Error *EmitScalar(double value, const IoSpec &out, TRITONBACKEND_Re
 
 // ---- the calls ---------------------------------------------------------------------------------------------------
 
-// ONE CORE CALL of the method over requests[0 .. k) (k > 1 only for a batchable method).
-TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request **requests, uint32_t k,
-                                TRITONBACKEND_Response **responses) {
+// ONE CORE CALL of the method for one request.
+TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request *request, TRITONBACKEND_Response *response) {
     ModelState *m = s->model;
     std::vector<Tensor> tensors;
     tensors.reserve(m->inputs.size());
     for (const IoSpec &in : m->inputs) {  // driver-loop: over the configured inputs (a few)
         Tensor t;
         bool given = false;
-        RETURN_IF_ERROR(Collect(requests, k, in.name, &t, &given));
+        RETURN_IF_ERROR(Collect(request, in.name, &t, &given));
         if (!given) continue;
         if (t.device && s->kind != TRITONSERVER_INSTANCEGROUPKIND_GPU) {
             return Refuse(TRITONSERVER_ERROR_INVALID_ARG,
@@ -985,7 +892,7 @@ TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request **reques
             adtypes.push_back(t.device ? (MOJOLEARN_LAYOUT_DEVICE | CoreDtype(t.dtype)) : MOJOLEARN_LAYOUT_STRIDED);
         }
     }
-    // A DEVICE RUN (a GPU input: only a block entry, k is 1): the core reads "the program's inputs, then ONE DEVICE
+    // A DEVICE RUN (a GPU input: only a block entry): the core reads "the program's inputs, then ONE DEVICE
     // ARRAY PER PROGRAM OUTPUT, which the core writes" (mojolearn_core.h MOJOLEARN_LAYOUT_DEVICE). Each configured
     // output is allocated by Triton in GPU memory, of the configured dims (the batch axis: the first input's rows), and
     // lent to the core in the block under its name; the core writes it device to device and refuses in its own words
@@ -1010,15 +917,16 @@ TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request **reques
             }
             bytes *= static_cast<uint64_t>(d);
         }
-        if (responses[0] == nullptr || shape.size() > 8) {
+        if (response == nullptr || shape.size() > 8) {
             return Refuse(TRITONSERVER_ERROR_INTERNAL, "output " + out.name + " cannot be lent to the core");
         }
         TRITONBACKEND_Output *output = nullptr;
-        RETURN_IF_ERROR(TRITONBACKEND_ResponseOutput(responses[0], &output, out.name.c_str(), out.dtype, shape.data(),
+        RETURN_IF_ERROR(TRITONBACKEND_ResponseOutput(response, &output, out.name.c_str(), out.dtype, shape.data(),
                                                      static_cast<uint32_t>(shape.size())));
         void *buffer = nullptr;
         TRITONSERVER_MemoryType memory = TRITONSERVER_MEMORY_GPU;
-        int64_t memory_id = first_device->device_id;
+        int64_t memory_id = s->device_id;  // the instance's GPU (0: InstanceStateCreate); an input elsewhere the core
+                                           // refuses in its words (another ordinal)
         RETURN_IF_ERROR(TRITONBACKEND_OutputBuffer(output, &buffer, bytes, &memory, &memory_id));
         if (memory != TRITONSERVER_MEMORY_GPU) {
             return Refuse(TRITONSERVER_ERROR_UNAVAILABLE,
@@ -1044,7 +952,6 @@ TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request **reques
         ashapes.push_back(shape.data());
         adtypes.push_back(MOJOLEARN_LAYOUT_DEVICE | d.dtype);
     }
-    const std::vector<int64_t> rows = x != nullptr ? x->rows : (y != nullptr ? y->rows : std::vector<int64_t>(k, 1));
     const int64_t query = s->op == MOJOLEARN_OP_FIT ? s->fit_output : (s->query >= 0 ? s->query + 1 : 0);
     const int64_t flags = query | MOJOLEARN_CALL_NOTICES;
     const int64_t n_arrays = static_cast<int64_t>(akeys.size());
@@ -1080,7 +987,7 @@ TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request **reques
     double value = std::numeric_limits<double>::quiet_NaN();
 
     if (dst_path) {
-        // THE CORE WRITES THE ANSWER: into the response buffer (one request) or one host buffer cut per request
+        // THE CORE WRITES THE ANSWER straight into the response buffer (no copy)
         const IoSpec &out = m->outputs[0];
         uint64_t bytes = TRITONSERVER_DataTypeByteSize(out.dtype);
         for (int64_t e : answer) bytes *= static_cast<uint64_t>(e);
@@ -1094,10 +1001,12 @@ TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request **reques
         }
         std::vector<char> scratch;
         void *dst = nullptr;
-        if (k == 1 && responses[0] != nullptr && Requested(requests[0], out.name)) {
-            RETURN_IF_ERROR(HostOutput(responses[0], out, answer.data(), static_cast<uint32_t>(answer.size()), bytes,
+        if (response != nullptr && Requested(request, out.name)) {
+            RETURN_IF_ERROR(HostOutput(response, out, answer.data(), static_cast<uint32_t>(answer.size()), bytes,
                                        &dst));
         } else {
+            // the client asked for no output of this one-output method: the call still runs (it checks the request
+            // in the core's words) into a buffer of its own
             scratch.resize(static_cast<size_t>(bytes));
             dst = scratch.data();
         }
@@ -1115,7 +1024,6 @@ TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request **reques
         } else if (rc != 0) {
             return CoreError(rc, "mojolearn_member_call_named");
         }
-        if (k > 1) return Scatter(out, scratch.data(), answer, requests, k, responses, rows);
         return nullptr;
     }
 
@@ -1135,8 +1043,8 @@ TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request **reques
     if (first_device != nullptr) return nullptr;  // a device run: the core wrote every output into Triton's buffers
     for (size_t o = 0; o < m->outputs.size(); ++o) {  // driver-loop: over the configured outputs (a few)
         if (kept.handle == 0 && s->output_kind == MOJOLEARN_OUTPUT_SCALAR) {
-            // a score answered in *value (k is 1: a scalar answer is never batched)
-            RETURN_IF_ERROR(EmitScalar(value, m->outputs[o], requests[0], responses[0]));
+            // a score answered in *value
+            RETURN_IF_ERROR(EmitScalar(value, m->outputs[o], request, response));
             continue;
         }
         if (kept.handle == 0) {
@@ -1144,7 +1052,7 @@ TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request **reques
                           "the core kept no answer for output " + m->outputs[o].name + " of " + s->cls + "." +
                               m->method);
         }
-        RETURN_IF_ERROR(EmitField(kept.handle, s->field_of[o], m->outputs[o], requests, k, responses, rows));
+        RETURN_IF_ERROR(EmitField(kept.handle, s->field_of[o], m->outputs[o], request, response));
     }
     return nullptr;
 }
@@ -1157,7 +1065,7 @@ TRITONSERVER_Error *ServeFunction(InstanceState *s, TRITONBACKEND_Request *reque
     for (const IoSpec &in : m->inputs) {  // driver-loop: over the configured inputs (a few)
         Tensor t;
         bool given = false;
-        RETURN_IF_ERROR(Collect(&request, 1, in.name, &t, &given));
+        RETURN_IF_ERROR(Collect(request, in.name, &t, &given));
         if (!given) continue;
         if (t.device) {
             // a function's arrays are host arrays (mojolearn_core.h: a caller's device array is read only by a
@@ -1204,7 +1112,6 @@ TRITONSERVER_Error *ServeFunction(InstanceState *s, TRITONBACKEND_Request *reque
                                                 nullptr, nullptr));
         }
     }
-    const std::vector<int64_t> rows(1, 1);
     for (const IoSpec &out : m->outputs) {  // driver-loop: over the configured outputs (a few)
         const FunctionOutput *fo = nullptr;
         for (const FunctionOutput &f : m->function_outputs) {
@@ -1214,7 +1121,7 @@ TRITONSERVER_Error *ServeFunction(InstanceState *s, TRITONBACKEND_Request *reque
         if (fo->scalar >= 0) {
             RETURN_IF_ERROR(EmitScalar(values[static_cast<size_t>(fo->scalar)], out, request, response));
         } else if (kept.handle != 0) {
-            RETURN_IF_ERROR(EmitField(kept.handle, out.name, out, &request, 1, &response, rows));
+            RETURN_IF_ERROR(EmitField(kept.handle, out.name, out, request, response));
         }
     }
     return nullptr;
@@ -1349,17 +1256,13 @@ TRITONBACKEND_ISPEC TRITONSERVER_Error *TRITONBACKEND_ModelInstanceExecute(TRITO
         TRITONSERVER_ErrorDelete(err);
     };
 
+    // ONE CORE CALL PER REQUEST (audit triton: the core states no row-independence of a method, so the requests of a
+    // dynamic batch are never joined into one X here; InstanceStateCreate's TOMBSTONE)
     const uint64_t compute_start = NowNs();
-    if (s->model->function >= 0) {
-        for (uint32_t r = 0; r < request_count; ++r) {  // driver-loop: one function call per request
-            answer(r, 1, ServeFunction(s, requests[r], responses[r]));
-        }
-    } else if (s->batchable && request_count > 1) {
-        answer(0, request_count, ServeMethod(s, requests, request_count, responses.data()));
-    } else {
-        for (uint32_t r = 0; r < request_count; ++r) {  // driver-loop: one method call per request (not batchable)
-            answer(r, 1, ServeMethod(s, &requests[r], 1, &responses[r]));
-        }
+    const bool function = s->model->function >= 0;
+    for (uint32_t r = 0; r < request_count; ++r) {  // driver-loop: over the batch's requests, one core call each
+        answer(r, 1,
+               function ? ServeFunction(s, requests[r], responses[r]) : ServeMethod(s, requests[r], responses[r]));
     }
     const uint64_t compute_end = NowNs();
 
