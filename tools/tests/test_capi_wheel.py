@@ -99,3 +99,23 @@ def test_the_set_audit_reads_the_owned_host_math_of_every_shipped_library():
     assert "wheel audit: host math: libmojolearn_core.so: sin" in host
     assert "wheel audit: host math: libKGENCompilerRTShared.so: depends on libm.so.6" in host
     assert any("no wheel ships libMojolearnMath" in p for p in host)
+
+
+def test_every_front_of_a_split_set_holds_every_unit():
+    # lane reuse-probe (2026-12-11): Linux ships the split library; a front opens a unit only at its first use, so a
+    # unit missing beside one front is refused by the set audit (a `fast` AMD front: no device-code audit applies)
+    from test_host_math import elf
+    img = elf(["memcpy"], [], ["libc.so.6"])
+    libs = {"libmojolearn_core.so": img, "libmojolearn_unit_linear.so": img, "libmojolearn_unit_trees.so": img,
+            "libmojolearn_core_gfx942_fast.so": img, "libmojolearn_unit_linear_gfx942_fast.so": img}
+
+    def lacking(found):
+        return [p for p in W.audit_set([{"platform": "linux", "libs": found, "columns": None, "units": None,
+                                         "role": "core"}]) if "ships without the units" in p]
+    assert lacking(libs) == ["linux: the front libmojolearn_core_gfx942_fast.so ships without the units trees that "
+                             "the other fronts carry"]
+    assert lacking(dict(libs, **{"libmojolearn_unit_trees_gfx942_fast.so": img})) == []
+    # a single library packed beside split ones holds none of them
+    single = {"libmojolearn_core.so": img, "libmojolearn_core_gfx942_fast.so": img,
+              "libmojolearn_unit_linear_gfx942_fast.so": img}
+    assert any("libmojolearn_core.so ships without the units linear" in p for p in lacking(single))

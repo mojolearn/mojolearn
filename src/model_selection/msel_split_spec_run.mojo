@@ -26,12 +26,11 @@ parameter should not be None.", as the door refuses it.
 
 No Python object is read, built or called here.
 """
-from std.sys.info import size_of
 from std.builtin.sort import sort
 from std.collections import Dict
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.label_encode import host_unique_inverse, LABEL_KIND_F64
 from model_selection.msel_split_plan_run import (
@@ -599,105 +598,39 @@ def msel_sides_i32(sides: MselSides, mut train: List[List[Int32]], mut test: Lis
 # the store's lock. Serial by nature: the store's bookkeeping.
 
 
-struct _SpecSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
-    var spec: MselSplitSpec
+#: a released, foreign or made-up spec handle's refusal (the store's `gone` parameter)
+comptime _SPEC_GONE = "RuntimeError: mojolearn: a splitter spec handle is not live"
 
-    def __init__(out self):
-        self.generation = 0
-        self.live = False
-        self.spec = MselSplitSpec()
-
-
-struct _SpecStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[_SpecSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[_SpecSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _SPECS = SharedSlot[_SpecStore, "MojolearnMselSplitSpecStoreV1", 1]
-comptime _SpecSlotPtr = MutPointer[_SpecSlot, MutUntrackedOrigin]
-
-
-def _spec_lock() raises -> MutPointer[Int64, MutUntrackedOrigin]:
-    var store = _SPECS.get_or_create_ptr()
-    return rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-
-
-def _spec_address(index: Int) raises -> Int:
-    var store = _SPECS.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[_SpecSlot]()
+# THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as _SpecSlot /
+# _SpecStore / _spec_lock / _spec_address / _spec_slot and the store halves of msel_spec_mint / _copy / _release (same
+# lock, same handle words, the same refusal words through `gone`, chunk 64 kept). The spec is the store's state itself;
+# FIT's copy is made under the store's lock through `hold`, as before. The too-many refusal now reads "too many live
+# splitter spec member states" (the store's one form; was "too many live splitter specs"). V2 / 2: the store became
+# MemberStoreTable[MselSplitSpec] (generation / live in the store's cell).
+comptime _SPECS = MemberStore[MselSplitSpec, "MojolearnMselSplitSpecStoreV2", 2, "splitter spec", _CHUNK, _INDEX_SPAN, _SPEC_GONE]
+comptime _SpecPtr = MutPointer[MselSplitSpec, MutUntrackedOrigin]
 
 
 def msel_spec_mint(spec: MselSplitSpec) raises -> Int:
     """UNPACK: keep a copy of `spec`; the handle (>= 1) goes into the
     member's words. Released by `msel_spec_release`."""
-    var store = _SPECS.get_or_create_ptr()
-    var lock = _spec_lock()
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live splitter specs")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[_SpecSlot](length=_CHUNK, fill=_SpecSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SpecSlotPtr(unsafe_from_address=_spec_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].spec = spec.copy()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _spec_slot(handle: Int) raises -> Int:
-    var store = _SPECS.get_or_create_ptr()
-    var index = handle % _INDEX_SPAN - 1
-    var generation = handle // _INDEX_SPAN
-    if handle <= 0 or index < 0 or index >= store[].count:
-        raise Error("RuntimeError: mojolearn: a splitter spec handle is not live")
-    var slot = _SpecSlotPtr(unsafe_from_address=_spec_address(index))
-    if not slot[].live or slot[].generation != generation:
-        raise Error("RuntimeError: mojolearn: a splitter spec handle is not live")
-    return Int(slot)
+    return _SPECS.mint(spec.copy())
 
 
 def msel_spec_copy(handle: Int) raises -> MselSplitSpec:
     """FIT: the spec of `handle`, copied under the store's lock."""
-    var lock = _spec_lock()
-    shared_slot_lock(lock)
+    var held = _SPECS.hold(handle)
     try:
-        var slot = _SpecSlotPtr(unsafe_from_address=_spec_slot(handle))
-        return slot[].spec.copy()
+        if held.state == 0:
+            raise Error(_SPEC_GONE)
+        return _SpecPtr(unsafe_from_address=held.state)[].copy()
     finally:
-        shared_slot_unlock(lock)
+        held.unlock()
 
 
 def msel_spec_release(handle: Int):
     """The admission's capsule destructor. Never raises."""
     try:
-        var store = _SPECS.get_or_create_ptr()
-        var lock = _spec_lock()
-        shared_slot_lock(lock)
-        try:
-            var slot = _SpecSlotPtr(unsafe_from_address=_spec_slot(handle))
-            slot[].live = False
-            slot[].spec = MselSplitSpec()
-            store[].free.append(handle % _INDEX_SPAN - 1)
-        finally:
-            shared_slot_unlock(lock)
+        _ = _SPECS.release(handle)
     except:
         pass

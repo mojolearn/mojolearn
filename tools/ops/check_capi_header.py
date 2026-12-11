@@ -150,6 +150,8 @@ INTERNAL_EXPORTS = {
     # lane mgpu-evidence: tools/ops/multi_gpu_evidence.py's entry (out_path, max_devices, processes, parts, mode);
     # lane mgpu-procs added `mode` (the OS-process form's role words)
     "mojolearn_verify_multi_gpu": 5,
+    # lane reuse-probe (2026-12-11): THE VERSION PROBE's word (tools/ops/core_verify_probe.py; tools/release_changed.py)
+    "mojolearn_core_version_probe": 1,
 }
 
 #: ABI 14 (lane wire5-gen): the move lanes' words, pinned as their RESULTs state them (the mirror rules tie each to

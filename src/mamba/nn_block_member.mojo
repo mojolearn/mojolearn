@@ -110,7 +110,7 @@ without the copy (the doors' "drop").
   host copy of the weights or the pieces.
 
 SECOND BINARY: compiled into the C library only (it reads the C library's column constant); its state store is a
-process slot by name, `MojolearnNNBlockMemberStoreV4`: a second C library in the process shares it by name with the
+process slot by name, `MojolearnNNBlockMemberStoreV5`: a second C library in the process shares it by name with the
 same source and layout, and each state remembers nothing of its library but the entries this file names at compile
 time (a handle used through the other library runs that library's entries on the same words). The bodies it calls are
 the Python images' too; their process slots (the block program caches of mamba/impl/mamba_block_program.mojo, the
@@ -127,7 +127,6 @@ inside; GPU only on a GPU column, the host loops here are driver loops over toke
 """
 from std.math import isfinite, inf
 from std.memory import bitcast, unsafe_memcpy, alloc
-from std.sys.info import size_of
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
@@ -140,7 +139,7 @@ from core.member_abi import (
 from core.entry_table import EntryRef, entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStoreFixed
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, member_route_device_refusal
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.member_lent import MEMBER_LENT_GIVEN, MEMBER_LENT_TAIL_WORDS  # lane parity-large-b: lent state arrays
@@ -337,8 +336,6 @@ def _tuple_text(names: List[String], count: Int) -> String:
 
 struct NNBlockSlot(Copyable, Movable, Defaultable):
     """One state of any kind (module note): the fields its kind reads; the rest stay empty."""
-    var generation: Int
-    var live: Bool
     var kind: Int
     # a block's configuration (copied into a session at open)
     var d_model: Int
@@ -414,8 +411,6 @@ struct NNBlockSlot(Copyable, Movable, Defaultable):
     var view: List[Float32]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = -1
         self.d_model = 0
         self.d_inner = 0
@@ -494,93 +489,32 @@ comptime _CHUNK = 256
 comptime _CHUNKS = 4096
 #: The slot field of a handle (2^24): a handle stays below 2^52, exact as a float64 option word too.
 comptime _INDEX_SPAN = 16777216
+#: A cell's generation wraps to 1 here (2^28): the handle stays below 2^52, far beyond a stale handle's life.
+comptime _GENERATIONS = 268435456
 
 
-struct NNBlockStore(Defaultable, Movable):
-    var lock: List[Int64]
-    var chunks: List[List[NNBlockSlot]]
-    var addresses: List[Int]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION); `addresses` is sized
-        # here once and never grows, so a reader indexes it with no lock (core/member_state_table.mojo's form)
-        self.lock = List[Int64](length=1, fill=Int64(0))
-        self.chunks = List[List[NNBlockSlot]]()
-        self.addresses = List[Int](length=_CHUNKS, fill=0)
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[NNBlockStore, "MojolearnNNBlockMemberStoreV4", 4]  # V4: NNBlockSlot.given_flat (lane leftovers-b)
+# THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo's lock-free form `MemberStoreFixed`, the process
+# this file carried as NNBlockStore / the store half of _mint / _at / _release: the same chunk address table sized once
+# (no lock per lookup), the same bound (_CHUNKS * _CHUNK live states), generation wrap, handle words and refusals. FREE
+# is tested again under the lock and refused there when a concurrent FREE of the same handle won (was: the loser
+# returned silently); the state is dropped after the unlock (as before). V5 / 5: the slot moved (generation / live from
+# the slot to the store's cell; the store became MemberStoreFixedTable[NNBlockSlot, _CHUNKS]). V4:
+# NNBlockSlot.given_flat (lane leftovers-b).
+comptime _STORE = MemberStoreFixed[NNBlockSlot, "MojolearnNNBlockMemberStoreV5", 5, "NN_BLOCK", _CHUNKS, _CHUNK, _INDEX_SPAN, _GENERATIONS]
 comptime _SlotPtr = MutPointer[NNBlockSlot, MutUntrackedOrigin]
 
 
 def _mint(var slot_in: NNBlockSlot) raises -> Int:
-    """A free slot for `slot_in`; its member state word. Once per construction (locked)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _CHUNKS * _CHUNK:
-                raise Error("RuntimeError: mojolearn: too many live NN_BLOCK member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[NNBlockSlot](length=_CHUNK, fill=NNBlockSlot()))
-                # the new chunk's buffer never moves (it is never grown); its address is published here
-                store[].addresses[len(store[].chunks) - 1] = Int(store[].chunks[len(store[].chunks) - 1].unsafe_ptr())
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=store[].addresses[index // _CHUNK]
-            + (index % _CHUNK) * size_of[NNBlockSlot]())
-        var generation = slot[].generation + 1
-        if generation >= 268435456:
-            generation = 1  # 2^28: the handle stays below 2^52, far beyond a stale handle's life
-        slot_in.generation = generation
-        slot_in.live = True
-        slot[] = slot_in^
-        return generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
+    """A free slot for `slot_in` (built by the caller, outside the lock); its member state word. Once per construction
+    (locked). Named here for transformer/causal_member.mojo (`nn_block_mint`), which mints its layer states."""
+    return _STORE.mint(slot_in^)
 
 
+@always_inline
 def _at(handle: Int) raises -> _SlotPtr:
-    """The live slot of `handle` (NO lock: the chunk words never move); a released, foreign or made-up handle is
-    refused in words, never a stale read. Every call."""
-    var index = handle % _INDEX_SPAN - 1
-    if handle <= 0 or index < 0 or index >= _CHUNKS * _CHUNK:
-        raise Error("NotFittedError: this member state was released or never created")
-    var store = _STORE.get_or_create_ptr()
-    var base = store[].addresses.unsafe_ptr()[index // _CHUNK]
-    if base == 0:
-        raise Error("NotFittedError: this member state was released or never created")
-    var slot = _SlotPtr(unsafe_from_address=base + (index % _CHUNK) * size_of[NNBlockSlot]())
-    if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-        raise Error("NotFittedError: this member state was released or never created")
-    return slot
-
-
-def _release(handle: Int) raises:
-    var slot = _at(handle)
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
-    # lane concurrency: the live / generation test is repeated UNDER the lock (was: only `_at`'s unlocked test, so two
-    # frees of one handle both pushed its index and two later states shared one slot); the old contents are swapped
-    # out under the lock and dropped after it (no spin lock held while a slot's buffers are released)
-    var old = NNBlockSlot()
-    shared_slot_lock(lock)
-    try:
-        if slot[].live and slot[].generation == handle // _INDEX_SPAN:
-            old.generation = slot[].generation
-            swap(slot[], old)
-            store[].free.append(handle % _INDEX_SPAN - 1)
-    finally:
-        shared_slot_unlock(lock)
-    _ = old^
+    """The live state of `handle` (NO lock: the store's chunk words never move); a released, foreign or made-up handle
+    is refused in words, never a stale read. Every call."""
+    return _SlotPtr(unsafe_from_address=_STORE.lookup(handle))
 
 
 # ---------------------------------------------------------------- option words, arrays
@@ -2775,7 +2709,7 @@ def _free(handle: Int) raises:
                     + "session; close the session first")
     _transformer_session_close(slot)
     _prefill_close(slot)
-    _release(handle)
+    _ = _STORE.release(handle)  # the state's buffers are dropped here, after the store's unlock
 
 
 def _nn_block_member(operation: Int, address: Int) raises -> Int:

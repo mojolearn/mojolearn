@@ -66,6 +66,8 @@ pays: one compare per named value (the LENT flag), one per fit (`meta_admit_rene
 outputs test), one per y (`_y_view`), one per estimator_result and per notice read (the META / search tests).
 """
 from std.memory import unsafe_memcpy
+# audit reuse-probe (2026-12-11): mojolearn_core_version_probe's environment word, read once in that internal entry
+from std.os import getenv
 # THE EXPERIMENT-DEFINE REFUSALS (lane lost-mechanisms, 2026-12-09; AGENTS.md "Deleting an experiment" part 4): every
 # guard module's constant, asserted in mojolearn_core_abi_version below, so every build of this root (the single
 # library, and the front of a split build) refuses an illegal or removed `-D MOJOLEARN_*` set at compile time. The old
@@ -219,7 +221,7 @@ from core.member_schema_table import (
 # audit changed-only (2026-12-10, D1): THE VERSION'S ONE LITERAL, imported here only (the front of a split build): every
 # other reader asks core/package_version_read.mojo `package_version()` at run time, which the handshake publishes
 from core.package_version import PACKAGE_VERSION
-from core.package_version_read import package_version_publish
+from core.package_version_read import package_version_publish, package_version_probe
 # lane LOOP-SPINE: every entry reads the schema estimator built once per binary (was built whole per call: per
 # attribute read, per method / attribute description, per positional call, per get_param / set_params)
 from core.member_schema_cache import schema_estimator_ref
@@ -1223,6 +1225,36 @@ def mojolearn_core_version(buf: Int, cap: Int, length: Int) abi("C") -> Int:
         return CAPI_OK
     except error:
         return _arguments_as_raised(String(error))
+
+
+@export
+def mojolearn_core_version_probe(word: Int) abi("C") -> Int:
+    """INTERNAL (lane reuse-probe, 2026-12-11; not in mojolearn_core.h, the manifest or any adapter:
+    tools/ops/check_capi_header.py INTERNAL_EXPORTS): THE VERSION PROBE. The NUL-ended text `word` replaces the package
+    version every reader of this process answers (core/package_version_read.mojo `package_version_probe`), so one verify
+    run of the SAME bytes with only the version word changed shows which lanes' digests cover the version
+    (tools/release_changed.py THE VERSION PROBE). 0 done; 2 refused, words in mojolearn_core_last_error: NULL, empty,
+    this library's own version (a probe that changes nothing proves nothing), no matching MOJOLEARN_VERSION_PROBE in
+    the environment, or a process that already read its version. Only tools/ops/core_verify_probe.py calls it, once
+    per process, after the handshake and before any lane. No product path calls it: no existing caller pays anything.
+    A USER CANNOT CALL IT TO ANY EFFECT BY ACCIDENT (audit reuse-probe, 2026-12-11): the shipped bytes are the probed
+    bytes, so the entry is present in every library, and it refuses unless (1) the environment word
+    MOJOLEARN_VERSION_PROBE, which only the verify tool sets, holds exactly the same word, and (2) nothing in this
+    process has read the version yet (core/package_version_read.mojo `package_version_probe`: a one-way latch every
+    reader sets, read under the slot's lock; a second probe is refused too)."""
+    if word == 0:
+        return _arguments("mojolearn_core_version_probe: word must not be NULL")
+    var text = _c_text(word)
+    if text.byte_length() == 0 or text == String(PACKAGE_VERSION):
+        return _arguments("mojolearn_core_version_probe: the probe word must be a text other than this library's "
+            + "version " + String(PACKAGE_VERSION) + ", got '" + text + "'")
+    if String(getenv("MOJOLEARN_VERSION_PROBE", "")) != text:
+        return _arguments("mojolearn_core_version_probe: an internal entry of the verify tool "
+            + "(tools/ops/core_verify_probe.py); refused unless MOJOLEARN_VERSION_PROBE holds the same word")
+    var refused = package_version_probe(text)
+    if refused.byte_length() > 0:
+        return _arguments("mojolearn_core_version_probe: " + refused)
+    return CAPI_OK
 
 
 @export
