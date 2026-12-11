@@ -176,7 +176,6 @@ const _CELL_OTHER = UInt8(8)                # any other value (refused in words)
 
 const _fp_core_abi_version = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_core_schema_hash = Ref{Ptr{Cvoid}}(C_NULL)
-const _fp_core_last_error = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_core_column = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_member_free = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_member_capabilities = Ref{Ptr{Cvoid}}(C_NULL)
@@ -254,7 +253,6 @@ const _fp_verify_coverage = Ref{Ptr{Cvoid}}(C_NULL)
 const _ENTRIES = (
     :mojolearn_core_abi_version => _fp_core_abi_version,
     :mojolearn_core_schema_hash => _fp_core_schema_hash,
-    :mojolearn_core_last_error => _fp_core_last_error,
     :mojolearn_core_column => _fp_core_column,
     :mojolearn_member_free => _fp_member_free,
     :mojolearn_member_capabilities => _fp_member_capabilities,
