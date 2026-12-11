@@ -100,6 +100,18 @@ def test_result_object_struct_and_its_reader():
             'self.member.attribute_as_f64(String("trend")))') in text
 
 
+def test_composed_object_reads_one_present():
+    # lane adopt-rust-mojo (B1): a composed object's fitted fields come from ONE Member.present, each by its Python
+    # name; a parameter field is still its typed get_param
+    attrs = [{"name": "history_", "dtype": "F64", "rank": 1, "shape": "[n]", "doc": "H."},
+             {"name": "monitor_", "doc": "M.", "compose": {"class": "Monitor", "fields": {"history": "history_"},
+                                                          "params": {"tol": "tol"}}}]
+    text = render(manifest([estimator(attributes=attrs)]))[OUT]
+    assert '        var answer = self.member.present(String("monitor_"))' in text
+    assert 'return Monitor(answer.f64(String("history")), self.member.get_param(String("tol")))' in text
+    assert 'attribute_as_f64(String("history_"))' not in text
+
+
 def test_load_and_save_only_where_the_model_file_serves_the_class():
     # lane mojo-compact: load / save are MojolearnModelFile's defaults, clone MojolearnModel's: a model-file class adopts
     # the first and answers class_name, any other the second (its LEFT line says why it has no load / save)

@@ -1494,7 +1494,8 @@ fn numbers(out: &FunctionOutput) -> Vec<f64> {
         // lane forms-a round 2: a flag is its 0 / 1; states and a given object have no numbers (lane thin6-g1: Items /
         // Rows gone, a function output's container is the core's List / Tuple above)
         FunctionOutput::Bool(b) => vec![f64::from(u8::from(*b))],
-        FunctionOutput::States(_) | FunctionOutput::Given(_) => Vec::new(),
+        // (lane adopt-rust-mojo: an estimator a parameter holds, the caller's own StateRef: no numbers)
+        FunctionOutput::States(_) | FunctionOutput::Given(_) | FunctionOutput::Estimator(_) => Vec::new(),
     }
 }
 
@@ -1526,6 +1527,7 @@ fn same_output(oa: &FunctionOutput, ob: &FunctionOutput) -> bool {
         (FunctionOutput::None, FunctionOutput::None) => true,
         (FunctionOutput::Bool(x), FunctionOutput::Bool(y)) => x == y,
         (FunctionOutput::Given(x), FunctionOutput::Given(y)) => x == y,
+        (FunctionOutput::Estimator(x), FunctionOutput::Estimator(y)) => x == y,
         (FunctionOutput::States(x), FunctionOutput::States(y)) => return x.len() == y.len(),
         _ => false,
     };

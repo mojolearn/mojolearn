@@ -87,6 +87,12 @@ from capi.mojolearn_core_capi import (
     mojolearn_estimator_get_param_times, mojolearn_estimator_notice, mojolearn_result_get, mojolearn_member_held,
     mojolearn_estimator_get_param_tree, mojolearn_estimator_set_attribute, mojolearn_estimator_new_framework,
 )
+# lane adopt-rust-mojo (core-forms B1, B4, R13, R15): every attribute answer in one RESULT, get_params whole, the class a
+# state blob holds, the RESULT's form (a states answer's handles are freed by `present`)
+from capi.mojolearn_core_capi import (
+    mojolearn_estimator_present, mojolearn_estimator_get_params, mojolearn_state_class, mojolearn_result_form,
+)
+from capi.capi_abi import CAPI_ITEMS_REFUSE
 # lane behind-c-b (E2, E3): the form of the coming call (`fit_output_form`) and a get_param value's sizes (`get_param`)
 from capi.mojolearn_core_capi import mojolearn_member_call_form, mojolearn_estimator_get_param_sizes
 from std.sys.info import size_of  # fix-csmoke audit: `fit_output_list`'s byte count
@@ -1706,11 +1712,17 @@ struct Member(Movable):
         return out^
 
     def attribute_items(self, name: String) raises -> Int:
-        """The item count of LIST attribute `name` (MLPClassifier's coefs_; mojolearn_estimator_attribute_items), -1
-        for an attribute that is not a list."""
+        """The item count of LIST attribute `name` (MLPClassifier's coefs_; mojolearn_estimator_attribute_items); an
+        attribute that is not a list is refused in the core's words ("TypeError: <Class>.<attribute> is not a list
+        attribute"). Lane adopt-rust-mojo (R13): *items given as MOJOLEARN_ITEMS_REFUSE; was its -1 answered here."""
+        return self._attribute_items_given(name, CAPI_ITEMS_REFUSE)
+
+    def _attribute_items_given(self, name: String, given: Int) raises -> Int:
+        """The one mojolearn_estimator_attribute_items call, *items given as `given`: CAPI_ITEMS_REFUSE (a non-list
+        refused by the core) or 0 (a non-list answered -1: `attribute_optional`, where -1 is an answer)."""
         var est = self._named(name)
         var key = c_text(name)
-        var items = Array[Int64, 1](fill=Int64(0))
+        var items = Array[Int64, 1](fill=Int64(given))
         capi_check(mojolearn_estimator_attribute_items(est, self.handle, Int(key.unsafe_ptr()), Int(items.unsafe_ptr())))
         _ = len(key)
         return Int(items[0])
@@ -1786,6 +1798,41 @@ struct Member(Movable):
         _ = len(key)
         return NamedOutputs(0.0, Int(out[0]))
 
+    def present(self, name: String) raises -> NamedOutputs:
+        """EVERY ATTRIBUTE ANSWER, BY THE CORE (lane adopt-rust-mojo, B1: mojolearn_estimator_present): attribute `name`
+        as ONE RESULT read by name: a class constant one text; a construction value as `get_params` writes it; a composed
+        object (monitor_) one field per Python field name and "@result_class"; a dict over keys (dict_keys) one field per
+        key; a text form one text; a container its nested fields; any other attribute its presented value under its own
+        name. An attribute that hands out NEW states (a keyed state map, a handle-valued one) is read with
+        `attribute_state`: here its states are freed at once (each is a new state the caller owns) and the read is refused
+        in words. One call where a composed object took 1 + 2k."""
+        var key = c_text(name)
+        var out = Array[Int64, 1](fill=Int64(0))
+        capi_check(mojolearn_estimator_present(self.handle, Int(key.unsafe_ptr()), Int(out.unsafe_ptr())))
+        _ = len(key)
+        var answer = NamedOutputs(0.0, Int(out[0]))
+        var form = Array[Int64, 4](fill=Int64(0))
+        capi_check(mojolearn_result_form(answer.result, Int(form.unsafe_ptr())))
+        var kind = Int(form[0])
+        if kind == 2 or kind == 3 or kind == 4:  # MOJOLEARN_RESULT_FORM_STATE / _STATES / _NAMED_STATES
+            var field = answer.text(String("@handles")) if answer.has(String("@handles")) else name.copy()
+            var handles = result_i64(answer.result, field)
+            var families = result_i64(answer.result, String("family"))
+            for k in range(min(len(handles), len(families))):  # small-loop(the handed-out states): each freed once
+                if handles[k] != 0:
+                    _ = mojolearn_member_free(Int(families[k]), Int(handles[k]))
+            raise mojo_api_error(name + " hands out fitted states: read them with attribute_state")
+        return answer^
+
+    def get_params(self, deep: Bool) raises -> NamedOutputs:
+        """scikit-learn's get_params(deep) WHOLE (lane adopt-rust-mojo, B4: mojolearn_estimator_get_params): one field
+        per key in the core's order, read by name (`f64`, `ints`, `text`, `count`; a tuple / list of numbers one rank-1
+        field, a dict its "<key>.<entry>" fields, an estimator the handle given (int64; never a new state)). One call
+        where a reader of every key made 1 + N; a key whose read the core refuses refuses the call."""
+        var out = Array[Int64, 1](fill=Int64(0))
+        capi_check(mojolearn_estimator_get_params(self.handle, 1 if deep else 0, Int(out.unsafe_ptr())))
+        return NamedOutputs(0.0, Int(out[0]))
+
     def attribute_optional(self, name: String) raises -> List[Optional[Int]]:
         """An int attribute whose items may be Python's None, in the core's PRESENTED FORM
         (mojolearn_estimator_attribute_form): MOJOLEARN_PRESENT_NONE an empty list (Python's None); else read by item,
@@ -1797,7 +1844,17 @@ struct Member(Movable):
         _ = len(key)
         if Int(form[0]) == _PRESENT_NONE:
             return List[Optional[Int]]()
-        var n = self.attribute_items(name)
+        # (audit adopt-rust-mojo: -1 is an ANSWER here: core/member_schema_run.mojo `schema_attribute_items` answers a
+        # sentinel attribute holding NO sentinel (OneHotEncoder.drop_idx_ with a drop in every column) as no list, "read
+        # it whole", so it is read whole as int64, every entry an integer. Through `attribute_items`, which the lane
+        # made refuse a non-list (R13), that read was refused; before it, it answered no items at all)
+        var n = self._attribute_items_given(name, 0)
+        if n < 0:
+            var ints = self.attribute_ints(name)
+            var entries = List[Optional[Int]](capacity=len(ints))
+            for k in range(len(ints)):  # small-loop(the attribute's entries, once per read)
+                entries.append(Optional[Int](ints[k]))
+            return entries^
         var out = List[Optional[Int]](capacity=n if n > 0 else 0)
         for k in range(n):  # driver-loop: over the attribute's items (one read each)
             var one = self.attribute_item_f64(name, k)
@@ -1807,14 +1864,8 @@ struct Member(Movable):
                 out.append(Optional[Int](Int(one[0])))
         return out^
 
-    def attribute_dict(self, name: String, keys: List[String]) raises -> List[Float64]:
-        """The float64 values read, one per key of `keys` in order (Python's dict over those keys; fewer values: the
-        first ones). Decoding only."""
-        var values = self.attribute_as_f64(name)
-        var out = List[Float64](capacity=len(keys))
-        for k in range(min(len(keys), len(values))):  # driver-loop: over the manifest's keys (a few)
-            out.append(values[k])
-        return out^
+    # (Deleted, lane adopt-rust-mojo B1: `attribute_dict`, a dict_keys attribute's float64 read cut to the manifest's
+    # keys: the generated accessor reads the core's mapping, Member.present.)
 
     # ---- the state (mojolearn_member_*)
 
@@ -1963,6 +2014,21 @@ struct Member(Movable):
         capi_check(mojolearn_state_save(self.state_family, self.handle, Int(out.unsafe_ptr()) if n > 0 else 0, n,
                                         Int(length.unsafe_ptr())))
         return out^
+
+    @staticmethod
+    def state_class(bytes: List[UInt8]) raises -> String:
+        """The class a state blob holds, read FROM THE BLOB by the core (lane adopt-rust-mojo R15: mojolearn_state_class,
+        the text buffer protocol: its length, then exactly that buffer); bytes that are no blob refused in the core's
+        words. With it a blob alone is restored into its own class (`state_load(bytes, "")`)."""
+        _ = mojolearn_core_abi_version()  # the C handshake
+        var length = Array[Int64, 1](fill=Int64(0))
+        var data = Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0
+        capi_check(mojolearn_state_class(data, len(bytes), 0, 0, Int(length.unsafe_ptr())))
+        var n = Int(length[0])
+        var buf = List[UInt8](length=n + 1, fill=0)
+        capi_check(mojolearn_state_class(data, len(bytes), Int(buf.unsafe_ptr()), n + 1, Int(length.unsafe_ptr())))
+        _ = len(bytes)  # read by both calls above: alive past them (AGENTS.md part 6)
+        return text_of(buf, n)
 
     @staticmethod
     def state_load(bytes: List[UInt8], expected: String) raises -> Member:

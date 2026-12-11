@@ -49,6 +49,11 @@ from capi.mojolearn_core_capi import (
     mojolearn_function_call, mojolearn_function_describe, mojolearn_function_output, mojolearn_estimator_new_framework,
     mojolearn_estimator_get_param, mojolearn_core_abi_version,
 )
+# (lane adopt-rust-mojo: the core-forms words: the closed words as a refusal read as its RESULT (B8b), and the
+# column-major attribute read (B6), called as the C runner calls them)
+from capi.mojolearn_core_capi import (
+    mojolearn_estimator_closed_text, mojolearn_core_last_error_result, mojolearn_estimator_attribute,
+)
 from mojo_api.capi_pack import (
     c_text, text_of, capi_check, capi_error, result_size, result_text_bytes, CAPI_DTYPE_NONE_WORD,
 )
@@ -2246,7 +2251,11 @@ def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) rai
     var o = MOutcome(MC_OK)
     o.has_out = True
     o.answer.method = True
-    if classes > 0 and op == MEMBER_OP_FIT and (len(datas) > 0 or (fit_output != 0 and result_form)):
+    # lane adopt-rust-mojo (B2, member_cases_run.h `named_fit`): a plain fit through mojolearn_member_call_named with a
+    # RESULT asked (Member.fit_result), so a fit that answers Python's result object (STL.fit's DecomposeResult) gives
+    # its fields and "@result_class"
+    var named_fit = r.flag(r.get(call, "named_fit"), False)
+    if classes > 0 and op == MEMBER_OP_FIT and (len(datas) > 0 or (fit_output != 0 and result_form) or named_fit):
         # lane del-g3 (core12 last-g3 4): a FIT that goes through mojolearn_member_call_named (block arrays, a RESULT
         # fit output) passes the class codes' count as its reserved keyword "__classes__"; it was dropped here
         keys.append(String("__classes__"))
@@ -2262,6 +2271,11 @@ def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) rai
                                                           block_keys, List[Bool](), List[String](), answered, made))
         elif op == MEMBER_OP_PARTIAL_FIT:
             c.states[k].partial_fit(x, y, w, classes, keys, values)
+        elif op == MEMBER_OP_FIT and fit_output == 0 and named_fit:
+            var answered = c.states[k].fit_result(x, y, w, 0, keys, values)
+            _mc_take(o.answer, answered)
+            if answered.has(String("@result_class")):
+                o.answer.fields.append(_mc_text_field(String("@result_class"), answered.text(String("@result_class"))))
         elif op == MEMBER_OP_FIT and fit_output == 0:
             c.states[k].fit(x, y, w, classes, keys, values)
         elif op == MEMBER_OP_FIT and result_form:
@@ -2651,26 +2665,17 @@ def _mc_other_side(c: MCase, r: CaseRecord, x: Int, path: String, what: String) 
     return w^
 
 
-def _mc_core_forms_pending(word: String) -> Bool:
-    """Audit core-forms (2026-12-10): the words of src/capi/tests/member_cases_core_forms.json, SKIPPED with the reason
-    until the Mojo API's adoption lane teaches each one."""
-    var pending: List[String] = [
-        "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm", "named_fit",
-    ]
-    for k in range(len(pending)):  # small-loop(the pending words)
-        if pending[k] == word:
-            return True
-    return False
-
-
 def _mc_word_known(word: String) -> Bool:
-    """mc_word_known: the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS: every one)."""
+    """mc_word_known: the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS: every one),
+    and (lane adopt-rust-mojo) the core-forms words of src/capi/tests/member_cases_core_forms.json (were SKIPPED by the
+    audit's `_mc_core_forms_pending`, deleted)."""
     var known: List[String] = [
         "ref", "refs", "dict", "array_value", "vector", "construct_lists", "from", "bits", "fill", "reshape",
         "function", "result", "states", "training_digest", "get_param", "framework", "ctor", "make_only", "at", "row",
         "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than", "at_most",
         "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus",
         "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex",
+        "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm", "named_fit",
     ]
     for k in range(len(known)):  # small-loop(the known words)
         if known[k] == word:
@@ -2994,6 +2999,53 @@ def _mc_expect(mut c: MCase, r: CaseRecord, o: MOut, x: Int) raises:
                 break
 
 
+#: capi/mojolearn_core.h MOJOLEARN_LAYOUT_COLUMN_MAJOR (a dst written first axis fastest, at any rank: core-forms B6)
+comptime _MC_LAYOUT_COLUMN_MAJOR = 256
+
+
+def _mc_attribute_cm(m: Member, name: String) raises -> MField:
+    """lane adopt-rust-mojo (B6, member_cases_run.h `attribute_cm`): attribute `name` read COLUMN-MAJOR as float64 at
+    its full rank (mojolearn_estimator_attribute with MOJOLEARN_LAYOUT_COLUMN_MAJOR), turned back to row-major HERE, so
+    `same_as` against the row-major read holds only if the core wrote the exact column-major order."""
+    var s = m.attribute_shape(name)  # [rank, extents...]
+    var rank = len(s) - 1
+    var n = 1
+    var steps = List[Int](capacity=rank)  # each axis's column-major step (first axis fastest)
+    for a in range(rank):  # small-loop(the attribute's axes: at most 8)
+        steps.append(n)
+        n *= s[a + 1]
+    var cm = List[Float64](length=max(n, 1), fill=0.0)
+    var cls_c = c_text(m.estimator())
+    var key = c_text(name)
+    var words = Array[Int64, 3](fill=Int64(0))
+    var at = Int(words.unsafe_ptr())
+    capi_check(mojolearn_estimator_attribute(Int(cls_c.unsafe_ptr()), m.handle, Int(key.unsafe_ptr()),
+                                             Int(cm.unsafe_ptr()), n * 8, MEMBER_F64 | _MC_LAYOUT_COLUMN_MAJOR,
+                                             at, at + 8, at + 16))
+    _ = len(cls_c)
+    _ = len(key)
+    var f = MField(name.copy())
+    f.dtype = MEMBER_F64
+    for a in range(rank):  # small-loop(the extents)
+        f.shape.append(s[a + 1])
+    var rm = List[Float64](capacity=max(n, 1))
+    for q in range(n):  # small-loop(the attribute's elements, once): row-major element q's column-major index
+        var rest = q
+        var pos = 0
+        for a in range(rank - 1, -1, -1):  # small-loop(the axes, last fastest)
+            var extent = max(s[a + 1], 1)
+            pos += (rest % extent) * steps[a]
+            rest //= extent
+        rm.append(cm[pos])
+    for q in range(n):  # small-loop(the elements)
+        f.values.append(rm[q])
+    var p = rm.unsafe_ptr().bitcast[UInt8]()
+    for b in range(n * 8):  # small-loop(the elements' bytes, once)
+        f.raw.append(p[b])
+    _ = len(rm)  # read through its address above (AGENTS.md part 6)
+    return f^
+
+
 def _mc_call(mut c: MCase, r: CaseRecord, call: Int) raises:
     """mc_call: one call of the case; its answer kept under `as` (a state it made: the case's, refused or not)."""
     var op = r.text(r.get(call, "op"))
@@ -3002,7 +3054,8 @@ def _mc_call(mut c: MCase, r: CaseRecord, call: Int) raises:
     var as_name = r.text(r.get(call, "as"))
     c.op = op.copy()
     var k = _mc_state(c, on_name)
-    if op != "make" and op != "load" and op != "function" and k < 0:
+    # (lane adopt-rust-mojo: state_load's `on` names a saved blob, not a state)
+    if op != "make" and op != "load" and op != "function" and op != "state_load" and k < 0:
         _mc_fail(c, "on " + on_name + ": no such state (refused, or never made)")
         return
     var o = MOutcome(MC_OK)
@@ -3122,6 +3175,79 @@ def _mc_call(mut c: MCase, r: CaseRecord, call: Int) raises:
             c.states[k].set_params(keys, values)
         except err:
             o = _mc_error(c, String(err))
+    # ---- lane adopt-rust-mojo: the core-forms words [member_cases_run.h], each through the Mojo API's Member where it
+    # has the call (present, get_params, attribute_items, state_save / state_class / state_load), the C entries as the C
+    # runner calls them for the closed words (B8b) and the column-major read (B6)
+    elif op == "present":
+        try:
+            var answered = c.states[k].present(name)  # B1: the attribute's answer whole, one RESULT
+            o.has_out = True
+            _mc_take(o.answer, answered)
+        except err:
+            o = _mc_error(c, String(err))
+    elif op == "get_params":
+        try:
+            var answered = c.states[k].get_params(name == "deep")  # B4: get_params(deep) whole, one RESULT
+            o.has_out = True
+            _mc_take(o.answer, answered)
+        except err:
+            o = _mc_error(c, String(err))
+    elif op == "closed":
+        # B8b: the class's closed words left as the thread's refusal (buf NULL, cap -1), read as its RESULT
+        var cls_c = c_text(c.states[k].estimator())
+        var length = Array[Int64, 1](fill=Int64(0))
+        var rc = mojolearn_estimator_closed_text(Int(cls_c.unsafe_ptr()), 0, -1, Int(length.unsafe_ptr()))
+        _ = len(cls_c)
+        if rc == 0:
+            _mc_fail(c, "mojolearn_estimator_closed_text(buf NULL, cap -1) answered, not refused")
+            return
+        var held = Array[Int64, 1](fill=Int64(0))
+        if mojolearn_core_last_error_result(Int(held.unsafe_ptr())) != 0 or Int(held[0]) == 0:
+            _mc_fail(c, "the closed words left no refusal on the thread")
+            return
+        try:
+            var answered = NamedOutputs(0.0, Int(held[0]))
+            o.has_out = True
+            _mc_take(o.answer, answered)
+        except err:
+            _mc_fail(c, String(err))
+            return
+    elif op == "items_refuse":
+        try:
+            var n = c.states[k].attribute_items(name)  # R13: a list's count, else the core's refusal
+            o.has_out = True
+            o.answer.fields.append(_mc_scalar(String("items"), Float64(n)))
+        except err:
+            o = _mc_error(c, String(err))
+    elif op == "state_save":
+        try:
+            # R15: the state blob and the class the CORE reads from it (Member.state_class)
+            var bytes = c.states[k].state_save()
+            var cls = Member.state_class(bytes)
+            o.has_out = True
+            o.answer.fields.append(_mc_text_field(String("class"), cls))
+            o.answer.fields.append(_mc_scalar(String("length"), Float64(len(bytes))))
+            o.answer.bytes = bytes^
+        except err:
+            o = _mc_error(c, String(err))
+    elif op == "state_load":
+        # R15: a state from an earlier state_save's blob, NO class expected ("")
+        var s = _mc_slot(c, on_name)
+        if s < 0 or c.kinds[s] != 2 or len(c.outs[c.slot_at[s]].bytes) == 0:
+            _mc_fail(c, "state_load " + on_name + ": no saved blob (the state_save refused, or never made)")
+            return
+        try:
+            var made = Member.state_load(c.outs[c.slot_at[s]].bytes, String(""))
+            c.states.append(made^)
+            o.state = len(c.states) - 1
+        except err:
+            o = _mc_error(c, String(err))
+    elif op == "attribute_cm":
+        try:
+            o.answer.fields.append(_mc_attribute_cm(c.states[k], name))  # B6
+            o.has_out = True
+        except err:
+            o = _mc_error(c, String(err))
     else:
         _mc_fail(c, "an op this runner does not know: " + op)
         return
@@ -3201,12 +3327,6 @@ def replay_member(r: CaseRecord) raises -> Int:
     var words = r.get(0, "words")
     for k in range(r.size(words)):  # small-loop(the case's version-2 words)
         var word = r.text(r.at(words, k))
-        if _mc_core_forms_pending(word):
-            # audit core-forms: SKIPPED with the reason (printed; counted by the caller's `skipped`) until the Mojo
-            # API's adoption lane teaches the word; then it moves to _mc_word_known
-            print("SKIP member case " + c.lane + "." + c.name + ": word " + word + ": a core-forms word this runner "
-                + "learns with the Mojo API's adoption of the core's answers (core-forms-ADOPT.md)")
-            return 0
         if not _mc_word_known(word):
             _mc_fail(c, "a word this runner does not implement: " + word)
             return -1
