@@ -126,7 +126,7 @@
     X(estimator_get_param_items) X(estimator_get_param_sizes) X(estimator_notice) X(function_find)                    \
     X(function_describe) X(function_output) X(device_word)                                                              \
     X(function_call_form) X(function_call) X(result_get) X(result_shape)                                               \
-    X(result_notice) X(result_free) X(result_fields) X(verify_run) X(verify_coverage)                              \
+    X(result_notice) X(result_free) X(verify_run) X(verify_coverage)                                               \
     X(result_read) X(estimator_present_read) X(estimator_get_params_read)                                             \
     X(estimator_attribute_shape_n) X(estimator_get_param_times) X(estimator_index_base)                              \
     X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)                                \
@@ -2612,8 +2612,8 @@ static mxArray *ml_formed(int64_t result) {
 }
 
 /* EVERY public field of a result (names, values), its form (`meta`: ml_result_meta, when not NULL) and its notices,
- * then the result freed. (Was ml_result_fields; renamed by the audit of lane adopt-r-matlab: the core entry
- * mojolearn_result_fields is this file's ml_result_fields pointer.) */
+ * then the result freed. (Was ml_result_fields; renamed by the audit of lane adopt-r-matlab when that name was the core
+ * entry's pointer, which lane fields-form deleted: mojolearn_result_read answers the directory.) */
 static void ml_result_all(int64_t result, mxArray **names, mxArray **values, mxArray **ntexts, mxArray **ncats,
                           mxArray **meta) {
     ml_dir d;
