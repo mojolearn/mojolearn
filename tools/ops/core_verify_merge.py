@@ -82,7 +82,8 @@ def merge(out, units):
     out = Path(out)
     counts = {k: 0 for k in COUNT_KEYS}
     cells, lines, info = [], [], {}
-    first = None
+    first, first_reused = None, False
+    provs = []  # (unit, provenance) of every unit document taken
     failed = []
     problems = []  # audit verify-parts: coverage and exit disagreements, each a failed column
     total, per_unit = index_counts()
@@ -117,16 +118,34 @@ def merge(out, units):
             if why is not None:
                 problems.append("unit %s: %s" % (u, why))
                 doc = None
+        # lane changed-only (2026-12-10): every unit's provenance (the library's version, schema, mode, column, vendor:
+        # compile-time constants of ONE library) must be the same; a unit taken from a prior record
+        # (tools/release_changed.py) whose provenance is not the units' that ran is a COVERAGE fault, never merged
+        # silently. The column's provenance is that of a unit that RAN when one did
+        if doc is not None:
+            prov = doc.get("provenance") or {}
+            if provs and prov != provs[0][1]:
+                problems.append("unit %s: provenance %s is not unit %s's %s" % (
+                    u, json.dumps(prov, sort_keys=True)[:160], provs[0][0], json.dumps(provs[0][1], sort_keys=True)[:160]))
+            provs.append((u, prov))
         if doc is None:
             status = ("timed out" if rc in TIMED_OUT else "crashed" if rc is not None and rc not in (0, 1, 4, 5)
                       else "no document")
             failed.append(u)
         else:
-            first = first or doc
+            if status == "ran" and (first is None or first_reused):
+                first, first_reused = doc, False
+            elif first is None:
+                first, first_reused = doc, True
             cells += doc.get("cells") or []
             for k in COUNT_KEYS:
                 counts[k] += int((doc.get("counts") or {}).get(k, 0))
         info[u] = {"exit": rc, "seconds": seconds, "status": status}
+        if status == "reused":
+            try:
+                info[u]["from"] = (d / "reused").read_text().strip()
+            except OSError:
+                pass
         lines.append("== unit %s: %s, exit %s, %d s" % (u, status, "-" if rc is None else rc, seconds))
         try:
             text = (d / "core-verify.log").read_text(errors="replace").splitlines()
