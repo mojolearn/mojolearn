@@ -1827,41 +1827,39 @@ typedef struct {
     char *names;             /* the names NUL-ended back to back (owned) */
 } ml_rdir;
 static __thread ml_rdir t_dir = {0, {0}, 0, NULL, NULL};
+#define ML_READ_FIELDS 16
+#define ML_READ_NAMES 1024
+/* The small directory borrows thread-local storage for the duration of a read. */
+static __thread int64_t t_dir_words[MOJOLEARN_RESULT_FIELD_WORDS * ML_READ_FIELDS];
+static __thread char t_dir_names[ML_READ_NAMES];
 
 static void ml_dir_drop(void) {
-    free(t_dir.words);
-    free(t_dir.names);
+    if (t_dir.words != t_dir_words) free(t_dir.words);
+    if (t_dir.names != t_dir_names) free(t_dir.names);
     memset(&t_dir, 0, sizeof t_dir);
 }
 
 /* The directory of `result` on this thread: kept when it is the one read last, else read (one call, two for a RESULT of
  * more than 16 fields or 1024 name bytes). 0, or -1 with t_err. */
-#define ML_READ_FIELDS 16   /* the first read's capacity: fields */
-#define ML_READ_NAMES 1024  /* and name bytes */
-static int ml_dir_take(int64_t result, int64_t rc, int64_t *words, char *names);
+static int ml_dir_take(int64_t result, int64_t rc);
 
 static int ml_dir_load(int64_t result) {
     if (result != 0 && t_dir.result == result) return 0;
     ml_dir_drop();
-    int64_t *words = (int64_t *)malloc(sizeof(int64_t) * MOJOLEARN_RESULT_FIELD_WORDS * ML_READ_FIELDS);
-    char *names = (char *)malloc(ML_READ_NAMES);
-    if (words == NULL || names == NULL) return (free(words), free(names), ml_fail("out of memory"), -1);
-    int64_t rc = ml_result_read(result, t_dir.form, words, ML_READ_FIELDS, names, ML_READ_NAMES);
-    return ml_dir_take(result, rc, words, names);
+    int64_t rc = ml_result_read(result, t_dir.form, t_dir_words, ML_READ_FIELDS, t_dir_names, ML_READ_NAMES);
+    return ml_dir_take(result, rc);
 }
 
-/* The directory kept from a first read already made into t_dir.form, `words` (ML_READ_FIELDS fields) and `names`
- * (ML_READ_NAMES bytes), both malloc'd and taken here: ml_dir_load's, or mojolearn_estimator_present_read's /
- * _get_params_read's (the answer and its read in one call; `rc` the read's code); the second read only when the
- * capacity was short. 0, or -1 with t_err (the buffers freed). */
-static int ml_dir_take(int64_t result, int64_t rc, int64_t *words, char *names) {
+/* Keep a completed first read. Allocate overflow storage only when the caller's
+ * thread-local buffers were too small. */
+static int ml_dir_take(int64_t result, int64_t rc) {
+    int64_t *words = t_dir_words;
+    char *names = t_dir_names;
     int64_t cap = 0, bytes = 0;
     if (rc == 0 && t_dir.form[6] == 0) {
         /* (the capacity was short: the sizes the core answered, then the whole read) */
         cap = t_dir.form[1] + t_dir.form[4];
         bytes = t_dir.form[5] > 0 ? t_dir.form[5] : 1;
-        free(words);
-        free(names);
         words = (int64_t *)malloc(sizeof(int64_t) * MOJOLEARN_RESULT_FIELD_WORDS * (size_t)(cap > 0 ? cap : 1));
         names = (char *)malloc((size_t)bytes);
         if (words == NULL || names == NULL) return (free(words), free(names), ml_fail("out of memory"), -1);
@@ -1869,8 +1867,8 @@ static int ml_dir_take(int64_t result, int64_t rc, int64_t *words, char *names) 
         if (rc == 0 && t_dir.form[6] == 0) rc = -1;
     }
     if (rc != 0) {
-        free(words);
-        free(names);
+        if (words != t_dir_words) free(words);
+        if (names != t_dir_names) free(names);
         memset(&t_dir, 0, sizeof t_dir);
         snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_read", rc));
         return -1;
@@ -3304,20 +3302,13 @@ LEAN_EXPORT lean_obj_res ml_lean_attribute(b_lean_obj_arg est, b_lean_obj_arg na
     /* (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_present_read, kept as this thread's
      * directory: a param or text attribute is one C call; was present, then form, names and each field by name) */
     ml_dir_drop();
-    int64_t *dwords = (int64_t *)malloc(sizeof(int64_t) * MOJOLEARN_RESULT_FIELD_WORDS * ML_READ_FIELDS);
-    char *dnames = (char *)malloc(ML_READ_NAMES);
-    int64_t rc = dwords != NULL && dnames != NULL
-                     ? ml_estimator_present_read(e->state, lean_string_cstr(name), &result, t_dir.form, dwords,
-                                                 ML_READ_FIELDS, dnames, ML_READ_NAMES)
-                     : -1;
+    int64_t rc = ml_estimator_present_read(e->state, lean_string_cstr(name), &result, t_dir.form, t_dir_words,
+                                            ML_READ_FIELDS, t_dir_names, ML_READ_NAMES);
     if (rc != 0) {
-        free(dwords);
-        free(dnames);
-        if (dwords == NULL || dnames == NULL) ml_fail("out of memory");
-        else snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_present", rc));
+        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_present", rc));
         ml_result_release(result);  /* (a result written before a refused read: freed) */
     } else {
-        if (ml_dir_take(result, 0, dwords, dnames) == 0) v = ml_result_value(result, 0);
+        if (ml_dir_take(result, 0) == 0) v = ml_result_value(result, 0);
         ml_result_release(result);
     }
     ml_leave(e);
@@ -3440,21 +3431,14 @@ LEAN_EXPORT lean_obj_res ml_lean_get_params(b_lean_obj_arg est, uint8_t deep, le
     /* (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_get_params_read, kept as this thread's
      * directory; was get_params, form, then a name call per field and the nesting fields by name) */
     ml_dir_drop();
-    int64_t *dwords = (int64_t *)malloc(sizeof(int64_t) * MOJOLEARN_RESULT_FIELD_WORDS * ML_READ_FIELDS);
-    char *dnames = (char *)malloc(ML_READ_NAMES);
-    int64_t rc = dwords != NULL && dnames != NULL
-                     ? ml_estimator_get_params_read(e->state, deep ? 1 : 0, &result, t_dir.form, dwords,
-                                                    ML_READ_FIELDS, dnames, ML_READ_NAMES)
-                     : -1;
+    int64_t rc = ml_estimator_get_params_read(e->state, deep ? 1 : 0, &result, t_dir.form, t_dir_words,
+                                               ML_READ_FIELDS, t_dir_names, ML_READ_NAMES);
     if (rc != 0) {
-        free(dwords);
-        free(dnames);
-        if (dwords == NULL || dnames == NULL) ml_fail("out of memory");
-        else snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_get_params", rc));
+        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_get_params", rc));
         ml_result_release(result);  /* (a result written before a refused read: freed) */
     } else {
         ml_nest t;
-        if (ml_dir_take(result, 0, dwords, dnames) != 0) {
+        if (ml_dir_take(result, 0) != 0) {
             /* (t_err written) */
         } else if (ml_nest_open(&t, result, t_dir.form[2] != 0) == 0) {
             /* (always the mapping of the keys: one key's RESULT is no VALUE here) */
