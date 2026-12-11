@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * The backend exports the Triton backend API entries only (TRITONBACKEND_*); everything else stays local. */
+{
+  global:
+    TRITONBACKEND_*;
+  local: *;
+};
