@@ -4,10 +4,11 @@ The DLPack case is one ordered producer/consumer transaction on one GPU stream.
 """
 import argparse
 from contextlib import nullcontext
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 import hashlib
 from importlib import metadata
 import json
+import multiprocessing
 import os
 from pathlib import Path
 import re
@@ -92,6 +93,20 @@ def dlpack(ml, row, vendor):
             raise ValueError("GPU tensor and ordinary input produced different output bytes")
 
 
+def check_case(name, case, vendor):
+    row = dict(case=case)
+    try:
+        import mojolearn as ml
+        if name == "tree-import":
+            tree(ml, case, row, vendor)
+        else:
+            dlpack(ml, row, vendor)
+        row["status"] = "passed"
+    except Exception as e:
+        row.update(status="failed", error=f"{type(e).__name__}: {e}")
+    return row
+
+
 def run(args):
     name = args.test
     column = er.column(args.device)
@@ -136,20 +151,18 @@ def run(args):
         else:
             raise RuntimeError("the installed package has no C-ABI GPU tensor input column")
 
-        def check(case):
-            row = dict(case=case)
-            try:
-                if name == "tree-import":
-                    tree(ml, case, row, vendor)
-                else:
-                    dlpack(ml, row, vendor)
-                row["status"] = "passed"
-            except Exception as e:
-                row.update(status="failed", error=f"{type(e).__name__}: {e}")
-            return row
-
-        with ThreadPoolExecutor(max_workers=er.workers(len(cases))[0]) as pool:
-            rows = list(pool.map(check, cases))
+        if len(cases) == 1:
+            rows = [check_case(name, cases[0], vendor)]
+        else:
+            # Each importer gets a fresh process, including independent native provider initialization.
+            with ProcessPoolExecutor(max_workers=er.workers(len(cases))[0],
+                                     mp_context=multiprocessing.get_context("spawn")) as pool:
+                jobs = [(c, pool.submit(check_case, name, c, vendor)) for c in cases]
+                for case, job in jobs:
+                    try:
+                        rows.append(job.result())
+                    except Exception as e:
+                        rows.append(dict(case=case, status="failed", error=str(e)))
     except Exception as e:
         info["setup_error"] = f"{type(e).__name__}: {e}"
         rows = [dict(case=c, status="not_run") for c in cases]
@@ -171,14 +184,24 @@ def compare(paths):
     builds = {(d["build_commit"], d["installed_version"], d["library_version"]) for d in docs
               if d.get("installed_version")}
     if (len(columns) != len(docs) or len(columns) < 2 or len(builds) != 1
-            or not all(next(iter(builds))) or any(d["tool"] != "tree-import" or d["status"] != "passed" for d in docs)):
-        raise ValueError("comparison needs passing, distinct columns from the same identified product build")
-    def signatures(doc):
-        return {r["case"]: (r["model_sha256"], r["input"], r["expected"], r["output"]) for r in doc["cases"]}
-    first = signatures(docs[0])
-    if set(first) != set(TREE_CASES) or any(signatures(d) != first for d in docs[1:]):
-        raise ValueError("tree fixtures or output bytes differ; inspect the per-column records")
-    print(f"SUMMARY matching tree predictions on {', '.join(sorted(columns))}")
+            or not all(next(iter(builds))) or any(d["tool"] != "tree-import" for d in docs)):
+        raise ValueError("comparison needs distinct columns from the same identified product build")
+    by_case = [{r["case"]: r for r in d["cases"]} for d in docs]
+    issues = []
+    for case in TREE_CASES:
+        rows = [cases.get(case, {}) for cases in by_case]
+        if any(r.get("status") != "passed" for r in rows):
+            issues.append(case + " incomplete")
+            continue
+        keys = ("model_sha256", "input", "expected", "output")
+        if any(any(r[k] != rows[0][k] for k in keys) for r in rows[1:]):
+            issues.append(case + " differs")
+        else:
+            print(f"{case}: matching bytes on {', '.join(sorted(columns))}")
+    if issues or any(d["status"] != "passed" for d in docs):
+        raise ValueError(", ".join(issues) or "a column did not pass")
+    print("SUMMARY all tree predictions match")
+
 
 
 if __name__ == "__main__":
