@@ -146,7 +146,7 @@ From the repository root, with the library built (`tools/ops/capi_build.sh`; `bu
 export MOJOLEARN_CAPI_DIR=$PWD/src/capi                       # mojolearn_core.h (the build's -I)
 export MOJOLEARN_LIB_DIR=$PWD/build/capi                      # libmojolearn_core (the MEX's rpath and dlopen)
 export MOJOLEARN_RUNTIME_LIB_DIR=$PWD/.pixi/envs/default/lib  # the two Mojo runtime libraries
-octave --no-gui --eval "addpath('matlab/mojolearn'); build_mojolearn('-v'); addpath('matlab/mojolearn/tests'); exit(run_tests())"
+octave --no-gui --eval "warning('off', 'Octave:shadowed-function'); addpath('matlab/mojolearn'); build_mojolearn('-v'); addpath('matlab/mojolearn/tests'); exit(run_tests())"
 matlab -batch "addpath('matlab/mojolearn'); build_mojolearn('-v'); addpath('matlab/mojolearn/tests'); exit(run_tests())"
 ```
 
