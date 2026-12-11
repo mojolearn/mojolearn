@@ -2667,43 +2667,9 @@ end
 #   (lane adopt-jl-lean, core-forms B1: `_compose`, a composed object (monitor_) built from 1 + 2k reads by the
 #   manifest's "compose", is deleted: the core answers its FIELDS, `_present`)
 
-# One fitted attribute, laid out by the core's PRESENTED FORM (ABI 14, lane adapters2; core-labels-out rows 8, 9:
-# mojolearn_estimator_attribute_form): form[1 .. 6] = kind (MOJOLEARN_PRESENT_*), rank, three extents, dtype (classes_
-# in the fit's label dtype). A state or states (a fitted model: `_state_attribute`), None (`nothing`), a list or an
-# OPTIONAL list (an item MOJOLEARN_DTYPE_NONE is `nothing`), texts, booleans, a scalar or an array of the core's rank.
-# (Deleted: the generated rank / dtype table, the rank inference, the shape ask, the labels' dtype and the sentinel
-# decoding: the core answers every one of them.)
-function _attribute_value(m::Estimator, est::String, h::Int64, name::AbstractString)
-    form = zeros(Int64, 6)
-    kind = _serially(m) do
-        _check("attribute_form", ccall(_fp_estimator_attribute_form[], Int64, (Cstring, Int64, Cstring, Ptr{Int64}),
-                                       est, h, name, form))
-        form[1]
-    end
-    (kind == _PRESENT_STATE || kind == _PRESENT_STATES) && return _state_attribute(m, h, name)
-    kind == _PRESENT_NONE && return nothing
-    # ABI 15 (lane adapters-thin, K4): a container attribute is the core's nested RESULT (a Tuple / Vector of items in
-    # their stated types, rows of pairs, a CSR record), read by the one nested reader
-    if kind == _PRESENT_RESULT
-        return _serially(m) do
-            result = Ref{Int64}(0)
-            _check("estimator_result", ccall(_fp_estimator_result[], Int64, (Int64, Cstring, Ptr{Int64}), h, name,
-                                             result))
-            try
-                _int64_items(_result_value(result[]))
-            finally
-                ccall(_fp_result_free[], Int64, (Int64,), result[])
-            end
-        end
-    end
-    return _serially(m) do
-        if kind == _PRESENT_LIST || kind == _PRESENT_OPTIONAL
-            return Any[_read_item(est, h, name, i, kind == _PRESENT_OPTIONAL) for i in 0:form[3]-1]
-        end
-        r = clamp(form[2], 0, 3)
-        _read_present(est, h, name, -1, kind, form[3:2+r], form[6])
-    end
-end
+#   (lane adopt-jl-lean, core-forms B1: `_attribute_value`, the attribute's presented form asked (one call) and then
+#   read by kind (a second call, or one per list item), is deleted: mojolearn_estimator_present answers the presented
+#   value in one RESULT, `_present`)
 
 # thin4-g2 (audit of thin3-g2, D1 a): a container attribute's "int" items are Julia's Int64, as every one was before
 # thin2-core (Lars / LassoLars `active_`: Int64). The core now writes an int item of an int32 / uint8 read in that class
