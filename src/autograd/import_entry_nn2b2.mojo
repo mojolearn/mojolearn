@@ -14,6 +14,9 @@ THE ENTRY: table `mojolearn.nn.import.v1` (core/function_rows_nn2b.mojo), descri
     ints       0 the path's bytes, 1 a GraphIR source's C handle (0: a path), 2 the keys' bytes, 3 the values' count
   operation 1 importers.onnx.read(path)
     addresses  0 the path's UTF-8, 1 .. 3 reserved; ints 0 its bytes, 1 .. 3 reserved
+  operation 2 exporters.onnx.write(estimator, path) (lane onnx-port): the fitted classical estimator's ONNX-ML model
+    (core/onnx_ml_export.mojo) written to path; *result the file's byte count (a plain word, no RESULT)
+    addresses  0 the path's UTF-8, 1 .. 3 reserved; ints 0 its bytes, 1 the estimator's C handle, 2 .. 3 reserved
   *result    the RESULT handle (core/fn_entry_kit.mojo fields_mint)
 numeric_mode / device are the function's reader params (None or this library's own; the one mode rule).
 
@@ -43,8 +46,19 @@ from autograd.session_member import (
 # route row names them without compiling this importer)
 from autograd.import_entry_nn2b2_words import (
     NN2B2_IMPORT_ABI, NN2B2_IMPORT_OPERATION_COUNT, NN2B2_IMPORT_ADDRESSES, NN2B2_IMPORT_INTS, NN2B2_IMPORT_OP_IMPORT,
-    NN2B2_IMPORT_OP_READ,
+    NN2B2_IMPORT_OP_READ, NN2B2_IMPORT_OP_WRITE,
 )
+# lane onnx-port: the classical ONNX writer (the shared floor's; one writer beside the one reader)
+from core.onnx_ml_export import onnx_ml_export_state
+
+
+def _write_file(path: String, bytes: List[UInt8]) raises:
+    """`bytes` as the file at `path` (created or truncated), refused in OSError's words."""
+    try:
+        with open(path, "w") as fh:
+            fh.write_bytes(Span(bytes))
+    except error:
+        raise Error("OSError: cannot write " + path + ": " + String(error))
 comptime _IP = MutPointer[Int, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -116,6 +130,18 @@ def nn2b2_import_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
             if path.byte_length() == 0:
                 raise Error("ValueError: path must be a non-empty path")
             made = _state_field("graph", SESSION_KIND_GRAPH, session_member_graph_new(path))
+        elif operation == NN2B2_IMPORT_OP_WRITE:
+            # lane onnx-port: exporters.onnx.write(estimator, path): the fitted estimator's ONNX model
+            # (core/onnx_ml_export.mojo) written to `path`; the result word is the file's byte count
+            if path.byte_length() == 0:
+                raise Error("ValueError: path must be a non-empty path")
+            var handle = Int(q[1])
+            if handle == 0:
+                raise Error("TypeError: exporters.onnx.write: estimator is a Mojolearn estimator (a state handle of "
+                            + "this library), got None")
+            var bytes = onnx_ml_export_state(handle)
+            _write_file(path, bytes)
+            made = len(bytes)
         elif operation == NN2B2_IMPORT_OP_IMPORT:
             var reader = 0
             var label = String("")
