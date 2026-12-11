@@ -1490,6 +1490,10 @@ bool same_bits(const mojolearn::Outputs &a, const mojolearn::Outputs &b) {
         }
         if (x.texts != y.texts) return false;  // a TEXT field (ABI 11)
         if (x.array.dtype() != y.array.dtype() || x.array.bytes() != y.array.bytes()) return false;
+        // audit r8-cpp-rust: NEW states (an ESTIMATOR field: lm_corpus.prepare's TokenizedCorpus, round 8's one "same
+        // call twice" line) are distinct objects each call by design, as Python's two calls return two objects: the same
+        // count of them is the same answer (the C runner compares only the expected outputs)
+        if (x.array.dtype() == MOJOLEARN_DTYPE_ESTIMATOR) continue;
         if (x.array.bytes() > 0 &&
             std::memcmp(x.array.raw(), y.array.raw(), static_cast<std::size_t>(x.array.bytes())) != 0) {
             return false;

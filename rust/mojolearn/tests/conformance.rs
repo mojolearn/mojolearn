@@ -1501,22 +1501,36 @@ fn numbers(out: &FunctionOutput) -> Vec<f64> {
 /// The same outputs, bit for bit: the same names in the same order, the same shapes and the same element bits (a NaN
 /// output equals itself; `==` on the outputs would call two identical NaN outputs different).
 fn same_bits(a: &Outputs, b: &Outputs) -> bool {
-    a.len() == b.len()
-        && a.iter().zip(b.iter()).all(|((na, oa), (nb, ob))| {
-            let shapes = match (oa, ob) {
-                (FunctionOutput::Array(x), FunctionOutput::Array(y)) => x.shape() == y.shape(),
-                (FunctionOutput::Scalar(_), FunctionOutput::Scalar(_)) => true,
-                (FunctionOutput::Texts(x), FunctionOutput::Texts(y)) => x == y,
-                (FunctionOutput::Text(x), FunctionOutput::Text(y)) => x == y,
-                (FunctionOutput::Fields(x), FunctionOutput::Fields(y)) => same_bits(x, y),
-                _ => false,
-            };
-            let (va, vb) = (numbers(oa), numbers(ob));
-            na == nb
-                && shapes
-                && va.len() == vb.len()
-                && va.iter().zip(&vb).all(|(x, y)| x.to_bits() == y.to_bits())
-        })
+    a.len() == b.len() && a.iter().zip(b.iter()).all(|((na, oa), (nb, ob))| na == nb && same_output(oa, ob))
+}
+
+/// One output of two equal calls, bit for bit. Audit r8-cpp-rust: a nested List / Tuple / Map, a Bool, a None, a
+/// Sparse, a Given and a States output fell to "different" (round 8's one "same call twice" line was lm_corpus.prepare,
+/// whose TokenizedCorpus is a NEW state each call). NEW states are distinct objects by design, as Python's two calls
+/// return two objects: the same count of them is the same answer (the C runner compares only expected outputs).
+fn same_output(oa: &FunctionOutput, ob: &FunctionOutput) -> bool {
+    let shapes = match (oa, ob) {
+        (FunctionOutput::Array(x), FunctionOutput::Array(y)) => x.shape() == y.shape() && x.dtype() == y.dtype(),
+        (FunctionOutput::Scalar(_), FunctionOutput::Scalar(_)) => true,
+        (FunctionOutput::Texts(x), FunctionOutput::Texts(y)) => x == y,
+        (FunctionOutput::Text(x), FunctionOutput::Text(y)) => x == y,
+        (FunctionOutput::Fields(x), FunctionOutput::Fields(y)) | (FunctionOutput::Map(x), FunctionOutput::Map(y)) => {
+            return same_bits(x, y);
+        }
+        (FunctionOutput::List(x), FunctionOutput::List(y)) | (FunctionOutput::Tuple(x), FunctionOutput::Tuple(y)) => {
+            return x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same_output(p, q));
+        }
+        (FunctionOutput::Sparse(x), FunctionOutput::Sparse(y)) => {
+            x.rows == y.rows && x.cols == y.cols && x.indptr == y.indptr && x.indices == y.indices
+        }
+        (FunctionOutput::None, FunctionOutput::None) => true,
+        (FunctionOutput::Bool(x), FunctionOutput::Bool(y)) => x == y,
+        (FunctionOutput::Given(x), FunctionOutput::Given(y)) => x == y,
+        (FunctionOutput::States(x), FunctionOutput::States(y)) => return x.len() == y.len(),
+        _ => false,
+    };
+    let (va, vb) = (numbers(oa), numbers(ob));
+    shapes && va.len() == vb.len() && va.iter().zip(&vb).all(|(x, y)| x.to_bits() == y.to_bits())
 }
 
 /// The MOJOLEARN_DTYPE_* word of a case dtype name (gen_function_schema.py CASE_C_TYPES' words).
