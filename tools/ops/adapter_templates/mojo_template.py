@@ -1410,6 +1410,13 @@ def names_input(m, q):
     return m["call_form"] == "names" and bool(parts) and parts <= {"list", "array", "tuple"}
 
 
+def exog_result(m):
+    """The C call accepts the forecast regressors directly as its borrowed float32 X."""
+    inputs = m["inputs"]
+    return (m["call_form"] == "result" and m["output_form"] == "rows" and len(inputs) == 1
+            and inputs[0]["name"] == "exog" and inputs[0]["dtype"] == "F32" and inputs[0]["optional"])
+
+
 def named_reason(m):
     """ABI 10 (lane A3-R): why a method offer.py leaves out is not served through `Member.call_named` either, or None.
     Served: a method whose outputs are a RESULT (get_feature_names_out's names, a splitter's split / get_n_splits, a
@@ -1425,7 +1432,7 @@ def named_reason(m):
         return "outputs of form %s through call_named: no Mojo form here yet" % form
     names = [i["name"] for i in m["inputs"]]
     other = [n for n in names if n != "X"]
-    if other:
+    if other and not exog_result(m):
         return "takes %s: the Mojo call_named wrapper passes X only" % ", ".join(other)
     if m["op"] in ("FIT", "PARTIAL_FIT"):
         return "a fit through call_named (Member.fit_result): no generated wrapper yet"
@@ -1452,6 +1459,7 @@ def named_method_text(m):
     args = ["x: List[Float32]", "rows: Int", "cols: Int"] if takes_x else []
     body = ["        var keys = List[String]()", "        var values = List[SchemaValue]()"]
     taken = named_method_names(m)
+    regressors = exog_result(m)
     if m.get("protocol") == "getitem":
         first = m["params"][0]["name"] if m.get("params") else "ind"
         # audit adopt-py (the Python template's getitem bug, in this layout too): the key in ITS stated type: a text
@@ -1477,12 +1485,31 @@ def named_method_text(m):
             if form is None:
                 continue   # the core's default holds (a header line: mojo_offered)
             mojo_type, expr = form
-            kw.append("%s: Optional[%s] = None" % (arg, mojo_type))
+            if regressors and q["name"] in m["python_positional"]:
+                if q.get("required"):
+                    args.append("%s: %s" % (arg, mojo_type))
+                    body += ["        keys.append(String(%s))" % json.dumps(q["name"]),
+                             "        values.append(%s)" % (expr.replace("%s.value()", "%s") % arg)]
+                    continue
+                args.append("%s: Optional[%s] = None" % (arg, mojo_type))
+            else:
+                kw.append("%s: Optional[%s] = None" % (arg, mojo_type))
             body += ["        if %s:" % arg, "            keys.append(String(%s))" % json.dumps(q["name"]),
                      "            values.append(%s)" % (expr % arg)]
+        if regressors:
+            args.append("exog: Optional[List[Float32]] = None")
+            kw.append("exog_cols: Int = 1")
+            body += ["        var regressors = MemberMatrix()",
+                     "        if exog:",
+                     "            ref data = exog.value()",
+                     "            if exog_cols < 1:",
+                     '                raise Error("ValueError: exog_cols must be positive")',
+                     '            regressors = f32_matrix(data, len(data) // exog_cols, exog_cols, "exog")']
         if kw:
             args += ["*"] + kw
     x_view = 'f32_matrix(x, rows, cols, "X")' if takes_x else "MemberMatrix()"
+    if regressors:
+        x_view = "regressors"
     call = ("self.member.call_named(%s, %d, %s, MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), "
             "MemberMatrix())" % (op_word(m), m["query"] if m.get("query") is not None else -1, x_view))
     if m["call_form"] == "names":
@@ -1517,8 +1544,9 @@ def named_method_text(m):
         what = ", ".join(o["name"] for o in m.get("outputs") or []) or m["name"]
         doc = '        """`%s` (the Python method %s): its outputs (%s) by name, kept in the core\'s RESULT."""' % (
             name, m["name"], what)
-        return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, "".join(", " + a for a in args)), doc] + body + [
-            "        return %s" % call]
+        return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, "".join(", " + a for a in args)), doc] + body + (
+            ["        var answer = %s" % call, "        _ = exog", "        return answer^"] if regressors else
+            ["        return %s" % call])
     if m["output_form"] == "result":
         return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, "".join(", " + a for a in args)), doc] + body + [
             "        return %s" % call]

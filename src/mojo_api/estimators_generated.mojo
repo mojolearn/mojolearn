@@ -184,8 +184,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    InverseRealSHT.__call__: takes X of dtype C64: Mojo's X is List[Float32] (no datetime or complex form in Member)
    RealVectorSHT.__call__: an output of dtype C64 has no Mojo form here
    InverseRealVectorSHT.__call__: takes X of dtype C64: Mojo's X is List[Float32] (no datetime or complex form in Member)
-   ARIMA.forecast: call form "result" (outputs sized by the data or the keywords): takes exog: the Mojo call_named wrapper passes X only
-   ARIMA.predict: call form "result" (outputs sized by the data or the keywords): takes exog: the Mojo call_named wrapper passes X only
    AutoTheta.predict: its keywords level have no Mojo form here (the core's defaults hold)
    AutoTheta.forecast: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    AutoTheta.model_: a text attribute (or one whose dtype the read decides): no Member accessor for it
@@ -8890,6 +8888,42 @@ struct ARIMA(MojolearnModelFile, Movable):
             fit_keys.append(String("exog"))
             fit_values.append(named_array(exog.value(), exog_cols))
         self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
+
+    def forecast(mut self, steps: Int, exog: Optional[List[Float32]] = None, *, exog_cols: Int = 1) raises -> NamedOutputs:
+        """`forecast` (the Python method forecast): its outputs (forecast) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        keys.append(String("steps"))
+        values.append(named_int(steps))
+        var regressors = MemberMatrix()
+        if exog:
+            ref data = exog.value()
+            if exog_cols < 1:
+                raise Error("ValueError: exog_cols must be positive")
+            regressors = f32_matrix(data, len(data) // exog_cols, exog_cols, "exog")
+        var answer = self.member.call_result(MEMBER_OP_PREDICT, 0, regressors, MemberMatrix(), MemberMatrix(), keys, values)
+        _ = exog
+        return answer^
+
+    def predict(mut self, start: Optional[Int] = None, end: Optional[Int] = None, exog: Optional[List[Float32]] = None, *, exog_cols: Int = 1) raises -> NamedOutputs:
+        """`predict` (the Python method predict): its outputs (predict) by name, kept in the core's RESULT."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if start:
+            keys.append(String("start"))
+            values.append(named_int(start.value()))
+        if end:
+            keys.append(String("end"))
+            values.append(named_int(end.value()))
+        var regressors = MemberMatrix()
+        if exog:
+            ref data = exog.value()
+            if exog_cols < 1:
+                raise Error("ValueError: exog_cols must be positive")
+            regressors = f32_matrix(data, len(data) // exog_cols, exog_cols, "exog")
+        var answer = self.member.call_result(MEMBER_OP_PREDICT, -1, regressors, MemberMatrix(), MemberMatrix(), keys, values)
+        _ = exog
+        return answer^
 
     def y_(self) raises -> List[Float32]:
         """The fitted series, one row per series (shape [s,o], F32)."""
