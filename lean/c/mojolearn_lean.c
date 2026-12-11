@@ -162,7 +162,10 @@ static lean_obj_res ml_io_error_text(const char *text) {
     return lean_io_result_mk_error(lean_mk_io_user_error(lean_mk_string(text)));
 }
 
-/* The calling thread's core refusal, read at once (before this thread's next call that may refuse). */
+/* The calling thread's core refusal, read at once (before this thread's next call that may refuse). It is written
+ * INTO t_err and t_err is returned: never copy it into t_err again (snprintf(t_err, .., "%s", ml_core_text(..)) has
+ * overlapping source and destination, undefined behaviour that glibc answers with an empty text: the Lean runner's
+ * "refused with got: (empty)" lines of 2026-12-11). */
 static const char *ml_core_text(const char *what, int64_t rc) {
     int64_t len = ml_core_last_error(NULL, 0);
     if (len <= 0) {
@@ -1882,7 +1885,7 @@ static int ml_dir_take(int64_t result, int64_t rc) {
         if (words != t_dir_words) free(words);
         if (names != t_dir_names) free(names);
         memset(&t_dir, 0, sizeof t_dir);
-        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_read", rc));
+        (void)ml_core_text("mojolearn_result_read", rc);
         return -1;
     }
     t_dir.result = result;
@@ -1946,7 +1949,7 @@ static lean_object *ml_given_field(int64_t result, const char *name, int64_t ran
     else if (n > 0) rc = ml_result_get(result, name, h, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
     if (rc != 0) {
         free(h);
-        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_get", rc));
+        (void)ml_core_text("mojolearn_result_get", rc);
         return NULL;
     }
     lean_object *arr = ml_empty_array();
@@ -1992,7 +1995,7 @@ static lean_object *ml_result_field(int64_t result, const char *name) {
         if (rc == 0) rc = ml_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype);
     }
     if (rc != 0) {
-        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_get", rc));
+        (void)ml_core_text("mojolearn_result_get", rc);
         return NULL;
     }
     if (dtype == MOJOLEARN_DTYPE_NONE) return ml_v_none();
@@ -2007,7 +2010,7 @@ static lean_object *ml_result_field(int64_t result, const char *name) {
         }
         if (rc != 0) {
             free(buf);
-            snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_get", rc));
+            (void)ml_core_text("mojolearn_result_get", rc);
             return NULL;
         }
         lean_object *texts = ml_texts_of(buf, cols);
@@ -2042,7 +2045,7 @@ static lean_object *ml_result_field(int64_t result, const char *name) {
     }
     if (rc != 0) {
         lean_dec(nd);
-        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_get", rc));
+        (void)ml_core_text("mojolearn_result_get", rc);
         return NULL;
     }
     if (rank == 0) {
@@ -2070,7 +2073,7 @@ static lean_object *ml_wrap_states(int64_t result, const char *field, int as_lis
         rc = ml_result_get(result, field, NULL, 0, -1, &rows, &cols, &dtype);
     }
     if (rc != 0) {
-        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_get", rc));
+        (void)ml_core_text("mojolearn_result_get", rc);
         return NULL;
     }
     int64_t n = rows * (cols ? cols : 1);
@@ -2096,7 +2099,7 @@ static lean_object *ml_wrap_states(int64_t result, const char *field, int as_lis
         rc = ml_result_get(result, "family", fam, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
     }
     if (rc != 0) {
-        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_get", rc));
+        (void)ml_core_text("mojolearn_result_get", rc);
         free(h);
         free(fam);
         return NULL;
@@ -2193,7 +2196,8 @@ static int64_t *ml_result_ints(int64_t result, const char *name, int64_t *n) {
     if (w != NULL && *n > 0) rc = ml_result_get(result, name, w, *n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
     if (w == NULL || rc != 0) {
         free(w);
-        snprintf(t_err, sizeof t_err, "%s", rc != 0 ? ml_core_text("mojolearn_result_get", rc) : "out of memory");
+        if (rc != 0) (void)ml_core_text("mojolearn_result_get", rc);
+        else snprintf(t_err, sizeof t_err, "out of memory");
         return NULL;
     }
     return w;
@@ -2227,7 +2231,8 @@ static int ml_nest_open(ml_nest *t, int64_t result, int nested) {
     }
     if (buf == NULL || rc != 0) {
         free(buf);
-        snprintf(t_err, sizeof t_err, "%s", rc != 0 ? ml_core_text("mojolearn_result_get", rc) : "out of memory");
+        if (rc != 0) (void)ml_core_text("mojolearn_result_get", rc);
+        else snprintf(t_err, sizeof t_err, "out of memory");
         return (ml_nest_close(t), -1);
     }
     /* the paths: NUL-ended values (the root "" an empty one) */
@@ -2437,7 +2442,7 @@ static lean_object *ml_result_csr(int64_t result) {
         rc = ml_result_get(result, "shape", shape, 16, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
     }
     if (rc != 0) {
-        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_get", rc));
+        (void)ml_core_text("mojolearn_result_get", rc);
         return NULL;
     }
     lean_object *parts[3] = {NULL, NULL, NULL};
@@ -3436,7 +3441,7 @@ LEAN_EXPORT lean_obj_res ml_lean_attribute(b_lean_obj_arg est, b_lean_obj_arg na
     int64_t rc = ml_estimator_present_read(e->state, lean_string_cstr(name), &result, t_dir.form, t_dir_words,
                                             ML_READ_FIELDS, t_dir_names, ML_READ_NAMES);
     if (rc != 0) {
-        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_present", rc));
+        (void)ml_core_text("mojolearn_estimator_present", rc);
         ml_result_release(result);  /* (a result written before a refused read: freed) */
     } else {
         if (ml_dir_take(result, 0) == 0) v = ml_result_value(result, 0);
@@ -3565,7 +3570,7 @@ LEAN_EXPORT lean_obj_res ml_lean_get_params(b_lean_obj_arg est, uint8_t deep, le
     int64_t rc = ml_estimator_get_params_read(e->state, deep ? 1 : 0, &result, t_dir.form, t_dir_words,
                                                ML_READ_FIELDS, t_dir_names, ML_READ_NAMES);
     if (rc != 0) {
-        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_estimator_get_params", rc));
+        (void)ml_core_text("mojolearn_estimator_get_params", rc);
         ml_result_release(result);  /* (a result written before a refused read: freed) */
     } else {
         ml_nest t;
