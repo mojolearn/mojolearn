@@ -197,11 +197,8 @@ fn text_field_raw(result: i64, name: &CStr) -> std::result::Result<Option<Option
     Ok(Some(texts_of(&bytes).into_iter().next()))
 }
 
-/// One TEXT field of a refusal's RESULT (mojolearn_core_last_error_result): [`text_field_raw`], a failed read an absent
-/// part (this runs while an [`Error`] is being built: never a second refusal read).
-fn refusal_field(result: i64, name: &CStr) -> Option<Option<String>> {
-    text_field_raw(result, name).unwrap_or(None)
-}
+// (Deleted, lane fields-form: `refusal_field`, one refusal part by a sizing and a copy call; core_error reads every
+// part from the refusal's one read, ResultRead::text_word.)
 
 // (Deleted, lane fields-form: `refusal_names`, the refusal's names by mojolearn_result_form and two
 // mojolearn_result_name calls each; core_error reads them from the refusal's one read, ResultRead::raw.)
