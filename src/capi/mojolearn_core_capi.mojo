@@ -249,6 +249,8 @@ from core.member_fit_arrays import member_fit_arrays, FitArraysHeld
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from capi.capi_error import capi_error_set
 from core.last_error import last_error_get  # lane final-core: the slot moved to core (core/column_forward.mojo reads it)
+from core.refusal_fields import refusal_message  # lane behind-c-a (B8): mojolearn_core_last_error_result
+from core.result_store import ResultNesting  # lane behind-c-a (B8): the problems' LIST of TUPLEs
 from core.meta_nested_device import meta_nested_device_check  # lane final-core: the old member device rule
 # interface version 14 (lane wire5-core; docs/plans/WIRE_MOVE_CONTRACT.md): the move lanes' core entries
 from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED, CAPI_VALUE_BASE1
@@ -1185,6 +1187,89 @@ def mojolearn_core_citation(buf: Int, cap: Int, length: Int) abi("C") -> Int:
 @export
 def mojolearn_core_last_error(buf: Int, cap: Int) abi("C") -> Int:
     return last_error_get(buf, cap)
+
+
+def _refusal_text_field(var name: String, value: String) -> ResultArray:
+    """A rank-0 TEXT field of one value (its UTF-8 bytes and a NUL). Refusal path only."""
+    var bytes = List[UInt8](capacity=value.byte_length() + 1)
+    var src = value.as_bytes()
+    for b in range(len(src)):  # small-loop(the bytes of one refusal part, on the refusal path)
+        bytes.append(src[b])
+    bytes.append(UInt8(0))
+    return ResultArray(name^, SCHEMA_DTYPE_TEXT, 0, 1, 0, bytes^)
+
+
+@export
+def mojolearn_core_last_error_result(result: Int) abi("C") -> Int:
+    """THE CALLING THREAD'S LAST REFUSAL AS A RESULT (lane behind-c-a for behind-c-b B8; was every adapter's parse of the
+    "<Class>: <message>\\n@<name>: <value>" text: Rust `Error::from_text` / `split_fields` / `problems`, Go
+    `splitFields` / `kindOf`, C++, Julia `_refusal_fields` / `_error_kind`, R `.ml_condition`, MATLAB
+    `ml_refusal_fields` / `ml_error_id`, Python): "kind" TEXT rank 0 (the class word: the text before the first ": "
+    when it is a capitalised identifier, else "Error"), "message" TEXT rank 0 (the text before its first field line,
+    core/refusal_fields.mojo `refusal_message`), "text" TEXT rank 0 (the whole text), one TEXT rank-0 field per "@<name>"
+    line but "problem" (its value), and "problems": a LIST in "@nesting" of TUPLE items (name, op, why) from the
+    "@problem: <name>\\t<op>\\t<why>" lines, op None (MOJOLEARN_DTYPE_NONE) for a value. rc 0 with *result 0 when the
+    thread holds no refusal. Reading it does not change the thread's text. Refusal path only."""
+    if result == 0:
+        return CAPI_ARGUMENTS  # (no text stored: the thread's refusal stays the one asked about)
+    _put(result, 0)
+    var length = last_error_get(0, 0)
+    if length <= 0:
+        return CAPI_OK
+    var buf = List[UInt8](length=length + 1, fill=UInt8(0))
+    _ = last_error_get(Int(buf.unsafe_ptr()), length + 1)
+    var text = _c_text(Int(buf.unsafe_ptr()))  # (NUL-ended by last_error_get)
+    _ = len(buf)  # read through its address above (AGENTS.md part 6)
+    try:
+        var message = refusal_message(text)
+        var kind = String("Error")
+        var colon = message.find(": ")
+        if colon > 0:
+            var word = String(message[byte=0:colon])
+            var b = word.as_bytes()
+            var ok = b[0] >= 65 and b[0] <= 90
+            for i in range(len(b)):  # small-loop(the bytes of the class word)
+                var c = b[i]
+                ok = ok and ((c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 95)
+            if ok:
+                kind = word^
+        var fields = List[ResultArray]()
+        fields.append(_refusal_text_field(String("kind"), kind))
+        fields.append(_refusal_text_field(String("message"), message))
+        fields.append(_refusal_text_field(String("text"), text))
+        var nesting = ResultNesting()
+        var problems = 0
+        var at = text.find("\n@")
+        while at >= 0:  # small-loop(the refusal's field lines: a few)
+            var end = text.find("\n@", at + 2)
+            var line = String(text[byte=at + 2:end]) if end >= 0 else String(text[byte=at + 2:])
+            var sep = line.find(": ")
+            if sep > 0:
+                var name = String(line[byte=0:sep])
+                var value = String(line[byte=sep + 2:])
+                if name == "problem":
+                    var parts = value.split("\t")
+                    var base = "problems." + String(problems)
+                    for p in range(3):  # small-loop(a problem's name, op and why)
+                        var part = String(parts[p]) if p < len(parts) else String("")
+                        if p == 1 and part.byte_length() == 0:
+                            fields.append(ResultArray(base + "." + String(p), MEMBER_NONE, 0, 0, 0, List[UInt8]()))
+                        else:
+                            fields.append(_refusal_text_field(base + "." + String(p), part))
+                    nesting.as_tuple(base, 3)
+                    problems += 1
+                else:
+                    fields.append(_refusal_text_field(name^, value))
+            at = end
+        if problems > 0:
+            nesting.as_list(String("problems"), problems)
+        var reserved = nesting.fields()
+        for i in range(len(reserved)):  # small-loop(the three nesting fields)
+            fields.append(reserved[i].copy())
+        _put(result, result_mint(-1, fields^))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
 
 
 @export

@@ -1370,6 +1370,14 @@ int64_t mojolearn_core_citation(char *buf, int64_t cap, int64_t *length);
  * 0 when this thread has none. Copies at most cap-1 bytes into buf and terminates it with NUL when
  * buf != NULL and cap > 0 (call with buf NULL to size a buffer). */
 int64_t mojolearn_core_last_error(char *buf, int64_t cap);
+/* ABI 15 (lane behind-c-a for behind-c-b B8; same bump): THE CALLING THREAD'S LAST REFUSAL AS A RESULT, read with the
+ * one RESULT reader (no adapter parses the text): "kind" TEXT rank 0 (the class word; "Error" when the text names
+ * none), "message" TEXT rank 0 (the text before its first "\n@" field line), "text" TEXT rank 0 (the whole text), one
+ * TEXT rank-0 field per "@<name>: <value>" line but "problem", and "problems" a LIST (in "@nesting") of TUPLE items
+ * (name, op, why) from the "@problem: <name>\t<op>\t<why>" lines, op MOJOLEARN_DTYPE_NONE for a value. Returns 0 with
+ * *result 0 when the thread holds no refusal; the thread's text is unchanged by the read. Free it with
+ * mojolearn_result_free. Refusal path only. */
+int64_t mojolearn_core_last_error_result(int64_t *result);
 
 /* This library's column (ABI 7): *device MOJOLEARN_DEVICE_CPU or _GPU, *vendor MOJOLEARN_VENDOR_*, *mode
  * MOJOLEARN_MODE_IDENTICAL or _FAST (each pointer may be NULL). An adapter compares it with the library it meant
