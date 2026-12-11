@@ -323,9 +323,12 @@ def stl_case() raises:
     fitted-state accessors, which stay; a caller that keeps it reads trend / seasonal / resid from the struct. The
     series is member_cases_core_forms.json's `core_forms_stl_result_object` (whole numbers: observed exact)."""
     var series: List[Float64] = [1.0, 3.0, 2.0, 5.0, 2.0, 4.0, 3.0, 6.0, 3.0, 5.0, 4.0, 7.0]
-    # the existing caller: the return ignored, the components read through the accessors
+    # the existing caller: the return ignored, the components read through the accessors. Discarded as `_ =`, the
+    # tree's form for a dropped owning result (conformance_runner.mojo `_ = m.call_result(...)`, the parity suites'
+    # `_ = m.member.call_named(...)`); no compiled precedent here of a bare call statement dropping a heap-owning struct
+    # (bpe_train.mojo's `heap.pop()` returns nothing), so the form with precedent (audit mojo-fit-result)
     var plain = STL(series, 0, period=Optional[Int](4))
-    plain.fit()
+    _ = plain.fit()
     var trend = plain.trend()
     var seasonal = plain.seasonal()
     var resid = plain.resid()
