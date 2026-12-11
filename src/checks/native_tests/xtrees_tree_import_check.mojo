@@ -489,8 +489,13 @@ def _catboost_export(name: String, format: Int) raises:
 
 def test_catboost_exported_models() raises:
     _catboost_export("number", IMP_FORMAT_AUTO)
+    _catboost_export("asymmetric", IMP_FORMAT_AUTO)
     _catboost_export("onehot", IMP_FORMAT_CATBOOST)
     _catboost_export("combination", IMP_FORMAT_AUTO)
+    var types: List[String] = ["Borders", "Buckets", "BinarizedTargetMeanValue", "FloatTargetMeanValue",
+                               "Counter", "FeatureFreq"]
+    for name in types:
+        _catboost_export("ctr_" + name, IMP_FORMAT_CATBOOST)
 
 
 def test_catboost_invalid_split_and_missing_ctr_table() raises:
@@ -507,6 +512,19 @@ def test_catboost_invalid_split_and_missing_ctr_table() raises:
     var missing = combined.replace('"ctr_data":', '"omitted_ctr_data":')
     require(missing != combined, "combination export contains a CTR table")
     _refused(missing, "CatBoost")
+
+
+def test_catboost_invalid_tree_shape_and_values() raises:
+    var tree = String("""{"features_info":{"float_features":[{"feature_index":0,"flat_feature_index":0,
+"feature_id":"x","borders":[1.5],"has_nans":false,"nan_value_treatment":"AsFalse"}]},
+"model_info":{"params":{"loss_function":{"type":"RMSE","params":{}}}},"scale_and_bias":[1,[0]],
+"oblivious_trees":[{"leaf_weights":[3,1],"leaf_values":[-2,3],"splits":[{"float_feature_index":0,
+"border":1.5,"split_type":"FloatFeature","split_index":0}]}]}""")
+    var ok = _load(tree)
+    import_release(ok)
+    _refused(tree.replace("[-2,3]", '["bad",3]'), "CatBoost")
+    _refused(tree.replace("[-2,3]", "[-2]"), "CatBoost")
+    _refused(tree.replace('"split_index":0', '"split_index":100'), "CatBoost")
 
 
 def test_refusals() raises:

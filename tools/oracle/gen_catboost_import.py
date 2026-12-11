@@ -39,13 +39,19 @@ def build(name, estimator, train_x, labels, cats, probes):
         border = np.float32(next(value for value in borders if abs(value) < 100))
         probes.extend([[np.nextafter(border, np.float32(-np.inf))],
                        [border], [np.nextafter(border, np.float32(np.inf))]])
-    splits = [split for tree in model["oblivious_trees"] for split in tree["splits"] or []]
+    splits = [split for tree in model.get("oblivious_trees", []) for split in tree["splits"] or []]
+    if name == "asymmetric" and "trees" not in model:
+        raise ValueError("expected a nonsymmetric CatBoost export")
     if name == "onehot" and not any(split["split_type"] == "OneHotFeature" for split in splits):
         raise ValueError("one-hot fixture has no one-hot split")
     if name == "combination":
         ctrs = model["features_info"]["ctrs"]
         if not any(len(ctr["elements"]) > 1 for ctr in ctrs) or not model.get("ctr_data"):
             raise ValueError("combination fixture has no saved combination CTR")
+    exported_case(name, model, cats, probes)
+
+
+def exported_case(name, model, cats, probes):
     saved = ROOT / (name + ".json")
     saved.write_text(json.dumps(model, separators=(",", ":"), ensure_ascii=False) + "\n")
     # Read the very bytes used by the Mojo check back into CatBoost.
@@ -54,11 +60,13 @@ def build(name, estimator, train_x, labels, cats, probes):
     probe_pool = catboost.Pool(probes, cat_features=cats)
     margins = reference.predict(probe_pool, prediction_type="RawFormulaVal", thread_count=1)
     leaves = reference.calc_leaf_indexes(probe_pool, thread_count=1)
+    if name.startswith("ctr_"):
+        np.testing.assert_array_equal(leaves[:, 0], [1, 0, 0])
     fixture = Fixture("catboost_import", "ImportedTreeModel." + name,
                       "CatBoost " + catboost.__version__ + " on CPU, reloaded JSON export",
                       "predict(prediction_type='RawFormulaVal'), calc_leaf_indexes", REGEN)
     case = fixture.case(name).op("PREDICT").items(len(probes))
-    case.word("columns", len(probes[0])).word("trees", len(model["oblivious_trees"]))
+    case.word("columns", len(probes[0])).word("trees", leaves.shape[1])
     case.word("categories", len(cats))
     case.input([[0.0 if col in cats else val for col, val in enumerate(row)] for row in probes], len(probes[0]))
     case.output(margins, 1, 2e-6, 2e-7).output(leaves, leaves.shape[1], 0, 0)
@@ -69,14 +77,56 @@ def build(name, estimator, train_x, labels, cats, probes):
         (ROOT / (name + ".categories")).write_text("\n".join(lines) + "\n")
 
 
+def ctr_type_cases():
+    """Construct one tiny legal JSON model for each statistical table layout and ask CatBoost itself to score it."""
+    elements = [{"cat_feature_index": 0, "combination_element": "cat_feature_value"},
+                {"cat_feature_index": 1, "combination_element": "cat_feature_value"}]
+    # Signed low 32 bits of CatBoost CityHash64("0"), checked by bench/cityhash_oracle.txt.
+    mask = (1 << 64) - 1
+    multiplier = 0x4906BA494954CB65
+    bucket = 0
+    for _ in elements:
+        bucket = (multiplier * (bucket + multiplier * (-1438285038 & mask))) & mask
+    for ctr_type, counts, denominator in [
+        ("Borders", [1, 2, 6], 0), ("Buckets", [1, 6, 2], 0),
+        ("BinarizedTargetMeanValue", [6, 8], 0), ("FloatTargetMeanValue", [6, 8], 0),
+        ("Counter", [6], 10), ("FeatureFreq", [6], 10),
+    ]:
+        identifier = json.dumps({"identifier": elements, "type": ctr_type}, separators=(",", ":"))
+        target = 1 if ctr_type in {"Borders", "Buckets"} else 0
+        # Known: the histogram, numerator/count, or counter/denominator scores exceed 0.5;
+        # unseen: the prior falls below it. Non-default prior denominator, shift and scale
+        # exercise normalization before the predicate.
+        model = {
+            "model_info": {"params": {"loss_function": {"type": "RMSE", "params": {}}}},
+            "features_info": {
+                "categorical_features": [{"feature_id": name, "feature_index": idx, "flat_feature_index": idx}
+                                         for idx, name in enumerate(["a", "b"])],
+                "ctrs": [{"identifier": identifier, "elements": elements, "ctr_type": ctr_type,
+                          "prior_numerator": 0.25, "prior_denomerator": 2, "shift": 0.125, "scale": 2,
+                          "target_border_idx": target, "borders": [1.0]}],
+            },
+            "ctr_data": {identifier: {"hash_map": [str(bucket), *counts], "hash_stride": 1 + len(counts),
+                                      "counter_denominator": denominator}},
+            "oblivious_trees": [{"leaf_values": [-1, 1], "leaf_weights": [1, 1],
+                                 "splits": [{"border": 1.0, "ctr_target_border_idx": target,
+                                             "split_index": 0, "split_type": "OnlineCtr"}]}],
+            "scale_and_bias": [1, [0]],
+        }
+        exported_case("ctr_" + ctr_type, model, [0, 1], [["0", "0"], ["0", "blå"], ["new", "0"]])
+
+
 def main():
     ROOT.mkdir(parents=True, exist_ok=True)
     x = [[np.nan], [-3], [-1], [0], [1], [2], [4], [5]] * 8
     build("number", catboost.CatBoostRegressor(iterations=2, depth=2, nan_mode="Max", **COMMON),
           x, [8, -2, -1, 0, 1, 2, 3, 4] * 8, [], [[np.nan], [-2], [4]])
-    x = [["rouge"], ["blå"], ["緑"]] * 20
+    build("asymmetric", catboost.CatBoostRegressor(iterations=2, depth=3, grow_policy="Depthwise",
+                                                   min_data_in_leaf=1, **COMMON),
+          x, [8, -2, -1, 0, 1, 2, 3, 4] * 8, [], [[np.nan], [-2], [0], [1.5], [4]])
+    x = [[i, s] for s in ["rouge", "blå", "緑"] for i in [0, 1]] * 20
     build("onehot", catboost.CatBoostClassifier(iterations=3, depth=2, one_hot_max_size=4, **COMMON),
-          x, [1, 0, 0] * 20, [0], [["rouge"], ["blå"], ["緑"], ["new"]])
+          x, [1, 1, 0, 1, 0, 1] * 20, [1], [[0, "rouge"], [0, "blå"], [1, "緑"], [0, "new"]])
     pairs = [(a, b) for a in range(5) for b in range(7)]
     x = [[f"a{a}", f"b{b}"] for a, b in pairs] * 16
     y = [int(a % 2 == b % 2) + 0.2 * a + 0.05 * b for a, b in pairs] * 16
@@ -86,6 +136,7 @@ def main():
     build("combination", estimator, x, y, [0, 1],
           [["a0", "b0"], ["a1", "b0"], ["a1", "b1"], ["unseen", "b1"],
            ["a1", "unseen"], ["unseen", "unseen"]])
+    ctr_type_cases()
 
 
 if __name__ == "__main__":
