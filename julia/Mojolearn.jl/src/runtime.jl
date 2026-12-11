@@ -238,7 +238,6 @@ const _fp_estimator_class = Ref{Ptr{Cvoid}}(C_NULL)
 # lane core12 (lane del-g2): the words of a call on a closed model of a class (read on the refusal path only)
 const _fp_estimator_closed_text = Ref{Ptr{Cvoid}}(C_NULL)
 # lane adopt-jl-lean (core-forms B1 / B4, behind-c B8): every attribute answer, get_params whole, a refusal's parts
-const _fp_estimator_present = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_get_params = Ref{Ptr{Cvoid}}(C_NULL)
 # lane fields-form: each of the two with its RESULT's read, ONE call
 const _fp_estimator_present_read = Ref{Ptr{Cvoid}}(C_NULL)
@@ -301,7 +300,6 @@ const _ENTRIES = (
     :mojolearn_estimator_new_framework => _fp_estimator_new_framework,
     :mojolearn_estimator_class => _fp_estimator_class,
     :mojolearn_estimator_closed_text => _fp_estimator_closed_text,
-    :mojolearn_estimator_present => _fp_estimator_present,
     :mojolearn_estimator_get_params => _fp_estimator_get_params,
     :mojolearn_estimator_present_read => _fp_estimator_present_read,
     :mojolearn_estimator_get_params_read => _fp_estimator_get_params_read,
