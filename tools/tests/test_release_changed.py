@@ -246,6 +246,173 @@ def test_the_first_qualifying_prior_is_taken(tree, tmp_path):
     assert plan["units"]["a"]["from"] == R.label(good) and plan["units"]["c"]["from"] == R.label(stale)
 
 
+# ---------------------------------------------------------------------------------------- audit changed-only (2026-12-10)
+# Each test below fails when the check it names is removed from tools/release_changed.py (or the producer it names from
+# tools/ops/capi_split.py / capi_wheel.py / tools/release_core_columns.py): the input is built so that every OTHER check
+# passes.
+def edit_keys(path, change):
+    doc = json.loads(path.read_text())
+    change(doc)
+    path.write_text(json.dumps(doc))
+
+
+def test_the_mode_check_itself_refuses_a_fast_prior_with_equal_keys(tree, tmp_path):       # invariant 5, its branch
+    lib = build(tmp_path / "lib0", keys_of(), BYTES)
+    prior = recorded(tmp_path / "prior", lib)
+    # equal unit keys, equal bytes, identical documents: only the prior keys' mode word says fast
+    edit_keys(prior / "unit-keys.json", lambda d: d.update(mode="fast"))
+    plan = decide(lib, [prior])
+    assert plan["changed"] == UNITS and "host fast" in plan["units"]["a"]["why"][0]
+
+
+def test_a_record_of_another_library_is_refused_by_name(tree, tmp_path):       # another vendor's / target's column
+    lib = build(tmp_path / "lib0", keys_of(), BYTES)
+    prior = recorded(tmp_path / "prior", lib)
+    other = "libmojolearn_core_sm_89_identical.%s" % EXT
+    edit_keys(prior / "unit-keys.json", lambda d: (d.update(library=other),
+                                                    d["libraries"].update({other: d["libraries"][FRONT]})))
+    plan = decide(lib, [prior])
+    assert plan["changed"] == UNITS and "record of %s" % other in plan["units"]["a"]["why"][0]
+
+
+def test_a_prior_of_another_version_is_changed_unless_version_free(tree, tmp_path):    # D1
+    lib = build(tmp_path / "lib0", keys_of(), BYTES)
+    docs = {u: unit_doc(u, version="0.9.1") for u in UNITS}
+    prior = recorded(tmp_path / "prior", lib, docs=docs)
+    edit_keys(prior / "unit-keys.json", lambda d: d.update(version="0.9.1"))
+    plan = decide(lib, [prior])
+    assert plan["changed"] == UNITS and "not known to be version-free" in plan["units"]["a"]["why"][0]
+    # the generated fact on both sides: only the marked unit is taken across the version (its bytes, key and record
+    # are the prior's); the others stay CHANGED
+    keys_file = lib / ("lib%s.unit-keys.json" % NAME)
+    edit_keys(keys_file, lambda d: (d["units"]["c"].update(version_free=True, front_less_version=True),
+                                    [d["units"][u].update(front_less_version=True) for u in UNITS]))
+    edit_keys(prior / "unit-keys.json", lambda d: [d["units"][u].update(front_less_version=True) for u in UNITS])
+    plan = decide(lib, [prior])
+    assert plan["unchanged"] == ["c"] and plan["changed"] == ["a", "b"]
+    # a prior whose own document is not of its keys' version is never taken
+    docs["c"] = unit_doc("c", version="0.9.0")
+    prior2 = recorded(tmp_path / "prior2", lib, docs=docs)
+    edit_keys(prior2 / "unit-keys.json", lambda d: (d.update(version="0.9.1"),
+                                                     [d["units"][u].update(front_less_version=True) for u in UNITS]))
+    assert "c" in decide(lib, [prior2])["changed"]
+
+
+def test_the_runtime_beside_the_library_is_bound_and_compared(tree, tmp_path):
+    def with_runtime(d, data):
+        lib = build(d, keys_of(), BYTES)
+        (lib / ("libKGENCompilerRTShared.%s" % EXT)).write_bytes(data)
+        edit_keys(lib / ("lib%s.unit-keys.json" % NAME),
+                  lambda k: k.update(runtime={"libKGENCompilerRTShared.%s" % EXT: hashlib.sha256(data).hexdigest()}))
+        return lib
+    prior = recorded(tmp_path / "prior", with_runtime(tmp_path / "lib0", b"runtime 1"))
+    assert decide(with_runtime(tmp_path / "lib1", b"runtime 1"), [prior])["unchanged"] == UNITS
+    plan = decide(with_runtime(tmp_path / "lib2", b"runtime 2"), [prior])
+    assert plan["changed"] == UNITS and "runtime" in plan["units"]["a"]["why"][0]
+    lib3 = with_runtime(tmp_path / "lib3", b"runtime 1")
+    (lib3 / ("libKGENCompilerRTShared.%s" % EXT)).write_bytes(b"swapped after the keys")
+    plan = decide(lib3, [prior])
+    assert not plan["bound"] and plan["changed"] == UNITS
+
+
+def test_a_lane_calling_another_units_function_reaches_that_unit(tree, tmp_path, monkeypatch):
+    src = cs.SRC
+    (src / "core" / "function_schema_table.mojo").write_text(
+        '    var lay = FunctionLayout(String("go"), String("fx.go"), String("t.c.v1"), 1, 0, 5, 30, 1)\n')
+    (src / "x").mkdir(exist_ok=True)
+    (src / "x" / "c_rows.mojo").write_text('comptime FN_C_ROUTE_TABLES = "t.c.v1"\n')
+    (src / "core" / "verify_table_a.mojo").write_text('var call_function = String("fx.go")\n')
+    m = {"units": [dict(u, function_rows=["x/c_rows.mojo"] if u["unit"] == "c" else []) for u in MAP["units"]]}
+    keys = cs.verify_keys(m, "host", "identical")
+    assert keys["a"]["reaches"] == ["c"]
+    prior = recorded(tmp_path / "prior", build(tmp_path / "lib0", keys, BYTES))
+    tree["x/c_only.mojo"] += "#"                       # the function's code, in unit c
+    moved = dict(BYTES, c=BYTES["c"] + b"!")
+    plan = decide(build(tmp_path / "lib1", cs.verify_keys(m, "host", "identical"), moved), [prior])
+    assert plan["changed"] == ["a", "c"] and plan["unchanged"] == ["b"]
+
+
+def test_the_front_is_keyed_without_the_version_only_under_its_proof(tmp_path):     # D1, capi_split
+    (tmp_path / "core").mkdir()
+    (tmp_path / "capi").mkdir()
+    module = tmp_path / "core" / "package_version.mojo"
+    module.write_text('# GENERATED\n"""The version.\nOne literal."""\n\n# The package version.\n'
+                      'comptime PACKAGE_VERSION: StaticString = "0.9.2"\n')
+    (tmp_path / "capi" / "mojolearn_core_capi.mojo").write_text("from core.package_version import PACKAGE_VERSION\n")
+    assert cs._version_skip_holds(tmp_path)
+    (tmp_path / "core" / "other.mojo").write_text("from core.package_version import PACKAGE_VERSION\n")
+    assert not cs._version_skip_holds(tmp_path)          # a second importer: a unit could compile it
+    (tmp_path / "core" / "other.mojo").unlink()
+    module.write_text(module.read_text() + "comptime OTHER = 1\n")
+    assert not cs._version_skip_holds(tmp_path)          # more than the one word
+
+
+def test_shipped_keys_name_the_relocated_bytes_only_when_the_chain_holds(tmp_path):    # D3, capi_wheel
+    import capi_wheel as cw
+    libs = tmp_path / "libs"
+    libs.mkdir()
+    front, unit, helper = "libmojolearn_core.so", "libmojolearn_unit_a.so", "libMojolearnMath.so"
+    built = {front: b"built front", unit: b"built unit", helper: b"built math"}
+    for f, data in built.items():
+        (libs / f).write_bytes(data)
+    sha = {f: hashlib.sha256(d).hexdigest() for f, d in built.items()}
+    keys = {"schema": cw.KEYS_FORMAT, "library": front, "version": VERSION, "form": "split",
+            "libraries": {front: sha[front], helper: sha[helper]},
+            "units": {"a": {"key": "k", "file": unit, "library_sha256": sha[unit]}}}
+    (libs / "libmojolearn_core.unit-keys.json").write_text(json.dumps(keys))
+    shipped = {front: b"relocated front", unit: b"relocated unit", helper: b"relocated math",
+               "libKGENCompilerRTShared.so": b"runtime", "units.json": b"{}"}
+    per_project = {"mojolearn-core": ("core", {cw.LIBDIR + "/" + f: d for f, d in shipped.items()})}
+    projects = (("mojolearn-core", "core", ("host",)),)
+    out = tmp_path / "dist"
+    assert cw.write_shipped_keys(libs, out, per_project, projects) == 1
+    doc = json.loads((out / cw.SHIPPED_KEYS_DIR / "libmojolearn_core.unit-keys.json").read_text())
+    assert doc["libraries"][front] == hashlib.sha256(b"relocated front").hexdigest()
+    assert doc["built_libraries"][front] == sha[front]
+    assert doc["units"]["a"]["library_sha256"] == hashlib.sha256(b"relocated unit").hexdigest()
+    assert doc["runtime"] == {"libKGENCompilerRTShared.so": hashlib.sha256(b"runtime").hexdigest()}
+    (libs / unit).write_bytes(b"rebuilt after the keys")       # the chain is broken: no shipped keys
+    out2 = tmp_path / "dist2"
+    assert cw.write_shipped_keys(libs, out2, per_project, projects) == 0
+    assert not (out2 / cw.SHIPPED_KEYS_DIR / "libmojolearn_core.unit-keys.json").exists()
+
+
+def test_the_keys_bundle_is_used_only_with_the_candidates_bytes(tmp_path):       # item 4, release_core_columns
+    import release_core_columns as RCC
+    lib = tmp_path / "lib"
+    lib.mkdir()
+    bundle = tmp_path / RCC.KEYS_BUNDLE
+    bundle.write_text(json.dumps({FRONT: {"schema": R.KEYS_FORMAT, "library": FRONT}}))
+    good = hashlib.sha256(bundle.read_bytes()).hexdigest()
+    assert "every unit is recorded" in RCC.take_keys_bundle(bundle, lib, "0" * 64)
+    assert "every unit is recorded" in RCC.take_keys_bundle(bundle, lib, "")
+    assert "every unit is recorded" in RCC.take_keys_bundle(None, lib, good)
+    assert not list(lib.glob("*.unit-keys.json"))
+    assert "1 keys files" in RCC.take_keys_bundle(bundle, lib, good)
+    assert (lib / ("lib%s.unit-keys.json" % NAME)).is_file()
+
+
+def test_the_merge_takes_the_column_version_from_the_library(tmp_path, monkeypatch):     # D1, core_verify_merge
+    import core_verify_merge as M
+    monkeypatch.setattr(M, "index_counts", lambda: (2, {"a": 1, "c": 1}))
+    out = tmp_path / "out"
+    for u, version, reused in (("a", "0.9.2", False), ("c", "0.9.1", True)):
+        d = out / "units" / u
+        d.mkdir(parents=True)
+        doc = {"format": M.EVIDENCE_FORMAT, "exit": 0, "provenance": {"version": version, "numeric_mode": "identical"},
+               "cells": [{"lane": "L" + u}], "counts": {"matched": 1}}
+        (d / "core-verify.json").write_text(json.dumps(doc))
+        (d / "rc").write_text("0\n")
+        if reused:
+            (d / "reused").write_text("prior key k\n")
+    (out / "unit-keys.json").write_text(json.dumps({"version": "0.9.2"}))
+    assert M.merge(out, ["a", "c"]) == 0
+    assert json.loads((out / "core-verify.json").read_text())["provenance"]["version"] == "0.9.2"
+    # a unit that RAN with another version than the bound keys' is a coverage fault
+    (out / "unit-keys.json").write_text(json.dumps({"version": "0.9.3"}))
+    assert M.merge(out, ["a", "c"]) == M.EXIT_CANNOT_RUN
+
+
 def test_index_lanes_reads_the_generated_index(tmp_path):
     (tmp_path / "core").mkdir()
     (tmp_path / "core" / "verify_table.mojo").write_text(
