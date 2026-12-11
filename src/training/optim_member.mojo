@@ -65,7 +65,6 @@ tables it calls keep their own process slots (the host optimizer pool `HOST_OPT_
 the names the Python images use: a C optimizer's handle is opened and closed only through this member, so no binary
 frees another's slot.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy, unsafe_memset_zero, bitcast
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_F32, MEMBER_I32, MEMBER_U8, MEMBER_DTYPE_MASK,
@@ -85,7 +84,7 @@ from core.native_descriptor_call import native_descriptor_report, native_descrip
 from core.native_call_output import NativeCallOutput
 from core.result_store import ResultArray
 from core.result_store import ResultNesting  # lane core-state (rows 13, 30): the dotted RESULT's nesting, from core
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from sequence.lr_table import LrSpec, lr_spec_value
 from training.optimizer_native_api import (
     OptimizerStepCall, OptimizerClipCall, OPT_NATIVE_STEP, OPT_NATIVE_IO, OPT_NATIVE_CLIP, OPT_NATIVE_DOWNLOAD,
@@ -354,8 +353,6 @@ struct TorchGroup(Copyable, Movable, Defaultable):
 
 struct OptimSlot(Movable, Defaultable):
     # Movable only: `step_call` (List[OptimizerStepCall]) is not copyable; a slot is moved into its store, never copied
-    var generation: Int
-    var live: Bool
     var kind: Int
     var bound: Bool
     # ---- the torch trio
@@ -428,8 +425,6 @@ struct OptimSlot(Movable, Defaultable):
     var worker: OptimizerWorker
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = 0
         self.bound = False
         self.groups = List[TorchGroup]()
@@ -503,77 +498,14 @@ def _is_nan(x: Float64) -> Bool:
     return x != x
 
 
-struct OptimStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[OptimSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[OptimSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-# name V3 with version 3 (THE RULE, core/shared_slot.mojo: OptimSlot gained `device_word`, old-python-core r2 F13;
-# was V2 / 2, lane concurrency)
-comptime _STORE = SharedSlot[OptimStore, "MojolearnNnOptimMemberStoreV3", 3]
+# THE STORE (lane stores-rest, 2026-12-11): core/member_store.mojo, the process this file carried as OptimStore /
+# _slot_address / _mint / _lookup (same lock, same handle words, same refusals, chunk 64 kept). The generic store takes
+# a Movable-only state since lane stores-rest (its chunks are built cell by cell, as this file's were). FREE's state
+# (its lists, worker, all-reduce staging) is now dropped after the store's unlock (was: under it). V4 / 4: the slot
+# moved (generation / live from the slot to the store's cell; the store became MemberStoreTable[OptimSlot]). V3 / 3:
+# OptimSlot gained `device_word` (old-python-core r2 F13); V2 / 2: lane concurrency.
+comptime _STORE = MemberStore[OptimSlot, "MojolearnNnOptimMemberStoreV4", 4, "NN_OPTIM", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[OptimSlot, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[OptimSlot]()
-
-
-def _mint(var slot_in: OptimSlot) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live NN_OPTIM member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                var chunk = List[OptimSlot](capacity=_CHUNK)
-                for _ in range(_CHUNK):  # small-loop(one chunk's empty slots, once per _CHUNK states)
-                    chunk.append(OptimSlot())
-                store[].chunks.append(chunk^)
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot_in.generation = slot[].generation + 1
-        slot_in.live = True
-        slot[] = slot_in^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            var empty = OptimSlot()
-            empty.generation = slot[].generation
-            slot[] = empty^
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
 
 
 # ---------------------------------------------------------------- the call's words
@@ -889,17 +821,17 @@ def _new(call: _CallPtr) raises:
     var slot = OptimSlot()
     slot.kind = kind
     if kind == OPTIM_PARAM_GROUP:
-        call[].state = _mint(slot^)
+        call[].state = _STORE.mint(slot^)
         return
     if kind == OPTIM_GRAD_SCALER:
         # lane mixed-precision2: GradScaler(init_scale=2.**16, growth_factor=2.0, backoff_factor=0.5,
         # growth_interval=2000, enabled=True), torch's asserts when enabled (autograd/amp_words.mojo)
         amp_scaler_open(slot.scaler, w.word(1, 65536.0), w.word(2, 2.0), w.word(3, 0.5), w.word(4, 2000.0),
                         w.word(5, 1.0) != 0.0)
-        call[].state = _mint(slot^)
+        call[].state = _STORE.mint(slot^)
         # a session's Program.fit(grad_scaler=) finds the scaler by its state word (autograd/amp_scaler.mojo THE
         # REGISTRY); the slot never moves while it lives
-        var sp = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var sp = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         amp_scaler_register(call[].state, Int(MutPointer(to=sp[].scaler)))
         return
     var name = optim_kind_name(kind)
@@ -946,7 +878,7 @@ def _new(call: _CallPtr) raises:
             slot.sched_handle = schedule[1]
         slot.base = g.hyper
         slot.groups.append(g^)
-        call[].state = _mint(slot^)
+        call[].state = _STORE.mint(slot^)
         return
     # the sequence optimizers (bindings/sequence_optimizer_native_door.mojo `seq_construct`, its checks in order)
     slot.seq = _seq_class(kind)
@@ -1016,7 +948,7 @@ def _new(call: _CallPtr) raises:
         slot.flags = ((1 if w.word(10, 0.0) != 0.0 else 0) | (2 if w.word(11, 0.0) != 0.0 else 0)
                       | (4 if w.word(7, 1.0) != 0.0 else 0) | (8 if w.word(2, 1.0) != 0.0 else 0)
                       | (16 if clip_given else 0))
-    call[].state = _mint(slot^)
+    call[].state = _STORE.mint(slot^)
 
 
 # ---------------------------------------------------------------- bind_params (the registry, once)
@@ -2070,7 +2002,7 @@ def optim_member_device_set(state: Int, word: String, schedule_handle: Int) rais
     per construction of an NN_OPTIM state: kept in the slot for a later
     `opt.lr_schedule = ...` (Q_SET_SCHEDULE), and compared now with the schedule the construction was given
     (`schedule_handle`, 0: none). `word`: "gpu" / "cpu" ("" for None)."""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(state))
     if schedule_handle > 0 and word.byte_length() > 0:
         _schedule_device_agrees(word, member_state_find(schedule_handle), optim_kind_name(slot[].kind))
     slot[].device_word = word.copy()
@@ -2447,7 +2379,7 @@ def _scaler_optimizer(v: _Vals, k: Int) raises -> Tuple[Int, _SlotPtr]:
     var entry = member_state_find(given[0])
     if entry[].family != MEMBER_FAMILY_NN_OPTIM:
         raise Error("TypeError: GradScaler: optimizer must be a mojolearn optimizer")
-    var opt = _SlotPtr(unsafe_from_address=_lookup(entry[].state, False))
+    var opt = _SlotPtr(unsafe_from_address=_STORE.lookup(entry[].state))
     if opt[].kind == OPTIM_PARAM_GROUP or opt[].kind == OPTIM_GRAD_SCALER:
         raise Error("TypeError: GradScaler: optimizer must be a mojolearn optimizer, got "
                     + optim_kind_name(opt[].kind))
@@ -2887,17 +2819,17 @@ def _optim_member(operation: Int, address: Int) raises -> Int:
         _new(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         _close(slot)
         if slot[].kind == OPTIM_GRAD_SCALER:
             amp_scaler_unregister(call[].state)  # lane mixed-precision2
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state is dropped here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         call[].out_cols = 1
         return 0
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_EXPORT:
         _export(slot, call)
         return 0
