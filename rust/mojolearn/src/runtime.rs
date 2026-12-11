@@ -4631,7 +4631,16 @@ impl Estimator {
         if result.0 == 0 {
             return Ok(Outputs::default());
         }
-        read_fields(result.0)
+        let mut outputs = read_fields(result.0)?;
+        if op == sys::MOJOLEARN_OP_FIT || op == sys::MOJOLEARN_OP_PARTIAL_FIT {
+            // lane adopt-rust-mojo (B2): a fit answering Python's RESULT OBJECT names its class in "@result_class"
+            // (STL.fit's DecomposeResult), kept as that output (as the C reads it by name); one sizing read per fit
+            // that kept a RESULT, none for a plain fit (no RESULT)
+            if let Some(class) = form_word(result.0, c"@result_class")? {
+                outputs.items.push(("@result_class".to_owned(), FunctionOutput::Text(class)));
+            }
+        }
+        Ok(outputs)
     }
 
     /// The call of [`Estimator::named_raw`], its RESULT handle kept (freed when the handle goes).
@@ -4728,23 +4737,23 @@ impl Estimator {
 
     /// THE DYNAMIC CALL (lane mrun-g1; the conformance runner's member cases replay through it): method `method` by its
     /// Python name, with X (None: a method without X), y and the options (keywords, sample weight, [`Options::array`] for
-    /// the arrays it takes by name). A plain fit (no named arrays, no fit output) or a partial fit fits in place and
-    /// answers no outputs; every other call asks the core for a RESULT and answers its outputs by name and the call's
-    /// number (a score; NaN when it gives none).
+    /// the arrays it takes by name). A fit or a partial step fits in place and answers what the core keeps for it (no
+    /// outputs for a plain fit; a fit output; Python's result object with its "@result_class"); every other call asks
+    /// the core for a RESULT and answers its outputs by name and the call's number (a score; NaN when it gives none).
     pub fn call_member<'a>(&mut self, method: &str, x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<(Outputs, f64)> {
         let x = x.unwrap_or_else(View::none);
         let info = self.method_info(method)?;
-        if info.op == sys::MOJOLEARN_OP_PARTIAL_FIT || (info.op == sys::MOJOLEARN_OP_FIT && info.fit_output == 0 && options.refs.is_empty()) {
-            self.fit_spec(info, x, y, Some(options))?;
-            return Ok((Outputs::default(), f64::NAN));
-        }
         let mut value = f64::NAN;
-        let outputs = if info.op == sys::MOJOLEARN_OP_FIT {
-            // a FIT answering outputs: the flags' query field its fit output, its warnings asked (as fit_result)
+        let outputs = if info.op == sys::MOJOLEARN_OP_FIT || info.op == sys::MOJOLEARN_OP_PARTIAL_FIT {
+            // EVERY FIT AND PARTIAL STEP (lane adopt-rust-mojo B2): the one call fit_spec makes (op, the fit output in
+            // the flags' query field, its warnings asked, the y word, the options' keywords and arrays), its RESULT
+            // read when the core keeps one: a fit's outputs, or Python's result object (STL.fit's DecomposeResult, the
+            // core's B2). A plain fit keeps none: no read. (Was: a plain fit through fit_spec, its RESULT dropped.)
             let yarg = Estimator::y_arg(y)?;
+            let op = if info.op == sys::MOJOLEARN_OP_PARTIAL_FIT { sys::MOJOLEARN_OP_PARTIAL_FIT } else { sys::MOJOLEARN_OP_FIT };
             let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
             self.noticed.set(false);
-            let out = self.named_raw(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, Some(options), &mut value)?;
+            let out = self.named_raw(op, flags, &x, &yarg, Some(options), &mut value)?;
             self.collect_warnings()?;
             out
         } else {
