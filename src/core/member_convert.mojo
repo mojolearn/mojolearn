@@ -191,9 +191,17 @@ def _to[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int
             # v != 0, by the same row tasks (was a serial loop of its own in member_schema_run `_copy_converted`)
             if dst_dtype == MEMBER_BOOL:
                 _convert[S, DType.bool](src, src_stride, dst, rows, cols, column_major)
+            elif dst_dtype == MEMBER_U8:
+                # core-owed-a (2026-12-11; adapter audit cxa-adapters-a: R / MATLAB image.resize of a uint8 image,
+                # conformal.classification_*_score's U8 sets): a one-byte source into a uint8 dst, the bytes as they
+                # are (was refused "not dtype 4": every one-byte source to a one-byte dst). Same row tasks
+                _convert[S, DType.uint8](src, src_stride, dst, rows, cols, column_major)
+            elif dst_dtype == MEMBER_BOOL32:
+                # core-owed-a: R's logical answer of a one-byte flag output (a BOOL source's 0 / 1) as int32 words
+                _convert[S, DType.int32](src, src_stride, dst, rows, cols, column_major)
             else:
-                raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32, int64 or "
-                    + "bool, not dtype " + String(dst_dtype))
+                raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32, int64, bool, "
+                    + "uint8 or R's logical, not dtype " + String(dst_dtype))
         else:
             raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32 or int64, not "
                 + "dtype " + String(dst_dtype))
