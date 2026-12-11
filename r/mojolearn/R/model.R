@@ -1253,7 +1253,10 @@ is_live <- function(model) {
   }
   flags <- (if (.partial) .ml_op_partial_fit else 0) + x3$steps * 65536
   meth <- .ml_spec(model$estimator)$methods[[method]]
-  if ((m[[4L]] == .ml_outputs[["result"]] || identical(meth$call, "result")) && m[[1L]] == .ml_op_fit) {
+  # (lane adopt-r-matlab, core-forms B2: a fit whose Python method returns a result object, the manifest's
+  # "result_object" (STL's DecomposeResult), answers it in the same call's RESULT: one call, no attribute reads after)
+  if ((m[[4L]] == .ml_outputs[["result"]] || identical(meth$call, "result") || !is.null(meth$result_object)) &&
+      m[[1L]] == .ml_op_fit) {
     # ABI 10: a FIT method whose outputs are a RESULT (RandomTreesEmbedding's fit_transform: its width is known only
     # after the fit; lane W2-GEN: a fit method of several or data-sized outputs, the template's call "result"):
     # mojolearn_member_call_named with op FIT and the fit_output in the flags' query field
@@ -1262,6 +1265,9 @@ is_live <- function(model) {
                       X = X, y = y, sample_weight = sample_weight)
     .ml_warn_result(r$fields)
     out <- .ml_result_value(r$fields, meth)
+    if (!is.null(meth$result_object) && !(is.list(out) && !is.null(names(out)))) {
+      out <- stats::setNames(list(out), meth$result_object[[1L]])  # (a result object of one field: still its fields)
+    }
   } else if (!is.null(names_in) ||
              (m[[2L]] == 0L && !is.null(keywords) && !all(vapply(keywords[[8L]], is.null, logical(1))))) {
     # (the fit that keeps X's names, or (lane thin8-g2, capi-root2 thin7 FOR 8, core8 item 1) a fit / partial_fit
@@ -1657,20 +1663,15 @@ fit.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL,
 }
 
 # What a fit returns: the fitted model, or (lane W2-GEN, feature 6: the manifest's "result_object", STL's fit returning
-# a DecomposeResult) Python's result object, with the fitted model as its attribute "model".
+# a DecomposeResult) Python's result object: its fields as the core answered them in the fit's RESULT (lane
+# adopt-r-matlab, core-forms B2: `.ml_fit`), classed by the Python class's snake name, the fitted model as its
+# attribute "model". (Deleted: `.ml_result_object`, one attribute() read per field after the fit.)
 .ml_fitted <- function(fitted, method) {
   meth <- .ml_spec(fitted$model$estimator)$methods[[method]]
-  if (is.null(meth$result_object)) fitted$model else .ml_result_object(fitted$model, meth)
-}
-
-# Python's result object of a method (the manifest's "result_object": {class, attributes}): an R list of those
-# attribute reads of the fitted state, classed by the Python class's snake name, the fitted model attached.
-.ml_result_object <- function(model, meth) {
-  out <- lapply(meth$result_object, function(a) attribute(model, a))
-  names(out) <- meth$result_object
+  if (is.null(meth$result_object)) return(fitted$model)
   cls <- if (is.null(meth$result_class) || !nzchar(meth$result_class)) character(0)
          else paste0("mojolearn_", tolower(gsub("([a-z0-9])([A-Z])", "\\1_\\2", meth$result_class)))
-  structure(out, class = c(cls, "mojolearn_result"), model = model, python_class = meth$result_class)
+  structure(fitted$output, class = c(cls, "mojolearn_result"), model = fitted$model, python_class = meth$result_class)
 }
 
 # A public method name (offer.public_name: MCMC's fit is Python's `run`) as the estimator's C method name.
