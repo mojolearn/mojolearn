@@ -1912,9 +1912,11 @@ def _member_dst(k: Int, dsts: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: 
                 raise Error("ValueError: mojolearn core C API: mojolearn_member_call_named: output 0's shape is not a "
                     + "buffer's")
             cols = Int(shape[1]) * Int(shape[2])  # n x t x f: n rows of t * f, row-major
-    var bad = _bad_matrix("output " + String(k), data, rows, cols)
-    if bad.byte_length() > 0:
-        raise Error("ValueError: mojolearn core C API: mojolearn_member_call_named: " + bad)
+    # (audit of lane behind-c-a: every predict / transform of Rust, Go and C++ now reaches this per call; the name
+    # "output <k>" is built only for a refusal, never on the served path: three compares, as `_bad_matrix`'s own)
+    if rows < 0 or cols < 0 or (cols > 0 and rows > _ELEMENTS_MAX // cols):
+        raise Error("ValueError: mojolearn core C API: mojolearn_member_call_named: "
+            + _bad_matrix("output " + String(k), data, rows, cols))
     return _view(data, rows, cols, dtype)
 
 
