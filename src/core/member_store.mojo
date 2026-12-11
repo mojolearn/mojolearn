@@ -91,9 +91,12 @@ struct MemberStoreTable[S: Movable & Defaultable & Deinitable](Defaultable, Mova
 
 
 struct MemberStore[S: Movable & Defaultable & Deinitable, name: StaticString, version: Int,
-                   what: StaticString, chunk: Int = MEMBER_STORE_CHUNK, span: Int = MEMBER_STORE_INDEX_SPAN]:
+                   what: StaticString, chunk: Int = MEMBER_STORE_CHUNK, span: Int = MEMBER_STORE_INDEX_SPAN,
+                   gone: StaticString = _GONE]:
     """A family's member state store: `S` its state, `name` / `version` its process slot (THE SLOT RULE), `what`
-    the family word of the too-many refusal, `chunk` / `span` the chunk size and handle span."""
+    the family word of the too-many refusal, `chunk` / `span` the chunk size and handle span, `gone` the refusal
+    of a released, foreign or made-up handle (the shared NotFittedError words; a family whose public refusal is
+    pinned in its own words passes them: xtrees/import_member.mojo, "this ImportedTreeModel has been closed")."""
 
     comptime SLOT = SharedSlot[MemberStoreTable[Self.S], Self.name, Self.version]
     comptime _CellPtr = MutPointer[MemberStoreCell[Self.S], MutUntrackedOrigin]
@@ -140,11 +143,11 @@ struct MemberStore[S: Movable & Defaultable & Deinitable, name: StaticString, ve
         try:
             var index = handle % Self.span - 1
             if handle <= 0 or index < 0 or index >= store[].count:
-                raise Error(_GONE)
+                raise Error(String(Self.gone))
             var cell = Self._CellPtr(unsafe_from_address=Self._cell_address(
                 Int(store[].chunks[index // Self.chunk].unsafe_ptr()), index))
             if not cell[].live or cell[].generation != handle // Self.span:
-                raise Error(_GONE)
+                raise Error(String(Self.gone))
             return Int(UnsafePointer(to=cell[].state))
         finally:
             shared_slot_unlock(lock)
@@ -160,11 +163,11 @@ struct MemberStore[S: Movable & Defaultable & Deinitable, name: StaticString, ve
         try:
             var index = handle % Self.span - 1
             if handle <= 0 or index < 0 or index >= store[].count:
-                raise Error(_GONE)
+                raise Error(String(Self.gone))
             var cell = Self._CellPtr(unsafe_from_address=Self._cell_address(
                 Int(store[].chunks[index // Self.chunk].unsafe_ptr()), index))
             if not cell[].live or cell[].generation != handle // Self.span:
-                raise Error(_GONE)
+                raise Error(String(Self.gone))
             cell[].live = False
             swap(cell[].state, dropped)
             store[].free.append(index)
