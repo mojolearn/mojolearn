@@ -2032,7 +2032,12 @@ int64_t mojolearn_estimator_attribute_items(const char *estimator, int64_t state
  * "width" when stated, else the read's columns when it is a matrix of more than one row and column, else 2 (a flat read
  * of pairs: n_train, n_test); a "csr" is MOJOLEARN_RESULT_FORM_CSR with the fields "data", "indices", "indptr" and
  * "shape" (int64 [2]: from the attributes "csr_shape" names, "rows" the row count indptr gives). Python's None stays
- * MOJOLEARN_PRESENT_NONE. An adapter keeps ONE nested RESULT reader and no container code. */
+ * MOJOLEARN_PRESENT_NONE. An adapter keeps ONE nested RESULT reader and no container code.
+ * ABI 15 (lane core-asks, item 3; same bump): a "labels_dict" container (LogisticRegressionCV.scores_, Python's
+ * {class label: the read}) is ONE MAPPING keyed by the label VALUES its "keys_from" attribute holds (classes_), each key
+ * written as THE KEY SEGMENTS write a caller's key (a text, an int, "%T" / "%F", a float), each field the whole read as
+ * stored; for exactly two labels the first is left out (scikit-learn's binary rule). mojolearn_estimator_present and
+ * mojolearn_estimator_result answer it; the plain read (mojolearn_estimator_attribute) is the table itself. */
 #define MOJOLEARN_PRESENT_RESULT 9
 int64_t mojolearn_estimator_attribute_form(const char *estimator, int64_t state, const char *attribute, int64_t *form);
 
