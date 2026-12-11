@@ -1796,7 +1796,11 @@ def mcExpect (c : MCase) (s : MSlot) (x : J) : IO Unit := do
   for neg in [false, true] do
     let words := x.get (if neg then "not_contains" else "contains")
     if words.isNull then continue
-    let t := f.texts.map fun ts => "\n".intercalate ts.toList
+    -- (mc_joined_text: the C runner reads a TEXT field's NULs as newlines, and every value of a TEXT array is NUL-ended,
+    -- so each value is followed by "\n", the last one too; one text value (rank 0) is its own text. Was "\n" between the
+    -- values only: every `contains` of a names list ending "x2\n" failed)
+    let t := f.texts.map fun ts =>
+      if f.shape.isEmpty then "\n".intercalate ts.toList else String.join (ts.toList.map (· ++ "\n"))
     for p in words.items do
       let phrase := mcText c.dir p.text  -- (version 2 `case_dir_expect`: {case_dir} replaced)
       let has := match t with
