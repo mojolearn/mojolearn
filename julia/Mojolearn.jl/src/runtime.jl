@@ -455,10 +455,8 @@ Base.propertynames(e::MojolearnError, private::Bool = false) =
 # (lane adopt-jl-lean, behind-c B8: `_refusal_fields`, the parse of a refusal's "@<name>" and "@problem" lines, is
 # deleted: the core answers them, `_core_error`)
 
-function _error_kind(text::AbstractString)
-    m = match(r"^([A-Za-z_][A-Za-z0-9_]*): ", text)
-    return m === nothing ? :Error : Symbol(m.captures[1])
-end
+# (lane adopt-jl-lean, behind-c B8 / B8b: `_error_kind`, the class word read off a refusal's text, is deleted: the
+# core answers it as "kind")
 
 # The calling thread's refusal text (the C library keeps it per thread). Called right after the failing call, in the
 # same task with no yield in between, so on the same thread. Finalizers are held off on this task while it is read:
