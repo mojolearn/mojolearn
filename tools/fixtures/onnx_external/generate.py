@@ -15,8 +15,8 @@ Mojolearn's reader and kernels share nothing with it). It writes under tests/fix
 
   rf.onnx               RandomForestClassifier, 4 trees, depth 3, 3 classes (TreeEnsembleClassifier, no ZipMap)
   zero_threshold.onnx   DecisionTreeClassifier whose split x0 <= 0.0 sits in the float32 subnormal band
-  logreg.onnx           LogisticRegression, multinomial, 3 classes (LinearClassifier SOFTMAX, skl2onnx's default
-                        ZipMap after it)
+  logreg.onnx           LogisticRegression, multinomial, 3 classes (LinearClassifier SOFTMAX, a ZipMap after it:
+                        skl2onnx's default, stated as the option zipmap True)
   label_encoder.onnx    LabelEncoder of str labels (ai.onnx.ml LabelEncoder with its default_int64)
   rf_pipeline.onnx      StandardScaler + RandomForestClassifier in one graph (Scaler, TreeEnsembleClassifier)
   <model>.json          the inputs and onnxruntime's outputs: float32 words as 8-digit hex bits (exact), labels and
@@ -37,8 +37,10 @@ committed files always exercise what the test asserts):
                         before the compare, so +subnormal and 0 would take one branch where ONNX splits them) and names
                         `fast`; `fast` loads it; the +/- subnormal rows go right / left in onnxruntime
   label_encoder "zebra" and "": labels outside the classes; onnxruntime answers default_int64; scikit-learn refuses
-  rf_pipeline           two ONNX-ML model nodes in one graph: Mojolearn imports one model per file and refuses a
-                        pipeline in words; the original runtime's answers are recorded for the record
+  rf_pipeline           a Scaler feeding a TreeEnsembleClassifier (skl2onnx's Pipeline(StandardScaler, forest)):
+                        Mojolearn folds the Scaler exactly into the trees' float32 tests and loads the forest (audit
+                        onnx-ext); "rows" and "fold_edge" (tree 0's root feature on the largest float32 x whose scaled
+                        value passes the root's test, and on the float32 just past it: onnxruntime splits them): equal
 
 Pinned versions (`PINS`; --any-version records whatever is installed instead of refusing). onnxruntime runs with one
 intra-op thread so its tree sums are in tree order (the reference is the runtime's sequential arithmetic).
@@ -250,7 +252,9 @@ def unit_logreg():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # scikit-learn 1.5 warns that multi_class is deprecated; it is honoured
         lr = LogisticRegression(multi_class="multinomial", max_iter=2000).fit(x, y)
-    model = _export(lr, _float_input(4))  # skl2onnx's default: a ZipMap of the probabilities
+    # skl2onnx's default stated explicitly (audit onnx-ext): a ZipMap of the probabilities, the shape most exported
+    # classifiers have; the forests set zipmap False (probabilities as a tensor)
+    model = _export(lr, _float_input(4), {LogisticRegression: {"zipmap": True}})
     raw = model.SerializeToString()
     lc = _nodes(model, "LinearClassifier")
     _premise(len(lc) == 1, "logreg.onnx is not one LinearClassifier")
@@ -305,13 +309,84 @@ def unit_pipeline():
                      ("rf", RandomForestClassifier(n_estimators=4, max_depth=3, random_state=0))]).fit(x, y)
     model = _export(pipe, _float_input(4), {RandomForestClassifier: {"zipmap": False}})
     raw = model.SerializeToString()
-    _premise(len(_nodes(model, "Scaler")) == 1 and len(_nodes(model, "TreeEnsembleClassifier")) == 1,
+    scalers, ens = _nodes(model, "Scaler"), _nodes(model, "TreeEnsembleClassifier")
+    _premise(len(scalers) == 1 and len(ens) == 1,
              "rf_pipeline.onnx is not a Scaler and a TreeEnsembleClassifier (ops %s)" % _model_info(model)["ops"])
+    # audit onnx-ext: Mojolearn folds the Scaler into the trees' tests when the Scaler's output is the ensemble's input
+    _premise(list(scalers[0].output)[0] == list(ens[0].input)[0], "rf_pipeline.onnx's Scaler does not feed the "
+             "TreeEnsembleClassifier directly")
+    node = ens[0]
+    modes = [m.decode() if isinstance(m, bytes) else m for m in _attr(node, "nodes_modes")]
+    _premise(set(m for m in modes if m != "LEAF") == {"BRANCH_LEQ"}, "rf_pipeline.onnx's splits are not all "
+             "BRANCH_LEQ")
+    offset = np.asarray(_attr(scalers[0], "offset"), dtype=np.float32)
+    scale = np.asarray(_attr(scalers[0], "scale"), dtype=np.float32)
+    _premise(offset.shape == (4,) and scale.shape == (4,) and bool(np.all(scale != 0)),
+             "rf_pipeline.onnx's Scaler is not one nonzero float32 offset and scale per feature")
     classes = [int(c) for c in pipe.classes_]
     sess = _session(raw)
+    _, _, prob = _classify(sess, pool, classes)
+    keep = np.flatnonzero(_clear(prob))[:8]
+    _premise(len(keep) == 8, "fewer than 8 candidate rows have a clear most likely class")
+    rows = pool[keep]
+    cases = {"rows": _case(sess, rows, classes, pipe)}
+    # THE FOLD'S EDGE: tree 0's root tests y_f = (x_f - offset_f) * scale_f (float32 steps) <= t; X* is the largest
+    # float32 x_f with y_f <= t when scale_f > 0 (the smallest with y_f <= t when scale_f < 0). One row with x_f = X*,
+    # one with x_f the float32 just past it on the other side: onnxruntime sends them to different children of the root
+    tree_ids = list(_attr(node, "nodes_treeids"))
+    node_ids = list(_attr(node, "nodes_nodeids"))
+    at = next(i for i in range(len(tree_ids)) if tree_ids[i] == 0 and node_ids[i] == 0)
+    f = int(_attr(node, "nodes_featureids")[at])
+    t = np.float32(_attr(node, "nodes_values")[at])
+
+    def y(v):
+        return (np.float32(v) - offset[f]) * scale[f]
+
+    edge = _fold_edge(y, t, bool(scale[f] > 0))
+    past = np.nextafter(edge, np.float32(np.inf if scale[f] > 0 else -np.inf), dtype=np.float32)
+    _premise(bool(y(edge) <= t) and not bool(y(past) <= t), "the fold edge %r / %r does not straddle the root's test"
+             % (edge, past))
+    chosen = None
+    for r in range(len(rows)):
+        cand = np.repeat(rows[r:r + 1], 2, axis=0)
+        cand[0, f], cand[1, f] = edge, past
+        if bool(np.all(_clear(_classify(sess, cand, classes)[2]))):
+            chosen = cand
+            break
+    _premise(chosen is not None, "no row stays clear with tree 0's root feature on the fold's edge")
+    case = _case(sess, chosen, classes)
+    case["fold_edge"] = {"tree": 0, "node": 0, "feature": f, "threshold_f32_hex": "%08x" % int(
+        np.array([t]).view(np.uint32)[0]), "offset_f32_hex": "%08x" % int(offset[f:f + 1].view(np.uint32)[0]),
+        "scale_f32_hex": "%08x" % int(scale[f:f + 1].view(np.uint32)[0])}
+    cases["fold_edge"] = case
     doc = {"model": "rf_pipeline.onnx", "kind": "classifier", "classes": classes, "info": _model_info(model),
-           "cases": {"rows": _case(sess, pool[:8], classes, pipe)}}
+           "cases": cases}
     return [("rf_pipeline.onnx", raw), ("rf_pipeline.json", _json(doc))]
+
+
+def _f32_key(v):
+    b = int(np.array([v], dtype=np.float32).view(np.uint32)[0])
+    return -(b - 0x80000000) if b >= 0x80000000 else b
+
+
+def _f32_at(key):
+    b = (0x80000000 + (-key)) if key < 0 else key
+    return np.array([b], dtype=np.uint32).view(np.float32)[0]
+
+
+def _fold_edge(y, t, rising):
+    """The largest finite float32 x with y(x) <= t (`rising`: y non-decreasing), else the smallest (y non-increasing),
+    by bisection of the ordered float32 line: the generator's own statement of the test Mojolearn's fold computes."""
+    top = np.float32(np.finfo(np.float32).max)
+    lo, hi = _f32_key(-top), _f32_key(top)
+    _premise(bool(y(-top) <= t) != bool(y(top) <= t), "the root's test is the same for every finite x")
+    while hi - lo > 1:
+        mid = lo + (hi - lo) // 2
+        if bool(y(_f32_at(mid)) <= t) == rising:
+            lo = mid
+        else:
+            hi = mid
+    return _f32_at(lo if rising else hi)
 
 
 def _json(doc):
