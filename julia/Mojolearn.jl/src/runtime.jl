@@ -452,31 +452,8 @@ end
 Base.propertynames(e::MojolearnError, private::Bool = false) =
     (:kind, :text, :fields, :problems, (Symbol(k) for k in keys(getfield(e, :fields)))...)
 
-# A refusal's FIELD LINES (core/refusal_fields.mojo): the text after the message is one "\n@<name>: <value>" line per
-# named value; the message is the text before the first of them, unchanged. Lane thin9-g2 (core10 M2): the repeated
-# "@problem" lines ("<name>\t<op>\t<why>", op empty for a value; autograd/import_refusal.mojo) collect in order into
-# the problems. Read on the refusal path only.
-function _refusal_fields(text::String)
-    fields = Dict{String,String}()
-    problems = Tuple{String,Union{Nothing,String},String}[]
-    at = findfirst("\n@", text)
-    at === nothing && return text, fields, problems
-    for line in split(text[nextind(text, first(at)):end], '\n')
-        startswith(line, "@") || continue
-        sep = findfirst(": ", line)
-        sep === nothing && continue
-        name = String(line[2:prevind(line, first(sep))])
-        value = String(line[nextind(line, last(sep)):end])
-        if name == "problem"
-            parts = split(value, '\t'; limit = 3)
-            length(parts) == 3 &&
-                push!(problems, (String(parts[1]), isempty(parts[2]) ? nothing : String(parts[2]), String(parts[3])))
-        else
-            fields[name] = value
-        end
-    end
-    return text[1:prevind(text, first(at))], fields, problems
-end
+# (lane adopt-jl-lean, behind-c B8: `_refusal_fields`, the parse of a refusal's "@<name>" and "@problem" lines, is
+# deleted: the core answers them, `_core_error`)
 
 function _error_kind(text::AbstractString)
     m = match(r"^([A-Za-z_][A-Za-z0-9_]*): ", text)
