@@ -30,7 +30,7 @@ import sys as _sys
 
 from ._optional import absent as _absent
 
-__all__ = ["to_buffer"]
+__all__ = []
 
 _MAX_ENTRIES = ("Buffer", "CPU")
 _BUFFER_MEMBERS = ("from_dlpack", "to", "dtype", "is_host", "is_contiguous")
@@ -155,35 +155,6 @@ if _max_tensor_class() is not None:
 # commit's parent.)
 
 
-def to_buffer(result):
-    """Return a Mojolearn result as a MAX buffer over the same memory.
-
-    Parameters
-    ----------
-    result : mojolearn.Array or numpy.ndarray
-        A C-contiguous, writable array of an accepted element type, such as an estimator's prediction.
-
-    Returns
-    -------
-    max.driver.Buffer
-        A host buffer viewing ``result``'s memory (no copy). It keeps ``result`` alive.
-
-    Examples
-    --------
-    >>> from mojolearn.adapters import max as ml_max
-    >>> predictions = ml_max.to_buffer(model.predict(x))
-    """
-    if type(result) is not _Array and type(result) is not _np.ndarray:
-        raise TypeError("mojolearn.adapters.max.to_buffer takes a mojolearn.Array or a numpy.ndarray; got "
-                        + type(result).__name__)
-    view = _np.asarray(result)  # a view: Array exports __array_interface__, an ndarray is returned as it is
-    if view.dtype.str not in _TYPESTRS:
-        raise TypeError(f"mojolearn.adapters.max.to_buffer accepts {_ACCEPTED} arrays; got {view.dtype}. "
-                        "Nothing is converted")
-    if not view.flags.c_contiguous:
-        raise ValueError("mojolearn.adapters.max.to_buffer accepts C-contiguous arrays only; this one is "
-                         "column-major or strided. Nothing is copied: pass a C-order copy if you want one")
-    if not view.flags.writeable:
-        raise ValueError("mojolearn.adapters.max.to_buffer accepts writable arrays only: MAX would copy a "
-                         "read-only one. Pass a copy if you want one")
-    return _Buffer.from_dlpack(view)  # borrows the memory (no copy for a writable ndarray)
+# (Deleted, lane interchange: `to_buffer`, a NumPy array / Array as a MAX Buffer. A call whose first array is a MAX
+# Buffer answers MAX Buffers (`_runtime._FROM_DLPACK["max"]`); any other answer goes to MAX with MAX's own
+# `Buffer.from_dlpack(answer)` (a NumPy array and an Array both export DLPack). Recoverable at this commit's parent.)
