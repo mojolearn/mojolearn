@@ -1797,10 +1797,10 @@ def mcExpect (c : MCase) (s : MSlot) (x : J) : IO Unit := do
     let words := x.get (if neg then "not_contains" else "contains")
     if words.isNull then continue
     -- (mc_joined_text: the C runner reads a TEXT field's NULs as newlines, and every value of a TEXT array is NUL-ended,
-    -- so each value is followed by "\n", the last one too; one text value (rank 0) is its own text. Was "\n" between the
-    -- values only: every `contains` of a names list ending "x2\n" failed)
-    let t := f.texts.map fun ts =>
-      if f.shape.isEmpty then "\n".intercalate ts.toList else String.join (ts.toList.map (· ++ "\n"))
+    -- so each value is followed by "\n", the last one too, a rank-0 value included (its one NUL-ended value), as the
+    -- Go, Rust and C++ runners read it. Was "\n" between the values only: every `contains` of a names list ending
+    -- "x2\n" failed; then no newline after a rank-0 value, so a phrase ending "\n" missed it here alone)
+    let t := f.texts.map fun ts => String.join (ts.toList.map (· ++ "\n"))
     for p in words.items do
       let phrase := mcText c.dir p.text  -- (version 2 `case_dir_expect`: {case_dir} replaced)
       let has := match t with
@@ -2233,7 +2233,9 @@ def xExpect (ans : Value) (x : J) (what : String) : IO Unit := do
     | .arr xs => xs.map J.text
     | _ => #[]
   if !hasText && !phrases.isEmpty then
-    let joined := "\n".intercalate (f.texts.getD #[]).toList
+    -- (function_smoke.c's econtains, as the Go, Rust and C++ function runners: each value's NUL read as a newline,
+    -- every value followed by one, a rank-0 value too; was "\n" between the values only)
+    let joined := String.join ((f.texts.getD #[]).toList.map (· ++ "\n"))
     for p in phrases do
       unless mcHas joined p do throw (bad s!"the text lacks \"{p}\"")
     return
