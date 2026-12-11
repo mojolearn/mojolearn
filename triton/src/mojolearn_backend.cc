@@ -124,7 +124,7 @@ TRITONSERVER_Error *CoreError(int64_t rc, const char *entry) {
     return TRITONSERVER_ErrorNew(code, text.c_str());
 }
 
-#define MOJOLEARN_CALL(entry, call)                     \
+#define CORE_CHECK(entry, call)                     \
     do {                                                \
         const int64_t rc__ = (call);                    \
         if (rc__ != 0) return CoreError(rc__, (entry)); \
@@ -836,11 +836,11 @@ TRITONSERVER_Error *EmitText(int64_t result, const std::string &field, const IoS
                       "output " + out.name + ": the core answers text: declare its data_type TYPE_STRING");
     }
     int64_t values = 0, bytes = 0, dtype = 0;
-    MOJOLEARN_CALL("mojolearn_result_get", mojolearn_result_get(result, field.c_str(), nullptr, 0, -1, &values,
+    CORE_CHECK("mojolearn_result_get", mojolearn_result_get(result, field.c_str(), nullptr, 0, -1, &values,
                                                                 &bytes, &dtype));
     std::string raw(static_cast<size_t>(bytes), '\0');
     if (bytes > 0) {
-        MOJOLEARN_CALL("mojolearn_result_get", mojolearn_result_get(result, field.c_str(), &raw[0], bytes, -1, nullptr,
+        CORE_CHECK("mojolearn_result_get", mojolearn_result_get(result, field.c_str(), &raw[0], bytes, -1, nullptr,
                                                                     nullptr, nullptr));
     }
     std::vector<std::pair<size_t, size_t>> spans;  // each value's start and length
@@ -893,9 +893,9 @@ TRITONSERVER_Error *EmitField(int64_t result, const std::string &field, const Io
                               const std::vector<int64_t> &rows) {
     int64_t rank = 0;
     int64_t shape[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-    MOJOLEARN_CALL("mojolearn_result_shape", mojolearn_result_shape(result, field.c_str(), &rank, shape));
+    CORE_CHECK("mojolearn_result_shape", mojolearn_result_shape(result, field.c_str(), &rank, shape));
     int64_t frows = 0, fcols = 0, fdtype = 0;
-    MOJOLEARN_CALL("mojolearn_result_get", mojolearn_result_get(result, field.c_str(), nullptr, 0, -1, &frows, &fcols,
+    CORE_CHECK("mojolearn_result_get", mojolearn_result_get(result, field.c_str(), nullptr, 0, -1, &frows, &fcols,
                                                                 &fdtype));
     if (fdtype == MOJOLEARN_DTYPE_TEXT) return EmitText(result, field, out, shape, rank, requests, k, responses, rows);
     if (fdtype == MOJOLEARN_DTYPE_NONE) return nullptr;  // Python's None: the output is absent from the response
@@ -911,7 +911,7 @@ TRITONSERVER_Error *EmitField(int64_t result, const std::string &field, const Io
         void *buffer = nullptr;
         RETURN_IF_ERROR(HostOutput(responses[0], out, shape, static_cast<uint32_t>(rank), bytes, &buffer));
         if (bytes > 0) {
-            MOJOLEARN_CALL("mojolearn_result_get",
+            CORE_CHECK("mojolearn_result_get",
                            mojolearn_result_get(result, field.c_str(), buffer, static_cast<int64_t>(bytes), word,
                                                 nullptr, nullptr, nullptr));
         }
@@ -919,7 +919,7 @@ TRITONSERVER_Error *EmitField(int64_t result, const std::string &field, const Io
     }
     std::vector<char> scratch(static_cast<size_t>(bytes));
     if (bytes > 0) {
-        MOJOLEARN_CALL("mojolearn_result_get", mojolearn_result_get(result, field.c_str(), scratch.data(),
+        CORE_CHECK("mojolearn_result_get", mojolearn_result_get(result, field.c_str(), scratch.data(),
                                                                     static_cast<int64_t>(bytes), word, nullptr,
                                                                     nullptr, nullptr));
     }
@@ -984,6 +984,65 @@ TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request **reques
             adtypes.push_back(t.device ? (MOJOLEARN_LAYOUT_DEVICE | CoreDtype(t.dtype)) : MOJOLEARN_LAYOUT_STRIDED);
         }
     }
+    // A DEVICE RUN (a GPU input: only a block entry, k is 1): the core reads "the program's inputs, then ONE DEVICE
+    // ARRAY PER PROGRAM OUTPUT, which the core writes" (mojolearn_core.h MOJOLEARN_LAYOUT_DEVICE). Each configured
+    // output is allocated by Triton in GPU memory, of the configured dims (the batch axis: the first input's rows), and
+    // lent to the core in the block under its name; the core writes it device to device and refuses in its own words
+    // what it does not take. Nothing crosses the host.
+    const Tensor *first_device = nullptr;
+    for (const Tensor &t : tensors) {
+        if (t.device && first_device == nullptr) first_device = &t;
+    }
+    std::vector<mojolearn_device_array> out_arrays(first_device != nullptr ? m->outputs.size() : 0);
+    std::vector<std::vector<int64_t>> out_shapes(out_arrays.size());
+    for (size_t o = 0; o < out_arrays.size(); ++o) {  // driver-loop: over the configured outputs (a few)
+        const IoSpec &out = m->outputs[o];
+        std::vector<int64_t> &shape = out_shapes[o];
+        if (m->max_batch_size > 0) shape.push_back(first_device->first());
+        shape.insert(shape.end(), out.dims.begin(), out.dims.end());
+        uint64_t bytes = TRITONSERVER_DataTypeByteSize(out.dtype);
+        for (int64_t d : shape) {
+            if (d < 0) {
+                return Refuse(TRITONSERVER_ERROR_INVALID_ARG,
+                              "output " + out.name + " has a variable axis in its dims; a run on GPU inputs writes "
+                              "its outputs into device arrays sized before the call: give every axis of the output");
+            }
+            bytes *= static_cast<uint64_t>(d);
+        }
+        if (responses[0] == nullptr || shape.size() > 8) {
+            return Refuse(TRITONSERVER_ERROR_INTERNAL, "output " + out.name + " cannot be lent to the core");
+        }
+        TRITONBACKEND_Output *output = nullptr;
+        RETURN_IF_ERROR(TRITONBACKEND_ResponseOutput(responses[0], &output, out.name.c_str(), out.dtype, shape.data(),
+                                                     static_cast<uint32_t>(shape.size())));
+        void *buffer = nullptr;
+        TRITONSERVER_MemoryType memory = TRITONSERVER_MEMORY_GPU;
+        int64_t memory_id = first_device->device_id;
+        RETURN_IF_ERROR(TRITONBACKEND_OutputBuffer(output, &buffer, bytes, &memory, &memory_id));
+        if (memory != TRITONSERVER_MEMORY_GPU) {
+            return Refuse(TRITONSERVER_ERROR_UNAVAILABLE,
+                          "Triton gave output " + out.name + " host memory where GPU memory was asked; a run on GPU "
+                          "inputs writes its outputs on the device");
+        }
+        mojolearn_device_array &d = out_arrays[o];
+        d.data = buffer;
+        d.dtype = CoreDtype(out.dtype);
+        d.rank = static_cast<int64_t>(shape.size());
+        d.vendor = MOJOLEARN_VENDOR_CUDA;
+        d.ordinal = memory_id;
+        d.stream = 0;
+        int64_t stride = static_cast<int64_t>(TRITONSERVER_DataTypeByteSize(out.dtype));
+        for (int64_t i = d.rank - 1; i >= 0; --i) {  // driver-loop: over the output's axes (at most 8)
+            d.*kDeviceExtent[i] = shape[static_cast<size_t>(i)];
+            d.*kDeviceStride[i] = stride;
+            stride *= shape[static_cast<size_t>(i)];
+        }
+        akeys.push_back(out.name.c_str());
+        aptrs.push_back(&d);
+        aranks.push_back(d.rank);
+        ashapes.push_back(shape.data());
+        adtypes.push_back(MOJOLEARN_LAYOUT_DEVICE | d.dtype);
+    }
     const std::vector<int64_t> rows = x != nullptr ? x->rows : (y != nullptr ? y->rows : std::vector<int64_t>(k, 1));
     const int64_t query = s->op == MOJOLEARN_OP_FIT ? s->fit_output : (s->query >= 0 ? s->query + 1 : 0);
     const int64_t flags = query | MOJOLEARN_CALL_NOTICES;
@@ -997,12 +1056,12 @@ TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request **reques
         s->core_outputs.size() == 1 && m->outputs.size() == 1 && m->outputs[0].dtype != TRITONSERVER_TYPE_BYTES &&
         (x != nullptr || y != nullptr)) {
         if (x != nullptr) {
-            MOJOLEARN_CALL("mojolearn_member_output_form_x",
+            CORE_CHECK("mojolearn_member_output_form_x",
                            mojolearn_member_output_form_x(s->family, s->state, s->op, query, &x->host,
                                                           MOJOLEARN_LAYOUT_STRIDED, 0, -1, form));
             answer.assign(form + 9, form + 9 + form[8]);
         } else {
-            MOJOLEARN_CALL("mojolearn_member_output_form",
+            CORE_CHECK("mojolearn_member_output_form",
                            mojolearn_member_output_form(s->family, s->state, s->op, query, y->first(), 0, 0, -1, form));
             answer.assign(form + 4, form + 4 + form[3]);
         }
@@ -1072,6 +1131,7 @@ TRITONSERVER_Error *ServeMethod(InstanceState *s, TRITONBACKEND_Request **reques
     } else if (rc != 0) {
         return CoreError(rc, "mojolearn_member_call_named");
     }
+    if (first_device != nullptr) return nullptr;  // a device run: the core wrote every output into Triton's buffers
     for (size_t o = 0; o < m->outputs.size(); ++o) {  // driver-loop: over the configured outputs (a few)
         if (kept.handle == 0 && s->output_kind == MOJOLEARN_OUTPUT_SCALAR) {
             // a score answered in *value (k is 1: a scalar answer is never batched)
@@ -1122,7 +1182,7 @@ TRITONSERVER_Error *ServeFunction(InstanceState *s, TRITONBACKEND_Request *reque
     const int64_t n_values = static_cast<int64_t>(m->function_outputs.size());
     std::vector<double> values(static_cast<size_t>(n_values), std::numeric_limits<double>::quiet_NaN());
     ResultGuard kept;
-    MOJOLEARN_CALL("mojolearn_function_call",
+    CORE_CHECK("mojolearn_function_call",
                    mojolearn_function_call(m->function, m->n_named(), m->keys_or_null(), m->kinds_or_null(),
                                            m->numbers_or_null(), nullptr, m->texts_or_null(), nullptr, nullptr,
                                            n_arrays, n_arrays ? akeys.data() : nullptr,
@@ -1138,7 +1198,7 @@ TRITONSERVER_Error *ServeFunction(InstanceState *s, TRITONBACKEND_Request *reque
         if (n_values > 0 &&
             mojolearn_result_get(kept.handle, "@present", nullptr, 0, -1, &r, &c, &d) == 0 && r * (c > 0 ? c : 1) ==
                 n_values) {
-            MOJOLEARN_CALL("mojolearn_result_get",
+            CORE_CHECK("mojolearn_result_get",
                            mojolearn_result_get(kept.handle, "@present", present.data(), n_values, -1, nullptr,
                                                 nullptr, nullptr));
         }
