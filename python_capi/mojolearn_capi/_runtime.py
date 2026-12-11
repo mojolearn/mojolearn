@@ -5602,7 +5602,12 @@ class _Estimator:
         (core-params row 16) the core keeps a fitted state's fit and, where it cannot carry the fit into the value,
         makes the new state wait for the next fit (scikit-learn's: the next fit uses it). (Deleted: the pending set.)"""
         if name in self._PARAM_SET and "_handle" in self.__dict__:
-            self.set_params(**{name: value})
+            # (audit adopt-py, round 8: ConstantLR's `schedule.peak_lr = 2e-3`, TransformerState's construction: a class
+            # the core marks MOJOLEARN_STATE_NO_SET_PARAMS has no PUBLIC set_params (`_NoSetParams`), but its
+            # parameters are still set as attributes, as the old package's schedules took them: the class's function,
+            # read past the instance's mask (`type(self).set_params` is the plain function), and the core decides.
+            # Was AttributeError 'no attribute set_params' on every such assignment)
+            type(self).set_params(self, **{name: value})
             return
         if name not in self._PARAM_SET and isinstance(getattr(type(self), name, None), _FITTED_DESCRIPTORS):
             # lane thin7-core (item 2; was thin6-core's refusal here): a fitted attribute is the core's state; the
