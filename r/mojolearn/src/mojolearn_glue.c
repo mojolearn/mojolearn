@@ -3140,20 +3140,47 @@ SEXP ml_save(SEXP state) {
     return raw;
 }
 
+/* lane adopt-r-matlab (core-forms R15): the class a state blob holds (mojolearn_state_class: the blob carries it; THE
+ * TEXT BUFFER PROTOCOL), one string. */
+SEXP ml_state_class(SEXP blob) {
+    ml_check_library();
+    if (TYPEOF(blob) != RAWSXP) Rf_error("mojolearn: a saved state's blob is a raw vector");
+    const void *bytes = XLENGTH(blob) > 0 ? (const void *)RAW(blob) : NULL;
+    int64_t length = 0, rc = 0;
+    char *buf = NULL;
+    ML_TEXT_READ(rc, buf, length, ML_NAME_CAP, mojolearn_state_class(bytes, (int64_t)XLENGTH(blob), ML_TB, ML_TC,
+                                                                      &length));
+    if (rc != 0) ml_raise_core("state_class", rc);
+    return Rf_ScalarString(Rf_mkCharLenCE(buf, (int)length, CE_UTF8));
+}
+
 /* The state a blob holds, as the R state of `estimator` (mojolearn_state_load, that class expected: another class or
- * another library build refused in the core's words). */
+ * another library build refused in the core's words). Lane adopt-r-matlab (core-forms R15): `estimator` NULL expects
+ * no class: the state is the blob's own class (mojolearn_state_class), the name its handle carries. */
 SEXP ml_restore(SEXP estimator, SEXP blob) {
     ml_check_library();
     if (TYPEOF(blob) != RAWSXP) Rf_error("mojolearn: a saved state's blob is a raw vector");
-    const char *name = ml_string(estimator, "estimator");
+    SEXP own = PROTECT(Rf_isNull(estimator) ? ml_state_class(blob) : estimator);
+    const char *name = ml_string(own, "estimator");
     if (strlen(name) >= ML_NAME_CAP) Rf_error("mojolearn: estimator name too long");
     int64_t family = -1, state = 0;
     ML_CHECK("state_load", mojolearn_state_load(XLENGTH(blob) > 0 ? (const void *)RAW(blob) : NULL,
-                                                (int64_t)XLENGTH(blob), MOJOLEARN_DEVICE_DEFAULT, name, &family,
-                                                &state));
+                                                (int64_t)XLENGTH(blob), MOJOLEARN_DEVICE_DEFAULT,
+                                                Rf_isNull(estimator) ? NULL : name, &family, &state));
     SEXP ptr = ml_adopt(family, state, name);
-    UNPROTECT(1);
+    UNPROTECT(2);
     return ptr;
+}
+
+/* lane adopt-r-matlab (core-forms R13; the member-case runner's items_refuse word, a test probe as ml_text_protocol is):
+ * a LIST attribute's item count asked with MOJOLEARN_ITEMS_REFUSE, so an attribute that is no list is refused in the
+ * core's one text. */
+SEXP ml_attribute_items(SEXP state, SEXP name) {
+    ml_handle *h = ml_live(state);
+    int64_t items = MOJOLEARN_ITEMS_REFUSE;
+    ML_CHECK("attribute_items", mojolearn_estimator_attribute_items(h->estimator, h->state,
+                                                                    ml_string(name, "attribute"), &items));
+    return Rf_ScalarReal((double)items);
 }
 
 /* ---- the column and the fitted digest (ABI 7, lane CAPI-DEVICES) ----------------------------------- */

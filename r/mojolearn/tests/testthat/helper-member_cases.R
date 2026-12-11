@@ -58,11 +58,13 @@ mc_words_known <- c("ref", "refs", "dict", "array_value", "vector", "construct_l
                     "make_only", "at", "row", "col", "apply", "nan", "absent", "count", "partition", "distinct",
                     "not_in", "less_than", "at_most", "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col",
                     "ref_apply", "ref_scale", "ref_shift", "ref_plus", "ref_minus", "case_dir_expect", "or_served",
-                    "contains_all", "hex")
-# audit core-forms (2026-12-10): the words of src/capi/tests/member_cases_core_forms.json, SKIPPED with the reason
-# (counted, printed) until R's adoption lane teaches each one; then it moves to mc_words_known
-mc_core_forms_pending <- c("present", "get_params", "closed", "items_refuse", "state_save", "state_load",
-                           "attribute_cm", "named_fit")
+                    "contains_all", "hex",
+                    # lane adopt-r-matlab: the words of src/capi/tests/member_cases_core_forms.json (core-forms)
+                    "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm",
+                    "named_fit")
+# audit core-forms (2026-12-10): the core-forms words SKIPPED with the reason until R's adoption lane taught each one;
+# lane adopt-r-matlab taught all eight (mc_words_known), none is pending
+mc_core_forms_pending <- character(0)
 
 # ---- the case: its named results, failures, word skips
 
@@ -584,6 +586,59 @@ mc_result <- function(on, name) {
   list(kind = "answer", value = value, models = models)
 }
 
+# lane adopt-r-matlab (the core-forms words, src/capi/tests/member_cases_core_forms.json; the C runner's
+# member_cases_run.h is the model):
+# `present`: an attribute's answer whole, the glue's present (mojolearn_estimator_present), read by the one nested
+# reader (an answer of states: the models, as `result` reads them); the RESULT's paths are its fields
+mc_present <- function(on, name) {
+  state <- mojolearn:::.state(on$model)
+  r <- .Call(mojolearn:::C_ml_present, state, name)
+  if (is.null(attr(r, "ml_form"))) return(list(kind = "answer", value = mojolearn:::.ml_attribute_models(on$model, r)))
+  value <- mojolearn:::.ml_result_value(r)
+  if (is.list(value) && !is.null(names(value))) return(list(kind = "answer", value = value))
+  list(kind = "fields", names = name, values = list(value))
+}
+
+# `get_params`: get_params(deep) whole (the glue's get_params, mojolearn_estimator_get_params), a mapping by key;
+# name "deep" asks deep = TRUE
+mc_get_params <- function(on, deep) {
+  state <- mojolearn:::.ml_used_state(on$model)
+  r <- .Call(mojolearn:::C_ml_get_params, state, identical(deep, "deep"))
+  form <- attr(r, "ml_form")
+  if (!is.null(form)) form[[1L]] <- 1L
+  attr(r, "ml_form") <- form
+  list(kind = "answer", value = mojolearn:::.ml_given(mojolearn:::.ml_result_value(r), state, on$model$params))
+}
+
+# `closed`: the class's closed words as the core raises them on a closed model (a clone of the state, freed, then
+# read: the glue's ml_live asks mojolearn_estimator_closed_text as a refusal and raises it from its parts): kind (the
+# condition's class), message and text
+mc_closed <- function(on) {
+  shut <- clone_model(on$model)
+  if (is.null(shut$state)) shut$state <- mojolearn:::.ml_used_state(on$model)
+  mojolearn:::.free_state(shut)
+  e <- tryCatch({ attribute(shut, "n_features_in_"); NULL }, error = function(e) e)
+  if (is.null(e)) mc_broken("a closed model was not refused")
+  list(kind = "fields", names = c("kind", "message", "text"),
+       values = list(class(e)[[1L]], conditionMessage(e), conditionMessage(e)))
+}
+
+# `state_save` / `state_load`: the state blob (the glue's save, mojolearn_state_save) and the class it holds (the glue's
+# state_class, mojolearn_state_class); a state back from it with no class expected (the glue's restore, NULL)
+mc_state_save <- function(on) {
+  blob <- .Call(mojolearn:::C_ml_save, mojolearn:::.state(on$model))
+  list(kind = "fields", names = c("class", "length"),
+       values = list(.Call(mojolearn:::C_ml_state_class, blob), as.double(length(blob))), blob = blob)
+}
+
+mc_state_load <- function(c, ref) {
+  saved <- c$slots[[ref]]
+  if (is.null(saved) || is.null(saved$blob)) mc_broken(sprintf("state_load %s: no saved blob", ref))
+  state <- .Call(mojolearn:::C_ml_restore, NULL, saved$blob)
+  cls <- mojolearn:::.ml_state_class(state)
+  mc_state(mojolearn:::.ml_wrap_state(state, cls), cls)
+}
+
 # version 2 `get_param`: get_params()[key] as the core answers it (the glue's get_param over the model's state):
 # kind, number, integer, handle (numbers) and text
 mc_get_param <- function(on, key) {
@@ -1045,14 +1100,28 @@ mc_call <- function(c, call) {
   as <- call$as
   c$op <- op
   on <- NULL
-  if (!(op %in% c("make", "load", "function"))) {
+  if (!(op %in% c("make", "load", "function", "state_load"))) {
     on <- c$slots[[call$on]]
     if (is.null(on) || !identical(on$kind, "state")) {
       return(mc_fail(c, sprintf("on %s: no such state (refused, or never made)", call$on)))
     }
   }
   got <- switch(op,
-    method = mc_try(list(kind = "answer", value = mc_method(c, on, name, call))),
+    method = mc_try({
+      v <- mc_method(c, on, name, call)
+      # (core-forms B2 `named_fit`: the fit's result object answers its Python class as "@result_class", R's attr)
+      if (isTRUE(call$named_fit) && is.list(v)) v[["@result_class"]] <- attr(v, "python_class")
+      list(kind = "answer", value = v)
+    }),
+    present = mc_try(mc_present(on, name)),
+    get_params = mc_try(mc_get_params(on, name)),
+    closed = mc_try(mc_closed(on)),
+    items_refuse = mc_try(list(kind = "fields", names = "items",
+                               values = list(.Call(mojolearn:::C_ml_attribute_items, mojolearn:::.state(on$model),
+                                                   name)))),
+    state_save = mc_try(mc_state_save(on)),
+    state_load = mc_try(mc_state_load(c, call$on)),
+    attribute_cm = mc_try(list(kind = "fields", names = name, values = list(attribute(on$model, name)))),
     attribute = mc_try(list(kind = "fields", names = name, values = list(attribute(on$model, name)))),
     digest = mc_try(list(kind = "fields", names = "digest", values = list(fitted_digest(on$model)))),
     training_digest = mc_try(list(kind = "fields", names = "digest", values = list(training_digest(on$model)))),
