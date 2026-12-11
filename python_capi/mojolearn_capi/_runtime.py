@@ -1631,7 +1631,8 @@ class Array:
     memoryview, and (Python 3.12+) the buffer protocol.
 
     ``Array`` is a container, not a NumPy replacement: it has no arithmetic operators, no broadcasting and no fancy
-    indexing. :meth:`from_buffer`, :meth:`from_list`, :meth:`copy`, :meth:`astype`, :meth:`reshape`, :meth:`ravel`,
+    indexing. It is not an array-API namespace (it has no ``__array_namespace__``); it hands its memory, without a copy,
+    to any library that reads DLPack (``torch.from_dlpack(a)``, ``numpy.from_dlpack(a)``) or Arrow (``pyarrow.array(a)``). :meth:`from_buffer`, :meth:`from_list`, :meth:`copy`, :meth:`astype`, :meth:`reshape`, :meth:`ravel`,
     the reductions :meth:`min`, :meth:`max`, :meth:`sum` and :meth:`argmax`, and :attr:`real` / :attr:`imag` let you
     build and inspect arrays without NumPy. Without NumPy a complex result is its (real, imaginary) pairs on a last
     axis of 2.
