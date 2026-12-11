@@ -1076,19 +1076,65 @@ TRITONSERVER_Error *ServeFunction(InstanceState *s, TRITONBACKEND_Request *reque
         }
         tensors.push_back(std::move(t));
     }
+    // each array as ONE strided descriptor (audit triton: was its raw pointer with the dtype word, which the core
+    // refuses for a dtype the function does not take as given; a descriptor it converts once, as for a method's X)
     std::vector<const char *> akeys;
     std::vector<const void *> aptrs;
     std::vector<int64_t> aranks, adtypes;
     std::vector<const int64_t *> ashapes;
-    for (const Tensor &t : tensors) {  // driver-loop: over the call's arrays (a few)
+    for (Tensor &t : tensors) {  // driver-loop: over the call's arrays (a few)
+        t.Describe();
         akeys.push_back(t.name.c_str());
-        aptrs.push_back(t.data);
+        aptrs.push_back(&t.host);
         aranks.push_back(static_cast<int64_t>(t.shape.size()));
         ashapes.push_back(t.shape.data());
-        adtypes.push_back(CoreDtype(t.dtype));
+        adtypes.push_back(MOJOLEARN_LAYOUT_STRIDED);
     }
     const int64_t n_arrays = static_cast<int64_t>(akeys.size());
     const int64_t n_values = static_cast<int64_t>(m->function_outputs.size());
+
+    // THE SIZES, asked of the core before the call (mojolearn_function_outputs: no data read). An array output whose
+    // shape the inputs give is written by the core straight into its response buffer, in the configured dtype (the
+    // core converts); a data-sized, entry-made, absent or text output stays in the RESULT (one copy, below).
+    std::vector<int64_t> o_ranks(static_cast<size_t>(n_values), 0);
+    std::vector<int64_t> o_shapes(static_cast<size_t>(n_values) * MOJOLEARN_FUNCTION_RANK_MAX, 0);
+    std::vector<int64_t> o_dtypes(static_cast<size_t>(n_values), -1);
+    std::vector<void *> dsts(static_cast<size_t>(n_values), nullptr);
+    std::vector<const int64_t *> dst_shapes(static_cast<size_t>(n_values), nullptr);
+    std::vector<int64_t> dst_dtypes(static_cast<size_t>(n_values), 0);
+    int64_t n_dst = 0;
+    if (n_values > 0) {
+        CORE_CHECK("mojolearn_function_outputs",
+                   mojolearn_function_outputs(m->function, m->n_named(), m->keys_or_null(), m->kinds_or_null(),
+                                              m->numbers_or_null(), nullptr, m->texts_or_null(), nullptr, nullptr,
+                                              n_arrays, n_arrays ? akeys.data() : nullptr,
+                                              n_arrays ? aranks.data() : nullptr, n_arrays ? ashapes.data() : nullptr,
+                                              o_ranks.data(), o_shapes.data(), o_dtypes.data()));
+    }
+    for (const IoSpec &out : m->outputs) {  // driver-loop: over the configured outputs (a few)
+        const FunctionOutput *fo = nullptr;
+        for (const FunctionOutput &f : m->function_outputs) {
+            if (f.name == out.name) fo = &f;
+        }
+        if (fo == nullptr || fo->kind != MOJOLEARN_OUTPUT_KIND_ARRAY) continue;
+        const size_t k = static_cast<size_t>(fo->index);
+        const int64_t rank = o_ranks[k];
+        const int64_t word = CoreDtype(out.dtype);
+        if (rank < 0 || o_dtypes[k] < 0 || word < 0 || response == nullptr || !Requested(request, out.name)) continue;
+        const int64_t *shape = &o_shapes[k * MOJOLEARN_FUNCTION_RANK_MAX];
+        uint64_t bytes = TRITONSERVER_DataTypeByteSize(out.dtype);
+        bool sized = true;
+        for (int64_t i = 0; i < rank; ++i) {  // driver-loop: over the output's axes (at most 8)
+            sized = sized && shape[i] >= 0;
+            bytes *= static_cast<uint64_t>(shape[i] >= 0 ? shape[i] : 0);
+        }
+        if (!sized) continue;
+        RETURN_IF_ERROR(HostOutput(response, out, shape, static_cast<uint32_t>(rank), bytes, &dsts[k]));
+        dst_shapes[k] = shape;
+        dst_dtypes[k] = word;
+        n_dst = n_values;
+    }
+
     std::vector<double> values(static_cast<size_t>(n_values), std::numeric_limits<double>::quiet_NaN());
     ResultGuard kept;
     CORE_CHECK("mojolearn_function_call",
@@ -1096,9 +1142,10 @@ TRITONSERVER_Error *ServeFunction(InstanceState *s, TRITONBACKEND_Request *reque
                                            m->numbers_or_null(), nullptr, m->texts_or_null(), nullptr, nullptr,
                                            n_arrays, n_arrays ? akeys.data() : nullptr,
                                            n_arrays ? aptrs.data() : nullptr, n_arrays ? aranks.data() : nullptr,
-                                           n_arrays ? ashapes.data() : nullptr, n_arrays ? adtypes.data() : nullptr, 0,
-                                           nullptr, nullptr, nullptr, nullptr, n_values ? values.data() : nullptr,
-                                           n_values, &kept.handle));
+                                           n_arrays ? ashapes.data() : nullptr, n_arrays ? adtypes.data() : nullptr,
+                                           n_dst, n_dst ? dsts.data() : nullptr, n_dst ? o_ranks.data() : nullptr,
+                                           n_dst ? dst_shapes.data() : nullptr, n_dst ? dst_dtypes.data() : nullptr,
+                                           n_values ? values.data() : nullptr, n_values, &kept.handle));
     // "@present": one byte per visible output, kept only when an output is absent for these values
     std::vector<unsigned char> present(static_cast<size_t>(n_values), 1);
     if (kept.handle != 0) {
@@ -1118,6 +1165,7 @@ TRITONSERVER_Error *ServeFunction(InstanceState *s, TRITONBACKEND_Request *reque
             if (f.name == out.name) fo = &f;
         }
         if (fo == nullptr || present[static_cast<size_t>(fo->index)] == 0) continue;  // absent for these values
+        if (dsts[static_cast<size_t>(fo->index)] != nullptr) continue;  // the core wrote it into the response
         if (fo->scalar >= 0) {
             RETURN_IF_ERROR(EmitScalar(values[static_cast<size_t>(fo->scalar)], out, request, response));
         } else if (kept.handle != 0) {
