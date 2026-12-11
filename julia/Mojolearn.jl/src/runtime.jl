@@ -1890,7 +1890,6 @@ _rich_array(a, dtypes::Vector{String}, key::String) = a isa NamedTuple ? _table_
 function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.rich::_Rich)
     _usable(s)
     h = _live(m)
-    noticed = Ref(false)  # (adapters3, wire6 W6-2: set when the call left warnings on the state)
     given = Dict{String,Any}(get(r.aliases, String(k), String(k)) => v for (k, v) in pairs(kwargs) if !(v isa _Unset))
     slots = [n for n in r.order if !haskey(given, n)]
     k = min(length(args), length(slots))
@@ -2022,12 +2021,11 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     any_dst = false
     flags = s.query >= 0 ? s.query + 1 : Int64(0)
     value = Ref{Float64}(0.0)
-    result = Ref{Int64}(0)
-    notes = nothing
-    fields = Dict{String,Any}()
-    xd, yd, wd = xa.data, ya.data, wa.data
-    _serially(m) do
-        GC.@preserve words two akeys adata ashapes xd yd wd begin
+    # THE ONE MEMBER CALL (`_member_call`; audit of lane behind-c-b, the collapse: this form's own ccall, its RESULT read
+    # and free are deleted): the array block, one dst per tensor / int / state output (the words below), the RESULT read
+    # by name (lane adapters-thin, K1: each output by its name, nested by "@nesting": a list output's items)
+    got, notes, noticed = _serially(m) do
+        GC.@preserve words two begin
             for (i, o) in enumerate(r.outputs)
                 kind = o[2]
                 if kind === :tensor || kind === :int || kind === :state
@@ -2038,42 +2036,13 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
                 want |= kind in (:tensors, :data, :array)
             end
             shapes = Ptr{Int64}[kind === :state ? pointer(two) : Ptr{Int64}(C_NULL) for (_, kind) in r.outputs]
-            kp = Ptr{UInt8}[pointer(k) for k in akeys]
-            dp = Ptr{Cvoid}[_data_ptr(d) for d in adata]
-            sp = Ptr{Int64}[pointer(sh) for sh in ashapes]
-            na = Int64(length(akeys))
-            GC.@preserve shapes kp dp sp dsts dranks dtypes aranks adtypes begin
-                _with_named(kw) do n, keys, kinds, numbers, integers, texts, tuples, handles
-                    rc = ccall(_fp_member_call_named[], Int64,
-                               (Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Cvoid}, Int64, Int64, Int64,
-                                Ptr{Cvoid}, Int64, Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64},
-                                Ptr{Int64}, Ptr{Ptr{UInt8}}, Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64,
-                                Ptr{Ptr{UInt8}}, Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64,
-                                Ptr{Ptr{Cvoid}}, Ptr{Int64}, Ptr{Ptr{Int64}}, Ptr{Int64}, Int64, Ptr{Float64},
-                                Ptr{Int64}),
-                               m.family, h, s.op, _ptr(xa), xa.rows, xa.cols, xa.dtype, _ptr(ya), ya.rows, ya.cols,
-                               ya.dtype, _ptr(wa), wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts,
-                               tuples, handles, na, na > 0 ? kp : C_NULL, na > 0 ? dp : C_NULL,
-                               na > 0 ? aranks : C_NULL, na > 0 ? sp : C_NULL, na > 0 ? adtypes : C_NULL,
-                               any_dst ? Int64(nout) : Int64(0), any_dst ? dsts : C_NULL, any_dst ? dranks : C_NULL,
-                               any_dst ? shapes : C_NULL, any_dst ? dtypes : C_NULL, flags | _CALL_NOTICES, value,
-                               want ? result : Ptr{Int64}(C_NULL))
-                    noticed[] = _noticed_rc("call_named", rc)
-                end
-            end
-        end
-        if result[] != 0
-            try
-                notes = _result_notices(result[])
-                # (lane adapters-thin, K1: each output by its name, nested by "@nesting": a list output's items)
-                fields = _result_by_name(result[])
-            finally
-                ccall(_fp_result_free[], Int64, (Int64,), result[])
-            end
+            _member_call(m, h, s.op, flags, xa, ya, wa, kw, (akeys, adata, aranks, ashapes, adtypes),
+                         any_dst ? Int64(nout) : Int64(0), dsts, dranks, shapes, dtypes, value, want, _result_by_name)
         end
     end
+    fields = got === nothing ? Dict{String,Any}() : got
     notes === nothing || isempty(notes) || _emit_notices(notes)
-    noticed[] && _warn_notices(m)
+    noticed && _warn_notices(m)
     names, vals = Symbol[], Any[]
     for (i, (name, kind, cls, when)) in enumerate(r.outputs)
         kind in (:self, :none) && continue
