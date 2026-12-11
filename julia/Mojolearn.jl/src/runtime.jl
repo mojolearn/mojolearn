@@ -584,9 +584,11 @@ mutable struct Estimator{N} <: AbstractEstimator
     form_own::UInt64                            # audit predict-cache: its own change count (`_own_changed!`)
 end
 
-# A model around a state handle the core just made (construction, clone, load, a handle-valued attribute): freed once
+# The counts a kept form was asked at: the model's own change count and the process-wide one (defined after the
+# struct, whose field it reads).
 _form_gen(m::Estimator) = (m.form_own, _FORM_GENERATION[])
 
+# A model around a state handle the core just made (construction, clone, load, a handle-valued attribute): freed once
 # from here on, whatever follows; its kind's capability mask read once.
 function _model(::Type{Estimator{N}}, handle::Int64, family::Int64, params::Vector{Pair{Symbol,Any}}) where {N}
     m = Estimator{N}(handle, family, Int64(0), _SESSION[], params, false, ReentrantLock(), Dict{String,Any}(), Any[],

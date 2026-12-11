@@ -770,6 +770,21 @@ static SEXP ml_result(int64_t rows, int64_t cols, int64_t dtype, int64_t *dst_dt
     return out;
 }
 
+/* The rank the dst is described at: the member's presented rank (form[3]), except that a rank-1 answer of more than
+ * one native column (one code per time step, one class code per output) is described as the rows x cols matrix the
+ * member writes and `ml_result` allocates (as the Python, Lean and MATLAB adapters describe it); a rank-1 descriptor
+ * reads as one column and the core refuses it. */
+static int64_t ml_dst_rank(const int64_t *form) {
+    return form[3] == 1 && form[1] <= 1 ? 1 : 2;
+}
+
+/* Whether a column-major rows x cols result may be shown as R's vector: only when one extent is at most 1, where
+ * column-major and the core's row-major element order agree. A rows x cols answer of both extents above 1 stays
+ * R's matrix (its dims dropped, its elements would read column by column, not in the core's order). */
+static int ml_vector_order_safe(int64_t rows, int64_t cols) {
+    return rows <= 1 || cols <= 1;
+}
+
 /* ---- 5. the state handle ------------------------------------------------------------------------- */
 
 /* The two tags, installed once per session and kept (lane adapters-cost: ml_live looked each up in R's symbol table
@@ -2063,10 +2078,8 @@ SEXP ml_fit(SEXP state, SEXP X, SEXP y, SEXP weights, SEXP fit_output, SEXP keyw
         extent[0] = form[0];
         extent[1] = form[1];
         out = ml_result(form[0], form[1], form[2], &dst_dtype, &dst);
-        if (form[3] == 1) {
-            Rf_setAttrib(out, R_DimSymbol, R_NilValue);  /* the core's rank: a vector */
-            drank = 1;
-        }
+        drank = ml_dst_rank(form);
+        if (drank == 1) Rf_setAttrib(out, R_DimSymbol, R_NilValue);  /* the core's rank: a vector */
     }
     /* lane behind-c-b (E1; was mojolearn_member_fit with its classes word): the fit and its output's one dst */
     int64_t n_dst = op != 0 ? 1 : 0;
@@ -2130,10 +2143,9 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
         int64_t dst_dtype = 0;
         SEXP out = ml_result(out_rows, out_cols, out_dtype, &dst_dtype, &dst);
         /* the core's rank: a vector (an answer in X's terms of rank 0 or 1 too: R's number is a vector of one) */
-        int64_t drank = 2;
-        if (xform ? form[8] <= 1 : form[3] == 1) {
-            Rf_setAttrib(out, R_DimSymbol, R_NilValue);
-            drank = form[3] == 1 ? 1 : 2;  /* (the core writes out_rows x out_cols; R shows a vector) */
+        int64_t drank = ml_dst_rank(form);
+        if ((xform ? form[8] <= 1 : form[3] == 1) && ml_vector_order_safe(out_rows, out_cols)) {
+            Rf_setAttrib(out, R_DimSymbol, R_NilValue);  /* (the core writes out_rows x out_cols; R shows a vector) */
         }
         int64_t extent[2] = {out_rows, out_cols};
         const int64_t *dshape = extent;
@@ -2731,10 +2743,11 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
             int64_t dt = (int64_t)INTEGER(dst_dtypes)[k];
             if (dt < 0) dt = odt;
             /* the first output's rank is the core's presented one (ABI 14); a second one's the caller's */
-            int64_t rank = k == 0 ? (form[3] == 1 ? 1 : 2) : ((int64_t)INTEGER(dst_ranks)[k] == 2 ? 2 : 1);
+            int64_t rank = k == 0 ? ml_dst_rank(form) : ((int64_t)INTEGER(dst_ranks)[k] == 2 ? 2 : 1);
             SEXP obj = ml_result(orows, rank == 2 ? ocols : 1, dt, &ddtypes[k], &dsts[k]);
-            /* (thin5-g2: an answer in X's terms of rank 0 or 1 is R's vector whatever the member's rows x cols) */
-            if (rank < 2 || (k == 0 && xform && form[8] <= 1)) Rf_setAttrib(obj, R_DimSymbol, R_NilValue);
+            /* (thin5-g2: an answer in X's terms of rank 0 or 1 is R's vector, where the element order allows it) */
+            if (rank < 2 || (k == 0 && xform && form[8] <= 1 && ml_vector_order_safe(orows, ocols)))
+                Rf_setAttrib(obj, R_DimSymbol, R_NilValue);
             SET_VECTOR_ELT(outputs, (R_xlen_t)k, obj);
             UNPROTECT(1); /* obj: held by outputs */
             dranks[k] = rank;
