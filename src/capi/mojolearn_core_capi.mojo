@@ -5546,17 +5546,25 @@ def _estimator_attribute_locked(estimator: Int, state: Int, attribute: Int, dst:
         return _refused(String(error))
 
 
+#: MOJOLEARN_DTYPE_BOOL (core/member_abi.mojo MEMBER_BOOL 16), restated for B6's byte-matrix test
+comptime _MEMBER_BOOL_WORD = 16
+
+
 def _attribute_column_major_nd(entry: MemberStatePtr, e: SchemaEstimator, which: Int, attr: SchemaAttributeRead,
                                dst: Int, dst_bytes: Int, dst_dtype: Int) raises -> Bool:
     """Lane core-forms (B6): attribute `which` read COLUMN-MAJOR at its full rank when that rank is above 2
     (core/member_schema_run.mojo `schema_attribute_shape`: a rank-3 attribute's extents, a "shape_block" attribute's up
-    to 8), by core/result_store.mojo `column_major_nd_copy` in the caller's dtype; False (nothing written) for a rank of
-    2 or less, which member_convert's column pass writes. The read's row-major words are taken as they are (a strided
+    to 8), by core/result_store.mojo `column_major_nd_copy` in the caller's dtype, and a uint8 / bool matrix; False
+    (nothing written) for a real matrix or vector, which member_convert's column pass writes. The read's row-major words are taken as they are (a strided
     read copied contiguous once first). A buffer too small is refused before anything is written. Once per such read."""
-    var shape = schema_attribute_shape(entry[].plan, entry[].record, entry[].state, e, which)
-    if shape[0] <= 2:
-        return False
     var wanted = dst_dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
+    # (a uint8 / bool matrix too: member_convert's column pass takes the four reals, as result_copy's rule)
+    var byte_dtype = wanted == MEMBER_U8 or wanted == _MEMBER_BOOL_WORD
+    var shape = schema_attribute_shape(entry[].plan, entry[].record, entry[].state, e, which)
+    if shape[0] <= 2 and not byte_dtype:
+        return False
+    if shape[0] <= 2:
+        shape = [2, attr.rows, attr.cols]
     var item = result_item_bytes(wanted)
     var count = attr.rows * attr.cols
     if item == 0:
