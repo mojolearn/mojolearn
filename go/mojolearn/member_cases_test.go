@@ -2007,11 +2007,15 @@ func (c *mcCase) runCall(call caseNode) {
 			s = &mcSlot{fields: map[string]mcField{"items": scalarField(float64(len(items)))}, first: "items"}
 		}
 	case "state_save":
-		// R15: the state blob and the class it holds, read from the blob by the core (ToSavedState: stateClass)
+		// R15: the state blob and the class it holds, read from the blob by the core (stateClass; ToSavedState itself
+		// names the class it knows, m.name)
 		var saved *SavedState
 		if saved, err = model.ToSavedState(); err == nil {
-			s = &mcSlot{fields: map[string]mcField{"class": textField(saved.Estimator),
-				"length": scalarField(float64(len(saved.Blob)))}, first: "class", bytes: saved.Blob}
+			var class string
+			if class, err = stateClass(saved.Blob); err == nil {
+				s = &mcSlot{fields: map[string]mcField{"class": textField(class),
+					"length": scalarField(float64(len(saved.Blob)))}, first: "class", bytes: saved.Blob}
+			}
 		}
 	case "state_load":
 		// R15: a state from an earlier state_save's blob with NO class expected (restoreModel with "")

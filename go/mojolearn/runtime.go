@@ -5127,17 +5127,15 @@ func (m *Model) ToSavedState() (*SavedState, error) {
 	if err != nil {
 		return nil, err
 	}
-	// lane adopt-go-cpp (core-forms R15): the class is the one THE BLOB HOLDS, read from it by the core
-	// (mojolearn_state_class, one call per save; was this model's own name set beside the blob)
-	class, err := stateClass(blob)
-	if err != nil {
-		return nil, err
-	}
-	return &SavedState{Estimator: class, Fitted: m.fitted, Blob: blob, Options: append([]Option(nil), m.opts...)}, nil
+	// (audit adopt-go-cpp: the class is m.name, the class the core answered for this state when it was made or wrapped
+	// (estimatorClass), so the blob holds it; no stateClass call per save. A blob whose class is not known, restored
+	// with restoreModel(""), is made of the class the blob holds, by the core)
+	return &SavedState{Estimator: m.name, Fitted: m.fitted, Blob: blob, Options: append([]Option(nil), m.opts...)}, nil
 }
 
 // stateClass is the Python class a state blob holds, read from the blob itself (mojolearn_state_class, the text
-// buffer protocol; nothing is made). Bytes that are no blob are refused in the core's words.
+// buffer protocol; nothing is made). Bytes that are no blob are refused in the core's words. The member case
+// state_save reads the core's answer through it; no save calls it (ToSavedState knows its class).
 func stateClass(blob []byte) (string, error) {
 	var ptr unsafe.Pointer
 	if len(blob) > 0 {
