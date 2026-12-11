@@ -12,8 +12,7 @@ import check_versions as CV  # noqa: E402
 #: under src/ since 2026-12-09; the version file is src/capi/VERSION.txt, named capi/VERSION.txt in messages)
 FORMS = {
     "src/capi/mojolearn_api.json": '{{\n  "schema": "x",\n  "package_version": "{v}",\n  "functions": []\n}}\n',
-    "src/core/member_schema_hash.mojo": 'comptime SCHEMA_HASH: StaticString = "ab"\ncomptime SCHEMA_PACKAGE_VERSION: '
-                                        'StaticString = "{v}"\n',
+    "src/core/package_version.mojo": '# GENERATED\ncomptime PACKAGE_VERSION: StaticString = "{v}"\n',
     "python_capi/mojolearn_capi/_generated_constants.py": "# GENERATED\n__version__ = '{v}'\n",
     "src/mojo_api/estimators_generated.mojo": 'comptime MOJO_API_PACKAGE_VERSION = "{v}"\n',
     "rust/mojolearn/src/estimators.rs": 'pub const PACKAGE_VERSION: &str = "{v}";\n',

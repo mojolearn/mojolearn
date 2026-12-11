@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE PACKAGE VERSION, READ AT RUN TIME (audit changed-only, 2026-12-10, D1).
+
+WHY. The version was a comptime literal (core/member_schema_hash.mojo and core/member_schema_table.mojo
+SCHEMA_PACKAGE_VERSION) in the closure of every family unit of a split build and written into saved states, so each
+release moved every unit's key and bytes and the release's verify could never take a unit unchanged across a release
+(tools/release_changed.py). The one literal is now core/package_version.mojo, imported by the C root
+(capi/mojolearn_core_capi.mojo) ONLY; this module holds no version and every other reader calls `package_version()`.
+
+WHERE THE ANSWER COMES FROM, in order:
+  1. the process slot `MojolearnPackageVersionV1`, published by the C handshake (mojolearn_core_abi_version, which
+     every adapter calls first and the Mojo adapter calls before a construction or a verify) through
+     `package_version_publish`: one slot lookup and one acquire load per read after it;
+  2. else, in a Mojolearn C library (this image is libmojolearn_core* or one of its units libmojolearn_unit_*): the
+     FRONT's own exported `mojolearn_core_version` (the front is libmojolearn_core<suffix> in this image's directory,
+     where tools/ops/capi_build.sh puts both; `suffix` as core/split_unit.mojo `_split_locate` reads it), called once,
+     its answer published in the slot (the handle kept for the process, never closed);
+  3. else (a program that compiled the core in and never called the handshake: a native test) PACKAGE_VERSION_UNKNOWN.
+
+COST. Read where a version is written: a save of a program or a recipe, a verify document or report, a capture, a
+check's side, the runtime report, the citation. None of them is per row, per element, per batch or per step of a
+fit, predict, transform or forward (the readers: core/citation_text.mojo, core/verify_documents.mojo,
+core/verify_conformance.mojo, core/verify_profiles.mojo, core/runtime_fn_entry.mojo runtime_report_json,
+autograd/session_member.mojo program save, autograd/model_verify_entry.mojo, autograd/hf_catalog_verify.mojo,
+recipe/recipe_run_entry.mojo, recipe/check_entry.mojo, transformer/verify_lm_capture.mojo,
+sequence/sequential_member.mojo verify report). The first read of a process without the handshake opens the front once
+under the slot's lock. Serial by nature: one word of metadata.
+
+Imports no family and no generated module (a leaf: the C root and every unit may import it)."""
+from std.atomic import Atomic, Ordering
+from std.ffi import OwnedDLHandle, c_int, external_call
+from std.sys.info import CompilationTarget
+from core.shared_slot import SharedSlot, shared_slot_wait_lock, shared_slot_unlock
+
+#: What a program that compiled the core in and never published the version reads (module note, 3).
+comptime PACKAGE_VERSION_UNKNOWN = "unknown"
+
+comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+comptime _AnchorCall = def(Int) thin abi("C") -> Int
+comptime _C3 = def(Int, Int, Int) thin abi("C") -> Int
+#: room for the front's answer (a version line; mojolearn_core_version refuses a short buffer and writes nothing)
+comptime _VERSION_ROOM = 256
+
+
+struct PackageVersionWord(Defaultable, Movable):
+    """`words[0]` the lock word, `words[1]` 1 once `text[0]` holds the version (release store, acquire load);
+    `libraries` the front's handle when this process opened it to ask (never closed)."""
+    var words: List[Int64]
+    var text: List[String]
+    var libraries: List[OwnedDLHandle]
+
+    def __init__(out self):
+        # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
+        self.words = List[Int64](length=2, fill=Int64(0))
+        self.text = List[String](length=1, fill=String(""))
+        self.libraries = List[OwnedDLHandle]()
+
+
+comptime _SLOT = SharedSlot[PackageVersionWord, "MojolearnPackageVersionV1", 1]
+comptime _VersionPtr = UnsafePointer[PackageVersionWord, MutUntrackedOrigin]
+
+
+def _package_version_anchor(word: Int) abi("C") -> Int:
+    """A function of THIS image: dladdr of its address names the file this code was loaded from."""
+    return word
+
+
+def _c_text(address: Int, limit: Int) -> String:
+    """A NUL-ended C text at `address`, at most `limit` bytes. Once per process."""
+    var bytes = List[UInt8]()
+    if address == 0:
+        return String("")
+    var p = _U8P(unsafe_from_address=address)
+    var i = 0
+    while i < limit and p[i] != 0:  # small-loop(bytes of one path or one version, once per process)
+        bytes.append(p[i])
+        i += 1
+    var text = String(StringSlice(unsafe_from_utf8=Span(bytes)))
+    _ = len(bytes)
+    return text^
+
+
+def _own_path() -> String:
+    """The file this code was loaded from (dladdr of `_package_version_anchor`); "" when it cannot be located."""
+    var anchor: _AnchorCall = _package_version_anchor
+    var code = UnsafePointer(to=anchor).bitcast[Int]()[]
+    _ = anchor
+    var info = Array[Int, 4](uninitialized=True)  # Dl_info: dli_fname, dli_fbase, dli_sname, dli_saddr
+    var found = external_call["dladdr", c_int](_U8P(unsafe_from_address=code), info.unsafe_ptr())
+    if found == 0 or info[0] == 0:
+        return String("")
+    return _c_text(info[0], 4096)
+
+
+def _front_path(own: String) -> String:
+    """The front library beside this image (module note, 2): this file itself when it is libmojolearn_core*, the
+    libmojolearn_core<suffix> of its directory when it is a unit libmojolearn_unit_<unit><suffix>; "" otherwise (a
+    program)."""
+    var slash = own.rfind("/")
+    var directory = String(own[byte=0:slash]) if slash >= 0 else String(".")
+    var name = String(own[byte=slash + 1 : own.byte_length()]) if slash >= 0 else own.copy()
+    if name.startswith("libmojolearn_core"):
+        return own.copy()
+    if name.startswith("libmojolearn_unit_"):
+        # a unit's own name has no '_' (tools/ops/capi_split.py refuses one that has): the suffix starts at the next
+        # '_' or '.' after the prefix (core/split_unit.mojo `_split_locate`)
+        var at = 18
+        var bytes = name.as_bytes()
+        while at < len(bytes) and bytes[at] != UInt8(ord("_")) and bytes[at] != UInt8(ord(".")):  # small-loop(bytes of one name)
+            at += 1
+        return directory + "/libmojolearn_core" + String(name[byte=at : name.byte_length()])
+    return String("")
+
+
+def _ask_front(slot: _VersionPtr) -> String:
+    """The front's mojolearn_core_version (module note, 2), or "" when this image is no Mojolearn library or the front
+    does not answer. Under the slot's lock, once per process."""
+    var path = _front_path(_own_path())
+    if path.byte_length() == 0:
+        return String("")
+    var flags = 2  # RTLD_NOW | RTLD_LOCAL (Linux RTLD_LOCAL is 0): the front is already loaded, this takes its handle
+    comptime if CompilationTarget.is_macos():
+        flags = 2 | 4
+    try:
+        var library = OwnedDLHandle(path, flags=flags)
+        var found = library.get_symbol[UInt8]("mojolearn_core_version")
+        var address = Int(found.value()) if found else 0
+        slot[].libraries.append(library^)
+        if address == 0:
+            return String("")
+        var buf = List[UInt8](length=_VERSION_ROOM, fill=UInt8(0))
+        var length = Int(0)
+        var word = address
+        var callee = UnsafePointer(to=word).bitcast[_C3]()[]
+        _ = word
+        var rc = callee(Int(buf.unsafe_ptr()), _VERSION_ROOM, Int(UnsafePointer(to=length)))
+        var text = _c_text(Int(buf.unsafe_ptr()), _VERSION_ROOM) if rc == 0 else String("")
+        _ = len(buf)  # read through its address by the call above (AGENTS.md part 6)
+        _ = length
+        return text^
+    except:
+        return String("")
+
+
+def package_version_publish(text: String):
+    """THE C HANDSHAKE'S PUBLICATION (capi/mojolearn_core_capi.mojo mojolearn_core_abi_version): the version into the
+    process slot, once per process (the first publisher wins; a later call is one slot lookup and one acquire load).
+    Never raises: without the slot a reader asks the front (module note, 2)."""
+    try:
+        var slot = _SLOT.get_or_create_ptr()
+        var words = rebind[_WordPtr](slot[].words.unsafe_ptr())
+        if Atomic.load[ordering=Ordering.ACQUIRE](words + 1) != 0:
+            return
+        shared_slot_wait_lock(words)
+        if Atomic.load[ordering=Ordering.ACQUIRE](words + 1) == 0:
+            slot[].text[0] = text.copy()
+            Atomic.store[ordering=Ordering.RELEASE](words + 1, Int64(1))
+        shared_slot_unlock(words)
+    except:
+        return
+
+
+def package_version() -> String:
+    """The package version of the Mojolearn C library this process runs (module note): the published slot, else the
+    front's mojolearn_core_version (published for the next read), else PACKAGE_VERSION_UNKNOWN. Never raises; read at
+    save, verify, report and citation time only."""
+    try:
+        var slot = _SLOT.get_or_create_ptr()
+        var words = rebind[_WordPtr](slot[].words.unsafe_ptr())
+        if Atomic.load[ordering=Ordering.ACQUIRE](words + 1) != 0:
+            return slot[].text[0].copy()
+        shared_slot_wait_lock(words)
+        if Atomic.load[ordering=Ordering.ACQUIRE](words + 1) == 0:
+            var asked = _ask_front(slot)
+            if asked.byte_length() > 0:
+                slot[].text[0] = asked^
+                Atomic.store[ordering=Ordering.RELEASE](words + 1, Int64(1))
+        var published = Atomic.load[ordering=Ordering.ACQUIRE](words + 1) != 0
+        var out = slot[].text[0].copy() if published else String(PACKAGE_VERSION_UNKNOWN)
+        shared_slot_unlock(words)
+        return out^
+    except:
+        return String(PACKAGE_VERSION_UNKNOWN)

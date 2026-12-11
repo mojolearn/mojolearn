@@ -40,7 +40,8 @@ from core.verify_documents import (
     run_selection, evidence_document, lane_input_bytes, EXIT_VERIFIED, EXIT_MISMATCH, EXIT_USAGE, EVIDENCE_FORMAT,
 )
 from core.verify_profiles import outcome_word
-from core.member_schema_hash import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION  # generated; the table's words (split-verify W6)
+from core.member_schema_hash import SCHEMA_HASH  # generated; the table's word (split-verify W6)
+from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.sha256 import sha256_hex
 from core.native_json_value import (
     JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, json_parse, json_member, json_kind, json_count, json_item,
@@ -175,7 +176,7 @@ def conformance_export(out_dir: String, from_document: String, force: Bool) rais
     var root = json_add_object(doc)
     json_put(doc, root, String("format"), json_add_string(doc, String(BUNDLE_FORMAT)))
     var profile = json_add_object(doc)
-    json_put(doc, profile, String("version"), json_add_string(doc, String(SCHEMA_PACKAGE_VERSION)))
+    json_put(doc, profile, String("version"), json_add_string(doc, package_version()))
     json_put(doc, profile, String("schema_hash"), json_add_string(doc, String(SCHEMA_HASH)))
     json_put(doc, profile, String("table_schema_hash"), json_add_string(doc, String(VERIFY_TABLE_SCHEMA_HASH)))
     json_put(doc, root, String("profile"), profile)

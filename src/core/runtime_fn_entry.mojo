@@ -67,7 +67,8 @@ from core.member_route_rule import (
     MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_mode_refusal,
 )
 from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.member_schema_table import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION
+from core.member_schema_table import SCHEMA_HASH
+from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.fitted_digest import fitted_digest_hex
 from core.runtime_digest_value import runtime_digest_value
 from core.native_archive_write import NativeArchiveMember
@@ -211,7 +212,7 @@ def runtime_report_json() raises -> String:
     those files: null, [] or {}; `fallbacks` is the frozen fallback list (empty). Added for a C caller: `library` (the
     column name, as a refusal names it) and `schema_hash` (mojolearn_core_schema_hash)."""
     var mode = member_used_mode_name(MEMBER_ROUTE_MODE)
-    var out = String("{\"version\": ") + np_json_text(String(SCHEMA_PACKAGE_VERSION))
+    var out = String("{\"version\": ") + np_json_text(package_version())
     out += ", \"vendor\": " + np_json_text(member_used_vendor_name(MEMBER_ROUTE_VENDOR))
     out += ", \"numeric_mode\": " + np_json_text(mode)
     out += ", \"default_mode\": " + np_json_text(mode)

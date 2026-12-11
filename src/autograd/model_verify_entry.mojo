@@ -41,7 +41,7 @@ from std.os.path import exists
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_string import unsafe_string_from_utf8_cstr
-from core.member_schema_table import SCHEMA_PACKAGE_VERSION
+from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE_DEFAULT
@@ -270,14 +270,14 @@ def _verify(a: _IntP, q: _IntP) raises -> String:
                 var pid = ops_load_program[HostExec, OPS_HOST](sid, path)
                 report = program_verify_report[HostExec, OPS_HOST](
                     sid, pid, file_name, kind, hashed[0], hashed[1], description, names_in, names_out,
-                    String(SCHEMA_PACKAGE_VERSION), String(MODEL_VERIFY_PLATFORM),
+                    package_version(), String(MODEL_VERIFY_PLATFORM),
                     String(MODEL_VERIFY_EXECUTION_DEVICE), seed, held.given)
                 ops_session_close[HostExec, OPS_HOST](sid)
             else:
                 var pid = ops_load_program[DeviceExec, OPS_DEVICE](sid, path)
                 report = program_verify_report[DeviceExec, OPS_DEVICE](
                     sid, pid, file_name, kind, hashed[0], hashed[1], description, names_in, names_out,
-                    String(SCHEMA_PACKAGE_VERSION), String(MODEL_VERIFY_PLATFORM),
+                    package_version(), String(MODEL_VERIFY_PLATFORM),
                     String(MODEL_VERIFY_EXECUTION_DEVICE), seed, held.given)
                 ops_session_close[DeviceExec, OPS_DEVICE](sid)
         except problem:

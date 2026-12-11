@@ -42,7 +42,8 @@ from core.sha256 import sha256_hex, sha256_hex_addr, sha256_hex_text, Sha256
 from core.member_abi import MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.member_schema_table import SCHEMA_HASH, SCHEMA_PACKAGE_VERSION
+from core.member_schema_table import SCHEMA_HASH
+from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.verify_scratch import verify_scratch_dir
 from core.native_json_value import (
     JsonDoc, JSON_OBJECT, JSON_ARRAY, JSON_STRING, JSON_TRUE, JSON_FALSE, json_parse, json_member, json_kind,
@@ -567,7 +568,7 @@ def _admit_identical(what: String) raises:
 def capture_source() -> String:
     """The capture's source identity (the old source_sha256: the bytes that decide comparability): this library's
     version and schema hash."""
-    return sha256_hex_text(String("mojolearn ") + String(SCHEMA_PACKAGE_VERSION) + " schema " + String(SCHEMA_HASH))
+    return sha256_hex_text(String("mojolearn ") + package_version() + " schema " + String(SCHEMA_HASH))
 
 
 def _scratch_case(label: String) raises -> String:
@@ -727,7 +728,7 @@ def generation_capture(device: String) raises -> String:
     json_put(doc, root, String("source_sha256"), json_add_string(doc, capture_source()))
     json_put(doc, root, String("device"), json_add_string(doc, dev))
     json_put(doc, root, String("platform"), json_add_string(doc, String("mojolearn-core C library ")
-        + String(SCHEMA_PACKAGE_VERSION)))
+        + package_version()))
     var families: List[String] = [String("llama"), String("mamba"), String("mamba2"), String("llama")]
     var profiles: List[String] = [String("fp32_v1"), String("fp32_v1"), String("fp32_v1"), String("fixed15_v1")]
     var cases = json_add_array(doc)
@@ -1070,7 +1071,7 @@ def causal_lm_capture(device: String, formats_text: String) raises -> String:
     json_put(doc, root, String("formats"), fl)
     json_put(doc, root, String("repeats"), json_add_int(doc, 2))
     json_put(doc, root, String("platform"), json_add_string(doc, String("mojolearn-core C library ")
-        + String(SCHEMA_PACKAGE_VERSION)))
+        + package_version()))
     json_put(doc, root, String("backend"), json_add_string(doc, member_used_vendor_name(MEMBER_ROUTE_VENDOR)))
     json_put(doc, root, String("layer_devices"), json_add_null(doc))
     json_put(doc, root, String("profile"), json_add_string(doc, String(CAUSAL_LM_PROFILE)))

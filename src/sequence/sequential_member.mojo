@@ -101,7 +101,7 @@ from core.member_schema_types import (
 from transformer.safetensors_core import (
     StTensor, st_checkpoint_open, st_checkpoint_index, st_checkpoint_read, st_checkpoint_close,
 )
-from core.member_schema_table import SCHEMA_PACKAGE_VERSION
+from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.cluster_member_words import member_words_take_text
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -2969,7 +2969,7 @@ def _probe_report(
     var mode = "identical" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "fast"
     # the platform word: the C library's provenance (as NN1's program save writes it); the bytes and the replay are
     # the same
-    return verify_report_text(String(SCHEMA_PACKAGE_VERSION), mode, vendor, String("mojolearn-core C library"),
+    return verify_report_text(package_version(), mode, vendor, String("mojolearn-core C library"),
                               execution_device, String(parts[len(parts) - 1]), info[0], sha256, nbytes, info[1],
                               String("seeded") if seeded else String("file"), seed, graph_json, input_json,
                               output_json)

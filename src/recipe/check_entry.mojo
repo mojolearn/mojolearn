@@ -70,7 +70,7 @@ from core.member_meta_archive import meta_handover_save_into  # lane lack-a2: ev
 from core.member_meta_archive import meta_settings_save  # lane misc-b2: fit_both's settings hand-over
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 from core.member_used import member_used_mode_name, member_used_vendor_name
-from core.member_schema_table import SCHEMA_PACKAGE_VERSION
+from core.package_version_read import package_version  # audit changed-only D1: the version, read at run time
 from core.launch_log import activity_begin, activity_end
 from core.numeric_profile_table import np_json_text
 from core.py_str_repr import py_str_repr  # lane core-admission: the result object's "has no method %r"
@@ -463,7 +463,7 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
     var here_activity = runtime_activity_json(activity_end())
     var here_view = _view_of(Int(here.unsafe_ptr()), out_dtype, out_rows, out_cols, rank0)
     # the fit's time on the side that ran it (Python: gpu["fit_wall_s"], or the CPU side's on an install without a GPU)
-    var here_json = _side_json(this_side, _seconds(t0, t1), here_view, here_activity, String(SCHEMA_PACKAGE_VERSION),
+    var here_json = _side_json(this_side, _seconds(t0, t1), here_view, here_activity, package_version(),
                                member_used_mode_name(MEMBER_ROUTE_MODE), this_column, fit_wall)
     var fitted_here = String("true") if fit_given else String("false")
     # ---- the other library
@@ -777,7 +777,7 @@ def _check_fitted(a: _IntP, q: _IntP, handle: Int, head0: String) raises -> Stri
     var f2 = perf_counter_ns()
     var here_activity = runtime_activity_json(activity_end())
     _ = kept  # the fitting call's own outputs (estimate_att's att, stderr): not compared, the fields are
-    var here_json = _side_json(this_side, _seconds(f1, f2), here_view, here_activity, String(SCHEMA_PACKAGE_VERSION),
+    var here_json = _side_json(this_side, _seconds(f1, f2), here_view, here_activity, package_version(),
                                member_used_mode_name(MEMBER_ROUTE_MODE), this_column, _seconds(f0, f1))
     # ---- the other library (the same opening, column and mode checks as the plain form)
     var path = _library_path(_text_at(a[3], q[6]) if a[3] != 0 else String(""))
@@ -1029,7 +1029,7 @@ def _check_admit(a: _IntP, q: _IntP, handle: Int, op: Int, query: Int, array_nam
         return head + ", \"reason\": " + np_json_text(name + " answered no array to compare") + "}"
     var out_name = kept[0].name.copy()
     var here_view = _result_view(kept[0])
-    var here_json = _side_json(this_side, _seconds(t0, t1), here_view, here_activity, String(SCHEMA_PACKAGE_VERSION),
+    var here_json = _side_json(this_side, _seconds(t0, t1), here_view, here_activity, package_version(),
                                member_used_mode_name(MEMBER_ROUTE_MODE), this_column, String(""))
     # ---- the other library (the same opening, column and mode checks as the plain form)
     var path = _library_path(_text_at(a[3], q[6]) if a[3] != 0 else String(""))

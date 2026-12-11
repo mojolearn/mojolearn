@@ -5,14 +5,15 @@ every language prints the same words: the C entry `mojolearn_core_citation` (cap
 runtime function `cite` (core/runtime_fn_entry.mojo) both return it; an adapter prints it and computes nothing.
 
 The words come from capi/citation.json through the generated core/citation_words.mojo; the version is the one the
-library was generated with (core/member_schema_hash.mojo SCHEMA_PACKAGE_VERSION, what mojolearn_core_version answers).
-Serial by nature: one short text built once per ask (a few replaces over under 2 KB); nothing to split.
+library was generated with (core/package_version_read.mojo `package_version()`, what mojolearn_core_version answers;
+read at run time, audit changed-only D1). Serial by nature: one short text built once per ask (a few replaces over
+under 2 KB); nothing to split.
 """
 from core.citation_words import CITATION_TEXT, CITATION_VERSION_MARK
-from core.member_schema_hash import SCHEMA_PACKAGE_VERSION
+from core.package_version_read import package_version
 
 
 def citation_text() -> String:
     """The citation text with this library's version in place of each mark. Once per ask."""
     var text = String(CITATION_TEXT)
-    return text.replace(String(CITATION_VERSION_MARK), String(SCHEMA_PACKAGE_VERSION))
+    return text.replace(String(CITATION_VERSION_MARK), package_version())

@@ -211,8 +211,12 @@ from core.member_schema_run import (
 from core.member_schema_run import schema_attribute_index  # lane capi-root2 (thin6-g3 T11): the one unknown-attribute refusal
 from core.citation_text import citation_text  # mojolearn_core_citation
 from core.member_schema_table import (
-    SCHEMA_ESTIMATOR_COUNT, SCHEMA_HASH, SCHEMA_PACKAGE_VERSION, schema_estimator, schema_estimator_name,
+    SCHEMA_ESTIMATOR_COUNT, SCHEMA_HASH, schema_estimator, schema_estimator_name,
 )
+# audit changed-only (2026-12-10, D1): THE VERSION'S ONE LITERAL, imported here only (the front of a split build): every
+# other reader asks core/package_version_read.mojo `package_version()` at run time, which the handshake publishes
+from core.package_version import PACKAGE_VERSION
+from core.package_version_read import package_version_publish
 # lane LOOP-SPINE: every entry reads the schema estimator built once per binary (was built whole per call: per
 # attribute read, per method / attribute description, per positional call, per get_param / set_params)
 from core.member_schema_cache import schema_estimator_ref
@@ -1168,6 +1172,10 @@ def mojolearn_core_abi_version() abi("C") -> Int:
     # the handshake every adapter calls first (capi/mojolearn_core.h): the core's once-per-process setup before any
     # device context (core/process_setup.mojo: the AMD memory-manager check; one slot lookup after the first call)
     process_setup()
+    # audit changed-only (2026-12-10, D1): the version into the process slot every reader reads
+    # (core/package_version_read.mojo): once per process; each later handshake is one slot lookup and one acquire
+    # load (the Mojo adapter's handshake runs once per construction and per verify, never per fit / predict call)
+    package_version_publish(String(PACKAGE_VERSION))
     return CAPI_ABI_VERSION
 
 
@@ -1179,9 +1187,11 @@ def mojolearn_core_schema_hash() abi("C") -> Int:
 @export
 def mojolearn_core_version(buf: Int, cap: Int, length: Int) abi("C") -> Int:
     """ABI 10 (a-python SHARED NEED; spec 7.2 W1): the package version this library was generated with
-    (core/member_schema_table.mojo SCHEMA_PACKAGE_VERSION, read by the generator from the package's version file):
-    NUL-ended into buf (a short buffer refused, nothing written), *length its bytes; buf NULL asks the length."""
-    var version = String(SCHEMA_PACKAGE_VERSION)
+    (core/package_version.mojo PACKAGE_VERSION, read by the generator from the package's version file; the literal is
+    compiled into the C root only, audit changed-only D1): NUL-ended into buf (a short buffer refused, nothing
+    written), *length its bytes; buf NULL asks the length. core/package_version_read.mojo asks it of the front when
+    the handshake did not publish the version (a C user that skipped mojolearn_core_abi_version)."""
+    var version = String(PACKAGE_VERSION)
     if length != 0:
         _put(length, version.byte_length())  # first: a refused buffer still answers the length
     try:
