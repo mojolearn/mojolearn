@@ -2902,12 +2902,9 @@ def member_host_list_dst_sizes(plan: MemberPlan, record: MemberSchemaRecord, sta
         + "mojolearn_member_list_counts), or ask its form (MOJOLEARN_CALL_FORM_LIST) and read the list from the RESULT")
 
 
-def member_host_list_refuse(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int,
-                            query: Int) raises:
-    """A ONE-DST call of a list-form method (mojolearn_member_call; src/mojo_api's typed one-array method): refused in
-    the core's words when the fit has several outputs (`member_host_list_dst_sizes` with one dst). One compare for
-    every other operation."""
-    _ = member_host_list_dst_sizes(plan, record, state, operation, query, 1)
+# (Deleted by the audit of lane behind-c-a: member_host_list_refuse, mojolearn_member_call's one-dst list-form refusal:
+# that entry forwards to the named call's body, which checks a dst call by `member_host_list_dst_sizes` itself; grep
+# -rnw member_host_list_refuse: no other user.)
 
 
 def member_host_call_list_dsts(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,

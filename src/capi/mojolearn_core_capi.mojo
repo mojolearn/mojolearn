@@ -128,7 +128,6 @@ from core.member_host_params import (
     member_host_lend_specs, member_host_class,
 )
 from core.member_host_door import member_host_call_result, member_host_cast, MEMBER_LAYOUT_COLUMN_MAJOR
-from core.member_host_door import member_host_list_refuse  # lane adapters-thin (row 1, THE LIST FORM)
 from core.member_host_door import (  # lane thin2-core (item 3): the list form into the caller's dsts
     member_host_list_dst_sizes, member_host_call_list_dsts, member_host_list_attribute, member_host_list_sizes,
 )
