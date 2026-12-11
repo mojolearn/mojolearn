@@ -656,6 +656,10 @@ def lean_strings(items):
 # core's answer as it is.)
 
 
+#: audit adopt-jl-lean: the C library's dtype words (capi/mojolearn_core.h MOJOLEARN_DTYPE_*) a dense attribute is read in
+DENSE_DTYPE_WORDS = {"F32": 0, "F64": 1, "I32": 2, "I64": 3}
+
+
 # (lane adopt-jl-lean, core-forms B1: `keyed_states_read`, Runtime.containDict over two reads, is deleted: the core
 # answers a keyed state attribute as NAMED_STATES in its one present RESULT)
 
@@ -1116,8 +1120,14 @@ def estimator_text(e, first_slot):
         # (lane adopt-jl-lean, core-forms B1: every attribute is ONE Runtime.attr, mojolearn_estimator_present: no
         # RESULT flag and no keyed read over two attributes, `keyed_states_read` deleted; a keyed state attribute is the
         # core's NAMED_STATES, read as fields by key)
-        out.append("def %s (m : %s) : IO Value := Runtime.attr m.model %s" % (a["lean_name"], name,
-                                                                          lean_string(a["name"])))
+        if a.get("dense"):
+            # audit adopt-jl-lean (No refactor adds cost on a hot path): a dense array attribute (plan
+            # `dense_attribute`) in ONE copy into its NDArray, c/mojolearn_lean.c `ml_lean_attribute_dense`
+            out.append("def %s (m : %s) : IO Value := Runtime.attrDense m.model %s %d" % (
+                a["lean_name"], name, lean_string(a["name"]), DENSE_DTYPE_WORDS[a["dense"]]))
+        else:
+            out.append("def %s (m : %s) : IO Value := Runtime.attr m.model %s" % (a["lean_name"], name,
+                                                                              lean_string(a["name"])))
         out.append("")
     out += for_in_lines(e, methods)
     # thin-g3 (adapters-dedup Layer 2, the compact form): the scikit-learn methods every class declares (setParams ..

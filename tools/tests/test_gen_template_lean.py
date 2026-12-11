@@ -63,6 +63,19 @@ def test_names():
     assert ln.lean_float(1e-9) == "1e-09" and ln.lean_float(1.5e20) == "1.5e20"
 
 
+def test_dense_attribute_read_in_one_copy():
+    """audit adopt-jl-lean: a plain numeric array attribute is Runtime.attrDense with its read dtype word (one copy into
+    its NDArray, c/mojolearn_lean.c ml_lean_attribute_dense); a text or scalar attribute stays Runtime.attr."""
+    attrs = [{"name": "coef_", "shape": "[d]", "rank": 1, "dtype": "F64", "doc": "C."},
+             {"name": "labels_", "shape": "[n]", "rank": 1, "dtype": "I32", "as": "I64", "doc": "L."},
+             {"name": "names_", "shape": "[k]", "rank": 1, "dtype": "text", "doc": "N."}]
+    text, left = offered_text(estimator([fit()], attrs))
+    assert not left
+    assert 'def coef_ (m : Toy) : IO Value := Runtime.attrDense m.model "coef_" 1\n' in text
+    assert 'def labels_ (m : Toy) : IO Value := Runtime.attrDense m.model "labels_" 3\n' in text
+    assert 'def names_ (m : Toy) : IO Value := Runtime.attr m.model "names_"\n' in text
+
+
 def test_result_object_fit_answers_it():
     """audit adopt-jl-lean (core-forms B2): a fit that returns Python's result object (STL.fit's DecomposeResult)
     answers it as a Value (the C file's fit reads the call's RESULT); a plain fit still answers nothing."""

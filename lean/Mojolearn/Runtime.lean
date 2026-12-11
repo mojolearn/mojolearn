@@ -471,6 +471,11 @@ fields; was a RESULT-attribute flag and a second read for a keyed one). -/
 @[extern "ml_lean_attribute"]
 opaque attr (e : @& Estimator) (name : @& String) : IO Value
 
+/-- A dense array attribute in one copy straight into its `NDArray` (`dtype` the C library's dtype word, chosen when
+the package was generated): its extents, then the copy (audit adopt-jl-lean; `attr` would copy it twice). -/
+@[extern "ml_lean_attribute_dense"]
+opaque attrDense (e : @& Estimator) (name : @& String) (dtype : UInt32) : IO Value
+
 -- (Deleted, lane adapters-thin K2: `split`, the per-output cut of a split method's answer. The core answers a fit of
 -- several outputs in THE LIST FORM and `call` answers its `Value.list` of arrays as it is.)
 

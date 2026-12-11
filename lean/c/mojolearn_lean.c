@@ -118,7 +118,7 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(member_capabilities) X(member_digest) X(member_training_digest) X(member_used)                                \
     X(member_call_named) X(member_call_form) X(estimator_method)                                                     \
     X(estimator_method_output)                                                                                       \
-    X(estimator_attribute_items)                                                                                     \
+    X(estimator_attribute_items) X(estimator_attribute) X(estimator_attribute_shape_n)                              \
     X(estimator_new_with_block) X(estimator_set_params) X(estimator_get_param)                                       \
     X(estimator_get_param_items) X(estimator_get_param_sizes) X(estimator_param_names) X(estimator_clone)           \
     X(estimator_class) X(estimator_notice)                                                                           \
@@ -3133,6 +3133,48 @@ LEAN_EXPORT lean_obj_res ml_lean_attribute(b_lean_obj_arg est, b_lean_obj_arg na
     }
     ml_leave(e);
     if (v == NULL) return ml_io_error_text(t_err);
+    return lean_io_result_mk_ok(v);
+}
+
+/* A DENSE array attribute in ONE copy (audit adopt-jl-lean, AGENTS.md "No refactor adds cost on a hot path": through
+ * mojolearn_estimator_present it was copied twice, into the RESULT and out; lean_template.py emits Runtime.attrDense
+ * for the attributes plan.py `dense_attribute` marks, chosen at generation): its rank and extents
+ * (mojolearn_estimator_attribute_shape_n, the state's own), then mojolearn_estimator_attribute writes it straight into
+ * the NDArray in `dtype` (row-major, as the Lean NDArray holds it). Two C calls, one copy; the NDArray freed on a
+ * refusal. */
+LEAN_EXPORT lean_obj_res ml_lean_attribute_dense(b_lean_obj_arg est, b_lean_obj_arg name, uint32_t dtype,
+                                                 lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    ml_est *e = ml_est_of(est);
+    const char *n = lean_string_cstr(name);
+    int64_t rank = 0, ext[MOJOLEARN_SHAPE_MAX] = {0}, rows = 0, cols = 0, got = -1, one = 1;
+    const char *why = NULL;
+    lean_object *v = NULL;
+    ml_enter(e);
+    int64_t rc = ml_estimator_attribute_shape_n(e->cls, e->state, n, &rank, ext, MOJOLEARN_SHAPE_MAX);
+    if (rc != 0) {
+        why = ml_core_text("mojolearn_estimator_attribute_shape_n", rc);
+    } else {
+        void *data = NULL;
+        int64_t bytes = 0;
+        lean_object *nd = ml_nd_alloc((int64_t)dtype, rank == 0 ? 1 : (int)rank, rank == 0 ? &one : ext, &data,
+                                      &bytes);
+        if (nd == NULL) {
+            why = t_err;
+        } else if (bytes > 0 &&
+                   (rc = ml_estimator_attribute(e->cls, e->state, n, data, bytes, (int64_t)dtype, &rows, &cols,
+                                                &got)) != 0) {
+            lean_dec(nd);
+            why = ml_core_text("mojolearn_estimator_attribute", rc);
+        } else if (rank == 0 && (v = ml_rank0_value((int64_t)dtype, data)) != NULL) {
+            lean_dec(nd);
+        } else {
+            v = ml_v_obj(V_ARRAY, nd);
+        }
+    }
+    ml_leave(e);
+    if (why != NULL) return ml_io_error_text(why);
     return lean_io_result_mk_ok(v);
 }
 
