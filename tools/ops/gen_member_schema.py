@@ -7219,9 +7219,14 @@ def manifest_estimators(estimators):
         # THE ONE SOURCE an adapter's method descriptor reads. cpp_template rebuilt the mask from the inputs by a
         # second rule that missed MOJOLEARN_INPUT_Y_VECTOR (32768) and MOJOLEARN_INPUT_SPARSE (4096): round 8, 395 of
         # the C++ "generated words are not the core's" lines.
-        for mm, words in zip(entry["methods"], e.get("_methods") or ()):
+        # audit core-forms (T1): mojolearn_estimator_method ors MOJOLEARN_INPUT_ROWS_INDEPENDENT into the word it answers
+        # for a method the schema states row independent (SchemaMethod.rows_independent; the table's own word keeps no
+        # such bit: the core tests input roles by equality), so the manifest's word carries it too and the C++
+        # registry's comparison with the core's answer still holds
+        for mm, m, words in zip(entry["methods"], e["methods"], e.get("_methods") or ()):
             if words is not None:
-                mm["inputs_word"] = words[2]
+                mm["inputs_word"] = words[2] | (INPUT_BITS["rows_independent"] if m.get("rows_independent") is True
+                                                else 0)
         # lane wire-gen2: an admit method's keyword with no doc of its own takes the one core/schema/layout/
         # admit_param_docs.json holds (moved from the OLD package's docstring of that method: lane old-python-core r3 G)
         for mm, m in zip(entry["methods"], e["methods"]):

@@ -652,7 +652,9 @@ INPUT_BIT_NAMES = ((1, "MOJOLEARN_INPUT_X"), (2, "MOJOLEARN_INPUT_Y"), (4, "MOJO
                    (64, "MOJOLEARN_INPUT_EXOG"), (128, "MOJOLEARN_INPUT_LENGTHS"), (256, "MOJOLEARN_INPUT_NO_X"),
                    (512, "MOJOLEARN_INPUT_X3"), (1024, "MOJOLEARN_INPUT_SCALARS"), (2048, "MOJOLEARN_INPUT_Y_OPTIONAL"),
                    (4096, "MOJOLEARN_INPUT_SPARSE"), (8192, "MOJOLEARN_INPUT_Y_RAW"), (16384, "MOJOLEARN_INPUT_X4"),
-                   (32768, "MOJOLEARN_INPUT_Y_VECTOR"))
+                   (32768, "MOJOLEARN_INPUT_Y_VECTOR"),
+                   # audit core-forms (T1): the row-independence bit the core ors into a method's word
+                   (65536, "MOJOLEARN_INPUT_ROWS_INDEPENDENT"))
 
 
 def inputs_mask(m):
