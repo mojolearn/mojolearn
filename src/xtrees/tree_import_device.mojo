@@ -279,8 +279,9 @@ struct _ImportDeviceRegistry(Defaultable, Movable):
         self.next_id = 1
 
 
-# V2 (lane lock-device): the lock and the ArcPointer entries; name and version move together.
-comptime _IMPORT_DEVICE = SharedSlot[_ImportDeviceRegistry, "MojolearnTreesImportDeviceV2", 2]
+# V3 adds the CatBoost device tables (`_DeviceForest.catboost`) to each entry, as the host registry's V3 does;
+# name and version move together.
+comptime _IMPORT_DEVICE = SharedSlot[_ImportDeviceRegistry, "MojolearnTreesImportDeviceV3", 3]
 
 
 def import_device_lease(handle: Int) raises -> ArcPointer[_DeviceForest]:
