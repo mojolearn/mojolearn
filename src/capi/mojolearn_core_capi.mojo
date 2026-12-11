@@ -409,7 +409,8 @@ comptime _FW_DIGEST = 4
 comptime _FW_TRAINING_DIGEST = 5
 comptime _FW_USED = 6
 comptime _FW_FIT = 7
-comptime _FW_CALL = 8
+# (slot 8, _FW_CALL, deleted by the audit of lane behind-c-a: mojolearn_member_call forwards to the one body, which
+# forwards a CPU state through _FW_CALL_NAMED; grep: no other user)
 comptime _FW_CALL_NAMED = 9
 comptime _FW_OUTPUTS = 10
 comptime _FW_OUTPUT_FORM = 11
