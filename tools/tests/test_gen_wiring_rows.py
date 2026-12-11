@@ -168,7 +168,7 @@ def test_g08_w4_config_answers_the_ordered_dict():
     # the generated reads, field by field in the core's order
     julia = (ROOT / "julia" / "Mojolearn.jl" / "src" / "estimators_generated.jl").read_text()
     # (lane thin8-g2: no `outputs` order in Julia: the core keeps a RESULT's fields in the output order)
-    assert ('const _M_WarmupLinearLR_config = _Method("WarmupLinearLR", "config", :none, _NO_TYPES; call = :result)'
+    assert ('const _M_WarmupLinearLR_config = _Method("WarmupLinearLR", "config", :none; call = :result)'
             in julia)
     r = (ROOT / "r" / "mojolearn" / "R" / "estimators_generated.R").read_text()
     r_block = r[r.index("  WarmupLinearLR = list("):r.index("  WarmupLinearLR.from_config = list(")]

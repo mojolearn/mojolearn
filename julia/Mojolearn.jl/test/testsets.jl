@@ -991,13 +991,13 @@ end
 
 @testset "values: INTEGERS, TEXTS; arrays: rank 3, sparse; functions: text labels" begin
     v = Mojolearn._Named()
-    Mojolearn._pack!(v, "classes", Int64[3, 2^60 + 1], "integers|array")
-    Mojolearn._pack!(v, "names", ["a", "bc"], "")
-    Mojolearn._pack!(v, "weights", [1.5, 2.5], "array")
+    Mojolearn._pack!(v, "classes", Int64[3, 2^60 + 1])
+    Mojolearn._pack!(v, "names", ["a", "bc"])
+    Mojolearn._pack!(v, "weights", [1.5, 2.5])
     @test v.kinds == [Mojolearn._VALUE.integers, Mojolearn._VALUE.texts, Mojolearn._VALUE.array]
     @test v.tuples[1] == Int64[3, 2^60 + 1] && v.integers[1] == 2       # exact, beyond 2^53
     @test v.texts[2] == UInt8['a', 0x00, 'b', 'c', 0x00] && v.integers[2] == 2
-    @test_throws ArgumentError Mojolearn._pack!(Mojolearn._Named(), "names", ["a\0b"], "")
+    @test_throws ArgumentError Mojolearn._pack!(Mojolearn._Named(), "names", ["a\0b"])
     # X of rank 3 (samples, steps, features): DESCRIBED as Julia holds it (ABI 14: no permuting copy), n rows of t * f
     A = reshape(Float32.(1:24), 2, 3, 4)                # n 2, t 3, f 4
     a = Mojolearn._described(A, "X")
@@ -1037,7 +1037,7 @@ using SparseArrays, LinearAlgebra
 
 @testset "sparse X through the descriptor (SparseArrays extension)" begin
     S = sparse([1, 3, 2], [1, 1, 2], [1.0, 2.0, 3.0], 3, 2)
-    s = Mojolearn._Method("Probe", "fit", :none, Dict{String,String}())
+    s = Mojolearn._Method("Probe", "fit", :none)
     s.inputs = Mojolearn._INPUT.X | Mojolearn._INPUT.sparse
     a = Mojolearn._x_arg(S, s)  # (lane adapters-thin K7 row 22: `_x_arg` answers the argument alone, no step word)
     @test a.dtype == Mojolearn._LAYOUT_SPARSE && !a.copied && a.rows == 3 && a.cols == 2
@@ -1177,11 +1177,11 @@ same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64
 @testset "the second wave's forms: tuple texts, lent, digest, held arrays, class constant" begin
     # (lane thin8-g2: a list of tuples is ONE TREE value; tuple_texts is deleted)
     t = Mojolearn._Named()
-    Mojolearn._pack!(t, "named", [("w", 1), ("b", 2)], "")
+    Mojolearn._pack!(t, "named", [("w", 1), ("b", 2)])
     @test t.kinds[1] & 255 == Mojolearn._VALUE_TREE
     v = Mojolearn._Named()
-    Mojolearn._pack!(v, "a", [1.0, 2.0], "")
-    Mojolearn._pack!(v, "b", [1.0, 2.0], "")
+    Mojolearn._pack!(v, "a", [1.0, 2.0])
+    Mojolearn._pack!(v, "b", [1.0, 2.0])
     # (lane adapters-thin K7 row 9: every construction ARRAY is lent, whatever its size; the core decides)
     lent = Mojolearn._lend!(v)
     @test haskey(lent, "a") && haskey(lent, "b")
@@ -1338,7 +1338,7 @@ end
     # and `_VALUE_BASE1` itself, as R's test-folds.R: audit r8-jrlo, this testset never ran and named the deleted const)
     v = Mojolearn._Named()
     folds = [([1, 2, 3], [4]), ([2, 3, 4], [1])]
-    Mojolearn._pack!(v, "cv", folds, "")
+    Mojolearn._pack!(v, "cv", folds)
     @test v.kinds[end] == Mojolearn._VALUE_TREE
     words = v.handles[end]
     # LIST of 2, a TUPLE of 2, a LIST of 3 INT nodes, a LIST of 1, ...: rows as given (no shift here: the core's)
@@ -1380,7 +1380,7 @@ Mojolearn._codes_of(c::_TableTestCat) = (c.refs, c.levels)
     city = Union{Missing,String}["Oslo", missing, "Kraków"]
     cat = _TableTestCat(UInt32[2, 0, 1], ["blue", "red"])
     X = (age = age, city = city, color = cat)
-    s = Mojolearn._Method("Probe", "fit", :none, Dict{String,String}())
+    s = Mojolearn._Method("Probe", "fit", :none)
     a = Mojolearn._x_arg(X, s)
     @test a.dtype == Mojolearn._X_TABLE && a.rows == 3 && a.cols == 3 && !a.copied
     h = a.data

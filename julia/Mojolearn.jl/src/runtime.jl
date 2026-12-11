@@ -622,7 +622,6 @@ end
 
 # What the generated file gives per estimator; an estimator without value forms or readings has these.
 const _NO_TYPES = Dict{String,String}()
-_param_types(::Type) = _NO_TYPES
 # lane adapt2 (offer.attribute_answer): name => (:class_value, text) | (:param,) (the core answers it; its dicts are
 # Dicts) | (:json_of, slot). (lane adopt-jl-lean, core-forms B1: (:dict_keys, keys) and (:keyed, keys attribute) are
 # the core's present answers, no longer emitted)
@@ -773,11 +772,11 @@ function _estimator_list(x)
 end
 
 """The core's named value of one Julia value (a construction, a fit's or a method's keyword, a function's value).
-`vtype` (the parameter's manifest value type) is no longer read (lane core-asks, items 2 and 4): a Bool vector and a
+A Bool vector and a
 single text go UNTYPED and the core reads them by the parameter's stated type, a construction's, a method keyword's
 and a function's value alike (capi/mojolearn_core.h MOJOLEARN_VALUE_UNTYPED); an integer vector is INTEGERS and a real
 vector an ARRAY by their element type, as Python sends them (the core makes either the parameter's array or list)."""
-function _pack!(v::_Named, key::String, x, vtype::AbstractString)
+function _pack!(v::_Named, key::String, x)
     if x === nothing
         _push!(v, key, _VALUE.None)
     elseif x isa AbstractVector{Bool}
@@ -791,7 +790,7 @@ function _pack!(v::_Named, key::String, x, vtype::AbstractString)
     elseif x isa Integer && !(typemin(Int64) <= x <= typemax(Int64))
         # lane adapt2 (nn2b2 W2, "lent_text"): an integer beyond Int64 as its decimal text (the core reads the digits
         # where the parameter takes them, and refuses it in the parameter's words elsewhere)
-        _pack!(v, key, string(x), vtype)
+        _pack!(v, key, string(x))
     elseif x isa Integer
         i = try
             Int64(x)
@@ -1038,12 +1037,12 @@ end
 # positions goes as given, from 1: the core takes a 1-based state's method positions from its base (lane last-g2, core11
 # `_call_named_body`; deleted: the `positions` argument and its per-value MOJOLEARN_VALUE_BASE1 mark, `_base1!`; lane
 # del-g2: `_From1`, model[i]'s marked index, now a positions keyword of the core, core12).
-function _keywords(kwargs, types::Dict{String,String})
+function _keywords(kwargs)
     v = _Named()
     for (k, x) in pairs(kwargs)
         x isa _Unset && continue
         key = String(k)
-        _pack!(v, key, x, get(types, key, ""))
+        _pack!(v, key, x)
     end
     return v
 end
@@ -1149,12 +1148,10 @@ end
 # the grid and writes the JSON). (Deleted: `_construct_with`, `_bind_held`, `_deliver_named`, `_construct_input`,
 # `_grids!`: the second and third calls of a construction and the grid's entry-by-entry checks.)
 function _construct(::Type{Estimator{N}}, given::NamedTuple, extra; entry::Union{Nothing,String} = nothing,
-                    entry_types::Union{Nothing,Dict{String,String}} = nothing, block = nothing, x = nothing,
+                    block = nothing, x = nothing,
                     held = _UNSET, held_name::String = "", lift = nothing, fits::Bool = false) where {N}
     # lane wire-gen (C56): a NAMED CONSTRUCTOR makes a state of N by the entry's name ("BpeTokenizer.from_ranks_file"),
-    # its values read with the entry's types
     name = entry === nothing ? String(N) : entry
-    types = entry_types === nothing ? _param_types(Estimator{N}) : entry_types
     trees = _tree_params(Estimator{N})
     v = _Named()
     params = Pair{Symbol,Any}[]
@@ -1185,17 +1182,17 @@ function _construct(::Type{Estimator{N}}, given::NamedTuple, extra; entry::Union
         if key in trees && (xv isa AbstractDict || xv isa NamedTuple || xv isa AbstractVector || xv isa Tuple)
             _pack_tree!(v, key, xv)
         else
-            _pack!(v, key, xv, get(types, key, ""))
+            _pack!(v, key, xv)
         end
     end
     for (k, xv) in pairs(extra)
         push!(params, Symbol(k) => xv)
-        _pack!(v, String(k), xv, "")
+        _pack!(v, String(k), xv)
     end
     # lane thin8-g2 (capi-root2 J3): the construction's positions are given from 1: the reserved "__index_base__" 1 (as
     # every function call sends it); the core takes 1 off the schema's position params once (-1 "no position" kept)
     # and the state answers its positions from 1. (Deleted: `_base1!` per position param at construction.)
-    _pack!(v, "__index_base__", 1, "")
+    _pack!(v, "__index_base__", 1)
     lent = _lend!(v)
     family = Ref{Int64}(-1)
     state = Ref{Int64}(0)
@@ -1263,7 +1260,7 @@ function from_framework(framework::AbstractString, model::AbstractString, mode::
     for (k, x) in pairs(kwargs)
         x isa _Unset && continue
         push!(params, Symbol(k) => x)
-        _pack!(v, String(k), x, "")
+        _pack!(v, String(k), x)
     end
     lent = _lend!(v)
     family, state = Ref{Int64}(-1), Ref{Int64}(0)
@@ -1857,7 +1854,6 @@ mutable struct _Method
     estimator::String
     name::String
     shape::Symbol                   # its rows output's column rule: :one, :d (X's), :t (y's), :k (the core's), :none
-    types::Dict{String,String}      # its keywords' value forms
     op::Int64
     fit_output::Int64
     inputs::Int64
@@ -1893,10 +1889,10 @@ mutable struct _Method
     # (lane behind-c-b, E2: `xform`, the manifest's "the method states an x form" that chose output_form_x here, deleted:
     # mojolearn_member_call_form answers every call's form in X's terms, words 9 .. 17)
 end
-_Method(estimator, name, shape, types; call::Symbol = :core,
+_Method(estimator, name, shape; call::Symbol = :core,
         position_params = String[], result_object = String[],
         rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], grid::Bool = false) =
-    _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, _NOT_LOADED, call,
+    _Method(estimator, name, shape, 0, 0, 0, 0, -1, 0, -1, _NOT_LOADED, call,
             String[p for p in position_params],
             String[a for a in result_object], rich, sparse_out, rich_kw, String[a for a in array_kw], grid)
 
@@ -2069,7 +2065,7 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     if y !== nothing
         ya = _y_arg(y)
     end
-    kw = _keywords(given, s.types)
+    kw = _keywords(given)
     nout = length(r.outputs)
     words = zeros(Int64, 2 * max(nout, 1))
     dsts = Ptr{Cvoid}[C_NULL for _ in 1:nout]
@@ -2255,7 +2251,7 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     xa = _x_arg(X, s)
     ya = _y_arg(y)
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
-    kw = _keywords(kwargs, s.types)
+    kw = _keywords(kwargs)
     # (the manifest's every-output-a-RESULT fit, RandomTreesEmbedding's fit_transform whose width is known only after the
     # fit: the RESULT asked at once, no form ask; ABI 10, audit-p3-m-trees SHARED NEED 2)
     every_result = s.output == _OUTPUT.result || s.call === :result
@@ -2364,7 +2360,7 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs; reader = _result_valu
     h = _live(m)
     xa = _inout(_x_arg(X, s), s.op)
     flags = s.query >= 0 ? s.query + 1 : Int64(0)
-    kw = _keywords(kwargs, s.types)  # (lane core-asks item 4: one text given as input_features is the core's list of one)
+    kw = _keywords(kwargs)  # (lane core-asks item 4: one text given as input_features is the core's list of one)
     # (lane thin8-g2, core9 item 3: a y the C method does not read, KMeans.score(X, y=None), is sent too: every member
     # entry ignores it as Python does. Deleted: the input-mask test here.)
     ya = _y_arg(y)
@@ -2790,7 +2786,7 @@ function set_params!(m::Estimator{N}; kwargs...) where {N}
                                                                                   x isa Tuple)))...)
     # (lane thin8-g2, core9 item 3: the core takes a 1-based state's position params in its base at set_params too;
     # deleted: their MOJOLEARN_VALUE_BASE1 marks here)
-    v = _keywords(plain, _param_types(Estimator{N}))
+    v = _keywords(plain)
     for (k, x) in pairs(kwargs)
         haskey(plain, k) && continue
         _pack_tree!(v, String(k), x)
@@ -3314,7 +3310,6 @@ Base.show(io::IO, s::SavedState) =
 
 mutable struct _Function
     path::String
-    types::Dict{String,String}
     id::Int64
     out_names::Vector{String}
     out_kinds::Vector{Int64}
@@ -3346,10 +3341,10 @@ mutable struct _Function
     # (lane behind-c-b, E4: `texts`, the text outputs kept in the RESULT so the core answers them as one TEXT / BOOL
     # value, deleted: mojolearn_function_call_form forms them MOJOLEARN_CALL_FORM_RESULT itself)
 end
-_Function(path, types; lists = String[], named = String[], positions = String[], position_params = String[],
+_Function(path; lists = String[], named = String[], positions = String[], position_params = String[],
           dst_of = Dict{String,String}(), by_key = String[], sizes = String[],
           handles = Dict{String,Tuple{Int64,String}}(), state_rows = String[]) =
-    _Function(path, types, -1, String[], Int64[], _NOT_LOADED,
+    _Function(path, -1, String[], Int64[], _NOT_LOADED,
               String[x for x in lists], String[x for x in named], String[x for x in positions],
               String[x for x in position_params], Dict{String,String}(dst_of),
               String[x for x in by_key], String[x for x in sizes],
@@ -3563,13 +3558,13 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
     # (lane thin9-g2, core10 "FOR THE LANGUAGE LANES": the position VALUES go as given, unmarked: the core takes the
     # function's position params from 1 by "__index_base__" below; the per-value MOJOLEARN_VALUE_BASE1 mark shifted them
     # twice. `f.position_params` is the test runners' list of them)
-    v = _keywords(values, f.types)
+    v = _keywords(values)
     for (k, x) in pairs(extra)
-        _pack!(v, String(k), x, "")
+        _pack!(v, String(k), x)
     end
     # lane wiring-core (no adapter shifts an index): the library writes this call's position outputs from 1 and takes
     # its position params from 1
-    _pack!(v, "__index_base__", 1, "")
+    _pack!(v, "__index_base__", 1)
     akeys, adata, aranks, ashapes, adtypes = String[], Any[], Int64[], Vector{Int64}[], Int64[]
     function push_array!(key::String, a)
         data, rank, shape, dtype = _function_array(a, key)
