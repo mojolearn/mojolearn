@@ -109,7 +109,7 @@ RUNTIME_NAMES = {
     "replayFunctionCase", "textLabels", "expectOwnRefusal", "fitted3",
     # ABI 11 (lane W2-GEN T-GM)
     "runtimeABI", "valueOptions", "lendable", "lentValue", "lend", "unpinAll", "estimatorClass", "wrapClass",
-    "typed", "callTuple", "callKeep", "resultNames", "appendList", "appendNamed", "rankAsGiven",
+    "typed", "callTuple", "callKeep", "appendList", "appendNamed", "rankAsGiven",
     "outputNames", "outputAs", "estimatorWrapper",
     # audit-w2-gen (runtime.go, conformance_test.go)
     "Callable", "categoryName", "resultNotices", "withNotices", "pinLent", "inheritNested", "emptyGiven", "yViewOf",

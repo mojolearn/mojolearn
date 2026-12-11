@@ -3460,26 +3460,8 @@ func readAs[T int64 | float64](r *resultRead, name string) ([]T, error) {
 	return fieldAs[T](r.result, keyCString(name))
 }
 
-// resultNames is the set of a RESULT's PUBLIC field names (one name read per field; the core lists no '@' form field
-// and no notices: lane adapters-thin, rows 13-15).
-func resultNames(result C.int64_t) (map[string]bool, error) {
-	var count C.int64_t
-	if err := ccall("result_count", func() C.int64_t { return C.mojolearn_result_count(result, &count) }); err != nil {
-		return nil, err
-	}
-	out := make(map[string]bool, int(count))
-	// driver-loop: over the RESULT's fields (a handful)
-	for i := C.int64_t(0); i < count; i++ {
-		name, err := textOut("result_name", 64, func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
-			return C.mojolearn_result_name(result, i, buf, capacity, length)
-		})
-		if err != nil {
-			return nil, err
-		}
-		out[name] = true
-	}
-	return out, nil
-}
+// (Deleted, lane fields-form: resultNames, a RESULT's public names by a count call and two name calls each;
+// resultRead lists them, names / index.)
 
 // resultOutputs copies every PUBLIC field of a RESULT into Outputs, in the RESULT's order (a RESULT read takes no
 // lock), less the names in skip (a function's outputs already read). THE ONE NESTED READER (lane adapters-thin, K1:
