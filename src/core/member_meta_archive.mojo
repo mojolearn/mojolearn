@@ -121,8 +121,13 @@ count). The supplied estimator's settings are the NAMED value as for every META 
 FOREIGN CHILD); its step states are always this library's (the owner makes their plan on this library's route), so a
 FOREIGN mark under an imputer is refused. The loaded imputer transforms with the same bits as the saved one.
 
-NOT SERVED (refused in words): a nested state whose blocks live on the device (the walk copies host views); a param
-grid value that is an estimator.
+A NESTED STATE ON A GPU COLUMN (audit r8-core): saved as its plain save is. The walk's EXPORT carries no device flag,
+so every member answers host words (core/member_abi.mojo WHERE THE WORDS LIVE; a device-only block comes down once
+inside the member, decomposition/xdecomp_member.mojo `_export_mani`; its device answer needs XDECOMP_MANI_EXPORT_DEVICE,
+which no save passes). The old "NOT SERVED: blocks on the device" refusal could never fire; a device view is now refused
+as the member's defect (`_save_view`).
+
+NOT SERVED (refused in words): a param grid value that is an estimator.
 
 COPIES (Care): the save copies each exported block ONCE, straight into the growing file (as the plain save's ZIP
 framing copies each member once), plus the kept file into the caller's buffer at the copy call (the two-call protocol);
@@ -1349,9 +1354,14 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int) raise
                 _save_held(w, handles[k], depth + 1)
                 w.close(at)
             continue
-        var block = exported.dst
+        # audit r8-core: no second export by name here (lane r8-core added `_host_block`, deleted by its audit): the walk's
+        # EXPORT carries no device flag, so every member answers HOST words (core/member_abi.mojo WHERE THE WORDS LIVE;
+        # a GPU column's device-only block comes down once inside the member, decomposition/xdecomp_member.mojo
+        # `_export_mani`; the one device answer in the tree needs XDECOMP_MANI_EXPORT_DEVICE, 2^48, which no save
+        # passes). A GPU column's nested estimator is saved as its plain save is; a device view is a member defect
+        # (`_save_view`), and a re-export by name, also without the flag, could only answer the same
         w.word(_FORM_RAW)
-        _save_view(w, block, plan, exported.block)
+        _save_view(w, exported.dst, plan, exported.block)
 
 
 def _iterimp_view(state: Int) raises -> MetaStateView:
@@ -1393,15 +1403,17 @@ def _shown(plan: MemberPlan) raises -> String:
 
 
 def _save_view(mut w: _Writer, block: MemberMatrix, plan: MemberPlan, name: Int) raises:
-    """A RAW block: rows, cols, dtype and its rows x cols elements row-major, copied once from the member's view (a
-    dense view in one copy; a strided one row by row)."""
+    """A RAW block: rows, cols, dtype and its rows x cols elements row-major, copied once from the member's host view
+    (a dense view in one copy; a strided one row by row). An export without a device flag answers host words (member
+    ABI), so a device view here is a member's defect, refused as such."""
     var rows = block.rows if block.rows > 0 else 0
     var cols = block.cols if block.cols > 0 else 0
     var eb = member_dtype_bytes(block.dtype)
     var count = rows * cols
     if count > 0 and block.home != MEMBER_HOME_HOST:
-        raise Error("NotImplementedError: mojolearn core C API: block " + String(name) + " of a nested "
-            + _shown(plan) + " lives on the device; the model file copies host blocks")
+        raise Error("RuntimeError: mojolearn core C API: block " + String(name) + " of a nested " + _shown(plan)
+            + " is answered in device memory by an export with no device flag (member ABI: such an export answers "
+            + "host words)")
     if count > 0 and (eb == 0 or block.data == 0):
         raise Error("RuntimeError: mojolearn core C API: block " + String(name) + " of a nested " + _shown(plan)
             + " has no element bytes (dtype " + String(block.dtype) + ")")
