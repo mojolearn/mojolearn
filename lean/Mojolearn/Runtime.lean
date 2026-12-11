@@ -664,17 +664,8 @@ def typedItem (t : String) (v : Value) : Value :=
   | "bool", .float f => .bool (f != 0.0)
   | _, other => other
 
-/-- A STATE read (a list of models) as a map keyed by `keys` (another read's values, typed by the first stated type):
-Python's dict built from the two reads, in their order (plan `keyed_states`). -/
-def containDict (types : Array String) (keys v : Value) : Value :=
-  match v with
-  | .none => .none
-  | _ =>
-    let ks := (items keys).map fun k => match types[0]? with
-      | some t => typedItem t k
-      | Option.none => k
-    let vs := items v
-    .map ((Array.range (min ks.size vs.size)).map fun j => (ks[j]!, vs[j]!))
+-- (Deleted, lane adopt-jl-lean, core-forms B1: containDict, a STATE read keyed by a second read's values: the core
+-- answers a keyed state attribute as NAMED_STATES in its one present RESULT, read as fields by key.)
 
 -- (Deleted, lane thin5-g3: withoutOutputs, a function's answer filtered of its `sizes` outputs: the core leaves them
 -- out of the RESULT itself, core/function_call.mojo `_nest_outputs`.)
