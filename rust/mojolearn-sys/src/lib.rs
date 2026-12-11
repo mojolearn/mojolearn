@@ -67,6 +67,8 @@ pub const MOJOLEARN_CALL_CHECK_DST: i64 = 1152921504606846976;
 pub const MOJOLEARN_CALL_KEEP_FORM: i64 = 576460752303423488;
 /// `#define MOJOLEARN_NOTICED` of the header.
 pub const MOJOLEARN_NOTICED: i64 = 3;
+/// The checked form changed before execution. Only this status calls for a fresh sizing ask and retry.
+pub const MOJOLEARN_FORM_STALE: i64 = 4;
 /// `#define MOJOLEARN_DEVICE_GPU` of the header.
 pub const MOJOLEARN_DEVICE_GPU: i64 = 0;
 /// `#define MOJOLEARN_DEVICE_CPU` of the header.
@@ -7002,9 +7004,9 @@ extern "C" {
     /// one vector as the language holds it: NonlinearMixedEffects.predict(ID=..., TIME=...)) is sized as the call stacks
     /// it: X rows x k float64 (a column's rows: a described column's extent 0, a dense one's integers[i] over numbers[i]),
     /// y a float64 matrix of its k columns (MOJOLEARN_LAYOUT_Y_MATRIX for a fit); x / y are then NULL. The KEYWORDS rule
-    /// counts the call's own keywords (not the columns, not the reserved "feature_names_in" / "feature_names_by_name"). A
+    /// counts the call's own keywords, including its n_arrays array entries (not the columns, not the reserved "feature_names_in" / "feature_names_by_name"). A
     /// call given no column is answered exactly as mojolearn_member_call_form. One call; no element is read.
-    pub fn mojolearn_member_call_form_named(family: i64, state: i64, op: i64, flags: i64, x: *const c_void, rows: i64, cols: i64, x_dtype: i64, y: *const c_void, y_rows: i64, y_cols: i64, y_dtype: i64, n_keywords: i64, keywords: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, tuples: *const *const f64, form: *mut i64) -> i64;
+    pub fn mojolearn_member_call_form_named(family: i64, state: i64, op: i64, flags: i64, x: *const c_void, rows: i64, cols: i64, x_dtype: i64, y: *const c_void, y_rows: i64, y_cols: i64, y_dtype: i64, n_keywords: i64, keywords: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, tuples: *const *const f64, n_arrays: i64, form: *mut i64) -> i64;
     /// ABI 15 (lane core-asks, item 1; unreleased, so added in the same bump): THE FORM OF THE COMING CALL, ASKED WITH ITS
     /// KEYWORDS. As mojolearn_member_call_form, with the coming mojolearn_member_call_named's named values (n_keywords,
     /// keywords, kinds, numbers, integers, tuples exactly as that call passes them; texts and handles are not read) in place
@@ -7012,7 +7014,7 @@ extern "C" {
     /// one vector as the language holds it: NonlinearMixedEffects.predict(ID=..., TIME=...)) is sized as the call stacks
     /// it: X rows x k float64 (a column's rows: a described column's extent 0, a dense one's integers[i] over numbers[i]),
     /// y a float64 matrix of its k columns (MOJOLEARN_LAYOUT_Y_MATRIX for a fit); x / y are then NULL. The KEYWORDS rule
-    /// counts the call's own keywords (not the columns, not the reserved "feature_names_in" / "feature_names_by_name"). A
+    /// counts the call's own keywords, including its n_arrays array entries (not the columns, not the reserved "feature_names_in" / "feature_names_by_name"). A
     /// call given no column is answered exactly as mojolearn_member_call_form. One call; no element is read.
     pub fn mojolearn_member_list_counts(family: i64, state: i64, op: i64, flags: i64, counts: *mut i64, cap: i64, t: *mut i64) -> i64;
     /// A fitted block (MOJOLEARN_BLOCK_*, e.g. KMeans centers MOJOLEARN_BLOCK_FAMILY, linear coefficients

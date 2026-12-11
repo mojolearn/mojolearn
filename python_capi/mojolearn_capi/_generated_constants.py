@@ -229,7 +229,7 @@ C_SIGNATURES = {
     'mojolearn_function_param': ('I', 'I', 'V', 'I', 'PI', 'PI', 'PD', 'V', 'I',),
     'mojolearn_member_call': ('I', 'I', 'I', 'V', 'I', 'I', 'I', 'V', 'I', 'I', 'I', 'V', 'I', 'I', 'V', 'I', 'I', 'I', 'I', 'PD',),
     'mojolearn_member_call_form': ('I', 'I', 'I', 'I', 'V', 'I', 'I', 'I', 'V', 'I', 'I', 'I', 'I', 'PI',),
-    'mojolearn_member_call_form_named': ('I', 'I', 'I', 'I', 'V', 'I', 'I', 'I', 'V', 'I', 'I', 'I', 'I', 'PS', 'PI', 'PD', 'PI', 'V', 'PI',),
+    'mojolearn_member_call_form_named': ('I', 'I', 'I', 'I', 'V', 'I', 'I', 'I', 'V', 'I', 'I', 'I', 'I', 'PS', 'PI', 'PD', 'PI', 'V', 'I', 'PI',),
     'mojolearn_member_call_named': ('I', 'I', 'I', 'V', 'I', 'I', 'I', 'V', 'I', 'I', 'I', 'V', 'I', 'I', 'I', 'PS', 'PI', 'PD', 'PI', 'PS', 'V', 'V', 'I', 'PS', 'V', 'PI', 'V', 'PI', 'I', 'V', 'PI', 'V', 'PI', 'I', 'PD', 'PI',),
     'mojolearn_member_capabilities': ('I', 'I', 'PI', 'PI', 'PI',),
     'mojolearn_member_defaults': ('I', 'I', 'PD', 'I', 'PI',),
