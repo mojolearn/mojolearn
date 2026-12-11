@@ -308,6 +308,12 @@ def test_rank_counts_against_pairs() raises:
         require(got.values[PC_TIED_TIME] == want[PC_TIED_TIME], "tied in time, tol " + String(tol))
         require(got.values[PC_DENOMINATOR] > 0.0 and got.values[PC_NUMERATOR] <= got.values[PC_DENOMINATOR],
                 "a weighted C in [0, 1]")
+    # (lane cxc-checks, 2026-12-11) the last pair_counts reads the four lists through _p's addresses: named after it,
+    # or they are freed at their last named use, its argument list (AGENTS.md part 6)
+    _ = t^
+    _ = e^
+    _ = r^
+    _ = w^
 
 
 def _metric(op: Int, f: _Fixture, ntr: Int, risk: List[Float64], cols: Int, times: List[Float64], negate: Bool,

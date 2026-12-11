@@ -43,6 +43,11 @@ def _expm32(a_in: List[Float32], n: Int) raises -> List[Float32]:
     var piv = List[Int32](length=PK_MMAX, fill=Int32(0))
     var status = pk_expm(_fp(ws), 0, _ip(piv), 0, n, _fp(a), 0, _fp(dst), 0)
     require(status == PK_EXPM_OK, "pk_expm status " + String(status))
+    # (lane cxc-checks, 2026-12-11) _fp / _ip hand out addresses: the lists are named after the call reads them, or
+    # they are freed at their last named use, the argument list (AGENTS.md part 6)
+    _ = ws^
+    _ = piv^
+    _ = a^
     return dst^
 
 
@@ -124,6 +129,12 @@ def test_expm_affine_scalar() raises:
     var t = Float32(2.5)
     var st = pk_expm_affine(_fp(ws), 0, _ip(piv), 0, 1, _fp(a), 0, _fp(u), 0, t, _fp(x0), 0, _fp(dst), 0, _fp(mat), 0)
     require(st == PK_EXPM_OK, "affine status")
+    _ = ws^  # (lane cxc-checks, 2026-12-11) read and written through the addresses _fp / _ip took
+    _ = piv^
+    _ = a^
+    _ = u^
+    _ = x0^
+    _ = mat^
     var e = exp(-0.4 * 2.5)
     var want = 10.0 * e + 3.0 * (e - 1.0) / -0.4
     require(_rel(dst[0], want) < 2e-6, "affine " + String(dst[0]) + " vs " + String(want))
@@ -168,6 +179,12 @@ def _run[M: Int](mut sim: _Sim, n: Int, prm_in: List[Float32], spec_in: List[Int
     pk_subject_run[M](opt, _fp(ws), 0, _ip(piv), 0, _fp(prm), 0, _ip(spec), _fp(dmod), 0, _fp(x0), 0, _fp(sim.rf),
                       _ip(sim.ri), 0, sim.rows, _fp(out), _ip(stat), 0)
     require(stat[0] == Int32(0), "engine status " + String(stat[0]) + " at row " + String(stat[1]))
+    _ = ws^  # (lane cxc-checks, 2026-12-11) read and written through the addresses _fp / _ip took
+    _ = piv^
+    _ = prm^
+    _ = spec^
+    _ = dmod^
+    _ = x0^
     return out^
 
 

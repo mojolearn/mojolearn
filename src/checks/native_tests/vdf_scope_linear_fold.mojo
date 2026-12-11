@@ -128,6 +128,7 @@ def _host_case(which: Int) raises:
         except error:
             refused = String(error).find("row index") >= 0
         require(refused, "a two-column index was not refused")
+        _ = call^  # (lane cxc-checks, 2026-12-11) the last member_fold_index reads it through UnsafePointer(to=call)
         _ = narrow^
         _ = two^
         _ = x^
