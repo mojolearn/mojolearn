@@ -22,40 +22,36 @@ pre-order (n, t, f, i<int>, d<repr>, s<text>, a<n>, o<n> with k<key> before each
 `cases <kind> <n>` and `skipped <n>` and raises when it read a different record count of a kind than the header states.
 Serial by nature: one test process over a small file (the cases are independent; a host splits them by process).
 """
-from std.os import getenv
+from std.os import getenv, mkdir
+from std.os.path import isdir
+from std.ffi import c_int, external_call
 from std.math import inf, nan, exp, log, sqrt
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR_LIST
-from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_OP_PREDICT_PROBA, MEMBER_ESTIMATOR
-from core.member_abi import (
+# lane mojo-link-c: the header's words and the library's entries (mojo_api/capi_extern.mojo, generated from the
+# headers), the adapter's values and its one dtype table (mojo_api/values.mojo); were the core's modules
+# (core/member_abi.mojo, core/member_schema_types.mojo, core/member_labels.mojo, core/result_store.mojo,
+# core/verify_scratch.mojo, core/member_route_rule.mojo's compiled column, core/device_route.mojo) and the C root itself
+from mojo_api.capi_extern import (
+    SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR_LIST, MEMBER_F64, MEMBER_OP_PREDICT_PROBA, MEMBER_ESTIMATOR,
     MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_U32, MEMBER_I8, MEMBER_C64, MEMBER_C128,
-    MEMBER_F16, MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U64, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, member_dtype_bytes,
-)
-from core.member_abi import MEMBER_DATETIME_NS  # (lane arrow-y)
-from core.member_labels import MEMBER_CLASSES_GIVEN
-from core.result_store import RESULT_DTYPE_TEXT
-from core.verify_scratch import verify_scratch_dir, verify_scratch_write
-from core.member_schema_types import SCHEMA_OUTPUT_RESULT
-from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
-from core.device_route import DEVICE_GPU, VENDOR_CUDA, VENDOR_HIP
-from capi.mojolearn_core_capi import mojolearn_core_column  # lane mojo-over-c: this binary's column (the device cases)
-# (lane mojo-audit: the member cases read a method's words and a RESULT's fields through the C entries, as every other
-# language's runner; was the core schema read in place and the RESULT's fields as the core's ResultArray list)
-from capi.mojolearn_core_capi import (
+    MEMBER_F16, MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U64, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT,
+    MEMBER_DATETIME_NS, MEMBER_CLASSES_GIVEN, CAPI_DTYPE_TEXT, CAPI_DTYPE_NONE_WORD, SCHEMA_OUTPUT_RESULT,
+    DEVICE_GPU, DEVICE_CPU, VENDOR_CUDA, VENDOR_HIP, MODE_FAST,
+    MEMBER_OP_PREDICT, MEMBER_CLASSES_LABELS,
+    SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_X3,
+    # (lane mojo-audit: the member cases read a method's words and a RESULT's fields through the C entries, as every
+    # other language's runner)
     mojolearn_estimator_method, mojolearn_estimator_method_output, mojolearn_result_get, mojolearn_result_shape,
-)
-# (lane mrun2-g3, version 2: the entries the C runner calls for a public function, a framework make and get_param's
-# five words, called as the C runner calls them)
-from capi.mojolearn_core_capi import (
+    # (lane mrun2-g3, version 2: the entries the C runner calls for a public function, a framework make and get_param's
+    # five words, called as the C runner calls them)
     mojolearn_function_call, mojolearn_function_describe, mojolearn_function_output, mojolearn_estimator_new_framework,
     mojolearn_estimator_get_param, mojolearn_core_abi_version,
-)
-# (lane adopt-rust-mojo: the core-forms words: the closed words as a refusal read as its RESULT (B8b), and the
-# column-major attribute read (B6), called as the C runner calls them)
-from capi.mojolearn_core_capi import (
+    # (lane adopt-rust-mojo: the closed words as a refusal read as its RESULT (B8b), and the column-major attribute
+    # read (B6), called as the C runner calls them)
     mojolearn_estimator_closed_text, mojolearn_core_last_error_result, mojolearn_estimator_attribute,
 )
+from mojo_api.values import MemberMatrix, SchemaValue, dtype_bytes
 from mojo_api.capi_pack import (
-    c_text, text_of, capi_check, capi_error, result_size, result_text_bytes, CAPI_DTYPE_NONE_WORD,
+    c_text, text_of, capi_check, capi_error, result_size, result_text_bytes, core_column,
 )
 from mojo_api.capi_pack import c_named, CArrays, result_names, result_free
 from mojo_api.member import (
@@ -67,11 +63,6 @@ from mojo_api.member import _family_of  # (lane fix-conv-ab: a family-less state
 from mojo_api.member import _class_of  # (audit fix-conv-ab: a scalar handle is a live state before a Member owns it)
 # (lane last-g3: the estimator cases, replayed in full)
 from mojo_api.member import named_dict, named_bytes
-from core.member_abi import MEMBER_OP_PREDICT
-from core.member_labels import MEMBER_CLASSES_LABELS
-from core.member_schema_types import (
-    SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_X3,
-)
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 
 #: the default case file, from the repository root the smoke runs in
@@ -387,6 +378,29 @@ def _value(r: CaseRecord, v: Int, root: String) raises -> SchemaValue:
     raise Error("a case value of kind " + kind + " has no named-value helper in mojo_api/member.mojo")
 
 
+def _scratch_dir() raises -> String:
+    """This process's scratch directory under $TMPDIR (else /tmp), `mojolearn-verify-<pid>`, made at its first use: the
+    writable directory the replay writes a case's files into and the core reads them from by path (lane mojo-link-c: the
+    runner's own, the rule of core/verify_scratch.mojo `verify_scratch_dir`, which this program no longer compiles)."""
+    var raw = getenv("TMPDIR", "/tmp")
+    var end = raw.byte_length()
+    var raw_bytes = raw.as_bytes()
+    while end > 1 and raw_bytes[end - 1] == UInt8(ord("/")):  # small-loop(trailing slashes of one path)
+        end -= 1
+    var directory = String(raw[byte=0:end]) + "/mojolearn-verify-" + String(Int(external_call["getpid", c_int]()))
+    if not isdir(directory):
+        mkdir(directory, 0o700)
+    return directory^
+
+
+def _scratch_write(name: String, bytes: List[UInt8]) raises -> String:
+    """Write `bytes` to file `name` of the scratch directory; its path."""
+    var path = _scratch_dir() + "/" + name
+    with open(path, "w") as fh:
+        fh.write_bytes(Span(bytes))
+    return path^
+
+
 def _case_text(text: String, root: String) raises -> String:
     """A case text naming a repository file (src/...): the file written into the scratch directory, its path (the replay
     reads the file from the checkout the case file is in); an output directory (build/...): a scratch directory; else
@@ -395,9 +409,9 @@ def _case_text(text: String, root: String) raises -> String:
         var bytes: List[UInt8]
         with open(root + text, "r") as fh:
             bytes = fh.read_bytes()
-        return verify_scratch_write(text.replace("/", "_"), bytes)
+        return _scratch_write(text.replace("/", "_"), bytes)
     if text.startswith("build/"):
-        return verify_scratch_dir() + "/" + text.replace("/", "_")
+        return _scratch_dir() + "/" + text.replace("/", "_")
     return text.copy()
 
 
@@ -1289,7 +1303,7 @@ comptime _MOJO_API_WORDS = "ValueError: mojolearn Mojo API: "
 
 
 struct MField(Copyable, Movable):
-    """One output read as data (mc_field): its dtype (MEMBER_* / RESULT_DTYPE_TEXT; -1 not answered: an attribute read
+    """One output read as data (mc_field): its dtype (MEMBER_* / CAPI_DTYPE_TEXT; -1 not answered: an attribute read
     by name), extents, elements as float64 (a complex dtype's parts), its texts (a TEXT output; an attribute's bytes
     read as NUL-ended text when they are UTF-8) and its raw bytes as stored (an input of a later call)."""
 
@@ -1429,9 +1443,12 @@ def _mc_int(r: CaseRecord, node: Int) raises -> Int:
 
 
 def _mc_column(word: String) -> Int:
-    """mc_column_matches: 1 this library's column, 0 another, -1 a word this runner does not know (the case fails)."""
-    var gpu = MEMBER_ROUTE_DEVICE == DEVICE_GPU
-    var fast = MEMBER_ROUTE_MODE == 0
+    """mc_column_matches: 1 this library's column, 0 another, -1 a word this runner does not know (the case fails).
+    The column is the linked library's (mojolearn_core_column, one call per case that names one; lane mojo-link-c: was
+    the compiled-in core/member_route_rule.mojo MEMBER_ROUTE_*)."""
+    var column = core_column()
+    var gpu = column[0] == DEVICE_GPU
+    var fast = column[2] == MODE_FAST
     var good = False
     if word == "any":
         good = True
@@ -1448,7 +1465,7 @@ def _mc_column(word: String) -> Int:
     elif word == "gpu_fast":
         good = gpu and fast
     elif word == "gpu_fast_cuda_hip":
-        good = gpu and fast and (MEMBER_ROUTE_VENDOR == VENDOR_CUDA or MEMBER_ROUTE_VENDOR == VENDOR_HIP)
+        good = gpu and fast and (column[1] == VENDOR_CUDA or column[1] == VENDOR_HIP)
     else:
         return -1
     return 1 if good else 0
@@ -1468,7 +1485,7 @@ def _mc_case_dir() raises -> String:
     var d = String(getenv("MOJOLEARN_CASE_DIR", ""))
     if d.byte_length() > 0:
         return d^
-    return verify_scratch_dir()
+    return _scratch_dir()
 
 
 def _mc_text(dir: String, text: String) raises -> String:
@@ -1499,7 +1516,7 @@ def _mc_dtype_code(word: String) -> Int:
     if word == "C128":
         return MEMBER_C128
     if word == "TEXT":
-        return RESULT_DTYPE_TEXT
+        return CAPI_DTYPE_TEXT
     if word == "BOOL":
         return MEMBER_BOOL
     if word == "DATETIME_NS":  # (lane arrow-y: int64 nanoseconds, 8 bytes)
@@ -1564,12 +1581,8 @@ def _mc_close(got: Float64, want: Float64, tol: Float64, rtol: Float64, absolute
 # ---- version 2 (lane mrun2-g3): stored words, hexadecimal words, fill rules
 
 
-def _mc_elem_bytes(dtype: Int) -> Int:
-    """mc_element_bytes: one stored element's bytes (a state handle field: its int64 word; member_dtype_bytes answers
-    0 for it)."""
-    if dtype == MEMBER_ESTIMATOR:
-        return 8
-    return member_dtype_bytes(dtype)
+# (lane mojo-link-c: `_mc_elem_bytes`, mc_element_bytes over the core's member_dtype_bytes with the state handle word
+# added, is mojo_api/values.mojo `dtype_bytes`, the adapter's one dtype table, which answers that word's 8 itself)
 
 
 def _mc_part_bytes(dtype: Int) -> Int:
@@ -1578,7 +1591,7 @@ def _mc_part_bytes(dtype: Int) -> Int:
         return 4
     if dtype == MEMBER_C128:
         return 8
-    return _mc_elem_bytes(dtype)
+    return dtype_bytes(dtype)
 
 
 def _mc_word(f: MField, i: Int) -> Int64:
@@ -1736,7 +1749,7 @@ def _mc_scalar(var name: String, value: Float64) -> MField:
 def _mc_text_field(var name: String, text: String) -> MField:
     """mc_text_field"""
     var f = MField(name^)
-    f.dtype = RESULT_DTYPE_TEXT
+    f.dtype = CAPI_DTYPE_TEXT
     f.is_text = True
     f.texts.append(text.copy())
     var b = text.as_bytes()
@@ -1762,14 +1775,14 @@ def _mc_result_field(result: Int, name: String) raises -> MField:
     for a in range(min(Int(rank[0]), 8)):  # small-loop(the field's axes: at most 8)
         m.shape.append(Int(extents[a]))
         count *= Int(extents[a])
-    if m.dtype == RESULT_DTYPE_TEXT:
+    if m.dtype == CAPI_DTYPE_TEXT:
         m.is_text = True
         m.raw = result_text_bytes(result, name)
         if len(m.raw) > 0:
             m.texts = text_values(m.raw)
         _ = len(key)
         return m^
-    var nb = count * _mc_elem_bytes(m.dtype)  # (version 2: a state handle field's int64 words too)
+    var nb = count * dtype_bytes(m.dtype)  # (version 2: a state handle field's int64 words too)
     if nb > 0:
         m.raw = List[UInt8](length=nb, fill=0)
         capi_check(mojolearn_result_get(result, Int(key.unsafe_ptr()), Int(m.raw.unsafe_ptr()), nb, -1, 0, 0, 0))
@@ -2091,7 +2104,7 @@ def _mc_buffer(mut c: MCase, r: CaseRecord, a: Int) raises -> MBuf:
         var f = _mc_read_ref(c, source)
         var count = 0
         if f.is_text:
-            dtype = RESULT_DTYPE_TEXT
+            dtype = CAPI_DTYPE_TEXT
             shape = List[Int](length=1, fill=len(f.texts))
             buf = f.raw.copy()
             count = len(f.texts)
@@ -2099,7 +2112,7 @@ def _mc_buffer(mut c: MCase, r: CaseRecord, a: Int) raises -> MBuf:
             dtype = f.dtype
             shape = f.shape.copy()
             buf = f.raw.copy()
-            count = len(buf) // max(_mc_elem_bytes(dtype), 1)
+            count = len(buf) // max(dtype_bytes(dtype), 1)
         # version 2 `reshape`: the same elements under another shape
         var reshape = r.get(a, "shape")
         if r.size(reshape) > 0:
@@ -2131,7 +2144,7 @@ def _mc_buffer(mut c: MCase, r: CaseRecord, a: Int) raises -> MBuf:
                 buf = _mc_bits_bytes(r, bits, _mc_part_bytes(dtype), n, key)
             else:
                 buf = _mc_fill(r, fill, dtype, n, key)
-        elif dtype == RESULT_DTYPE_TEXT:
+        elif dtype == CAPI_DTYPE_TEXT:
             buf = _mc_texts_bytes(r, r.get(a, "data"))
         else:
             buf = _mc_bytes(r, r.get(a, "data"), dtype)
@@ -2153,7 +2166,7 @@ def _mc_array(mut c: MCase, r: CaseRecord, a: Int, to: String) raises -> MemberM
     var steps = 0
     if to == "weights":
         rows = count
-    elif b.dtype != RESULT_DTYPE_TEXT and rank >= 2:
+    elif b.dtype != CAPI_DTYPE_TEXT and rank >= 2:
         cols = b.shape[1]
         if rank == 3 and to == "x":
             cols = b.shape[1] * b.shape[2]
@@ -2297,7 +2310,7 @@ def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) rai
                 _ = len(c.keep)  # (the input buffers the views point at)
                 return o^
             var sized = c.states[k].fit_outputs(fit_output, x.rows, x.cols, targets)
-            var buf = List[UInt8](length=max(sized[0] * max(sized[1], 1) * member_dtype_bytes(sized[2]), 1), fill=0)
+            var buf = List[UInt8](length=max(sized[0] * max(sized[1], 1) * dtype_bytes(sized[2]), 1), fill=0)
             var dst = MemberMatrix(Int(buf.unsafe_ptr()), sized[0], sized[1], sized[2])
             c.states[k].fit_output(x, y, w, classes, fit_output, dst)
             var f = MField(out_name.copy())
@@ -2305,7 +2318,7 @@ def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) rai
             f.shape.append(sized[0])
             if sized[1] > 0:
                 f.shape.append(sized[1])
-            var n = sized[0] * max(sized[1], 1) * member_dtype_bytes(sized[2])
+            var n = sized[0] * max(sized[1], 1) * dtype_bytes(sized[2])
             for b in range(n):  # small-loop(the output's bytes, once)
                 f.raw.append(buf[b])
             for i in range(sized[0] * max(sized[1], 1)):  # small-loop(the output's elements, once)
@@ -3094,7 +3107,7 @@ def _mc_call(mut c: MCase, r: CaseRecord, call: Int) raises:
             var f = MField(name.copy())
             f.dtype = stored.dtype
             f.raw = stored.bytes.copy()
-            if stored.dtype == RESULT_DTYPE_TEXT:
+            if stored.dtype == CAPI_DTYPE_TEXT:
                 f.is_text = True  # (rank 0, as C: its NUL-ended values)
                 if len(f.raw) > 0:
                     f.texts = text_values(f.raw)
@@ -3382,12 +3395,11 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
     var replayed_m = 0
     var failed_m = 0
     var skipped = 0
-    # this binary's column (mojolearn_core_column: MOJOLEARN_DEVICE_CPU 1), for the device cases; its mode as
-    # `_mc_column` reads it (MEMBER_ROUTE_MODE 0: fast), for the mode and digest cases
-    var column = Array[Int64, 1](fill=Int64(-1))
-    _ = mojolearn_core_column(Int(column.unsafe_ptr()), 0, 0)
-    var cpu_column = Int(column[0]) == 1
-    var fast_column = MEMBER_ROUTE_MODE == 0
+    # the linked library's column (mojolearn_core_column), for the device cases, and its mode, for the mode and digest
+    # cases (lane mojo-link-c: the mode was the compiled-in MEMBER_ROUTE_MODE)
+    var column = core_column()
+    var cpu_column = column[0] == DEVICE_CPU
+    var fast_column = column[2] == MODE_FAST
     # the estimator cases' fixtures (kind F, one record: each fixture by name)
     var fixtures_at = -1
     for i in range(len(f.records)):  # small-loop(the records, to the F record)
