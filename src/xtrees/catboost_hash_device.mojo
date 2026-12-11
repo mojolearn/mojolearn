@@ -112,7 +112,13 @@ struct CatBoostBatchHashes(Movable):
             except e:
                 ctx.synchronize()
                 raise e^
-        ctx.enqueue_copy(dst_ptr=self.host_errors.unsafe_ptr(), src_buf=self.error_rows)
+        try:
+            ctx.enqueue_copy(dst_ptr=self.host_errors.unsafe_ptr(), src_buf=self.error_rows)
+        except e:
+            # In the keyed path the earlier transfer may still be reading
+            # this batch's host column map when construction unwinds.
+            ctx.synchronize()
+            raise e^
 
     def check(mut self, categories: List[Int32]) raises:
         # The caller has already synchronized its prediction and output copy.
