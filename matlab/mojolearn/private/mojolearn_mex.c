@@ -3192,10 +3192,7 @@ static void cmd_call_named(ML_ARGS) {
                                        (void *const *)dsts, dranks, dshapes, ddtypes, flags | -form[16],
                                        &value, want ? &result : NULL);
         if (rc != 0) {
-            if (rc != MOJOLEARN_FORM_STALE) {
-                g_held_result = result;
-                ml_raise_core("member_call_named", rc);
-            }
+            if (rc != MOJOLEARN_FORM_STALE) ml_raise_core_freeing("member_call_named", rc, result);
             if (result != 0) ml_result_release(result);
             mxDestroyArray(plhs[0]);
             plhs[0] = NULL;

@@ -4137,11 +4137,12 @@ protected:
     /// which converts to T in the core (one copy and the conversion, as call_rows' plain call converts).
     template <class T>
     std::vector<Matrix<T>> call_list(const detail::Method &m, const Input &X, const Keywords &keywords,
-                                     std::initializer_list<detail::Named> extra = {}, bool keepable = true) {
+                                     std::initializer_list<detail::Named> extra = {}) {
         require();
         std::vector<Matrix<T>> parts;
         std::vector<Warning> notices;
-        {
+        bool keepable = true;
+        for (;;) {
             const std::int64_t flags = detail::query_flags(m);
             const bool keyworded = !keywords.empty() || !detail::none_given(extra);
             constexpr std::int64_t cap = 64;  // the header's limit of dsts per call
@@ -4161,7 +4162,9 @@ protected:
                     if (size.check == 0 || e.code() != MOJOLEARN_FORM_STALE) throw;
                 }
                 // A refit can change a one-output model to several. Re-read the count too.
-                return call_list<T>(m, X, keywords, extra, false);
+                parts.clear();
+                keepable = false;
+                continue;
             }
 
             if (t > cap) {
@@ -4193,6 +4196,7 @@ protected:
                 }
             }
             detail::read_result_notices(kept.handle, notices);
+            break;
         }
         detail::report(notices);
         return parts;
