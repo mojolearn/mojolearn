@@ -5675,40 +5675,9 @@ class _Estimator:
     # mojolearn_estimator_get_param_tree's words; the core answers a nested / DICT value as fields of the get_params
     # RESULT, read by the one nested reader (`_core_params`).)
 
-    def _core_param_items(self, h, kb, kind, number, count):
-        """The elements of a list / array value (mojolearn_estimator_get_param_items: the counts first, then one call
-        with buffers of those sizes). Called under the estimator's lock. (Lane final-adapt: a DICT is read by
-        `_core_param_tree`; its two forms here deleted.)"""
-        n, tl = c_int64(0), c_int64(0)
-        rc = _get_param_items(h, kb, None, 0, None, 0, None, 0, byref(n), byref(tl))
-        if rc:
-            _raise("estimator_get_param_items", rc)
-        count = n.value
-        n_numbers = count if kind in _NUMBER_ITEM_KINDS else 0
-        n_ints = count if kind in (_VALUE["estimator_list"], _VALUE["integers"]) else 0
-        numbers = (c_double * max(n_numbers, 1))()
-        ints = (c_int64 * max(n_ints, 1))()
-        texts = ctypes.create_string_buffer(tl.value + 1)
-        rc = _get_param_items(h, kb, numbers if n_numbers else None, n_numbers, ints if n_ints else None, n_ints,
-                              ctypes.addressof(texts), tl.value + 1, byref(n), byref(tl))
-        if rc:
-            _raise("estimator_get_param_items", rc)
-        words = texts.raw[:tl.value].decode("utf-8").split("\x1f") if tl.value else []
-        if kind == _VALUE["tuple"]:
-            return tuple(numbers[:count])
-        if kind == _VALUE["array"]:
-            cols = int(number)
-            flat = list(numbers[:count])
-            return flat if cols <= 0 else [flat[i:i + cols] for i in range(0, count, cols)]
-        if kind == _VALUE["integers"]:
-            return tuple(ints[:count])
-        if kind == _VALUE["texts"]:
-            return words
-        # an ESTIMATOR_LIST: its handles (each the Python estimator passed for it, `_nested`), with their names when
-        # the list was of (name, estimator) pairs
-        nested = self.__dict__.get("_nested") or {}
-        handles = [nested.get(x, x) for x in ints[:count]]
-        return list(zip(words, handles)) if words else handles
+    # (Deleted, lane adopt-py (core-forms B4 with behind-c-a E3): `_core_param_items`, the per-kind sizing table of
+    # mojolearn_estimator_get_param_items' parts and their decode; the core answers a list / array value as fields of
+    # the get_params RESULT (`_core_params`).)
 
     def __repr__(self):
         shown = []
