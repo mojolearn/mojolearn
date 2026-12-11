@@ -137,7 +137,7 @@ def _querywise() raises:
         var values = List[SchemaValue]()
         values.append(named_text(losses[k]))
         values.append(named_text("No"))
-        var kept = Member(String("GradientBoosting"), keys, values)
+        var kept = Member(String("GradientBoosting"), keys^, values^)
         require(is_text(kept.get_param("bootstrap_type"), String("No")), losses[k] + ": bootstrap_type 'No' not kept")
 
 

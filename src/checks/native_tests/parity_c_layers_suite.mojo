@@ -664,7 +664,8 @@ def check_norms() raises:
     var m2 = seq_new(ints3(2, 3, 3))
     try:
         add_ok(m2, "instance_norm2d", kw_int("num_features", 2))
-        var a = layers_of(m2).args[0]
+        var layers = layers_of(m2)
+        ref a = layers.args[0]
         require(a[2] == 2 and a[3] == 0 and a[4] == 0, "instance_norm2d(2) defaults " + shown_ints(a))
     finally:
         pb_free(m2)

@@ -9,10 +9,10 @@ from checks.native_tests.lock_device_threads import LockDeviceCase, lock_device_
 
 
 def test_mlp_regressor_threads() raises:
-    var case = LockDeviceCase(String("MLPRegressor"), MEMBER_OP_PREDICT, 1, MEMBER_F32, Y_TARGET)
-    case.int_param(String("max_iter"), 20)
-    case.int_param(String("random_state"), 0)
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("MLPRegressor"), MEMBER_OP_PREDICT, 1, MEMBER_F32, Y_TARGET)
+    scenario.int_param(String("max_iter"), 20)
+    scenario.int_param(String("random_state"), 0)
+    lock_device_family_case(scenario)
 
 
 def main() raises:

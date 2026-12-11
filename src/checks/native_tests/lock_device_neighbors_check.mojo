@@ -10,9 +10,9 @@ from checks.native_tests.lock_device_threads import LockDeviceCase, lock_device_
 
 
 def test_kneighbors_regressor_threads() raises:
-    var case = LockDeviceCase(String("KNeighborsRegressor"), MEMBER_OP_PREDICT, 1, MEMBER_F32, Y_TARGET)
-    case.int_param(String("n_neighbors"), 3)
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("KNeighborsRegressor"), MEMBER_OP_PREDICT, 1, MEMBER_F32, Y_TARGET)
+    scenario.int_param(String("n_neighbors"), 3)
+    lock_device_family_case(scenario)
 
 
 def main() raises:

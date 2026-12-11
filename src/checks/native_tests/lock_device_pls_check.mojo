@@ -9,9 +9,9 @@ from checks.native_tests.lock_device_threads import LockDeviceCase, lock_device_
 
 
 def test_pls_regression_threads() raises:
-    var case = LockDeviceCase(String("PLSRegression"), MEMBER_OP_PREDICT, 1, MEMBER_F32, Y_TARGET)
-    case.int_param(String("n_components"), 1)
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("PLSRegression"), MEMBER_OP_PREDICT, 1, MEMBER_F32, Y_TARGET)
+    scenario.int_param(String("n_components"), 1)
+    lock_device_family_case(scenario)
 
 
 def main() raises:

@@ -136,56 +136,56 @@ def check_conv3d_describe() raises:
         pb_free(v)
 
 
-def _conv3d_refusal(case: Int) raises -> String:
+def _conv3d_refusal(scenario: Int) raises -> String:
     var m = seq_new(ints4(1, 4, 4, 4))
     try:
         var k = Kw()
-        if case == 0:
+        if scenario == 0:
             k = kw_int("out_channels", 2)
             put_ints(k, "kernel_size", ints2(3, 3))
             return add_refusal(m, "conv3d", k)
-        if case == 1:
+        if scenario == 1:
             k = kw_int("out_channels", 2)
             k.put_int("kernel_size", 3)
             k.put_text("padding", "full")
             return add_refusal(m, "conv3d", k)
-        if case == 2:
+        if scenario == 2:
             k = kw_int("out_channels", 2)
             k.put_int("kernel_size", 3)
             k.put_int("stride", 2)
             k.put_text("padding", "same")
             return add_refusal(m, "conv3d", k)
-        if case == 3:
+        if scenario == 3:
             k = kw_int("out_channels", 2)
             k.put_int("kernel_size", 2)
             k.put_text("padding", "same")
             return add_refusal(m, "conv3d", k)
-        if case == 4:
+        if scenario == 4:
             k = kw_int("out_channels", 0)
             k.put_int("kernel_size", 3)
             return add_refusal(m, "conv3d", k)
-        if case == 5:
+        if scenario == 5:
             k = kw_int("out_channels", 2)
             k.put_int("kernel_size", 3)
             k.put_int("stride", 0)
             return add_refusal(m, "conv3d", k)
-        if case == 6:
+        if scenario == 6:
             k = kw_int("out_channels", 2)
             k.put_int("kernel_size", 2048)
             return add_refusal(m, "conv3d", k)
-        if case == 7:
+        if scenario == 7:
             k = kw_int("kernel_size", 2)
             k.put_bool("return_indices", True)
             return add_refusal(m, "max_pool3d", k)
-        if case == 8:
+        if scenario == 8:
             k = kw_int("kernel_size", 2)
             k.put_int("padding", 2)
             return add_refusal(m, "max_pool3d", k)
-        if case == 9:
+        if scenario == 9:
             k = kw_ints("kernel_size", ints3(3, 3, 2))
             put_ints(k, "padding", ints3(1, 1, 2))
             return add_refusal(m, "avg_pool3d", k)
-        if case == 10:
+        if scenario == 10:
             k = kw_int("kernel_size", 2)
             k.put_int("divisor_override", 0)
             return add_refusal(m, "avg_pool3d", k)
@@ -194,12 +194,12 @@ def _conv3d_refusal(case: Int) raises -> String:
         pb_free(m)
 
 
-def _built_refusal(shape: List[Int], case: Int) raises -> String:
+def _built_refusal(shape: List[Int], scenario: Int) raises -> String:
     var m = seq_new(shape)
     try:
-        var k = kw_int("out_channels", 2 if case == 0 else 3)
-        k.put_int("kernel_size", 3 if case == 0 else (1 if case == 1 else 5))
-        if case == 1:
+        var k = kw_int("out_channels", 2 if scenario == 0 else 3)
+        k.put_int("kernel_size", 3 if scenario == 0 else (1 if scenario == 1 else 5))
+        if scenario == 1:
             k.put_int("groups", 2)
         add_ok(m, "conv3d", k)
         add0(m, "flatten")

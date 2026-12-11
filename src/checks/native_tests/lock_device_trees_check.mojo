@@ -25,18 +25,18 @@ def _xgb() -> String:
 
 
 def test_isolation_forest_threads() raises:
-    var case = LockDeviceCase(String("IsolationForest"), MEMBER_OP_SCORE_SAMPLES, 1, MEMBER_F32, Y_NONE)
-    case.int_param(String("n_estimators"), 10)
-    case.int_param(String("random_state"), 0)
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("IsolationForest"), MEMBER_OP_SCORE_SAMPLES, 1, MEMBER_F32, Y_NONE)
+    scenario.int_param(String("n_estimators"), 10)
+    scenario.int_param(String("random_state"), 0)
+    lock_device_family_case(scenario)
 
 
 def test_imported_tree_model_threads() raises:
-    var case = LockDeviceCase(String("ImportedTreeModel"), MEMBER_OP_PREDICT, 1, MEMBER_F32, Y_NONE)
-    case.text_param(String("model_str"), _xgb())
-    case.features = 2
-    case.fit = False
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("ImportedTreeModel"), MEMBER_OP_PREDICT, 1, MEMBER_F32, Y_NONE)
+    scenario.text_param(String("model_str"), _xgb())
+    scenario.features = 2
+    scenario.fit = False
+    lock_device_family_case(scenario)
 
 
 def main() raises:

@@ -65,8 +65,8 @@ def _y(n: Int) -> List[Float32]:
     return grid(n, 5, 11, 16)
 
 
-def _conv1d(m: Int, out: Int, kernel: Int, padding: Int) raises:
-    var k = kw_int("out_channels", out)
+def _conv1d(m: Int, channels: Int, kernel: Int, padding: Int) raises:
+    var k = kw_int("out_channels", channels)
     k.put_int("kernel_size", kernel)
     k.put_int("padding", padding)
     add_ok(m, "conv1d", k)
@@ -547,20 +547,20 @@ def check_attention_describe() raises:
         pb_free(dl)
 
 
-def _attention_fit_refusal(case: Int) raises -> String:
+def _attention_fit_refusal(scenario: Int) raises -> String:
     var m = seq_new(ints2(5, 8))
     try:
-        if case == 0:
+        if scenario == 0:
             accepted(_mha(m, 6, 2, Kw()), "multihead_attention(6, 2)")
-        elif case == 1:
+        elif scenario == 1:
             accepted(_mha(m, 8, 2, kw_int("source", 5)), "multihead_attention(source=5)")
-        elif case == 2:
+        elif scenario == 2:
             add_ok(m, "linear", kw_int("units", 8))
             var k = kw_int("source", -1)
             k.put_int("kdim", 4)
             k.put_int("vdim", 4)
             accepted(_mha(m, 8, 2, k), "multihead_attention(kdim=4)")
-        elif case == 3:
+        elif scenario == 3:
             var nk = kw_int("axis", 0)
             nk.put_int("start", 0)
             nk.put_int("length", 3)
@@ -568,7 +568,7 @@ def _attention_fit_refusal(case: Int) raises -> String:
             var k = kw_int("source", -1)
             k.put_bool("is_causal", True)
             accepted(_mha(m, 8, 2, k), "multihead_attention(source=-1, is_causal)")
-        elif case == 4:
+        elif scenario == 4:
             accepted(_decoder_layer(m, 8, 2, 16, Kw()), "transformer_decoder_layer without memory")
         else:
             var p = kw_int("d_model", 8)

@@ -1626,21 +1626,23 @@ struct Member(Movable):
             self._attribute_into(name, Int(out.bytes.unsafe_ptr()), n, -1)
         return out^
 
+    def _attribute_words[dt: DType](self, name: String) raises -> List[Scalar[dt]]:
+        """Read the stored bytes into their final array. The raw typed accessors expose only complete words."""
+        comptime WIDTH = size_of[Scalar[dt]]()
+        var size = self._attribute_size(name)
+        var nbytes = size[0] * size[1] * _dtype_bytes(size[2])
+        var words = List[Scalar[dt]](length=(nbytes + WIDTH - 1) // WIDTH, fill=Scalar[dt](0))
+        if nbytes > 0:
+            self._attribute_into(name, Int(words.unsafe_ptr()), nbytes, -1)
+            if nbytes % WIDTH != 0:
+                _ = words.pop()
+        return words^
+
     def attribute_f32(self, name: String) raises -> List[Float32]:
-        var bytes = self.attribute(name)
-        var out = List[Float32](length=len(bytes) // 4, fill=0.0)
-        if len(out) > 0:
-            unsafe_memcpy(dest=out.unsafe_ptr(), src=bytes.unsafe_ptr().bitcast[Float32](), count=len(out))
-        _ = len(bytes)
-        return out^
+        return self._attribute_words[DType.float32](name)
 
     def attribute_f64(self, name: String) raises -> List[Float64]:
-        var bytes = self.attribute(name)
-        var out = List[Float64](length=len(bytes) // 8, fill=0.0)
-        if len(out) > 0:
-            unsafe_memcpy(dest=out.unsafe_ptr(), src=bytes.unsafe_ptr().bitcast[Float64](), count=len(out))
-        _ = len(bytes)
-        return out^
+        return self._attribute_words[DType.float64](name)
 
     def attribute_as_f64(self, name: String) raises -> List[Float64]:
         """Attribute `name` as float64 values whatever its stored dtype (one conversion by the core: the classes_ of a

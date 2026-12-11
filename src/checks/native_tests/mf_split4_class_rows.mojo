@@ -39,7 +39,7 @@ def test_balanced_rows() raises:
     var codes = _codes()
     var rows = List[Float32]()
     var at = _tree_class_rows(_tail(META_CW_BALANCED, 0, False, List[Float64]()), 2, Int(codes.unsafe_ptr()), 9, 3,
-                              rows)
+                              rows, List[Float64]())
     assert_true(at != 0)
     var counts: List[Int] = [3, 2, 4]
     for r in range(9):
@@ -53,7 +53,7 @@ def test_dict_rows() raises:
     var codes = _codes()
     var rows = List[Float32]()
     var weights: List[Float64] = [0.5, 1.0, 1.8]
-    var at = _tree_class_rows(_tail(META_CW_DICT, 3, False, weights), 2, Int(codes.unsafe_ptr()), 9, 3, rows)
+    var at = _tree_class_rows(_tail(META_CW_DICT, 3, False, weights), 2, Int(codes.unsafe_ptr()), 9, 3, rows, List[Float64]())
     assert_true(at != 0)
     for r in range(9):
         assert_equal(rows[r], Float32(weights[Int(codes[r])]))
@@ -65,11 +65,11 @@ def test_all_one_and_none() raises:
     var codes = _codes()
     var rows = List[Float32]()
     var ones: List[Float64] = [1.0, 1.0, 1.0]
-    assert_equal(_tree_class_rows(_tail(META_CW_DICT, 3, True, ones), 2, Int(codes.unsafe_ptr()), 9, 3, rows), 0)
+    assert_equal(_tree_class_rows(_tail(META_CW_DICT, 3, True, ones), 2, Int(codes.unsafe_ptr()), 9, 3, rows, List[Float64]()), 0)
     assert_equal(_tree_class_rows(_tail(META_CW_NONE, 0, False, List[Float64]()), 2, Int(codes.unsafe_ptr()), 9, 3,
-                                  rows), 0)
+                                  rows, List[Float64]()), 0)
     var short: List[Float64] = [7.0, 7.0]
-    assert_equal(_tree_class_rows(short, 2, Int(codes.unsafe_ptr()), 9, 3, rows), 0)
+    assert_equal(_tree_class_rows(short, 2, Int(codes.unsafe_ptr()), 9, 3, rows, List[Float64]()), 0)
     _ = len(codes)
 
 
@@ -78,10 +78,10 @@ def test_pending_and_size_refusals() raises:
     var codes = _codes()
     var rows = List[Float32]()
     with assert_raises(contains="hands over its labels"):
-        _ = _tree_class_rows(_tail(META_CW_DICT, -1, False, List[Float64]()), 2, Int(codes.unsafe_ptr()), 9, 3, rows)
+        _ = _tree_class_rows(_tail(META_CW_DICT, -1, False, List[Float64]()), 2, Int(codes.unsafe_ptr()), 9, 3, rows, List[Float64]())
     var two: List[Float64] = [0.5, 1.8]
     with assert_raises(contains="class_weight table has 2 entries for 3 classes"):
-        _ = _tree_class_rows(_tail(META_CW_DICT, 2, False, two), 2, Int(codes.unsafe_ptr()), 9, 3, rows)
+        _ = _tree_class_rows(_tail(META_CW_DICT, 2, False, two), 2, Int(codes.unsafe_ptr()), 9, 3, rows, List[Float64]())
     _ = len(codes)
 
 

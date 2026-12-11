@@ -67,17 +67,17 @@ def _labels3(n: Int) -> List[Int32]:
     return out^
 
 
-def _mlp(hidden: Int, out: Int) raises -> Int:
-    """Sequential().linear(hidden).tanh().linear(out)."""
+def _mlp(hidden: Int, output_width: Int) raises -> Int:
+    """Sequential().linear(hidden).tanh().linear(output_width)."""
     var m = seq_new(List[Int]())
     add_ok(m, "linear", kw_int("units", hidden))
     add0(m, "tanh")
-    add_ok(m, "linear", kw_int("units", out))
+    add_ok(m, "linear", kw_int("units", output_width))
     return m
 
 
-def _compiled(kw: Kw, hidden: Int, out: Int) raises -> Int:
-    var m = _mlp(hidden, out)
+def _compiled(kw: Kw, hidden: Int, output_width: Int) raises -> Int:
+    var m = _mlp(hidden, output_width)
     var said = compile_refusal(m, kw)
     if said.byte_length() > 0:
         pb_free(m)
@@ -674,12 +674,12 @@ def check_optim_fits() raises:
         drop_file(path)
 
 
-def _step_model(loss: String, out: Int, optimizer: String) raises -> Int:
-    """test_sequential_train_step_boundary `_model`: linear(8).relu().linear(out), lr 0.01."""
+def _step_model(loss: String, output_width: Int, optimizer: String) raises -> Int:
+    """test_sequential_train_step_boundary `_model`: linear(8).relu().linear(output_width), lr 0.01."""
     var m = seq_new(List[Int]())
     add_ok(m, "linear", kw_int("units", 8))
     add0(m, "relu")
-    add_ok(m, "linear", kw_int("units", out))
+    add_ok(m, "linear", kw_int("units", output_width))
     compile_ok(m, loss, optimizer, 0.01)
     return m
 

@@ -163,13 +163,15 @@ def test_hold_released_on_raise() raises:
 def _scoped(at: Int, early: Bool, fail: Bool) raises -> Int:
     """An entry body in the C root's form: the rest of the body inside `with ProcessLockScope(...)`, a return in the
     middle of it, a raise from it, or the end of it. Answers 1 when the lock was held inside."""
+    var result = -1  # a suppressed error must fail the caller's assertion
     with ProcessLockScope(at, 0):
         var held = 1 if process_lock_owned(at) else 0
         if early:
             return held
         if fail:
             raise Error("refused in words")
-        return held + 10
+        result = held + 10
+    return result
 
 
 def test_scope_every_exit() raises:

@@ -12,28 +12,28 @@ from checks.native_tests.lock_device_threads import LockDeviceCase, lock_device_
 
 
 def test_gaussian_process_regressor_threads() raises:
-    var case = LockDeviceCase(String("GaussianProcessRegressor"), MEMBER_OP_PREDICT, 1, MEMBER_F32, Y_TARGET)
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("GaussianProcessRegressor"), MEMBER_OP_PREDICT, 1, MEMBER_F32, Y_TARGET)
+    lock_device_family_case(scenario)
 
 
 def test_kernel_ridge_threads() raises:
-    var case = LockDeviceCase(String("KernelRidge"), MEMBER_OP_PREDICT, 1, MEMBER_F32, Y_TARGET)
-    case.float_param(String("alpha"), 1.0)
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("KernelRidge"), MEMBER_OP_PREDICT, 1, MEMBER_F32, Y_TARGET)
+    scenario.float_param(String("alpha"), 1.0)
+    lock_device_family_case(scenario)
 
 
 def test_rbf_sampler_threads() raises:
-    var case = LockDeviceCase(String("RBFSampler"), MEMBER_OP_TRANSFORM, 8, MEMBER_F32, Y_NONE)
-    case.int_param(String("n_components"), 8)
-    case.int_param(String("random_state"), 0)
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("RBFSampler"), MEMBER_OP_TRANSFORM, 8, MEMBER_F32, Y_NONE)
+    scenario.int_param(String("n_components"), 8)
+    scenario.int_param(String("random_state"), 0)
+    lock_device_family_case(scenario)
 
 
 def test_nystroem_threads() raises:
-    var case = LockDeviceCase(String("Nystroem"), MEMBER_OP_TRANSFORM, 8, MEMBER_F32, Y_NONE)
-    case.int_param(String("n_components"), 8)
-    case.int_param(String("random_state"), 0)
-    lock_device_family_case(case)
+    var scenario = LockDeviceCase(String("Nystroem"), MEMBER_OP_TRANSFORM, 8, MEMBER_F32, Y_NONE)
+    scenario.int_param(String("n_components"), 8)
+    scenario.int_param(String("random_state"), 0)
+    lock_device_family_case(scenario)
 
 
 def main() raises:

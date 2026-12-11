@@ -149,7 +149,8 @@ def batch_source_case(unit: Int) raises:
         require(first.startswith(prefix), "the sealed index does not hold 'shard part0 sha256:' after the format words")
         var digest = String(first[byte=prefix.byte_length():])
         if digest.endswith("\n"):
-            digest = String(digest[byte=0:digest.byte_length() - 1])
+            var trimmed = String(digest[byte=0:digest.byte_length() - 1])
+            digest = trimmed^
         require(digest.byte_length() == 64, "the seal's digest is not 64 hex digits: '" + digest + "'")
         for b in digest.as_bytes():  # small-loop(64 digits)
             require((b >= 48 and b <= 57) or (b >= 97 and b <= 102), "the seal's digest is not lowercase hex")

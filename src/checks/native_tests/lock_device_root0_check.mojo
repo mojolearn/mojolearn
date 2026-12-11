@@ -31,34 +31,34 @@ from checks.native_tests.lock_device_threads import (
 )
 
 
-def _root0(var case: LockDeviceCase) -> LockDeviceCase:
-    case.lock_roots = 2
-    return case^
+def _root0(var scenario: LockDeviceCase) -> LockDeviceCase:
+    scenario.lock_roots = 2
+    return scenario^
 
 
 def test_additive_chi2_root0() raises:
-    var case = LockDeviceCase(String("AdditiveChi2Sampler"), MEMBER_OP_TRANSFORM, 3 * LOCK_DEVICE_FEATURES, MEMBER_F32,
+    var scenario = LockDeviceCase(String("AdditiveChi2Sampler"), MEMBER_OP_TRANSFORM, 3 * LOCK_DEVICE_FEATURES, MEMBER_F32,
                               Y_NONE)
-    case.int_param(String("sample_steps"), 2)
-    lock_device_family_case(_root0(case^))
+    scenario.int_param(String("sample_steps"), 2)
+    lock_device_family_case(_root0(scenario^))
 
 
 def test_skewed_chi2_root0() raises:
-    var case = LockDeviceCase(String("SkewedChi2Sampler"), MEMBER_OP_TRANSFORM, 4, MEMBER_F32, Y_NONE)
-    case.int_param(String("n_components"), 4)
-    case.int_param(String("random_state"), 0)
-    lock_device_family_case(_root0(case^))
+    var scenario = LockDeviceCase(String("SkewedChi2Sampler"), MEMBER_OP_TRANSFORM, 4, MEMBER_F32, Y_NONE)
+    scenario.int_param(String("n_components"), 4)
+    scenario.int_param(String("random_state"), 0)
+    lock_device_family_case(_root0(scenario^))
 
 
 def test_knn_imputer_root0() raises:
-    var case = LockDeviceCase(String("KNNImputer"), MEMBER_OP_TRANSFORM, LOCK_DEVICE_FEATURES, MEMBER_F32, Y_NONE)
-    lock_device_family_case(_root0(case^))
+    var scenario = LockDeviceCase(String("KNNImputer"), MEMBER_OP_TRANSFORM, LOCK_DEVICE_FEATURES, MEMBER_F32, Y_NONE)
+    lock_device_family_case(_root0(scenario^))
 
 
 def test_factor_analysis_root0() raises:
-    var case = LockDeviceCase(String("FactorAnalysis"), MEMBER_OP_TRANSFORM, 2, MEMBER_F32, Y_NONE)
-    case.int_param(String("n_components"), 2)
-    lock_device_family_case(_root0(case^))
+    var scenario = LockDeviceCase(String("FactorAnalysis"), MEMBER_OP_TRANSFORM, 2, MEMBER_F32, Y_NONE)
+    scenario.int_param(String("n_components"), 2)
+    lock_device_family_case(_root0(scenario^))
 
 
 def main() raises:
