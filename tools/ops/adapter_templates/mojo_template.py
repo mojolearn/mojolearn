@@ -863,6 +863,9 @@ def method_names(m):
         taken.add("lengths")
     if "classes" in inputs:
         taken.add("class_values")
+    if m.get("result_object_given"):
+        # audit mojo-fit-result: a result fit's own locals (result_fit_lines: the RESULT `answer`, TEXT labels `packed`)
+        taken |= {"answer", "packed"}
     return taken
 
 
