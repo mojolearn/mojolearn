@@ -1179,6 +1179,9 @@ def method_plan(m):
         "sparse_output": (m.get("sparse") or {}).get("output"),
         "fit_output": m.get("fit_output"),
         "query": m.get("query"),
+        # lane adopt-r-matlab (core-forms B3): a grid candidate answered as its VALUES, "one" (ParameterGrid /
+        # ParameterSampler __getitem__) or "list" (__iter__): a nested estimator among them is the handle the caller gave
+        "grid_candidates": m.get("grid_candidates"),
         "output_role": output.get("role"),
         "result_object_given": bool(ro),
         "result_object_class": ro.get("class") if isinstance(ro, dict) else None,

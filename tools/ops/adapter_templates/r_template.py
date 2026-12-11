@@ -446,8 +446,8 @@ def rich_constructor(e, named, arrays_param, data_name):
 
 
 def method_data(m):
-    """A method's data for the runtime: its output form and shape rule, and (the fit method) its keyword params'
-    value types (R/model.R `.ml_keywords`)."""
+    """A method's data for the runtime: its output form and shape rule, its call form and what its answer holds (a grid
+    candidate's values, a result object)."""
     m = _method_of(m)
     # the core's method name as the element name (the runtime looks the method up by it): quoted where R cannot read
     # it bare (a protocol method's __len__; lane adapter-names: a reserved word, Tensor's `repeat`), r_key
@@ -459,12 +459,8 @@ def method_data(m):
     # rank, and the core routes it by the method's schema, MOJOLEARN_CLASSES_GIVEN)
     # (lane A2-R: no `y_optional` any more: a missing y always reaches the core, which refuses a required one in
     # Python's words and fits without an optional one; MOJOLEARN_INPUT_Y_OPTIONAL, ABI 9 amended)
-    # the keywords' value types, with the array-valued inputs (lane W2-GEN, offer.KEYWORD_INPUTS: exog, lengths,
-    # classes travel as named values under the input's name)
-    types = [(q["name"], q["value"]) for q in m["params"]]
-    types += list(m["keyword_input_types"])  # (adapters4, difference 7: the plan's one table)
-    if types:
-        text += ", params = c(%s)" % ", ".join("%s = %s" % (r_key(n), json.dumps(v)) for n, v in types)
+    # (lane adopt-r-matlab, core-forms B5: no `params`, the keywords' value types: R/model.R sends every keyword value
+    # untyped and the core reads it by the method's parameter types; no runtime reads them here)
     if m.get("query") is not None:
         text += ", query = %dL" % m["query"]  # the core's query word (C24); the glue reads it from the core too
     # lane W2-GEN (features 2, 3): the call form R takes (R/model.R `.ml_call_named`): "result" (every output kept in
@@ -482,6 +478,10 @@ def method_data(m):
         # presented in X's terms (the glue's `ml_x_terms_dst`; every form is asked of mojolearn_member_call_form, lane
         # behind-c-b E2), no steps word
         text += ", xform = TRUE"
+    if m.get("grid_candidates"):
+        # lane adopt-r-matlab (core-forms B3): the candidate's VALUES ("one") or every candidate's ("list") in the call's
+        # RESULT, a nested estimator the handle the caller gave (R/model.R `.ml_call_named`, the glue's want_result 4)
+        text += ", grid_candidates = %s" % json.dumps(m["grid_candidates"])
     if m["result_object_attributes"]:
         # feature 6: the method returns an object of those attribute reads (STL fit's DecomposeResult)
         text += ", result_object = c(%s), result_class = %s" % (

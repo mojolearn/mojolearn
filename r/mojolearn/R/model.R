@@ -1542,14 +1542,32 @@ is_live <- function(model) {
     r <- if (outs$n >= n_dst) outs$ranks[seq_len(n_dst)] else rep(2L, n_dst)
     as.integer(ifelse(r == 1L, 1L, 2L))
   } else integer(0)
-  # (want_result: 1 the RESULT kept; thin5-g2: 2 or-ed in for a method stating an x form, the glue's ml_form_x)
+  # (want_result: 1 the RESULT kept; thin5-g2: 2 or-ed in for a method stating an x form, the glue's ml_form_x; lane
+  # adopt-r-matlab, core-forms B3: 4 or-ed in for a grid candidate's values, the glue reading a nested estimator as the
+  # handle the caller gave, never adopted)
+  grid <- meth$grid_candidates
   r <- .ml_noticed(.ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, kw, flags, n_dst,
-                                      as.integer(dtypes), ranks, as.integer(result) + if (xform) 2L else 0L),
+                                      as.integer(dtypes), ranks,
+                                      as.integer(result) + (if (xform) 2L else 0L) + (if (is.null(grid)) 0L else 4L)),
                                 newdata = X, y = y, sample_weight = sample_weight), state)
   .ml_warn_result(r$fields)  # a method's RESULT warnings (mojolearn_result_notice), as Python raises them
   if (call == "names") {
     # get_feature_names_out: the RESULT's TEXT field "names", a character vector
     return(if (is.null(r$fields$names)) character(0) else as.character(r$fields$names))
+  }
+  if (!is.null(grid)) {
+    # lane adopt-r-matlab (core-forms B3, A PUBLIC CHANGE: README): ParameterGrid / ParameterSampler `x[[i]]` and
+    # their list are the candidates' VALUES, as Python's ParameterGrid[i]: a named list of parameter -> value ("one"),
+    # or a list of them ("list"); a nested estimator the model R gave (`.ml_given`). Was the positions of each value in
+    # its candidate list, the core's "choices".
+    f <- r$fields
+    if (identical(grid, "one")) {
+      form <- attr(f, "ml_form")
+      if (!is.null(form)) form[[1L]] <- 1L  # (a mapping by name, of one parameter too)
+      attr(f, "ml_form") <- form
+      return(.ml_given(.ml_result_value(f), state, list()))
+    }
+    return(lapply(.ml_result_value(f), function(one) .ml_given(one, state, list())))
   }
   if (result) {
     out <- .ml_result_value(r$fields, meth)

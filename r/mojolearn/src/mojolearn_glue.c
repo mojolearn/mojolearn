@@ -2382,9 +2382,12 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
         ml_handles_of(VECTOR_ELT(keywords, 7), &kw);
     }
     /* want_result: 1 keeps the call's RESULT; thin5-g2: 2 or-ed in, the method states an x form (R/model.R
-       `.ml_call_named`, the method data's `xform`) */
+       `.ml_call_named`, the method data's `xform`); lane adopt-r-matlab (core-forms B3): 4 or-ed in, a grid candidate's
+       values (the method data's `grid_candidates`): its ESTIMATOR fields are the handles the caller gave, read as their
+       words (ML_LIST_GIVEN), never adopted, its ints R integers (ML_LIST_INTS) */
     int wr = Rf_asInteger(want_result);
     int want = (wr & 1) != 0;
+    int given = (wr & 4) != 0;
     int xform = (wr & 2) != 0 && xv != NULL && (x_dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     if (n_dst > 0) {
@@ -2434,8 +2437,8 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
         NULL, NULL, NULL, n_dst, n_dst > 0 ? (void *const *)dsts : NULL, n_dst > 0 ? dranks : NULL,
         n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, &value,
         want ? &result : NULL));
+    if (result != 0) SET_VECTOR_ELT(out, 2, ml_result_fields_as(result, given ? (ML_LIST_INTS | ML_LIST_GIVEN) : 0));
     SET_VECTOR_ELT(out, 1, Rf_ScalarReal(value));
-    if (result != 0) SET_VECTOR_ELT(out, 2, ml_result_fields(result));
     ml_mark_noticed(out);
     UNPROTECT(1);
     return out;
