@@ -162,8 +162,7 @@ def member_present_keeps_label_dtype(d: Int) -> Bool:
 
 def member_present_rank(shape_form: Int, rows: Int, cols: Int, steps: Int, y_matrix: Bool) -> List[Int]:
     """[rank, extent0, extent1, extent2] of a rows output of `rows` x `cols` (NOT_IN_CORE row 7; was python_capi
-    `_apply` 3441-3447 / `_fit` 3282, julia `_out_vector`, go `output`, every adapter): "[n]" a vector of one column
-    (a matrix when the member writes several: core-owed-a); "[n,t]" a
+    `_apply` 3441-3447 / `_fit` 3282, julia `_out_vector`, go `output`, every adapter): "[n]" a vector; "[n,t]" a
     vector when one column and the fit's y was a vector, else a matrix; "[n,t,f]" of a rank-3 X (`steps` > 0, cols a
     multiple of it) rank 3 (rows, steps, cols / steps); "[n,k]" a matrix; a table without the form: a matrix unless one
     column. Pure layout rule, once per sizing call."""
@@ -186,19 +185,13 @@ def member_present_rank_words(shape_form: Int, rows: Int, cols: Int, steps: Int,
         e1 = steps
         e2 = cols // steps
         return
-    # core-owed-a (2026-12-11, the adapter audit cxa-adapters-a): "[n]" is a vector only when the member writes ONE
-    # column. A "[n]" method that writes several (one class code per output of a multi-output fit, one code per time
-    # step of a sequence classifier) was answered rank 1 with cols > 1, which no rank-1 dst describes (a rank-1 dst is
-    # n x 1 at the C boundary, `_dst_extents_refuse`), so every adapter grew a rank-1-of-several-columns special case;
-    # it is the matrix (rows, cols) the member writes, as scikit-learn's multi-output predict answers (n, n_outputs).
-    # A one-series answer of a 1-D y (rows 1) stays the vector of its cols values (row-major order unchanged)
-    var vector = (shape_form == SCHEMA_SHAPE_FORM_VECTOR and cols <= 1) or (
-        shape_form == SCHEMA_SHAPE_FORM_BY_Y and cols == 1 and not y_matrix) or (
+    var vector = shape_form == SCHEMA_SHAPE_FORM_VECTOR or (shape_form == SCHEMA_SHAPE_FORM_BY_Y and cols == 1
+                                                            and not y_matrix) or (
         shape_form == SCHEMA_SHAPE_FORM_UNSET and cols == 1) or (
         shape_form == SCHEMA_SHAPE_FORM_SERIES_BY_Y and rows == 1 and not y_matrix)  # (round 2: one series of a 1-D y)
     if vector:
         rank = 1
-        e0 = rows * max(cols, 1)  # (cols 0 is one value a row, as `_dst_extents_refuse` and the X-terms count read it)
+        e0 = rows * cols
         e1 = 0
         return
     rank = 2
