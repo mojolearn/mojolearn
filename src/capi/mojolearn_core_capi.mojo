@@ -274,7 +274,7 @@ from core.member_param_tree import TREE_LIST, TREE_TUPLE, TREE_RECORD  # lane fi
 from core.answer_fields import (
     answer_value_fields, answer_attribute_fields, answer_join, answer_text, answer_texts, answer_none, answer_i64,
     answer_bool, ANSWER_DTYPE_ESTIMATOR, answer_read_texts, answer_read_text_form, answer_ragged_fields,
-    answer_key_texts,
+    answer_key_texts, answer_grid_candidates,
 )
 from core.member_schema_types import SCHEMA_ATTR_PENDING  # lane core-forms (B1): a meta-estimator's RESULT attribute
 from core.member_schema_types import SCHEMA_INPUT_ROWS_INDEPENDENT  # lane core-forms (T1)
@@ -6122,27 +6122,11 @@ def _grid_candidate_values(entry: MemberStatePtr, kept: List[ResultArray], liste
     var choices = _grid_kept_words(kept, String("choices"), base)
     var order = _grid_kept_words(kept, String("order"), base)
     var dicts = _grid_kept_words(kept, String("dict"), base)
-    var entries = len(record.grid_keys)
-    var starts = List[Int](capacity=entries)
-    var at = 0
-    for j in range(entries):  # small-loop(the grid's entries)
-        starts.append(at)
-        at += record.grid_counts[j] if j < len(record.grid_counts) else 0
-    var candidates = len(dicts)
     var fields = List[ResultArray]()
     var nesting = ResultNesting()
-    if listed:
-        nesting.as_list(String(""), candidates)
-    for i in range(candidates):  # small-loop(the candidates the call answered, once per call)
-        for q in range(len(order)):  # small-loop(the grid's entries, in the candidate's key order)
-            var j = order[q]
-            if j < 0 or j >= entries or i * entries + j >= len(choices):
-                continue
-            var pick = choices[i * entries + j]
-            if pick < 0:
-                continue  # (an entry of another dict)
-            var path = answer_join(String(i), record.grid_keys[j]) if listed else record.grid_keys[j].copy()
-            answer_value_fields(record.grid_values[starts[j] + pick], path, False, fields, nesting)
+    # audit core-forms: the body is core/answer_fields.mojo `answer_grid_candidates` (a native check drives it)
+    answer_grid_candidates(record.grid_keys, record.grid_counts, record.grid_values, choices, order, len(dicts),
+                           listed, fields, nesting)
     for f in range(len(kept)):  # small-loop(the call's few fields): its notices stay
         if kept[f].name == RESULT_NOTICES or kept[f].name == RESULT_NOTICE_CATEGORIES:
             fields.append(kept[f].copy())

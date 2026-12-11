@@ -44,6 +44,7 @@ from core.member_present import (
     PRESENT_OPTIONAL,
 )
 from core.index_base import index_base_add
+from core.member_untyped import UNTYPED_MARK  # audit core-forms: an untyped whole double key read as Python's int
 
 #: an ESTIMATOR field: one int64 handle a reader maps to its own model (capi MOJOLEARN_DTYPE_ESTIMATOR; the same word
 #: core/member_result.mojo `_DTYPE_ESTIMATOR` restates)
@@ -128,18 +129,68 @@ def _shaped(var field: ResultArray, rank: Int, e0: Int, e1: Int, e2: Int) -> Res
     return field^
 
 
+def _all_digits(text: String) -> Bool:
+    """`text` is one or more decimal digits (a segment the readers take as an integer key)."""
+    var src = text.as_bytes()
+    if len(src) == 0:
+        return False
+    for b in range(len(src)):  # small-loop(one key's bytes)
+        if src[b] < UInt8(48) or src[b] > UInt8(57):
+            return False
+    return True
+
+
+def answer_text_key(text: String) -> String:
+    """A TEXT key as a path segment (core/result_store.mojo THE KEY SEGMENTS; audit core-forms: a "." in a key split the
+    path): "%" written "%25", "." written "%2E", and "%s" before it when the text is empty or all digits (a text, never
+    read as an integer key). Once per key."""
+    var escaped = text.replace("%", "%25").replace(".", "%2E")
+    if text.byte_length() == 0 or _all_digits(text):
+        return String("%s") + escaped
+    return escaped^
+
+
+def answer_int_key(v: Int64) -> String:
+    """An INT key as a path segment: its digits when 0 or more, else "%i" and its digits (a "-" is no digit: the readers
+    would take "-1" as a text). Once per key."""
+    if v >= 0:
+        return String(v)
+    return String("%i") + String(v)
+
+
+def answer_float_key(x: Float64) -> String:
+    """A FLOAT key as a path segment: "%r" and Python's repr with "." written "%2E" (audit core-forms: the repr's "."
+    split the path). Once per key."""
+    return String("%r") + schema_float_repr(x).replace(".", "%2E")
+
+
+def _dict_number_key(x: Float64) -> String:
+    """A DICT value's numeric key as a path segment: keys travel as float64 and a whole one is Python's int (as
+    mojolearn_estimator_get_param_tree answers it: an INT node), any other a float."""
+    if x == x and x > -9.0e18 and x < 9.0e18 and Float64(Int64(x)) == x:
+        return answer_int_key(Int64(x))
+    return answer_float_key(x)
+
+
 def _key_text(value: SchemaValue, j: Int) raises -> String:
-    """A DICT node's key as a path segment: a TEXT as given, an INT as its decimal digits, a whole FLOAT as its digits,
-    any other FLOAT as Python's repr, a BOOL True / False (the readers turn a segment of digits into an integer key)."""
+    """A TREE DICT node's key as a path segment (core/result_store.mojo THE KEY SEGMENTS): a TEXT `answer_text_key`, an
+    INT `answer_int_key`, an untyped whole FLOAT (R's / MATLAB's double, member_param_tree `_row_node`) as an INT, any
+    other FLOAT `answer_float_key`, True "%T", False "%F", None "%N" (each kind a reader can tell back, as the TREE
+    read mojolearn_estimator_get_param_tree answers it)."""
     var kind = tree_kind(value, j)
     if kind == SCHEMA_VALUE_TEXT:
-        return value.texts[j].copy()
+        return answer_text_key(value.texts[j])
     if kind == SCHEMA_VALUE_INT:
-        return String(tree_word(value, j))
+        return answer_int_key(tree_word(value, j))
     if kind == SCHEMA_VALUE_BOOL:
-        return String("True") if value.numbers[j] != 0.0 else String("False")
+        return String("%T") if value.numbers[j] != 0.0 else String("%F")
+    if kind == SCHEMA_VALUE_NONE:
+        return String("%N")
     if kind == SCHEMA_VALUE_FLOAT:
-        return _number_key(value.numbers[j])
+        var x = value.numbers[j]
+        if tree_word(value, j) == UNTYPED_MARK and x == x and x > -9.0e15 and x < 9.0e15 and Float64(Int64(x)) == x:
+            return answer_int_key(Int64(x))
+        return answer_float_key(x)
     raise Error("TypeError: mojolearn core: a dict key of node kind " + String(kind) + " is no key the RESULT carries")
 
 
@@ -288,6 +339,8 @@ def _tree_fields(value: SchemaValue, at: String, mut fields: List[ResultArray], 
             left.append(count)
             nexts.append(0)
         elif kind == TREE_DICT or kind == TREE_RECORD:
+            if count == 0:
+                nesting.as_empty_mapping(here)  # audit core-forms: an empty dict has no field to show it
             paths.append(here.copy())
             dicts.append(True)
             left.append(count)
@@ -381,8 +434,12 @@ def answer_value_fields(value: SchemaValue, at: String, as_tuple: Bool, mut fiel
         var off = 0 if text_keys else n  # where the values start in `numbers`
         var texted = len(value.texts) == n
         var src = lent_f64_ptr(value)
+        if n == 0:
+            nesting.as_empty_mapping(at)  # audit core-forms: an empty dict has no field to show it
         for k in range(n):  # small-loop(the dict's entries, once per read)
-            var key = value.keys[k].copy() if text_keys else _number_key(src[k])
+            # audit core-forms: each key as its encoded segment (a "." in a text key or a float key's repr split the
+            # path; a negative key read back as a text)
+            var key = answer_text_key(value.keys[k]) if text_keys else _dict_number_key(src[k])
             var path = answer_join(at, key)
             if texted and value.texts[k].byte_length() > 0:
                 fields.append(answer_text(path^, value.texts[k]))
@@ -425,6 +482,40 @@ def answer_value_fields(value: SchemaValue, at: String, as_tuple: Bool, mut fiel
     raise Error("TypeError: mojolearn core: a value of kind " + String(kind) + " has no RESULT form")
 
 
+def answer_grid_candidates(keys: List[String], counts: List[Int], values: List[SchemaValue], choices: List[Int],
+                           order: List[Int], candidates: Int, listed: Bool, mut fields: List[ResultArray],
+                           mut nesting: ResultNesting) raises:
+    """THE CANDIDATES AS VALUES (lane core-forms, B3; moved here from capi `_grid_candidate_values` by its audit so a
+    native check drives it): `candidates` candidates of a grid whose entries are `keys` (entry j's parameter name),
+    `counts` (its candidate list's length) and `values` (every entry's candidates back to back), from the call's
+    0-based `choices` (candidates x entries: the position of the candidate's value in each entry's list, -1 for an entry
+    of another dict) and `order` (the entries in the candidate's key order). One candidate (`listed` False): one field
+    set per parameter name at the root; the list (`listed`): "<i>.<name>" per candidate i, "@nesting" a LIST at the
+    root. Each value as given (`answer_value_fields`). Python's ParameterGrid[i]: {entries[j][0]: entries[j][1][row[j]]
+    for j in order if row[j] >= 0} (python_capi `_grid_candidates`). Once per call; over the candidates and entries."""
+    var entries = len(keys)
+    var starts = List[Int](capacity=entries)
+    var at = 0
+    for j in range(entries):  # small-loop(the grid's entries)
+        starts.append(at)
+        at += counts[j] if j < len(counts) else 0
+    if listed:
+        nesting.as_list(String(""), candidates)
+    for i in range(candidates):  # small-loop(the candidates the call answered, once per call)
+        for q in range(len(order)):  # small-loop(the grid's entries, in the candidate's key order)
+            var j = order[q]
+            if j < 0 or j >= entries or i * entries + j >= len(choices):
+                continue
+            var pick = choices[i * entries + j]
+            if pick < 0:
+                continue  # (an entry of another dict)
+            if starts[j] + pick >= len(values) or (j < len(counts) and pick >= counts[j]):
+                raise Error("RuntimeError: mojolearn core: grid candidate " + String(i) + " picks value " + String(pick)
+                    + " of entry '" + keys[j] + "', which holds " + String(counts[j] if j < len(counts) else 0))
+            var path = answer_join(String(i), keys[j]) if listed else keys[j].copy()
+            answer_value_fields(values[starts[j] + pick], path, False, fields, nesting)
+
+
 def _scalar_dtype(code: Int) -> Int:
     """A presented scalar's dtype: int64 for an integer read, float64 for any other (Julia `_read_present`)."""
     if code == MEMBER_I32 or code == MEMBER_I64 or code == MEMBER_U8 or code == MEMBER_U32 or code == MEMBER_I8:
@@ -444,6 +535,12 @@ def _read_field(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sch
         return answer_none(at^)
     if kind == PRESENT_TEXTS or attr.text:
         return answer_read_texts(attr, at^)
+    if kind == PRESENT_BOOL and rank == 0:
+        # audit core-forms: a bool scalar (HMM monitor_converged_) is a BOOL rank 0, as Julia `_read_present` read it
+        # (its bool test comes before its scalar test); was float64 1.0 / 0.0 here
+        var flag = List[UInt8](length=1, fill=UInt8(0))
+        schema_attribute_copy(attr, Int(flag.unsafe_ptr()), 1, MEMBER_U8)  # (Julia's read: uint8, then != 0)
+        return answer_bool(at^, flag[0] != 0)
     if kind == PRESENT_SCALAR or rank == 0:
         var dtype = _scalar_dtype(code)
         var one = List[UInt8](length=8, fill=UInt8(0))
@@ -455,7 +552,10 @@ def _read_field(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sch
     if kind == PRESENT_BOOL:
         var flags = List[UInt8](length=count, fill=UInt8(0))
         if count > 0:
-            schema_attribute_copy(attr, Int(flags.unsafe_ptr()), count, MEMBER_BOOL)
+            # audit core-forms: read as uint8 and each made 0 / 1, as Julia `_read_present` (`_DTYPE_U8`, then != 0)
+            schema_attribute_copy(attr, Int(flags.unsafe_ptr()), count, MEMBER_U8)
+            for b in range(count):  # small-loop(the attribute's flags, once per read)
+                flags[b] = UInt8(1) if flags[b] != 0 else UInt8(0)
         return _shaped(ResultArray(at^, MEMBER_BOOL, rank, 0, 0, flags^), rank, e0, e1, e2)
     var width = member_dtype_bytes(code)
     var data = List[UInt8](length=count * width, fill=UInt8(0))
