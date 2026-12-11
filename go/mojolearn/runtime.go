@@ -2049,6 +2049,9 @@ type Model struct {
 	forms    [formSlots]formEntry
 	nForms   int
 	formNext int
+	// formKept: the last presentedForm answer came from forms (lane predict-cache): the next invoke passes
+	// MOJOLEARN_CALL_CHECK_DST (the core refuses a dst of other extents before writing) and, refused, drops the forms
+	formKept bool
 }
 
 // formSlots is the presented forms a model keeps (a model's few plain methods at their few X shapes).
@@ -2672,6 +2675,7 @@ func (m *Model) presentedForm(op int64, flags C.int64_t, xv, yv arrayView, nKeyw
 		xv.dtype&^0xff == 0 && DType(xv.dtype) != Text && len(xv.extents) <= 3
 	var key formKey
 	gen := formGen.Load()
+	m.formKept = false
 	if cacheable {
 		key = formKey{op: op, flags: int64(flags), rows: xv.rows, cols: xv.cols, dtype: xv.dtype, nKeywords: nKeywords}
 		if len(xv.extents) == 3 {
@@ -2679,6 +2683,7 @@ func (m *Model) presentedForm(op int64, flags C.int64_t, xv, yv arrayView, nKeyw
 		}
 		for i := 0; i < m.nForms; i++ { // small-loop(the model's few kept forms)
 			if e := &m.forms[i]; e.key == key && e.gen == gen {
+				m.formKept = true // (lane predict-cache: the call checks its dst, invoke)
 				return e.form, nil
 			}
 		}
@@ -2977,13 +2982,22 @@ func (m *Model) invoke(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []s
 	if nd > 0 {
 		dstPtr, drPtr, ddPtr, dsPtr = &d.ptrs[0], &d.ranks[0], &d.dtypes[0], &d.shapes[0]
 	}
+	// lane predict-cache: a dst sized from a kept presented form (presentedForm's formKept) is checked by the core in
+	// the call (MOJOLEARN_CALL_CHECK_DST: a dst of other extents refused before anything is written), so a kept form
+	// that turned out wrong never writes past a buffer; `flags` itself is unchanged (the formGen rule below reads it)
+	kept := m.formKept
+	m.formKept = false
+	callFlags := flags
+	if kept && nd > 0 {
+		callFlags |= C.MOJOLEARN_CALL_CHECK_DST
+	}
 	// the call and the read of its refusal text on one OS thread (the core keeps the text per thread)
 	runtime.LockOSThread()
 	rc := C.mojolearn_member_call_named(C.int64_t(m.family), C.int64_t(m.state.Load()), C.int64_t(op), xs.ptr,
 		C.int64_t(xv.rows), C.int64_t(xv.cols), C.int64_t(xs.dtype), yv.ptr, C.int64_t(yv.rows), C.int64_t(yv.cols),
 		yword, wv.ptr, C.int64_t(wv.rows*wv.cols), C.int64_t(wv.dtype), p.n(), p.keysPtr(), p.kindsPtr(),
 		p.numbersPtr(), p.integersPtr(), p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), na, kPtr, aPtr, rPtr, sPtr, dPtr,
-		nd, dstPtr, drPtr, dsPtr, ddPtr, flags, valuePtr, &s.result)
+		nd, dstPtr, drPtr, dsPtr, ddPtr, callFlags, valuePtr, &s.result)
 	var err error
 	switch {
 	case rc == 0:
@@ -2991,6 +3005,9 @@ func (m *Model) invoke(op int64, flags C.int64_t, xv, yv, wv arrayView, keys []s
 		m.noticed = true
 	default:
 		err = lastError("call_named", int64(rc))
+		if kept {
+			m.nForms, m.formNext = 0, 0 // (lane predict-cache: a refused kept form's call: the next call asks again)
+		}
 	}
 	runtime.UnlockOSThread()
 	switch {

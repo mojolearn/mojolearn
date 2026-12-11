@@ -192,7 +192,9 @@ MODEL_HELPERS = {"Release", "IdentityDigest", "TrainingDigest", "RuntimeNumericM
                  # lane adopt-go-cpp: the core's whole answers (core-forms B1, B4) and the members the one call uses
                  "Present", "GetParams", "readAnswer", "invoke", "oneDst", "callMethod", "scratch",
                  # audit adopt-go-cpp: the kept presented forms (presentedForm's cache, the *Model's fields)
-                 "forms", "nForms", "formNext"}
+                 "forms", "nForms", "formNext",
+                 # lane predict-cache: the *Model's mark that its last form was a kept one (invoke checks the dst)
+                 "formKept"}
 GO_WORDS = {"Model", "MarshalBinary"}
 # the names rule in the user's words, in the generated estimators file's header
 HEADER_NAMING = [
