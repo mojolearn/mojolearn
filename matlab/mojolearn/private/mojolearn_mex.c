@@ -2704,6 +2704,44 @@ static void ml_x_vector_dims(mxArray *a) {
     mxSetN(a, 1);
 }
 
+/* THE ONE MEMBER CALL (lane adopt-r-matlab; behind-c-b AUDIT (6): the gateway repeated the 37-argument call and its
+ * input packing at seven call sites in cmd_fit, cmd_call, cmd_call_named and cmd_call_rich). A call's inputs
+ * (ml_inputs_of: X described, y as given, the weights) are packed once and ml_member_call makes the ONE
+ * mojolearn_member_call_named with MOJOLEARN_CALL_NOTICES and the refusal check (ML_CHECK_N); the commands keep only
+ * what differs: what the call answers (a dst sized by the core, a RESULT, a score) and how MATLAB wraps it. `in` is
+ * never copied once packed: X's descriptor points into its own ml_xarg. C calls per operation unchanged. */
+typedef struct {
+    ml_xarg x;
+    const void *y;
+    int64_t ny, ycols, y_dtype;
+    const void *w;
+    int64_t nw, w_dtype;
+} ml_inputs;
+
+static void ml_inputs_of(const mxArray *X, const mxArray *y, const mxArray *w, ml_inputs *in) {
+    ml_x_of(X, &in->x);
+    in->ny = 0;
+    in->ycols = 0;
+    in->y_dtype = 0;
+    in->y = ml_y_of(y, &in->ny, &in->ycols, &in->y_dtype);
+    in->nw = 0;
+    in->w_dtype = 0;
+    in->w = ml_w_of(w, &in->nw, &in->w_dtype);
+}
+
+static void ml_member_call(int64_t family, int64_t state, int64_t op, const ml_inputs *in, const ml_named *kw,
+                           int64_t na, const char *const *akeys, const void *const *adata, const int64_t *aranks,
+                           const int64_t *const *ashapes, const int64_t *adtypes, int64_t n_dst, void *const *dsts,
+                           const int64_t *dranks, const int64_t *const *dshapes, const int64_t *ddtypes, int64_t flags,
+                           double *value, int64_t *result) {
+    ML_CHECK_N("member_call_named", ml_member_call_named(
+        family, state, op, in->x.data, in->x.rows, in->x.cols, in->x.dtype, in->y, in->ny, in->ycols, in->y_dtype,
+        in->w, in->nw, in->w_dtype, kw->n, kw->n > 0 ? kw->keys : NULL, kw->kinds, kw->numbers, kw->integers, kw->texts,
+        kw->tuples, kw->handles, na, na > 0 ? akeys : NULL, na > 0 ? adata : NULL, na > 0 ? aranks : NULL,
+        na > 0 ? ashapes : NULL, na > 0 ? adtypes : NULL, n_dst, n_dst > 0 ? dsts : NULL, n_dst > 0 ? dranks : NULL,
+        n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, value, result));
+}
+
 /* 'fit', handle, family, X, y, w, flags, fit_output, kw_keys, kw_values, kw_types -> the fit output ([] when
  * fit_output is 0). FIT the state on X (and y AS GIVEN: the core routes it by the method's schema; weights); flags 0 or
  * MOJOLEARN_OP_PARTIAL_FIT; fit_output 0, or the operation whose output for the training rows the fit also writes, in
@@ -2715,11 +2753,8 @@ static void cmd_fit(ML_ARGS) {
     (void)nlhs;
     ML_NEED(11);
     int64_t state = ml_i64(prhs[1], "handle"), family = ml_i64(prhs[2], "family");
-    ml_xarg x;
-    ml_x_of(prhs[3], &x);
-    int64_t ny = 0, ycols = 0, y_dtype = 0, nw = 0, w_dtype = 0;
-    const void *yv = ml_y_of(prhs[4], &ny, &ycols, &y_dtype);
-    const void *w = ml_w_of(prhs[5], &nw, &w_dtype);
+    ml_inputs in;
+    ml_inputs_of(prhs[3], prhs[4], prhs[5], &in);
     int64_t flags = ml_i64(prhs[6], "flags");
     int64_t op = ml_i64(prhs[7], "fit_output");
     int64_t fop = (flags & (int64_t)MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT ? MOJOLEARN_OP_PARTIAL_FIT
@@ -2738,13 +2773,11 @@ static void cmd_fit(ML_ARGS) {
     double value = 0.0;
     if (op != 0) {
         int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
-        ml_call_form(family, state, fop, flags, &x, yv, ny, ycols, y_dtype, kw.n, form);
+        ml_call_form(family, state, fop, flags, &in.x, in.y, in.ny, in.ycols, in.y_dtype, kw.n, form);
         if (ML_RESULT_FORMED(form[7])) {
             int64_t result = 0;
-            ML_CHECK_N("fit", ml_member_call_named(
-                family, state, fop, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
-                kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0, NULL,
-                NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, &result));
+            ml_member_call(family, state, fop, &in, &kw, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                           flags, &value, &result);
             g_noticed = 0;  /* (a fit's notices: read by Model.m after every fit) */
             plhs[0] = ml_first_field(result);
             return;
@@ -2758,11 +2791,8 @@ static void cmd_fit(ML_ARGS) {
         plhs[0] = mxCreateDoubleMatrix(0, 0, mxREAL);
     }
     int64_t n_dst = op != 0 ? 1 : 0;
-    ML_CHECK_N("fit", ml_member_call_named(
-        family, state, fop, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
-        kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0, NULL, NULL,
-        NULL, NULL, NULL, n_dst, n_dst > 0 ? (void *const *)&dst : NULL, n_dst > 0 ? &drank : NULL,
-        n_dst > 0 ? &dshape : NULL, n_dst > 0 ? &dst_dtype : NULL, flags, &value, NULL));
+    ml_member_call(family, state, fop, &in, &kw, 0, NULL, NULL, NULL, NULL, NULL, n_dst, (void *const *)&dst, &drank,
+                   &dshape, &dst_dtype, flags, &value, NULL);
     g_noticed = 0;  /* (a fit's notices: read by Model.m after every fit) */
 }
 
@@ -2777,20 +2807,18 @@ static void cmd_call(ML_ARGS) {
     int64_t op = ml_i64(prhs[3], "op"), query = ml_i64(prhs[4], "query");
     /* thin5-g2: an optional 9th argument, the method data's 'xform' (Model.m call_method): the method states an x form */
     int xform = nrhs > 8 && ml_i64(prhs[8], "xform") != 0;
-    ml_xarg x;
-    ml_x_of(prhs[5], &x);
-    int64_t ny = 0, ycols = 0, y_dtype = 0, nw = 0, w_dtype = 0;
-    const void *yv = ml_y_of(prhs[6], &ny, &ycols, &y_dtype);
-    const void *w = ml_w_of(prhs[7], &nw, &w_dtype);
+    /* (w: SCORE's sample_weight; Model.m passes [] for every other method) */
+    ml_inputs in;
+    ml_inputs_of(prhs[5], prhs[6], prhs[7], &in);
+    ml_named kw;
+    memset(&kw, 0, sizeof kw);
     int64_t flags = (query >= 0 ? query + 1 : 0);
     g_noticed = 0;  /* (adapters3, wire6 W6-2: the calls below ask for their warnings, MOJOLEARN_CALL_NOTICES) */
     if (op == MOJOLEARN_OP_SCORE) {
         double value = 0.0;
         /* lane behind-c-b (E1): through mojolearn_member_call_named (was mojolearn_member_call) */
-        ML_CHECK_N("score", ml_member_call_named(
-            family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, 0, NULL, NULL,
-            NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
-            flags | MOJOLEARN_CALL_NOTICES, &value, NULL));
+        ml_member_call(family, state, op, &in, &kw, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, flags,
+                       &value, NULL);
         plhs[0] = ml_scalar(value);
         ml_warn_noticed(family, state);
         return;
@@ -2799,16 +2827,16 @@ static void cmd_call(ML_ARGS) {
     /* lane behind-c-b (E2): the form asked with this call's own arguments (`ml_call_form`; a method without X is sized
        by y by the core). thin5-g2: a method stating an x form, given X as its descriptor, presents its answer in X's
        terms (`ml_x_terms_dst`); every other method as before (one compare) */
-    ml_call_form(family, state, op, flags, &x, yv, ny, ycols, y_dtype, 0, form);
-    int by_x = xform && x.data != NULL && (x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    ml_call_form(family, state, op, flags, &in.x, in.y, in.ny, in.ycols, in.y_dtype, 0, form);
+    int by_x = xform && in.x.data != NULL && (in.x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
     int to_dst = by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
+    in.w = NULL;  /* (no weights but SCORE's, as before) */
+    in.nw = 0;
     if (!to_dst) {
         double value = 0.0;
         int64_t result = 0;
-        ML_CHECK_N("call", ml_member_call_named(family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols,
-                                                y_dtype, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0,
-                                                NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
-                                                flags | MOJOLEARN_CALL_NOTICES, &value, &result));
+        ml_member_call(family, state, op, &in, &kw, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, flags,
+                       &value, &result);
         plhs[0] = ml_first_field(result);
         ml_warn_noticed(family, state);
         return;
@@ -2821,10 +2849,8 @@ static void cmd_call(ML_ARGS) {
     void *dst = mxGetData(plhs[0]);
     int64_t drank = form[3] == 1 ? 1 : 2, extent[2] = {out_rows, out_cols};
     const int64_t *dshape = extent;
-    ML_CHECK_N("call", ml_member_call_named(
-        family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, NULL, 0, 0, 0, NULL, NULL, NULL,
-        NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, (void *const *)&dst, &drank, &dshape, &dst_dtype,
-        flags | MOJOLEARN_CALL_NOTICES, NULL, NULL));
+    ml_member_call(family, state, op, &in, &kw, 0, NULL, NULL, NULL, NULL, NULL, 1, (void *const *)&dst, &drank, &dshape,
+                   &dst_dtype, flags, NULL, NULL);
     ml_warn_noticed(family, state);
 }
 
@@ -2845,12 +2871,9 @@ static void cmd_call_named(ML_ARGS) {
     int64_t wr = ml_i64(prhs[14], "want_result");
     int want = (wr & 1) != 0;
     g_ml_given = (wr & 4) != 0;
-    ml_xarg x;
-    ml_x_of(prhs[5], &x);
+    ml_inputs in;
+    ml_inputs_of(prhs[5], prhs[6], prhs[7], &in);
     int64_t flags = ml_i64(prhs[4], "flags");
-    int64_t ny = 0, ycols = 0, y_dtype = 0, nw = 0, w_dtype = 0;
-    const void *yv = ml_y_of(prhs[6], &ny, &ycols, &y_dtype);
-    const void *w = ml_w_of(prhs[7], &nw, &w_dtype);
     ml_named kw;
     ml_named_of(prhs[8], prhs[9], prhs[10], &kw);
     int64_t n_dst = ml_i64(prhs[11], "n_dst");
@@ -2858,7 +2881,7 @@ static void cmd_call_named(ML_ARGS) {
         (int64_t)mxGetNumberOfElements(prhs[13]) < n_dst) {
         ml_fail("mojolearn: the method's outputs are malformed");
     }
-    int by_x = (wr & 2) != 0 && x.data != NULL && (x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
+    int by_x = (wr & 2) != 0 && in.x.data != NULL && (in.x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     if (n_dst > 0) {
         /* ABI 14 (lane adapters2): the PRESENTED form; an output the core presents in a RESULT field (TEXT labels; an
@@ -2866,7 +2889,7 @@ static void cmd_call_named(ML_ARGS) {
            back), no dst. Lane behind-c-b (E2): asked with this call's own arguments and keyword count (`ml_call_form`).
            thin5-g2: a method stating an x form given X as its descriptor, an answer no MATLAB dst holds as written read
            from the RESULT (laid out by the core in X's terms) */
-        ml_call_form(family, state, op, flags, &x, yv, ny, ycols, y_dtype, kw.n, form);
+        ml_call_form(family, state, op, flags, &in.x, in.y, in.ny, in.ycols, in.y_dtype, kw.n, form);
         int to_dst = by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
         if (!to_dst) {
             n_dst = 0;
@@ -2897,12 +2920,8 @@ static void cmd_call_named(ML_ARGS) {
     double value = 0.0;
     int64_t result = 0;
     g_noticed = 0;  /* (adapters3, wire6 W6-2: the call asks for its warnings, MOJOLEARN_CALL_NOTICES) */
-    ML_CHECK_N("call_named", ml_member_call_named(
-        family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
-        kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0, NULL, NULL,
-        NULL, NULL, NULL, n_dst, n_dst > 0 ? (void *const *)dsts : NULL, n_dst > 0 ? dranks : NULL,
-        n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, &value,
-        want ? &result : NULL));
+    ml_member_call(family, state, op, &in, &kw, 0, NULL, NULL, NULL, NULL, NULL, n_dst, (void *const *)dsts, dranks,
+                   dshapes, ddtypes, flags, &value, want ? &result : NULL);
     g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
     plhs[1] = ml_scalar(value);
     if (result != 0) {
@@ -2958,35 +2977,27 @@ static void cmd_call_rich(ML_ARGS) {
     int64_t op = ml_i64(prhs[3], "op");
     int64_t flags = ml_i64(prhs[4], "flags");
     const mxArray *X = prhs[5], *Y = prhs[6];
-    ml_xarg x;
-    memset(&x, 0, sizeof x);
-    const void *xv = NULL;
-    int64_t xrows = 0, xcols = 0, x_dtype = MOJOLEARN_DTYPE_F32;
-    if (!ml_is_none(X) && (mxGetClassID(X) == mxUINT8_CLASS || mxGetClassID(X) == mxINT64_CLASS)) {
-        xv = mxGetData(X);
-        xrows = 1;
-        xcols = (int64_t)mxGetNumberOfElements(X);
-        x_dtype = mxGetClassID(X) == mxUINT8_CLASS ? MOJOLEARN_DTYPE_U8 : MOJOLEARN_DTYPE_I64;
-    } else {
-        ml_x_of(X, &x);
-        xv = x.data;
-        xrows = x.rows;
-        xcols = x.cols;
-        x_dtype = x.dtype;
+    /* X, y and the weights as every call packs them (ml_inputs_of); then an X of ids / bytes and a y of ids in their own
+       form. (prhs[7], the old y role, is not read: y goes as given, ABI 14; the slot stays so the rich call's other
+       positions keep their places in +mojolearn/Model.m) */
+    int x_own = !ml_is_none(X) && (mxGetClassID(X) == mxUINT8_CLASS || mxGetClassID(X) == mxINT64_CLASS);
+    int y_own = !ml_is_none(Y) && mxGetClassID(Y) == mxINT64_CLASS;
+    mxArray *none = mxCreateDoubleMatrix(0, 0, mxREAL);
+    ml_inputs in;
+    memset(&in, 0, sizeof in);
+    ml_inputs_of(x_own ? none : X, y_own ? none : Y, prhs[8], &in);
+    if (x_own) {
+        in.x.data = mxGetData(X);
+        in.x.rows = 1;
+        in.x.cols = (int64_t)mxGetNumberOfElements(X);
+        in.x.dtype = mxGetClassID(X) == mxUINT8_CLASS ? MOJOLEARN_DTYPE_U8 : MOJOLEARN_DTYPE_I64;
     }
-    int64_t ny = 0, ycols = 0, y_dtype = MOJOLEARN_DTYPE_F32, nw = 0, w_dtype = 0;
-    const void *yv = NULL;
-    if (!ml_is_none(Y) && mxGetClassID(Y) == mxINT64_CLASS) {
-        yv = mxGetData(Y);
-        ny = (int64_t)mxGetNumberOfElements(Y);
-        ycols = 1;
-        y_dtype = MOJOLEARN_DTYPE_I64;
-    } else {
-        /* (prhs[7], the old y role, is not read: y goes as given, ABI 14; the slot stays so the rich call's other
-           positions keep their places in +mojolearn/Model.m) */
-        yv = ml_y_of(Y, &ny, &ycols, &y_dtype);
+    if (y_own) {
+        in.y = mxGetData(Y);
+        in.ny = (int64_t)mxGetNumberOfElements(Y);
+        in.ycols = 1;
+        in.y_dtype = MOJOLEARN_DTYPE_I64;
     }
-    const void *w = ml_w_of(prhs[8], &nw, &w_dtype);
     ml_named kw;
     ml_named_of(prhs[9], prhs[10], prhs[11], &kw);
     const mxArray *akeys_in = prhs[12], *arrays = prhs[13];
@@ -3029,13 +3040,9 @@ static void cmd_call_rich(ML_ARGS) {
     double value = 0.0;
     int64_t result = 0;
     g_noticed = 0;  /* (adapters3, wire6 W6-2: the call asks for its warnings, MOJOLEARN_CALL_NOTICES) */
-    ML_CHECK_N("call_named", ml_member_call_named(
-        family, state, op, xv, xrows, xcols, x_dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
-        kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, (int64_t)na,
-        na > 0 ? akeys : NULL, na > 0 ? (const void *const *)adata : NULL, na > 0 ? aranks : NULL,
-        na > 0 ? ashapes : NULL, na > 0 ? adtypes : NULL, any_dst ? (int64_t)nout : 0,
-        any_dst ? (void *const *)dsts : NULL, any_dst ? dranks : NULL, any_dst ? dshapes : NULL,
-        any_dst ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, &value, want ? &result : NULL));
+    ml_member_call(family, state, op, &in, &kw, (int64_t)na, akeys, (const void *const *)adata, aranks, ashapes,
+                   adtypes, any_dst ? (int64_t)nout : 0, (void *const *)dsts, dranks, dshapes, ddtypes, flags, &value,
+                   want ? &result : NULL);
     g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
     if (nlhs > 6) {
         /* lane adapt2 (nn2b2 W1, held arrays): the arrays listed in prhs[18] (1-based positions in the block: a model's
