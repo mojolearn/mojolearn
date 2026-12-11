@@ -1129,38 +1129,56 @@ def _cb_asymmetric(doc: JsonDoc, root: Int, features: CatBoostFeatures) raises -
     return tree^
 
 
+def _cb_canonical_labels(doc: JsonDoc, arr: Int, count: Int) raises -> Bool:
+    if arr < 0 or Int(doc.kind[arr]) == J_NULL:
+        return False
+    if Int(doc.kind[arr]) != J_ARR or (doc.count[arr] != 0 and doc.count[arr] != count):
+        raise Error("ValueError: CatBoost JSON model: invalid class label count")
+    var j = 0
+    var child = doc.first[arr]
+    while child >= 0:  # driver-loop: over the exported classifier's labels, at import
+        if Int(doc.kind[child]) != J_NUM or doc.number(child) != Float64(j):
+            raise Error("NotImplementedError: CatBoost JSON model: ImportedTreeModel requires integer class labels 0..n_classes-1")
+        j += 1
+        child = doc.next[child]
+    return j != 0
+
+
 def _cb_class_labels(doc: JsonDoc, info: Int, count: Int) raises:
     # ImportedTreeModel exposes classes_ as 0..n_classes_-1. Do not
     # silently give that mapping for a model trained under different labels.
     var labels = doc.get(info, "class_params")
     if labels < 0:
         labels = doc.get(info, "multiclass_params")
-    if labels < 0:
-        return
-    if Int(doc.kind[labels]) != J_OBJ:
-        raise Error("ValueError: CatBoost JSON model: invalid class_params")
-    for part in range(2):  # small-loop: external labels and the mapping of scores to those labels
-        var arr = doc.get(labels, "class_names" if part == 0 else "class_to_label")
-        if arr < 0 or Int(doc.kind[arr]) == J_NULL:
-            continue
-        if Int(doc.kind[arr]) != J_ARR or (doc.count[arr] != 0 and doc.count[arr] != count):
-            raise Error("ValueError: CatBoost JSON model: invalid class label count")
-        var j = 0
-        var child = doc.first[arr]
-        while child >= 0:  # driver-loop: over the exported classifier's labels, at import
-            if Int(doc.kind[child]) != J_NUM or doc.number(child) != Float64(j):
-                raise Error("NotImplementedError: CatBoost JSON model: ImportedTreeModel requires integer class labels 0..n_classes-1")
-            j += 1
-            child = doc.next[child]
+    if labels >= 0:
+        if Int(doc.kind[labels]) != J_OBJ:
+            raise Error("ValueError: CatBoost JSON model: invalid class_params")
+        if _cb_canonical_labels(doc, doc.get(labels, "class_names"), count):
+            return
+        var declared = doc.get(labels, "classes_count")
+        if declared >= 0 and doc.integer(declared) > 0:
+            if doc.integer(declared) != count:
+                raise Error("ValueError: CatBoost JSON model: classes_count differs from the score dimensions")
+            return
+        if _cb_canonical_labels(doc, doc.get(labels, "class_to_label"), count):
+            return
+    var processing = doc.get(doc.get(info, "params"), "data_processing_options")
+    _ = _cb_canonical_labels(doc, doc.get(processing, "class_names"), count)
 
 
 def _cb_objective(mut f: ImportedForest, doc: JsonDoc) raises:
     var info = doc.get(0, "model_info")
     var params = doc.get(info, "params")
     var loss = doc.get(params, "loss_function")
-    if loss < 0:
-        raise Error("ValueError: CatBoost JSON model: missing loss_function in model_info.params")
-    var name = doc.string(doc.need(loss, "type", "loss_function"))
+    var name: String
+    if loss >= 0:
+        name = doc.string(doc.need(loss, "type", "loss_function"))
+    else:
+        # CatBoost GetLossDescription also accepts a serialized standalone
+        # description when the model did not keep the training parameters.
+        var stored = doc.need(info, "loss_function", "model_info")
+        var desc = json_parse(doc.decoded_string(stored))
+        name = desc.string(desc.need(0, "type", "loss_function"))
     f.objective_name = name
     if name == "Logloss" or name == "CrossEntropy":
         if f.n_groups != 1:
