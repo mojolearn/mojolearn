@@ -34,7 +34,8 @@ hosts) is little-endian, so `_load64`/`_load32` assemble little-endian and
 say so here rather than pretending to a portability their original never
 had.
 
-Host-side only, like theirs: the GPU never hashes a string.
+Text input is hashed on the host. The short-string functions also run on
+the GPU for the decimal spelling of imported CatBoost integer categories.
 """
 
 # Some primes between 2^63 and 2^64 for various uses (city.cpp:51-54).
@@ -47,10 +48,12 @@ comptime K3 = UInt64(0xC949D7C7509E6557)
 comptime K_MUL = UInt64(0x9DDFEA08EB382D69)
 
 
+# The caller selects the CityHash length case before these fixed-size loads.
+# Direct byte reads avoid linking a host bounds-error handler into GPU code.
 def _load64(s: Span[UInt8, _], i: Int) -> UInt64:
     var v = UInt64(0)
     for k in range(8):
-        v |= UInt64(s[i + k]) << UInt64(8 * k)
+        v |= UInt64(s.unsafe_ptr()[unsafe_offset=i + k]) << UInt64(8 * k)
     return v
 
 
@@ -59,7 +62,7 @@ def _load32(s: Span[UInt8, _], i: Int) -> UInt64:
     # (city.cpp:85-86), so the zero extension happens here.
     var v = UInt64(0)
     for k in range(4):
-        v |= UInt64(s[i + k]) << UInt64(8 * k)
+        v |= UInt64(s.unsafe_ptr()[unsafe_offset=i + k]) << UInt64(8 * k)
     return v
 
 
@@ -104,9 +107,9 @@ def _hash_len_0_to_16(s: Span[UInt8, _], length: Int) -> UInt64:
         var a = _load32(s, 0)
         return _hash_len_16(UInt64(length) + (a << 3), _load32(s, length - 4))
     if length > 0:
-        var a = s[0]
-        var b = s[length >> 1]
-        var c = s[length - 1]
+        var a = s.unsafe_ptr()[unsafe_offset=0]
+        var b = s.unsafe_ptr()[unsafe_offset=length >> 1]
+        var c = s.unsafe_ptr()[unsafe_offset=length - 1]
         var y = UInt32(a) + (UInt32(b) << 8)
         var z = UInt32(length) + (UInt32(c) << 2)
         return _shift_mix(UInt64(y) * K2 ^ UInt64(z) * K3) * K2
