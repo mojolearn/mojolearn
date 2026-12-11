@@ -203,32 +203,8 @@ fn refusal_field(result: i64, name: &CStr) -> Option<Option<String>> {
     text_field_raw(result, name).unwrap_or(None)
 }
 
-/// The public field names of a refusal's RESULT, in its order, read RAW as [`refusal_field`] reads (a failed read ends
-/// the list).
-fn refusal_names(result: i64) -> Vec<String> {
-    let mut form = [0i64; 4];
-    // SAFETY: a live result handle; form is 4 writable words ("form[4]").
-    if unsafe { sys::mojolearn_result_form(result, form.as_mut_ptr()) } != 0 {
-        return Vec::new();
-    }
-    let mut names = Vec::new();
-    for index in 0..form[1].max(0) {
-        // driver-loop: over the refusal's few fields, once per refusal
-        let mut len = 0i64;
-        // SAFETY: buf NULL with cap 0 asks the name's length alone.
-        if unsafe { sys::mojolearn_result_name(result, index, ptr::null_mut(), 0, &mut len) } != 0 {
-            break;
-        }
-        let Some(mut buf) = usize::try_from(len).ok().and_then(|n| zeroed::<u8>(n + 1, "a field name").ok()) else { break };
-        // SAFETY: buf holds len + 1 writable bytes and cap says so; the name is NUL-ended.
-        if unsafe { sys::mojolearn_result_name(result, index, buf.as_mut_ptr().cast::<c_char>(), len + 1, &mut len) } != 0 {
-            break;
-        }
-        buf.truncate(usize::try_from(len).unwrap_or(0).min(buf.len() - 1));
-        names.push(String::from_utf8_lossy(&buf).into_owned());
-    }
-    names
-}
+// (Deleted, lane fields-form: `refusal_names`, the refusal's names by mojolearn_result_form and two
+// mojolearn_result_name calls each; core_error reads them from the refusal's one read, ResultRead::raw.)
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
