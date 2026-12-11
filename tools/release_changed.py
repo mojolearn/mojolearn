@@ -51,11 +51,20 @@ CHANGED against every prior is run. THE SEVEN INVARIANTS (cicd-eval-AUDIT.md sec
   7. RECORD ALL. No prior (core_verify_column.sh without --reuse-unchanged; tools/release_capi.py --record-all,
      tools/record_identity_column.sh --record-all) runs every unit.
 
-KNOWN LIMIT (stated, not hidden): the package version is compiled into every library (core/member_schema_hash.mojo
-SCHEMA_PACKAGE_VERSION, in the front's closure and written into saved model states), so a version bump moves every
-key: against an earlier RELEASE every unit is CHANGED. Reuse takes effect between runs of one version (a column
-recorded in advance, a refreeze after the references are recorded), as AGENTS.md "Every check runs once per content"
-asks.
+THE VERSION (audit changed-only, 2026-12-10, D1). The version's one literal is core/package_version.mojo, compiled
+into the C root (the split FRONT) only; every other reader asks core/package_version_read.mojo at run time, so a split
+unit's key and bytes do not move with a release, and the front is keyed without the literal when its proof holds
+(tools/ops/capi_split.py KEY_VERSION_MODULE). Across versions a unit is taken only when both keys keyed the front so
+and the build's keys mark the unit `version_free` (no lane of it digests bytes that embed the version: a saved program,
+a recipe record, a runtime report, a capture). THAT FACT HAS NO PRODUCER YET (OWED, cicd/changed-only AUDIT: a
+generated per-lane fact; the import graph cannot prove it, because the lanes run in the front's hubs and reach family
+code through plans, entry tables and seams), so today every unit is CHANGED across a release, as before; reuse takes
+effect between runs of one version (a column recorded in advance, a refreeze after the references are recorded). A
+SINGLE library carries the version in its one compile: across a release its bytes move and every unit is CHANGED.
+
+Also bound and compared (audit changed-only): the library's name (a record of another column's library is refused by
+name), and the runtime libraries the shipped keys name beside the library (tools/ops/capi_wheel.py pack: the Mojo
+runtime and codecs every lane loads).
 
 PARALLEL PLAN: the cost is hashing the libraries (a split build's units are tens of files of up to hundreds of MB):
 every file is hashed on a thread pool sized from the cores (hashlib releases the GIL on large reads); the per-unit
@@ -185,6 +194,14 @@ def bind(lib_dir, name, workers_n=None):
     for unit, row in sorted((keys.get("units") or {}).items()):
         if isinstance(row, dict) and row.get("file"):
             want[row["file"]] = row.get("library_sha256", "-")
+    # audit changed-only (2026-12-10): the RUNTIME the lanes load (the Mojo runtime and codec libraries the wheel ships
+    # beside the front: tools/ops/capi_wheel.py pack names them in the shipped keys' "runtime") is bound like the
+    # libraries: a runtime of other bytes in the directory under test binds nothing
+    runtime = keys.get("runtime")
+    if runtime is not None and not isinstance(runtime, dict):
+        out["why"] = "the keys' runtime is not a table of files"
+        return out
+    want.update(runtime or {})
     bad = sorted(f for f, s in want.items() if not s or s == "-")
     if bad:
         out["why"] = "the build recorded no bytes for %s" % ", ".join(bad[:4])
@@ -270,9 +287,26 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed):
     # invariant 5
     if (pk.get("target"), pk.get("mode")) != (nk.get("target"), nk.get("mode")):
         return ["the prior is of %s %s, not %s %s" % (pk.get("target"), pk.get("mode"), nk.get("target"), nk.get("mode"))]
-    if pk.get("version") != nk.get("version") or nk.get("version") in (None, "-"):
-        return ["the prior is of version %s, now %s" % (pk.get("version"), nk.get("version"))]
+    # audit changed-only (2026-12-10): THE COLUMN IS THE LIBRARY. A prior of another library (another vendor's or
+    # target's column offered as a prior) is refused here by name, not left to a byte lookup that happens to miss
+    if not pk.get("library") or pk.get("library") in ("-",) or pk.get("library") != nk.get("library"):
+        return ["the prior is a record of %s, not %s" % (pk.get("library"), nk.get("library"))]
     nu, pu = (nk.get("units") or {}).get(unit), (pk.get("units") or {}).get(unit)
+    # THE VERSION (audit changed-only, D1). The version is compiled into the C root only (core/package_version.mojo):
+    # a split unit's bytes and key do not move with it, and the front is keyed without it (tools/ops/capi_split.py
+    # KEY_VERSION_MODULE, "front_less_version"). A unit's answer can still move with the version where a lane's digest
+    # covers bytes that embed it (a saved program, a recipe record, a runtime report): such a unit is CHANGED across a
+    # version. Across a version a unit is taken only when BOTH keys keyed the front without the version and the
+    # build's keys say the unit is `version_free` (the generated fact; absent: CHANGED). A single library carries the
+    # version in its one compile: its bytes move and the bytes check below makes every unit CHANGED.
+    if nk.get("version") in (None, "-"):
+        return ["the build's keys name no version"]
+    if pk.get("version") != nk.get("version"):
+        free = (isinstance(nu, dict) and isinstance(pu, dict) and nu.get("version_free") is True
+                and nu.get("front_less_version") is True and pu.get("front_less_version") is True)
+        if not free:
+            return ["the prior is of version %s, now %s, and unit %s is not known to be version-free (a lane of it may "
+                    "digest bytes that embed the version)" % (pk.get("version"), nk.get("version"), unit)]
     # invariant 2
     if not isinstance(nu, dict) or not nu.get("key"):
         return ["the build wrote no key for unit %s" % unit]
@@ -281,6 +315,9 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed):
     if nu["key"] != pu["key"]:
         why.append("its key moved (a byte of its sources, the front's, its table, references, reached units, flags, "
                    "toolchain or build steps changed)")
+    # audit changed-only: THE RUNTIME the lanes load (bound in `bind`): the prior's runtime libraries' bytes
+    if (nk.get("runtime") or {}) != (pk.get("runtime") or {}):
+        why.append("the runtime libraries beside the library are not the prior's bytes")
     # invariant 3: THE SAME BYTES
     helpers = sorted(f for f in (nk.get("libraries") or {}) if f.startswith(HELPER_PREFIX))
     helpers += sorted(f for f in (pk.get("libraries") or {}) if f.startswith(HELPER_PREFIX) and f not in helpers)
@@ -312,8 +349,10 @@ def _unit_against(unit, now, prior, lanes_now, allow_owed):
     if doc.get("exit") != rc:
         why.append("its prior document says exit %s, its run %s" % (doc.get("exit"), rc))
     prov = doc.get("provenance") or {}
-    if prov.get("version") != nk.get("version") or prov.get("numeric_mode") != nk.get("mode"):
-        why.append("its prior document is of %s %s" % (prov.get("version"), prov.get("numeric_mode")))
+    # the prior's document is of the version its own keys name (equal to now's unless the unit is version-free above)
+    if prov.get("version") != pk.get("version") or prov.get("numeric_mode") != nk.get("mode"):
+        why.append("its prior document is of %s %s (its keys: %s %s)" % (prov.get("version"), prov.get("numeric_mode"),
+                                                                       pk.get("version"), pk.get("mode")))
     if (doc.get("selection") or {}).get("tamper"):
         why.append("its prior document is a tampered run")
     cells = doc.get("cells") or []
