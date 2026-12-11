@@ -3613,81 +3613,9 @@ static void cmd_attribute_items(ML_ARGS) {
     plhs[0] = ml_scalar((double)items);
 }
 
-/* 'attribute_states', handle, name[, estimator] -> [handles (int64 column), families, classes (cell), notice_texts,
- * notice_categories, listed (the core's STATES form: a list; thin6-g2b)]: a HANDLE-VALUED attribute (best_estimator_, estimators_, kernel_) as NEW states the caller owns
- * (Model.m adopts each at once), or a meta-estimator's RESULT attribute (cv_results_, best_params_: then a struct
- * {ml_fields: names, values}) with the warnings its RESULT carries (Model.m raises them). */
-static void cmd_attribute_states(ML_ARGS) {
-    (void)nlhs;
-    ML_NEED(3);
-    int64_t state = ml_i64(prhs[1], "handle");
-    char *attribute = ml_text(prhs[2], "attribute");
-    int64_t result = 0;
-    ML_CHECK("estimator_result", ml_estimator_result(state, attribute, &result));
-    g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
-    int64_t rows = 0, cols = 0, dtype = 0;
-    int64_t rc = ml_result_get(result, attribute, NULL, 0, -1, &rows, &cols, &dtype);
-    if (rc == 0 && dtype == MOJOLEARN_DTYPE_ESTIMATOR) {
-        /* the families and the handles: every handle is a new state the caller owns, held by this command (freed by
-         * any later error) until MATLAB has the outputs */
-        int64_t frows = 0, fcols = 0, fdtype = 0;
-        int64_t n = rows * (cols > 0 ? cols : 1);
-        rc = ml_result_get(result, "family", NULL, 0, -1, &frows, &fcols, &fdtype);
-        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
-        if (n < 0 || frows * (fcols > 0 ? fcols : 1) != n) {
-            ml_fail("mojolearn: attribute %s answered %lld states", attribute, (long long)n);
-        }
-        int64_t *families = (int64_t *)mxMalloc(sizeof(int64_t) * (n > 0 ? (size_t)n : 1));
-        int64_t *handles = (int64_t *)mxMalloc(sizeof(int64_t) * (n > 0 ? (size_t)n : 1));
-        if (n > 0) {
-            rc = ml_result_get(result, "family", families, n * 8, MOJOLEARN_DTYPE_I64, &frows, &fcols, &fdtype);
-            if (rc == 0) rc = ml_result_get(result, attribute, handles, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
-            if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
-        }
-        for (int64_t i = 0; i < n; i++) ml_hold_state(families[i], handles[i]);
-        int listed = 0;
-        if (nlhs > 5) {
-            /* thin6-g2b: one state or a list of them is the core's PRESENTED form (STATE / STATES,
-             * mojolearn_estimator_attribute_form), as R reads it (glue ml_attribute_states); the generated "lists" of
-             * the MATLAB schema data is no longer read. prhs[3]: the estimator's class */
-            int64_t form[6] = {0, 0, 0, 0, 0, 0};
-            const char *est = nrhs > 3 ? ml_text(prhs[3], "estimator") : "";
-            ML_CHECK("attribute_form", ml_estimator_attribute_form(est, state, attribute, form));
-            listed = form[0] == MOJOLEARN_PRESENT_STATES;
-        }
-        mxArray *nt = NULL, *nc = NULL;
-        ml_result_notices(result, &nt, &nc);
-        ml_result_release(result);
-        plhs[3] = nt;
-        plhs[4] = nc;
-        plhs[0] = mxCreateNumericMatrix((mwSize)n, 1, mxINT64_CLASS, mxREAL);
-        plhs[1] = mxCreateDoubleMatrix((mwSize)n, 1, mxREAL);
-        plhs[2] = mxCreateCellMatrix((mwSize)n, 1);
-        for (int64_t i = 0; i < n; i++) {
-            ((int64_t *)mxGetData(plhs[0]))[i] = handles[i];
-            mxGetPr(plhs[1])[i] = (double)families[i];
-            int64_t length = 0;
-            char *cls = NULL;
-            if (ml_class_text(handles[i], &cls, &length) != 0 || cls == NULL) cls = (char *)"";
-            mxSetCell(plhs[2], (mwIndex)i, ml_cstr(cls));
-        }
-        if (nlhs > 5) plhs[5] = mxCreateLogicalScalar(listed);
-        return;
-    }
-    if (nlhs > 5) plhs[5] = mxCreateLogicalScalar(0);
-    if (rc != 0 && rc != 1) ml_raise_core_freeing("result_get", rc, result);
-    /* a RESULT attribute (every field by name) */
-    mxArray *names = NULL, *values = NULL, *nt = NULL, *nc = NULL;
-    ml_result_fields(result, &names, &values, &nt, &nc, NULL);
-    static const char *fields[] = {"ml_fields", "values"};
-    plhs[0] = mxCreateStructMatrix(1, 1, 2, fields);
-    mxSetField(plhs[0], 0, "ml_fields", names);
-    mxSetField(plhs[0], 0, "values", values);
-    plhs[1] = mxCreateDoubleMatrix(0, 0, mxREAL);
-    plhs[2] = mxCreateCellMatrix(0, 0);
-    plhs[3] = nt;  /* (audit-matlab: the RESULT's warnings were read and dropped here) */
-    plhs[4] = nc;
-}
+/* (Deleted, lane adopt-r-matlab (core-forms B1): 'attribute_states', a handle-valued attribute's NEW states from
+ * mojolearn_estimator_result and a mojolearn_estimator_attribute_form call for one state or a list, or a meta-estimator's
+ * RESULT attribute's fields: 'present' answers both in one RESULT, its "@form" saying which, with its warnings.) */
 
 /* 'class', handle -> the Python class name of a state (made by name, loaded, cloned or handed out). */
 static void cmd_class(ML_ARGS) {
@@ -4540,12 +4468,12 @@ static const ml_entry ml_commands[] = {
     {"free", cmd_free, 0}, {"describe", cmd_describe, 1}, {"method", cmd_method, 1},
     {"method_outputs", cmd_method_outputs, 3}, {"fit", cmd_fit, 1}, {"call", cmd_call, 1},
     /* (thin6-g2b: the room of each command is the most outputs it can set: call_named's 7th (the RESULT's form),
-     * call_rich's 7th (the held arrays), function_call's 5th (the formed RESULT), attribute_states' 6th (listed); the
-     * table said 6 / 6 / 4 / 5, so mexFunction refused the call Model.m makes with that many outputs) */
+     * call_rich's 7th (the held arrays), function_call's 5th (the formed RESULT); the table said 6 / 6 / 4, so
+     * mexFunction refused the call Model.m makes with that many outputs) */
     {"call_named", cmd_call_named, 7}, {"call_rich", cmd_call_rich, 7}, {"notices", cmd_notices, 2},
     {"attribute", cmd_attribute, 1},
     {"set_attribute", cmd_set_attribute, 0},
-    {"attribute_states", cmd_attribute_states, 6}, {"class", cmd_class, 1}, {"clone", cmd_clone, 2},
+    {"class", cmd_class, 1}, {"clone", cmd_clone, 2},
     {"present", cmd_present, 3}, {"get_params", cmd_get_params, 1}, {"closed", cmd_closed, 0},
     {"state_class", cmd_state_class, 1}, {"attribute_items", cmd_attribute_items, 1},
     {"index_base", cmd_index_base, 0},
