@@ -32,6 +32,8 @@ from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
 import xtrees.tree_import_host as host
 import xtrees.tree_import_device as device
+import xtrees.tree_import_shap_host as shap_host
+import xtrees.tree_import_shap_device as shap_device
 
 
 def import_load(source: String, is_path: Bool, format: Int, meta: Int) raises -> Int:
@@ -61,6 +63,38 @@ def import_release(handle: Int) raises:
         host.import_release(handle)
     else:
         device.import_release(handle)
+
+
+def import_class_labels(handle: Int, mut text: Bool) raises -> List[Int64]:
+    comptime if CPU_COLUMN_BUILD:
+        return host.import_class_labels(handle, text)
+    else:
+        return device.import_class_labels(handle, text)
+
+
+def import_shap_contribs_of(handle: Int, x: List[Float32], n: Int, d: Int, k: Int) raises -> List[Float32]:
+    """The model's own contributions layout (n x k x (d + 1), the expected value last) from the stored covers, as
+    the member's predict(pred_contribs=True) computes them (xtrees/import_member.mojo `_predict`)."""
+    var ev = List[Float32](length=max(k, 1), fill=0.0)
+    var meta = List[Int32](length=3, fill=0)
+    var out = List[Float32](length=n * k * (d + 1), fill=-12345.0)
+    var e: Int
+    comptime if CPU_COLUMN_BUILD:
+        e = shap_host.import_shap_prepare(handle, 0, 0, d, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()))
+    else:
+        e = shap_device.import_shap_prepare(handle, 0, 0, d, Int(ev.unsafe_ptr()), Int(meta.unsafe_ptr()))
+    var width = 8
+    while width < min(Int(meta[0]), Int(meta[1])) + 1:
+        width *= 2
+    comptime if CPU_COLUMN_BUILD:
+        shap_host.import_shap_contribs(e, Int(x.unsafe_ptr()), Int(out.unsafe_ptr()), n, Int(meta[0]), width, False)
+        shap_host.import_shap_release(e)
+    else:
+        shap_device.import_shap_contribs(e, Int(x.unsafe_ptr()), Int(out.unsafe_ptr()), n, Int(meta[0]), width,
+                                         False)
+        shap_device.import_shap_release(e)
+    _ = ev^  # written by the prepare through its address
+    return out^
 
 
 def _nan() -> Float32:
@@ -560,12 +594,27 @@ def test_catboost_integer_categories_and_invalid_rows() raises:
                 "integer category must take the same split as its decimal string")
         x[3] = 1.5
         var refused = False
+        # lane cxb-catboost: the refusal leaves the caller's output untouched on the CPU and the GPU (the device
+        # checked the category words only after the scores were copied out)
+        scores[0] = -777.0
+        scores[1] = -777.0
         try:
             import_predict(h, Int(x.unsafe_ptr()), Int(scores.unsafe_ptr()), 2, 2, IMP_KIND_MARGIN, 0, 3, 0, False)
         except e:
             require("feature 1 at row 1" in String(e), "wrong categorical error location: " + String(e))
             refused = True
         require(refused, "nonintegral category must be refused")
+        require(scores[0] == -777.0 and scores[1] == -777.0, "a refused predict must not write its output")
+        var ids = List[Int32](length=6, fill=-9)
+        refused = False
+        try:
+            import_predict(h, Int(x.unsafe_ptr()), Int(ids.unsafe_ptr()), 2, 2, IMP_KIND_LEAF, 0, 3, 0, False)
+        except e:
+            refused = "feature 1 at row 1" in String(e)
+        require(refused, "nonintegral category must be refused for leaf ids too")
+        for i in range(6):
+            require(ids[i] == -9, "a refused leaf predict must not write its output")
+        _ = ids^
         _ = x^
         _ = scores^
     except e:
@@ -582,9 +631,25 @@ def test_catboost_invalid_split_and_missing_ctr_table() raises:
     var bad = onehot.replace('"split_type":"OneHotFeature"', '"split_type":"UnknownSplit"')
     require(bad != onehot, "one-hot export contains a categorical split")
     _refused(bad, "CatBoost")
-    var named = onehot.replace('"class_names":[0,1]', '"class_names":[10,20]')
+    # lane cxb-catboost: stored labels are the model's classes_ (were refused at load): integers as given, in
+    # score order; string labels load and predict, flagged as not expressible in int64
+    var named = onehot.replace('"class_names":[0,1]', '"class_names":[10,-20]')
     require(named != onehot, "classifier export contains its label order")
-    _refused(named, "CatBoost")
+    var hn = _load(named)
+    var text = True
+    var labels = import_class_labels(hn, text)
+    require(not text and len(labels) == 2 and labels[0] == 10 and labels[1] == -20, "stored integer class labels")
+    import_release(hn)
+    var worded = onehot.replace('"class_names":[0,1]', '"class_names":["no","yes"]')
+    require(worded != onehot, "classifier export with string labels")
+    var hw = _load(worded)
+    labels = import_class_labels(hw, text)
+    require(text and len(labels) == 0, "string class labels are flagged, not given as integers")
+    import_release(hw)
+    var plain = _load(onehot)
+    labels = import_class_labels(plain, text)
+    require(not text and len(labels) == 2 and labels[0] == 0 and labels[1] == 1, "the export's own labels 0, 1")
+    import_release(plain)
     var ctr_file = open(dir + "combination.json", "r")
     var combined = ctr_file.read()
     ctr_file.close()
@@ -604,6 +669,57 @@ def test_catboost_invalid_tree_shape_and_values() raises:
     _refused(tree.replace("[-2,3]", '["bad",3]'), "CatBoost")
     _refused(tree.replace("[-2,3]", "[-2]"), "CatBoost")
     _refused(tree.replace('"split_index":0', '"split_index":100'), "CatBoost")
+
+
+def test_catboost_scalar_bias() raises:
+    """Lane cxb-catboost: the one-number bias of older exports (CatBoost's JSON reader takes it) is read for one
+    output, x <= 1.5 -> 2 * -2 + 0.5, else 2 * 3 + 0.5; a model of several outputs needs one bias per output."""
+    var tree = String("""{"features_info":{"float_features":[{"feature_index":0,"flat_feature_index":0,
+"feature_id":"x","borders":[1.5],"has_nans":false,"nan_value_treatment":"AsFalse"}]},
+"model_info":{"params":{"loss_function":{"type":"RMSE","params":{}}}},"scale_and_bias":[2,0.5],
+"oblivious_trees":[{"leaf_weights":[3,1],"leaf_values":[-2,3],"splits":[{"float_feature_index":0,
+"border":1.5,"split_type":"FloatFeature","split_index":0}]}]}""")
+    var h = _load(tree)
+    var x: List[Float32] = [0.0, 1.5, 2.0]
+    var want: List[Float32] = [-3.5, -3.5, 6.5]
+    _same(_run(h, x, 3, 1, IMP_KIND_MARGIN, 0, 1, 1), want, "scalar bias margins")
+    import_release(h)
+    var multi = tree.replace('"leaf_values":[-2,3]', '"leaf_values":[-2,1,3,4]').replace(
+        '"type":"RMSE"', '"type":"MultiRMSE"')
+    _refused(multi, "one bias per output")
+    var vector = multi.replace('"scale_and_bias":[2,0.5]', '"scale_and_bias":[2,[0.5,0.25]]')
+    var hv = _load(vector)
+    var want2: List[Float32] = [-3.5, 2.25, -3.5, 2.25, 6.5, 8.25]
+    _same(_run(hv, x, 3, 1, IMP_KIND_MARGIN, 0, 2, 2), want2, "two-output margins with a bias per output")
+    import_release(hv)
+
+
+def test_catboost_numerical_tree_shap() raises:
+    """Lane cxb-catboost: TreeSHAP over a CatBoost model with numerical splits, from its leaf weights (covers 3 and
+    1 of 4): expected value 2 * (-2 * 3 + 3 * 1) / 4 + 0.5 = -1; a left row's contribution 2 * (-2 - -0.75) = -2.5,
+    a right row's 2 * (3 - -0.75) = 7.5 (each row sums to its margin). A one-hot model is refused by name."""
+    var tree = String("""{"features_info":{"float_features":[{"feature_index":0,"flat_feature_index":0,
+"feature_id":"x","borders":[1.5],"has_nans":false,"nan_value_treatment":"AsFalse"}]},
+"model_info":{"params":{"loss_function":{"type":"RMSE","params":{}}}},"scale_and_bias":[2,[0.5]],
+"oblivious_trees":[{"leaf_weights":[3,1],"leaf_values":[-2,3],"splits":[{"float_feature_index":0,
+"border":1.5,"split_type":"FloatFeature","split_index":0}]}]}""")
+    var h = _load(tree)
+    var x: List[Float32] = [0.0, 2.0]
+    var want: List[Float32] = [-2.5, -1.0, 7.5, -1.0]
+    _same(import_shap_contribs_of(h, x, 2, 1, 1), want, "CatBoost numerical contributions")
+    import_release(h)
+    var f = open(String(ORACLE_ROOT) + "/catboost_import/onehot.json", "r")
+    var onehot = f.read()
+    f.close()
+    var ho = _load(onehot)
+    var refused = False
+    try:
+        var xo: List[Float32] = [0.0, 0.0]
+        _ = import_shap_contribs_of(ho, xo, 1, 2, 1)
+    except e:
+        refused = "categorical" in String(e)
+    import_release(ho)
+    require(refused, "TreeSHAP over one-hot CatBoost splits is refused by name")
 
 
 def test_refusals() raises:
