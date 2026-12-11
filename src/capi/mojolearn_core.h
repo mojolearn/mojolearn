@@ -1370,6 +1370,14 @@ int64_t mojolearn_core_citation(char *buf, int64_t cap, int64_t *length);
  * 0 when this thread has none. Copies at most cap-1 bytes into buf and terminates it with NUL when
  * buf != NULL and cap > 0 (call with buf NULL to size a buffer). */
 int64_t mojolearn_core_last_error(char *buf, int64_t cap);
+/* ABI 15 (lane behind-c-a for behind-c-b B8; same bump): THE CALLING THREAD'S LAST REFUSAL AS A RESULT, read with the
+ * one RESULT reader (no adapter parses the text): "kind" TEXT rank 0 (the class word; "Error" when the text names
+ * none), "message" TEXT rank 0 (the text before its first "\n@" field line), "text" TEXT rank 0 (the whole text), one
+ * TEXT rank-0 field per "@<name>: <value>" line but "problem", and "problems" a LIST (in "@nesting") of TUPLE items
+ * (name, op, why) from the "@problem: <name>\t<op>\t<why>" lines, op MOJOLEARN_DTYPE_NONE for a value. Returns 0 with
+ * *result 0 when the thread holds no refusal; the thread's text is unchanged by the read. Free it with
+ * mojolearn_result_free. Refusal path only. */
+int64_t mojolearn_core_last_error_result(int64_t *result);
 
 /* This library's column (ABI 7): *device MOJOLEARN_DEVICE_CPU or _GPU, *vendor MOJOLEARN_VENDOR_*, *mode
  * MOJOLEARN_MODE_IDENTICAL or _FAST (each pointer may be NULL). An adapter compares it with the library it meant
@@ -1589,6 +1597,24 @@ int64_t mojolearn_member_output_form_x(int64_t family, int64_t state, int64_t op
  * for several columns), read from the table's piece words and Arrow formats only. Any other y_dtype is answered as
  * given. The two form entries refuse a fit-output ask whose y_dtype still carries MOJOLEARN_X_TABLE. */
 int64_t mojolearn_member_y_word(const void *y, int64_t y_dtype, int64_t *word);
+/* ABI 15 (lane behind-c-a, E2; unreleased, so added in the same bump): THE FORM OF THE COMING CALL, ASKED WITH THE
+ * CALL'S OWN ARGUMENTS. op, flags, x, rows, cols, x_dtype, y, y_rows, y_cols and y_dtype exactly as the coming
+ * mojolearn_member_call_named passes them (x a strided, table, sparse or text descriptor or a dense array; flags with its
+ * query field; MOJOLEARN_CALL_NOTICES and MOJOLEARN_CALL_CHECK_DST ignored), and n_keywords, the keyword count that call
+ * passes. form[MOJOLEARN_X_FORM_WORDS] as mojolearn_member_output_form_x (words 0 .. 7 mojolearn_member_output_form's,
+ * word 8 the answer's rank in X's terms, 9 .. 16 its extents; for an X that is no strided descriptor, word 3 and its
+ * three extents). The core makes the call's sizing ask itself: op MOJOLEARN_OP_FIT with a query field q (a fit output)
+ * is q's fit-output ask (MOJOLEARN_SIZE_FIT_OUTPUT), a FIT without one and a PARTIAL_FIT answer nothing to size and are
+ * refused in words; a strided X is read as the call reads it; a TABLE y's word is the one its fit keeps (the
+ * mojolearn_member_y_word rule: no second call), a strided y's element word beside MOJOLEARN_LAYOUT_STRIDED,
+ * MOJOLEARN_LAYOUT_Y_MATRIX as y_dtype carries it, y's columns the targets; X NULL with y given is sized by y's rows;
+ * MOJOLEARN_CALL_FORM_KEYWORDS asked with n_keywords > 0 answers MOJOLEARN_CALL_FORM_RESULT. Then: allocate the dst at
+ * words 8 .. 16 in dtype form[2] and call (MOJOLEARN_CALL_FORM_DST), or call with n_dst 0 and result
+ * (MOJOLEARN_CALL_FORM_RESULT), or ask mojolearn_member_list_counts (MOJOLEARN_CALL_FORM_LIST). One call (it replaces
+ * mojolearn_member_output_form / _output_form_x and, for a table y, mojolearn_member_y_word, which stay for C callers). */
+int64_t mojolearn_member_call_form(int64_t family, int64_t state, int64_t op, int64_t flags, const void *x,
+                                   int64_t rows, int64_t cols, int64_t x_dtype, const void *y, int64_t y_rows,
+                                   int64_t y_cols, int64_t y_dtype, int64_t n_keywords, int64_t *form);
 int64_t mojolearn_member_list_counts(int64_t family, int64_t state, int64_t op, int64_t flags, int64_t *counts,
                                      int64_t cap, int64_t *t);
 
@@ -1817,9 +1843,12 @@ int64_t mojolearn_estimator_method_for(int64_t state, int64_t method, int64_t n,
  * keywords, ESTIMATOR / TREE / BYTES values through handles, with no query, no dst and no array block). ABI 10: op
  * MOJOLEARN_OP_FIT runs a FIT METHOD WHOSE OUTPUTS ARE A RESULT (RandomTreesEmbedding's fit_transform: its width is
  * known only after the fit): the flags' query field is the method's *fit_output (mojolearn_estimator_method), no dst,
- * result may NOT be NULL; every other fit is mojolearn_member_fit's, except a plain fit (query 0) given KEYWORDS
- * (n_keywords > 0, ESTIMATOR values through handles: mojolearn_member_fit has no handles) or its keyword arrays
- * (n_arrays > 0), taken here with result NULL. ANY fit_output (fit_transform, fit_predict) asked here with n_dst 0
+ * result may NOT be NULL; a plain fit (query 0), with or without KEYWORDS (ESTIMATOR values through handles) or its
+ * keyword arrays (n_arrays > 0), is taken here with result NULL (lane behind-c-a, E1: ONE CALL ENTRY: every fit, partial
+ * step and call an adapter makes is this call; mojolearn_member_fit and mojolearn_member_call stay for C callers). A
+ * fit's TEXT y is its labels (y_rows x 1; n x c TEXT columns only for a y taken as given), a whole fit and a fit output
+ * written into its dsts answer MOJOLEARN_NOTICED as mojolearn_member_fit does, and MOJOLEARN_CALL_CHECK_DST is taken as
+ * mojolearn_member_call takes it. ANY fit_output (fit_transform, fit_predict) asked here with n_dst 0
  * and result not NULL is sized, allocated and kept by the core as the RESULT field named as the method's output (ABI
  * 11's rule for a fit); mojolearn_member_output_form answers a fit output whose width only its fit decides
  * (OneHotEncoder's categories, a binarizer's classes; a forecaster's forecast(y, h), sized by h and the fitted series)
@@ -2068,6 +2097,13 @@ int64_t mojolearn_estimator_param_names(int64_t state, int64_t deep, char *buf, 
 int64_t mojolearn_estimator_get_param_items(int64_t state, const char *key, double *numbers, int64_t numbers_cap,
                                             int64_t *integers, int64_t integers_cap, char *texts_buf,
                                             int64_t texts_cap, int64_t *count, int64_t *texts_length);
+/* ABI 15 (lane behind-c-a, E3; same bump): THE PARTS OF get_params()[key], SIZED BY THE CORE: *n_numbers, *n_integers
+ * and *texts_length are the element counts mojolearn_estimator_get_param_items writes into numbers, integers and
+ * texts_buf for this value (0 for a part the value has not; *texts_length without the NUL: give texts_cap
+ * *texts_length + 1). Allocate exactly those and call mojolearn_estimator_get_param_items once: no adapter keeps a
+ * table of the parts each kind has. Every pointer but key may be NULL. */
+int64_t mojolearn_estimator_get_param_sizes(int64_t state, const char *key, int64_t *n_numbers, int64_t *n_integers,
+                                            int64_t *texts_length);
 
 /* ABI 15: THE ELEMENTS of a DATETIMES get_params()[key] in the CALLER'S tick: int64 ticks of `unit` x `unit_count`
  * (the mojolearn_strided unit words: D 4, h 5, m 6, s 7, ms 8, us 9, ns 10; floored as numpy's astype), counted from
@@ -2206,6 +2242,24 @@ int64_t mojolearn_function_outputs(int64_t function, int64_t n, const char *cons
  * output returns at once. */
 int64_t mojolearn_function_output_dtypes(int64_t function, int64_t n_arrays, const char *const *array_keys,
                                          const int64_t *array_dtypes, int64_t n_dst, int64_t *dst_dtypes);
+/* ABI 15 (lane behind-c-a, E4; same bump): A FUNCTION'S OUTPUTS SIZED AND FORMED FOR THE CALL'S ARRAYS, in one call:
+ * mojolearn_function_outputs (dst_ranks, dst_dtypes one word per visible output, dst_shapes 8 per output) with the
+ * arrays' dtype words given (array_dtypes as mojolearn_function_call takes them; NULL: none follows), so an output whose
+ * dtype follows an input array is answered in it (mojolearn_function_output_dtypes' rule, folded in), and dst_forms[k]
+ * how the coming mojolearn_function_call takes visible output k: MOJOLEARN_CALL_FORM_DST (pass a buffer of dst_shapes[k]
+ * at dst_ranks[k] in dst_dtypes[k]), MOJOLEARN_CALL_FORM_RESULT (pass NULL: data-sized, made by the entry, or answered
+ * nested; read it from the RESULT by name), MOJOLEARN_CALL_FORM_NONE (absent for these values, or the sizes another
+ * output is cut by: pass NULL, nothing to read), MOJOLEARN_CALL_FORM_SCALAR (a number: its slot in `values`, in the
+ * outputs' order, kept whether it exists or not). An adapter allocates by dst_forms alone: no generated "follows" fact,
+ * no second call, no rule of its own on kinds, extents or nested outputs. */
+#define MOJOLEARN_CALL_FORM_NONE 4
+#define MOJOLEARN_CALL_FORM_SCALAR 5
+int64_t mojolearn_function_call_form(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
+                                     const double *numbers, const int64_t *integers, const char *const *texts,
+                                     const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,
+                                     const char *const *array_keys, const int64_t *ranks,
+                                     const int64_t *const *shapes, const int64_t *array_dtypes, int64_t *dst_ranks,
+                                     int64_t *dst_shapes, int64_t *dst_dtypes, int64_t *dst_forms);
 
 /* ONE CALL. dsts[k] is visible output k's buffer (dst_ranks[k], dst_shapes[k], dst_dtypes[k] as an array's; the
  * function's own dtype or any other, converted once), NULL to keep that output in the RESULT. `values` receives the

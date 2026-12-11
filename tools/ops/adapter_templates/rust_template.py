@@ -2567,15 +2567,14 @@ def function_rs(f, ind, names):
             # adapters4: an output of one RESULT field per key (genfix4 G4-1, FunctionOutput::Fields) or one allocated
             # in its input's float64 dtype (wire6 W6-6, matmul's product); lane forms-a: outputs in a container or cut
             # by their lengths (plan.container_of: FunctionOutput::Items / Rows / Parts)
-            # (lane thin3-g1, row 18: only whether an output follows an input's dtype; the core says which)
-            ("%sstatic %s: FunctionCell = FunctionCell::formed(%s, &[%s], %s, &[%s]);" % (
-                pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]),
-                "true" if f["follows"] else "false", function_forms(f))
+            # (lane behind-c-a, E4: no "follows" fact: mojolearn_function_call_form answers an output that follows an
+            # input's dtype in it, so the cell carries the by-key outputs and the forms only)
+            ("%sstatic %s: FunctionCell = FunctionCell::formed(%s, &[%s], &[%s]);" % (
+                pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]), function_forms(f))
              if function_forms(f) else
-             "%sstatic %s: FunctionCell = FunctionCell::shaped(%s, &[%s], %s);" % (
-                pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]),
-                "true" if f["follows"] else "false")
-             if f["by_key_outputs"] or f["follows"] else
+             "%sstatic %s: FunctionCell = FunctionCell::shaped(%s, &[%s]);" % (
+                pad, cell, c_lit(f["path"]), ", ".join(c_lit(n) for n in f["by_key_outputs"]))
+             if f["by_key_outputs"] else
              "%sstatic %s: FunctionCell = FunctionCell::new(%s);" % (pad, cell, c_lit(f["path"]))), ""]
     return out
 

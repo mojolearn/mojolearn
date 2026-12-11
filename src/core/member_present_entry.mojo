@@ -56,6 +56,11 @@ comptime PRESENT_CALL_LIST = 2
 #: RESULT, sized by the core with the keywords (the lane presented every such call as a RESULT, one copy of the whole
 #: output per call in every adapter where the plain call wrote into the caller's buffer)
 comptime PRESENT_CALL_KEYWORDS = 3
+#: lane behind-c-a (E4, mojolearn_function_call_form's per-output words; capi MOJOLEARN_CALL_FORM_NONE / _SCALAR): an
+#: output the call writes nowhere for these values (absent, or the sizes another output is cut by), and a number the
+#: call writes into its value slot
+comptime PRESENT_CALL_NONE = 4
+comptime PRESENT_CALL_SCALAR = 5
 
 
 def member_present_output(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,

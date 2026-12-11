@@ -1047,7 +1047,7 @@ func listShapes(m *Model, md *methodInfo, x Array) ([][2]int, error) {
 	xv, err := viewOf(x)
 	f32 := false
 	if err == nil {
-		form, ferr := m.presentedForm(md.op, md.queryFlags(), xv, arrayView{absent: true})
+		form, ferr := m.presentedForm(md.op, md.queryFlags(), xv, arrayView{absent: true}, 0)
 		err, f32 = ferr, DType(form[2]) == Float32
 	}
 	m.mu.Unlock()

@@ -2454,10 +2454,8 @@ def function_go(names, f):
     # output of one RESULT field per key ("fields_by_key", dtype "as_item") is read into its Fields (`byKey`)
     lists = bool(f["item_list_outputs"])
     by_key = ", byKey: []string{%s}" % ", ".join(go_str(n) for n in f["by_key_outputs"]) if f["by_key_outputs"] else ""
-    if f["follows"]:
-        # adapters4 (wire6 W6-6): an output whose dtype follows an input array's (matmul's product); lane thin3-g1
-        # (row 18): the core says which (mojolearn_function_output_dtypes), so only that the function has one
-        by_key += ", follows: true"
+    # (lane behind-c-a, E4: no `follows` word: mojolearn_function_call_form answers an output whose dtype follows an
+    # input array's in it, matmul's product)
     forms = function_forms(f)
     if forms:
         # nested and sizes outputs (the core's: no dst; Items / Map), handles, states, presented once per call

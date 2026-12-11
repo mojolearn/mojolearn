@@ -2358,17 +2358,13 @@ def function_lines(f, scope_names, scope, mode=None):
     out.append("inline %s %s(%s) {" % (ret, name, ", ".join(params)))
     # adapters4 (genfix4 G4-1): an output of one RESULT field per key (Outputs::fields)
     by_key = (", {%s}" % ", ".join(cstr(n) for n in f["by_key_outputs"])) if f["by_key_outputs"] else ""
-    if f["follows"]:
-        # adapters4 (wire6 W6-6; lane thin3-g1, row 18): an output whose dtype follows an input array's (matmul's
-        # product): the core says which (mojolearn_function_output_dtypes), so only that the function has one is written
-        by_key = "%s, true" % (by_key or ", {}")
+    # (lane behind-c-a, E4: no `follows` argument: mojolearn_function_call_form answers an output whose dtype follows
+    # an input array's in it, matmul's product)
     forms = function_forms_cpp(f)
     if forms:
         # lane forms-a (plan.container_of): outputs in a container (Entry::items / rows) or cut by their lengths
         # (Entry::parts), presented once per call (FunctionTable::apply_forms)
-        if not f["follows"]:
-            by_key = "%s, false" % (by_key or ", {}")
-        by_key += ", {%s}" % ", ".join(forms)
+        by_key = (by_key or ", {}") + ", {%s}" % ", ".join(forms)
     out.append("    static const detail::FunctionTable table(%s%s);  // found once per process" % (cstr(f["path"]),
                                                                                                 by_key))
     if mode == "array" and not dst_params:
