@@ -324,9 +324,20 @@ static lean_object *ml_est_wrap(int64_t family, int64_t state, lean_object *cons
 static ml_est *ml_est_of(b_lean_obj_arg o) { return (ml_est *)lean_get_external_data(o); }
 
 /* the lock a call naming the state takes: its own mutex (one state, one thread); the core takes the process lock */
-static void ml_enter(ml_est *e) { pthread_mutex_lock(&e->lock); }
+/* lane adopt-jl-lean (core-forms B1 / B3 / B4): the model whose call is being read on this thread, so a RESULT field of
+ * MOJOLEARN_DTYPE_ESTIMATOR (a handle the caller GAVE: a grid candidate's model, a get_params model, a param answer)
+ * is answered as the caller's own Estimator (`ml_given_field`); set while the model's lock is held */
+static __thread ml_est *t_given_owner = NULL;
 
-static void ml_leave(ml_est *e) { pthread_mutex_unlock(&e->lock); }
+static void ml_enter(ml_est *e) {
+    pthread_mutex_lock(&e->lock);
+    t_given_owner = e;
+}
+
+static void ml_leave(ml_est *e) {
+    if (t_given_owner == e) t_given_owner = NULL;
+    pthread_mutex_unlock(&e->lock);
+}
 
 /* ---- 1. load and check ------------------------------------------------------------------------------------------ */
 
@@ -1808,10 +1819,45 @@ static int ml_result_has(int64_t result, const char *name) {
 }
 
 static lean_object *ml_wrap_states(int64_t result, const char *field, int as_list);
+static lean_object *ml_find_state(b_lean_obj_arg v, int64_t h);
+
+/* lane adopt-jl-lean (core-forms B1 / B3 / B4; audit ADDENDA "ESTIMATOR fields"): a MOJOLEARN_DTYPE_ESTIMATOR field
+ * holds handles the caller GAVE (never new states: the core writes NEW states as int64 beside "family", read by
+ * `ml_wrap_states`). Each is answered as the Estimator the model on this thread was given holding it
+ * (`t_given_owner`'s named values, `ml_find_state`), else as its handle, as get_param answered a model this model was
+ * not given; rank 0 one value, else a list. Was: wrapped as NEW states, a second owner of the caller's state. */
+static lean_object *ml_given_field(int64_t result, const char *name, int64_t rank, int64_t n) {
+    int64_t *h = (int64_t *)calloc((size_t)(n > 0 ? n : 1), sizeof(int64_t));
+    if (h == NULL) return (ml_fail("out of memory"), NULL);
+    int64_t rows = 0, cols = 0, dtype = -1;
+    int64_t rc = n > 0 ? ml_result_get(result, name, h, n * 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype) : 0;
+    if (rc != 0) {
+        free(h);
+        snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_get", rc));
+        return NULL;
+    }
+    lean_object *arr = ml_empty_array();
+    for (int64_t j = 0; j < n; j++) {  /* small-loop(a value's given handles: a few) */
+        lean_object *found = NULL;
+        ml_est *o = t_given_owner;
+        for (size_t g = 0; o != NULL && o->given != NULL && found == NULL && g < lean_array_size(o->given); g++) {
+            found = ml_find_state(lean_ctor_get(lean_array_get_core(o->given, g), 1), h[j]);
+        }
+        arr = lean_array_push(arr, found != NULL ? found : ml_v_int(h[j]));
+    }
+    free(h);
+    if (rank == 0 && lean_array_size(arr) == 1) {
+        lean_object *one = lean_array_get_core(arr, 0);
+        lean_inc(one);
+        lean_dec(arr);
+        return one;
+    }
+    return ml_v_obj(V_LIST, arr);
+}
 
 /* Field `name` of a RESULT as a Lean value: a TEXT field its texts (one text alone at rank 0), an ESTIMATOR field the
- * new states it holds (adopted as Estimator objects), a NONE field none, a rank-0 number its scalar, else an NDArray
- * the field is copied into once (the RESULT is the core's). NULL on a refusal (t_err). */
+ * caller's own models (`ml_given_field`), a NONE field none, a rank-0 number its scalar, else an NDArray the field is
+ * copied into once (the RESULT is the core's). NULL on a refusal (t_err). */
 static lean_object *ml_result_field(int64_t result, const char *name) {
     int64_t rank = 0, shape[8] = {0}, rows = 0, cols = 0, dtype = -1;
     int64_t rc = ml_result_shape(result, name, &rank, shape);
@@ -1840,7 +1886,11 @@ static lean_object *ml_result_field(int64_t result, const char *name) {
         }
         return ml_v_obj(V_TEXTS, texts);
     }
-    if (dtype == MOJOLEARN_DTYPE_ESTIMATOR) return ml_wrap_states(result, name, rank > 0);
+    if (dtype == MOJOLEARN_DTYPE_ESTIMATOR) {
+        int64_t n = 1;
+        for (int64_t a = 0; a < rank && a < 8; a++) n *= shape[a];
+        return ml_given_field(result, name, rank, n);
+    }
     if (rank < 0 || rank > 8) {
         rank = cols ? 2 : 1;
         shape[0] = rows;
@@ -1939,7 +1989,6 @@ typedef struct ml_nest {
     int64_t np;              /* the "@nesting" paths */
     char **paths;            /* (owned; NULL when the RESULT is not nested) */
     int64_t *forms, *counts; /* MOJOLEARN_NESTING_LIST / _TUPLE, and each path's item count (owned) */
-    int states;              /* an ESTIMATOR field is read with its "family" field (ml_wrap_states): no key of its own */
 } ml_nest;
 
 static char *ml_nest_join(const char *path, const char *seg, size_t slen);
@@ -1988,11 +2037,8 @@ static int ml_nest_open(ml_nest *t, int64_t result, int nested) {
     if (t->names == NULL) return (ml_fail("out of memory"), -1);
     for (int64_t k = 0; k < t->n; k++) {  /* driver-loop: over the RESULT's field names (a handful) */
         if ((t->names[k] = ml_result_name_dup(result, k)) == NULL) return (ml_nest_close(t), -1);
-        int64_t rows, cols, dtype = -1;
-        if (!t->states && ml_result_get(result, t->names[k], NULL, 0, -1, &rows, &cols, &dtype) == 0 &&
-            dtype == MOJOLEARN_DTYPE_ESTIMATOR) {
-            t->states = 1;
-        }
+        /* (lane adopt-jl-lean: no dtype probe per field: an ESTIMATOR field is a handle given, read alone by
+         * `ml_given_field`, never with a "family" field; was one mojolearn_result_get per name to find one) */
     }
     if (!nested) return 0;
     int64_t rows = 0, cols = 0, dtype = -1, nf = 0, nc = 0;
@@ -2079,6 +2125,55 @@ static lean_object *ml_nest_leaf_items(lean_object *v, int64_t form) {
     return ml_v_obj(form == MOJOLEARN_NESTING_TUPLE ? V_TUPLE : V_LIST, arr);
 }
 
+/* THE KEY SEGMENTS (audit core-forms; header beside MOJOLEARN_NESTING_MAPPING): a path segment the core wrote from a
+ * caller's key, decoded into a malloc'ed text (the key a Value.fields entry names): a whole-segment mark "%T" True,
+ * "%F" False, "%N" None; then the "%r" (a float key's repr), "%i" (a negative int key) or "%s" (a text that is empty
+ * or all digits) prefix taken off; then "%2E" -> '.' and "%25" -> '%'. A plain segment is itself. NULL: out of
+ * memory. Once per mapping key. */
+static char *ml_seg_decode(const char *seg, size_t slen, size_t *len) {
+    char *out = (char *)malloc(slen + 6);
+    if (out == NULL) return NULL;
+    const char *mark = slen == 2 && seg[0] == '%' ? (seg[1] == 'T' ? "True" : seg[1] == 'F' ? "False" :
+                                                     seg[1] == 'N' ? "None" : NULL) : NULL;
+    if (mark != NULL) {
+        *len = strlen(mark);
+        memcpy(out, mark, *len + 1);
+        return out;
+    }
+    size_t i = (slen >= 2 && seg[0] == '%' && (seg[1] == 'r' || seg[1] == 'i' || seg[1] == 's')) ? 2 : 0, o = 0;
+    while (i < slen) {  /* small-loop(one key's bytes) */
+        if (i + 2 < slen && seg[i] == '%' && seg[i + 1] == '2' && (seg[i + 2] == 'E' || seg[i + 2] == '5')) {
+            out[o++] = seg[i + 2] == 'E' ? '.' : '%';
+            i += 3;
+        } else {
+            out[o++] = seg[i++];
+        }
+    }
+    out[o] = '\0';
+    *len = o;
+    return out;
+}
+
+/* the key of a mapping entry, a Lean String of the decoded segment (`ml_seg_decode`) */
+static lean_object *ml_seg_key(const char *seg, size_t slen) {
+    size_t n = 0;
+    char *d = ml_seg_decode(seg, slen, &n);
+    lean_object *s = d != NULL ? lean_mk_string_from_bytes(d, n) : lean_mk_string_from_bytes(seg, slen);
+    free(d);
+    return s;
+}
+
+/* a (key, value) pair whose key is the decoded segment */
+static int ml_pair_key_is(lean_object *pair, const char *seg, size_t slen) {
+    size_t n = 0;
+    char *d = ml_seg_decode(seg, slen, &n);
+    lean_object *key = lean_ctor_get(pair, 0);
+    int same = d != NULL ? (lean_string_size(key) - 1 == n && !memcmp(lean_string_cstr(key), d, n))
+                         : (lean_string_size(key) - 1 == slen && !memcmp(lean_string_cstr(key), seg, slen));
+    free(d);
+    return same;
+}
+
 /* The value at `path` (pre-order, by the grammar). NULL on a refusal (t_err). */
 static lean_object *ml_nest_node(const ml_nest *t, const char *path) {
     size_t plen = strlen(path);
@@ -2092,6 +2187,8 @@ static lean_object *ml_nest_node(const ml_nest *t, const char *path) {
         if (v == NULL || li < 0) return v;
         return ml_nest_leaf_items(v, t->forms[li]);
     }
+    /* audit core-forms (EMPTY MAPPING): MOJOLEARN_NESTING_MAPPING (count 0) is an empty mapping at that path */
+    if (li >= 0 && t->forms[li] == MOJOLEARN_NESTING_MAPPING) return ml_v_obj(V_FIELDS, ml_empty_array());
     if (li >= 0) {
         lean_object *arr = ml_empty_array();
         for (int64_t i = 0; i < t->counts[li]; i++) {  /* driver-loop: over a nested list's items */
@@ -2111,14 +2208,12 @@ static lean_object *ml_nest_node(const ml_nest *t, const char *path) {
     for (int64_t k = 0; k < t->n; k++) {  /* driver-loop: over the RESULT's field names */
         const char *name = t->names[k];
         if (!ml_nest_under(name, path, plen) || !strcmp(name, path)) continue;
-        if (plen == 0 && t->states && !strcmp(name, "family")) continue;  /* read with its ESTIMATOR field */
         const char *seg = name + (plen ? plen + 1 : 0);
         const char *dot = strchr(seg, '.');
         size_t slen = dot ? (size_t)(dot - seg) : strlen(seg);
         int seen = 0;
         for (size_t j = 0; j < lean_array_size(fields) && !seen; j++) {
-            lean_object *key = lean_ctor_get(lean_array_get_core(fields, j), 0);
-            seen = lean_string_size(key) - 1 == slen && !memcmp(lean_string_cstr(key), seg, slen);
+            seen = ml_pair_key_is(lean_array_get_core(fields, j), seg, slen);
         }
         if (seen) continue;
         char *child = ml_nest_join(path, seg, slen);
@@ -2126,7 +2221,24 @@ static lean_object *ml_nest_node(const ml_nest *t, const char *path) {
         lean_object *v = ml_nest_node(t, child);
         free(child);
         if (v == NULL) return (lean_dec(fields), NULL);
-        fields = lean_array_push(fields, ml_pair(lean_mk_string_from_bytes(seg, slen), v));
+        fields = lean_array_push(fields, ml_pair(ml_seg_key(seg, slen), v));
+    }
+    /* audit core-forms: a listed path directly below with no field of its own (an empty mapping, an empty list) is
+     * this mapping's key too (was left out: no field names it) */
+    for (int64_t k = 0; k < t->np; k++) {  /* driver-loop: over the RESULT's nesting paths (a handful) */
+        const char *p = t->paths[k];
+        if (!ml_nest_under(p, path, plen) || !strcmp(p, path) || ml_nest_has(t, p)) continue;
+        const char *seg = p + (plen ? plen + 1 : 0);
+        if (strchr(seg, '.') != NULL) continue;  /* (deeper: its own parent lists it) */
+        size_t slen = strlen(seg);
+        int seen = 0;
+        for (size_t j = 0; j < lean_array_size(fields) && !seen; j++) {
+            seen = ml_pair_key_is(lean_array_get_core(fields, j), seg, slen);
+        }
+        if (seen) continue;
+        lean_object *v = ml_nest_node(t, p);
+        if (v == NULL) return (lean_dec(fields), NULL);
+        fields = lean_array_push(fields, ml_pair(ml_seg_key(seg, slen), v));
     }
     return ml_v_obj(V_FIELDS, fields);
 }
