@@ -196,6 +196,8 @@ McField mc_texts_field(const std::vector<std::string> &texts) {
     return f;
 }
 
+McField mc_tree_field(const mojolearn::NestedValue &v);
+
 /// One output entry of a RESULT as data [mc_result_field].
 McField mc_entry_field(const mojolearn::Outputs::Entry &e) {
     if (!e.present) {
@@ -215,7 +217,31 @@ McField mc_entry_field(const mojolearn::Outputs::Entry &e) {
         return f;
     }
     if (e.array.dtype() >= 0) return mc_array_field(e.array);
+    // lane r8-cpp-rust: a top-level field the RESULT nests as a LIST / TUPLE leaf (MultiLabelBinarizer's
+    // inverse_transform: "0" the tuple (1, 3)) is an entry holding its nested value (detail::read_result), no array:
+    // read as the field it is, as the C runner reads it (mc_result_field "0": [1, 3]); it read the entry's NaN number
+    if (e.tree) return mc_tree_field(*e.tree);
     return mc_scalar(e.number);
+}
+
+/// A nested value as one field: a leaf its field; a list / tuple of leaves their elements in order (dtype and bytes the
+/// items' own); anything else (a mapping) no field.
+McField mc_tree_field(const mojolearn::NestedValue &v) {
+    using Form = mojolearn::NestedValue::Form;
+    if (v.form() == Form::value) return mc_entry_field(v.entry());
+    McField f;
+    if (v.form() != Form::list && v.form() != Form::tuple) {
+        f.none = true;
+        return f;
+    }
+    for (const mojolearn::NestedValue &item : v) {  // small-loop(one container's few items)
+        const McField g = mc_tree_field(item);
+        if (f.dtype < 0) f.dtype = g.dtype;
+        f.values.insert(f.values.end(), g.values.begin(), g.values.end());
+        f.raw.insert(f.raw.end(), g.raw.begin(), g.raw.end());
+    }
+    f.shape.push_back(static_cast<std::int64_t>(v.size()));
+    return f;
 }
 
 /// The entry `name` of a method's / function's answer (a dotted name walks the nested value: a mapping by key, a list

@@ -296,11 +296,10 @@ def test_label_sets_are_one_array_list_named_y():
     assert not plan.method_plan(fit())["label_sets"]
 
 
-def test_label_sets_keep_the_core_inputs():
-    # lane api-fix (mlb-fix (a)): the inputs the core's method word is made from stay in `core_inputs`
-    raw = dict(fit(), python_ragged={"y": {"counts": "X", "values": "y"}})
+def test_label_sets_keep_the_manifests_inputs_word():
+    # lane r8-cpp-rust: the core's method word is the manifest's `inputs_word` (gen_member_schema.py), which the plan
+    # passes through as stated; the plan's `core_inputs` (the inputs a template rebuilt the word from) is deleted
+    raw = dict(fit(), python_ragged={"y": {"counts": "X", "values": "y"}}, inputs_word=23)
     mp = plan.method_plan(raw)
-    assert mp["inputs"] == []
-    assert [i["name"] for i in mp["core_inputs"]] == [i["name"] for i in plan.method_plan(fit())["inputs"]]
-    plain = plan.method_plan(fit())
-    assert plain["core_inputs"] == plain["inputs"]
+    assert mp["inputs"] == [] and mp["inputs_word"] == 23
+    assert "core_inputs" not in mp

@@ -105,6 +105,8 @@ type functionInlineCase struct {
 	arrays  []fnArray
 	expect  []functionExpect
 	refusal string
+	// lane r8-cpp-rust: the column the case is for ("" / "any": every column), as the C runner's case_skip reads it
+	column string
 }
 
 // functionExpect is one expected output by name: its elements as float64 and a tolerance (0: the same bits); W2: an
@@ -836,7 +838,25 @@ func TestFunctionConformance(t *testing.T) {
 			if err := fc.fn.resolve(); err != nil {
 				t.Fatalf("the library does not serve %s: %v", fc.path, err)
 			}
+			// lane r8-cpp-rust: a case of another column is not replayed (the C runner's case_skip: a "gpu" case on a
+			// CPU column met the column refusal); an unknown column word fails
+			col, colErr := Column()
+			if colErr != nil {
+				t.Fatalf("%s: the library's column: %v", fc.path, colErr)
+			}
 			for i, ic := range fc.cases {
+				switch mcColumnMatches(ic.column, col) {
+				case 0:
+					// (audit r8-cpp-rust: a visible SKIP, counted by the test report, never silent)
+					column := ic.column
+					t.Run(fmt.Sprintf("case%d", i), func(t *testing.T) {
+						t.Skipf("a case of column %q, not this library's (the C runner's case_skip)", column)
+					})
+					continue
+				case -1:
+					t.Errorf("%s case %d: a column word %q this runner does not know", fc.path, i, ic.column)
+					continue
+				}
 				t.Run(fmt.Sprintf("case%d", i), func(t *testing.T) { replayFunctionCase(t, fc, ic) })
 			}
 			// the unknown keyword and the schema's refusal, with the arrays AND values of the first case that SUCCEEDS

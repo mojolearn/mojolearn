@@ -7111,6 +7111,14 @@ def manifest_estimators(estimators):
                  "routed": e["_routed"], "c_pending": e.get("c_pending"),
                  "params": params, "methods": [manifest_method(m) for m in e["methods"]],
                  "attributes": []}
+        # lane r8-cpp-rust: each method's MOJOLEARN_INPUT_* mask AS THE CORE ANSWERS IT (mojolearn_estimator_method's
+        # inputs word), the very word the table is written from (`method_words`, the sparse bit or-ed in at `load`):
+        # THE ONE SOURCE an adapter's method descriptor reads. cpp_template rebuilt the mask from the inputs by a
+        # second rule that missed MOJOLEARN_INPUT_Y_VECTOR (32768) and MOJOLEARN_INPUT_SPARSE (4096): round 8, 395 of
+        # the C++ "generated words are not the core's" lines.
+        for mm, words in zip(entry["methods"], e.get("_methods") or ()):
+            if words is not None:
+                mm["inputs_word"] = words[2]
         # lane wire-gen2: an admit method's keyword with no doc of its own takes the one core/schema/layout/
         # admit_param_docs.json holds (moved from the OLD package's docstring of that method: lane old-python-core r3 G)
         for mm, m in zip(entry["methods"], e["methods"]):

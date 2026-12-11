@@ -70,6 +70,7 @@ from core.member_route_rule import (
     MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT, MEMBER_ROUTE_IDENTICAL_FORWARD_MARK, member_route_column_name,
 )
 from core.member_schema import schema_words_staged_on
+from core.member_schema import SchemaAt, SchemaGiven  # lane r8-cpp-rust: the sizing's refusal path checks
 from core.member_schema_types import SchemaValue
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.function_call import (
@@ -91,6 +92,9 @@ from core.function_call import (
     function_text_vectors, function_text_matrices,
     # lane thin6-core (item 1): a scalar flag output answered as MOJOLEARN_DTYPE_BOOL
     FUNCTION_OUTPUT_SCALAR, FUNCTION_TEXT_BOOL,
+    # lane r8-cpp-rust: THE ONE OUT= RULE, so the sizing answer agrees with the call's dst check; the call's param
+    # checks, so a refused sizing says the call's words
+    _takes_no_dst, function_check_head, function_check_shaped,
 )
 from core.member_abi import MEMBER_I32
 from core.member_labels import MEMBER_LABELS_TEXT  # audit fix-round2: TEXT labels given as a value, sized as TEXT
@@ -326,24 +330,62 @@ def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[S
             per_key_sizes[FUNCTION_SIZE_WORDS * k] = -1
             per_key_sizes[FUNCTION_SIZE_WORDS * k + 1] = lay.outputs[plan[].visible[k]].dtype
         return per_key_sizes^
+    # lane r8-cpp-rust: a function this column does not run (the C path's refusal, or no kernel here) is refused by
+    # the sizing FIRST, before any argument, in the call's own words and order (core/function_call.mojo `_call_body`
+    # step 0). The sizing refused a call's arguments first ("fit_svm() missing 3 required positional arguments"), so
+    # an adapter that sizes before it calls (C++, Rust, Go) never reached the call's words: round 8, 25
+    # parallel_classical C++ cases expected the column refusal. Audit r8-cpp-rust: the lane answered every array
+    # output rank -1 here instead, so a call a GPU library FORWARDS (a host-only function, a fast library's function
+    # with no fast kernel) lost its fixed sizes and every sizing adapter took the RESULT path, one more copy per call
+    # of a served route; refused here, mojolearn_function_outputs forwards the question on the call's own marks to
+    # the library that runs it (capi `_forward_outputs`), which answers the fixed sizes as the call's dsts need them.
+    if lay.c_pending.byte_length() > 0:
+        raise Error(lay.c_pending)
+    if not plan[].route.served:
+        raise Error(plan[].route.refusal)
     var given_at = List[Int]()
     var view_of = function_admit_keys(plan[], keys, array_keys, given_at)
     # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays), as the call
     var items = function_admit_lists(plan[], array_keys)
     function_list_none_items(plan[], items, arrays)  # lane core11 (py-thin R7): a None item, as the call refuses it
+    var stage = 0
+    try:
+        return _function_sizes_bound(plan, keys, values, arrays, view_of, items, stage)
+    except error:
+        # lane r8-cpp-rust (THE REFUSAL PATH ONLY: a served sizing pays nothing): the call checks the params before
+        # the shapes and on them (core/function_call.mojo `function_check_head` / `function_check_shaped`) and only
+        # then runs the entry; the sizing binds the shapes and runs the entry's size call without those checks, so a
+        # call sized first met other words than the call's (round 8: multitaper_jackknife's "NW must be less than
+        # M/2." for its alpha bound). Refused here, the same checks in the call's order say the call's words first.
+        var at = SchemaAt()
+        var read = SchemaGiven()
+        var read_done = False
+        function_check_head(plan[], keys, values, given_at, read, read_done, at)
+        if stage > 0:
+            function_check_shaped(plan[], keys, values, view_of, arrays, read, read_done, at)
+        raise error^
+
+
+def _function_sizes_bound(plan: FunctionPlanPtr, keys: List[String], values: List[SchemaValue],
+                          arrays: List[FunctionView], view_of: List[Int], items: List[List[Int]],
+                          mut stage: Int) raises -> List[Int]:
+    """`_function_sizes_of` after the keys and lists are admitted: the shapes bound (`stage` 1 from then on), the
+    params packed, the entry's size call, then each visible output's words."""
+    ref lay = plan[].layout
     var dims = function_bind_dims(plan[], view_of, arrays)
     function_bind_lists(plan[], items, arrays, dims)
+    stage = 1
     var packed = schema_words_staged_on(plan[].params, keys, values)
     if len(packed.words) == 0:
         packed.words.append(0.0)
     function_aux_counts(plan[], packed)  # the aux values' counts into their ints (audit-p3-f6a N1), as the call packs them
     function_dims_from_params(plan[], dims, packed.words)
-    if plan[].route.served:
-        # the entry decides the dims the inputs do not give (audit-p3-f6b SN-SIZE: one ints-only entry call; an entry
-        # without "sizes" pays one compare inside)
-        if plan[].layout.sizes_slot >= 0:
-            function_dims_to_words(plan[], dims, packed.words)  # the bound dims in their slots, as the call has them
-        function_size_call(plan[], dims, packed.words)
+    # the entry decides the dims the inputs do not give (audit-p3-f6b SN-SIZE: one ints-only entry call; an entry
+    # without "sizes" pays one compare inside). (lane r8-cpp-rust: the route is served here: `_function_sizes_of`
+    # refuses an unserved one before admitting anything; its `if route.served` is deleted)
+    if plan[].layout.sizes_slot >= 0:
+        function_dims_to_words(plan[], dims, packed.words)  # the bound dims in their slots, as the call has them
+    function_size_call(plan[], dims, packed.words)
     var sizes = List[Int](length=FUNCTION_SIZE_WORDS * len(plan[].visible), fill=0)
     for k in range(len(plan[].visible)):  # small-loop(the function's visible outputs)
         var i = plan[].visible[k]
@@ -355,6 +397,21 @@ def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[S
         if o.by_entry:
             # an output the ENTRY mints into the RESULT (audit-p3-f3b SN2, "entry_result"): its rank and extents are
             # known after the call; read them from the RESULT (mojolearn_result_shape)
+            sizes[at] = -1
+            sizes[at + 1] = o.dtype
+            continue
+        if o.kind != FUNCTION_OUTPUT_DATA and o.kind != FUNCTION_OUTPUT_SCALAR and (
+                _takes_no_dst(lay, i) or o.container_form != 0 or len(o.field_names) > 0 or o.parts_tuple):
+            # (a CONTAINER output, a tuple / list / mapping of its numbers, `_contain_outputs`: formed in the RESULT
+            # only, so it is sized there by default (an out= given for it is still written); round 8: npde_tests'
+            # "npde_tests.n" .. "p_global" fields were never formed for C++, which wrote the 11 numbers into a dst)
+            # lane r8-cpp-rust: an ARRAY output the call keeps in the RESULT (a result object's field, one read from
+            # the entry's result word, an item list, one cut by or cutting another: core/function_call.mojo
+            # `_takes_no_dst`, THE ONE OUT= RULE) is sized as an entry's, rank -1 (read it from the RESULT): it was
+            # answered its definite extents, so an adapter that sizes its dsts from this answer (C++, Rust, Go) gave
+            # it a dst and the call refused "it takes no out= array" (round 8: bootstrap's distribution, min_cvar's
+            # weights, summary's mean, compute_propensity_score's p, 21 C++ lines). A data-sized output keeps its
+            # rank and its -1 count axis below.
             sizes[at] = -1
             sizes[at + 1] = o.dtype
             continue
