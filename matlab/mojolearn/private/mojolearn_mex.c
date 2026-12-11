@@ -130,7 +130,7 @@
     X(result_read) X(estimator_present_read) X(estimator_get_params_read)                                             \
     X(estimator_attribute_shape_n) X(estimator_get_param_times) X(estimator_index_base)                              \
     X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)                                \
-    X(estimator_present) X(estimator_get_params) X(estimator_closed_text) X(state_class)
+    X(estimator_get_params) X(estimator_closed_text) X(state_class)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
