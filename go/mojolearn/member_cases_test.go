@@ -1728,6 +1728,14 @@ func (c *mcCase) function(path string, call caseNode) (*mcSlot, error, bool) {
 		}
 		c.keep = append(c.keep, arr)
 		rank := len(intsOfNode(a.field("shape")))
+		if rank == 0 && a.field("ref").text() != "" {
+			// an earlier output passed as it came (no reshape): the rank it was answered at, as the C runner's
+			// mc_arrays takes the field's own rank (was: rank 0 from the absent shape, every 2-D or 1-D reference
+			// refused 'got 0-D' / 'got ()')
+			if f, ok := fieldOf(arr); ok {
+				rank = len(f.shape)
+			}
+		}
 		if _, text := arr.(Labels); text {
 			rank = 1
 		}
