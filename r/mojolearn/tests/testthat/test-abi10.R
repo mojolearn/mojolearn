@@ -192,8 +192,7 @@ test_that("ABI 11: a core refusal is an R error of its Python class; a lent valu
   # (lane adopt-r-matlab, core-forms B5: every numeric container goes UNTYPED, one NUMBERS | STRIDED | UNTYPED
   # descriptor as R holds it, whatever the parameter's type: the core reads it by that type; none is read here)
   big <- matrix(seq_len(80) / 2, nrow = 8L)
-  v <- mojolearn:::.ml_lend(mojolearn:::.ml_values("KMeans", list(a = big, s = c(1.5, 2.5), b = 1:3),
-                                                   readings = NULL))
+  v <- mojolearn:::.ml_values("KMeans", list(a = big, s = c(1.5, 2.5), b = 1:3), readings = NULL)
   kinds <- mojolearn:::.ml_value_kinds
   untyped <- bitwOr(kinds[["tuple"]], 64L + 1024L)
   expect_identical(v$kinds, c(untyped, untyped, untyped))

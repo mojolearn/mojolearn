@@ -555,32 +555,17 @@ centers <- function(model, ...) UseMethod("centers")
   extra
 }
 
-# LENT VALUES (ABI 11, decision (q); capi/mojolearn_core.h MOJOLEARN_VALUE_LENT): an ARRAY or INTEGERS value given to a
-# construction, set_params or restore is LENT for the state's life: its kind carries the flag and the core may keep the
-# pointer instead of a copy. The R vectors in `v$tuples` are what the core points into (an R double / integer vector as
-# it is, or the one row-major copy `.ml_values` made of a matrix): the glue keeps that list in the external pointer's
-# protected slot until the state is freed or the value replaced (src/mojolearn_glue.c, W2-CAPI's), and R's
-# copy-on-modify keeps it unmodified (the list holds a reference, so a caller's change copies). One bitwOr over the
-# kinds per construction; 0 (a manifest without the flag) changes nothing.
-# Only a value whose R vector IS the elements the core reads is lent (audit-w2-gen): an ARRAY's R double vector. An
-# INTEGERS value of R integers is widened by the glue into memory that lives for the .Call only (src/mojolearn_glue.c
-# `ml_named_of`), and the core copies any INTEGERS value anyway, so INTEGERS travel unflagged.
-# ABI 15 (lane adapters-thin, K7 row 9): THE CORE ALONE DECIDES VIEW OR COPY: EVERY ARRAY value carries the flag,
-# whatever its size or param, and the glue keeps its R vector; the core keeps a view where its rule lends and copies
-# everything else. (Deleted: the 64-element rule and the manifest's "lent" list, `always`.)
-.ml_lend <- function(v) {
-  if (length(v$kinds) == 0L) return(v)
-  lend <- v$kinds == .ml_value_kinds[["array"]]
-  if (any(lend)) v$kinds[lend] <- bitwOr(as.integer(v$kinds[lend]), 256L)  # MOJOLEARN_VALUE_LENT
-  v
-}
+# (Deleted, lane adopt-r-matlab: `.ml_lend`, the MOJOLEARN_VALUE_LENT flag or-ed into a construction's or set_params'
+# ARRAY values: since core-forms B5 R sends no ARRAY kind (every numeric container goes untyped and the core copies it
+# once), so it flagged nothing; and the core kept a view of a dense float32 value only, which R never holds, so no R
+# value was ever kept by pointer: no copy is added.)
 
-# The named values of a CONSTRUCTION (lane thin8-g2, capi-root2 J3): every value as given, lent where an ARRAY, and the
-# reserved "__index_base__" 1 (as every function call sends it): the core takes the schema's position params from 1
-# once (-1 "no position" kept) and the state answers its positions from 1. (Deleted: the construction's position
-# marks, MOJOLEARN_VALUE_BASE1 per position param.)
+# The named values of a CONSTRUCTION (lane thin8-g2, capi-root2 J3): every value as given and the reserved
+# "__index_base__" 1 (as every function call sends it): the core takes the schema's position params from 1 once (-1 "no
+# position" kept) and the state answers its positions from 1. (Deleted: the construction's position marks,
+# MOJOLEARN_VALUE_BASE1 per position param.)
 .ml_construct_values <- function(estimator, params) {
-  .ml_lend(.ml_values(estimator, c(params, list(`__index_base__` = 1L))))
+  .ml_values(estimator, c(params, list(`__index_base__` = 1L)))
 }
 
 # A new native state of the model's estimator from its named values (the core's NEW by name).
@@ -1892,10 +1877,10 @@ set_params <- function(model, ...) {
   if (is.null(nm) || any(nm == "")) stop("set_params() takes its parameters by name", call. = FALSE)
   out <- model
   for (k in nm) out$params[k] <- list(new[[k]])
-  # (ABI 11: a new ARRAY / INTEGERS value is lent, `.ml_lend`; ABI 14: a param_grid is a TREE value like any other)
-  # (lane thin8-g2, core9 item 3: the core takes a 1-based state's position params in its base at set_params too, a
-  # lent one copied; deleted: their MOJOLEARN_VALUE_BASE1 marks here)
-  v <- .ml_lend(.ml_values(model$estimator, new))
+  # (ABI 14: a param_grid is a TREE value like any other; lane adopt-r-matlab: no value is offered lent, `.ml_lend` gone)
+  # (lane thin8-g2, core9 item 3: the core takes a 1-based state's position params in its base at set_params too;
+  # deleted: their MOJOLEARN_VALUE_BASE1 marks here)
+  v <- .ml_values(model$estimator, new)
   if (is_live(model)) {
     # R values are not shared: the fit is copied into a state of its own (save, restore), then set in place there
     copy <- mojolearn_restore_state(mojolearn_save_state(model))

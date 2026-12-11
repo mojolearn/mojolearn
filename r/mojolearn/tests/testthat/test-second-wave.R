@@ -6,11 +6,7 @@ test_that("a list of tuples is ONE TREE value (lane thin8-g2: tuple_texts delete
   expect_identical(bitwAnd(as.integer(v$kinds[[1L]]), 255L), 16L)
 })
 
-test_that("every construction ARRAY is lent at any size (the core decides view or copy)", {
-  v <- list(keys = c("a", "b"), kinds = rep(mojolearn:::.ml_value_kinds[["array"]], 2L), integers = c(2, 2))
-  lent <- mojolearn:::.ml_lend(v)
-  expect_true(all(bitwAnd(as.integer(lent$kinds), 256L) != 0L))
-})
+# (lane adopt-r-matlab: the test of `.ml_lend` is deleted with it: R offers no value lent since core-forms B5)
 
 test_that("digest's value is ONE TREE with the leaf kinds; its arrays are the items list", {
   t <- mojolearn:::.ml_digest_tree(list(NULL, TRUE, 3L, "ab", as.raw(c(0, 1)), 1, list(k = c(1, 2))))
