@@ -148,6 +148,7 @@ from core.member_result import member_result_text_value, member_result_state_row
 # lane thin6-core (item 1): the function output containers (`_contain_outputs`): the nesting forms and the rows' width
 # rule the attribute containers use (no cycle: neither module imports this one)
 from core.result_store import RESULT_FORM_TUPLE
+from core.result_store import RESULT_FORM_MAPPING  # audit core-forms: an empty mapping's listed path kept when re-nested
 from core.member_container_result import container_row_width
 
 #: the dtypes a strided function array keeps as they are (every standard code, float16 and bfloat16): the admission
@@ -2352,6 +2353,8 @@ def _per_key_call(plan: FunctionPlan, keys: List[String], values: List[SchemaVal
                 var path = _per_key_name(selected[s], paths[p], output, one_output)
                 if forms[p] == RESULT_FORM_TUPLE:
                     nesting.as_tuple(path, counts[p])
+                elif forms[p] == RESULT_FORM_MAPPING:
+                    nesting.as_empty_mapping(path)  # audit core-forms (was read as a LIST: no such form before)
                 else:
                     nesting.as_list(path, counts[p])
         var at_notices = _field_at(fields, RESULT_NOTICES)

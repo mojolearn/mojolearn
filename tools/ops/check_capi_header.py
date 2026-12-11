@@ -276,6 +276,7 @@ def mojo_name(define):
              "MOJOLEARN_ITEMS_REFUSE": ("capi", "CAPI_ITEMS_REFUSE"),  # lane core-forms (R13)
              "MOJOLEARN_NESTING_LIST": ("nesting", "RESULT_FORM_LIST"),
              "MOJOLEARN_NESTING_TUPLE": ("nesting", "RESULT_FORM_TUPLE"),
+             "MOJOLEARN_NESTING_MAPPING": ("nesting", "RESULT_FORM_MAPPING"),  # audit core-forms: an empty mapping
              # audit interchange: the DLPack flags words
              "MOJOLEARN_DLPACK_VERSIONED": ("dlpack", "DLPACK_VERSIONED"),
              "MOJOLEARN_DLPACK_READ_ONLY": ("interchange", "OUT_DLPACK_READ_ONLY")}

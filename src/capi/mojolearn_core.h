@@ -2072,6 +2072,17 @@ int64_t mojolearn_estimator_index_base(int64_t state, int64_t base);
  * item count). Grammar: core/result_store.mojo. */
 #define MOJOLEARN_NESTING_LIST 1
 #define MOJOLEARN_NESTING_TUPLE 2
+/* ABI 15 (audit core-forms, same bump): MOJOLEARN_NESTING_MAPPING (count 0) an EMPTY mapping at that path (it has no
+ * field of its own; a non-empty mapping is the default and never listed). THE KEY SEGMENTS: a path segment the core
+ * writes from a CALLER'S KEY (a dict parameter's or a nested value's key in mojolearn_estimator_get_params /
+ * mojolearn_estimator_present, a grid candidate's) is encoded so the dotted grammar holds for every key: a text key
+ * with each '%' written "%25" and each '.' written "%2E" ("%s" before it when it is empty or all decimal digits: a
+ * text, not an integer key); an int key its decimal digits when 0 or more, else "%i" and its digits ("%i-1"); a float
+ * key "%r" and Python's repr with '.' written "%2E" ("%r0%2E5"); True "%T", False "%F", None "%N". Decode a segment
+ * in that order: a whole-segment mark, then "%r" / "%i" / "%s", then "%2E" -> '.' and "%25" -> '%'; a segment of
+ * decimal digits alone is an int key. Names the core writes itself (outputs, attributes, parameters) hold neither
+ * '.' nor '%'. */
+#define MOJOLEARN_NESTING_MAPPING 3
 /* ABI 15 (lane adapters-thin, rows 11-15): a RESULT of a sparse matrix (a "csr" container attribute): the fields
  * "data", "indices", "indptr" (each rank 1, as stored) and "shape" (int64 [2]). */
 #define MOJOLEARN_RESULT_FORM_CSR 5

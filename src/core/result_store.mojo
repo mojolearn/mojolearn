@@ -132,7 +132,8 @@ def result_notices_append(mut fields: List[ResultArray], texts: List[String], ca
 #:   "@nesting"        TEXT: the paths of every container or leaf whose form is not that default ("" the root)
 #:   "@nesting_forms"  int64, one per path: RESULT_FORM_LIST (a list: its items the segments 0 .. count-1, in order),
 #:                     RESULT_FORM_TUPLE (a tuple, the same items); for a LEAF (a rank-1 field) the field's elements as a
-#:                     list / tuple of numbers (torch's param_groups[g]['params'] list, its 'betas' pair)
+#:                     list / tuple of numbers (torch's param_groups[g]['params'] list, its 'betas' pair);
+#:                     RESULT_FORM_MAPPING (count 0) an EMPTY mapping, which has no field of its own (audit core-forms)
 #:   "@nesting_counts" int64, one per path: a container's item count (explicit: an item with no field is still
 #:                     counted, empty); a leaf's element count
 #: A RESULT without these fields is all mappings and arrays (every other dotted RESULT, unchanged). The fields are
@@ -145,6 +146,19 @@ comptime RESULT_NESTING_FORMS = "@nesting_forms"
 comptime RESULT_NESTING_COUNTS = "@nesting_counts"
 comptime RESULT_FORM_LIST = 1
 comptime RESULT_FORM_TUPLE = 2
+#: audit core-forms (an empty dict wrote no field, so a reader could not tell it from an absent value): a MAPPING listed
+#: explicitly, count 0: an EMPTY mapping at that path (a non-empty mapping stays the default and is never listed)
+comptime RESULT_FORM_MAPPING = 3
+#: THE KEY SEGMENTS (audit core-forms; a dict key that is a non-whole float wrote its repr, whose "." split the path,
+#: and a text key holding "." did the same): a segment the core writes from a CALLER'S KEY (a dict parameter's or a
+#: nested value's key: mojolearn_estimator_get_params, mojolearn_estimator_present, a grid candidate) is encoded so
+#: the dotted grammar above holds for every key: a TEXT key with each "%" written "%25" and each "." written "%2E"
+#: (and "%s" before it when it is empty or all decimal digits: a text, not an integer key); an INT key its decimal
+#: digits when 0 or more, else "%i" and its digits ("%i-1"); a FLOAT key "%r" and Python's repr with "." written "%2E"
+#: ("%r0%2E5"); True "%T", False "%F", None "%N". A reader decodes a segment in that order (a whole-segment mark first,
+#: then "%r" / "%i" / "%s", then "%2E" -> "." and "%25" -> "%"). Field names the core writes itself (outputs,
+#: attributes, parameters) never hold "." or "%" and are unchanged
+comptime RESULT_KEY_ESCAPE = "%"
 #: lane adapters-thin (capi mojolearn_result_form): the "@form" field's name and the answer forms a RESULT may hold
 #: without one (core/member_result.mojo RESULT_FORM_VALUE / _FIELDS, restated: that module imports this one), and
 #: MOJOLEARN_RESULT_FORM_CSR (a "csr" container attribute: data, indices, indptr, shape)
@@ -175,6 +189,12 @@ struct ResultNesting(Movable):
         self.paths.append(path.copy())
         self.forms.append(RESULT_FORM_TUPLE)
         self.counts.append(count)
+
+    def as_empty_mapping(mut self, path: String):
+        """An EMPTY mapping at `path` (RESULT_FORM_MAPPING, count 0): it has no field to show it (audit core-forms)."""
+        self.paths.append(path.copy())
+        self.forms.append(RESULT_FORM_MAPPING)
+        self.counts.append(0)
 
     def fields(self) -> List[ResultArray]:
         """The three reserved fields (none when every form is the default)."""
