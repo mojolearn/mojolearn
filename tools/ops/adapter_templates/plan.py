@@ -512,10 +512,9 @@ CORE_CONTAINERS = ("tuple", "list", "csr",
                    # lane thin7-core (item 1; was "dict_keys", each adapter's map): a vector read as one mapping over
                    # its item keys, each item typed by the core ("item_types_of": a param's int-ness)
                    "mapping")
-#: The container only the Python template presents: a dict over the labels of another read (LogisticRegressionCV's
-#: scores_), a map of two reads as a state "dict" is (`keyed_states`): its keys are label VALUES (floats, negative
-#: ints, texts), which the RESULT's dotted names cannot carry; every other language answers the read as the core does.
-PYTHON_CONTAINERS = ("labels_dict",)
+#: (Deleted, lane core-asks item 3: PYTHON_CONTAINERS, ("labels_dict",). The core answers LogisticRegressionCV.scores_
+#: as {label: the read} itself, its label keys written as THE KEY SEGMENTS: core/member_container_result.mojo
+#: `_labels_dict`, SCHEMA_CONTAINER_LABELS_DICT.)
 #: The languages whose numbers are untyped doubles: each ors MOJOLEARN_VALUE_UNTYPED (1024) into every top-level FLOAT
 #: value it sends by name, and the core applies their int-or-float rule (capi/mojolearn_core.h). (Inside a TREE each
 #: keeps its own reading: open decision 3 of adapters-dedup-PLAN.md.)

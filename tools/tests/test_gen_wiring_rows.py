@@ -228,8 +228,9 @@ def test_g12_w5_bgm_ranks_follow_the_types():
     from adapter_templates import plan
     # lane thin4-core (D1 e): the core writes the tuple of rows itself (core/member_container_result.mojo
     # `_python_forms`), for every language: a core container, not Python's own presentation
-    assert "rows_tuple" in plan.CORE_CONTAINERS and "rows_tuple" not in plan.PYTHON_CONTAINERS
-    assert plan.core_nested(attrs["weight_concentration_"]) and plan.python_container(attrs["weight_concentration_"]) is None
+    # (lane core-asks item 3: plan.PYTHON_CONTAINERS / python_container deleted, no presentation is Python's own)
+    assert "rows_tuple" in plan.CORE_CONTAINERS
+    assert plan.core_nested(attrs["weight_concentration_"])
     for name in ("covariances_", "precisions_cholesky_", "degrees_of_freedom_", "covariance_prior_",
                  "weight_concentration_"):
         del gen._PROBLEMS[:]
