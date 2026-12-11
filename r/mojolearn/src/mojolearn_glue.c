@@ -82,6 +82,57 @@ typedef struct {
 
 /* ---- errors ------------------------------------------------------------------------------------ */
 
+/* A RESULT HELD WHILE R ALLOCATES (lane adopt-r-matlab; audit r8-jrlo: `ml_result_list` lost the result handle when an
+ * R allocation failed, Rf_allocVector / R_alloc longjmp past the C that would free it). THE PATTERN THIS GLUE USES FOR
+ * EVERY HANDLE IT HOLDS (ml_adopt): the handle sits in an external pointer with a C finalizer (R_RegisterCFinalizerEx,
+ * onexit TRUE), PROTECTed while the RESULT is read, so a longjmp from any allocation leaves it to the finalizer and the
+ * normal path frees it at once (ml_result_release). The address is a malloc'd cell holding the handle; `g_ml_held` is
+ * the cell of the RESULT being read (R calls this glue from one thread, one .Call at a time), so a refusal path that
+ * frees the result itself (ml_result_drop, ml_raise_core_freeing) zeroes the cell first and the finalizer never frees
+ * it twice. Once per RESULT read: one small R object, no core call. */
+static int64_t *g_ml_held = NULL;
+
+static void ml_held_finalize(SEXP ptr) {
+    int64_t *cell = (int64_t *)R_ExternalPtrAddr(ptr);
+    if (cell == NULL) return;
+    R_ClearExternalPtr(ptr);
+    if (*cell != 0) (void)mojolearn_result_free(*cell);  /* (a finalizer never raises: the code is not read) */
+    if (g_ml_held == cell) g_ml_held = NULL;
+    free(cell);
+}
+
+/* `result` held by a new guard, returned PROTECTed (the caller UNPROTECTs one slot after ml_result_release). */
+static SEXP ml_result_hold(int64_t result) {
+    SEXP ptr = PROTECT(R_MakeExternalPtr(NULL, R_NilValue, R_NilValue));
+    R_RegisterCFinalizerEx(ptr, ml_held_finalize, TRUE);
+    int64_t *cell = (int64_t *)malloc(sizeof(int64_t));
+    if (cell == NULL) {
+        (void)mojolearn_result_free(result);
+        Rf_error("mojolearn: out of memory for a result guard");
+    }
+    *cell = result;
+    R_SetExternalPtrAddr(ptr, cell);
+    g_ml_held = cell;
+    return ptr;
+}
+
+/* The held result freed now (the normal path), the guard left empty for its finalizer. */
+static void ml_result_release(SEXP ptr) {
+    if (TYPEOF(ptr) != EXTPTRSXP) return;  /* (R_NilValue: no result was held) */
+    int64_t *cell = (int64_t *)R_ExternalPtrAddr(ptr);
+    if (cell == NULL) return;
+    if (*cell != 0) (void)mojolearn_result_free(*cell);
+    *cell = 0;
+    if (g_ml_held == cell) g_ml_held = NULL;
+}
+
+/* `result` freed by a refusal path, its guard (if it is the one held) emptied first. */
+static void ml_result_drop(int64_t result) {
+    if (result == 0) return;
+    if (g_ml_held != NULL && *g_ml_held == result) *g_ml_held = 0;
+    (void)mojolearn_result_free(result);
+}
+
 /* A refusal of the core raised as R's error with the core's text. `result`: a RESULT handle held when it was met (0:
  * none): the refusal's text is read FIRST (the header's THREADS: before this thread's next call that may refuse), then
  * the result is freed, then the error raised. Lane thin9-g2 (py-thin's one length-first reader): the text is asked at
@@ -94,7 +145,7 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
         text[0] = '\0';
         (void)mojolearn_core_last_error(text, len + 1);
     }
-    if (result != 0) (void)mojolearn_result_free(result);
+    ml_result_drop(result);
     if (text == NULL) Rf_error("mojolearn core: %s failed (code %lld) with no error text", what, (long long)rc);
     Rf_error("%s", text);
 }
@@ -1551,6 +1602,8 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
                                                       n_out,
                                                       (void *const *)dsts, dranks, dshapes, ddtypes, values, n_out,
                                                       &result));
+    /* (lane adopt-r-matlab, audit r8-jrlo: the result held by its guard while R allocates the outputs read from it) */
+    SEXP held = result != 0 ? ml_result_hold(result) : PROTECT(R_NilValue);
     /* an output absent for these values stays NULL: its scalar's NaN and its dst's bytes are not read. Absent BEFORE the
      * call: MOJOLEARN_CALL_FORM_NONE (lane behind-c-b, E4). Absent only AFTER it (a "none_when_result" scalar:
      * CatBoost's learning_rate when has_rate is 0; an "entry_omits" array: lfilter's zf without zi): the RESULT's uint8
@@ -1641,9 +1694,9 @@ static SEXP ml_function_call_body(int64_t id, ml_named *vp, ml_arrays *ab, SEXP 
         }
         ml_result_notices(out, result);
     }
-    (void)mojolearn_result_free(result);
+    ml_result_release(held);
     Rf_setAttrib(out, R_NamesSymbol, out_names);
-    UNPROTECT(2);
+    UNPROTECT(3);
     return out;
 }
 
@@ -1935,7 +1988,7 @@ static SEXP ml_bytes_logical(const unsigned char *buf, int64_t rank, int64_t row
  * before it are freed by their finalizers. Returned unprotected. */
 static SEXP ml_result_states(int64_t result, const char *name, int64_t n) {
     if (n < 0 || n > INT_MAX) {
-        (void)mojolearn_result_free(result);
+        ml_result_drop(result);
         Rf_error("mojolearn: the result field %s holds %lld states", name, (long long)n);
     }
     int64_t *handles = (int64_t *)ml_alloc(n > 0 ? n : 1, sizeof(int64_t));
@@ -1987,7 +2040,7 @@ static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
         return empty;
     }
     if (rows < 0 || cols < 0 || rows > INT_MAX || cols > INT_MAX) {
-        (void)mojolearn_result_free(result);
+        ml_result_drop(result);
         Rf_error("mojolearn: the result field %s is %lld x %lld", name, (long long)rows, (long long)cols);
     }
     if (dtype == MOJOLEARN_DTYPE_NONE) return R_NilValue; /* ABI 11: Python's None (GEN's R glue need (b)) */
@@ -2098,7 +2151,7 @@ static SEXP ml_result_list(int64_t result, int how) {
     int64_t rc = mojolearn_result_count(result, &count);
     if (rc != 0) ml_raise_core_freeing("result_count", rc, result);
     if (count < 0 || count > INT_MAX) {
-        (void)mojolearn_result_free(result);
+        ml_result_drop(result);
         Rf_error("mojolearn: the result answered %lld fields", (long long)count);
     }
     int64_t form[4] = {0, 0, 0, 0};
@@ -2142,12 +2195,14 @@ static SEXP ml_result_fields(int64_t result) { return ml_result_fields_as(result
 
 /* As ml_result_fields; `ints` 1 for a container attribute's RESULT (ml_result_field_as). */
 static SEXP ml_result_fields_as(int64_t result, int ints) {
+    /* (lane adopt-r-matlab, audit r8-jrlo: the result held by its guard while R allocates the fields) */
+    SEXP held = ml_result_hold(result);
     SEXP out = PROTECT(ml_result_list(result, ints));
     /* ABI 11 (THE ONE LIST row 2; AUDIT-W2-GEN R3): the method's warnings ride on the list (attr "ml_notices"), as a
      * function call's do (R/model.R `.ml_warn_result` raises them); before, the RESULT was freed with them unread */
     ml_result_notices(out, result);
-    (void)mojolearn_result_free(result);
-    UNPROTECT(1);
+    ml_result_release(held);
+    UNPROTECT(2);
     return out;
 }
 
@@ -2265,7 +2320,7 @@ static SEXP ml_result_raw(int64_t result, const char *name) {
     if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
     int64_t bytes = fdtype == MOJOLEARN_DTYPE_TEXT ? fcols : frows * (fcols > 0 ? fcols : 1) * (int64_t)ml_elem(fdtype);
     if (bytes < 0 || bytes > (int64_t)R_XLEN_T_MAX) {
-        (void)mojolearn_result_free(result);
+        ml_result_drop(result);
         Rf_error("mojolearn: the result field %s holds %lld bytes", name, (long long)bytes);
     }
     SEXP rv = PROTECT(Rf_allocVector(RAWSXP, (R_xlen_t)bytes));
@@ -2374,6 +2429,8 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
         ab.n > 0 ? ab.shapes : NULL, ab.n > 0 ? ab.dtypes : NULL, any_dst ? n_dst : 0,
         any_dst ? (void *const *)dsts : NULL, any_dst ? dranks : NULL, any_dst ? dshapes : NULL,
         any_dst ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, &value, want ? &result : NULL));
+    /* (lane adopt-r-matlab, audit r8-jrlo: the result held by its guard while R allocates the answer) */
+    SEXP held = result != 0 ? ml_result_hold(result) : PROTECT(R_NilValue);
     /* lane adapt2: the held INOUT arrays the core wrote, back into their double vectors (one widening each) */
     for (int64_t b = 0; b < ab.n_back; b++) {  /* driver-loop: over the held arrays (a model's params) */
         double *dst = REAL(ab.back_data[b]);
@@ -2416,13 +2473,13 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
             }
         }
         ml_result_notices(fields, result);
-        (void)mojolearn_result_free(result);
+        ml_result_release(held);
         Rf_setAttrib(fields, R_NamesSymbol, fnames);
         SET_VECTOR_ELT(out, 2, fields);
         UNPROTECT(2);
     }
     ml_mark_noticed(out);
-    UNPROTECT(1);
+    UNPROTECT(2); /* out, held */
     return out;
 }
 
