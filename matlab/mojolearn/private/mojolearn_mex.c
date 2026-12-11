@@ -2295,6 +2295,21 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
         mxSetField(out, 0, "ml_estimator", hs);
         return out;
     }
+    if (dtype == MOJOLEARN_DTYPE_DATETIME_NS && g_ml_answer && rank <= 2) {
+        /* (a DATETIMES parameter's answer: {ml_datetime_ns: its int64 nanoseconds, MATLAB's layout}, which Model.m
+         * `param_value` wraps as a datetime, as 'get_param' answered it) */
+        mxArray *ticks = ml_matrix(rank == 2 ? shape[0] : count, rank == 2 ? shape[1] : 1, mxINT64_CLASS);
+        int64_t *stored = rank == 2 ? (int64_t *)mxMalloc(sizeof(int64_t) * (size_t)(count > 0 ? count : 1))
+                                    : (int64_t *)mxGetData(ticks);
+        if (count > 0) rc = ml_result_get(result, name, stored, count * 8, -1, &rows, &cols, &dtype);
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+        /* (a matrix of date-times, read as stored, reordered once: the core's column-major pass converts the reals) */
+        if (rank == 2) ml_reorder((const unsigned char *)stored, (unsigned char *)mxGetData(ticks), 2, shape, 8, 1);
+        static const char *tf[] = {"ml_datetime_ns"};
+        mxArray *out = mxCreateStructMatrix(1, 1, 1, tf);
+        mxSetField(out, 0, "ml_datetime_ns", ticks);
+        return out;
+    }
     if (dtype == MOJOLEARN_DTYPE_U8 && g_ml_answer && rank <= 1) {
         /* (an answer's bytes: a byte string of a "ragged" list, a "uint8" text: a uint8 row as stored) */
         mxArray *out = mxCreateNumericMatrix(1, (mwSize)count, mxUINT8_CLASS, mxREAL);
