@@ -6753,9 +6753,8 @@ pub(crate) struct FunctionCell {
     /// adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (generated from the manifest's
     /// "fields_by_key"; empty for most functions)
     by_key: &'static [&'static CStr],
-    /// the function has an output whose dtype follows an input array's (matmul's product; generated from the
-    /// manifest's "dtype_follows"; lane thin3-g1, row 18: the core says which, mojolearn_function_output_dtypes)
-    follows: bool,
+    // (Deleted, lane behind-c-a E4: `follows`, the generated "dtype_follows" fact that made run() ask
+    // mojolearn_function_output_dtypes a second time: mojolearn_function_call_form answers a following dtype itself.)
     /// lane forms-a (plan.container_of): the outputs presented in a container or cut by their lengths (generated)
     forms: &'static [OutputForm],
     meta: OnceLock<Result<FunctionMeta>>,
@@ -6764,22 +6763,20 @@ pub(crate) struct FunctionCell {
 impl FunctionCell {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) const fn new(path: &'static CStr) -> Self {
-        FunctionCell { path, by_key: &[], follows: false, forms: &[], meta: OnceLock::new() }
+        FunctionCell { path, by_key: &[], forms: &[], meta: OnceLock::new() }
     }
 
-    /// A function with outputs of one RESULT field per key (adapters4, genfix4 G4-1: read_h5ad's elements) or an
-    /// output whose dtype follows an input array's (wire6 W6-6: matmul's product; the core says which).
+    /// A function with outputs of one RESULT field per key (adapters4, genfix4 G4-1: read_h5ad's elements).
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
-    pub(crate) const fn shaped(path: &'static CStr, by_key: &'static [&'static CStr], follows: bool) -> Self {
-        FunctionCell { path, by_key, follows, forms: &[], meta: OnceLock::new() }
+    pub(crate) const fn shaped(path: &'static CStr, by_key: &'static [&'static CStr]) -> Self {
+        FunctionCell { path, by_key, forms: &[], meta: OnceLock::new() }
     }
 
     /// lane forms-a: a function with outputs in a container or cut by their lengths (plan.container_of), and the
-    /// shaped forms above.
+    /// shaped form above.
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
-    pub(crate) const fn formed(path: &'static CStr, by_key: &'static [&'static CStr], follows: bool,
-                               forms: &'static [OutputForm]) -> Self {
-        FunctionCell { path, by_key, follows, forms, meta: OnceLock::new() }
+    pub(crate) const fn formed(path: &'static CStr, by_key: &'static [&'static CStr], forms: &'static [OutputForm]) -> Self {
+        FunctionCell { path, by_key, forms, meta: OnceLock::new() }
     }
 
     fn get(&self) -> Result<&FunctionMeta> {
@@ -7315,14 +7312,16 @@ impl<'a> FunctionCall<'a> {
         let mut out_ranks = zeroed::<i64>(n_out, "the outputs' ranks")?;
         let mut out_shapes = zeroed::<i64>(product(n_out, rank_max)?, "the outputs' shapes")?;
         let mut out_dtypes = zeroed::<i64>(n_out, "the outputs' dtypes")?;
-        let (ranks_w, shapes_w, dtypes_w) = (out_ranks.as_mut_ptr(), out_shapes.as_mut_ptr(), out_dtypes.as_mut_ptr());
+        let mut out_forms = zeroed::<i64>(n_out, "the outputs' call forms")?;
+        let (ranks_w, shapes_w, dtypes_w, forms_w) =
+            (out_ranks.as_mut_ptr(), out_shapes.as_mut_ptr(), out_dtypes.as_mut_ptr(), out_forms.as_mut_ptr());
         let id = meta.id;
         let rc = {
-            // SAFETY: packed's n value arrays; n_arrays keys, ranks and shape pointers (each at 8 extents an ArrayRef
-            // owns); out_ranks / out_dtypes n_outputs and out_shapes n_outputs * 8 writable words (header,
-            // mojolearn_function_outputs). No data is read.
+            // SAFETY: packed's n value arrays; n_arrays keys, ranks, shape pointers (each at 8 extents an ArrayRef
+            // owns) and dtype words; out_ranks / out_dtypes / out_forms n_outputs and out_shapes n_outputs * 8 writable
+            // words (header, mojolearn_function_call_form). No data is read.
             unsafe {
-                sys::mojolearn_function_outputs(
+                sys::mojolearn_function_call_form(
                     id,
                     packed.n(),
                     packed.keys(),
@@ -7336,27 +7335,21 @@ impl<'a> FunctionCall<'a> {
                     or_null(&keys),
                     or_null(&ranks),
                     or_null(&shapes),
+                    or_null(&dtypes),
                     ranks_w,
                     shapes_w,
                     dtypes_w,
+                    forms_w,
                 )
             }
         };
-        check("function_outputs", rc)?;
-        if cell.follows {
-            // (row 18, lane thin3-g1: the core sets the dtype of an output that follows an input array, matmul's
-            // product of a float64 `a`; deleted: this runtime's scan and float64 rule)
-            let n_dst = word(n_out, "the output count")?;
-            let dtypes_w = out_dtypes.as_mut_ptr();
-            // SAFETY: n_arrays keys and dtype words (the call's own); out_dtypes n_out writable words.
-            let rc = unsafe {
-                sys::mojolearn_function_output_dtypes(id, n_arrays, or_null(&keys), or_null(&dtypes), n_dst, dtypes_w)
-            };
-            check("function_output_dtypes", rc)?;
-        }
-        // one buffer per array output whose extents the inputs give; a data-sized one is kept in the RESULT. Each
-        // output's (kind, rank, extents, dtype) is read by iteration (no index can fall outside the four arrays, which
-        // are n_out, n_out * RANK_MAX and n_out long).
+        // lane behind-c-a (E4): ONE sizing call, the core's per-output call form (deleted: the second call
+        // mojolearn_function_output_dtypes for a generated `follows` function, and this runtime's allocation rule on
+        // the output's kind, its extents, its dtype and the generated nested / sizes forms)
+        check("function_call_form", rc)?;
+        // one buffer per output the core forms MOJOLEARN_CALL_FORM_DST; every other is kept in the RESULT, absent, or a
+        // number in `values`. Each output's (kind, rank, extents, dtype, form) is read by iteration (no index can fall
+        // outside the five arrays, which are n_out, n_out * RANK_MAX, n_out and n_out long).
         let mut buffers: Vec<Option<ArrayData>> = Vec::with_capacity(n_out);
         let mut dsts: Vec<*mut c_void> = Vec::with_capacity(n_out);
         let mut dst_shapes: Vec<*const i64> = Vec::with_capacity(n_out);
@@ -7376,8 +7369,9 @@ impl<'a> FunctionCall<'a> {
                 })
                 .collect::<Result<Vec<i64>>>()?
         };
-        let answered = meta.outputs.iter().zip(&out_ranks).zip(out_shapes.chunks_exact(rank_max)).zip(&out_dtypes);
-        for ((((name, kind), &rank), extents), &dtype) in answered {
+        let answered =
+            meta.outputs.iter().zip(&out_ranks).zip(out_shapes.chunks_exact(rank_max)).zip(&out_dtypes).zip(&out_forms);
+        for (((((name, kind), &rank), extents), &dtype), &form) in answered {
             dst_shapes.push(extents.as_ptr());
             let extents = extents.get(..usize::try_from(rank).unwrap_or(0).min(rank_max)).unwrap_or_default();
             let known: Option<Vec<usize>> = extents.iter().map(|&e| usize::try_from(e).ok()).collect();
@@ -7404,12 +7398,11 @@ impl<'a> FunctionCall<'a> {
                 continue;
             }
             given_dtypes.push(None);
-            // adapters4 (genfix4 G4-1): a fields-by-key output is read from the RESULT after the call; lane
-            // adapters-thin (contract K3): so are a nested output and the sizes output it is cut by (RESULT fields)
-            let by_key = cell.by_key.iter().any(|k| *k == name.as_c_str())
-                || cell.forms.iter().any(|f| (f.nested || f.sizes) && f.name.as_bytes() == name.to_bytes());
+            // adapters4 (genfix4 G4-1): a fields-by-key output is read from the RESULT after the call (the manifest's
+            // fact this runtime wraps by); every other output as the core forms it (E4)
+            let by_key = cell.by_key.iter().any(|k| *k == name.as_c_str());
             match known {
-                Some(shape) if *kind == sys::MOJOLEARN_OUTPUT_KIND_ARRAY && dtype >= 0 && !by_key => {
+                Some(shape) if form == sys::MOJOLEARN_CALL_FORM_DST && !by_key => {
                     let count = shape.iter().try_fold(1usize, |acc, &e| product(acc, e))?;
                     let (data, p) = alloc_output(dtype, count)?;
                     dsts.push(p);
@@ -7417,7 +7410,7 @@ impl<'a> FunctionCall<'a> {
                     shapes_out.push(shape);
                 }
                 _ => {
-                    if *kind == sys::MOJOLEARN_OUTPUT_KIND_SCALAR {
+                    if form == sys::MOJOLEARN_CALL_FORM_SCALAR {
                         n_scalars += 1;
                     }
                     dsts.push(ptr::null_mut());
@@ -7570,7 +7563,7 @@ pub fn call_function(path: &str, arrays: &[(&str, ArrayRef<'_>)], values: &[(&st
         }
     };
     // (lane thin3-g1: `forms` was missing here, a compile error since lane forms-a added the field)
-    let cell = FunctionCell { path: c"", by_key: &[], follows: false, forms: &[], meta: OnceLock::new() };
+    let cell = FunctionCell { path: c"", by_key: &[], forms: &[], meta: OnceLock::new() };
     let _ = cell.meta.set(Ok(meta));
     let mut call = FunctionCall::new();
     for (k, a) in arrays {
