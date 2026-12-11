@@ -155,11 +155,13 @@ def evidence_row(column, path, version):
         bad.append("a partial run (quick %s, lanes %s, profile %r): a column runs every lane" % (
             sel.get("quick"), len(sel.get("lanes") or []), sel.get("profile")))
     # lane changed-only (2026-12-10): a column merged from units (core_verify_column.sh, some taken from prior records)
-    # holds every lane of this tree's index exactly once, or it is a partial column (a run of chosen --units)
-    want = sorted(lane for lanes in RC.index_lanes().values() for lane in lanes)
-    have = sorted(str(c.get("lane")) for c in doc.get("cells") or [] if isinstance(c, dict))
-    if want and have != want:
-        bad.append("a partial column: %d cells, the index holds %d lanes" % (len(have), len(want)))
+    # holds every lane of this tree's index exactly once, or it is a partial column (a run of chosen --units). A document
+    # without "units" is one verify process over every lane (no --units, no --lanes, not quick: checked above)
+    if isinstance(doc.get("units"), dict):
+        want = sorted(lane for lanes in RC.index_lanes().values() for lane in lanes)
+        have = sorted(str(c.get("lane")) for c in doc.get("cells") or [] if isinstance(c, dict))
+        if not want or have != want:
+            bad.append("a partial column: %d cells, the index holds %d lanes" % (len(have), len(want)))
     if bad:
         return row("blocked-provenance", ["%s: %s" % (path, "; ".join(bad))], [path], column=w)
     sha = sha256(path)
