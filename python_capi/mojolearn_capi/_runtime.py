@@ -117,6 +117,7 @@ DTYPE_F16 = _W["DTYPE_F16"]
 CALL_NOTICES = _W["CALL_NOTICES"]
 #: capi MOJOLEARN_CALL_CHECK_DST (bit 60, behind-c-a E1): mojolearn_member_call_named checks a dst's extents in its words
 CALL_CHECK_DST = _W.get("CALL_CHECK_DST", 1 << 60)
+CALL_KEEP_FORM = 1 << 59
 NOTICED = _W["NOTICED"]
 #: adapters3 (wire6 W6-1, audit-move-a W1): the reserved TEXTS keyword of the caller's column names (old
 #: `_sk_validate._column_names`); the core keeps them at fit, compares them at every later call and raises the old
@@ -964,7 +965,7 @@ def _describe(holder, addr, typestr, shape, strides, arg):
                  count, (c_int64 * 8)(*[int(e) for e in shape]), (c_int64 * 8)(*[int(s) for s in strides]))
     rows = int(shape[0]) if rank else 1
     cols = int(shape[1]) if rank >= 2 else 1
-    return _In(ctypes.addressof(d), rows, cols, LAYOUT_STRIDED, (d, holder), False, rank)
+    return _In(ctypes.addressof(d), rows, cols, LAYOUT_STRIDED, (d, holder, shape), False, rank)
 
 
 def _descriptor(found):
@@ -5992,22 +5993,23 @@ class _Estimator:
         `_FORM_GEN` is the one it was asked at (kept True: the call passes MOJOLEARN_CALL_CHECK_DST, so the core sizes
         the answer inside the one call and refuses a dst of other extents before anything is written,
         src/capi/mojolearn_core_capi.mojo `_dst_extents_refuse`); any other ask is `_output_form` (kept False), a
-        plain one's then kept. The key: op, flags, the keyword count (the core's ask sees no keyword value), X's dtype
-        word, rows and cols, and the descriptor's words 1 .. 13 (element dtype, rank, unit, flags, count, the eight
-        extents; never its strides or data pointer: one bytes read). A steady predict is ONE C call (was two). Called
-        under the estimator's lock."""
+        plain numeric vector or matrix then kept. The key uses the operation, flags and the input shape already
+        admitted by _describe. Called under the estimator's lock."""
         key = None
-        if (x.dtype == LAYOUT_STRIDED and x.addr is not None and ya.addr is None and slot.op in _PLAIN_OPS
-                and not slot.flags & _QUERY_MASK):
-            key = (slot.op, slot.flags, n_keywords, x.rows, x.cols, ctypes.string_at(x.addr + 8, 104))
+        if (n_keywords == 0 and x.dtype == LAYOUT_STRIDED and ya.addr is None and slot.op in _PLAIN_OPS
+                and not slot.flags & _QUERY_MASK and len(x.keep) == 3):
+            # _describe already holds the immutable input shape. The core sizes a plain numeric
+            # destination from this shape and the model; bytes, strides and data addresses are unused.
+            key = (slot.op, slot.flags, x.keep[2])
         gen = _FORM_GEN[0]
         forms = self.__dict__["_forms"]
         if key is not None:
             found = forms.get(key)
             if found is not None and found[0] == gen:
                 return found[1], True
-        form = self._output_form(h, slot.op, slot.flags, ya, x, n_keywords)
-        if key is not None:
+        form = self._output_form(h, slot.op, slot.flags | CALL_KEEP_FORM if key is not None else slot.flags,
+                                 ya, x, n_keywords)
+        if key is not None and form[16] < 0:
             if key not in forms and len(forms) >= _FORM_SLOTS:
                 del forms[next(iter(forms))]  # (the oldest kept form)
             forms[key] = (gen, form)
@@ -6211,8 +6213,12 @@ class _Estimator:
             # (lane predict-cache: a plain call's form kept on the estimator, `_kept_form`; `kept` True: its call is made
             # with MOJOLEARN_CALL_CHECK_DST)
             n_kw = len(kw) if kw else 0
-            form, kept = ((self._columns_form(h, slot, rows_in), False) if cols_x is not None
-                          else self._kept_form(h, slot, ya, x, n_kw))
+            if cols_x is not None:
+                form, kept = self._columns_form(h, slot, rows_in), False
+            elif block is not None or (named is not None and named is not _EMPTY):
+                form, kept = self._output_form(h, slot.op, slot.flags, ya, x, n_kw), False
+            else:
+                form, kept = self._kept_form(h, slot, ya, x, n_kw)
             while True:  # driver-loop: at most twice (a kept form refused, then the form asked again; predict-cache)
                 if form[7] == _W["CALL_FORM_RESULT"] or form[7] == CALL_FORM_LIST:
                     # (lane adapters-thin, row 1: MOJOLEARN_CALL_FORM_LIST, a fit of several outputs: the core answers one
@@ -6226,7 +6232,7 @@ class _Estimator:
                 shaped = x.addr is not None and bool(x.dtype & LAYOUT_STRIDED)
                 out, dst = _empty(code, form[9:9 + form[8]] if shaped else form[4:4 + rank])
                 refused = self._call(slot, h, x, ya, _NO_IN, named, dst, rows, cols, code, None, rank == 1, block=block,
-                                     kept=kept)
+                                     kept=-form[16] if kept else 0)
                 if refused is None:
                     break
                 # lane predict-cache: a kept form's call refused (its text read before any other call): the
@@ -6762,7 +6768,7 @@ class _Estimator:
         rc = _member_call_named(family, h, slot.op, x.addr, x.rows, x.cols, xw, ya.addr, ya.rows, ya.cols,
                                 ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts, tuples,
                                 handles, na, akeys, aaddr, aranks, ashapes, adtypes, n_dst, dsts, ranks, shapes, dtypes,
-                                slot.flags | CALL_NOTICES | (CALL_CHECK_DST if (plain or kept) and dst is not None else 0),
+                                slot.flags | CALL_NOTICES | (kept or (CALL_CHECK_DST if plain and dst is not None else 0)),
                                 value, None if plain else byref(result))
         if slot.flags & _QUERY_MASK or slot.op not in _PLAIN_OPS:
             self._own_changed()  # (lane predict-cache: a call that may change its state: its kept forms go stale)

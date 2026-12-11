@@ -107,6 +107,7 @@ const _NOTICED = Int64(3)
 # plain call never changes its own form. A kept form's call passes MOJOLEARN_CALL_CHECK_DST (bit 60): the core sizes
 # the answer inside the one call and refuses a dst of other extents before anything is written.
 const _CALL_CHECK_DST = Int64(1) << 60
+const _CALL_KEEP_FORM = Int64(1) << 59
 const _QUERY_MASK = Int64(65535)
 const _PLAIN_OPS = (Int64(4), Int64(5), Int64(6), Int64(7), Int64(9), Int64(10), Int64(12), Int64(13), Int64(64))
 @inline _plain_call(op::Int64, flags::Int64) = (flags & _QUERY_MASK) == 0 && op in _PLAIN_OPS
@@ -2252,29 +2253,29 @@ end
 # model's kept forms and asks the form again: a different answer is called once more with it; the same answer (or a
 # refused ask) raises the call's own refusal. Any other call asks every time, as before.
 function _formed_call(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named; fit::Bool = false)
-    keyed = m isa Estimator && !fit && ya.data === nothing && _plain_call(op, flags) && xa.data isa _Desc &&
+    keyed = m isa Estimator && !fit && isempty(kw.keys) && ya.data === nothing && _plain_call(op, flags) && xa.data isa _Desc &&
             (xa.dtype & ~_ARRAY_INOUT) == _LAYOUT_STRIDED
     nkw = Int64(length(kw.keys))
     gen = keyed ? _form_gen(m) : (UInt64(0), UInt64(0))   # (audit predict-cache: its own count and the process-wide)
     form = keyed ? _kept_form(m, op, flags, nkw, xa, gen) : nothing
     if form === nothing
-        form = _call_form(m, h, op, flags, xa, ya, kw)
-        keyed && _keep_form!(m, op, flags, nkw, xa, gen, form)
+        form = _call_form(m, h, op, keyed ? flags | _CALL_KEEP_FORM : flags, xa, ya, kw)
+        keyed && form[17] < 0 && _keep_form!(m, op, flags, nkw, xa, gen, form)
         return _formed_into(m, h, op, flags, xa, ya, wa, kw, form, fit)
     end
     try
-        return _formed_into(m, h, op, flags | _CALL_CHECK_DST, xa, ya, wa, kw, form, fit)
+        return _formed_into(m, h, op, flags | -form[17], xa, ya, wa, kw, form, fit)
     catch refused
         refused isa MojolearnError || rethrow()
         _forget_forms!(m)
         gen = _form_gen(m)
         again = try
-            _call_form(m, h, op, flags, xa, ya, kw)
+            _call_form(m, h, op, flags | _CALL_KEEP_FORM, xa, ya, kw)
         catch
             nothing
         end
         (again === nothing || again == form) && throw(refused)
-        _keep_form!(m, op, flags, nkw, xa, gen, again)
+        again[17] < 0 && _keep_form!(m, op, flags, nkw, xa, gen, again)
         return _formed_into(m, h, op, flags, xa, ya, wa, kw, again, fit)
     end
 end

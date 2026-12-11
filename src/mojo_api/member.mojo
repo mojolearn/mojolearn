@@ -56,7 +56,7 @@ from core.member_abi import (
     MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_TRANSFORM,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES,
 )
-from capi.capi_abi import CAPI_CALL_CHECK_DST
+from capi.capi_abi import CAPI_CALL_KEEP_FORM
 from core.member_labels import MEMBER_LABELS_TEXT, MEMBER_CLASSES_GIVEN
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -1044,7 +1044,7 @@ def _parked_sweep(var handle: Int, var pins: List[ArcPointer[List[Float32]]]):
 
 
 #: lane predict-cache: the ints of one kept size (`Member.kept_outputs`) and the sizes a Member keeps
-comptime _FORM_WORDS = 6
+comptime _FORM_WORDS = 7
 comptime _FORM_SLOTS = 8
 
 
@@ -1939,10 +1939,17 @@ struct Member(Movable):
                 if (self.kept_forms[at] == operation and self.kept_forms[at + 1] == rows
                         and self.kept_forms[at + 2] == features):
                     var found: List[Int] = [self.kept_forms[at + 3], self.kept_forms[at + 4],
-                                            self.kept_forms[at + 5], 1]
+                                            self.kept_forms[at + 5], self.kept_forms[at + 6]]
                     return found^
-        var size = self.outputs(operation, query, rows, features, 1)
-        if keyed:
+        var words = Array[Int64, 4](fill=Int64(0))
+        var at = Int(words.unsafe_ptr())
+        var flags = query + 1 if query >= 0 else 0
+        capi_check(mojolearn_member_outputs(self.state_family, self.handle, operation,
+                                            flags | (CAPI_CALL_KEEP_FORM if keyed else 0), rows, features, 1,
+                                            at, at + 8, at + 16))
+        var size: List[Int] = [Int(words[0]), 0 if Int(words[1]) == CAPI_COLS_ZERO_WIDTH else Int(words[1]),
+                               Int(words[2]), 0]
+        if words[3] != 0:
             if len(self.kept_forms) >= _FORM_WORDS * _FORM_SLOTS:
                 self.kept_forms.clear()  # (full: the Member's few plain methods at their few shapes, asked again)
             self.kept_forms.append(operation)
@@ -1951,7 +1958,7 @@ struct Member(Movable):
             self.kept_forms.append(size[0])
             self.kept_forms.append(size[1])
             self.kept_forms.append(size[2])
-        size.append(0)
+            self.kept_forms.append(Int(words[3]))
         return size^
 
     def fit_outputs(self, operation: Int, rows: Int, features: Int, targets: Int) raises -> List[Int]:
@@ -2789,13 +2796,13 @@ def _kept_apply[dt: DType](mut member: Member, operation: Int, view: MemberMatri
     asked again and the call made again (its refusal raised, as the uncached call's). The core writes every word of a
     sized dst, as numpy.empty's callers rely on: no fill pass."""
     var size = member.kept_outputs(operation, -1, rows, cols)
-    if size[3] == 1:
+    if size[3] != 0:
         var kept = List[Scalar[dt]](unsafe_uninit_length=size[0] * size[1])
         var done = False
         try:
             _ = member._call(operation, -1, view, MemberMatrix(), MemberMatrix(),
                              MemberMatrix(Int(kept.unsafe_ptr()) if len(kept) > 0 else 0, size[0], size[1],
-                                          dtype_word), CAPI_CALL_CHECK_DST)
+                                          dtype_word), size[3])
             done = True
         except:
             member.kept_forms.clear()

@@ -364,7 +364,7 @@ from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED
 from capi.capi_abi import CAPI_STATE_NO_SET_PARAMS, CAPI_VALUE_OBJECT  # lane fix-py
 from core.member_schema_types import SCHEMA_VALUE_OBJECT  # lane fix-py: an object that is no value
 from core.member_host_door import member_host_set_params_refusal  # lane fix-py: the mask's no-set_params bit
-from capi.capi_abi import CAPI_CALL_CHECK_DST  # lane core12 (last-g1 (c))
+from capi.capi_abi import CAPI_CALL_CHECK_DST, CAPI_CALL_KEEP_FORM
 from core.member_schema_types import schema_closed_text  # lane core12 (last-g1 (a)): a closed model's words
 from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane core12 (last-py N2)
 from core.member_schema_run import schema_feature_names_read, SCHEMA_FEATURE_NAMES_ATTRIBUTE
@@ -1787,8 +1787,25 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
                                flags, value, MEMBER_CLASSES_GIVEN, lock)
 
 
+# The exported flag word reserves bits 49..56 for the presented dtype and 57..58
+# for its rank. Destination storage may use a wider type in languages such as R.
+comptime _KEPT_DTYPE_SHIFT = 49
+comptime _KEPT_RANK_SHIFT = 57
+comptime _KEPT_FIELDS = (1023 << _KEPT_DTYPE_SHIFT) | CAPI_CALL_KEEP_FORM
+
+
+def _kept_form_word(form: MutPointer[Int64, MutUntrackedOrigin]) -> Int:
+    var rank = Int(form[3])
+    if (form[7] != Int64(PRESENT_CALL_DST) or form[0] <= 0 or form[1] <= 0
+            or form[2] < 0 or form[2] > 255 or (rank != 1 and rank != 2)
+            or form[4] != form[0] or (rank == 1 and form[1] != 1)
+            or (rank == 2 and form[5] != form[1])):
+        return 0
+    return CAPI_CALL_CHECK_DST | CAPI_CALL_KEEP_FORM | (Int(form[2]) << _KEPT_DTYPE_SHIFT) | (rank << _KEPT_RANK_SHIFT)
+
+
 def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, call: MemberCall,
-                        keyworded: Bool = False) raises:
+                        keyworded: Bool = False, kept_word: Int = 0) raises:
     """Lane core12 (last-g1 (c); was C++ `call_into`'s mojolearn_member_output_form ask + extent check and Go's out=
     count check): under MOJOLEARN_CALL_CHECK_DST, the answer's extents sized by the core (`member_present_output_into`,
     the form entry's own body: the member's OUTPUTS of this X) and a dst of other rows x cols refused before anything
@@ -1797,6 +1814,16 @@ def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, 
     sized here (their own refusals stand). Once per call that sets the bit; nothing for any other call."""
     if call.dst.data == 0 or op == MEMBER_OP_SCORE:
         return
+    if kept_word != 0 and ((kept_word >> _KEPT_RANK_SHIFT) & 3) == 0:
+        # The raw sizing entry is used by Mojo's typed, flat-buffer helpers. Their
+        # physical rank and dtype are fixed by the caller; compare the exact raw
+        # sizing answer that supplied the allocation, including its source dtype.
+        var sized = member_host_outputs_sized(entry[].plan, entry[].record, entry[].state, op, -1,
+                                              call.x.rows, call.x.cols, 1)
+        if (sized[0] != call.dst.rows or sized[1] != call.dst.cols
+                or sized[2] != ((kept_word >> _KEPT_DTYPE_SHIFT) & 255)):
+            raise Error("ValueError: mojolearn core C API: the cached output size changed")
+        return
     # audit predict-cache: the eight words on the stack (was a List: one heap allocation per checked call, the hot path
     # of every adapter's kept-form predict). The check still sizes the answer (`member_present_output_into`, the
     # member's OUTPUTS): a kept form saves the adapter's C crossing and its ask, not this sizing
@@ -1804,6 +1831,9 @@ def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, 
     member_present_output_into(entry[].plan, entry[].record, entry[].state, op, query, False, steps,
                                call.x.rows if call.x.given() else 0, call.x.cols if call.x.given() else 0,
                                call.y.cols if call.y.given() else 0, -1, Int(form.unsafe_ptr()))
+    if kept_word != 0 and _kept_form_word(MutPointer[Int64, MutUntrackedOrigin](
+            unsafe_from_address=Int(form.unsafe_ptr()))) != kept_word:
+        raise Error("ValueError: mojolearn core C API: the cached output form changed")
     if form[7] == Int64(PRESENT_CALL_RESULT) and form[1] <= 0:
         # an answer of a width only the call knows (rank 0, cols 0) or a zero-width one: its own refusals stand.
         # (audit predict-cache: a RESULT answer of KNOWN extents, TEXT labels, now falls through to the extent
@@ -2528,8 +2558,14 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
     # lane behind-c-a (E1): MOJOLEARN_CALL_CHECK_DST, as mojolearn_member_call takes it (the core sizes the answer and
     # refuses a dst of other extents, `_dst_extents_refuse`); taken out first, one bit test
     var check_dst = flags >= 0 and (flags & CAPI_CALL_CHECK_DST) != 0
-    var query = (flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST) & CAPI_QUERY_MASK
-    var steps = (flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST) >> CAPI_X_STEPS_SHIFT
+    var kept_word = (flags & (_KEPT_FIELDS | CAPI_CALL_CHECK_DST)) if (flags & CAPI_CALL_KEEP_FORM) != 0 else 0
+    var fields = flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST
+    if kept_word != 0:
+        fields &= ~_KEPT_FIELDS
+        if not check_dst or n_dst != 1 or n_keywords != 0 or n_arrays != 0 or x == 0 or y != 0 or fitting:
+            return _arguments("a cached form requires one plain output, dense X, and no y or keywords")
+    var query = fields & CAPI_QUERY_MASK
+    var steps = fields >> CAPI_X_STEPS_SHIFT
     if flags < 0 or steps > CAPI_X_STEPS_MAX:
         return _arguments("mojolearn_member_call_named: flags is a method's query + 1 (0 none, at most "
             + String(CAPI_QUERY_MASK) + ") plus MOJOLEARN_X_STEPS(t) for X of rank 3, got " + String(flags))
@@ -2598,6 +2634,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         var admit = (entry[].record.admit_all or len(entry[].record.admit_ops) > 0) and entry[].record.admits(
             op, method_query)
         var makes_state = len(entry[].record.state_ops) > 0 and entry[].record.makes_state(op, method_query)
+        if kept_word != 0 and (admit or makes_state or query != 0 or op == MEMBER_OP_SCORE):
+            return _arguments("this method requires a fresh output form")
         if not admit and n_dst > 2 and member_host_list_attribute(entry[].record, op, method_query) < 0:
             # (lane thin2-core: a list-form method takes one dst per output of a several-output fit: checked against
             # the fit's counts in the call below. One compare for every other operation, only when n_dst > 2)
@@ -2724,6 +2762,10 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             member_call_columns(schema_estimator_ref(entry[].record.index)[], op, method_query, op == MEMBER_OP_FIT,
                                 call, named.keys, named.values, x_cols_held, y_cols_held)
         call.dst = first
+        if kept_word != 0:
+            if first.data == 0:
+                return _arguments("a cached form requires a nonempty destination")
+            _dst_extents_refuse(entry, op, -1, call.x.steps, call, False, kept_word)
         call.flags = 0
         var kept = List[ResultArray]()
         # interface version 13 (lane wire-core; contract A3.1): the ARRAY BLOCK of a method that declares one (C54): the
@@ -3015,7 +3057,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 member_host_call_list_dsts(plan, entry[].record, op, call, named.keys, named.values, list_sizes,
                                            list_dsts)
             else:
-                if check_dst:
+                if check_dst and kept_word == 0:
                     # lane behind-c-a (E1): the caller's MOJOLEARN_CALL_CHECK_DST, as mojolearn_member_call takes it (was
                     # each adapter's own extent check of its `*_into` dst). One Bool test for every other call
                     _dst_extents_refuse(entry, op, query - 1 if query > 0 else -1, steps, call, n_keywords > 0)
@@ -3110,7 +3152,7 @@ def _member_outputs_locked(family: Int, state: Int, op: Int, flags: Int, rows: I
     var fit_ask = flags >= 0 and (flags & CAPI_SIZE_FIT_OUTPUT) != 0
     var fields = flags - CAPI_SIZE_FIT_OUTPUT if fit_ask else flags
     if fields >= 0:
-        fields &= ~CAPI_CALL_NOTICES  # lane wire6: the call's notice word is the call's, ignored by its sizing
+        fields &= ~CAPI_CALL_NOTICES & ~CAPI_CALL_KEEP_FORM
     var query = fields & CAPI_QUERY_MASK
     var steps = fields >> CAPI_X_STEPS_SHIFT
     if fields < 0 or steps > CAPI_X_STEPS_MAX:
@@ -3140,6 +3182,13 @@ def _member_outputs_locked(family: Int, state: Int, op: Int, flags: Int, rows: I
         _put_or_skip(out_rows, answer[0])
         _put(out_cols, answer[1])
         _put_or_skip(out_dtype, answer[2])
+        if (flags & CAPI_CALL_KEEP_FORM) != 0 and out_dtype != 0:
+            var check = 0
+            if (query == 0 and targets == 1 and op != MEMBER_OP_SCORE and answer[0] > 0 and answer[1] > 0
+                    and answer[2] >= 0 and answer[2] < 256 and not entry[].record.admits(op, -1)
+                    and not entry[].record.makes_state(op, -1) and member_host_list_attribute(entry[].record, op, -1) < 0):
+                check = CAPI_CALL_CHECK_DST | CAPI_CALL_KEEP_FORM | (answer[2] << _KEPT_DTYPE_SHIFT)
+            _put(out_dtype + 8, check)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -3171,7 +3220,7 @@ def _member_output_form_locked(family: Int, state: Int, op: Int, flags: Int, row
     var fit_ask = flags >= 0 and (flags & CAPI_SIZE_FIT_OUTPUT) != 0
     var fields = flags - CAPI_SIZE_FIT_OUTPUT if fit_ask else flags
     if fields >= 0:
-        fields &= ~CAPI_CALL_NOTICES  # lane wire6: the call's notice word, ignored by its sizing
+        fields &= ~CAPI_CALL_NOTICES & ~CAPI_CALL_KEEP_FORM
     var steps = fields >> CAPI_X_STEPS_SHIFT
     if fields < 0 or steps > CAPI_X_STEPS_MAX:
         return _arguments("mojolearn_member_output_form: flags is a method's query + 1 plus MOJOLEARN_X_STEPS(t), plus "
@@ -3207,6 +3256,13 @@ def _member_output_form_locked(family: Int, state: Int, op: Int, flags: Int, row
         # answer list, no copy
         member_present_output_into(entry[].plan, entry[].record, entry[].state, op, (fields & CAPI_QUERY_MASK) - 1,
                                    fit_ask, steps, x_rows, x_features, targets, y_dtype, form)
+        if ((flags & CAPI_CALL_KEEP_FORM) != 0 and not fit_ask and (fields & CAPI_QUERY_MASK) == 0
+                and op != MEMBER_OP_SCORE and not entry[].record.admits(op, -1)
+                and not entry[].record.makes_state(op, -1)):
+            var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
+            var word = _kept_form_word(f)
+            if word != 0:
+                f[7] = Int64(-word)  # call_form transfers this private tag to its unused final extent
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -3272,7 +3328,7 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
         var fields = flags - CAPI_SIZE_FIT_OUTPUT if fit_ask else flags
         if fields < 0:
             return _arguments("mojolearn_member_output_form_x: flags is a method's query + 1, got " + String(flags))
-        fields &= ~CAPI_CALL_NOTICES
+        fields &= ~CAPI_CALL_NOTICES & ~CAPI_CALL_KEEP_FORM
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's form (one compare)
             return column_call9(_fwd(_FW_OUTPUT_FORM_X, "mojolearn_member_output_form_x", entry[].library), family, state, op, flags, x,
@@ -3301,7 +3357,8 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
             if ((ranks >> xr) & 1) == 0:
                 return _refused(admission_rank_text("X", xr, ranks))
             return _arguments("mojolearn_member_output_form_x: this method takes no X of rank " + String(xr))
-        var rc = mojolearn_member_output_form(family, state, op, fields + (CAPI_SIZE_FIT_OUTPUT if fit_ask else 0),
+        var form_flags = fields | (flags & CAPI_CALL_KEEP_FORM) | (CAPI_SIZE_FIT_OUTPUT if fit_ask else 0)
+        var rc = mojolearn_member_output_form(family, state, op, form_flags,
                                               rows, cols, targets, y_dtype, form)
         if rc != CAPI_OK:
             return rc
@@ -3312,7 +3369,7 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
         var out_cols = Int(f[1])
         var count = Int(f[0]) * (out_cols if out_cols > 0 else 1) if out_cols >= 0 else -1
         var call_form = Int(f[7])
-        if call_form == 0 or call_form == PRESENT_CALL_KEYWORDS:
+        if call_form <= 0 or call_form == PRESENT_CALL_KEYWORDS:
             # MOJOLEARN_CALL_FORM_DST (and the dst of a call without keywords): only a dst is laid out at the answer's
             # extents
             _x_answer_extents(x, x_vector, count, rank, f + 9)
@@ -3355,10 +3412,13 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
             + "n_keywords a count, got " + String(flags) + ", " + String(n_keywords))
     if op == MEMBER_OP_PARTIAL_FIT:
         return _arguments("mojolearn_member_call_form: a PARTIAL_FIT writes no output to size")
-    var fields = flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST  # the call's own words, ignored by its sizing
+    var fields = flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST & ~CAPI_CALL_KEEP_FORM
     var query = fields & CAPI_QUERY_MASK
     var ask_op = op
     var ask_flags = fields
+    if (x != 0 and y == 0 and n_keywords == 0 and query == 0 and op != MEMBER_OP_FIT
+            and (flags & CAPI_CALL_KEEP_FORM) != 0):
+        ask_flags |= CAPI_CALL_KEEP_FORM
     if op == MEMBER_OP_FIT:
         if query == 0:
             # lane core-forms (B2): a fit whose schema states Python's result object (STL.fit's DecomposeResult)
@@ -3417,6 +3477,13 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
                 f[9 + a] = f[4 + a] if a < 3 else Int64(0)
     if rc != CAPI_OK:
         return rc
+    if f[7] < 0:
+        # Only ordinary vectors and matrices, in both the core's and X's terms.
+        # Comparing the keyed input and the core's presented rank, dtype, rows
+        # and cols is sufficient for their output layout.
+        if f[8] == f[3] and f[9] == f[4] and (f[8] == 1 or f[10] == f[5]):
+            f[16] = f[7]
+        f[7] = Int64(PRESENT_CALL_DST)
     if n_keywords > 0 and Int(f[7]) == PRESENT_CALL_KEYWORDS:
         f[7] = Int64(PRESENT_CALL_RESULT)  # a keyworded call reads a keyword-sized answer from the RESULT
     return CAPI_OK

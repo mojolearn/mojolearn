@@ -513,6 +513,14 @@ extern "C" {
  * mojolearn_member_call: dst is r x c, the call answers R x C"), before anything is written (rows compared only when X
  * is given: a forecast without X writes dst's rows). Without the bit the call sizes nothing more. */
 #define MOJOLEARN_CALL_CHECK_DST 1152921504606846976
+/* Ask member_call_form whether a plain, single-destination call may reuse its form.
+ * If form[16] is negative, pass -form[16] in the call's flags on a cache hit. This
+ * word is opaque. For these outputs form[16] is outside the presented shape.
+ * All other forms must be asked each time. A rejected kept form can be re-asked.
+ * With member_outputs, a plain raw sizing ask may also pass this flag and give two
+ * int64 words at out_dtype. The second receives the checked-call flags or zero.
+ * Calls without this flag retain their original layout and destination conversions. */
+#define MOJOLEARN_CALL_KEEP_FORM 576460752303423488
 #define MOJOLEARN_NOTICED 3
 /* 7 (2026-12-06, lane CAPI-DEVICES, ONE BUMP for all of it): one library per column and mode ("DEVICE AND NUMERIC
  * MODE" above: GPU columns and `fast`); MOJOLEARN_DEVICE_DEFAULT; MOJOLEARN_MODE_*; MOJOLEARN_VENDOR_*;

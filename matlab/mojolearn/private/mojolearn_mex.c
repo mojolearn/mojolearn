@@ -2943,7 +2943,7 @@ static int ml_form_key(int64_t family, int64_t state, int64_t op, int64_t flags,
 static int ml_formed_call_form(int64_t family, int64_t state, int64_t op, int64_t flags, const ml_inputs *in,
                                int64_t n_kw, int64_t *form) {
     int64_t key[ML_FORM_KEY] = {0};
-    int keyed = ml_form_key(family, state, op, flags, n_kw, in, key);
+    int keyed = n_kw == 0 && ml_form_key(family, state, op, flags, n_kw, in, key);
     uint64_t gen = g_form_gen;
     if (keyed) {
         for (int i = 0; i < g_n_forms; i++) {  /* small-loop(the session's few kept forms) */
@@ -2953,8 +2953,9 @@ static int ml_formed_call_form(int64_t family, int64_t state, int64_t op, int64_
             }
         }
     }
-    ml_call_form(family, state, op, flags, &in->x, in->y, in->ny, in->ycols, in->y_dtype, n_kw, form);
-    if (keyed) {
+    ml_call_form(family, state, op, keyed ? flags | MOJOLEARN_CALL_KEEP_FORM : flags, &in->x, in->y, in->ny,
+                 in->ycols, in->y_dtype, n_kw, form);
+    if (keyed && form[16] < 0) {
         int slot = -1;
         for (int i = 0; i < g_n_forms; i++) {  /* small-loop(a stale form of the same key: replaced in place) */
             if (memcmp(g_forms[i].key, key, sizeof key) == 0) slot = i;
@@ -3100,7 +3101,7 @@ static void cmd_call(ML_ARGS) {
            (its refusal raised, as the uncached call's), then the call made again (its refusal raised) */
         int64_t rc = ml_member_call_rc(family, state, op, &in, &kw, 0, NULL, NULL, NULL, NULL, NULL, 1,
                                        (void *const *)&dst, &drank, &dshape, &dst_dtype,
-                                       flags | MOJOLEARN_CALL_CHECK_DST, NULL, NULL);
+                                       flags | -form[16], NULL, NULL);
         if (rc != 0) {
             mxDestroyArray(plhs[0]);
             plhs[0] = NULL;
@@ -3201,7 +3202,7 @@ static void cmd_call_named(ML_ARGS) {
            (its refusal raised, as the uncached call's), then the call made again (its refusal raised). A RESULT it
            kept before its refusal is freed first */
         int64_t rc = ml_member_call_rc(family, state, op, &in, &kw, 0, NULL, NULL, NULL, NULL, NULL, n_dst,
-                                       (void *const *)dsts, dranks, dshapes, ddtypes, flags | MOJOLEARN_CALL_CHECK_DST,
+                                       (void *const *)dsts, dranks, dshapes, ddtypes, flags | -form[16],
                                        &value, want ? &result : NULL);
         if (rc != 0) {
             if (result != 0) ml_result_release(result);

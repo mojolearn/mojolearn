@@ -2005,7 +2005,7 @@ static int ml_form_key(int64_t op, int64_t flags, int64_t n_kw, const ml_inputs 
  * keyed (0). A steady predict is ONE C call (was two). */
 static int ml_formed(ml_handle *h, int64_t op, int64_t flags, const ml_inputs *in, int64_t n_kw, int64_t *form) {
     int64_t key[ML_FORM_KEY] = {0};
-    int keyed = ml_form_key(op, flags, n_kw, in, key);
+    int keyed = n_kw == 0 && ml_form_key(op, flags, n_kw, in, key);
     uint64_t gen = g_ml_form_gen, own = h->form_own;
     if (keyed) {
         for (int i = 0; i < h->n_forms; i++) {  /* small-loop(the model's few kept forms) */
@@ -2016,8 +2016,9 @@ static int ml_formed(ml_handle *h, int64_t op, int64_t flags, const ml_inputs *i
             }
         }
     }
-    ml_call_form(h, op, flags, in->x, in->rows, in->cols, in->x_dtype, in->y, in->ny, in->ycols, in->y_dtype, n_kw, form);
-    if (keyed) {
+    ml_call_form(h, op, keyed ? flags | MOJOLEARN_CALL_KEEP_FORM : flags, in->x, in->rows, in->cols, in->x_dtype,
+                 in->y, in->ny, in->ycols, in->y_dtype, n_kw, form);
+    if (keyed && form[16] < 0) {
         int slot = -1;
         for (int i = 0; i < h->n_forms; i++) {  /* small-loop(a stale form of the same key: replaced in place) */
             if (memcmp(h->forms[i].key, key, sizeof key) == 0) slot = i;
@@ -2160,7 +2161,7 @@ SEXP ml_call(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP query_, SEXP weights, SE
             /* lane predict-cache: a kept form's call; refused, the model's kept forms are dropped and the form asked
                again (its refusal raised, as the uncached call's), then the call made again (its refusal raised) */
             int64_t rc = ml_member_call_rc(h, op, &in, &kw, NULL, 1, (void *const *)&dst, &drank, &dshape, &dst_dtype,
-                                           flags | MOJOLEARN_CALL_CHECK_DST, NULL, NULL);
+                                           flags | -form[16], NULL, NULL);
             if (rc != 0) {
                 UNPROTECT(1);
                 ml_forget_forms(h);
@@ -2736,7 +2737,7 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
            (its refusal raised, as the uncached call's), then the call made again (its refusal raised). A RESULT it
            kept before its refusal is freed first */
         int64_t rc = ml_member_call_rc(h, op, &in, &kw, NULL, n_dst, (void *const *)dsts, dranks, dshapes, ddtypes,
-                                       flags | MOJOLEARN_CALL_CHECK_DST, &value, want ? &result : NULL);
+                                       flags | -form[16], &value, want ? &result : NULL);
         if (rc != 0) {
             ml_result_drop(result);
             UNPROTECT(1);

@@ -186,6 +186,27 @@ static void smoke_adapters_thin(void) {
               (long long)rform[1], (long long)rform[2]);
         mojolearn_result_free(result);
     }
+    /* One state, one X shape, and the same destination extents across fits.
+       A refit changing only the label dtype must invalidate the old form before any write. */
+    int64_t cached[MOJOLEARN_X_FORM_WORDS] = {0};
+    OK(mojolearn_member_call_form(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CALL_KEEP_FORM,
+                                  x, AT_N, AT_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, -1, 0, cached));
+    CHECK(cached[16] < 0 && cached[2] == MOJOLEARN_DTYPE_F64, "f64 label predict needs a checked f64 form");
+    const int32_t classes[AT_N] = {0, 0, 0, 1, 1, 1};
+    OK(mojolearn_member_fit(family, state, x, AT_N, AT_D, MOJOLEARN_DTYPE_F32, classes, AT_N, 1, MOJOLEARN_DTYPE_I32,
+                            NULL, 0, -1, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, -1, 0, NULL, NULL, NULL, NULL,
+                            NULL, NULL));
+    if (cached[16] < 0) {
+        double out[AT_N] = {0}, untouched[AT_N] = {0};
+        void *dsts[1] = {out};
+        const int64_t rank = 1, rows = AT_N, dtype = MOJOLEARN_DTYPE_F64;
+        const int64_t *shape = &rows;
+        REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, x, AT_N, AT_D, MOJOLEARN_DTYPE_F32,
+                                            NULL, 0, 0, -1, NULL, 0, -1, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+                                            0, NULL, NULL, NULL, NULL, NULL, 1, dsts, &rank, &shape, &dtype,
+                                            -cached[16], NULL, NULL), "refit changed the cached label dtype");
+        CHECK(memcmp(out, untouched, sizeof out) == 0, "stale label dtype wrote before its refusal");
+    }
     mojolearn_member_free(family, state);
 }
 

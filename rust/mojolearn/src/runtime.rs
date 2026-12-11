@@ -3431,6 +3431,7 @@ impl Drop for ResultHandle {
 /// An output's presented form (mojolearn_member_call_form, lane behind-c-a E2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct OutForm {
+    check: i64,
     rows: usize,
     cols: usize,
     dtype: i64,
@@ -3507,7 +3508,6 @@ struct FormKey {
     cols: i64,
     dtype: i64,
     steps: i64,
-    n_keywords: i64,
 }
 
 /// An estimator's form generation ([`Estimator::form_generation`]): its own count, and the process-wide one for a
@@ -4292,6 +4292,7 @@ impl Estimator {
         });
         check("member_call_form", rc)?;
         Ok(OutForm {
+            check: if form[16] < 0 { -form[16] } else { 0 },
             rows: whole(form[0], "an output's rows")?,
             cols: whole(form[1], "an output's columns")?,
             dtype: form[2],
@@ -4305,10 +4306,10 @@ impl Estimator {
     /// word, no X, a table, sparse, device, strided or text X) is asked every time: None.
     fn form_key(op: i64, flags: i64, x: &View<'_>, n_keywords: i64) -> Option<FormKey> {
         let dense = x.dtype & !(255 | sys::MOJOLEARN_LAYOUT_COLUMN_MAJOR) == 0 && x.element() != sys::MOJOLEARN_DTYPE_TEXT;
-        if !plain_call(op, flags) || x.data.is_null() || !dense {
+        if n_keywords != 0 || !plain_call(op, flags) || x.data.is_null() || !dense {
             return None;
         }
-        Some(FormKey { op, flags, rows: x.rows, cols: x.cols, dtype: x.dtype, steps: x.steps, n_keywords })
+        Some(FormKey { op, flags, rows: x.rows, cols: x.cols, dtype: x.dtype, steps: x.steps })
     }
 
     /// THE PRESENTED FORM OF A CALL WITHOUT y, KEPT (lane predict-cache, Andrew 2026-12-11): a plain call's form
@@ -4318,16 +4319,23 @@ impl Estimator {
     /// predict is ONE C call (was two: this ask and the call).
     fn kept_form(&self, op: i64, flags: i64, x: &View<'_>, options: Option<&Options<'_>>) -> Result<(OutForm, bool)> {
         let n_keywords = options.map_or(0, |o| o.keywords.len()) as i64; // a handful: exact
-        let key = Estimator::form_key(op, flags, x, n_keywords);
+        let key = if options.is_some_and(|o| !o.arrays.is_empty() || !o.refs.is_empty()) {
+            None
+        } else {
+            Estimator::form_key(op, flags, x, n_keywords)
+        };
         let generation = self.form_generation();
         if let Some(k) = &key {
             if let Some(f) = self.forms.borrow().find(k, generation) {
                 return Ok((f, true));
             }
         }
-        let f = self.call_form(op, flags, x, &YArg::none(), options)?;
-        if let Some(k) = key {
-            self.forms.borrow_mut().keep(k, generation, f);
+        let ask_flags = if key.is_some() { flags | sys::MOJOLEARN_CALL_KEEP_FORM } else { flags };
+        let f = self.call_form(op, ask_flags, x, &YArg::none(), options)?;
+        if f.check != 0 {
+            if let Some(k) = key {
+                self.forms.borrow_mut().keep(k, generation, f);
+            }
         }
         Ok((f, false))
     }
@@ -4370,7 +4378,7 @@ impl Estimator {
         if !kept {
             return call(f, 0);
         }
-        match call(f, sys::MOJOLEARN_CALL_CHECK_DST) {
+        match call(f, f.check) {
             Err(refused) => {
                 self.forms.borrow_mut().clear();
                 match self.kept_form(op, flags, x, options) {

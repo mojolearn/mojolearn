@@ -2624,7 +2624,7 @@ static int ml_plain_call(int64_t op, int64_t flags) {
 static int64_t ml_formed(ml_est *e, int64_t op, int64_t flags, const ml_input *x, const ml_input *y, int64_t n_kw,
                          int64_t *form, int *kept) {
     int64_t key[ML_FORM_KEY] = {0};
-    int keyed = ml_plain_call(op, flags) && !y->given && x->given && x->ptr == (const void *)&x->s &&
+    int keyed = n_kw == 0 && ml_plain_call(op, flags) && !y->given && x->given && x->ptr == (const void *)&x->s &&
                 (x->dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
     *kept = 0;
     if (keyed) {
@@ -2647,8 +2647,8 @@ static int64_t ml_formed(ml_est *e, int64_t op, int64_t flags, const ml_input *x
             }
         }
     }
-    int64_t rc = ml_call_form(e, op, flags, x, y, n_kw, form);
-    if (rc != 0 || !keyed) return rc;
+    int64_t rc = ml_call_form(e, op, keyed ? flags | MOJOLEARN_CALL_KEEP_FORM : flags, x, y, n_kw, form);
+    if (rc != 0 || !keyed || form[16] >= 0) return rc;
     int slot = -1;
     for (int i = 0; i < e->n_forms; i++) {  /* small-loop(a stale form of the same key: replaced in place) */
         if (memcmp(e->forms[i].key, key, sizeof key) == 0) slot = i;
@@ -2956,7 +2956,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     why = nl > 0 ? ml_member_call(e, s.op, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, nl, ldsts, lranks,
                                   lshapes, ldtypes, flags, NULL, NULL, 0)
                  : ml_member_call(e, s.op, &x, &y, &w, 0, &pk, 0, NULL, NULL, NULL, NULL, NULL, nd ? 1 : 0, dsts,
-                                  &drank, dshapes, &ddtype, kept ? flags | MOJOLEARN_CALL_CHECK_DST : flags,
+                                  &drank, dshapes, &ddtype, kept ? flags | -form[16] : flags,
                                   scalar ? &value : NULL, (scalar || to_result) ? &result : NULL, 0);
     if (why != NULL && kept) {
         /* lane predict-cache: a kept form's call refused: the estimator's kept forms are dropped and the form asked
