@@ -705,7 +705,10 @@ void result_outputs() {
         rows_seen += static_cast<std::size_t>(s.train().size() + s.test().size());
     }
     CHECK(rows_seen == static_cast<std::size_t>(3 * kRows));  // every row is in one test fold and two train folds
-    CHECK(kfold.call_outputs("get_n_splits").scalar("n_splits") == 3.0);
+    // (lane r8-cpp-rust: get_n_splits' one int64 RESULT field read as the core shapes it, its one element: round 8 read
+    // `scalar`, a rank-0 field's number only, and saw NaN)
+    const std::vector<double> n_splits = mojolearn::detail::reals_of(kfold.call_outputs("get_n_splits").array("n_splits"));
+    CHECK(n_splits.size() == 1 && n_splits[0] == 3.0);
     // a TEXT y through call_named (ABI 10): StratifiedKFold splits on text labels
     std::vector<std::string> labels;
     for (std::int64_t i = 0; i < kRows; ++i) labels.push_back(i % 2 == 0 ? "a" : "b");
