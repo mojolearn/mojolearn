@@ -44,7 +44,7 @@ from mojo_api.capi_extern import (
     # (lane mrun2-g3, version 2: the entries the C runner calls for a public function, a framework make and get_param's
     # five words, called as the C runner calls them)
     mojolearn_function_call, mojolearn_function_describe, mojolearn_function_output, mojolearn_estimator_new_framework,
-    mojolearn_estimator_get_param, mojolearn_core_abi_version,
+    mojolearn_estimator_get_param,
     # (lane adopt-rust-mojo: the closed words as a refusal read as its RESULT (B8b), and the column-major attribute
     # read (B6), called as the C runner calls them)
     mojolearn_estimator_closed_text, mojolearn_core_last_error_result, mojolearn_estimator_attribute,
