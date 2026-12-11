@@ -7,7 +7,7 @@
 #
 #   tools/ops/core_verify_column.sh [--target host|metal|sm_80|sm_89|gfx942] [--mode identical|fast]
 #                                   [--lib-dir DIR] [--slow MS] [--allow-owed]
-#                                   [--units a,b] [--unit-timeout SECONDS] [--reuse-unchanged PRIOR_OUT] [--workers N]
+#                                   [--units a,b] [--unit-timeout SECONDS] [--reuse-unchanged PRIOR]... [--workers N]
 #                                   [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT
 # --units a,b: verify only those units' lanes (each its own process; THE COLUMN IN PARTS below); default every unit
 # --reuse-unchanged PRIOR: a unit UNCHANGED against PRIOR (an earlier run's OUT, or a record file of one:
@@ -113,7 +113,7 @@ done
 # unit started at once) or divide the threads by zero: refused
 [[ "$unit_timeout" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --unit-timeout is a positive number of seconds, got '$unit_timeout'" >&2; exit 2; }
 [ -z "$workers_asked" ] || [[ "$workers_asked" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --workers is a positive count, got '$workers_asked'" >&2; exit 2; }
-[ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--slow MS] [--allow-owed] [--units a,b] [--unit-timeout S] [--reuse-unchanged PRIOR_OUT] [--workers N] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
+[ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--slow MS] [--allow-owed] [--units a,b] [--unit-timeout S] [--reuse-unchanged PRIOR]... [--workers N] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
 for p in ${reuse_priors[@]+"${reuse_priors[@]}"}; do
     [ -d "$p" ] || [ -f "$p" ] || { echo "core_verify_column: --reuse-unchanged $p is neither a run's OUT directory nor a record file" >&2; exit 2; }
 done

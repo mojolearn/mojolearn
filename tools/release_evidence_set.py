@@ -15,8 +15,8 @@ DO NOT USE OLD PYTHON ONLY CODE"; AGENTS.md "The old Python-only code is not use
 release"): the CORE RECORDS of the release's one verification and nothing of the old gates:
 
   core-verify/<column>.json.gz   each column's core verify evidence document (format
-                                 mojolearn.core-verify-evidence.v1: tools/ops/core_verify_column.sh's core-verify.json,
-                                 or the CPU column's verify-mojolearn_core.json from the release build), gzipped
+                                 mojolearn.core-verify-evidence.v1: tools/ops/core_verify_column.sh's core-verify.json;
+                                 the CPU column's from the release build's core-verify/cpu/), gzipped
                                  byte for byte; its manifest row keeps the sha256 of the original bytes, the one the
                                  admission recorded. Columns: cpu, metal, cuda, ptx, hip.
   core-verify/<column>.record.json.gz   (optional; lane changed-only) the column's record (tools/release_changed.py
