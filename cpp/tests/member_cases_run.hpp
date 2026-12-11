@@ -1356,6 +1356,76 @@ bool mc_do(McCase &c, const Node &call, const std::string &op, const std::string
         Keywords kw;
         if (!mc_keywords(c, call, kw)) return false;
         on->set_params(kw);
+    // lane adopt-go-cpp: the core-forms words (src/capi/tests/member_cases_core_forms.json), each through the header's
+    // adoption of the core's answer [member_cases_run.h: the same words]
+    } else if (op == "present") {
+        // B1: the attribute's whole answer, one RESULT (Model::present)
+        s.answer = true;
+        s.outs = on->present(name.c_str());
+    } else if (op == "get_params") {
+        // B4: get_params(deep) whole, one RESULT (Model::get_params); name "deep" asks deep=True
+        s.answer = true;
+        s.outs = on->get_params(name == "deep");
+    } else if (op == "closed") {
+        // B8b: the class's closed words left as the thread's refusal (buf NULL, cap -1), read as every refusal is
+        // (detail::core_error: the core's kind and message)
+        const std::int64_t rc = mojolearn_estimator_closed_text(on->estimator_name(), nullptr, -1, nullptr);
+        if (rc == 0) {
+            c.fail("mojolearn_estimator_closed_text(buf NULL, cap -1) answered, not refused");
+            return false;
+        }
+        const mojolearn::Error e = mojolearn::detail::core_error(rc, "estimator_closed_text");
+        s.fields.emplace_back("kind", mc_text_field(e.kind()));
+        s.fields.emplace_back("message", mc_text_field(e.what()));
+        s.fields.emplace_back("text", mc_text_field(e.what()));
+    } else if (op == "items_refuse") {
+        // R13: the item count with *items MOJOLEARN_ITEMS_REFUSE (list_attribute's ask): a non-list attribute is the
+        // core's refusal
+        const std::vector<mojolearn::Matrix<double>> items = on->list_attribute(name.c_str());
+        s.fields.emplace_back("items", mc_scalar(static_cast<double>(items.size())));
+    } else if (op == "state_save") {
+        // R15: the state blob and the class it holds, read from the blob by the core (Model::save_blob)
+        mojolearn::SavedModel saved = on->save_blob();
+        s.fields.emplace_back("class", mc_text_field(saved.estimator));
+        s.fields.emplace_back("length", mc_scalar(static_cast<double>(saved.blob.size())));
+        s.bytes = std::move(saved.blob);
+    } else if (op == "state_load") {
+        // R15: a state from an earlier state_save's blob with NO class expected (detail::load_blob with "")
+        const auto it = c.slots.find(call.get("on").text());
+        if (it == c.slots.end() || it->second.bytes.empty()) {
+            c.fail("state_load " + call.get("on").text() + ": no saved blob (the state_save refused, or never made)");
+            return false;
+        }
+        const std::vector<unsigned char> &blob = it->second.bytes;
+        s.model = std::make_unique<Estimator>(
+            mojolearn::detail::load_blob(blob.data(), static_cast<std::int64_t>(blob.size()), std::string()));
+    } else if (op == "attribute_cm") {
+        // B6: the attribute read column-major (Model::attribute_column_major), turned back to row-major HERE, so
+        // `same_as` compares it with the row-major read: equal only if the core wrote the exact column-major order
+        std::vector<std::int64_t> ext;
+        const std::vector<double> cm = on->attribute_column_major(name.c_str(), ext);
+        McField f;
+        f.dtype = MOJOLEARN_DTYPE_F64;
+        f.shape = ext;
+        f.values.resize(cm.size());
+        std::vector<std::int64_t> coord(ext.size(), 0);
+        for (std::size_t q = 0; q < cm.size(); ++q) {  // row-major element q: its coordinates, then its column-major index
+            std::size_t rest = q;
+            for (std::size_t a = ext.size(); a-- > 0;) {
+                const std::size_t e = static_cast<std::size_t>(ext[a]);
+                coord[a] = static_cast<std::int64_t>(rest % e);
+                rest /= e;
+            }
+            std::size_t at = 0, step = 1;
+            for (std::size_t a = 0; a < ext.size(); ++a) {
+                at += static_cast<std::size_t>(coord[a]) * step;
+                step *= static_cast<std::size_t>(ext[a]);
+            }
+            f.values[q] = cm[at];
+        }
+        f.raw.resize(f.values.size() * sizeof(double));
+        if (!f.values.empty()) std::memcpy(f.raw.data(), f.values.data(), f.raw.size());
+        s.fields.emplace_back(name, std::move(f));
     } else {
         c.fail("an op " + op + " this runner does not know");
         return false;
@@ -1368,7 +1438,7 @@ void mc_call(McCase &c, const Node &call) {
     const std::string on_name = call.get("on").text(), as = call.get("as").text();
     c.op = op;
     Estimator *on = nullptr;
-    if (op != "make" && op != "load" && op != "function") {
+    if (op != "make" && op != "load" && op != "function" && op != "state_load") {
         const auto it = c.slots.find(on_name);
         if (it == c.slots.end() || !it->second.model) {
             c.fail("on " + on_name + ": no such state (refused, or never made)");
@@ -1434,7 +1504,9 @@ bool mc_word_known(const std::string &word) {
         "function", "result", "states", "training_digest", "get_param", "framework", "ctor", "make_only", "at", "row",
         "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than", "at_most",
         "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus",
-        "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex"};
+        "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex",
+        // lane adopt-go-cpp: the core-forms words (named_fit: call_member's plain fit asks the RESULT, core-forms B2)
+        "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm", "named_fit"};
     for (const char *k : known) {
         if (word == k) return true;
     }
@@ -1460,17 +1532,8 @@ int member_case_record(const Node &r, const mojolearn::Column &col) {
     // version 2: every word the case uses must be one this runner implements (a partly updated runner never passes a
     // case by ignoring a key)
     for (const Node &w : r.get("words").items()) {
-        // audit core-forms (2026-12-10): a word of src/capi/tests/member_cases_core_forms.json SKIPS the case with
-        // the reason (printed) until C++'s adoption lane teaches it; then it joins mc_word_known
-        static const char *const core_forms_pending[] = {"present", "get_params", "closed", "items_refuse",
-                                                         "state_save", "state_load", "attribute_cm", "named_fit"};
-        for (const char *p : core_forms_pending) {
-            if (w.text() == p) {
-                mc_skipped(c, "word " + w.text() + ": a core-forms word this runner learns with C++'s adoption of "
-                              "the core's answers (core-forms-ADOPT.md)");
-                return 0;
-            }
-        }
+        // (lane adopt-go-cpp: deleted core_forms_pending, the words of member_cases_core_forms.json that SKIPPED a
+        // case: each is in mc_word_known now, implemented in mc_do)
         if (!mc_word_known(w.text())) {
             c.fail("a word this runner does not implement: " + w.text());
             return 1;
