@@ -6801,10 +6801,14 @@ class _Estimator:
                 return _result_value(result.value, read, d["_nested"])
             # (lane core-audit: the one field reader `_result_field`, its int64 words as Python ints; `_result_int64s`,
             # a second reader of the same field, deleted)
-            handles = _ints_of(_result_field(result.value, str(_result_field(result.value, "@handles")[0])))
-            families = _ints_of(_result_field(result.value, "family"))
+            # (lane fields-form: every field from the one read, "@handles" / "@names" among its form fields: no call)
+            public, held = read[3], read[4]
+            handles = _ints_of(_result_field(result.value, str(_result_field(result.value, "@handles", None, held)[0]),
+                                             None, public))
+            families = _ints_of(_result_field(result.value, "family", None, public))
             if form == _W["RESULT_FORM_NAMED_STATES"]:
-                names = [str(v) for v in _result_field(result.value, str(_result_field(result.value, "@names")[0]))]
+                names = [str(v) for v in _result_field(
+                    result.value, str(_result_field(result.value, "@names", None, held)[0]), None, public)]
         except BaseException:
             if handles is not None and families is not None:
                 for h, fam in zip(handles, families):
@@ -7550,11 +7554,14 @@ def _function_call_body(f, arrays, values, outs=()):
         if result.value:
             # ABI 11: the function's warnings ride on its RESULT (mojolearn_result_notice); read before the free
             notes = _result_warnings(result.value)
-        directory = None  # (audit adopt-py: the RESULT's one directory, read at the first output that needs it)
+        # (lane fields-form: the RESULT's ONE read, mojolearn_result_read: form, directory and form fields ("@present",
+        # "@nesting"), made at the first output that needs it and shared by every reader below)
+        read = None
         if per_key:
             # glue (lane thin5-core, D3): the core's one field per key ("<key>", or "<key>.<output>" for several
             # outputs), in the core's key order, read as {key: answer}
-            directory = _result_directory(result.value) if result.value else {}  # (audit adopt-py: one call)
+            read = _result_form(result.value) if result.value else None
+            directory = read[3] if read is not None else {}
             fields = {name: _result_field(result.value, name, None, directory) for name in directory}
             if len(f.out_names) == 1 and not f.result_object:
                 keyed = fields
@@ -7576,7 +7583,8 @@ def _function_call_body(f, arrays, values, outs=()):
             # lane owed-py (the manifest's "entry_omits": lfilter / sosfilt zf, rank_genes_groups pts_rest, lu_factor's
             # a): the entry writes such an output for some calls only; the core marks it absent in "@present"
             # (core/function_call.mojo FunctionOutputSpec.entry_may_omit). One probe per call of such a function only
-            present = _present_of(result.value, no) or b"\x01" * no
+            read = _result_form(result.value)
+            present = _present_of(read, no) or b"\x01" * no
             for k in f.omit_at:  # driver-loop: over the function's entry-omitted outputs (one to three)
                 if not present[k]:
                     gone_at[k] = True  # absent: not read below, left out of the answer as a `when` output is
@@ -7585,7 +7593,9 @@ def _function_call_body(f, arrays, values, outs=()):
             if f.out_kinds[k] == OUTPUT_KIND_SCALAR and s_dtypes[k] >= 0 and result.value \
                     and values_out[scalar] != values_out[scalar]:
                 if present is None:
-                    present = _present_of(result.value, no) or b"\x01" * no
+                    if read is None:
+                        read = _result_form(result.value)
+                    present = _present_of(read, no) or b"\x01" * no
                 gone = not present[k]
             if f.out_kinds[k] == OUTPUT_KIND_SCALAR:
                 if s_dtypes[k] >= 0 and not gone:
@@ -7603,28 +7613,36 @@ def _function_call_body(f, arrays, values, outs=()):
             elif f.out_names[k] in f.by_key:
                 # adapters4 (genfix4 G4-1): one field per key, named by the key, each in its own dtype and rank:
                 # every RESULT field no other output names, as {name: value} in the RESULT's order
-                if directory is None and result.value:
-                    directory = _result_directory(result.value)  # (audit adopt-py: once per call, names and fields)
-                outputs[k] = {name: _result_field(result.value, name, None, directory) for name in directory
+                if read is None and result.value:
+                    read = _result_form(result.value)  # (lane fields-form: the one read, shared)
+                outputs[k] = {name: _result_field(result.value, name, None, read[3]) for name in read[3]
                               if name not in f.out_names} if result.value else {}
             elif f.out_names[k] in f.nested_outputs and result.value:
                 # lane thin6-core (item 1): the core's nested value of this output (a tuple / list of numbers,
                 # its rows, a tuple of tuples, a dict by name): the one nested reader, by the output's name
-                outputs[k] = _nested_output(result.value, f.out_names[k])
+                if read is None:
+                    read = _result_form(result.value)
+                outputs[k] = _nested_output(result.value, f.out_names[k], read)
             elif f.out_names[k] in f.list_outputs and result.value:
                 # ABI 11: a "list" / "per_item" output: the core answers its items "<output>.<i>" with "<output>" a
                 # LIST in "@nesting" (a named list's items "<output>.<name>", a mapping; ONE unnamed item of a
                 # "one_item_itself" output the field "<output>" itself), read by the one nested reader. (lane last-py:
                 # `_list_fields`' index sort and list-or-dict choice no longer read for a function; core/function_call.mojo
                 # `_nest_outputs` decides both)
-                outputs[k] = _nested_output(result.value, f.out_names[k])
+                if read is None:
+                    read = _result_form(result.value)
+                outputs[k] = _nested_output(result.value, f.out_names[k], read)
             elif f.out_names[k] in f.sparse_outputs and result.value:
-                outputs[k] = _sparse_fields(result.value, f.out_names[k])
+                if read is None:
+                    read = _result_form(result.value)
+                outputs[k] = _sparse_fields(result.value, f.out_names[k], read)
             elif not gone_at[k] and result.value:  # (lane owed-py: an entry-typed output, dtype -1 rank -1, too)
+                if read is None:
+                    read = _result_form(result.value)  # (lane fields-form: the one read, shared)
                 if f.out_names[k] in f.json_outputs:
                     # (lane thin2-core, row 32: the core answers a "json" output as ONE TEXT value, NUL-ended:
                     # the JSON parse is Python's reading of it)
-                    outputs[k] = _json.loads(_result_bytes(result.value, f.out_names[k]).rstrip(b"\0")
+                    outputs[k] = _json.loads(_result_bytes(result.value, f.out_names[k], read).rstrip(b"\0")
                                              .decode("utf-8"))
                 else:
                     # (lane owed-py, audit fix-py-conf: the catch-all that read a field the RESULT lacks as None is
@@ -7633,9 +7651,7 @@ def _function_call_body(f, arrays, values, outs=()):
                     # a core omission and raises the core's KeyError). Audit adopt-py (item 1): the RESULT's directory
                     # read once per call (one core call), each output copied from it; a field it does not list is read
                     # by name and raises as before
-                    if directory is None:
-                        directory = _result_directory(result.value)
-                    outputs[k] = _result_field(result.value, f.out_names[k], None, directory)
+                    outputs[k] = _result_field(result.value, f.out_names[k], None, read[3])
         kept = f.fn_forms.get("python_kept")
         if kept and result.value:
             # lane owed-py ("python_kept": lu_factor's pair): the RESULT stays alive, owned by the answer from here on
@@ -7839,8 +7855,13 @@ def _ints_of(v, cast=int):
     return [cast(v)]
 
 
-def _result_bytes(result, name):
-    """A U8 field of a RESULT as its bytes, copied once as stored (dst_dtype -1)."""
+def _result_bytes(result, name, read=None):
+    """A U8 (or one TEXT) field of a RESULT as its bytes, copied once as stored. `read`: the RESULT's `_result_form`
+    answer when the caller holds it: the bytes copied from the address it lists, no core call (lane fields-form);
+    else read by name (dst_dtype -1)."""
+    entry = read[3].get(name) if read is not None else None
+    if entry is not None:
+        return ctypes.string_at(entry[4], entry[3]) if (entry[4] and entry[3]) else b""
     key = name.encode("utf-8")
     rows, cols, dtype = c_int64(), c_int64(), c_int64()
     rc = _result_get(result, key, None, 0, -1, byref(rows), byref(cols), byref(dtype))
@@ -7858,57 +7879,37 @@ def _result_bytes(result, name):
 _PRESENT_KEY = b"@present"
 
 
-def _present_of(result, n):
+def _present_of(read, n):
     """The RESULT's "@present" form field (one byte per visible output, 1 exists / 0 absent; capi
-    `_function_present`) as a bytes object, or None when the RESULT has none (every output exists). One probe per
-    call that answered a RESULT (lane fix-py-conf)."""
-    rows, cols, dtype = c_int64(), c_int64(), c_int64()
-    if _result_get(result, _PRESENT_KEY, None, 0, -1, byref(rows), byref(cols), byref(dtype)):
+    `_function_present`) as a bytes object, or None when the RESULT has none (every output exists). Lane fields-form:
+    read from the RESULT's one `_result_form` answer (`read`; its form fields list "@present"), copied from the
+    address it gives: no core call of its own (was a sizing probe and a copy, 1 to 2 calls)."""
+    entry = read[4].get(_PRESENT_KEY.decode("ascii"))
+    if entry is None:
         return None
-    # (lane r8-go-py, round 8: lfilter / sosfilt zf, lu_factor a, rank_genes_groups pts_rest still KeyError with
-    # "@present" in the RESULT: the field is rank 1, which the sizing answers as rows n, cols 0 (core/capi
-    # `_function_present`: ResultArray(rank 1, rows n, cols 0)); rows * cols was 0, so every output read as present)
-    count = max(rows.value * (cols.value if cols.value > 0 else 1), 0)
-    buf = ctypes.create_string_buffer(max(count, n, 1))
-    for k in range(count, max(count, n)):  # driver-loop: over the outputs @present does not cover (none: exist)
-        buf[k] = b"\x01"
-    if count:
-        rc = _result_get(result, _PRESENT_KEY, ctypes.addressof(buf), count, -1, byref(rows), byref(cols),
-                         byref(dtype))
-        if rc:
-            _raise("result_get", rc)
-    return buf.raw
+    # (lane r8-go-py, round 8: the field is rank 1 of n bytes, one per output; its stored bytes are that count)
+    count = entry[3] if entry[4] else 0
+    covered = ctypes.string_at(entry[4], count) if count else b""
+    return covered + b"\x01" * max(n - count, 0)  # (the outputs @present does not cover exist)
 
 
-#: capi/mojolearn_core.h MOJOLEARN_RESULT_FIELD_WORDS (audit adopt-py): the words of one field in mojolearn_result_fields
+#: capi/mojolearn_core.h MOJOLEARN_RESULT_FIELD_WORDS (audit adopt-py): the words of one field in a RESULT's directory
 _FIELD_WORDS = _W.get("RESULT_FIELD_WORDS", 14)
+#: capi/mojolearn_core.h MOJOLEARN_RESULT_READ_WORDS (lane fields-form): the form words of mojolearn_result_read
+_READ_WORDS = _W.get("RESULT_READ_WORDS", 8)
+#: lane fields-form: the capacity of the first read (fields, name bytes): a RESULT that fits is read in ONE call, a
+#: larger one in two (the core answers the sizes, no refusal)
+_READ_FIELDS = 16
+_READ_NAMES = 1024
+_result_read_c = _C["mojolearn_result_read"]  # lane fields-form: a whole RESULT (form + directory) in one call
 _result_fields_c = _C["mojolearn_result_fields"]  # audit adopt-py: a RESULT's whole directory, one call
 
 
 def _result_directory(result, read=None):
-    """{name: (dtype, rank, extents, stored bytes, their address)} of a RESULT's public fields in its order: ONE
-    mojolearn_result_fields call (audit adopt-py, item 1: was mojolearn_result_name twice, result_get, result_shape per
-    field). `read`: mojolearn_result_form's (form, count, nested, names bytes) when the caller asked it; else asked here.
-    Layout only."""
-    _form, count, _nested, names_bytes = read if read is not None else _result_form(result)
-    if not count:
-        return {}
-    words = (c_int64 * (_FIELD_WORDS * count))()
-    names = ctypes.create_string_buffer(max(names_bytes, 1))
-    rc = _result_fields_c(result, words, count, ctypes.addressof(names), max(names_bytes, 1), None)
-    if rc:
-        _raise("result_fields", rc)
-    raw = names.raw
-    out = {}
-    start = 0
-    for i in range(count):  # driver-loop: over the RESULT's fields (once per RESULT)
-        b = _FIELD_WORDS * i
-        end = words[b]
-        rank = words[b + 2]
-        out[raw[start:end - 1].decode("utf-8")] = (words[b + 1], rank, tuple(words[b + 3:b + 3 + rank]),
-                                                    words[b + 11], words[b + 12])
-        start = end
-    return out
+    """{name: (dtype, rank, extents, stored bytes, their address)} of a RESULT's public fields in its order: the
+    directory of `_result_form`'s ONE mojolearn_result_read call (lane fields-form; was mojolearn_result_form then
+    mojolearn_result_fields). `read`: that answer when the caller holds it; else read here. Layout only."""
+    return (read if read is not None else _result_form(result))[3]
 
 
 #: `_field_of`'s answer for a field the directory alone does not give (a dtype read converted): read it by name
@@ -8054,22 +8055,47 @@ PRESENT_RESULT = 9
 
 
 def _result_form(result):
-    """(form, public field count, nested, the public names' bytes) of a RESULT (mojolearn_result_form, lane
-    adapters-thin): one call. (Audit adopt-py: word 3, the names' bytes, sizes `_result_directory`'s one call.)"""
-    form = (c_int64 * 4)()
-    rc = _result_form_c(result, form)
+    """(form, public field count, nested, {public name: entry}, {form field name: entry}) of a RESULT: ONE
+    mojolearn_result_read call (lane fields-form; was mojolearn_result_form, then mojolearn_result_fields, then each
+    "@" form field by name), a second only for a RESULT of more than `_READ_FIELDS` fields or `_READ_NAMES` name
+    bytes (the first answers the sizes). An entry is (dtype, rank, extents, stored bytes, their address), read by
+    `_field_of` / `_result_field`. Layout only."""
+    form = (c_int64 * _READ_WORDS)()
+    cap, cap_names = _READ_FIELDS, _READ_NAMES
+    words = (c_int64 * (_FIELD_WORDS * cap))()
+    names = ctypes.create_string_buffer(cap_names)
+    rc = _result_read_c(result, form, words, cap, ctypes.addressof(names), cap_names)
     if rc:
-        _raise("result_form", rc)
-    return form[0], form[1], bool(form[2]), form[3]
+        _raise("result_read", rc)
+    if not form[6]:
+        # (the capacity was short: the sizes the core answered, then the whole read)
+        cap, cap_names = form[1] + form[4], max(form[5], 1)
+        words = (c_int64 * (_FIELD_WORDS * cap))()
+        names = ctypes.create_string_buffer(cap_names)
+        rc = _result_read_c(result, form, words, cap, ctypes.addressof(names), cap_names)
+        if rc:
+            _raise("result_read", rc)
+    count, formed = form[1], form[4]
+    raw = names.raw
+    public, held = {}, {}
+    start = 0
+    for i in range(count + formed):  # driver-loop: over the RESULT's fields (once per RESULT)
+        b = _FIELD_WORDS * i
+        end = words[b]
+        rank = words[b + 2]
+        (public if i < count else held)[raw[start:end - 1].decode("utf-8")] = (
+            words[b + 1], rank, tuple(words[b + 3:b + 3 + rank]), words[b + 11], words[b + 12])
+        start = end
+    return form[0], count, bool(form[2]), public, held
 
 
 def _result_value(result, read=None, given=None):
     """THE ONE NESTED RESULT READER (lane adapters-thin, rows 3, 10-15, 20): a RESULT as the core says it is. VALUE: the
     one public field; CSR: a SparseOutput of its four fields; FIELDS (and every other form a caller has not taken first):
     the public fields by name, nested by their dotted names and the core's "@nesting" words (`_nest_flat`). `read`: the
-    (form, count, nested, names bytes) the caller already asked (thin-core audit: one form call per RESULT, never two).
-    Audit adopt-py (item 1): the fields from ONE directory call (`_result_directory`), each copied from its stored
-    bytes: a k-field RESULT is 2 core calls (was 1 + 5k). `given`: {handle: the caller's object} for its ESTIMATOR
+    `_result_form` answer the caller already holds (thin-core audit: one form read per RESULT, never two). Lane
+    fields-form: form, directory and form fields from ONE mojolearn_result_read call, each field copied from its stored
+    bytes: a k-field RESULT is 1 core call (audit adopt-py: 2; before it 1 + 5k). `given`: {handle: the caller's object} for its ESTIMATOR
     fields (`_result_field`)."""
     read = read if read is not None else _result_form(result)
     form, count = read[0], read[1]
@@ -8089,10 +8115,9 @@ def _result_value(result, read=None, given=None):
 
 def _result_fields(result, read=None, under=None, given=None):
     """{name: value} of a RESULT's public fields in its order, with the core's three nesting fields ("@nesting",
-    "@nesting_forms", "@nesting_counts", read by name) when the RESULT is nested (mojolearn_result_form), for
-    `_nest_flat`. Lane adapters-thin: no name filter (the core lists public fields only). `read`: the (form, count,
-    nested) already asked; else asked here, and its count stands for mojolearn_result_count (thin-core audit: the
-    form call replaces the count call, no extra core call). `under`: only that output's fields ("<under>" and
+    "@nesting_forms", "@nesting_counts", the form fields of the same read) when the RESULT is nested, for
+    `_nest_flat`. Lane adapters-thin: no name filter (the core lists public fields first, the form fields after). `read`:
+    the `_result_form` answer already held; else read here (one mojolearn_result_read call). `under`: only that output's fields ("<under>" and
     "<under>.<...>": `_nested_output`; lane py-thin, its own copy of this reader merged here)."""
     read = read if read is not None else _result_form(result)
     nested = read[2]
@@ -8103,8 +8128,10 @@ def _result_fields(result, read=None, under=None, given=None):
     fields = {n: _result_field(result, n, given, directory) for n in directory
               if head is None or n == under or n.startswith(head)}
     if nested:
+        # (lane fields-form: the three nesting fields from the same one read, copied with no core call; was 2 to 3
+        # calls each, by name)
         for n in ("@nesting", "@nesting_forms", "@nesting_counts"):
-            fields[n] = _result_field(result, n)
+            fields[n] = _result_field(result, n, None, read[4])
     return fields
 
 
@@ -8162,11 +8189,12 @@ def _verify_columns(coverage, flags, fields):
 # handles through `_result_field`, the one field reader.)
 
 
-def _nested_output(result, name):
+def _nested_output(result, name, read=None):
     """THE ONE NESTED READER for one output of a function's RESULT (lane thin6-core, item 1): its field "<name>" or its
     fields "<name>.<...>" with the core's "@nesting" words, as `_nest_flat` lays them out (a tuple / list leaf its
-    Python numbers, a mapping a dict). Only this output's fields are read. Layout only."""
-    made = _nest_flat(_result_fields(result, None, name))
+    Python numbers, a mapping a dict). Only this output's fields are read. `read`: the RESULT's `_result_form` answer,
+    shared by every output of the call (lane fields-form). Layout only."""
+    made = _nest_flat(_result_fields(result, read, name))
     return made.get(name) if isinstance(made, dict) else made
 
 
@@ -8231,13 +8259,17 @@ def _state_dict_in(state, arrays):
     return tuple(state.get(a) for a in arrays), rest
 
 
-def _sparse_fields(result, name):
+def _sparse_fields(result, name, read=None):
     """A "sparse" output (ABI 11): its CSR parts NAME.data / .indices / .indptr / .shape, each read once, as one
-    SparseOutput (no SciPy: scipy.sparse.csr_matrix((data, indices, indptr), shape=shape) makes it one)."""
-    shape = _result_field(result, name + ".shape")
+    SparseOutput (no SciPy: scipy.sparse.csr_matrix((data, indices, indptr), shape=shape) makes it one). `read`: the
+    RESULT's `_result_form` answer: each part copied from the address it lists, no core call (lane fields-form; was
+    2 to 3 calls per part)."""
+    directory = read[3] if read is not None else None
+    shape = _result_field(result, name + ".shape", None, directory)
     shape = tuple(int(s) for s in (shape.tolist() if hasattr(shape, "tolist") else shape))
-    return SparseOutput(_result_field(result, name + ".data"), _result_field(result, name + ".indices"),
-                        _result_field(result, name + ".indptr"), shape)
+    return SparseOutput(_result_field(result, name + ".data", None, directory),
+                        _result_field(result, name + ".indices", None, directory),
+                        _result_field(result, name + ".indptr", None, directory), shape)
 
 
 # (Deleted, lane thin3-core: `_FOLD_FIELDS` and `_folds_of`, the cut of a splitter's four flat fields by their ends;
