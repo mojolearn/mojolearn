@@ -4546,6 +4546,7 @@ private:
                           detail::element_size(xd) > 0 && X.rank() <= 3;
         const std::uint64_t generation = detail::form_generation.load();
         KeptForm asked{};
+        form_kept_ = false;
         if (keep) {
             const std::int64_t *s = X.rank() == 3 ? X.shape() : nullptr;
             const std::int64_t key[KeptForm::words] = {state_,    op,  flags, X.rows(), X.cols(), xd,
@@ -4556,6 +4557,7 @@ private:
                 const KeptForm &k = forms_[i];
                 if (k.generation == generation && std::equal(key, key + KeptForm::words, k.key)) {
                     std::copy(k.form, k.form + 8, form);
+                    form_kept_ = true;  // (lane predict-cache: the call checks its dst, call_named)
                     return;
                 }
             }
@@ -4859,14 +4861,22 @@ private:
                     std::int64_t *result) {
         const detail::XView x(X);
         const bool fitting = op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT;
+        // lane predict-cache: a dst sized from a KEPT presented form (call_form's form_kept_) is checked by the core in
+        // the call (MOJOLEARN_CALL_CHECK_DST: a dst of other extents refused before anything is written), so a kept
+        // form that turned out wrong never writes past a buffer; refused, the kept forms are dropped
+        const bool kept = form_kept_;
+        form_kept_ = false;
+        const std::int64_t call_flags = kept && dst.n > 0 ? (flags | MOJOLEARN_CALL_CHECK_DST) : flags;
         const std::int64_t rc = mojolearn_member_call_named(
             family_, state_, op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(), y.cols(),
             fitting ? y_fit_word(y) : y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(),
             kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), block.size(), block.keys(), block.ptrs(),
-            block.ranks(), block.shapes(), block.dtypes(), dst.n, dst.data, dst.ranks, dst.shapes, dst.dtypes, flags,
-            value, result);
-        // (the kept presented forms go stale after a call that may change a state; no C call before the refusal read)
-        if (flags != 0 || !detail::plain_query_op(op)) detail::state_may_change();
+            block.ranks(), block.shapes(), block.dtypes(), dst.n, dst.data, dst.ranks, dst.shapes, dst.dtypes,
+            call_flags, value, result);
+        // (the kept presented forms go stale after a call that may change a state; no C call before the refusal read;
+        // lane predict-cache: call_into's MOJOLEARN_CALL_CHECK_DST is no such word, it marked every call_into stale)
+        if ((flags & ~MOJOLEARN_CALL_CHECK_DST) != 0 || !detail::plain_query_op(op)) detail::state_may_change();
+        if (kept && rc != 0 && rc != MOJOLEARN_NOTICED) n_forms_ = 0;
         detail::check(noticed(rc, flags), "call");
     }
 
@@ -4936,6 +4946,9 @@ private:
     std::array<KeptForm, 4> forms_{};  // (a model's few plain methods at their few X shapes)
     std::size_t n_forms_ = 0;
     std::size_t form_next_ = 0;
+    // lane predict-cache: the last call_form answer came from forms_: the next call_named passes
+    // MOJOLEARN_CALL_CHECK_DST (the core refuses a dst of other extents before writing) and, refused, drops forms_
+    bool form_kept_ = false;
 
 protected:
     // lane adapt2 (nn2b2 W1, offer.held_arrays): the arrays the construction KEEPS (an optimizer's params), the caller's
