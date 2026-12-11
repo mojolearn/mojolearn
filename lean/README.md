@@ -123,7 +123,9 @@ meanwhile. Byte-level models take their text as `NDArray.ofUTF8 "..."`, and a ba
 
 ## Models, files and errors
 
-- `fit` returns when the model is fitted; `setParams`, `getParam`, `getParams`, `clone` are scikit-learn's
+- `fit` returns when the model is fitted (a fit Python answers with a result object, `STL.fit`'s DecomposeResult,
+  answers it: a `Value.fields` of its fields by name and `"@result_class"`); `setParams`, `getParam`, `getParams`,
+  `clone` are scikit-learn's
   (`getParams` reads every value at once; a dict value is a `Value.fields` by key, a model you gave is that model).
 - `saveState` / `Ridge.loadState`: the model's whole state as bytes (`Estimator.stateClass bytes` names the class they
   hold). `saveModel` / `Ridge.loadModel`: the model file format Python's `save` writes (write the bytes with
