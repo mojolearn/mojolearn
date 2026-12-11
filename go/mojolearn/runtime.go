@@ -2056,6 +2056,19 @@ type formEntry struct {
 
 func (m *Model) base() *Model { return m }
 
+// modelOf is the model of a generated estimator e, nil for a nil e: every generated method reads its model through it
+// (lane adapters-b-owed, 2026-12-11), so a nil receiver reaches the runtime's own nil-model refusal (nilModel) the way
+// Fit's did, instead of panicking on the promoted e.base() (a selector through a nil pointer). One pointer compare and
+// one load: every generated estimator struct has the embedded *Model as its FIRST field (go_template.py's struct,
+// asserted by test_gen_template_go.py), so e's address is the address of that field. A method promoted from a mixin
+// (runtime_mixins.go) or from the embedded *Model is Go's own selector and cannot pass through here.
+func modelOf[E any](e *E) *Model {
+	if e == nil {
+		return nil
+	}
+	return *(**Model)(unsafe.Pointer(e))
+}
+
 // EstimatorName returns the estimator's Python class name.
 func (m *Model) EstimatorName() string {
 	if m == nil {

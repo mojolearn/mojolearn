@@ -98,7 +98,7 @@ RUNTIME_NAMES = {
     "dtypeOf", "arrayView", "viewOf", "splitText", "packText", "newMatrixOf", "newTensorOf",
     "elemSize", "newError", "lastError", "ccall", "bytesPtr", "textOut", "libOnce", "libErr",
     "checkLibrary", "wrapState", "gridEntry", "packed", "pack", "estimatorInfo",
-    "methodInfo", "nilModel", "newModel", "splitCall", "attributeAs", "attributeScalar",
+    "methodInfo", "nilModel", "modelOf", "newModel", "splitCall", "attributeAs", "attributeScalar",
     "attributeVector", "attributeTensor", "attributeAsLocked", "pinViews", "restoreModel", "loadModel", "loadModelFile", "coreMethod", "function",
     "fnArray", "resultField", "resultOutputs", "rank1or2", "digestCap", "digestRead", "abiVersion",
     "schemaHash", "estimatorInfos", "conformanceSchemaHash", "conformanceFixtures", "conformanceCases",
@@ -639,21 +639,21 @@ def typed_read(a, key):
     if not isinstance(rank, int):
         rank = 2  # (a rank the manifest states as a word: the general form, a list of texts or the *BoolMatrix)
     if dt == "ESTIMATOR":
-        return ("Estimator", "attributeEstimator(e.base(), %s)" % key,
+        return ("Estimator", "attributeEstimator(modelOf(e), %s)" % key,
                 " A new model of its own type that the caller owns and releases; nil for None.")
     if dt == "text":
         if rank >= 1:
-            return "[]string", "attributeTexts(e.base(), %s)" % key, ""
+            return "[]string", "attributeTexts(modelOf(e), %s)" % key, ""
         if a.get("text") == "json":
-            return "JSON", "attributeJSON(e.base(), %s)" % key, " A JSON document."
-        return "string", "attributeText(e.base(), %s)" % key, ""
+            return "JSON", "attributeJSON(modelOf(e), %s)" % key, " A JSON document."
+        return "string", "attributeText(modelOf(e), %s)" % key, ""
     if rank == 0 and a.get("none_negative"):
-        return "*bool", "attributeOptionalBool(e.base(), %s)" % key, " nil for None."
+        return "*bool", "attributeOptionalBool(modelOf(e), %s)" % key, " nil for None."
     if rank == 0:
-        return "bool", "attributeBool(e.base(), %s)" % key, ""
+        return "bool", "attributeBool(modelOf(e), %s)" % key, ""
     if rank == 1:
-        return "[]bool", "attributeBoolVector(e.base(), %s)" % key, ""
-    return "*BoolMatrix", "attributeBools(e.base(), %s)" % key, ""
+        return "[]bool", "attributeBoolVector(modelOf(e), %s)" % key, ""
+    return "*BoolMatrix", "attributeBools(modelOf(e), %s)" % key, ""
 
 
 def go_offered(plans):
@@ -1123,12 +1123,12 @@ def base_call(m, var, x_arg, y_arg):
     the call of its form, `err` declared."""
     call = m["call_form"]
     if call == "self" or (m["op"] in ("FIT", "PARTIAL_FIT") and call != "result"):
-        return "_, err := e.base().fit(%s, %s, %s, opts)" % (var, x_arg, y_arg)
+        return "_, err := modelOf(e).fit(%s, %s, %s, opts)" % (var, x_arg, y_arg)
     if call in ("result", "names"):
-        return "_, err := e.base().callResult(%s, %s, %s, opts)" % (var, x_arg, y_arg)
+        return "_, err := modelOf(e).callResult(%s, %s, %s, opts)" % (var, x_arg, y_arg)
     if call == "scalar":
-        return "_, err := e.base().score(%s, %s, %s, opts)" % (var, x_arg, y_arg)
-    return "_, err := e.base().call(%s, %s, %s, opts)" % (var, x_arg, y_arg)
+        return "_, err := modelOf(e).score(%s, %s, %s, opts)" % (var, x_arg, y_arg)
+    return "_, err := modelOf(e).call(%s, %s, %s, opts)" % (var, x_arg, y_arg)
 
 
 def method_forms_doc(m):
@@ -1181,7 +1181,7 @@ def method_go(t, m, var, call_options, record=None):
             return ["// %s runs the Python method %s%s and returns its result, Python's %s: %s, answered by the fit's "
                     "call.%s" % (go, m["public"], on, struct, ", ".join(m["result_object"].get("attributes", [])), opts),
                     "func (e *%s) %s(%sopts ...CallOption) (*%s, error) {" % (t, go, formals, struct),
-                    "\tanswer, _, err := e.base().callDynamic(%s, %s, %s, opts)" % (var, x_arg, y_arg),
+                    "\tanswer, _, err := modelOf(e).callDynamic(%s, %s, %s, opts)" % (var, x_arg, y_arg),
                     "\tif err != nil {",
                     "\t\treturn nil, err",
                     "\t}",
@@ -1208,14 +1208,14 @@ def method_go(t, m, var, call_options, record=None):
                      "returns its outputs by name, each read once from the core's RESULT", opts)]
         if fit:
             lines += ["func (e *%s) %s(y []Array, opts ...CallOption) (*%s, error) {" % (t, go, t),
-                      "\tif _, err := e.base().callLabelSets(%s, y, opts); err != nil {" % var,
+                      "\tif _, err := modelOf(e).callLabelSets(%s, y, opts); err != nil {" % var,
                       "\t\treturn nil, err",
                       "\t}",
                       "\treturn e, nil",
                       "}", ""]
         else:
             lines += ["func (e *%s) %s(y []Array, opts ...CallOption) (Outputs, error) {" % (t, go),
-                      "\treturn e.base().callLabelSets(%s, y, opts)" % var,
+                      "\treturn modelOf(e).callLabelSets(%s, y, opts)" % var,
                       "}", ""]
         return lines
     parts = tuple_outputs(m)
@@ -1233,7 +1233,7 @@ def method_go(t, m, var, call_options, record=None):
     if protocol == "len":
         lines.append("// %s is the Python method %s: the number of items (Go's len idiom)." % (go, m["name"]))
         lines.append("func (e *%s) %s(%sopts ...CallOption) (int, error) {" % (t, go, formals))
-        lines.append("\tn, err := e.base().score(%s, %s, %s, opts)" % (var, x_arg, y_arg))
+        lines.append("\tn, err := modelOf(e).score(%s, %s, %s, opts)" % (var, x_arg, y_arg))
         lines.append("\treturn int(n), err")
         lines.append("}")
     elif protocol == "getitem" and o["form"] == "result":
@@ -1245,14 +1245,14 @@ def method_go(t, m, var, call_options, record=None):
         lines.append("// %s is the Python method %s: the item at %s (a negative index counts from the end), its "
                      "fields by name.%s" % (go, m["name"], p["name"], opts))
         lines.append("func (e *%s) %s(v %s, opts ...CallOption) (Outputs, error) {" % (t, go, gotype))
-        lines.append("\treturn e.base().callResult(%s, %s, %s, append([]CallOption{Keyword(%s, %s)}, opts...))" % (
+        lines.append("\treturn modelOf(e).callResult(%s, %s, %s, append([]CallOption{Keyword(%s, %s)}, opts...))" % (
             var, x_arg, y_arg, go_str(p["name"]), conv))
         lines.append("}")
     elif m["op"] == "NAMES":
         lines.append("// %s returns the Python method %s: the output feature names, as the core answers them from the "
                      "fitted shape.%s" % (go, m["name"], opts))
         lines.append("func (e *%s) %s(opts ...CallOption) (Labels, error) {" % (t, go))
-        lines.append("\treturn e.base().names(%s, opts)" % var)
+        lines.append("\treturn modelOf(e).names(%s, opts)" % var)
         lines.append("}")
     elif m["call_form"] == "result" and m.get("ragged"):
         # thin4-g1 (after thin3-core row 31, plan "ragged"): a RAGGED X taken as the caller's items ([][]byte for a U8 X,
@@ -1265,7 +1265,7 @@ def method_go(t, m, var, call_options, record=None):
                          go, m["public"], "byte strings" if u8 else "token-id sequences", what, opts))
         lines.append("func (e *%s) %s(items [][]%s, opts ...CallOption) (Outputs, error) {" % (
             t, go, "byte" if u8 else "int64"))
-        lines.append("\treturn callRagged(e.base(), %s, items, opts)" % var)
+        lines.append("\treturn callRagged(modelOf(e), %s, items, opts)" % var)
         lines.append("}")
     elif m["call_form"] == "result" and m.get("pairs"):
         # thin4-g1 (THE PAIRS FORM, manifest "pairs": every splitter's split and split_window): the core answers the
@@ -1274,7 +1274,7 @@ def method_go(t, m, var, call_options, record=None):
         lines.append("// %s returns the Python method %s%s: its (train, test) splits in Python's order, each "
                      "[2]Array{train, test} of int64 row indices.%s%s" % (go, m["public"], on, y_doc, opts))
         lines.append("func (e *%s) %s(%sopts ...CallOption) ([][2]Array, error) {" % (t, go, formals))
-        lines.append("\treturn splitPairs(e.base().callResult(%s, %s, %s, opts))" % (var, x_arg, y_arg))
+        lines.append("\treturn splitPairs(modelOf(e).callResult(%s, %s, %s, opts))" % (var, x_arg, y_arg))
         lines.append("}")
     elif m["call_form"] == "result":
         what = ", ".join(x["name"] for x in m.get("outputs", [])) or m["name"]
@@ -1290,7 +1290,7 @@ def method_go(t, m, var, call_options, record=None):
         lines.append("// %s %s its outputs by name (%s), each read once from the core's RESULT.%s%s%s%s%s" % (
             go, verb, what, nested, lists, y_doc, weights, opts))
         lines.append("func (e *%s) %s(%sopts ...CallOption) (Outputs, error) {" % (t, go, formals))
-        lines.append("\treturn e.base().callResult(%s, %s, %s, opts)" % (var, x_arg, y_arg))
+        lines.append("\treturn modelOf(e).callResult(%s, %s, %s, opts)" % (var, x_arg, y_arg))
         lines.append("}")
     elif m["op"] in ("FIT", "PARTIAL_FIT") and not m.get("fit_output"):
         verb = ("updates the model with one more batch" if m["op"] == "PARTIAL_FIT"
@@ -1300,10 +1300,7 @@ def method_go(t, m, var, call_options, record=None):
         lines.append("// %s %s%s (the Python method %s).%s%s%s%s" % (
             go, verb, on, m["name"], y_doc, weights, classes, opts))
         lines.append("func (e *%s) %s(%sopts ...CallOption) error {" % (t, go, formals))
-        if go == "Fit":
-            # A promoted method panics on a nil outer receiver before the shared fit can refuse it.
-            lines.extend(["\tif e == nil {", "\t\treturn nilModel()", "\t}"])
-        lines.append("\t_, err := e.base().fit(%s, %s, %s, opts)" % (var, x_arg, y_arg))
+        lines.append("\t_, err := modelOf(e).fit(%s, %s, %s, opts)" % (var, x_arg, y_arg))
         lines.append("\treturn err")
         lines.append("}")
     elif m["op"] == "FIT":
@@ -1312,7 +1309,7 @@ def method_go(t, m, var, call_options, record=None):
                      "Python method %s).%s%s%s" % (go, on, m["fit_output"].lower(), m["name"], y_doc, weights, opts))
         lines.append("func (e *%s) %s(%sopts ...CallOption) (%s, error) {" % (t, go, formals, rt))
         # thin5-g1 (D3): the typed answer through the runtime's answerAs (was out, err / if / assertion, five lines)
-        lines.append("\treturn answerAs[%s](e.base().fit(%s, %s, %s, opts))" % (rt, var, x_arg, y_arg))
+        lines.append("\treturn answerAs[%s](modelOf(e).fit(%s, %s, %s, opts))" % (rt, var, x_arg, y_arg))
         lines.append("}")
     elif o["form"] == "scalar" and m["op"] != "SCORE":
         # lane go-api: a number of another operation (a tree's get_depth, Cholesky's profile_jitter): THE DYNAMIC CALL
@@ -1321,12 +1318,12 @@ def method_go(t, m, var, call_options, record=None):
         lines.append("// %s returns the Python method %s%s: its number.%s%s%s" % (go, m["name"], on, y_doc, weights,
                                                                              opts))
         lines.append("func (e *%s) %s(%sopts ...CallOption) (%s, error) {" % (t, go, formals, ty))
-        lines.append("\treturn scalarAs[%s](e.base().callDynamic(%s, %s, %s, opts))" % (ty, var, x_arg, y_arg))
+        lines.append("\treturn scalarAs[%s](modelOf(e).callDynamic(%s, %s, %s, opts))" % (ty, var, x_arg, y_arg))
         lines.append("}")
     elif o["form"] == "scalar":
         lines.append("// %s returns the Python method %s%s.%s%s%s" % (go, m["name"], on, y_doc, weights, opts))
         lines.append("func (e *%s) %s(%sopts ...CallOption) (float64, error) {" % (t, go, formals))
-        lines.append("\treturn e.base().score(%s, %s, %s, opts)" % (var, x_arg, y_arg))
+        lines.append("\treturn modelOf(e).score(%s, %s, %s, opts)" % (var, x_arg, y_arg))
         lines.append("}")
     else:
         rt = return_type(o)
@@ -1357,9 +1354,9 @@ def method_go(t, m, var, call_options, record=None):
             go, m["name"], on, per, ylab, labels, opts, (" " + plan.split_doc(sb, split, "whole")) if sb else ""))
         lines.append("func (e *%s) %s(%sopts ...CallOption) (%s, error) {" % (t, go, formals, rt))
         if rt == "Array":
-            lines.append("\treturn e.base().call(%s, %s, %s, opts)" % (var, x_arg, y_arg))
+            lines.append("\treturn modelOf(e).call(%s, %s, %s, opts)" % (var, x_arg, y_arg))
         else:
-            lines.append("\treturn answerAs[%s](e.base().call(%s, %s, %s, opts))" % (rt, var, x_arg, y_arg))
+            lines.append("\treturn answerAs[%s](modelOf(e).call(%s, %s, %s, opts))" % (rt, var, x_arg, y_arg))
         lines.append("}")
         if sb:
             # the companion: one dst per output, the core's cut written straight into each Matrix (runtime.go callList)
@@ -1367,7 +1364,7 @@ def method_go(t, m, var, call_options, record=None):
             lines.append("// %s returns the Python method %s's output%s as one Matrix per output of the fit. %s" % (
                 split, m["name"], on, plan.split_doc(sb, None, "parts")))
             lines.append("func (e *%s) %s(%sopts ...CallOption) ([]%s, error) {" % (t, split, formals, rt))
-            lines.append("\treturn callList[%s](e.base(), %s, %s, opts)" % (rt[len("*Matrix["):-1], var, x_arg))
+            lines.append("\treturn callList[%s](modelOf(e), %s, %s, opts)" % (rt[len("*Matrix["):-1], var, x_arg))
             lines.append("}")
     lines.append("")
     return lines
@@ -1386,7 +1383,7 @@ def tuple_method_go(t, m, var, go, parts, formals, x_arg, y_arg, on, opts):
            "one the call does not give).%s" % (go, m["public"], on, ", ".join(
                "%s (%s)" % (o["name"], o.get("dtype") or "data") for o in parts), opts))
     lines = [doc, "func (e *%s) %s(%sopts ...CallOption) (%s, err error) {" % (t, go, formals, results),
-             "\tout, err := e.base().callTuple(%s, %s, %s, opts)" % (var, x_arg, y_arg),
+             "\tout, err := modelOf(e).callTuple(%s, %s, %s, opts)" % (var, x_arg, y_arg),
              "\tif err != nil {", "\t\treturn", "\t}"]
     for k, ((ty, elem), o) in enumerate(zip(types, parts)):
         if elem is None:
@@ -1484,7 +1481,7 @@ def admit_method_go(names, t, m, var, made, call_options):
         # estimator's held arrays through heldOf, an estimator param given only as an option passing none)
         parts = ["[]Array{}"]
         for form, arg in order:
-            item = {"held": "e.base().heldArrays()...", "list": "%s..." % arg, "one": arg,
+            item = {"held": "modelOf(e).heldArrays()...", "list": "%s..." % arg, "one": arg,
                     "held_by": "heldOf(%s)..." % param_args.get(arg, "nil")}[form]
             parts = ["append(%s, %s)" % (parts[0], item)]
         block = "arrs_, keys_ := %s, []string(nil)" % parts[0]
@@ -1502,7 +1499,7 @@ def admit_method_go(names, t, m, var, made, call_options):
     if call_options:
         doc += ". Its keyword options: %s" % ", ".join(call_options)
     lines = []
-    call = "e.base().callAdmit(%s, arrs_, keys_, %s, %s)" % (var, admit_outs_go(m), opts)
+    call = "modelOf(e).callAdmit(%s, arrs_, keys_, %s, %s)" % (var, admit_outs_go(m), opts)
     sig = ", ".join(formals + ["opts ...CallOption"])
     if not outs or set(kinds) <= {"none"}:
         lines += [doc + ".", "func (e *%s) %s(%s) error {" % (t, go, sig), "\t" + block,
@@ -1591,7 +1588,7 @@ def self_method_go(names, t, m, var, made, call_options, answer=None):
     opts = "append([]CallOption{%s}, opts...)" % ", ".join(sends) if sends else "opts"
     if named:
         opts = "namedKeywordArrays(%s, %s)" % (named, opts)
-    call = "e.base().callSelf(%s, %s, %s, %s)" % (var, x_arg, y_arg, opts)
+    call = "modelOf(e).callSelf(%s, %s, %s, %s)" % (var, x_arg, y_arg, opts)
     sig = ", ".join(formals + ["opts ...CallOption"])
     doc = "// %s runs the Python method %s" % (go, m["public"])
     if m.get("go_taken"):
@@ -1642,7 +1639,7 @@ def container_parts(a):
     if a.get("keyed_states"):
         return dict_type(a), DICT_BODY, " Python's dict keyed by %s." % a["keyed_states"]
     if a.get("nested") and not a.get("state"):
-        return ("Output", "attributeNested(e.base(), %s)" % key,
+        return ("Output", "attributeNested(modelOf(e), %s)" % key,
                 " Python's %s as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) "
                 "or Sparse (a CSR matrix); Absent for None." % (a.get("container") or "container"))
     return None
@@ -1699,14 +1696,14 @@ def dict_body(a):
     kword = items[0] if items else ""
     if a.get("state"):
         key = {"int": "int64", "str": "string"}.get(kword, "float64")
-        return ["\treturn keyedStates[%s](e.base(), %s)" % (key, go_str(a["name"]))]
+        return ["\treturn keyedStates[%s](modelOf(e), %s)" % (key, go_str(a["name"]))]
     keys = go_str(a["keyed_states"])
     if kword == "str":
-        read_keys = "attributeTexts(e.base(), %s)" % keys
+        read_keys = "attributeTexts(modelOf(e), %s)" % keys
     else:
-        read_keys = "attributeItems[%s](e.base(), %s)" % (GO_ITEM.get(kword, "float64"), keys)
-    read_values = ("e.base().TypedEstimators(%s)" % go_str(a["name"]) if a.get("state")
-                   else "attributeItems[float64](e.base(), %s)" % go_str(a["name"]))
+        read_keys = "attributeItems[%s](modelOf(e), %s)" % (GO_ITEM.get(kword, "float64"), keys)
+    read_values = ("modelOf(e).TypedEstimators(%s)" % go_str(a["name"]) if a.get("state")
+                   else "attributeItems[float64](modelOf(e), %s)" % go_str(a["name"]))
     return ["\tkeys, err := %s" % read_keys, "\tif err != nil {", "\t\treturn nil, err", "\t}",
             "\tvalues, err := %s" % read_values, "\tif err != nil {", "\t\treturn nil, err", "\t}",
             "\treturn dictOf(keys, values)"]
@@ -1720,23 +1717,23 @@ def accessor_parts(a, known):
     if answer == "class_value":
         return "string", "%s, nil" % go_str(str(a["class_value"])), " The class's constant (no core read)."
     if answer == "param":
-        return "any", "e.base().Param(%s)" % key, " The construction value (the record; no fitted read)."
+        return "any", "modelOf(e).Param(%s)" % key, " The construction value (the record; no fitted read)."
     if answer == "dict_keys":
-        return ("map[string]float64", "dictAttribute(e.base(), %s, []string{%s})" % (
+        return ("map[string]float64", "dictAttribute(modelOf(e), %s, []string{%s})" % (
             key, ", ".join(go_str(k) for k in a["dict_keys"])), " Python's dict over the manifest's keys.")
     if answer == "none_sentinel":
         # ABI 14 (lane adapters2; core-labels-out row 9): the core presents it as OPTIONAL items (Model.OptionalItems)
-        return ("[]*int64", "e.base().OptionalItems(%s)" % key,
+        return ("[]*int64", "modelOf(e).OptionalItems(%s)" % key,
                 " An entry Python holds as None is nil; an attribute that is None is nil.")
     if a.get("ragged_lengths"):
         # audit go-api (lm1 G5: TrainedBpeVocabulary's tokens): a list of byte strings the core splits by its lengths
         # block and serves as a LIST attribute, read item by item as stored (runtime.go attributeByteItems, as the Rust
         # adapter's attribute_byte_items); was not offered ("a lengths block the manifest names no reader of")
-        return "[][]byte", "attributeByteItems(e.base(), %s)" % key, " One byte string per item, as stored."
+        return "[][]byte", "attributeByteItems(modelOf(e), %s)" % key, " One byte string per item, as stored."
     if a.get("result") and not a.get("state"):
         # lane go-api: a RESULT attribute (a meta-estimator's cv_results_, best_params_, estimators_), its fields by
         # name read once by Model.AttributeResult (was not offered: "no Go reader of its fields here yet")
-        return ("Outputs", "e.base().AttributeResult(%s)" % key,
+        return ("Outputs", "modelOf(e).AttributeResult(%s)" % key,
                 " Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the "
                 "caller owns and releases.")
     contained = container_parts(a)
@@ -1751,31 +1748,31 @@ def accessor_parts(a, known):
     dt = a.get("as") or a["dtype"]
     if a.get("text") == "json" and dt != "text":
         # lm1 G2: a U8 attribute holding a JSON document, as Go's raw JSON value
-        return "JSON", "jsonText(attributeVector[uint8](e.base(), %s))" % key, " A JSON document."
+        return "JSON", "jsonText(attributeVector[uint8](modelOf(e), %s))" % key, " A JSON document."
     if a.get("text") == "utf8" and dt != "text":
-        return "string", "utf8Text(attributeVector[uint8](e.base(), %s))" % key, ""
+        return "string", "utf8Text(attributeVector[uint8](modelOf(e), %s))" % key, ""
     if a.get("state"):
         # ABI 10 decision (d) / ABI 11: new models the caller owns and closes, each the generated type of its class
-        return ("[]Estimator", "e.base().TypedEstimators(%s)" % key,
+        return ("[]Estimator", "modelOf(e).TypedEstimators(%s)" % key,
                 " Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.")
     if a.get("dtype_from_block"):
-        return "Array", "e.base().Attribute(%s)" % key, " Its dtype is the fit's own (float64, int64 or text)."
+        return "Array", "modelOf(e).Attribute(%s)" % key, " Its dtype is the fit's own (float64, int64 or text)."
     if dt in TYPED_READS:
         # lane go-api: a text, BOOL or ESTIMATOR attribute, one typed read (typed_read)
         return typed_read(a, key)
     pos = " Positions are 0-based; a negative one is none." if a.get("positions") else ""
     if dt == "labels":
-        return "Array", "e.base().Attribute(%s)" % key, " Its dtype is the labels' the fit took (Labels for a fit on text)."
+        return "Array", "modelOf(e).Attribute(%s)" % key, " Its dtype is the labels' the fit took (Labels for a fit on text)."
     elem = GO_ELEMS[dt]
     if a.get("shape_by_state") or (a.get("rank") or 0) > 2:
         # ABI 10 decision (f): the state's own shape (mojolearn_estimator_attribute_shape), as a Tensor of that rank
         by = " Its rank is the fitted model's own (%s)." % " or ".join(a["shapes"]) if a.get("shapes") else ""
-        return "*Tensor[%s]" % elem, "attributeTensor[%s](e.base(), %s)" % (elem, key), by + pos
+        return "*Tensor[%s]" % elem, "attributeTensor[%s](modelOf(e), %s)" % (elem, key), by + pos
     if a.get("rank") == 0:
-        return elem, "attributeScalar[%s](e.base(), %s)" % (elem, key), pos
+        return elem, "attributeScalar[%s](modelOf(e), %s)" % (elem, key), pos
     if a.get("rank") == 1:
-        return "[]%s" % elem, "attributeVector[%s](e.base(), %s)" % (elem, key), pos
-    return "*Matrix[%s]" % elem, "attributeAs[%s](e.base(), %s)" % (elem, key), pos
+        return "[]%s" % elem, "attributeVector[%s](modelOf(e), %s)" % (elem, key), pos
+    return "*Matrix[%s]" % elem, "attributeAs[%s](modelOf(e), %s)" % (elem, key), pos
 
 
 def accessor_go(t, a, compose=None):
@@ -1811,7 +1808,7 @@ def record_go(names, t, struct, builder, fields, attrs, offered, answer=False, p
         body = ["// %s reads %s from ONE Present of %s (the caller holds no lock: Present takes the model's)." % (
                     builder, struct, present),
                 "func (e *%s) %s() (*%s, error) {" % (t, builder, struct),
-                "\tanswer, err := e.base().Present(%s)" % go_str(present), "\tif err != nil {", "\t\treturn nil, err",
+                "\tanswer, err := modelOf(e).Present(%s)" % go_str(present), "\tif err != nil {", "\t\treturn nil, err",
                 "\t}", "\tr := &%s{}" % struct]
         width = max([len(f) for f, _ in fields] or [0])
         names.fields += [("struct:%s" % struct, "%d:%s" % (k, src), field) for k, (field, (_, src)) in enumerate(fields)]
@@ -1832,7 +1829,7 @@ def record_go(names, t, struct, builder, fields, attrs, offered, answer=False, p
     names.fields += [("struct:%s" % struct, "%d:%s" % (k, src), field) for k, (field, (_, src)) in enumerate(fields)]
     for field, (kind, name) in fields:
         if kind == "param":
-            ty, expr = "any", "e.base().Param(%s)" % go_str(name)
+            ty, expr = "any", "modelOf(e).Param(%s)" % go_str(name)
         elif name in offered:
             ty, expr = accessor_parts(attrs[name], attrs)[:2]
             if expr == "nil, nil":
@@ -1844,7 +1841,7 @@ def record_go(names, t, struct, builder, fields, attrs, offered, answer=False, p
             else:
                 expr = "e.%s()" % accessor_name(attrs[name])
         else:
-            ty, expr = "Array", "e.base().Attribute(%s)" % go_str(name)
+            ty, expr = "Array", "modelOf(e).Attribute(%s)" % go_str(name)
         decl.append("\t%s %s" % (field.ljust(width), ty))
         if expr is not None:
             body += ["\tif r.%s, err = %s; err != nil {" % (field, expr), "\t\treturn nil, err", "\t}"]
@@ -1888,8 +1885,8 @@ ACCESSOR_MIXINS = {("NFeaturesIn", "n_features_in_", "scalar"): "nFeaturesInScal
                    ("NComponents", "n_components_", "scalar"): "nComponentsScalar",
                    ("NClasses", "n_classes_", "scalar"): "nClassesScalar"}
 #: the accessor mixins of no element type: (Go name, the expression accessor_parts gives) -> mixin
-ACCESSOR_PLAIN_MIXINS = {("Classes", 'e.base().Attribute("classes_")'): "classesAttr",
-                         ("FitLoop", 'attributeNested(e.base(), "fit_loop_")'): "fitLoopAttr"}
+ACCESSOR_PLAIN_MIXINS = {("Classes", 'modelOf(e).Attribute("classes_")'): "classesAttr",
+                         ("FitLoop", 'attributeNested(modelOf(e), "fit_loop_")'): "fitLoopAttr"}
 #: every mixin type of runtime_mixins.go (RUNTIME_NAMES)
 MIXIN_NAMES = ({"cloner", "namer"} | set(FIT_MIXINS.values()) | set(FIT_OUTPUT_MIXINS.values())
                | set(SCORE_MIXINS.values()) | set(ROWS_MIXINS.values()) | set(ACCESSOR_MIXINS.values())
@@ -2265,12 +2262,12 @@ def estimator_go(names, e):
                     "splits read from the core at a time (%s), each item one (train, test) split." % (
                         go, m["name"], int(lazy.get("chunk") or 1), lazy["window"]),
                     "func (e *%s) %s(x Array, opts ...CallOption) (*Windows, error) {" % (t, go),
-                    "\tn, err := e.base().callResult(%s, x, nil, opts)" % total_var,
+                    "\tn, err := modelOf(e).callResult(%s, x, nil, opts)" % total_var,
                     "\tif err != nil {", "\t\treturn nil, err", "\t}",
                     "\treturn newWindows(func(start, count int64) (Outputs, error) {",
                     "\t\tw := append(append([]CallOption{}, opts...), Keyword(\"start\", Int(start)), "
                     "Keyword(\"count\", Int(count)))",
-                    "\t\treturn e.base().callResult(%s, x, nil, w)" % window_var,
+                    "\t\treturn modelOf(e).callResult(%s, x, nil, w)" % window_var,
                     "\t}, countOf(n, %s), %d), nil" % (go_str(count), int(lazy.get("chunk") or 1)),
                     "}", ""]
         else:
