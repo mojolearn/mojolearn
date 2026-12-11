@@ -108,10 +108,10 @@ static void w1_call_named_case(void) {
         shape[0]--;
         float untouched[W1N * W1D] = {0};
         memset(named, 0, sizeof named);
-        REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_TRANSFORM, W1_X, W1N, W1D, MOJOLEARN_DTYPE_F32,
+        CHECK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_TRANSFORM, W1_X, W1N, W1D, MOJOLEARN_DTYPE_F32,
                                             NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL,
                                             NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, dsts, ranks, shapes,
-                                            dtypes, check, NULL, &result), "short cached transform destination");
+                                            dtypes, check, NULL, &result) == MOJOLEARN_FORM_STALE, "short cached transform destination");
         CHECK(memcmp(named, untouched, sizeof named) == 0, "short cached transform wrote before its refusal");
         shape[0]++;
         REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_TRANSFORM, W1_X, W1N, W1D, MOJOLEARN_DTYPE_F32,

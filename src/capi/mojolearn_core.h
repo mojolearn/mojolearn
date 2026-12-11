@@ -522,6 +522,8 @@ extern "C" {
  * Calls without this flag retain their original layout and destination conversions. */
 #define MOJOLEARN_CALL_KEEP_FORM 576460752303423488
 #define MOJOLEARN_NOTICED 3
+/* The checked form changed before execution. Only this status calls for a fresh sizing ask and retry. */
+#define MOJOLEARN_FORM_STALE 4
 /* 7 (2026-12-06, lane CAPI-DEVICES, ONE BUMP for all of it): one library per column and mode ("DEVICE AND NUMERIC
  * MODE" above: GPU columns and `fast`); MOJOLEARN_DEVICE_DEFAULT; MOJOLEARN_MODE_*; MOJOLEARN_VENDOR_*;
  * mojolearn_core_column; mojolearn_member_route_check takes `mode`; mojolearn_member_capabilities answers `devices`

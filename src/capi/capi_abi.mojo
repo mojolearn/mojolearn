@@ -199,3 +199,5 @@ comptime CAPI_CALL_KEEP_FORM = 576460752303423488
 #: attribute that is no list in its one text ("TypeError: <Class>.<attribute> is not a list attribute"), not answer -1
 comptime CAPI_ITEMS_REFUSE = -2
 comptime CAPI_NOTICED = 3
+#: A retained destination was refused before execution. Ask once for its current form.
+comptime CAPI_FORM_STALE = 4

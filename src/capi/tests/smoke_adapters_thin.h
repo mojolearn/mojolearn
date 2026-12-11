@@ -201,10 +201,10 @@ static void smoke_adapters_thin(void) {
         void *dsts[1] = {out};
         const int64_t rank = 1, rows = AT_N, dtype = MOJOLEARN_DTYPE_F64;
         const int64_t *shape = &rows;
-        REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, x, AT_N, AT_D, MOJOLEARN_DTYPE_F32,
+        CHECK(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, x, AT_N, AT_D, MOJOLEARN_DTYPE_F32,
                                             NULL, 0, 0, -1, NULL, 0, -1, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
                                             0, NULL, NULL, NULL, NULL, NULL, 1, dsts, &rank, &shape, &dtype,
-                                            -cached[16], NULL, NULL), "refit changed the cached label dtype");
+                                            -cached[16], NULL, NULL) == MOJOLEARN_FORM_STALE, "refit changed the cached label dtype");
         CHECK(memcmp(out, untouched, sizeof out) == 0, "stale label dtype wrote before its refusal");
     }
     mojolearn_member_free(family, state);

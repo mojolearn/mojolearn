@@ -2853,9 +2853,9 @@ static void ml_inputs_of(const mxArray *X, const mxArray *y, const mxArray *w, m
  * drops its forms): at most ML_FORM_SLOTS for the session, the oldest replaced first. MATLAB runs the gateway on one
  * thread, one command at a time: no lock. */
 #define ML_FORM_SLOTS 32
-#define ML_FORM_KEY 21
 typedef struct {
-    int64_t key[ML_FORM_KEY];
+    int64_t family, state;
+    int64_t op, flags, rank, extents[8];
     uint64_t gen;
     int64_t form[MOJOLEARN_X_FORM_WORDS];
 } ml_kept_form;
@@ -2915,59 +2915,45 @@ static void ml_member_call(int64_t family, int64_t state, int64_t op, const ml_i
     if (rc != 0) ml_raise_core("member_call_named", rc);
 }
 
-/* lane predict-cache: the key of a plain call's form (ML_FORM_KEY words), 0 for a call whose form is never kept (a
- * fit, a query word, y given, no X, a sparse or table X). */
-static int ml_form_key(int64_t family, int64_t state, int64_t op, int64_t flags, int64_t n_kw, const ml_inputs *in,
-                       int64_t *key) {
-    if (!ml_plain_call(op, flags) || in->x.data == NULL || in->y != NULL || in->x.dtype != MOJOLEARN_LAYOUT_STRIDED) {
-        return 0;
-    }
-    const int64_t *w = (const int64_t *)in->x.data;  /* the mojolearn_strided's 22 words; word 0 its data pointer */
-    key[0] = family;
-    key[1] = state;
-    key[2] = op;
-    key[3] = flags;
-    key[4] = n_kw;
-    key[5] = in->x.dtype;
-    key[6] = in->x.rows;
-    key[7] = in->x.cols;
-    memcpy(key + 8, w + 1, (ML_FORM_KEY - 8) * sizeof(int64_t));
-    return 1;
-}
-
-/* THE FORM OF A CALL, KEPT OR ASKED (lane predict-cache): a plain call's form from the kept forms while g_form_gen is
- * the one it was asked at (1: the call then passes MOJOLEARN_CALL_CHECK_DST, so the core sizes the answer inside the
- * one call and refuses a dst of other extents before anything is written, src/capi/mojolearn_core_capi.mojo
- * `_dst_extents_refuse`); else asked (`ml_call_form`, raising its refusal) and kept when keyed (0). A steady predict is
- * ONE C call (was two). */
+/* Compare the admitted shape in place. Only a cache miss copies extents into a slot. */
 static int ml_formed_call_form(int64_t family, int64_t state, int64_t op, int64_t flags, const ml_inputs *in,
                                int64_t n_kw, int64_t *form) {
-    int64_t key[ML_FORM_KEY] = {0};
-    int keyed = n_kw == 0 && ml_form_key(family, state, op, flags, n_kw, in, key);
+    int keyed = n_kw == 0 && ml_plain_call(op, flags) && in->x.data != NULL && in->y == NULL && in->x.dtype == MOJOLEARN_LAYOUT_STRIDED;
+    const mojolearn_strided *x_desc = keyed ? (const mojolearn_strided *)in->x.data : NULL;
+    keyed = keyed && x_desc->rank >= 0 && x_desc->rank <= 8;
+    int slot = -1;
+    size_t bytes = keyed ? (size_t)x_desc->rank * sizeof(int64_t) : 0;
     uint64_t gen = g_form_gen;
     if (keyed) {
-        for (int i = 0; i < g_n_forms; i++) {  /* small-loop(the session's few kept forms) */
-            if (g_forms[i].gen == gen && memcmp(g_forms[i].key, key, sizeof key) == 0) {
-                memcpy(form, g_forms[i].form, sizeof g_forms[i].form);
+        for (int i = 0; i < g_n_forms; i++) {
+            ml_kept_form *f = &g_forms[i];
+            if (f->family != family || f->state != state || f->op != op || f->flags != flags || f->rank != x_desc->rank ||
+                memcmp(f->extents, &x_desc->extent0, bytes) != 0) continue;
+            if (f->gen == gen) {
+                memcpy(form, f->form, sizeof f->form);
                 return 1;
             }
+            slot = i;
+            break;
         }
     }
-    ml_call_form(family, state, op, keyed ? flags | MOJOLEARN_CALL_KEEP_FORM : flags, &in->x, in->y, in->ny,
-                 in->ycols, in->y_dtype, n_kw, form);
+    int64_t ask = keyed ? flags | MOJOLEARN_CALL_KEEP_FORM : flags;
+    ml_call_form(family, state, op, ask, &in->x, in->y, in->ny, in->ycols, in->y_dtype, n_kw, form);
     if (keyed && form[16] < 0) {
-        int slot = -1;
-        for (int i = 0; i < g_n_forms; i++) {  /* small-loop(a stale form of the same key: replaced in place) */
-            if (memcmp(g_forms[i].key, key, sizeof key) == 0) slot = i;
-        }
         if (slot < 0 && g_n_forms < ML_FORM_SLOTS) slot = g_n_forms++;
         if (slot < 0) {
             slot = g_next_form;
             g_next_form = (g_next_form + 1) % ML_FORM_SLOTS;
         }
-        memcpy(g_forms[slot].key, key, sizeof key);
-        g_forms[slot].gen = gen;
-        memcpy(g_forms[slot].form, form, sizeof g_forms[slot].form);
+        ml_kept_form *f = &g_forms[slot];
+        f->family = family;
+        f->state = state;
+        f->op = op;
+        f->flags = flags;
+        f->rank = x_desc->rank;
+        memcpy(f->extents, &x_desc->extent0, bytes);
+        f->gen = gen;
+        memcpy(f->form, form, sizeof f->form);
     }
     return 0;
 }
@@ -2979,7 +2965,7 @@ static void ml_forget_forms(int64_t family, int64_t state) {
     (void)family;
     int kept = 0;
     for (int i = 0; i < g_n_forms; i++) {  /* small-loop(the session's few kept forms) */
-        if (g_forms[i].key[1] == state) continue;
+        if (g_forms[i].state == state) continue;
         if (kept != i) g_forms[kept] = g_forms[i];
         kept++;
     }
@@ -3105,6 +3091,7 @@ static void cmd_call(ML_ARGS) {
         if (rc != 0) {
             mxDestroyArray(plhs[0]);
             plhs[0] = NULL;
+            if (rc != MOJOLEARN_FORM_STALE) ml_raise_core("member_call_named", rc);
             ml_forget_forms(family, state);
             kept = ml_formed_call_form(family, state, op, flags, &in, 0, form);
             goto formed;
@@ -3205,6 +3192,10 @@ static void cmd_call_named(ML_ARGS) {
                                        (void *const *)dsts, dranks, dshapes, ddtypes, flags | -form[16],
                                        &value, want ? &result : NULL);
         if (rc != 0) {
+            if (rc != MOJOLEARN_FORM_STALE) {
+                g_held_result = result;
+                ml_raise_core("member_call_named", rc);
+            }
             if (result != 0) ml_result_release(result);
             mxDestroyArray(plhs[0]);
             plhs[0] = NULL;
