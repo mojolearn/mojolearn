@@ -2445,6 +2445,21 @@ struct DstBlock {
     const std::int64_t *dtypes = nullptr;
 };
 
+/// THE STATE-CHANGE COUNT (audit adopt-go-cpp): bumped by every call of this header that may change a state (a fit, a
+/// partial step, a call with a query word or asking its warnings, set_params, set_attribute, a function call, which may
+/// fit the estimators it is given). A presented form a model kept (Model::call_form) is used only while the count is the
+/// one it was asked at.
+inline std::atomic<std::uint64_t> form_generation{0};
+inline void state_may_change() noexcept { form_generation.fetch_add(1); }
+
+/// The ops whose plain call (no query word, no warnings asked) changes no state: predict, predict_proba, decision,
+/// score, transform, inverse_transform, predict_std, score_samples, get_feature_names_out.
+inline bool plain_query_op(std::int64_t op) noexcept {
+    return op == MOJOLEARN_OP_PREDICT || op == MOJOLEARN_OP_PREDICT_PROBA || op == MOJOLEARN_OP_DECISION ||
+           op == MOJOLEARN_OP_SCORE || op == MOJOLEARN_OP_TRANSFORM || op == MOJOLEARN_OP_INVERSE_TRANSFORM ||
+           op == MOJOLEARN_OP_PREDICT_STD || op == MOJOLEARN_OP_SCORE_SAMPLES || op == MOJOLEARN_OP_NAMES;
+}
+
 } // namespace detail
 
 // ---- outputs of any rank, by name: a function's, a method's RESULT ------------------------------------------------
@@ -3432,6 +3447,7 @@ public:
     void release() noexcept {
         if (state_ != 0) (void)mojolearn_member_free(family_, state_);  // a refused free is ignored: never thrown
         state_ = 0;
+        n_forms_ = 0;  // (its kept forms: a later state may reuse the handle)
         lent_.clear();  // the buffers lent to the freed state (ABI 11), released after the free, never before
     }
 
@@ -3466,9 +3482,10 @@ public:
     void set_params(const Keywords &params) {
         require();
         const detail::Pack p = detail::pack(params, {}, true);
-        detail::check(mojolearn_estimator_set_params(state_, p.size(), p.keys(), p.kinds(), p.numbers(), p.integers(),
-                                                     p.texts(), p.tuples(), p.handles()),
-                      "estimator_set_params");
+        const std::int64_t rc = mojolearn_estimator_set_params(state_, p.size(), p.keys(), p.kinds(), p.numbers(),
+                                                               p.integers(), p.texts(), p.tuples(), p.handles());
+        detail::state_may_change();  // (the kept presented forms: call_form)
+        detail::check(rc, "estimator_set_params");
         // ABI 11 (decision (q)): a value set again releases the buffer lent for it before; the new ARRAY / INTEGERS
         // values' buffers are held from now on (shared, no copy). A scan of a handful of keys per set_params call.
         for (const auto &item : params.items()) {
@@ -3753,8 +3770,10 @@ public:
             src = &desc;
             dtype = MOJOLEARN_LAYOUT_STRIDED;
         }
-        detail::check(mojolearn_estimator_set_attribute(estimator_, state_, name, src, values.rows(), values.cols(), dtype),
-                      "estimator_set_attribute");
+        const std::int64_t rc =
+            mojolearn_estimator_set_attribute(estimator_, state_, name, src, values.rows(), values.cols(), dtype);
+        detail::state_may_change();  // (the kept presented forms: call_form)
+        detail::check(rc, "estimator_set_attribute");
     }
 
     /// A one-number attribute as a double.
@@ -4032,6 +4051,7 @@ protected:
         estimator_ = estimator;
         family_ = adopted.family;
         state_ = std::exchange(adopted.state, 0);
+        n_forms_ = 0;  // (the kept forms were another state's)
         lent_ = std::move(adopted.lent);
         try {
             construction_notices();
@@ -4469,6 +4489,8 @@ private:
         other.family_ = -1;
         other.state_ = 0;
         other.warnings_.clear();
+        n_forms_ = 0;  // (the kept forms: keyed by the state, asked again for the state taken over)
+        other.n_forms_ = 0;
     }
 
     void require() const {
@@ -4511,8 +4533,33 @@ private:
     /// mojolearn_member_output_form and _output_form_x, its asked rows of a method without X, output_extent's described
     /// y's element word, its Y_MATRIX bit and targets, and its mojolearn_member_y_word call for a table y: the core makes
     /// the ask.) One C call, under the caller's lock.
+    ///
+    /// Audit adopt-go-cpp (a steady-state predict is ONE core call): the answer of a plain call (no y, no query word, no
+    /// warnings asked, not a fit; X a plain dense array of rank 3 or less) is kept on the model by (state, op, flags,
+    /// X's rows, columns, dtype and rank-3 extents, keyword count) and reused while no call that may change a state has
+    /// run since (detail::form_generation). Any other ask is made every time.
     void call_form(std::int64_t op, std::int64_t flags, const Input &X, const Input &y, std::int64_t n_keywords,
                    std::int64_t *form) {
+        const std::int64_t xd = X.dtype();
+        const bool keep = op != MOJOLEARN_OP_FIT && op != MOJOLEARN_OP_PARTIAL_FIT && flags == 0 && !y.present() &&
+                          X.present() && xd >= 0 && xd < MOJOLEARN_LAYOUT_COLUMN_MAJOR && xd != MOJOLEARN_DTYPE_TEXT &&
+                          detail::element_size(xd) > 0 && X.rank() <= 3;
+        const std::uint64_t generation = detail::form_generation.load();
+        KeptForm asked{};
+        if (keep) {
+            const std::int64_t *s = X.rank() == 3 ? X.shape() : nullptr;
+            const std::int64_t key[KeptForm::words] = {state_,    op,  flags, X.rows(), X.cols(), xd,
+                                                       s ? s[0] : 0, s ? s[1] : 0, s ? s[2] : 0, n_keywords};
+            std::copy(key, key + KeptForm::words, asked.key);
+            asked.generation = generation;
+            for (std::size_t i = 0; i < n_forms_; ++i) {  // small-loop(the model's few kept forms)
+                const KeptForm &k = forms_[i];
+                if (k.generation == generation && std::equal(key, key + KeptForm::words, k.key)) {
+                    std::copy(k.form, k.form + 8, form);
+                    return;
+                }
+            }
+        }
         const detail::XView x(X);
         std::int64_t wide[MOJOLEARN_X_FORM_WORDS] = {};
         const std::int64_t y_word = op == MOJOLEARN_OP_FIT ? y_fit_word(y) : y.dtype();
@@ -4521,6 +4568,17 @@ private:
                                                  n_keywords, wide),
                       "member_call_form");
         std::copy(wide, wide + 8, form);
+        if (keep) {
+            std::copy(wide, wide + 8, asked.form);
+            std::size_t slot = n_forms_;
+            if (slot == forms_.size()) {
+                slot = form_next_;
+                form_next_ = (form_next_ + 1) % forms_.size();
+            } else {
+                ++n_forms_;
+            }
+            forms_[slot] = asked;
+        }
     }
     static bool y_matrix(const Input &y) noexcept {
         const std::int64_t word = y.dtype();
@@ -4801,15 +4859,15 @@ private:
                     std::int64_t *result) {
         const detail::XView x(X);
         const bool fitting = op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT;
-        detail::check(noticed(mojolearn_member_call_named(
-                                  family_, state_, op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(),
-                                  y.cols(), fitting ? y_fit_word(y) : y.dtype(), w.data(), w.size(), w.dtype(),
-                                  kw.size(), kw.keys(), kw.kinds(), kw.numbers(), kw.integers(), kw.texts(),
-                                  kw.tuples(), kw.handles(), block.size(), block.keys(), block.ptrs(), block.ranks(),
-                                  block.shapes(), block.dtypes(), dst.n, dst.data, dst.ranks, dst.shapes, dst.dtypes,
-                                  flags, value, result),
-                              flags),
-                      "call");
+        const std::int64_t rc = mojolearn_member_call_named(
+            family_, state_, op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(), y.cols(),
+            fitting ? y_fit_word(y) : y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(),
+            kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), block.size(), block.keys(), block.ptrs(),
+            block.ranks(), block.shapes(), block.dtypes(), dst.n, dst.data, dst.ranks, dst.shapes, dst.dtypes, flags,
+            value, result);
+        // (the kept presented forms go stale after a call that may change a state; no C call before the refusal read)
+        if (flags != 0 || !detail::plain_query_op(op)) detail::state_may_change();
+        detail::check(noticed(rc, flags), "call");
     }
 
     /// ONE CALL into one output buffer for every rows method (lane behind-c-a, E1; deleted: mojolearn_member_call for a
@@ -4866,6 +4924,18 @@ private:
     const char *estimator_ = "";
     std::vector<Warning> warnings_;
     detail::Lent lent_;  // ABI 11: the buffers lent to this state (shared, no copy), released after its free
+
+    /// One presented form call_form kept: its key (state, op, flags, X rows, cols, dtype, three rank-3 extents, keyword
+    /// count), the form_generation it was asked at and the core's eight words.
+    struct KeptForm {
+        static constexpr std::size_t words = 10;
+        std::int64_t key[words];
+        std::uint64_t generation;
+        std::int64_t form[8];
+    };
+    std::array<KeptForm, 4> forms_{};  // (a model's few plain methods at their few X shapes)
+    std::size_t n_forms_ = 0;
+    std::size_t form_next_ = 0;
 
 protected:
     // lane adapt2 (nn2b2 W1, offer.held_arrays): the arrays the construction KEEPS (an optimizer's params), the caller's
@@ -5503,14 +5573,15 @@ private:
         }
         std::vector<double> numbers(slots, std::numeric_limits<double>::quiet_NaN());
         ResultGuard kept;
-        check(mojolearn_function_call(id_, values.size(), values.keys(), values.kinds(), values.numbers(),
-                                      values.integers(), values.texts(), values.tuples(), values.handles(), na,
-                                      na ? keys.data() : nullptr, na ? data.data() : nullptr,
-                                      na ? ranks.data() : nullptr, na ? shapes.data() : nullptr,
-                                      na ? dtypes.data() : nullptr, static_cast<std::int64_t>(n), dsts.data(),
-                                      out_ranks.data(), dst_shapes.data(), out_dtypes.data(), numbers.data(),
-                                      static_cast<std::int64_t>(n), &kept.handle),
-              "function_call");
+        const std::int64_t rc = mojolearn_function_call(
+            id_, values.size(), values.keys(), values.kinds(), values.numbers(), values.integers(), values.texts(),
+            values.tuples(), values.handles(), na, na ? keys.data() : nullptr, na ? data.data() : nullptr,
+            na ? ranks.data() : nullptr, na ? shapes.data() : nullptr, na ? dtypes.data() : nullptr,
+            static_cast<std::int64_t>(n), dsts.data(), out_ranks.data(), dst_shapes.data(), out_dtypes.data(),
+            numbers.data(), static_cast<std::int64_t>(n), &kept.handle);
+        // (a function may fit or change the estimators it is given: the kept presented forms go stale; call_form)
+        state_may_change();
+        check(rc, "function_call");
         std::size_t scalar = 0;
         for (std::size_t k = 0; k < n; ++k) {
             Outputs::Entry &e = result.entries_[k];
