@@ -687,7 +687,7 @@ static const void *ml_y(SEXP y, int64_t *n, int64_t *cols, int64_t *dtype) {
 
 static size_t ml_elem(int64_t dtype) {
     /* (thin5-g2: BOOL one byte, as the header states; BOOL32 4. Lane arrow-y: the header's whole width table, so a
-     * field read as stored (ml_result_raw, ml_raw_item) of DATETIME_NS (resample's datetime array), U64, C64 / C128,
+     * field read as stored (ml_result_raw) of DATETIME_NS (resample's datetime array), U64, C64 / C128,
      * the 2-byte and the 1-byte dtypes holds all its bytes; it read 4 for each of them) */
     switch (dtype) {
         case MOJOLEARN_DTYPE_C128: return 16;
@@ -2879,35 +2879,9 @@ SEXP ml_attribute(SEXP state, SEXP name) {
 /* (thin3-g2: ml_attribute_flat, a "container_rows" attribute's flat read, is deleted: such an attribute is the core's
  * nested RESULT, read by ml_attribute's MOJOLEARN_PRESENT_RESULT branch; the same R value, R/model.R) */
 
-/* lane wire-gen (ABI 13; manifest attribute "text" / "ragged_lengths"): a byte attribute's bytes AS STORED, as an R raw
- * vector (R/model.R decodes a "utf8" / "json" text, or keeps a byte string); `is_list` TRUE: an R list of its items'
- * bytes (a list of byte strings: TrainedBpeVocabulary's tokens). One copy per read. */
-static SEXP ml_raw_item(ml_handle *h, const char *attribute, int64_t item) {
-    int64_t rows = 0, cols = 0, dtype = 0;
-    ML_CHECK("attribute", ml_attr_read(h, attribute, item, NULL, 0, -1, &rows, &cols, &dtype));
-    int64_t n = dtype == MOJOLEARN_DTYPE_TEXT ? rows * cols : rows * cols * (int64_t)ml_elem(dtype);
-    if (n < 0 || n > (int64_t)R_XLEN_T_MAX) Rf_error("mojolearn: attribute %s holds %lld bytes", attribute, (long long)n);
-    SEXP out = PROTECT(Rf_allocVector(RAWSXP, (R_xlen_t)n));
-    int64_t got = 0;
-    if (n > 0) ML_CHECK("attribute", ml_attr_read(h, attribute, item, RAW(out), n, -1, &rows, &cols, &got));
-    UNPROTECT(1);
-    return out;
-}
-
-SEXP ml_attribute_raw(SEXP state, SEXP name, SEXP is_list) {
-    ml_handle *h = ml_live(state);
-    const char *attribute = ml_string(name, "attribute");
-    if (Rf_asLogical(is_list) == TRUE) {
-        int64_t items = 0;
-        ML_CHECK("attribute_items", mojolearn_estimator_attribute_items(h->estimator, h->state, attribute, &items));
-        if (items < 0 || items > INT_MAX) Rf_error("mojolearn: attribute %s has %lld items", attribute, (long long)items);
-        SEXP out = PROTECT(Rf_allocVector(VECSXP, (R_xlen_t)items));
-        for (int64_t i = 0; i < items; i++) SET_VECTOR_ELT(out, (R_xlen_t)i, ml_raw_item(h, attribute, i));
-        UNPROTECT(1);
-        return out;
-    }
-    return ml_raw_item(h, attribute, -1);
-}
+/* (Deleted, lane adopt-r-matlab (core-forms B1): ml_attribute_raw and its ml_raw_item, a "text" / "ragged_lengths"
+ * attribute's bytes read item by item: the core answers both whole (mojolearn_estimator_present: one TEXT, or a LIST of
+ * U8 fields the glue reads as raw vectors, ml_result_field_as), R/model.R `attribute()`'s ml_present.) */
 
 /* ---- ABI 10: handle-valued attributes, clone, set_params, get_param, model files ---------------------------- */
 
