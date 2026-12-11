@@ -163,6 +163,8 @@ RUNTIME_NAMES = {
     "resultVector",
     # audit adopt-go-cpp: the kept presented forms (presentedForm's cache)
     "formSlots", "formGen", "stateMayChange", "formKey", "formEntry",
+    # audit predict-cache: a kept form's retry compares the forms
+    "sameForm",
 }
 # THE NAMES RULE OF A GENERATED TYPE (orchestrator's decision, audit left-rust, 2026-12-10; doc.go states it to users):
 # 1. a generated method or accessor keeps the CORE's name (Pascal of its Python name);
