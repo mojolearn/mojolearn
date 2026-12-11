@@ -20,8 +20,12 @@ THE RUNTIME'S DUTIES (capi/README.md "ADDING A LANGUAGE"):
   5. lifetime: the core owns the state; an estimator holds its handle, freed once by its finalizer or by close().
 
 Cost per public call (the hot path is this glue; nothing here loops over rows or elements):
-  fit             member_fit (+ member_outputs before it for fit_predict / fit_transform, asked with
-                  MOJOLEARN_SIZE_FIT_OUTPUT; + the notice reads when the kind has MOJOLEARN_CAN_NOTICES; + 2 reads of
+  (lane adopt-py, 2026-12-10: every fit and call is ONE member_call_named, its output's form ONE member_call_form;
+  a refusal is read by ONE core_last_error_result; get_params' nested keys and a wrapped state's parameters are ONE
+  estimator_get_params; a composed or keyed attribute ONE estimator_present; a function's outputs ONE
+  function_call_form. Each RESULT is then read by the one nested reader: per field its name, size and copy)
+  fit             member_call_named (+ member_call_form before it for fit_predict / fit_transform; + the notice
+                  reads when the kind has MOJOLEARN_CAN_NOTICES; + 2 reads of
                   classes_ after a fit on TEXT labels; when a parameter was set as an attribute since the last fit:
                   one estimator_set_params + capabilities on the same state, and only where the core cannot carry a
                   fitted state into the values, before a full fit, a new state instead (new_with_handles +
@@ -29,9 +33,8 @@ Cost per public call (the hot path is this glue; nothing here loops over rows or
   set_params      estimator_set_params + capabilities; on a fitted state whose fit the core cannot carry into the
                   values (or a grid value): one scratch state made from the values and freed (new_with_handles +
                   capabilities + free), so a bad value is raised now
-  predict / transform / predict_proba / any rows method: member_outputs, then member_call (member_call_named when a
-                  keyword is given)
-  score           member_call
+  predict / transform / predict_proba / any rows method: member_call_form, then member_call_named
+  score           member_call_named
   a method whose output is a RESULT (get_feature_names_out, split, get_n_splits, radius_neighbors, a grid's
                   iteration): member_call_named, then per output field result_shape + 2 result_get, then result_free
                   (+ the notice reads when the kind has MOJOLEARN_CAN_NOTICES)
@@ -41,7 +44,7 @@ Cost per public call (the hot path is this glue; nothing here loops over rows or
                   + estimator_class twice (the file's class, checked)
   a handle-valued attribute (best_estimator_, kernel_, estimators_): estimator_result + result_get per field + result
                   free, then per handle estimator_class twice + capabilities, at its first read after a fit
-  a method that answers a result object (STL's fit: DecomposeResult): its call, then one attribute read per field
+  a method that answers a result object (STL's fit: DecomposeResult): its call, the object's fields in its RESULT
 Parameters are sent at construction (mojolearn_estimator_new_with_handles) and by set_params, never re-sent per fit:
 the header keeps them with the state.
 """
