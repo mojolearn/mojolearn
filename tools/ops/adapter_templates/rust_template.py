@@ -2594,13 +2594,14 @@ def function_forms(f):
             continue
         # lane forms-a round 2 (lane wiring-core's function output keys): NEW states as the core's (family, handle) rows
         # (state_rows_outputs, lane thin3-g1: its families output is a sizes output), one handle of a known family
-        # (handle_family / given_param)
+        # (handle_family; lane adopt-rust-mojo R17: the given_param is the CORE's, answered as "@given.<output>" in the
+        # call's RESULT, so `given` is no longer emitted)
         if o["name"] in state_rows:
             items.append("OutputForm { name: %s, state_rows: true, ..OutputForm::BASE }" % rust_str(o["name"]))
             continue
         if "handle_family" in o:
-            items.append("OutputForm { name: %s, handle: true, handle_family: %d, given: %s, ..OutputForm::BASE }" % (
-                rust_str(o["name"]), int(o["handle_family"]), rust_str(o.get("given_param") or "")))
+            items.append("OutputForm { name: %s, handle: true, handle_family: %d, ..OutputForm::BASE }" % (
+                rust_str(o["name"]), int(o["handle_family"])))
             continue
         if o.get("nested"):
             items.append("OutputForm { name: %s, nested: true, ..OutputForm::BASE }" % rust_str(o["name"]))

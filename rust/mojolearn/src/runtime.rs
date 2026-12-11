@@ -7366,7 +7366,7 @@ impl<'a> FunctionCall<'a> {
         let warnings = if result.0 != 0 { read_notices(result.0)? } else { Vec::new() };
         if !cell.forms.is_empty() {
             // lane forms-a (plan.container_of): containers and splits, once per call
-            apply_forms(&mut items, cell.forms, &self.params)?;
+            apply_forms(&mut items, cell.forms, result.0)?;
         }
         Ok(Outputs { items, warnings })
     }
@@ -7736,7 +7736,8 @@ pub(crate) fn dict_of<K, V>(keys: Vec<K>, values: Vec<V>) -> Result<Vec<(K, V)>>
 
 /// One function output's form (generated): NEW states the core answers as int64 rows (family, handle) (`state_rows`:
 /// state_family; lane thin3-g1, rows 16-17: its families output is a `sizes` one), one handle of family
-/// `handle_family` (`handle`), the caller's own object when it is the one given as `given`; lane adapters-thin (K3
+/// `handle_family` (`handle`), the caller's own object when the core marks it given ("@given.<output>"; lane
+/// adopt-rust-mojo R17 deleted the generated `given` parameter name); lane adapters-thin (K3
 /// (a), (b)): `nested` an output the core answers nested in the RESULT (no dst, read whole: a split or list output
 /// and, thin6-core M1, a container one), `sizes` the output another is cut by (no dst; the core leaves it: not
 /// offered). (Deleted, lane thin6-g1: `items` / `rows` / `width`, the adapter's container of a function output,
@@ -7747,7 +7748,6 @@ pub(crate) struct OutputForm {
     pub(crate) state_rows: bool,
     pub(crate) handle: bool,
     pub(crate) handle_family: i64,
-    pub(crate) given: &'static str,
     pub(crate) nested: bool,
     pub(crate) sizes: bool,
 }
@@ -7756,7 +7756,7 @@ impl OutputForm {
     /// A form with no key set (the generated forms name the keys they set, `..OutputForm::BASE`).
     #[allow(dead_code)] // a target of the GENERATED wrappers
     pub(crate) const BASE: OutputForm = OutputForm { name: "", state_rows: false, handle: false, handle_family: 0,
-                                                    given: "", nested: false, sizes: false };
+                                                    nested: false, sizes: false };
 }
 
 /// An output's one word (a scalar, or the first element of an array): a flag or a handle.
@@ -7769,8 +7769,9 @@ fn first_word(o: &FunctionOutput) -> Option<i64> {
 }
 
 /// The function's outputs in their forms (once per call, after they are read): a handle, states; a sizes output
-/// leaves the outputs (lane adapters-thin: the core's).
-fn apply_forms(items: &mut Vec<(String, FunctionOutput)>, forms: &[OutputForm], params: &Params) -> Result<()> {
+/// leaves the outputs (lane adapters-thin: the core's). `result`: the call's RESULT (0: none), whose "@given.<output>"
+/// says a handle is the one the caller gave.
+fn apply_forms(items: &mut Vec<(String, FunctionOutput)>, forms: &[OutputForm], result: i64) -> Result<()> {
     let mut gone: Vec<&str> = Vec::new();
     for f in forms {
         if f.sizes {
@@ -7784,15 +7785,17 @@ fn apply_forms(items: &mut Vec<(String, FunctionOutput)>, forms: &[OutputForm], 
         // round 2 (lane wiring-core's output keys): one handle, NEW states with their families
         if f.handle {
             let Some(h) = first_word(&items[k].1) else { continue };
-            // the caller's own object when the handle is the one it gave as `given` (nothing new owned): a scan of the
-            // call's handful of values
-            let mine = !f.given.is_empty() && params.entries.iter().any(|(key, v)| {
-                key.to_bytes() == f.given.as_bytes() && matches!(&**v, Value::Estimator(Nested::State(s)) if s.handle == h)
-            });
-            items[k].1 = if mine {
-                FunctionOutput::Given(f.given.to_owned())
+            // the caller's own object when the CORE marks the handle as the one it gave (lane adopt-rust-mojo R17: the
+            // RESULT's "@given.<output>", TEXT: the parameter's name; nothing new owned). Deleted: this crate's scan of
+            // the call's values for an equal handle, and the generated `given` parameter name it compared with.
+            let given = if result != 0 {
+                form_word(result, &c_string(&format!("@given.{}", f.name), "an output name")?)?
             } else {
-                FunctionOutput::States(StateHandles::new(vec![(f.handle_family, h)]))
+                None
+            };
+            items[k].1 = match given {
+                Some(param) => FunctionOutput::Given(param),
+                None => FunctionOutput::States(StateHandles::new(vec![(f.handle_family, h)])),
             };
             continue;
         }
@@ -7955,7 +7958,7 @@ mod forms_tests {
             OutputForm { name: "n_bins", sizes: true, ..OutputForm::BASE },
             OutputForm { name: "band", nested: true, ..OutputForm::BASE },
         ];
-        apply_forms(&mut items, &forms, &Params::new()).unwrap();
+        apply_forms(&mut items, &forms, 0).unwrap();
         let out = Outputs { items, warnings: Vec::new() };
         assert!(out.get("n_bins").is_none(), "the sizes output left the outputs");
         assert_eq!(out.get("band"), Some(&band));
@@ -7965,8 +7968,9 @@ mod forms_tests {
     fn the_round_two_output_forms() {
         // a 0 handle held as None (nothing to free); a flag is the core's BOOL scalar (thin6-core M3), no form
         let mut items = vec![("splitter".to_owned(), FunctionOutput::Scalar(0.0))];
-        let forms = [OutputForm { name: "splitter", handle: true, handle_family: 3, given: "cv", ..OutputForm::BASE }];
-        apply_forms(&mut items, &forms, &Params::new()).unwrap();
+        // (no RESULT: no "@given.splitter", so the handle is a new state; lane adopt-rust-mojo R17)
+        let forms = [OutputForm { name: "splitter", handle: true, handle_family: 3, ..OutputForm::BASE }];
+        apply_forms(&mut items, &forms, 0).unwrap();
         let out = Outputs { items, warnings: Vec::new() };
         assert_eq!(out.take_estimators("splitter").unwrap().len(), 1);
         assert!(out.take_estimators("splitter").unwrap().is_empty(), "taken once");
