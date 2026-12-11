@@ -3658,6 +3658,13 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             # the RESULT's fields by name, once (ABI 11: an entry-made output, a per-item output's items, warnings)
             fields = r == 0 ? String[] : _result_names(r)
             r == 0 || append!(notes, _result_notices(r))
+            # audit of lane behind-c-b: an output the CALL left out (a "none_when_result" scalar: CatBoost's learning_rate
+            # when has_rate is 0; an "entry_omits" array: lfilter's zf without zi) is known only after the call, in the
+            # RESULT's uint8 "@present" (one byte per visible output; the core adds it only when one is absent).
+            # mojolearn_function_call_form's MOJOLEARN_CALL_FORM_NONE covers what is absent BEFORE the call; a SCALAR
+            # keeps its slot whether it exists or not (header). Read from the names already in hand: no probe call, one
+            # field read only when the core wrote the field.
+            present = "@present" in fields ? _items_of(_result_field(r, "@present")) : nothing
             # (lane adapters-thin K3: a nested output by name, from ONE nested read of the RESULT's dotted fields (a cut,
             # a list's items), made the first time an output has no field of its own name; every other output is read
             # once below, not copied a second time)
@@ -3670,12 +3677,12 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                     # an output absent for these values is `nothing`, as the core forms it (MOJOLEARN_CALL_FORM_NONE: its
                     # scalar's NaN and an absent dst's bytes are not read; lane behind-c-b, E4: was the RESULT's
                     # "@present" read after the call, `_result_present`)
-                    sforms[k] == _CALL_FORM_NONE && continue
+                    (sforms[k] == _CALL_FORM_NONE || (present !== nothing && present[k] == 0)) && continue
                     # (thin6-core M3: a scalar flag output is answered as MOJOLEARN_DTYPE_BOOL; its value word 0 / 1 is a
                     # Bool by that dtype word, no manifest list: thin6-g2 deleted `f.bools`)
                     sdtypes[k] >= 0 && (outputs[k] = sdtypes[k] == _DTYPE_BOOL ? values_out[scalar] != 0 :
                                                      values_out[scalar])
-                elseif sforms[k] == _CALL_FORM_NONE
+                elseif sforms[k] == _CALL_FORM_NONE || (present !== nothing && present[k] == 0)
                     # (an absent array output: `nothing`)
                 elseif dsts[k] !== nothing
                     given = get(given_dst, name, nothing)
@@ -3871,9 +3878,8 @@ function _result_names(r::Int64)
     return names
 end
 
-# (lane behind-c-b, E4: `_result_present`, the RESULT's "@present" field read after a function call, deleted:
-# mojolearn_function_call_form answers an absent output MOJOLEARN_CALL_FORM_NONE before the call; two C calls fewer for a
-# call that kept a RESULT)
+# (lane behind-c-b, E4: `_result_present`, the probe of the RESULT's "@present" field, deleted: `_function_call` reads
+# the field from the names it already holds, only when the core wrote it; one C call fewer for a call that kept a RESULT)
 
 # Values the core packs back to back, each NUL-ended (a TEXT field, attribute or item), as Strings (`buf` is taken).
 _split_texts(buf::Vector{UInt8}) = String[String(t) for t in split(String(buf), '\0'; keepempty = true)][1:end-1]
