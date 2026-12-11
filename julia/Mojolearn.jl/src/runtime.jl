@@ -110,8 +110,16 @@ const _CALL_CHECK_DST = Int64(1) << 60
 const _QUERY_MASK = Int64(65535)
 const _PLAIN_OPS = (Int64(4), Int64(5), Int64(6), Int64(7), Int64(9), Int64(10), Int64(12), Int64(13), Int64(64))
 @inline _plain_call(op::Int64, flags::Int64) = (flags & _QUERY_MASK) == 0 && op in _PLAIN_OPS
+# AUDIT predict-cache, THE RULE: a kept form is valid while BOTH counts are the ones it was asked at: the model's OWN
+# count (`form_own`, bumped under its state lock by its own fit, partial step, other op, query call, set_params! and
+# set_attribute!: `_own_changed!`) and this process-wide one, bumped only by a function call (which may fit the models it
+# is given). Nothing else reaches a state through another model: a meta-estimator CLONES the nested models it is given
+# when it is made (capi/mojolearn_core.h MOJOLEARN_VALUE_ESTIMATOR) and the states an attribute hands back are new
+# states. So a serving loop predicting on one model keeps its forms while another model fits on another thread.
 const _FORM_GENERATION = Threads.Atomic{UInt64}(0)
 _state_may_change() = (Threads.atomic_add!(_FORM_GENERATION, UInt64(1)); nothing)
+_own_changed!(m) = (m isa Estimator && (m.form_own += UInt64(1)); nothing)
+_form_gen(m::Estimator) = (m.form_own, _FORM_GENERATION[])
 const _FORM_SLOTS = 8                       # the forms a model keeps (its few plain methods at their few X shapes)
 # `rc` of a call made with _CALL_NOTICES: true when it left warnings, else checked as every rc (raising its refusal)
 _noticed_rc(what::String, rc::Int64) = rc == _NOTICED ? true : (_check(what, rc); false)
@@ -558,18 +566,19 @@ mutable struct Estimator{N} <: AbstractEstimator
     # lane adapt2 (nn2b2 W1, offer.held_arrays): the arrays the construction keeps (an optimizer's params: the caller's
     # own Float32 arrays, written in place by the core), passed as every "held" array of a later call (`_call_rich`)
     held::Vector{Any}
-    # lane predict-cache: the presented forms of its plain calls (key, the `_FORM_GENERATION` it was asked at, the
+    # lane predict-cache: the presented forms of its plain calls (key, the counts it was asked at (`_form_gen`), the
     # core's 17 words; `_kept_form`), at most `_FORM_SLOTS`, the oldest replaced first (`kept_next`); used under
     # `state_lock`. A new model (made, loaded, restored, cloned) keeps none; close empties it.
-    kept_forms::Vector{Tuple{Vector{Int64},UInt64,Vector{Int64}}}
+    kept_forms::Vector{Tuple{Vector{Int64},Tuple{UInt64,UInt64},Vector{Int64}}}
     kept_next::Int
+    form_own::UInt64                            # audit predict-cache: its own change count (`_own_changed!`)
 end
 
 # A model around a state handle the core just made (construction, clone, load, a handle-valued attribute): freed once
 # from here on, whatever follows; its kind's capability mask read once.
 function _model(::Type{Estimator{N}}, handle::Int64, family::Int64, params::Vector{Pair{Symbol,Any}}) where {N}
     m = Estimator{N}(handle, family, Int64(0), _SESSION[], params, false, ReentrantLock(), Dict{String,Any}(), Any[],
-                     Tuple{Vector{Int64},UInt64,Vector{Int64}}[], 0)
+                     Tuple{Vector{Int64},Tuple{UInt64,UInt64},Vector{Int64}}[], 0, UInt64(0))
     finalizer(_finalize, m)
     # lane wiring-core (no adapter shifts an index): Julia counts from 1; the library adds the base to this state's
     # position outputs (attributes, method outputs, get_params). Every model is made here, once
@@ -620,7 +629,7 @@ function set_attribute!(m::Estimator{N}, name::AbstractString, value) where {N}
         GC.@preserve d begin
             rc = ccall(_fp_estimator_set_attribute[], Int64, (Cstring, Int64, Cstring, Ptr{Cvoid}, Int64, Int64, Int64),
                        String(N), h, name, _ptr(a), a.rows, a.cols, a.dtype)
-            _state_may_change()  # (lane predict-cache: the kept presented forms go stale, `_kept_form`)
+            _own_changed!(m)  # (lane predict-cache: its kept presented forms go stale, `_kept_form`)
             _check("estimator_set_attribute", rc)
         end
     end
@@ -2243,10 +2252,10 @@ end
 # model's kept forms and asks the form again: a different answer is called once more with it; the same answer (or a
 # refused ask) raises the call's own refusal. Any other call asks every time, as before.
 function _formed_call(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named; fit::Bool = false)
-    keyed = !fit && ya.data === nothing && _plain_call(op, flags) && xa.data isa _Desc &&
+    keyed = m isa Estimator && !fit && ya.data === nothing && _plain_call(op, flags) && xa.data isa _Desc &&
             (xa.dtype & ~_ARRAY_INOUT) == _LAYOUT_STRIDED
     nkw = Int64(length(kw.keys))
-    gen = _FORM_GENERATION[]
+    gen = keyed ? _form_gen(m) : (UInt64(0), UInt64(0))   # (audit predict-cache: its own count and the process-wide)
     form = keyed ? _kept_form(m, op, flags, nkw, xa, gen) : nothing
     if form === nothing
         form = _call_form(m, h, op, flags, xa, ya, kw)
@@ -2258,7 +2267,7 @@ function _formed_call(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named; fit
     catch refused
         refused isa MojolearnError || rethrow()
         _forget_forms!(m)
-        gen = _FORM_GENERATION[]
+        gen = _form_gen(m)
         again = try
             _call_form(m, h, op, flags, xa, ya, kw)
         catch
@@ -2302,14 +2311,15 @@ function _form_key_is(key::Vector{Int64}, op::Int64, flags::Int64, nkw::Int64, x
 end
 
 # The model's kept form of this call asked at generation `gen`, else nothing. Under the state's lock.
-function _kept_form(m::Estimator, op::Int64, flags::Int64, nkw::Int64, xa, gen::UInt64)
+function _kept_form(m::Estimator, op::Int64, flags::Int64, nkw::Int64, xa, gen::Tuple{UInt64,UInt64})
     for (key, g, form) in m.kept_forms      # (the model's few kept forms)
         g == gen && _form_key_is(key, op, flags, nkw, xa) && return form
     end
     return nothing
 end
 
-function _keep_form!(m::Estimator, op::Int64, flags::Int64, nkw::Int64, xa, gen::UInt64, form::Vector{Int64})
+function _keep_form!(m::Estimator, op::Int64, flags::Int64, nkw::Int64, xa, gen::Tuple{UInt64,UInt64},
+                     form::Vector{Int64})
     entry = (_form_key(op, flags, nkw, xa), gen, form)
     for i in eachindex(m.kept_forms)        # (a stale form of the same key is replaced in place)
         if m.kept_forms[i][1] == entry[1]
@@ -2652,7 +2662,7 @@ function _member_call(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, blk
                        nd > 0 ? dtypes : C_NULL, flags | _CALL_NOTICES, vp, keep ? result : Ptr{Int64}(C_NULL))
             # lane predict-cache: a fit, a partial step, any other op or a call with a query word may change a state:
             # the kept presented forms go stale (`_kept_form`); a plain call pays two compares
-            _plain_call(op, flags) || _state_may_change()
+            _plain_call(op, flags) || _own_changed!(m)
             noticed[] = _noticed_rc("call_named", rc)
         end
     end
@@ -2911,7 +2921,7 @@ function set_params!(m::Estimator{N}; kwargs...) where {N}
                        (Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64}, Ptr{Int64}, Ptr{Ptr{UInt8}},
                         Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}),
                        h, n, keys, kinds, numbers, integers, texts, tuples, handles)
-            _state_may_change()  # (lane predict-cache: the kept presented forms go stale, `_kept_form`)
+            _own_changed!(m)  # (lane predict-cache: its kept presented forms go stale, `_kept_form`)
             _check("estimator_set_params", rc)
         end
     end
