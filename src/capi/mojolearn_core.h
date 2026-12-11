@@ -1718,6 +1718,12 @@ int64_t mojolearn_model_format(const void *bytes, int64_t length, char *buf, int
 int64_t mojolearn_state_save(int64_t family, int64_t state, void *buf, int64_t cap, int64_t *length);
 int64_t mojolearn_state_load(const void *bytes, int64_t length, int64_t device, const char *expected, int64_t *family,
                              int64_t *state);
+/* ABI 15 (lane core-forms, R15; same bump): THE CLASS A STATE BLOB HOLDS, read from the blob itself (its header), by the
+ * text buffer protocol (*length first; buf NULL asks it; a short buffer refused, nothing written); nothing is made.
+ * The blob carries its class: a saved state is the blob alone, restored with mojolearn_state_load(expected NULL) into
+ * the class it holds (mojolearn_estimator_class answers it after the load). No adapter frames a class name before the
+ * blob. Bytes that are no blob are refused in mojolearn_state_load's words. Any thread. */
+int64_t mojolearn_state_class(const void *bytes, int64_t length, char *buf, int64_t cap, int64_t *length_out);
 int64_t mojolearn_model_load_as(const void *bytes, int64_t length, int64_t device, const char *expected,
                                 int64_t *family, int64_t *state);
 /* ABI 14 (lane core-admission, row 22): `device` as text: device NULL is None (MOJOLEARN_DEVICE_DEFAULT); is_text 1: its
@@ -1944,7 +1950,11 @@ int64_t mojolearn_estimator_method_output(const char *estimator, const char *met
 
 /* A LIST attribute of a fitted state (MLPClassifier's coefs_, CategoricalNB's category_count_): *items its item
  * count, -1 for an attribute that is not a list. The classes_ of a fit on TEXT labels is a list too (lane P3-W1B):
- * *items its class count, item i class i's text (MOJOLEARN_CLASSES_LABELS); on numeric labels it answers -1. */
+ * *items its class count, item i class i's text (MOJOLEARN_CLASSES_LABELS); on numeric labels it answers -1.
+ * ABI 15 (lane core-forms, R13; same bump, signature unchanged): *items GIVEN as MOJOLEARN_ITEMS_REFUSE asks the core
+ * to refuse an attribute that is not a list, in its one text ("TypeError: <Class>.<attribute> is not a list
+ * attribute"), instead of answering -1: no adapter words its own refusal of that misuse. */
+#define MOJOLEARN_ITEMS_REFUSE -2
 int64_t mojolearn_estimator_attribute_items(const char *estimator, int64_t state, const char *attribute,
                                             int64_t *items);
 /* ABI 14 (lane core-labels-out, rows 8, 9): THE PRESENTED FORM of a fitted attribute: form[6] = kind

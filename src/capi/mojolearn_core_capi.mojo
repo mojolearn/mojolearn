@@ -261,6 +261,7 @@ from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED, CAPI_VALUE_BASE1
 #: thin-core audit: the kind word of the deleted MOJOLEARN_VALUE_FOLD_PAIRS, kept only to refuse it in words
 comptime _RETIRED_FOLD_PAIRS = 17
 from capi.capi_abi import CAPI_VALUE_BOOLS  # lane wiring-rows (parity-main G06 W-G06-1)
+from capi.capi_abi import CAPI_ITEMS_REFUSE  # lane core-forms (R13)
 # lane adapters-thin (rows 7, 8, 25, 26): explicit folds given as a TREE; R's / MATLAB's untyped doubles
 from capi.capi_abi import CAPI_VALUE_UNTYPED
 from core.member_param_tree import tree_fold_words
@@ -373,6 +374,7 @@ from core.member_result import member_result_cut_by  # lane thin4-core (D1 d): a
 # lane core-state (rows 15, 19, 21, 28, 29, 31): the state blob, the class-checked load, clone, the one-call
 # construction, CausalLM.blocks, the settings a restore carries
 from core.member_meta_archive import meta_state_save_into, meta_state_load, meta_model_load_as
+from core.member_meta_archive import meta_state_class  # lane core-forms (R15): the class a state blob holds
 from core.member_meta_archive import meta_state_bytes  # lane dev-cpu-audit: set_params moving a state's library
 from core.member_construct_steps import (
     member_construct_steps, member_construct_fit, member_construct_settings_keys, member_construct_settings_values,
@@ -3872,6 +3874,27 @@ def mojolearn_state_load(bytes: Int, length: Int, device: Int, expected: Int, fa
 
 
 @export
+def mojolearn_state_class(bytes: Int, length: Int, buf: Int, cap: Int, out_length: Int) abi("C") -> Int:
+    """THE CLASS A STATE BLOB HOLDS (lane core-forms, R15; was Rust's SavedState framing, which wrote the class name
+    before the blob, and its Go / C++ twins): read from the blob itself (core/member_meta_archive.mojo
+    `meta_state_class`), by the text buffer protocol (*out_length first; buf NULL asks it; a short buffer refused, nothing
+    written). A blob is restored with mojolearn_state_load(expected NULL) into whatever class it holds; this answers that
+    class before (or without) the load. Bytes that are no blob refused in the load's words. Any thread; once per ask."""
+    if buf == 0 and out_length == 0:
+        return _arguments("mojolearn_state_class: buf and length are both NULL")
+    if length < 0 or (length > 0 and bytes == 0):
+        return _arguments("mojolearn_state_class: bytes is NULL with length " + String(length))
+    try:
+        var name = meta_state_class(bytes, length)
+        if out_length != 0:
+            _put(out_length, name.byte_length())  # first: a refused buffer still answers the length
+        _copy_name(name, buf, cap, "the class name")
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
 def mojolearn_model_load_as(bytes: Int, length: Int, device: Int, expected: Int, family: Int,
                             state: Int) abi("C") -> Int:
     """mojolearn_model_load refusing a model file of another class than `expected` (core/member_meta_archive.mojo
@@ -5837,6 +5860,10 @@ def _attribute_index(e: SchemaEstimator, attribute: Int) raises -> Int:
     return schema_attribute_index(e, _c_text(attribute))
 
 
+#: capi MOJOLEARN_ITEMS_REFUSE (lane core-forms, R13): *items given as this asks a refusal for an attribute that is no list
+comptime _ITEMS_REFUSE = CAPI_ITEMS_REFUSE
+
+
 @export
 def mojolearn_estimator_attribute_items(estimator: Int, state: Int, attribute: Int, items: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -5861,7 +5888,15 @@ def _estimator_attribute_items_locked(estimator: Int, state: Int, attribute: Int
             return column_call4(_fwd(_FW_ATTRIBUTE_ITEMS, "mojolearn_estimator_attribute_items", entry[].library), estimator, state,
                                 attribute, items)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
-        _put(items, schema_attribute_items(entry[].plan, entry[].record, entry[].state, e, which))
+        # lane core-forms (R13 and its Go / C++ twins: each adapter built its own words for a read that is no list,
+        # three texts for one misuse): *items given as MOJOLEARN_ITEMS_REFUSE (-2) asks the core to refuse an attribute
+        # that is not a list, in one text (Rust's, the one naming class and attribute), instead of answering -1.
+        # One read of the word the caller passes
+        var refuse = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=items)[]) == _ITEMS_REFUSE
+        var count = schema_attribute_items(entry[].plan, entry[].record, entry[].state, e, which)
+        if count < 0 and refuse:
+            raise Error("TypeError: " + e.name + "." + e.attributes[which].name + " is not a list attribute")
+        _put(items, count)
         return CAPI_OK
     except error:
         return _refused(String(error))
