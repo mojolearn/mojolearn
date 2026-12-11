@@ -426,6 +426,9 @@ def _new(call: _Call) raises:
     if Int(w[0]) != IMPORT_KIND:
         raise Error("member ABI: Explain member kind " + String(w[0]) + " is not published by this entry")
     var code = Int(w[1])
+    # The schema's spellings; IMP_FORMAT_GBDT (3) is TreeExplainer's own text, never an ImportedTreeModel.
+    if code != IMP_FORMAT_AUTO and code != IMP_FORMAT_XGBOOST and code != IMP_FORMAT_LIGHTGBM and code != IMP_FORMAT_CATBOOST:
+        raise Error("ValueError: ImportedTreeModel format must be 'auto', 'xgboost', 'lightgbm' or 'catboost'")
     var is_path = w[2] != 0.0
     var nbytes = Int(w[3])
     if nbytes < 0 or IMPORT_HEAD + (nbytes + 7) // 8 > call[].param_count:
