@@ -5778,30 +5778,25 @@ impl Estimator {
     /// ARRAY's (or a matrix INTEGERS value's) COLUMN COUNT"), so a matrix comes back as the matrix it was given.
     fn param_items(&self, key: &CStr, kind: i64, number: f64) -> Result<ParamValue> {
         let state = self.state;
-        let (mut count, mut texts_len) = (0i64, 0i64);
+        let (mut n_numbers, mut n_integers, mut texts_len) = (0i64, 0i64, 0i64);
         let rc = self.locked(&[], || {
-            // SAFETY: NUL-terminated key; every buffer NULL (NULL RULES: "every pointer but key may be NULL (that part
-            // not written)"); count and texts_len live locals, "written first".
+            // SAFETY: NUL-terminated key; three live out-pointers (header: "Every pointer but key may be NULL").
             unsafe {
-                sys::mojolearn_estimator_get_param_items(state, key.as_ptr(), ptr::null_mut(), 0, ptr::null_mut(), 0, ptr::null_mut(), 0, &mut count, &mut texts_len)
+                sys::mojolearn_estimator_get_param_sizes(state, key.as_ptr(), &mut n_numbers, &mut n_integers, &mut texts_len)
             }
         });
-        check("estimator_get_param_items", rc)?;
-        let n = whole(count, "a value's item count")?;
+        // lane behind-c-a (E3): the parts' sizes are the core's (deleted: this runtime's table of the parts each kind
+        // has, a DICT's 2n or n numbers, the INTEGERS / ESTIMATOR_LIST integers, which kinds carry texts, and the
+        // sizing call of get_param_items it read)
+        check("estimator_get_param_sizes", rc)?;
         let text_keys = kind == sys::MOJOLEARN_VALUE_DICT && texts_len > 0;
-        // the parts each kind has (header, mojolearn_estimator_get_param_items)
-        let n_numbers = match kind {
-            sys::MOJOLEARN_VALUE_NUMBERS | sys::MOJOLEARN_VALUE_ARRAY => n,
-            sys::MOJOLEARN_VALUE_DICT if text_keys => n,
-            sys::MOJOLEARN_VALUE_DICT => product(n, 2)?,
-            _ => 0,
-        };
-        let n_integers =
-            if kind == sys::MOJOLEARN_VALUE_ESTIMATOR_LIST || kind == sys::MOJOLEARN_VALUE_INTEGERS { n } else { 0 };
-        let wants_text = text_keys || kind == sys::MOJOLEARN_VALUE_TEXTS || kind == sys::MOJOLEARN_VALUE_ESTIMATOR_LIST;
-        let mut numbers = zeroed::<f64>(n_numbers, "a value's numbers")?;
-        let mut integers = zeroed::<i64>(n_integers, "a value's integers")?;
+        let wants_text = texts_len > 0 || kind == sys::MOJOLEARN_VALUE_TEXTS;
+        let mut numbers = zeroed::<f64>(whole(n_numbers, "a value's numbers")?, "a value's numbers")?;
+        let mut integers = zeroed::<i64>(whole(n_integers, "a value's integers")?, "a value's integers")?;
         let mut texts = zeroed::<u8>(if wants_text { text_size(texts_len, "a value's texts")? } else { 0 }, "a value's texts")?;
+        // the item count: an INTEGERS / ESTIMATOR_LIST value's integers, a TEXTS value's texts, a DICT's keys, else
+        // its numbers (as get_param_items' *count)
+        let mut count = 0i64;
         let (nw, iw, tw) = (word(numbers.len(), "numbers")?, word(integers.len(), "integers")?, word(texts.len(), "texts")?);
         let np = if numbers.is_empty() { ptr::null_mut() } else { numbers.as_mut_ptr() };
         let ip = if integers.is_empty() { ptr::null_mut() } else { integers.as_mut_ptr() };
@@ -5811,11 +5806,12 @@ impl Estimator {
                 // SAFETY: each buffer holds the cap passed beside it (NULL with cap 0 where the kind has no such part);
                 // "a buffer too short for its part is refused before anything is written into any".
                 unsafe {
-                    sys::mojolearn_estimator_get_param_items(state, key.as_ptr(), np, nw, ip, iw, tp, tw, ptr::null_mut(), ptr::null_mut())
+                    sys::mojolearn_estimator_get_param_items(state, key.as_ptr(), np, nw, ip, iw, tp, tw, &mut count, ptr::null_mut())
                 }
             });
             check("estimator_get_param_items", rc)?;
         }
+        let n = whole(count, "a value's item count")?;
         let split = |bytes: &[u8]| -> Result<Vec<String>> {
             let text = text_until_nul(bytes, "mojolearn_estimator_get_param_items")?;
             Ok(if text.is_empty() && n == 0 { Vec::new() } else { text.split('\u{1f}').map(str::to_owned).collect() })
