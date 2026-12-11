@@ -465,8 +465,16 @@ def heldOf : Arg → IO (Array NDArray)
   | .given (.estimator e) => held e
   | _ => pure #[]
 
+/-- A fitted attribute by its Python name: the core's whole answer in one call (lane adopt-jl-lean, core-forms B1:
+mojolearn_estimator_present; a keyed state attribute is a `Value.fields` of its states by key, a composed one its
+fields; was a RESULT-attribute flag and a second read for a keyed one). -/
 @[extern "ml_lean_attribute"]
-opaque attr (e : @& Estimator) (name : @& String) (result : UInt8) : IO Value
+opaque attr (e : @& Estimator) (name : @& String) : IO Value
+
+/-- A dense array attribute in one copy straight into its `NDArray` (`dtype` the C library's dtype word, chosen when
+the package was generated): its extents, then the copy (audit adopt-jl-lean; `attr` would copy it twice). -/
+@[extern "ml_lean_attribute_dense"]
+opaque attrDense (e : @& Estimator) (name : @& String) (dtype : UInt32) : IO Value
 
 -- (Deleted, lane adapters-thin K2: `split`, the per-output cut of a split method's answer. The core answers a fit of
 -- several outputs in THE LIST FORM and `call` answers its `Value.list` of arrays as it is.)
@@ -490,6 +498,25 @@ opaque getParam (e : @& Estimator) (key : @& String) : IO Value
 
 @[extern "ml_lean_param_names"]
 opaque paramNames (e : @& Estimator) (deep : UInt8) : IO (Array String)
+
+/-- scikit-learn's `get_params(deep)` whole, in one call (lane adopt-jl-lean, core-forms B4:
+mojolearn_estimator_get_params). -/
+@[extern "ml_lean_get_params"]
+opaque getParamsAll (e : @& Estimator) (deep : UInt8) : IO (Array (String × Value))
+
+/-- The class a saved state's bytes hold (mojolearn_state_class; lane adopt-jl-lean, core-forms R15). -/
+@[extern "ml_lean_state_class"]
+opaque stateClass (bytes : @& ByteArray) : IO String
+
+/-- The item count of a list attribute (mojolearn_estimator_attribute_items); `refuse` 1: an attribute that is no list
+is refused in the core's words (lane adopt-jl-lean, core-forms R13). -/
+@[extern "ml_lean_attribute_items"]
+opaque attributeItems (e : @& Estimator) (name : @& String) (refuse : UInt8) : IO Value
+
+/-- The refusal a call on a closed model of class `cls` meets, as the core parses it: its `kind`, `message` and `text`
+fields (lane adopt-jl-lean, core-forms B8b; a Lean model is freed by its finalizer only, so no Lean call meets it). -/
+@[extern "ml_lean_closed_words"]
+opaque closedWords (cls : @& String) : IO Value
 
 @[extern "ml_lean_clone"]
 opaque clone (e : @& Estimator) : IO Estimator
@@ -623,10 +650,10 @@ def columnInts (v : Value) (name : String) : Array Int64 :=
 /-! THE CONTAINERS (lane adapters-thin, THE CORE FORMS of tools/ops/adapter_templates/plan.py): the core answers a
 tuple, a list, rows of a flat read, a CSR matrix and a function output cut by its sizes as a NESTED RESULT, which the C
 file's one reader (c/mojolearn_lean.c `ml_result_read`) answers as `Value.tuple` / `.list` / `.fields` / a CSR
-`NDArray`; nothing here pairs, zips or squares. (Deleted: natOf, csrRecord, slice, lengthsOf, shapeOutputs.) What
-stays is the one map an adapter still builds from two reads: a STATE attribute keyed by another (plan `keyed_states`:
-SurvivalX's fitters_ by causes_, `containDict`). (Deleted, lane thin5-g3: `contain` and `typedItems`, the flat list of
-the records / named / ragged containers: the core writes them nested for every language, read by the same reader.) -/
+`NDArray`; nothing here pairs, zips or squares. (Deleted: natOf, csrRecord, slice, lengthsOf, shapeOutputs; lane
+adopt-jl-lean, core-forms B1: containDict and typedItem, the one map built from two reads: a STATE attribute keyed by
+another is the core's NAMED_STATES answer.) (Deleted, lane thin5-g3: `contain` and `typedItems`, the flat list of the
+records / named / ragged containers: the core writes them nested for every language, read by the same reader.) -/
 
 /-- The items of a read in Python's row-major order: an array's elements (an integer dtype as `.int`, a bool as
 `.bool`, text as `.text`, any other dtype as `.float`), a list's or tuple's items, a number alone as one item. -/
@@ -646,27 +673,9 @@ def items (v : Value) : Array Value :=
   | .texts xs => xs.map Value.text
   | other => #[other]
 
-/-- One item as Python's type `t` ("int", "float", "bool", "str"): a change of type, never of a value (the core holds an
-int exactly in a float64). -/
-def typedItem (t : String) (v : Value) : Value :=
-  match t, v with
-  | "int", .float f => .int f.toInt64
-  | "float", .int i => .float (Float.ofInt i.toInt)
-  | "bool", .int i => .bool (i != 0)
-  | "bool", .float f => .bool (f != 0.0)
-  | _, other => other
 
-/-- A STATE read (a list of models) as a map keyed by `keys` (another read's values, typed by the first stated type):
-Python's dict built from the two reads, in their order (plan `keyed_states`). -/
-def containDict (types : Array String) (keys v : Value) : Value :=
-  match v with
-  | .none => .none
-  | _ =>
-    let ks := (items keys).map fun k => match types[0]? with
-      | some t => typedItem t k
-      | Option.none => k
-    let vs := items v
-    .map ((Array.range (min ks.size vs.size)).map fun j => (ks[j]!, vs[j]!))
+-- (Deleted, lane adopt-jl-lean, core-forms B1: containDict, a STATE read keyed by a second read's values: the core
+-- answers a keyed state attribute as NAMED_STATES in its one present RESULT, read as fields by key.)
 
 -- (Deleted, lane thin5-g3: withoutOutputs, a function's answer filtered of its `sizes` outputs: the core leaves them
 -- out of the RESULT itself, core/function_call.mojo `_nest_outputs`.)
@@ -808,10 +817,9 @@ def call (e : Estimator) (method : String) (X : Option NDArray := Option.none) (
     (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) (classes : Nat := 0) : IO Value :=
   Runtime.callClasses e Runtime.noSlot method X y sampleWeight kwargs classes.toUInt32
 
-/-- A fitted attribute by its Python name (`coef_`); `result` for an attribute the core answers as a result (a
-search's `cv_results_`). -/
-def attr (e : Estimator) (name : String) (result : Bool := false) : IO Value :=
-  Runtime.attr e name (if result then 1 else 0)
+/-- A fitted attribute by its Python name (`coef_`, a search's `cv_results_`): the core answers its form. -/
+def attr (e : Estimator) (name : String) : IO Value :=
+  Runtime.attr e name
 
 /-- Assigns fitted attribute `name` (Python's `est.components_ = A`): taken for an attribute the estimator declares
 assignable, at its current shape (IncrementalPCA's `components_`, KernelPCA's `eigenvectors_`, ...); the next call uses
@@ -829,11 +837,10 @@ def getParam (e : Estimator) (key : String) : IO Value := Runtime.getParam e key
 here after a step; do not share them with other code meanwhile. -/
 def held (e : Estimator) : IO (Array NDArray) := Runtime.held e
 
-/-- scikit-learn's `get_params(deep)`: every key the core lists with its value. (Lane thin8-g3: the core lists only the
-keys it answers, and a value this model was not given is the core's, so no key is caught and left out here.) -/
-def getParams (e : Estimator) (deep : Bool := true) : IO (Array (String × Value)) := do
-  let names ← Runtime.paramNames e (if deep then 1 else 0)
-  names.mapM fun k => do return (k, ← Runtime.getParam e k)
+/-- scikit-learn's `get_params(deep)`: every key the core lists with its value, in one core call (a model, a list of
+models or a nested value given answers as given; a dict value is a `Value.fields` by key). -/
+def getParams (e : Estimator) (deep : Bool := true) : IO (Array (String × Value)) :=
+  Runtime.getParamsAll e (if deep then 1 else 0)
 
 /-- scikit-learn's `clone`: a new unfitted model with the same parameters. -/
 def clone (e : Estimator) : IO Estimator := Runtime.clone e
@@ -858,6 +865,9 @@ def saveState (e : Estimator) : IO ByteArray := Runtime.save e 0
 
 /-- A model from `saveState`'s bytes; refused unless of class `expected` ("" any). -/
 def loadState (bytes : ByteArray) (expected : String := "") : IO Estimator := Runtime.loadState bytes expected 0
+
+/-- The Python class name `saveState`'s bytes hold (the state carries its class; nothing is made). -/
+def stateClass (bytes : ByteArray) : IO String := Runtime.stateClass bytes
 
 /-- The model file bytes (the format Python's `save` writes): write them with `IO.FS.writeBinFile`. -/
 def saveModel (e : Estimator) : IO ByteArray := Runtime.save e 1

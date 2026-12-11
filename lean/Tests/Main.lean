@@ -453,13 +453,11 @@ def testDigestValue : IO Unit := do
   | .text s => check (s.length > 0) "the digest of a value is empty"
   | other => throw (IO.userError s!"digest of a value gave {other}")
 
-/-- Explicit folds as a cv through the core (one nested value the core recognises), the one map an adapter still builds
-from two reads (Runtime.containDict: plan `keyed_states`), and a named-value classes list read back as given. (Lane
-adapters-thin: the container reads are the core's nested RESULT, replayed by the cases; no Runtime.contain.) -/
+/-- Explicit folds as a cv through the core (one nested value the core recognises), and a named-value classes list read
+back as given; get_params whole in one call (lane adopt-jl-lean, core-forms B4) holds the same classes. (Lane
+adapters-thin: the container reads are the core's nested RESULT, replayed by the cases; no Runtime.contain. Lane
+adopt-jl-lean, core-forms B1: no Runtime.containDict, a keyed state attribute is the core's present answer.) -/
 def testFormsB : IO Unit := do
-  match Runtime.containDict #["int"] (.array (NDArray.vector #[2.0, 7.0])) (.list #[.text "a", .text "b"]) with
-  | .map kv => check (kv.size == 2) s!"a map of {kv.size} entries"
-  | other => throw (IO.userError s!"a map, got {other}")
   let half := xRows / 2
   let first := Array.range half
   let second := (Array.range (xRows - half)).map (· + half)
@@ -474,6 +472,10 @@ def testFormsB : IO Unit := do
   match ← mlb.getParam "classes" with
   | .texts xs => check (xs == #["c", "a", "b"]) s!"classes read back as {xs}"
   | other => throw (IO.userError s!"classes read back as {other}")
+  let all ← mlb.getParams false
+  match all.find? (·.1 == "classes") with
+  | some (_, .texts xs) => check (xs == #["c", "a", "b"]) s!"get_params' classes read back as {xs}"
+  | other => throw (IO.userError s!"get_params' classes read back as {other.map (·.2)}")
 
 /-- lane forms-c: THE TABLE X as the C file lays it out (capi/mojolearn_core.h "A TABLE X"), read back without a core
 call; then a text column given to Ridge, refused in the core's words. -/
@@ -1450,7 +1452,9 @@ def mcOp (c : MCase) (op name : String) (call : J) (onState : Option Estimator) 
   match op, onState with
   | "method", some e => mcMethod c e name call
   | "function", _ => mcFunction c name call
-  | "result", some e => mcTry c (do return some (.answer (← e.attr name (result := true))))
+  -- (lane adopt-jl-lean, core-forms B1: `attr` is mojolearn_estimator_present, which answers a handle-valued attribute
+  -- as mojolearn_estimator_result does; the RESULT flag is gone)
+  | "result", some e => mcTry c (do return some (.answer (← e.attr name)))
   | "training_digest", some e =>
     mcTry c (do return some (.named #[("digest", .text (← e.trainingDigest))] ByteArray.empty))
   | "get_param", some e => mcTry c (do return some (.named (mcParamFields (← e.getParam name)) ByteArray.empty))
@@ -1486,6 +1490,40 @@ def mcOp (c : MCase) (op name : String) (call : J) (onState : Option Estimator) 
       else
         mcTry c (do return some (.state (← Estimator.make name kw)))
   | "clone", some e => mcTry c (do return some (.state (← e.clone)))
+  -- lane adopt-jl-lean (core-forms-ADOPT.md RUNNERS): the words of src/capi/tests/member_cases_core_forms.json, each
+  -- through the package's adopted path. present / attribute_cm: `attr` (mojolearn_estimator_present; a composed answer's
+  -- fields by name, any other value as the field `name`; Lean's read is the core's row-major copy, compared element by
+  -- element with the case's row-major read)
+  | "present", some e =>
+    mcTry c (do
+      let v ← e.attr name
+      return some (match v with
+        | .fields _ => .answer v
+        | _ => .named #[(name, v)] ByteArray.empty))
+  | "attribute_cm", some e => mcTry c (do return some (.named #[(name, ← e.attr name)] ByteArray.empty))
+  -- get_params: get_params(deep) whole, one mojolearn_estimator_get_params call (B4)
+  | "get_params", some e => mcTry c (do return some (.named (← e.getParams (name == "deep")) ByteArray.empty))
+  -- closed: the closed words of the state's class as the core parses them (B8b)
+  | "closed", some e => mcTry c (do return some (.answer (← Runtime.closedWords (← e.className))))
+  -- items_refuse: the items entry asked to refuse an attribute that is no list (R13)
+  | "items_refuse", some e =>
+    mcTry c (do return some (.named #[("items", ← Runtime.attributeItems e name 1)] ByteArray.empty))
+  -- state_save / state_load: the state's bytes and the class they hold (R15), then a model from them, no class asked
+  | "state_save", some e =>
+    mcTry c (do
+      let bytes ← e.saveState
+      return some (.named #[("class", .text (← Estimator.stateClass bytes)),
+                            ("length", .float (Float.ofNat bytes.size))] bytes))
+  | "state_load", _ =>
+    match onSlot with
+    | some (.named _ bytes) =>
+      if bytes.size == 0 then
+        mcFail c "state_load: no state bytes (the state_save refused, or never made)"
+        return .broken
+      mcTry c (do return some (.state (← Estimator.loadState bytes)))
+    | _ =>
+      mcFail c "state_load: no state bytes (the state_save refused, or never made)"
+      return .broken
   | "set_params", some e =>
     let some kw ← mcOrFail c (← mcValues c (call.get "values")) | return .broken
     mcTry c (do
@@ -1897,7 +1935,7 @@ def mcCall (c : MCase) (call : J) : IO Unit := do
   let onState : Option Estimator := match onSlot with
     | some (.state e) => some e
     | _ => Option.none
-  if op != "make" && op != "load" && op != "function" && onState.isNone then
+  if op != "make" && op != "load" && op != "function" && op != "state_load" && onState.isNone then
     mcFail c s!"on {onName}: no such state (refused, or never made)"
     return
   let outcome ← mcOp c op name call onState onSlot
@@ -1950,11 +1988,16 @@ def mcWordsKnown : Array String :=
     "function", "result", "states", "training_digest", "get_param", "framework", "ctor", "make_only", "at", "row",
     "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than", "at_most",
     "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus",
-    "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex"]
+    "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex",
+    -- lane adopt-jl-lean: the core-forms words this runner runs (`mcOp`)
+    "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm",
+    -- audit adopt-jl-lean (core-forms B2): `named_fit` is the method call itself (`mcMethod`, `Estimator.call`): a fit
+    -- whose schema states Python's result object answers it (its fields by name and "@result_class")
+    "named_fit"]
 
-/-- audit core-forms: the words of member_cases_core_forms.json, SKIPPED with the reason until Lean adopts them. -/
-def mcCoreFormsPending : Array String :=
-  #["present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm", "named_fit"]
+/-- The version-2 words Lean cannot run, each with its reason (the case is SKIPPED, counted and printed). None today
+(audit adopt-jl-lean: `named_fit` runs, a result-object fit answers its RESULT). -/
+def mcWordsCannot : Array (String × String) := #[]
 
 /-- mc_run_case: one M record, counted passed / failed / skipped (another column, or a word Lean cannot run). -/
 def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
@@ -1969,11 +2012,11 @@ def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
     skip t label "another column"
     return
   | some true => pure ()
-  -- audit core-forms (2026-12-10): a word of src/capi/tests/member_cases_core_forms.json SKIPS the case with the
-  -- reason (counted and printed by `skip`) until Lean's adoption lane teaches it; then it moves to mcWordsKnown
-  let pending := ((r.get "words").items.map J.text).filter fun w => mcCoreFormsPending.contains w
-  if let some w := pending[0]? then
-    skip t label s!"word {w}: a core-forms word this runner learns with Lean's adoption of the core's answers (core-forms-ADOPT.md)"
+  -- a word Lean cannot run SKIPS the case with its reason (counted and printed by `skip`; lane adopt-jl-lean: the
+  -- core-forms words moved to mcWordsKnown, named_fit to mcWordsCannot)
+  let cannot := ((r.get "words").items.map J.text).filterMap fun w => mcWordsCannot.find? (·.1 == w)
+  if let some (w, why) := cannot[0]? then
+    skip t label s!"word {w}: {why}"
     return
   -- version 2 (mc_word_known): every word the case uses must be one this runner implements (a partly updated runner
   -- never passes a case by ignoring a key)

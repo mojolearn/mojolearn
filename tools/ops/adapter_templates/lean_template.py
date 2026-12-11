@@ -653,14 +653,15 @@ def lean_strings(items):
 # (Deleted, lane adapters-thin, THE CORE FORMS: `method_container`, `contained` and `attribute_container`, the
 # Runtime.contain / csrRecord / natOf wrapping of a read. The core answers a container attribute as a nested RESULT
 # (MOJOLEARN_PRESENT_RESULT), which Runtime.attr reads with the C file's one nested reader; a method's output is the
-# core's answer as it is. The one map still built from two reads is a keyed STATE attribute: `keyed_states_read`.)
+# core's answer as it is.)
 
 
-def keyed_states_read(a, expr):
-    """A STATE attribute keyed by another attribute's values (plan `keyed_states`: SurvivalX's fitters_ by causes_):
-    Runtime.containDict over the two reads, the keys in their stated type (as before)."""
-    return "Runtime.containDict %s (← Runtime.attr m.model %s 0) (%s)" % (
-        lean_strings(a.get("item_types") or []), lean_string(a["keyed_states"]), expr)
+#: audit adopt-jl-lean: the C library's dtype words (capi/mojolearn_core.h MOJOLEARN_DTYPE_*) a dense attribute is read in
+DENSE_DTYPE_WORDS = {"F32": 0, "F64": 1, "I32": 2, "I64": 3}
+
+
+# (lane adopt-jl-lean, core-forms B1: `keyed_states_read`, Runtime.containDict over two reads, is deleted: the core
+# answers a keyed state attribute as NAMED_STATES in its one present RESULT)
 
 
 # (Deleted, lane thin5-g3: `python_container_read`, the flat Runtime.contain list thin2-g3 restored for the six
@@ -800,7 +801,10 @@ def method_text(e, m, slot):
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
                 "def size %s : IO Nat := do" % " ".join(args)] + pre + [
                 "  return (← (← %s).toFloat).toUInt64.toNat" % call]
-    if fit and form == "self" and not m["fit_output"] and len(m["outputs"]) <= 1:
+    # (audit adopt-jl-lean, core-forms B2: a fit that returns Python's result object (STL.fit's DecomposeResult, plan
+    # `result_object_attributes`) answers it: `IO Value`, the fields by Python name and "@result_class", as the C file's
+    # fit reads the call's RESULT; every other fit without output answers nothing, as before)
+    if fit and form == "self" and not m["fit_output"] and len(m["outputs"]) <= 1 and not m["result_object_attributes"]:
         return [method_doc(e, m),
                 "def %s %s : IO Unit := do" % (m["lean_name"], " ".join(args))] + pre + [
                 "  let _ ← %s" % call]
@@ -1113,12 +1117,17 @@ def estimator_text(e, first_slot):
             renamed_note(a["name"], a["lean_name"]))))
         # (lane adapters-thin, K4: a container attribute (plan "nested") is read as any attribute: the core presents it
         # as MOJOLEARN_PRESENT_RESULT and the C file's one nested reader answers it)
-        read = "Runtime.attr m.model %s %d" % (lean_string(a["name"]), 1 if a.get("result") else 0)
-        if a.get("keyed_states"):
-            out += ["def %s (m : %s) : IO Value := do" % (a["lean_name"], name),
-                    "  return %s" % keyed_states_read(a, "← %s" % read)]
+        # (lane adopt-jl-lean, core-forms B1: every attribute is ONE Runtime.attr, mojolearn_estimator_present: no
+        # RESULT flag and no keyed read over two attributes, `keyed_states_read` deleted; a keyed state attribute is the
+        # core's NAMED_STATES, read as fields by key)
+        if a.get("dense"):
+            # audit adopt-jl-lean (No refactor adds cost on a hot path): a dense array attribute (plan
+            # `dense_attribute`) in ONE copy into its NDArray, c/mojolearn_lean.c `ml_lean_attribute_dense`
+            out.append("def %s (m : %s) : IO Value := Runtime.attrDense m.model %s %d" % (
+                a["lean_name"], name, lean_string(a["name"]), DENSE_DTYPE_WORDS[a["dense"]]))
         else:
-            out.append("def %s (m : %s) : IO Value := %s" % (a["lean_name"], name, read))
+            out.append("def %s (m : %s) : IO Value := Runtime.attr m.model %s" % (a["lean_name"], name,
+                                                                              lean_string(a["name"])))
         out.append("")
     out += for_in_lines(e, methods)
     # thin-g3 (adapters-dedup Layer 2, the compact form): the scikit-learn methods every class declares (setParams ..

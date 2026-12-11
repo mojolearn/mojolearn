@@ -93,8 +93,11 @@ cannot give are listed, with the reason, at the top of `Mojolearn/Generated.lean
 - A function's `out=` is not an argument: a Lean array is a value, so the function returns its output.
 - `Mojolearn.digest v` takes any value (`Value.record "Class" fields` for an object) and answers its digest.
 - Where Python answers a tuple, a list, a dict or a sparse matrix, Lean answers `Value.tuple` / `Value.list` (items in
-  their Python types: `fit_loop_` is `(.int epochs, .float ms)`), a `Value.map` keyed by the attribute Python's dict is
-  keyed by, or a sparse `NDArray.csr`; a function output Python cuts into a list of arrays is a `Value.list` of them.
+  their Python types: `fit_loop_` is `(.int epochs, .float ms)`), a `Value.fields` by key (a dict of models such as
+  `fitters_` keyed by `causes_`: each key as text, `"1"`), or a sparse `NDArray.csr`; a function output Python cuts into
+  a list of arrays is a `Value.list` of them.
+- `ParameterGrid` / `ParameterSampler`: `x.get i` and `x.items` answer each candidate as its values, a `Value.fields`
+  of parameter name to value (Python's `ParameterGrid[i]` dict; a model in the grid is the `Value.estimator` you gave).
 - Explicit cross-validation folds are `Value.ofFolds #[(train, test), ...]` (row indices from 0), passed as `cv`.
 - A function argument Python also takes as a record (`read_smiles`' result) has a `<name>Parts` argument: the record's
   arrays by name.
@@ -120,9 +123,13 @@ meanwhile. Byte-level models take their text as `NDArray.ofUTF8 "..."`, and a ba
 
 ## Models, files and errors
 
-- `fit` returns when the model is fitted; `setParams`, `getParam`, `getParams`, `clone` are scikit-learn's.
-- `saveState` / `Ridge.loadState`: the model's whole state as bytes. `saveModel` / `Ridge.loadModel`: the model file
-  format Python's `save` writes (write the bytes with `IO.FS.writeBinFile`).
+- `fit` returns when the model is fitted (a fit Python answers with a result object, `STL.fit`'s DecomposeResult,
+  answers it: a `Value.fields` of its fields by name and `"@result_class"`); `setParams`, `getParam`, `getParams`,
+  `clone` are scikit-learn's
+  (`getParams` reads every value at once; a dict value is a `Value.fields` by key, a model you gave is that model).
+- `saveState` / `Ridge.loadState`: the model's whole state as bytes (`Estimator.stateClass bytes` names the class they
+  hold). `saveModel` / `Ridge.loadModel`: the model file format Python's `save` writes (write the bytes with
+  `IO.FS.writeBinFile`).
 - `digest` is the fitted digest, the same on every device in identical mode.
 - A refusal is an `IO` error whose text is the core's, beginning with Python's exception class
   (`ValueError: ...`). Warnings are written to standard error as `mojolearn: UserWarning: ...` (with Python's class:

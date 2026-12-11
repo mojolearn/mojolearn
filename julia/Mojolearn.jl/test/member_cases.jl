@@ -43,7 +43,7 @@
 # is a handful of small calls), as the C runner.
 
 using Mojolearn: fitted_digest, training_digest, save_model, load_model, model_format, clone_model, set_params!,
-                 attribute, MojolearnTensor
+                 attribute, MojolearnTensor, get_params, save_state, restore_state, SavedState
 
 # a call this runner cannot make in Julia: the case is SKIPPED with `why`
 struct McSkip <: Exception
@@ -90,17 +90,18 @@ const MC_WORDS = Set(["ref", "refs", "dict", "array_value", "vector", "construct
                       "at", "row", "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in",
                       "less_than", "at_most", "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply",
                       "ref_scale", "ref_shift", "ref_plus", "ref_minus", "case_dir_expect", "or_served",
-                      "contains_all", "hex", "framework"])
+                      "contains_all", "hex", "framework",
+                      # lane adopt-jl-lean (core-forms-ADOPT.md RUNNERS): the words of
+                      # src/capi/tests/member_cases_core_forms.json, each through the package's adopted path
+                      # (`mc_call`): present (attribute), get_params (get_params(model)), closed (a closed model's
+                      # refusal), items_refuse (the core's items refusal), state_save / state_load (save_state /
+                      # restore_state, the blob's class by mojolearn_state_class), attribute_cm (attribute: Julia's
+                      # read IS column-major) and named_fit (the fit's RESULT with its "@result_class")
+                      "present", "get_params", "closed", "items_refuse", "state_save", "state_load",
+                      "attribute_cm", "named_fit"])
 # (lane thin9-g2: "framework" left this table: the package's `from_framework` makes it)
-#: audit core-forms (2026-12-10): the words of src/capi/tests/member_cases_core_forms.json (the core's whole answers:
-#: mojolearn_estimator_present, _get_params, the closed words as a refusal, the items refusal, the state blob's class,
-#: a column-major read at any rank, a fit's result object) are SKIPPED, counted and printed with this reason, until the
-#: Julia adoption lane (core-forms-ADOPT.md) teaches this runner each one; then the word moves to MC_WORDS
-const MC_CORE_FORMS_PENDING = "a core-forms word this runner learns with Julia's adoption of the core's answers " *
-                              "(core-forms-ADOPT.md)"
-const MC_WORDS_CANNOT = Dict{String,String}(w => MC_CORE_FORMS_PENDING for w in
-                                            ("present", "get_params", "closed", "items_refuse", "state_save",
-                                             "state_load", "attribute_cm", "named_fit"))
+# (lane adopt-jl-lean: the eight core-forms words left this table; nothing is pending)
+const MC_WORDS_CANNOT = Dict{String,String}()
 
 # [mc_fail]
 function mc_fail(c::McCase, msg::AbstractString)
@@ -689,6 +690,88 @@ function mc_get_param(on::McState, key::String)
                     Any[Float64(kind[]), number[], Float64(integer[]), Float64(handle[]), text], nothing, on.cls)
 end
 
+# ---- the core-forms words (lane adopt-jl-lean; src/capi/tests/member_cases_core_forms.json, the C runner's
+# member_cases_run.h ops of the same names)
+
+# a value as data the expectations read: a Tuple or Vector{Any} of numbers as its numbers (get_params' tuple)
+mc_plain(v) = (v isa Tuple || v isa Vector{Any}) && !isempty(v) && all(e -> e isa Number, v) ? map(identity, collect(v)) : v
+
+# `get_params`: get_params(model) WHOLE (B4, one mojolearn_estimator_get_params call), one field per key
+function mc_get_params(on::McState)
+    p = get_params(on.model)
+    ks = sort!(collect(keys(p)))
+    return McFields(String[String(k) for k in ks], Any[mc_plain(p[k]) for k in ks], nothing, on.cls)
+end
+
+# `closed`: the refusal of a call on a CLOSED model of the class (B8b: `_live` asks the closed words AS A REFUSAL and
+# reads the core's kind and message), on a clone closed here (the case's own state stays open)
+function mc_closed(on::McState)
+    k = clone_model(on.model)
+    close(k)
+    e = try
+        Mojolearn._live(k)
+        nothing
+    catch err
+        err
+    end
+    e isa MojolearnError || throw(McBroken("closed: a closed $(on.cls) was not refused by the core"))
+    return McFields(["kind", "message", "text"], Any[String(e.kind), e.text, e.text], nothing, on.cls)
+end
+
+# `items_refuse`: mojolearn_estimator_attribute_items with *items MOJOLEARN_ITEMS_REFUSE (R13: the core refuses a
+# non-list attribute in its words; Julia reads no attribute by items, so the entry is reached by its symbol here)
+function mc_items_refuse(on::McState, name::String)
+    h = Mojolearn._live(on.model)
+    fp = Mojolearn.Libdl.dlsym(Mojolearn._LIB[], :mojolearn_estimator_attribute_items)
+    items = Ref{Int64}(-2)
+    Mojolearn._serially(on.model) do
+        Mojolearn._check("estimator_attribute_items",
+                         ccall(fp, Int64, (Cstring, Int64, Cstring, Ptr{Int64}), on.cls, h, name, items))
+    end
+    return McFields(["items"], Any[items[]], nothing, on.cls)
+end
+
+# `state_save`: save_state(model)'s blob and the class the BLOB holds (R15: mojolearn_state_class, no framing read)
+function mc_state_save(on::McState)
+    blob = save_state(on.model).blob
+    fp = Mojolearn.Libdl.dlsym(Mojolearn._LIB[], :mojolearn_state_class)
+    cls = Mojolearn._text_answer("state_class") do buf, cap, len
+        GC.@preserve blob ccall(fp, Int64, (Ptr{UInt8}, Int64, Ptr{UInt8}, Int64, Ptr{Int64}), blob, length(blob), buf,
+                                cap, len)
+    end
+    return McFields(["class", "length"], Any[cls, Float64(length(blob))], blob, cls)
+end
+
+# `named_fit`: the fit through the package's one member call asking its RESULT (B2: the result object's fields and
+# "@result_class", which the public fit! leaves out of its NamedTuple), as `_fit!` asks it
+function mc_named_fit(c::McCase, on::McState, method::String, call)
+    slot = get(MC_SLOTS, (on.cls, method), nothing)
+    slot === nothing && throw(McSkip("$(on.cls).$method: no slot of that method in Julia"))
+    Mojolearn._usable(slot)
+    kw = mc_values(c, call["values"], slot.position_params)
+    X, y, w = nothing, nothing, nothing
+    for a in call["arrays"]
+        v = mc_array(c, a)
+        to = a["to"]
+        to == "x" ? (X = v) : to == "y" ? (y = v) : to == "weights" ? (w = v) : push!(kw, Symbol(a["key"]) => v)
+    end
+    m = on.model
+    h = Mojolearn._live(m)
+    xa = X === nothing ? Mojolearn._NO_ARR : Mojolearn._x_arg(X, slot)
+    ya = Mojolearn._y_arg(y)
+    wa = w === nothing ? Mojolearn._NO_ARR : Mojolearn._weights_arg(w)
+    named = Mojolearn._keywords((; kw...), slot.types)
+    reader = r -> merge(Mojolearn._result_tree(r, Mojolearn._result_names(r), Mojolearn._result_form(r)[3] == 1),
+                        NamedTuple{(Symbol("@result_class"),)}((Mojolearn._one_text(Mojolearn._result_field(r,
+                                                                                         "@result_class")),)))
+    got = Mojolearn._serially(m) do
+        Mojolearn._call!(m, h, slot.op, slot.fit_output, xa, ya, wa, named, nothing, 0, 0, nothing, true; fit = true,
+                         reader = reader)
+    end
+    Mojolearn._after_fit!(m)
+    return got
+end
+
 # a model of the class the core answers for state `h` (version 2 `states`, `ctor`): owned by the model from here on
 function mc_adopt(h::Int64, family::Int64)
     cls = Mojolearn._state_class_name(h)
@@ -1143,13 +1226,38 @@ function mc_call(c::McCase, call)
     op, name, on_name, as = String(call["op"]), String(call["name"]), String(call["on"]), String(call["as"])
     c.op = op
     on = nothing
-    if !(op in ("make", "load", "function"))
+    if !(op in ("make", "load", "function", "state_load"))
         on = get(c.slots, on_name, nothing)
         on isa McState || return mc_fail(c, "on $on_name: no such state (refused, or never made)")
     end
     answer, err = nothing, nothing
-    if op == "method"
+    if op == "method" && get(call, "named_fit", false) === true
+        answer, err = mc_try(() -> McAnswer(mc_named_fit(c, on, name, call)))
+    elseif op == "method"
         answer, err = mc_try(() -> McAnswer(mc_method(c, on, name, call)))
+    elseif op == "present" || op == "attribute_cm"
+        # lane adopt-jl-lean (B1, B6): `attribute` is one mojolearn_estimator_present call, read column-major at every
+        # rank; a composed answer's fields by name (a NamedTuple), any other value as the field `name`
+        answer, err = mc_try() do
+            v = attribute(on.model, name)
+            v isa NamedTuple ? McAnswer(v) : McFields([name], Any[v], nothing, "")
+        end
+    elseif op == "get_params"
+        name == "deep" && throw(McSkip("get_params(model) is Python's get_params(deep=False); Julia offers no deep form"))
+        answer, err = mc_try(() -> mc_get_params(on))
+    elseif op == "closed"
+        answer, err = mc_try(() -> mc_closed(on))
+    elseif op == "items_refuse"
+        answer, err = mc_try(() -> mc_items_refuse(on, name))
+    elseif op == "state_save"
+        answer, err = mc_try(() -> mc_state_save(on))
+    elseif op == "state_load"
+        blob = get(c.slots, on_name, nothing)
+        (blob isa McFields && blob.bytes !== nothing) ||
+            return mc_fail(c, "state_load $on_name: no state blob (the state_save refused, or never made)")
+        _served(blob.cls) || throw(McSkip("estimator $(blob.cls) is not offered in Julia (restore_state makes its type)"))
+        answer, err = mc_try(() -> McState(restore_state(SavedState(blob.cls, Pair{Symbol,Any}[], true, blob.bytes)),
+                                           blob.cls))
     elseif op == "attribute"
         answer, err = mc_try(() -> McFields([name], Any[attribute(on.model, name)], nothing, ""))
     elseif op == "digest"

@@ -1043,27 +1043,15 @@ def constructor(e, rows=None, kw_docs=None):
     pp =[p["name"] for p in e["params"] if p.get("positions")]
     if pp:
         out.append("_position_params(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in pp)))
-    composes = [(a["name"], a["compose"]) for a in e["offered_attributes"] if a["compose"] is not None]
-    if composes:
-        out.append("const _C_%s = Dict{String,Tuple{Vector{Pair{Symbol,String}},Vector{Pair{Symbol,String}}}}(%s)" % (
-            e["name"], ", ".join("%s => (Pair{Symbol,String}[%s], Pair{Symbol,String}[%s])" % (
-                jl_string(n), ", ".join("Symbol(%s) => %s" % (jl_string(k), jl_string(v))
-                                        for k, v in c["fields"]),
-                ", ".join("Symbol(%s) => %s" % (jl_string(k), jl_string(v)) for k, v in c["params"]))
-                for n, c in composes)))
-        out.append("_composes(::Type{%s}) = _C_%s" % (T, e["name"]))
+    # (lane adopt-jl-lean, core-forms B1: no `_composes` table: the core answers a "compose" attribute's FIELDS,
+    # mojolearn_estimator_present, src/runtime.jl `_present`)
     # (thin6-g2: no `_model_file`: the core refuses a save or load of a class without model files, in its words)
     # lane wire-gen (G2): the attributes that are the model itself, hold a text, or are lists of byte strings
     selves = [a["name"] for a in e["offered_attributes"] if a.get("self")]
     if selves:
         out.append("_selves(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in selves)))
-    texts = [(a["name"], a["text"]) for a in e["offered_attributes"] if a.get("text")]
-    if texts:
-        out.append("_texts(::Type{%s}) = Dict{String,String}(%s)" % (T, ", ".join(
-            "%s => %s" % (jl_string(n), jl_string(t)) for n, t in texts)))
-    raggeds = [a["name"] for a in e["offered_attributes"] if a.get("ragged_lengths")]
-    if raggeds:
-        out.append("_raggeds(::Type{%s}) = (%s,)" % (T, ", ".join(jl_string(n) for n in raggeds)))
+    # (lane adopt-jl-lean, core-forms B1: no `_texts` table: the core decodes a "text" attribute by its form)
+    # (lane adopt-jl-lean, core-forms B1: no `_raggeds` table: the core answers a list of byte strings as a LIST)
     rc_name = e["result_class_name"]
     rc = identifier(rc_name, "type") if rc_name and rc_name.isidentifier() else None
     if rc and rc != jname:
@@ -1119,15 +1107,17 @@ def constructor(e, rows=None, kw_docs=None):
         if form == "class_value":
             answers.append("%s => (:class_value, %s)" % (jl_string(a["name"]), jl_string(str(a["class_value"]))))
         elif form == "param":
+            # (lane adopt-jl-lean, core-forms B1: the core answers the construction value; the mark says its dict
+            # values are Julia's Dicts, as get_params gives them: src/runtime.jl `_present`'s `dicts`)
             answers.append("%s => (:param,)" % jl_string(a["name"]))
-        elif form == "dict_keys":
-            answers.append("%s => (:dict_keys, %s)" % (jl_string(a["name"]), jl_strings(a["dict_keys"])))
-        # (thin6-g2, decided item 2: no (:rows, ...) answer: a "container_rows" attribute is the core's nested RESULT
-        # like every container attribute, read by the one nested reader)
-        elif a["keyed_states"]:
-            # plan `keyed_states`: a STATE attribute keyed by another (SurvivalX fitters_ by causes_): a Dict of the two
-            answers.append("%s => (:keyed, %s)" % (jl_string(a["name"]), jl_string(a["keyed_states"])))
-        # (a "none_sentinel" attribute is the core's PRESENT_OPTIONAL / PRESENT_NONE form: no answer here, ABI 14)
+        elif a.get("dense"):
+            # audit adopt-jl-lean (No refactor adds cost on a hot path): a dense array attribute (plan
+            # `dense_attribute`) is read in ONE copy straight into its Julia Array, src/runtime.jl `_dense` (as before
+            # core-forms B1); mojolearn_estimator_present would copy it twice (into the RESULT, then out)
+            answers.append("%s => (:dense, _DTYPE_%s)" % (jl_string(a["name"]), a["dense"]))
+        # (lane adopt-jl-lean, core-forms B1: no (:dict_keys, keys) and no (:keyed, keys attribute) answers: the core
+        # answers a mapping container and keyed states (NAMED_STATES), mojolearn_estimator_present. thin6-g2: no
+        # (:rows, ...) answer. ABI 14: a "none_sentinel" attribute is the core's PRESENT_OPTIONAL / PRESENT_NONE form)
     offered = {m["name"] for m in e["offered_methods"]}
     for attr, method in e["json_answers"]:
         # (an attribute Python builds from the hidden method's JSON document (plan "json_answers"): that document,
@@ -1228,6 +1218,10 @@ def slot_keywords(e, m):
         out.append("position_params = %s" % jl_strings(pp))
     if m["result_object_attributes"]:
         out.append("result_object = %s" % jl_strings(m["result_object_attributes"]))
+    if m["grid_candidates"]:
+        # lane adopt-jl-lean (core-forms B3): the call answers grid candidates as their values (src/runtime.jl
+        # `_candidates`: Python's dicts)
+        out.append("grid = true")
     # (lane adapters-thin K6: no "nested" keyword: a nested_result RESULT arrives with dotted names, read nested)
     # (lane last-g2: no `x_dtype`: the runtime describes every X and the core reads the method's dtypes)
     # (lane del-g2, core12: no `x_table`: a table X is always sent as one mojolearn_table (src/runtime.jl `_table_arg`)
@@ -1352,9 +1346,9 @@ def method_def(e, m, defs=None):
         args += ["%s = _UNSET" % keyword(k) for k in extra]
         call = call.replace(", kwargs)", ", _with_positional(kwargs, (%s,)))" % ", ".join(
             "%s = %s" % (keyword(k), keyword(k)) for k in extra))
-    # feature 6: a method returning Python's result object (STL fit's DecomposeResult): the NamedTuple of its fields
-    if m["result_object_attributes"]:
-        call = "_result_object(model, %s, %s)" % (slot, call)
+    # feature 6: a method returning Python's result object (STL fit's DecomposeResult): the NamedTuple of its fields is
+    # the fit's own answer (lane adopt-jl-lean, core-forms B2: the call's RESULT holds it, src/runtime.jl `_fit!`; the
+    # `_result_object` wrap is deleted)
     lf = plan.list_form(m)
     if defs is not None and not extra and not m["result_object_attributes"] and not lf:
         # (lane thin-g2, Layer 2: the plain method as its entry of the estimator table: (function, slot, X form 0 none /
@@ -1419,9 +1413,8 @@ def python_order_def(m, model, slot, po):
             k if " = " in k else "%s = %s" % (k, k) for k in merged)
     call = "%s(model, %s, %s, %s, %s, %s)" % ("_fit!" if fit else "_apply", slot, x, y,
                                               "sample_weight" if weight else "nothing", kw)
-    if m["result_object_attributes"]:
-        call = "_result_object(model, %s, %s)" % (slot, call)
-    kws = (["sample_weight = nothing"] if weight else []) + ["kwargs..."]
+    # (lane adopt-jl-lean, core-forms B2: no `_result_object` wrap: a fit's result object is its RESULT, `_fit!`)
+    kws =(["sample_weight = nothing"] if weight else []) + ["kwargs..."]
     return ["%s%s(%s; %s) = %s" % ("Base." if m.get("julia_base") else "", method_name(m), ", ".join(args),
                                     ", ".join(kws), call)]
 
