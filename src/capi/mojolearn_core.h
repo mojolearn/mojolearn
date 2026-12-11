@@ -2433,7 +2433,7 @@ int64_t mojolearn_result_name(int64_t result, int64_t index, char *buf, int64_t 
  * nested (a nested RESULT of one field, a container of one item, is _FIELDS: its structure stands) and _FIELDS otherwise;
  * the public field count (mojolearn_result_count's); 1 when the RESULT is NESTED (it holds "@nesting": read the three
  * nesting fields by name and build the value by the grammar beside MOJOLEARN_NESTING_LIST), else 0; the bytes of the
- * public field names, each NUL-ended: the `names` buffer mojolearn_result_fields fills (audit adopt-py; was 0 reserved)).
+ * public field names, each NUL-ended (audit adopt-py; was 0 reserved; mojolearn_result_read's word 3)).
  * VALUE: the answer is the one field itself (rank 0 a number, a rank-0 TEXT one string, MOJOLEARN_DTYPE_NONE the
  * language's none / absent, else an array); FIELDS: a mapping of the public fields by name (dotted names nested by the
  * grammar); STATE / STATES / NAMED_STATES: as mojolearn_estimator_result says; CSR: a sparse matrix. A dynamic
@@ -2441,9 +2441,8 @@ int64_t mojolearn_result_name(int64_t result, int64_t index, char *buf, int64_t 
  * of the RESULT's few names (no copy). */
 int64_t mojolearn_result_form(int64_t result, int64_t *form);
 
-/* ABI 15 (audit adopt-py, 2026-12-11; same bump, an addition: ABI 15 has not shipped): THE DIRECTORY OF A RESULT, ONE
- * call for every public field (mojolearn_result_name's order), so a k-field answer is mojolearn_result_form and this,
- * not a name, size, shape and copy call per field. words[MOJOLEARN_RESULT_FIELD_WORDS * i + j], field i:
+/* ABI 15 (audit adopt-py, 2026-12-11; lane fields-form): THE DIRECTORY OF A RESULT's FIELD, the words of one listed
+ * field in mojolearn_result_read's `words`: words[MOJOLEARN_RESULT_FIELD_WORDS * i + j], field i:
  *   j 0       the end of its name in `names` (the byte offset just past its NUL; field 0's name starts at 0)
  *   j 1, 2    its dtype word and rank (mojolearn_result_get's *dtype, mojolearn_result_shape's *rank)
  *   j 3 .. 10 its eight extents (mojolearn_result_shape's; the unused ones 0; a zero-width field (rows, 0))
@@ -2453,17 +2452,13 @@ int64_t mojolearn_result_form(int64_t result, int64_t *form);
  *             mojolearn_result_free: a caller copies them itself (memcpy) where it reads the field as stored, and reads
  *             any other form (another dtype, column-major, two planes) with mojolearn_result_get
  *   j 13      1 for a zero-width field (MOJOLEARN_COLS_ZERO_WIDTH), else 0
- * `names`: every public name NUL-ended back to back (mojolearn_result_form's word 3 bytes). *names_length (may be
- * NULL) is answered first, always; words and names both NULL ask it alone. n_fields below the public field count or
- * names_cap below the names' bytes is refused in words and nothing is written. The '@' form fields and the notices
- * are not listed (read them by name). Any thread (RESULT HANDLES). */
+ * (Lane fields-form deleted mojolearn_result_fields, the public fields' directory without the form words, which every
+ * adapter called after mojolearn_result_form: mojolearn_result_read answers both, and the form fields, in one call.) */
 #define MOJOLEARN_RESULT_FIELD_WORDS 14
-int64_t mojolearn_result_fields(int64_t result, int64_t *words, int64_t n_fields, char *names, int64_t names_cap,
-                                int64_t *names_length);
 
 /* ABI 15 (lane fields-form, 2026-12-11; same bump, an addition: ABI 15 has not shipped): A WHOLE RESULT IN ONE CALL,
- * so a small RESULT is read with ONE call after the call that minted it (was mojolearn_result_form, then
- * mojolearn_result_fields, then each '@' form field by name). form[MOJOLEARN_RESULT_READ_WORDS], always written:
+ * so a small RESULT is read with ONE call after the call that minted it (was mojolearn_result_form, then the public
+ * fields' directory, then each '@' form field by name). form[MOJOLEARN_RESULT_READ_WORDS], always written:
  *   0 .. 3  mojolearn_result_form's four words (the answer form, the public field count P, 1 when nested, the public
  *           names' bytes)
  *   4       F, the count of the FORM FIELDS (every field whose name starts with '@': "@form", "@handles", "@names",
@@ -2472,7 +2467,7 @@ int64_t mojolearn_result_fields(int64_t result, int64_t *words, int64_t n_fields
  *   6       1 when the directory below was written (the read is whole), 0 when `n_fields` < P + F or `names_cap` <
  *           word 5: nothing else was written; call once more with words for P + F fields and word 5 name bytes
  *   7       0 (reserved)
- * `words` (MOJOLEARN_RESULT_FIELD_WORDS per field, as mojolearn_result_fields: name end, dtype, rank, eight extents,
+ * `words` (MOJOLEARN_RESULT_FIELD_WORDS per field, the layout above: name end, dtype, rank, eight extents,
  * the bytes a read as stored copies, their ADDRESS (readable until mojolearn_result_free), the zero-width mark) and
  * `names` hold fields 0 .. P-1, THE PUBLIC FIELDS in mojolearn_result_name's order, then P .. P+F-1, THE FORM FIELDS
  * in their stored order (an adapter finds "@nesting" among those by index range, never by filtering public names). A

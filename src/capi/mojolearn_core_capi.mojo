@@ -240,7 +240,7 @@ from core.function_route import (
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX, FUNCTION_PROCESS_STATE
 from core.function_call import FunctionOutputSpec, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_ARRAY  # lane behind-c-a (E4)
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
-from core.result_store import FunctionResultPtr  # audit adopt-py: mojolearn_result_fields' helper
+from core.result_store import FunctionResultPtr  # audit adopt-py: the directory's helpers (mojolearn_result_read)
 from capi.capi_abi import (
     CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_QUERY_MASK, CAPI_X_STEPS_SHIFT, CAPI_X_STEPS_MAX,
     CAPI_VALUE_TENSORS, CAPI_FUNCTION_SIZE_WORDS, CAPI_MEMBER_RANK_MAX, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS,
@@ -8310,8 +8310,7 @@ def mojolearn_result_form(result: Int, form: Int) abi("C") -> Int:
         words[0] = Int64(kept[].form)
         words[1] = Int64(len(kept[].public))
         words[2] = Int64(1 if kept[].nested else 0)
-        # audit adopt-py (was 0, reserved): the public names' bytes, each NUL-ended, the `names` buffer
-        # mojolearn_result_fields fills, so a whole RESULT's directory is this call and that one
+        # audit adopt-py (was 0, reserved): the public names' bytes, each NUL-ended (mojolearn_result_read's word 3)
         words[3] = Int64(_result_names_bytes(kept))
         return CAPI_OK
     except error:
@@ -8322,46 +8321,22 @@ comptime _RESULT_FIELD_WORDS = 14  # capi/mojolearn_core.h MOJOLEARN_RESULT_FIEL
 
 
 def _result_names_bytes(kept: FunctionResultPtr) -> Int:
-    """The bytes of a RESULT's public field names, each with its NUL (mojolearn_result_form word 3,
-    mojolearn_result_fields' *names_length). One pass over the few names, no copy."""
+    """The bytes of a RESULT's public field names, each with its NUL (mojolearn_result_form and mojolearn_result_read
+    word 3). One pass over the few names, no copy."""
     var total = 0
     for i in range(len(kept[].public)):  # small-loop(the public fields of one result)
         total += kept[].arrays[kept[].public[i]].name.byte_length() + 1
     return total
 
 
-@export
-def mojolearn_result_fields(result: Int, words: Int, n_fields: Int, names: Int, names_cap: Int,
-                            names_length: Int) abi("C") -> Int:
-    """Audit adopt-py: THE DIRECTORY OF A RESULT in one call (capi/mojolearn_core.h): per public field, in
-    mojolearn_result_name's order, MOJOLEARN_RESULT_FIELD_WORDS words (its name's end in `names`, dtype, rank, eight
-    extents, the bytes a read as stored copies, the address of those row-major bytes, its zero-width mark) and its name
-    NUL-ended into `names`. The words the mint made, read in place: no copy of any field's bytes. Any thread."""
-    try:
-        var kept = result_at(result)
-        var count = len(kept[].public)
-        var total = _result_names_bytes(kept)
-        if names_length != 0:
-            _put(names_length, total)  # first: a refused buffer still answers the length
-        if words == 0 and names == 0:
-            return CAPI_OK
-        if words == 0 or names == 0 or n_fields < count or names_cap < total:
-            return _arguments("mojolearn_result_fields: the result has " + String(count) + " fields and "
-                + String(total) + " name bytes; words must hold " + String(count) + " x "
-                + String(_RESULT_FIELD_WORDS) + " words (n_fields " + String(n_fields) + ") and names "
-                + String(total) + " bytes (names_cap " + String(names_cap) + ")")
-        var at = 0
-        for i in range(count):  # small-loop(the public fields of one result)
-            at = _result_field_words(kept, kept[].public[i], words, i, names, names_cap, at)
-        return CAPI_OK
-    except error:
-        return _refused(String(error))
+# (Deleted, lane fields-form: mojolearn_result_fields, the public fields' directory without the form words; every
+# adapter called it after mojolearn_result_form, and mojolearn_result_read answers both and the form fields in one call.)
 
 
 def _result_field_words(kept: FunctionResultPtr, index: Int, words: Int, slot: Int, names: Int, names_cap: Int,
                         at: Int) -> Int:
     """Field `index`'s MOJOLEARN_RESULT_FIELD_WORDS words at directory slot `slot` and its name NUL-ended at `names +
-    at` (mojolearn_result_fields, mojolearn_result_read); answers the names' end. The words the mint made, read in
+    at` (mojolearn_result_read); answers the names' end. The words the mint made, read in
     place: no copy of the field's bytes. Once per field of one read."""
     var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words)
     ref field = kept[].arrays[index]
@@ -8387,8 +8362,9 @@ def mojolearn_result_read(result: Int, form: Int, words: Int, n_fields: Int, nam
     """Lane fields-form (2026-12-11, Andrew's approval of the adopt-r-matlab audit's ask): A WHOLE RESULT IN ONE CALL
     (capi/mojolearn_core.h): form[MOJOLEARN_RESULT_READ_WORDS] (mojolearn_result_form's four words, the form fields'
     count, every listed name's bytes, the filled mark) and, when `n_fields` and `names_cap` hold them, the directory of
-    the public fields then the '@' form fields (mojolearn_result_fields' words and names). A short capacity is no
-    refusal: the form words answer the sizes, nothing else is written, and the caller calls once more. Any thread."""
+    the public fields then the '@' form fields (MOJOLEARN_RESULT_FIELD_WORDS words each, and their names). A short
+    capacity is no refusal: the form words answer the sizes, nothing else is written, and the caller calls once more.
+    Any thread."""
     if form == 0:
         return _arguments("mojolearn_result_read: form must not be NULL")
     try:
