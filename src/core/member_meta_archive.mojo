@@ -436,8 +436,16 @@ def meta_state_class(bytes: Int, length: Int) raises -> String:
         raise Error("ValueError: mojolearn: the bytes are not a mojolearn state blob (they start with "
             + "\"mojolearn-state1\" and hold at least 80 bytes; got " + String(length) + ")")
     var r = _Reader(bytes, 16, length)
-    _ = r.word("the version")
-    _ = r.word("the blob length")
+    var version = r.word("the version")
+    if version != STATE_BLOB_VERSION:
+        # audit core-forms: the class is read where THIS version writes it, so another version is refused in the
+        # load's words (was: read past the four words whatever the version)
+        raise Error("ValueError: mojolearn: the state blob is version " + String(version) + "; this library reads "
+            + "version " + String(STATE_BLOB_VERSION))
+    var total = r.word("the blob length")
+    if total != length:
+        raise Error("ValueError: mojolearn: the state blob holds " + String(length) + " bytes; it says "
+            + String(total) + " (a truncated or damaged blob)")
     _ = r.word("the C API version")
     _ = r.word("the schema hash")
     return r.text("the class")

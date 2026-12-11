@@ -7847,9 +7847,11 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
         return _refused(text^)
 
 
-#: audit r8-cpp-rust: mojolearn_function_outputs forwarded as mojolearn_function_call is (a free entry number; 47 .. 59
-#: were unused)
-comptime _FW_FUNCTION_OUTPUTS = 47
+#: audit r8-cpp-rust: mojolearn_function_outputs forwarded as mojolearn_function_call is. Audit core-forms: 48, a free
+#: entry number (it was 47, which _FW_GET_PARAM_SIZES (lane behind-c-a, E3) already held: the slot caches the address
+#: of the FIRST name resolved through it, so whichever of the two entries a process forwarded second called the
+#: other's C function; slots in use: grep "comptime _FW_" here and core/column_forward.mojo *_ENTRY)
+comptime _FW_FUNCTION_OUTPUTS = 48
 
 
 def _forward_outputs(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
