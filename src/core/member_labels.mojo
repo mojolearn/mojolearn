@@ -63,6 +63,7 @@ from core.label_storage_impl import (
     label_float_target_refusal, LABELS_FLOAT_NONFINITE, LABELS_FLOAT_CONTINUOUS, LABELS_CONTINUOUS_WORDS,
 )
 from core.admitted_refusals import admitted_finite_wording
+from core.native_string import unsafe_string_from_utf8_cstr
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_convert import member_fits, member_narrows, member_convert, MEMBER_NARROW_TEXT
@@ -197,11 +198,16 @@ def _text_table(address: Int, n: Int, mut table: StrTable, mut total: Int) raise
     var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
     if Int(src[flagged]) == MEMBER_LABELS_TEXT_NA:
         raise Error(MEMBER_LABELS_TEXT_NA_TEXT)
-    var name = String("")
+    # core-owed-b: the type name read as its UTF-8 bytes (was chr() per byte: a non-ASCII class name came out as one
+    # Latin-1 character per byte)
+    var bytes = List[UInt8]()
     var at = flagged + 1
     while src[at] != 0:  # small-loop(the type name of one refused value, once on the refusal path)
-        name += chr(Int(src[at]))
+        bytes.append(src[at])
         at += 1
+    bytes.append(UInt8(0))
+    var name = unsafe_string_from_utf8_cstr(bytes.unsafe_ptr())
+    _ = bytes
     if name.byte_length() == 0:
         raise Error("TypeError: text labels hold a value that is not a str (labels are all str, or all numbers)")
     raise Error(MEMBER_LABELS_TEXT_MIXED_HEAD + name + MEMBER_LABELS_TEXT_MIXED_TAIL)
