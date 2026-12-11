@@ -2192,10 +2192,10 @@
         "expect": [{"same_as": "$out", "tolerance": 1e-5, "rtol": 1e-5}]},
        {"digest": true, "on": "$t", "refusal": [{"any": true, "column": "fast"}], "expect": [{"of": "digest", "same_as": "$d.digest"}]}
      ]},
-    {"name": "fam2f_regress_device_tpu", "fixture": "capi/tests/smoke_fam2f.h:691-692 f2f_regress (f2f_fit_refused): device='tpu' refused at the fit",
+    {"name": "fam2f_regress_device_tpu", "fixture": "capi/tests/smoke_fam2f.h:691-692 f2f_regress (f2f_fit_refused): device='tpu' refused; the old package (e8b04101e1^ bindings/mojolearn/tests/test_device_parameter.py:186, RegressOut in its table through _CountTransformer._mojolearn_device) refused it at construction, and the schema's device stage is construct: the make is refused",
      "estimator": "RegressOut", "construct": [{"param": "device", "kind": "str", "value": "tpu"}],
-     "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 1, 1, 0, 0, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 1, 2, 3, 3, 4, 4, 3, 3, 3, 4, 3, 5, 4, 4, 4, 5, 3, 3, 4, 5]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
-                "refusal": {"text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}]},
+     "refusal": {"text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"},
+     "calls": []},
     {"name": "fam2f_hvg", "fixture": "capi/tests/smoke_fam2f.h:138-177, :708-761 f2f_run / f2f_hvg: HighlyVariableGenes(n_top_genes 2, n_bins 1) on the counts X (no batches): 12 x 2 output; n_highly_variable_ 2; means_ finite; dispersions_ and dispersions_norm_ read; highly_variable_ an int32 0 / 1 mask of three genes setting two; variances_ of a 'seurat' fit refused in Python's missing-attribute words; fit_transform of a second state equal (1e-5); n_features_in_ 3; two equal fits one digest on identical (refused on fast). (Each output column one of X's, the flagged genes: waiting in C)",
      "estimator": "HighlyVariableGenes", "construct": [{"param": "n_top_genes", "kind": "int", "value": 2}, {"param": "n_bins", "kind": "int", "value": 1}],
      "calls": [
