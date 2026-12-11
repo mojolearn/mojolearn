@@ -6,6 +6,7 @@ keys, rendered through the template's own functions, the generated text checked 
 
 Independent cases: pytest-xdist splits them (`-n auto`) when it is installed.
 """
+import re
 import sys
 from pathlib import Path
 
@@ -714,11 +715,23 @@ def test_every_named_call_of_the_runtime_sends_the_keyword_arrays():
     list_into, call_pair, call_names and (before lane behind-c-a) invoke: each passed an empty array block while its
     generated method named the arrays (the unused-parameter check above sees `keywords` used and cannot catch it). Every
     mojolearn_member_call_named of the hand-written runtime passes the block of the one builder, detail::ArrayBlock;
-    call_admit's own positional block (an admit method's declared arrays) is the one other form."""
+    call_admit's form (an admit method's declared arrays, then the caller's keyword arrays) is the one other form.
+    Audit adopt-go-cpp: the runtime makes ONE mojolearn_member_call_named (Model::call_named, which passes the block it
+    is given); so every caller of call_named passes `block`, built just before by detail::ArrayBlock from `keywords`."""
     text = (ROOT / "cpp" / "include" / "mojolearn" / "mojolearn.hpp").read_text()
     calls = text.split("mojolearn_member_call_named(")[1:]
-    assert len(calls) >= 8
-    for i, rest in enumerate(calls):
-        args = " ".join(rest[:1200].split())  # (the arguments as one line: a call wraps anywhere)
-        assert "block.size(), block.keys()" in args or "static_cast<std::int64_t>(n), key_ptrs" in args, (
-            "mojolearn_member_call_named call %d of mojolearn.hpp passes no detail::ArrayBlock: %s" % (i, args[:300]))
+    assert len(calls) == 1, "the runtime makes ONE mojolearn_member_call_named (Model::call_named)"
+    args = " ".join(calls[0][:1200].split())  # (the arguments as one line: a call wraps anywhere)
+    assert "block.size(), block.keys(), block.ptrs()" in args, args[:300]
+    assert "const detail::ArrayBlock &block" in text
+    sites = re.split(r"(?<![\w:])call_named\(", text)[1:]
+    callers = [s for s in sites if not s.lstrip().startswith("std::int64_t op")]  # (the definition's head)
+    assert len(callers) >= 8
+    for i, rest in enumerate(callers):
+        args = " ".join(rest[:600].split())
+        assert ", kw, block," in args, "call_named call %d passes no detail::ArrayBlock: %s" % (i, args[:200])
+    # every block of a caller is the one builder's, from the caller's keywords
+    builds = re.findall(r"detail::ArrayBlock block\(([^)]*)\)", text)
+    assert len(builds) >= len(callers), builds
+    for b in builds:
+        assert b.split(",")[-1].strip() == "keywords", "an ArrayBlock built without the caller's keywords: %s" % b
