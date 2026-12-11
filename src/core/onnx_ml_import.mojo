@@ -34,6 +34,14 @@ are Mojolearn's own arithmetic, the same bits on every device in `identical`):
                                     class having no model file format of its own)
   Normalizer                        Normalizer (norm L1 / L2; n_features_in_ the input's static width). norm MAX is
                                     refused: ONNX divides by max(X), Normalizer(norm='max') by max(|X|)
+  Imputer                           SimpleImputer (missing_values = replaced_value_float, None for NaN; the fill and
+                                    statistics_ = imputed_value_floats; every column kept); the int64 form refused
+  OneHotEncoder                     OneHotEncoder over an int64 / int32 input [N] or [N, C]: cats_int64s (increasing,
+                                    below 2**24 in magnitude) for every column, zeros 1 'ignore' / 0 'error'; output
+                                    [N, C * K] (ONNX's [N, C, K] row-major); cats_strings and a float input refused
+  LabelEncoder                      LabelEncoder: keys_int64s / keys_floats / keys_strings (increasing) to
+                                    values_int64s 0 .. K-1; an unseen label is refused in LabelEncoder's words where
+                                    ONNX answers default_int64; other value maps and the tensor forms refused
   around them: Cast, Identity, ZipMap (the probabilities stay a tensor), Normalizer L1 after a LOGISTIC binary
   LinearClassifier (the identity on its two probabilities), Div of a tree classifier's scores by the tree count
 
@@ -67,8 +75,13 @@ THE CONTRACT (core/onnx_ml_export.mojo writes the other direction): a model impo
 Apple, NVIDIA and AMD GPUs in `identical` (it IS the estimator's fitted state); an ONNX model whose arithmetic
 `identical` cannot honour (above) is refused in `identical` with the words naming `fast` as the alternative, never
 silently approximated. Not mapped in this version (refused in words naming the operator): SVMClassifier,
-SVMRegressor, Imputer, OneHotEncoder, LabelEncoder, Binarizer, and every other ONNX-ML operator; a graph of several
+SVMRegressor (design in onnx-port-RESULT.md), Binarizer, and every other ONNX-ML operator; a graph of several
 model nodes (a pipeline).
+
+VERSIONS READ: ai.onnx.ml TreeEnsembleRegressor / TreeEnsembleClassifier v1 and v3 (the `*_as_tensor` doubles),
+TreeEnsemble v5, LinearRegressor / LinearClassifier / Scaler / Normalizer / Imputer / OneHotEncoder v1, LabelEncoder
+v1 / v2 (opset 4's tensor forms refused); the opset_import version itself is not checked (the attributes decide).
+LinearClassifier's multi_class is not read: post_transform decides (LOGISTIC / SOFTMAX), as ONNX Runtime computes.
 
 Cost: once per load (the file parsed once, the model file built once, then the one load); nothing per row or per call.
 """
@@ -87,7 +100,8 @@ from core.native_archive_writer import (
 )
 from core.archive_member_common import archive_zip_bytes, archive_i64_vector, ARCHIVE_CLASS_CODES
 from core.archive_member_common import (
-    ArchiveLoad, archive_block_f64, archive_block_f32, archive_value_text, archive_value_bool,
+    ArchiveLoad, archive_block_f64, archive_block_f32, archive_value_text, archive_value_bool, archive_value_none,
+    archive_value_float,
 )
 from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY
 
@@ -115,7 +129,7 @@ def _mark_codes(mut file: List[NativeArchiveMember], meta: _Meta):
         archive_add_named(file, archive_i64_vector(String(ARCHIVE_CLASS_CODES), List[Int](length=1, fill=1)))
 
 comptime _IDENTICAL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-comptime _IMPORTED = "TreeEnsembleRegressor, TreeEnsembleClassifier, TreeEnsemble, LinearRegressor, LinearClassifier, Scaler, Normalizer"
+comptime _IMPORTED = "TreeEnsembleRegressor, TreeEnsembleClassifier, TreeEnsemble, LinearRegressor, LinearClassifier, Scaler, Normalizer, Imputer, OneHotEncoder, LabelEncoder"
 
 comptime _MODE_LEQ = 0
 comptime _MODE_LT = 1
@@ -400,7 +414,8 @@ def _model_op(n: RawNode) -> Bool:
     if n.domain != ONNX_ML_DOMAIN:
         return False
     return (n.op == "TreeEnsembleRegressor" or n.op == "TreeEnsembleClassifier" or n.op == "TreeEnsemble"
-            or n.op == "LinearRegressor" or n.op == "LinearClassifier" or n.op == "Scaler" or n.op == "Normalizer")
+            or n.op == "LinearRegressor" or n.op == "LinearClassifier" or n.op == "Scaler" or n.op == "Normalizer"
+            or n.op == "Imputer" or n.op == "OneHotEncoder" or n.op == "LabelEncoder")
 
 
 def _default_domain(n: RawNode) -> Bool:
@@ -554,6 +569,13 @@ def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String, mut
     ref n = g.nodes[model]
     if len(n.inputs) < 1:
         raise _refuse(n, "has no input")
+    # audit onnx-port: the two encoders read labels / integer categories, not float32 X (their own input rules)
+    if n.op == "LabelEncoder":
+        load = _label_encoder_load(buf, n, expected)
+        return ONNX_ML_LOAD
+    if n.op == "OneHotEncoder":
+        load = _onehot_load(buf, g, n, expected)
+        return ONNX_ML_LOAD
     if not _input_is_f32(g, n.inputs[0]):
         _inexact(n, "its input X is not float32 (Mojolearn's estimators read float32 X, so a double row is rounded "
             + "before the model reads it)")
@@ -563,6 +585,9 @@ def _translate(buf: List[UInt8], g: RawGraph, meta: _Meta, expected: String, mut
         return ONNX_ML_LOAD
     if n.op == "Scaler":
         load = _scaler_load(buf, n, meta, expected, width)
+        return ONNX_ML_LOAD
+    if n.op == "Imputer":
+        load = _imputer_load(buf, n, expected, width)
         return ONNX_ML_LOAD
     var members: List[NativeArchiveMember]
     if n.op == "TreeEnsembleRegressor" or n.op == "TreeEnsembleClassifier" or n.op == "TreeEnsemble":
@@ -1433,4 +1458,207 @@ def _scaler_load(buf: List[UInt8], n: RawNode, meta: _Meta, expected: String, wi
     load.not_held(String("var_"))
     load.not_held(String("n_samples_seen_"))
     load.fitted_shape(d, d, 0)
+    return load^
+
+
+# ---- Imputer, OneHotEncoder, LabelEncoder (audit onnx-port, 2026-12-10): the three simple, exact preprocessing
+# models, each built by the one load tail (`archive_load_state`) from the blocks its member's IMPORT takes
+# (x_prep/prep_member.mojo, its "Fitted-state blocks" note; the walk the META hand-over already imports), so the
+# loaded state runs the member's own transform. The block words are restated here (the floor imports no family
+# module): PREP_BLOCK_CENTER = MEMBER_BLOCK_FAMILY, SCALE + 1, EXTRA + 2, ANCHOR + 3.
+
+comptime _PREP_CENTER = MEMBER_BLOCK_FAMILY
+comptime _PREP_SCALE = MEMBER_BLOCK_FAMILY + 1
+comptime _PREP_EXTRA = MEMBER_BLOCK_FAMILY + 2
+comptime _PREP_ANCHOR = MEMBER_BLOCK_FAMILY + 3
+#: x_prep/prep_member.mojo PREP_LABEL_C_FORM: the C form's scalars word 1 (a LabelEncoder made by name)
+comptime _PREP_LABEL_C_FORM = 4
+#: TensorProto.DataType INT32 / INT64 (an OneHotEncoder's integer input)
+comptime _ONNX_INT32 = 6
+comptime _ONNX_INT64 = 7
+#: 2**24: every integer of smaller magnitude is a float32, and no float32 rounding of a larger one falls below it
+comptime _F32_INT_EXACT = 16777216
+
+
+def _imputer_load(buf: List[UInt8], n: RawNode, expected: String, width: Int) raises -> ArchiveLoad:
+    """ONNX Imputer, Y = X with each entry equal to replaced_value_float (a NaN entry when it is NaN; ONNX's default
+    0.0) replaced by imputed_value_floats[j] (one value broadcast), as SimpleImputer with missing_values the replaced
+    value (None: NaN) and its fitted fill the imputed values, every column kept and no indicator: the same function,
+    entry by entry. The int64 form (imputed_value_int64s, an integer input) is refused: SimpleImputer reads float32 X.
+    An input entry SimpleImputer refuses (an infinity; a NaN when the replaced value is a number) is refused in its
+    words, never answered otherwise."""
+    _expect(n, expected, String("SimpleImputer"))
+    var ints = List[Int]()
+    if _a_ints(buf, n, String("imputed_value_int64s"), ints) and len(ints) > 0:
+        raise _refuse(n, "imputed_value_int64s (the int64 form) has no SimpleImputer form: it reads float32 X "
+            + "(imputed_value_floats map)")
+    var values = List[Float64]()
+    _ = _a_reals(buf, n, String("imputed_value_floats"), values)
+    if len(values) == 0:
+        raise _refuse(n, "has no imputed_value_floats")
+    var replaced = Float64(0.0)
+    var at = _attr_at(n, String("replaced_value_float"))
+    if at >= 0 and n.attrs[at].has_f:
+        replaced = Float64(n.attrs[at].f)
+    var d = width
+    if d < 1 and len(values) > 1:
+        d = len(values)
+    if d < 1:
+        raise _refuse(n, "has one imputed value and an input of no static width, which is SimpleImputer's "
+            + "n_features_in_")
+    if len(values) != 1 and len(values) != d:
+        raise _refuse(n, "holds " + String(len(values)) + " imputed values for " + String(d) + " features")
+    var fill = List[Float64](capacity=d)
+    var kept = List[Float64](capacity=d)
+    for j in range(d):  # cpu-route: model file parsing (one value per feature, once per import)
+        fill.append(values[0] if len(values) == 1 else values[j])
+        kept.append(Float64(j))
+    var load = ArchiveLoad(String("SimpleImputer"))
+    load.mode = -1  # the library's own (the file carries none)
+    if replaced != replaced:
+        load.put(String("missing_values"), archive_value_none())  # None: NaN marks a missing entry
+    else:
+        load.put(String("missing_values"), archive_value_float(replaced))
+    var scalars: List[Float64] = [Float64(d), 1.0]  # [n_features_in_, statistics_ is the fill]
+    load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    load.block(archive_block_f32(_PREP_CENTER, fill, 1, d))  # statistics_
+    load.block(archive_block_f32(_PREP_SCALE, fill, 1, d))   # the fill transform writes
+    load.block(archive_block_f32(_PREP_EXTRA, kept, 1, d))   # every column kept (the completing import)
+    load.fitted_shape(d, d, 0)
+    return load^
+
+
+def _graph_input(g: RawGraph, name: String) -> Int:
+    """The index of graph input `name` (-1: not a graph input)."""
+    for i in range(len(g.inputs)):  # small-loop(the graph's inputs)
+        if g.inputs[i].name == name:
+            return i
+    return -1
+
+
+def _onehot_load(buf: List[UInt8], g: RawGraph, n: RawNode, expected: String) raises -> ArchiveLoad:
+    """ONNX OneHotEncoder over an int64 / int32 input [N] or [N, C] with cats_int64s (strictly increasing, each of
+    magnitude below 2**24), zeros 1 or 0, as OneHotEncoder with every column's categories_ the cats and
+    handle_unknown 'ignore' (zeros 1: an unknown value is all zeros) or 'error' (zeros 0: ONNX fails too): output
+    [N, C * K], the ONNX [N, C, K] in its row-major order. Exact for every integer input: an integer below 2**24 is
+    its float32, and a larger one rounds to a float32 of magnitude 2**24 or more, which no category is. Refused in
+    words: cats_strings (OneHotEncoder is numeric), a float or double input (ONNX-ML casts it to an integer before the
+    lookup, OneHotEncoder compares the value itself), a category list out of order (reordering moves the output
+    columns)."""
+    _expect(n, expected, String("OneHotEncoder"))
+    var texts = List[String]()
+    if _a_texts(buf, n, String("cats_strings"), texts) and len(texts) > 0:
+        raise _refuse(n, "cats_strings (string categories) have no OneHotEncoder form: it encodes numbers")
+    var cats = List[Int]()
+    _ = _a_ints(buf, n, String("cats_int64s"), cats)
+    var k = len(cats)
+    if k < 1:
+        raise _refuse(n, "has no cats_int64s")
+    for c in range(k):  # small-loop(the categories, once per import)
+        if cats[c] >= _F32_INT_EXACT or cats[c] <= -_F32_INT_EXACT:
+            raise _refuse(n, "category " + String(cats[c]) + " is not below 2**24 in magnitude, where OneHotEncoder's "
+                + "float32 categories hold every integer exactly")
+        if c > 0 and cats[c] <= cats[c - 1]:
+            raise _refuse(n, "its cats_int64s are not strictly increasing; OneHotEncoder keeps categories_ sorted, and "
+                + "reordering them moves the output columns")
+    var at = _graph_input(g, n.inputs[0])
+    if at < 0 or not g.inputs[at].has_type or (g.inputs[at].elem_type != _ONNX_INT64
+                                               and g.inputs[at].elem_type != _ONNX_INT32):
+        raise _refuse(n, "reads an input that is not an int64 or int32 graph input: ONNX-ML casts a float or double "
+            + "input to an integer before the lookup, OneHotEncoder compares the value itself")
+    ref vi = g.inputs[at]
+    var rank = len(vi.dim_kind)
+    var d = -1
+    if rank == 1:
+        d = 1
+    elif rank == 2 and vi.dim_kind[1] == 1 and vi.dim_val[1] >= 1:
+        d = vi.dim_val[1]
+    if d < 1:
+        raise _refuse(n, "reads an input that is not [N] or [N, C] with a static C, which is OneHotEncoder's "
+            + "n_features_in_")
+    var zeros = _a_int(n, String("zeros"), 1)
+    if zeros != 0 and zeros != 1:
+        raise _refuse(n, "zeros " + String(zeros) + " is not 0 or 1")
+    var load = ArchiveLoad(String("OneHotEncoder"))
+    load.mode = -1  # the library's own (the file carries none)
+    load.put(String("handle_unknown"), archive_value_text(String("ignore") if zeros == 1 else String("error")))
+    var scalars: List[Float64] = [Float64(d), Float64(k)]  # [n_features_in_, the widest column's category count]
+    var block = List[Float64](capacity=d * k)
+    var sizes = List[Float64](capacity=d)
+    var none = List[Float64](capacity=d)
+    for j in range(d):  # cpu-route: model file parsing (one row per feature, once per import)
+        for c in range(k):  # small-loop(the categories)
+            block.append(Float64(cats[c]))
+        sizes.append(Float64(k))
+        none.append(-1.0)
+    load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    load.block(archive_block_f32(_PREP_CENTER, block, d, k))  # categories_, one row per feature
+    load.block(archive_block_f32(_PREP_SCALE, sizes, 1, d))   # the category counts
+    load.block(archive_block_f32(_PREP_EXTRA, none, 1, d))    # no NaN slot
+    load.block(archive_block_f32(_PREP_ANCHOR, none, 1, d))   # no drop (`_drop_after` -1; the completing import)
+    load.fitted_shape(d, d * k, 0)
+    return load^
+
+
+def _label_encoder_load(buf: List[UInt8], n: RawNode, expected: String) raises -> ArchiveLoad:
+    """ONNX LabelEncoder from keys (keys_int64s, keys_floats or keys_strings, strictly increasing) to values_int64s
+    0 .. K-1 in that order, as LabelEncoder with classes_ the keys: transform answers each known label's code, the
+    same integers. A label outside the keys, which ONNX maps to default_int64, is refused in LabelEncoder's words (its
+    transform refuses an unseen label): never another answer. Refused in words: values that are not the codes 0 ..
+    K-1 in key order (that map is no LabelEncoder transform), string or float values, the tensor forms
+    (keys_tensor / values_tensor / default_tensor), keys out of order."""
+    _expect(n, expected, String("LabelEncoder"))
+    var tensors: List[String] = ["keys_tensor", "values_tensor", "default_tensor"]
+    for i in range(len(tensors)):  # small-loop(three names)
+        if _attr_at(n, tensors[i]) >= 0:
+            raise _refuse(n, tensors[i] + " (the tensor form) is not read in this version: keys_int64s, keys_floats "
+                + "or keys_strings with values_int64s map")
+    var kints = List[Int]()
+    var kreals = List[Float64]()
+    var ktexts = List[String]()
+    _ = _a_ints(buf, n, String("keys_int64s"), kints)
+    _ = _a_reals(buf, n, String("keys_floats"), kreals)
+    _ = _a_texts(buf, n, String("keys_strings"), ktexts)
+    var given = (1 if len(kints) > 0 else 0) + (1 if len(kreals) > 0 else 0) + (1 if len(ktexts) > 0 else 0)
+    if given != 1:
+        raise _refuse(n, "gives " + String(given) + " key lists; one of keys_int64s, keys_floats, keys_strings maps")
+    var vtexts = List[String]()
+    var vreals = List[Float64]()
+    if (_a_texts(buf, n, String("values_strings"), vtexts) and len(vtexts) > 0) or (
+            _a_reals(buf, n, String("values_floats"), vreals) and len(vreals) > 0):
+        raise _refuse(n, "maps to string or float values; LabelEncoder's transform answers the codes 0 .. K-1 "
+            + "(values_int64s)")
+    var codes = List[Int]()
+    _ = _a_ints(buf, n, String("values_int64s"), codes)
+    var k = len(kints) + len(kreals) + len(ktexts)
+    if len(codes) != k:
+        raise _refuse(n, "holds " + String(len(codes)) + " values for " + String(k) + " keys")
+    for c in range(k):  # small-loop(the classes, once per import)
+        if codes[c] != c:
+            raise _refuse(n, "maps key " + String(c) + " to " + String(codes[c]) + ": LabelEncoder's codes are 0 .. "
+                + "K-1 in the sorted keys' order")
+        if c > 0:
+            var up: Bool
+            if len(kints) > 0:
+                up = kints[c] > kints[c - 1]
+            elif len(kreals) > 0:
+                up = kreals[c] > kreals[c - 1]  # False for a NaN
+            else:
+                up = ktexts[c] > ktexts[c - 1]
+            if not up:
+                raise _refuse(n, "its keys are not strictly increasing; LabelEncoder keeps classes_ sorted")
+    if len(kreals) > 0 and kreals[0] != kreals[0]:
+        raise _refuse(n, "a key is NaN")
+    var load = ArchiveLoad(String("LabelEncoder"))
+    load.mode = -1  # the library's own (the file carries none)
+    # the C form's walk (x_prep/prep_member.mojo `_fit_label_c`): [K, PREP_LABEL_C_FORM, neg_label 0, pos_label 1];
+    # its classes are the record's (restored below), no class block
+    var scalars: List[Float64] = [Float64(k), Float64(_PREP_LABEL_C_FORM), 0.0, 1.0]
+    load.block(archive_block_f64(MEMBER_BLOCK_SCALARS, scalars))
+    if len(kints) > 0:
+        load.labels_i64(kints)
+    elif len(kreals) > 0:
+        load.labels_f64(kreals)
+    else:
+        load.labels_text(ktexts)
     return load^
