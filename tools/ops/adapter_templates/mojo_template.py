@@ -972,7 +972,7 @@ def record_struct_text(records, cls, read):
             raise ValueError("its class %s has another field list on another estimator" % cls)
         return
     lines = ["", "", "struct %s(Movable):" % cls,
-             '    """Python\'s %s object: each field read once from the fitted state (float64 row-major) or its '
+             '    """Python\'s %s object: each field read once from the core\'s answer (float64 row-major) or its '
              'parameters (get_param)."""' % cls, ""]
     lines += ["    var %s: %s" % (f, t) for f, t, _ in read]
     lines += ["", "    def __init__(out self%s):" % "".join(", var %s: %s" % (f, t) for f, t, _ in read)]
