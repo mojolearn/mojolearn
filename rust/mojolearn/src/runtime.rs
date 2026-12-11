@@ -4654,17 +4654,16 @@ impl Estimator {
 
     /// Fits by the FIT or PARTIAL_FIT method `method` by name (`partial_fit`, AutoARIMA's `search`, ...), with X or
     /// without it (None: x NULL, for an X-less method): the form a generated struct's fit methods take, for a method
-    /// named at run time. Another method is refused in words (call it with [`Estimator::call`]).
+    /// named at run time. Any other method is the core's call ([`Estimator::call_member`]), its answer dropped; an
+    /// unknown name is refused by the core in Python's AttributeError words (mojolearn_estimator_method).
     pub fn fit_method<'a>(&mut self, method: &str, x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<()> {
-        let x = x.unwrap_or_else(View::none);
         let info = self.method_info(method)?;
-        if (info.op != sys::MOJOLEARN_OP_FIT && info.op != sys::MOJOLEARN_OP_PARTIAL_FIT) || info.output != sys::MOJOLEARN_OUTPUT_SELF {
-            return Err(Error::adapter(
-                "TypeError",
-                format!("{}.{method} is not a fit: call it with call() or fit_outputs()", self.name()),
-            ));
+        if (info.op == sys::MOJOLEARN_OP_FIT || info.op == sys::MOJOLEARN_OP_PARTIAL_FIT) && info.output == sys::MOJOLEARN_OUTPUT_SELF {
+            return self.fit_spec(info, x.unwrap_or_else(View::none), y, Some(options));
         }
-        self.fit_spec(info, x, y, Some(options))
+        // (lane adopt-rust-mojo R12: a method that is not a plain fit is SERVED through the one dynamic call, not refused
+        // here; deleted: this crate's "<Class>.<method> is not a fit" refusal text, a request the core serves)
+        self.call_member(method, x, y, options).map(drop)
     }
 
     /// Calls method `method` by name: rows (by the core's output dtype and role), class labels, one number (a score,
@@ -4689,6 +4688,9 @@ impl Estimator {
             return self.call_result(info, x, y, Some(options)).map(Output::Fields);
         }
         if info.output != sys::MOJOLEARN_OUTPUT_ROWS || info.op == sys::MOJOLEARN_OP_FIT {
+            // (lane adopt-rust-mojo R12, KEPT as Rust's idiom, not a product decision: what is left here is a fit or a
+            // method answering the state itself (MOJOLEARN_OUTPUT_SELF), both of which CHANGE the state, which `call`'s
+            // `&self` cannot; the same request is served by `fit_method` / `call_member` / `fit_outputs` on `&mut self`)
             return Err(Error::adapter(
                 "TypeError",
                 format!("{}.{method} gives no rows or score to a call: fit it with fit() or fit_outputs()", self.name()),
