@@ -8,11 +8,10 @@ Saved counts and priors become lookup values once at load; rows only hash
 their projection and look it up. See CatBoost's json_model_helpers.cpp,
 ctr_provider.h, online_ctr.h and static_ctr_provider.cpp.
 """
-from std.memory import bitcast, stack_allocation
+from std.memory import bitcast
 from checks.numerics import identical_div, identical_mul, ftz
 from core.admission_table import TABLE_INFO_WORDS, table_refusal
-from core.category_map import CATEGORY_TAG_TEXT, CATEGORY_TAG_REAL, CATEGORY_INT_BIAS, category_key_f32
-from core.city import city_hash_64
+from xtrees.catboost_hash import cb_numeric_key, cb_hash_key, CB_INVALID_HASH
 from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 from gbdt.models.hash import calc_hash, cat_hash_chain_element
@@ -378,22 +377,10 @@ def cb_validate_columns(categories: List[Int32], d: Int, info_addr: Int, keyed: 
     return mapping^
 
 
-def _int_hash(value: Int) -> UInt32:
-    # CatBoost's pool hashes the decimal text of integer categories. The
-    # admitted integer range fits in 20 characters including sign.
-    var digits = stack_allocation[20, UInt8]()
-    var end = 20
-    var magnitude = -value if value < 0 else value
-    while True:  # small-loop(decimal digits)
-        end -= 1
-        digits[end] = UInt8(48 + magnitude % 10)
-        magnitude //= 10
-        if magnitude == 0:
-            break
-    if value < 0:
-        end -= 1
-        digits[end] = 45
-    return UInt32(city_hash_64(Span(unsafe_ptr=(digits + end).as_imm(), length=20 - end)))
+def cb_invalid_category(column: Int, row: Int) -> Error:
+    return Error("ValueError: CatBoost categorical feature " + String(column)
+                 + " at row " + String(row) + " requires a string or an exact integer;"
+                 + " use a keyed input for integers outside the float32 safe range")
 
 
 def cb_category_hashes(categories: List[Int32], x_addr: Int, n: Int, d: Int, keys_addr: Int,
@@ -425,18 +412,12 @@ def cb_category_hashes(categories: List[Int32], x_addr: Int, n: Int, d: Int, key
             if k >= 0:
                 key = keys[k * n + r]
             else:
-                var value = x[r * d + Int(flat[c])]
-                if value <= -16777216 or value >= 16777216:
-                    errors[task] = i
-                    break
-                key = category_key_f32(value)
-            if (key & CATEGORY_TAG_TEXT) != 0:
-                hashes[i] = UInt32(key)
-            elif (key & CATEGORY_TAG_REAL) == 0:
-                hashes[i] = _int_hash(Int(key) - CATEGORY_INT_BIAS)
-            else:
+                key = cb_numeric_key(x[r * d + Int(flat[c])])
+            var hash = cb_hash_key(key)
+            if hash == CB_INVALID_HASH:
                 errors[task] = i
                 break
+            hashes[i] = UInt32(hash)
     if workers == 1:
         convert(0)
     else:
@@ -444,9 +425,7 @@ def cb_category_hashes(categories: List[Int32], x_addr: Int, n: Int, d: Int, key
     for task in range(workers):  # driver-loop(worker errors)
         if bad[task] >= 0:
             var cell = bad[task]
-            raise Error("ValueError: CatBoost categorical feature " + String(categories[cell // n])
-                        + " at row " + String(cell % n) + " requires a string or an exact integer;"
-                        + " use a keyed input for integers outside the float32 safe range")
+            raise cb_invalid_category(Int(categories[cell // n]), cell % n)
     _ = len(keyed_at)
     return out^
 
