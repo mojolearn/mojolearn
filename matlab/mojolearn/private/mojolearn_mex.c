@@ -3800,8 +3800,8 @@ static mxArray *ml_tree_out(const int64_t *w, const double *d, const char *tb, c
 /* 'get_param', handle, key -> the value as MATLAB holds it, and the core's kind word (MOJOLEARN_VALUE_*; lane
  * thin9-g2) (get_params()[key]): None []; int a double (an int64 beyond
  * 2^53); float a double; bool a logical; str a char row; a tuple a row of doubles; an array a column (a vector) or a
- * matrix; INTEGERS int64 the same way; TEXTS a column cell; a dict a struct {ml_dict_keys, values} (Model.m makes the
- * MATLAB struct); a nested estimator {ml_estimator: its handle as given}; a list of them {ml_estimators, ml_names}. */
+ * matrix; INTEGERS int64 the same way; TEXTS a column cell; a dict or a nested value its TREE (`ml_tree_out`: Model.m
+ * makes the MATLAB struct); a nested estimator {ml_estimator: its handle as given}; a list of them {ml_estimators, ml_names}. */
 static void cmd_get_param(ML_ARGS) {
     (void)nlhs;
     ML_NEED(3);
