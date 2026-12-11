@@ -26,7 +26,8 @@ COMMON = dict(thread_count=1, random_seed=7, random_strength=0, bootstrap_type="
 def build(name, estimator, train_x, labels, cats, probes):
     pool = catboost.Pool(train_x, label=labels, cat_features=cats)
     estimator.fit(pool)
-    estimator.set_scale_and_bias(1.75, -0.375)
+    bias = [-0.375, 0.5, 1.25] if name == "multiclass" else -0.375
+    estimator.set_scale_and_bias(1.75, bias)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "model.json"
         estimator.save_model(str(path), format="json", pool=pool)
@@ -60,16 +61,23 @@ def exported_case(name, model, cats, probes):
     probe_pool = catboost.Pool(probes, cat_features=cats)
     margins = reference.predict(probe_pool, prediction_type="RawFormulaVal", thread_count=1)
     leaves = reference.calc_leaf_indexes(probe_pool, thread_count=1)
-    if name.startswith("ctr_"):
+    groups = margins.shape[1] if margins.ndim == 2 else 1
+    if name == "mixed_projection":
+        np.testing.assert_array_equal(leaves[:, 0], [1, 0, 0, 0])
+    elif name.startswith("ctr_"):
         np.testing.assert_array_equal(leaves[:, 0], [1, 0, 0])
     fixture = Fixture("catboost_import", "ImportedTreeModel." + name,
-                      "CatBoost " + catboost.__version__ + " on CPU, reloaded JSON export",
+                      "CatBoost " + catboost.__version__ + " on CPU, scoring the saved JSON model",
                       "predict(prediction_type='RawFormulaVal'), calc_leaf_indexes", REGEN)
     case = fixture.case(name).op("PREDICT").items(len(probes))
-    case.word("columns", len(probes[0])).word("trees", leaves.shape[1])
+    case.word("columns", len(probes[0])).word("trees", leaves.shape[1]).word("groups", groups)
     case.word("categories", len(cats))
     case.input([[0.0 if col in cats else val for col, val in enumerate(row)] for row in probes], len(probes[0]))
-    case.output(margins, 1, 2e-6, 2e-7).output(leaves, leaves.shape[1], 0, 0)
+    case.output(margins, groups, 2e-6, 2e-7).output(leaves, leaves.shape[1], 0, 0)
+    if name in {"onehot", "multiclass"}:
+        proba = reference.predict(probe_pool, prediction_type="Probability", thread_count=1)
+        # ImportedTreeModel exposes the positive-class probability for a binary objective.
+        case.output(proba[:, 1] if groups == 1 else proba, groups, 2e-6, 2e-7)
     case.why("The raw score is returned as float32; discrete leaf IDs must match exactly.")
     (ROOT / (name + ".oracle")).write_text(fixture.text())
     if cats:
@@ -77,43 +85,64 @@ def exported_case(name, model, cats, probes):
         (ROOT / (name + ".categories")).write_text("\n".join(lines) + "\n")
 
 
+def projection_hash(values):
+    mask = (1 << 64) - 1
+    multiplier = 0x4906BA494954CB65
+    bucket = 0
+    for value in values:
+        bucket = (multiplier * (bucket + multiplier * value)) & mask
+    return str(bucket)
+
+
+def ctr_model(ctr_type, elements, values, counts, denominator, split_index=0):
+    identifier = json.dumps({"identifier": elements, "type": ctr_type}, separators=(",", ":"), sort_keys=True)
+    target = 1 if ctr_type in {"Borders", "Buckets"} else 0
+    return {
+        "model_info": {"params": {"loss_function": {"type": "RMSE", "params": {}}}},
+        "features_info": {
+            "categorical_features": [{"feature_id": name, "feature_index": idx, "flat_feature_index": idx}
+                                     for idx, name in enumerate(["a", "b"])],
+            "ctrs": [{"identifier": identifier, "elements": elements, "ctr_type": ctr_type,
+                      "prior_numerator": 0.25, "prior_denomerator": 2, "shift": 0.125, "scale": 2,
+                      "target_border_idx": target, "borders": [1.0]}],
+        },
+        "ctr_data": {identifier: {"hash_map": [projection_hash(values), *counts], "hash_stride": 1 + len(counts),
+                                  "counter_denominator": denominator}},
+        "oblivious_trees": [{"leaf_values": [-1, 1], "leaf_weights": [1, 1],
+                             "splits": [{"border": 1.0, "ctr_target_border_idx": target,
+                                         "split_index": split_index, "split_type": "OnlineCtr"}]}],
+        "scale_and_bias": [1, [0]],
+    }
+
+
 def ctr_type_cases():
     """Construct one tiny legal JSON model for each statistical table layout and ask CatBoost itself to score it."""
     elements = [{"cat_feature_index": 0, "combination_element": "cat_feature_value"},
                 {"cat_feature_index": 1, "combination_element": "cat_feature_value"}]
     # Signed low 32 bits of CatBoost CityHash64("0"), checked by bench/cityhash_oracle.txt.
-    mask = (1 << 64) - 1
-    multiplier = 0x4906BA494954CB65
-    bucket = 0
-    for _ in elements:
-        bucket = (multiplier * (bucket + multiplier * (-1438285038 & mask))) & mask
+    zero_hash = -1438285038
     for ctr_type, counts, denominator in [
         ("Borders", [1, 2, 6], 0), ("Buckets", [1, 6, 2], 0),
         ("BinarizedTargetMeanValue", [6, 8], 0), ("FloatTargetMeanValue", [6, 8], 0),
         ("Counter", [6], 10), ("FeatureFreq", [6], 10),
     ]:
-        identifier = json.dumps({"identifier": elements, "type": ctr_type}, separators=(",", ":"))
-        target = 1 if ctr_type in {"Borders", "Buckets"} else 0
-        # Known: the histogram, numerator/count, or counter/denominator scores exceed 0.5;
+        # Known: the histogram, numerator/count, or counter/denominator scores exceed the split border;
         # unseen: the prior falls below it. Non-default prior denominator, shift and scale
         # exercise normalization before the predicate.
-        model = {
-            "model_info": {"params": {"loss_function": {"type": "RMSE", "params": {}}}},
-            "features_info": {
-                "categorical_features": [{"feature_id": name, "feature_index": idx, "flat_feature_index": idx}
-                                         for idx, name in enumerate(["a", "b"])],
-                "ctrs": [{"identifier": identifier, "elements": elements, "ctr_type": ctr_type,
-                          "prior_numerator": 0.25, "prior_denomerator": 2, "shift": 0.125, "scale": 2,
-                          "target_border_idx": target, "borders": [1.0]}],
-            },
-            "ctr_data": {identifier: {"hash_map": [str(bucket), *counts], "hash_stride": 1 + len(counts),
-                                      "counter_denominator": denominator}},
-            "oblivious_trees": [{"leaf_values": [-1, 1], "leaf_weights": [1, 1],
-                                 "splits": [{"border": 1.0, "ctr_target_border_idx": target,
-                                             "split_index": 0, "split_type": "OnlineCtr"}]}],
-            "scale_and_bias": [1, [0]],
-        }
+        model = ctr_model(ctr_type, elements, [zero_hash, zero_hash], counts, denominator)
         exported_case("ctr_" + ctr_type, model, [0, 1], [["0", "0"], ["0", "blå"], ["new", "0"]])
+
+    # A projection may also contain binarized numeric and one-hot predicates. The
+    # order in the CatBoost hash chain is raw categories, numeric predicates, one-hot predicates.
+    elements = [elements[0], {"combination_element": "float_feature", "float_feature_index": 0, "border": 0.5},
+                {"combination_element": "cat_feature_exact_value", "cat_feature_index": 1, "value": zero_hash}]
+    model = ctr_model("Counter", elements, [zero_hash, 1, 1], [6], 10, split_index=2)
+    info = model["features_info"]
+    info["categorical_features"][1].update(flat_feature_index=2, values=[zero_hash], string_values=["0"])
+    info["float_features"] = [{"feature_id": "num", "feature_index": 0, "flat_feature_index": 1,
+                               "has_nans": False, "borders": [0.5], "nan_value_treatment": "AsFalse"}]
+    exported_case("mixed_projection", model, [0, 2],
+                  [["0", 1, "0"], ["0", 0.5, "0"], ["0", 1, "new"], ["new", 1, "0"]])
 
 
 def main():
@@ -124,6 +153,8 @@ def main():
     build("asymmetric", catboost.CatBoostRegressor(iterations=2, depth=3, grow_policy="Depthwise",
                                                    min_data_in_leaf=1, **COMMON),
           x, [8, -2, -1, 0, 1, 2, 3, 4] * 8, [], [[np.nan], [-2], [0], [1.5], [4]])
+    build("multiclass", catboost.CatBoostClassifier(iterations=2, depth=2, loss_function="MultiClass", **COMMON),
+          x, [2, 0, 0, 1, 1, 1, 2, 2] * 8, [], [[np.nan], [-2], [0], [1.5], [4]])
     x = [[i, s] for s in ["rouge", "blå", "緑"] for i in [0, 1]] * 20
     build("onehot", catboost.CatBoostClassifier(iterations=3, depth=2, one_hot_max_size=4, **COMMON),
           x, [1, 1, 0, 1, 0, 1] * 20, [1], [[0, "rouge"], [0, "blå"], [1, "緑"], [0, "new"]])

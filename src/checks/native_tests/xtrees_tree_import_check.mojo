@@ -443,6 +443,7 @@ def _catboost_export(name: String, format: Int) raises:
     var n = c.items
     var d = c.word("columns", 0)
     var nt = c.word("trees", 0)
+    var groups = c.word("groups", 1)
     var keyed = c.word("categories", 0)
     var keys = List[UInt64](length=keyed * n, fill=0)
     var info = List[Int64](length=keyed * TABLE_INFO_WORDS, fill=0)
@@ -464,21 +465,28 @@ def _catboost_export(name: String, format: Int) raises:
     var h = import_load(base + ".json", True, format, Int(meta.unsafe_ptr()))
     try:
         require(Int(meta[IMP_META_FORMAT]) == IMP_FORMAT_CATBOOST, name + ": format detection")
-        require(Int(meta[IMP_META_TREES]) == nt, name + ": tree count")
-        var margins = List[Float32](length=n, fill=-12345)
+        require(Int(meta[IMP_META_GROUPS]) == groups, name + ": output groups")
+        var internal_trees = Int(meta[IMP_META_TREES])
+        require(internal_trees == nt * groups, name + ": per-group tree count")
+        var margins = List[Float32](length=n * groups, fill=-12345)
         var leaves = List[Int32](length=n * nt, fill=-1)
         var x_addr = Int(c.ins[0].words.unsafe_ptr())
         var keys_addr = Int(keys.unsafe_ptr()) if keyed else 0
         var info_addr = Int(info.unsafe_ptr()) if keyed else 0
-        import_predict(h, x_addr, Int(margins.unsafe_ptr()), n, d, IMP_KIND_MARGIN, 0, nt,
+        import_predict(h, x_addr, Int(margins.unsafe_ptr()), n, d, IMP_KIND_MARGIN, 0, internal_trees,
                        0.0, False, keys_addr, info_addr, keyed)
-        import_predict(h, x_addr, Int(leaves.unsafe_ptr()), n, d, IMP_KIND_LEAF, 0, nt,
+        import_predict(h, x_addr, Int(leaves.unsafe_ptr()), n, d, IMP_KIND_LEAF, 0, internal_trees,
                        0.0, False, keys_addr, info_addr, keyed)
         oracle_check_out(c, 0, widen(margins))
         var leaf_numbers = List[Float64](capacity=n * nt)
         for leaf in leaves:
             leaf_numbers.append(Float64(leaf))
         oracle_check_out(c, 1, leaf_numbers)
+        if len(c.outs) > 2:
+            var proba = List[Float32](length=n * groups, fill=-1)
+            import_predict(h, x_addr, Int(proba.unsafe_ptr()), n, d, IMP_KIND_OUTPUT, 0, internal_trees,
+                           0.0, False, keys_addr, info_addr, keyed)
+            oracle_check_out(c, 2, widen(proba))
         _ = keys^
         _ = info^
     except e:
@@ -490,8 +498,10 @@ def _catboost_export(name: String, format: Int) raises:
 def test_catboost_exported_models() raises:
     _catboost_export("number", IMP_FORMAT_AUTO)
     _catboost_export("asymmetric", IMP_FORMAT_AUTO)
+    _catboost_export("multiclass", IMP_FORMAT_AUTO)
     _catboost_export("onehot", IMP_FORMAT_CATBOOST)
     _catboost_export("combination", IMP_FORMAT_AUTO)
+    _catboost_export("mixed_projection", IMP_FORMAT_AUTO)
     var types: List[String] = ["Borders", "Buckets", "BinarizedTargetMeanValue", "FloatTargetMeanValue",
                                "Counter", "FeatureFreq"]
     for name in types:

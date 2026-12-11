@@ -34,3 +34,15 @@ def test_catboost_path_and_text_with_mixed_features():
 def test_catboost_malformed_json_reaches_python_as_value_error(model_format):
     with pytest.raises(ValueError):
         ml.ImportedTreeModel(model_str='{"features_info":{', format=model_format)
+
+
+def test_multiclass_catboost_returns_one_leaf_per_tree_and_one_score_per_class():
+    rows = np.array([[-2], [0], [4]], dtype=np.float32)
+    with ml.ImportedTreeModel(model_file=str(MODELS / "multiclass.json")) as model:
+        assert model.n_classes_ == 3
+        assert model.n_trees_ == 2
+        assert model.predict(rows, pred_leaf=True).shape == (3, 2)
+        assert model.predict(rows, output_margin=True).shape == (3, 3)
+        proba = model.predict(rows)
+        assert proba.shape == (3, 3)
+        np.testing.assert_allclose(proba.sum(axis=1), 1, atol=2e-6)
