@@ -2259,7 +2259,7 @@ inline constexpr std::array<MethodRow, 1988> methods = {{
 }};
 
 /// The public paths functions.hpp offers (a case of another function is not replayed: its reason printed).
-inline constexpr std::array<const char *, 547> functions = {{
+inline constexpr std::array<const char *, 548> functions = {{
     "refine",
     "knn_graph",
     "neighbors_graph",
@@ -2589,6 +2589,7 @@ inline constexpr std::array<const char *, 547> functions = {{
     "neuralops.spectral_conv2d_backward",
     "neuralops.deeponet",
     "neuralops.deeponet_backward",
+    "exporters.onnx.write",
     "import_model",
     "importers.supported_ops",
     "importers.onnx.read",

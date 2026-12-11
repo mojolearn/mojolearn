@@ -6,8 +6,8 @@
 #ifndef MOJOLEARN_FUNCTIONS_H
 #define MOJOLEARN_FUNCTIONS_H
 
-#define MOJOLEARN_FUNCTION_COUNT 562
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 797717098526421607LL
+#define MOJOLEARN_FUNCTION_COUNT 563
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 708660634707873339LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -4557,6 +4557,14 @@
  *   output trunk_weights        data   F32 [...]
  *   output trunk_biases         data   F32 [...]
  *   output grad_bias            data   F32 []
+ */
+
+#define MOJOLEARN_FN_EXPORTERS_ONNX_WRITE "exporters.onnx.write"
+/* exporters.onnx.write: Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier and DecisionTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic.
+ *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   value  estimator            estimator              construct default null
+ *   value  path                 ignored                construct default null
+ *   output length               scalar I64 
  */
 
 #define MOJOLEARN_FN_IMPORT_MODEL "import_model"

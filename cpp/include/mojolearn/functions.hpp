@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(797717098526421607LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(708660634707873339LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -8186,6 +8186,29 @@ inline Outputs deeponet_backward(const Input &grad_out, const Input &u, const In
 }
 
 } // namespace neuralops
+
+namespace exporters {
+namespace onnx {
+
+/// The parameters of write (Python's names); a field left unset is not sent: the core's default applies.
+struct write_params {
+    std::optional<Value> estimator;  ///< estimator, required: The fitted estimator to write.
+    std::optional<Value> path;  ///< str, required: Where the .onnx file is written (created or replaced).
+    detail::Pack pack() const { return detail::pack_fields<write_params>(*this, false, {{"estimator", &write_params::estimator}, {"path", &write_params::path}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+};
+
+/// Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier and DecisionTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic.
+/// Python: write(estimator, path). Returns the number length.
+inline double write(const write_params &params = write_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("exporters.onnx.write");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.scalar(std::size_t{0});
+}
+
+} // namespace onnx
+} // namespace exporters
 
 
 /// The parameters of import_model (Python's names); a field left unset is not sent: the core's default applies.
