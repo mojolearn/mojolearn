@@ -237,7 +237,8 @@ fn c_string(text: &str, what: &str) -> Result<CString> {
 /// The calling thread's refusal after a nonzero return, AS THE CORE PARTS IT (mojolearn_core_last_error_result, ABI 15,
 /// lane adopt-rust-mojo B8 / R7: "kind", "message" (the text before its field lines), every "@name" field, "problems"
 /// (name, op, why) tuples), read at once on the same thread (the core keeps one refusal per thread and a later call may
-/// replace it), the RESULT freed. One call more than the text read, on the refusal path only. (Deleted: `split_fields`
+/// replace it), the RESULT freed. The RESULT's few field reads replace the two text reads, on the refusal path only
+/// (nothing on success). (Deleted: `split_fields`
 /// and `Error::from_text`, this crate's parse of the "Class: message\n@name: value\n@problem: a\tb\tc" text.)
 fn core_error(what: &str, rc: i64) -> Error {
     let mut handle = 0i64;
@@ -3420,24 +3421,34 @@ struct OutForm {
 
 /// The labels a RESULT answers (ABI 14: TEXT labels the core wrote as the labels themselves, or numbers): its first
 /// output field. Layout only.
-fn labels_of(outputs: Outputs) -> Result<Labels> {
-    for (name, out) in outputs.iter() {
-        if name.starts_with('@') {
-            continue;
-        }
-        return Ok(match out {
-            FunctionOutput::Texts(t) => Labels::Text(TextLabels { labels: t.clone() }),
-            FunctionOutput::Array(a) => match a.data() {
-                ArrayData::I64(v) => Labels::I64(v.clone()),
-                ArrayData::I32(v) => Labels::Codes(v.clone()),
-                ArrayData::F64(v) => Labels::F64(v.clone()),
-                ArrayData::F32(v) => Labels::F64(v.iter().map(|&e| f64::from(e)).collect()),
-                _ => return Err(Error::adapter("RuntimeError", format!("mojolearn core answered labels {name} of another dtype"))),
-            },
-            _ => return Err(Error::adapter("RuntimeError", format!("mojolearn core answered labels {name} of another form"))),
-        });
+fn labels_of(result: i64) -> Result<Labels> {
+    // (lane adopt-rust-mojo R9: the RESULT's first output field read ONCE in the labels' form: TEXT as its texts,
+    // int64 / int32 as stored, any real dtype ASKED IN FLOAT64 of the core (mojolearn_result_get's dst dtype: one
+    // converted copy, field_as). Deleted: the float32 -> float64 widening loop here, and the read of every field of
+    // the RESULT (read_fields) only to take its first.)
+    if result == 0 {
+        return Err(Error::adapter("RuntimeError", "mojolearn core answered no RESULT for the labels"));
     }
-    Err(Error::adapter("RuntimeError", "mojolearn core answered no labels field"))
+    let names = result_names(result, 1)?;
+    let Some(name) = names.first() else {
+        return Err(Error::adapter("RuntimeError", "mojolearn core answered no labels field"));
+    };
+    let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
+    // SAFETY: dst NULL sizes the field; rows, cols and dtype live locals.
+    let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) };
+    check("result_get", rc)?;
+    let none = || Error::adapter("RuntimeError", "mojolearn core answered a None labels field");
+    Ok(match dtype {
+        sys::MOJOLEARN_DTYPE_TEXT => match read_field(result, name)? {
+            Some(FunctionOutput::Texts(t)) => Labels::Text(TextLabels { labels: t }),
+            Some(FunctionOutput::Text(t)) => Labels::Text(TextLabels { labels: vec![t] }),
+            _ => return Err(none()),
+        },
+        sys::MOJOLEARN_DTYPE_I64 => Labels::I64(field_as::<i64>(result, name)?.ok_or_else(none)?),
+        sys::MOJOLEARN_DTYPE_I32 => Labels::Codes(field_as::<i32>(result, name)?.ok_or_else(none)?),
+        sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_F64 => Labels::F64(field_as::<f64>(result, name)?.ok_or_else(none)?),
+        _ => return Err(Error::adapter("RuntimeError", format!("mojolearn core answered labels {} of another dtype", name.to_string_lossy()))),
+    })
 }
 
 /// The array a RESULT answers for a rows output the core sizes by the call's keywords (lane fix-round2b: a field-form
@@ -4059,9 +4070,9 @@ impl Estimator {
             // (the fit asks for its warnings: MOJOLEARN_CALL_NOTICES, ABI 15)
             let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
             self.noticed.set(false);
-            let outputs = self.named_raw(info.op, flags, &x, &yarg, options, ptr::null_mut())?;
+            let result = self.named_handle(info.op, flags, &x, &yarg, options, ptr::null_mut())?;
             self.collect_warnings()?;
-            return labels_of(outputs);
+            return labels_of(result.0);
         };
         let n = product(f.rows, f.cols)?;
         match f.dtype {
@@ -4361,8 +4372,8 @@ impl Estimator {
         let f = self.call_form(info.op, info.flags(), &x, &YArg::none(), options)?;
         if f.via_result {
             let mut value = f64::NAN;
-            let outputs = self.named_raw(info.op, info.flags(), &x, &YArg::none(), options, &mut value)?;
-            return labels_of(outputs);
+            let result = self.named_handle(info.op, info.flags(), &x, &YArg::none(), options, &mut value)?;
+            return labels_of(result.0);
         }
         let n = product(f.rows, f.cols)?;
         match f.dtype {
