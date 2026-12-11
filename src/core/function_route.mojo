@@ -91,6 +91,8 @@ from core.function_call import (
     function_text_vectors, function_text_matrices,
     # lane thin6-core (item 1): a scalar flag output answered as MOJOLEARN_DTYPE_BOOL
     FUNCTION_OUTPUT_SCALAR, FUNCTION_TEXT_BOOL,
+    # lane r8-cpp-rust: THE ONE OUT= RULE, so the sizing answer agrees with the call's dst check
+    _takes_no_dst,
 )
 from core.member_abi import MEMBER_I32
 from core.member_labels import MEMBER_LABELS_TEXT  # audit fix-round2: TEXT labels given as a value, sized as TEXT
@@ -355,6 +357,17 @@ def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[S
         if o.by_entry:
             # an output the ENTRY mints into the RESULT (audit-p3-f3b SN2, "entry_result"): its rank and extents are
             # known after the call; read them from the RESULT (mojolearn_result_shape)
+            sizes[at] = -1
+            sizes[at + 1] = o.dtype
+            continue
+        if o.kind != FUNCTION_OUTPUT_DATA and o.kind != FUNCTION_OUTPUT_SCALAR and _takes_no_dst(lay, i):
+            # lane r8-cpp-rust: an ARRAY output the call keeps in the RESULT (a result object's field, one read from
+            # the entry's result word, an item list, one cut by or cutting another: core/function_call.mojo
+            # `_takes_no_dst`, THE ONE OUT= RULE) is sized as an entry's, rank -1 (read it from the RESULT): it was
+            # answered its definite extents, so an adapter that sizes its dsts from this answer (C++, Rust, Go) gave
+            # it a dst and the call refused "it takes no out= array" (round 8: bootstrap's distribution, min_cvar's
+            # weights, summary's mean, compute_propensity_score's p, 21 C++ lines). A data-sized output keeps its
+            # rank and its -1 count axis below.
             sizes[at] = -1
             sizes[at + 1] = o.dtype
             continue
