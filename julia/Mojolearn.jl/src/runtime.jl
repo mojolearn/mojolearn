@@ -2601,46 +2601,63 @@ attribute(m::Estimator, name::Symbol) = attribute(m, String(name))
 # `_rows_container` / `_flat_attribute` / `_JL_ITEM_TYPES` and the `:rows` answer, is deleted, as R's was in thin3-g2.)
 
 function attribute(m::Estimator{N}, name::AbstractString) where {N}
-    # lane adapt2 (offer.attribute_answer): the class's constant (no read), the construction value (get_params), a dict
-    # over the manifest's keys, an Int read whose sentinel is `nothing`
+    # lane adapt2 (offer.attribute_answer): the class's constant (no read) and an attribute Python builds from a hidden
+    # method's JSON document (that method's answer); the model itself (the manifest's "self", lane wire-gen)
     answer = get(_answers(Estimator{N}), name, nothing)
     if answer !== nothing
         answer[1] === :class_value && return answer[2]
-        answer[1] === :param && return get_params(m, name)
         answer[1] === :json_of && return _call_rich(m, answer[2], (), NamedTuple())
     end
-    h = _live(m)
-    est = String(N)
-    # lane wire-gen (ABI 13): the model itself (the manifest's "self"); a byte attribute holding a text ("text"); a
-    # list of byte strings ("ragged_lengths": Vector{Vector{UInt8}}, read as stored)
     name in _selves(Estimator{N}) && return m
-    if answer !== nothing && answer[1] === :dict_keys
-        return _dict_attribute(_attribute_value(m, est, h, name), answer[2])
-    end
-    if answer !== nothing && answer[1] === :keyed
-        # (:keyed, keys attribute): a STATE attribute keyed by another (plan `keyed_states`: SurvivalX's fitters_ by
-        # causes_): the models read, by the keys read (Julia's Dict from the two reads)
-        keys = attribute(m, answer[2])
-        models = _attribute_value(m, est, h, name)
-        (keys === nothing || models === nothing) && return nothing
-        return Dict(zip(keys isa AbstractArray ? vec(keys) : collect(keys),
-                        models isa AbstractArray ? vec(models) : Any[models]))
-    end
-    form = get(_texts(Estimator{N}), name, nothing)
-    form === nothing || return _text_value(_raw_attribute(m, est, h, name, -1), form)
-    if name in _raggeds(Estimator{N})
-        return _serially(m) do
-            items = Ref{Int64}(-1)
-            _check("attribute", ccall(_fp_estimator_attribute_items[], Int64, (Cstring, Int64, Cstring, Ptr{Int64}),
-                                      est, h, name, items))
-            Vector{UInt8}[_raw_attribute(m, est, h, name, i) for i in 0:items[]-1]
+    # EVERY OTHER ANSWER IS THE CORE'S (lane adopt-jl-lean, core-forms B1: mojolearn_estimator_present): a construction
+    # value (:param, a dict value a Dict as get_params gives it), a composed object (monitor_), keyed states (fitters_ by
+    # causes_), a byte text, a list of byte strings, a container, a model or models, any plain attribute
+    return _present(m, _live(m), String(name), answer !== nothing && answer[1] === :param)
+end
+
+# ONE ATTRIBUTE ANSWER, ONE C CALL (lane adopt-jl-lean, core-forms B1: mojolearn_estimator_present; was the per-answer
+# assembly of the manifest's tables, `_compose` / `_text_value` / `_raw_attribute` / `_dict_attribute` / the :keyed
+# branch / `_attribute_value` / `_read_present` / `_read_item`, two C calls per read and 1 + 2k for a composed object).
+# The RESULT by its form: STATE / STATES / NAMED_STATES the NEW states the core made, wrapped as this runtime's models
+# (`_wrap_states`: a model, a Vector of models, a Dict of key => model, a key a whole number an Int); any other the one
+# nested reader's value (`_result_value`; `dicts` a construction value's dicts as Dicts), every container's int item an
+# Int64 (`_int64_items`), each model the caller gave its own (`_given`). The RESULT freed on every path.
+function _present(m::Estimator, h::Int64, name::String, dicts::Bool = false)
+    r = Ref{Int64}(0)
+    got = _serially(m) do
+        _check("estimator_present", ccall(_fp_estimator_present[], Int64, (Int64, Cstring, Ptr{Int64}), h, name, r))
+        try
+            form = _result_form(r[])
+            if form[1] == _RESULT_FORM_STATE || form[1] == _RESULT_FORM_STATES || form[1] == _RESULT_FORM_NAMED_STATES
+                handles = _result_field(r[], _result_field(r[], "@handles")::String)
+                families = _result_field(r[], "family")
+                keys = try
+                    form[1] == _RESULT_FORM_NAMED_STATES ? _result_field(r[], _result_field(r[], "@names")::String) :
+                    nothing
+                catch
+                    # (the NEW states are this call's: freed before the refusal is raised)
+                    for (hd, f) in zip(handles isa AbstractArray ? vec(handles) : [handles],
+                                       families isa AbstractArray ? vec(families) : [families])
+                        ccall(_fp_member_free[], Int64, (Int64, Int64), Int64(f), Int64(hd))
+                    end
+                    rethrow()
+                end
+                return (handles, families, keys)
+            end
+            value = dicts ? _result_tree(r[], _result_names(r[]), form[3] == 1; dicts = true) : _result_value(r[])
+            return (value,)
+        finally
+            ccall(_fp_result_free[], Int64, (Int64,), r[])
         end
     end
-    # lane W2-GEN: Python's monitor_ object (the manifest's "compose"): a NamedTuple of its attribute reads and
-    # parameter values
-    compose = get(_composes(Estimator{N}), name, nothing)
-    compose === nothing || return _compose(m, compose)
-    return _attribute_value(m, est, h, name)
+    length(got) == 1 && return _given(_int64_items(got[1]), m, "attribute $name")
+    handles, families, keys = got
+    models = _wrap_states(m, handles, families)
+    keys === nothing && return models
+    # NAMED_STATES: the names the key attribute's values (a text as given, a whole number its digits)
+    return Dict{Any,Any}((occursin(r"^-?[0-9]+$", k) ? parse(Int, k) : k) => mo
+                         for (k, mo) in zip(keys isa AbstractArray ? vec(keys) : [keys], models isa AbstractArray ?
+                                                                                           models : [models]))
 end
 
 function _compose(m::Estimator, spec)
@@ -2785,6 +2802,13 @@ function _state_attribute(m::Estimator, h::Int64, name::AbstractString)
             ccall(_fp_result_free[], Int64, (Int64,), r)
         end
     end
+    return _wrap_states(m, handles, families)
+end
+
+# NEW states the core made (a handle-valued attribute's: `_state_attribute`, `_present`) as this runtime's models of
+# their classes (lane adopt-jl-lean: split out of `_state_attribute` unchanged, so the present reader wraps them too):
+# a rank-0 handle one model, an array of them a Vector. Every state is freed on a refusal before its model owns it.
+function _wrap_states(m::Estimator, handles, families)
     hs = handles isa AbstractArray ? Int64.(vec(handles)) : Int64[handles]
     fs = families isa AbstractArray ? Int64.(vec(families)) : Int64[families]
     classes = try
@@ -3923,9 +3947,11 @@ _given_models(m::Estimator) = foldl((d, p) -> _given_models!(d, last(p)), m.para
 
 # Every `_Given` of a read value made the caller's own model (`models`, `_given_models`); a handle this model was not
 # given is refused in the old reader's words (`what`: the read). Once per read, over the value's structure.
-function _given(x, models::Dict{Int64,Any}, what::AbstractString)
+function _given(x, models, what::AbstractString)
     if x isa _Given
-        haskey(models, x.handle) && return models[x.handle]
+        # (`models` a Dict, or the model whose given values hold them: read only when a handle is met)
+        found = get(models isa Estimator ? _given_models(models) : models, x.handle, nothing)
+        found === nothing || return found
         throw(MojolearnError(:NotImplementedError, "NotImplementedError: $what holds a model this Julia model was " *
                                                    "not given (a loaded or returned model)"))
     end
