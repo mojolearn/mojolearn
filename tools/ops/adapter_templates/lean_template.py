@@ -1338,12 +1338,12 @@ def function_text(f, slot):
         call = "Runtime.functionFilled %d %s %s %s %s %s %s" % (
             slot, lean_string(f["path"]), lean_string(src), lean_string(items), lean_string(structure),
             source, kw)
-    elif f["by_key_outputs"] or f["follows"]:
-        # adapters4: an output of one RESULT field per key (genfix4 G4-1, a Value.fields by key) or one whose dtype
-        # follows an input (matmul's product: lane thin3-g3, the core sets it, mojolearn_function_output_dtypes; 1 asks)
-        call = "Runtime.functionShaped %d %s (%s) %s %s %d" % (
-            slot, lean_string(f["path"]), arr, kw, lean_string((f["by_key_outputs"] or [""])[0]),
-            1 if f["follows"] else 0)
+    elif f["by_key_outputs"]:
+        # adapters4: an output of one RESULT field per key (genfix4 G4-1, a Value.fields by key). (Lane behind-c-b, E4: no
+        # `follows` word: mojolearn_function_call_form answers an output whose dtype follows an input in it for every
+        # function, no generated fact asks it)
+        call = "Runtime.functionShaped %d %s (%s) %s %s" % (
+            slot, lean_string(f["path"]), arr, kw, lean_string(f["by_key_outputs"][0]))
     else:
         call = "Runtime.function %d %s (%s) %s" % (slot, lean_string(f["path"]), arr, kw)
     states = outputs_states(f, kw)
