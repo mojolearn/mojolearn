@@ -2516,7 +2516,11 @@ def _pack(named, key, x, vtype):
         # type like any value). The old package's admission read np.array(0.5) as 0.5. One ndim read per array value
         x = x.item()
         t = type(x)
-    elif vtype and id(t) in _LISTED_IDS and "array" in str(vtype).split("|"):
+    elif vtype and id(t) in _LISTED_IDS and "array" in str(vtype).split("|") and not (
+            issubclass(t, dict) and "dict" in str(vtype).split("|")):
+        # (audit r8-go-py: a dict where the parameter also takes a dict, "array|dict", stays the dict below:
+        # SmallByteLanguageModelTrainer(parameters=array) sends `_delivered_block`'s {name: count} DICT; read as its
+        # keys' list the core refused "Byte-LM parameters must be a float32 buffer")
         # lane fix-py (round5 test_boundary_value_forms test_preference_python_sequence_kinds, 12; the old door's
         # sequence read, bindings/member_xcluster_boundary_door.mojo `affinity_preference_prepare`): where a parameter
         # takes an array, a range, a builtin iterator of a list / tuple / range, or a dict (its keys) is the list of
