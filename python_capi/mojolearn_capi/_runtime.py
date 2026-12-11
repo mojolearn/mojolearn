@@ -2301,6 +2301,10 @@ _PLAIN_TEXT_IDS = _STR_IDS | _INT_IDS | _REAL_IDS | _BOOL_IDS | _type_ids(type(N
 _COLLECTIONS = __import__("collections")
 _LISTED_IDS = _type_ids(range, dict, _COLLECTIONS.OrderedDict, _COLLECTIONS.defaultdict, bytes, bytearray,
                         type(iter([])), type(iter(())), type(iter(range(0))), type(reversed([])))
+#: audit core-asks: the ONE-SHOT iterators of `_LISTED_IDS` (a list / tuple / range iterator, reversed(list)): listing
+#: one consumes it, so `_pack` lists it only where the parameter's type takes an array and refuses it unconsumed
+#: elsewhere, as before lane core-asks (a refused call leaves the caller's iterator whole, so the call can be retried)
+_ONE_SHOT_IDS = _type_ids(type(iter([])), type(iter(())), type(iter(range(0))), type(reversed([])))
 _NDARRAY = _np.ndarray if _np is not None else None
 _ARRAY_ARRAY = __import__("array").array  # (fix-py audit: `_tree_lists` reads an array.array by its exact type)
 #: the type's own name, read through type's slot (a metaclass property `__name__` is a Python hook: never run)
@@ -2516,9 +2520,15 @@ def _bools_mask_value(named, key, x):
 
 def _pack(named, key, x, vtype):
     """One Python value as the core's named value `key` (bytes). `vtype`: the parameter's manifest value type where
-    it matters, else "": read only for an array library's column where the type takes "array" and for a "bools_mask"
-    (lane core-asks, item 2: a byte string, a function's / type's name, a listed container or dict and a tuple holding
-    None are sent UNTYPED and read by the core). Every type test reads type(x) (EXACT-TYPE ADMISSION above:
+    it matters, else "": read only for an array library's column where the type takes "array", for a ONE-SHOT iterator
+    (listed only where the type takes "array") and for a "bools_mask" (lane core-asks, item 2: a byte string, a
+    function's / type's name, a range or dict and a tuple holding None are sent UNTYPED and read by the core). Why
+    these three stay (audit core-asks): each is Python-side work that happens BEFORE the core is reached and cannot be
+    undone or is not free: an array library's column is converted by that library (numpy.asarray of a pandas / Arrow /
+    torch object: a copy, a device-to-host transfer, or a library error for a parameter that never takes an array, all
+    for a refusal); an iterator is consumed by listing it; and a "bools_mask" list of ints goes as exact INTEGERS where
+    every other parameter's list of ints is the NUMBERS its reader takes (sending every int list untyped would change
+    the kind every tuple / list parameter's reader meets). Every type test reads type(x) (EXACT-TYPE ADMISSION above:
     never isinstance(), which runs a `__class__` property; a subclass of a scalar type is refused unread)."""
     t = type(x)
     if t is _Tree:
@@ -2574,9 +2584,21 @@ def _pack(named, key, x, vtype):
         # adapter's read of "array" in the parameter's type): the items are ALWAYS listed and sent as ONE UNTYPED TREE
         # whose root text is the container's type words; the core reads them as a list where the parameter takes an
         # array, else refuses the object at the parameter's stage (as `_push_object` sent it before)
-        if _push_untyped_tree(named, key, list(x), _type_words(t).encode("utf-8", "replace")) is None:
-            _push_object(named, key, t)
-        return named
+        if id(t) in _ONE_SHOT_IDS:
+            # audit core-asks: a ONE-SHOT iterator is consumed by listing it, which happens here, before the core can
+            # decide: listing it for a parameter that takes no array consumed the caller's iterator for a refusal (a
+            # retry then saw it empty). So, as before lane core-asks, it is listed only where the parameter's stated
+            # type takes an array (the manifest's word, the one adapter read this needs: the side effect precedes the
+            # core) and read as any list below; elsewhere it is the object, refused by the core unconsumed
+            if "array" not in str(vtype).split("|"):
+                _push_object(named, key, t)
+                return named
+            x = list(x)  # (exact builtin type: no Python hook)
+            t = list
+        else:
+            if _push_untyped_tree(named, key, list(x), _type_words(t).encode("utf-8", "replace")) is None:
+                _push_object(named, key, t)
+            return named
     elif t is set or t is frozenset:
         # lane fix-py (round5 test_kpca_false_containers_keep_their_truth: kernel_params=set() was "a set is not a
         # value the core takes"): a set is the list of its items in Python's iteration order (exact builtin type: no
