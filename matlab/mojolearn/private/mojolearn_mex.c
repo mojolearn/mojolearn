@@ -116,17 +116,16 @@
  * prototype, so every call below is type-checked against capi/mojolearn_core.h ------------------------------------ */
 
 #define ML_ENTRIES(X)                                                                                                   \
-    X(core_abi_version) X(core_schema_hash) X(core_version) X(core_last_error) X(core_column) X(member_free)          \
-    X(member_digest) X(member_training_digest) X(member_used) X(member_fit) X(member_call) X(member_output_form)      \
-    X(member_output_form_x)                                                                                             \
+    X(core_abi_version) X(core_schema_hash) X(core_version) X(core_last_error_result) X(core_column) X(member_free)   \
+    X(member_digest) X(member_training_digest) X(member_used) X(member_call_form)                                    \
     X(state_save) X(state_load) X(model_load_as) X(member_shape) X(model_save) X(model_load)                        \
     X(model_format) X(estimator_describe) X(estimator_method) X(estimator_attribute_form) X(estimator_attribute)       \
     X(estimator_new_with_handles) X(estimator_new_with_block) X(member_call_named) X(estimator_method_output)          \
     X(estimator_attribute_items) X(estimator_attribute_item) X(estimator_result) X(estimator_clone)                     \
     X(estimator_class) X(estimator_set_params) X(estimator_get_param)                                                \
-    X(estimator_get_param_items) X(estimator_notice) X(function_find) X(function_describe) X(function_output)          \
-    X(device_word)                                                                                                      \
-    X(function_outputs) X(function_output_dtypes) X(function_call) X(result_get) X(result_shape) X(result_count)       \
+    X(estimator_get_param_items) X(estimator_get_param_sizes) X(estimator_notice) X(function_find)                    \
+    X(function_describe) X(function_output) X(device_word)                                                              \
+    X(function_call_form) X(function_call) X(result_get) X(result_shape) X(result_count)                               \
     X(result_name)                                                                                                      \
     X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                                \
     X(estimator_attribute_shape_n) X(estimator_get_param_times) X(estimator_index_base)                              \
@@ -193,21 +192,8 @@ static void ml_fail(const char *fmt, ...) {
     mexErrMsgIdAndTxt("mojolearn:adapter", "%s", text);
 }
 
-/* The identifier of a core text: "mojolearn:" + the class word it starts with ("ValueError: ..."), else
- * "mojolearn:Error". */
-static void ml_error_id(const char *text, char *id, size_t cap) {
-    size_t n = 0;
-    while (text[n] != '\0' && n < 48 &&
-           ((text[n] >= 'A' && text[n] <= 'Z') || (text[n] >= 'a' && text[n] <= 'z') || text[n] == '_' ||
-            (n > 0 && text[n] >= '0' && text[n] <= '9'))) {
-        n++;
-    }
-    if (n > 0 && text[n] == ':' && !(text[0] >= '0' && text[0] <= '9')) {
-        snprintf(id, cap, "mojolearn:%.*s", (int)n, text);
-    } else {
-        snprintf(id, cap, "mojolearn:Error");
-    }
-}
+/* (lane behind-c-b, B8: `ml_error_id`, the class word parsed off the refusal text into "mojolearn:<word>", deleted: the
+ * core answers it, the refusal RESULT's "kind" field, mojolearn_core_last_error_result) */
 
 static mxArray *ml_str(const char *s, size_t n);                    /* below */
 static mxArray *ml_call_matlab(mxArray *in[], int nin, const char *name);  /* below */
@@ -223,90 +209,108 @@ static int ml_field_name_ok(const char *s) {
     return n <= 63;
 }
 
-/* A refusal's FIELD LINES (core/refusal_fields.mojo): one "\n@<name>: <value>" line per named value after the message
- * (an import refusal's `source`). `text` is cut at the first of them (the message stays the core's words) and each
- * becomes a field of the returned 1 x 1 struct; NULL when the refusal has none. On the refusal path only.
- * Lane thin9-g2 (core10 M2): the repeated "@problem" lines ("<name>\t<op>\t<why>", op empty for a value;
- * autograd/import_refusal.mojo) collect in order into the field `problems`, an n x 3 cell {name, op ([] for a value),
- * why}. */
-static mxArray *ml_refusal_fields(char *text) {
-    char *at = strstr(text, "\n@");
-    if (at == NULL) return NULL;
+/* lane behind-c-b (B8): TEXT field `name` of the refusal RESULT `r` as a NUL-ended C string (mxMalloc'd: freed when the
+ * MEX call returns), NULL when it has no such field. A rank-0 TEXT field is its bytes and its NUL (*cols the byte
+ * count). Never raises: it runs on the refusal path. */
+static char *ml_refusal_text(int64_t r, const char *name) {
+    int64_t rows = 0, cols = 0, dtype = 0;
+    if (ml_result_get(r, name, NULL, 0, -1, &rows, &cols, &dtype) != 0 || dtype != MOJOLEARN_DTYPE_TEXT || cols < 0) {
+        return NULL;
+    }
+    char *s = (char *)mxMalloc((size_t)cols + 1);
+    memset(s, 0, (size_t)cols + 1);
+    if (cols > 0 && ml_result_get(r, name, s, cols, -1, &rows, &cols, &dtype) != 0) return NULL;
+    return s;
+}
+
+/* lane behind-c-b (B8): the refusal's named values as the 1 x 1 struct mojolearn.Error carries (`err.Fields.source`),
+ * NULL when it has none: every public TEXT field of the refusal RESULT but "kind", "message", "text" and the problems,
+ * and `problems`, an n x 3 cell {name, op ([] for a value), why} from the core's "problems.<i>.<j>" items. The core
+ * splits the text into these (mojolearn_core_last_error_result); nothing is parsed here. Never raises. */
+static mxArray *ml_refusal_struct(int64_t r) {
+    mxArray *st = NULL;
+    int64_t count = 0;
+    if (ml_result_count(r, &count) != 0) return NULL;
+    for (int64_t i = 0; i < count; i++) {  /* (the refusal's few fields) */
+        char name[ML_NAME_CAP];
+        int64_t length = 0;
+        if (ml_result_name(r, i, name, sizeof name, &length) != 0) continue;
+        if (strncmp(name, "problems.", 9) == 0 || !strcmp(name, "kind") || !strcmp(name, "message") ||
+            !strcmp(name, "text") || !ml_field_name_ok(name)) {
+            continue;  /* (the problems are read below; the three words are the error's own) */
+        }
+        char *value = ml_refusal_text(r, name);
+        if (value == NULL) continue;
+        if (st == NULL) st = mxCreateStructMatrix(1, 1, 0, NULL);
+        int k = mxGetFieldNumber(st, name);
+        if (k < 0) k = mxAddField(st, name);
+        if (k >= 0) mxSetFieldByNumber(st, 0, k, ml_str(value, strlen(value)));
+    }
     size_t n_problems = 0;
-    for (char *p = strstr(at, "\n@problem: "); p != NULL; p = strstr(p + 1, "\n@problem: ")) n_problems++;
-    *at = '\0';
-    mxArray *st = mxCreateStructMatrix(1, 1, 0, NULL);
-    mxArray *problems = n_problems > 0 ? mxCreateCellMatrix(n_problems, 3) : NULL;
-    size_t p_at = 0;
-    char *line = at + 1;
-    while (line != NULL && *line != '\0') {  /* (the refusal's few field lines) */
-        char *next = strchr(line, '\n');
-        if (next != NULL) *next++ = '\0';
-        char *sep = strstr(line, ": ");
-        if (line[0] == '@' && sep != NULL) {
-            *sep = '\0';
-            if (problems != NULL && strcmp(line + 1, "problem") == 0) {
-                char *name = sep + 2;
-                char *tab1 = strchr(name, '\t');
-                char *tab2 = tab1 != NULL ? strchr(tab1 + 1, '\t') : NULL;
-                if (tab2 != NULL && p_at < n_problems) {
-                    *tab1 = '\0';
-                    *tab2 = '\0';
-                    mxSetCell(problems, (mwIndex)p_at, ml_str(name, strlen(name)));
-                    mxSetCell(problems, (mwIndex)(p_at + n_problems),
-                              tab1[1] != '\0' ? ml_str(tab1 + 1, strlen(tab1 + 1)) : mxCreateDoubleMatrix(0, 0, mxREAL));
-                    mxSetCell(problems, (mwIndex)(p_at + 2 * n_problems), ml_str(tab2 + 1, strlen(tab2 + 1)));
-                    p_at++;
-                }
-            } else if (ml_field_name_ok(line + 1)) {
-                int k = mxGetFieldNumber(st, line + 1);
-                if (k < 0) k = mxAddField(st, line + 1);
-                if (k >= 0) mxSetFieldByNumber(st, 0, k, ml_str(sep + 2, strlen(sep + 2)));
+    for (;;) {  /* (the problems' count: item p is there while its name "problems.<p>.0" is) */
+        char name[64];
+        int64_t rank = 0, shape[ML_RANK_MAX];
+        snprintf(name, sizeof name, "problems.%zu.0", n_problems);
+        if (ml_result_shape(r, name, &rank, shape) != 0) break;
+        n_problems++;
+    }
+    if (n_problems > 0) {
+        mxArray *problems = mxCreateCellMatrix(n_problems, 3);
+        for (size_t p = 0; p < n_problems; p++) {  /* (the problems in the core's order) */
+            for (int j = 0; j < 3; j++) {
+                char name[64];
+                snprintf(name, sizeof name, "problems.%zu.%d", p, j);
+                char *part = ml_refusal_text(r, name);  /* (op NONE for a value: no text, []) */
+                mxSetCell(problems, (mwIndex)(p + (size_t)j * n_problems),
+                          part != NULL ? ml_str(part, strlen(part)) : mxCreateDoubleMatrix(0, 0, mxREAL));
             }
         }
-        line = next;
-    }
-    if (problems != NULL) {
+        if (st == NULL) st = mxCreateStructMatrix(1, 1, 0, NULL);
         int k = mxAddField(st, "problems");
         if (k >= 0) mxSetFieldByNumber(st, 0, k, problems);
     }
     return st;
 }
 
-/* The calling thread's refusal text, read at once (the header: before this thread's next call that may refuse), then
- * `result` and every handle this command holds freed, then the error raised. A refusal with field lines is raised as a
- * mojolearn.Error (+mojolearn/Error.m: an MException whose `Fields` struct holds them, `err.Fields.source`); the
- * message is the text before them either way. */
+/* The calling thread's refusal, read at once (the header: before this thread's next call that may refuse) AS THE CORE
+ * SPLITS IT (lane behind-c-b, B8: mojolearn_core_last_error_result; deleted: this file's parse of the text, the class
+ * word into the identifier `ml_error_id` and the "@" field lines into a struct `ml_refusal_fields`), then `result` and
+ * every handle this command holds freed, then the error raised with the identifier "mojolearn:<kind>". A refusal with
+ * field lines is raised as a mojolearn.Error (+mojolearn/Error.m: an MException whose `Fields` struct holds them,
+ * `err.Fields.source`); the message is the text before them either way. */
 static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) {
-    int64_t len = ml_core_last_error(NULL, 0);
-    char *text = NULL;
-    if (len > 0) {
-        text = (char *)mxMalloc((size_t)len + 1);
-        (void)ml_core_last_error(text, len + 1);
+    int64_t err = 0;
+    int64_t erc = ml_core_last_error_result(&err);
+    char *kind = NULL, *message = NULL, *text = NULL;
+    mxArray *fields = NULL;
+    if (erc == 0 && err != 0) {
+        kind = ml_refusal_text(err, "kind");
+        message = ml_refusal_text(err, "message");
+        text = ml_refusal_text(err, "text");
+        fields = ml_refusal_struct(err);  /* (unused under Octave, which raises the whole text below) */
+        (void)ml_result_free(err);
     }
     ml_result_release(result);
     ml_release_held();
-    if (text == NULL) {
+    if (text == NULL || message == NULL) {
         mexErrMsgIdAndTxt("mojolearn:Error", "mojolearn core: %s failed (code %lld) with no error text", what,
                           (long long)rc);
     }
     char id[80];
-    ml_error_id(text, id, sizeof id);
+    snprintf(id, sizeof id, "mojolearn:%.48s", kind != NULL && kind[0] != '\0' ? kind : "Error");
 #ifdef ML_OCTAVE
     /* lane matlab-mojo: GNU Octave has no MException class to extend (Octave 11.3 lists `MException` among its
      * unimplemented functions), so +mojolearn/Error.m is MATLAB's alone and is never made here: under Octave a refusal
      * keeps its field lines ("\n@<name>: <value>", core/refusal_fields.mojo) in its message, the values not lost, and
-     * is raised with the same identifier. (Was: the call to mojolearn.Error failed under Octave and the message was
-     * raised cut, the values dropped.) */
+     * is raised with the same identifier: the whole text. */
     mexErrMsgIdAndTxt(id, "%s", text);
 #endif
-    mxArray *fields = ml_refusal_fields(text);
     if (fields != NULL) {
-        mxArray *in[3] = {mxCreateString(id), ml_str(text, strlen(text)), fields};
-        mxArray *err = ml_call_matlab(in, 3, "mojolearn.Error");
-        if (err != NULL) mexCallMATLAB(0, NULL, 1, &err, "throw");  /* (leaves the MEX with that error) */
+        mxArray *in[3] = {mxCreateString(id), ml_str(message, strlen(message)), fields};
+        mxArray *e = ml_call_matlab(in, 3, "mojolearn.Error");
+        if (e != NULL) mexCallMATLAB(0, NULL, 1, &e, "throw");  /* (leaves the MEX with that error) */
     }
-    mexErrMsgIdAndTxt(id, "%s", text);  /* (no field, or mojolearn.Error could not be made: the message alone) */
+    mexErrMsgIdAndTxt(id, "%s", message);  /* (no field, or mojolearn.Error could not be made: the message alone) */
 }
 
 static void ml_raise_core(const char *what, int64_t rc) { ml_raise_core_freeing(what, rc, 0); }
@@ -893,7 +897,8 @@ _Static_assert(sizeof(ml_sparse_counted) == 15 * sizeof(int64_t), "a counted spa
 typedef struct {
     const void *data;
     int64_t rows, cols, dtype;
-    int64_t steps;  /* a rank-3 X's second extent (a shape read): the SIZING ask's MOJOLEARN_X_STEPS only */
+    /* (lane behind-c-b, E2: `steps`, the sizing ask's MOJOLEARN_X_STEPS, deleted: mojolearn_member_call_form reads the
+     * descriptor) */
     ml_sparse_counted spc;
     mojolearn_strided st;  /* lane adapters-cost: X described (another class, or rank 3), read by the core once */
     mojolearn_table tb;    /* lane forms-c: THE TABLE X (`ml_table_of`), its pieces the command's scratch */
@@ -967,9 +972,8 @@ static unsigned char *ml_complex_pairs(const mxArray *a, const char *key, int64_
 /* X DESCRIBED, MATLAB's column-major order (lane adapters-cost: was widened to float64 and, for rank 3, reordered into
  * the X3 columns here, a copy per call; the core converts once): `words` of dtype `dt`, `elem` bytes each. rows and
  * cols stay the call's sizing words (cols = steps * features); ABI 15 (lane adapters-thin K7 row 22): a rank-3 X is ONE
- * strided descriptor of rank 3 for the fit and the call (the core reads its steps from it); only the SIZING ask, which
- * has no X, carries MOJOLEARN_X_STEPS(steps) and the per-step width (ml_step_width). (Lane last-g2: the words apart
- * from the mxArray, so a complex X's laid-out pairs take the same body.) */
+ * strided descriptor of rank 3 for the fit, the call and (lane behind-c-b, E2) the form ask (the core reads its steps
+ * from it). (Lane last-g2: the words apart from the mxArray, so a complex X's laid-out pairs take the same body.) */
 static void ml_x_words(const void *words, int64_t dt, size_t elem, const int64_t *ext, int rank, ml_xarg *x) {
     ml_strided_col(&x->st, words, dt, rank, ext, elem);
     x->data = (const void *)&x->st;
@@ -978,7 +982,6 @@ static void ml_x_words(const void *words, int64_t dt, size_t elem, const int64_t
     int64_t rest = 1;
     for (int a = 1; a < rank; a++) rest *= ext[a];  /* driver-loop: over the array's axes (at most 8) */
     x->cols = rest;
-    x->steps = rank == 3 ? ext[1] : 0;
     x->dtype = MOJOLEARN_LAYOUT_STRIDED;
 }
 
@@ -1199,7 +1202,7 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
         if (mxGetNumberOfElements(shape) == 1) {
             /* thin4-g2 (thin3-core rows 23, D2): mojolearn.Model.shaped(x, [n]), Python's 1-D X (MATLAB holds no rank-1
              * array: a vector is a matrix): ONE rank-1 strided descriptor of the data as MATLAB holds it (no copy), its
-             * sizing word MOJOLEARN_FEATURES_VECTOR, so mojolearn_member_output_form sizes it by the method's vector
+             * sizing word MOJOLEARN_FEATURES_VECTOR, so mojolearn_member_call_form sizes it by the method's vector
              * form and the core refuses it, in its words, for a method that takes none */
             int64_t n = 0;
             if (!ml_whole(ml_as_double(shape)[0], &n) || n < 0) ml_fail("a shape is whole extents");
@@ -1266,7 +1269,7 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
     /* EVERY numeric or logical X, of rank 2 .. 8, AS MATLAB HOLDS IT: one column-major strided descriptor (no copy, no
      * reorder); the core takes a dense one of a dtype it reads by pointer with its column-major bit (as the dense pointer
      * went), converts any other once, takes it in the method's form (thin5-g2: an x form's answer sized in X's terms,
-     * `ml_form_x`) and refuses a rank the method does not take in its words. Lane thin8-g2 (capi-root2 thin7 FOR 2 / M1
+     * `ml_call_form`) and refuses a rank the method does not take in its words. Lane thin8-g2 (capi-root2 thin7 FOR 2 / M1
      * X4): a CNN's n x c x h x w X too (`_strided_in` METHOD_X_IMAGES). (Deleted: the rank-4 reorder into C order and
      * Model.m's rank-4 refusal; lane last-g2: the dense pointer of a matrix of double / single / int32 / int64 beside
      * the describer, and the xform branch, the same descriptor.) */
@@ -1286,14 +1289,12 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
 }
 
 
-/* The SIZING ask's words for X (mojolearn_member_output_form has no X): `features` its columns, or for a rank-3 X its
- * per-step width, and MOJOLEARN_X_STEPS(t) in its flags (capi/mojolearn_core_capi.mojo mojolearn_member_outputs reads
- * them so). The fit and the call never carry the step word (lane adapters-thin K7 row 22). */
-static int64_t ml_step_width(const ml_xarg *x) { return x->steps > 0 ? x->cols / x->steps : x->cols; }
-#define ML_SIZE_STEPS(x) MOJOLEARN_X_STEPS((x).steps)
+/* (lane behind-c-b, E2: `ml_step_width` and ML_SIZE_STEPS, the sizing ask's per-step width and step word of a rank-3 X,
+ * deleted: mojolearn_member_call_form reads X's descriptor as the call does) */
 
-/* y AS MATLAB HOLDS IT (ABI 14, row 4; lane adapters2): the core routes it by the method's schema (a fit passes
- * MOJOLEARN_CLASSES_GIVEN: labels encoded, targets cast, a y taken as given kept, a series in its form). A cell of
+/* y AS MATLAB HOLDS IT (ABI 14, row 4; lane adapters2): the core routes it by the method's schema (labels encoded,
+ * targets cast, a y taken as given kept, a series in its form; lane behind-c-b, E1: every fit passes it to
+ * mojolearn_member_call_named, which takes it as given). A cell of
  * texts is TEXT labels (packed once); numbers by pointer column-major: double / single / int32 / int64 as they are, a
  * logical as MOJOLEARN_DTYPE_BOOL (thin4-g2, row 29); another integer class widened once to double. A given y with no
  * rows keeps a non-NULL address (Python's
@@ -2666,17 +2667,25 @@ static mxArray *ml_first_field(int64_t result) {
     return v;
 }
 
-/* thin5-g2 (ABI 15, lane thin4-core D1 a): THE FORM GIVEN X, for a method stating an x form (the method data's
- * 'xform': x_vector_row / _column, x_lead_rows, x_any_rank) and an X sent as its strided descriptor (`ml_x_of`: a
- * shaped [n] vector, an array of rank 3 .. 8, a class the core reads described): mojolearn_member_output_form_x sizes
- * the output as the call takes X, form[0 .. 16] (words 0 .. 7 as mojolearn_member_output_form, 8 the answer's rank in
- * X's terms, 9 .. 16 its extents). Answers 1 when the answer is one MATLAB dst of form[0] x form[1] written as before
- * (rank 0 or 1: a vector of one row or one column, whose bytes are the same in either order; rank 2 at the member's
- * own rows x cols), 0 when it is read from the call's RESULT, which the core lays out in X's terms and `ml_formed`
- * reads at any rank (an array of rank 3 .. 8, a matrix of another shape, a RESULT form). Nothing reshaped here. Once
- * per call. */
-static int ml_form_x(int64_t family, int64_t state, int64_t op, int64_t flags, const ml_xarg *x, int64_t *form) {
-    ML_CHECK("output_form_x", ml_member_output_form_x(family, state, op, flags, x->data, x->dtype, 0, -1, form));
+/* lane behind-c-b (E2): THE FORM OF THE COMING CALL (mojolearn_member_call_form), asked with the call's OWN op, flags,
+ * X, y and keyword count: form[0 .. 7] the member's rows, cols, dtype, rank, extents and call form (a call given
+ * keywords that size its answer is formed MOJOLEARN_CALL_FORM_RESULT by the core), form[8 .. 16] the answer's rank and
+ * extents in X's terms. A fit output's ask is op FIT with the output in the flags' query field. One call, as the ask it
+ * replaces. (Deleted: mojolearn_member_output_form / _output_form_x chosen by the method data's 'xform',
+ * MOJOLEARN_SIZE_FIT_OUTPUT, ml_step_width / ML_SIZE_STEPS, the X-less rows rule, the targets word, the KEYWORDS rule.) */
+static void ml_call_form(int64_t family, int64_t state, int64_t op, int64_t flags, const ml_xarg *x, const void *yv,
+                         int64_t ny, int64_t ycols, int64_t y_dtype, int64_t n_kw, int64_t *form) {
+    ML_CHECK("call_form", ml_member_call_form(family, state, op, flags, x->data, x->rows, x->cols, x->dtype, yv, ny,
+                                              ycols, y_dtype, n_kw, form));
+}
+
+/* thin5-g2 (MATLAB's presentation of an answer in X's terms, a method stating an x form: the method data's 'xform'): 1
+ * when the answer is one MATLAB dst of form[0] x form[1] written as before (rank 0 or 1: a vector of one row or one
+ * column, whose bytes are the same in either order; rank 2 at the member's own rows x cols), 0 when it is read from the
+ * call's RESULT, which the core lays out in X's terms and `ml_formed` reads at any rank (an array of rank 3 .. 8, a
+ * matrix of another shape, a RESULT form). Nothing reshaped here; no core call (lane behind-c-b: the ask is
+ * `ml_call_form`'s). */
+static int ml_x_terms_dst(const int64_t *form) {
     if (ML_RESULT_FORMED(form[7])) return 0;
     if (form[8] <= 1) return form[0] <= 1 || form[1] <= 1;
     return form[8] == 2 && form[9] == form[0] && form[10] == form[1];
@@ -2691,12 +2700,12 @@ static void ml_x_vector_dims(mxArray *a) {
 }
 
 /* 'fit', handle, family, X, y, w, flags, fit_output, kw_keys, kw_values, kw_types -> the fit output ([] when
- * fit_output is 0). FIT the state on X (and y AS GIVEN, classes MOJOLEARN_CLASSES_GIVEN: the core routes it by the
- * method's schema; weights); flags 0 or MOJOLEARN_OP_PARTIAL_FIT (a rank-3 X's step count only in the sizing ask);
- * fit_output 0, or the operation whose output for the training rows the fit also writes, in the form the CORE presents
- * (ABI 14 mojolearn_member_output_form with MOJOLEARN_SIZE_FIT_OUTPUT: from the settings, THIS X and the coming y's
- * dtype; TEXT labels in a RESULT field, the fit then made through mojolearn_member_call_named) and allocated here; the
- * fit method's keywords checked by the core at their stages. */
+ * fit_output is 0). FIT the state on X (and y AS GIVEN: the core routes it by the method's schema; weights); flags 0 or
+ * MOJOLEARN_OP_PARTIAL_FIT; fit_output 0, or the operation whose output for the training rows the fit also writes, in
+ * the form the CORE presents (lane behind-c-b, E2: mojolearn_member_call_form, op FIT with the output in the query
+ * field: from the settings, THIS X and y; TEXT labels in a RESULT field) and allocated here; the fit method's keywords
+ * checked by the core at their stages. Lane behind-c-b (E1): ONE mojolearn_member_call_named (was mojolearn_member_fit
+ * with its classes word, or call_named for an output in a RESULT). */
 static void cmd_fit(ML_ARGS) {
     (void)nlhs;
     ML_NEED(11);
@@ -2706,55 +2715,56 @@ static void cmd_fit(ML_ARGS) {
     int64_t ny = 0, ycols = 0, y_dtype = 0, nw = 0, w_dtype = 0;
     const void *yv = ml_y_of(prhs[4], &ny, &ycols, &y_dtype);
     const void *w = ml_w_of(prhs[5], &nw, &w_dtype);
-    int64_t classes = yv != NULL ? MOJOLEARN_CLASSES_GIVEN : 0;
     int64_t flags = ml_i64(prhs[6], "flags");
     int64_t op = ml_i64(prhs[7], "fit_output");
+    int64_t fop = (flags & (int64_t)MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT ? MOJOLEARN_OP_PARTIAL_FIT
+                                                                                      : MOJOLEARN_OP_FIT;
     /* adapters3 (wire6 W6-2): a partial step asks for its warnings; ABI 15 (lane forms-c): a WHOLE fit too (header
        MOJOLEARN_CALL_NOTICES: a column y where the method's y is a vector raises its DataConversionWarning only
        through this channel). Model.m fit_method reads a fit's notices after every fit (warn_notices), so
-       MOJOLEARN_NOTICED is success here and nothing more */
-    flags |= MOJOLEARN_CALL_NOTICES;
+       MOJOLEARN_NOTICED is success here and nothing more. The flags' query field carries the fit output (0: none) */
+    flags = (flags & ~(int64_t)MOJOLEARN_QUERY_MASK) | op | MOJOLEARN_CALL_NOTICES;
     ml_named kw;
     ml_named_of(prhs[8], prhs[9], prhs[10], &kw);
     void *dst = NULL;
-    int64_t dst_dtype = 0, orows = 0, ocols = 0;
+    int64_t dst_dtype = 0, drank = 2;
+    int64_t extent[2] = {0, 0};
+    const int64_t *dshape = extent;
+    double value = 0.0;
     if (op != 0) {
-        int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-        ML_CHECK("output_form", ml_member_output_form(family, state, op,
-                                                      MOJOLEARN_SIZE_FIT_OUTPUT | ML_SIZE_STEPS(x) |
-                                                      (flags & ~(int64_t)MOJOLEARN_QUERY_MASK),
-                                                      x.rows, ml_step_width(&x), ycols, yv != NULL ? y_dtype : -1, form));
+        int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
+        ml_call_form(family, state, fop, flags, &x, yv, ny, ycols, y_dtype, kw.n, form);
         if (ML_RESULT_FORMED(form[7])) {
-            int64_t fop = (flags & (int64_t)MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT ? MOJOLEARN_OP_PARTIAL_FIT
-                                                                                              : MOJOLEARN_OP_FIT;
-            double value = 0.0;
             int64_t result = 0;
             ML_CHECK_N("fit", ml_member_call_named(
                 family, state, fop, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
                 kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0, NULL,
-                NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, (flags & ~(int64_t)MOJOLEARN_QUERY_MASK) | op, &value,
-                &result));
+                NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, flags, &value, &result));
             g_noticed = 0;  /* (a fit's notices: read by Model.m after every fit) */
             plhs[0] = ml_first_field(result);
             return;
         }
-        orows = form[0];
-        ocols = form[1];
-        plhs[0] = ml_output(orows, ocols, form[2], MOJOLEARN_DTYPE_F64, &dst_dtype);
+        extent[0] = form[0];
+        extent[1] = form[1];
+        drank = form[3] == 1 ? 1 : 2;
+        plhs[0] = ml_output(form[0], form[1], form[2], MOJOLEARN_DTYPE_F64, &dst_dtype);
         dst = mxGetData(plhs[0]);
     } else {
         plhs[0] = mxCreateDoubleMatrix(0, 0, mxREAL);
     }
-    ML_CHECK_N("fit", ml_member_fit(family, state, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w, nw,
-                                    w_dtype, classes, flags, op, dst, orows, ocols, dst_dtype, kw.n, kw.keys, kw.kinds,
-                                    kw.numbers, kw.integers, kw.texts, kw.tuples));
+    int64_t n_dst = op != 0 ? 1 : 0;
+    ML_CHECK_N("fit", ml_member_call_named(
+        family, state, fop, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, kw.n,
+        kw.n > 0 ? kw.keys : NULL, kw.kinds, kw.numbers, kw.integers, kw.texts, kw.tuples, kw.handles, 0, NULL, NULL,
+        NULL, NULL, NULL, n_dst, n_dst > 0 ? (void *const *)&dst : NULL, n_dst > 0 ? &drank : NULL,
+        n_dst > 0 ? &dshape : NULL, n_dst > 0 ? &dst_dtype : NULL, flags, &value, NULL));
     g_noticed = 0;  /* (a fit's notices: read by Model.m after every fit) */
 }
 
-/* 'call', handle, family, op, query, X, y, w -> the output (in the form the core presents: ABI 14
- * mojolearn_member_output_form with this call's flags and rows; the labels in the fit's y dtype, TEXT labels as a column
+/* 'call', handle, family, op, query, X, y, w -> the output (in the form the core presents: lane behind-c-b, E2,
+ * mojolearn_member_call_form with this call's own arguments; the labels in the fit's y dtype, TEXT labels as a column
  * cell from a RESULT field), or SCORE's one number. y: SCORE's (as at the fit) or a TRANSFORM's (a label transformer's
- * labels); w: SCORE's sample_weight. A method without X is sized by y's rows. */
+ * labels); w: SCORE's sample_weight. A method without X is sized by y's rows (the core's rule). */
 static void cmd_call(ML_ARGS) {
     (void)nlhs;
     ML_NEED(8);
@@ -2771,26 +2781,22 @@ static void cmd_call(ML_ARGS) {
     g_noticed = 0;  /* (adapters3, wire6 W6-2: the calls below ask for their warnings, MOJOLEARN_CALL_NOTICES) */
     if (op == MOJOLEARN_OP_SCORE) {
         double value = 0.0;
-        ML_CHECK_N("score", ml_member_call(family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w,
-                                           nw, w_dtype, NULL, 0, 0, 0, flags | MOJOLEARN_CALL_NOTICES, &value));
+        /* lane behind-c-b (E1): through mojolearn_member_call_named (was mojolearn_member_call) */
+        ML_CHECK_N("score", ml_member_call_named(
+            family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, w, nw, w_dtype, 0, NULL, NULL,
+            NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+            flags | MOJOLEARN_CALL_NOTICES, &value, NULL));
         plhs[0] = ml_scalar(value);
         ml_warn_noticed(family, state);
         return;
     }
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0}, dst_dtype = 0;
-    /* thin5-g2: a method stating an x form, given X as its descriptor, asks the form given X (`ml_form_x`; lane
-       last-g2: a matrix X too, now described like every X; a sparse, table or datetime X as before); every other
-       method as before (one compare) */
+    /* lane behind-c-b (E2): the form asked with this call's own arguments (`ml_call_form`; a method without X is sized
+       by y by the core). thin5-g2: a method stating an x form, given X as its descriptor, presents its answer in X's
+       terms (`ml_x_terms_dst`); every other method as before (one compare) */
+    ml_call_form(family, state, op, flags, &x, yv, ny, ycols, y_dtype, 0, form);
     int by_x = xform && x.data != NULL && (x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
-    int to_dst;
-    if (by_x) {
-        to_dst = ml_form_x(family, state, op, flags, &x, form);
-    } else {
-        ML_CHECK("output_form", ml_member_output_form(family, state, op, flags | ML_SIZE_STEPS(x),
-                                                      x.data != NULL ? x.rows : ny, ml_step_width(&x),
-                                                      x.data != NULL ? 0 : ycols, -1, form));
-        to_dst = !ML_RESULT_FORMED(form[7]);
-    }
+    int to_dst = by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
     if (!to_dst) {
         double value = 0.0;
         int64_t result = 0;
@@ -2805,9 +2811,15 @@ static void cmd_call(ML_ARGS) {
     int64_t out_rows = form[0], out_cols = form[1];
     plhs[0] = ml_output(out_rows, out_cols, form[2], MOJOLEARN_DTYPE_F32, &dst_dtype);
     if (by_x && form[8] <= 1) ml_x_vector_dims(plhs[0]);  /* (the core's rank in X's terms: a column) */
-    ML_CHECK_N("call", ml_member_call(family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, NULL,
-                                      0, 0, mxGetData(plhs[0]), out_rows, out_cols, dst_dtype,
-                                      flags | MOJOLEARN_CALL_NOTICES, NULL));
+    /* lane behind-c-b (E1): the call and its one dst through mojolearn_member_call_named (was mojolearn_member_call: a
+       call with no keyword, one dst and no RESULT runs its body at its cost) */
+    void *dst = mxGetData(plhs[0]);
+    int64_t drank = form[3] == 1 ? 1 : 2, extent[2] = {out_rows, out_cols};
+    const int64_t *dshape = extent;
+    ML_CHECK_N("call", ml_member_call_named(
+        family, state, op, x.data, x.rows, x.cols, x.dtype, yv, ny, ycols, y_dtype, NULL, 0, 0, 0, NULL, NULL, NULL,
+        NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, (void *const *)&dst, &drank, &dshape, &dst_dtype,
+        flags | MOJOLEARN_CALL_NOTICES, NULL, NULL));
     ml_warn_noticed(family, state);
 }
 
@@ -2842,22 +2854,13 @@ static void cmd_call_named(ML_ARGS) {
     int by_x = (wr & 2) != 0 && x.data != NULL && (x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0;
     int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     if (n_dst > 0) {
-        /* ABI 14 (lane adapters2): the PRESENTED form; an output the core presents in a RESULT field (TEXT labels) is
-           read from the RESULT (Model.m takes the first field when no output came back), no dst. thin5-g2: a method
-           stating an x form given X as its descriptor: the form given X (`ml_form_x`), an answer no MATLAB dst holds
-           as written read from the RESULT (laid out by the core in X's terms) */
-        int to_dst;
-        if (by_x) {
-            to_dst = ml_form_x(family, state, op, flags, &x, form);
-        } else {
-            ML_CHECK("output_form", ml_member_output_form(family, state, op, flags | ML_SIZE_STEPS(x),
-                                                          x.data != NULL ? x.rows : ny, ml_step_width(&x),
-                                                          x.data != NULL ? 0 : ycols, -1, form));
-            to_dst = !ML_RESULT_FORMED(form[7]);
-        }
-        /* audit of lane fix-round2b (MOJOLEARN_CALL_FORM_KEYWORDS: an answer its keywords size, the spherical
-           transforms' pairs = true): a call given keywords reads its RESULT; without keywords the dst above */
-        if (form[7] == MOJOLEARN_CALL_FORM_KEYWORDS && kw.n > 0) to_dst = 0;
+        /* ABI 14 (lane adapters2): the PRESENTED form; an output the core presents in a RESULT field (TEXT labels; an
+           answer this call's keywords size) is read from the RESULT (Model.m takes the first field when no output came
+           back), no dst. Lane behind-c-b (E2): asked with this call's own arguments and keyword count (`ml_call_form`).
+           thin5-g2: a method stating an x form given X as its descriptor, an answer no MATLAB dst holds as written read
+           from the RESULT (laid out by the core in X's terms) */
+        ml_call_form(family, state, op, flags, &x, yv, ny, ycols, y_dtype, kw.n, form);
+        int to_dst = by_x ? ml_x_terms_dst(form) : !ML_RESULT_FORMED(form[7]);
         if (!to_dst) {
             n_dst = 0;
             want = 1;
@@ -3671,17 +3674,21 @@ static void cmd_get_param(ML_ARGS) {
         }
         default: break;
     }
-    /* a value with elements (mojolearn_estimator_get_param_items) */
-    int64_t count = 0, tlen = 0;
-    ML_CHECK("estimator_get_param_items", ml_estimator_get_param_items(state, key, NULL, 0, NULL, 0, NULL, 0, &count,
-                                                                       &tlen));
-    if (count < 0 || count > (int64_t)1 << 40 || tlen < 0) ml_fail("mojolearn: %s answered %lld items", key, (long long)count);
-    double *nums = (double *)mxMalloc(sizeof(double) * (size_t)(2 * count > 0 ? 2 * count : 1));
-    int64_t *ints = (int64_t *)mxMalloc(sizeof(int64_t) * (size_t)(count > 0 ? count : 1));
+    /* a value with elements (mojolearn_estimator_get_param_items), its three parts sized by the core (lane behind-c-b,
+     * E3: mojolearn_estimator_get_param_sizes; was the items entry's sizing call and this file's 2 x count doubles /
+     * count integers table). One call, as before */
+    int64_t count = 0, tlen = 0, n_numbers = 0, n_ints = 0;
+    ML_CHECK("estimator_get_param_sizes", ml_estimator_get_param_sizes(state, key, &n_numbers, &n_ints, &tlen));
+    if (n_numbers < 0 || n_numbers > (int64_t)1 << 40 || n_ints < 0 || n_ints > (int64_t)1 << 40 || tlen < 0) {
+        ml_fail("mojolearn: %s answered %lld items", key, (long long)(n_numbers > n_ints ? n_numbers : n_ints));
+    }
+    double *nums = (double *)mxMalloc(sizeof(double) * (size_t)(n_numbers > 0 ? n_numbers : 1));
+    int64_t *ints = (int64_t *)mxMalloc(sizeof(int64_t) * (size_t)(n_ints > 0 ? n_ints : 1));
     char *tbuf = (char *)mxMalloc((size_t)tlen + 1);
     tbuf[0] = '\0';
-    ML_CHECK("estimator_get_param_items", ml_estimator_get_param_items(state, key, nums, 2 * count, ints, count, tbuf,
-                                                                       tlen + 1, &count, &tlen));
+    ML_CHECK("estimator_get_param_items", ml_estimator_get_param_items(state, key, n_numbers > 0 ? nums : NULL,
+                                                                       n_numbers, n_ints > 0 ? ints : NULL, n_ints,
+                                                                       tbuf, tlen + 1, &count, &tlen));
     int64_t cols = (int64_t)number;  /* ABI 11: an ARRAY's / a matrix INTEGERS value's column count, 0 a vector */
     if (kind == MOJOLEARN_VALUE_NUMBERS) {
         plhs[0] = mxCreateDoubleMatrix(1, (mwSize)count, mxREAL);
@@ -4092,13 +4099,15 @@ static void cmd_function_call(ML_ARGS) {
                      ml_function_output(id, k, ML_TB, ML_TC, &length, &okind[k], &dtype, &rank));
         if (rc != 0) ml_raise_core("function_output", rc);
     }
-    ML_CHECK("function_outputs", ml_function_outputs(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts, v.tuples,
-                                                     v.handles, (int64_t)na, akeys, aranks, ashapes, sranks, sshapes,
-                                                     sdtypes));
-    /* thin3-g2 (thin2-core row 18): an output whose dtype follows an input array (matmul's product of a float64 `a`)
-     * is set by the core from the arrays' dtype words; one call, at once for a function without one. (Deleted: the
-     * 10th argument's {output; input} pairs and their scan here.) */
-    ML_CHECK("function_output_dtypes", ml_function_output_dtypes(id, (int64_t)na, akeys, adtypes, n_out, sdtypes));
+    /* lane behind-c-b (E4, mojolearn_function_call_form): every output sized AND formed for these values and arrays in
+     * one call (its dtype following an input array's where it does): MOJOLEARN_CALL_FORM_DST a dst to allocate, _RESULT
+     * read from the RESULT, _NONE absent for these values, _SCALAR a number in `values`. (Deleted: the
+     * mojolearn_function_outputs and mojolearn_function_output_dtypes calls, the kind / dtype -1 / rank -1 / unknown
+     * extent dst rule, and the RESULT's "@present" read after the call.) */
+    int64_t *sforms = (int64_t *)mxMalloc(sizeof(int64_t) * no);
+    ML_CHECK("function_call_form", ml_function_call_form(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
+                                                         v.tuples, v.handles, (int64_t)na, akeys, aranks, ashapes,
+                                                         adtypes, sranks, sshapes, sdtypes, sforms));
     mxArray *names = mxCreateCellMatrix(1, (mwSize)n_out);
     mxArray *outs = mxCreateCellMatrix(1, (mwSize)n_out);
     void **dsts = (void **)mxMalloc(sizeof(void *) * no);
@@ -4112,8 +4121,8 @@ static void cmd_function_call(ML_ARGS) {
         dshapes[k] = NULL;
         ddtypes[k] = 0;
         int64_t *s = &sshapes[ML_RANK_MAX * k];
-        if (okind[k] != MOJOLEARN_OUTPUT_KIND_ARRAY || sdtypes[k] < 0 || sranks[k] > 2 || sranks[k] < 0 ||
-            (sranks[k] > 0 && s[0] < 0) || (sranks[k] > 1 && s[1] < 0) || !ml_direct(sdtypes[k])) {
+        /* (a dst only where the core forms one and MATLAB writes it straight: rank <= 2 of a class `ml_direct` takes) */
+        if (sforms[k] != MOJOLEARN_CALL_FORM_DST || sranks[k] > 2 || !ml_direct(sdtypes[k])) {
             continue;  /* kept in the RESULT, read out after the call */
         }
         mwSize dims[2];
@@ -4132,25 +4141,11 @@ static void cmd_function_call(ML_ARGS) {
                                                v.handles, (int64_t)na, akeys, adata, aranks, ashapes, adtypes, n_out,
                                                (void *const *)dsts, dranks, dshapes, ddtypes, values, n_out, &result));
     g_held_result = result;  /* freed by any later error of this command (ml_release_held) */
-    /* lane thin8-g2 (core8; capi/mojolearn_core.h mojolearn_function_call "@present"): which visible outputs exist for
-     * these values, one byte per output in mojolearn_function_output's order, kept by the core only when one is absent
-     * (a RESULT is then always made). Read by name: a RESULT without the field (its shape refused) has every output. An
-     * absent output is [] (its scalar's NaN and its dst's bytes are not read). Once per call. */
-    unsigned char *present = NULL;
-    if (result != 0) {
-        int64_t prank = 0, pshape[ML_RANK_MAX];
-        if (ml_result_shape(result, "@present", &prank, pshape) == 0) {
-            int64_t prows = 0, pcols = 0, pdtype = 0;
-            present = (unsigned char *)mxMalloc(no);
-            memset(present, 1, no);
-            int64_t prc = ml_result_get(result, "@present", present, (int64_t)no, MOJOLEARN_DTYPE_U8, &prows, &pcols,
-                                        &pdtype);
-            if (prc != 0) ml_raise_core_freeing("result_get", prc, result);
-        }
-    }
+    /* an output absent for these values (MOJOLEARN_CALL_FORM_NONE, known before the call) is []: its scalar's NaN is
+     * not read (lane behind-c-b, E4: was the RESULT's "@present" read here) */
     int64_t scalar = 0;
     for (int64_t k = 0; k < n_out; k++) {
-        if (present != NULL && present[k] == 0) {
+        if (sforms[k] == MOJOLEARN_CALL_FORM_NONE) {
             if (okind[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) scalar++;
             mxArray *unread = mxGetCell(outs, (mwIndex)k);  /* (an absent output's dst, never written: freed once) */
             if (unread != NULL) mxDestroyArray(unread);
@@ -4209,11 +4204,10 @@ static void cmd_function_call(ML_ARGS) {
             mxSetCell(outs, (mwIndex)k, pair);
             continue;
         }
-        /* (audit owed-py: an output that does not exist for these values is the sizing's rank 0 with dtype -1; rank -1
-         * with dtype -1 is an ENTRY-TYPED output, "dtype": "entry" (accuracy_score's score, the confusion matrices),
-         * which exists and is read from the RESULT below: was [] here, as Python's reader was. An entry-omitted one,
-         * "entry_omits", is [] by "@present" above) */
-        if (dsts[k] != NULL || (sdtypes[k] < 0 && sranks[k] >= 0) || result == 0) continue;
+        /* (an ENTRY-TYPED output, "dtype": "entry" (accuracy_score's score, the confusion matrices), exists and is read
+         * from the RESULT below; an absent one is NONE above: lane behind-c-b, E4, the sizing's "rank 0, dtype -1" test
+         * of absence deleted) */
+        if (dsts[k] != NULL || result == 0) continue;
         {
             /* (lane adapters-thin K3: an output with no field of its own name, a nested output read from the 5th
              * output below or a sizes output the core left out, stays [] here) */
