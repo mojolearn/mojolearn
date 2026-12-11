@@ -5128,6 +5128,47 @@ impl Estimator {
         self.attr_array(&key)
     }
 
+    /// Attribute `attribute` as float64 at its full rank (the state's own shape) IN `layout`: [`Layout::ColumnMajor`]
+    /// is written by the core with the first axis fastest at any rank (lane adopt-rust-mojo, B6: a column-major consumer,
+    /// nalgebra or a Fortran routine, takes it as it is; no reorder here). One shape read, one copy.
+    pub fn attribute_in(&self, attribute: &str, layout: Layout) -> Result<NdArray> {
+        let key = c_string(attribute, "an attribute name")?;
+        let shape = self.attr_shape(&key)?;
+        let count = shape.iter().try_fold(1usize, |n, &e| product(n, e))?;
+        let mut data = zeroed::<f64>(count, "an attribute")?;
+        self.attr_copy(&key, data.as_mut_ptr().cast::<c_void>(), count, size_of::<f64>(), sys::MOJOLEARN_DTYPE_F64 | layout_bit(layout))?;
+        Ok(NdArray { shape, data: ArrayData::F64(data), dtype: sys::MOJOLEARN_DTYPE_F64 })
+    }
+
+    /// The item count of LIST attribute `attribute` (mojolearn_estimator_attribute_items); one that is not a list is
+    /// refused by the core in its words ("TypeError: <Class>.<attribute> is not a list attribute").
+    pub fn attribute_items(&self, attribute: &str) -> Result<usize> {
+        let key = c_string(attribute, "an attribute name")?;
+        whole(self.attr_items(&key)?, "a list attribute's items")
+    }
+
+    /// The error a CLOSED model of class `estimator` raises (Python's words for a released model), as the core words
+    /// and classes it (mojolearn_estimator_closed_text with buf NULL and cap -1 leaves the words as this thread's
+    /// refusal, then the one refusal reader; lane adopt-rust-mojo B8b). A Rust [`Estimator`] is moved by `release`, so
+    /// no call can reach a closed one: this is the error itself, for a caller that keeps its own closed flag.
+    pub fn closed_error(estimator: &str) -> Error {
+        let name = match c_string(estimator, "an estimator name") {
+            Ok(n) => n,
+            Err(e) => return e,
+        };
+        if let Err(e) = ensure_loaded() {
+            return e;
+        }
+        let mut length = 0i64;
+        // SAFETY: a NUL-terminated class name; buf NULL with cap -1 asks the words as the thread's refusal (nothing
+        // written); length a live local.
+        let rc = unsafe { sys::mojolearn_estimator_closed_text(name.as_ptr(), ptr::null_mut(), -1, &mut length) };
+        if rc == 0 {
+            return Error::adapter("RuntimeError", format!("mojolearn core answered no closed words for {estimator}"));
+        }
+        core_error("estimator_closed_text", rc)
+    }
+
     pub(crate) fn attr_array(&self, attribute: &CStr) -> Result<NdArray> {
         let shape = self.attr_shape(attribute)?;
         let (rows, cols, dtype) = self.attr_size(attribute)?;
