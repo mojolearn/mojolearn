@@ -117,7 +117,7 @@ class MetalFloat64Lint(unittest.TestCase):
                                 "    var margin = 2 + (osize >> 20)\n")
         found, _ = lint.scan(tree(guarded, [flags]), jobs=1)
         self.assertEqual(len(found), 1)
-        self.assertIn("still_reachable", guarded.splitlines()[found[0][1] - 1])
+        self.assertIn("still_reachable", (CONV_HEAD + guarded).splitlines()[found[0][1] - 1])
 
     def test_float64_argument_of_a_reached_function_is_flagged(self):
         sig = AFTER.replace("def up_candidates(i: Int, osize: Int, scale: Float32)",
