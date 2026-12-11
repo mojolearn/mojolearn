@@ -2537,24 +2537,18 @@ def _class_body(e):
                 # core name
                 out[-1] = "    %s = %s" % (a["py_name"], out[-1].split(" = ", 1)[1])
             # lane adapters-thin (rows 3-5, THE CORE FORMS): a tuple / list / csr container is the CORE's (the read is a
-            # nested RESULT: MOJOLEARN_PRESENT_RESULT, `_read_attribute` -> `_read_result`); only Python's own
-            # presentations (plan.python_container: records, named, ragged, labels_dict, rows_tuple) and a state
-            # attribute keyed by another (plan.keyed_states: fitters_ by causes_) are wrapped here
-            pc = a.get("python_container")
+            # nested RESULT: MOJOLEARN_PRESENT_RESULT, `_read_attribute` -> `_read_result`); only a state attribute
+            # keyed by another (plan.keyed_states: fitters_ by causes_) is wrapped here. (Deleted, lane core-asks item 3:
+            # the `_Contained` wrapper of plan.python_container, the "labels_dict" {label: the read}; the core answers
+            # it, SCHEMA_CONTAINER_LABELS_DICT, read by the plain `_Attribute`)
             keyed = a.get("keyed_states")
-            if pc or keyed:
+            if keyed:
                 head, expr = out[-1].split(" = ", 1)
-                if pc:
-                    out[-1] = "%s = _Contained(%r, %s, %r, %r, False, %r%s)" % (
-                        head, a["name"], expr, pc["container"], tuple(pc["item_types"]), pc["keys_from"],
-                        (", item_keys=%r" % (tuple(pc["item_keys"]),) if pc.get("item_keys") else ""))
-                else:
-                    # lane adopt-py (core-forms B1): keyed states are the core's answer (mojolearn_estimator_present:
-                    # the states named by the key attribute's values, NAMED_STATES); only the keys' Python type is
-                    # stated here (their stated item type: int(cause)). Was `_Contained(..., 'dict', ..., keys_from)`,
-                    # two reads zipped here
-                    out[-1] = "%s = _KeyedAttribute(%r, %r, %r)" % (
-                        head, a["name"], tuple(a.get("item_types") or ()), doc)
+                # lane adopt-py (core-forms B1): keyed states are the core's answer (mojolearn_estimator_present: the
+                # states named by the key attribute's values, NAMED_STATES); only the keys' Python type is stated here
+                # (their stated item type: int(cause)). Was `_Contained(..., 'dict', ..., keys_from)`, two reads zipped
+                out[-1] = "%s = _KeyedAttribute(%r, %r, %r)" % (
+                    head, a["name"], tuple(a.get("item_types") or ()), doc)
             # (Deleted, lane thin4-core D1 d: the "split_fields" wrapper `_SplitFields`; the core cuts the RESULT
             # attribute's values by its lengths into the list, SchemaAttribute.split_values / split_lengths)
             # (Deleted, lane leftovers-b: the "spelling_of" wrapper `_SpellingOf`; the core answers the parameter as
@@ -2692,7 +2686,8 @@ def _estimators_lines(plans):
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
-            "                       _held_of, _Contained, _KeyedAttribute,",  # (lane thin6-core: `_contain` deleted, the core's)
+            # (lane thin6-core: `_contain` deleted, the core's; lane core-asks item 3: `_Contained` too)
+            "                       _held_of, _KeyedAttribute,",
             # lane wiring-core: a method's Python answer forms (lane thin4-core D1 a / f: the rank forms and `_shaped`
             # are the core's)
             "                       _answer_form, _kw_given,",
