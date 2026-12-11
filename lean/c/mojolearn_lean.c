@@ -4455,10 +4455,19 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
             why = ml_fail("out of memory");
             goto done;
         }
-        rc = ml_result_get(result, "@present", present, no, MOJOLEARN_DTYPE_U8, &prows, &pcols, &pdtype);
-        if (rc != 0) {
-            why = ml_core_text("mojolearn_result_get", rc);
-            goto done;
+        /* (lane fields-form: a form field of the RESULT's one read, its uint8 bytes copied: no call; the outputs it does
+         * not cover exist) */
+        int64_t at = ml_dir_find(result, "@present"), nb = 0;
+        const void *stored = at >= 0 ? ml_dir_bytes(at, &nb) : NULL;
+        memset(present, 1, (size_t)no);
+        if (stored != NULL && nb > 0) {
+            memcpy(present, stored, (size_t)(nb < no ? nb : no));
+        } else if (at < 0) {
+            rc = ml_result_get(result, "@present", present, no, MOJOLEARN_DTYPE_U8, &prows, &pcols, &pdtype);
+            if (rc != 0) {
+                why = ml_core_text("mojolearn_result_get", rc);
+                goto done;
+            }
         }
     }
     lean_object *fields;
