@@ -216,6 +216,15 @@ function case_array(a)
         all(x -> Int64(x) % 1_000_000 == 0, d) || error("a DATETIME_NS case array finer than milliseconds has no Julia form")
         epoch = Mojolearn.Dates.unix2datetime(0)
         data = Mojolearn.Dates.DateTime[epoch + Mojolearn.Dates.Millisecond(div(Int64(x), 1_000_000)) for x in d]
+    elseif dtype == "BOOL"
+        # lane r8-cpp-rust: a Bool array (one byte 0 / 1 each; the runtime describes it as MOJOLEARN_DTYPE_BOOL)
+        data = Bool[x != 0 for x in d]
+    elseif dtype == "BF16"
+        # lane r8-cpp-rust: the case's integers are the raw bits; Julia 1.11+ has Core.BFloat16 (the runtime's
+        # `_is_bf16` eltype), earlier Julia has no bfloat16 eltype to hand
+        isdefined(Core, :BFloat16) || error("a BF16 case array has no Julia form before Julia 1.11 (Core.BFloat16)")
+        data = reinterpret(getfield(Core, :BFloat16), UInt16[UInt16(x) for x in d])
+        data = collect(data)
     else
         T = get(CASE_ARRAY_TYPES, dtype, nothing)
         T === nothing && error("a case array of dtype $dtype has no Julia form")
@@ -1136,7 +1145,10 @@ end
 # an expectation's dtype name as the Julia eltype the runtime answers it in
 const EXPECT_TYPES = Dict("F32" => Float32, "F64" => Float64, "I32" => Int32, "I64" => Int64, "U8" => UInt8,
                           "U32" => UInt32, "I8" => Int8, "C64" => ComplexF32, "C128" => ComplexF64, "TEXT" => String,
-                          "DATETIME_NS" => Int64)  # (lane arrow-y: a datetime output is its Int64 nanoseconds)
+                          "DATETIME_NS" => Int64,  # (lane arrow-y: a datetime output is its Int64 nanoseconds)
+                          # lane r8-cpp-rust: a BOOL output is a Bool array, a BF16 output its raw UInt16 bits
+                          # (runtime.jl _io_type)
+                          "BOOL" => Bool, "BF16" => UInt16)
 same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64, b)
 
 # lane adapt2: one light case per second-wave form
