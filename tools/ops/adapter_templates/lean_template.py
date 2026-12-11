@@ -656,11 +656,8 @@ def lean_strings(items):
 # core's answer as it is. The one map still built from two reads is a keyed STATE attribute: `keyed_states_read`.)
 
 
-def keyed_states_read(a, expr):
-    """A STATE attribute keyed by another attribute's values (plan `keyed_states`: SurvivalX's fitters_ by causes_):
-    Runtime.containDict over the two reads, the keys in their stated type (as before)."""
-    return "Runtime.containDict %s (← Runtime.attr m.model %s 0) (%s)" % (
-        lean_strings(a.get("item_types") or []), lean_string(a["keyed_states"]), expr)
+# (lane adopt-jl-lean, core-forms B1: `keyed_states_read`, Runtime.containDict over two reads, is deleted: the core
+# answers a keyed state attribute as NAMED_STATES in its one present RESULT)
 
 
 # (Deleted, lane thin5-g3: `python_container_read`, the flat Runtime.contain list thin2-g3 restored for the six
@@ -1113,12 +1110,11 @@ def estimator_text(e, first_slot):
             renamed_note(a["name"], a["lean_name"]))))
         # (lane adapters-thin, K4: a container attribute (plan "nested") is read as any attribute: the core presents it
         # as MOJOLEARN_PRESENT_RESULT and the C file's one nested reader answers it)
-        read = "Runtime.attr m.model %s %d" % (lean_string(a["name"]), 1 if a.get("result") else 0)
-        if a.get("keyed_states"):
-            out += ["def %s (m : %s) : IO Value := do" % (a["lean_name"], name),
-                    "  return %s" % keyed_states_read(a, "← %s" % read)]
-        else:
-            out.append("def %s (m : %s) : IO Value := %s" % (a["lean_name"], name, read))
+        # (lane adopt-jl-lean, core-forms B1: every attribute is ONE Runtime.attr, mojolearn_estimator_present: no
+        # RESULT flag and no keyed read over two attributes, `keyed_states_read` deleted; a keyed state attribute is the
+        # core's NAMED_STATES, read as fields by key)
+        out.append("def %s (m : %s) : IO Value := Runtime.attr m.model %s" % (a["lean_name"], name,
+                                                                          lean_string(a["name"])))
         out.append("")
     out += for_in_lines(e, methods)
     # thin-g3 (adapters-dedup Layer 2, the compact form): the scikit-learn methods every class declares (setParams ..

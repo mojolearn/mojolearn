@@ -85,7 +85,7 @@ def test_estimator_forms_and_slots():
     assert ('def predict (m : Toy) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=\n'
             '  Runtime.call m.model 1 "predict" (Option.some X) Option.none Option.none kwargs') in text
     assert 'Runtime.call m.model 2 "score" (Option.some X) (Option.some y) Option.none kwargs' in text
-    assert 'def nFeaturesIn_ (m : Toy) : IO Value := Runtime.attr m.model "n_features_in_" 0' in text
+    assert 'def nFeaturesIn_ (m : Toy) : IO Value := Runtime.attr m.model "n_features_in_"\n' in text
     # (thin-g3, Layer 2: the common scikit-learn methods one macro line each, Mojolearn/Runtime.lean)
     assert 'mojolearn_common Toy "Toy"' in text and "def loadState" not in text
     assert 'mojolearn_model_file Toy "Toy"' in text
@@ -276,10 +276,12 @@ def test_container_forms():
     shape = method("shape", inputs=[], form="result",
                    outputs=[{"name": "shape", "kind": "data", "container": "tuple", "item_types": ["int"]}])
     text, left = offered_text(estimator([fit(), method("predict"), shape], attrs))
-    assert '(m : Toy) : IO Value := Runtime.attr m.model "fit_loop_" 0' in text
-    assert 'Runtime.attr m.model "runs_" 0' in text and 'Runtime.attr m.model "graph_" 0' in text
-    assert ('Runtime.containDict #["int"] (← Runtime.attr m.model "causes_" 0) (← Runtime.attr m.model "fitters_" '
-            '0)') in text
+    # (lane adopt-jl-lean, core-forms B1: every attribute one Runtime.attr, the keyed one too: no RESULT flag, no
+    # Runtime.containDict over two reads)
+    assert '(m : Toy) : IO Value := Runtime.attr m.model "fit_loop_"\n' in text
+    assert 'Runtime.attr m.model "runs_"\n' in text and 'Runtime.attr m.model "graph_"\n' in text
+    assert 'def fitters_ (m : Toy) : IO Value := Runtime.attr m.model "fitters_"\n' in text
+    assert "Runtime.containDict" not in text
     for gone in ("Runtime.contain ", "Runtime.csrRecord", "Runtime.natOf", "Runtime.split"):
         assert gone not in text
     f = {"path": "prep.bin_edges", "name": "bin_edges", "module": "prep", "doc": "E.",
@@ -318,7 +320,7 @@ def test_core_containers_are_read_as_any_attribute():
              {"name": "pairs_", "shape": "[r,2]", "doc": "R.", "container": "rows_tuple"}]
     text, _ = offered_text(estimator([fit(), method("predict")], attrs))
     for name in ("scores_", "parameter_shapes", "last_shards_", "last_state", "pairs_"):
-        assert '(m : Toy) : IO Value := Runtime.attr m.model "%s" 0' % name in text
+        assert '(m : Toy) : IO Value := Runtime.attr m.model "%s"\n' % name in text
     assert "Runtime.contain " not in text
 
 
@@ -458,7 +460,7 @@ def test_keyword_binder_escaped_and_definition_renamed():
     assert not left
     assert "(«at» : Arg := .unset)" in text and '("at", «at»)' in text   # a binder keeps its name in guillemets
     assert "def match_ (m : Toy)" in text and "Its core name is `Toy.match`." in text   # a definition takes "_"
-    assert "def end_ (m : Toy) : IO Value := Runtime.attr m.model \"end\" 0" in text
+    assert "def end_ (m : Toy) : IO Value := Runtime.attr m.model \"end\"\n" in text
     assert "Its core name is `end`." in text
     assert ln.def_name("at", "the method") == "at_" and ln.ident("at") == "«at»"
 
@@ -483,7 +485,7 @@ def test_dotted_attribute_and_keyword_offered():
     text, left = offered_text(estimator([fit(), method("predict")],
                                         attributes=[{"name": "conv1.weight_", "shape": "[d]", "doc": "W."}]))
     assert not left
-    assert 'def conv1Weight_ (m : Toy) : IO Value := Runtime.attr m.model "conv1.weight_" 0' in text
+    assert 'def conv1Weight_ (m : Toy) : IO Value := Runtime.attr m.model "conv1.weight_"\n' in text
     assert "Its core name is `conv1.weight_`." in text
 
 

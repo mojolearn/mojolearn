@@ -465,8 +465,11 @@ def heldOf : Arg → IO (Array NDArray)
   | .given (.estimator e) => held e
   | _ => pure #[]
 
+/-- A fitted attribute by its Python name: the core's whole answer in one call (lane adopt-jl-lean, core-forms B1:
+mojolearn_estimator_present; a keyed state attribute is a `Value.fields` of its states by key, a composed one its
+fields; was a RESULT-attribute flag and a second read for a keyed one). -/
 @[extern "ml_lean_attribute"]
-opaque attr (e : @& Estimator) (name : @& String) (result : UInt8) : IO Value
+opaque attr (e : @& Estimator) (name : @& String) : IO Value
 
 -- (Deleted, lane adapters-thin K2: `split`, the per-output cut of a split method's answer. The core answers a fit of
 -- several outputs in THE LIST FORM and `call` answers its `Value.list` of arrays as it is.)
@@ -490,6 +493,11 @@ opaque getParam (e : @& Estimator) (key : @& String) : IO Value
 
 @[extern "ml_lean_param_names"]
 opaque paramNames (e : @& Estimator) (deep : UInt8) : IO (Array String)
+
+/-- scikit-learn's `get_params(deep)` whole, in one call (lane adopt-jl-lean, core-forms B4:
+mojolearn_estimator_get_params). -/
+@[extern "ml_lean_get_params"]
+opaque getParamsAll (e : @& Estimator) (deep : UInt8) : IO (Array (String × Value))
 
 @[extern "ml_lean_clone"]
 opaque clone (e : @& Estimator) : IO Estimator
@@ -808,10 +816,9 @@ def call (e : Estimator) (method : String) (X : Option NDArray := Option.none) (
     (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) (classes : Nat := 0) : IO Value :=
   Runtime.callClasses e Runtime.noSlot method X y sampleWeight kwargs classes.toUInt32
 
-/-- A fitted attribute by its Python name (`coef_`); `result` for an attribute the core answers as a result (a
-search's `cv_results_`). -/
-def attr (e : Estimator) (name : String) (result : Bool := false) : IO Value :=
-  Runtime.attr e name (if result then 1 else 0)
+/-- A fitted attribute by its Python name (`coef_`, a search's `cv_results_`): the core answers its form. -/
+def attr (e : Estimator) (name : String) : IO Value :=
+  Runtime.attr e name
 
 /-- Assigns fitted attribute `name` (Python's `est.components_ = A`): taken for an attribute the estimator declares
 assignable, at its current shape (IncrementalPCA's `components_`, KernelPCA's `eigenvectors_`, ...); the next call uses
@@ -829,11 +836,10 @@ def getParam (e : Estimator) (key : String) : IO Value := Runtime.getParam e key
 here after a step; do not share them with other code meanwhile. -/
 def held (e : Estimator) : IO (Array NDArray) := Runtime.held e
 
-/-- scikit-learn's `get_params(deep)`: every key the core lists with its value. (Lane thin8-g3: the core lists only the
-keys it answers, and a value this model was not given is the core's, so no key is caught and left out here.) -/
-def getParams (e : Estimator) (deep : Bool := true) : IO (Array (String × Value)) := do
-  let names ← Runtime.paramNames e (if deep then 1 else 0)
-  names.mapM fun k => do return (k, ← Runtime.getParam e k)
+/-- scikit-learn's `get_params(deep)`: every key the core lists with its value, in one core call (a model, a list of
+models or a nested value given answers as given; a dict value is a `Value.fields` by key). -/
+def getParams (e : Estimator) (deep : Bool := true) : IO (Array (String × Value)) :=
+  Runtime.getParamsAll e (if deep then 1 else 0)
 
 /-- scikit-learn's `clone`: a new unfitted model with the same parameters. -/
 def clone (e : Estimator) : IO Estimator := Runtime.clone e

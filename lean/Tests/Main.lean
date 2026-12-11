@@ -1450,7 +1450,9 @@ def mcOp (c : MCase) (op name : String) (call : J) (onState : Option Estimator) 
   match op, onState with
   | "method", some e => mcMethod c e name call
   | "function", _ => mcFunction c name call
-  | "result", some e => mcTry c (do return some (.answer (← e.attr name (result := true))))
+  -- (lane adopt-jl-lean, core-forms B1: `attr` is mojolearn_estimator_present, which answers a handle-valued attribute
+  -- as mojolearn_estimator_result does; the RESULT flag is gone)
+  | "result", some e => mcTry c (do return some (.answer (← e.attr name)))
   | "training_digest", some e =>
     mcTry c (do return some (.named #[("digest", .text (← e.trainingDigest))] ByteArray.empty))
   | "get_param", some e => mcTry c (do return some (.named (mcParamFields (← e.getParam name)) ByteArray.empty))
