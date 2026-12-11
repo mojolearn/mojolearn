@@ -511,6 +511,18 @@ def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -
             for k in range(n):  # small-loop(the array's elements)
                 xs.append(Int64(r.integer(r.at(data, k))))
             made = FunctionArray.datetime_ns(xs^, rows, cols)
+        elif dtype == "BF16":
+            # lane r8-cpp-rust: the case's integers are the raw bits (as the C stores them); every dtype of the format
+            var xs = List[UInt16](capacity=n)
+            for k in range(n):  # small-loop(the array's elements)
+                xs.append(UInt16(r.integer(r.at(data, k))))
+            made = FunctionArray.bf16(xs^, rows, cols)
+        elif dtype == "BOOL":
+            # lane r8-cpp-rust: one byte 0 / 1 each, MOJOLEARN_DTYPE_BOOL (the C runner's form)
+            var xs = List[UInt8](capacity=n)
+            for k in range(n):  # small-loop(the array's elements)
+                xs.append(UInt8(1) if r.integer(r.at(data, k)) != 0 else UInt8(0))
+            made = FunctionArray.bools(xs^, rows, cols)
         else:
             raise Error("array of dtype " + dtype + ": FunctionArray has no such element type")
         if len(extents) > 0:

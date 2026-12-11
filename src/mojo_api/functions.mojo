@@ -26,6 +26,7 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 # THE ONE dtype table's codes (core/member_abi.mojo; capi/mojolearn_core.h MOJOLEARN_DTYPE_*)
 from core.member_abi import MEMBER_C64, MEMBER_C128
 from core.member_abi import MEMBER_U8, MEMBER_I8, MEMBER_U32, MEMBER_BF16
+from core.member_abi import MEMBER_BOOL  # (lane r8-cpp-rust: FunctionArray.bools)
 from core.member_abi import MEMBER_ESTIMATOR
 from core.member_abi import MEMBER_DATETIME_NS  # (lane arrow-y)
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ESTIMATOR
@@ -155,6 +156,15 @@ struct FunctionArray(Copyable, Movable):
         return a^
 
     @staticmethod
+    def bools(var values: List[UInt8], rows: Int, cols: Int) raises -> FunctionArray:
+        """bool elements, one byte each, 0 false (MOJOLEARN_DTYPE_BOOL: a fingerprint's bits, a mask), moved in. The
+        caller's bytes are read as given (any nonzero byte is true)."""
+        FunctionArray._check(len(values), rows, cols)
+        var a = FunctionArray(rows, cols, MEMBER_BOOL)
+        a.u8s = values^
+        return a^
+
+    @staticmethod
     def u32(var values: List[UInt32], rows: Int, cols: Int) raises -> FunctionArray:
         """uint32 elements (MOJOLEARN_DTYPE_U32), moved in."""
         FunctionArray._check(len(values), rows, cols)
@@ -220,7 +230,7 @@ struct FunctionArray(Copyable, Movable):
             return Int(self.i64s.unsafe_ptr()) if len(self.i64s) > 0 else 0
         if self.dtype == CAPI_DTYPE_TEXT:
             return Int(self.texts.unsafe_ptr()) if len(self.texts) > 0 else 0
-        if self.dtype == MEMBER_U8:
+        if self.dtype == MEMBER_U8 or self.dtype == MEMBER_BOOL:  # (a BOOL array's bytes are held in u8s)
             return Int(self.u8s.unsafe_ptr()) if len(self.u8s) > 0 else 0
         if self.dtype == MEMBER_I8:
             return Int(self.i8s.unsafe_ptr()) if len(self.i8s) > 0 else 0
