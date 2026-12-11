@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE MOJO ADAPTER'S ONE PACKER OVER THE C ENTRIES (lane mojo-over-c, 2026-12-09; AGENTS.md part 2 "The core is Mojo
-only": every language is an adapter over the C interface). The Mojo API calls the C root's entry functions
-(capi/mojolearn_core_capi.mojo, the functions capi/mojolearn_core.h exports) IN PROCESS, as Mojo functions: a Mojo
-program is compiled with the core, so it needs no dlopen for its own column, and every call takes the same path a C,
+only": every language is an adapter over the C interface). The Mojo API calls the exported C functions of the built
+library libmojolearn_core (capi/mojolearn_core.h; the wrappers of mojo_api/capi_extern.mojo, linked as every other
+language links it: src/mojo_api/LINKING.md; lane mojo-link-c, 2026-12-11), so every call takes the same path a C,
 Python, R, Julia, Rust, Go, C++, Lean or MATLAB caller takes: the entry's argument checks and refusal words, the
-process lock the core takes at its entries (core/process_lock.mojo), and the CPU column's forward of a GPU build
-(core/column_forward.mojo: device='cpu' asked of a GPU binary is served by the CPU library beside it; every later
-call of that state is forwarded by its state's library word).
+process lock the core takes at its entries, and the CPU column's forward of a GPU library (device='cpu' asked of a GPU
+library is served by the CPU library beside it; every later call of that state is forwarded by its state's library
+word). A Mojo program imports and compiles nothing of the core.
 
 This file is the one place the Mojo API's values become the C words:
 
@@ -30,34 +30,54 @@ CARE: built once per call that has named values (a few values, once per construc
 without them (predict, transform, score: mojolearn_member_call) builds nothing here. No loop over data values.
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64
-from core.member_schema_types import (
-    SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
+from mojo_api.values import MemberMatrix, SchemaValue, SCHEMA_INTEGERS_BOOLS
+# lane mojo-link-c: the header's words and the library's entries (mojo_api/capi_extern.mojo, generated from the headers;
+# were core/member_abi.mojo, core/member_schema_types.mojo, core/member_param_tree.mojo, core/admission_array.mojo,
+# capi/capi_abi.mojo and the C root itself, and five words copied here by hand: MOJOLEARN_DTYPE_TEXT, _DTYPE_NONE,
+# _COLS_ZERO_WIDTH, _DEVICE_DEFAULT, _X_STEPS_SHIFT)
+from mojo_api.capi_extern import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_C64, MEMBER_C128,
+    SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
-    SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE, SCHEMA_VALUE_BYTES, SCHEMA_INTEGERS_BOOLS,
+    SCHEMA_VALUE_DATETIMES, SCHEMA_VALUE_CALLABLE, SCHEMA_VALUE_BYTES, SCHEMA_VALUE_TREE, ADMIT_STRIDED_WORDS,
+    CAPI_NOTICED, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS, CAPI_VALUE_LENT, CAPI_VALUE_STRIDED, CAPI_VALUE_BOOLS,
+    CAPI_DTYPE_TEXT, CAPI_DTYPE_NONE_WORD, CAPI_COLS_ZERO_WIDTH, CAPI_DEVICE_DEFAULT, CAPI_STEPS_SHIFT,
+    CAPI_RESULT_FIELD_WORDS, CAPI_RESULT_READ_WORDS, CAPI_ABI_VERSION, CAPI_SCHEMA_HASH,
+    mojolearn_core_abi_version, mojolearn_core_schema_hash, mojolearn_core_column, mojolearn_core_last_error,
+    mojolearn_result_get, mojolearn_result_shape, mojolearn_result_count, mojolearn_result_name,
+    mojolearn_result_notice, mojolearn_result_free, mojolearn_estimator_notice, mojolearn_result_read,
 )
-from core.member_param_tree import SCHEMA_VALUE_TREE
-from core.admission_array import ADMIT_STRIDED_WORDS
-from capi.capi_abi import (
-    CAPI_OK, CAPI_NOTICED, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS, CAPI_VALUE_LENT, CAPI_VALUE_STRIDED, CAPI_VALUE_BOOLS,
-)
-from capi.mojolearn_core_capi import (
-    mojolearn_core_last_error, mojolearn_result_get, mojolearn_result_shape, mojolearn_result_count,
-    mojolearn_result_name, mojolearn_result_notice, mojolearn_result_free, mojolearn_estimator_notice,
-)
-# lane fields-form: a RESULT's form words and directory in one call (`ResultDir`)
-from capi.mojolearn_core_capi import mojolearn_result_read
 
-#: capi/mojolearn_core.h MOJOLEARN_DTYPE_TEXT (a RESULT field of NUL-ended UTF-8 values)
-comptime CAPI_DTYPE_TEXT = 5
-#: capi/mojolearn_core.h MOJOLEARN_DTYPE_NONE (an attribute whose value is Python's None)
-comptime CAPI_DTYPE_NONE_WORD = 14
-#: capi/mojolearn_core.h MOJOLEARN_COLS_ZERO_WIDTH (an (n, 0) field: no column, nothing to copy)
-comptime CAPI_COLS_ZERO_WIDTH = -2
-#: capi/mojolearn_core.h MOJOLEARN_DEVICE_DEFAULT (the loaded column's device; core/device_route.mojo DEVICE_INSTALL)
-comptime CAPI_DEVICE_DEFAULT = 2
-#: capi/mojolearn_core.h MOJOLEARN_X_STEPS_SHIFT (X's step count in a call's flags)
-comptime CAPI_STEPS_SHIFT = 16
+#: An entry's success word (capi/mojolearn_core.h "RETURN AND ERRORS": 0 on success; the header names no #define)
+comptime CAPI_OK = 0
+
+
+# ---- the library: its handshake and its column
+
+
+def capi_handshake() raises:
+    """THE C HANDSHAKE (lane mojo-link-c): the linked library's C interface version and schema hash against the
+    headers this adapter was generated from (mojo_api/capi_extern.mojo CAPI_ABI_VERSION / CAPI_SCHEMA_HASH), as every
+    other language's runtime checks them at load; a library of another build is refused in words naming both. Once per
+    construction, load and verify run (two calls of entries that read a word built into the library; was one,
+    mojolearn_core_abi_version, whose answer the in-process form never needed to compare)."""
+    var abi = mojolearn_core_abi_version()
+    var schema = mojolearn_core_schema_hash()
+    if abi != CAPI_ABI_VERSION or schema != CAPI_SCHEMA_HASH:
+        raise Error("RuntimeError: mojolearn Mojo API: the linked core library is of C interface " + String(abi)
+            + " and schema " + String(schema) + "; this Mojo API was generated for C interface "
+            + String(CAPI_ABI_VERSION) + " and schema " + String(CAPI_SCHEMA_HASH)
+            + ": link the library built from the same Mojolearn version (src/mojo_api/LINKING.md)")
+
+
+def core_column() -> List[Int]:
+    """[device, vendor, mode] of the linked library's column (mojolearn_core_column: MOJOLEARN_DEVICE_*,
+    MOJOLEARN_VENDOR_*, MOJOLEARN_MODE_*). One call."""
+    var words = Array[Int64, 3](fill=Int64(-1))
+    var at = Int(words.unsafe_ptr())
+    _ = mojolearn_core_column(at, at + 8, at + 16)
+    var out: List[Int] = [Int(words[0]), Int(words[1]), Int(words[2])]
+    return out^
 
 
 # ---- the refusal
@@ -555,7 +575,7 @@ def result_f64(result: Int, name: String) raises -> List[Float64]:
     if size[2] == CAPI_DTYPE_TEXT:
         raise Error("ValueError: mojolearn Mojo API: field '" + name + "' is text: read it with texts()")
     var count = _elements(size)
-    if size[2] == 11 or size[2] == 12:  # MOJOLEARN_DTYPE_C64 / _C128: the parts
+    if size[2] == MEMBER_C64 or size[2] == MEMBER_C128:  # the parts
         count *= 2
     var out = List[Float64](length=count, fill=0.0)
     if count > 0:
@@ -601,8 +621,8 @@ def result_names(result: Int) raises -> List[String]:
 
 
 #: capi/mojolearn_core.h MOJOLEARN_RESULT_FIELD_WORDS / MOJOLEARN_RESULT_READ_WORDS (lane fields-form)
-comptime _FIELD_WORDS = 14
-comptime _READ_WORDS = 8
+comptime _FIELD_WORDS = CAPI_RESULT_FIELD_WORDS
+comptime _READ_WORDS = CAPI_RESULT_READ_WORDS
 comptime _READ_FIELDS = 16  # the first read's capacity: fields
 comptime _READ_NAMES = 1024  # and name bytes
 #: the first read's capacity, for a caller making the read with its answer (the answer-and-read entries)
