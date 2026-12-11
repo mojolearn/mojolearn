@@ -9596,6 +9596,7 @@ def _lane_324() raises -> VerifyLane:
     var call_8 = VerifyCall(String(""))
     call_8.function = String("import_model")
     _kc(call_8.ref_keys, call_8.ref_calls, String("source"), 7)
+    _kv(call_8.keys, call_8.values, String("shapes"), _dict_value(_texts([String("X.0"), String("X.1")]), _f64([2.0, 2.0]), _texts([String(""), String("")])))
     lane.calls.append(call_8^)
     var call_9 = VerifyCall(String("run"))
     call_9.on_call = 8

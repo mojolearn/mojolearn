@@ -811,6 +811,12 @@ def function_value(v, where):
     elif kind in ("None", "none"):
         # (lane verify-in-core round 2: the construct form's spelling "none" too, as a lane's call values write it)
         return "n", ""
+    elif kind == "dict":
+        mapping = v.get("value")
+        if not isinstance(mapping, dict) or not all(isinstance(x, (str, int, float)) or x is None
+                                                    for x in mapping.values()):
+            raise TableError("%s: a dict value holds named scalar values" % where)
+        return construct_value(v, where)
     elif kind == "numbers":
         items = v.get("tuple", [])
         value = "SchemaValue(%s)" % ("_f64([%s])" % ", ".join(mojo_f64(x) for x in items) if items
