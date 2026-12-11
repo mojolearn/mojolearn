@@ -2205,10 +2205,8 @@ class _Named:
 
 _INT64_MIN, _INT64_MAX = -(2 ** 63), 2 ** 63 - 1
 _STR_KIND = _VALUE["str"]
-# the value kinds get_param answers by their elements (mojolearn_estimator_get_param_items), and those whose elements
-# are doubles (lane final-adapt: a DICT is read whole through mojolearn_estimator_get_param_tree, `_core_param_tree`)
-_ITEM_KINDS = frozenset((_VALUE["tuple"], _VALUE["array"], _VALUE["estimator_list"], _VALUE["integers"],
-                         _VALUE["texts"]))
+# (Deleted, lane adopt-py (core-forms B4): `_ITEM_KINDS`, the value kinds get_param answered by their elements; read
+# only by `_core_param`'s per-kind decode, which the get_params RESULT replaced)
 _NUMBER_ITEM_KINDS = frozenset((_VALUE["tuple"], _VALUE["array"]))
 
 
