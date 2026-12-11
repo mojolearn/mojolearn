@@ -3108,6 +3108,64 @@ LEAN_EXPORT lean_obj_res ml_lean_attribute(b_lean_obj_arg est, b_lean_obj_arg na
     return lean_io_result_mk_ok(v);
 }
 
+/* lane adopt-jl-lean (core-forms R15): the class a saved state's bytes hold (mojolearn_state_class, THE TEXT BUFFER
+ * PROTOCOL; nothing is made). Any thread. */
+LEAN_EXPORT lean_obj_res ml_lean_state_class(b_lean_obj_arg bytes, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    const uint8_t *p = lean_sarray_cptr(bytes);
+    int64_t n = (int64_t)lean_sarray_size(bytes), len = 0;
+    int64_t rc = ml_state_class(p, n, NULL, 0, &len);
+    char *buf = rc == 0 ? (char *)malloc((size_t)len + 1) : NULL;
+    if (buf != NULL) rc = ml_state_class(p, n, buf, len + 1, &len);
+    if (buf == NULL || rc != 0) {
+        free(buf);
+        return ml_io_error_text(rc != 0 ? ml_core_text("mojolearn_state_class", rc) : ml_fail("out of memory"));
+    }
+    lean_object *s = lean_mk_string_from_bytes(buf, (size_t)len);
+    free(buf);
+    return lean_io_result_mk_ok(s);
+}
+
+/* lane adopt-jl-lean (core-forms R13, the member case word items_refuse): the item count of a LIST attribute
+ * (mojolearn_estimator_attribute_items); `refuse`: *items given MOJOLEARN_ITEMS_REFUSE, so an attribute that is no list
+ * is refused in the core's words (else -1). */
+LEAN_EXPORT lean_obj_res ml_lean_attribute_items(b_lean_obj_arg est, b_lean_obj_arg name, uint8_t refuse,
+                                                 lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    ml_est *e = ml_est_of(est);
+    int64_t items = refuse ? MOJOLEARN_ITEMS_REFUSE : 0;
+    ml_enter(e);
+    int64_t rc = ml_estimator_attribute_items(e->cls, e->state, lean_string_cstr(name), &items);
+    const char *why = rc != 0 ? ml_core_text("mojolearn_estimator_attribute_items", rc) : NULL;
+    ml_leave(e);
+    if (why != NULL) return ml_io_error_text(why);
+    return lean_io_result_mk_ok(ml_v_int(items));
+}
+
+/* lane adopt-jl-lean (core-forms B8b, the member case word closed): the words a call on a CLOSED model of class `cls`
+ * is refused in, asked AS A REFUSAL (mojolearn_estimator_closed_text, buf NULL, cap -1) and read as the core parsed
+ * it (mojolearn_core_last_error_result: "kind", "message", "text", ...) by the one nested reader. A Lean model is
+ * freed by its finalizer only, so no Lean call meets them; this answers what another language's caller gets. */
+LEAN_EXPORT lean_obj_res ml_lean_closed_words(b_lean_obj_arg cls, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    int64_t len = 0, result = 0;
+    int64_t rc = ml_estimator_closed_text(lean_string_cstr(cls), NULL, -1, &len);
+    if (rc == 0) return ml_io_error_text(ml_fail("closed words of %s: the core answered no refusal",
+                                                 lean_string_cstr(cls)));
+    rc = ml_core_last_error_result(&result);
+    if (rc != 0 || result == 0) {
+        return ml_io_error_text(rc != 0 ? ml_core_text("mojolearn_core_last_error_result", rc)
+                                        : ml_fail("closed words: the thread holds no refusal"));
+    }
+    lean_object *v = ml_result_read(result, 0);
+    (void)ml_result_free(result);
+    if (v == NULL) return ml_io_error_text(t_err);
+    return lean_io_result_mk_ok(v);
+}
+
 /* scikit-learn's get_params(deep) WHOLE in ONE call (lane adopt-jl-lean, core-forms B4: mojolearn_estimator_get_params;
  * was Runtime.lean `getParams`: param_names then one get_param per key, 1 + N to 1 + 3N calls): the RESULT's fields by
  * key, read by the one nested reader (a model given the caller's own Estimator), as an Array (String x Value) in the

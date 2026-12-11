@@ -499,6 +499,20 @@ mojolearn_estimator_get_params). -/
 @[extern "ml_lean_get_params"]
 opaque getParamsAll (e : @& Estimator) (deep : UInt8) : IO (Array (String × Value))
 
+/-- The class a saved state's bytes hold (mojolearn_state_class; lane adopt-jl-lean, core-forms R15). -/
+@[extern "ml_lean_state_class"]
+opaque stateClass (bytes : @& ByteArray) : IO String
+
+/-- The item count of a list attribute (mojolearn_estimator_attribute_items); `refuse` 1: an attribute that is no list
+is refused in the core's words (lane adopt-jl-lean, core-forms R13). -/
+@[extern "ml_lean_attribute_items"]
+opaque attributeItems (e : @& Estimator) (name : @& String) (refuse : UInt8) : IO Value
+
+/-- The refusal a call on a closed model of class `cls` meets, as the core parses it: its `kind`, `message` and `text`
+fields (lane adopt-jl-lean, core-forms B8b; a Lean model is freed by its finalizer only, so no Lean call meets it). -/
+@[extern "ml_lean_closed_words"]
+opaque closedWords (cls : @& String) : IO Value
+
 @[extern "ml_lean_clone"]
 opaque clone (e : @& Estimator) : IO Estimator
 
@@ -846,6 +860,9 @@ def saveState (e : Estimator) : IO ByteArray := Runtime.save e 0
 
 /-- A model from `saveState`'s bytes; refused unless of class `expected` ("" any). -/
 def loadState (bytes : ByteArray) (expected : String := "") : IO Estimator := Runtime.loadState bytes expected 0
+
+/-- The Python class name `saveState`'s bytes hold (the state carries its class; nothing is made). -/
+def stateClass (bytes : ByteArray) : IO String := Runtime.stateClass bytes
 
 /-- The model file bytes (the format Python's `save` writes): write them with `IO.FS.writeBinFile`. -/
 def saveModel (e : Estimator) : IO ByteArray := Runtime.save e 1
