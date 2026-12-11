@@ -1794,6 +1794,12 @@ comptime _KEPT_RANK_SHIFT = 57
 comptime _KEPT_FIELDS = (1023 << _KEPT_DTYPE_SHIFT) | CAPI_CALL_KEEP_FORM
 
 
+def _plain_kept_op(op: Int) -> Bool:
+    return (op == MEMBER_OP_PREDICT or op == MEMBER_OP_PREDICT_PROBA or op == MEMBER_OP_DECISION
+            or op == MEMBER_OP_TRANSFORM or op == MEMBER_OP_INVERSE_TRANSFORM or op == MEMBER_OP_PREDICT_STD
+            or op == MEMBER_OP_SCORE_SAMPLES)
+
+
 def _kept_form_word(form: MutPointer[Int64, MutUntrackedOrigin]) -> Int:
     var rank = Int(form[3])
     if (form[7] != Int64(PRESENT_CALL_DST) or form[0] <= 0 or form[1] <= 0
@@ -1818,6 +1824,8 @@ def _dst_extents_refuse(entry: MemberStatePtr, op: Int, query: Int, steps: Int, 
         # The raw sizing entry is used by Mojo's typed, flat-buffer helpers. Their
         # physical rank and dtype are fixed by the caller; compare the exact raw
         # sizing answer that supplied the allocation, including its source dtype.
+        if member_host_list_attribute(entry[].record, op, -1) >= 0:
+            raise Error("ValueError: a list output requires a fresh raw size")
         var sized = member_host_outputs_sized(entry[].plan, entry[].record, entry[].state, op, -1,
                                               call.x.rows, call.x.cols, 1)
         if (sized[0] != call.dst.rows or sized[1] != call.dst.cols
@@ -2562,7 +2570,9 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
     var fields = flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST
     if kept_word != 0:
         fields &= ~_KEPT_FIELDS
-        if not check_dst or n_dst != 1 or n_keywords != 0 or n_arrays != 0 or x == 0 or y != 0 or fitting:
+        if (not check_dst or (fields & CAPI_QUERY_MASK) != 0 or not _plain_kept_op(op) or n_dst != 1
+                or n_keywords != 0 or n_arrays != 0 or x == 0 or y != 0
+                or (x_dtype & (TABLE_X | MEMBER_LAYOUT_SPARSE)) != 0 or (x_dtype & 255) == SCHEMA_DTYPE_TEXT):
             return _arguments("a cached form requires one plain output, dense X, and no y or keywords")
     var query = fields & CAPI_QUERY_MASK
     var steps = fields >> CAPI_X_STEPS_SHIFT
@@ -2634,7 +2644,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         var admit = (entry[].record.admit_all or len(entry[].record.admit_ops) > 0) and entry[].record.admits(
             op, method_query)
         var makes_state = len(entry[].record.state_ops) > 0 and entry[].record.makes_state(op, method_query)
-        if kept_word != 0 and (admit or makes_state or query != 0 or op == MEMBER_OP_SCORE):
+        if kept_word != 0 and (admit or makes_state):
             return _arguments("this method requires a fresh output form")
         if not admit and n_dst > 2 and member_host_list_attribute(entry[].record, op, method_query) < 0:
             # (lane thin2-core: a list-form method takes one dst per output of a several-output fit: checked against
@@ -3184,7 +3194,7 @@ def _member_outputs_locked(family: Int, state: Int, op: Int, flags: Int, rows: I
         _put_or_skip(out_dtype, answer[2])
         if (flags & CAPI_CALL_KEEP_FORM) != 0 and out_dtype != 0:
             var check = 0
-            if (query == 0 and targets == 1 and op != MEMBER_OP_SCORE and answer[0] > 0 and answer[1] > 0
+            if (query == 0 and targets == 1 and _plain_kept_op(op) and answer[0] > 0 and answer[1] > 0
                     and answer[2] >= 0 and answer[2] < 256 and not entry[].record.admits(op, -1)
                     and not entry[].record.makes_state(op, -1) and member_host_list_attribute(entry[].record, op, -1) < 0):
                 check = CAPI_CALL_CHECK_DST | CAPI_CALL_KEEP_FORM | (answer[2] << _KEPT_DTYPE_SHIFT)
@@ -3257,7 +3267,7 @@ def _member_output_form_locked(family: Int, state: Int, op: Int, flags: Int, row
         member_present_output_into(entry[].plan, entry[].record, entry[].state, op, (fields & CAPI_QUERY_MASK) - 1,
                                    fit_ask, steps, x_rows, x_features, targets, y_dtype, form)
         if ((flags & CAPI_CALL_KEEP_FORM) != 0 and not fit_ask and (fields & CAPI_QUERY_MASK) == 0
-                and op != MEMBER_OP_SCORE and not entry[].record.admits(op, -1)
+                and _plain_kept_op(op) and not entry[].record.admits(op, -1)
                 and not entry[].record.makes_state(op, -1)):
             var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
             var word = _kept_form_word(f)

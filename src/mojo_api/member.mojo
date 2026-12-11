@@ -1043,8 +1043,8 @@ def _parked_sweep(var handle: Int, var pins: List[ArcPointer[List[Float32]]]):
 # for a fit given an ESTIMATOR / TREE / BYTES keyword, deleted: every fit is one call_named)
 
 
-#: lane predict-cache: the ints of one kept size (`Member.kept_outputs`) and the sizes a Member keeps
-comptime _FORM_WORDS = 7
+#: The ints in one retained raw size, and the number of sizes a Member keeps.
+comptime _FORM_WORDS = 6
 comptime _FORM_SLOTS = 8
 
 
@@ -1233,8 +1233,7 @@ struct Member(Movable):
     # the float32 buffers lent to this state (`lend_f32`: an NN block's in-place state), alive as long as this Member
     # and every clone sharing them (the header's LENT rule); empty for every other state
     var pins: List[ArcPointer[List[Float32]]]
-    # lane predict-cache: the sizes of its plain calls (`kept_outputs`), _FORM_WORDS ints each (op, rows, features,
-    # out rows, out cols, out dtype), at most _FORM_SLOTS; a new Member (made, loaded, cloned, adopted) keeps none
+    # Each retained size stores op, rows, features, output rows, output cols and the core's check word.
     var kept_forms: List[Int]
 
     def __init__(out self, estimator: String, var keys: List[String], var values: List[SchemaValue]) raises:
@@ -1525,7 +1524,7 @@ struct Member(Movable):
         and no RESULT, which runs mojolearn_member_call's body at its cost: the admission, a list-form fit's refusal, the
         call, the call's warnings); its value (SCORE's number; 0 for the others). Nothing built here: the dst's six
         words and the value on the stack (`dst.data` 0: no dst). `extra` or-ed into the flags (lane predict-cache:
-        MOJOLEARN_CALL_CHECK_DST for a dst sized from a kept size, `kept_outputs`)."""
+        the core's check word when _kept_outputs supplied the destination size)."""
         if query >= 0 or not _plain_op(operation):
             self.kept_forms.clear()  # (lane predict-cache: a query method or another op may change its sizes)
         var value = Array[Float64, 1](fill=0.0)
@@ -1909,57 +1908,49 @@ struct Member(Movable):
 
     # ---- the state (mojolearn_member_*)
 
+    def _output_words(self, operation: Int, flags: Int, rows: Int, features: Int, targets: Int,
+                      mut words: Array[Int, 4]) raises:
+        var at = Int(words.unsafe_ptr())
+        capi_check(mojolearn_member_outputs(self.state_family, self.handle, operation, flags,
+                                            rows, features, targets, at, at + 8, at + 16))
+        if words[1] == CAPI_COLS_ZERO_WIDTH:
+            words[1] = 0
+
     def outputs(self, operation: Int, query: Int, rows: Int, features: Int, targets: Int) raises -> List[Int]:
         """[rows, columns, dtype] of the dst of (`operation`, `query`: -1 none) for a coming call of `rows` x
         `features` X and `targets` y columns: THE TWO-CALL PROTOCOL (mojolearn_member_outputs). A query method is sized
         by its schema rule; a ZERO-WIDTH output (scikit-learn's (n, 0)) is answered as rows x 0: an empty List the call
         writes nothing into."""
-        var words = Array[Int64, 3](fill=Int64(0))
-        var at = Int(words.unsafe_ptr())
-        capi_check(mojolearn_member_outputs(self.state_family, self.handle, operation, query + 1 if query >= 0 else 0,
-                                            rows, features, targets, at, at + 8, at + 16))
-        var out: List[Int] = [Int(words[0]), Int(words[1]), Int(words[2])]
-        if out[1] == CAPI_COLS_ZERO_WIDTH:
-            out[1] = 0  # one compare per sizing call
+        var words = Array[Int, 4](fill=0)
+        self._output_words(operation, query + 1 if query >= 0 else 0, rows, features, targets, words)
+        var out: List[Int] = [words[0], words[1], words[2]]
         return out^
 
-    def kept_outputs(mut self, operation: Int, query: Int, rows: Int, features: Int) raises -> List[Int]:
-        """`outputs` of a dense X (targets 1), KEPT (lane predict-cache, Andrew 2026-12-11): [rows, columns, dtype,
-        kept]. A plain call's size (`_plain_op`, no query word) is answered from this Member's kept sizes by (op, rows,
-        features) while no call of this Member that may change it has run (a fit, a partial step, `update`, a query
-        method, an admit method, set_params, set_attribute clear them); kept 1: the caller's call passes
-        MOJOLEARN_CALL_CHECK_DST, so the core sizes the answer inside the one call and refuses a dst of other extents
-        before anything is written (src/capi/mojolearn_core_capi.mojo `_dst_extents_refuse`): a size another state's
-        change made stale (a nested estimator fitted through another Member, a function given this state) is refused
-        there, never written past, and the caller asks again (`_kept_apply`). The helpers' dsts take their own dtype,
-        never the kept one, so rows x columns is all a kept size decides. A steady predict is ONE C call (was two)."""
-        var keyed = query < 0 and _plain_op(operation)
+    def _kept_outputs(mut self, operation: Int, rows: Int, features: Int, mut words: Array[Int, 4]) raises:
+        """Write output rows, columns and the checked-call word (index 3) into the caller's stack scratch.
+        A miss reads the raw size for a dense X with one target. On a hit the typed flat-buffer caller
+        passes the core's word so the size and source dtype are checked under the state lock."""
+        var keyed = _plain_op(operation)
         if keyed:
             for at in range(0, len(self.kept_forms), _FORM_WORDS):  # small-loop(the Member's few kept sizes)
                 if (self.kept_forms[at] == operation and self.kept_forms[at + 1] == rows
                         and self.kept_forms[at + 2] == features):
-                    var found: List[Int] = [self.kept_forms[at + 3], self.kept_forms[at + 4],
-                                            self.kept_forms[at + 5], self.kept_forms[at + 6]]
-                    return found^
-        var words = Array[Int64, 4](fill=Int64(0))
-        var at = Int(words.unsafe_ptr())
-        var flags = query + 1 if query >= 0 else 0
-        capi_check(mojolearn_member_outputs(self.state_family, self.handle, operation,
-                                            flags | (CAPI_CALL_KEEP_FORM if keyed else 0), rows, features, 1,
-                                            at, at + 8, at + 16))
-        var size: List[Int] = [Int(words[0]), 0 if Int(words[1]) == CAPI_COLS_ZERO_WIDTH else Int(words[1]),
-                               Int(words[2]), 0]
+                    words[0] = self.kept_forms[at + 3]
+                    words[1] = self.kept_forms[at + 4]
+                    words[3] = self.kept_forms[at + 5]
+                    return
+        words[3] = 0
+        self._output_words(operation, CAPI_CALL_KEEP_FORM if keyed else 0, rows, features, 1, words)
         if words[3] != 0:
             if len(self.kept_forms) >= _FORM_WORDS * _FORM_SLOTS:
                 self.kept_forms.clear()  # (full: the Member's few plain methods at their few shapes, asked again)
             self.kept_forms.append(operation)
             self.kept_forms.append(rows)
             self.kept_forms.append(features)
-            self.kept_forms.append(size[0])
-            self.kept_forms.append(size[1])
-            self.kept_forms.append(size[2])
-            self.kept_forms.append(Int(words[3]))
-        return size^
+            self.kept_forms.append(words[0])
+            self.kept_forms.append(words[1])
+            self.kept_forms.append(words[3])
+            words[3] = 0  # fresh size; only a later hit requires the checked call
 
     def fit_outputs(self, operation: Int, rows: Int, features: Int, targets: Int) raises -> List[Int]:
         """[rows, columns, dtype] of a FIT OUTPUT (fit_transform / fit_predict: `operation` the fit's fit_output) for a
@@ -2791,11 +2782,12 @@ struct FoldPairs(Movable):
 def _kept_apply[dt: DType](mut member: Member, operation: Int, view: MemberMatrix, rows: Int, cols: Int,
                            dtype_word: Int) raises -> List[Scalar[dt]]:
     """`operation` of a dense X into a new List of `dt` words of the core's size (lane predict-cache): the size KEPT
-    on the Member for a plain call (`Member.kept_outputs`: ONE C call, made with MOJOLEARN_CALL_CHECK_DST), else asked
+    on the Member for a plain call (`Member._kept_outputs`: one checked C call), else asked
     (the two-call protocol, `Member.outputs`). A kept size's call refused: the Member's kept sizes dropped, the size
     asked again and the call made again (its refusal raised, as the uncached call's). The core writes every word of a
     sized dst, as numpy.empty's callers rely on: no fill pass."""
-    var size = member.kept_outputs(operation, -1, rows, cols)
+    var size = Array[Int, 4](fill=0)
+    member._kept_outputs(operation, rows, cols, size)
     if size[3] != 0:
         var kept = List[Scalar[dt]](unsafe_uninit_length=size[0] * size[1])
         var done = False
@@ -2808,7 +2800,7 @@ def _kept_apply[dt: DType](mut member: Member, operation: Int, view: MemberMatri
             member.kept_forms.clear()
         if done:
             return kept^
-        size = member.kept_outputs(operation, -1, rows, cols)
+        member._kept_outputs(operation, rows, cols, size)
     var out = List[Scalar[dt]](unsafe_uninit_length=size[0] * size[1])
     _ = member.apply(operation, view,
                      MemberMatrix(Int(out.unsafe_ptr()) if len(out) > 0 else 0, size[0], size[1], dtype_word))

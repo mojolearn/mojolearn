@@ -114,6 +114,11 @@ static void w1_call_named_case(void) {
                                             dtypes, check, NULL, &result), "short cached transform destination");
         CHECK(memcmp(named, untouched, sizeof named) == 0, "short cached transform wrote before its refusal");
         shape[0]++;
+        REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_TRANSFORM, W1_X, W1N, W1D, MOJOLEARN_DTYPE_F32,
+                                            NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL,
+                                            NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, dsts, ranks, shapes,
+                                            dtypes, check | 1, NULL, &result), "a query cannot consume a plain cached form");
+        CHECK(memcmp(named, untouched, sizeof named) == 0, "cached query wrote before its refusal");
     }
     /* a member method writes rank 0-2, output 0 also rank 3 since interface version 13 (contract A3.2: [n, t, f]; rt-classical:
        this refused a rank-3 output 0, now served): a rank-4 dst and an array block are refused in words */
