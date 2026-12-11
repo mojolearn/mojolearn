@@ -35,7 +35,10 @@ CHANGED against every prior is run. THE SEVEN INVARIANTS (cicd-eval-AUDIT.md sec
      build) must hash to the keys' sha256 in the directory under test, else no unit of it is reused. And THE SAME
      BYTES as the prior: a split unit's own library and the libraries of every unit its lanes reach, and
      libMojolearnMath, byte-equal to the prior's; a single library byte-equal as a whole (one compile holds every
-     family, so a unit's machine code is not separable from the others': any byte moved re-runs every unit).
+     family, so a unit's machine code is not separable from the others': any byte moved re-runs every unit). The
+     split FRONT (the hubs and the verify runner every lane passes through) is held by its key, which is in every
+     unit's key, not by its bytes: the front also compiles the verify index with every unit's recorded references,
+     so recording one unit's references moves the front's bytes without moving any other unit's code.
   4. ONLY A PASSED RECORD, WHOLE. A reused unit's record exited 0 (5, lanes OWED, only under --allow-owed), its
      document is the core's evidence format with that exit, of this version and mode, holding exactly the lanes the
      current table gives the unit; it is taken whole (every cell). The cross-vendor admission over taken and new
