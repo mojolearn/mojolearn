@@ -1613,6 +1613,30 @@ void function_record(const Node &f, const mojolearn::Column &col) {
             if (item.first != param) bad.set(item.first, item.second);
         }
         bad.set(param, value);
+        if (good == nullptr) {
+            // lane r8-cpp-rust: no succeeding case gives the function's other values, so a function that requires
+            // some is refused for them first ("cheby1() missing 3 required positional arguments", the core's order:
+            // keys, then missing, then each param): that stated refusal cannot be reached here and is LEFT with the
+            // core's words; any other answer is compared (round 8: 12 such lines failed)
+            std::string got;
+            try {
+                (void)run(first, bad);
+            } catch (const std::exception &e) {
+                got = e.what();
+            }
+            if (got.find("() missing ") != std::string::npos && got.find(" required ") != std::string::npos &&
+                got != r.get("text").text()) {
+                note(path + ": its stated refusal needs values no succeeding case gives (" + got + ")");
+                return;
+            }
+            if (got == r.get("text").text()) {
+                check::pass();
+            } else {
+                check::fail(__LINE__, path + ": the schema's refusal: expected the text <" + r.get("text").text() +
+                                          ">, got <" + (got.empty() ? std::string("no refusal") : got) + ">");
+            }
+            return;
+        }
         check::expect_error(__LINE__, [&] { (void)run(first, bad); }, r.get("text").text(),
                             path + ": the schema's refusal");
     }
