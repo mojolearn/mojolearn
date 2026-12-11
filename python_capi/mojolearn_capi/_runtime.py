@@ -956,8 +956,8 @@ def _strided_in(obj, arg):
                              or _type_lookup(type(obj), "__dlpack__") is not None):
         # lane interchange: a PyTorch / CuPy / JAX / TensorFlow / registered MAX array (exact type identity) through
         # its own DLPack export, described by the core (`_dlpack_in`): a host tensor by pointer; a device one served
-        # through the host copy its own library makes where the old package served it (JAX, TensorFlow, MAX:
-        # `_HOST_FORMS`), else refused in words by the core (PyTorch CUDA, CuPy: refused before too). Was: PyTorch's
+        # through the ONE host copy its own library makes (`_HOST_FORMS`: JAX, TensorFlow, MAX, and since lane
+        # adopt-py PyTorch CUDA / ROCm and CuPy, which were refused in words). Was: PyTorch's
         # `.detach().numpy()` view, JAX / TensorFlow laid out by numpy.asarray, a PyTorch / CuPy device array refused
         # here (`_device_of`, deleted). (audit interchange: only a class with a DLPack export takes it; another class
         # of these libraries, e.g. torch.Size, is laid out by numpy.asarray below as before.) Reached only by an
@@ -999,8 +999,8 @@ def _laid_out(obj, arg, dtype=None):
     raise TypeError("%s: an object of type %s is not read through its Python hooks (__array__, __len__, __iter__, "
                     "__bool__, __dlpack__, __dlpack_device__, __cuda_array_interface__); pass a numpy array "
                     "(numpy.asarray(obj)), an object with __array_interface__ or the buffer protocol, a list, or an "
-                    "array of NumPy, pandas, Polars, PyArrow, PyTorch, JAX or CuPy (a device array is copied to the "
-                    "host first: cupy obj.get(), PyTorch obj.cpu())" % (arg, _TYPE_NAME(t)))
+                    "array of NumPy, pandas, Polars, PyArrow, PyTorch, JAX, TensorFlow or CuPy"
+                    % (arg, _TYPE_NAME(t)))
 
 
 def _array_in(obj, arg):
@@ -3390,12 +3390,21 @@ def _dlpack_described(obj, arg):
 #: `_laid_out`) and MAX (`Buffer.to(CPU())`, the old `mojolearn.adapters.max.to_array`; registered by that adapter).
 #: Read by `_dlpack_in` for a device array of such a library, and for an object of it whose own DLPack export refuses
 #: (a sharded JAX array, a TensorFlow variable or ragged tensor: numpy.asarray laid them out before). No arithmetic,
-#: one library call. A PyTorch CUDA tensor and a CuPy array have none: they were refused in words before and still are.
+#: one library call. Lane adopt-py (brief adopt-py.md, Andrew's "a GPU refusal is a defect"): a PyTorch CUDA / ROCm
+#: tensor and a CuPy array are served the same way: ONE host copy made by the caller's own library (PyTorch's
+#: `.detach().cpu()`, a host tensor read through its DLPack export as any host tensor; CuPy's `cupy.asnumpy`), one core
+#: call, the answer in the caller's library (`_same_type`). Was: both refused in the core's device words. Zero-copy
+#: device input to an estimator method stays the goal (the core reads device arrays only in a Program's run today).
 _HOST_FORMS = {
     "jax": lambda a: _np.asarray(a),
     "jaxlib": lambda a: _np.asarray(a),
     "tensorflow": lambda a: _np.asarray(a),
+    "torch": lambda a: a.detach().cpu(),
+    "cupy": lambda a: sys.modules["cupy"].asnumpy(a),
 }
+#: the libraries whose host form is still an object of that library (read through its own DLPack export, never its
+#: host form again); every other host form is a NumPy array (`_strided_in`)
+_HOST_FORM_SAME_LIBRARY = frozenset(("torch", "max"))
 
 
 class _DLPackHeld:
@@ -3412,9 +3421,10 @@ class _DLPackHeld:
 def _dlpack_in(obj, arg, root, host_form=True):
     """An admitted library object (`root` its library) as the call's array (`_strided_in`): a host tensor its strided
     descriptor (an `_In` over the core's words, LAYOUT_STRIDED; `_descriptor` reads it as the `_Strided` it is), no
-    copy. A device tensor of a library with a host form (`_HOST_FORMS`: JAX, TensorFlow, MAX) is served through that
-    one host copy its library makes, as the old package served it; any other device tensor keeps its device-array
-    descriptor (LAYOUT_DEVICE | dtype), which the core refuses in words wherever host arrays are read."""
+    copy. A device tensor of a library with a host form (`_HOST_FORMS`: JAX, TensorFlow, MAX, PyTorch, CuPy) is served
+    through that one host copy its library makes; any other device tensor (a registered library with no host form, or
+    `host_form` False) keeps its device-array descriptor (LAYOUT_DEVICE | dtype), which the core refuses in words
+    wherever host arrays are read."""
     hosted = _HOST_FORMS.get(root) if host_form else None
     if hosted is None:
         described = _dlpack_described(obj, arg)
@@ -3425,7 +3435,7 @@ def _dlpack_in(obj, arg, root, host_form=True):
             described = None
         if described is None or int(described[1][0]) != LAYOUT_STRIDED:
             host = hosted(obj)  # the one host copy, made by the caller's own library
-            found = _strided_in(host, arg) if root != "max" else _dlpack_in(host, arg, root, False)
+            found = _dlpack_in(host, arg, root, False) if root in _HOST_FORM_SAME_LIBRARY else _strided_in(host, arg)
             found.keep = (found.keep, host, obj)
             found.copied = True
             return found
@@ -3517,7 +3527,9 @@ def _lent_capsule(array, kind, versioned):
 #: {library: its own from_dlpack} (looked up in sys.modules: the caller's input proves the library is imported)
 _FROM_DLPACK = {
     "torch": lambda a: sys.modules["torch"].from_dlpack(a),
-    "cupy": lambda a: sys.modules["cupy"].from_dlpack(a),
+    # lane adopt-py: a CuPy array lives only in device memory, so a host answer becomes one by CuPy's own copy
+    # (cupy.asarray; its from_dlpack takes no host memory); every other library borrows the host answer
+    "cupy": lambda a: sys.modules["cupy"].asarray(a),
     "jax": lambda a: sys.modules["jax"].dlpack.from_dlpack(a),
     "jaxlib": lambda a: sys.modules["jax"].dlpack.from_dlpack(a),
     "tensorflow": lambda a: sys.modules["tensorflow"].experimental.dlpack.from_dlpack(a.__dlpack__()),
