@@ -2354,6 +2354,16 @@ static mxArray *ml_result_field_w(int64_t result, const char *name, const int64_
         mxSetField(out, 0, "ml_estimator", hs);
         return out;
     }
+    if (dtype == MOJOLEARN_DTYPE_I64 && g_ml_given && rank == 0 && count == 1) {
+        /* (audit adopt-r-matlab, item 5: a parameter's int, get_params' / present's / a grid candidate's, is MATLAB's
+         * double as 'get_param' answers it, an int64 only beyond 2^53; was int64 since the lane, a public change nothing
+         * in the core's answer forces: get_params() and get_params(name) answered different classes) */
+        int64_t one = 0;
+        if (stored != NULL) memcpy(&one, stored, sizeof one);
+        else rc = ml_result_get(result, name, &one, 8, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
+        if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+        return (one > 9007199254740992LL || one < -9007199254740992LL) ? ml_scalar_i64(one) : ml_scalar((double)one);
+    }
     if (dtype == MOJOLEARN_DTYPE_DATETIME_NS && g_ml_given && rank <= 2) {
         /* (a DATETIMES parameter's answer: {ml_datetime_ns: its int64 nanoseconds, MATLAB's layout}, which Model.m
          * `param_value` wraps as a datetime, as 'get_param' answered it) */
