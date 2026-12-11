@@ -296,12 +296,21 @@ def test_parameters():
     # "construct"; another column's device is refused in words)
     fitted = kmeans().fit(X)
     want = fitted.predict(X)
-    fitted.device = "gpu" if COLUMN["device"] == "cpu" else "cpu"
-    with pytest.raises(Exception):
-        fitted.fit(X)
+    # (audit adopt-py, round 8 "device='gpu' needs a GPU build" raised at the assignment: set_params on a fitted state
+    # makes a scratch state from the values, so a value the core refuses is raised NOW, the parameters left as they
+    # were (the runtime's set_params rule); a value it only refuses at the fit is refused there. Either way the fitted
+    # estimator stays usable)
+    try:
+        fitted.device = "gpu" if COLUMN["device"] == "cpu" else "cpu"
+    except ValueError:
+        assert fitted.get_params()["device"] is None  # refused at the set: nothing changed
+    else:
+        with pytest.raises(Exception):
+            fitted.fit(X)
+        assert fitted._handle != 0 and np.array_equal(fitted.predict(X), want)
+        with pytest.raises(Exception):
+            fitted.fit(X)
     assert fitted._handle != 0 and np.array_equal(fitted.predict(X), want)
-    with pytest.raises(Exception):
-        fitted.fit(X)
     fitted.device = None
     assert fitted.fit(X).cluster_centers_.shape == (2, X.shape[1])
     assert repr(kmeans()) == "KMeans(n_clusters=2, random_state=7)"
