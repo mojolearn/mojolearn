@@ -23,7 +23,7 @@
       "outputs": [
         {"name": "length", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The file's size in bytes."}
       ],
-      "conformance": {"verify_none": "It writes a file from a fitted state's own words on the host (no device arithmetic: tools/ops/verify_coverage_exempt.tsv host-io); the write-then-load bit identity of every class it writes is the native check checks/native_tests/onnx_ml_roundtrip.mojo, and the loaded models' kernels are the RandomForest*, LinearRegression and LogisticRegression lanes'."}
+      "conformance": {"verify_none": "It writes a file, which a function conformance case cannot read back; the verify lanes of core/schema/verify_lanes.d/onnx_port.json write and read back in one lane: identity.onnx-port.sequential-write-read (a trained Sequential through importers.onnx.read and import_model, run digested) and identity.onnx-ext.forest.write-load (a RandomForestClassifier loaded by the model load, its predictions equal to the forest's own: same_as); the write-then-load bit identity of every classical class it writes is the native check checks/native_tests/onnx_ml_roundtrip.mojo."}
     }
   ]
 }

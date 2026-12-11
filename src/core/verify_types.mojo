@@ -273,6 +273,14 @@ struct VerifyCall(Copyable, Movable):
     # generator from a call value {"key", "saved": "lane" | "make:<k>"}. Empty for every other call (one len() per call).
     var saved_values: List[Int]
     var saved_of: List[Int]
+    # lane onnx-ext (2026-12-11): THE LOAD CALL. Non-empty: this call is the C library's model load
+    # (mojolearn_model_load_as's body, core/member_meta_archive.mojo `meta_model_load_as`) of the file at `load_path` (a
+    # "{verify_dir}" text: a scratch file an earlier call wrote, exporters.onnx.write's ONNX file or a save's model
+    # file) as class `load_as` ("" any class) on this library's column; its product is the loaded state (negated, as a
+    # made state's), which later calls run on ("on": its "as") and the lane frees. Written by the generator from a
+    # call's "load" and "class". Empty for every other call (one byte_length() per call).
+    var load_path: String
+    var load_as: String
 
     def __init__(out self, var method: String):
         self.method = method^
@@ -303,6 +311,8 @@ struct VerifyCall(Copyable, Movable):
         self.named_arrays = False
         self.saved_values = List[Int]()  # lane verify-cover2: none (every call before)
         self.saved_of = List[Int]()
+        self.load_path = String("")  # lane onnx-ext: "" not a load call (every call before)
+        self.load_as = String("")
 
 
 struct VerifyLane(Movable):
