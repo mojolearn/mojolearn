@@ -25,7 +25,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.registry_lock import RegistryLock, RegistryHold
-from std.memory import ArcPointer, bitcast
+from std.memory import ArcPointer, bitcast, unsafe_memcpy
 from xtrees.catboost_predict import U64P, catboost_margin_unit, catboost_leaf_unit
 from xtrees.catboost_features_device import CatBoostDeviceFeatures
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
@@ -367,6 +367,16 @@ def import_release(handle: Int) raises:
     _ = released^
 
 
+def _catboost_result_words(fo: _DeviceForest, kind: Int, t0: Int, t1: Int) -> Int:
+    """The 4-byte words per row `_catboost_predict_device` copies out: one leaf id per tree of the range, else k
+    margins or outputs (one class index for an ARGMAX objective's output)."""
+    if kind == IMP_KIND_LEAF:
+        return (t1 - t0) // fo.n_groups
+    if kind != IMP_KIND_MARGIN and fo.objective == IMP_OBJ_ARGMAX:
+        return 1
+    return fo.n_groups
+
+
 def _catboost_predict_device(ctx: DeviceContext, mut fo: _DeviceForest, x: F32P,
                              dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int) raises:
     ref cb = fo.catboost.value()
@@ -423,13 +433,25 @@ def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: In
             var batch = cb.features.project(ctx, x_addr, n, d, keys_addr, info_addr, keyed)
             var width = cb.width
             if batch.hashes:
-                # lane cxb-catboost: the hash kernel marks an invalid category on the device (one thread per value,
-                # an atomic min per column) and its words are copied back on the stream; one synchronize per call
-                # makes them readable, so a refusal is raised before any launch or copy writes the caller's output
-                # (was: checked after the scores had been copied into dst). Only a batch with category hashes pays it.
-                ctx.synchronize()
+                # lane cxc-catboost (was, lane cxb-catboost: a second ctx.synchronize() here, before the scoring
+                # launches, so the status words could be read before dst was written; before that, the status was
+                # read after the scores had been copied into dst). The hash kernel's per-column status words are
+                # copied back on the same stream when the hashes are made (xtrees/catboost_hash_device.mojo), so the
+                # one synchronize of the result's copy also delivers them. The result goes to a pinned staging
+                # buffer of this call, the status is read, and only a valid batch is copied into the caller's
+                # output: a refusal leaves dst untouched with no synchronize beyond the result's own. A copy into
+                # a pageable dst is staged through pinned memory by the driver anyway; this staging replaces it.
+                var words = _catboost_result_words(fo, kind, t0, t1)
+                var stage = ctx.enqueue_create_host_buffer[DType.float32](max(1, n * words))
+                _catboost_predict_device(ctx, fo, batch.x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
+                                         Int(stage.unsafe_ptr()), n, width, kind, t0, t1)
                 batch.check_categories(cb.features.categories, n)
-            _catboost_predict_device(ctx, fo, batch.x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dst_addr, n, width, kind, t0, t1)
+                unsafe_memcpy(dest=F32P(unsafe_from_address=dst_addr),
+                              src=F32P(unsafe_from_address=Int(stage.unsafe_ptr())), count=n * words)
+                _ = stage^
+            else:
+                _catboost_predict_device(ctx, fo, batch.x.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), dst_addr,
+                                         n, width, kind, t0, t1)
             _ = batch^
         else:
             var raw = ctx.enqueue_create_buffer[DType.float32](n * d)
