@@ -544,6 +544,36 @@ def test_catboost_exported_models() raises:
         _catboost_export("ctr_" + name, IMP_FORMAT_CATBOOST)
 
 
+def test_catboost_integer_categories_and_invalid_rows() raises:
+    # CatBoost hashes the decimal spelling of an integer category.
+    var f = open(String(ORACLE_ROOT) + "/catboost_import/onehot.json", "r")
+    var original = f.read()
+    f.close()
+    var token = String("-42")
+    var hash = Int32(UInt32(category_key_text(Int(token.unsafe_ptr()), token.byte_length())))
+    var h = _load(original.replace("1550966616", String(hash)))
+    try:
+        var x: List[Float32] = [0, -42, 0, 7]
+        var scores = List[Float32](length=2, fill=0)
+        import_predict(h, Int(x.unsafe_ptr()), Int(scores.unsafe_ptr()), 2, 2, IMP_KIND_MARGIN, 0, 3, 0, False)
+        require(abs(scores[0] - 2.1793666) < 0.00001 and abs(scores[1] + 3.4384711) < 0.00001,
+                "integer category must take the same split as its decimal string")
+        x[3] = 1.5
+        var refused = False
+        try:
+            import_predict(h, Int(x.unsafe_ptr()), Int(scores.unsafe_ptr()), 2, 2, IMP_KIND_MARGIN, 0, 3, 0, False)
+        except e:
+            require("feature 1 at row 1" in String(e), "wrong categorical error location: " + String(e))
+            refused = True
+        require(refused, "nonintegral category must be refused")
+        _ = x^
+        _ = scores^
+    except e:
+        import_release(h)
+        raise e^
+    import_release(h)
+
+
 def test_catboost_invalid_split_and_missing_ctr_table() raises:
     var dir = String(ORACLE_ROOT) + "/catboost_import/"
     var onehot_file = open(dir + "onehot.json", "r")
