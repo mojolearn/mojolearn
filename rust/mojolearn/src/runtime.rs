@@ -7694,11 +7694,28 @@ impl Estimator {
                 }
             }
         }
-        let ckeys: Vec<CString> = match keys {
+        // lane adopt-rust-mojo (call_admit's keyword arrays, core-forms "FOR THE CORE LANE"): the CALLER'S keyword and
+        // named arrays ([`Options::keyword_array`] / [`Options::array`]) follow the declared ones in the same block, by
+        // name; the declared ones are then positional with key "" (member_array_block: positional entries before named
+        // ones). Was: only the declared arrays were sent, the caller's own dropped. Without caller arrays the block is
+        // as before (keys NULL for a positional block). Built once per call; no element copied.
+        let kw = ArrayBlock::of(options)?;
+        let mut ckeys: Vec<CString> = match keys {
             Some(k) => k.iter().map(|s| c_string(s, "an array name")).collect::<Result<_>>()?,
             None => Vec::new(),
         };
-        let key_ptrs: Vec<*const c_char> = ckeys.iter().map(|c| c.as_ptr()).collect();
+        if kw.n() > 0 && ckeys.is_empty() {
+            ckeys = vec![CString::default(); n];
+        }
+        let mut key_ptrs: Vec<*const c_char> = ckeys.iter().map(|c| c.as_ptr()).collect();
+        if kw.n() > 0 {
+            // (kw's pointers point into kw and the options' borrowed arrays: both alive past the call)
+            key_ptrs.extend_from_slice(&kw.key_ptrs);
+            ptrs.extend_from_slice(&kw.ptrs);
+            ranks.extend_from_slice(&kw.ranks);
+            shapes.extend_from_slice(&kw.shapes);
+            dtypes.extend_from_slice(&kw.dtypes);
+        }
         let mut words: Vec<[i64; 2]> = vec![[0, 0]; kinds.len()];
         let one = [1i64];
         let two = [2i64];
@@ -7734,6 +7751,7 @@ impl Estimator {
         let result = self.invoke(info.op, info.flags(), &View::none(), &YArg::none(), (ptr::null(), 0, 0), packed, &block,
                                  DstBlock::of(&dsts, &dranks, &dshapes, &ddtypes), &mut value)?;
         drop(block); // (alive past the call: its pointers are read during it)
+        drop(kw); // (the caller's arrays' block, alive past the call as well)
         let mut items = Vec::with_capacity(kinds.len());
         for (k, kind) in kinds.iter().enumerate() {
             items.push(match *kind {
