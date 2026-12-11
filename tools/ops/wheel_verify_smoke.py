@@ -1099,7 +1099,10 @@ def split_long_files(par, splittable, args, argv, cwd, env):
 #: (three parallel units per side), the MuData one, and run_torch's PyTorch admission. No `medimage`: NIfTI and DICOM
 #: are the core's own readers now (formats/formats_*.mojo), with no third-party package.
 ADAPTER_EXTRAS = {
-    "torch": dict(modules=(), imports=("torch", "onnx", "onnxscript"),
+    # lane onnx-port (2026-12-10): the extra is torch alone (onnx and onnxscript left it: nothing in the package imports
+    # them, and test_torch_program_module_admission.py writes its model's bytes itself); the run-torch check exports
+    # its modules with torch.onnx.export, so the torch venv gets them as TEST packages (ADAPTER_TORCH_EXPORT_TOOLS)
+    "torch": dict(modules=(), imports=("torch",),
                   tests=("test_torch_program_module_admission.py",), checkers=()),
     # one extra for both front-ends: `mojolearn[anndata]` installs anndata and mudata (python_capi/pyproject.toml)
     "anndata": dict(modules=("mojolearn.adapters.anndata", "mojolearn.adapters.mudata"),
@@ -1110,6 +1113,9 @@ ADAPTER_EXTRAS = {
 }
 #: what the tests and checkers need beyond each extra (pytest pinned like the tests step), installed after the imports
 ADAPTER_TEST_DEPS = ("pytest==8.3.5", "numpy")
+#: lane onnx-port: torch's own exporter's packages, installed beside the torch extra as test packages (the run-torch
+#: check turns PyTorch modules into .onnx files with torch.onnx.export, the caller's step a user takes the same way)
+ADAPTER_TORCH_EXPORT_TOOLS = ("onnx>=1.18", "onnxscript>=0.5")
 #: an install phase's bound (adapter_gate.INSTALL_SECONDS: a CUDA torch is about 3 GB of wheels; slow is not broken)
 ADAPTER_INSTALL_SECONDS = 2400
 #: the torch index of the CPU side (the CPU build of the extra's pin, as the test-deps step takes it): the PyPI torch
@@ -1270,7 +1276,8 @@ def cmd_adapters(args):
     def deps(extra):
         log = base / "install" / f"{extra}-test-deps.log"
         rc, _, _, _ = run_unit([recs[extra]["python"], "-m", "pip", "install", "--disable-pip-version-check",
-                                "--no-input", "--no-cache-dir", *ADAPTER_TEST_DEPS], log,
+                                "--no-input", "--no-cache-dir", *ADAPTER_TEST_DEPS,
+                                *(ADAPTER_TORCH_EXPORT_TOOLS if extra == "torch" else ())], log,
                                empty_dir(args.out, "adapters-install"), child_env(), args.install_seconds)
         return extra, rc
     if ok:

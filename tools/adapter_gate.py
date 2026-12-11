@@ -12,7 +12,8 @@ sub-lane T3, 2026-12-08).
     smoke    tools/adapter_wheel_smoke.py --install torch,anndata,medimage --require torch,anndata,mudata,medimage
              --device <vendor's device>:
              what `pip install "mojolearn[torch]"` installs (the installed wheel's own extra, on Linux
-             mojolearn-core's: torch with onnx and onnxscript; Torch from the PyTorch ROCm 7.2 index on HIP and
+             mojolearn-core's: torch; with torch.onnx.export's onnx and onnxscript as test packages, lane onnx-port;
+             Torch from the PyTorch ROCm 7.2 index on HIP and
              the CPU index on the CPU route), then the whole-model phase run-torch (exported models through
              import_model(...).run_torch, bit for bit mojolearn.import_model's output) on that device, and the
              front-ends' phases anndata, mudata and medimage; the MAX converter's phase max runs only where MAX already

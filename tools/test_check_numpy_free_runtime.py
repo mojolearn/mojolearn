@@ -52,9 +52,11 @@ def test_unconditional_numpy_other_packages_and_vendor_pins_fail(requires, extra
 
 
 @pytest.mark.parametrize("dependency", ["onnx>=1.18", "onnxscript>=0.5"])
-def test_model_import_dependencies_require_only_declared_torch_extra(dependency):
-    assert check.metadata_errors([dependency + '; extra == "torch"'], ["torch"]) == []
-    assert check.metadata_errors([dependency + "; extra == 'torch'"], ["torch"]) == []
+def test_onnx_packages_are_no_dependency_even_of_the_torch_extra(dependency):
+    # lane onnx-port (2026-12-10): the core reads and writes .onnx itself and nothing in the package imports onnx or
+    # onnxscript, so neither may come back as a requirement, in the torch extra or anywhere
+    assert check.metadata_errors([dependency + '; extra == "torch"'], ["torch"])
+    assert check.metadata_errors([dependency + "; extra == 'torch'"], ["torch"])
     for marker, extras in [
         ("", ["torch"]),
         ('; extra == "torch"', []),

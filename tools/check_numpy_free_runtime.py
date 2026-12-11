@@ -31,10 +31,10 @@ def metadata_errors(required, extras):
   # NumPy is the `numpy` extra (outputs as numpy arrays) and part of the `test` extra; pytest only in `test`.
   optional_numpy = re.fullmatch(r"numpy(?:\s*[<>=!~].*)?", name.strip(), re.I) and gated(('numpy', 'test'))
   optional_test = re.fullmatch(r"(pytest|pytest-xdist)(?:\s*[<>=!~].*)?", name.strip(), re.I) and gated(('test',))
-  # Torch's model-import frontend also needs ONNX/ONNXScript. All three
-  # belong only to the declared torch extra; none is a base dependency.
+  # torch belongs only to the declared torch extra; it is no base dependency. (Lane onnx-port, 2026-12-10: onnx and
+  # onnxscript are no requirement at all any more: the core reads and writes .onnx itself.)
   # anndata and mudata belong only to the `anndata` extra (the AnnData and MuData front-ends).
-  framework = re.match(r"\s*(torch|max|onnx|onnxscript|anndata|mudata)(?=\s*[<>=!~]|\s*$)", name, re.I)
+  framework = re.match(r"\s*(torch|max|anndata|mudata)(?=\s*[<>=!~]|\s*$)", name, re.I)
   framework_extra = ({"max": "max", "anndata": "anndata", "mudata": "anndata"}.get(framework.group(1).lower(), "torch")
                      if framework else None)
   optional_framework = framework and gated((framework_extra,))
