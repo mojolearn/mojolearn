@@ -2303,8 +2303,8 @@
 #define MOJOLEARN_FN_MATMUL "matmul"
 /* matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ra,ca]
- *   array  b                    x          F32/F64/I32/I64/BF16/I8 [rb,cb]
+ *   array  a                    x          F32/I32/I64/BF16/I8 [ra,ca]
+ *   array  b                    x          F32/I32/I64/BF16/I8 [rb,cb]
  *   value  transpose_a          truthy                 construct default false
  *   value  transpose_b          truthy                 construct default false
  *   value  out                  refuse_unless_default  fit_data  default null
