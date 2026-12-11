@@ -10,7 +10,9 @@
 #                                   [--units a,b] [--unit-timeout SECONDS] [--reuse-unchanged PRIOR_OUT] [--workers N]
 #                                   [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT
 # --units a,b: verify only those units' lanes (each its own process; THE COLUMN IN PARTS below); default every unit
-# --reuse-unchanged PRIOR_OUT: a unit whose reuse key equals PRIOR_OUT's and passed there is not run again (opt-in)
+# --reuse-unchanged PRIOR: a unit UNCHANGED against PRIOR (an earlier run's OUT, or a record file of one:
+# tools/release_changed.py decides it; repeatable, the first prior that qualifies is taken) is not run again; without
+# it every unit runs (record all)
 # --allow-owed: lanes with no recorded reference (exit 5, NO REFERENCE) do not fail the column: the CPU column's run
 # that the references are then recorded from
 # --poison-lib-dir DIR: THE MAMBA POISON CHECK (tools/mamba_poison_gate.sh, deleted in round 2 by f751762bc6, moved
@@ -48,6 +50,9 @@
 #   unit-keys.json      each unit's reuse key: the library's own lib<name>.unit-keys.json (tools/ops/capi_build.sh wrote
 #                       it with the library), copied only when its files' bytes match (the next run's --reuse-unchanged
 #                       reads it); absent when the library has none, and then nothing of this run is reused later
+#   reuse-plan.json     tools/release_changed.py's decision: every unit CHANGED (run) or UNCHANGED (taken, from which
+#                       prior), with the reasons and the lanes; reuse-plan.log its printed lines
+#   column.record.json.gz  this run as one record file (tools/release_changed.py pack): what a later run reuses from
 #   unit-mem.tsv        each unit's measured peak kB and seconds (commit as tools/ops/core_verify_unit_mem.tsv: the
 #                       next runs' plan); busy_cores.txt the busy cores sampled while the units ran
 #   tamper.log          `verify --tamper-test`: the core's own check that a moved input word moves the digest
@@ -83,13 +88,13 @@ poison_expect=pass
 out=""
 units_asked=""      # lane verify-parts: --units a,b (default: every unit)
 unit_timeout=3600   # --unit-timeout SECONDS: a unit still running then is stopped and reported failed
-reuse_dir=""        # --reuse-unchanged PRIOR_OUT: reuse a passed unit whose key is unchanged (opt-in)
+reuse_priors=()     # --reuse-unchanged PRIOR (repeatable): take a unit UNCHANGED against a prior (tools/release_changed.py)
 workers_asked=""    # --workers N: units at once (default: from the cores and the measured memory per unit)
 while [ $# -gt 0 ]; do
     case "$1" in
         --units) units_asked=${2:?--units needs a comma list of units}; shift 2 ;;
         --unit-timeout) unit_timeout=${2:?--unit-timeout needs seconds}; shift 2 ;;
-        --reuse-unchanged) reuse_dir=${2:?--reuse-unchanged needs the OUT directory of an earlier run}; shift 2 ;;
+        --reuse-unchanged) reuse_priors+=("${2:?--reuse-unchanged needs the OUT directory or record file of an earlier run}"); shift 2 ;;
         --workers) workers_asked=${2:?--workers needs a count}; shift 2 ;;
         --target) target=${2:?--target needs host, metal, sm_80, sm_89 or gfx942}; shift 2 ;;
         --mode) mode=${2:?--mode needs identical or fast}; shift 2 ;;
@@ -109,8 +114,9 @@ done
 [[ "$unit_timeout" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --unit-timeout is a positive number of seconds, got '$unit_timeout'" >&2; exit 2; }
 [ -z "$workers_asked" ] || [[ "$workers_asked" =~ ^[1-9][0-9]*$ ]] || { echo "core_verify_column: --workers is a positive count, got '$workers_asked'" >&2; exit 2; }
 [ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--slow MS] [--allow-owed] [--units a,b] [--unit-timeout S] [--reuse-unchanged PRIOR_OUT] [--workers N] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
-[ -z "$reuse_dir" ] || [ -d "$reuse_dir" ] || { echo "core_verify_column: --reuse-unchanged $reuse_dir is not a directory" >&2; exit 2; }
-[ -z "$reuse_dir" ] || reuse_dir=$(cd "$reuse_dir" && pwd)
+for p in ${reuse_priors[@]+"${reuse_priors[@]}"}; do
+    [ -d "$p" ] || [ -f "$p" ] || { echo "core_verify_column: --reuse-unchanged $p is neither a run's OUT directory nor a record file" >&2; exit 2; }
+done
 if [ "$target" = host ]; then
     name=mojolearn_core
 else
@@ -145,11 +151,13 @@ run() {  # run <step> <log> <command...>: the command's output to <log>, its exi
 # the units start longest first; each process's own pool (MOJOLEARN_CPU_THREADS) is 2 x cores / P, at most the cores,
 # so the tail of a long unit still fills the cores the finished ones left; busy cores of total are sampled
 # (tools/ops/box_cores_lib.sh, Linux) into SUMMARY. A unit over --unit-timeout seconds is stopped and reported.
-# --reuse-unchanged PRIOR: a unit whose key (tools/ops/capi_split.py keys: its source closure, the front's, its
-# references, the flags, the toolchain pin, the post-compile build steps and environment, written with the library by
-# capi_build.sh; raw bytes, so any edit moves it) equals PRIOR's, under the same harness and library form, and whose
-# PRIOR run passed is reused without a run (opt-in,
-# as every reuse: AGENTS.md "Reuse of old runs is opt-in"); its directory says `reused`.
+# --reuse-unchanged PRIOR (lane changed-only, 2026-12-10): tools/release_changed.py `plan` decides every unit before
+# any runs (THE ONE DECISION; its module note lists the seven invariants): a unit is taken from a prior only when the
+# keys capi_build.sh wrote beside the library are bound to the bytes under test, its key (tools/ops/capi_split.py
+# keys: raw bytes of its sources, the front's, its table, references, reached units, flags, toolchain, build steps and
+# environment) equals the prior's, its library bytes (split: its own and its reached units'; single: the whole
+# library) are the prior's, under the same harness and library form, and its prior run passed whole. A taken unit's
+# directory says `reused`; the merge and the admission read its cells with the others. Anything unknown runs.
 UNMEASURED_KB=4194304
 unit_mem_tsv="$ROOT/tools/ops/core_verify_unit_mem.tsv"
 units_all=$(sed -n 's/^comptime VERIFY_TABLE_UNITS: StaticString = "\(.*\)"$/\1/p' "$SRC/core/verify_table.mojo" \
@@ -201,94 +209,27 @@ for t in timeout gtimeout; do
 done
 [ -n "$TIMEOUT" ] || echo "parts plan: no timeout command (GNU timeout or gtimeout): --unit-timeout $unit_timeout is NOT enforced" >> "$out/SUMMARY.txt"
 TIMEWRAP=""; /usr/bin/time -v true > /dev/null 2>&1 && TIMEWRAP=gnu
-# THE REUSE KEYS OF THE LIBRARY UNDER TEST (audit cicd-eval, 2026-12-10). Were: `capi_split.py keys` over THIS
-# checkout, which need not be the tree, the flags or the defines the library in --lib-dir was built from, so a verdict
-# could be recorded under a key that did not describe what ran. Now: the keys tools/ops/capi_build.sh wrote beside the
-# library it built (lib<name>.unit-keys.json: its tree, its flags, its build environment), taken only when the files
-# they name still have the bytes they were written for (the library, for the split form units.json and every unit
-# library it lists, libMojolearnMath). Copied to OUT/unit-keys.json only then: a run without them is never reused
-# later, and takes no reuse now. A failure only turns reuse off; it never changes what runs.
-keys_ok=0
-lib_keys="$libdir/lib$name.unit-keys.json"
-if [ ! -s "$lib_keys" ]; then
-    echo "reuse keys: none (no $lib_keys: a library built before capi_build.sh wrote keys, or a build of chosen units)" > "$out/unit-keys.log"
-elif "$PY" - "$lib_keys" "$libdir" > "$out/unit-keys.log" 2>&1 <<'PY'
-import hashlib
-import json
-import sys
-from pathlib import Path
-
-
-def sha(p):
-    h = hashlib.sha256()
-    with open(p, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 24), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-doc = json.load(open(sys.argv[1]))
-d = Path(sys.argv[2])
-libs = doc.get("libraries") or {}
-if not libs or not doc.get("units"):
-    sys.exit("reuse keys: the keys file names no library or no unit")
-for fname, want in sorted(libs.items()):
-    if want == "-" or not (d / fname).is_file() or sha(d / fname) != want:
-        sys.exit("reuse keys: %s in %s is not the file the keys were written for" % (fname, d))
-    if fname == "units.json":
-        for row in json.load(open(d / fname)).get("units", []):
-            f = d / str(row.get("file", ""))
-            if not row.get("sha256") or not f.is_file() or sha(f) != row["sha256"]:
-                sys.exit("reuse keys: unit library %s is not the one units.json recorded" % f.name)
-print("reuse keys: %s describes the library's bytes" % sys.argv[1])
-PY
-then
-    cp "$lib_keys" "$out/unit-keys.json" && keys_ok=1
-fi
-# THE HARNESS beside the library (audit cicd-eval): the verify runner a unit runs through (python_capi/mojolearn_capi,
-# the C library's loader and `verify --units`), the merge and this script. A verdict is reused only under the same
-# harness: AGENTS.md "Verify once": a record is valid by "the compiled binaries the lanes load, the lane harness and
-# the fixtures"
-harness=$("$PY" - "$ROOT" <<'PY' 2> /dev/null
-import hashlib
-import sys
-from pathlib import Path
-r = Path(sys.argv[1])
-files = sorted((r / "python_capi" / "mojolearn_capi").rglob("*.py"))
-files += [r / "tools" / "ops" / "core_verify_merge.py", r / "tools" / "ops" / "core_verify_column.sh"]
-h = hashlib.sha256()
-for p in files:
-    h.update(p.relative_to(r).as_posix().encode() + b"\0" + (hashlib.sha256(p.read_bytes()).digest() if p.is_file() else b"-"))
-print(h.hexdigest())
-PY
-)
-[ -n "$harness" ] || { keys_ok=0; echo "reuse keys: the harness digest failed: no reuse" >> "$out/unit-keys.log"; }
-# THE LIBRARY'S FORM BESIDE THE KEYS (lane cicd-eval, 2026-12-10): the keys are source keys, and one source compiles to
-# two libraries, the split one (units.json beside it: a unit's code in its own .so) and the single one (everything in
-# one compile, inlined across families), whose bits need not agree before the verify says so; a verdict of one form is
-# never reused for the other. Written always; reuse requires the prior run's line to be the same (a prior run without
-# the file is not reused). Audit cicd-eval: the line also carries the harness digest (above), so a verdict is reused
-# only under the same runner, merge and column script.
-lib_form="single"; [ -f "$libdir/units.json" ] && lib_form="split"
-lib_form="$lib_form $name harness=${harness:--}"
-echo "$lib_form" > "$out/library-form"
-key_of() { "$PY" -c 'import json,sys; print(((json.load(open(sys.argv[1])).get("units") or {}).get(sys.argv[2]) or {}).get("key",""))' "$1" "$2" 2>/dev/null; }
+# THE REUSE DECISION (lane changed-only, 2026-12-10; was the keys check, the harness digest, the library-form line and a
+# per-unit key compare written here, moved whole into tools/release_changed.py so that one function decides it for
+# every caller). `plan` binds the keys capi_build.sh wrote beside the library (lib<name>.unit-keys.json) to the bytes
+# under test (invariants 1 and 3), writes OUT/library-form (form, library, harness digest: invariant 6) and, only when
+# bound, OUT/unit-keys.json (a run without them is never reused later), decides every unit against the priors and
+# writes each UNCHANGED unit's prior record into OUT/units/<unit>/ (marked `reused`). Without --reuse-unchanged no
+# unit is taken (invariant 7). A failure of the plan only turns reuse off: every unit then runs.
 mkdir -p "$out/units"
-run_unit() {  # run_unit <unit>: in the background, its directory under OUT/units
+plan_args=(--lib-dir "$libdir" --name "$name" --out "$out" --units "$units_merged")
+[ "$allow_owed" = 1 ] && plan_args+=(--allow-owed)
+for p in ${reuse_priors[@]+"${reuse_priors[@]}"}; do plan_args+=(--prior "$p"); done
+if ! "$PY" "$ROOT/tools/release_changed.py" plan "${plan_args[@]}" > "$out/reuse-plan.log" 2>&1; then
+    echo "reuse plan failed (reuse-plan.log): every unit runs" >> "$out/SUMMARY.txt"
+    for u in $units_merged; do rm -rf "$out/units/$u"; done
+    rm -f "$out/unit-keys.json"
+fi
+echo "$(tail -n 1 "$out/reuse-plan.log" 2> /dev/null)" >> "$out/SUMMARY.txt"
+run_unit() {  # run_unit <unit>: in the background, its directory under OUT/units; a unit the plan took is not run
     local u=$1 d="$out/units/$1"
+    [ -f "$d/reused" ] && return
     rm -rf "$d"; mkdir -p "$d"
-    if [ -n "$reuse_dir" ] && [ "$keys_ok" = 1 ] && [ -s "$reuse_dir/unit-keys.json" ] \
-            && [ "$(cat "$reuse_dir/library-form" 2> /dev/null)" = "$lib_form" ]; then
-        local now prior prc
-        now=$(key_of "$out/unit-keys.json" "$u"); prior=$(key_of "$reuse_dir/unit-keys.json" "$u")
-        prc=$(cat "$reuse_dir/units/$u/rc" 2>/dev/null)
-        if [ -n "$now" ] && [ "$now" = "$prior" ] && [ -s "$reuse_dir/units/$u/core-verify.json" ] \
-                && { [ "$prc" = 0 ] || { [ "$prc" = 5 ] && [ "$allow_owed" = 1 ]; }; }; then
-            cp -p "$reuse_dir/units/$u/core-verify.json" "$reuse_dir/units/$u/core-verify.log" "$d/" 2>/dev/null
-            echo "$prc" > "$d/rc"; echo 0 > "$d/seconds"; echo "$reuse_dir key $now" > "$d/reused"
-            return
-        fi
-    fi
     (
         start=$(date +%s)
         wrap=(); [ "$TIMEWRAP" = gnu ] && wrap=(/usr/bin/time -v -o "$d/time.txt")
@@ -320,6 +261,10 @@ for u in $units_merged; do
     echo "unit $u rc=$(cat "$out/units/$u/rc" 2>/dev/null || echo none) seconds=$(cat "$out/units/$u/seconds" 2>/dev/null || echo -)$([ -f "$out/units/$u/reused" ] && echo ' reused')" >> "$out/SUMMARY.txt"
 done
 echo "verify rc=$verify_rc core-verify.log (merged from $n_units units; busy cores $( [ -s "$busy_file" ] && busy_of "$busy_file" || echo 'not sampled') of $cores)" >> "$out/SUMMARY.txt"
+# this run as one record file (lane changed-only): what a later run of this column reuses from (its passed units only,
+# and its keys only when they were bound); a failure to pack changes no verdict
+"$PY" "$ROOT/tools/release_changed.py" pack "$out" "$out/column.record.json.gz" > /dev/null 2>> "$out/reuse-plan.log" \
+    || echo "record pack failed (reuse-plan.log): this run is not reusable later" >> "$out/SUMMARY.txt"
 run tamper tamper.log "$PY" -m mojolearn_capi verify --tamper-test
 tamper_rc=$?
 # round 2: the shipped catalog models (mojolearn_capi/models/*.onnx, MNIST) run by the core's verify_catalog_entry
