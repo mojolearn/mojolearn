@@ -1,14 +1,14 @@
 classdef ImportedTreeModel < mojolearn.Model
-%IMPORTEDTREEMODEL  A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn.
+%IMPORTEDTREEMODEL  A tree ensemble imported from an XGBoost JSON, CatBoost JSON or LightGBM text model.
 %
 %   m = mojolearn.ImportedTreeModel(Name, Value, ...) makes an unfitted model (the constructor's checks run now, in the core);
 %   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python name.
-%   X may be a table of numeric and logical variables (a cell of numbers is read as its numbers; a text or categorical variable is refused).
+%   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical variables as categories (cat_features).
 %
 %   Parameters (name-value; [] is Python's None):
 %     model_file: Path of the saved model (read by the core) (str|None, default null).
-%     model_str: The model's text (XGBoost JSON or LightGBM text) (str|None, default null).
-%     format: 'auto', 'xgboost' or 'lightgbm' (str, default "auto").
+%     model_str: The model's text (XGBoost JSON, CatBoost JSON or LightGBM text) (str|None, default null).
+%     format: 'auto', 'xgboost', 'lightgbm' or 'catboost' (str, default "auto").
 %     numeric_mode: Numeric mode for this estimator; None uses the library's (str|None, default null). Kernels exist for: identical, fast.
 %     device: Where predictions run (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Fitted attributes (properties): n_features_in_, n_outputs_, n_trees_, n_iterations_, n_classes_, objective_, format_, feature_names, classes_
@@ -22,7 +22,7 @@ classdef ImportedTreeModel < mojolearn.Model
         n_iterations_  % Number of boosting iterations.
         n_classes_  % Number of classes, for a classifier objective only.
         objective_  % The objective the model was trained with, as the source library names it.
-        format_  % The model's format: 'xgboost' or 'lightgbm'.
+        format_  % The model's format: 'xgboost', 'lightgbm' or 'catboost'.
         feature_names  % The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when none were given).
         classes_  % The class labels 0 .. n_classes_ - 1, for a classifier objective only.
     end

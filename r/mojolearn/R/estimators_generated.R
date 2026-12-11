@@ -750,7 +750,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "204094383815827558"
+.ml_schema_hash <- "169141209515605079"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L)
@@ -2602,7 +2602,7 @@ permutation_explainer <- function(model, data, ..., random_state = NULL, numeric
   .ml_model("PermutationExplainer", c(list(model = model, data = data, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(model), !missing(data), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("permutation_explainer", 2L, ...)))
 }
 
-# imported_tree_model: A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn. (man/imported_tree_model.Rd)
+# imported_tree_model: A tree ensemble imported from an XGBoost JSON, CatBoost JSON or LightGBM text model. (man/imported_tree_model.Rd)
 imported_tree_model <- function(model_file = NULL, ..., model_str = NULL, format = "auto", numeric_mode = NULL, device = NULL) {
   .ml_model("ImportedTreeModel", c(list(model_file = model_file, model_str = model_str, format = format, numeric_mode = numeric_mode, device = device)[c(!missing(model_file), !missing(model_str), !missing(format), !missing(numeric_mode), !missing(device))], .ml_extra("imported_tree_model", 1L, ...)))
 }

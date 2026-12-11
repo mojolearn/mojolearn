@@ -900,7 +900,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 204094383815827558
+comptime MOJO_API_SCHEMA_HASH = 169141209515605079
 
 
 trait MojolearnModel:
@@ -8183,12 +8183,12 @@ struct PermutationExplainer(MojolearnModelFile, Movable):
 
 
 struct ImportedTreeModel(MojolearnModel, Movable):
-    """A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn"""
+    """A tree ensemble imported from an XGBoost JSON, CatBoost JSON or LightGBM text model"""
 
     var member: Member
 
     def __init__(out self, model_file: Optional[String] = None, *, model_str: Optional[String] = None, format: String = "auto", numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
-        """A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn (the Python class's parameters, names, order and defaults)."""
+        """A tree ensemble imported from an XGBoost JSON, CatBoost JSON or LightGBM text model (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "model_file", named_opt_text(model_file))
@@ -8208,6 +8208,10 @@ struct ImportedTreeModel(MojolearnModel, Movable):
     def predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`predict`: X -> F32[n,k]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT, x, rows, cols)
+
+    def predict(mut self, mut x: Table) raises -> List[Float32]:
+        """`predict`: X -> F32[n,k]."""
+        return apply_float32(self.member, MEMBER_OP_PREDICT, x)
 
     def n_features_in_(self) raises -> Int:
         """Number of features the model reads (shape scalar, I64)."""
@@ -8234,7 +8238,7 @@ struct ImportedTreeModel(MojolearnModel, Movable):
         return self.member.attribute_text(String("objective_"))
 
     def format_(self) raises -> String:
-        """The model's format: 'xgboost' or 'lightgbm' (UTF-8 text)."""
+        """The model's format: 'xgboost', 'lightgbm' or 'catboost' (UTF-8 text)."""
         return self.member.attribute_text(String("format_"))
 
     def classes_(self) raises -> List[Float64]:

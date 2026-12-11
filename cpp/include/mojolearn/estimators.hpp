@@ -214,7 +214,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 204094383815827558LL;
+inline constexpr std::int64_t schema_hash = 169141209515605079LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -2971,7 +2971,7 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features in data.
 };
 
-/// A tree ensemble trained by XGBoost or LightGBM, predicted by mojolearn.
+/// A tree ensemble imported from an XGBoost JSON, CatBoost JSON or LightGBM text model.
 ///
 /// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
@@ -2980,8 +2980,8 @@ class ImportedTreeModel : public Model {
 public:
     struct Params {
         std::optional<Value> model_file;  ///< str or None, default None: Path of the saved model (read by the core).
-        std::optional<Value> model_str;  ///< str or None, default None: The model's text (XGBoost JSON or LightGBM text).
-        std::optional<Value> format;  ///< str, default 'auto': 'auto', 'xgboost' or 'lightgbm'.
+        std::optional<Value> model_str;  ///< str or None, default None: The model's text (XGBoost JSON, CatBoost JSON or LightGBM text).
+        std::optional<Value> format;  ///< str, default 'auto': 'auto', 'xgboost', 'lightgbm' or 'catboost'.
         std::optional<Value> numeric_mode;  ///< str or None, default None: Numeric mode for this estimator; None uses the library's. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> device;  ///< str or None, default None: Where predictions run. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"model_file", &Params::model_file}, {"model_str", &Params::model_str}, {"format", &Params::format}, {"numeric_mode", &Params::numeric_mode}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
@@ -2999,7 +2999,7 @@ public:
     std::int64_t n_iterations_() { return integer_attribute("n_iterations_"); }  ///< n_iterations_: Number of boosting iterations.
     std::int64_t n_classes_() { return integer_attribute("n_classes_"); }  ///< n_classes_: Number of classes, for a classifier objective only.
     std::string objective_() { return text_attribute("objective_"); }  ///< objective_: The objective the model was trained with, as the source library names it.
-    std::string format_() { return text_attribute("format_"); }  ///< format_: The model's format: 'xgboost' or 'lightgbm'.
+    std::string format_() { return text_attribute("format_"); }  ///< format_: The model's format: 'xgboost', 'lightgbm' or 'catboost'.
     std::vector<std::string> feature_names() { return texts_attribute("feature_names"); }  ///< feature_names: The feature names stored in the model file, or None when it stores none (LightGBM stores Column_0, ... when none were given).
     template <class T = std::int64_t> Matrix<T> classes_() { return attribute<T>("classes_"); }  ///< classes_: The class labels 0 .. n_classes_ - 1, for a classifier objective only.
 };
