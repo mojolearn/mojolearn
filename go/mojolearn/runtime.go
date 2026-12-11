@@ -3803,7 +3803,9 @@ func (m *Model) OptionalItems(name string) ([]*int64, error) {
 	if form[0] == C.MOJOLEARN_PRESENT_NONE {
 		return nil, nil
 	}
-	var items C.int64_t
+	// (lane adopt-go-cpp, R13: an attribute that is not a list is refused by the core in its words, never a count of -1
+	// that sized a slice here)
+	items := C.int64_t(C.MOJOLEARN_ITEMS_REFUSE)
 	if err := m.do("attribute_items", func() C.int64_t {
 		return C.mojolearn_estimator_attribute_items(m.cname, state, cn, &items)
 	}); err != nil {
@@ -3851,16 +3853,13 @@ func attributeByteItems(m *Model, name string) ([][]byte, error) {
 	}
 	cn := keyCString(name) // an attribute name: interned
 	state := C.int64_t(m.state.Load())
-	var items C.int64_t
+	// lane adopt-go-cpp (core-forms R13): *items given as MOJOLEARN_ITEMS_REFUSE: an attribute that is not a list is
+	// refused by the core in its one text (deleted: this runtime's test of -1 and its own TypeError words)
+	items := C.int64_t(C.MOJOLEARN_ITEMS_REFUSE)
 	if err := m.do("attribute_items", func() C.int64_t {
 		return C.mojolearn_estimator_attribute_items(m.cname, state, cn, &items)
 	}); err != nil {
 		return nil, err
-	}
-	if items < 0 {
-		// (the header: -1 for an attribute that is not a list)
-		return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s's attribute %s is not a list attribute", m.name,
-			name))
 	}
 	out := make([][]byte, int(items))
 	// driver-loop: over the list's items (one sizing and one copy call each), once per read
