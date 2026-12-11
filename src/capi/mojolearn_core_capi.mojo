@@ -96,7 +96,7 @@ from core.admitted_weights import admitted_fill  # lane doors-meta D6: a 0-d sam
 from core.index_base import index_base_add as _add_base  # the body moved unchanged (lane split-coremove, 2026-12-08)
 from core.member_host_surface import member_host_defaults, member_host_shape, member_host_shape_from_fit
 from core.member_host_door import (
-    member_host_apply, member_host_outputs_sized, member_host_labels_restore,
+    member_host_outputs_sized, member_host_labels_restore,
     member_host_named_refusal, MemberNamed,
     member_host_call, member_host_nested, member_host_grid, member_host_folds, member_host_no_method,
 )
