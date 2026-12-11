@@ -460,7 +460,28 @@ struct FunctionCase {
     refusal: Option<Refusal>,
     twice: bool,
     cases: Vec<FnCase>,
+    /// audit r8-cpp-rust: the record's "verify" values (the core verify lane's succeeding call) when they need no made
+    /// state and no array: the other values the stated refusal is given beside its param when no inline case succeeds
+    verify_base: Option<FnCase>,
 }
+
+/// audit r8-cpp-rust: the stated refusals no replay could reach (no succeeding case, no verify values, no refused case
+/// of the same words; or a function this column does not run), counted and printed. Round 8's C++ log had 17; the
+/// verify values and same-words refused cases reach 8 of them. A function this column does not run is LEFT by its
+/// column refusal (parallel_classical's 3 on a CPU library); any other LEFT one must be of this list, else the run
+/// fails: tokenizer_for and diffusion_pseudotime (their verify values make an estimator state), read_pairs,
+/// verify_compare and verify_challenge (they read files), single_cell_plan (no case). As the C++ runner's list.
+const SCHEMA_REFUSALS_LEFT_OK: [&str; 6] = [
+    "lm_corpus.tokenizer_for",
+    "manifold.diffusion_pseudotime",
+    "adapters.medimage.read_pairs",
+    "verify_compare",
+    "verify_challenge",
+    "adapters.single_cell.single_cell_plan",
+];
+static SCHEMA_REFUSALS_LEFT: AtomicUsize = AtomicUsize::new(0);
+/// audit r8-cpp-rust: function cases of another column (the C runner's case_skip), not replayed: counted and printed.
+static FUNCTION_CASES_OTHER_COLUMN: AtomicUsize = AtomicUsize::new(0);
 
 /// The case file as the tests replay it.
 #[derive(Debug, Default)]
@@ -866,12 +887,23 @@ fn function_record(f: &Node, out: &mut Cases) -> Result<(), String> {
         }
     }
     let skip = f.get("skip");
+    // audit r8-cpp-rust: the verify lane's values, read as a case (values only: one that makes a state or takes arrays
+    // is not a stand-in here)
+    let v = f.get("verify");
+    let verify_base = if v.truthy() && !v.get("makes").truthy() && v.get("arrays").items().is_empty()
+        && !v.get("values").items().is_empty()
+    {
+        fn_case(v).ok()
+    } else {
+        None
+    };
     out.functions.push(FunctionCase {
         skip: skip.truthy().then(|| skip.text().map_or_else(|| format!("{skip:?}"), str::to_owned)),
         unknown_keyword: f.get("unknown_keyword").str_or("").to_owned(),
         refusal,
         twice: f.get("twice").truthy(),
         cases,
+        verify_base,
         path,
     });
     Ok(())
@@ -1416,6 +1448,9 @@ fn call_case(path: &str, case: Option<&FnCase>, extra: Option<(&str, Value)>) ->
     let mut values: Vec<(&str, Value)> =
         case.map(|c| c.values.iter().map(|(k, v)| (k.as_str(), value(v))).collect()).unwrap_or_default();
     if let Some(extra) = extra {
+        // (audit r8-cpp-rust: the stated refusal's param REPLACES the case's own value of it, as the C++ runner sets it;
+        // it was given twice when the case gives it, as the verify values give mc_barrier's flag)
+        values.retain(|(k, _)| *k != extra.0);
         values.push(extra);
     }
     call_function(path, &views, &values)
@@ -1553,7 +1588,7 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
     // same call twice gives the same outputs; the schema's refusal and the unknown keyword in the function's words,
     // with the first case's arrays where the function requires arrays (a function with required arrays and no case
     // owes one: owes_case, its C smoke covers it)
-    report(each(&cases().functions, |f, failures| {
+    let failures = each(&cases().functions, |f, failures| {
         if f.skip.is_some() {
             return;
         }
@@ -1570,7 +1605,10 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
         for (k, case) in f.cases.iter().enumerate() {
             match member_cases::column_matches(&case.column, &col) {
                 Some(true) => here.push((k, case)),
-                Some(false) => {}
+                // (audit r8-cpp-rust: counted and printed below, never silent)
+                Some(false) => {
+                    FUNCTION_CASES_OTHER_COLUMN.fetch_add(1, Ordering::Relaxed);
+                }
                 None => failures.push(format!("{} case {k}: a column word {:?} this runner does not know", f.path, case.column)),
             }
         }
@@ -1645,7 +1683,17 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
         }
         // the arrays of the first case of this column that SUCCEEDS (a refused case's own values would be refused
         // first, in other words), as the C++ runner takes them
-        let first = here.iter().map(|&(_, c)| c).find(|c| c.refusal.is_none());
+        let succeeding = here.iter().map(|&(_, c)| c).find(|c| c.refusal.is_none());
+        // audit r8-cpp-rust: with no succeeding case, the function's other values come from a refused case of this
+        // column refused in the stated refusal's very words (its values reach that check: forecast_arima's estimator,
+        // require_vocabulary's tokenizer, verify_install_reference's produced), else from the verify lane's values (a
+        // succeeding call: cheby1 / cheby2, mc_barrier / mc_american), so the stated refusal is compared, not LEFT
+        let first = succeeding
+            .or_else(|| {
+                let text = f.refusal.as_ref().map(|r| r.text.as_str())?;
+                here.iter().map(|&(_, c)| c).find(|c| c.refusal.as_deref() == Some(text))
+            })
+            .or(f.verify_base.as_ref());
         if first.is_none() {
             match required_arrays(&f.path) {
                 Ok(0) => {}
@@ -1671,13 +1719,29 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
                     let other_column = words.contains("has no kernel on this library's column");
                     if (missing || other_column) && words != r.text {
                         println!("LEFT: {}: its stated refusal needs values no succeeding case gives ({words})", f.path);
+                        SCHEMA_REFUSALS_LEFT.fetch_add(1, Ordering::Relaxed);
+                        if !other_column && !SCHEMA_REFUSALS_LEFT_OK.contains(&f.path.as_str()) {
+                            failures.push(format!(
+                                "{}: its stated refusal was LEFT, and it is not one of the functions stated to have no \
+                                 values that reach it (SCHEMA_REFUSALS_LEFT_OK)",
+                                f.path
+                            ));
+                        }
                         return;
                     }
                 }
             }
             expect_refused(failures, &format!("{} {}={:?}", f.path, r.param, r.value), got, &r.text);
         }
-    }));
+    });
+    // audit r8-cpp-rust: the LEFT stated refusals counted and printed (each a listed function's or another column's)
+    let left = SCHEMA_REFUSALS_LEFT.load(Ordering::Relaxed);
+    println!("function stated refusals LEFT: {left} (each a listed function or another column's)");
+    println!(
+        "function cases of another column, not replayed here: {}",
+        FUNCTION_CASES_OTHER_COLUMN.load(Ordering::Relaxed)
+    );
+    report(failures);
 }
 
 /// A fit on rows x outputs labels answers a list-form method's per-output form as one (n, k_j) part per output, k_j the

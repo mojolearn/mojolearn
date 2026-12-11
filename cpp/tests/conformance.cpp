@@ -189,6 +189,20 @@ bool load(CaseFile &cases) {
 /// What the runner leaves out, with its reason (a skip is never silent): printed, never counted as a pass or a failure.
 void note(const std::string &left) { std::printf("LEFT: %s\n", left.c_str()); }
 
+/// audit r8-cpp-rust: the stated function refusals no replay can reach, counted and printed in the summary. Round 8 had
+/// 17; a refused case in the same words or the verify lane's values reach 8 of them. A function this column does not
+/// run is LEFT by its column refusal (parallel_classical's 3 on a CPU library); any other LEFT one must be of this list
+/// (no succeeding case, no verify values without a made state, no refused case in the same words), else the run fails:
+/// tokenizer_for and diffusion_pseudotime (their verify values make an estimator state), read_pairs, verify_compare and
+/// verify_challenge (they read files), single_cell_plan (no case).
+std::size_t g_refusals_left = 0;
+/// audit r8-cpp-rust: function cases of another column (a "gpu" case on a CPU library), not replayed, as the C
+/// runner's case_skip: counted and printed in the summary.
+std::size_t g_cases_other_column = 0;
+const char *const kRefusalsLeftOk[] = {"lm_corpus.tokenizer_for", "manifold.diffusion_pseudotime",
+                                       "adapters.medimage.read_pairs", "verify_compare", "verify_challenge",
+                                       "adapters.single_cell.single_cell_plan"};
+
 // ---- values (a value read AS ITS KIND first: plan.stated_value) -------------------------------------------------------
 
 bool stated_int(const Node &v, std::int64_t &out) {
@@ -1541,7 +1555,10 @@ void function_record(const Node &f, const mojolearn::Column &col) {
                                       " this runner does not know");
             continue;
         }
-        if (here == 0) continue;
+        if (here == 0) {
+            ++g_cases_other_column;  // (audit r8-cpp-rust: counted and printed in the summary, never silent)
+            continue;
+        }
         cases.push_back(std::move(c));
     }
     struct Call {
@@ -1598,6 +1615,29 @@ void function_record(const Node &f, const mojolearn::Column &col) {
             break;
         }
     }
+    // audit r8-cpp-rust: with no succeeding case, the function's other values come from a refused case of this column
+    // refused in the stated refusal's very words (its values reach that check: forecast_arima's estimator,
+    // require_vocabulary's tokenizer, verify_install_reference's produced), else from the record's verify values (the
+    // core verify lane's succeeding call, when it makes no state and takes no array: cheby1 / cheby2, mc_barrier /
+    // mc_american), so the stated refusal is compared, not LEFT
+    const Node stated = f.get("refusal");
+    if (good == nullptr && !stated.null()) {
+        for (const FunctionCase &c : cases) {
+            if (c.refused && c.refusal == stated.get("text").text()) {
+                good = &c;
+                break;
+            }
+        }
+    }
+    FunctionCase verified;
+    if (good == nullptr) {
+        const Node v = f.get("verify");
+        std::string unused;
+        if (v.kind() == 'o' && v.get("makes").null() && v.get("arrays").items().empty() &&
+            !v.get("values").items().empty() && function_case(v, verified, unused)) {
+            good = &verified;
+        }
+    }
     if (f.get("owes_case").truthy()) note(path + " owes a case (no inline case in the schema)");
     std::int64_t required = 0;
     try {
@@ -1652,6 +1692,13 @@ void function_record(const Node &f, const mojolearn::Column &col) {
             const bool other_column = got.find("has no kernel on this library's column") != std::string::npos;
             if ((missing || other_column) && got != r.get("text").text()) {
                 note(path + ": its stated refusal needs values no succeeding case gives (" + got + ")");
+                ++g_refusals_left;  // (audit r8-cpp-rust: counted, printed in the summary)
+                bool listed = other_column;
+                for (const char *ok : kRefusalsLeftOk) listed = listed || path == ok;  // small-loop(six names)
+                if (!listed) {
+                    check::fail(__LINE__, path + ": its stated refusal was LEFT, and it is not one of the functions "
+                                                 "stated to have no values that reach it (kRefusalsLeftOk)");
+                }
                 return;
             }
             if (got == r.get("text").text()) {
@@ -1789,6 +1836,8 @@ int main(int argc, char **argv) {
         replayed += static_cast<std::size_t>(member_case_record(cases.member_cases[k], col));
     }
     std::printf("member cases: %zu replayed, %zu of another column or skipped\n", replayed, mine - replayed);
+    std::printf("function stated refusals LEFT: %zu (each a listed function or another column's)\n", g_refusals_left);
+    std::printf("function cases of another column, not replayed here: %zu\n", g_cases_other_column);
 
     // the list form of a method (S records), on the first shard only
     if (shard == 0) {

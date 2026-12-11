@@ -822,6 +822,11 @@ func TestFunctionConformance(t *testing.T) {
 			for i, ic := range fc.cases {
 				switch mcColumnMatches(ic.column, col) {
 				case 0:
+					// (audit r8-cpp-rust: a visible SKIP, counted by the test report, never silent)
+					column := ic.column
+					t.Run(fmt.Sprintf("case%d", i), func(t *testing.T) {
+						t.Skipf("a case of column %q, not this library's (the C runner's case_skip)", column)
+					})
 					continue
 				case -1:
 					t.Errorf("%s case %d: a column word %q this runner does not know", fc.path, i, ic.column)
