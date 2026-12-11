@@ -21,9 +21,13 @@ margin is a sum of exact terms (the reference's own tree walk, done by hand from
 from std.math import nan
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
+from checks.native_tests.oracle_fixture import ORACLE_ROOT, oracle_check_out, oracle_read, widen
+from core.admission_table import TABLE_INFO_WORDS
+from core.category_map import category_key_text
 from checks.numerics import identical_sigmoid, identical_exp, identical_div, identical_mul, identical_log, ftz
 from xtrees.tree_import import imp_f32_down, IMP_FORMAT_AUTO, IMP_META_WORDS, IMP_META_GROUPS, IMP_META_TREES
 from xtrees.tree_import import IMP_META_CLASSES, IMP_META_LINEAR
+from xtrees.tree_import import IMP_FORMAT_CATBOOST, IMP_META_FORMAT
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF
 from xtrees.tree_import_host import import_load, import_predict, import_release, import_feature_names
 
@@ -429,6 +433,80 @@ def test_feature_names() raises:
     require(len(import_feature_names(hx)) == 0, "an XGBoost model with an empty feature_names stores none")
     import_release(hx)
     _ = meta^  # import_load wrote the words through its address
+
+
+def _catboost_export(name: String, format: Int) raises:
+    var base = String(ORACLE_ROOT) + "/catboost_import/" + name
+    var fx = oracle_read(base + ".oracle", "catboost_import")
+    require(len(fx.cases) == 1, name + ": oracle case")
+    ref c = fx.cases[0]
+    var n = c.items
+    var d = c.word("columns", 0)
+    var nt = c.word("trees", 0)
+    var keyed = c.word("categories", 0)
+    var keys = List[UInt64](length=keyed * n, fill=0)
+    var info = List[Int64](length=keyed * TABLE_INFO_WORDS, fill=0)
+    if keyed:
+        var f = open(base + ".categories", "r")
+        var text = f.read()
+        f.close()
+        var lines = text.splitlines()
+        require(len(lines) == keyed, name + ": keyed columns")
+        for col in range(keyed):  # one info row and key buffer per categorical input column
+            var fields = lines[col].split("\t")
+            require(len(fields) == n + 1, name + ": probe categories")
+            info[col * TABLE_INFO_WORDS] = Int64(Int(String(fields[0])))
+            for row in range(n):
+                var value = String(fields[row + 1])
+                keys[col * n + row] = category_key_text(Int(value.unsafe_ptr()), value.byte_length())
+                _ = value^
+    var meta = List[Int32](length=IMP_META_WORDS, fill=0)
+    var h = import_load(base + ".json", True, format, Int(meta.unsafe_ptr()))
+    try:
+        require(Int(meta[IMP_META_FORMAT]) == IMP_FORMAT_CATBOOST, name + ": format detection")
+        require(Int(meta[IMP_META_TREES]) == nt, name + ": tree count")
+        var margins = List[Float32](length=n, fill=-12345)
+        var leaves = List[Int32](length=n * nt, fill=-1)
+        var x_addr = Int(c.ins[0].words.unsafe_ptr())
+        var keys_addr = Int(keys.unsafe_ptr()) if keyed else 0
+        var info_addr = Int(info.unsafe_ptr()) if keyed else 0
+        import_predict(h, x_addr, Int(margins.unsafe_ptr()), n, d, IMP_KIND_MARGIN, 0, nt,
+                       0.0, False, keys_addr, info_addr, keyed)
+        import_predict(h, x_addr, Int(leaves.unsafe_ptr()), n, d, IMP_KIND_LEAF, 0, nt,
+                       0.0, False, keys_addr, info_addr, keyed)
+        oracle_check_out(c, 0, widen(margins))
+        var leaf_numbers = List[Float64](capacity=n * nt)
+        for leaf in leaves:
+            leaf_numbers.append(Float64(leaf))
+        oracle_check_out(c, 1, leaf_numbers)
+        _ = keys^
+        _ = info^
+    except e:
+        import_release(h)
+        raise e^
+    import_release(h)
+
+
+def test_catboost_exported_models() raises:
+    _catboost_export("number", IMP_FORMAT_AUTO)
+    _catboost_export("onehot", IMP_FORMAT_CATBOOST)
+    _catboost_export("combination", IMP_FORMAT_AUTO)
+
+
+def test_catboost_invalid_split_and_missing_ctr_table() raises:
+    var dir = String(ORACLE_ROOT) + "/catboost_import/"
+    var onehot_file = open(dir + "onehot.json", "r")
+    var onehot = onehot_file.read()
+    onehot_file.close()
+    var bad = onehot.replace('"split_type":"OneHotFeature"', '"split_type":"UnknownSplit"')
+    require(bad != onehot, "one-hot export contains a categorical split")
+    _refused(bad, "CatBoost")
+    var ctr_file = open(dir + "combination.json", "r")
+    var combined = ctr_file.read()
+    ctr_file.close()
+    var missing = combined.replace('"ctr_data":', '"omitted_ctr_data":')
+    require(missing != combined, "combination export contains a CTR table")
+    _refused(missing, "CatBoost")
 
 
 def test_refusals() raises:
