@@ -177,6 +177,13 @@ func (m *Model) callDynamic(md *methodInfo, x, y Array, opts []CallOption) (Outp
 	if err != nil {
 		return nil, math.NaN(), err
 	}
+	if md.op == opFit {
+		// core-forms B2: a fit's result object names its Python class in "@result_class" (a form field, which the
+		// nested reader does not list): kept as an Output of that name (one read, only after a fit that kept a RESULT)
+		if class := resultText(result, "@result_class"); class != "" {
+			out = append(out, Output{Name: "@result_class", Array: TextValue(class)})
+		}
+	}
 	out, err = withNotices(out, result, m, md.readsNotices())
 	return out, value, err
 }
