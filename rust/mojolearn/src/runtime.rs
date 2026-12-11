@@ -4407,10 +4407,9 @@ impl Estimator {
     /// nonzero *result"), in that order. Once per call.
     #[allow(dead_code)] // a target of the GENERATED wrappers
     pub(crate) fn call_self(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<()> {
-        let mut yarg = Estimator::call_y(y)?;
-        // (a call's y is passed as given: never a fit's MOJOLEARN_LAYOUT_Y_MATRIX word, which named_handle or-s in for a
-        // call asking its notices)
-        yarg.matrix = false;
+        // (a call's y is passed as given: Estimator::invoke gives the fit's MOJOLEARN_LAYOUT_Y_MATRIX word to a fit
+        // only; deleted, audit of lane behind-c-a: this function's clearing of `matrix`, which undid the old rule)
+        let yarg = Estimator::call_y(y)?;
         self.noticed.set(false);
         let result = self.named_handle(info.op, info.flags() | sys::MOJOLEARN_CALL_NOTICES, &x, &yarg, options, ptr::null_mut())?;
         self.collect_warnings()?;
@@ -4581,79 +4580,10 @@ impl Estimator {
     /// The call of [`Estimator::named_raw`], its RESULT handle kept (freed when the handle goes).
     #[allow(clippy::too_many_arguments)] // the call's parts, each used once
     fn named_handle(&self, op: i64, flags: i64, x: &View<'_>, y: &YArg, options: Option<&Options<'_>>, value: *mut f64) -> Result<ResultHandle> {
-        let (w, w_len, w_dtype) = weights_of(options);
-        let xp = x.pass();
-        let mut packed = match options {
-            Some(o) => Packed::params(&o.keywords)?,
-            None => Packed::empty(),
-        };
-        if op == sys::MOJOLEARN_OP_FIT {
-            packed.classes(y.classes); // lane del-g1 (core12): a fit output's Target::codes count, as member_fit's
-        }
-        let (family, state) = (self.family, self.state);
-        // (lane adapters-thin, row 21: a fit's y carries the one y word, MOJOLEARN_LAYOUT_Y_MATRIX for a matrix)
-        let y_dtype = if flags & sys::MOJOLEARN_CALL_NOTICES != 0 { y.fit_dtype() } else { y.dtype };
-        // lane mrun-g1: the options' named arrays (Options::array) in the call's ARRAY BLOCK, each with its own rank,
-        // extents and dtype; audit of lane rust-offered: a fit's keyword arrays (Options::keyword_array) too, which a
-        // fit answering a RESULT dropped here (ArrayBlock: the one block builder); none: an empty block, as before
-        let block = ArrayBlock::of(options)?;
-        let mut result = 0i64;
-        let rc = self.locked(&packed.nested, || {
-            // SAFETY: as mojolearn_member_call (x NULL / 0 rows for a method without X: "takes x NULL"; y and weights
-            // by their counts); the keywords are `packed`'s n arrays; the array block the options' borrowed arrays
-            // (keys, pointers, ranks, extents and dtypes live locals, NULL when there are none); n_dst 0 (dsts, ranks,
-            // shapes, dtypes NULL: "may NOT be NULL with n_dst > 0"); value NULL or a live f64 (SCORE needs one); result
-            // a live local.
-            unsafe {
-                sys::mojolearn_member_call_named(
-                    family,
-                    state,
-                    op,
-                    xp.data(),
-                    x.rows,
-                    x.cols,
-                    xp.dtype(),
-                    y.data,
-                    y.rows,
-                    y.cols,
-                    y_dtype,
-                    w,
-                    w_len,
-                    w_dtype,
-                    packed.n(),
-                    packed.keys(),
-                    packed.kinds(),
-                    packed.numbers(),
-                    packed.integers(),
-                    packed.texts(),
-                    packed.tuples(),
-                    packed.handles(),
-                    block.n(),
-                    or_null(&block.key_ptrs),
-                    or_null(&block.ptrs),
-                    or_null(&block.ranks),
-                    or_null(&block.shapes),
-                    or_null(&block.dtypes),
-                    0,
-                    ptr::null(),
-                    ptr::null(),
-                    ptr::null(),
-                    ptr::null(),
-                    flags,
-                    value,
-                    &mut result,
-                )
-            }
-        });
-        drop(block); // (alive past the call: its pointers are read during it)
-        let result = ResultHandle(result); // freed at the end, after the error text is read below
-        if flags & sys::MOJOLEARN_CALL_NOTICES != 0 {
-            // a fit's call (ABI 15): MOJOLEARN_NOTICED is success with warnings to read (collect_warnings)
-            self.check_noticed("member_call_named", rc)?;
-        } else {
-            check("member_call_named", rc)?;
-        }
-        Ok(result)
+        // (audit of lane behind-c-a: the one call, Estimator::invoke, no dst; deleted: this function's own copy of the
+        // unsafe call. The y word is the fit's for op FIT / PARTIAL_FIT (was: for any call asking its warnings, which
+        // call_self undid by hand), the class count a fit's; the array block the options' (lane mrun-g1 / rust-offered))
+        self.invoke(op, flags, x, y, weights_of(options), Packed::of(options)?, &ArrayBlock::of(options)?, DstBlock::none(), value)
     }
 
     /// Fits by the method `fit` (by name: the generated structs call theirs without a lookup).
