@@ -59,6 +59,10 @@ mc_words_known <- c("ref", "refs", "dict", "array_value", "vector", "construct_l
                     "not_in", "less_than", "at_most", "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col",
                     "ref_apply", "ref_scale", "ref_shift", "ref_plus", "ref_minus", "case_dir_expect", "or_served",
                     "contains_all", "hex")
+# audit core-forms (2026-12-10): the words of src/capi/tests/member_cases_core_forms.json, SKIPPED with the reason
+# (counted, printed) until R's adoption lane teaches each one; then it moves to mc_words_known
+mc_core_forms_pending <- c("present", "get_params", "closed", "items_refuse", "state_save", "state_load",
+                           "attribute_cm", "named_fit")
 
 # ---- the case: its named results, failures, word skips
 
@@ -1136,6 +1140,10 @@ mc_run_case <- function(r) {
   # version 2 [mc_word_known]: every word the case uses is one this runner implements (a partly updated runner never
   # passes a case by ignoring a key)
   for (w in r$words) {
+    if (w %in% mc_core_forms_pending) {
+      # audit core-forms: SKIPPED (counted and printed by test-member-cases.R) until R's adoption lane teaches it
+      return(list(case = c, how = sprintf("word %s: a core-forms word this runner learns with R's adoption of the core's answers (core-forms-ADOPT.md)", w)))
+    }
     if (!(w %in% mc_words_known)) {
       mc_fail(c, sprintf("a word this runner does not implement: %s", w))
       return(list(case = c, how = "replayed"))

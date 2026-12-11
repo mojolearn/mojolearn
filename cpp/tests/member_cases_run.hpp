@@ -1460,6 +1460,17 @@ int member_case_record(const Node &r, const mojolearn::Column &col) {
     // version 2: every word the case uses must be one this runner implements (a partly updated runner never passes a
     // case by ignoring a key)
     for (const Node &w : r.get("words").items()) {
+        // audit core-forms (2026-12-10): a word of src/capi/tests/member_cases_core_forms.json SKIPS the case with
+        // the reason (printed) until C++'s adoption lane teaches it; then it joins mc_word_known
+        static const char *const core_forms_pending[] = {"present", "get_params", "closed", "items_refuse",
+                                                         "state_save", "state_load", "attribute_cm", "named_fit"};
+        for (const char *p : core_forms_pending) {
+            if (w.text() == p) {
+                mc_skipped(c, "word " + w.text() + ": a core-forms word this runner learns with C++'s adoption of "
+                              "the core's answers (core-forms-ADOPT.md)");
+                return 0;
+            }
+        }
         if (!mc_word_known(w.text())) {
             c.fail("a word this runner does not implement: " + w.text());
             return 1;

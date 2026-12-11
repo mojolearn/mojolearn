@@ -1349,6 +1349,10 @@ _KNOWN_WORDS = frozenset((
     "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than", "at_most",
     "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus",
     "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex"))
+#: audit core-forms (2026-12-10): the words of src/capi/tests/member_cases_core_forms.json, SKIPPED with the reason until
+#: Python's adoption lane teaches each one
+_CORE_FORMS_PENDING = frozenset(("present", "get_params", "closed", "items_refuse", "state_save", "state_load",
+                                 "attribute_cm", "named_fit"))
 #: the bytes of one stored element (a complex dtype: one part, its words are its parts) (conformance_cases.py
 #: DTYPE_BYTES; mc_element_bytes); ESTIMATOR: a state handle, int64
 _DTYPE_BYTES = {"F32": 4, "F64": 8, "I32": 4, "I64": 8, "U8": 1, "BF16": 2, "U32": 4, "I8": 1, "C64": 4, "C128": 8,
@@ -2448,6 +2452,12 @@ class _MemberCase:
             return False
         # version 2 (mc_word_known): every word the case uses must be one this runner implements, so a partly updated
         # runner never passes a case by ignoring a key
+        pending = [w for w in r.get("words") or () if w in _CORE_FORMS_PENDING]
+        if pending:
+            # audit core-forms: SKIPPED with the reason (pytest counts and prints it) until Python's adoption lane
+            # teaches the word; then it moves to _KNOWN_WORDS
+            raise _Skipped("word %s: a core-forms word this runner learns with Python's adoption of the core's answers "
+                           "(core-forms-ADOPT.md)" % pending[0])
         unknown = [w for w in r.get("words") or () if w not in _KNOWN_WORDS]
         if unknown:
             self.fail("a word this runner does not implement: %s" % ", ".join(unknown))

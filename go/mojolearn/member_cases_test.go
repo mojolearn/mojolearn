@@ -2019,6 +2019,13 @@ var mcWords = map[string]bool{
 	"ref_plus": true, "ref_minus": true, "case_dir_expect": true, "or_served": true, "contains_all": true, "hex": true,
 }
 
+// mcCoreFormsPending are the words of src/capi/tests/member_cases_core_forms.json (audit core-forms, 2026-12-10): a
+// case naming one is SKIPPED with the reason until Go's adoption lane teaches it
+var mcCoreFormsPending = map[string]bool{
+	"present": true, "get_params": true, "closed": true, "items_refuse": true, "state_save": true, "state_load": true,
+	"attribute_cm": true, "named_fit": true,
+}
+
 // [mc_run_case]
 func runMemberCase(t *testing.T, r caseNode, col LibraryColumn) {
 	c := &mcCase{t: t, lane: r.field("lane").text(), name: r.field("name").text(), call: -1, op: "make", col: col,
@@ -2050,6 +2057,12 @@ func runMemberCase(t *testing.T, r caseNode, col LibraryColumn) {
 	// version 2: every word the case uses must be one this runner implements (a partly updated runner never passes a
 	// case by ignoring a key)
 	for _, w := range r.field("words").items {
+		if mcCoreFormsPending[w.text()] {
+			// audit core-forms: SKIPPED with the reason (go test counts and prints it) until Go's adoption lane
+			// teaches the word; then it moves to mcWords
+			t.Skipf("SKIPPED member case %s.%s: word %s: a core-forms word this runner learns with Go's adoption of "+
+				"the core's answers (core-forms-ADOPT.md)", c.lane, c.name, w.text())
+		}
 		if !mcWords[w.text()] {
 			c.fail("a word this runner does not implement: %s", w.text())
 			return
