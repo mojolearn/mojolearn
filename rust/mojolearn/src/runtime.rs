@@ -2605,6 +2605,20 @@ impl ArrayBlock {
         Ok(b)
     }
 
+    /// A ragged call's items appended under one static `key` (audit of lane behind-c-a: call_ragged built its own block
+    /// and DROPPED the options' arrays): item i rank 1 of `lengths[i]` elements (`lengths` the caller's, alive past the
+    /// call), `parts[i]` its data and dtype word. Once per call; no element copied.
+    fn push_items(&mut self, key: &'static CStr, parts: &[(*const c_void, i64, i64)], lengths: &[i64]) {
+        for (p, len) in parts.iter().zip(lengths) {
+            // driver-loop: over the call's items (one view each)
+            self.key_ptrs.push(key.as_ptr());
+            self.ptrs.push(p.0);
+            self.ranks.push(1);
+            self.shapes.push(len as *const i64);
+            self.dtypes.push(p.2);
+        }
+    }
+
     /// The block's entry count (a handful: exact).
     fn n(&self) -> i64 {
         self.ptrs.len() as i64
@@ -4465,70 +4479,17 @@ impl Estimator {
 
     /// The ragged call: `parts` (each item's data, element count and dtype, borrowed from the caller's items for this
     /// call) as the array block, every key `key`, rank 1; the RESULT read once.
-    fn call_ragged(&self, op: i64, flags: i64, key: &CStr, parts: &[(*const c_void, i64, i64)], options: Option<&Options<'_>>) -> Result<Outputs> {
-        let n = parts.len();
-        let keys: Vec<*const c_char> = vec![key.as_ptr(); n];
-        let data: Vec<*const c_void> = parts.iter().map(|p| p.0).collect();
+    fn call_ragged(&self, op: i64, flags: i64, key: &'static CStr, parts: &[(*const c_void, i64, i64)], options: Option<&Options<'_>>) -> Result<Outputs> {
+        // the items' element counts, each item's shape (alive past the call)
         let lengths: Vec<i64> = parts.iter().map(|p| p.1).collect();
-        let shapes: Vec<*const i64> = lengths.iter().map(|l| l as *const i64).collect();
-        let ranks = vec![1i64; n];
-        let dtypes: Vec<i64> = parts.iter().map(|p| p.2).collect();
-        let packed = match options {
-            Some(o) => Packed::params(&o.keywords)?,
-            None => Packed::empty(),
-        };
-        let (family, state) = (self.family, self.state);
+        // (audit of lane behind-c-a: the options' arrays first (they were DROPPED here), then the items; the one call,
+        // Estimator::invoke, no X and no y, no dst; deleted: this function's own block and unsafe call)
+        let mut block = ArrayBlock::of(options)?;
+        block.push_items(key, parts, &lengths);
         let mut value = f64::NAN;
-        let mut result = 0i64;
-        let rc = self.locked(&packed.nested, || {
-            // SAFETY: as named_handle's member_call_named, with no X and no y (NULL, 0 rows) and an array block of n
-            // entries: keys[i] the NUL-ended "X" (a static), data[i] the caller's item (borrowed past the call: the
-            // items outlive this function), ranks[i] 1, shapes[i] pointing at lengths[i] (its element count, not bytes),
-            // dtypes[i] the items' dtype; all n long and alive past the call; n_dst 0; value and result live locals.
-            unsafe {
-                sys::mojolearn_member_call_named(
-                    family,
-                    state,
-                    op,
-                    ptr::null(),
-                    0,
-                    0,
-                    sys::MOJOLEARN_DTYPE_F32,
-                    ptr::null(),
-                    0,
-                    0,
-                    sys::MOJOLEARN_DTYPE_F32,
-                    ptr::null(),
-                    0,
-                    sys::MOJOLEARN_DTYPE_F32,
-                    packed.n(),
-                    packed.keys(),
-                    packed.kinds(),
-                    packed.numbers(),
-                    packed.integers(),
-                    packed.texts(),
-                    packed.tuples(),
-                    packed.handles(),
-                    n as i64,
-                    or_null(&keys),
-                    or_null(&data),
-                    or_null(&ranks),
-                    or_null(&shapes),
-                    or_null(&dtypes),
-                    0,
-                    ptr::null(),
-                    ptr::null(),
-                    ptr::null(),
-                    ptr::null(),
-                    flags,
-                    &mut value,
-                    &mut result,
-                )
-            }
-        });
-        let result = ResultHandle(result); // freed at the end, after the error text is read below
-        // (a fit's call asks its warnings: MOJOLEARN_NOTICED is success, read by collect_warnings; lane thin8-g1)
-        self.check_noticed("member_call_named", rc)?;
+        let result = self.invoke(op, flags, &View::none(), &YArg::none(), weights_of(options), Packed::of(options)?, &block,
+                                 DstBlock::none(), &mut value)?;
+        drop(block); // (alive past the call: its pointers are read during it)
         if result.0 == 0 {
             return Ok(Outputs::default());
         }
