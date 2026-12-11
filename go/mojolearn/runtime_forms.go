@@ -386,14 +386,16 @@ func firstWord(o Output) int64 {
 }
 
 // answeredModel is a handle a function answers as a model (lane wiring-core, handle_family / given_param: check_cv's
-// splitter, get_scorer's specification): nil for 0; the caller's own model when the handle is the one it gave as
-// `given`; else a NEW model of the class the core names, which the caller owns.
+// splitter, get_scorer's specification): nil for 0; the caller's own model when the core says the handle is the one
+// given as parameter `given` (lane adopt-go-cpp, core-forms R17: the RESULT's "@given.<output>", the parameter's name;
+// deleted: this runtime's compare of the handle with each given model's state); else a NEW model of the class the core
+// names, which the caller owns.
 func answeredModel(h, family int64, given string, keys []string, values []Value) (Estimator, error) {
 	if h == 0 {
 		return nil, nil
 	}
 	for i, k := range keys { // small-loop(the call's named values, a handful)
-		if given != "" && k == given && values[i].model != nil && values[i].model.state.Load() == h {
+		if given != "" && k == given && values[i].model != nil {
 			return typed(values[i].model), nil
 		}
 	}
@@ -407,8 +409,10 @@ func answeredModel(h, family int64, given string, keys []string, values []Value)
 // applyForms presents a function's outputs in their forms (once per call, after the outputs are read): state handles
 // as Estimators in Container ([]Estimator with their families output, which then leaves; one Estimator for a
 // handle_family output); a sizes output leaves (the core's). keys / values: the call's named values (a given_param's
-// model).
-func applyForms(out Outputs, forms []outputForm, keys []string, values []Value) (Outputs, error) {
+// model); given: output name -> the parameter whose handle it is, as the core marks it (the RESULT's
+// "@given.<output>", core-forms R17; nil: none).
+func applyForms(out Outputs, forms []outputForm, keys []string, values []Value, given map[string]string) (Outputs,
+	error) {
 	drop := map[string]bool{}
 	for _, f := range forms { // small-loop(the function's output forms, a handful)
 		if f.sizes {
@@ -429,7 +433,7 @@ func applyForms(out Outputs, forms []outputForm, keys []string, values []Value) 
 		}
 		switch {
 		case f.handle:
-			m, err := answeredModel(firstWord(out[k]), f.handleFamily, f.given, keys, values)
+			m, err := answeredModel(firstWord(out[k]), f.handleFamily, given[f.name], keys, values)
 			if err != nil {
 				return nil, err
 			}

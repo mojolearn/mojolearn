@@ -678,7 +678,7 @@ func lastError(what string, rc int64) *Error {
 		return &Error{Text: fmt.Sprintf("mojolearn core: %s failed (code %d) with no error text", what, rc)}
 	}
 	defer C.mojolearn_result_free(result)
-	e := &Error{Kind: refusalField(result, "kind"), Text: refusalField(result, "message")}
+	e := &Error{Kind: resultText(result, "kind"), Text: resultText(result, "message")}
 	var count C.int64_t
 	if C.mojolearn_result_count(result, &count) != 0 {
 		return e
@@ -700,7 +700,7 @@ func lastError(what string, rc int64) *Error {
 			for len(e.Problems) <= k { // small-loop(the refusal's problems)
 				e.Problems = append(e.Problems, Problem{})
 			}
-			v := refusalField(result, name)
+			v := resultText(result, name)
 			switch j {
 			case 0:
 				e.Problems[k].Name = v
@@ -713,15 +713,16 @@ func lastError(what string, rc int64) *Error {
 			if e.Fields == nil {
 				e.Fields = map[string]string{}
 			}
-			e.Fields[name] = refusalField(result, name)
+			e.Fields[name] = resultText(result, name)
 		}
 	}
 	return e
 }
 
-// refusalField is a TEXT field of a refusal's RESULT (lastError), "" when it holds none or its read is refused: its
-// size, then its bytes, up to its first NUL (a TEXT of rank 0 is one string).
-func refusalField(result C.int64_t, name string) string {
+// resultText is a TEXT field of a RESULT (a refusal's, lastError; a function's "@given.<output>"), "" when it holds
+// none or its read is refused: its size, then its bytes, up to its first NUL (a TEXT of rank 0 is one string). Plain C
+// calls, no refusal read of its own.
+func resultText(result C.int64_t, name string) string {
 	cname := C.CString(name)
 	defer C.free(unsafe.Pointer(cname))
 	var rows, cols, dt C.int64_t
@@ -5531,8 +5532,21 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	// (lane adapters-thin: a list or per-item output is one nested Output of its name, read above; deleted: the
 	// "<name>_<i>" fields appended after the outputs)
 	if len(f.forms) > 0 {
-		// kept containers, flags, handles, states; a sizes output leaves (the core's), once per call
-		if out, err = applyForms(out, f.forms, keys, values); err != nil {
+		// kept containers, flags, handles, states; a sizes output leaves (the core's), once per call. A handle output
+		// that may be a given model is the one given when the core says so (core-forms R17: "@given.<output>", the
+		// parameter's name; one read per such output, only for a function whose manifest names one)
+		var given map[string]string
+		for _, form := range f.forms { // small-loop(the function's output forms, a handful)
+			if form.handle && form.given != "" && result != 0 {
+				if name := resultText(result, "@given."+form.name); name != "" {
+					if given == nil {
+						given = map[string]string{}
+					}
+					given[form.name] = name
+				}
+			}
+		}
+		if out, err = applyForms(out, f.forms, keys, values, given); err != nil {
 			return nil, err
 		}
 	}

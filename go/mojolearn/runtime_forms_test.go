@@ -142,7 +142,7 @@ func TestAFunctionsOutputForms(t *testing.T) {
 		{Name: "band", Items: []Output{{Name: "0", Scalar: 0.1}, {Name: "1", Scalar: 0.9}}, Tuple: true},
 	}
 	got, err := applyForms(out, []outputForm{{name: "edges", nested: true}, {name: "n_bins", sizes: true},
-		{name: "band", nested: true}}, nil, nil)
+		{name: "band", nested: true}}, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func TestTheRoundTwoOutputForms(t *testing.T) {
 		{Name: "splitter", Scalar: 0},
 	}
 	got, err := applyForms(out, []outputForm{{name: "splitter", handle: true, handleFamily: 3, given: "cv"}}, nil,
-		nil)
+		nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestTheRoundTwoOutputForms(t *testing.T) {
 // fit) is no model; a read that is no such rows is refused in words.
 func TestStateRowsAreTheCoresPairs(t *testing.T) {
 	out := Outputs{{Name: "estimator", Array: &Matrix[int64]{Rows: 2, Cols: 2, Data: []int64{5, 0, 7, 0}}}}
-	got, err := applyForms(out, []outputForm{{name: "estimator", stateRows: true}}, nil, nil)
+	got, err := applyForms(out, []outputForm{{name: "estimator", stateRows: true}}, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestStateRowsAreTheCoresPairs(t *testing.T) {
 		t.Errorf("two failed fits = %#v; want two nil models", e.Container)
 	}
 	odd := Outputs{{Name: "estimator", Array: &Matrix[int64]{Rows: 3, Cols: 1, Data: []int64{5, 0, 7}}}}
-	if _, err := applyForms(odd, []outputForm{{name: "estimator", stateRows: true}}, nil, nil); err == nil {
+	if _, err := applyForms(odd, []outputForm{{name: "estimator", stateRows: true}}, nil, nil, nil); err == nil {
 		t.Errorf("an odd count of words was taken as (family, handle) rows")
 	}
 }
