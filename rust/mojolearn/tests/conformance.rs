@@ -19,7 +19,7 @@ use std::sync::OnceLock;
 
 use mojolearn::estimators::registry;
 use mojolearn::{
-    call_function, column, ArrayData, ArrayRef, Attribute, DateTimes, Device, Error, Estimator, FunctionOutput, Labels, MatrixView,
+    call_function, column, ArrayData, ArrayRef, Attribute, Bf16, DateTimes, Device, Error, Estimator, FunctionOutput, Labels, MatrixView,
     Mode, Options, Output, Outputs, PackedText, Params, SavedState, Target, Value,
 };
 
@@ -475,10 +475,12 @@ struct Cases {
     records: Vec<(char, usize, usize)>,
 }
 
-/// The kinds of the C array dtypes the crate hands as given (BF16 has no element type here); an expectation may name
-/// BF16 too.
-/// (lane arrow-y: DATETIME_NS, resample's datetime array, as [`DateTimes`]: int64 nanoseconds, 8 bytes each)
-const ARRAY_DTYPES: [&str; 11] = ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "C64", "C128", "TEXT", "DATETIME_NS"];
+/// The case format's dtype words, every one (tools/ops/conformance_cases.py DTYPES, THE ONE dtype table): the crate
+/// hands each as given (BF16 as [`Bf16`] raw bits, BOOL as `bool` bytes described at the call, DATETIME_NS as
+/// [`DateTimes`]). (lane r8-cpp-rust: BF16 and BOOL were missing, so every conformance test panicked reading the file
+/// at tanimoto_similarity's BOOL array.)
+const ARRAY_DTYPES: [&str; 13] =
+    ["F32", "F64", "I32", "I64", "U8", "BF16", "U32", "I8", "C64", "C128", "TEXT", "BOOL", "DATETIME_NS"];
 
 fn case_path() -> String {
     std::env::var("MOJOLEARN_CASES")
@@ -772,7 +774,6 @@ fn fn_case(c: &Node) -> Result<FnCase, String> {
     for a in c.get("arrays").items() {
         let dtype = a.get("dtype").str_or("").to_owned();
         if !ARRAY_DTYPES.contains(&dtype.as_str()) {
-            // BF16: the crate has no bfloat16 element type (ArrayElement), so it cannot hand such an array as given
             return Err(format!("array {} has dtype {dtype:?} (the Rust case form takes {})", a.get("key").str_or(""), ARRAY_DTYPES.join(" / ")));
         }
         let text = dtype == "TEXT";
@@ -790,7 +791,7 @@ fn fn_case(c: &Node) -> Result<FnCase, String> {
     for x in c.get("expect").items() {
         let dtype = x.get("dtype").text().map(str::to_owned);
         if let Some(d) = &dtype {
-            if !ARRAY_DTYPES.contains(&d.as_str()) && d != "BF16" {
+            if !ARRAY_DTYPES.contains(&d.as_str()) {
                 return Err(format!("expects {} of dtype {d:?}, which the Rust case form does not name", x.get("name").str_or("")));
             }
         }
@@ -825,7 +826,7 @@ fn function_record(f: &Node, out: &mut Cases) -> Result<(), String> {
         kinds_known(k.get("values"), &path)?;
         for a in k.get("arrays").items().iter().chain(k.get("expect").items()) {
             if let Some(d) = a.get("dtype").text() {
-                if !ARRAY_DTYPES.contains(&d) && d != "BF16" {
+                if !ARRAY_DTYPES.contains(&d) {
                     return Err(format!("{path}: the unknown dtype word {d:?}"));
                 }
             }
@@ -1340,6 +1341,9 @@ enum CaseArray {
     I8(Vec<i8>),
     C64(Vec<[f32; 2]>),
     C128(Vec<[f64; 2]>),
+    // lane r8-cpp-rust: bfloat16 as its raw bits (the case's integers, as the C stores them) and BOOL as bytes 0 / 1
+    Bf16(Vec<Bf16>),
+    Bool(Vec<bool>),
     Text(PackedText),
     // lane arrow-y: int64 nanoseconds, passed as datetimes (ArrayRef::datetimes, rank 1)
     DateTime(DateTimes),
@@ -1357,6 +1361,8 @@ impl CaseArray {
             "I8" => CaseArray::I8(a.data.iter().map(|&v| v as i8).collect()),
             "C64" => CaseArray::C64(a.data.chunks_exact(2).map(|p| [p[0] as f32, p[1] as f32]).collect()),
             "C128" => CaseArray::C128(a.data.chunks_exact(2).map(|p| [p[0], p[1]]).collect()),
+            "BF16" => CaseArray::Bf16(a.data.iter().map(|&v| Bf16(v as u16)).collect()),
+            "BOOL" => CaseArray::Bool(a.data.iter().map(|&v| v != 0.0).collect()),
             "TEXT" => CaseArray::Text(PackedText::new(&a.texts)?),
             "DATETIME_NS" => CaseArray::DateTime(DateTimes::from_nanoseconds(a.data.iter().map(|&v| v as i64).collect())),
             _ => CaseArray::F64(a.data.clone()),
@@ -1384,6 +1390,8 @@ impl CaseArray {
             CaseArray::I8(v) => ArrayRef::of(v, shape),
             CaseArray::C64(v) => ArrayRef::of(v, shape),
             CaseArray::C128(v) => ArrayRef::of(v, shape),
+            CaseArray::Bf16(v) => ArrayRef::of(v, shape),
+            CaseArray::Bool(v) => ArrayRef::bools(v, shape),
             // a TEXT array: rank 1, its values (header: "rank 1 [values]")
             CaseArray::Text(t) => Ok(ArrayRef::from(t)),
             CaseArray::DateTime(d) => Ok(ArrayRef::datetimes(d)),
@@ -1472,6 +1480,7 @@ fn dtype_word(name: &str) -> Option<i64> {
         "U8" => sys::MOJOLEARN_DTYPE_U8,
         "TEXT" => sys::MOJOLEARN_DTYPE_TEXT,
         "BF16" => sys::MOJOLEARN_DTYPE_BF16,
+        "BOOL" => sys::MOJOLEARN_DTYPE_BOOL,
         "U32" => sys::MOJOLEARN_DTYPE_U32,
         "I8" => sys::MOJOLEARN_DTYPE_I8,
         "C64" => sys::MOJOLEARN_DTYPE_C64,
