@@ -468,7 +468,7 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
         /* AN ARRAY X OF RANK 3 .. 8 (R's column-major array; rank 3 a sequence model's rows x steps x features): ONE
          * strided descriptor of R's own doubles or int32 (ABI 14, capi/mojolearn_core.h "A STRIDED ARRAY"); the core
          * converts it once and takes it in the method's form (a steps method's n x t x f; thin5-g2: an x form's
-         * leading rows or values, ABI 15 mojolearn_member_output_form_x), refusing a rank the method does not take in
+         * leading rows or values, answered in X's terms by mojolearn_member_call_form), refusing a rank the method does not take in
          * its words (rank > 8 too: the descriptor's rank word says it). *rows and *cols stay the sizing words (cols =
          * the product of the other extents; a rank-3 X's steps travel in MOJOLEARN_X_STEPS). R_alloc'd for this
          * .Call. (Was: rank 3 only; R/model.R `.check_x` refused any higher rank.) */
@@ -489,7 +489,7 @@ static const void *ml_x(SEXP X, ml_sparse_counted *sp, int64_t *rows, int64_t *c
     if (Rf_isNull(dim)) {
         /* thin4-g2 (thin3-core rows 23, D2): A VECTOR X (R/model.R `.check_x` passes it as R holds it): ONE rank-1
          * strided descriptor of R's own doubles or int32 (MOJOLEARN_STRIDED_INT_NA), no copy; *rows its length and
-         * *cols MOJOLEARN_FEATURES_VECTOR, so mojolearn_member_output_form sizes it by the method's vector form and
+         * *cols MOJOLEARN_FEATURES_VECTOR, so mojolearn_member_call_form sizes it by the method's vector form and
          * the core refuses it, in its words, for a method that takes none (the call reads the descriptor's shape, not
          * the words). R_alloc'd for this .Call. */
         int64_t n = (int64_t)XLENGTH(X);
@@ -1675,7 +1675,7 @@ static SEXP ml_first_field(int64_t result) {
  * X, y (its dtype word as the call passes it) and keyword count: form[0 .. 7] the member's rows, cols, dtype, rank,
  * extents and call form (a call given keywords that size its answer is formed MOJOLEARN_CALL_FORM_RESULT by the core),
  * form[8 .. 16] the answer's rank and extents in X's terms. A fit output's ask is op FIT with the output in the flags'
- * query field. One call, as the ask it replaces. (Deleted: mojolearn_member_output_form and _output_form_x chosen here
+ * query field. One call, as the ask it replaces. (Deleted: the output_form and output_form_x entries chosen here
  * by the method data's `xform`, MOJOLEARN_SIZE_FIT_OUTPUT, `ml_step_width`, the X-less rows rule, the targets word, the
  * KEYWORDS rule.) */
 static void ml_call_form(ml_handle *h, int64_t op, int64_t flags, const void *xv, int64_t rows, int64_t cols,

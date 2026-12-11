@@ -1197,7 +1197,7 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
         if (mxGetNumberOfElements(shape) == 1) {
             /* thin4-g2 (thin3-core rows 23, D2): mojolearn.Model.shaped(x, [n]), Python's 1-D X (MATLAB holds no rank-1
              * array: a vector is a matrix): ONE rank-1 strided descriptor of the data as MATLAB holds it (no copy), its
-             * sizing word MOJOLEARN_FEATURES_VECTOR, so mojolearn_member_output_form sizes it by the method's vector
+             * sizing word MOJOLEARN_FEATURES_VECTOR, so mojolearn_member_call_form sizes it by the method's vector
              * form and the core refuses it, in its words, for a method that takes none */
             int64_t n = 0;
             if (!ml_whole(ml_as_double(shape)[0], &n) || n < 0) ml_fail("a shape is whole extents");
@@ -2756,10 +2756,10 @@ static void cmd_fit(ML_ARGS) {
     g_noticed = 0;  /* (a fit's notices: read by Model.m after every fit) */
 }
 
-/* 'call', handle, family, op, query, X, y, w -> the output (in the form the core presents: ABI 14
- * mojolearn_member_output_form with this call's flags and rows; the labels in the fit's y dtype, TEXT labels as a column
+/* 'call', handle, family, op, query, X, y, w -> the output (in the form the core presents: lane behind-c-b, E2,
+ * mojolearn_member_call_form with this call's own arguments; the labels in the fit's y dtype, TEXT labels as a column
  * cell from a RESULT field), or SCORE's one number. y: SCORE's (as at the fit) or a TRANSFORM's (a label transformer's
- * labels); w: SCORE's sample_weight. A method without X is sized by y's rows. */
+ * labels); w: SCORE's sample_weight. A method without X is sized by y's rows (the core's rule). */
 static void cmd_call(ML_ARGS) {
     (void)nlhs;
     ML_NEED(8);
