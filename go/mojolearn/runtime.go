@@ -3297,8 +3297,8 @@ func resultOutputs(result C.int64_t, skip map[string]bool) (Outputs, error) {
 			return nil, err
 		}
 	}
-	out = nestOutputs(out, nest, "")
-	if f, n := nest.formOf(""); f != 0 {
+	out = emptyMappings(nestOutputs(out, nest, ""), nest)
+	if f, n := nest.formOf(""); f == C.MOJOLEARN_NESTING_LIST || f == C.MOJOLEARN_NESTING_TUPLE {
 		out = Outputs{listedOutput("", out, f, n)}
 	}
 	return out, nil
@@ -3393,10 +3393,14 @@ func nestOutputs(fields Outputs, nest resultNesting, prefix string) Outputs {
 			path = prefix + "." + key
 		}
 		form, count := nest.formOf(path)
+		if form == C.MOJOLEARN_NESTING_MAPPING {
+			form = 0 // (an empty mapping: emptyMappings places it; a field below it is a mapping's)
+		}
 		kids, isContainer := children[key]
+		name := decodeSegment(key) // (the caller's key the segment encodes; the path stays encoded for formOf)
 		if !isContainer {
 			leaf := leaves[key]
-			leaf.Name = key
+			leaf.Name = name
 			// (a rank-1 field reads as an n x 1 Matrix here; a matrix of several columns or a Tensor is no listed leaf:
 			// thin-g1 audit, as C++ / Rust test rank 1)
 			var s []int
@@ -3410,19 +3414,80 @@ func nestOutputs(fields Outputs, nest resultNesting, prefix string) Outputs {
 				for i, v := range vals { // small-loop(one listed leaf's few elements)
 					items[i] = Output{Name: strconv.Itoa(i), Scalar: v}
 				}
-				leaf = listedOutput(key, items, form, len(vals))
+				leaf = listedOutput(name, items, form, len(vals))
 			}
 			out = append(out, leaf)
 			continue
 		}
 		inner := nestOutputs(kids, nest, path)
 		if form != 0 {
-			out = append(out, listedOutput(key, inner, form, count))
+			out = append(out, listedOutput(name, inner, form, count))
 		} else {
-			out = append(out, Output{Name: key, Map: inner})
+			out = append(out, Output{Name: name, Map: inner})
 		}
 	}
 	return out
+}
+
+// decodeSegment is a path segment as the caller's key it encodes (capi/mojolearn_core.h THE KEY SEGMENTS, beside
+// MOJOLEARN_NESTING_MAPPING; core-forms AUDIT ADDENDA): a whole-segment mark first ("%T" True, "%F" False, "%N" None),
+// then "%r" (a float key, Python's repr) / "%i" (a negative int key) / "%s" (a text key that is empty or all digits),
+// then "%2E" -> '.' and "%25" -> '%'. A segment of decimal digits alone is an int key: its digits. A name the core
+// writes itself holds no '%' and is answered as it is (one byte search).
+func decodeSegment(s string) string {
+	if strings.IndexByte(s, '%') < 0 {
+		return s
+	}
+	switch s {
+	case "%T":
+		return "True"
+	case "%F":
+		return "False"
+	case "%N":
+		return "None"
+	}
+	if strings.HasPrefix(s, "%r") || strings.HasPrefix(s, "%i") || strings.HasPrefix(s, "%s") {
+		s = s[2:]
+	}
+	return strings.ReplaceAll(strings.ReplaceAll(s, "%2E", "."), "%25", "%")
+}
+
+// emptyMappings places THE EMPTY MAPPINGS of a RESULT (MOJOLEARN_NESTING_MAPPING, count 0: a path with no field of its
+// own; core-forms AUDIT ADDENDA) into the nested Outputs as an Output whose Map is empty, not nil (a list's missing
+// item is one already: listedOutput). Once per nested read, over its few listed paths.
+func emptyMappings(out Outputs, nest resultNesting) Outputs {
+	for k, p := range nest.paths { // small-loop(the RESULT's few nested paths)
+		if p != "" && k < len(nest.forms) && nest.forms[k] == C.MOJOLEARN_NESTING_MAPPING {
+			out = placeEmpty(out, strings.Split(p, "."))
+		}
+	}
+	return out
+}
+
+// placeEmpty puts an empty mapping at the encoded path segs under out (a mapping's Map, a list's Items by index).
+func placeEmpty(out Outputs, segs []string) Outputs {
+	name := decodeSegment(segs[0])
+	for i := range out { // small-loop(one level's few entries)
+		if out[i].Name != name {
+			continue
+		}
+		if len(segs) == 1 {
+			if out[i].Map == nil && out[i].Items == nil && out[i].Array == nil {
+				out[i].Map = Outputs{}
+			}
+			return out
+		}
+		if out[i].Items != nil {
+			out[i].Items = placeEmpty(out[i].Items, segs[1:])
+		} else {
+			out[i].Map = placeEmpty(out[i].Map, segs[1:])
+		}
+		return out
+	}
+	if len(segs) == 1 {
+		return append(out, Output{Name: name, Map: Outputs{}})
+	}
+	return append(out, Output{Name: name, Map: placeEmpty(Outputs{}, segs[1:])})
 }
 
 // names runs get_feature_names_out (op NAMES: the core answers it from the fitted shape, with no member call): its
@@ -4761,6 +4826,21 @@ type EstimatorRef struct {
 	Handle int64
 }
 
+// EstimatorRefs are the nested estimators a RESULT field holds (MOJOLEARN_DTYPE_ESTIMATOR: GetParams' and Present's
+// estimator values, a grid candidate's): the handles the caller gave, one per item (one for a single estimator). The
+// core never hands out a new state in such a field; nothing is owned.
+type EstimatorRefs []EstimatorRef
+
+// DType is MOJOLEARN_DTYPE_ESTIMATOR.
+func (r EstimatorRefs) DType() DType { return DType(C.MOJOLEARN_DTYPE_ESTIMATOR) }
+
+// Shape is the item count.
+func (r EstimatorRefs) Shape() []int { return []int{len(r)} }
+
+func (r EstimatorRefs) view() (arrayView, error) {
+	return arrayView{}, newError("TypeError", "mojolearn: nested estimators read from a RESULT are not an array input")
+}
+
 // paramItems is the ELEMENTS of a parameter value Param cannot answer from one call (mojolearn_estimator_get_param_items,
 // ABI 10): sized by the count get_param answered, read in one call. A tuple or an array: []float64 (row-major); a
 // dict with text keys: map[string]float64; with number keys: map[float64]float64; an exact integer list
@@ -5636,6 +5716,28 @@ func resultField(result C.int64_t, name string, cname *C.char) (Array, error) {
 	}
 	if DType(dt) == C.MOJOLEARN_DTYPE_NONE {
 		return nil, nil
+	}
+	if dt == C.MOJOLEARN_DTYPE_ESTIMATOR {
+		// lane adopt-go-cpp (core-forms B1 / B3 / B4, AUDIT ADDENDA): an ESTIMATOR field holds the handles THE CALLER
+		// GAVE (never a new state): EstimatorRefs, as Param answers a nested estimator; its int64 words read once
+		n := int64(rows) * max(int64(cols), 1)
+		if rank == 0 {
+			n = 1
+		}
+		words := make([]int64, n)
+		if n > 0 {
+			ptr := unsafe.Pointer(unsafe.SliceData(words))
+			if err := ccall("result_get", func() C.int64_t {
+				return C.mojolearn_result_get(result, cname, ptr, C.int64_t(8*n), -1, &rows, &cols, &dt)
+			}); err != nil {
+				return nil, err
+			}
+		}
+		refs := make(EstimatorRefs, n)
+		for i, h := range words { // small-loop(the field's few handles)
+			refs[i].Handle = h
+		}
+		return refs, nil
 	}
 	width := int64(cols)
 	if cols == C.MOJOLEARN_COLS_ZERO_WIDTH {
