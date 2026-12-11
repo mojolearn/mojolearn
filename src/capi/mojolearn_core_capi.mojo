@@ -251,6 +251,7 @@ from capi.capi_error import capi_error_set
 from core.last_error import last_error_get  # lane final-core: the slot moved to core (core/column_forward.mojo reads it)
 from core.refusal_fields import refusal_message  # lane behind-c-a (B8): mojolearn_core_last_error_result
 from core.result_store import ResultNesting  # lane behind-c-a (B8): the problems' LIST of TUPLEs
+from core.result_store import RESULT_NOTICES, RESULT_NOTICE_CATEGORIES  # lane core-forms (B3): a call's notices kept
 from core.meta_nested_device import meta_nested_device_check  # lane final-core: the old member device rule
 # interface version 14 (lane wire5-core; docs/plans/WIRE_MOVE_CONTRACT.md): the move lanes' core entries
 from capi.capi_abi import CAPI_VALUE_TREE, CAPI_VALUE_STRIDED, CAPI_VALUE_BASE1
@@ -3078,7 +3079,16 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # lane thin4-core (D1 a): the answer in X's terms (a scalar for one value of a vector X, X's shape for an
             # elementwise x_lead_rows / x_any_rank answer); one compare for every other RESULT call
             _x_answer_result(kept, x, x_form)
-        if result != 0 and len(kept) > 1:
+        var grid_answered = False
+        if result != 0 and len(entry[].record.grid_keys) > 0 and entry[].record.named():
+            # lane core-forms (B3): a ParameterGrid / ParameterSampler candidate answered as its VALUES (the method's
+            # SchemaMethod.grid_candidates), never its positions. One length test for every other state
+            ref grid_e = schema_estimator_ref(entry[].record.index)[]
+            ref grid_m = grid_e.methods[_method_index(entry[].record, op, method_query)]
+            if grid_m.grid_candidates != 0:
+                kept = _grid_candidate_values(entry, kept, grid_m.grid_candidates == _GRID_CANDIDATES_LIST)
+                grid_answered = True  # (the parameters' names, not the method's outputs: no output order to keep)
+        if result != 0 and len(kept) > 1 and not grid_answered:
             _result_in_output_order(entry, op, method_query, kept)  # lane core8 (g2b J6)
         # the method's data-sized outputs, copied once by the core into the one result store (spec 9.1 D9)
         var handle = result_mint(-1, kept^)
@@ -3379,8 +3389,8 @@ def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: 
             try:
                 var fit_entry = member_state_find(state)
                 if fit_entry[].record.named():
-                    ref fit_m = schema_estimator_ref(fit_entry[].record.index)[].methods[_method_index(
-                        fit_entry[].record, MEMBER_OP_FIT, 0)]
+                    ref fit_e = schema_estimator_ref(fit_entry[].record.index)[]
+                    ref fit_m = fit_e.methods[_method_index(fit_entry[].record, MEMBER_OP_FIT, 0)]
                     if len(fit_m.result_object_attributes) > 0:
                         var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
                         for a in range(CAPI_X_FORM_WORDS):  # small-loop(the form's words)
@@ -6028,6 +6038,71 @@ def _estimator_result_locked(state: Int, name: Int, result: Int, mut lock: Proce
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+#: SchemaMethod.grid_candidates (lane core-forms, B3; core/member_schema_types.mojo SCHEMA_GRID_CANDIDATES_*): one
+#: candidate (__getitem__), the list of them (__iter__)
+comptime _GRID_CANDIDATES_ONE = 1
+comptime _GRID_CANDIDATES_LIST = 2
+
+
+def _grid_kept_words(kept: List[ResultArray], name: String, base: Int) raises -> List[Int]:
+    """The int64 words of RESULT field `name` (a candidate's dict / choices / order), each taken back from the state's
+    index base (-1, no position in every base, kept). Once per grid answer."""
+    for f in range(len(kept)):  # small-loop(the call's few fields)
+        if kept[f].name == name and kept[f].dtype == MEMBER_I64:
+            var n = kept[f].count()
+            var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(kept[f].data.unsafe_ptr()))
+            var out = List[Int](capacity=n)
+            for k in range(n):  # small-loop(the candidates' words, once per grid answer)
+                var v = Int(words[k])
+                out.append(v - base if v != -1 else -1)
+            return out^
+    raise Error("RuntimeError: mojolearn core: the grid call kept no int64 field " + name)
+
+
+def _grid_candidate_values(entry: MemberStatePtr, kept: List[ResultArray], listed: Bool) raises -> List[ResultArray]:
+    """THE CANDIDATES AS VALUES (lane core-forms, B3; was Julia `_grid_of` / `_grid_candidate` / `_protocol_getindex` /
+    `_protocol_iterate`, a second call reading the grid's TREE back and a lookup per candidate; R, MATLAB and Lean
+    answered the positions as they came): the call's "dict" / "choices" / "order" read against the grid the record keeps
+    (`grid_keys`, `grid_counts`, `grid_values`, entry by entry as mojolearn_estimator_grid or the whole TREE gave them).
+    One candidate (`listed` False): FIELDS, one per parameter name in the candidate's dict's key order, its value as
+    given (core/answer_fields.mojo `answer_value_fields`: a number, a text, None, an ESTIMATOR handle as given). The
+    list (`listed`): "<i>.<name>" per candidate i, "@nesting" a LIST at the root. The call's notices are kept. Once
+    per call of such a method; nothing per row."""
+    ref record = entry[].record
+    var base = entry[].index_base
+    var choices = _grid_kept_words(kept, String("choices"), base)
+    var order = _grid_kept_words(kept, String("order"), base)
+    var dicts = _grid_kept_words(kept, String("dict"), base)
+    var entries = len(record.grid_keys)
+    var starts = List[Int](capacity=entries)
+    var at = 0
+    for j in range(entries):  # small-loop(the grid's entries)
+        starts.append(at)
+        at += record.grid_counts[j] if j < len(record.grid_counts) else 0
+    var candidates = len(dicts)
+    var fields = List[ResultArray]()
+    var nesting = ResultNesting()
+    if listed:
+        nesting.as_list(String(""), candidates)
+    for i in range(candidates):  # small-loop(the candidates the call answered, once per call)
+        for q in range(len(order)):  # small-loop(the grid's entries, in the candidate's key order)
+            var j = order[q]
+            if j < 0 or j >= entries or i * entries + j >= len(choices):
+                continue
+            var pick = choices[i * entries + j]
+            if pick < 0:
+                continue  # (an entry of another dict)
+            var path = answer_join(String(i), record.grid_keys[j]) if listed else record.grid_keys[j].copy()
+            answer_value_fields(record.grid_values[starts[j] + pick], path, False, fields, nesting)
+    for f in range(len(kept)):  # small-loop(the call's few fields): its notices stay
+        if kept[f].name == RESULT_NOTICES or kept[f].name == RESULT_NOTICE_CATEGORIES:
+            fields.append(kept[f].copy())
+    var reserved = nesting.fields()
+    for i in range(len(reserved)):  # small-loop(the three nesting fields)
+        fields.append(reserved[i].copy())
+    return fields^
 
 
 def _result_object_answer(entry: MemberStatePtr, method: Int, result: Int) raises:

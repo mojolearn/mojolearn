@@ -740,6 +740,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane core-forms (T1): each output row is a function of its own input row and the fitted state alone
                # (SchemaMethod.rows_independent; the manifest's "rows_independent"; a serving batch may join requests)
                "rows_independent",
+               # lane core-forms (B3): a ParameterGrid / ParameterSampler candidate answered as its values ("one" /
+               # "list"; SchemaMethod.grid_candidates)
+               "grid_candidates",
                # parity-classic W2 (lane parity): Python's second name of an optional input ({"Y": "y"}:
                # _PLS.transform(X, y=None, Y=None), Y the deprecated alias of y; the input's own name wins when both
                # are given, as the old door chose); manifest only: Python takes it `Y=None` at its python_positional
@@ -2869,6 +2872,8 @@ def check_method(e, m, where):
                 or not isinstance(ro.get("attributes"), list) or not ro["attributes"]
                 or not all(x in attrs for x in ro["attributes"])):
             problem(w, "result_object is {\"class\": <Python class>, \"attributes\": [attributes of %s]}" % e.get("name"))
+    if "grid_candidates" in m and m["grid_candidates"] not in GRID_CANDIDATES:
+        problem(w, "grid_candidates is \"one\" (a candidate's values) or \"list\" (every candidate's)")
     if "rows_independent" in m and (m["rows_independent"] is not True or m.get("op") not in (
             "PREDICT", "PREDICT_PROBA", "DECISION", "TRANSFORM", "INVERSE_TRANSFORM", "PREDICT_STD", "SCORE_SAMPLES")):
         # lane core-forms (T1): stated true only, on a per-row call (a fit, a score or a names call has no row answers)
@@ -5552,6 +5557,9 @@ def container_lines(e, a, k):
     return out
 
 
+#: lane core-forms (B3): SchemaMethod.grid_candidates by the method's "grid_candidates" key (capi
+#: _GRID_CANDIDATES_ONE / _LIST)
+GRID_CANDIDATES = {"one": 1, "list": 2}
 #: lane core-forms (B1): SchemaAttribute.text_form by the attribute's "text" key (core/member_schema_types.mojo
 #: SCHEMA_TEXT_FORM_*)
 TEXT_FORMS = {"utf8": 1, "json": 2, "bool": 3, "uint8": 4}
@@ -5849,6 +5857,9 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.result_object_class = String(%s)" % (k, mojo_str(ro.get("class", ""))))
         for attr in ro.get("attributes") or []:
             out.append("    m%d.result_object_attributes.append(String(%s))" % (k, mojo_str(attr)))
+    if m.get("grid_candidates") in GRID_CANDIDATES:
+        # lane core-forms (B3): a grid candidate answered as its values (SchemaMethod.grid_candidates)
+        out.append("    m%d.grid_candidates = %d" % (k, GRID_CANDIDATES[m["grid_candidates"]]))
     if m.get("rows_independent") is True:
         # lane core-forms (T1): each output row depends on its own input row and the fitted state alone
         # (SchemaMethod.rows_independent; capi MOJOLEARN_METHOD_ROWS_INDEPENDENT)
@@ -6633,6 +6644,10 @@ def manifest_method(m):
     # lane core-forms (T1): every method states its row independence (false unless the schema says true), so a
     # serving front-end joins a batch's requests into one call only where the answer cannot change
     out["rows_independent"] = m.get("rows_independent") is True
+    if m.get("grid_candidates"):
+        # lane core-forms (B3): the call's RESULT is the candidate(s) as VALUES (one: FIELDS by parameter name; list: a
+        # LIST of them), not the dict / choices / order outputs the method lists
+        out["grid_candidates"] = m["grid_candidates"]
     if "query" in m:
         out["query"] = m["query"]
     if m.get("score", "member") != "member":

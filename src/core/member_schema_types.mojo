@@ -1488,6 +1488,11 @@ struct SchemaMethod(Copyable, Movable):
     # stacked, bit for bit (a serving batch may join requests into one call). False unless the schema states it for
     # the algorithm (a wrong true gives wrong answers). GEN: the method's "rows_independent": true
     var rows_independent: Bool
+    # lane core-forms (B3; was Julia `_grid_candidate`, R / MATLAB / Lean the raw positions): a ParameterGrid /
+    # ParameterSampler method whose RESULT answers each candidate as its VALUES (capi `_grid_candidate_values`), never
+    # its positions: SCHEMA_GRID_CANDIDATES_ONE (__getitem__: one candidate's FIELDS), _LIST (__iter__: a LIST of
+    # them), 0 none. GEN: the method's "grid_candidates": "one" / "list"
+    var grid_candidates: Int
     # lane thin4-core (D1 f; was python_capi `_shaped`'s key): a method answered as the PAIR (first, {name: value})
     # (schema "answer_pair"; core/member_result.mojo `member_result_pair_dict`): the first output's name ("" none: one
     # length test per RESULT call) and the outputs of the dict, in its key order
@@ -1619,6 +1624,7 @@ struct SchemaMethod(Copyable, Movable):
         self.result_object_class = String("")
         self.result_object_attributes = List[String]()
         self.rows_independent = False
+        self.grid_candidates = 0
         self.out_given_text = List[String]()
         self.pair_first = String("")
         self.pair_dict = List[String]()
