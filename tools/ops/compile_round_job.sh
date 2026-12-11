@@ -13,13 +13,16 @@
 # PARALLEL PLAN: the split build runs its units side by side across the cores up to the memory (capi_split.py). The
 # single library is ONE `mojo build`, serial by nature (one compiler process): while it runs the box's other cores are
 # idle (5,503 s of 31 idle cores on cpc1 after a 1,928 s split), the price of one build at a time until the crash is
-# understood. COMPILE_ROUND_BESIDE=1 (audit cicd-eval; default off until one run shows no crash): the single library
+# understood. COMPILE_ROUND_BESIDE=1 (audit cicd-eval; the default since audit lane cxb-checks, 2026-12-11, so the box's
+# cores are not idle for the single library's 5,503 s; COMPILE_ROUND_BESIDE=0 is the off switch): the single library
 # starts first and the split build runs beside it under ONE memory budget, its admission reserving the single
 # library's measured peak (`--reserve-gib`, from $CPU_CHECKS_HOME/peaks.tsv `capi-host`, else 100 GiB). The crash was
 # seen only beside OTHER JOBS, each of which admitted its compiles against the whole box's memory with no account of
 # the other's growth; one budget removes that, so the wall drops to about the single library's time. If it crashes
-# alone in that form, the reproducer goes to Modular and the default stays off. The Mojo adapter smoke (another single
-# compile, one core) runs beside the single library when the budget holds both, else after the builds (below).
+# alone in that form, the reproducer goes to Modular and the default goes off. The Mojo adapter smoke (another single
+# compile, one core) runs beside the single library when the budget holds both, else after the builds (below);
+# CAPI_MOJO_SMOKE_BESIDE=0 (the switch tools/ops/capi_release_build_job.sh reads, default 1 there too) forces after.
+# Both defaults are on and unproven: THE FIRST BOX RUN DECIDES them.
 # The generated sources are written once, by the first build's generate step; the second passes --no-generate.
 set -uo pipefail
 O=${1:?results directory}; mkdir -p "$O"
@@ -47,8 +50,10 @@ smoke_start() {  # <where>: the compile in its own session, keeping the lock's d
     mkdir -p "$(dirname "$SMOKE_BIN")" "$LEDGER" 2> /dev/null
     # an earlier round's binary and .done in this tree would read as this compile's, done (smoke_running, the mojo unit)
     rm -f "$SMOKE_BIN" "$SMOKE_BIN.done" "$SMOKE_BIN.time"
-    setsid -w bash -c 'cd "$2" && . "$1" && mojo_smoke_build "$3"; rc=$?; mojo_smoke_record_peak "$3"; rm -f "$4"; exit $rc' \
-        _ "$HERE/mojo_smoke_lib.sh" "$PWD" "$SMOKE_BIN" "$LEDGER/compile-round-$$-mojo-smoke" \
+    # $5, this job's pid: the compile stops itself when this job is gone (a cancel reaches only this job's process
+    # group, not the compile's session: tools/ops/mojo_smoke_lib.sh)
+    setsid -w bash -c 'cd "$2" && . "$1" && mojo_smoke_build "$3" "$5"; rc=$?; mojo_smoke_record_peak "$3"; rm -f "$4"; exit $rc' \
+        _ "$HERE/mojo_smoke_lib.sh" "$PWD" "$SMOKE_BIN" "$LEDGER/compile-round-$$-mojo-smoke" "$$" \
         > "$O/mojo-smoke.log" 2>&1 < /dev/null &
     SMOKE_PID=$!
     echo "$SMOKE_PID $SMOKE_KB" > "$LEDGER/compile-round-$$-mojo-smoke" 2> /dev/null
@@ -60,7 +65,7 @@ peak_kb=$(awk -F'\t' '$1 == "capi-host" && $2 ~ /^[0-9]+$/ {if ($2 > m) m = $2} 
 SINGLE_KB=${peak_kb:-104857600}
 : > "$O/plan.txt"
 build_lock_take 9 2>> "$O/build-lock.log" || { echo "COMPILE ROUND rc=75: no build lock ($(tail -n 1 "$O/build-lock.log"))"; exit 75; }
-if [ "${COMPILE_ROUND_BESIDE:-0}" = 1 ]; then
+if [ "${COMPILE_ROUND_BESIDE:-1}" = 1 ]; then
     reserve_gib=$(( SINGLE_KB / GIB + 4 ))
     echo "COMPILE ROUND beside: the single library first, the split beside it reserving ${reserve_gib} GiB" >> "$O/plan.txt"
     ( S=$(date +%s); pixi run bash tools/ops/capi_build.sh --out-dir build/capi-single > "$O/single.log" 2>&1
@@ -74,7 +79,7 @@ if [ "${COMPILE_ROUND_BESIDE:-0}" = 1 ]; then
     done
     # the Mojo smoke beside both when the budget holds the single library, the smoke and two 16 GiB split units; the
     # split's admission then reserves the smoke's peak too
-    if [ "$SMOKE" = 1 ] && [ $(( SINGLE_KB + SMOKE_KB + 32 * GIB )) -le "$BUDGET_KB" ]; then
+    if [ "$SMOKE" = 1 ] && [ "${CAPI_MOJO_SMOKE_BESIDE:-1}" = 1 ] && [ $(( SINGLE_KB + SMOKE_KB + 32 * GIB )) -le "$BUDGET_KB" ]; then
         smoke_start "beside the single library and the split build"
         reserve_gib=$(( reserve_gib + SMOKE_KB / GIB ))
     fi
@@ -87,7 +92,7 @@ else
     S=$(date +%s); pixi run bash tools/ops/capi_build.sh --split --out-dir build/capi-split > "$O/split.log" 2>&1 9>&-
     echo "SPLIT rc=$? secs=$(( $(date +%s) - S ))" > "$O/split.done"
     # the single library is one compile on one core: the Mojo smoke (another) beside it when the memory holds both
-    if [ "$SMOKE" = 1 ] && grep -q '^SPLIT rc=0 ' "$O/split.done" && [ $(( SINGLE_KB + SMOKE_KB )) -le "$BUDGET_KB" ]; then
+    if [ "$SMOKE" = 1 ] && [ "${CAPI_MOJO_SMOKE_BESIDE:-1}" = 1 ] && grep -q '^SPLIT rc=0 ' "$O/split.done" && [ $(( SINGLE_KB + SMOKE_KB )) -le "$BUDGET_KB" ]; then
         smoke_start "beside the single library"
     fi
     S=$(date +%s); pixi run bash tools/ops/capi_build.sh --no-generate --out-dir build/capi-single > "$O/single.log" 2>&1 9>&-
@@ -97,8 +102,13 @@ if [ "$SMOKE" = 1 ]; then
     if ! grep -q '^SINGLE rc=0 ' "$O/single.done"; then
         # no single library, so no adapters' tests to run the smoke: its compile is not worth the lock (stopped by its
         # session: GNU timeout inside it leads a process group of its own)
-        smoke_running && pkill -TERM -s "$SMOKE_PID" 2> /dev/null
+        # (and waited for, so the lock released below is not released under a compile that is still going)
+        if smoke_running; then
+            pkill -TERM -s "$SMOKE_PID" 2> /dev/null; wait "$SMOKE_PID" 2> /dev/null
+            echo "MOJO SMOKE not run: its compile was stopped, the single library did not build" >> "$O/plan.txt"
+        fi
         SMOKE_PID=""
+        echo "MOJO SMOKE not run: the single library did not build, so no adapters' tests run it"
     elif [ -z "$SMOKE_PID" ]; then
         smoke_start "after the builds (the budget did not hold it beside them)"
     fi
@@ -115,12 +125,21 @@ cat "$O/split.done" "$O/single.done"
 # reporting unless AT_BLOCKING=1); COMPILE_ROUND_ADAPTERS=0 skips them. The mojo unit runs the smoke compiled above (it
 # waits for its .done), taking no lock.
 if [ "${COMPILE_ROUND_ADAPTERS:-1}" = 1 ] && grep -q '^SINGLE rc=0 ' "$O/single.done"; then
-    smoke_env=(); [ -n "$SMOKE_PID" ] && smoke_env=(AT_MOJO_SMOKE_BIN="$SMOKE_BIN" AT_MOJO_SMOKE_LOG="$O/mojo-smoke.log")
+    smoke_env=(); [ -n "$SMOKE_PID" ] && smoke_env=(AT_MOJO_SMOKE_BIN="$SMOKE_BIN" AT_MOJO_SMOKE_LOG="$O/mojo-smoke.log"
+                                                    AT_MOJO_SMOKE_PID="$SMOKE_PID")
     env ${smoke_env[@]+"${smoke_env[@]}"} MOJOLEARN_RESULTS_DIR="$O/adapters" AT_LIB_DIR="$PWD/build/capi-single" \
         bash tools/ops/adapter_tests_job.sh > "$O/adapters.log" 2>&1
     echo "ADAPTERS rc=$? $(sed -n 3p "$O/adapters/SUMMARY.md" 2> /dev/null)"
 fi
 if [ -n "$SMOKE_PID" ]; then
     wait "$SMOKE_PID" 2> /dev/null
-    echo "MOJO SMOKE $(cat "$SMOKE_BIN.done" 2> /dev/null || echo 'stopped before it finished') ($O/mojo-smoke.log)"
+    # the verdict leads the line: a failed, stopped or timed-out compile is red, never read as passed or skipped
+    sdone=$(cat "$SMOKE_BIN.done" 2> /dev/null)
+    case "$sdone" in
+        "rc=0 "*) sv=green ;;
+        "rc=124 "*|"rc=137 "*) sv="red: stopped at its ${MOJO_SMOKE_TIMEOUT:-10800}s deadline (MOJO_SMOKE_TIMEOUT)" ;;
+        rc=*) sv="red: did not compile" ;;
+        *) sv="red: ended without a result (stopped or killed)" ;;
+    esac
+    echo "MOJO SMOKE $sv ${sdone:+($sdone) }($O/mojo-smoke.log)"
 fi
