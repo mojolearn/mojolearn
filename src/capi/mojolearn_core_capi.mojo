@@ -286,7 +286,7 @@ from core.answer_fields import (
 )
 from core.member_schema_types import SCHEMA_ATTR_PENDING  # lane core-forms (B1): a meta-estimator's RESULT attribute
 from core.member_schema_types import SCHEMA_INPUT_ROWS_INDEPENDENT  # lane core-forms (T1)
-from core.member_untyped import UNTYPED_MARK
+from core.member_untyped import UNTYPED_MARK, UNTYPED_WIDE_INT_NUMBER
 from core.member_untyped import UNTYPED_BOOLS_MARK  # lane core-forms (B5): an untyped bool array
 # lane core-asks (items 2, 4): a function's / a type's name, and a function's untyped values resolved at decode
 from core.member_untyped import UNTYPED_BYTEARRAY_MARK, UNTYPED_FUNCTION_MARK, UNTYPED_TYPE_MARK, untyped_resolve_given
@@ -4665,7 +4665,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 var spelling = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=texts)[i] if texts != 0 else 0
                 if integers == 0 or spelling == 0 or untyped_base1:
                     return _Named.refused(what + ": a wide integer needs its low word and decimal spelling")
-                var wide = SchemaValue(SCHEMA_VALUE_TEXT, 1.0, UNTYPED_MARK, _c_text(spelling))
+                var wide = SchemaValue(SCHEMA_VALUE_TEXT, UNTYPED_WIDE_INT_NUMBER, UNTYPED_MARK, _c_text(spelling))
                 wide.cols = Int(integer_words[i])
                 values.append(wide^)
                 continue
