@@ -4681,33 +4681,30 @@ func (m *Model) paramItems(key string, kind, count int64) (any, error) {
 	}
 	ckey := keyCString(key) // a parameter name: interned (lane adapters-cost; was a malloc and a free per read)
 	state := C.int64_t(m.state.Load())
-	var numbers []float64
-	var integers []int64
-	var text []byte
 	switch kind {
-	case C.MOJOLEARN_VALUE_NUMBERS, C.MOJOLEARN_VALUE_ARRAY:
-		numbers = make([]float64, count)
-	case C.MOJOLEARN_VALUE_DICT:
-		numbers = make([]float64, 2*count)
-	case C.MOJOLEARN_VALUE_INTEGERS, C.MOJOLEARN_VALUE_ESTIMATOR_LIST:
-		integers = make([]int64, count)
-	case C.MOJOLEARN_VALUE_TEXTS:
+	case C.MOJOLEARN_VALUE_NUMBERS, C.MOJOLEARN_VALUE_ARRAY, C.MOJOLEARN_VALUE_DICT, C.MOJOLEARN_VALUE_INTEGERS,
+		C.MOJOLEARN_VALUE_ESTIMATOR_LIST, C.MOJOLEARN_VALUE_TEXTS:
 	default:
 		return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s's parameter %s is a value of kind %d, which "+
 			"this runtime does not read", m.name, key, kind))
 	}
-	// the text part (dict keys, texts, list names) sized by its own first call: the counts are written first and a
-	// short buffer is refused before anything is written
-	var n, textLength C.int64_t
-	err := m.do("get_param_items", func() C.int64_t {
-		return C.mojolearn_estimator_get_param_items(state, ckey, nil, 0, nil, 0, nil, 0, &n, &textLength)
+	// lane behind-c-a (E3): every part sized by the core (mojolearn_estimator_get_param_sizes: the doubles, the
+	// integers and the text bytes get_param_items writes; deleted: this runtime's per-kind table, a DICT's 2n or n
+	// numbers, which kinds carry integers or texts, and the sizing call of get_param_items)
+	var nNumbers, nIntegers, textLength C.int64_t
+	err := m.do("get_param_sizes", func() C.int64_t {
+		return C.mojolearn_estimator_get_param_sizes(state, ckey, &nNumbers, &nIntegers, &textLength)
 	})
 	if err != nil {
 		return nil, err
 	}
-	if kind == C.MOJOLEARN_VALUE_DICT || kind == C.MOJOLEARN_VALUE_TEXTS || kind == C.MOJOLEARN_VALUE_ESTIMATOR_LIST {
+	numbers := make([]float64, int(nNumbers))
+	integers := make([]int64, int(nIntegers))
+	var text []byte
+	if textLength > 0 || kind == C.MOJOLEARN_VALUE_TEXTS {
 		text = make([]byte, int(textLength)+1)
 	}
+	var n C.int64_t
 	var np, ip unsafe.Pointer
 	if len(numbers) > 0 {
 		np = unsafe.Pointer(unsafe.SliceData(numbers))
