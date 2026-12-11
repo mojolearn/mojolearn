@@ -5671,62 +5671,9 @@ class _Estimator:
             raise _CoreKeyError("%r is not a parameter of %s" % (key, self._NAME))
         return values[key]
 
-    def _core_param_tree(self, h, kb):
-        """get_params()[key] of a nested or DICT value (mojolearn_estimator_get_param_tree: sized by a first call, then
-        decoded node by node in the core's order): a dict (its keys as the core keeps them: text, a whole number an
-        int), a list, a tuple, and the leaves Python's int / float / bool / str / None; an estimator the one this
-        estimator passed for its handle (`_nested`), else the handle. Called under the estimator's lock."""
-        n, tl = c_int64(0), c_int64(0)
-        rc = _get_param_tree(h, kb, byref(n), None, None, None, 0, byref(tl))
-        if rc:
-            _raise("estimator_get_param_tree", rc)
-        size = max(n.value, 1)
-        words = (c_int64 * (2 * size))()
-        doubles = (c_double * size)()
-        texts = ctypes.create_string_buffer(tl.value + 1)
-        rc = _get_param_tree(h, kb, byref(n), words, doubles, ctypes.addressof(texts), tl.value + 1, byref(tl))
-        if rc:
-            _raise("estimator_get_param_tree", rc)
-        raw = texts.raw[:tl.value]
-        nested = self.__dict__.get("_nested") or {}
-        at = [0, 0]  # (the next node, the next text's offset)
-
-        def node():  # driver-loop: over the value's nodes (its structure)
-            j = at[0]
-            at[0] += 1
-            w0, w1, d = words[2 * j], words[2 * j + 1], doubles[j]
-            kind, count = w0 & 255, w0 >> 8
-            stop = raw.find(b"\0", at[1])
-            stop = len(raw) if stop < 0 else stop
-            length = w1 - 1 if kind == _STR_KIND and w1 > 0 else stop - at[1]
-            text = raw[at[1]:at[1] + length]
-            at[1] += length + 1
-            if kind == _VALUE["None"]:
-                return None
-            if kind == _VALUE["bool"]:
-                return d != 0
-            if kind == _VALUE["int"]:
-                return w1 if w1 != 0 else int(d)  # (an untyped FLOAT the core resolved to INT: word 0, its number)
-            if kind == _VALUE["float"]:
-                return d
-            if kind == _STR_KIND:
-                return text.decode("utf-8")
-            if kind == _VALUE["estimator"]:
-                return nested.get(w1, w1)
-            if kind == _W["TREE_DICT"]:
-                out = {}
-                for _ in range(count):  # driver-loop: over the dict's entries
-                    key = node()
-                    out[key] = node()
-                return out
-            if kind == _W["TREE_TUPLE"]:
-                return tuple(node() for _ in range(count))
-            if kind == _W["TREE_LIST"]:
-                return [node() for _ in range(count)]
-            raise NotImplementedError("get_params: %s holds a nested node of kind %d, which Python does not read back"
-                                      % (kb.decode(), kind))
-
-        return node()
+    # (Deleted, lane adopt-py (core-forms B4): `_core_param_tree`, the node-by-node decode of
+    # mojolearn_estimator_get_param_tree's words; the core answers a nested / DICT value as fields of the get_params
+    # RESULT, read by the one nested reader (`_core_params`).)
 
     def _core_param_items(self, h, kb, kind, number, count):
         """The elements of a list / array value (mojolearn_estimator_get_param_items: the counts first, then one call
