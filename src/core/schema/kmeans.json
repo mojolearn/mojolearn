@@ -35,7 +35,7 @@
           "pack": {
             "matrix_words": 8
           },
-          "read_when": {"param": "init", "in": ["array"]},
+          "read_when": {"param": "init", "codes": [2]},
           "kind_texts": [
             "",
             "",
@@ -46,7 +46,7 @@
           "stage": "fit",
           "value": "array|None",
           "doc": "Starting centers for `init='array'`.",
-          "note": "Listed BEFORE init (FILE FIX array_into): it refuses no kind, so the door's refusal order is unchanged, and its words 8.. are written before init's array form writes them (an array given AS init is the door's init_centroids: old door kmeans_native_unpack, init_centroids is then not read). Read only with the spelling init='array'."
+          "note": "Listed BEFORE init (FILE FIX array_into): it refuses no kind, so the door's refusal order is unchanged, and its words 8.. are written before init's array form writes them (an array given AS init is the door's init_centroids: old door kmeans_native_unpack, init_centroids is then not read). Read when init's code is 2: the spelling 'array' or the int code 2 (lane adopt-py: read_when was the spelling only, so init=2 left these words unwritten and the member refused 'explicit KMeans starting centers need their given, rows and columns words'; an array given as init has no code and is not this param's)."
         },
         {
           "name": "init",

@@ -152,7 +152,7 @@ def _kmeans(**over):
 
 
 @pytest.mark.parametrize("variant", ["numeric", "text", "bytes", "extended_real", "zero_dimensional", "init_code",
-                                     "centers"])
+                                     "init_code_numpy", "centers"])
 def test_kmeans_scalar_forms_and_explicit_centers_answer_as_the_plain_values(variant):
     over = {}
     if variant == "numeric":
@@ -169,6 +169,11 @@ def test_kmeans_scalar_forms_and_explicit_centers_answer_as_the_plain_values(var
         over = dict(tol=np.array(0.0001), random_state=np.array(7))
     elif variant == "init_code":
         over = dict(init=2)
+    elif variant == "init_code_numpy":
+        # lane adopt-py: a NumPy integer is the plain value it holds (the fix-py audit's rule above), so init=np.int64(2)
+        # is the code 2 as init=2 is: the starting centers of init_centroids (core schema kmeans.json read_when codes
+        # [2]; both were refused 'explicit KMeans starting centers need their given, rows and columns words')
+        over = dict(init=np.int64(2))
     elif variant == "centers":
         over = dict(init=np.array([[0, 0], [10, 0]], dtype=np.float32), init_centroids=None)
     model = _kmeans(**over).fit(_KM_DATA)
@@ -176,7 +181,8 @@ def test_kmeans_scalar_forms_and_explicit_centers_answer_as_the_plain_values(var
 
 
 @pytest.mark.parametrize("field,value,message", [
-    ("init", np.int64(2), "2-D"),
+    # (lane adopt-py: init=np.int64(2) is the code 2, served: `init_code_numpy` above; it is no array to refuse as
+    # "2-D" under the plain-value rule for NumPy scalars)
     ("oversampling_factor", np.float32(2), "oversampling_factor must be a float"),
     ("oversampling_factor", True, "oversampling_factor must be a float"),
 ])
