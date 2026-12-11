@@ -4934,41 +4934,9 @@ def _contain_more(value, container, item_types, item_keys, keys):
     return {label: value for label in labels}
 
 
-class _Contained:
-    """A fitted attribute presented in the plan's container (`_contain`), over the attribute's own descriptor `inner`:
-    the inner read (cached in the instance dict by it), then the container, cached in its place. Once per read."""
-
-    def __init__(self, name, inner, container, item_types=(), rows=False, keys_from=None, csr_shape=(), item_keys=()):
-        self.name = name
-        self.inner = inner
-        self.csr_shape = tuple(csr_shape)  # (round 2) a "csr" record's shape sources
-        self.item_keys = tuple(item_keys)  # (lane wiring-core) a "records" / "named" container's names
-        self.container = container
-        self.item_types = tuple(item_types)
-        self.rows = rows
-        self.keys_from = keys_from
-        self.__doc__ = getattr(inner, "__doc__", None)
-
-    def __get__(self, obj, cls=None):
-        if obj is None:
-            return self
-        # (lane py-thin, core10 M9: the AttributeError -> get_params fallback deleted: an attribute the core holds only
-        # for some forms answers the given spelling itself (Conv padding='same': core/member_schema_run.mojo
-        # `schema_attribute_given_text`, one text field read as the VALUE form))
-        value = self.inner.__get__(obj, cls)
-        keys = getattr(obj, self.keys_from) if self.keys_from else None
-        # (Deleted, lane adapters-thin row 5: the "csr" record branch; the core answers a csr container attribute as its
-        # CSR RESULT, `_result_value`)
-        if self.container == "labels_dict":
-            shaped = _contain_more(value, self.container, self.item_types, self.item_keys, keys)
-        # (Deleted, lane thin4-core D1 e: "records", "named", "ragged" and "rows_tuple" are the core's nested RESULT)
-        # (Deleted, lane adopt-py (core-forms B1): the "dict" of states keyed by another read, `_keyed_states`; the core
-        # answers keyed states whole, `_KeyedAttribute`)
-        else:
-            raise NotImplementedError("mojolearn: the container %r has no Python form" % (self.container,))
-        if obj.__dict__.get(self.name) is value:
-            obj.__dict__[self.name] = shaped
-        return shaped
+# (Deleted, lane core-asks item 3: `_Contained`, the wrapper of a "labels_dict" read; the core answers {label: the
+# read} itself, core/member_container_result.mojo `_labels_dict`, read by the plain `_Attribute` through
+# attribute_form's PRESENT_RESULT. Recoverable at this commit's parent.)
 
 
 class _KeyedAttribute(_Attribute):
@@ -5070,7 +5038,7 @@ class _SelfAttribute:
 #: lane thin6-core (item 3): the descriptors of FITTED attributes (the core's state), which `_Estimator.__setattr__`
 #: refuses to assign (a parameter-backed `_ParamAttribute`, a `_LiveAttribute` and a `_PropertySetter` keep their own
 #: assignment); `_Attribute` covers its subclasses (state, result, method, dict, text, ...)
-_FITTED_DESCRIPTORS = (_Attribute, _Contained, _NoneAttribute, _SelfAttribute)
+_FITTED_DESCRIPTORS = (_Attribute, _NoneAttribute, _SelfAttribute)
 
 
 class _MethodAttribute(_Attribute):
