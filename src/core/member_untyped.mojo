@@ -50,10 +50,11 @@ def _untyped_container(p: SchemaParam, value: SchemaValue) -> SchemaValue:
                                    sends several texts as TEXTS itself), else the TEXT
       a bool array                 INTEGERS marked BOOLS (a mask) where the type takes "integers" / "bools_mask"
       an integer array             INTEGERS (exact) where the type takes an array, list, tuple, integers or a mask
-      a real array                 INTEGERS (each a whole number, else refused) for a mask, or for "integers" /
-                                   positions without an array / list / tuple form (R reads a mask's doubles as
-                                   positions; MATLAB read them as an ARRAY: R is right, a mask's columns are indices);
-                                   else ARRAY where the type takes "array", NUMBERS where it takes "tuple" / "list"
+      a real array                 for a mask the float ARRAY it is (the old Python package refused a float array
+                                   there in its words, "... got dtype <f8": MATLAB's reading, not R's; audit
+                                   core-forms); INTEGERS (each a whole number, else refused) for "integers" /
+                                   positions without an array / list / tuple form; else ARRAY where the type takes
+                                   "array", NUMBERS where it takes "tuple" / "list"
       anything else                an OBJECT value: the parameter's own kind refusal (in its words) at its stage
     Once per marked value."""
     var parts = p.untyped_parts
@@ -76,7 +77,16 @@ def _untyped_container(p: SchemaParam, value: SchemaValue) -> SchemaValue:
         return out^
     if exact and (listy or integers or mask):
         return out^  # (the INTEGERS form: NUMBERS / ARRAY with its exact elements)
-    if not exact and (mask or (integers and not listy)):
+    if not exact and mask:
+        # audit core-forms (R and MATLAB disagreed; the old Python package decides: bindings/prep_scprep_native_door.mojo
+        # `_column_indices` at 216b2387dc took '|b1' or '<i8' / '<i4' only and refused a float array "TypeError: columns
+        # must be a boolean mask or integer column indices, got dtype <f8"): a REAL array given to a mask parameter is the
+        # float array it is, refused by the parameter's own reading in those words (x_prep/prep_schema_hooks.mojo
+        # `rowtotal_columns_hook`), never turned into indices (the lane had taken R's reading)
+        out.kind = SCHEMA_VALUE_ARRAY
+        out.exact = List[Int64]()
+        return out^
+    if not exact and integers and not listy:
         var whole = List[Int64](capacity=len(value.numbers))
         for k in range(len(value.numbers)):  # small-loop(the value's elements, once per marked value)
             var x = value.numbers[k]

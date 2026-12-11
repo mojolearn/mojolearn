@@ -4406,6 +4406,10 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 # marked; the schema reader reads it by the parameter's stated type (core/member_untyped.mojo
                 # `untyped_resolve`). One compare for every other untyped value
                 var u_desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
+                if u_desc == 0:
+                    # audit core-forms (the lane's doubt: the descriptor word was read with no NULL test)
+                    return _Named.refused(what + ": " + named[i] + " is an UNTYPED STRIDED NUMBERS value with no "
+                        + "descriptor (tuples[" + String(i) + "] is NULL)")
                 var u_source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=u_desc)[1]) & 255 if u_desc != 0 else -1
                 var u_bool = u_source == CAPI_DTYPE_BOOL_WORD or u_source == MEMBER_BOOL32
                 var u_integer = u_bool or u_source == MEMBER_I32 or u_source == MEMBER_I64 or u_source == MEMBER_U8 or (
