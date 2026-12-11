@@ -2862,10 +2862,12 @@ typedef struct {
 static ml_kept_form g_forms[ML_FORM_SLOTS];
 static int g_n_forms = 0, g_next_form = 0;
 
-/* The count of the gateway's calls that may change a state (a fit, a partial step, any other op, any call with a query
- * word, set_params, set_attribute, a function call, which may fit the models it is given): a kept form is used only
- * while the count is the one it was asked at. Process-wide, since a nested state another model holds may be fitted
- * through that one. */
+/* AUDIT predict-cache, THE RULE: a model's OWN call that may change its state (a fit, a partial step, any other op, any
+ * call with a query word, set_params, set_attribute) drops that state's kept forms (ml_forget_forms: the per-model
+ * count, kept here as the forms themselves); this process-wide count, which every kept form must also match, is bumped
+ * only by a function call (which may fit the models it is given). Nothing else reaches a state through another model: a
+ * meta-estimator CLONES the nested models it is given when it is made (capi/mojolearn_core.h MOJOLEARN_VALUE_ESTIMATOR)
+ * and the states an attribute hands back are new states. (Was bumped by every fit of any model.) */
 static uint64_t g_form_gen = 0;
 static void ml_state_may_change(void) { g_form_gen++; }
 
@@ -2895,7 +2897,7 @@ static int64_t ml_member_call_rc(int64_t family, int64_t state, int64_t op, cons
         na > 0 ? ashapes : NULL, na > 0 ? adtypes : NULL, n_dst, n_dst > 0 ? dsts : NULL, n_dst > 0 ? dranks : NULL,
         n_dst > 0 ? dshapes : NULL, n_dst > 0 ? ddtypes : NULL, flags | MOJOLEARN_CALL_NOTICES, value, result);
     /* lane predict-cache: a call that may change a state marks the kept forms stale (two compares for a plain one) */
-    if (!ml_plain_call(op, flags)) ml_state_may_change();
+    if (!ml_plain_call(op, flags)) ml_forget_forms(family, state);  /* (audit predict-cache: its own, not every model's) */
     if (rc == MOJOLEARN_NOTICED) {
         g_noticed = 1;
         return 0;
@@ -2969,11 +2971,14 @@ static int ml_formed_call_form(int64_t family, int64_t state, int64_t op, int64_
     return 0;
 }
 
-/* The kept forms of one model's state dropped (its 'free', a kept form's refused call), the others kept in order. */
+/* The kept forms of one model's state dropped (its 'free', a kept form's refused call, its own call that may change it),
+ * the others kept in order. By the state handle alone (audit predict-cache: set_params and set_attribute are given no
+ * family; a handle names one state of one family, core/member_state_table.mojo: its slot and generation). */
 static void ml_forget_forms(int64_t family, int64_t state) {
+    (void)family;
     int kept = 0;
     for (int i = 0; i < g_n_forms; i++) {  /* small-loop(the session's few kept forms) */
-        if (g_forms[i].key[0] == family && g_forms[i].key[1] == state) continue;
+        if (g_forms[i].key[1] == state) continue;
         if (kept != i) g_forms[kept] = g_forms[i];
         kept++;
     }
@@ -3660,7 +3665,7 @@ static void cmd_set_attribute(ML_ARGS) {
         ml_fail("%s: the value is a real double, single, int32 or int64 vector or matrix", attribute);
     }
     int64_t rows = (int64_t)mxGetM(v), cols = (int64_t)mxGetN(v);
-    ml_state_may_change();  /* (lane predict-cache: the kept forms go stale, ml_formed_call_form) */
+    ml_forget_forms(0, state);  /* (lane predict-cache: its kept forms go stale, ml_formed_call_form) */
     ML_CHECK("estimator_set_attribute", ml_estimator_set_attribute(est, state, attribute, mxGetData(v), rows, cols,
                                                                    dt | MOJOLEARN_LAYOUT_COLUMN_MAJOR));
 }
@@ -3909,7 +3914,7 @@ static void cmd_set_params(ML_ARGS) {
     /* (lane thin8-g2, core9 item 3: the core takes a 1-based state's position params in its base at set_params too;
      * deleted: their BASE1 marks here) */
     ml_named_of(prhs[2], prhs[3], prhs[4], &v);
-    ml_state_may_change();  /* (lane predict-cache: the kept forms go stale, ml_formed_call_form) */
+    ml_forget_forms(0, state);  /* (lane predict-cache: its kept forms go stale, ml_formed_call_form) */
     ML_CHECK("estimator_set_params", ml_estimator_set_params(state, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts,
                                                              v.tuples, v.handles));
 }
