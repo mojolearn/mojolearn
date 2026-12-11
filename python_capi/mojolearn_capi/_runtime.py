@@ -7902,7 +7902,6 @@ _READ_WORDS = _W.get("RESULT_READ_WORDS", 8)
 _READ_FIELDS = 16
 _READ_NAMES = 1024
 _result_read_c = _C["mojolearn_result_read"]  # lane fields-form: a whole RESULT (form + directory) in one call
-_result_fields_c = _C["mojolearn_result_fields"]  # audit adopt-py: a RESULT's whole directory, one call
 
 
 def _result_directory(result, read=None):
