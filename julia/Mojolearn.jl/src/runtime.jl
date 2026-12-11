@@ -244,6 +244,10 @@ const _fp_estimator_new_framework = Ref{Ptr{Cvoid}}(C_NULL)  # lane thin9-g2: a 
 const _fp_estimator_class = Ref{Ptr{Cvoid}}(C_NULL)
 # lane core12 (lane del-g2): the words of a call on a closed model of a class (read on the refusal path only)
 const _fp_estimator_closed_text = Ref{Ptr{Cvoid}}(C_NULL)
+# lane adopt-jl-lean (core-forms B1 / B4, behind-c B8): every attribute answer, get_params whole, a refusal's parts
+const _fp_estimator_present = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_estimator_get_params = Ref{Ptr{Cvoid}}(C_NULL)
+const _fp_core_last_error_result = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 11 (THE ONE LIST row 2): the warnings a function's or a method's RESULT carries
 const _fp_result_notice = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 12 (lane CORE-VERIFY): the verify inside the core (its report and coverage are RESULT handles)
@@ -305,6 +309,9 @@ const _ENTRIES = (
     :mojolearn_estimator_new_framework => _fp_estimator_new_framework,
     :mojolearn_estimator_class => _fp_estimator_class,
     :mojolearn_estimator_closed_text => _fp_estimator_closed_text,
+    :mojolearn_estimator_present => _fp_estimator_present,
+    :mojolearn_estimator_get_params => _fp_estimator_get_params,
+    :mojolearn_core_last_error_result => _fp_core_last_error_result,
     :mojolearn_result_notice => _fp_result_notice,
     :mojolearn_verify_run => _fp_verify_run,
     :mojolearn_verify_coverage => _fp_verify_coverage,
@@ -2974,21 +2981,7 @@ function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number:
                      h, k, rank, extents, container))
     end
     cols = rank[] == 2 ? Int(extents[2]) : 0
-    if kind == _VALUE_DATETIMES
-        # ABI 15 (lane parity-wiring; adapters-cost W1 left): the core answers Julia's own ticks, milliseconds (unit 8)
-        # from Rata Die day 0 (MOJOLEARN_STRIDED_EPOCH_RATA_DIE); each is wrapped as a DateTime, no arithmetic here
-        # (was: nanoseconds since 1970 shifted and divided per element in this adapter)
-        ticks = Vector{Int64}(undef, count)
-        _serially(m) do
-            GC.@preserve ticks _check("estimator_get_param_times",
-                ccall(_fp_estimator_get_param_times[], Int64,
-                      (Int64, Cstring, Int64, Int64, Int64, Ptr{Int64}, Int64, Ptr{Int64}),
-                      h, k, Int64(8), Int64(1), _STRIDED_EPOCH_RATA_DIE,
-                      isempty(ticks) ? Ptr{Int64}(C_NULL) : pointer(ticks), length(ticks), Ptr{Int64}(C_NULL)))
-        end
-        dts = Dates.DateTime[Dates.DateTime(Dates.UTM(t)) for t in ticks]
-        return cols > 0 ? permutedims(reshape(dts, cols, :)) : dts
-    end
+    kind == _VALUE_DATETIMES && return _param_times(m, h, k, cols, count)
     # INTEGERS and (ABI 11) DATETIMES answer their exact int64 elements (a DICT is read whole as a TREE: `_get_params`)
     exact = kind == _VALUE.integers || kind == _VALUE_DATETIMES
     nums = Vector{Float64}(undef, exact ? 0 : count)
@@ -3010,6 +3003,24 @@ function _param_items(m::Estimator{N}, h::Int64, k::String, kind::Int64, number:
     end
     # NUMBERS: a Python tuple where the core answers container 1 (the parameter's stated type), else a list
     return container[] == 1 ? Tuple(nums) : nums
+end
+
+# A DATETIMES get_params value of `count` elements (`cols` > 0: a matrix of that many columns) in Julia's own ticks
+# (ABI 15, lane parity-wiring; adapters-cost W1 left): the core answers milliseconds (unit 8) from Rata Die day 0
+# (MOJOLEARN_STRIDED_EPOCH_RATA_DIE); each is wrapped as a DateTime, no arithmetic here (was: nanoseconds since 1970
+# shifted and divided per element in this adapter). Read by `get_params(model, key)` and, for a DATETIME_NS field of
+# the whole get_params RESULT, by `get_params(model)` (lane adopt-jl-lean: moved out of `_param_items` unchanged).
+function _param_times(m::Estimator, h::Int64, k::String, cols::Integer, count::Integer)
+    ticks = Vector{Int64}(undef, count)
+    _serially(m) do
+        GC.@preserve ticks _check("estimator_get_param_times",
+            ccall(_fp_estimator_get_param_times[], Int64,
+                  (Int64, Cstring, Int64, Int64, Int64, Ptr{Int64}, Int64, Ptr{Int64}),
+                  h, k, Int64(8), Int64(1), _STRIDED_EPOCH_RATA_DIE,
+                  isempty(ticks) ? Ptr{Int64}(C_NULL) : pointer(ticks), length(ticks), Ptr{Int64}(C_NULL)))
+    end
+    dts = Dates.DateTime[Dates.DateTime(Dates.UTM(t)) for t in ticks]
+    return cols > 0 ? permutedims(reshape(dts, cols, :)) : dts
 end
 
 # ---- a NESTED parameter value read back (lane thin8-g2, core8 g2 #6: mojolearn_estimator_get_param_tree)
@@ -3091,18 +3102,56 @@ _get_param(h, k, kind, number, integer, buf, len, handle) =
           (Int64, Cstring, Ptr{Int64}, Ptr{Float64}, Ptr{Int64}, Ptr{UInt8}, Int64, Ptr{Int64}, Ptr{Int64}),
           h, k, kind, number, integer, buf, length(buf), len, handle)
 
+# get_params(model) WHOLE in ONE call (lane adopt-jl-lean, core-forms B4: mojolearn_estimator_get_params, deep 0 as
+# the manifest's names were; was one get_param (and its items / shape / tree reads) per name): the RESULT read once
+# by the one nested reader (`dicts`: a dict value a Dict, as `_tree_julia` made it), each model the caller's own
+# (`_given`; a model this Julia model was not given is left out, as the per-key loop left out its NotImplementedError),
+# a LENT value (the core's "@lent.<key>" the address this model lent) the caller's own object, a DATETIMES value in
+# Julia's DateTime ticks (`_param_times`, the core's conversion). The core refuses the whole call where a key's read is
+# refused (Python raises).
 function get_params(m::Estimator{N}) where {N}
-    out = Dict{Symbol,Any}()
-    for p in _param_names(Estimator{N})
+    h = _live(m)
+    r = Ref{Int64}(0)
+    tree = _serially(m) do
+        _check("estimator_get_params",
+               ccall(_fp_estimator_get_params[], Int64, (Int64, Int64, Ptr{Int64}), h, Int64(0), r))
         try
-            out[Symbol(p)] = get_params(m, p)
+            times = (k, rank, ext) -> _param_times(m, h, k, rank == 2 ? Int(ext[2]) : 0, prod(@view ext[1:rank]))
+            t = _result_tree(r[], _result_names(r[]), _result_form(r[])[3] == 1; dicts = true, times = times)
+            # the caller's own lent objects: only a key this model lent (a handful), the address compared
+            for (k, held) in m.lent  # driver-loop: over the model's lent values
+                k in _position_params(typeof(m)) && continue
+                held isa _Desc && (held = held.keep)
+                held isa AbstractArray && _lent_address(r[], k) == reinterpret(Int64, UInt64(UInt(pointer(held)))) ||
+                    continue
+                i = findfirst(p -> String(first(p)) == k, m.params)
+                i === nothing || (t[k] = last(m.params[i]))
+            end
+            t
+        finally
+            ccall(_fp_result_free[], Int64, (Int64,), r[])
+        end
+    end
+    models = _given_models(m)
+    out = Dict{Symbol,Any}()
+    for (k, v) in tree  # driver-loop: over the model's parameters
+        try
+            out[Symbol(k)] = _given(v, models, "get_params: $k")
         catch err
-            # a tuple / array / dict default the model was not given: the C library answers its count only, so it
-            # is left out here (the core's default holds); every other refusal is raised
             (err isa MojolearnError && err.kind === :NotImplementedError) || rethrow()
         end
     end
     return out
+end
+
+# The address "@lent.<k>" of a get_params RESULT (the caller's memory the core reads), or 0 when the core wrote none
+# (the key's value is not lent): one shape probe, a refusal of an absent field read as 0.
+function _lent_address(r::Int64, k::String)
+    at = "@lent." * k
+    rank, shape = Ref{Int64}(0), zeros(Int64, _RANK_MAX)
+    ccall(_fp_result_shape[], Int64, (Int64, Cstring, Ptr{Int64}, Ptr{Int64}), r, at, rank, shape) == 0 || return Int64(0)
+    v = _result_field(r, at)
+    return v isa Integer ? Int64(v) : Int64(0)
 end
 
 # ---- the identity digest and the column (ABI 7)
@@ -3841,7 +3890,7 @@ end
 # the "@nesting" paths applied deepest first (the root "" last), then every mapping made Julia's: a NamedTuple, or with
 # `dicts` (a caller's dict values: get_params, a grid candidate) a Dict as the old tree reader made it (String keys when
 # every key is a text). The path segments stay encoded until `_finish` decodes each key (`_key`).
-function _result_tree(r::Int64, names::Vector{String}, nested::Bool; dicts::Bool = false)
+function _result_tree(r::Int64, names::Vector{String}, nested::Bool; dicts::Bool = false, times = nothing)
     root = Pair{String,Any}[]
     for n in names  # driver-loop: over the RESULT's fields (once per call)
         node = root
@@ -3849,7 +3898,7 @@ function _result_tree(r::Int64, names::Vector{String}, nested::Bool; dicts::Bool
         for p in @view parts[1:end-1]
             node = _child!(node, String(p))
         end
-        push!(node, String(parts[end]) => _result_field(r, n))
+        push!(node, String(parts[end]) => _result_field(r, n; times = times))
     end
     return _finish(nested ? _nesting!(r, root) : root, dicts)
 end
@@ -4039,8 +4088,9 @@ end
 _split_texts(buf::Vector{UInt8}) = String[String(t) for t in split(String(buf), '\0'; keepempty = true)][1:end-1]
 
 # A field kept in a RESULT, copied once into its Julia array (rank <= 2 column-major; above, row-major memory viewed
-# in its own extents).
-function _result_field(result::Int64, name::String)
+# in its own extents). `times` (get_params whole, lane adopt-jl-lean): a DATETIME_NS field answered by
+# `times(name, rank, extents)` in Julia's DateTime (`_param_times`), not as Int64 nanoseconds.
+function _result_field(result::Int64, name::String; times = nothing)
     rank = Ref{Int64}(0)
     shape = zeros(Int64, _RANK_MAX)
     _check("result_shape", ccall(_fp_result_shape[], Int64, (Int64, Cstring, Ptr{Int64}, Ptr{Int64}), result, name,
@@ -4064,6 +4114,7 @@ function _result_field(result::Int64, name::String)
     end
     # (lane W2-GEN feature 10: a C64 / C128 / U8 / U32 / I8 field in its own Julia type; DATETIME_NS as Int64 ns)
     dtype[] == _DTYPE_NONE && return nothing
+    (times !== nothing && dtype[] == _DTYPE_DATETIME_NS) && return times(name, Int(rank[]), shape)
     if dtype[] == _DTYPE_ESTIMATOR
         # lane adopt-jl-lean (core-forms B3 / B4 / B1): a HANDLE the caller GAVE (a grid candidate's model, a
         # get_params model): its int64 words copied once, each a `_Given` that `_given` maps to the caller's own model
