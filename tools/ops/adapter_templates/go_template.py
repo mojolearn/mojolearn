@@ -1065,7 +1065,12 @@ def positional(p, names, fixed, text_lists=False):
 def method_info(var, m, keywords=None):
     """The methodInfo variable of a method; keywords: its keyword struct <T><Method>Args (lane go-api; splitCall reads
     its packed form, argsOf, for Args and Arg; was lane thin6-g1's keyword table)."""
-    y = y_input(m)
+    # lane r8-go-py (round 8 TestGeneratedMethodsMatchTheCore: "MultiLabelBinarizer.fit: generated ... y false; the core
+    # answers ... y true"): y and X as the CORE's method word has them, the plan's `core_inputs` (a label-set method's
+    # plan inputs are empty: its y is the variadic array), as cpp_template.inputs_mask reads them. noX stays the Go
+    # call's form (the plan's inputs: a label-set method takes no X argument; the core is not asked it)
+    core_inputs = m.get("core_inputs", m.get("inputs")) or []
+    y = next((i for i in core_inputs if i["name"] == "y"), None)
     fit_output = "op" + pascal(m["fit_output"].lower()) if m.get("fit_output") else "0"
     query = m.get("query")
     # ABI 11: every operation has its header constant (NAMES: opNames, MOJOLEARN_OP_NAMES); nothing read of the core
