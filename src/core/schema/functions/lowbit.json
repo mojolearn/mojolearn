@@ -115,10 +115,10 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "values", "kind": "data", "entry": true, "dtype": "F32", "doc": "fmt 'float32': the float32 copy."},
-        {"name": "bits", "kind": "data", "entry": true, "dtype": "BF16", "doc": "fmt 'bfloat16': the BF16Weight's bits."},
-        {"name": "codes", "kind": "data", "entry": true, "dtype": "I8", "doc": "fmt 'int8': the Int8Weight's codes."},
-        {"name": "exponents", "kind": "data", "entry": true, "dtype": "I32", "doc": "fmt 'int8': the Int8Weight's exponents, one per row."}
+        {"name": "values", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "doc": "fmt 'float32': the float32 copy."},
+        {"name": "bits", "kind": "data", "entry": true, "entry_omits": true, "dtype": "BF16", "doc": "fmt 'bfloat16': the BF16Weight's bits."},
+        {"name": "codes", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I8", "doc": "fmt 'int8': the Int8Weight's codes."},
+        {"name": "exponents", "kind": "data", "entry": true, "entry_omits": true, "dtype": "I32", "doc": "fmt 'int8': the Int8Weight's exponents, one per row."}
       ],
       "conformance": {"refusal": {"param": "fmt", "kind": "str", "value": "float16", "text": "ValueError: mojolearn.lowbit: unknown format 'float16'; one of ('float32', 'bfloat16', 'int8')"}}
     },
