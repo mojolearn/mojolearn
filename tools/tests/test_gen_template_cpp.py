@@ -681,6 +681,6 @@ def test_every_named_call_of_the_runtime_sends_the_keyword_arrays():
     calls = text.split("mojolearn_member_call_named(")[1:]
     assert len(calls) >= 8
     for i, rest in enumerate(calls):
-        args = rest[:1200]
+        args = " ".join(rest[:1200].split())  # (the arguments as one line: a call wraps anywhere)
         assert "block.size(), block.keys()" in args or "static_cast<std::int64_t>(n), key_ptrs" in args, (
             "mojolearn_member_call_named call %d of mojolearn.hpp passes no detail::ArrayBlock: %s" % (i, args[:300]))
