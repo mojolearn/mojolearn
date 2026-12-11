@@ -1035,7 +1035,13 @@ def _strided_in(obj, arg):
     if _np is None:
         raise TypeError("%s must be an array: an object with __array_interface__ or the buffer protocol (a numpy "
                         "array, array.array, memoryview); install numpy to pass a list or another sequence" % arg)
-    arr = _laid_out(obj, arg)
+    return _laid_in(obj, _laid_out(obj, arg), arg)
+
+
+def _laid_in(obj, arr, arg):
+    """`obj`'s descriptor from `arr`, its one numpy layout (`_laid_out`): a list of datetime / date objects as
+    datetime64 of numpy's own unit; `obj` and `arr` kept with the call. (audit cxb: split out of `_strided_in` so that
+    `_y_in` reads the kind of a list y's one layout without laying it out twice.)"""
     if arr.dtype.kind == "O" and arr.size and isinstance(arr.flat[0], _datetime.date):
         arr = _np.asarray(obj, dtype="datetime64")  # Python's datetime / date objects laid out as numpy's datetime64
     found = _strided_in(arr, arg)
@@ -1641,14 +1647,15 @@ def _w_in(w):
 
 
 def _is_text_labels(y):
+    # (audit cxb: the str test reads the value's TYPE, never isinstance(), which reads a caller's `__class__` hook)
     if isinstance(y, (list, tuple)):
-        return len(y) > 0 and isinstance(y[0], str)
+        return len(y) > 0 and issubclass(type(y[0]), str)
     dtype = getattr(y, "dtype", None)
     kind = getattr(dtype, "kind", None)
     if kind in ("U", "S"):
         return True
     if kind == "O":  # the first value decides (a pandas Series is indexed by label: iterate, never y[0])
-        return isinstance(next(iter(y), None), str)
+        return issubclass(type(next(iter(y), None)), str)
     return False
 
 
@@ -1663,36 +1670,60 @@ def _text_buffer(values, arg="y"):
         joined = "\0".join(values)
     except TypeError:
         # lane core9 (MOJOLEARN_TEXT_NA): a None label travels as the missing label's one byte 0xFF (the core refuses
-        # it in scikit-learn's words); any other non-str value still raises Python's TypeError here. Only on the path
-        # where the plain join failed: str labels pay nothing
-        joined = "\0".join("\udcff" if v is None else v for v in values)
+        # it in scikit-learn's words). audit cxb: so does every other value that is no str (labels of mixed types,
+        # [1, "a"]): the core refuses the fit or score in its words, where this join raised Python's own TypeError.
+        # Only on the path where the plain join failed: str labels pay nothing. (The core's words name NoneType for
+        # any such value: the ABI has no word for a label of another type; the open item is the core's.)
+        joined = "\0".join(v if issubclass(type(v), str) else "\udcff" for v in values)
     if joined.count("\0") != n - 1:
         raise ValueError("%s holds a label with a NUL character, which the core's text labels cannot carry" % arg)
     return (joined + "\0").encode("utf-8", "surrogateescape"), n
+
+
+def _text_in(values):
+    """Text labels as the core's ONE TEXT buffer (`_text_buffer`), held by the descriptor."""
+    buf, n = _text_buffer(values)
+    addr = ctypes.cast(c_char_p(buf), c_void_p).value
+    return _In(addr, n, 1, DTYPE_TEXT, buf, True, 1)
 
 
 def _y_in(y):
     """ABI 14 (core-labels-out row 4): y AS THE CALLER HOLDS IT (passed with MOJOLEARN_CLASSES_GIVEN to a fit; a
     function's label array): text labels as one TEXT buffer, any other array its strided descriptor; the core decides
     labels / targets / as-given and every cast. (lane py-thin: `_labels_in`, its unread label-kind answer and
-    LABELS_TEXT merged into this one reader.)"""
+    LABELS_TEXT merged into this one reader.) A list or tuple whose first value is no str but which holds a str (labels
+    of mixed types, [1, "a"]) goes as text too, its other values marked as no label (`_text_buffer`), so the core refuses
+    it in its words; read from the list's one layout (numpy's text kind) or the failed numeric packing, never a scan
+    here. (audit cxb: was numpy's text array refused in this adapter's own TypeError, or array.array's.)"""
     if _is_text_labels(y):
         if getattr(getattr(y, "dtype", None), "kind", None) == "S":
-            values = [v.decode("utf-8") for v in y.tolist()]  # bytes labels: once, as text
-        else:
-            values = y
-        buf, n = _text_buffer(values)
-        addr = ctypes.cast(c_char_p(buf), c_void_p).value
-        return _In(addr, n, 1, DTYPE_TEXT, buf, True, 1)
-    if isinstance(y, (list, tuple)) and _np is None:
-        import array
-        try:
-            packed = array.array("q", y)
-        except TypeError:
-            packed = array.array("d", y)
-        found = _array_in(packed, "y")
-        found.copied = True
-        return found
+            return _text_in([v.decode("utf-8") for v in y.tolist()])  # bytes labels: once, as text
+        return _text_in(y)
+    if isinstance(y, (list, tuple)):
+        if _np is None:
+            import array
+            try:
+                packed = array.array("q", y)
+            except TypeError:
+                try:
+                    packed = array.array("d", y)
+                except TypeError:
+                    # (a value that is no number: a str among numbers goes as text, refused by the core; any other
+                    # value as before. The test runs only after both packings failed: a list of numbers pays nothing)
+                    if not any(issubclass(type(v), str) for v in y):
+                        raise
+                    return _text_in(y)
+            found = _array_in(packed, "y")
+            found.copied = True
+            return found
+        # the list's one numpy layout, as `_array_in` makes it (its `with resident():` pin too)
+        arr = _laid_out(y, "y")
+        if arr.dtype.kind in ("U", "S"):
+            return _text_in(y)
+        pins = getattr(_RESIDENT_LOCAL, "pins", None)
+        if pins is not None:
+            pins.append(y)
+        return _laid_in(y, arr, "y")
     # lane caps2-adapt (item 1): a pyarrow / Polars y as the table of its ARROW pieces (the core admits it)
     return _arrow_in(y, "y") or _array_in(y, "y")
 
