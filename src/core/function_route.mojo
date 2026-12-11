@@ -330,21 +330,19 @@ def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[S
             per_key_sizes[FUNCTION_SIZE_WORDS * k] = -1
             per_key_sizes[FUNCTION_SIZE_WORDS * k + 1] = lay.outputs[plan[].visible[k]].dtype
         return per_key_sizes^
-    if lay.c_pending.byte_length() > 0 or not plan[].route.served:
-        # lane r8-cpp-rust: a function this column does not run (the C path's refusal, or no kernel here: the call
-        # refuses it FIRST, before any argument, or forwards it to the library that runs it) is sized without
-        # admitting its arguments: every array output after the call (rank -1, read from the RESULT), every scalar
-        # in `values`. The sizing refused a call's arguments first ("fit_svm() missing 3 required positional
-        # arguments"), so an adapter that sizes before it calls (C++, Rust, Go) never reached the call's own words:
-        # round 8, 25 parallel_classical C++ cases expected the column refusal.
-        var after = List[Int](length=FUNCTION_SIZE_WORDS * len(plan[].visible), fill=0)
-        for k in range(len(plan[].visible)):  # small-loop(the function's visible outputs)
-            ref o = lay.outputs[plan[].visible[k]]
-            if o.kind != FUNCTION_OUTPUT_SCALAR:
-                after[FUNCTION_SIZE_WORDS * k] = -1
-            after[FUNCTION_SIZE_WORDS * k + 1] = (MEMBER_BOOL if o.kind == FUNCTION_OUTPUT_SCALAR
-                                                  and o.text_form == FUNCTION_TEXT_BOOL else o.dtype)
-        return after^
+    # lane r8-cpp-rust: a function this column does not run (the C path's refusal, or no kernel here) is refused by
+    # the sizing FIRST, before any argument, in the call's own words and order (core/function_call.mojo `_call_body`
+    # step 0). The sizing refused a call's arguments first ("fit_svm() missing 3 required positional arguments"), so
+    # an adapter that sizes before it calls (C++, Rust, Go) never reached the call's words: round 8, 25
+    # parallel_classical C++ cases expected the column refusal. Audit r8-cpp-rust: the lane answered every array
+    # output rank -1 here instead, so a call a GPU library FORWARDS (a host-only function, a fast library's function
+    # with no fast kernel) lost its fixed sizes and every sizing adapter took the RESULT path, one more copy per call
+    # of a served route; refused here, mojolearn_function_outputs forwards the question on the call's own marks to
+    # the library that runs it (capi `_forward_outputs`), which answers the fixed sizes as the call's dsts need them.
+    if lay.c_pending.byte_length() > 0:
+        raise Error(lay.c_pending)
+    if not plan[].route.served:
+        raise Error(plan[].route.refusal)
     var given_at = List[Int]()
     var view_of = function_admit_keys(plan[], keys, array_keys, given_at)
     # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays), as the call
@@ -384,7 +382,7 @@ def _function_sizes_bound(plan: FunctionPlanPtr, keys: List[String], values: Lis
     function_dims_from_params(plan[], dims, packed.words)
     # the entry decides the dims the inputs do not give (audit-p3-f6b SN-SIZE: one ints-only entry call; an entry
     # without "sizes" pays one compare inside). (lane r8-cpp-rust: the route is served here: `_function_sizes_of`
-    # answers an unserved one before admitting anything; its `if route.served` is deleted)
+    # refuses an unserved one before admitting anything; its `if route.served` is deleted)
     if plan[].layout.sizes_slot >= 0:
         function_dims_to_words(plan[], dims, packed.words)  # the bound dims in their slots, as the call has them
     function_size_call(plan[], dims, packed.words)

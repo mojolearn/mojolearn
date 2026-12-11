@@ -96,6 +96,9 @@ comptime _C9 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") ->
 comptime _C10 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime _C11 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
 comptime _C13 = def(Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) thin abi("C") -> Int
+comptime _C16 = def(
+    Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
+) thin abi("C") -> Int
 comptime _C20 = def(
     Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int,
 ) thin abi("C") -> Int
@@ -663,6 +666,15 @@ def column_call13(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5:
     var callee = UnsafePointer(to=word).bitcast[_C13]()[]
     _ = word
     return callee(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12)
+
+
+def column_call16(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int, a6: Int, a7: Int, a8: Int,
+                  a9: Int, a10: Int, a11: Int, a12: Int, a13: Int, a14: Int, a15: Int) -> Int:
+    # audit r8-cpp-rust: mojolearn_function_outputs (the sizing question) forwarded as the call is
+    var word = address
+    var callee = UnsafePointer(to=word).bitcast[_C16]()[]
+    _ = word
+    return callee(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15)
 
 
 def column_call20(address: Int, a0: Int, a1: Int, a2: Int, a3: Int, a4: Int, a5: Int, a6: Int, a7: Int, a8: Int,

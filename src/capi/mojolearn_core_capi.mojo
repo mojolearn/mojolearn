@@ -176,7 +176,8 @@ from core.column_forward import (
     COLUMN_FORWARD_MODEL_SAVE_ENTRY, COLUMN_FORWARD_MODEL_LOAD_ENTRY, COLUMN_FORWARD_STATE_SAVE_ENTRY,
     COLUMN_FORWARD_STATE_LOAD_ENTRY,
     column_call2, column_call3, column_call4, column_call5, column_call6, column_call7, column_call8, column_call9,
-    column_call10, column_call11, column_call13, column_call20, column_call21, column_call23, column_call27,
+    column_call10, column_call11, column_call13, column_call16, column_call20, column_call21, column_call23,
+    column_call27,
     column_call36,
 )
 # THE PROCESS LOCK (wave 6 decision 5; lane lock-core's design, applied by lane dev-cpu-audit): core/process_lock.mojo.
@@ -7148,6 +7149,13 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
         var named = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, order,
                              "mojolearn_function_outputs", function=function)
         if named.refusal.byte_length() > 0:
+            # audit r8-cpp-rust: as mojolearn_function_call forwards a call given other libraries' estimators, its
+            # sizing question goes there too (refusal path only)
+            var nested = _nested_column(n, kinds, integers, handles)
+            if nested == _NESTED_CPU or nested == _NESTED_IDENTICAL:
+                return _forward_outputs(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
+                                        array_keys, ranks, shapes, dst_ranks, dst_shapes, dst_dtypes,
+                                        _nested_library(nested))
             return _named_refusal(named)
         _ = _take_index_base(named)  # lane wiring-core: the reserved base value is no value of the function's
         var sizes = List[Int]()
@@ -7168,6 +7176,37 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
             for a in range(FUNCTION_RANK_MAX):  # small-loop(one output's axes: 8)
                 s[FUNCTION_RANK_MAX * k + a] = Int64(sizes[at + 2 + a])
         return CAPI_OK
+    except error:
+        # audit r8-cpp-rust: the sizing refuses a function this column does not run in the call's words
+        # (core/function_route.mojo `_function_sizes_of`); on the marks the call forwards on, the question is
+        # forwarded to the library that runs the call, so the adapter gets that library's fixed sizes and its dsts
+        # are written in place (refusal path only; nothing in the CPU library)
+        var text = String(error)
+        if _cpu_marked(text) or column_forward_named_cpu(n, keys, kinds, texts) or _function_host_only(function):
+            return _forward_outputs(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
+                                    array_keys, ranks, shapes, dst_ranks, dst_shapes, dst_dtypes)
+        if _identical_marked(text):
+            return _forward_outputs(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
+                                    array_keys, ranks, shapes, dst_ranks, dst_shapes, dst_dtypes,
+                                    COLUMN_FORWARD_IDENTICAL_LIBRARY)
+        return _refused(text^)
+
+
+#: audit r8-cpp-rust: mojolearn_function_outputs forwarded as mojolearn_function_call is (a free entry number; 47 .. 59
+#: were unused)
+comptime _FW_FUNCTION_OUTPUTS = 47
+
+
+def _forward_outputs(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
+                     tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, ranks: Int, shapes: Int,
+                     dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int,
+                     library: Int = COLUMN_FORWARD_CPU_LIBRARY) -> Int:
+    """Audit r8-cpp-rust: the sizing question of a call this GPU library forwards (`_forward_function`'s marks), asked
+    of the library that runs it, in the caller's words. Once per such sizing."""
+    try:
+        return column_call16(_fwd(_FW_FUNCTION_OUTPUTS, "mojolearn_function_outputs", library), function, n, keys,
+                             kinds, numbers, integers, texts, tuples, handles, n_arrays, array_keys, ranks, shapes,
+                             dst_ranks, dst_shapes, dst_dtypes)
     except error:
         return _refused(String(error))
 

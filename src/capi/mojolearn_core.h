@@ -2194,7 +2194,10 @@ int64_t mojolearn_function_output(int64_t function, int64_t index, char *name_bu
  * schema's and the manifest's "entry_omits": lfilter / sosfilt zf without zi, rank_genes_groups pts_rest, lu_factor's a
  * for a plain pair) cannot be told absent before the call: it is sized rank -1 and, when the entry left it out, is 0 in
  * the RESULT's "@present" (mojolearn_function_call); every adapter reads it absent there, as the language's
- * None / nil / missing. No data is read. */
+ * None / nil / missing. A function this library does not run is refused in the words mojolearn_function_call says,
+ * before any argument is admitted, or, where the call would be forwarded to the library beside this one (a CPU-only
+ * function asked of a GPU library, a function with no fast kernel asked of a fast library), answered by that library.
+ * No data is read. */
 int64_t mojolearn_function_outputs(int64_t function, int64_t n, const char *const *keys, const int64_t *kinds,
                                    const double *numbers, const int64_t *integers, const char *const *texts,
                                    const double *const *tuples, const int64_t *const *handles, int64_t n_arrays,
