@@ -185,9 +185,9 @@ def test_function_file_spec_module_and_left():
     assert "a C-only part of y_true" not in header
     assert "'part_names', {{'lengths'}}, 'part_of', {{'y_true'}}, 'part_ranks', [13]" in text
     assert "or a struct of its parts (lengths)" in text
-    # a top-level function named as a module would shadow the package: the file is left, never the module
-    assert PKG + "metrics.m" not in files
-    assert "metrics: MATLAB: the name metrics is also +metrics's" in header
+    # a top-level function named as a module would shadow the package: it is offered under the trailing-underscore name
+    # (the names rule, lane matlab-mojo: was LEFT), never as a file that shadows the module
+    assert PKG + "metrics.m" not in files and PKG + "metrics_.m" in files
 
 
 def test_constants_values():
