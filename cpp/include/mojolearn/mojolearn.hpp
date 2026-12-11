@@ -5038,14 +5038,13 @@ class FunctionTable {
 public:
     /// `by_key` (adapters4, genfix4 G4-1; generated from the manifest's "fields_by_key"): the outputs that are one
     /// RESULT field per key; every RESULT field no output names goes into that output's `fields`.
-    /// `follows` (the manifest's "dtype_follows"; lane thin3-g1, row 18): the function has an output whose dtype follows
-    /// an input array's (matmul's product): the core says which, once per call after the sizing call
-    /// (mojolearn_function_output_dtypes). (Deleted: the (output, input) pairs and this runtime's float64 rule.)
     /// `forms` (contract K8: a flag, a handle, the core's state rows), once per call after it. (lane
     /// adapters-thin: a container output, a split output and a list output are the core's: read nested, `tree`.)
-    explicit FunctionTable(const char *path, std::initializer_list<const char *> by_key = {}, bool follows = false,
+    /// (Deleted, lane behind-c-a E4: `follows`, the generated "dtype_follows" fact that made the call ask
+    /// mojolearn_function_output_dtypes a second time; mojolearn_function_call_form answers a following dtype.)
+    explicit FunctionTable(const char *path, std::initializer_list<const char *> by_key = {},
                            std::initializer_list<OutputForm> forms = {})
-        : by_key_(by_key.begin(), by_key.end()), follows_(follows), forms_(forms.begin(), forms.end()) {
+        : by_key_(by_key.begin(), by_key.end()), forms_(forms.begin(), forms.end()) {
         check_library();
         check(mojolearn_function_find(path, &id_), "function_find");
         std::int64_t n_params = 0, n_arrays = 0, n_outputs = 0, devices = 0, modes = 0, flags = 0;
@@ -5065,14 +5064,8 @@ public:
                 },
                 "function_output");
         }
-        // lane adapters-thin (contract K3): a nested output and the sizes output it is cut by are RESULT fields;
-        // resolved ONCE here (thin-g1 audit: the call no longer scans the forms per output)
-        in_result_.assign(names_.size(), false);
-        for (std::size_t k = 0; k < names_.size(); ++k) {  // driver-loop: over the function's outputs (once)
-            for (const OutputForm &f : forms_) {  // driver-loop: over its few output forms
-                if ((f.nested || f.sizes) && names_[k] == f.name) in_result_[k] = true;
-            }
-        }
+        // (Deleted, lane behind-c-a E4: in_result_, the nested / sizes outputs resolved from the generated forms to
+        // keep them out of a dst: mojolearn_function_call_form forms each output itself.)
     }
 
     /// ONE CALL: the present arrays by name (an absent optional one is left out), the named values; the outputs sized
@@ -5183,21 +5176,18 @@ private:
         const std::int64_t na = static_cast<std::int64_t>(keys.size());
         const std::size_t n = names_.size();
         const std::size_t slots = n > 0 ? n : 1;
-        std::vector<std::int64_t> out_ranks(slots, 0), out_dtypes(slots, -1);
+        std::vector<std::int64_t> out_ranks(slots, 0), out_dtypes(slots, -1), out_forms(slots, MOJOLEARN_CALL_FORM_NONE);
         std::vector<std::int64_t> out_shapes(slots * MOJOLEARN_FUNCTION_RANK_MAX, 0);
-        check(mojolearn_function_outputs(id_, values.size(), values.keys(), values.kinds(), values.numbers(),
-                                         values.integers(), values.texts(), values.tuples(), values.handles(), na,
-                                         na ? keys.data() : nullptr, na ? ranks.data() : nullptr,
-                                         na ? shapes.data() : nullptr, out_ranks.data(), out_shapes.data(),
-                                         out_dtypes.data()),
-              "function_outputs");
-        if (follows_) {
-            // (row 18: the core sets the dtype of an output that follows an input array; the given out= below still
-            // passes its own dtype)
-            check(mojolearn_function_output_dtypes(id_, na, na ? keys.data() : nullptr, na ? dtypes.data() : nullptr,
-                                                   static_cast<std::int64_t>(n), out_dtypes.data()),
-                  "function_output_dtypes");
-        }
+        // lane behind-c-a (E4): ONE sizing call, each output's rank, extents, dtype (one that follows an input array's in
+        // it) and CALL FORM from the core. (Deleted: the second call mojolearn_function_output_dtypes for a generated
+        // `follows` function, and this adapter's allocation rule on the output's kind, rank, extents and nested /
+        // sizes forms.) The given out= below still passes its own dtype.
+        check(mojolearn_function_call_form(id_, values.size(), values.keys(), values.kinds(), values.numbers(),
+                                           values.integers(), values.texts(), values.tuples(), values.handles(), na,
+                                           na ? keys.data() : nullptr, na ? ranks.data() : nullptr,
+                                           na ? shapes.data() : nullptr, na ? dtypes.data() : nullptr,
+                                           out_ranks.data(), out_shapes.data(), out_dtypes.data(), out_forms.data()),
+              "function_call_form");
         Outputs result;
         result.entries_.resize(n);
         std::vector<void *> dsts(slots, nullptr);
@@ -5209,7 +5199,7 @@ private:
             Outputs::Entry &e = result.entries_[k];
             e.name = names_[k];
             e.kind = kinds_[k];
-            e.present = out_dtypes[k] >= 0;
+            e.present = out_forms[k] != MOJOLEARN_CALL_FORM_NONE;
             const std::int64_t *s = &out_shapes[k * MOJOLEARN_FUNCTION_RANK_MAX];
             dst_shapes[k] = s;
             // a given out= goes to the core as this output's dst WHATEVER the sizing answer says: the core refuses one
@@ -5223,14 +5213,9 @@ private:
                 by_key = k;  // read from the RESULT after the call: every field no output names
                 if (mine == nullptr) continue;
             }
-            // kept in the RESULT (no dst): an output the entry shapes (rank -1) or one with an extent known only after
-            // the call (-1 on its counted axis, which may be past the first: capi/mojolearn_core.h "THE SIZING CALL")
-            bool after_call = out_ranks[k] < 0 || out_ranks[k] > MOJOLEARN_FUNCTION_RANK_MAX;
-            for (std::int64_t a = 0; !after_call && a < out_ranks[k]; ++a) after_call = s[a] < 0;
-            // lane adapters-thin (contract K3): a nested output and the sizes output it is cut by are RESULT fields
-            // (in_result_, resolved once at construction)
-            after_call = after_call || in_result_[k];
-            if (mine == nullptr && (e.kind != MOJOLEARN_OUTPUT_KIND_ARRAY || !e.present || after_call)) continue;
+            // the core's CALL FORM (E4): only a DST output gets a buffer here; a RESULT one (entry-shaped, data-sized,
+            // nested, TEXT) is read from the RESULT after the call, a SCALAR one from the numbers, a NONE one is absent
+            if (mine == nullptr && out_forms[k] != MOJOLEARN_CALL_FORM_DST) continue;
             if (mine != nullptr) {
                 // out=: the caller's buffer described by ITS OWN rank 2 and extents (rows, cols); the core refuses
                 // another element count in its words and takes a row-major buffer of the same count in another shape
@@ -5315,9 +5300,7 @@ private:
     std::vector<std::string> names_;
     std::vector<std::int64_t> kinds_;
     std::vector<std::string> by_key_;  // the fields-by-key outputs (adapters4, genfix4 G4-1)
-    bool follows_ = false;  // an output's dtype follows an input array's (row 18: the core says which)
     std::vector<OutputForm> forms_;  // the outputs' forms the adapter still applies (see OutputForm)
-    std::vector<bool> in_result_;    // per output: nested or a sizes output (a RESULT field), once
 };
 
 } // namespace detail
