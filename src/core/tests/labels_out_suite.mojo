@@ -192,6 +192,9 @@ def _rank_case() raises:
     # python_capi `_apply`: vector = shape 1 or (shape 3 and cols 1 and not y_matrix); rank 3 of a rank-3 X
     var r = member_present_rank(SCHEMA_SHAPE_FORM_VECTOR, 5, 1, 0, False)
     _require(r[0] == 1 and r[1] == 5, "[n]: a vector")
+    # core-owed-a: "[n]" of several columns (a class code per output, a code per time step) is the rows x cols matrix
+    r = member_present_rank(SCHEMA_SHAPE_FORM_VECTOR, 5, 3, 0, False)
+    _require(r[0] == 2 and r[1] == 5 and r[2] == 3, "[n] of three columns: a matrix (5, 3)")
     r = member_present_rank(SCHEMA_SHAPE_FORM_BY_Y, 5, 1, 0, False)
     _require(r[0] == 1 and r[1] == 5, "[n,t] of one column, y a vector: a vector")
     r = member_present_rank(SCHEMA_SHAPE_FORM_BY_Y, 5, 1, 0, True)
