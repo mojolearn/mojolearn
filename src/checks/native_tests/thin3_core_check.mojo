@@ -161,6 +161,7 @@ def test_pairs_across_tasks_match_the_flat_rows() raises:
         if fields[2 * j].name != String(j) + ".0" or Int(tr[0]) != j or Int(te[0]) != j + 1:
             ok = False
     require(ok, "a split's pair across the tasks differs from its flat rows")
+    _ = fields^  # (lane cxc-checks, 2026-12-11) the last split's tr / te loads follow fields' last named use
 
 
 def main() raises:
