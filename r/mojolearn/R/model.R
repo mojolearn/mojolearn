@@ -1380,7 +1380,7 @@ is_live <- function(model) {
   if (!is.null(X)) x3 <- .ml_x3(.check_x(X, "newdata"))
   X <- x3$X
   # thin5-g2 (thin4-core D1 a): a method stating an x form takes a vector or an array in that form (the glue asks
-  # mojolearn_member_output_form_x): no steps word, the answer in X's terms as the core lays it out
+  # mojolearn_member_call_form, lane behind-c-b E2): no steps word, the answer in X's terms as the core lays it out
   xform <- isTRUE(spec$xform)
   if (xform) x3$steps <- 0
   # ABI 14 (row 32; lane adapters2): a model fitted on named columns hands X's names to the core (reserved keyword
