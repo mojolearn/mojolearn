@@ -1341,9 +1341,9 @@ def method_def(e, m, defs=None):
         args += ["%s = _UNSET" % keyword(k) for k in extra]
         call = call.replace(", kwargs)", ", _with_positional(kwargs, (%s,)))" % ", ".join(
             "%s = %s" % (keyword(k), keyword(k)) for k in extra))
-    # feature 6: a method returning Python's result object (STL fit's DecomposeResult): the NamedTuple of its fields
-    if m["result_object_attributes"]:
-        call = "_result_object(model, %s, %s)" % (slot, call)
+    # feature 6: a method returning Python's result object (STL fit's DecomposeResult): the NamedTuple of its fields is
+    # the fit's own answer (lane adopt-jl-lean, core-forms B2: the call's RESULT holds it, src/runtime.jl `_fit!`; the
+    # `_result_object` wrap is deleted)
     lf = plan.list_form(m)
     if defs is not None and not extra and not m["result_object_attributes"] and not lf:
         # (lane thin-g2, Layer 2: the plain method as its entry of the estimator table: (function, slot, X form 0 none /
@@ -1408,9 +1408,8 @@ def python_order_def(m, model, slot, po):
             k if " = " in k else "%s = %s" % (k, k) for k in merged)
     call = "%s(model, %s, %s, %s, %s, %s)" % ("_fit!" if fit else "_apply", slot, x, y,
                                               "sample_weight" if weight else "nothing", kw)
-    if m["result_object_attributes"]:
-        call = "_result_object(model, %s, %s)" % (slot, call)
-    kws = (["sample_weight = nothing"] if weight else []) + ["kwargs..."]
+    # (lane adopt-jl-lean, core-forms B2: no `_result_object` wrap: a fit's result object is its RESULT, `_fit!`)
+    kws =(["sample_weight = nothing"] if weight else []) + ["kwargs..."]
     return ["%s%s(%s; %s) = %s" % ("Base." if m.get("julia_base") else "", method_name(m), ", ".join(args),
                                     ", ".join(kws), call)]
 

@@ -2275,6 +2275,12 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     every_result = s.output == _OUTPUT.result || s.call === :result
     out = _serially(m) do
         every_result && return _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, nothing, 0, 0, nothing, true; fit = true)
+        # lane adopt-jl-lean (core-forms B2): a fit that returns Python's result object (STL fit's DecomposeResult,
+        # the manifest's "result_object") asks the call's RESULT, which holds its fields by Python name: a NamedTuple
+        # (was: the fit, then one attribute read of two C calls per field, `_result_object`)
+        isempty(s.result_object) ||
+            return _call!(m, h, s.op, s.fit_output, xa, ya, wa, kw, nothing, 0, 0, nothing, true; fit = true,
+                          reader = r -> _result_tree(r, _result_names(r), _result_form(r)[3] == 1))
         # a fit with no output: the one call, nothing to size
         s.fit_output == 0 && return _call!(m, h, s.op, Int64(0), xa, ya, wa, kw, nothing, 0, 0, nothing, false; fit = true)
         # the training rows' output: THE FORMED CALL (`_formed_call`; audit of lane behind-c-b, the collapse: the form
@@ -2455,10 +2461,8 @@ function _names_keywords(kwargs)
     return (; kwargs..., input_features = [String(x)])
 end
 
-# Python's result object of a method (the manifest's "result_object", STL fit's DecomposeResult): a NamedTuple of those
-# attributes of the fitted state, read after the call (the generated method returns it instead of the call's own).
-_result_object(m::Estimator, s::_Method, _) =
-    NamedTuple{Tuple(Symbol.(s.result_object))}(Tuple(attribute(m, a) for a in s.result_object))
+# (lane adopt-jl-lean, core-forms B2: `_result_object`, Python's result object read field by field after the call, is
+# deleted: the fit's RESULT holds it, `_fit!`)
 
 # THE PROTOCOL METHODS (the manifest's "protocol": Python's __len__, __iter__, __getitem__) in Julia's own protocol:
 # Base.length, Base.iterate and Base.getindex (generated per estimator). Julia counts from 1: model[i] sends i as given
@@ -2674,6 +2678,7 @@ _int64_items(x::Tuple) = map(_int64_items, x)
 _int64_items(x::Vector{Any}) = Any[_int64_items(e) for e in x]
 _int64_items(x::NamedTuple) = map(_int64_items, x)
 _int64_items(x::AbstractDict) = Dict{Any,Any}(k => _int64_items(e) for (k, e) in x)
+_int64_items(x::Dict{String,Any}) = Dict{String,Any}(k => _int64_items(e) for (k, e) in x)  # (a :param's dict value)
 _int64_items(x) = x
 
 #   (lane adopt-jl-lean, core-forms B1: `_read_present`, one attribute (or item) copied by its presented kind, is
