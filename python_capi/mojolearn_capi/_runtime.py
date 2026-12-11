@@ -6255,7 +6255,9 @@ class _Estimator:
                 # described X, as before)
                 shaped = x.addr is not None and bool(x.dtype & LAYOUT_STRIDED)
                 out, dst = _empty(code, form[9:9 + form[8]] if shaped else form[4:4 + rank])
-                refused = self._call(slot, h, x, ya, _NO_IN, packed, dst, rows, cols, code, None, rank == 1, block=block,
+                # A public vector can hold all time steps of a native rows-by-steps destination.
+                vector_dst = rank == 1 and cols <= 1
+                refused = self._call(slot, h, x, ya, _NO_IN, packed, dst, rows, cols, code, None, vector_dst, block=block,
                                      kept=-form[16] if kept else 0)
                 if refused is None:
                     break

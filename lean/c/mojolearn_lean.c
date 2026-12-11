@@ -2895,6 +2895,21 @@ static lean_object *ml_result_object(int64_t result) {
     return ml_v_obj(V_FIELDS, fields);
 }
 
+/* A flat public vector can span several native columns (one code per time step).
+ * Keep the public NDArray's shape and pass the dimensions the member writes. */
+static inline int64_t ml_dst_shape(const int64_t *form, int64_t shape[3]) {
+    int64_t rank = form[3];
+    if (rank == 1 && form[1] > 1) {
+        shape[0] = form[0];
+        shape[1] = form[1];
+        return 2;
+    }
+    shape[0] = rank < 1 ? form[0] : form[4];
+    shape[1] = form[5];
+    shape[2] = form[6];
+    return rank < 1 ? 1 : rank;
+}
+
 /* lane thin5-g3: an answer of rank 0 in X's terms (one value of a vector X, form[8] 0) is the Lean scalar of its one
  * element; any other answer the NDArray as allocated (consumed either way). */
 static lean_object *ml_x_answer(lean_object *nd, int64_t rank, int64_t code, const void *dst) {
@@ -3020,8 +3035,8 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
                 }
             }
             /* the fit and its output's dst (the dst words the member's rank and extents, as a call's below) */
-            int64_t frank = form[3] < 1 ? 1 : form[3], fdtype = form[2];
-            int64_t fshape[3] = {form[3] < 1 ? form[0] : form[4], form[5], form[6]};
+            int64_t fshape[3], fdtype = form[2];
+            int64_t frank = ml_dst_shape(form, fshape);
             void *fdsts[1] = {dst};
             const int64_t *fshapes[1] = {fshape};
             /* audit adopt-jl-lean (core-forms B2): a whole fit with no output is asked WITH a result, so a fit whose
@@ -3072,10 +3087,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     int64_t dbytes = 0, drank = 0, dshape[3] = {0}, ddtype = 0;
     lean_object *nd = NULL;
     if (!scalar && !to_result) {
-        int rank = (int)form[3];
-        drank = rank < 1 ? 1 : rank;
-        for (int k = 0; k < 3; k++) dshape[k] = form[4 + k];
-        if (rank < 1) dshape[0] = form[0];
+        drank = ml_dst_shape(form, dshape);
         ddtype = form[2];
         /* (lane thin5-g3: the NDArray in X's terms, form[8 .. 16]; the call's dst words stay the member's rank and
            extents, the same C-order bytes) */
