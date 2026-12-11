@@ -36,8 +36,9 @@ mojo_smoke_build() {
         # this shell's session (the setsid one: every process of the compile, GNU timeout's own group included); the
         # watcher closes the lock's descriptors (7: capi_release_build_job.sh, 9: compile_round_job.sh) so neither it
         # nor its sleep holds the lock after the compile is over
+        # (only when this shell LEADS its session, as setsid makes it: never a pkill of the job's own session)
         sid=$(ps -o sid= -p "$$" | tr -d ' ')
-        if [[ "$sid" =~ ^[0-9]+$ ]] && [ "$sid" -gt 1 ]; then
+        if [[ "$sid" =~ ^[0-9]+$ ]] && [ "$sid" = "$$" ]; then
             ( while kill -0 "$owner" 2> /dev/null; do sleep 15; done
               echo "mojo_smoke_build: the job (pid $owner) that started this compile is gone: stopping session $sid"
               pkill -TERM -s "$sid" ) 7>&- 9>&- &
