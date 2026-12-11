@@ -365,7 +365,7 @@ struct FunctionResult(Movable):
     # out pays one word and one atomic decrement at its free
     var holders: List[Int64]
 
-    def __init__(out self, function: Int, var arrays: List[ResultArray]):
+    def __init__(out self, function: Int, var arrays: List[ResultArray], single_form: Int = RESULT_ANSWER_VALUE):
         self.function = function
         self.arrays = arrays^
         self.devices = List[ResultDevice]()
@@ -375,9 +375,9 @@ struct FunctionResult(Movable):
         self.nested = False
         self.formed = List[Int]()
         self.holders = List[Int64](length=1, fill=Int64(1))
-        self.reindex()
+        self.reindex(single_form)
 
-    def reindex(mut self):
+    def reindex(mut self, single_form: Int = RESULT_ANSWER_VALUE):
         """The public fields, the form and the nested mark made from the fields (module note on `public`): at mint, and
         again by a caller that adds fields to a minted result (core/function_call.mojo: an entry-minted RESULT that the
         call's own fields join). One pass over the few names, read in place (thin-core audit: no String copy per field:
@@ -403,7 +403,7 @@ struct FunctionResult(Movable):
         if form < 0:
             # (thin-core audit: a NESTED RESULT of one public field, a container of one item, is a structure: FIELDS,
             # so the one nested reader answers the 1-tuple / 1-list, never the bare item)
-            form = RESULT_ANSWER_VALUE if len(public) == 1 and not nested else RESULT_ANSWER_FIELDS
+            form = single_form if len(public) == 1 and not nested else RESULT_ANSWER_FIELDS
         self.public = public^
         self.formed = formed^
         self.form = form
@@ -456,11 +456,11 @@ def _refused(handle: Int) -> Error:
     return Error("ValueError: mojolearn core C API: result " + String(handle) + " is not a live result")
 
 
-def result_mint(function: Int, var arrays: List[ResultArray]) raises -> Int:
+def result_mint(function: Int, var arrays: List[ResultArray], single_form: Int = RESULT_ANSWER_VALUE) raises -> Int:
     """Keep `arrays` (moved, never copied) as a result of `function` and return its handle (never 0). Once per call
-    that keeps a result."""
+    that keeps a result. A mapping producer sets single_form to RESULT_ANSWER_FIELDS so its sole key is retained."""
     var kept = alloc[FunctionResult](1)
-    kept.unsafe_write(FunctionResult(function, arrays^))
+    kept.unsafe_write(FunctionResult(function, arrays^, single_form))
     var store = _STORE.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].lock.unsafe_ptr())
     shared_slot_lock(lock)

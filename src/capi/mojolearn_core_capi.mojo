@@ -243,7 +243,7 @@ from core.function_route import (
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX, FUNCTION_PROCESS_STATE
 from core.function_call import FunctionOutputSpec, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_ARRAY  # lane behind-c-a (E4)
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
-from core.result_store import FunctionResultPtr, RESULT_SHARED_TABLE
+from core.result_store import FunctionResultPtr, RESULT_SHARED_TABLE, RESULT_ANSWER_VALUE, RESULT_ANSWER_FIELDS
 from capi.capi_abi import (
     CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_QUERY_MASK, CAPI_X_STEPS_SHIFT, CAPI_X_STEPS_MAX,
     CAPI_VALUE_TENSORS, CAPI_FUNCTION_SIZE_WORDS, CAPI_MEMBER_RANK_MAX, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS,
@@ -3118,7 +3118,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # lane thin4-core (D1 a): the answer in X's terms (a scalar for one value of a vector X, X's shape for an
             # elementwise x_lead_rows / x_any_rank answer); one compare for every other RESULT call
             _x_answer_result(kept, x, x_form)
-        var grid_answered = False
+        var single_form = RESULT_ANSWER_VALUE
         if result != 0 and len(entry[].record.grid_keys) > 0 and entry[].record.named():
             # lane core-forms (B3): a ParameterGrid / ParameterSampler candidate answered as its VALUES (the method's
             # SchemaMethod.grid_candidates), never its positions. One length test for every other state
@@ -3126,11 +3126,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             ref grid_m = grid_e.methods[_method_index(entry[].record, op, method_query)]
             if grid_m.grid_candidates != 0:
                 kept = _grid_candidate_values(entry, kept, grid_m.grid_candidates == _GRID_CANDIDATES_LIST)
-                grid_answered = True  # (the parameters' names, not the method's outputs: no output order to keep)
-        if result != 0 and len(kept) > 1 and not grid_answered:
+                single_form = RESULT_ANSWER_FIELDS  # (the parameters' names, not the method's outputs: no output order to keep)
+        if result != 0 and len(kept) > 1 and single_form == RESULT_ANSWER_VALUE:
             _result_in_output_order(entry, op, method_query, kept)  # lane core8 (g2b J6)
         # the method's data-sized outputs, copied once by the core into the one result store (spec 9.1 D9)
-        var handle = result_mint(-1, kept^)
+        var handle = result_mint(-1, kept^, single_form)
         if result != 0:
             _put(result, handle)
         else:
@@ -7588,7 +7588,8 @@ def _estimator_get_params_locked(state: Int, deep: Int, result: Int, mut lock: P
         var reserved = nesting.fields()
         for i in range(len(reserved)):  # small-loop(the three nesting fields)
             fields.append(reserved[i].copy())
-        _put(result, result_mint(-1, fields^))
+        # get_params returns a mapping even for a class with a single scalar parameter.
+        _put(result, result_mint(-1, fields^, RESULT_ANSWER_FIELDS))
         return CAPI_OK
     except error:
         return _refused(String(error))

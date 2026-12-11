@@ -22,7 +22,6 @@ its arm.
 Cost: no state, no fit: values built in memory. The tests are independent units, run by TestSuite (each its own case).
 """
 from std.testing import TestSuite
-from std.memory import bitcast
 from checks.native_tests.testsuite_cases import require
 from core.member_abi import MEMBER_F64, MEMBER_I64, MEMBER_I32
 from core.array_contiguous import array_contiguous, array_contiguous_bytes  # thin-core audit (remainder 4)
@@ -92,6 +91,11 @@ def test_result_form_hides_reserved_fields() raises:
     var one = FunctionResult(-1, single^)
     require(one.form == RESULT_ANSWER_VALUE and len(one.public) == 1 and one.public[0] == 1,
             "one public field is not the VALUE form")
+    var params = List[ResultArray]()
+    params.append(_field(String("device")))
+    var mapping = FunctionResult(-1, params^, RESULT_ANSWER_FIELDS)
+    require(mapping.form == RESULT_ANSWER_FIELDS and len(mapping.public) == 1,
+            "a single named parameter lost its mapping")
     var stated = List[ResultArray]()
     stated.append(_field(String("estimators_")))
     stated.append(ResultArray(String("@form"), MEMBER_I64, 0, 1, 0, _word(3)))
@@ -241,13 +245,12 @@ def test_container_rows_width_and_items() raises:
     require(container_row_width(3, 1, 0) == 3, "a stated width was not taken")
     var as_int = container_item(String("0"), 7.0, 0, False, SCHEMA_ITEM_INT)
     require(as_int.dtype == MEMBER_I64 and as_int.rank == 0, "an int item is not a rank-0 int64")
-    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(as_int.data.unsafe_ptr()))[]
+    var word = as_int.data.unsafe_ptr().bitcast[Int64]()[]
     require(word == 7, "the int item is " + String(word))
     var as_bool = container_item(String("1"), 0.0, 0, True, SCHEMA_ITEM_BOOL)
     require(as_bool.dtype == 16 and as_bool.data[0] == 0, "a zero is not the bool False")
     var as_read = container_item(String("2"), 0.25, 0, False, -1)
-    var x = bitcast[DType.float64](MutPointer[UInt64, MutUntrackedOrigin](
-        unsafe_from_address=Int(as_read.data.unsafe_ptr()))[])
+    var x = as_read.data.unsafe_ptr().bitcast[Float64]()[]
     require(as_read.dtype == MEMBER_F64 and x == 0.25, "a float read as read is not its float64")
 
 
