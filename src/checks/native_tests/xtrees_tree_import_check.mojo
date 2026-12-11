@@ -441,6 +441,7 @@ def test_refusals() raises:
     var cycle = String(XGB_CAT).replace("\"left_children\":[1,-1,-1]", "\"left_children\":[0,-1,-1]")
     _refused(cycle, "reached twice")
     _refused(String("not a model"), "neither")
+    _refused(String('{"metadata":{"learner":{}}}'), "unrecognized tree model JSON")
 
 
 def main() raises:
