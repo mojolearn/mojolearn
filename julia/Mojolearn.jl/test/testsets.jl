@@ -140,6 +140,7 @@ end
 
 const FIXTURES = Dict{String,Any}(k => _fixture(v) for (k, v) in only(_RECORDS["F"]))
 const SKIPPED = Pair{String,String}[]
+const SEQUENCE_FITS = Set(s.estimator for s in Mojolearn._METHODS if s.name == "fit" && (s.inputs & Mojolearn._INPUT.x3) != 0)
 const CASES = Any[]
 for e in _RECORDS["E"]  # driver-loop: over the estimator records (once, at load)
     name = e["name"]
@@ -166,7 +167,7 @@ for e in _RECORDS["E"]  # driver-loop: over the estimator records (once, at load
         end
     end
     dev, md = get(e, "device", nothing), get(e, "mode", nothing)
-    push!(CASES, (estimator = name, fixture = get(e, "fixture", "shared"),
+    push!(CASES, (estimator = name, fixture = get(e, "fixture", "shared"), sequence_input = name in SEQUENCE_FITS,
                   param = r === nothing ? nothing : r["param"], value = value,
                   stage = r === nothing ? nothing : get(r, "stage", ""), text = r === nothing ? nothing : get(r, "text", ""),
                   construct = construct, fit_keywords = keywords,
@@ -338,6 +339,11 @@ fixture(case) = FIXTURES[case.fixture]
 case_x(fx) = permutedims(reshape(fx.x, fx.cols, fx.rows))
 slot(est, name) = Mojolearn._METHODS[findfirst(s -> s.estimator == est && s.name == name, Mojolearn._METHODS)]
 has_input(est, bit) = (slot(est, "fit").inputs & bit) != 0
+# A sequence fit sees one time step of the same features for each fixture row.
+function case_input_x(case, fx = fixture(case))
+    X = case_x(fx)
+    return case.sequence_input ? reshape(X, fx.rows, 1, fx.cols) : X
+end
 # a fit with no X input at all (a label transformer, a forecaster's series, a fit on the constructor's arrays). An
 # OPTIONAL X ("X:F32[n,d]?") sets NO_X beside X (IPWEstimator, the AFT fitters, the recurrent classifiers): its fit
 # keeps the fixture's X, as the C runner's case_fit_of does (lane r8-jrlo, round 8: NO_X alone dropped X, and
@@ -400,13 +406,13 @@ function case_fit!(case, m; kw...)
     if form == 3 || form == "y_column"
         return cfit!(case, m, fx.y; kw...)
     elseif form == 4 || form == "y_pairs"
-        return cfit!(case, m, case_x(fx), hcat(Float64.(fx.y_codes), fx.y); kw...)
+        return cfit!(case, m, case_input_x(case, fx), hcat(Float64.(fx.y_codes), fx.y); kw...)
     elseif form == "y_only" || no_x_at_all(est)
         return cfit!(case, m, y; kw...)
     elseif form == "label_counts"
         return cfit!(case, m, ones(fx.rows, 1), y; kw...)
     end
-    return y === nothing ? cfit!(case, m, case_x(fx); kw...) : cfit!(case, m, case_x(fx), y; kw...)
+    return y === nothing ? cfit!(case, m, case_input_x(case, fx); kw...) : cfit!(case, m, case_input_x(case, fx), y; kw...)
 end
 # an estimator whose kernels exist on a GPU column only (IVFIndex): on a CPU library its fit is refused (needs a GPU)
 gpu_only_here(case) = get(case, :gpu_only, false) && COLUMN.device === :cpu
@@ -449,7 +455,7 @@ end
 @testset "every estimator constructs with its defaults and refuses as the core does" begin
     for case in CASES
         fx = fixture(case)
-        X = case_x(fx)
+        X = case_input_x(case, fx)
         est = case.estimator
         @test model_of(est, params_of(case)) isa Estimator
         if gpu_only_here(case)
@@ -480,7 +486,7 @@ end
 @testset "an unknown fit keyword, numeric labels in the core, a target axis" begin
     for case in CASES
         fx = fixture(case)
-        X = case_x(fx)
+        X = case_input_x(case, fx)
         est = case.estimator
         y = case_y(est, fx)
         gpu_only_here(case) && continue
@@ -534,7 +540,7 @@ end
         (case.labels && !gpu_only_here(case) && get(case, :fit_form, "xy") == "xy") || continue
         labelled += 1
         fx = fixture(case)
-        X = case_x(fx)
+        X = case_input_x(case, fx)
         est = case.estimator
         # strings in the order of the class numbers: the same fit as the numeric labels, label for label
         text = ["c$c" for c in fx.y_codes]
@@ -587,7 +593,7 @@ end
     for case in CASES
         est = case.estimator
         (has_input(est, Mojolearn._INPUT.y) && !has_input(est, y_optional)) || continue
-        X = case_x(fixture(case))
+        X = case_input_x(case)
         if no_x_at_all(est)
             # a fit of y alone (a label transformer, a forecaster): no y at all
             @test refuses(() -> cfit!(case, model_of(est, params_of(case))),
@@ -607,7 +613,7 @@ end
     asked = 0
     for case in CASES
         fx = fixture(case)
-        X = case_x(fx)
+        X = case_input_x(case, fx)
         est = case.estimator
         slots = [slot(est, n) for n in Mojolearn._methods(Estimator{Symbol(est)})]
         queries = [s for s in slots if s.query >= 0 && s.output == Mojolearn._OUTPUT.rows]
@@ -654,7 +660,7 @@ end
     @test COLUMN.numeric_mode in (:identical, :fast)
     for case in CASES
         fx = fixture(case)
-        X = case_x(fx)
+        X = case_input_x(case, fx)
         est = case.estimator
         y = case_y(est, fx)
         # ABI 10 (lane P3-F9): what a model runs on needs no fit and is the library's column
