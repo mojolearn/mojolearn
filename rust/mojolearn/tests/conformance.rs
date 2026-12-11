@@ -421,7 +421,11 @@ struct FnArray {
     cols: usize,
     data: Vec<f64>,
     texts: Vec<String>,
+    /// The case's extents when it states a shape (`has_shape`; empty: a RANK-0 array, Python's float).
     shape: Vec<usize>,
+    /// The case states a shape (its "shape" a list, [] included); else rows x cols. Was `!shape.is_empty()`, so a
+    /// rank-0 array went as a (1,) vector: astro / mcrisk answered [1, n]-shaped outputs.
+    has_shape: bool,
 }
 
 /// An expected output: its name, values and tolerance (0: the same bits); a TEXT field's exact first value; the
@@ -813,6 +817,7 @@ fn fn_case(c: &Node) -> Result<FnCase, String> {
             data: if text { Vec::new() } else { numbers_of(a.get("data"), true).ok_or("an array element that is no number")? },
             texts: if text { a.get("data").items().iter().map(|s| s.str_or("").to_owned()).collect() } else { Vec::new() },
             shape: a.get("shape").items().iter().map(Node::usize).collect(),
+            has_shape: matches!(a.get("shape"), Node::Array(_)),
             dtype,
         });
     }
@@ -1414,7 +1419,7 @@ impl CaseArray {
         // the case's extents (rank 0 .. 8), else its rows x cols view. One named array, sliced: a temporary in an `if`
         // branch outlives the `let` only from Rust 1.79 (rust-version is 1.77)
         let extents = [a.rows, a.cols];
-        let shape: &[usize] = if !a.shape.is_empty() {
+        let shape: &[usize] = if a.has_shape {
             &a.shape
         } else if a.cols == 0 {
             &extents[..1]
