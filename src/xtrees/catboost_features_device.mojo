@@ -42,8 +42,14 @@ struct CatBoostProjectedBatch(Movable):
                  keys_addr: Int, info_addr: Int, keyed: Int) raises:
         self.raw = Optional[DeviceBuffer[DType.float32]]()
         self.hashes = Optional[CatBoostBatchHashes]()
-        var keyed_at = cb_validate_columns(categories, d, info_addr, keyed, raw_width)
         self.x = ctx.enqueue_create_buffer[DType.float32](max(1, n * width))
+        self.prepare(ctx, categories, desc, words, numeric_columns, raw_width, width, x_addr, n, d,
+                     keys_addr, info_addr, keyed)
+
+    def prepare(mut self, ctx: DeviceContext, categories: List[Int32], mut desc: Optional[DeviceBuffer[DType.int32]],
+                mut words: Optional[DeviceBuffer[DType.uint64]], mut numeric_columns: Optional[DeviceBuffer[DType.int32]],
+                raw_width: Int, width: Int, x_addr: Int, n: Int, d: Int, keys_addr: Int, info_addr: Int, keyed: Int) raises:
+        var keyed_at = cb_validate_columns(categories, d, info_addr, keyed, raw_width)
         if n == 0 or width == 0:
             return
         if not desc and d == width:
@@ -63,8 +69,10 @@ struct CatBoostProjectedBatch(Movable):
             # the kernel never dereferences its hash argument.
             var hashes = _U32P(unsafe_from_address=Int(raw.unsafe_ptr()))
             if numeric_columns:
-                self.hashes = CatBoostBatchHashes(ctx, raw, numeric_columns.value(), categories,
-                                                  keyed_at^, n, d, keys_addr)
+                var batch_hashes = CatBoostBatchHashes(ctx, raw, numeric_columns.value(), categories,
+                                                      keyed_at^, n, d, keys_addr)
+                var ready = Optional[CatBoostBatchHashes](batch_hashes^)
+                swap(self.hashes, ready)
                 hashes = _U32P(unsafe_from_address=Int(self.hashes.value().values.unsafe_ptr()))
             ref descriptors = desc.value()
             ref data = words.value()
