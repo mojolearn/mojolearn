@@ -3753,6 +3753,21 @@ static void cmd_get_param(ML_ARGS) {
     if (n_numbers < 0 || n_numbers > (int64_t)1 << 40 || n_ints < 0 || n_ints > (int64_t)1 << 40 || tlen < 0) {
         ml_fail("mojolearn: %s answered %lld items", key, (long long)(n_numbers > n_ints ? n_numbers : n_ints));
     }
+    int64_t cols = (int64_t)number;  /* ABI 11: an ARRAY's / a matrix INTEGERS value's column count, 0 a vector */
+    if (kind == MOJOLEARN_VALUE_ARRAY || kind == MOJOLEARN_VALUE_INTEGERS) {
+        /* lane adopt-r-matlab (core-forms B6: get_param_items' NEGATED cap asks a matrix value COLUMN-MAJOR): the part
+         * written by the core straight into the MATLAB matrix, the numbers (an ARRAY) or the exact int64 words (INTEGERS).
+         * (Deleted: their read into scratch and ml_reorder of them.) */
+        int ints_kind = kind != MOJOLEARN_VALUE_ARRAY;
+        int64_t n = ints_kind ? n_ints : n_numbers;
+        int64_t ext[2] = {cols > 0 ? n / cols : n, cols > 0 ? cols : 1};
+        plhs[0] = ml_matrix(ext[0], ext[1], ints_kind ? mxINT64_CLASS : mxDOUBLE_CLASS);
+        void *dst = n > 0 ? mxGetData(plhs[0]) : NULL;
+        ML_CHECK("estimator_get_param_items", ml_estimator_get_param_items(
+            state, key, ints_kind ? NULL : (double *)dst, ints_kind ? 0 : -n, ints_kind ? (int64_t *)dst : NULL,
+            ints_kind ? -n : 0, NULL, 0, &count, NULL));
+        return;
+    }
     double *nums = (double *)mxMalloc(sizeof(double) * (size_t)(n_numbers > 0 ? n_numbers : 1));
     int64_t *ints = (int64_t *)mxMalloc(sizeof(int64_t) * (size_t)(n_ints > 0 ? n_ints : 1));
     char *tbuf = (char *)mxMalloc((size_t)tlen + 1);
@@ -3760,7 +3775,6 @@ static void cmd_get_param(ML_ARGS) {
     ML_CHECK("estimator_get_param_items", ml_estimator_get_param_items(state, key, n_numbers > 0 ? nums : NULL,
                                                                        n_numbers, n_ints > 0 ? ints : NULL, n_ints,
                                                                        tbuf, tlen + 1, &count, &tlen));
-    int64_t cols = (int64_t)number;  /* ABI 11: an ARRAY's / a matrix INTEGERS value's column count, 0 a vector */
     if (kind == MOJOLEARN_VALUE_NUMBERS) {
         plhs[0] = mxCreateDoubleMatrix(1, (mwSize)count, mxREAL);
         if (count) memcpy(mxGetPr(plhs[0]), nums, (size_t)count * sizeof(double));
@@ -3781,14 +3795,6 @@ static void cmd_get_param(ML_ARGS) {
         static const char *tf[] = {"ml_datetime_ns"};
         plhs[0] = mxCreateStructMatrix(1, 1, 1, tf);
         mxSetField(plhs[0], 0, "ml_datetime_ns", ticks);
-        return;
-    }
-    if (kind == MOJOLEARN_VALUE_ARRAY || kind == MOJOLEARN_VALUE_INTEGERS) {
-        int ints_kind = kind != MOJOLEARN_VALUE_ARRAY;
-        int64_t ext[2] = {cols > 0 ? count / cols : count, cols > 0 ? cols : 1};
-        plhs[0] = ml_matrix(ext[0], ext[1], ints_kind ? mxINT64_CLASS : mxDOUBLE_CLASS);
-        ml_reorder(ints_kind ? (const unsigned char *)ints : (const unsigned char *)nums,
-                   (unsigned char *)mxGetData(plhs[0]), cols > 0 ? 2 : 1, cols > 0 ? ext : &count, 8, 1);
         return;
     }
     if (kind == MOJOLEARN_VALUE_TEXTS) {
