@@ -113,8 +113,8 @@ const _TREE_RECORD = Int64(26)
 const _TREE_OTHER = Int64(27)
 # (lane del-g2: MOJOLEARN_VALUE_BASE1 is no longer sent: explicit folds and model[i]'s index are shifted by the call's
 # base in the core, core12; `_VALUE_BASE1` deleted)
-# (MOJOLEARN_VALUE_BOOLS, lane wiring-rows: or-ed into INTEGERS, a boolean mask's 0 / 1; never shifted by BASE1)
-const _VALUE_BOOLS = Int64(128)
+# (Deleted, lane core-asks item 4: `_VALUE_BOOLS`, MOJOLEARN_VALUE_BOOLS; a Bool vector goes UNTYPED and described, the
+# core makes it a mask where the parameter takes one.)
 # lane core-asks (items 2, 4): capi/mojolearn_core.h MOJOLEARN_VALUE_UNTYPED, or-ed into a value whose reading the
 # parameter's stated type decides (a Bool vector, one text): the core's one rule, for every value
 const _VALUE_UNTYPED = Int64(1024)
