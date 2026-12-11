@@ -83,6 +83,9 @@ comptime RESULT_LAYOUT_COLUMN_MAJOR = 256
 #: MOJOLEARN_DTYPE_TEXT, restated so this light file imports no schema module): `rows` NUL-ended UTF-8 values back
 #: to back in `data` (cols 0); its size is its BYTES (`ResultArray.byte_count`), copied as stored.
 comptime RESULT_DTYPE_TEXT = 5
+#: A HANDLE field (capi MOJOLEARN_DTYPE_ESTIMATOR, core/answer_fields.mojo ANSWER_DTYPE_ESTIMATOR): one int64 word per
+#: handle; `result_copy` copies its words as int64.
+comptime RESULT_DTYPE_ESTIMATOR = 13
 
 
 @always_inline
@@ -826,6 +829,24 @@ def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) ra
             unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
                           src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr())),
                           count=need)
+        return
+    if field.dtype == RESULT_DTYPE_ESTIMATOR:
+        # lane adopt-jl-lean: a HANDLE field (MOJOLEARN_DTYPE_ESTIMATOR: B3 grid candidates, B4 get_params, B1 param
+        # answers write the handle the caller GAVE as one int64 word) is copied as its int64 words, asked as stored (-1),
+        # as MOJOLEARN_DTYPE_ESTIMATOR or as int64; was refused for every reader (its element bytes are 0 in the dtype
+        # table, and int64 sent it to member_convert with a source dtype it has no pass for). One memcpy of its words.
+        var asked = dst_dtype & (RESULT_LAYOUT_COLUMN_MAJOR - 1) if dst_dtype >= 0 else RESULT_DTYPE_ESTIMATOR
+        if asked != RESULT_DTYPE_ESTIMATOR and asked != MEMBER_I64:
+            raise Error("TypeError: mojolearn core: result field '" + field.name + "' holds estimator handles: read it "
+                + "with dtype -1, MOJOLEARN_DTYPE_ESTIMATOR or int64, not " + String(dst_dtype))
+        var words = len(field.data)
+        if dst == 0 or dst_bytes < words:
+            raise Error("ValueError: mojolearn core C API: result field '" + field.name + "' needs " + String(words)
+                + " bytes, the buffer holds " + String(dst_bytes))
+        if words > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr())),
+                          count=words)
         return
     var wanted = field.dtype if dst_dtype < 0 else (dst_dtype & (RESULT_LAYOUT_COLUMN_MAJOR - 1))
     if (field.dtype == MEMBER_C64 or field.dtype == MEMBER_C128) and (wanted == MEMBER_F32 or wanted == MEMBER_F64
