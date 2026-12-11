@@ -2732,21 +2732,8 @@ end
 # (lane adapters-thin K2: `_split_outputs`, the counts read after the call and the column cut, deleted: THE LIST FORM is
 # the core's, `_apply` / `_list_or_value`)
 
-# Item i of a list attribute (mojolearn_estimator_attribute_item): an OPTIONAL item is MOJOLEARN_DTYPE_NONE (`nothing`)
-# or one integer; any other item its stored rows x cols (a TEXT item: one value a String). Layout only.
-function _read_item(est::String, h::Int64, name::AbstractString, i::Integer, optional::Bool)
-    rows, cols, dtype = Ref{Int64}(0), Ref{Int64}(0), Ref{Int64}(0)
-    _attribute_copy(est, h, name, i, C_NULL, 0, -1, rows, cols, dtype)
-    r, c, code = rows[], cols[], dtype[]
-    code == _DTYPE_NONE && return nothing
-    optional && return _read_present(est, h, name, i, _PRESENT_SCALAR, Int64[], _DTYPE_I64)
-    if code == _DTYPE_TEXT
-        texts = _read_present(est, h, name, i, _PRESENT_TEXTS, Int64[r, c], code)
-        return length(texts) == 1 ? texts[1] : texts
-    end
-    code == _DTYPE_U8 && return _read_present(est, h, name, i, _PRESENT_BOOL, r == 1 ? Int64[c] : Int64[r, c], code)
-    return _read_present(est, h, name, i, Int64(0), r == 1 ? Int64[c] : Int64[r, c], code)
-end
+#   (lane adopt-jl-lean, core-forms B1: `_read_item`, a list attribute read item by item (two calls each), is deleted:
+#   the core answers the list as a LIST in the present RESULT)
 
 # A HANDLE-VALUED attribute (ABI 10, decision (d): mojolearn_estimator_result): each handle the result names is a NEW
 # state this call owns, made into a model of ITS class at once (freed by its finalizer like any other). ABI 11
