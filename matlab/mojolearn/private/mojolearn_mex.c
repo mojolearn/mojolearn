@@ -1456,17 +1456,8 @@ static int ml_value_described(const mxArray *v, const int64_t *shaped, const cha
     return 1;
 }
 
-/* A numeric array's elements ROW-MAJOR as float64 (the ARRAY / NUMBERS encoding: a vector as it is, a matrix
- * transposed once); *cols its columns (0: a vector); `shaped` as ml_value_rows. */
-static double *ml_row_major_doubles(const mxArray *v, const int64_t *shaped, const char *key, int64_t *cols) {
-    double *d = ml_as_double(v);
-    int64_t m = ml_value_rows(v, shaped, key, cols);
-    if (*cols == 0 || m <= 1 || *cols == 1) return d;  /* a vector, one row or one column: the same order */
-    double *r = (double *)mxMalloc(sizeof(double) * (size_t)(m * *cols));
-    int64_t ext[2] = {m, *cols};
-    ml_reorder((const unsigned char *)d, (unsigned char *)r, 2, ext, sizeof(double), 0);
-    return r;
-}
+/* (Deleted, lane adopt-r-matlab (core-forms B5): `ml_row_major_doubles`, a numeric value widened to float64 and made
+ * row-major: every numeric container goes untyped AS MATLAB HOLDS IT, ml_value_described.) */
 
 /* A logical or int64 array's elements ROW-MAJOR as exact int64 (the INTEGERS encoding of a mask's 0 / 1, and a
  * datetime's int64 nanoseconds). *cols and `shaped` as above. Lane final-adapt (last-g2 doubt): every other numeric
