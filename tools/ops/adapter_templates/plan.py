@@ -1175,6 +1175,9 @@ def method_plan(m):
         "rich": bool(m.get("call") == "admit" or arrays or m.get("x_dtype") or m.get("ragged")
                      or any(o["kind"] in RICH_KINDS for o in outputs)),
         "result_object_attributes": (ro.get("attributes") or []) if isinstance(ro, dict) else [],
+        # lane adopt-jl-lean (core-forms B3): the manifest's "grid_candidates" ("one" / "list"): the call's RESULT is
+        # the candidate(s) as VALUES; None for every other method
+        "grid_candidates": m.get("grid_candidates"),
         "nested_result": m.get("nested_result"),
         "sparse_output": (m.get("sparse") or {}).get("output"),
         "fit_output": m.get("fit_output"),

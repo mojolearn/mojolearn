@@ -1928,16 +1928,19 @@ mutable struct _Method
     # `array_kw` is given (`_fit!`), every other fit keeps its path
     rich_kw::Any
     array_kw::Vector{String}
+    # lane adopt-jl-lean (core-forms B3; the manifest's "grid_candidates"): the call answers grid candidates AS VALUES,
+    # read as Python's dicts (`_candidates`)
+    grid::Bool
     # (lane del-g2, core12: `x_table` deleted: the core refuses a table X for a method that takes an array)
     # (lane behind-c-b, E2: `xform`, the manifest's "the method states an x form" that chose output_form_x here, deleted:
     # mojolearn_member_call_form answers every call's form in X's terms, words 9 .. 17)
 end
 _Method(estimator, name, shape, types; call::Symbol = :core,
         position_params = String[], result_object = String[],
-        rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[]) =
+        rich = nothing, sparse_out::Bool = false, rich_kw = nothing, array_kw = String[], grid::Bool = false) =
     _Method(estimator, name, shape, types, 0, 0, 0, 0, -1, 0, -1, "mojolearn: the package is not loaded", call,
             String[p for p in position_params],
-            String[a for a in result_object], rich, sparse_out, rich_kw, String[a for a in array_kw])
+            String[a for a in result_object], rich, sparse_out, rich_kw, String[a for a in array_kw], grid)
 
 # lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X's answer from the RESULT's fields (data; indices / indptr /
 # shape when the core gives them, 0-based CSR of the logical matrix; absent: X's own structure). The SparseArrays
@@ -2390,8 +2393,9 @@ end
 # RESULT): X (or none), the y and weights the method reads (y AS THE CALLER HOLDS IT: SCORE's labels or targets, a label
 # transformer's labels; the core casts, encodes or compares), its keywords. Rows outputs in the form the core presents
 # (mojolearn_member_call_form: rank, extents, dtype; TEXT labels answered in a RESULT field); a SCORE's number; a
-# RESULT's fields read by name (one field: its value; several: a NamedTuple). (Deleted: `_call_y`'s routing.)
-function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
+# RESULT's fields read by name (one field: its value; several: a NamedTuple); `reader` the RESULT's presentation for a
+# method whose outputs are a RESULT (a grid's candidates: `_candidates`). (Deleted: `_call_y`'s routing.)
+function _apply(m::Estimator, s::_Method, X, y, w, kwargs; reader = _result_value)
     _usable(s)
     h = _live(m)
     xa = _inout(_x_arg(X, s), s.op)
@@ -2422,7 +2426,7 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
         return value[]
     elseif s.output == _OUTPUT.result || s.call === :result
         # (lane W2-GEN feature 2: several, data-sized, X-less and keyword-sized outputs, every one kept in a RESULT)
-        return _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true)
+        return _call!(m, h, s.op, flags, xa, ya, wa, kw, nothing, 0, 0, nothing, true; reader = reader)
     end
     # THE PRESENTED FORM (lane behind-c-b, E2: mojolearn_member_call_form with this call's own op, flags, X, y and keyword
     # count), then the call into the array of that form (in X's terms: `_form_x_array`), or (TEXT labels; a call whose
@@ -2487,22 +2491,29 @@ _result_object(m::Estimator, s::_Method, _) =
 # THE PROTOCOL METHODS (the manifest's "protocol": Python's __len__, __iter__, __getitem__) in Julia's own protocol:
 # Base.length, Base.iterate and Base.getindex (generated per estimator). Julia counts from 1: model[i] sends i as given
 # and the core takes it from the state's base (lane core12: the getitem `ind` is a positions keyword; lane del-g2
-# deleted `_From1`, its MOJOLEARN_VALUE_BASE1 mark, which now shifted twice). A ParameterGrid / ParameterSampler answers a candidate
-# as the positions of its values in each grid entry's list (`choices`), turned back into a Dict of the caller's values
-# (`_grid_candidate`).
+# deleted `_From1`, its MOJOLEARN_VALUE_BASE1 mark, which now shifted twice). A ParameterGrid / ParameterSampler (the
+# manifest's "grid_candidates", `s.grid`) answers each candidate AS ITS VALUES (lane core-forms B3: the RESULT's fields
+# by parameter name; __iter__ a LIST of them), read as a Dict{String,Any} of the caller's values (`_candidates`), a
+# model in it the caller's own (`_given`). One call; nothing looked up here. (Deleted, lane adopt-jl-lean: `_grid_of`,
+# the second call reading the grid's TREE back, and `_grid_candidate`, the positions looked up into it.)
 _protocol_length(m::Estimator, s::_Method) = Int(_apply(m, s, nothing, nothing, nothing, NamedTuple()))
 
+# A grid candidate RESULT (one: FIELDS by parameter name; the list: a LIST of them) as Python's dicts: Dict{String,Any}
+# each, nested dict values Dicts (`dicts`), a model the handle given (`_Given`, mapped by the caller).
+_candidates(r::Int64) = _result_tree(r, _result_names(r), _result_form(r)[3] == 1; dicts = true)
+
 function _protocol_getindex(m::Estimator, s::_Method, i::Integer)
-    r = _apply(m, s, nothing, nothing, nothing, (ind = Int64(i),))
-    grid = _grid_of(m)
-    return grid === nothing ? r : _grid_candidate(grid, vec(r.choices))
+    s.grid || return _apply(m, s, nothing, nothing, nothing, (ind = Int64(i),))
+    return _given(_apply(m, s, nothing, nothing, nothing, (ind = Int64(i),); reader = _candidates), _given_models(m),
+                  "a grid candidate")
 end
 
 function _protocol_iterate(m::Estimator, s::_Method, st)
     if st === nothing
-        r = _apply(m, s, nothing, nothing, nothing, NamedTuple())     # every item at once (one call)
-        grid = _grid_of(m)                                            # the grid read once
-        items = grid === nothing ? r : Any[_grid_candidate(grid, view(r.choices, i, :)) for i in 1:size(r.choices, 1)]
+        # every item at once (one call)
+        items = s.grid ? _given(_apply(m, s, nothing, nothing, nothing, NamedTuple(); reader = _candidates),
+                                _given_models(m), "a grid candidate") :
+                         _apply(m, s, nothing, nothing, nothing, NamedTuple())
         st = (items, 1)
     end
     items, i = st
@@ -2518,7 +2529,7 @@ end
 # warnings `_after_fit!` reads when the kind's mask says so (read once). (Deleted: the mojolearn_member_call branch and
 # its keywords / X / RESULT test, the choice of entry.)
 function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, dst_dtype, value, want_result::Bool;
-                fit::Bool = false)
+                fit::Bool = false, reader = _result_value)
     vp = value === nothing ? Ptr{Float64}(C_NULL) : value
     nd = out === nothing ? Int64(0) : Int64(1)
     # (got, notes, noticed): the call's value, the warnings of the RESULT it kept (ABI 11; raised after the call, outside
@@ -2534,7 +2545,7 @@ function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, 
             GC.@preserve shape begin
                 shapes = Ptr{Int64}[pointer(shape)]
                 _member_call(m, h, op, flags, xa, ya, wa, kw, nothing, nd, dsts, ranks, shapes, dtypes, vp,
-                             want_result || !isempty(kw.keys), want_result ? _result_value : nothing)
+                             want_result || !isempty(kw.keys), want_result ? reader : nothing)
             end
         end
     end

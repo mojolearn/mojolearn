@@ -1228,6 +1228,10 @@ def slot_keywords(e, m):
         out.append("position_params = %s" % jl_strings(pp))
     if m["result_object_attributes"]:
         out.append("result_object = %s" % jl_strings(m["result_object_attributes"]))
+    if m["grid_candidates"]:
+        # lane adopt-jl-lean (core-forms B3): the call answers grid candidates as their values (src/runtime.jl
+        # `_candidates`: Python's dicts)
+        out.append("grid = true")
     # (lane adapters-thin K6: no "nested" keyword: a nested_result RESULT arrives with dotted names, read nested)
     # (lane last-g2: no `x_dtype`: the runtime describes every X and the core reads the method's dtypes)
     # (lane del-g2, core12: no `x_table`: a table X is always sent as one mojolearn_table (src/runtime.jl `_table_arg`)
