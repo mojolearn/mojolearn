@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# Pkg.test() of the Julia adapter: replays the language-neutral conformance cases (src/capi/tests/conformance.cases, the
+# The testsets of Pkg.test() (test/runtests.jl includes this file inside its one outer testset; lane r8-jrlo: was
+# runtests.jl itself) of the Julia adapter: replays the language-neutral conformance cases (src/capi/tests/conformance.cases, the
 # one case file every language reads, MOJOLEARN_CASES to name another), then the runtime's own
 # cases (handle release, error text, the copy rule, attributes, parameters, save / restore, nested estimators).
 # Needs the core library: MOJOLEARN_LIB_DIR and MOJOLEARN_RUNTIME_LIB_DIR (see the README).
