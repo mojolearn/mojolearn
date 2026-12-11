@@ -1990,13 +1990,14 @@ def mcWordsKnown : Array String :=
     "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus",
     "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex",
     -- lane adopt-jl-lean: the core-forms words this runner runs (`mcOp`)
-    "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm"]
+    "present", "get_params", "closed", "items_refuse", "state_save", "state_load", "attribute_cm",
+    -- audit adopt-jl-lean (core-forms B2): `named_fit` is the method call itself (`mcMethod`, `Estimator.call`): a fit
+    -- whose schema states Python's result object answers it (its fields by name and "@result_class")
+    "named_fit"]
 
-/-- The version-2 words Lean cannot run, each with its reason (the case is SKIPPED, counted and printed). Lane
-adopt-jl-lean: `named_fit` asks a fit's RESULT for Python's result object (STL fit's DecomposeResult, core-forms B2);
-the Lean API answers no result object from a fit (`Estimator.fit` answers nothing), so no Lean call reads it. -/
-def mcWordsCannot : Array (String × String) :=
-  #[("named_fit", "Lean's fit answers no result object (Python's DecomposeResult is not offered in Lean)")]
+/-- The version-2 words Lean cannot run, each with its reason (the case is SKIPPED, counted and printed). None today
+(audit adopt-jl-lean: `named_fit` runs, a result-object fit answers its RESULT). -/
+def mcWordsCannot : Array (String × String) := #[]
 
 /-- mc_run_case: one M record, counted passed / failed / skipped (another column, or a word Lean cannot run). -/
 def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
