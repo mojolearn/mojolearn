@@ -320,7 +320,7 @@ def read_cases() raises -> CaseFile:
         text = fh.read()
     var f = CaseFile()
     if path.endswith(CASES_PATH):
-        f.root = String(path[byte = 0 : path.byte_length() - len(CASES_PATH)])
+        f.root = String(path[byte = 0 : path.byte_length() - StringSlice(CASES_PATH).byte_length()])
     var b = text.as_bytes()
     var start = 0
     for i in range(len(b) + 1):  # driver-loop: over the file's lines (one record each)
