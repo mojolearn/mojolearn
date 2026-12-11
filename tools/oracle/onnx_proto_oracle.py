@@ -2,7 +2,7 @@
 # Lane parity-tests (2026-12-09): moved from the old package's bindings/mojolearn/tests/_onnx_proto_oracle.py (last at
 # e8b04101e1^), unchanged; read by tools/oracle/onnx_reader_oracle.py (gen_onnx_reader.py). A testing tool.
 """The test oracle's protobuf wire reader (the runtime reads ONNX files in
-Mojo: autograd/import_proto.mojo). A minimal protobuf wire reader for the ONNX messages an inference import
+Mojo: core/onnx_proto.mojo). A minimal protobuf wire reader for the ONNX messages an inference import
 needs (ModelProto, GraphProto, NodeProto, AttributeProto, TensorProto with
 external data, ValueInfoProto, TypeProto, TensorShapeProto,
 OperatorSetIdProto, StringStringEntryProto).

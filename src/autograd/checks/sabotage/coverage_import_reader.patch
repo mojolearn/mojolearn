@@ -1,6 +1,6 @@
 --- a/autograd/import_reader.mojo	2026-11-22 12:33:47
 +++ b/autograd/import_reader.mojo	2026-11-22 12:34:30
-@@ -1587,12 +1587,48 @@
+@@ -1219,12 +1219,48 @@
          else:
              w.append(0)
              w.append(v.dims[i])

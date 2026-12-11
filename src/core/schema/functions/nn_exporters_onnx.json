@@ -1,0 +1,29 @@
+{
+  "module": "exporters.onnx",
+  "source": "lane onnx-port (2026-12-10): the classical ONNX writer, the other direction of the ONNX-ML import that every language's load / load_model serves (core/onnx_ml_import.mojo: an .onnx file is a model file format of mojolearn_model_load). THE C FORM: autograd/import_entry_nn2b2.mojo `nn2b2_import_entry_v1` operation 2 (table mojolearn.nn.import.v1, the ONNX functions' table, training/function_rows_nn2b.mojo): the estimator handle's model file read back and written as ONNX-ML by core/onnx_ml_export.mojo (a Sequential's MLCKPT01 file by autograd/onnx_sequential_export.mojo), the file written to path, the result word its byte count.",
+  "functions": [
+    {
+      "name": "write",
+      "doc": "Write a fitted estimator as an ONNX model file (ONNX-ML operators, ir_version 8, opsets 13 and ai.onnx.ml 3): RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor, DecisionTreeClassifier and DecisionTreeRegressor as TreeEnsembleClassifier / TreeEnsembleRegressor, LinearRegression and Ridge as LinearRegressor, LogisticRegression as LinearClassifier, StandardScaler as Scaler; a Sequential of Linear, ReLU, Sigmoid, Tanh, Softmax, LayerNorm, Dropout and Residual layers as its forward graph of default-domain operators (opset 17), which import_model reads back. Loading a classical file back (load_model, or the class's load) gives a model that predicts the same bits as the one written; another runtime that runs the file computes with its own arithmetic.",
+      "signature": ["estimator", "path"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.nn.import.v1", "operation": 2, "host": "autograd/import_entry_nn2b2.mojo nn2b2_import_entry_v1", "device": "autograd/import_entry_nn2b2.mojo nn2b2_import_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 4, "floats": 0},
+      "takes_estimator": true,
+      "dims": {},
+      "arrays": [],
+      "params": [
+        {"name": "estimator", "type": "estimator", "required": true, "default": null, "pack": {"int": 1},
+         "kind_texts": ["TypeError: exporters.onnx.write: estimator is a fitted Mojolearn estimator (a state handle of this library)", "TypeError: exporters.onnx.write: estimator is a fitted Mojolearn estimator (a state handle of this library)", "TypeError: exporters.onnx.write: estimator is a fitted Mojolearn estimator (a state handle of this library)", "TypeError: exporters.onnx.write: estimator is a fitted Mojolearn estimator (a state handle of this library)", "TypeError: exporters.onnx.write: estimator is a fitted Mojolearn estimator (a state handle of this library)"],
+         "stage": "construct", "value": "estimator", "doc": "The fitted estimator to write."},
+        {"name": "path", "type": "ignored", "required": true, "default": null, "path": "write",
+         "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType"],
+         "stage": "construct", "value": "str", "doc": "Where the .onnx file is written (created or replaced)."}
+      ],
+      "texts": [{"param": "path", "address": 0, "length": {"int": 0}}],
+      "outputs": [
+        {"name": "length", "kind": "scalar", "dtype": "I64", "result": true, "doc": "The file's size in bytes."}
+      ],
+      "conformance": {"verify_none": "It writes a file, which a function conformance case cannot read back; the verify lane identity.onnx-port.sequential-write-read (core/schema/verify_lanes.d/onnx_port.json) writes a trained Sequential and runs the file through importers.onnx.read and import_model, and the write-then-load bit identity of every classical class it writes is the native check checks/native_tests/onnx_ml_roundtrip.mojo."}
+    }
+  ]
+}

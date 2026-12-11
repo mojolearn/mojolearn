@@ -4,8 +4,9 @@
 core/schema/imports/<kind>.json is the ONE list of what Mojolearn imports from outside: the ONNX operations a model
 import lowers (onnx_ops), the Hugging Face architectures the model loader plans (hf_architectures), the weight files
 it reads (weight_formats), the tokenizer pre-tokenization patterns (tokenizers) and Mojolearn's own checkpoint
-formats beside them (own_formats). THE GRAMMAR is docs/plans/SCHEMA_READER_SPEC.md section 6; this file is its
-implementation. It reads the five files (imports nothing of the package, compiles nothing) and writes, from the same
+formats beside them (own_formats), and (lane onnx-port, 2026-12-10) the classical ONNX-ML model operators a model
+file load reads (onnx_ml_ops). THE GRAMMAR is docs/plans/SCHEMA_READER_SPEC.md section 6; this file is its
+implementation. It reads the six files (imports nothing of the package, compiles nothing) and writes, from the same
 rows:
 
     core/import_formats_table.mojo         the typed table the core reads (transformer/checkpoint_plan.mojo's
@@ -23,6 +24,7 @@ It also CHECKS, in both modes, that the code that decides support names nothing 
   * transformer/hf_config_plan.mojo: every model_type the planner branches on is a family row, and every
     `refused` row is one it branches on;
   * tokenizer/impl/pretokenize.mojo: its PATTERN_* codes are the tokenizer rows' codes;
+  * core/onnx_ml_import.mojo: its `_model_op` accepts exactly the onnx_ml_ops rows' operators;
 and that the generated page names nothing docs-site/api_exclude.txt excludes (AGENTS.md part 7).
 
     python3 tools/ops/gen_import_formats.py            write them
@@ -46,7 +48,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-KINDS = ("onnx_ops", "hf_architectures", "weight_formats", "tokenizers", "own_formats")
+KINDS = ("onnx_ops", "hf_architectures", "weight_formats", "tokenizers", "own_formats", "onnx_ml_ops")
 # repository-relative paths (the --root tree): the sources are under src/ since 2026-12-09, the docs and R pages not
 DATA_DIR = "src/core/schema/imports"
 MOJO_OUT = "src/core/import_formats_table.mojo"
@@ -54,6 +56,8 @@ API_OUT = "src/capi/mojolearn_import_formats.json"
 DOC_OUT = "docs-site/user_guide/import_formats.md"
 RD_OUT = "r/mojolearn/man/import_formats.Rd"
 LOWERING = "src/autograd/import_lower.mojo"
+# lane onnx-port: the classical importer, whose `_model_op` names the ONNX-ML operators onnx_ml_ops.json lists
+CLASSICAL = "src/core/onnx_ml_import.mojo"
 # (lane LM3 moved the planner into core: bindings/causal_model_config_run.mojo is a re-export shim with no branch;
 # lane wire-gen)
 PLANNER = "src/transformer/hf_config_plan.mojo"
@@ -72,8 +76,11 @@ FILE_KEYS = {
     "weight_formats": {"kind", "doc", "safetensors"},
     "tokenizers": {"kind", "doc", "patterns"},
     "own_formats": {"kind", "doc", "byte_lm"},
+    "onnx_ml_ops": {"kind", "doc", "ops"},
 }
 OP_KEYS = {"op", "subset", "listed", "lowering", "switch", "note"}
+#: lane onnx-port: an onnx_ml_ops row (every key required but `note`)
+ML_OP_KEYS = {"op", "estimator", "subset", "note"}
 #: onnx_ops `lowering`: "table" = autograd/import_lower.mojo `_in_table` accepts the op; "masked_idiom" = it refuses
 #: the op, which imports only inside the boolean-mask rewrite (autograd/import_masked.mojo)
 LOWERINGS = {"table": 0, "masked_idiom": 1}
@@ -301,8 +308,29 @@ def _check_own(doc, where):
     _pairs(bl.get("layer"), w + " layer")
 
 
+def _check_onnx_ml(doc, where):
+    """onnx_ml_ops (lane onnx-port): each row an ONNX-ML operator name, the estimator it loads as and its subset."""
+    seen = set()
+    for i, r in enumerate(_rows(doc, "ops", where)):
+        w = "%s ops[%d]" % (where, i)
+        if not _keys(r, ML_OP_KEYS, ML_OP_KEYS - {"note"}, w):
+            continue
+        op = r.get("op")
+        if not isinstance(op, str) or not OP_RE.match(op):
+            problem(w, "op %r is not an ONNX operation name" % (op,))
+            continue
+        if op in seen:
+            problem("%s op %s" % (where, op), "is given twice")
+        seen.add(op)
+        for k in ("estimator", "subset"):
+            if not _text(r.get(k)):
+                problem("%s op %s" % (where, op), "%s is not a non-empty text" % k)
+        if "note" in r and not _text(r["note"]):
+            problem("%s op %s" % (where, op), "note is not a non-empty text")
+
+
 CHECKS = {"onnx_ops": _check_onnx, "hf_architectures": _check_hf, "weight_formats": _check_weights,
-          "tokenizers": _check_tokenizers, "own_formats": _check_own}
+          "tokenizers": _check_tokenizers, "own_formats": _check_own, "onnx_ml_ops": _check_onnx_ml}
 
 
 def load(root):
@@ -384,6 +412,21 @@ def drift(data, root):
             if r.get("refused") is True and r.get("model_type") not in branched:
                 problem(PLANNER, "DRIFT: row %r says refused, and the planner never branches on it"
                         % r.get("model_type"))
+    text = _read(root, CLASSICAL)
+    if text is not None and "onnx_ml_ops" in data:
+        # lane onnx-port: the classical importer's `_model_op` names exactly the operators onnx_ml_ops.json lists
+        body = _bodies(text, ("_model_op",))["_model_op"]
+        if body is None:
+            problem(CLASSICAL, "has no function _model_op (the gate the onnx_ml_ops rows are checked against)")
+        else:
+            named = set(re.findall(r'\bn\.op == "([A-Za-z0-9]+)"', body))
+            rows = {r.get("op") for r in data["onnx_ml_ops"].get("ops", []) if isinstance(r, dict)}
+            for op in sorted(named - rows):
+                problem(CLASSICAL, "DRIFT: _model_op accepts %s, which %s/onnx_ml_ops.json has no row for"
+                        % (op, DATA_DIR))
+            for op in sorted(o for o in rows - named if isinstance(o, str)):
+                problem(CLASSICAL, "DRIFT: %s/onnx_ml_ops.json lists %s, which _model_op does not accept"
+                        % (DATA_DIR, op))
     text = _read(root, PRETOKENIZE)
     if text is not None and "tokenizers" in data:
         core = {name.lower(): int(code) for name, code in
@@ -459,6 +502,9 @@ def manifest(data):
         "tokenizers": {"patterns": [{"name": r["name"], "code": r["code"], "spellings": r["spellings"]}
                                     for r in data["tokenizers"]["patterns"]]},
         "own_formats": {"byte_lm": {k: bl[k] for k in ("format", "tokenizer", "note", "fixed", "layer")}},
+        # lane onnx-port: the classical ONNX-ML models a model file load reads (and exporters.onnx.write writes)
+        "onnx_ml_ops": [{"op": r["op"], "estimator": r["estimator"], "subset": r["subset"]}
+                        for r in data["onnx_ml_ops"]["ops"]],
     }
     return _emit(root, 0) + "\n"
 
@@ -702,6 +748,14 @@ def doc_text(data):
         "|---|---|",
     ]
     out += ["| `%s` | %s |" % (r["op"], _cell(r["subset"])) for r in _listed(data)]
+    out += ["", "## Classical ONNX models", "",
+            "An `.onnx` file holding one of these ONNX-ML models loads with `mojolearn.load_model` (or the estimator's",
+            "own `load`) as the estimator shown, which then predicts with its own kernels: the same bits on every",
+            "device in `identical` mode. `mojolearn.exporters.onnx.write` writes the same operators. A form the",
+            "estimator cannot compute exactly is refused in `identical` and rounded to float32 in `fast`.",
+            "", "| Operator | Loads as | Supported subset |", "|---|---|---|"]
+    out += ["| `%s` | %s | %s |" % (r["op"], _cell(r["estimator"]), _cell(r["subset"]))
+            for r in data["onnx_ml_ops"]["ops"]]
     out += ["", "## Hugging Face models", "",
             "`mojolearn.models.CausalLM.load` builds a model from a directory holding `config.json` and its safetensors",
             "weights. The `model_type` in `config.json` selects the row; any other `model_type` is refused by name.",
@@ -744,6 +798,11 @@ def rd_text(data):
         "\\describe{",
     ]
     out += ["\\item{\\code{%s}}{%s}" % (rd(r["op"]), rd(r["subset"])) for r in _listed(data)]
+    out += ["}", "}", "\\section{Classical ONNX models}{",
+            "An ONNX file holding one of these ONNX-ML models loads as the estimator named (loads as; subset).",
+            "\\describe{"]
+    out += ["\\item{\\code{%s}}{%s; %s}" % (rd(r["op"]), rd(r["estimator"]), rd(r["subset"]))
+            for r in data["onnx_ml_ops"]["ops"]]
     out += ["}", "}", "\\section{Hugging Face models}{",
             "A directory holding \\code{config.json} and its safetensors weights loads when its \\code{model_type} is "
             "one of these (tokenizer family; note).",

@@ -1,0 +1,50 @@
+{
+  "source": "lane onnx-port (2026-12-10): exporters.onnx.write through the C boundary (core/schema/functions/nn_exporters_onnx.json; core/onnx_ml_export.mojo) in every language's runner: a fitted forest and a fitted linear regression written (a file of more than 0 bytes), an unfitted estimator refused in the save's words, a class with no ONNX-ML form refused naming it. The write-then-load bit identity and the import of hand-written ONNX-ML files are the native check checks/native_tests/onnx_ml_roundtrip.mojo: a member case loads only the bytes a `save` made (docs/plans/CONFORMANCE_MEMBER_CASES.md section 4, `load`), not a file's.",
+  "cases": [
+    {"name": "write_forest_regressor",
+     "fixture": "core/onnx_ml_export.mojo: a RandomForestRegressor (2 trees, depth 2, seed 0) fitted on four rows is written as a TreeEnsembleRegressor; the result word is the file's byte count",
+     "estimator": "RandomForestRegressor",
+     "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 2},
+                   {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1]},
+                                    {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}]},
+       {"function": "exporters.onnx.write",
+        "values": [{"key": "estimator", "ref": "$self"}, {"key": "path", "kind": "str", "text": "{case_dir}/onnx_port_forest.onnx"}],
+        "expect": [{"of": "length", "range": [1, "inf"]}]}
+     ]},
+
+    {"name": "write_linear_regression",
+     "fixture": "core/onnx_ml_export.mojo: a LinearRegression fitted on y = 1 + 2 x0 - 3 x1 is written as a LinearRegressor",
+     "estimator": "LinearRegression",
+     "construct": [],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1]},
+                                    {"key": "y", "dtype": "F32", "rows": 4, "cols": 0, "data": [1, -2, 3, 0]}]},
+       {"function": "exporters.onnx.write",
+        "values": [{"key": "estimator", "ref": "$self"}, {"key": "path", "kind": "str", "text": "{case_dir}/onnx_port_linear.onnx"}],
+        "expect": [{"of": "length", "range": [1, "inf"]}]}
+     ]},
+
+    {"name": "write_unfitted_refused",
+     "fixture": "core/onnx_ml_export.mojo `onnx_ml_export_state`: the save's own refusal comes first (xtrees/archive_member_trees.mojo archive_fitted)",
+     "estimator": "RandomForestRegressor",
+     "construct": [],
+     "calls": [
+       {"function": "exporters.onnx.write",
+        "values": [{"key": "estimator", "ref": "$self"}, {"key": "path", "kind": "str", "text": "{case_dir}/onnx_port_unfitted.onnx"}],
+        "refusal": {"contains": "not fitted"}}
+     ]},
+
+    {"name": "write_unmapped_class_refused",
+     "fixture": "core/onnx_ml_export.mojo `_written`: a fitted KMeans has no ONNX form in this version, refused naming its class",
+     "estimator": "KMeans",
+     "construct": [{"param": "n_clusters", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 10, 10, 10, 11]}]},
+       {"function": "exporters.onnx.write",
+        "values": [{"key": "estimator", "ref": "$self"}, {"key": "path", "kind": "str", "text": "{case_dir}/onnx_port_kmeans.onnx"}],
+        "refusal": {"contains": "a KMeans has no ONNX form"}}
+     ]}
+  ]
+}

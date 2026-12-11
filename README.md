@@ -211,7 +211,7 @@ as on Linux x86-64. The same holds for the other language packages.
 Optional extras install the libraries of optional front-ends; none changes a numerical result:
 
 ```sh
-pip install "mojolearn[torch]"      # PyTorch and ONNX export, for run_torch
+pip install "mojolearn[torch]"      # PyTorch, for run_torch (torch.onnx.export also needs onnx and onnxscript)
 pip install "mojolearn[anndata]"    # anndata and mudata, for the AnnData and MuData front-ends
 ```
 

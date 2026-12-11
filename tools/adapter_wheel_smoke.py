@@ -162,6 +162,9 @@ def _requirement_key(text):
 #: the medical image checker's oracles (tools/check_medimage_adapter.py writes and re-reads its files with them): test
 #: packages, at the floors the old `[medimage]` extra had (bindings/pyproject.toml at e8b04101e1^)
 MEDIMAGE_ORACLES = ["nibabel>=5.3", "pydicom>=3.0"]
+#: torch.onnx.export's packages (lane onnx-port, 2026-12-10: no longer in the torch extra; the core reads and writes
+#: .onnx itself), installed as test packages for the check that exports PyTorch modules (check_native_adapters.py)
+TORCH_EXPORT_TOOLS = ["onnx>=1.18", "onnxscript>=0.5"]
 
 
 def install_commands(python, wanted, extras, test_deps=None, torch_index=None):
@@ -181,7 +184,10 @@ def install_commands(python, wanted, extras, test_deps=None, torch_index=None):
         listed = list((extras or {}).get(w) or (MEDIMAGE_ORACLES if w == "medimage" else []))
         if not listed:
             raise ValueError(f"the installed wheel declares no [{w}] extra; a user cannot install {w} through it")
-        cmd = [python, "-m", "pip", "install", "--disable-pip-version-check", *listed, *test_deps.get(w, ())]
+        # lane onnx-port (2026-12-10): the torch extra is torch alone; the run-torch check exports its modules with
+        # torch's own exporter (the caller's step), so its packages come in as test packages (TORCH_EXPORT_TOOLS)
+        tools = TORCH_EXPORT_TOOLS if w == "torch" else []
+        cmd = [python, "-m", "pip", "install", "--disable-pip-version-check", *listed, *tools, *test_deps.get(w, ())]
         if w == "torch" and torch_index and "pypi.org" not in torch_index:
             # the backend's own index (PyTorch's ROCm wheels) and ONLY that index for torch itself, first: with PyPI
             # beside it pip took PyPI's newer CUDA build on the AMD box (torch 2.15.0, 2026-12-01) and the adapter
