@@ -99,7 +99,6 @@ const _CALL_NOTICES = Int64(1) << 61
 const _NOTICED = Int64(3)
 # `rc` of a call made with _CALL_NOTICES: true when it left warnings, else checked as every rc (raising its refusal)
 _noticed_rc(what::String, rc::Int64) = rc == _NOTICED ? true : (_check(what, rc); false)
-const _PRESENT_NONE = Int64(5)
 const _PRESENT_STATE = Int64(6)
 const _PRESENT_STATES = Int64(7)
 const _PRESENT_OPTIONAL = Int64(8)
