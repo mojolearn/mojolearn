@@ -715,6 +715,23 @@ def method_literal(m, form):
         ROLES[m["output"].get("role", "values")], output_rank(m))
 
 
+def core_method_literal(m, form):
+    """The method's words AS THE CORE ANSWERS THEM (mojolearn_estimator_method, written from tools/ops/gen_member_schema.py
+    `method_words`), which cpp/tests/registry_generated.hpp compares with the core: a method of several outputs takes
+    its role from its FIRST output (HDBSCAN.approximate_predict's labels, cluster_labels), and a SCORE whose one answer
+    is a rank-0 integer RESULT field (a grid's __len__, which the manifest presents as a scalar with its `field`) is
+    the form RESULT. method_literal keeps the presented words the runtime's calls are generated with. Was: the
+    registry compared the presented words, so those methods failed "the generated words are not the core's"."""
+    lit = method_literal(m, form)
+    if m["output"].get("field"):
+        lit = lit.replace(FORMS[m["output"]["form"]], "MOJOLEARN_OUTPUT_RESULT", 1)
+    outs = m.get("outputs") or []
+    first_role = outs[0].get("role") if outs and isinstance(outs[0], dict) else None
+    if first_role in ROLES and first_role != m["output"].get("role", "values"):
+        lit = lit.replace(ROLES[m["output"].get("role", "values")], ROLES[first_role], 1)
+    return lit
+
+
 def element_of(e, m):
     """The element type a rows output is returned as by default: a classifier's labels as double (the core decodes
     the class codes into the labels' values); else the member's own dtype (no conversion)."""
@@ -2849,7 +2866,7 @@ def registry_hpp(plans, left_classes=(), left_functions=()):
             if form == "names":
                 continue  # W2-GEN T-CR: get_feature_names_out passes no detail::Method (call_names)
             try:
-                words = method_literal(m, form).replace("detail::", "mojolearn::detail::")
+                words = core_method_literal(m, form).replace("detail::", "mojolearn::detail::")
             except (Refused, KeyError) as why:
                 out.append("// LEFT: the method words of %s.%s: %s" % (e["name"], m["name"], comment(why)))
                 continue
