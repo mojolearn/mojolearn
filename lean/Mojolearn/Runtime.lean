@@ -631,10 +631,10 @@ def columnInts (v : Value) (name : String) : Array Int64 :=
 /-! THE CONTAINERS (lane adapters-thin, THE CORE FORMS of tools/ops/adapter_templates/plan.py): the core answers a
 tuple, a list, rows of a flat read, a CSR matrix and a function output cut by its sizes as a NESTED RESULT, which the C
 file's one reader (c/mojolearn_lean.c `ml_result_read`) answers as `Value.tuple` / `.list` / `.fields` / a CSR
-`NDArray`; nothing here pairs, zips or squares. (Deleted: natOf, csrRecord, slice, lengthsOf, shapeOutputs.) What
-stays is the one map an adapter still builds from two reads: a STATE attribute keyed by another (plan `keyed_states`:
-SurvivalX's fitters_ by causes_, `containDict`). (Deleted, lane thin5-g3: `contain` and `typedItems`, the flat list of
-the records / named / ragged containers: the core writes them nested for every language, read by the same reader.) -/
+`NDArray`; nothing here pairs, zips or squares. (Deleted: natOf, csrRecord, slice, lengthsOf, shapeOutputs; lane
+adopt-jl-lean, core-forms B1: containDict and typedItem, the one map built from two reads: a STATE attribute keyed by
+another is the core's NAMED_STATES answer.) (Deleted, lane thin5-g3: `contain` and `typedItems`, the flat list of the
+records / named / ragged containers: the core writes them nested for every language, read by the same reader.) -/
 
 /-- The items of a read in Python's row-major order: an array's elements (an integer dtype as `.int`, a bool as
 `.bool`, text as `.text`, any other dtype as `.float`), a list's or tuple's items, a number alone as one item. -/
@@ -654,15 +654,6 @@ def items (v : Value) : Array Value :=
   | .texts xs => xs.map Value.text
   | other => #[other]
 
-/-- One item as Python's type `t` ("int", "float", "bool", "str"): a change of type, never of a value (the core holds an
-int exactly in a float64). -/
-def typedItem (t : String) (v : Value) : Value :=
-  match t, v with
-  | "int", .float f => .int f.toInt64
-  | "float", .int i => .float (Float.ofInt i.toInt)
-  | "bool", .int i => .bool (i != 0)
-  | "bool", .float f => .bool (f != 0.0)
-  | _, other => other
 
 -- (Deleted, lane adopt-jl-lean, core-forms B1: containDict, a STATE read keyed by a second read's values: the core
 -- answers a keyed state attribute as NAMED_STATES in its one present RESULT, read as fields by key.)
