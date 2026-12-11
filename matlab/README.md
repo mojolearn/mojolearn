@@ -97,7 +97,8 @@ s = mojolearn.metrics.r2_score([1 2 3], [1 2 2.5]);         % a public function:
   output Python cuts into a list of arrays is a column cell of them. Explicit cross-validation folds are a cell of
   `{train, test}` index pairs, from 1 (`'cv', {{1:50, 51:100}, {51:100, 1:50}}`). A function argument that Python also
   takes as a record (`read_smiles`' result) may be a struct of its parts. A date-time parameter reads back as a
-  `datetime`. An int item of a container is an `int64` (Python's int), whatever the attribute it was read from.
+  `datetime`. An int item of a container read from an integer attribute keeps that integer class; read from any other
+  attribute it is a `double` (an `int64` only where its value is beyond 2^53, which no double holds exactly).
 - **Values you pass.** A number, a vector or a matrix of any numeric class, a logical array, a char row, a struct or a
   `{key, value; ...}` cell of rows goes to the core as MATLAB holds it, and the core reads it by the parameter's type: a
   tuple or list, an array, exact integers (an integer class), a boolean mask (a logical array), positions from 1, a
