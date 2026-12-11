@@ -1262,6 +1262,7 @@ struct MemberWords(Copyable, Movable):
         var out = List[UInt8](length=n, fill=0)
         capi_check(mojolearn_model_save(self.family, self.handle, Int(out.unsafe_ptr()) if n > 0 else 0, n,
                                         Int(length.unsafe_ptr())))
+        _ = length^
         return out^
 
     def clone(self) raises -> Member:
@@ -1681,6 +1682,7 @@ struct Member(Movable):
         var at = Int(words.unsafe_ptr())
         capi_check(mojolearn_estimator_attribute(est, self.handle, Int(key.unsafe_ptr()), dst, dst_bytes, dst_dtype,
                                                  at, at + 8, at + 16))
+        _ = words^
         _ = len(key)
 
     def set_attribute(mut self, name: String, values: List[Float64], rows: Int, cols: Int) raises:
@@ -1851,6 +1853,7 @@ struct Member(Movable):
         var at = Int(words.unsafe_ptr())
         capi_check(mojolearn_estimator_attribute_item(est, self.handle, Int(key.unsafe_ptr()), item, dst, dst_bytes,
                                                       dst_dtype, at, at + 8, at + 16))
+        _ = words^
         _ = len(key)
 
     def attribute_item_f64(self, name: String, item: Int) raises -> List[Float64]:
@@ -2107,6 +2110,7 @@ struct Member(Movable):
         var at = Int(words.unsafe_ptr())
         capi_check(mojolearn_member_export(self.state_family, self.handle, block, 0, dst, dst_bytes, at, at + 8,
                                            at + 16, 0, 0))
+        _ = words^
 
     def export_f32(self, block: Int) raises -> List[Float32]:
         """A copy of a float32 fitted block, row-major (mojolearn_member_export: sized, then copied once)."""
@@ -2168,6 +2172,7 @@ struct Member(Movable):
         var out = List[UInt8](length=n, fill=0)
         capi_check(mojolearn_state_save(self.state_family, self.handle, Int(out.unsafe_ptr()) if n > 0 else 0, n,
                                         Int(length.unsafe_ptr())))
+        _ = length^
         return out^
 
     @staticmethod
@@ -2182,6 +2187,7 @@ struct Member(Movable):
         var n = Int(length[0])
         var buf = List[UInt8](length=n + 1, fill=0)
         capi_check(mojolearn_state_class(data, len(bytes), Int(buf.unsafe_ptr()), n + 1, Int(length.unsafe_ptr())))
+        _ = length^
         _ = len(bytes)  # read by both calls above: alive past them (AGENTS.md part 6)
         return text_of(buf, n)
 
@@ -2311,6 +2317,7 @@ struct Member(Movable):
             capi_check(mojolearn_estimator_get_param_tree(
                 self.handle, Int(k.unsafe_ptr()), at, Int(v.exact.unsafe_ptr()), Int(v.numbers.unsafe_ptr()),
                 Int(texts.unsafe_ptr()) if text_bytes > 0 else 0, text_bytes, at + 8))
+        _ = sizes^
         _ = len(k)
         v.texts = text_values(texts)
         return v^
@@ -2330,6 +2337,7 @@ struct Member(Movable):
         if n > 0:
             capi_check(mojolearn_estimator_get_param_times(self.handle, Int(k.unsafe_ptr()), unit, unit_count, flags,
                                                            Int(out.unsafe_ptr()), n, Int(count.unsafe_ptr())))
+        _ = count^
         _ = len(k)
         return out^
 
@@ -2444,6 +2452,7 @@ struct Member(Movable):
         var counts = List[Int64](length=n, fill=Int64(0))
         capi_check(mojolearn_member_list_counts(self.state_family, self.handle, operation, 0,
                                                 Int(counts.unsafe_ptr()), n, Int(t.unsafe_ptr())))
+        _ = t^
         var out = List[Int](capacity=n)
         for j in range(n):  # small-loop(the fit's outputs)
             out.append(Int(counts[j]))

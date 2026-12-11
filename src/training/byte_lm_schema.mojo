@@ -228,7 +228,7 @@ def byte_lm_source_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
     NUL inside) or, for from_checkpoint_bytes, the checkpoint's bytes (an ARRAY of byte values 0 .. 255: Python's
     `bytes`, at most 2 MiB); its byte count in word 10 (the trainer, kind 0) or 4 (LanguageModelInference, kind 1)
     and the bytes after it, eight a word."""
-    var value = finals[at].copy()
+    ref value = finals[at]
     var count_word = 10 if e.kind == 0 else 4
     var first = _TRAINER_WORDS if e.kind == 0 else _INFERENCE_WORDS
     var bytes = List[UInt8]()
@@ -248,7 +248,7 @@ def byte_lm_source_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], 
             unsafe_memcpy(dest=bytes.unsafe_ptr(),
                           src=view.unsafe_ptr(),
                           count=count)
-        _ = value.texts[0].byte_length()
+
     elif value.kind == SCHEMA_VALUE_TEXT:
         var view = value.text.as_bytes()
         for i in range(len(view)):  # small-loop(bytes of one path)
