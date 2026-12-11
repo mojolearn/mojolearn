@@ -832,10 +832,9 @@ def _xgb_objective(
     raise Error("NotImplementedError: XGBoost JSON model: objective '" + name + "' is not supported")
 
 
-def xgboost_load(text: String) raises -> ImportedForest:
+def xgboost_load(doc: JsonDoc) raises -> ImportedForest:
     """An XGBoost JSON model (`Booster.save_model("m.json")` or
     `save_raw("json")`): gbtree and dart boosters."""
-    var doc = json_parse(text)
     var f = ImportedForest()
     f.format = IMP_FORMAT_XGBOOST
     var root = 0
@@ -1386,8 +1385,7 @@ def lightgbm_load(text: String) raises -> ImportedForest:
 
 
 def imported_forest_load(text: String, format: Int) raises -> ImportedForest:
-    """The model in `text` by its format (IMP_FORMAT_AUTO: a text starting
-    with '{' is XGBoost JSON, one starting with 'tree' is LightGBM)."""
+    """Select a JSON model by its top-level fields or LightGBM by its text header."""
     var fmt = format
     if fmt == IMP_FORMAT_AUTO:
         var bs = text.as_bytes()
@@ -1397,14 +1395,17 @@ def imported_forest_load(text: String, format: Int) raises -> ImportedForest:
         while i < len(bs) and (bs[i] == 32 or bs[i] == 9 or bs[i] == 10 or bs[i] == 13):
             i += 1
         if i < len(bs) and bs[i] == 123:
-            fmt = IMP_FORMAT_XGBOOST
+            var doc = json_parse(text)
+            if doc.get(0, "learner") >= 0:
+                return xgboost_load(doc)
+            raise Error("ValueError: unrecognized tree model JSON: missing model format signature")
         elif i + 4 <= len(bs) and _substr(text, i, i + 4) == "tree":
             fmt = IMP_FORMAT_LIGHTGBM
         else:
             raise Error("ValueError: the model is neither an XGBoost JSON model nor a LightGBM text model"
                         " (save XGBoost models as JSON; UBJSON and binary models are not read)")
     if fmt == IMP_FORMAT_XGBOOST:
-        return xgboost_load(text)
+        return xgboost_load(json_parse(text))
     if fmt == IMP_FORMAT_LIGHTGBM:
         return lightgbm_load(text)
     if fmt == IMP_FORMAT_GBDT:
