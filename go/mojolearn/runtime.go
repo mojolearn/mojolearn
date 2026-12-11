@@ -656,67 +656,105 @@ func (e *Error) Error() string { return e.Text }
 // Field is the value of the refusal's field name ("source"), "" when it has none.
 func (e *Error) Field(name string) string { return e.Fields[name] }
 
-// splitFields is text without its trailing field lines, those fields (nil when none) and the repeated "problem" lines
-// as Problems in their order: a field line begins with "@" right after a newline and is one "name: value" line. Read
-// on the refusal path only.
-func splitFields(text string) (string, map[string]string, []Problem) {
-	var fields map[string]string
-	var problems []Problem
-	for { // small-loop(a refusal's few field lines)
-		at := strings.LastIndex(text, "\n@")
-		if at < 0 {
-			break
-		}
-		name, value, ok := strings.Cut(text[at+2:], ": ")
-		if !ok || strings.Contains(name, "\n") || strings.Contains(value, "\n") {
-			break
-		}
-		if parts := strings.SplitN(value, "\t", 3); name == "problem" && len(parts) == 3 {
-			problems = append([]Problem{{Name: parts[0], Op: parts[1], Why: parts[2]}}, problems...)
-		} else {
-			if fields == nil {
-				fields = map[string]string{}
-			}
-			fields[name] = value
-		}
-		text = text[:at]
-	}
-	return text, fields, problems
-}
+// (Deleted, lane adopt-go-cpp, core-forms B8: splitFields and kindOf, this runtime's parse of a refusal text into its
+// class word, its "@<name>: <value>" field lines and its "@problem" lines: the core answers them,
+// mojolearn_core_last_error_result, read by lastError. Proof: grep -n 'splitFields\|kindOf(' go/mojolearn: no runtime
+// caller left; their unit tests in runtime_test.go went with them, conformance_test.go's want-kind reads the case's
+// own text.)
 
 func newError(kind, text string) *Error {
 	return &Error{Kind: kind, Text: kind + ": " + text}
 }
 
-// kindOf is the class word before the first ": " of a refusal text: a word of letters, digits and underscores
-// starting with a capital letter ("ValueError"); "" otherwise.
-func kindOf(text string) string {
-	i := strings.Index(text, ": ")
-	if i <= 0 {
-		return ""
-	}
-	word := text[:i]
-	if word[0] < 'A' || word[0] > 'Z' {
-		return ""
-	}
-	for _, r := range word {
-		if !(r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')) {
-			return ""
-		}
-	}
-	return word
-}
-
-// lastError reads this thread's refusal text (the caller is locked to the thread that made the call).
+// lastError is THIS THREAD'S LAST REFUSAL AS THE CORE ANSWERS IT (lane adopt-go-cpp, core-forms B8:
+// mojolearn_core_last_error_result): Kind its "kind" (the class word; "Error" when the text names none), Text its
+// "message" (the text before its field lines), Fields its other public fields (one per "@<name>: <value>" line) and
+// Problems its "problems" list of (name, op, why) tuples, read by their dotted paths "problems.<k>.<j>". Nothing of the
+// text is parsed here. The caller is locked to the thread that made the call. Refusal path only: every read is a plain
+// C call, and a refused read leaves its part empty (never a second lastError).
 func lastError(what string, rc int64) *Error {
-	n := int64(C.mojolearn_core_last_error(nil, 0))
-	if n <= 0 {
+	var result C.int64_t
+	if C.mojolearn_core_last_error_result(&result) != 0 || result == 0 {
 		return &Error{Text: fmt.Sprintf("mojolearn core: %s failed (code %d) with no error text", what, rc)}
 	}
-	buf := make([]byte, n+1)
-	C.mojolearn_core_last_error((*C.char)(unsafe.Pointer(&buf[0])), C.int64_t(len(buf)))
-	text, fields, problems := splitFields(string(buf[:n]))
-	return &Error{Kind: kindOf(text), Text: text, Fields: fields, Problems: problems}
+	defer C.mojolearn_result_free(result)
+	e := &Error{Kind: refusalField(result, "kind"), Text: refusalField(result, "message")}
+	var count C.int64_t
+	if C.mojolearn_result_count(result, &count) != 0 {
+		return e
+	}
+	for i := C.int64_t(0); i < count; i++ { // small-loop(a refusal's few fields)
+		name := refusalText(func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
+			return C.mojolearn_result_name(result, i, buf, capacity, length)
+		})
+		switch {
+		case name == "" || name == "kind" || name == "message" || name == "text" || name[0] == '@':
+		case strings.HasPrefix(name, "problems."):
+			// "problems.<k>.<j>": problem k's name (j 0), op (1, "" for a value: MOJOLEARN_DTYPE_NONE) and why (2)
+			ks, js, _ := strings.Cut(name[len("problems."):], ".")
+			k, kerr := strconv.Atoi(ks)
+			j, jerr := strconv.Atoi(js)
+			if kerr != nil || jerr != nil || k < 0 || j < 0 || j > 2 {
+				continue
+			}
+			for len(e.Problems) <= k { // small-loop(the refusal's problems)
+				e.Problems = append(e.Problems, Problem{})
+			}
+			v := refusalField(result, name)
+			switch j {
+			case 0:
+				e.Problems[k].Name = v
+			case 1:
+				e.Problems[k].Op = v
+			default:
+				e.Problems[k].Why = v
+			}
+		default:
+			if e.Fields == nil {
+				e.Fields = map[string]string{}
+			}
+			e.Fields[name] = refusalField(result, name)
+		}
+	}
+	return e
+}
+
+// refusalField is a TEXT field of a refusal's RESULT (lastError), "" when it holds none or its read is refused: its
+// size, then its bytes, up to its first NUL (a TEXT of rank 0 is one string).
+func refusalField(result C.int64_t, name string) string {
+	cname := C.CString(name)
+	defer C.free(unsafe.Pointer(cname))
+	var rows, cols, dt C.int64_t
+	if C.mojolearn_result_get(result, cname, nil, 0, -1, &rows, &cols, &dt) != 0 || DType(dt) != Text || cols <= 0 {
+		return ""
+	}
+	buf := make([]byte, int(cols))
+	if C.mojolearn_result_get(result, cname, unsafe.Pointer(&buf[0]), cols, -1, &rows, &cols, &dt) != 0 {
+		return ""
+	}
+	if n := strings.IndexByte(string(buf), 0); n >= 0 {
+		buf = buf[:n]
+	}
+	return string(buf)
+}
+
+// refusalText is a text by THE TEXT BUFFER PROTOCOL for lastError's reads (answerBytes' rule, with no refusal read
+// of its own): "" when the core refuses it.
+func refusalText(call func(*C.char, C.int64_t, *C.int64_t) C.int64_t) string {
+	buf := make([]byte, 64)
+	length := C.int64_t(-1)
+	rc := call(bytesPtr(buf), C.int64_t(len(buf)), &length)
+	if rc == 0 && length >= 0 && int64(length) < int64(len(buf)) {
+		return string(buf[:length])
+	}
+	if length < 0 {
+		return ""
+	}
+	buf = make([]byte, int(length)+1)
+	if call(bytesPtr(buf), C.int64_t(len(buf)), &length) != 0 || length < 0 || int(length) >= len(buf) {
+		return ""
+	}
+	return string(buf[:length])
 }
 
 // ccall runs one C call that may refuse and, when it does, reads its text, both on one OS thread.
@@ -2005,16 +2043,18 @@ func (m *Model) live() error {
 	if m.state.Load() == 0 {
 		// lane del-g1 (core12): the core's words for a closed model of this class (its schema's own, else "this
 		// <Class> has been closed"), asked on the refusal path only; no words of the adapter's own. m.cname is freed
-		// by release, so the class name is made here (once per refusal, off every loop).
+		// by release, so the class name is made here (once per refusal, off every loop). Lane adopt-go-cpp (core-forms
+		// B8b): asked AS A REFUSAL (buf NULL, cap -1), read as every refusal is (lastError: the core's kind and message;
+		// deleted: the text read and its kindOf parse)
 		cname := C.CString(m.name)
 		defer C.free(unsafe.Pointer(cname))
-		text, err := textOut("estimator_closed_text", 64, func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
-			return C.mojolearn_estimator_closed_text(cname, buf, capacity, length)
+		err := ccall("estimator_closed_text", func() C.int64_t {
+			return C.mojolearn_estimator_closed_text(cname, nil, -1, nil)
 		})
-		if err != nil {
-			return err
+		if err == nil {
+			err = &Error{Text: "mojolearn core: estimator_closed_text answered no refusal for a closed " + m.name}
 		}
-		return &Error{Kind: kindOf(text), Text: text}
+		return err
 	}
 	return nil
 }

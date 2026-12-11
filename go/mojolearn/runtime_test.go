@@ -31,20 +31,8 @@ func expectOwnRefusal(t *testing.T, err error, kind, part string) {
 	}
 }
 
-func TestKindOf(t *testing.T) {
-	for _, c := range []struct{ text, kind string }{
-		{"ValueError: numeric_mode must be fast, identical or None", "ValueError"},
-		{"TypeError: KMeans.fit() got an unexpected keyword argument 'bogus'", "TypeError"},
-		{"NotImplementedError: mojolearn core C API: x", "NotImplementedError"},
-		{"mojolearn core C API: init is a name", ""},
-		{"Input X contains NaN or infinity (LinearRegression).", ""},
-		{"X has 3 features, but LinearRegression is expecting 2 features as input.", ""},
-	} {
-		if got := kindOf(c.text); got != c.kind {
-			t.Errorf("kindOf(%q) = %q, want %q", c.text, got, c.kind)
-		}
-	}
-}
+// (Deleted, lane adopt-go-cpp, core-forms B8: TestKindOf, the test of this runtime's class-word parse; the core
+// answers the kind (mojolearn_core_last_error_result), checked by the member case core_forms_minmax_answers' `closed`.)
 
 // byName makes a model by its Python name from options by name (test-only, thin4-g1: an unknown keyword or a value
 // of a kind the typed <Name>Params cannot hold, which the core must refuse in its words).
@@ -521,29 +509,10 @@ func TestShapes(t *testing.T) {
 // (Deleted, lane g1-size2, wave 6 decision 5: TestOneProcessWideLock, the test of this package's adapterLock /
 // lockFor. The process-wide lock is the core's, checked by src/checks/native_tests/process_lock_check.mojo.)
 
-// A REFUSAL'S FIELDS (core/refusal_fields.mojo; gaps-core FOR 3: UnsupportedModel's source): the trailing
-// "\n@name: value" lines leave the text and become Fields; a message's own continuation lines stay.
-func TestARefusalsFieldLinesBecomeItsFields(t *testing.T) {
-	text, fields, _ := splitFields("UnsupportedModel: cannot import\n  op Foo\n@source: /tmp/m.onnx\n@kind: onnx")
-	if text != "UnsupportedModel: cannot import\n  op Foo" || fields["source"] != "/tmp/m.onnx" || len(fields) != 2 {
-		t.Fatalf("splitFields: %q %v", text, fields)
-	}
-	if text, fields, problems := splitFields("ValueError: bad"); text != "ValueError: bad" || fields != nil || problems != nil {
-		t.Fatalf("splitFields of a plain refusal: %q %v %v", text, fields, problems)
-	}
-}
-
-// lane thin9-g1 (core10 M2): an import refusal's repeated "problem" lines become Problems in graph order (name, op
-// "" for a value, why).
-func TestAnImportRefusalsProblemsInOrder(t *testing.T) {
-	// (lane del-g1, core12: the class word is UnsupportedModel)
-	_, fields, problems := splitFields("UnsupportedModel: 2 nodes of m cannot be imported:\n  a (Foo): no kernel\n  w: no shape" +
-		"\n@problem: a\tFoo\tno kernel\n@problem: w\t\tno shape\n@source: m.onnx")
-	want := []Problem{{Name: "a", Op: "Foo", Why: "no kernel"}, {Name: "w", Op: "", Why: "no shape"}}
-	if len(problems) != 2 || problems[0] != want[0] || problems[1] != want[1] || fields["source"] != "m.onnx" {
-		t.Fatalf("problems %v fields %v", problems, fields)
-	}
-}
+// (Deleted, lane adopt-go-cpp, core-forms B8: TestARefusalsFieldLinesBecomeItsFields and
+// TestAnImportRefusalsProblemsInOrder, the tests of this runtime's splitFields: a refusal's "@<name>: <value>" lines and
+// its "@problem" lines are the core's fields now (mojolearn_core_last_error_result, core/refusal_fields.mojo), read by
+// lastError.)
 
 // THE REFIT SIZING FLAG (MOJOLEARN_SIZE_FIT_OUTPUT): a second fit_transform on wider X is sized by that X, never by
 // the last fit.
