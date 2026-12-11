@@ -5926,19 +5926,8 @@ class _Estimator:
             _raise("member_call_form", rc)
         return list(form)
 
-    def _columns_form(self, h, slot, rows):
-        """The form of a call whose X is given as its COLUMNS (`_Columns`: NonlinearMixedEffects.predict(ID, TIME)):
-        the columns travel as named arrays the core stacks, which mojolearn_member_call_form does not take, so the call
-        is sized from its rows (a column's length) by mojolearn_member_output_form, as before (8 words; the rest 0).
-        Residual (lane adopt-py): owed to the core, a call form that takes the call's keyword arrays."""
-        form = (c_int64 * 17)()
-        rc = _output_form(self.__dict__["_family"], h, slot.op, slot.flags, rows, 0, 0, -1, form)
-        if rc:
-            _raise("member_output_form", rc)
-        form[8] = form[3]
-        for a in range(3):  # driver-loop: over the form's three extent words
-            form[9 + a] = form[4 + a]
-        return list(form)
+    # (Deleted, lane core-asks item 1: `_columns_form`, the 8-word mojolearn_member_output_form of a call given X as its
+    # columns, sized from a column's length; the core sizes it, mojolearn_member_call_form_named via `_output_form`.)
 
     def _result_call(self, h, op, x, ya, wa, named, flags):
         """An output the core answers in a RESULT (MOJOLEARN_CALL_FORM_RESULT: TEXT labels, a fit's TEXT labels):
