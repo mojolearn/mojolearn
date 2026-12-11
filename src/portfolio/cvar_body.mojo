@@ -41,7 +41,6 @@ A structured product (the scenario rows are -r_t, -1 and one unit: O(T n) per pr
 is PROPOSED NEXT in the lane's RESULT.
 """
 from std.memory import bitcast
-from std.sys.info import is_apple_gpu
 from core.d64_words import dfrom_f32, dfrom_int, dmul, dsub, dceil_int
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_nan
 from optimize.linalg_body import PF, PI, opt_abs, opt_max, opt_dot
@@ -167,15 +166,11 @@ def pf_var_rank(beta: Float32, T: Int) -> Int:
     beta T is formed in float64 from the float32 beta the column holds, less 1e-6, so a product that is an integer
     up to rounding (0.95 x 100) takes that integer (the lower end of the minimisers when beta T is an integer: the
     CVaR is the same at every minimiser)."""
-    var m: Int
-    comptime if is_apple_gpu():
-        # One rank per portfolio. T counts allocated scenarios, and beta is a binary32 value.
-        m = dceil_int(dsub(dmul(dfrom_f32(beta), dfrom_int(T)), PF_VAR_RANK_TOL_BITS))
-    else:
-        var bt = Float64(beta) * Float64(T) - 1e-6
-        m = Int(bt)
-        if Float64(m) < bt:
-            m += 1
+    # One body on every column (AGENTS.md "One body per operation"): the binary64 words of core/d64_words.mojo, the
+    # double unit on the host, NVIDIA and AMD and the integer arithmetic on Apple, which has no float64 (8ac5cdbb6f
+    # had split the host / CUDA spelling from the Apple one). The product of a binary32 beta and T is exact, the
+    # subtraction one rounding, the ceiling exact: the same word everywhere. Once per portfolio, never per scenario.
+    var m = dceil_int(dsub(dmul(dfrom_f32(beta), dfrom_int(T)), PF_VAR_RANK_TOL_BITS))
     if m < 1:
         m = 1
     if m > T:

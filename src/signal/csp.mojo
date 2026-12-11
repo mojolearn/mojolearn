@@ -57,7 +57,6 @@ obvious: the cost is the Gram pass, one multiply-add a word per channel pair). F
 float64; the fixtures' tolerance says so.
 """
 from std.memory import bitcast
-from std.sys.info import is_apple_gpu
 from core.d64_words import dfrom_int, D64, D64_ZERO, dw, dv, dpow, dadd, dsub, dmul, ddiv, dgt, dfrom_f32
 from core.host_parallel import host_parallelize
 from x_prep.common import FP
@@ -658,10 +657,9 @@ def csp_piv_tol(a: DW, c: Int) -> D64:
     var tr = D64_ZERO
     for i in range(c):  # the diagonal, ascending
         tr = dadd(tr, a.unsafe_load(i * c + i))
-    comptime if is_apple_gpu():
-        return dmul(tr, dmul(dfrom_int(c), CSP_RANK64_TOL_BITS))
-    else:
-        return dmul(tr, dw(Float64(c) * CSP_RANK64_TOL))
+    # One spelling on every column (8ac5cdbb6f had kept a host / CUDA `Float64(c) * tol` beside the Apple words):
+    # c x tol is one correctly rounded product either way, so the words are the same; once per factorization.
+    return dmul(tr, dmul(dfrom_int(c), CSP_RANK64_TOL_BITS))
 
 
 @always_inline
