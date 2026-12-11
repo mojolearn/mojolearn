@@ -4048,16 +4048,18 @@ func listConverted[T Number](m *Model, md *methodInfo, xv, wv arrayView, keys []
 	}
 	want := dtypeOf[T]()
 	parts := make([]*Matrix[T], len(counts))
+	// (lane fields-form: the part names from the RESULT's one read; was two name calls per part)
+	read, err := readResult(result)
+	if err != nil {
+		return nil, err
+	}
+	if read.count() < len(parts) {
+		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: the core answered %d parts for %d outputs",
+			read.count(), len(parts)))
+	}
 	// driver-loop: over the fit's outputs (t fields)
 	for j := range parts {
-		i := C.int64_t(j)
-		name, err := textOut("result_name", 64, func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
-			return C.mojolearn_result_name(result, i, buf, capacity, length)
-		})
-		if err != nil {
-			return nil, err
-		}
-		cn := keyCString(name)
+		cn := keyCString(read.names[j])
 		p := NewMatrix[T](rows, int(counts[j]))
 		if len(p.Data) > 0 {
 			var r, c, dt C.int64_t
