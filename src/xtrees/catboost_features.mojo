@@ -345,16 +345,18 @@ def build_catboost_features(doc: JsonDoc) raises -> CatBoostFeatures:
 
 
 def cb_validate_columns(categories: List[Int32], d: Int, info_addr: Int, keyed: Int,
-                        raw_width: Int = -1) raises -> List[Int32]:
+                        raw_width: Int) raises -> List[Int32]:
     """Map category ordinals to the table's exact keys; validate each column in its declared role."""
+    # Every category's flat index is below raw_width (the model's widest
+    # flat feature + 1): checked first, so no caller reads X past d.
+    if raw_width < 0 or raw_width > d:
+        raise Error("ValueError: CatBoost input has too few features")
     var mapping = List[Int32](length=len(categories), fill=Int32(-1))
     if keyed == 0:
         return mapping^
     if keyed < 0 or keyed > d or info_addr == 0:
         raise Error("ValueError: invalid CatBoost category column metadata")
-    var used_width = d if raw_width < 0 else raw_width
-    if used_width > d:
-        raise Error("ValueError: CatBoost input has too few features")
+    var used_width = raw_width
     var ordinal = List[Int32](length=used_width, fill=Int32(-1))
     for c in range(len(categories)):  # driver-loop(category metadata)
         ordinal[Int(categories[c])] = Int32(c)
