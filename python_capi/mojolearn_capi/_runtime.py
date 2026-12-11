@@ -396,6 +396,9 @@ _set_params = _C["mojolearn_estimator_set_params"]
 _get_param = _C["mojolearn_estimator_get_param"]
 _get_params_c = _C["mojolearn_estimator_get_params"]  # lane adopt-py (core-forms B4): get_params whole, one RESULT
 _estimator_present_c = _C["mojolearn_estimator_present"]  # lane adopt-py (core-forms B1): an attribute's answer
+# lane fields-form: each of the two with its RESULT's read, ONE call
+_get_params_read_c = _C["mojolearn_estimator_get_params_read"]
+_present_read_c = _C["mojolearn_estimator_present_read"]
 _notice = _C["mojolearn_estimator_notice"]
 _function_find = _C["mojolearn_function_find"]
 _function_describe = _C["mojolearn_function_describe"]
@@ -5748,14 +5751,21 @@ class _Estimator:
         (name, estimator) pairs or of estimators; an estimator the Python object this estimator passed for its handle
         (`_nested`), else the handle. The RESULT is freed on every path."""
         result = c_int64(0)
+        # (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_get_params_read; was get_params,
+        # then the read)
+        form, words, names = _read_buffers()
         with self._lock:
-            rc = _get_params_c(self._live(), 1 if deep else 0, byref(result))
-            if rc:
-                _raise("estimator_get_params", rc)
+            rc = _get_params_read_c(self._live(), 1 if deep else 0, byref(result), form, words, _READ_FIELDS,
+                                    ctypes.addressof(names), _READ_NAMES)
+            text = _text_of_error("estimator_get_params", rc) if rc else None
         try:
-            made = _result_value(result.value, None, self.__dict__.get("_nested"))
+            if text is not None:
+                raise _exception(text)
+            made = _result_value(result.value, _result_parse(result.value, form, words, names),
+                                 self.__dict__.get("_nested"))
         finally:
-            _result_free(result.value)
+            if result.value:
+                _result_free(result.value)
         return made if isinstance(made, dict) else {}
 
     def _core_param(self, key):
@@ -6775,16 +6785,25 @@ class _Estimator:
         the handle field and of the names field.)"""
         d = self.__dict__
         result = c_int64(0)
+        # (lane fields-form: a present answer and its read in ONE call, mojolearn_estimator_present_read)
+        bufs = _read_buffers() if present else None
         with d["_lock"]:
-            rc = (_estimator_present_c if present else _estimator_result)(self._live(), key, byref(result))
+            if present:
+                rc = _present_read_c(self._live(), key, byref(result), bufs[0], bufs[1], _READ_FIELDS,
+                                     ctypes.addressof(bufs[2]), _READ_NAMES)
+            else:
+                rc = _estimator_result(self._live(), key, byref(result))
             text = _text_of_error("estimator_present" if present else "estimator_result", rc) if rc else None
         if text is not None:
+            if result.value:
+                _result_free(result.value)  # (an answer written before a refused read)
             raise _exception(text)
         handles = families = names = None
         try:
             # lane adapters-thin (rows 3-5, 11-15): the form by mojolearn_result_form; a value, a mapping, a nested
             # container (tuple / list / rows) or a CSR record by the one nested reader; only the state forms below
-            read = _result_form(result.value)
+            # (lane fields-form: the RESULT's one read, made with the answer for a present read)
+            read = _result_parse(result.value, *bufs) if present else _result_form(result.value)
             form = read[0]
             if form not in (_W["RESULT_FORM_STATE"], _W["RESULT_FORM_STATES"], _W["RESULT_FORM_NAMED_STATES"]):
                 # (thin-core audit: the form asked once; lane adopt-py: an ESTIMATOR field, a param the caller gave,
@@ -8050,13 +8069,24 @@ def _result_form(result):
     "@" form field by name), a second only for a RESULT of more than `_READ_FIELDS` fields or `_READ_NAMES` name
     bytes (the first answers the sizes). An entry is (dtype, rank, extents, stored bytes, their address), read by
     `_field_of` / `_result_field`. Layout only."""
-    form = (c_int64 * _READ_WORDS)()
-    cap, cap_names = _READ_FIELDS, _READ_NAMES
-    words = (c_int64 * (_FIELD_WORDS * cap))()
-    names = ctypes.create_string_buffer(cap_names)
-    rc = _result_read_c(result, form, words, cap, ctypes.addressof(names), cap_names)
+    form, words, names = _read_buffers()
+    rc = _result_read_c(result, form, words, _READ_FIELDS, ctypes.addressof(names), _READ_NAMES)
     if rc:
         _raise("result_read", rc)
+    return _result_parse(result, form, words, names)
+
+
+def _read_buffers():
+    """The first read's buffers (form words, `_READ_FIELDS` fields' words, `_READ_NAMES` name bytes): for
+    `_result_form`, or the answer-and-read entries (mojolearn_estimator_present_read / _get_params_read) that fill them
+    with the call that answers (lane fields-form)."""
+    return ((c_int64 * _READ_WORDS)(), (c_int64 * (_FIELD_WORDS * _READ_FIELDS))(),
+            ctypes.create_string_buffer(_READ_NAMES))
+
+
+def _result_parse(result, form, words, names):
+    """`_result_form`'s answer from a first read already made into `form`, `words`, `names`: the second read only when
+    the capacity was short. Layout only."""
     if not form[6]:
         # (the capacity was short: the sizes the core answered, then the whole read)
         cap, cap_names = form[1] + form[4], max(form[5], 1)
