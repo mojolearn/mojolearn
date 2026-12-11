@@ -7339,8 +7339,9 @@ def _function_output_form(plan_outputs: List[FunctionOutputSpec], k: Int, rank: 
         return _FUNCTION_FORM_NONE  # the header's rule: rank >= 0 with dtype -1 is absent (rank -1, dtype -1 exists)
     if (rank < 0 or o.kind != FUNCTION_OUTPUT_ARRAY or o.by_entry or o.from_result or o.list_items or o.split_by >= 0
             or o.per_item >= 0 or o.container_form != 0 or o.container_rows or o.parts_tuple
-            or len(o.field_names) > 0 or o.families_of >= 0 or o.text_form != 0 or dtype < 0):
-        return _FUNCTION_FORM_RESULT
+            or len(o.field_names) > 0 or o.families_of >= 0 or o.text_form != 0 or dtype < 0
+            or dtype == SCHEMA_DTYPE_TEXT):
+        return _FUNCTION_FORM_RESULT  # (a TEXT output is its texts, read from the RESULT: no language buffer holds it)
     for a in range(min(rank, FUNCTION_RANK_MAX)):  # small-loop(the output's axes)
         if extents[a] < 0:
             return _FUNCTION_FORM_RESULT

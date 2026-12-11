@@ -5034,10 +5034,8 @@ type function struct {
 	// byKey: the outputs that are one RESULT field per key (adapters4, genfix4 G4-1; generated from the manifest's
 	// "fields_by_key"): every RESULT field no output names goes into that output's Fields
 	byKey []string
-	// follows: the function has an output whose dtype follows an input array's (adapters4, wire6 W6-6: matmul's
-	// product; generated from the manifest's "dtype_follows"; lane thin3-g1, row 18: the core says which,
-	// mojolearn_function_output_dtypes)
-	follows bool
+	// (Deleted, lane behind-c-a E4: `follows`, the generated "dtype_follows" fact that made call ask
+	// mojolearn_function_output_dtypes a second time: mojolearn_function_call_form answers a following dtype itself.)
 	// forms: lane forms-a, the outputs presented in a container or split by their lengths (generated from
 	// plan.container_of; applyForms, once per call)
 	forms []outputForm
@@ -5224,6 +5222,7 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	width := int(C.MOJOLEARN_FUNCTION_RANK_MAX)
 	sranks := make([]C.int64_t, nOut+1)
 	sdtypes := make([]C.int64_t, nOut+1)
+	sforms := make([]C.int64_t, nOut+1)
 	sshapes := make([]C.int64_t, (nOut+1)*width)
 	var akeysPtr **C.char
 	var adataPtr *unsafe.Pointer
@@ -5234,23 +5233,16 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 			&ashapes[0]
 	}
 	nArrays := C.int64_t(len(akeys))
-	err = ccall("function_outputs", func() C.int64_t {
-		return C.mojolearn_function_outputs(f.id, p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(), p.integersPtr(),
-			p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), nArrays, akeysPtr, aranksPtr, ashapesPtr, &sranks[0],
-			&sshapes[0], &sdtypes[0])
+	// lane behind-c-a (E4): ONE sizing call, each output's rank, extents, dtype (one that follows an input array's in it)
+	// and CALL FORM from the core (deleted: the second call mojolearn_function_output_dtypes for a generated `follows`
+	// function, and this runtime's allocation rule on the output's kind, rank, extents, dtype and nested / sizes forms)
+	err = ccall("function_call_form", func() C.int64_t {
+		return C.mojolearn_function_call_form(f.id, p.n(), p.keysPtr(), p.kindsPtr(), p.numbersPtr(), p.integersPtr(),
+			p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), nArrays, akeysPtr, aranksPtr, ashapesPtr, adtypesPtr,
+			&sranks[0], &sshapes[0], &sdtypes[0], &sforms[0])
 	})
 	if err != nil {
 		return nil, err
-	}
-	if f.follows {
-		// (row 18, lane thin3-g1: the core sets the dtype of an output that follows an input array, matmul's product
-		// of a float64 `a`, before the out= check below; deleted: followsF64 and the float64 rule)
-		err = ccall("function_output_dtypes", func() C.int64_t {
-			return C.mojolearn_function_output_dtypes(f.id, nArrays, akeysPtr, adtypesPtr, C.int64_t(nOut), &sdtypes[0])
-		})
-		if err != nil {
-			return nil, err
-		}
 	}
 	out := make(Outputs, nOut)
 	dsts := make([]unsafe.Pointer, nOut+1)
@@ -5271,21 +5263,17 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		if len(f.byKey) > 0 && f.isByKey(f.names[k]) && !hasDst {
 			continue // its fields are read from the RESULT after the call (adapters4, genfix4 G4-1)
 		}
-		// an output that does not exist for these values is the sizing's rank 0 with dtype -1 (core/function_route.mojo
-		// `_function_sizes_of`); rank -1 with dtype -1 is an ENTRY-TYPED output ("dtype": "entry": accuracy_score's
-		// score, the confusion matrices) that exists and is read from the RESULT below (audit owed-py: was absent here,
-		// as Python's reader was). An entry-omitted one ("entry_omits") is absent by the RESULT's "@present", below
-		if sdtypes[k] < 0 && sranks[k] >= 0 {
+		// the core's CALL FORM (E4): NONE an output that does not exist for these values (or the sizes another is cut
+		// by), RESULT one kept in the RESULT and read from it below (data-sized, entry-made, TEXT, nested), SCALAR a
+		// number in the values; only a DST output gets a buffer here. An entry-omitted one ("entry_omits") is absent by
+		// the RESULT's "@present", below
+		if sforms[k] == C.MOJOLEARN_CALL_FORM_NONE {
 			out[k].Absent = true
 			if !hasDst {
 				continue
 			}
 		}
-		// a data-sized output, an ENTRY-MADE one (ABI 11: rank -1, its rank and extents only the RESULT knows; a dst
-		// allocated for it would be a 1 x 1 buffer handed over with rank -1), and a TEXT one (no Go matrix of it), are
-		// kept in the RESULT and read from it
-		if !hasDst && (f.kinds[k] != C.MOJOLEARN_OUTPUT_KIND_ARRAY || sranks[k] < 0 || dataSized(s, sranks[k]) ||
-			sdtypes[k] == C.MOJOLEARN_DTYPE_TEXT || f.inResult(f.names[k])) {
+		if !hasDst && sforms[k] != C.MOJOLEARN_CALL_FORM_DST {
 			continue
 		}
 		var a Array
@@ -5443,16 +5431,8 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 	return out, nil
 }
 
-// dataSized: an output whose extent on some axis is known only after the call (-1; ABI 11 "THE SIZING CALL": the
-// counted axis may be past the first), read from the RESULT.
-func dataSized(extents []C.int64_t, rank C.int64_t) bool {
-	for i := C.int64_t(0); i < rank && int(i) < len(extents); i++ {
-		if extents[i] < 0 {
-			return true
-		}
-	}
-	return false
-}
+// (Deleted, lane behind-c-a E4: dataSized, this runtime's test of an output's extents for a data-sized one: the core
+// forms it MOJOLEARN_CALL_FORM_RESULT, mojolearn_function_call_form.)
 
 // TextValue is a TEXT output the core declares of rank 0: one string (adapters3, wire6 W6-3: Sequential.layers' layer
 // name). It is an output only; given as an input it is refused.
