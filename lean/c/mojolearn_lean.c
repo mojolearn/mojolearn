@@ -205,10 +205,6 @@ static char *ml_text_read(ml_text_entry entry, const ml_text_ctx *ctx, const cha
     return buf;
 }
 
-static int64_t ml_tx_result_name(const ml_text_ctx *c, char *buf, int64_t cap, int64_t *len) {
-    return ml_result_name(c->a, c->b, buf, cap, len);
-}
-
 static int64_t ml_tx_param_names(const ml_text_ctx *c, char *buf, int64_t cap, int64_t *len) {
     return ml_estimator_param_names(c->a, c->b, buf, cap, len, &c->outs[0]);
 }
