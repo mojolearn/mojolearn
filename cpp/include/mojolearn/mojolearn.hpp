@@ -1555,7 +1555,7 @@ public:
     /// The pointer an ARRAY BLOCK entry takes (capi/mojolearn_core.h: "arrays[i] NULL = an absent optional array"): a
     /// PRESENT array of no elements (an empty std::vector, whose data() may be NULL: image.resize's (0, 4) image) passes
     /// a non-NULL address the core never reads, so it is refused as the empty array it is, never taken as absent (was:
-    /// "image must have 1 to 5 dimensions, got 0"). An absent Input() stays NULL. y_given is the same rule for y.
+    /// "image must have 1 to 5 dimensions, got 0"). An absent Input() stays NULL. y, the weights and X take the same rule.
     const void *block_data() const noexcept {
         static const double empty = 0.0;
         return rank_ >= 0 && data_ == nullptr ? static_cast<const void *>(&empty) : data_;
@@ -1644,7 +1644,7 @@ struct XView {
     const void *data;
     std::int64_t dtype;
 
-    explicit XView(const Input &X) noexcept : data(X.data()), dtype(X.dtype()) {
+    explicit XView(const Input &X) noexcept : data(X.block_data()), dtype(X.dtype()) {
         // (a plain element dtype only: a described, sparse or table X says its form itself)
         const bool plain = X.dtype() >= 0 && X.dtype() < MOJOLEARN_LAYOUT_COLUMN_MAJOR;
         if (X.present() && X.rank() == 3 && plain && element_size(X.dtype()) > 0 && X.data() != nullptr) {
@@ -4205,12 +4205,12 @@ protected:
             const Input &a = block[k].second;
             keys[k] = block[k].first.c_str();
             named = named || !block[k].first.empty();
-            ptrs[k] = a.data();
+            ptrs[k] = a.block_data();  // (absent: NULL; present and empty: non-NULL)
             ranks[k] = a.rank();
             dtypes[k] = a.dtype();
             shapes[k] = a.shape();
         }
-        const auto *x_data = x.present() ? x.data() : nullptr;
+        const auto *x_data = x.block_data();
         detail::check(mojolearn_estimator_new_with_block(
                           estimator, values.size(), values.keys(), values.kinds(), values.numbers(), values.integers(),
                           values.texts(), values.tuples(), values.handles(), static_cast<std::int64_t>(n),
@@ -4756,14 +4756,6 @@ private:
     // (Deleted, lane behind-c-a E1: given_word, the MOJOLEARN_CLASSES_GIVEN word of mojolearn_member_fit's `classes`:
     // every fit is mojolearn_member_call_named, which routes a given y by the method's schema itself.)
 
-    /// y's pointer as the C call takes it: a GIVEN y of no rows (Python's y=[]: an empty std::vector, whose data() may
-    /// be NULL) passes a non-NULL pointer with y_rows 0 (capi/mojolearn_core.h ABI 11 decision (o)), so the core refuses
-    /// it as an empty y in Python's words, never as a missing one. An absent y (Input()) stays NULL.
-    static const void *y_given(const Input &y) noexcept {
-        static const double empty = 0.0;
-        return y.present() && y.data() == nullptr ? static_cast<const void *>(&empty) : y.data();
-    }
-
     /// y's dtype word, ONE RULE for the fit and the sizing ask (ABI 15; lane adapters-thin, row 21):
     /// MOJOLEARN_LAYOUT_Y_MATRIX or-ed in exactly when y is a dense matrix (rank 2, one column included: a MatrixView,
     /// a Matrix, a rank-2 pointer view), never for a vector (a std::vector, a std::array, a span, text labels), so a fit
@@ -4813,7 +4805,7 @@ private:
         const std::int64_t y_word = op == MOJOLEARN_OP_FIT ? y_fit_word(y) : y.dtype();
         detail::check(mojolearn_member_call_form(family_, state_, op, keep ? flags | MOJOLEARN_CALL_KEEP_FORM : flags,
                                                  X.present() ? x.data : nullptr, X.rows(),
-                                                 X.cols(), x.dtype, y_given(y), y.rows(), y.cols(), y_word,
+                                                 X.cols(), x.dtype, y.block_data(), y.rows(), y.cols(), y_word,
                                                  n_keywords, wide),
                       "member_call_form");
         std::copy(wide, wide + 8, form);
@@ -5116,7 +5108,7 @@ private:
     /// arguments and the error rule; they make their pack, block and dsts and call this): ONE
     /// mojolearn_member_call_named with op, flags, X as it passes (detail::XView: a rank-3 X as its strided descriptor),
     /// y (a fit's or a partial step's with its one y word, y_fit_word; any other call's as given; a given empty y a
-    /// non-NULL pointer, y_given), the weights, the keywords `kw`, the array `block`, the dst block `dst`, `value` and
+    /// non-NULL pointer, Input::block_data), the weights, the keywords `kw`, the array `block`, the dst block `dst`, `value` and
     /// `result` (NULL: no RESULT asked). A call asking its warnings (MOJOLEARN_CALL_NOTICES) takes MOJOLEARN_NOTICED as
     /// success (noticed); any other non-zero answer throws the core's refusal, its text read before any other C call on
     /// this thread (a ResultGuard the caller declared before this call frees a kept RESULT after it). Nothing is
@@ -5129,8 +5121,8 @@ private:
         // The check word belongs to this invocation's destination.
         const bool kept = (flags & MOJOLEARN_CALL_KEEP_FORM) != 0;
         const std::int64_t rc = mojolearn_member_call_named(
-            family_, state_, op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(), y.cols(),
-            fitting ? y_fit_word(y) : y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(),
+            family_, state_, op, x.data, X.rows(), X.cols(), x.dtype, y.block_data(), y.rows(), y.cols(),
+            fitting ? y_fit_word(y) : y.dtype(), w.block_data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(),
             kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), block.size(), block.keys(), block.ptrs(),
             block.ranks(), block.shapes(), block.dtypes(), dst.n, dst.data, dst.ranks, dst.shapes, dst.dtypes,
             flags, value, result);
