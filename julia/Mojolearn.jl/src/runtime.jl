@@ -2017,6 +2017,17 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     end
     # the call's y: what the declared arrays left (lane mlb-fix: moved here from before the block)
     y = pop!(given, "y", nothing)
+    # lane r8-jrlo (round 8, Julia's 8 refusal cases: GRU / LSTM / RNN Classifier and Regressor, AgglomerativeClustering,
+    # SCVI): a FIT of the rich form given no array of its block (none of its optional arrays: lengths, h_0, ...), no
+    # fit output and no output but the model is the PLAIN fit, mojolearn_member_fit, as the C runner (capi_smoke.c
+    # `case_fit_call`) and C++ (`call_member`: fit_with) send it; mojolearn_member_call_named refuses a FIT with no
+    # RESULT, block, keyword or dst ("a FIT through this call answers its outputs in a RESULT ..."), so every such fit
+    # was refused before the core read its parameters. One compare per call; the X forms of a ragged / bytes / ids
+    # method keep this path.
+    if s.op == _OP_FIT && s.fit_output == 0 && s.output != _OUTPUT.result && s.call !== :result && isempty(akeys) &&
+       ragged === nothing && r.x_dtype !== :U8 && r.x_dtype !== :I64 && all(o -> o[2] in (:self, :none), r.outputs)
+        return _fit!(m, s, X, y, w, (; (Symbol(k) => v for (k, v) in given)...))  # (the keywords by Symbol, as `_fit!` reads them)
+    end
     if y !== nothing
         ya = _y_arg(y)
     end
