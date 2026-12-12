@@ -236,7 +236,10 @@ function case_array(a)
         data = T[T <: Integer ? T(x) : T(case_value("float", x)) for x in d]
     end
     shape = get(a, "shape", nothing)
-    if shape isa AbstractVector && !(length(shape) in (1, 2))
+    # (wave 5: a case's own shape of one extent is a Vector, whatever its rows / cols say: pretokenize's data, shape
+    # [11] with rows 11 and cols 1, was an 11 x 1 Matrix the core refused 'data must be 1-dimensional')
+    shape isa AbstractVector && length(shape) == 1 && return data
+    if shape isa AbstractVector && length(shape) != 2
         isempty(shape) && return fill(data[1])
         return PermutedDimsArray(reshape(data, reverse(Int.(shape))...), Tuple(length(shape):-1:1))
     end
@@ -276,8 +279,11 @@ function function_case(c, positions, position_params = String[])
     for x in get(c, "expect", Any[])
         # an output of positions is expected 1-based (plan.expected_values: Julia sends base 1, the core adds it); the
         # core's "no position" is -1 in every base (decided item 4), not shifted
-        vals = Float64[(e = case_value("float", v); e + (x["name"] in positions && e >= 0 ? 1 : 0))
-                       for v in get(x, "values", Any[])]
+        # (wave 5: a nested item of a position output, train.0 / members.1, is positions too: its output's name is the
+        # part before the first dot; default_folds' 30 and butina's mismatches expected them 0-based)
+        # (and an expected -0.0 stays -0.0: `e + 0` made it +0.0, signal.cwt's 16 negative-zero coefs failed bit for bit)
+        pos = String(first(split(x["name"], '.'))) in positions
+        vals = Float64[(e = case_value("float", v); pos && e >= 0 ? e + 1 : e) for v in get(x, "values", Any[])]
         nt = (name = x["name"], values = vals, tolerance = Float64(get(x, "tolerance", 0)))
         get(x, "text", nothing) isa AbstractString && (nt = merge(nt, (text = x["text"],)))
         # lane mrun2-g2 (cases2: function_smoke.c's econtains): a substring the TEXT output holds
@@ -1244,8 +1250,12 @@ end
 function rowmajor(x)
     x isa Complex && return Float64[real(x), imag(x)]
     x isa Number && return Float64[x]
-    flat = x isa PermutedDimsArray && ndims(x) > 2 ? vec(parent(x)) :      # rank > 2: the core's own memory
-           x isa AbstractMatrix ? vec(permutedims(x)) : vec(x)
+    # (wave 5: a nested output's item may be a tuple of numbers, butina_clustering's members.0, a MethodError in vec)
+    x isa Tuple && (x = collect(x))
+    # every rank by one rule: the axes reversed, then Julia's own order (julia.log: a RESULT field of rank > 2 is a
+    # plain column-major Array, `_read_field`, which vec read column-major: 43 rank-3 mismatches; a PermutedDimsArray
+    # over the core's row-major memory gives that memory back)
+    flat = vec(permutedims(x, ndims(x):-1:1))
     eltype(flat) <: Complex && return Float64[p for z in flat for p in (real(z), imag(z))]
     return Float64.(flat)
 end
