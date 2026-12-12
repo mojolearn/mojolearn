@@ -139,7 +139,11 @@ def f32_matrix(x: List[Float32], rows: Int, cols: Int, name: String) raises -> M
     if len(x) != rows * cols:
         raise mojo_api_error(name + " holds " + String(len(x)) + " values; shape (" + String(rows) + ", "
             + String(cols) + ") needs " + String(rows * cols))
-    return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else 0, rows, cols, MEMBER_F32)
+    # A GIVEN empty list is a non-NULL address of no elements (the list value's own, never read): the core reads a
+    # NULL y as a MISSING argument and a pointer of 0 rows as GIVEN-but-EMPTY (core/member_host_door.mojo decision
+    # (o): Python's y=[] reaches "Found array with 0 sample(s)"). Was NULL, so fit(X of (0, 2), y=[]) was refused
+    # "missing 1 required positional argument: 'y'" (box run 0090, parity_a inputs row 1).
+    return MemberMatrix(Int(x.unsafe_ptr()) if len(x) > 0 else Int(UnsafePointer(to=x)), rows, cols, MEMBER_F32)
 
 
 def i32_matrix(y: List[Int32], rows: Int, name: String) raises -> MemberMatrix:
@@ -147,7 +151,7 @@ def i32_matrix(y: List[Int32], rows: Int, name: String) raises -> MemberMatrix:
     if len(y) != rows:
         raise mojo_api_error(name + " holds " + String(len(y)) + " values; " + String(rows) + " rows need "
             + String(rows))
-    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else 0, rows, 1, MEMBER_I32)
+    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else Int(UnsafePointer(to=y)), rows, 1, MEMBER_I32)  # f32_matrix's given-empty rule
 
 
 def labels_matrix(y: List[Float64], rows: Int, name: String) raises -> MemberMatrix:
@@ -156,7 +160,7 @@ def labels_matrix(y: List[Float64], rows: Int, name: String) raises -> MemberMat
     if len(y) != rows:
         raise mojo_api_error(name + " holds " + String(len(y)) + " values; " + String(rows) + " rows need "
             + String(rows))
-    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else 0, rows, 1, MEMBER_F64)
+    return MemberMatrix(Int(y.unsafe_ptr()) if len(y) > 0 else Int(UnsafePointer(to=y)), rows, 1, MEMBER_F64)  # f32_matrix's given-empty rule
 
 
 def text_labels(y: List[String]) raises -> List[UInt8]:
