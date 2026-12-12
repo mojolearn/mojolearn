@@ -126,7 +126,7 @@ range on the device (no host cast). The same class ids, so the same bits.
 
 The caller owns every buffer until the synchronous call returns.
 """
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
 from core.fit_loop_clock import FitLoop
 
 # v2 (lane alm-forest, 2026-11-24): XF_W_LOOP joined the XF_FIT words.
@@ -407,6 +407,23 @@ def forest_fit_args_at(aa: Int, na: Int, pp: Int, np: Int, ff: Int) raises -> Fo
     args.tree_importance = (a[XF_W_SHAPE] & XF_SHAPE_TREE_IMPORTANCE) != 0
     args.outputs = a[XF_W_OUTPUTS]
     return args^
+
+
+def xf_importance_put(args: ForestFitArgs, n_cols: Int, forest_imp: List[Float32], tree_imp: List[Float32]) raises:
+    """The device forest's importances into the caller's XF_W_IMPORTANCE buffer (`args.importance` nonzero): the
+    forest's n_cols words, then (XF_SHAPE_TREE_IMPORTANCE) each tree's, n_cols x trees, checked against the tree count
+    the buffer was sized for (`args.ints[XF_P_TREES]`). w7-audit: the one body of the four device fits' copies
+    (ensemble/mojolearn_rf_run.mojo classifier / regressor, mojolearn_rf_multi_run.mojo classifier / regressor), which
+    copied the per-tree words unchecked. Once per fit."""
+    if len(forest_imp) != n_cols:
+        raise Error("RF feature importance output does not match feature count")
+    unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=args.importance),
+                  src=forest_imp.unsafe_ptr(), count=n_cols)
+    if args.tree_importance:
+        if len(args.ints) <= XF_P_TREES or len(tree_imp) != n_cols * args.ints[XF_P_TREES]:
+            raise Error("RF per-tree feature importances do not match the tree and feature counts")
+        unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=args.importance + 4 * n_cols),
+                      src=tree_imp.unsafe_ptr(), count=len(tree_imp))
 
 
 def fit_loop_put(address: Int, loop: FitLoop):

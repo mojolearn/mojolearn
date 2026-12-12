@@ -30,7 +30,7 @@ from ensemble.nan_refusal import RF_NAN_REFUSAL, RF_NONFINITE_REFUSAL
 from ensemble.device_finite import FOREST_DEVICE_FINITE, ForestFiniteScan
 
 from ensemble.forest_fit_request import (
-    ForestFitArgs, XF_CAP_DEVICE_SCAN, XF_CAP_DART, forest_export_verify_lists,
+    ForestFitArgs, XF_CAP_DEVICE_SCAN, XF_CAP_DART, forest_export_verify_lists, xf_importance_put,
 )
 from ensemble.forest_inference_model import (
     resident_prepare, resident_predict_into, resident_release, RF_CTX_SLOT,
@@ -1157,6 +1157,7 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
         forest = fit_forest[WeightedClsObj](
             ctx, dx, dy, dsw, n_fit, n_cols, n_classes, rf_params,
             scales, weights_on_device=use_w, host_x_addr=host_x, tree_start=tree_start, oob_score=oob_addr != 0, feature_importances=importance_addr != 0,
+            tree_importances=params.tree_importance,
             min_weight_leaf=_rf_min_weight_leaf(mw_frac, weight_total),
             notices_to_stderr=False,
         )
@@ -1165,6 +1166,7 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
         forest = fit_forest[ClsObj](
             ctx, dx, dy, dsw, n_fit, n_cols, n_classes, rf_params,
             weights_on_device=use_w, host_x_addr=host_x, tree_start=tree_start, oob_score=oob_addr != 0, feature_importances=importance_addr != 0,
+            tree_importances=params.tree_importance,
             notices_to_stderr=False,
         )
     t_s = bt.start()
@@ -1197,13 +1199,7 @@ def _rf_classifier_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params
         unsafe_memcpy(dest=oob_out,src=forest.oob_decision_function_.unsafe_ptr(),count=len(forest.oob_decision_function_))
         MutPointer[Float64,MutUntrackedOrigin](unsafe_from_address=oob_score_addr)[unsafe_offset=0] = forest.oob_score_
     if importance_addr != 0:
-        if len(forest.feature_importances_) != n_cols:
-            raise Error("RF feature importance output does not match feature count")
-        unsafe_memcpy(dest=_f32_ptr(importance_addr),src=forest.feature_importances_.unsafe_ptr(),count=n_cols)
-        if params.tree_importance:
-            # XF_SHAPE_TREE_IMPORTANCE (lane w4-core-owed): each tree's vector after the forest's
-            unsafe_memcpy(dest=_f32_ptr(importance_addr + 4 * n_cols), src=forest.tree_importances_.unsafe_ptr(),
-                          count=len(forest.tree_importances_))
+        xf_importance_put(params, n_cols, forest.feature_importances_, forest.tree_importances_)
     return forest^
 
 
@@ -1349,6 +1345,7 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
             ctx, dx, dy, dsw, n_fit, n_cols, 1, rf_params,
             BinScales(Float32(lscale), Float32(wscale)), weights_on_device=use_w,
             host_x_addr=host_x, tree_start=tree_start, oob_score=oob_addr != 0, feature_importances=importance_addr != 0,
+            tree_importances=params.tree_importance,
             min_weight_leaf=_rf_min_weight_leaf(mw_frac, weight_total),
             notices_to_stderr=False,
         )
@@ -1358,6 +1355,7 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
             ctx, dx, dy, dsw, n_fit, n_cols, 1, rf_params, scales,
             weights_on_device=use_w,
             host_x_addr=host_x, tree_start=tree_start, oob_score=oob_addr != 0, feature_importances=importance_addr != 0,
+            tree_importances=params.tree_importance,
             notices_to_stderr=False,
         )
     t_s = bt.start()
@@ -1382,13 +1380,7 @@ def _rf_regressor_fit_forest[ROWMAJOR: Bool = False, ROWS: Bool = False](params:
         unsafe_memcpy(dest=oob_out,src=forest.oob_prediction_.unsafe_ptr(),count=len(forest.oob_prediction_))
         MutPointer[Float64,MutUntrackedOrigin](unsafe_from_address=oob_score_addr)[unsafe_offset=0] = forest.oob_score_
     if importance_addr != 0:
-        if len(forest.feature_importances_) != n_cols:
-            raise Error("RF feature importance output does not match feature count")
-        unsafe_memcpy(dest=_f32_ptr(importance_addr),src=forest.feature_importances_.unsafe_ptr(),count=n_cols)
-        if params.tree_importance:
-            # XF_SHAPE_TREE_IMPORTANCE (lane w4-core-owed): each tree's vector after the forest's
-            unsafe_memcpy(dest=_f32_ptr(importance_addr + 4 * n_cols), src=forest.tree_importances_.unsafe_ptr(),
-                          count=len(forest.tree_importances_))
+        xf_importance_put(params, n_cols, forest.feature_importances_, forest.tree_importances_)
     return forest^
 
 

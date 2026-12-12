@@ -1583,7 +1583,7 @@ def run_checks() raises:
     )
     var importances: List[Float32] = [0.0, 0.0]
     var per_tree = List[Float32]()
-    compute_feature_importances_host(imp_forest, importances, per_tree)
+    compute_feature_importances_host(imp_forest, importances, per_tree, True)
     var acc0 = 200.0 / 240.0
     var acc1 = 40.0 / 240.0 + 330.0 / 330.0
     var tot = acc0 + acc1
@@ -1624,7 +1624,11 @@ def run_checks() raises:
     )
     var inf_imp: List[Float32] = [0.0, 0.0]
     var inf_per_tree = List[Float32]()
-    compute_feature_importances_host(inf_forest, inf_imp, inf_per_tree)
+    compute_feature_importances_host(inf_forest, inf_imp, inf_per_tree, False)
+    if len(inf_per_tree) != 0:
+        # w7-audit: a fit that does not ask for the per-tree vectors makes none
+        failures += 1
+        print("  FAIL per-tree importances made although not asked")
     if inf_imp[0] != 1.0 or inf_imp[1] != 0.0:
         failures += 1
         print(

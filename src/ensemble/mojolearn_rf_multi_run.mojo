@@ -36,7 +36,7 @@ from ensemble.nan_refusal import RF_NAN_REFUSAL
 from ensemble.launch_clock import log_launch_ctx
 from xtrees.common.weight_scan_device import device_scan_weights
 from checks.fixed_point import choose_scale
-from ensemble.forest_fit_request import ForestFitArgs
+from ensemble.forest_fit_request import ForestFitArgs, xf_importance_put
 from ensemble.instruments import StageTimes
 from ensemble.decisiontree.batched_levelalgo.bins import (
     ClassificationBin, WeightedClassificationBin, RegressionBin, WeightedRegressionBin,
@@ -197,6 +197,7 @@ def rf_multi_classifier_fit_forest[ROWMAJOR: Bool = False](
             ctx, dx, dy, dsw, n_fit, n_cols, planes, rf_params,
             multi_output_scales(stride, Float32(scale)), weights_on_device=use_w, host_x_addr=host_x,
             tree_start=params.tree_start, oob_score=oob_addr != 0, feature_importances=params.importance != 0,
+            tree_importances=params.tree_importance,
             min_weight_leaf=_rf_min_weight_leaf(mw_frac, weight_total),
             notices_to_stderr=False, label_codes=codes_addr,
         )
@@ -206,6 +207,7 @@ def rf_multi_classifier_fit_forest[ROWMAJOR: Bool = False](
             ctx, dx, dy, dsw, n_fit, n_cols, planes, rf_params,
             multi_output_scales(stride, Float32(1.0)), weights_on_device=use_w, host_x_addr=host_x,
             tree_start=params.tree_start, oob_score=oob_addr != 0, feature_importances=params.importance != 0,
+            tree_importances=params.tree_importance,
             notices_to_stderr=False, label_codes=codes_addr,
         )
     t_s = bt.start()
@@ -221,13 +223,7 @@ def rf_multi_classifier_fit_forest[ROWMAJOR: Bool = False](
     _ = ctx^
     _multi_oob_out(forest, oob_addr, params.score, True)
     if params.importance != 0:
-        if len(forest.feature_importances_) != n_cols:
-            raise Error("RF feature importance output does not match feature count")
-        unsafe_memcpy(dest=_f32_ptr(params.importance), src=forest.feature_importances_.unsafe_ptr(), count=n_cols)
-        if params.tree_importance:
-            # XF_SHAPE_TREE_IMPORTANCE (lane w4-core-owed): each tree's vector after the forest's
-            unsafe_memcpy(dest=_f32_ptr(params.importance + 4 * n_cols), src=forest.tree_importances_.unsafe_ptr(),
-                          count=len(forest.tree_importances_))
+        xf_importance_put(params, n_cols, forest.feature_importances_, forest.tree_importances_)
     return forest^
 
 
@@ -362,6 +358,7 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
             ctx, dx, dy, dsw, n_fit, n_cols, n_outputs, rf_params,
             multi_output_reg_scales(Float32(wscale)), weights_on_device=use_w, host_x_addr=host_x,
             tree_start=params.tree_start, oob_score=params.oob != 0, feature_importances=params.importance != 0,
+            tree_importances=params.tree_importance,
             min_weight_leaf=_rf_min_weight_leaf(mw_frac, weight_total),
             notices_to_stderr=False, label_codes=codes_addr,
         )
@@ -371,6 +368,7 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
             ctx, dx, dy, dsw, n_fit, n_cols, n_outputs, rf_params,
             multi_output_reg_scales(Float32(1.0)), weights_on_device=use_w, host_x_addr=host_x,
             tree_start=params.tree_start, oob_score=params.oob != 0, feature_importances=params.importance != 0,
+            tree_importances=params.tree_importance,
             notices_to_stderr=False, label_codes=codes_addr,
         )
     t_s = bt.start()
@@ -385,11 +383,5 @@ def rf_multi_regressor_fit_forest[ROWMAJOR: Bool = False](
     _ = ctx^
     _multi_oob_out(forest, params.oob, params.score, False)
     if params.importance != 0:
-        if len(forest.feature_importances_) != n_cols:
-            raise Error("RF feature importance output does not match feature count")
-        unsafe_memcpy(dest=_f32_ptr(params.importance), src=forest.feature_importances_.unsafe_ptr(), count=n_cols)
-        if params.tree_importance:
-            # XF_SHAPE_TREE_IMPORTANCE (lane w4-core-owed): each tree's vector after the forest's
-            unsafe_memcpy(dest=_f32_ptr(params.importance + 4 * n_cols), src=forest.tree_importances_.unsafe_ptr(),
-                          count=len(forest.tree_importances_))
+        xf_importance_put(params, n_cols, forest.feature_importances_, forest.tree_importances_)
     return forest^

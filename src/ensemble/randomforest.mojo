@@ -2028,6 +2028,7 @@ def compute_feature_importances_host[
     forest: RandomForestMetaData[dtype, label_dtype],
     mut importances: List[Scalar[dtype]],
     mut per_tree: List[Scalar[dtype]],
+    per_tree_wanted: Bool,
 ) raises:
     """`ML::compute_feature_importances_host`, `randomforest.cu:799-860`.
 
@@ -2060,13 +2061,16 @@ def compute_feature_importances_host[
     feature_importances_), tree after tree, n_trees x n_features, narrowed
     to `T` as the forest's; zeros for a skipped tree. A Bagging's batched
     forest hands them to its member trees (ensemble/meta_admit_result.mojo
-    `_batched_trees`). The same arithmetic, written once per fit.
+    `_batched_trees`). The same arithmetic, written once per fit, and only
+    when `per_tree_wanted` (w7-audit: every other importance fit allocated
+    and wrote trees x features words nobody read; it pays nothing now).
     """
     # `randomforest.cu:801`
     if forest.n_features == 0:
         return
     var n_cols = Int(forest.n_features)
-    per_tree = List[Scalar[dtype]](length=len(forest.trees) * n_cols, fill=0)
+    if per_tree_wanted:
+        per_tree = List[Scalar[dtype]](length=len(forest.trees) * n_cols, fill=0)
     if len(importances) < n_cols:
         raise Error(
             "importances holds "
@@ -2128,7 +2132,8 @@ def compute_feature_importances_host[
                     infinite_importances[i] if has_infinite_importance else finite_importances[i]
                 ) / tree_sum
                 accumulated_importances[i] += share
-                per_tree[t * n_cols + i] = Scalar[dtype](share)
+                if per_tree_wanted:
+                    per_tree[t * n_cols + i] = Scalar[dtype](share)
 
     # `randomforest.cu:853-866`
     var total: Float64 = 0.0
@@ -2787,6 +2792,7 @@ def fit_forest[
     notices_to_stderr: Bool = True,
     weights_on_device: Bool = False,
     label_codes: Int = 0,
+    tree_importances: Bool = False,
 ) raises -> RandomForestMetaData[O.DataT, O.LabelT] where (
     O.DataT == DType.float32
 ):
@@ -2799,6 +2805,7 @@ def fit_forest[
         rf_params, prep, False, scales, sample_weight_host, row_major,
         oob_score, host_x_addr, tree_start, feature_importances,
         min_weight_leaf, notices_to_stderr, weights_on_device, label_codes,
+        tree_importances,
     )
 
 
@@ -2826,10 +2833,15 @@ def fit_forest_prepared[
     notices_to_stderr: Bool = True,
     weights_on_device: Bool = False,
     label_codes: Int = 0,
+    tree_importances: Bool = False,
 ) raises -> RandomForestMetaData[O.DataT, O.LabelT] where (
     O.DataT == DType.float32
 ):
     """`RandomForest::fit`, `randomforest.cuh:286-370`. THE FOREST LOOP.
+
+    `tree_importances` (with `feature_importances`; w7-audit): also keep
+    each tree's own vector in `tree_importances_` (XF_SHAPE_TREE_IMPORTANCE,
+    a Bagging's batched forest only); off, no per-tree word is made.
 
     `weights_on_device` (lane n5-prophet-adaboost-loops): `sample_weight`
     holds the fit's n_rows weights although `sample_weight_host` is empty
@@ -3568,7 +3580,7 @@ def fit_forest_prepared[
     if feature_importances:
         var importance_values = List[Scalar[O.DataT]](length=n_cols,fill=0)
         var per_tree = List[Scalar[O.DataT]]()
-        compute_feature_importances_host(forest,importance_values,per_tree)
+        compute_feature_importances_host(forest,importance_values,per_tree,tree_importances)
         forest.feature_importances_ = importance_values^
         forest.tree_importances_ = per_tree^
 
