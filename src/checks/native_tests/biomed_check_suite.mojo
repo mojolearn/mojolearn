@@ -30,7 +30,8 @@ test): two matches, one false detection, one missed beat; mean |error| 3.5, mean
 """
 from std.math import exp, log, sqrt, nan
 from checks.native_tests.testsuite_cases import require
-from survival.common import F64P, I32P, expd
+from survival.common import F64P, I32P
+from checks.libm_ref import libm_exp
 from survival.cox import HostCoxSteps, cox_prepare, column_moments, COX_BRESLOW, COX_EFRON
 from survival.cox_tv import (
     CoxTvTable, CoxTvFit, CoxTvRoles, CoxTvOptions, CoxTvPlan, COX_TV_NO_COLUMN, cox_tv_table, cox_tv_finish,
@@ -305,14 +306,14 @@ def check_path_survival() raises:
     _ = len(bt)
     _ = len(bh)
     _ = len(times)
-    # lane nf-rest (2026-12-12; cpc1-0083: "H(5) = 0.3 e^0.5, got 0.4946163812100385", which IS 0.3 e^0.5 to 1 ulp):
-    # the expectation's std.math.exp is not correctly rounded to 1e-14; e^0.5 is the correctly rounded literal and
-    # exp(-H) the core's portable exp (survival.common `expd`, the one tv_path_host's survival uses)
-    var e_half = Float64(1.6487212707001282)  # sqrt(e), correctly rounded
+    # cpc1-0083 ("H(5) = 0.3 e^0.5, got 0.4946163812100385", which IS 0.3 e^0.5 to 1 ulp): std.math's float64 exp is
+    # not accurate to 1e-14, so the reference is the C library's exp (checks/libm_ref.mojo). Never the product's own
+    # exp (survival.common `expd`, which tv_path_host's survival uses): that would compare the product with itself
+    var e_half = libm_exp(0.5)
     require(_near(cum[0], 0.3 * e_half, 1e-14), "a constant path: H(5) = 0.3 e^0.5, got " + String(cum[0]))
     require(_near(cum[1], 0.1 + 0.2 * e_half, 1e-14), "a switching path: H(5) = 0.1 + 0.2 e^0.5, got "
             + String(cum[1]))
-    require(_near(surv[1], expd(-cum[1]), 1e-15), "survival is exp(-H)")
+    require(_near(surv[1], libm_exp(-cum[1]), 1e-15), "survival is exp(-H)")
     _ = len(codes)
 
 

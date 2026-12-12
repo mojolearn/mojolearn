@@ -23,8 +23,10 @@ hazard 0.1, 0.25, 0.5, 0.8, 1.2, one stratum. PARALLEL PLAN: the four units are 
 run across the host cores with `check_cases`. Host column only: these bodies are the host column's, and the device
 route's equality to it is the core verify's.
 """
-from std.ffi import external_call
 from std.testing import TestSuite
+# the reference exp is the C library's (checks/libm_ref.mojo): std.math's float64 exp is off by more than the 1e-14
+# the relations are held to (box run 0083), and the product's own exp would compare the product with itself
+from checks.libm_ref import libm_exp as exp
 from checks.native_tests.testsuite_cases import check_cases, require
 from survival.cox import (
     COX_PARTIAL_HAZARD, COX_LOG_PARTIAL_HAZARD, COX_CUMULATIVE_HAZARD, COX_SURVIVAL_FUNCTION, cox_exp_neg_body,
@@ -37,13 +39,6 @@ comptime PARITY_SURVIVAL_UNITS = 4
 comptime _M = 3
 comptime _P = 2
 comptime _NB = 5
-
-
-def exp(x: Float64) -> Float64:
-    """The reference exp: the C library's correctly rounded-in-practice float64 exp, as the old test's NumPy exp
-    (std.math's float64 exp is off by more than the 1e-14 the relations are held to: box run 0083 read exp(0.5) of
-    the summary, 1.6487212707001282, the correctly rounded word, as not within 1e-14 of std's value)."""
-    return external_call["exp", Float64](x)
 
 
 def _close(got: Float64, want: Float64, rtol: Float64, atol: Float64) -> Bool:
