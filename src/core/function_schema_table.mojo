@@ -19985,6 +19985,7 @@ def _layout_148() -> FunctionLayout:
     lay.outputs.append(o10^)
     var o11 = FunctionOutputSpec(String("certification_source"), 2, 5, FUNCTION_RANK_ANY, -1)
     o11.by_entry = True
+    o11.entry_may_omit = True
     lay.outputs.append(o11^)
     var o12 = FunctionOutputSpec(String("binary"), 2, 5, FUNCTION_RANK_ANY, -1)
     o12.by_entry = True
@@ -24957,6 +24958,7 @@ def _layout_212() -> FunctionLayout:
     lay.outputs.append(o2^)
     var o3 = FunctionOutputSpec(String("pnl"), 2, 0, FUNCTION_RANK_ANY, -1)
     o3.by_entry = True
+    o3.entry_may_omit = True
     lay.outputs.append(o3^)
     lay.result_object = True
     lay.devices = 3
@@ -30180,21 +30182,27 @@ def _layout_268() -> FunctionLayout:
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("roc_fpr"), 2, 1, FUNCTION_RANK_ANY, -1)
     o2.by_entry = True
+    o2.entry_may_omit = True
     lay.outputs.append(o2^)
     var o3 = FunctionOutputSpec(String("roc_tpr"), 2, 1, FUNCTION_RANK_ANY, -1)
     o3.by_entry = True
+    o3.entry_may_omit = True
     lay.outputs.append(o3^)
     var o4 = FunctionOutputSpec(String("roc_thresholds"), 2, 1, FUNCTION_RANK_ANY, -1)
     o4.by_entry = True
+    o4.entry_may_omit = True
     lay.outputs.append(o4^)
     var o5 = FunctionOutputSpec(String("pr_precision"), 2, 1, FUNCTION_RANK_ANY, -1)
     o5.by_entry = True
+    o5.entry_may_omit = True
     lay.outputs.append(o5^)
     var o6 = FunctionOutputSpec(String("pr_recall"), 2, 1, FUNCTION_RANK_ANY, -1)
     o6.by_entry = True
+    o6.entry_may_omit = True
     lay.outputs.append(o6^)
     var o7 = FunctionOutputSpec(String("pr_thresholds"), 2, 1, FUNCTION_RANK_ANY, -1)
     o7.by_entry = True
+    o7.entry_may_omit = True
     lay.outputs.append(o7^)
     lay.devices = 3
     lay.modes = 3
