@@ -141,9 +141,13 @@ def test_element_strides_become_byte_strides_and_convert_as_strided() raises:
     var held = List[UInt64]()
     var a = admission_array(Int(desc.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, 2, "y", False, True, held)
     _ = desc^
-    var p = _F32P(unsafe_from_address=a.address)
-    require(a.copied and a.dtype == MEMBER_F32 and p[0] == 1.0 and p[1] == 3.0 and p[2] == 5.0,
-            "converted once to float32, the strided rule")
+    # the strided rule (core/admission_array.mojo step 2-5): a dtype the argument takes (float64 is a core real) is laid
+    # out ONCE in C order in its own dtype (numpy's ascontiguousarray); `final_f32` narrows only a value that is
+    # converted. Lane nf-rest, 2026-12-12: this case expected float32 words (cpc1-0083: "converted once to float32"),
+    # which would also narrow a float64 attribute set from a strided array (capi set_attribute passes final_f32)
+    var p = _F64P(unsafe_from_address=a.address)
+    require(a.copied and (a.dtype & 255) == MEMBER_F64 and p[0] == 1.0 and p[1] == 3.0 and p[2] == 5.0,
+            "laid out once in C order as float64 (every other element), the strided rule")
     _ = len(values)
     _ = len(shape)
     _ = len(strides)
