@@ -99,7 +99,14 @@ fn stub_forms_every_dtype_read() {
     assert_eq!(array(&out, "c128").complex128(), Some(vec![[1.0, 2.0], [3.0, -4.0]]));
     assert_eq!(array(&out, "u32").u32s(), Some(vec![0, 4294967295]));
     assert_eq!(array(&out, "i8").i8s(), Some(vec![-128, 127]));
-    for name in ["f16", "bf16", "i16", "u16", "u64", "bool", "datetime", "timedelta"] {
+    assert_eq!(array(&out, "i16").i16s(), Some(vec![-32768, 32767]));
+    assert_eq!(array(&out, "u16").u16s(), Some(vec![0, 65535]));
+    assert_eq!(array(&out, "u64").u64s(), Some(vec![0, u64::MAX]));
+    let dt = array(&out, "datetime");
+    assert_eq!((dt.data(), dt.unit()), (&ArrayData::I64(vec![0, 86400]), 7 | (1 << 8)));
+    let td = array(&out, "timedelta");
+    assert_eq!((td.data(), td.unit()), (&ArrayData::I64(vec![10, -5]), 8 | (10 << 8)));
+    for name in ["f16", "bf16", "bool"] {
         assert!(matches!(out.get(name), Some(FunctionOutput::Array(_))), "{name}: {:?}", out.get(name));
     }
     assert_eq!(out.get("text"), Some(&FunctionOutput::Texts(vec!["a".into(), "bc".into(), "".into()])));

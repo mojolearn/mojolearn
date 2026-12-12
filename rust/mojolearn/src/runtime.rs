@@ -4501,7 +4501,7 @@ impl Estimator {
             let (data, p) = alloc_output(dtype, product(rows, cols)?)?;
             let out = OutBuf { data: p, rows: rows as i64, cols: cols as i64, dtype };
             self.call_raw(&info, &x, &YArg::none(), &out, options, ptr::null_mut(), check)?;
-            Ok(NdArray { shape: vec![rows, cols], data, dtype })
+            Ok(NdArray { shape: vec![rows, cols], data, dtype, unit: -1 })
         })
     }
 
@@ -4842,7 +4842,7 @@ impl Estimator {
             self.attr_copy(attribute, p, count, element_size(dtype), -1)?;
         }
         let shape = if cols == 0 { vec![rows] } else { vec![rows, cols] };
-        Ok(Some(FunctionOutput::Array(NdArray { shape, data, dtype })))
+        Ok(Some(FunctionOutput::Array(NdArray { shape, data, dtype, unit: -1 })))
     }
 
     /// A FIT method whose outputs are a RESULT (ABI 10: RandomTreesEmbedding's fit_transform, its width known only
@@ -5393,7 +5393,7 @@ impl Estimator {
         let count = shape.iter().try_fold(1usize, |n, &e| product(n, e))?;
         let mut data = zeroed::<f64>(count, "an attribute")?;
         self.attr_copy(&key, data.as_mut_ptr().cast::<c_void>(), count, size_of::<f64>(), sys::MOJOLEARN_DTYPE_F64 | layout_bit(layout))?;
-        Ok(NdArray { shape, data: ArrayData::F64(data), dtype: sys::MOJOLEARN_DTYPE_F64 })
+        Ok(NdArray { shape, data: ArrayData::F64(data), dtype: sys::MOJOLEARN_DTYPE_F64, unit: -1 })
     }
 
     /// The item count of LIST attribute `attribute` (mojolearn_estimator_attribute_items); one that is not a list is
@@ -5431,7 +5431,7 @@ impl Estimator {
         let count = product(rows, cols)?;
         let (data, p) = alloc_output(dtype, count)?;
         self.attr_copy(attribute, p, count, element_size(dtype), -1)?;
-        Ok(NdArray { shape, data, dtype })
+        Ok(NdArray { shape, data, dtype, unit: -1 })
     }
 
     /// A HANDLE-VALUED attribute (a search's `best_estimator_`, a meta-estimator's `estimators_`, a GP's `kernel_`) as
@@ -6659,6 +6659,9 @@ pub struct NdArray {
     /// Its element's MOJOLEARN_DTYPE_* word as the core gave it (ABI 11: U32, I8, C64, C128 and the half floats are
     /// held as bytes in [`ArrayData::U8`]; DATETIME_NS as int64 nanoseconds in [`ArrayData::I64`]).
     dtype: i64,
+    /// lane w20-forms: a DATETIME / TIMEDELTA field's unit word (its RESULT directory's word 14: low 8 bits numpy's
+    /// unit number, the bits above the ticks' count of it); -1 for any other dtype.
+    unit: i64,
 }
 
 /// Decodes `bytes` (native order) as elements of N bytes each, one copy.
@@ -6713,6 +6716,36 @@ impl NdArray {
             (ArrayData::U8(b), sys::MOJOLEARN_DTYPE_I8) => Some(decode::<1, _>(b, i8::from_ne_bytes)),
             _ => None,
         }
+    }
+
+    /// An int16 array (dtype I16) as i16 (one copy); None for another dtype.
+    pub fn i16s(&self) -> Option<Vec<i16>> {
+        match (&self.data, self.dtype) {
+            (ArrayData::U8(b), sys::MOJOLEARN_DTYPE_I16) => Some(decode::<2, _>(b, i16::from_ne_bytes)),
+            _ => None,
+        }
+    }
+
+    /// A uint16 array (dtype U16) as u16 (one copy); None for another dtype.
+    pub fn u16s(&self) -> Option<Vec<u16>> {
+        match (&self.data, self.dtype) {
+            (ArrayData::U8(b), sys::MOJOLEARN_DTYPE_U16) => Some(decode::<2, _>(b, u16::from_ne_bytes)),
+            _ => None,
+        }
+    }
+
+    /// A uint64 array (dtype U64) as u64 (one copy); None for another dtype.
+    pub fn u64s(&self) -> Option<Vec<u64>> {
+        match (&self.data, self.dtype) {
+            (ArrayData::U8(b), sys::MOJOLEARN_DTYPE_U64) => Some(decode::<8, _>(b, u64::from_ne_bytes)),
+            _ => None,
+        }
+    }
+
+    /// A DATETIME / TIMEDELTA array's unit word (low 8 bits numpy's unit number, the bits above the ticks' count of
+    /// it: 10 ms ticks are `8 | 10 << 8`); its ticks are [`ArrayData::I64`]. -1 for any other dtype.
+    pub fn unit(&self) -> i64 {
+        self.unit
     }
 
     /// Its elements, row-major.
@@ -7052,16 +7085,24 @@ fn alloc_output(dtype: i64, count: usize) -> Result<(ArrayData, *mut c_void)> {
         // a DATETIME_NS output is int64 nanoseconds ([`NdArray::dtype`] says which)
         // (lane adopt-rust-mojo: an ESTIMATOR field, the int64 handles a get_params / present answer GAVE, held as its
         // words; Estimator::given_states answers each as the caller's StateRef)
-        sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_DATETIME_NS | sys::MOJOLEARN_DTYPE_ESTIMATOR => {
-            ArrayData::I64(zeroed(count, what)?)
-        }
+        // (lane w20-forms, found by the light tier: a DATETIME / TIMEDELTA field, a resample's, is its int64 ticks,
+        // [`NdArray::unit`] its unit word; it was refused "no Rust form")
+        sys::MOJOLEARN_DTYPE_I64
+        | sys::MOJOLEARN_DTYPE_DATETIME_NS
+        | sys::MOJOLEARN_DTYPE_ESTIMATOR
+        | sys::MOJOLEARN_DTYPE_DATETIME
+        | sys::MOJOLEARN_DTYPE_TIMEDELTA => ArrayData::I64(zeroed(count, what)?),
         // (lane r8-cpp-rust: a BOOL output, one byte 0 / 1 each, as its bytes; [`NdArray::dtype`] says BOOL. It was
         // refused "no Rust form", a request the core serves)
         sys::MOJOLEARN_DTYPE_U8 | sys::MOJOLEARN_DTYPE_TEXT | sys::MOJOLEARN_DTYPE_BOOL => ArrayData::U8(zeroed(count, what)?),
         // ABI 11: U32, I8, C64, C128, F16, BF16 are held as their bytes (native order) in one U8 buffer the core writes
         // once; [`NdArray::dtype`] names the element and the typed readers ([`NdArray::complex64`], ...) decode it
+        // (lane w20-forms: I16, U16, U64 likewise; they were refused "no Rust form")
         sys::MOJOLEARN_DTYPE_U32
         | sys::MOJOLEARN_DTYPE_I8
+        | sys::MOJOLEARN_DTYPE_I16
+        | sys::MOJOLEARN_DTYPE_U16
+        | sys::MOJOLEARN_DTYPE_U64
         | sys::MOJOLEARN_DTYPE_C64
         | sys::MOJOLEARN_DTYPE_C128
         | sys::MOJOLEARN_DTYPE_F16
@@ -7088,6 +7129,8 @@ fn element_size(dtype: i64) -> usize {
         | sys::MOJOLEARN_DTYPE_I64
         | sys::MOJOLEARN_DTYPE_C64
         | sys::MOJOLEARN_DTYPE_DATETIME_NS
+        | sys::MOJOLEARN_DTYPE_DATETIME
+        | sys::MOJOLEARN_DTYPE_TIMEDELTA
         | sys::MOJOLEARN_DTYPE_ESTIMATOR => 8,
         // lane doors-data D1: a classifier's predict / classes_ in its labels' dtype (uint64 8, int16 / uint16 2)
         sys::MOJOLEARN_DTYPE_U64 => 8,
@@ -7113,6 +7156,8 @@ struct FieldEntry {
     bytes: i64,
     addr: i64,
     zero_width: bool,
+    /// word 14: a DATETIME / TIMEDELTA field's unit word (a TEXT / U8 field's form mark)
+    unit: i64,
 }
 
 /// THE ONE READ OF A RESULT (lane fields-form; capi/mojolearn_core.h mojolearn_result_read): its form words, then the
@@ -7198,7 +7243,7 @@ impl ResultRead {
         let w = &self.words[FIELD_WORDS * i..FIELD_WORDS * (i + 1)];
         let mut extents = [0i64; 8];
         extents.copy_from_slice(&w[3..11]);
-        FieldEntry { dtype: w[1], rank: w[2], extents, bytes: w[11], addr: w[12], zero_width: w[13] != 0 }
+        FieldEntry { dtype: w[1], rank: w[2], extents, bytes: w[11], addr: w[12], zero_width: w[13] != 0, unit: w[14] }
     }
 
     /// The index of field `name` (public or form field), None when the read does not list it. (A scan of the listed
@@ -7277,7 +7322,8 @@ impl ResultRead {
             // is the RESULT's own bytes, a different allocation.
             unsafe { ptr::copy_nonoverlapping(bytes.as_ptr(), p.cast::<u8>(), bytes.len()) };
         }
-        Ok(Some(FunctionOutput::Array(NdArray { shape, data, dtype: e.dtype })))
+        let ticks = e.dtype == sys::MOJOLEARN_DTYPE_DATETIME || e.dtype == sys::MOJOLEARN_DTYPE_TIMEDELTA;
+        Ok(Some(FunctionOutput::Array(NdArray { shape, data, dtype: e.dtype, unit: if ticks { e.unit } else { -1 } })))
     }
 
     /// Field `name` as T's elements: copied from the stored bytes when stored as T, else CONVERTED BY THE CORE by name
@@ -7540,13 +7586,15 @@ fn nest(items: Vec<(String, FunctionOutput)>, nesting: &Nesting, prefix: &str) -
             let leaf = leaf.unwrap_or(FunctionOutput::None);
             let spread: Option<Vec<FunctionOutput>> = match &leaf {
                 FunctionOutput::Array(a) if listed && a.shape.len() == 1 => {
-                    let one = |d: ArrayData| FunctionOutput::Array(NdArray { shape: Vec::new(), data: d, dtype: a.dtype });
+                    let one = |d: ArrayData| FunctionOutput::Array(NdArray { shape: Vec::new(), data: d, dtype: a.dtype, unit: a.unit });
                     Some(match &a.data {
                         ArrayData::F32(v) => v.iter().map(|&x| one(ArrayData::F32(vec![x]))).collect(),
                         ArrayData::F64(v) => v.iter().map(|&x| one(ArrayData::F64(vec![x]))).collect(),
                         ArrayData::I32(v) => v.iter().map(|&x| one(ArrayData::I32(vec![x]))).collect(),
                         ArrayData::I64(v) => v.iter().map(|&x| one(ArrayData::I64(vec![x]))).collect(),
-                        ArrayData::U8(v) => v.iter().map(|&x| one(ArrayData::U8(vec![x]))).collect(),
+                        // (lane w20-forms: one ELEMENT per item: the dtypes held as bytes (U32, I16, C64, ...) are several
+                        // bytes each; was one byte per item)
+                        ArrayData::U8(v) => v.chunks(element_size(a.dtype)).map(|x| one(ArrayData::U8(x.to_vec()))).collect(),
                     })
                 }
                 _ => None,
@@ -7729,7 +7777,8 @@ fn read_result(result: i64, name: &CStr) -> Result<NdArray> {
     }
     let rank = whole(rank, "a result's rank")?.min(8);
     let shape = extents.iter().take(rank).map(|&e| whole(e, "a result's extent")).collect::<Result<Vec<usize>>>()?;
-    Ok(NdArray { shape, data, dtype })
+    // (a field read by name answers no unit word: a tick field is read with it from the directory, ResultRead::field_at)
+    Ok(NdArray { shape, data, dtype, unit: -1 })
 }
 
 /// One column of the core verify's report or coverage listing (ABI 12, lane CORE-VERIFY): a TEXT field's values or an
@@ -8085,7 +8134,7 @@ impl<'a> FunctionCall<'a> {
                 continue;
             }
             match (buffer, read.as_ref()) {
-                (Some(data), _) => items.push((shown, FunctionOutput::Array(NdArray { shape, data, dtype }))),
+                (Some(data), _) => items.push((shown, FunctionOutput::Array(NdArray { shape, data, dtype, unit: -1 }))),
                 (None, Some(read)) => {
                     // a TEXT field (ABI 10) as its texts, a None field (ABI 11) absent, a nested one whole, any other
                     // as an array
@@ -8668,7 +8717,7 @@ mod forms_tests {
     #[test]
     fn the_nested_reader_builds_lists_tuples_and_maps() {
         // lane adapters-thin (K1): "<out>.<i>" under a LIST, a row TUPLE, dotted names of a mapping, a listed leaf
-        let arr = |v: Vec<i64>| FunctionOutput::Array(NdArray { shape: vec![v.len()], dtype: 0, data: ArrayData::I64(v) });
+        let arr = |v: Vec<i64>| FunctionOutput::Array(NdArray { shape: vec![v.len()], dtype: 0, data: ArrayData::I64(v), unit: -1 });
         let items = vec![
             ("parts.0".to_owned(), arr(vec![7, 8])),
             ("parts.1".to_owned(), arr(vec![9])),
@@ -8685,7 +8734,7 @@ mod forms_tests {
     #[test]
     fn keyed_table_borrows_one_array_and_supports_taking_a_key() {
         let table = FunctionOutput::Array(NdArray {
-            shape: vec![1, 1], data: ArrayData::F32(vec![0.25]), dtype: sys::MOJOLEARN_DTYPE_F32,
+            shape: vec![1, 1], data: ArrayData::F32(vec![0.25]), dtype: sys::MOJOLEARN_DTYPE_F32, unit: -1,
         });
         let mut map = Outputs {
             items: vec![("a".to_owned(), FunctionOutput::None), ("b".to_owned(), FunctionOutput::None)],
@@ -8720,7 +8769,7 @@ mod forms_tests {
     fn a_functions_output_forms() {
         // a sizes output leaves; a nested one (a split, a list and, thin6-core M1, a container: causal's band) stays
         // whole, as the core nested it (lane thin6-g1: no container of the adapter's)
-        let arr = |data: ArrayData, n: usize| FunctionOutput::Array(NdArray { shape: vec![n], dtype: 0, data });
+        let arr = |data: ArrayData, n: usize| FunctionOutput::Array(NdArray { shape: vec![n], dtype: 0, data, unit: -1 });
         let band = FunctionOutput::Tuple(vec![FunctionOutput::Scalar(0.1), FunctionOutput::Scalar(0.9)]);
         let mut items = vec![("n_bins".to_owned(), arr(ArrayData::I64(vec![2, 3]), 2)), ("band".to_owned(), band.clone())];
         let forms = [
@@ -8748,7 +8797,7 @@ mod forms_tests {
 
     #[test]
     fn the_record_sent_as_its_parts() {
-        let ptr_ = NdArray { shape: vec![2], dtype: sys::MOJOLEARN_DTYPE_I64, data: ArrayData::I64(vec![0, 3]) };
+        let ptr_ = NdArray { shape: vec![2], dtype: sys::MOJOLEARN_DTYPE_I64, data: ArrayData::I64(vec![0, 3]), unit: -1 };
         let record = Outputs { shared: None, items: vec![("atom_ptr".to_owned(), FunctionOutput::Array(ptr_))], warnings: Vec::new() };
         let a = record_part(&record, "atom_ptr").unwrap();
         assert_eq!((a.rank, a.shape[0], a.dtype), (1, 2, sys::MOJOLEARN_DTYPE_I64));
