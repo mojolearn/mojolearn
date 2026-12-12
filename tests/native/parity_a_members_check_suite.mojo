@@ -1089,8 +1089,14 @@ def _meta_with_kfold() raises:
             keys.append(String("cv"))
             values.append(kfold.estimator_value())
         var meta = Member(name, keys^, values^)
-        fit_y(meta, x, 48, 4, target, 48, t_cols)
-        var p = predict64(meta, x, 48, 4)
+        var p = List[Float64]()
+        try:
+            fit_y(meta, x, 48, 4, target, 48, t_cols)
+            p = predict64(meta, x, 48, 4)
+        except e:
+            # the meta-estimator named in the failure (box run 0090, members row 19 did not say which one forwarded
+            # a float64 prediction buffer to its LogisticRegression member)
+            raise Error(name + ": " + String(e))
         require(len(p) == 48 * t_cols, name + ": predict is not of y's shape")
         var score = meta.score(MEMBER_OP_SCORE, f32_matrix(x, 48, 4, "X"),
                                MemberMatrix(Int(target.unsafe_ptr()), 48, t_cols, MEMBER_F64), MemberMatrix())
