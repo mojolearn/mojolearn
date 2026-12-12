@@ -21,6 +21,10 @@ asked of the unfitted state), so no width is guessed and no fit output is left o
 conformance cases are replayed from Mojo at run time from the one case file (src/capi/tests/conformance.cases, read by
 src/mojo_api/tests/conformance_runner.mojo over mojo_api/functions.mojo; lane adapters-thin Layer 3).
 
+Lane mojo-link-c (2026-12-11): the Mojo adapter links the built C library like every other language. This template
+also writes mojo_api/capi_extern.mojo from the headers (`extern_text`: an `external_call` wrapper per C entry the adapter
+calls, EXTERN_CALLS, and the header words it names, EXTERN_WORDS), and the generated files import nothing of the core.
+
 Lane SCHEMA-GEN (spec 3.2 step 5): only the estimators and methods tools/ops/adapter_templates/plan.py offers, less
 what Mojo has no form for (`mojo_reason`, `method_left`), each left-out item listed in the generated file's header;
 ARRAY / DICT / LIST parameters (the ARRAY note at VALUE_TYPES); QUERY methods through `Member.call` (C24); a required parameter
