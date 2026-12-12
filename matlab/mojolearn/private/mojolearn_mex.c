@@ -1725,6 +1725,30 @@ static mxArray *ml_call_matlab(mxArray *in[], int nin, const char *name) {
     return out;
 }
 
+/* THE ONE containers.Map CONVERSION (wave 23): node j a dict of the Map's entries, keys() order, each key node (a text or
+ * a number) then its value node, through ml_tree_node (so digest's leaf kinds or a value tree's kinds, as the tree is).
+ * Used by digest's leaves, by every value tree's nodes (a Map inside a params struct or a cell) and by a Map given as a
+ * whole parameter value (ml_value_of). One keys() and one values() call back into MATLAB. */
+static void ml_tree_map(ml_tree *t, int64_t j, const mxArray *x, const char *key) {
+    mxArray *in[2] = {(mxArray *)x, NULL};
+    mxArray *ks = ml_call_matlab(in, 1, "keys");
+    if (ks == NULL) ml_fail("%s: a containers.Map's keys could not be read", key);
+    in[1] = ks;
+    mxArray *vs = ml_call_matlab(in, 2, "values");
+    if (vs == NULL) ml_fail("%s: a containers.Map's values could not be read", key);
+    size_t m = mxGetNumberOfElements(ks);
+    t->words[2 * j] = MOJOLEARN_TREE_DICT | ((int64_t)m << 8);
+    ml_tree_text(t, "", 0);
+    for (size_t e = 0; e < m; e++) {
+        ml_tree_node(t, mxGetCell(ks, (mwIndex)e), key);
+        ml_tree_node(t, mxGetCell(vs, (mwIndex)e), key);
+    }
+    /* thin5-g2 (audit of thin4-g2): the keys are texts or numbers, copied into the tree: `ks` destroyed now. `vs`
+     * stays to the command's end, which frees it with the command's other arrays (MATLAB and Octave free every
+     * array a MEX command made and did not return): an ARRAY item may be one of its cells, read by the core call */
+    mxDestroyArray(ks);
+}
+
 static void ml_tree_leaf(ml_tree *t, int64_t j, const mxArray *x, const char *key) {
     size_t n = x == NULL ? 0 : mxGetNumberOfElements(x);
     if (x == NULL || (mxIsNumeric(x) && n == 0)) {
@@ -1838,23 +1862,7 @@ static void ml_tree_leaf(ml_tree *t, int64_t j, const mxArray *x, const char *ke
         return;
     }
     if (mxIsClass(x, "containers.Map")) {
-        mxArray *in[2] = {(mxArray *)x, NULL};
-        mxArray *ks = ml_call_matlab(in, 1, "keys");
-        if (ks == NULL) ml_fail("%s: a containers.Map's keys could not be read", key);
-        in[1] = ks;
-        mxArray *vs = ml_call_matlab(in, 2, "values");
-        if (vs == NULL) ml_fail("%s: a containers.Map's values could not be read", key);
-        size_t m = mxGetNumberOfElements(ks);
-        t->words[2 * j] = MOJOLEARN_TREE_DICT | ((int64_t)m << 8);
-        ml_tree_text(t, "", 0);
-        for (size_t e = 0; e < m; e++) {
-            ml_tree_node(t, mxGetCell(ks, (mwIndex)e), key);
-            ml_tree_node(t, mxGetCell(vs, (mwIndex)e), key);
-        }
-        /* thin5-g2 (audit of thin4-g2): the keys are texts or numbers, copied into the tree: `ks` destroyed now. `vs`
-         * stays to the command's end, which frees it with the command's other arrays (MATLAB and Octave free every
-         * array a MEX command made and did not return): an ARRAY item may be one of its cells, read by the core call */
-        mxDestroyArray(ks);
+        ml_tree_map(t, j, x, key);
         return;
     }
     const char *cls = mxGetClassName(x);
@@ -1896,6 +1904,12 @@ static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key) {  /* dr
             ml_tree_leaf_text(t, kj, name, strlen(name));
             ml_tree_node(t, mxGetFieldByNumber(x, 0, f), key);
         }
+        return;
+    }
+    if (mxIsClass(x, "containers.Map")) {
+        /* (wave 23, the forms check: a Map in a value tree was refused "not a value the core takes inside a nested
+         * value"; the one Map conversion above) */
+        ml_tree_map(t, j, x, key);
         return;
     }
     size_t n = mxGetNumberOfElements(x);
