@@ -627,7 +627,16 @@ end
         slots = [slot(est, n) for n in Mojolearn._methods(Estimator{Symbol(est)})]
         queries = [s for s in slots if s.query >= 0 && s.output == Mojolearn._OUTPUT.rows]
         (isempty(queries) || gpu_only_here(case)) && continue
-        m = case_fit!(case, model_of(est, params_of(case)))
+        # (wave 2: a fit the core refuses is this case's failure, named, and the other cases still replay; ARIMA's
+        # refusal aborted the whole testset in box job cpc1-0080)
+        m = try
+            case_fit!(case, model_of(est, params_of(case)))
+        catch err
+            err isa MojolearnError || rethrow()
+            @error "the case's fit was refused" est err.text
+            @test err === nothing
+            continue
+        end
         for s in queries
             asked += 1
             out = try
@@ -645,7 +654,9 @@ end
                 @test size(out.distances) == size(out.indices)
                 @test size(out.indices, 1) == fx.rows
             else
-                @test size(out, 1) == fx.rows
+                # (a query of several outputs, predict_with_leaves' (prediction, leaves), is a NamedTuple: each output
+                # one row per input row)
+                @test all(o -> size(o, 1) == fx.rows, out isa NamedTuple ? values(out) : (out,))
             end
             # sized as its base method where its shape is the base's (predict_log_proba as predict_proba)
             i = findfirst(t -> t.op == s.op && t.query < 0 && t.output == Mojolearn._OUTPUT.rows && t.shape === s.shape,
