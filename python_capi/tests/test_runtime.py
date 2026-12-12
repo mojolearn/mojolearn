@@ -379,7 +379,9 @@ def test_nested_estimators_are_state_handles(meta, param):
     inner = gen.LinearRegression() if hasattr(gen, "LinearRegression") else kmeans()
     try:
         outer = getattr(gen, meta)(**{param: inner})
-    except (TypeError, ValueError) as e:  # the core judged the nested estimator in its words
+    except (TypeError, ValueError, NotImplementedError) as e:  # the core judged the nested estimator in its words
+        # (w10-python: TreeExplainer refuses a model of no tree family in the old door's NotImplementedError words, the
+        # shared case csmoke_a cases2_misca2_tree_explainer_of_a_linear_model; the tuple named two classes only)
         assert rt.core_text(e)
         return
     inner.close()  # cloned at construction: the outer estimator does not need it
