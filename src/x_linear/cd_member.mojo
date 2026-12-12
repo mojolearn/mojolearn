@@ -73,6 +73,8 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_CD
 from core.fold_x_word import fold_x_slot
 from core.device_route import DEVICE_GPU
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_store_ready,
     MemberFoldColumn, member_fold_column_open, member_fold_column_close,
@@ -353,6 +355,15 @@ def _cd_member(operation: Int, address: Int) raises -> Int:
         call[].classes = 0
         return 0
     var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
+    if member_is_handoff(call[].x) and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT
+                                        or operation == MEMBER_OP_SCORE):
+        # THE DEVICE HAND-OFF (lane w29-device-io): the slot's fold word, read by `cd_fit` / `cd_predict`
+        var saved = member_handoff_enter(call, "Lasso / ElasticNet")
+        try:
+            _op(slot, call, operation)
+        finally:
+            call[].x = saved
+        return 0
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
             and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_SCORE)):
         _fold_op(slot, call, operation)
@@ -366,7 +377,8 @@ def _with_fold(call: _CallP, bits: Int) -> Int:
     GPU route whose image ships the x_prep store, `cd_fit` and `cd_predict`
     read THE FOLD X WORD (solver/estimator.mojo `fold_x_fill`); `_fold_op`."""
     if call[].route.device == DEVICE_GPU and member_fold_store_ready(call):
-        return bits | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+        # THE DEVICE HAND-OFF (lane w29-device-io): the same entries read a hand-off X at FIT, PREDICT and SCORE
+        return bits | MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
     return bits
 
 

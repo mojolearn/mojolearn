@@ -107,6 +107,8 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_SGD
 from core.device_route import DEVICE_GPU
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_into, member_fold_store_ready
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT
+from core.member_device_io import member_is_handoff, member_handoff_enter
 from core.member_class_weight import MEMBER_CW_HEAD, member_cw_table_f32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -743,6 +745,9 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
         # with XL_HAS_SLOT_X read THE FOLD X WORD; `_fold_op`.
         if _route_slot_x(call):
             bits |= MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE
+            # THE DEVICE HAND-OFF (lane w29-device-io): the same operations read a hand-off X (core/member_device_io
+            # .mojo `member_handoff_enter`, below)
+            bits |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
         return bits
     if operation == MEMBER_OP_NEW:
         if not call[].params or call[].param_count < 1:
@@ -811,6 +816,14 @@ def _sgd_member(operation: Int, address: Int) raises -> Int:
                 call[].out_cols = max(1, classes)
         return 0
     var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
+    if member_is_handoff(call[].x) and operation != MEMBER_OP_EXPORT and operation != MEMBER_OP_IMPORT:
+        # THE DEVICE HAND-OFF (lane w29-device-io): the slot's fold word, read by the entries `_fold_op` feeds
+        var saved = member_handoff_enter(call, "SGD")
+        try:
+            _op(slot, call, operation)
+        finally:
+            call[].x = saved
+        return 0
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
             and operation != MEMBER_OP_EXPORT and operation != MEMBER_OP_IMPORT):
         _fold_op(slot, call, operation)
