@@ -88,7 +88,8 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.py_str_repr import py_str_repr
 from core.native_descriptor_call import native_descriptor_report
 from core.entry_table import EntryRef, entry_ref_call
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U16
+from core.member_convert import member_convert
 from core.result_store import ResultArray, result_mint
 from core.tensor_view import shape_text
 from x_decomp.linalg_ops_lowbit_run import (
@@ -325,17 +326,22 @@ def linalg_fn_admit_rank(name: String, shape: List[Int], ndim: Int) raises:
         linalg_fn_empty_refuse(name, shape)
 
 
-def _operand(name: String, dtype: Int, shape: List[Int]) raises:
-    """`lin_operand(x, name)` (bindings/linalg_ops_lowbit_door.mojo:313-347): float32 only (refused, never cast),
-    2-D, not empty; in its words and order. The generic call took the array as given (its schema casts nothing)."""
+def _profile_dtype_refuse(name: String, dtype: Int) raises:
+    """A float32-profile operand of another dtype, in the profile's words. Float64 never reaches here: the schema
+    casts it to float32 once at admission (core/function_call.mojo, "cast": "F32", "cast_from": ["F64"]; lane w3-core,
+    2026-12-12: R's doubles reach every float32-profile function as they reach matmul)."""
     if dtype != MEMBER_F32:
         raise Error("TypeError: mojolearn.linalg: " + name + " has dtype " + linalg_fn_dtype_name(dtype) + ", and "
             + "only float32 is in this profile (" + String(LINALG_FN_PROFILE) + "; contract section 1 "
-            + "makes FP32 a hard requirement, and section 0.5 excludes FP16, "
-            + "BF16, TF32 and float64). Refused rather than cast, because a "
-            + "cast from float64 drops mantissa bits you may care about. "
-            + "Convert it yourself with np.asarray(" + name + ", dtype=np.float32) "
-            + "if that is what you want.")
+            + "makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16 and TF32). A float64 array is "
+            + "cast to float32 once; convert any other dtype yourself with np.asarray(" + name
+            + ", dtype=np.float32) if that is what you want.")
+
+
+def _operand(name: String, dtype: Int, shape: List[Int]) raises:
+    """`lin_operand(x, name)` (bindings/linalg_ops_lowbit_door.mojo:313-347): float32 (float64 cast once at
+    admission), 2-D, not empty; in its words and order."""
+    _profile_dtype_refuse(name, dtype)
     if len(shape) != 2:
         raise Error("mojolearn.linalg: " + name + " must be 2-D, got " + String(len(shape)) + "-D shape "
             + shape_text(shape) + ". A vector product is OP_NT at n == 1 (contract 0.1); "
@@ -1007,15 +1013,7 @@ def _matmul_fused(a: _IntP, q: _IntP) raises:
     var residual = 0
     if epi != 0:
         # `_lin_fused_bias` (:478-497): float32 (the profile's words with 'bias'), exactly n values, any rank
-        var dtype = q[LINALG_FN_DTYPE0 + 2]
-        if dtype != MEMBER_F32:
-            raise Error("TypeError: mojolearn.linalg: bias has dtype " + linalg_fn_dtype_name(dtype) + ", and "
-                + "only float32 is in this profile (" + String(LINALG_FN_PROFILE) + "; contract section 1 "
-                + "makes FP32 a hard requirement, and section 0.5 excludes FP16, "
-                + "BF16, TF32 and float64). Refused rather than cast, because a "
-                + "cast from float64 drops mantissa bits you may care about. "
-                + "Convert it yourself with np.asarray(bias, dtype=np.float32) "
-                + "if that is what you want.")
+        _profile_dtype_refuse(String("bias"), q[LINALG_FN_DTYPE0 + 2])
         if linalg_fn_count(linalg_fn_shape(a, 2)) != n:
             raise Error("mojolearn.linalg_fast.matmul_fused: bias must hold n=" + String(n) + " values")
         bias = a[LINALG_FN_IN0 + 2]
@@ -1882,6 +1880,24 @@ def _unpack(a: _IntP, q: _IntP) raises:
     linalg_fn_text(a, String("format"), _format_name(fmt))
 
 
+@always_inline
+def _low_integer_words(dtype: Int, packed: Int) -> Bool:
+    """A weight's packed array given as its own dtype, or as int32 / int64 integers (lane w3-core: the old class took
+    any integer array; R's integers are int32)."""
+    return dtype == packed or dtype == MEMBER_I32 or dtype == MEMBER_I64
+
+
+def _low_words(data: Int, dtype: Int, shape: List[Int], packed: Int, convert_to: Int, item: Int) raises -> List[UInt8]:
+    """The weight's packed words: a copy when given in its packed dtype, else int32 / int64 integers converted once
+    (row tasks, a value out of the packed range refused, never wrapped: core/member_convert.mojo)."""
+    var count = linalg_fn_count(shape)
+    if dtype == packed:
+        return _copy_bytes(data, count * item)
+    var words = List[UInt8](unsafe_uninit_length=max(count * item, 8))
+    member_convert(data, dtype, shape[1], Int(words.unsafe_ptr()), convert_to, shape[0], shape[1], False)
+    return words^
+
+
 def _low_weight(a: _IntP, q: _IntP, kind: Int) raises:
     """Ops 29 `BF16Weight(bits)` / 30 `Int8Weight(codes, exponents)` (:302-318, `low_admit` :91-107): the weight's
     arrays admitted (2-D uint16 bits / 2-D int8 codes, int32 exponents of shape (rows,)), in the door's words; the
@@ -1889,14 +1905,14 @@ def _low_weight(a: _IntP, q: _IntP, kind: Int) raises:
     var shape = linalg_fn_shape(a, 0)
     var dtype = q[LINALG_FN_DTYPE0]
     if kind == _FMT_BF16:
-        if dtype != LINALG_FN_DT_BF16 or len(shape) != 2:
+        if len(shape) != 2 or not _low_integer_words(dtype, LINALG_FN_DT_BF16):
             raise Error("TypeError: mojolearn.lowbit.BF16Weight: bits must be a 2-D uint16 array")
         if linalg_fn_count(shape) == 0:
             linalg_fn_empty_refuse(String("bits"), shape)
         linalg_fn_field(a, String("bits"), LINALG_FN_DT_BF16, shape,
-                        _copy_bytes(a[LINALG_FN_IN0], linalg_fn_count(shape) * 2))
+                        _low_words(a[LINALG_FN_IN0], dtype, shape, LINALG_FN_DT_BF16, MEMBER_U16, 2))
     else:
-        if dtype != LINALG_FN_DT_I8 or len(shape) != 2:
+        if len(shape) != 2 or not _low_integer_words(dtype, LINALG_FN_DT_I8):
             raise Error("TypeError: mojolearn.lowbit.Int8Weight: codes must be a 2-D int8 array")
         if linalg_fn_count(shape) == 0:
             linalg_fn_empty_refuse(String("codes"), shape)
@@ -1904,7 +1920,8 @@ def _low_weight(a: _IntP, q: _IntP, kind: Int) raises:
         if q[LINALG_FN_DTYPE0 + 1] != MEMBER_I32:
             raise Error("TypeError: mojolearn.lowbit.Int8Weight: exponents must be int32 of shape (rows,)")
         _low_exponents_check(se, shape[0])
-        linalg_fn_field(a, String("codes"), LINALG_FN_DT_I8, shape, _copy_bytes(a[LINALG_FN_IN0], linalg_fn_count(shape)))
+        linalg_fn_field(a, String("codes"), LINALG_FN_DT_I8, shape,
+                        _low_words(a[LINALG_FN_IN0], dtype, shape, LINALG_FN_DT_I8, LINALG_FN_DT_I8, 1))
         linalg_fn_field(a, String("exponents"), MEMBER_I32, se, _copy_bytes(a[LINALG_FN_IN0 + 1], se[0] * 4))
     var shape_words = List[UInt8](length=16, fill=UInt8(0))
     var sw = _I64P(unsafe_from_address=Int(shape_words.unsafe_ptr()))

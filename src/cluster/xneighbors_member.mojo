@@ -4150,8 +4150,10 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         var asked = Int(_F64P(unsafe_from_address=call[].params)[0])
         call[].out_dtype = _out_dtype(asked, call[].flags)
         if asked == XNEIGHBORS_KIND_KERNEL_PCA:
-            # The kept component count is chosen by the fit (rank, zero eigenvalues).
-            raise Error("member ABI: a KernelPCA member's transform width is chosen by its fit; ask a fitted state")
+            # The kept component count is chosen by the fit (rank, zero eigenvalues). lane w3-core: in the core's
+            # after-fit words (core/member_present_entry.mojo _WIDTH_AFTER_FIT): a fit_transform ask is then a RESULT
+            # the fit sizes (Python's KernelPCA.fit_transform was refused before its fit)
+            raise Error("member ABI: a KernelPCA member's output width is known after its fit")
         if asked == XNEIGHBORS_KIND_ACHI2:
             if call[].param_count != 5:
                 raise Error("member ABI: an AdditiveChi2Sampler member takes five parameters")
@@ -4164,7 +4166,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             var asked_words = _F64P(unsafe_from_address=call[].params)
             if asked_words[5] == 0.0 or asked_words[6] != 0.0:
                 # The kept columns (and the indicator columns) are chosen by the fit.
-                raise Error("member ABI: a KNNImputer member's transform width is chosen by its fit; ask a fitted state")
+                raise Error("member ABI: a KNNImputer member's output width is known after its fit")
             call[].classes = 0
             call[].out_cols = call[].x.cols
             return 0
@@ -4203,7 +4205,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
         call[].out_dtype = _out_dtype(slot[].kind, call[].flags)
         if slot[].kind == XNEIGHBORS_KIND_KERNEL_PCA:
             if not slot[].fitted:
-                raise Error("member ABI: a KernelPCA member's transform width is chosen by its fit; fit it first")
+                raise Error("member ABI: a KernelPCA member's output width is known after its fit")
             call[].classes = 0
             call[].out_cols = slot[].kp_kept
             return 0
@@ -4221,7 +4223,7 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             return 0
         if slot[].kind == XNEIGHBORS_KIND_IMPUTER:
             if not slot[].fitted and (not slot[].im_keep_empty or slot[].im_indicator):
-                raise Error("member ABI: a KNNImputer member's transform width is chosen by its fit; fit it first")
+                raise Error("member ABI: a KNNImputer member's output width is known after its fit")
             call[].classes = 0
             call[].out_cols = _im_width(slot, 1) if slot[].fitted else call[].x.cols
             return 0

@@ -1726,6 +1726,10 @@ struct _Held(Movable):
     var item_address: List[List[Int]]
     var item_dtype: List[List[Int]]
     var buffers: List[List[UInt8]]
+    # lane w3-core (2026-12-12): an IN-PLACE array given in a dtype its spec casts from (R's doubles into
+    # clip_grad_norm_'s float32 grads) is cast once into a held buffer and written back into the caller's own buffer
+    # after the entry call: five words per array (held address, its dtype, caller address, caller dtype, elements)
+    var back: List[Int]
 
     def __init__(out self, n: Int):
         self.address = List[Int](length=n, fill=0)
@@ -1734,6 +1738,7 @@ struct _Held(Movable):
         self.item_address = List[List[Int]](length=n, fill=List[Int]())
         self.item_dtype = List[List[Int]](length=n, fill=List[Int]())
         self.buffers = List[List[UInt8]]()
+        self.back = List[Int]()
 
 
 @always_inline
@@ -1759,21 +1764,21 @@ def _admit_contents(plan: FunctionPlan, view_of: List[Int], items: List[List[Int
     for i in range(len(lay.arrays)):  # small-loop(the function's arrays, once per call)
         if lay.arrays[i].list:
             for j in range(len(items[i])):  # small-loop(the list's items, once per call)
-                var item = _admit_view(plan, i, arrays[items[i][j]], held.buffers)
+                var item = _admit_view(plan, i, arrays[items[i][j]], held)
                 held.item_address[i].append(item[0])
                 held.item_dtype[i].append(item[1])
             continue
         if view_of[i] < 0:
             continue
         var v = arrays[view_of[i]]
-        var one = _admit_view(plan, i, v, held.buffers)
+        var one = _admit_view(plan, i, v, held)
         held.address[i] = one[0]
         held.dtype[i] = one[1]
         held.given[i] = v.dtype & (FUNCTION_LAYOUT_COLUMN_MAJOR - 1)
     return held^
 
 
-def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut buffers: List[List[UInt8]]) raises -> Tuple[Int, Int]:
+def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut held: _Held) raises -> Tuple[Int, Int]:
     """ONE array (spec `i`) as the entry reads it: (address, dtype). Borrowed when the entry takes the caller's dtype
     and layout, else cast or copied ONCE into a buffer appended to `buffers`; the finite verdict when the schema asks.
     A sparse descriptor (S-CSR) and a TEXT array (F6b SN-TEXT, or TEXT labels: decision (c)) are lent as given."""
@@ -1833,7 +1838,8 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut buffers: List[L
     # audit P3-F0-AUDIT: only the dtypes of `cast_from` are cast (Python's door refuses the rest: r2_score casts float64
     # and refuses an int64 array, bindings/metrics_reg_door.mojo:147-161); a matrix the entry takes in its dtype but
     # given column-major is copied once in the SAME dtype (no rounding); an in-place array is never copied (the entry
-    # must write the caller's own buffer). BF16 / I8 are taken as given ONLY (audit-p3-f3a N1: no cast to or from them);
+    # must write the caller's own buffer). BF16 is taken as given ONLY (audit-p3-f3a N1); an I8 spec casts only the
+    # integer dtypes its cast_from lists, range-checked (lane w3-core: R's int32 codes), never a float source;
     # a C128 array is cast once to C64 for a spec taking C64 and casting C128 (audit-p3-f3b SN4)
     var complex_cast = (base == MEMBER_C128 and (spec.dtypes & FUNCTION_DTYPE_C64) != 0
                         and (spec.cast_from & FUNCTION_DTYPE_C128) != 0)
@@ -1842,14 +1848,18 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut buffers: List[L
     var castable = complex_cast or (spec.cast >= 0 and (spec.cast_from & mask) != 0 and base != MEMBER_BF16
                                     and base != MEMBER_C64 and base != MEMBER_C128
                                     and (_is_float(spec.cast) or not float_source))
-    if spec.inplace and not takes and spec.dtype_text.byte_length() > 0:
+    # lane w3-core: an in-place array in a dtype its spec casts from, given row-major, is cast once and written back
+    # after the call (`_Held.back`); every other in-place array keeps the refusals below
+    var cast_back = (spec.inplace and castable and not takes and not complex_cast and not column_major
+                     and not spec.column_major)
+    if spec.inplace and not takes and not cast_back and spec.dtype_text.byte_length() > 0:
         # lane fix-hand: an in-place array (fft's out=) of a dtype the function does not take is refused in the
         # function's own words (its schema dtype_text, Python's: "mojolearn.fft.fft: out has dtype code 12; ..."), as
         # every other array of a wrong dtype is above; the C layer's words below are kept for a dtype it takes given
         # in the wrong order, and for an array with no dtype_text. Refusal path only: one compare for a taken dtype
         raise Error(_fill(spec.dtype_text, lay.name, spec.name).replace("{dtype}", String(base))
             .replace("{dtype_name}", _dtype_name(base)))
-    if spec.inplace and not (takes and not wrong_order):
+    if spec.inplace and not cast_back and not (takes and not wrong_order):
         raise Error("TypeError: mojolearn core C API: " + lay.name + "(): " + spec.name + " is written in place;"
             + " give it row-major in a dtype the function takes as given (dtype code " + String(base) + " with"
             + " the layout word " + String(v.dtype - base) + " is not)")
@@ -1923,7 +1933,13 @@ def _admit_view(plan: FunctionPlan, i: Int, v: FunctionView, mut buffers: List[L
                     member_convert(v.data, base, cols, dst, target, v.rows, cols, spec.column_major)
         address = dst
         dtype = target
-        buffers.append(buffer^)
+        held.buffers.append(buffer^)
+        if cast_back and v.count() > 0:
+            held.back.append(dst)
+            held.back.append(target)
+            held.back.append(v.data)
+            held.back.append(base)
+            held.back.append(v.count())
     else:
         var text = spec.dtype_text.copy() if spec.dtype_text.byte_length() > 0 else String(_DTYPE_TEXT)
         raise Error(_fill(text, lay.name, spec.name).replace("{dtype}", String(base))
@@ -3143,6 +3159,11 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                               Int(request.unsafe_ptr()) + 8, 1, 0, 0)
         _ = request
     hold.give()
+    # lane w3-core: an in-place array cast at admission is written back into the caller's buffer in its own dtype
+    # (one conversion each, row tasks inside member_convert; no array takes it unless one was cast)
+    for k in range(0, len(held.back), 5):  # small-loop(the cast in-place arrays, once per call)
+        member_convert(held.back[k], held.back[k + 1], 1, held.back[k + 2], held.back[k + 3], held.back[k + 4], 1,
+                       False)
     # lane caps2-core: a TEXT item's output bytes, as the entry wrote them back into its capacity word (one read per
     # such buffer; -1 for every other)
     var item_used = List[Int](length=len(item_buffers), fill=-1)

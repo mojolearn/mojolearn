@@ -893,21 +893,30 @@ def _param_takes_dict(p: SchemaParam) -> Bool:
     return len(p.kind_texts) > SCHEMA_VALUE_DICT and p.kind_texts[SCHEMA_VALUE_DICT].byte_length() == 0
 
 
-def _class_weight_real(value: SchemaValue) -> String:
-    """Lane fix-py (round5 Python test_a_class_weight_that_is_not_a_real_number_is_refused, 12; the old door's
-    ClassWeightInputs, core/class_weight_plan.mojo `class_weight_value`'s one text): a class_weight dict whose value
-    is a bool or a text is refused in the class-weight words, as scikit-learn's compute_class_weight and the old
-    package refused {7: True} and {7: '2'} (the generic DICT reading, `_tree_dict`, reads a bool as 1 / 0 for every
-    other dict parameter). "" otherwise. One pass over the dict's value nodes, only for a class_weight dict given."""
+def tree_dict_value_kind(value: SchemaValue, kind: Int, also: Int = -1) -> Bool:
+    """Whether a flat dict TREE holds a value node of `kind` (or `also`). One pass over its value nodes."""
     var n_nodes = len(value.exact) // 2
     var count = Int(value.exact[0]) >> 8 if n_nodes > 0 else 0
     for k in range(count):  # small-loop(the dict's entries, once per such value)
         var vj = 2 + 2 * k
         if vj >= n_nodes:
-            return String("")  # (the node count is refused by `_tree_dict` in its words)
+            return False  # (the node count is refused by `_tree_dict` in its words)
         var val_kind = Int(value.exact[2 * vj]) & 255
-        if val_kind == SCHEMA_VALUE_BOOL or val_kind == SCHEMA_VALUE_TEXT:
-            return String("ValueError: class weights must be finite nonnegative real numbers")
+        if val_kind == kind or val_kind == also:
+            return True
+    return False
+
+
+def _class_weight_real(value: SchemaValue) -> String:
+    """Lane fix-py (round5 Python test_a_class_weight_that_is_not_a_real_number_is_refused, 12; the old door's
+    ClassWeightInputs, core/class_weight_plan.mojo `class_weight_value`'s one text): a class_weight dict whose value
+    is a bool or a text is refused in the class-weight words, as scikit-learn's compute_class_weight and the old
+    package refused {7: True} and {7: '2'} (the generic DICT reading, `_tree_dict`, reads a bool as 1 / 0 for every
+    other dict parameter). "" otherwise. Only for a class_weight dict given. (lane w3-core: a dict TREE holding a bool
+    value stays a TREE at the C boundary, capi/mojolearn_core_capi.mojo, so it reaches this test: it was decoded to
+    the flat DICT there, the bool read as 1, and {7: True} was taken.)"""
+    if tree_dict_value_kind(value, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT):
+        return String("ValueError: class weights must be finite nonnegative real numbers")
     return String("")
 
 
@@ -1166,7 +1175,11 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         # refuses an object), else Python's TypeError naming it. Never packed
         var callable_text = String("")
         for k in range(len(p.kind_texts)):  # small-loop(the parameter's kind texts: the first one it has)
-            if callable_text.byte_length() == 0 and p.kind_texts[k].byte_length() > 0:
+            # lane w3-core: a kind text that names a callable among the forms it takes (RFE importance_getter "must be
+            # 'auto', a str or a callable", scikit-learn's) is no refusal of a callable: the TypeError below names it
+            # (Python's test_rfe_refuses_a_callable_importance_getter_without_calling_it). Refusal path only
+            if (callable_text.byte_length() == 0 and p.kind_texts[k].byte_length() > 0
+                    and p.kind_texts[k].find("or a callable") < 0):
                 callable_text = p.kind_texts[k].copy()
         if callable_text.byte_length() == 0:
             callable_text = ("TypeError: {estimator}: " + p.name + "={repr} is a callable; the core reads no "

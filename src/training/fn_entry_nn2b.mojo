@@ -293,9 +293,8 @@ def _check_tensor(it: _Item, i: Int, name: String, where: String, inplace: Bool)
     if it.dtype != FN_F32:
         raise Error(
             "TypeError: mojolearn." + where + ": " + name + "[" + String(i) + "] has dtype " + _dtype_name(it.dtype)
-            + "; this surface is float32 only (loss contract section 1, optimizer contract section "
-            + "1) and refuses rather than casts, because a cast changes which arithmetic answered "
-            + "and leaves the label unchanged" + _SRC
+            + "; this surface is float32 (loss contract section 1, optimizer contract section 1): a float64 array "
+            + "is cast to float32 once, any other dtype is refused" + _SRC
         )
     if it.count() < 1:
         raise Error(

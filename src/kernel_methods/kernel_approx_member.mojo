@@ -606,8 +606,9 @@ def _kernel_approx_member(operation: Int, address: Int) raises -> Int:
             if named[0] == 1.0:
                 width = Int(named[6])
         if width == 0:
-            raise Error("member ABI: Nystroem's transform width is chosen by its fit (min(n_components, rows)); "
-                + "ask the fitted state")
+            # lane w3-core: the words carry the core's marker (core/member_present_entry.mojo _WIDTH_AFTER_FIT), so a
+            # fit_transform ask is presented as a RESULT the fit sizes (was refused before the fit in every adapter)
+            raise Error("member ABI: Nystroem's output width is known after its fit (min(n_components, rows))")
         call[].out_cols = width
         call[].out_dtype = MEMBER_F32
         call[].classes = 0

@@ -2582,6 +2582,7 @@ comptime _T2081: StaticString = "NotImplementedError: KNNImputer: weights must b
 comptime _T2082: StaticString = "mojolearn: inducing_points is empty, shape (0, {array_cols}): Found array with 0 sample(s) (shape=(0, {array_cols})) while a minimum of 1 is required."
 comptime _T2083: StaticString = "mojolearn: inducing_points must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."
 comptime _T2084: StaticString = "float-float"
+comptime _T2085: StaticString = "ValueError: this session is closed"
 
 
 def schema_estimator_name(index: Int) -> String:
@@ -61936,6 +61937,7 @@ def _estimator_267() -> SchemaEstimator:
     e.role = SCHEMA_ESTIMATOR_SPEC
     e.devices = 3
     e.modes = 3
+    e.closed_text = String(_T2085)
     e.fixed_index.append(0)
     e.fixed_value.append(0.0)
     e.admit = String("autograd/session_member.mojo session_member_v2")

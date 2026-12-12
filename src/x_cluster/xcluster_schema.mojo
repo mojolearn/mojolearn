@@ -219,6 +219,15 @@ def affinity_preference_hook(e: SchemaEstimator, at: Int, finals: List[SchemaVal
     if rank < 0:
         _ = schema_hook_refuse(validate, _forms_text(e, "preference", value))
         return
+    # lane w3-core (Python test_preference_missing_or_nonfinite_refused_before_length[nan]): a NaN or infinite
+    # preference is refused here, before the member's per-sample count check at fit (it was refused in the count's
+    # words when the count also differed). One pass over the parameter's values, once per construction check
+    for i in range(len(value.numbers)):  # small-loop(the preference values: a parameter, once per check)
+        var p = value.numbers[i]
+        if not (p == p and p - p == 0.0):
+            _ = schema_hook_refuse(validate, String("ValueError: AffinityPropagation: preference must be finite "
+                + "(NaN or infinity found)"))
+            return
     schema_word_put(words, 5, 2.0)
     schema_word_put(words, 6, 0.0)
     schema_word_put(words, _AP_COUNT_WORD, Float64(len(value.numbers)))

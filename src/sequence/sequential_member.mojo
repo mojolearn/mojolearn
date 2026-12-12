@@ -1645,7 +1645,7 @@ def _predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
         width = 1
         labels = True
     if not slot[].has_params:
-        raise Error("ValueError: call fit before predict")
+        raise Error("NotFittedError: call fit before predict")
     ref x = call[].x
     _dims_into(x, slot[].s_dims)
     _sample_check(slot, slot[].s_dims)
@@ -2154,7 +2154,7 @@ def _predict_labels(slot: _SlotP, call: _CallP) raises:
     elif dtype != "float32":
         raise Error("ValueError: dtype must be 'float32' or 'float16'; got '" + dtype + "'")
     if not slot[].has_params:
-        raise Error("ValueError: call fit before predict")
+        raise Error("NotFittedError: call fit before predict")
     var refusal = String("ValueError: predict_labels needs a segmentation model: input_shape (channels, *spatial) and "
         + "a final convolution whose output keeps the input's spatial shape")
     var count = len(slot[].desc.layers)
@@ -3693,7 +3693,7 @@ def _outputs(slot: _SlotP, call: _CallP) raises:
     """OUTPUTS of a fitted state: predict n_outputs float32 values a row (a classifier one label in classes_'
     dtype), predict_proba the class probabilities."""
     if not slot[].has_params:
-        raise Error("ValueError: call fit before predict")
+        raise Error("NotFittedError: call fit before predict")
     var loss = slot[].fit_loss
     var asked = call[].flags & 255
     if asked == MEMBER_OP_PREDICT:
@@ -4795,7 +4795,7 @@ def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
         width = 1
         labels = True
     if not slot[].has_params:
-        raise Error("ValueError: call fit before predict")
+        raise Error("NotFittedError: call fit before predict")
     ref x = call[].x
     _dims_into(x, slot[].s_dims)
     _sample_check(slot, slot[].s_dims)

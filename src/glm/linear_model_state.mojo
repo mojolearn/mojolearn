@@ -39,7 +39,9 @@ struct LinearModelState(Copyable, Movable, Defaultable):
 
 def linear_state_require_coef(state: LinearModelState) raises:
     if not state.has_coef:
-        raise Error("ValueError: call fit before predict")
+        # lane w3-core: Python's class is NotFittedError (a ValueError and an AttributeError; the adapters map the
+        # class word), as the neighbors / xneighbors members answer it (test_not_fitted_is_a_value_error_...)
+        raise Error("NotFittedError: call fit before predict")
 
 
 def linear_state_check_width(state: LinearModelState, cols: Int, estimator: String) raises:
