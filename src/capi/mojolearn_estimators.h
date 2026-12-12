@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 413902814253961368LL
+#define MOJOLEARN_SCHEMA_HASH 1052651071091957318LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -10533,7 +10533,7 @@
  *   maxlevel                   number                 construct default null
  * WaveletPacket methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
- *   get_level          MOJOLEARN_OP_PREDICT query 80 (, *, level=null, *, order="natural", *, decompose=true) -> (data F32, natural_index I64, path TEXT)
+ *   get_level          MOJOLEARN_OP_PREDICT query 80 (, *, level=null, *, order="natural", *, decompose=true) -> (data F32[n,k], natural_index I64, path TEXT)
  *   __getitem__        MOJOLEARN_OP_PREDICT query 81 (, *, path=null) -> (data F32, path TEXT)
  *   reconstruct        MOJOLEARN_OP_PREDICT query 82 (, *, update=true) -> (data F32)
  *   __setitem__        MOJOLEARN_OP_PREDICT query 83 (, *, path=null, *, data=null) -> (data F32)

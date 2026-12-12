@@ -1878,7 +1878,7 @@ inline constexpr std::array<MethodRow, 1967> methods = {{
     MethodRow{"Pelt", "predict", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"Pelt", "fit_predict", mojolearn::detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"WaveletPacket", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
-    MethodRow{"WaveletPacket", "get_level", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 80, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"WaveletPacket", "get_level", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 80, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"WaveletPacket", "__getitem__", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 81, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"WaveletPacket", "reconstruct", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 82, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"WaveletPacket", "__setitem__", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 83, MOJOLEARN_ROLE_VALUES, 1}},

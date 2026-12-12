@@ -384,6 +384,25 @@ pub const MOJOLEARN_TEXT_NA: i64 = 255;
 /// name in UTF-8 ("int"), then its NUL. The core refuses a fit or score given one in np.unique's words ("TypeError: '<'
 /// not supported between instances of 'int' and 'str'"; core/member_labels.mojo MEMBER_LABELS_TEXT_MIXED).
 pub const MOJOLEARN_TEXT_MIXED: i64 = 254;
+/// lane w14-core (ABI 15 addition): THE FORM OF TEXT LABELS, carried with the fitted state. Or-ed into a TEXT y's dtype
+/// word of a FIT: the caller's labels are OBJECTS (Python's object array, a pandas object column); without it TEXT labels
+/// are a fixed-width text array (NumPy's '<U': a text array or a list of str). The core keeps the form with the fit (and
+/// in its saved state) and answers every label of that fit in it, as scikit-learn answers predict in the dtype of
+/// classes_: a RESULT's TEXT field of labels has word 14 of its directory entry (mojolearn_result_fields) =
+/// MOJOLEARN_TEXT_FIXED for a fixed-width text array, -1 for objects; a PRESENT_TEXTS attribute form
+/// (mojolearn_estimator_attribute_form) has word 3 = MOJOLEARN_TEXT_FIXED, or 0 for classes_ of a fit on object labels.
+/// A language with one text type (R, Julia, Go, Rust, C++, MATLAB, Lean) reads neither. (core/member_present.mojo
+/// MEMBER_TEXT_OBJECTS, MEMBER_TEXT_FIXED)
+pub const MOJOLEARN_TEXT_OBJECTS: i64 = 32768;
+/// `#define MOJOLEARN_TEXT_FIXED` of the header.
+pub const MOJOLEARN_TEXT_FIXED: i64 = 1;
+/// lane w14-core (ABI 15 addition): A BYTE STRING IN A RESULT. A U8 rank-1 field whose word 14 (mojolearn_result_fields)
+/// is MOJOLEARN_FIELD_BYTES is ONE byte string: its stored bytes (a NUL kept), its length the field's byte count, as an
+/// array travels; never NUL-ended text. A BYTES value answered by the core (get_params of TrainedBpeVocabulary's tokens:
+/// MOJOLEARN_VALUE_BYTES in) and a list of byte strings (a ragged attribute) are a LIST ("@nesting") of such fields. A
+/// language whose byte string is its uint8 vector reads it as every U8 field; Python reads bytes.
+/// (core/member_present.mojo MEMBER_FIELD_BYTES, core/answer_fields.mojo `answer_byte_string`)
+pub const MOJOLEARN_FIELD_BYTES: i64 = 2;
 /// ABI 14 (lane core-labels-out, row 4): `classes` of mojolearn_member_fit: y AS THE CALLER HOLDS IT. The core routes it
 /// by the fit method's schema inputs (core/member_present.mojo `member_present_y_role`): labels encoded (as
 /// MOJOLEARN_CLASSES_LABELS), targets cast (an integer y too), a y taken as given kept, and a method of class codes
@@ -1355,7 +1374,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 413902814253961368;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 1052651071091957318;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
