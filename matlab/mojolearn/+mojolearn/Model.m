@@ -1984,7 +1984,12 @@ classdef Model < handle
             % back, their lengths as y (encode_batch, BpeVocabularyTrainer.train, decode_batch); it goes as the call's X
             % below and the core cuts it by y. Taken as items it was one per element: "give no y", 'X: an array is
             % numeric, logical or a cell of texts'. Items are a cell of texts or of vectors, or a string array.)
-            if r.ragged && ~isempty(X) && ~(isnumeric(X) || islogical(X))
+            % (wave 27, matlab.log of box job cpc1-0097: a joined X given with its shape stated, mojolearn.Model.shaped's
+            % {mojolearn_shaped, data, shape} (the runner states a (1, n) X, as the C caller's rank 2), is the joined
+            % form too: it went to the items branch and cellstr refused the struct, "cellstr: argument STRING must be
+            % a 2-D character array" (encode_batch, decode_batch, BpeVocabularyTrainer.train: 5 member cases))
+            shaped_x = isstruct(X) && isscalar(X) && isfield(X, 'mojolearn_shaped');
+            if r.ragged && ~isempty(X) && ~(isnumeric(X) || islogical(X) || shaped_x)
                 % thin4-g2 (thin3-core row 31, core/member_call_forms.mojo member_call_ragged): a RAGGED X (lm1 G4) is
                 % the array block's entries named 'X', one row vector per item (uint8 bytes, a text's UTF-8 bytes, or
                 % ids as MATLAB holds them: lane thin8-g2, capi-root2 g2 #1, the core casts double / int32 ids to int64
