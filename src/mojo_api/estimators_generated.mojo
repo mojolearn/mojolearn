@@ -20563,7 +20563,7 @@ struct IVFIndex(MojolearnModelFile, Movable):
     @staticmethod
     def kernel_devices() -> List[String]:
         """The devices this estimator's family has kernels for (the manifest's); a program runs on the column of the core library it links: the CPU library, or one GPU target's."""
-        var names: List[String] = ["gpu"]
+        var names: List[String] = ["cpu", "gpu"]
         return names^
 
     @staticmethod
