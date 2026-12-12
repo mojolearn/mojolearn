@@ -1649,8 +1649,10 @@ struct XView {
     explicit XView(const Input &X) noexcept : data(X.block_data()), dtype(X.dtype()) {
         // (a plain element dtype only: a described, sparse or table X says its form itself)
         const bool plain = X.dtype() >= 0 && X.dtype() < MOJOLEARN_LAYOUT_COLUMN_MAJOR;
-        if (X.present() && X.rank() == 3 && plain && element_size(X.dtype()) > 0 && X.data() != nullptr) {
-            desc = describe(X.data(), X.dtype(), 3, X.shape());
+        // (a given empty rank-3 X, data() NULL, is described too, over block_data's non-NULL address, so the core sees
+        // its (0, t, f) extents as Go's tensorStrided passes them; was: left a plain 0 x t*f matrix, its steps lost)
+        if (X.present() && X.rank() == 3 && plain && element_size(X.dtype()) > 0) {
+            desc = describe(data, X.dtype(), 3, X.shape());
             data = &desc;
             dtype = MOJOLEARN_LAYOUT_STRIDED;
         }

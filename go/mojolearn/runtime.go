@@ -208,8 +208,9 @@ func (t *Tensor[T]) DType() DType { return dtypeOf[T]() }
 // Shape returns a copy of the extents.
 func (t *Tensor[T]) Shape() []int { return append([]int(nil), t.Extents...) }
 
-// Array is a *Matrix[T] or a *Tensor[T] of one of the four element types. A nil Array (or a nil *Matrix) is an
-// absent optional array.
+// Array is a *Matrix[T] or a *Tensor[T] of one of the four element types. A nil Array (or a nil *Matrix, *Tensor, ...,
+// or a nil Labels) is an absent optional array; a non-nil one that holds no element (a 0-row Matrix, Labels{}) is
+// GIVEN and empty, Python's y=[], and the core refuses it as an empty array, never as a missing one.
 type Array interface {
 	DType() DType
 	Shape() []int
@@ -373,7 +374,7 @@ func (t *Tensor[T]) view() (arrayView, error) {
 
 // Labels are text class labels, one per row: a classifier's y (Fit, Score), what its Predict returns when it was
 // fitted on text, and its classes_. The core sorts the classes as Python sorts str (by code point) and keeps them;
-// this package encodes nothing.
+// this package encodes nothing. A nil Labels is not given (an absent y); Labels{} is given and empty (Python's y=[]).
 type Labels []string
 
 // DType returns Text.
