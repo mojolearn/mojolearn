@@ -271,12 +271,24 @@ compile_unit() {
         echo "testsuite build $kind $id reused ${key:0:12} from $from $(( $(date +%s) - t0 ))s"
         return 0
     fi
+    local t1 kb members
+    t1=$(date +%s)
     if [ -x /usr/bin/time ]; then
         /usr/bin/time -v -o "$tm" pixi run mojo build $TS_FLAGS -I src -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
     else
         pixi run mojo build $TS_FLAGS -I src -I . -I "$TS_GEN" -o "$dst" "$src" > "$log" 2>&1
     fi
     rc=$?
+    # THE RECORD OF COMPILES (tools/ops/native_testsuite_groups.py PROGRAMS SIZED FOR WALL TIME): a program that
+    # compiled, its compile seconds (the cache lookup left out), peak kB and members, one line appended to TS_COSTS (the
+    # box's file beside NC_TS_CACHE), from which the next plans size the programs
+    if [ $rc -eq 0 ] && [ -n "${TS_COSTS:-}" ]; then
+        kb=$(awk -F': *' '/Maximum resident/ {print $2}' "$tm" 2> /dev/null)
+        members=$id
+        [ "$kind" = group ] && members=$(awk -v i="$id" '$1 == "group" && $2 == i {for (k = 3; k <= NF; k++) printf "%s%s", (k > 3 ? "," : ""), $k}' "$TS_GEN/plan.txt")
+        [ -n "$kb" ] && [ -n "$members" ] && printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$TS_COLUMN" "$kind" "$id" \
+            "$(( $(date +%s) - t1 ))" "$kb" "$members" >> "$TS_COSTS"
+    fi
     # the lookup's lines (the miss report: the nearest stored key and the first differing field) stay in the log
     if [ -f "$log.get" ]; then cat "$log.get" >> "$log"; miss=$(grep -m 1 '^native_testsuite_cache: R2 miss report:' "$log.get"); rm -f "$log.get"; fi
     [ -n "${miss:-}" ] && echo "testsuite build $kind $id ${miss#native_testsuite_cache: }"
@@ -346,10 +358,17 @@ build)
     jobs=${NC_TS_JOBS:-$(compile_slots "$gpeak")}
     [ "$jobs" -ge 1 ] || jobs=1
     gen="$bindir/tsgen"
+    # the box's record of compiles (native_testsuite_groups.py PROGRAMS SIZED FOR WALL TIME), beside the program cache
+    # so it outlives the job; NC_TS_COSTS= (empty) plans from the defaults and records nothing
+    export TS_COSTS=${NC_TS_COSTS-${NC_TS_CACHE:+$NC_TS_CACHE/compile-costs.tsv}} TS_COLUMN=$column
+    [ -z "$TS_COSTS" ] || mkdir -p "$(dirname "$TS_COSTS")"
     $PY tools/ops/native_testsuite_groups.py plan --column "$column" --list "$all_list" --select "$list" --gen "$gen" \
-        > "$out/logs/testsuite-plan-$column.txt" || { echo "testsuite: group plan failed"; exit 2; }
+        --costs "$TS_COSTS" --cores "$cores" > "$out/logs/testsuite-plan-$column.txt" || { echo "testsuite: group plan failed"; exit 2; }
     ng=$(grep -c '^group ' "$gen/plan.txt"); ns=$(grep -c '^single ' "$gen/plan.txt"); ni=$(grep -c '^idle ' "$gen/plan.txt")
-    echo "testsuite: building $n selected files on the $column column as $ng group programs (by product unit; $ni groups with no selected member not built) and $ns single files, $jobs compiles at once ($cores cores; $gpeak MB budget per group)"
+    echo "testsuite: building $n selected files on the $column column as $ng group programs (by product unit, each under $(grep -m 1 -o 'TARGET_SECONDS = [0-9]*' tools/ops/native_testsuite_groups.py | grep -o '[0-9]*$') s estimated; $ni with no selected member not built) and $ns single files, $jobs compiles at once ($cores cores; $gpeak MB budget per group)"
+    grep '^slow ' "$gen/plan.txt" | while read -r _ s secs how; do
+        echo "testsuite: $s compiles alone in about ${secs}s ($how), over the target: the wall time is at least that"
+    done
     # ONE COMPILER THREAD PER UNIT (AGENTS.md "Compiles", Andrew 2026-12-06; bindings/compile_jobs.sh): every group's
     # `mojo build` runs `-j 1` (MOJOLEARN_COMPILE_JOBS overrides; mojo's default is every thread) and `$jobs` groups
     # compile at once. The `-j` is in TS_FLAGS, so it is in every reuse key (native_testsuite_cache.py `args`): a

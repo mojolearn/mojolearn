@@ -6,7 +6,7 @@ file: the 361 GPU-column files took 4,741 s on the 14-core L40S (job nvc1-0004) 
 `run_gpu` program. Here the files of a column are dealt into group programs; each group is ONE compile, so what its
 members share is compiled once per group.
 
-    plan --column C --list LIST [--select SEL] --gen DIR [--costs TSV] [--part-seconds S] [--repo R]
+    plan --column C --list LIST [--select SEL] --gen DIR [--costs TSV] [--cores N] [--target-seconds S] [--repo R]
 
 LIST is `native_checks_report.py testsuite` output (`<name> <path>` per line) of EVERY core-compiled check of the
 column: the groups are planned over all of them, so a group's members (and its program key) do not depend on which
@@ -19,6 +19,10 @@ and `plan.txt`:
     group <id> <name> <name> ...     (one compile; `bin/ts/<name>` is a wrapper running `ts_group_<id>` for <name>)
     single <name> <reason>           (compiled alone from its own file, as before)
     why <id> <unit> <what>           (per built group: the product unit it exercises and why it is core-compiled)
+    cost <id> <seconds> <peak kB> <m>/<n>  (per built group: its estimated compile seconds and peak, m of its n members
+                                     measured on this box; PROGRAMS SIZED FOR WALL TIME)
+    est <name> <seconds> <peak kB>   (per planned check: its share, for a failed group's files rebuilt alone)
+    slow <name> <seconds> <how>      (a check over the target alone: `measured-alone` or `share`)
     idle <id> <n>                    (a group none of whose n members is selected: not built)
 
 GROUPS BY PRODUCT UNIT (lane w9-test-tiers, 2026-12-12). Before, the files were dealt by compile cost into G groups,
@@ -49,11 +53,31 @@ whose `main()` already lists its tests is copied unchanged.
 Singles: a file whose `main()` is neither form, and the names in SINGLES (with the reason). (Removed 2026-12-12:
 `deal`, the LPT over families into G groups by cost, --groups / NC_TS_GROUPS, the count from the cores, and
 tools/ops/native_testsuite_costs.tsv, the per-file compile seconds only `deal` read; see GROUPS BY PRODUCT UNIT.)
+
+PROGRAMS SIZED FOR WALL TIME (lane w30-groups, 2026-12-12). One program per unit left the box at one busy core of 32:
+each program is ONE single-threaded `mojo build`, and the largest units (nnsession 104 checks, shared 90, trees 84,
+prep 65) set the wall time (box job cpc1-0098: `build-cpu` still running 55 minutes in with three compilers and one
+busy core; every full run: build-cpu 5,698 s of 8,080 s, the box at 10 to 16 busy cores, then 1). Measured on cpc1-0090
+(the same files dealt into 27 groups of about 32): a group of ~32 compiled in 3,700 to 5,600 s (peak 21 to 26 GB), a
+group of ~10 in 1,000 s, and the 38 core files rebuilt alone in 7 to 293 s each (mean 87 s, peak 0.2 to 3.4 GB): the
+compile cost grows FASTER than the member count, and the code members share costs seconds, not minutes. So each
+unit's checks are split into as many programs as it takes for every program's ESTIMATED compile time to be under
+TARGET_SECONDS, and the whole plan has never fewer programs than the box's cores while there are that many checks (the
+unit with the longest programs gets one more until then). Members are dealt longest first into the unit's programs
+(LPT, ties by name: deterministic from the names and the costs). The estimates come from the box's own record of every
+compile (NC_TS_COSTS, written by tools/ops/native_testsuite.sh compile_unit: column, kind, id, seconds, peak kB,
+members), the newest program holding the check: its seconds and peak divided by its member count (a check never
+compiled here counts DEFAULT_CHECK_SECONDS and DEFAULT_CHECK_PEAK_MB). A share is the average of its program, so the
+plan converges over runs: a slow check shared with two fast ones makes all three look slow, the next plan puts each
+alone, and the one after knows each one's own time. A check that compiles ALONE in over the target (measured alone,
+or its share already over the target) is named in the plan (`slow` line): it is the wall-time floor no split removes.
+Program ids: the unit's name when it is one program, else `<unit>_<i>`.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -64,6 +88,81 @@ if str(HERE) not in sys.path:
 
 # Files that cannot share a program, with the reason (measured; empty until one is found).
 SINGLES: dict[str, str] = {}
+
+#: THE TARGET (module note PROGRAMS SIZED FOR WALL TIME): no program's estimated compile over 5 minutes. Why 5: the
+#: per-change tier must be light (Andrew 2026-12-12: "per change should be ... LIGHT"); at ~90 s a check (cpc1-0090) a
+#: program then holds about three checks, so a selection of a few hundred checks still makes fewer programs than the
+#: R2 inbox's 400 upload slots a job is given (tools/nvidia_central.sh NC_TS_SLOTS), and the code the members share
+#: (seconds: the 38 core files compiled alone took 7 to 293 s) is compiled at most a few hundred times. Lower it when
+#: the box record shows programs well under it and the wall time is still the longest program's.
+TARGET_SECONDS = 300
+#: a check never compiled on this box: cpc1-0090 compiled 852 files in 86,638 group seconds (about 102 s a file) and
+#: rebuilt 38 of them alone in a mean of 87 s (core_state_check's 2,596 s left out): 90 s
+DEFAULT_CHECK_SECONDS = 90
+#: its peak share, MB: the 38 files alone peaked at 0.2 to 3.4 GB on the host column (NC_TS_PEAK_MB, 1200, the build's
+#: budget of one file alone since 2026-11-22); the device column's group peaks were 1.9 times the host's on cpc2
+#: (13.2 GB against 7.0 GB): 2300
+DEFAULT_CHECK_PEAK_MB = {"cpu": 1200, "gpu": 2300}
+#: the record is rewritten without superseded rows once it passes this size (one row per compiled program)
+COSTS_COMPACT_BYTES = 4 << 20
+
+
+def read_costs(path: str, column: str) -> dict[str, tuple[float, float, int]]:
+    """{check: (seconds share, peak share kB, members of the program it was measured in)} from the box's record of
+    compiles (module note PROGRAMS SIZED FOR WALL TIME): the NEWEST row holding the check. Rows are
+    `column<TAB>kind<TAB>id<TAB>seconds<TAB>peak kB<TAB>member,member,...`; a malformed row is skipped. A record past
+    COSTS_COMPACT_BYTES is rewritten with only the rows still newest for some check (a row another job appends in
+    that instant may be lost: one estimate, never a result)."""
+    p = Path(path) if path else None
+    if p is None or not p.is_file():
+        return {}
+    rows = p.read_text(errors="replace").splitlines()
+    newest: dict[tuple[str, str], int] = {}
+    out: dict[str, tuple[float, float, int]] = {}
+    for i, line in enumerate(rows):
+        f = line.split("\t")
+        if len(f) != 6:
+            continue
+        try:
+            secs, peak = float(f[3]), float(f[4])
+        except ValueError:
+            continue
+        members = [m for m in f[5].split(",") if m]
+        for m in members:
+            newest[(f[0], m)] = i
+            if f[0] == column:
+                out[m] = (secs / len(members), peak / len(members), len(members))
+    if p.stat().st_size > COSTS_COMPACT_BYTES:
+        keep = sorted(set(newest.values()))
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text("".join(rows[i] + "\n" for i in keep))
+        tmp.replace(p)
+    return out
+
+
+def split_programs(units: dict[str, list[str]], seconds, cores: int, target: float = TARGET_SECONDS) -> dict[str, list[str]]:
+    """{program id: its members, sorted} (module note PROGRAMS SIZED FOR WALL TIME): each unit's checks in
+    ceil(estimated seconds / target) programs (at most one a check), one more for the unit with the longest programs
+    until there are min(cores, checks) programs, members dealt longest first (ties by name) into the least loaded
+    program (ties by index). `seconds(name)` is a check's estimate. Deterministic from the names and the estimates."""
+    est = {m: float(seconds(m)) for ms in units.values() for m in ms}
+    total = {u: sum(est[m] for m in ms) for u, ms in units.items()}
+    k = {u: max(1, min(len(ms), math.ceil(total[u] / target))) for u, ms in units.items() if ms}
+    want = min(max(1, cores), sum(len(ms) for ms in units.values()))
+    while sum(k.values()) < want:
+        u = max((u for u in k if k[u] < len(units[u])), key=lambda u: (total[u] / k[u], u))
+        k[u] += 1
+    out: dict[str, list[str]] = {}
+    for u in sorted(k):
+        load = [0.0] * k[u]
+        bins: list[list[str]] = [[] for _ in range(k[u])]
+        for m in sorted(units[u], key=lambda m: (-est[m], m)):
+            i = min(range(k[u]), key=lambda j: (load[j], j))
+            load[i] += est[m]
+            bins[i].append(m)
+        for i, members in enumerate(bins):
+            out[u if k[u] == 1 else f"{u}_{i}"] = sorted(members)
+    return out
 
 _MAIN = re.compile(r"^def main\(\) raises:\n((?:[ \t]+[^\n]*\n|[ \t]*\n)*)", re.M)
 _DISCOVER = re.compile(r"^\s*TestSuite\.discover_tests\[__functions_in_module\(\)\]\(\)\.run\(\)\s*$")
@@ -215,13 +314,22 @@ def cmd_plan(a) -> int:
         copies[name] = text
         grouped.append(name)
     unit_of, dirs = check_units(repo, [(n, p) for n, p in entries if n in copies]) if grouped else ({}, {})
-    plan, idle = [], []
-    for gid, members in (unit_groups(grouped, unit_of) if grouped else {}).items():
+    # the estimates (module note PROGRAMS SIZED FOR WALL TIME): the box's record, else the defaults
+    costs = read_costs(a.costs, a.column)
+    peak_default = DEFAULT_CHECK_PEAK_MB[a.column] * 1024
+    def secs(m: str) -> float:
+        return costs[m][0] if m in costs else DEFAULT_CHECK_SECONDS
+    def peak(m: str) -> float:
+        return costs[m][1] if m in costs else peak_default
+    programs = split_programs(unit_groups(grouped, unit_of), secs, a.cores, a.target_seconds) if grouped else {}
+    plan, idle, est = [], [], []
+    for gid, members in programs.items():
         if not selected.intersection(members):
             idle.append(f"idle {gid} {len(members)}")
             continue
         for m in members:
             (gen / f"ts_{m}.mojo").write_text(copies[m])
+            est.append(f"est {m} {round(secs(m))} {round(peak(m))}")
         (gen / f"ts_group_{gid}.mojo").write_text(driver(members))
         plan.append(f"group {gid} " + " ".join(members))
         reach: dict[str, int] = {}
@@ -231,8 +339,15 @@ def cmd_plan(a) -> int:
         top = ",".join(sorted(reach, key=lambda d: (-reach[d], d))[:4]) or "-"
         plan.append(f"why {gid} {unit_of.get(members[0], 'shared')} core-compiled:_its_members_import_the_core's_own"
                     f"_modules_({top}),_not_only_the_C_library's_public_surface")
+        # the peak of a program: its members' shares, never below one check alone (the code they share)
+        plan.append(f"cost {gid} {round(sum(secs(m) for m in members))} "
+                    f"{round(max(peak_default, sum(peak(m) for m in members)))} "
+                    f"{sum(m in costs for m in members)}/{len(members)}")
+    # a check over the target alone: measured in a program of its own, or its share already over the target
+    slow = [f"slow {m} {round(costs[m][0])} {'measured-alone' if costs[m][2] == 1 else 'share'}"
+            for m in sorted(costs) if m in copies and m in selected and costs[m][0] > a.target_seconds]
     plan += [f"single {n} {why.replace(' ', '_')}" for n, why in singles if n in selected]
-    plan += idle
+    plan += slow + est + idle
     (gen / "plan.txt").write_text("\n".join(plan) + "\n")
     print("\n".join(plan))
     return 0
@@ -247,6 +362,9 @@ def main() -> int:
     pl.add_argument("--select", default="", help="the checks this run runs (same form; default --list)")
     pl.add_argument("--repo", default=".")
     pl.add_argument("--gen", required=True)
+    pl.add_argument("--costs", default="", help="the box's record of compiles (NC_TS_COSTS; absent: the defaults)")
+    pl.add_argument("--cores", type=int, default=1, help="the allocation's cores: never fewer programs while there are checks")
+    pl.add_argument("--target-seconds", type=float, default=TARGET_SECONDS)
     a = p.parse_args()
     return cmd_plan(a)
 
