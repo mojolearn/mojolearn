@@ -29,7 +29,7 @@ THE REGISTRY LOCK (lane lock-device, 2026-12-09; core/registry_lock.mojo): as `_
 own lock for ONE registry step; the prepare and the runs launch on leases (ArcPointer copies of the explainer and of its
 model, `import_device_lease`) outside every lock. The two registry locks are never held together."""
 from max.gpu import block_idx, block_dim, thread_idx
-from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
+from max.gpu.host import DeviceBuffer, DeviceContext, DeviceEvent, HostBuffer
 from core.device_zero import enqueue_fill
 from core.shared_slot import SharedSlot
 from core.registry_lock import RegistryLock, RegistryHold
@@ -52,7 +52,6 @@ from xtrees.shap_imported import SHAP_IMP_NAN_NONE, shap_imp_nan_unit, shap_imp_
 from xtrees.tree_import_device import _up_i32, import_release
 from xtrees.tree_import import IMP_CATBOOST_CATEGORICAL_SHAP
 from xtrees.catboost_features_device import CatBoostProjectedBatch
-from std.memory import unsafe_memcpy
 
 comptime TPB = 128
 
@@ -331,7 +330,9 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
     var rule = SHAP_IMP_RULE_SOURCE
     var split = False
     if fo.catboost:
-        split = fo.catboost.value().width != fo.n_features
+        # the host's test exactly (`ImportedForest.has_cat` = prediction width > input width; was `!=` here, which
+        # would take the class rule with no class tables built for a model whose prediction width is the narrower)
+        split = fo.catboost.value().width > fo.n_features
         rule = SHAP_IMP_RULE_CB_SPLIT if split else SHAP_IMP_RULE_CATBOOST
     if fo.shap_refusal.byte_length() > 0:
         raise Error(fo.shap_refusal)
@@ -360,8 +361,10 @@ def _prepare_nodes(ctx: DeviceContext, mut fo: _DeviceForest, model: Int, bg: In
         Int32(nn), fo.off.unsafe_ptr(), Int32(nt), e.parent.unsafe_ptr(), e.meta.unsafe_ptr(), grid_dim=_grid(nn),
         block_dim=TPB)
     if nb > 0:
-        var dbg = ctx.enqueue_create_buffer[DType.float32](nb * d)
-        ctx.enqueue_copy(dst_buf=dbg, src_ptr=F32P(unsafe_from_address=bg))
+        # under SHAP_IMP_RULE_CB_SPLIT the projection uploads the background itself (was: a second, unread upload)
+        var dbg = ctx.enqueue_create_buffer[DType.float32](1 if split else nb * d)
+        if not split:
+            ctx.enqueue_copy(dst_buf=dbg, src_ptr=F32P(unsafe_from_address=bg))
         var nanflag = List[DeviceBuffer[DType.int32]]()
         var nanhost = List[HostBuffer[DType.int32]]()
         if e.nref > 0:
@@ -438,8 +441,11 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     `_run_on`), written by the layout's fold kernels on the device and downloaded once; chosen once per call.
     Lane cxc-catboost: under SHAP_IMP_RULE_CB_SPLIT the walks read the prepared matrix (the predict's projection
     kernels, keys as predict takes them), the class values fold into a device phic (n x classes x k) and one spread
-    launch writes the input columns; the result is staged in pinned memory and copied to dst only after the
-    category status (delivered by the same synchronize as the result) is read, so a refusal leaves dst untouched."""
+    launch writes the input columns. Lane cxd-catboost (was, lane cxc-catboost: the result staged in a pinned host
+    buffer allocated per call, then a host memcpy of the whole result into dst): an event recorded after the
+    projection marks the status copy; every launch is enqueued, the host waits on that event only (the GPU keeps
+    working), reads the status, and only a valid batch's result is copied into dst, by the one copy and the one
+    synchronize every rule pays. A refused batch drains the queue once and leaves dst untouched."""
     var nt = e.n_trees
     var d = e.d
     var k = e.k
@@ -455,11 +461,17 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
     if not split:
         ctx.enqueue_copy(dst_buf=dx, src_ptr=F32P(unsafe_from_address=x))
     var batch = Optional[CatBoostProjectedBatch]()
+    var status_ready = Optional[DeviceEvent]()
     var walk = dx.unsafe_ptr()
     if split:
         ref cb = fo.catboost.value()
         batch = cb.features.project(ctx, x, n, d, keys_addr, info_addr, keyed)
         walk = batch.value().x.unsafe_ptr()
+        if batch.value().hashes:
+            # the category status copy is enqueued by the projection; this event marks it
+            var ev = ctx.create_event()
+            ctx.stream().record_event(ev)
+            status_ready = Optional[DeviceEvent](ev^)
     var sfeat = fo.shap_feat.unsafe_ptr() if split else fo.feat.unsafe_ptr()
     var dphic = ctx.enqueue_create_buffer[DType.float32](max(n * sd * k, 1) if split else 1)
     var nanflag = List[DeviceBuffer[DType.int32]]()
@@ -553,14 +565,7 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
                 Int32(1), fo.tgroup.unsafe_ptr(), ibuf.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(iu),
                 block_dim=TPB)
         r0 += rc
-    # lane cxc-catboost: the result goes to a pinned stage of this call under SHAP_IMP_RULE_CB_SPLIT (read below
-    # after the category status), else straight to dst as before
-    var result_words = own_cells if own else (n * d * d * k if inter else n * d * k)
-    var stage = Optional[HostBuffer[DType.float32]]()
-    var out_addr = dst
     if split:
-        stage = ctx.enqueue_create_host_buffer[DType.float32](max(result_words, 1))
-        out_addr = Int(stage.value().unsafe_ptr())
         # the classes to the input columns (CatBoost's equal split), in the requested layout
         var pu = n * d * k
         var spread_dst = dout.unsafe_ptr() if own else dphi.unsafe_ptr()
@@ -568,6 +573,44 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
             Int32(pu), Int32(d), Int32(k), Int32(sd), Int32(1) if own else Int32(0), fo.shap_feat_off.unsafe_ptr(),
             fo.shap_feat_cls.unsafe_ptr(), fo.shap_cls_off.unsafe_ptr(), dphic.unsafe_ptr(), spread_dst,
             grid_dim=_grid(pu), block_dim=TPB)
+    var dres = _launch_tail(ctx, e, dphi, dout, n, d, k, inter, own)
+    if status_ready:
+        # the host waits for the hash stage only; the launches above keep running
+        status_ready.value().synchronize()
+        try:
+            batch.value().check_categories(fo.catboost.value().features.categories, n)
+        except err:
+            ctx.synchronize()  # refused: the queued launches finish before their buffers are freed
+            _ = vbuf^
+            _ = ibuf^
+            _ = dphi^
+            _ = dphic^
+            _ = dout^
+            _ = dx^
+            _ = batch^
+            raise err^
+    if dres:
+        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=dout)
+    else:
+        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=dst), src_buf=dphi)
+    _check_meta(ctx, e.meta, 0)
+    if e.nref > 0:
+        shap_imp_nan_refusal(Int(nanhost[0].unsafe_ptr()[0]))
+    _ = nanflag^
+    _ = nanhost^
+    _ = vbuf^
+    _ = ibuf^
+    _ = dphi^
+    _ = dphic^
+    _ = dout^
+    _ = dx^
+    _ = batch^  # the prepared matrix the walks read
+    _ = status_ready^
+
+
+def _launch_tail(ctx: DeviceContext, mut e: _ImpShapDevice, mut dphi: DeviceBuffer[DType.float32],
+                 mut dout: DeviceBuffer[DType.float32], n: Int, d: Int, k: Int, inter: Bool, own: Bool) raises -> Bool:
+    """The layout's last launches (diagonal, bias cells); True when the result is in dout, False in dphi."""
     if own:
         if inter:
             var cdu = n * d * k
@@ -578,31 +621,13 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
         ctx.enqueue_function[imp_contrib_bias_kernel](
             Int32(bu), Int32(d), Int32(k), Int32(1) if inter else Int32(0), e.ev.unsafe_ptr(), dout.unsafe_ptr(),
             grid_dim=_grid(bu), block_dim=TPB)
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=out_addr), src_buf=dout)
-    elif inter:
+        return True
+    if inter:
         var du = n * d * k
         ctx.enqueue_function[inter_diag_kernel](
             Int32(du), Int32(d), Int32(k), dphi.unsafe_ptr(), dout.unsafe_ptr(), grid_dim=_grid(du), block_dim=TPB)
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=out_addr), src_buf=dout)
-    else:
-        ctx.enqueue_copy(dst_ptr=F32P(unsafe_from_address=out_addr), src_buf=dphi)
-    _check_meta(ctx, e.meta, 0)
-    if e.nref > 0:
-        shap_imp_nan_refusal(Int(nanhost[0].unsafe_ptr()[0]))
-    if split:
-        batch.value().check_categories(fo.catboost.value().features.categories, n)
-        unsafe_memcpy(dest=F32P(unsafe_from_address=dst), src=F32P(unsafe_from_address=out_addr),
-                      count=result_words)
-    _ = nanflag^
-    _ = nanhost^
-    _ = vbuf^
-    _ = ibuf^
-    _ = dphi^
-    _ = dphic^
-    _ = dout^
-    _ = dx^
-    _ = batch^  # the prepared matrix the walks read
-    _ = stage^
+        return True
+    return False
 
 
 def _run(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool, own: Bool = False,
