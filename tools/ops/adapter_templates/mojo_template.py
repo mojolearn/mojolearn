@@ -2565,7 +2565,7 @@ EXTERN_CALLS = (
     "mojolearn_state_save", "mojolearn_state_load", "mojolearn_state_class",
     "mojolearn_estimator_new_with_handles", "mojolearn_estimator_new_with_block", "mojolearn_estimator_new_framework",
     "mojolearn_estimator_describe", "mojolearn_estimator_method", "mojolearn_estimator_method_output",
-    "mojolearn_estimator_class", "mojolearn_estimator_clone", "mojolearn_estimator_model_format",
+    "mojolearn_estimator_method_for", "mojolearn_estimator_class", "mojolearn_estimator_clone", "mojolearn_estimator_model_format",
     "mojolearn_estimator_closed_text", "mojolearn_estimator_attribute", "mojolearn_estimator_attribute_items",
     "mojolearn_estimator_attribute_item", "mojolearn_estimator_attribute_shape_n", "mojolearn_estimator_attribute_form",
     "mojolearn_estimator_set_attribute", "mojolearn_estimator_result", "mojolearn_estimator_present_read",

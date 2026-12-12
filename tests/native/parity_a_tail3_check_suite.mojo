@@ -854,11 +854,12 @@ def _gp_cases() raises:
     bv.append(named_bool(True))
     var mean = List[Float32](length=20, fill=0.0)
     var second = List[Float32](length=400, fill=0.0)
+    # predict's flags select its method in the core (mojolearn_estimator_method_for, Member.method_for: predict is
+    # method 1 of core/schema/gp.json, its "python_flags"); the plain PREDICT takes no return_std keyword (box run 0090,
+    # tail3 row 23: the flags were given to the plain predict as keywords and refused as unexpected)
     var refused = String("")
     try:
-        _ = gpr.call_named(MEMBER_OP_PREDICT, -1, f32_matrix(x, 20, 2, "X"), MemberMatrix(), MemberMatrix(), both, bv,
-                           MemberMatrix(Int(mean.unsafe_ptr()), 20, 1, MEMBER_F32),
-                           MemberMatrix(Int(second.unsafe_ptr()), 20, 20, MEMBER_F32))
+        _ = gpr.method_for(1, both, bv)
     except e:
         refused = String(e)
     expect_words(refused, "at most one", "GaussianProcessRegressor.predict(return_std=True, return_cov=True)")
