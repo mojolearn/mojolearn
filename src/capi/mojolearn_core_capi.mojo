@@ -343,6 +343,7 @@ from core.admission_table import table_reorder, TABLE_X, TABLE_INFO_WORDS, table
 # lane caps2-core (caps-behind-c item 1): a y / sample_weight given as a table of Arrow number columns
 from core.arrow_table_plan import table_numeric_array, table_label_word
 from core.member_families import MEMBER_FAMILY_GBDT
+from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w35-core: a matrix sample_weight (one weight a step)
 # lane capi-root2 (item 6): a method's array block, built by the core (was `_ArrayBlock` / `_array_block` / `_block_into`)
 from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
 from core.member_array_block import member_array_device_method
@@ -1156,9 +1157,19 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
     elif (call.weights.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.weights.data != 0:
         # lane doors-meta D6: rank 0 too (bit 1 << 0), a scalar weight broadcast to X's rows as the deleted door did
         # (e8b04101e1^ bindings/admitted_family_door.mojo:412 `_weight_buffer`, scikit-learn's _check_sample_weight)
-        var a = admission_array(call.weights.data, ADMIT_ACCEPT_FLOATS, ADMIT_RANK_1 | 1, "sample_weight", False, True,
-                                held.weights)
-        if a.rank == 0:
+        # lane w35-core (orchestrator, wave34-core-causes: a 2-D weight given as a vector of its row count was read as
+        # its first n values): rank 2 is admitted too, with its whole shape, for the family whose estimators take one
+        # weight a step (MEMBER_FAMILY_SEQUENCE: (n_records, max_length), sequence/sequence_member.mojo reads the
+        # columns); every other estimator takes one weight a row and refuses a matrix in words naming its shape
+        var a = admission_array(call.weights.data, ADMIT_ACCEPT_FLOATS, ADMIT_RANK_1 | 1 | (1 << 2), "sample_weight",
+                                False, True, held.weights)
+        if a.rank == 2 and family != MEMBER_FAMILY_SEQUENCE:
+            raise Error("ValueError: Sample weights must be 1D array or scalar: sample_weight has shape ("
+                        + String(a.rows) + ", " + String(a.cols) + "); give one weight per row of X ("
+                        + String(call.x.rows if call.x.data != 0 else a.rows) + ",)")
+        if a.rank == 2:
+            call.weights = MemberMatrix(a.address, a.rows, a.cols, a.dtype)  # one weight a step, the shape kept
+        elif a.rank == 0:
             var value = Float32(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a.address)[]) if (
                 (a.dtype & 255) == MEMBER_F64) else MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a.address)[]
             var n = call.x.rows if call.x.data != 0 else 0

@@ -75,7 +75,15 @@ comptime META_ITERIMP_BOX = 4
 
 # (was x_prep/meta_iterimp_owner.mojo) the owner's NEW words (core/meta_admit_select.mojo writes them)
 comptime II_OWNER_KIND = 0          # META_ITERIMP
-comptime II_OWNER_STORE = 1         # 0: no plan store entry
+#: THE IMPUTER'S OWN ENTRY (lane w35-core, 2026-12-12): 0, or the plan store entry the imputer plan owns, holding ONE
+#: nested plan, the supplied estimator's (its plans[0]), and everything that plan names: a nested meta-estimator's deep
+#: copy (`owned`), a nested CV leaf's minted cv splitter spec (`specs`, triple (0, word, spec)), another library's clone
+#: of a meta-estimator it made (`foreign`, pair (0, H)), a nested search's source state (`sources`). Released with the
+#: plan (core/meta_words.mojo `meta_admit_handle`), deep-copied with it (`meta_plan_clone`: a holder's walk
+#: `_plan_nested_meta` takes it like any nested META's entry), its pairs the imputer's own (u 0: `estimator`) for the
+#: save. The owner reads the supplied estimator's CURRENT words from plans[0] (a copy's spec, nested copy and foreign
+#: clone are its own), not from the admission's tail (ensemble/seam_meta_iterimp.mojo `seam_meta_iterimp_wrapped`).
+comptime II_OWNER_STORE = 1
 comptime II_OWNER_FAMILY = 2        # the supplied estimator's member family (-1: the built-in Bayesian ridge)
 comptime II_OWNER_NESTED_KIND = 3   # its kind
 comptime II_OWNER_INDEX = 4         # its schema estimator (its class name for the door's words)
@@ -98,7 +106,20 @@ comptime II_OWNER_QSELECT = 20      # the initial imputer's median by radix sele
 comptime II_OWNER_STATS = 21        # the image's blocked column statistics (`_fam & IDN_STATS_BLOCKED`, word 5)
 comptime II_OWNER_WORK = 22         # the R3 work region (`xprep_r3("work")`, word 9)
 comptime II_OWNER_REGION = 23       # the image's output region (`caps.has_out`: PREP_ROUTE_OUT of the route)
-comptime II_OWNER_HEAD = 24         # then: m, the supplied estimator's m NEW words; the lower bounds; the upper bounds
+#: THE PER-STEP RENEW (lane w35-core, 2026-12-12): 0, or the code address of model_selection/meta_admit_search.mojo
+#: `meta_iterimp_renew_v1` when the supplied estimator is a search or a carrier of a search of this library: every
+#: imputation step admits it again for that step's rows, targets and classes (scikit-learn clones the estimator per
+#: step), x_prep/iterimp_run.mojo `_member_step`. Written by the admission's callers (they compile the search admission;
+#: the prep stack and this admission cannot import it: an import cycle through the owner). Process-local, as the plan
+#: store handles beside it: a save and a clone make the imputer again by name.
+comptime II_OWNER_RENEW = 24
+#: The operations of that entry (x_prep/iterimp_run.mojo `iterimp_renew_step` / `iterimp_renew_release` call them):
+#: STEP: addresses [the caller's MemberPlan (assigned the step's admitted plan), the held estimator plan, the step's y
+#: MemberMatrix]; ints [the imputer's own entry (II_OWNER_STORE), the step's class count (0: a regressor's targets),
+#: rows, cols]. RELEASE: ints [the admitted plan's entry]. No answer word.
+comptime II_RENEW_STEP = 0
+comptime II_RENEW_RELEASE = 1
+comptime II_OWNER_HEAD = 25         # then: m, the supplied estimator's m NEW words; the lower bounds; the upper bounds
 
 #: The capabilities of every state of this entry (and the union): fit (fit_transform with fit_output TRANSFORM),
 #: transform, the attributes' export, the supplied estimator's steps' fit notices; fix-csmoke audit: fit_transform's

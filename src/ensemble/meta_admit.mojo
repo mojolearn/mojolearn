@@ -182,17 +182,17 @@ def _own_meta_clone(mut nested: MetaNested) raises:
     (core/ensemble_member.mojo `meta_plan_clone`); the nested plan names the copy, which `nested.owned` holds until
     the META's entry adopts it. An IterativeImputer plan (24+ words) is tested BEFORE the six-word check (was after it:
     every IterativeImputer plan, e.g. each candidate of a GridSearchCV over an IterativeImputer base, was refused "a meta
-    member takes six parameters"); over a leaf it names no entry, over a meta-estimator (lane w33-iterimp) its word 1
-    and the nested estimator's word 1 (II_OWNER_HEAD + 2: the nested words start at II_OWNER_HEAD + 1 with their count)
-    name the copy the imputer plan owns, deep-copied here for this holder. Once per nested META per construction."""
+    member takes six parameters"); its word 1 names its own entry (lane w35-core, core/meta_iterimp_words.mojo
+    II_OWNER_STORE: its estimator's plan with the meta-estimator copy, cv splitter spec or foreign clone it owns) or 0,
+    deep-copied here for this holder like any nested META's entry (the copy's plan is the one the owner reads: no
+    tail word is rewritten). Once per nested META per construction."""
     if nested.plan.family != MEMBER_FAMILY_ENSEMBLE:
         return
     if len(nested.plan.params) >= 1 and Int(nested.plan.params[0]) == META_ITERIMP:
-        var store = Int(nested.plan.params[II_OWNER_STORE]) if len(nested.plan.params) > II_OWNER_HEAD + 2 else 0
+        var store = Int(nested.plan.params[II_OWNER_STORE]) if len(nested.plan.params) > II_OWNER_HEAD else 0
         if store != 0:
             var made = meta_plan_clone(store)
             nested.plan.params[II_OWNER_STORE] = Float64(made)
-            nested.plan.params[II_OWNER_HEAD + 2] = Float64(made)
             nested.owned.append(made)
         return
     if len(nested.plan.params) != META_PARAM_COUNT:

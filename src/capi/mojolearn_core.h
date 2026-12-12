@@ -181,7 +181,9 @@
  * is GIVEN and EMPTY (Python's y=[]: refused as an empty y in the Python words), not a missing y. The same for
  * weights (lane doors-meta D6): a non-NULL weights with weights_len 0 is a GIVEN EMPTY sample_weight, refused as
  * scikit-learn's check_sample_weight refuses it ("sample_weight.shape == (0,), expected (n,)!"); a strided
- * sample_weight of rank 0 is one weight for every row.
+ * sample_weight of rank 0 is one weight for every row. A strided sample_weight of rank 2 keeps its shape: a sequence
+ * estimator takes it as one weight a step (n_records, max_length); every other estimator refuses it in words naming
+ * the shape. weights_len counts a plain vector's elements, so a matrix is given strided (its shape), never as a vector.
  * COUNTS (ABI 11, lane AUDIT-W2-CAPI): a matrix whose rows x cols exceeds 2^59 elements (so its byte count would not fit
  * an int64), a labels count above it, and more than 16777216 named values in one call are refused in words (return 2)
  * before anything is read: no buffer of that size can exist, and the product would wrap.

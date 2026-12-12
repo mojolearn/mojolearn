@@ -100,7 +100,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS,
     MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_PARTIAL_FIT,
     MEMBER_CAN_PARTIAL_FIT, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT,
-    MEMBER_CAN_SAMPLE_WEIGHT,
+    MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_IGNORES_Y,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -892,6 +892,10 @@ def _scaler_member(operation: Int, address: Int) raises -> Int:
         # call's and the state's words (preprocessing/scaler_core.mojo: no process state), the contexts are used under
         # the device-work lock. So its C calls take no process lock.
         mask |= MEMBER_GIL_FREE
+        # MEMBER_IGNORES_Y (lane w35-core; wave33 / wave34 core causes): StandardScaler.fit(X, y=None) and MinMaxScaler's
+        # read no target, so a classifier Pipeline neither marks a label-values renew nor copies the labels into this
+        # step on every fit (ensemble/meta_admit_pipeline.mojo marks, ensemble/meta_pipeline_run.mojo `_step_y`)
+        mask |= MEMBER_IGNORES_Y
         if call[].state == 0:
             return mask | MEMBER_CAN_SAMPLE_WEIGHT
         var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))

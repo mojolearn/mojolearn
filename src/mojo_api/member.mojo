@@ -73,7 +73,7 @@ from mojo_api.capi_extern import (
     # at the entry)
     TABLE_X, TABLE_WORDS, TABLE_COLUMN_WORDS, TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES,
     TABLE_CELL_NONE, TABLE_CELL_TEXT,
-    ADMIT_STRIDED_WORDS, CAPI_SIZE_FIT_OUTPUT, CAPI_ITEMS_REFUSE, CAPI_PRESENT_NONE, CAPI_TEXT_NA,
+    ADMIT_STRIDED_WORDS, MEMBER_LAYOUT_STRIDED, CAPI_SIZE_FIT_OUTPUT, CAPI_ITEMS_REFUSE, CAPI_PRESENT_NONE, CAPI_TEXT_NA,
     CAPI_DTYPE_TEXT, CAPI_DTYPE_NONE_WORD, CAPI_COLS_ZERO_WIDTH, CAPI_DEVICE_DEFAULT, CAPI_STEPS_SHIFT,
     mojolearn_member_new, mojolearn_member_free,
     mojolearn_member_call_named, mojolearn_member_outputs, mojolearn_member_list_counts,
@@ -1173,6 +1173,38 @@ def _flags(query: Int, x: MemberMatrix) -> Int:
     return (query + 1 if query >= 0 else 0) | (x.steps << CAPI_STEPS_SHIFT)
 
 
+struct _Weights(Movable):
+    """sample_weight as the C call takes it (lane w35-core; capi/mojolearn_core.h NULL RULES): a vector by pointer with
+    its element count; a MATRIX (a sequence estimator's (n_records, max_length), one weight a step) DESCRIBED, a rank-2
+    `mojolearn_strided` descriptor with MOJOLEARN_LAYOUT_STRIDED, so the core reads its shape and refuses it for an
+    estimator that takes one weight a row (was: its row count only, and the core read its first n values). Layout words
+    only; the core decides. The descriptor lives in `desc`, kept past the call by the caller."""
+    var data: Int
+    var count: Int
+    var dtype: Int
+    var desc: List[Int64]
+
+    def __init__(out self, weights: MemberMatrix):
+        self.data = weights.data
+        self.count = weights.rows
+        self.dtype = weights.dtype
+        self.desc = List[Int64]()
+        if weights.data == 0 or weights.cols <= 1:
+            return
+        var dtype = weights.dtype & 255
+        var bytes = dtype_bytes(dtype)
+        self.desc = List[Int64](length=ADMIT_STRIDED_WORDS, fill=0)
+        self.desc[0] = Int64(weights.data)
+        self.desc[1] = Int64(dtype)
+        self.desc[2] = 2                              # rank
+        self.desc[6] = Int64(weights.rows)            # extent 0
+        self.desc[7] = Int64(weights.cols)            # extent 1
+        self.desc[14] = Int64(weights.cols * bytes)   # stride 0, in bytes (dense row-major: mojo_api/values.mojo)
+        self.desc[15] = Int64(bytes)                  # stride 1, in bytes
+        self.data = Int(self.desc.unsafe_ptr())
+        self.dtype = dtype | MEMBER_LAYOUT_STRIDED
+
+
 def _class_of(handle: Int) -> List[UInt8]:
     """The NUL-ended class name of table state `handle` (mojolearn_estimator_class: the text buffer protocol), empty
     for a state that has none (mojolearn_member_new's). Once per state the core handed out (a load, a clone of another
@@ -1639,12 +1671,14 @@ struct Member(Movable):
         d[3] = at + 32
         d[4] = dst.rows
         d[5] = dst.cols
+        var w = _Weights(weights)  # lane w35-core: a matrix sample_weight described with its shape
         capi_check(mojolearn_member_call_named(
             self.state_family, self.handle, operation, x.data, x.rows, x.cols, x.dtype, y.data, y.rows, y.cols, y.dtype,
-            weights.data, weights.rows, weights.dtype, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, n_dst,
+            w.data, w.count, w.dtype, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, n_dst,
             at if n_dst > 0 else 0, at + 8 if n_dst > 0 else 0, at + 24 if n_dst > 0 else 0, at + 16 if n_dst > 0 else 0,
             _flags(query, x) | extra, Int(value.unsafe_ptr()), 0))
         _ = d[0]  # (read through `at` during the call: named again after it, AGENTS.md part 6)
+        _ = len(w.desc)  # (read through `w.data` during the call)
         return value[0]
 
     def apply(mut self, operation: Int, x: MemberMatrix, dst: MemberMatrix) raises -> Float64:
@@ -2445,9 +2479,10 @@ struct Member(Movable):
             words[4 * n_dst + 2 * k + 1] = dsts[k].cols
         var value = Array[Float64, 1](fill=0.0)
         var result = Array[Int64, 1](fill=Int64(0))
+        var sw = _Weights(weights)  # lane w35-core: a matrix sample_weight described with its shape
         capi_check(mojolearn_member_call_named(
             self.state_family, self.handle, operation, x.data, x.rows, x.cols, x.dtype, y.data, y.rows, y.cols, y.dtype,
-            weights.data, weights.rows, weights.dtype, c.n, c.keys_at(), c.kinds_at(), c.numbers_at(), c.integers_at(),
+            sw.data, sw.count, sw.dtype, c.n, c.keys_at(), c.kinds_at(), c.numbers_at(), c.integers_at(),
             c.texts_at(), c.tuples_at(), c.handles_at(), block.n, block.keys_at(), block.ptrs_at(), block.ranks_at(),
             block.shapes_at(), block.dtypes_at(), n_dst, base if n_dst > 0 else 0,
             base + 8 * n_dst if n_dst > 0 else 0, base + 8 * (3 * n_dst) if n_dst > 0 else 0,
@@ -2458,6 +2493,7 @@ struct Member(Movable):
         _ = c.n
         _ = block.n
         _ = len(words)
+        _ = len(sw.desc)  # (read through `sw.data` during the call)
         return NamedOutputs(value[0], Int(result[0]) if keep else 0)
 
     def call_named(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
@@ -2680,9 +2716,10 @@ struct Member(Movable):
             scratch[2 * w + k] = MEMBER_I64
         var value = Array[Float64, 1](fill=0.0)
         var result = Array[Int64, 1](fill=Int64(0))
+        var sw = _Weights(weights)  # lane w35-core: a matrix sample_weight described with its shape
         capi_check(mojolearn_member_call_named(
             self.state_family, self.handle, operation, x.data, x.rows, x.cols, x.dtype, y.data, y.rows, y.cols, y.dtype,
-            weights.data, weights.rows, weights.dtype, c.n, c.keys_at(), c.kinds_at(), c.numbers_at(), c.integers_at(),
+            sw.data, sw.count, sw.dtype, c.n, c.keys_at(), c.kinds_at(), c.numbers_at(), c.integers_at(),
             c.texts_at(), c.tuples_at(), c.handles_at(), block.n, block.keys_at(), block.ptrs_at(), block.ranks_at(),
             block.shapes_at(), block.dtypes_at(), w, base if w > 0 else 0, base + 8 * w if w > 0 else 0,
             base + 8 * (3 * w) if w > 0 else 0, base + 8 * (2 * w) if w > 0 else 0, _flags(query, x),
@@ -2692,6 +2729,7 @@ struct Member(Movable):
         _ = c.n
         _ = block.n
         _ = len(scratch) + len(words)
+        _ = len(sw.desc)  # (read through `sw.data` during the call)
         var answer = NamedOutputs(value[0], Int(result[0]))
         made = List[Int]()
         # the new states: (family, handle) int64 pairs the entry keeps under each state output's name

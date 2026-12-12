@@ -84,6 +84,7 @@ from core.seam_neural import seam_scvi_publish_late, seam_scvi_settings, seam_sc
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN
 from core.meta_words import meta_is_rfe, meta_rfe_renews  # w7-audit: an RFE over a search holds its search
 from core.meta_words import meta_carrier_renews, meta_search_renews, meta_admit_search_serves  # lane w22-meta
+from core.meta_words import meta_iterimp_renews  # lane w35-core: an IterativeImputer renews its search per step
 # lane integ2 (lm3c (2)): a state output of another family takes that family's route (the door imports it too)
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
@@ -208,7 +209,10 @@ def member_state_hold_callers(entry: MemberStatePtr):
         # from its own state at each fit (model_selection/meta_admit_search.mojo `meta_search_fresh_plan`). Any other
         # meta-estimator holds nothing (one short compare of an empty hold: a set_params that replaced its search lets
         # the search go). Once per construction or set_params, never per fit
-        var renews = meta_rfe_renews(entry[].plan) or meta_carrier_renews(entry[].plan)
+        # (lane w35-core: and an IterativeImputer over a search or a carrier of one, which admits it again at every
+        # imputation step from the caller's state: core/meta_words.mojo `meta_iterimp_renews`)
+        var renews = (meta_rfe_renews(entry[].plan) or meta_carrier_renews(entry[].plan)
+                      or meta_iterimp_renews(entry[].plan))
         if not renews and meta_search_renews(entry[].plan) and len(entry[].record.nested_index) == 1:
             var base = entry[].record.nested_index[0]
             try:

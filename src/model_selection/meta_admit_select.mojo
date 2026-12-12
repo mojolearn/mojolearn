@@ -41,8 +41,8 @@ and the estimator's admission (leaf, META, the dotted path) are KEPT in the plan
 FIT where the door raises them (core/ensemble_member.mojo `meta_plan_rfe_door`, `_rfe_check`: after X, before
 n_features_to_select / after step's check), with the sample_weight words of an estimator that reads none. Raised
 here: only the C ABI's own words (a stale, foreign or raw-words handle, `meta_nested_of_handle`) and the C_PENDING
-refusals (a nested class_weight dict; IterativeImputer's below: only a meta-estimator of another library, lane
-w33-iterimp's THE NESTED META at `_admit_iterimp`).
+refusals (a nested class_weight dict; IterativeImputer has none left: lane w35-core serves a meta-estimator of another
+library and a search or a carrier of a search at `_admit_iterimp`).
 
 SECOND BINARY: compiled into the C library only (core/meta_admit.mojo reads the C state table); no state of its own.
 Cost: once per META construction: one clone, one capability call (a leaf RFE estimator), a handful of compares and
@@ -94,12 +94,14 @@ from ensemble.ensemble_member import (
 # (x_prep/seam_iterimp_owner.mojo: the entry itself in the single library), not the owner's module (rule b)
 from x_prep.seam_iterimp_owner import seam_meta_iterimp_owner
 from core.meta_words import META_PARAM_COUNT  # lane w33-iterimp: THE NESTED META's six plan words
+from core.meta_words import meta_carrier_renews  # lane w35-core: THE NESTED SEARCH's carrier test
+from ensemble.ensemble_member import meta_plan_release  # lane w35-core: THE IMPUTER'S OWN ENTRY on a refusal
 from core.meta_iterimp_words import (
     II_OWNER_CAPABILITIES, II_OWNER_KIND, II_OWNER_STORE, II_OWNER_FAMILY, II_OWNER_NESTED_KIND,
     II_OWNER_INDEX, II_OWNER_MASK, II_OWNER_MARK, II_OWNER_MISSING, II_OWNER_POSTERIOR, II_OWNER_MAX_ITER,
     II_OWNER_TOL, II_OWNER_NNF, II_OWNER_STRATEGY, II_OWNER_FILL, II_OWNER_ORDER, II_OWNER_SKIP, II_OWNER_SEED_LO,
     II_OWNER_SEED_HI, II_OWNER_INDICATOR, II_OWNER_KEEP_EMPTY, II_OWNER_QSELECT, II_OWNER_STATS, II_OWNER_WORK,
-    II_OWNER_REGION, II_OWNER_HEAD,
+    II_OWNER_REGION, II_OWNER_HEAD, II_OWNER_RENEW,
 )
 
 #: The C library's words for an RFE importance_getter path of more than one step (c_pending: the nested META's clone
@@ -109,16 +111,8 @@ comptime RFE_GETTER_DEPTH = (
     "meta-estimator's best_estimator_, estimator_ or final_estimator_, then the leaf's attribute; c_pending: a longer "
     "path needs each nested meta-estimator's named values kept with its clone, core/meta_admit.mojo): "
 )
-#: A supplied IterativeImputer estimator that is a meta-estimator made by ANOTHER Mojolearn library in this process
-#: (device='cpu' under a GPU library, or the identical library under a fast one: core/meta_admit.mojo
-#: `_meta_nested_foreign`). Lane w33-iterimp serves every meta-estimator of THIS library (`_admit_iterimp`, THE NESTED
-#: META); the imputer's owner makes its step states on this library's route from the plan words, which for a foreign
-#: clone name the other library's plan store, so such a clone is refused in words (c_pending: the owner would keep the
-#: other library's member entry and route with the words, as a foreign leaf's plan does).
-comptime ITERIMP_NESTED_FOREIGN = (
-    "NotImplementedError: mojolearn core C API: IterativeImputer's estimator is a meta-estimator made by another "
-    "Mojolearn library (another device or numeric_mode); make it on the IterativeImputer's own library: "
-)
+# (Deleted, lane w35-core 2026-12-12: ITERIMP_NESTED_FOREIGN, the refusal of a meta-estimator another Mojolearn library
+# made as IterativeImputer's estimator; served: `_admit_iterimp` THE NESTED META OF THE OTHER LIBRARY.)
 
 
 def meta_admit_select_serves(e: SchemaEstimator) -> Bool:
@@ -128,10 +122,14 @@ def meta_admit_select_serves(e: SchemaEstimator) -> Bool:
 
 
 def meta_admit_select(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
-                      mut nested: List[MetaNested]) raises -> MemberPlan:
-    """The admitted plan of RFE or IterativeImputer (module note). Once per META construction."""
+                      mut nested: List[MetaNested], renew: Int) raises -> MemberPlan:
+    """The admitted plan of RFE or IterativeImputer (module note). `renew`: the code address of
+    model_selection/meta_admit_search.mojo `meta_iterimp_renew_v1` (`meta_iterimp_renew_address`), which an
+    IterativeImputer over a search or a carrier of a search keeps (core/meta_iterimp_words.mojo II_OWNER_RENEW); the
+    callers pass it, as this module cannot import the search admission (it imports this one). Once per META
+    construction."""
     if e.kind == META_ITERIMP:
-        return _admit_iterimp(e, keys, values, nested)
+        return _admit_iterimp(e, keys, values, nested, renew)
     return _admit_rfe(e, keys, values, nested)
 
 
@@ -573,33 +571,48 @@ def _iterimp_own(clone: MetaNested, mut own: List[Float64]):
     member_plan_own_words(clone.plan, clone.aux, own)
 
 
-def _iterimp_meta_ok(clone: MetaNested) -> Bool:
-    """THE NESTED META (lane w33-iterimp): a nested meta-estimator clone of THIS library: its six plan words name the
-    deep copy of its plan store entry the clone owns alone (`owned` == [params[1]], core/meta_admit.mojo
-    `_own_meta_clone`), never another library's state (a negative `owned` word, `_meta_nested_foreign`). A handful of
-    compares, once per construction."""
-    if len(clone.plan.params) != META_PARAM_COUNT or len(clone.owned) != 1:
+def _iterimp_renewed(clone: MetaNested) -> Bool:
+    """THE PER-STEP RENEW (lane w35-core): the supplied estimator is a search or a carrier of a search, cloned from a
+    state of THIS library (a clone the other library made is run as cloned, as a carrier's renew keeps such a search:
+    ensemble/meta_admit_named.mojo `meta_carrier_renew`). A few compares, once per construction."""
+    if clone.plan.family != MEMBER_FAMILY_ENSEMBLE or len(clone.plan.params) != META_PARAM_COUNT:
         return False
-    return (clone.owned[0] > 0 and clone.owned[0] == Int(clone.plan.params[1])
-            and Int(clone.plan.params[0]) != META_ITERIMP)
+    for k in range(len(clone.owned)):  # small-loop(the clone's one owned word)
+        if clone.owned[k] < 0:
+            return False  # the other library's clone (core/meta_admit.mojo `_meta_nested_foreign`)
+    var kind = Int(clone.plan.params[0])
+    if kind == META_SEARCH_CLASSIFIER or kind == META_SEARCH_REGRESSOR:
+        return clone.source != 0
+    return meta_carrier_renews(clone.plan)
 
 
 def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
-                   mut nested: List[MetaNested]) raises -> MemberPlan:
+                   mut nested: List[MetaNested], renew: Int) raises -> MemberPlan:
     """The C IterativeImputer's plan (module note): core/meta_iterimp_owner.mojo's entry on this library's Prep route,
-    its NEW words from the finals.
-    THE NESTED META (lane w33-iterimp, 2026-12-12; was refused ITERIMP_NESTED_META, wave32 w32-meta item 6): a supplied
-    estimator that is a meta-estimator of this library (a Pipeline, Bagging, Stacking, Voting, AdaBoost, OneVsRest,
-    CalibratedClassifierCV, MultiOutput, TransformedTargetRegressor, ...) is cloned as every carrier clones it
-    (`meta_nested_of_handle`: its plan store entry deep-copied; a search, a carrier over a search and an IterativeImputer
-    are refused there in words, as for every kind that admits nothing per fit). Its six plan words are the owner's
-    estimator words, so every imputation step's state is made from that copy (x_prep/iterimp_run.mojo `_member_step`:
-    `member_new` on the nested plan, as Bagging's units over a nested Pipeline) and refitted on that step's rows; the
-    copy's handle is the plan's word II_OWNER_STORE: the IMPUTER PLAN owns it from here (released with the plan's other
-    store words, core/meta_words.mojo `meta_admit_handle`; deep-copied with the plan by core/meta_admit.mojo
-    `_own_meta_clone`: wave33-core-causes.md items A and B), so the clone handed to `nested` (for the record's nested
-    settings and fit-stage checks) owns nothing. Clone, save and load make the imputer again by name (the settings
-    hand-over), which admits a fresh copy. A meta-estimator of another library: ITERIMP_NESTED_FOREIGN."""
+    its NEW words from the finals. The supplied estimator is cloned as every carrier clones it (`meta_nested_of_handle`)
+    and its six (a meta-estimator) or NEW words (a leaf) are the owner's estimator words; every imputation step's state
+    is made from them (x_prep/iterimp_run.mojo `_member_step`: `member_new` on the nested plan, as Bagging's units over
+    a nested Pipeline) and refitted on that step's rows.
+    THE IMPUTER'S OWN ENTRY (lane w35-core, 2026-12-12; core/meta_iterimp_words.mojo II_OWNER_STORE): when the clone
+    owns anything, it is minted as the one nested plan of a plan store entry of its own (`meta_admit_plan`, the tail
+    every META kind shares: one body for the adoption, its cleanup and its refusals), which word 1 names and the IMPUTER
+    PLAN owns: released with it (core/meta_words.mojo `meta_admit_handle`), deep-copied with it (core/meta_admit.mojo
+    `_own_meta_clone`, a holder's `meta_plan_clone`). What it owns:
+      * THE NESTED META (lane w33-iterimp; wave33-core-causes.md A, B): a meta-estimator's plan store copy (`owned`);
+      * THE NESTED CV SPLITTER (wave33-core-causes.md D, second item; was: no holder, leaked once per construction and
+        a candidate's copy named the source's spec): a RidgeCV / LassoCV / ElasticNetCV / LogisticRegressionCV with a
+        splitter cv, its minted spec (`specs`), released once, with the entry, and minted again for each copy;
+      * THE NESTED META OF THE OTHER LIBRARY (was refused ITERIMP_NESTED_FOREIGN; AGENTS.md part 4 "No release without CPU
+        and GPU working"): device='cpu' under a GPU library, or the other numeric_mode: the clone THAT library made
+        (`foreign`, pair (0, H)); the owner runs every step on that library's member and route (`seam_meta_iterimp_wrapped`),
+        as a carrier runs such a nested meta-estimator, and the save writes the steps through that library;
+      * THE NESTED SEARCH (wave33-core-causes.md D; was refused "a search is not taken as the nested estimator ..."): a
+        search, or a carrier of a search, its source state (`sources`): admitted AGAIN at every imputation step for that
+        step's rows, targets and classes, as scikit-learn clones the estimator per step (word II_OWNER_RENEW: `renew`,
+        model_selection/meta_admit_search.mojo `meta_iterimp_renew_v1`); the imputer state holds the caller's estimator
+        (core/meta_words.mojo `meta_iterimp_renews`).
+    The clone handed to `nested` (the record's nested settings and fit-stage checks) owns nothing. Clone, save and load
+    make the imputer again by name (the settings hand-over), which admits fresh copies."""
     var words = List[Float64](length=II_OWNER_HEAD, fill=0.0)
     words[II_OWNER_KIND] = Float64(META_ITERIMP)
     words[II_OWNER_FAMILY] = -1.0
@@ -607,15 +620,20 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     var tail = List[Float64]()
     var own = List[Float64]()  # lane nested-meta P3 a4: the supplied estimator's own words (`_iterimp_own`)
     var kept = List[MetaNested]()  # the supplied estimator's clone, handed to `nested` once the plan is made
+    var store = 0  # THE IMPUTER'S OWN ENTRY (doc above), once minted: the refusal below releases it
     var estimator = _given(e, keys, values, String("estimator"))
     if estimator.kind == SCHEMA_VALUE_ESTIMATOR:
-        var clone = meta_nested_of_handle(Int(estimator.integer))
-        if clone.plan.family == MEMBER_FAMILY_ENSEMBLE:
-            if not _iterimp_meta_ok(clone):
-                var name = clone.name.copy()
-                meta_nested_release(clone)
-                raise Error(String(ITERIMP_NESTED_FOREIGN) + name)
-            words[II_OWNER_STORE] = clone.plan.params[1]  # THE NESTED META: the copy the plan owns (doc above)
+        # search_ok / carrier_ok (lane w35-core): THE NESTED SEARCH is admitted again at every step (doc above)
+        var clone = meta_nested_of_handle(Int(estimator.integer), 0, True, True)
+        if clone.plan.family == MEMBER_FAMILY_ENSEMBLE and (
+                len(clone.plan.params) != META_PARAM_COUNT or len(clone.owned) != 1):
+            meta_nested_release(clone)
+            raise Error("member ABI: IterativeImputer's meta-estimator clone holds its six words and one copy")
+        var renews = _iterimp_renewed(clone)
+        if renews and renew == 0:
+            meta_nested_release(clone)
+            raise Error("member ABI: an IterativeImputer over a search takes the per-step renew's entry from its "
+                + "caller (model_selection/meta_admit_search.mojo `meta_iterimp_renew_address`)")
         # lane nested-meta P3 a4 (was refused as META_NESTED_OPTIONS): the leaf's fit option words and flags, its
         # call-stage words and its lent array words go into the owner's words after the bounds (`_iterimp_own`), and
         # the owner's NEW puts them back on its plan (x_prep/meta_iterimp_owner.mojo `_own_words`), so every step's
@@ -625,18 +643,28 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
         words[II_OWNER_NESTED_KIND] = Float64(clone.plan.kind)
         words[II_OWNER_INDEX] = Float64(clone.index)
         words[II_OWNER_MASK] = Float64(clone.mask)
+        words[II_OWNER_RENEW] = Float64(renew) if renews else 0.0
         tail = clone.plan.params.copy()
+        var owns = len(clone.owned) > 0 or clone.cv_spec != 0
         kept.append(clone^)
+        if owns:
+            # THE IMPUTER'S OWN ENTRY: `meta_admit_plan` adopts the clone's copy, spec, foreign clone and source (and
+            # releases them itself on a refusal); `kept` then owns nothing
+            var holder = meta_admit_plan(META_ITERIMP, 0.0, 0, 0, False, kept, List[Float64](), List[Int](),
+                                         List[Float64](), List[List[Int32]](), List[List[Int32]]())
+            store = meta_admit_handle(holder)
+            words[II_OWNER_STORE] = Float64(store)
     var plan = MemberPlan()
     try:
         plan = _iterimp_plan(e, keys, values, words^, tail, own)
     except error:
+        if store != 0:
+            meta_plan_release(store)  # with everything it adopted
         for u in range(len(kept)):  # small-loop(the one supplied estimator's clone, on a refusal only)
-            meta_nested_release(kept[u])  # its plan store copy (a nested META) and cv spec go with the refusal
+            meta_nested_release(kept[u])  # what it still owns (nothing once adopted above)
         raise error^
     for u in range(len(kept)):  # small-loop(the one supplied estimator's clone)
-        kept[u].owned = List[Int]()  # THE NESTED META: the plan's word II_OWNER_STORE owns the copy now
-        nested.append(kept[u].copy())
+        nested.append(kept[u].copy())  # owns nothing (adopted by the entry, or never owned anything)
     return plan^
 
 

@@ -118,8 +118,10 @@ CHILD MEMBERs through their own walk (`_iterimp_view`: the owner's steps, `seam_
 supplied estimator's plan with its class count) and loaded on the plan the loaded imputer holds
 (`_iterimp_step_plan`: `seam_meta_iterimp_nested_plan`, the family and kind checked, the saved NEW words and class
 count). The supplied estimator's settings are the NAMED value as for every META (a foreign one by its library: THE
-FOREIGN CHILD); its step states are always this library's (the owner makes their plan on this library's route), so a
-FOREIGN mark under an imputer is refused. The loaded imputer transforms with the same bits as the saved one.
+FOREIGN CHILD); its step states are this library's, except over a meta-estimator another library made (lane w35-core:
+the imputer's own plan store entry holds that library's clone, pair (0, H), and the owner makes each step on that
+library's member): those are written by that library as FOREIGN nodes (`MetaForeignNested`) and loaded through it on
+the imputer's step plan (`_load_foreign_nested`). The loaded imputer transforms with the same bits as the saved one.
 
 A NESTED STATE ON A GPU COLUMN (audit r8-core): saved as its plain save is. The walk's EXPORT carries no device flag,
 so every member answers host words (core/member_abi.mojo WHERE THE WORDS LIVE; a device-only block comes down once
@@ -1937,10 +1939,13 @@ def meta_foreign_fitted_handle(held: Int, src: MemberPlan, src_state: Int, keys:
     return made
 
 
-def _load_foreign_nested(mut r: _Reader, state: Int, u: Int, mut plan: MemberPlan) raises -> Int:
+def _load_foreign_nested(mut r: _Reader, state: Int, u: Int, mut plan: MemberPlan, held: MemberPlan,
+                         iterimp: Bool) raises -> Int:
     """A FOREIGN node of a META's nested states (a fitted nested meta-estimator's model file, lane meta-rest): `plan`
     set to the one nested state `u` of the META `state` is made on (`seam_meta_state_nested_plan`: the kind the file
-    names must be the one the META holds there), then the file loaded BY ITS LIBRARY (forwarded mojolearn_model_load;
+    names must be the one the META holds there; lane w35-core: for an IterativeImputer, `iterimp`, its step plan `held`,
+    the other library's member, route and words its owner holds, of the kind the file names, as `_iterimp_step_plan`
+    checks a CHILD's), then the file loaded BY ITS LIBRARY (forwarded mojolearn_model_load;
     this library's `meta_archive_load` for its own word), its fitted member state taken out of the state that load made
     (a fresh unfitted state of the same plan put in its place, so that state's free frees only what it still holds)
     and that state freed in its library. Answers the fitted member state: the META's IMPORT takes it. A refusal frees
@@ -1950,7 +1955,14 @@ def _load_foreign_nested(mut r: _Reader, state: Int, u: Int, mut plan: MemberPla
     if node.family != MEMBER_FAMILY_ENSEMBLE:
         raise Error("ValueError: mojolearn: the model bytes are malformed: a nested state of another library is member "
             + "family " + String(node.family) + ", not a meta-estimator")
-    plan = seam_meta_state_nested_plan(state, u, node.family, node.kind)
+    if iterimp:
+        if held.family != node.family or held.kind != node.kind:
+            raise Error("ValueError: mojolearn: the model bytes hold an imputation step of member family "
+                + String(node.family) + " kind " + String(node.kind) + " where this IterativeImputer's estimator is "
+                + "family " + String(held.family) + " kind " + String(held.kind))
+        plan = held.copy()
+    else:
+        plan = seam_meta_state_nested_plan(state, u, node.family, node.kind)
     var kept = 0
     if node.own():
         var made = meta_archive_load(node.address, node.length, ARCHIVE_DEVICE_DEFAULT)
@@ -2213,16 +2225,14 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
                     step_plan = seam_meta_iterimp_nested_plan(state)
                 for u in range(m):  # small-loop(the nested states of one META, in member order)
                     var mark = r.word("a nested state mark")  # version 2 (lane meta-rest)
-                    if mark == _MARK_FOREIGN and iterimp:
-                        # lane iterimp-save: an imputer's step states are always this library's (never written)
-                        raise Error("ValueError: mojolearn: the model bytes are malformed: an IterativeImputer's "
-                            + "imputation step is never another library's state")
                     if mark == _MARK_FOREIGN:
                         # THE FOREIGN CHILD: the fitted nested state its library loaded; the plan this META holds
-                        # there keeps its words (they name this META's own copy in that library)
+                        # there keeps its words (they name this META's own copy in that library). Lane w35-core: an
+                        # IterativeImputer over a meta-estimator another library made writes its steps so too (was
+                        # refused "never another library's state"), each on the step plan its owner holds
                         var outer_plan = MemberPlan()
                         var foreign_sub = r.child("a nested state of another library", depth + 1)
-                        var taken = _load_foreign_nested(foreign_sub, state, u, outer_plan)
+                        var taken = _load_foreign_nested(foreign_sub, state, u, outer_plan, step_plan, iterimp)
                         handles.append(Int64(taken))
                         plans.append(outer_plan.copy())
                         nested_words.append(outer_plan.params.copy())

@@ -418,7 +418,15 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
                     handles.append(0)
                     families.append(-1)
                     continue
-                handles.append(_clone_unit(record, view, u, foreign))
+                if ((kind == META_UNION or kind == META_COLUMNS) and u < len(view.states) and view.states[u] == 0
+                        and u < len(record.nested_index)):
+                    # lane w35-core: AN EMPTY SELECTION's entry (ensemble/ensemble_member.mojo `_fit_union`) was left
+                    # unfitted, as scikit-learn leaves it: its named_transformers_ value is that unfitted estimator, a
+                    # NEW state made by name from the entry's settings
+                    handles.append(meta_named_state(record.nested_index[u], record.nested_keys[u],
+                                                    record.nested_values[u]))
+                else:
+                    handles.append(_clone_unit(record, view, u, foreign))
                 families.append(view.plans[u].family)
                 u += 1
             return _handles_result(name.copy(), handles, families)

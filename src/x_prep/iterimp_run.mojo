@@ -84,6 +84,12 @@ from x_prep.prep_encode_imputer_run import (
     ImputerFit, ImputerApply, imputer_fit_stage, imputer_transform_stage, imputer_transform_stage_kept)
 from core.prep_kinds import IMP_CONSTANT  # audit layer-ens: moved from x_prep/prep_encode_imputer_run.mojo
 from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved there unchanged
+# lane w35-core (THE PER-STEP RENEW): the search admission's entry by its code address (word II_OWNER_RENEW), so the
+# prep stack calls it without importing it (an import cycle through the owner)
+from core.meta_iterimp_words import II_RENEW_STEP, II_RENEW_RELEASE
+from core.entry_table import EntryRef, entry_ref_call
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.meta_words import meta_admit_handle
 from core.normal_dist_helpers_run import truncnorm_draws
 from core.member_class_weight import member_cw_from_values, member_cw_values_refusal
 from core.member_abi import (
@@ -1014,7 +1020,11 @@ struct IterImpMember(Copyable, Movable):
     members row 13): the old `marker_word` (the deleted Python door's word
     [13]) was never set by the core owner, and the schema form does not read
     word [13] (cluster/xneighbors_member.mojo LP_UNLABELED_CODES), so -1 was
-    fitted as one more class."""
+    fitted as one more class. `renew` (lane w35-core, THE PER-STEP RENEW): 0,
+    or the code address of the search admission's entry (word II_OWNER_RENEW)
+    that admits a search, or a carrier of a search, again for each step
+    (`iterimp_renew_step`) from the imputer's own plan store entry `store`
+    (word II_OWNER_STORE)."""
     var plan: MemberPlan
     var borrows: Bool
     var posterior: Bool
@@ -1022,6 +1032,8 @@ struct IterImpMember(Copyable, Movable):
     var code_dtype: Int
     var cw_refusal: String
     var unlabeled: Bool
+    var renew: Int
+    var store: Int
 
     def __init__(out self, var plan: MemberPlan, borrows: Bool, posterior: Bool):
         self.plan = plan^
@@ -1031,6 +1043,8 @@ struct IterImpMember(Copyable, Movable):
         self.code_dtype = MEMBER_I32
         self.cw_refusal = String("")
         self.unlabeled = False
+        self.renew = 0
+        self.store = 0
 
 
 def iterimp_marker_code(classes: List[Float32]) -> Int:
@@ -1078,8 +1092,12 @@ struct IterImpMemberFit(Movable):
     values (`classes`, empty for a regressor: PACK publishes them as the
     estimator's labels and sets the plan's class count); every step's fit
     notices in step order; `n_iter`, `rng`; the result's (n, `cols`) words
-    at `out_offset` of arena `out_handle`."""
+    at `out_offset` of arena `out_handle`. `entries` (lane w35-core, THE
+    PER-STEP RENEW): each renewed step's admitted plan store entry, released
+    after the states (`iterimp_member_free`); empty for every other
+    estimator."""
     var states: List[Int]
+    var entries: List[Int]
     var seq_j: List[Int]
     var seq_nbl: List[List[Int]]
     var classes: List[List[Float32]]
@@ -1092,6 +1110,7 @@ struct IterImpMemberFit(Movable):
 
     def __init__(out self):
         self.states = List[Int]()
+        self.entries = List[Int]()
         self.seq_j = List[Int]()
         self.seq_nbl = List[List[Int]]()
         self.classes = List[List[Float32]]()
@@ -1116,6 +1135,52 @@ def iterimp_member_free(member: IterImpMember, mut fit: IterImpMemberFit):
         except:
             pass  # member_call_of builds words only; a state that cannot be freed is the store's
     fit.states = List[Int]()
+    iterimp_renew_release(member.renew, fit.entries)  # lane w35-core: after the states made from them
+
+
+@always_inline
+def _renew_entry(renew: Int) -> EntryRef:
+    """The search admission's entry at code address `renew` (word II_OWNER_RENEW: the code stays loaded for the
+    process, as every member entry a plan names)."""
+    var word = renew
+    var call = UnsafePointer(to=word).bitcast[NativeDescriptorCall]()[]
+    _ = word
+    return EntryRef(call, 0)
+
+
+def iterimp_renew_step(member: IterImpMember, y: MemberMatrix, classes: Int, rows: Int,
+                       cols: Int) raises -> MemberPlan:
+    """THE PER-STEP RENEW (lane w35-core): the supplied search, or carrier of a search, admitted again for ONE
+    imputation step (model_selection/meta_admit_search.mojo `meta_iterimp_renew_v1`, II_RENEW_STEP): its plan for the
+    step's `rows` x `cols` training block, its y (a regressor's float32 targets, `classes` 0; a classifier's int32
+    codes over `classes`), as scikit-learn fits a clone of the estimator at every step. The caller owns the plan's
+    entry (`iterimp_renew_release`). Once per step of such an estimator only; every other estimator never calls it."""
+    var fresh = MemberPlan()
+    var addresses: List[Int] = [Int(UnsafePointer(to=fresh)), Int(UnsafePointer(to=member.plan)),
+                                Int(UnsafePointer(to=y))]
+    var ints: List[Int] = [member.store, classes, rows, cols]
+    _ = entry_ref_call(_renew_entry(member.renew), II_RENEW_STEP, addresses, ints, List[Float64]())
+    _ = y  # read through its address above
+    _ = len(fresh.params)  # assigned through its address above
+    return fresh^
+
+
+def iterimp_renew_release(renew: Int, mut entries: List[Int]):
+    """Each renewed step's admitted plan store entry of `entries` released (II_RENEW_RELEASE), the list emptied; never
+    raises. One compare for an estimator that is not renewed."""
+    if renew == 0 or len(entries) == 0:
+        entries = List[Int]()
+        return
+    var entry = _renew_entry(renew)
+    for k in range(len(entries)):  # driver-loop: over the renewed imputation steps (one entry each)
+        if entries[k] == 0:
+            continue
+        try:
+            var ints: List[Int] = [entries[k]]
+            _ = entry_ref_call(entry, II_RENEW_RELEASE, List[Int](), ints, List[Float64]())
+        except:
+            pass  # never raises: an entry already gone is the store's
+    entries = List[Int]()
 
 
 def _others(dk: Int, j: Int) -> List[Int]:
@@ -1282,6 +1347,31 @@ def _member_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Flo
     return (h2, qx)
 
 
+@always_inline
+def _member_fit_put[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Float64], member: IterImpMember,
+                                      plan: MemberPlan, mut fit: IterImpMemberFit, gathered: _Gathered, xt: Int,
+                                      n: Int, dk: Int, j: Int, nc: Int, mut rng: UInt64) raises -> Tuple[Int, Int]:
+    """A regressor step's FIT and put (moved unchanged out of `_member_step`, lane w35-core, so a renewed step's plan
+    takes the same body): a new state of `plan` on the gathered training rows (host float32 views), kept in
+    `fit.states`, then `_member_put`."""
+    var a = gathered.a
+    var call = member_new(plan)
+    fit.states.append(call.state)  # freed by iterimp_member_free on every path
+    fit.classes.append(List[Float32]())
+    call.x = MemberMatrix(a + 4 * gathered.go, gathered.mob, nc)
+    call.y = MemberMatrix(a + 4 * gathered.gy, gathered.mob, 1)
+    member_fit_own(plan, call)  # lane nested-meta P3 a4: the estimator's own fit words and lent words
+    _ = runner.member(plan, MEMBER_OP_FIT, call)
+    if member.borrows:
+        member_own(plan, call.state)  # THE LIFETIME RULE: the arena goes at the step's end
+    member_notices_take(plan, call.state, fit.notices)
+    if gathered.m == 0:
+        runner.release(gathered.handle)
+        return (II_NONE, 0)
+    return _member_put(runner, work_on, bounds, plan, call.state, member.posterior, List[Float32](),
+                       member.code_dtype, gathered, xt, n, dk, j, nc, rng)
+
+
 def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Float64], member: IterImpMember,
                                    mut fit: IterImpMemberFit, xt: Int, mask: Int, n: Int, dk: Int, j: Int,
                                    nbl: List[Int], mut rng: UInt64) raises -> Tuple[Int, Int]:
@@ -1297,27 +1387,18 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
     var nc = len(nbl)
     var gathered = _member_gather(runner, work_on, xt, mask, n, dk, j, nbl, True)
     var a = gathered.a
-    var classes = List[Float32]()
     if not member.classifier:
-        # FIT: a new state on the gathered training rows (host float32 views)
-        var call = member_new(member.plan)
-        fit.states.append(call.state)  # freed by iterimp_member_free on every path
-        fit.classes.append(List[Float32]())
-        call.x = MemberMatrix(a + 4 * gathered.go, gathered.mob, nc)
-        call.y = MemberMatrix(a + 4 * gathered.gy, gathered.mob, 1)
-        member_fit_own(member.plan, call)  # lane nested-meta P3 a4: the estimator's own fit words and lent words
-        _ = runner.member(member.plan, MEMBER_OP_FIT, call)
-        if member.borrows:
-            member_own(member.plan, call.state)  # THE LIFETIME RULE: the arena goes at the step's end
-        member_notices_take(member.plan, call.state, fit.notices)
-        if gathered.m == 0:
-            runner.release(gathered.handle)
-            return (II_NONE, 0)
-        return _member_put(runner, work_on, bounds, member.plan, call.state, member.posterior, classes,
-                           member.code_dtype, gathered, xt, n, dk, j, nc, rng)
+        if member.renew != 0:
+            # THE PER-STEP RENEW (lane w35-core): a search (or a carrier of one) admitted again for this step's rows
+            # and targets, its entry kept from here (freed by iterimp_member_free on every path, after the state)
+            var renewed = iterimp_renew_step(member, MemberMatrix(a + 4 * gathered.gy, gathered.mob, 1), 0,
+                                             gathered.mob, nc)
+            fit.entries.append(meta_admit_handle(renewed))
+            return _member_fit_put(runner, work_on, bounds, member, renewed, fit, gathered, xt, n, dk, j, nc, rng)
+        return _member_fit_put(runner, work_on, bounds, member, member.plan, fit, gathered, xt, n, dk, j, nc, rng)
     # A classifier: the step's classes and codes, then FIT on the codes
     var y = a + 4 * gathered.gy
-    classes = iterimp_class_values(y, gathered.mob)
+    var classes = iterimp_class_values(y, gathered.mob)
     var codes = iterimp_class_codes(y, gathered.mob, classes)
     if member.cw_refusal.byte_length() > 0:
         # A class_weight the estimator refuses (lane mf-left4): its own words,
@@ -1333,7 +1414,15 @@ def _member_step[R: IterImpRunner](mut runner: R, work_on: Bool, bounds: List[Fl
         if marker >= 0:
             iterimp_unlabeled_codes(codes, gathered.mob, marker)
             _ = classes.pop(marker)
-    var step_plan = member.plan.copy()
+    var step_plan: MemberPlan
+    if member.renew != 0:
+        # THE PER-STEP RENEW (lane w35-core): admitted again over this step's codes and class count, its entry kept
+        # from here (freed by iterimp_member_free on every path, after the state)
+        step_plan = iterimp_renew_step(member, MemberMatrix(Int(codes.unsafe_ptr()), gathered.mob, 1, MEMBER_I32),
+                                       len(classes), gathered.mob, nc)
+        fit.entries.append(meta_admit_handle(step_plan))
+    else:
+        step_plan = member.plan.copy()
     step_plan.classes = len(classes)
     # A class_weight dict keyed by the target's values (lane mf-adm3): the
     # table over this step's classes, as the step's own fit reads the dict

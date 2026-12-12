@@ -49,7 +49,8 @@ EXPECTED VALUES ARE DERIVED INDEPENDENTLY, never read from the class under test:
               c0 c1 c2: the nested by-name renew (word 3) beside the nested search's (word 5); predict equals by hand.
       case 11 a Pipeline inside cross_val_score (each fold's score by hand), StackingRegressor (meta features over
               KFold(2) by hand) and BaggingRegressor (n_estimators=1, bootstrap=False: equals its one fitted unit).
-      case 12 (lane w33-compose-audit) an empty ColumnTransformer selection refused before any fit; FeatureUnion with
+      case 12 (lane w33-compose-audit; lane w35-core) an empty ColumnTransformer selection left unfitted with no output
+              column (transform = the passthrough entry alone, names, state blob); FeatureUnion with
               verbose_feature_names_out=False over two scalers refused naming ['x0', 'x1', 'x2'] (Counter.most_common);
               HalvingGridSearchCV with factor=0.5 refused at admission (n_iterations_ = -1, worked by hand).
       case 13 an IterativeImputer(Pipeline) plan taken as a nested plan (a search candidate's) owns its own copy of the
@@ -83,6 +84,7 @@ from core.member_host_door import member_host_nested
 from core.seam_meta import seam_meta_names_out
 from ensemble.meta_admit import meta_nested_of_plan, meta_nested_release  # case 13
 from core.meta_iterimp_words import II_OWNER_STORE, II_OWNER_HEAD
+from ensemble.ensemble_member import meta_plan_wrapped  # case 13 (lane w35-core: the imputer's own entry)
 
 comptime _ROWS = 12
 comptime _COLS = 3
@@ -955,9 +957,13 @@ def _case_round_trips() raises -> Bool:
 
 def _case_audit_refusals() raises -> Bool:
     """Case 12 (lane w33-compose-audit), each expected value worked by hand:
-    (a) ColumnTransformer([("a", StandardScaler(), []), ("b", "passthrough", [0, 1, 2])]): entry 0 selects no column,
-        so its fit is refused in words ("selects no column") instead of fitting StandardScaler on every column (the
-        member set reads column count 0 as all).
+    (a) ColumnTransformer([("a", StandardScaler(), []), ("b", "passthrough", [0, 1, 2])]): entry 0 selects no column.
+        Lane w35-core (was refused "selects no column"; before that StandardScaler was fitted on EVERY column, the
+        member set reading column count 0 as all): scikit-learn leaves entry "a" unfitted and gives it no output
+        column, so transform(X) is entry "b" alone, X itself: 12 x 3, every word X's (bit for bit, float32 widened);
+        get_feature_names_out is ['b__x0', 'b__x1', 'b__x2'] (verbose prefixes; "a" is skipped); the state blob of the
+        fitted ColumnTransformer (its unfitted entry saved as a nested member with no state) loads back to the same
+        transform word for word.
     (b) FeatureUnion([("a", StandardScaler()), ("b", MinMaxScaler())], verbose_feature_names_out=False): both name
         x0 x1 x2, each twice; Counter.most_common(6) keeps the three (count 2), sorted: "Output feature names:
         ['x0', 'x1', 'x2'] are not unique."
@@ -985,7 +991,19 @@ def _case_audit_refusals() raises -> Bool:
         ckw.keys.append(String("transformers"))
         ckw.values.append(listed^)
         ct = pb_new(String("ColumnTransformer"), ckw)
-        ok = pb_fit_refusal(ct, x, _ROWS, _COLS, List[Float32]()).find("selects no column") >= 0
+        pb_fit(ct, x, _ROWS, _COLS, List[Float32]())
+        var out = f64s(pb_call(ct, String("transform"), x, _ROWS, _COLS)[0])
+        ok = len(out) == _ROWS * _COLS
+        for i in range(min(len(out), _ROWS * _COLS)):  # small-loop(oracle: X itself, 12 x 3)
+            ok = ok and out[i] == Float64(x[i])
+        var ct_names = _names(ct)
+        ok = (ok and len(ct_names) == 3 and ct_names[0] == "b__x0" and ct_names[1] == "b__x1"
+              and ct_names[2] == "b__x2")
+        var loaded = pb_state_load(pb_state_save(ct))
+        try:
+            ok = ok and _same(out, f64s(pb_call(loaded, String("transform"), x, _ROWS, _COLS)[0]))
+        finally:
+            pb_free(loaded)
         var ukw = Kw()
         var handles: List[Int] = [std, mm]
         ukw.put_estimators(String("transformer_list"), [String("a"), String("b")], handles)
@@ -1024,8 +1042,10 @@ def _case_iterimp_nested_plan() raises -> Bool:
     """Case 13 (wave33-core-causes B): the plan of IterativeImputer(estimator=Pipeline([StandardScaler,
     LinearRegression])) taken as a nested plan (`meta_nested_of_plan`, every candidate of a GridSearchCV over an
     IterativeImputer base) is admitted (was refused "a meta member takes six parameters"); by hand: the copy owns one
-    new entry, named by the plan's word 1 (II_OWNER_STORE) AND the nested Pipeline's word 1 (II_OWNER_HEAD + 2), and it
-    is not the imputer state's own entry. IterativeImputer() over its built-in ridge: admitted, owning nothing."""
+    new entry, named by the plan's word 1 (II_OWNER_STORE), not the imputer state's own entry; lane w35-core (THE
+    IMPUTER'S OWN ENTRY): that entry holds the Pipeline's plan, whose word 1 names a Pipeline entry of the COPY's (not
+    the source's), while the source's held Pipeline word 1 is its admission's tail word II_OWNER_HEAD + 2; no foreign
+    pair. IterativeImputer() over its built-in ridge: admitted, owning nothing."""
     var scale = pb_new0(String("StandardScaler"))
     var lr = pb_new0(String("LinearRegression"))
     var pipe = 0
@@ -1044,8 +1064,12 @@ def _case_iterimp_nested_plan() raises -> Bool:
         var own_store = Int(own_plan.params[II_OWNER_STORE])
         var nested = meta_nested_of_plan(own_plan.copy())
         var made = Int(nested.plan.params[II_OWNER_STORE])
+        var foreign = 1
+        var source_held = meta_plan_wrapped(own_store, foreign)
+        var copy_held = meta_plan_wrapped(made, foreign)
         ok = (own_store != 0 and len(nested.owned) == 1 and nested.owned[0] == made and made != own_store
-              and Int(nested.plan.params[II_OWNER_HEAD + 2]) == made)
+              and foreign == 0 and Int(source_held.params[1]) == Int(own_plan.params[II_OWNER_HEAD + 2])
+              and Int(copy_held.params[1]) != 0 and Int(copy_held.params[1]) != Int(source_held.params[1]))
         meta_nested_release(nested)
         plain = pb_new0(String("IterativeImputer"))
         var leaf = meta_nested_of_plan(member_state_find(plain)[].plan.copy())
@@ -1131,9 +1155,9 @@ def test_compose_cases() raises:
             + "answers as the steps by hand (verdict " + String(Int(failed[10])) + ")")
     require(failed[11] == UInt8(0), "a Pipeline inside cross_val_score, StackingRegressor and BaggingRegressor answers "
             + "as by hand (verdict " + String(Int(failed[11])) + ")")
-    require(failed[12] == UInt8(0), "an empty ColumnTransformer selection, repeated names without prefixes and a "
-            + "halving schedule with no iteration are refused with their causes (verdict " + String(Int(failed[12]))
-            + ")")
+    require(failed[12] == UInt8(0), "an empty ColumnTransformer selection is left unfitted with no column (transform, "
+            + "names, state blob by hand), repeated names without prefixes and a halving schedule with no iteration "
+            + "are refused with their causes (verdict " + String(Int(failed[12])) + ")")
     require(failed[13] == UInt8(0), "an IterativeImputer plan over a Pipeline is taken as a nested plan with its own "
             + "copy of the Pipeline's entry (verdict " + String(Int(failed[13])) + ")")
     _ = len(failed)

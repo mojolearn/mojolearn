@@ -21,7 +21,9 @@ from ensemble.ensemble_member import meta_plan_foreign
 def seam_meta_plan_foreign(plan: MemberPlan) raises -> List[Int]:
     """The pairs (nested index u, the other library's C state H) of the META plan store entry `plan` names (lane
     meta-cross: H is that library's unfitted copy of nested meta-estimator u, owned by the entry); empty for a plan of
-    another family, an IterativeImputer plan, or an entry holding none. Once per META node of a save."""
+    another family, an IterativeImputer plan that names no entry, or an entry holding none. An IterativeImputer's own
+    entry (core/meta_iterimp_words.mojo II_OWNER_STORE) holds at most the pair (0, H) of its estimator: the imputer's
+    `estimator` value is nested index 0. Once per META node of a save."""
     var handle = meta_admit_handle(plan)
     if handle == 0:
         return List[Int]()
