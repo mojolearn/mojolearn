@@ -1205,7 +1205,12 @@ def _predict(slot: _Slot, call: _Call) raises:
     # class refuses its predict in these words (bindings/member_spectral_boundary_door.mojo `_spectral_state`:
     # `_fit_X` None and not 'precomputed'); before (lane SFIX-RESTORE) such a state queried training address 0.
     var no_rows = slot[].affinity != _AFF_NN and slot[].affinity != _AFF_PRECOMPUTED
-    if not slot[].fitted or not slot[].keep_state or no_rows:
+    if not slot[].fitted:
+        # scikit-learn's check_is_fitted first (a prediction_data=True state before its fit: NotFittedError, not the
+        # prediction-data words, which name a FITTED state that kept none; parity_b_single_check predict before fit)
+        raise Error("NotFittedError: This " + String(_EST) + " instance is not fitted yet. Call 'fit' with "
+            + "appropriate arguments before using this estimator.")
+    if not slot[].keep_state or no_rows:
         raise Error("mojolearn SpectralClustering.predict: prediction data was not stored. Fit with"
             + " SpectralClustering(prediction_data=True), which keeps the eigenpairs, degrees and"
             + " centroids the Nystrom extension needs (DEVIATION 2860)")
