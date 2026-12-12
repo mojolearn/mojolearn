@@ -22,7 +22,7 @@ blocks, RFC 1951 / 1952) uses the same CRC.
 from std.os import getenv, mkdir, rmdir, remove, listdir
 from std.os.path import isdir
 from std.ffi import c_int, external_call
-from std.memory import unsafe_memcpy
+from std.memory import unsafe_memcpy, bitcast
 
 
 def scratch_dir(word: String) raises -> String:
@@ -79,6 +79,17 @@ def put_le(mut dst: List[UInt8], value: UInt64, width: Int):
     """`value`'s low `width` bytes appended, little-endian."""
     for k in range(width):  # small-loop(one word's bytes)
         dst.append(UInt8((value >> UInt64(8 * k)) & 255))
+
+
+def set_le(mut dst: List[UInt8], at: Int, value: Int, width: Int):
+    """`value`'s low `width` bytes written little-endian at `at` (a header field of a fixture file)."""
+    for k in range(width):  # small-loop(one word's bytes)
+        dst[at + k] = UInt8((value >> (8 * k)) & 255)
+
+
+def set_f32_le(mut dst: List[UInt8], at: Int, value: Float64):
+    """`value` as a little-endian float32 at `at`."""
+    set_le(dst, at, Int(bitcast[DType.uint32](Float32(value))), 4)
 
 
 def get_le(src: List[UInt8], at: Int, width: Int) raises -> Int:
