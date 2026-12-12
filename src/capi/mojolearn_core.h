@@ -1906,7 +1906,11 @@ int64_t mojolearn_estimator_attribute_info(const char *estimator, const char *at
  * ABI 15 (lane core-forms, B6; same bump): MOJOLEARN_LAYOUT_COLUMN_MAJOR at ANY RANK: an attribute of rank above 2
  * (mojolearn_estimator_attribute_shape_n's rank: a GaussianMixture's covariances_, a Conv2d weight_) read with the flag
  * is written in the column-major order of ITS extents (the first axis fastest), once, by the core (no adapter reorders
- * after the copy); a rank-2 read as before. */
+ * after the copy); a rank-2 read as before.
+ * Wave 2 (one rule for flag attributes; signature unchanged): a BYTE attribute answers *dtype MOJOLEARN_DTYPE_BOOL
+ * (16), the kind mojolearn_estimator_attribute_form / _present answer for it, here, in mojolearn_estimator_attribute_item
+ * / _item_shaped and in mojolearn_estimator_attribute_info; the bytes are the same one byte 0 / 1 an element. A list of
+ * byte strings (LMTokenizer tokens) stays MOJOLEARN_DTYPE_U8. */
 int64_t mojolearn_estimator_attribute(const char *estimator, int64_t state, const char *attribute, void *dst,
                                       int64_t dst_bytes, int64_t dst_dtype, int64_t *rows, int64_t *cols,
                                       int64_t *dtype);

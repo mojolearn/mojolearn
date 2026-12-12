@@ -212,6 +212,7 @@ from core.member_schema_run import (
     schema_method_find, schema_attribute_find, schema_attribute_read, schema_attribute_copy, schema_attribute_items,
     schema_attribute_item, schema_attribute_shape,
 )
+from core.member_schema_run import schema_attribute_read_dtype  # w2-core-b item 1: a uint8 flag read answers BOOL
 from core.member_schema_run import schema_attribute_index  # lane capi-root2 (thin6-g3 T11): the one unknown-attribute refusal
 from core.member_schema_run import SchemaAttributeRead  # lane core-forms (B6): a read written column-major at any rank
 from core.result_store import column_major_nd_copy, result_item_bytes  # lane core-forms (B6)
@@ -5767,7 +5768,9 @@ def mojolearn_estimator_attribute_info(estimator: Int, attribute: Int, index: In
         # ABI 11 (audit-p3-n-rand N-1): an attribute whose value is Python's None answers rank 0, dtype NONE
         var none = a.source == SCHEMA_ATTR_NONE
         _put_or_skip(rank, 0 if none else (-2 if a.rank_at >= 0 else a.rank))
-        _put_or_skip(dtype, CAPI_DTYPE_NONE if none else a.dtype)
+        # w2-core-b item 1: a uint8 attribute that is not a list of byte strings is a flag: BOOL, as the read answers
+        var flag = a.dtype == MEMBER_U8 and a.ragged_block < 0
+        _put_or_skip(dtype, CAPI_DTYPE_NONE if none else (_MEMBER_BOOL_WORD if flag else a.dtype))
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -5817,7 +5820,8 @@ def _estimator_attribute_locked(estimator: Int, state: Int, attribute: Int, dst:
             return CAPI_OK
         _put(rows, attr.rows)
         _put(cols, attr.cols)
-        _put(dtype, SCHEMA_DTYPE_TEXT if attr.text else attr.dtype)  # ABI 9: NUL-ended UTF-8 values answer TEXT
+        # ABI 9: NUL-ended UTF-8 values answer TEXT; w2-core-b: a uint8 flag read BOOL, as its presented read
+        _put(dtype, schema_attribute_read_dtype(attr, which >= 0 and e.attributes[which].ragged_block >= 0))
         if dst != 0:
             var nd_done = False
             if (dst_dtype >= 0 and (dst_dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and which >= 0 and not attr.text
@@ -6230,7 +6234,7 @@ def _estimator_attribute_item_locked(estimator: Int, state: Int, attribute: Int,
         var attr = schema_attribute_item(entry[].plan, entry[].record, entry[].state, e, which, item)
         _put(rows, attr.rows)
         _put(cols, attr.cols)
-        _put(dtype, SCHEMA_DTYPE_TEXT if attr.text else attr.dtype)
+        _put(dtype, schema_attribute_read_dtype(attr, e.attributes[which].ragged_block >= 0))  # (a flag item BOOL)
         if dst != 0:
             schema_attribute_copy(attr, dst, dst_bytes, dst_dtype)
         return CAPI_OK
@@ -9013,7 +9017,8 @@ def mojolearn_estimator_attribute_item_shaped(estimator: Int, state: Int, attrib
             var shape = schema_attribute_item_shape(entry[].plan, entry[].record, entry[].state, e, which, item, attr)
             _put(rows, attr.rows)
             _put(cols, attr.cols)
-            _put(dtype, CAPI_DTYPE_NONE if attr.none else (SCHEMA_DTYPE_TEXT if attr.text else attr.dtype))
+            _put(dtype, CAPI_DTYPE_NONE if attr.none else schema_attribute_read_dtype(
+                attr, e.attributes[which].ragged_block >= 0))
             _put(rank, shape[0])
             var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
             for a in range(8):  # small-loop(the eight extent words)

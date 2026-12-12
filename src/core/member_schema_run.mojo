@@ -1110,6 +1110,24 @@ def _converted(a: SchemaAttribute, var view: SchemaAttributeRead) -> SchemaAttri
     return held^
 
 
+#: MOJOLEARN_DTYPE_BOOL (core/member_abi.mojo MEMBER_BOOL 16), restated so this module's import list stays as it is
+comptime _SCHEMA_READ_BOOL = 16
+
+
+def schema_attribute_read_dtype(attr: SchemaAttributeRead, ragged: Bool) -> Int:
+    """THE DTYPE A RAW READ ANSWERS (wave 2, w2-core-b item 1: one rule for flag attributes): TEXT for NUL-ended UTF-8
+    values; BOOL for a uint8 read that is not a list of byte strings (`ragged`: the attribute's "ragged_lengths",
+    LMTokenizer tokens), so the raw read (mojolearn_estimator_attribute / _item / _item_shaped) answers the kind the
+    presented read (core/member_present.mojo PRESENT_BOOL, core/answer_fields.mojo) answers: every such uint8 attribute
+    is a flag (input_copied_, fortran_copied_, resident_, kept_, an "as": "BOOL" view). The storage stays one byte 0 / 1:
+    no conversion pass, the copy as stored is the same bytes. Else the read's own dtype. One compare per read."""
+    if attr.text:
+        return SCHEMA_DTYPE_TEXT
+    if attr.dtype == MEMBER_U8 and not ragged:
+        return _SCHEMA_READ_BOOL
+    return attr.dtype
+
+
 def schema_attribute_copy(attr: SchemaAttributeRead, dst: Int, dst_bytes: Int, dst_dtype: Int = -1) raises:
     """The attribute as dense row-major elements into `dst` (`dst_bytes` must hold `attr.bytes()`). `dst_dtype`
     (lane CORE-ADMIT, ABI 6): -1 (every caller before it) the stored dtype, row-major; else the dtype the caller
