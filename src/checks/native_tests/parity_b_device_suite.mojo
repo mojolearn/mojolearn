@@ -83,9 +83,35 @@ def _has_device_param(index: Int) raises -> Bool:
     return False
 
 
+def _base(name: String) -> Kw:
+    """The values a required class cannot be made without (the old device tests made these with data: an endog series,
+    an input shape); empty for every other class. Without them the walk skipped three of `_required`'s classes."""
+    var kw = Kw()
+    if name == "ExponentialSmoothing":
+        var series = List[Float64](capacity=24)
+        for i in range(24):  # small-loop(a short seasonal series)
+            series.append(10.0 + Float64(i % 4) + 0.1 * Float64(i))
+        kw.put_array(String("endog"), series^, 0)
+    elif name == "AutoARIMA":
+        var batch = List[Float64](capacity=24)
+        for i in range(24):  # small-loop(one series of 24 observations)
+            batch.append(5.0 + 0.5 * Float64(i % 5) + 0.05 * Float64(i))
+        kw.put_array(String("endog"), batch^, 24)  # (batch_size 1, n_obs 24)
+    elif name == "CNNClassifier":
+        kw.put_numbers(String("input_shape"), [1.0, 4.0, 4.0])
+    return kw^
+
+
+def _with(base: Kw, key: String, word: String) -> Kw:
+    var kw = base.copy()
+    kw.put_text(key, word)
+    return kw^
+
+
 def _one_estimator(name: String) raises:
     """The device-word rules on one estimator (see the module note)."""
-    var handle = pb_new0(name)
+    var base = _base(name)
+    var handle = pb_new(name, base)
     try:
         var given = pb_param(handle, String("device"))
         require(given.kind == SCHEMA_VALUE_NONE, "get_params device is not None by default")
@@ -103,19 +129,13 @@ def _one_estimator(name: String) raises:
         pb_free(handle)
     var unknown: List[String] = [String("tpu"), String("GPU"), String(" cpu"), String(""), String("None")]
     for k in range(len(unknown)):  # small-loop(five unknown words)
-        var word = Kw()
-        word.put_text(String("device"), unknown[k])
-        var refused = pb_new_refusal(name, word)
+        var refused = pb_new_refusal(name, _with(base, String("device"), unknown[k]))
         require(refused.startswith("ValueError") and has_words(refused, _UNKNOWN_WORDS),
                 "device='" + unknown[k] + "' answered '" + refused + "'")
-    var other = Kw()
-    other.put_text(String("device"), _other_word())
-    var said_other = pb_new_refusal(name, other)
+    var said_other = pb_new_refusal(name, _with(base, String("device"), _other_word()))
     require(said_other.startswith(_other_words()), "device='" + _other_word() + "' (the other column) answered '"
             + said_other + "'")
-    var own = Kw()
-    own.put_text(String("device"), _own_word())
-    var made = pb_new(name, own)
+    var made = pb_new(name, _with(base, String("device"), _own_word()))
     try:
         var got = pb_param(made, String("device"))
         require(got.kind == SCHEMA_VALUE_TEXT and got.text == _own_word(),
@@ -136,7 +156,7 @@ def check_device_words() raises:
         if member_host_named_refusal(e).byte_length() > 0 or e.family == MEMBER_FAMILY_ENSEMBLE:
             continue
         var name = e.name.copy()
-        if pb_new_refusal(name, Kw()).byte_length() > 0:
+        if pb_new_refusal(name, _base(name)).byte_length() > 0:
             continue  # needs a value to be made (a model path, a nested estimator): not a device question
         checked += 1
         for r in range(len(required)):  # small-loop(the required names)
