@@ -888,6 +888,25 @@ def check_clip_loss() raises:
     var r2 = fn_call(String("clip_grad_norm_"), kw_float("max_norm", 170.0), _grads_keys(3), b2)
     require(Float32(field_values(r2, String("total_norm"))[0]) == Float32(85.0), "the reported norm is not pre-clip")
     require(same_bytes(bytes_of_f32(_block_values(b2)), bytes_of_f32(raw)), "a clamped coefficient moved a gradient")
+    # lane w3-audit: float64 grads (cast once to float32 at admission) under max_norm are left bit-for-bit as given,
+    # as torch leaves them (0.1 and 0.2 are not float32 values: a write-back of the float32 copy would round them);
+    # over max_norm they are written back scaled (each value below its float64 original)
+    var given: List[Float64] = [0.1, 0.2, 0.3]
+    var given_bytes = List[UInt8](length=8 * len(given), fill=UInt8(0))
+    var gp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(given_bytes.unsafe_ptr()))
+    for i in range(len(given)):  # small-loop(3 fixture values)
+        gp[i] = given[i]
+    var b3 = Block()
+    b3.raw(given_bytes, MEMBER_F64, ints1(3))
+    _ = fn_call(String("clip_grad_norm_"), kw_float("max_norm", 1.0), _grads_keys(1), b3)
+    require(same_bytes(b3.bytes[0], given_bytes), "clip_grad_norm_ under max_norm changed float64 gradients' bits")
+    var b4 = Block()
+    b4.raw(given_bytes, MEMBER_F64, ints1(3))
+    _ = fn_call(String("clip_grad_norm_"), kw_float("max_norm", 0.1), _grads_keys(1), b4)
+    var sp = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(b4.bytes[0].unsafe_ptr()))
+    for i in range(len(given)):  # small-loop(3 fixture values)
+        require(sp[i] < given[i] and sp[i] > 0.0, "clip_grad_norm_ over max_norm did not scale float64 gradients back")
+    _ = len(b4.bytes)
     # SGD(zeros, lr 0).step(gs, max_norm=8.5): the same norm, clip_coef_ < 1, the caller's gradients scaled
     var h = opt_new(String("SGD"), kw_float("lr", 0.0))
     try:

@@ -195,6 +195,8 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               "shape_text", "doc",
               # the F0 audit (lane RECONCILE): the dtypes the core casts, the emptiness rule, an array written in place
               "cast_from", "min_rows", "inplace",
+              # lane w3-audit: the int the entry sets to 1 when it left a cast in-place array unchanged (not written back)
+              "unchanged_pack",
               # pass 3 wave 1 (wired by W1C-GEN): the entry takes the matrix column-major (audit-p3-f9 SN A), the int
               # receiving the caller's rank (lane P3-F9 SN 7), the array's own mismatch words (lane P3-F1 S3)
               "order", "rank_pack", "mismatch_text",
@@ -1202,6 +1204,12 @@ def check_array(gen, f, a, w, req):
         # schema declaring one would promise a form every call refuses)
         elif "C128" in (a.get("cast_from") or []):
             gen.problem(w, "an inplace array is never cast from C128 (no complex write-back): drop C128 from cast_from")
+    if "unchanged_pack" in a:
+        # lane w3-audit: {"int": k}, set to 1 by the entry when the call left this in-place array as it was; the core
+        # then writes no cast back (core/function_call.mojo FunctionArraySpec.unchanged_slot)
+        if a.get("inplace") is not True or "cast" not in a:
+            gen.problem(w, "unchanged_pack goes with inplace and cast (it skips a cast array's write-back)")
+        int_target(gen, a["unchanged_pack"], w, req, "array %s unchanged_pack" % a.get("name"))
     if "extents_pack" in a:
         # audit-p3-f3b SN1 (W2-GEN): ints k .. k + RANK_MAX - 1 receive the array's extents (0 past its rank)
         k = int_target(gen, a["extents_pack"], w, req, "array %s extents_pack" % a.get("name"))
@@ -2453,6 +2461,9 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.min_rows = %d" % (v, a["min_rows"]))
         if a.get("inplace"):
             out.append("    %s.inplace = True" % v)
+        if "unchanged_pack" in a:
+            # lane w3-audit: the int the entry sets when it left the in-place array unchanged (no cast write-back)
+            out.append("    %s.unchanged_slot = %d" % (v, next(iter(a["unchanged_pack"].values()))))
         if a.get("order") == "F":
             out.append("    %s.column_major = True" % v)  # audit-p3-f9 SN A3 (FunctionArraySpec.column_major)
         if "rank_pack" in a:

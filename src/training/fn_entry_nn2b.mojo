@@ -115,6 +115,7 @@ comptime _A_SEQ = 6
 comptime _A_ALLOC = 7
 comptime _A_LIST = 8
 comptime _A_NORM_SHAPE = 9
+comptime _Q_GRADS_UNCHANGED = 0  # clip_grad_norm_ writes 1 here when it scaled nothing (schema "unchanged_pack")
 comptime _Q_IGNORE = 36
 comptime _Q_REDUCTION = 37
 comptime _Q_NUM_ITEMS = 38
@@ -615,6 +616,11 @@ def _clip(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut r: FnResult) raises:
         nbytes.append(items[i].count() * 4)
     var call = OptimizerClipCall(addrs^, nbytes^, Float32(mn))
     _ = fn_table_call(a[_A_OPT], OPT_NATIVE_CLIP, [Int(MutPointer(to=call))], List[Int](), List[Float64]())
+    # lane w3-audit: the coefficient is exactly 1 when the total norm is under max_norm (clip_coefficient's one
+    # compare-select): the gradients were left as they were, so the core writes no cast copy back into float64 grads
+    # (schema "unchanged_pack" int 0; torch leaves them bit-for-bit). One compare, no pass over the data
+    if call.coefficient == Float32(1.0):
+        q[_Q_GRADS_UNCHANGED] = 1
     var at = r.alloc(0, List[Int]())
     MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[] = Float64(call.norm)
 
