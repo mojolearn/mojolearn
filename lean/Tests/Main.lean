@@ -1142,9 +1142,28 @@ def mcSlot (c : MCase) (name : String) : IO (Option MSlot) := do
 def mcPut (c : MCase) (name : String) (s : MSlot) : IO Unit :=
   unless name.isEmpty do c.slots.modify (·.push (name, s))
 
+/-- A sparse (CSR) answer's part "indptr", "indices" or "data" as a dense vector in its own dtype: the RESULT field the
+C runner reads under a sparse output's name ("graph.indptr", as the Go, Rust and C++ runners). -/
+def mcSparsePart (a : NDArray) (part : String) : Option Value :=
+  match a.buffer with
+  | .sparse data indices pointers _ _ indexType pointerType =>
+    let vec : Buffer → DType → Option Value := fun b dt =>
+      match b with
+      | .bytes bs => some (.array ⟨.bytes bs, #[bs.size / (mcPartBytes dt).max 1], dt⟩)
+      | .floats f => some (.array ⟨.floats f, #[f.size], dt⟩)
+      | _ => Option.none
+    match part with
+    | "indptr" => vec pointers pointerType
+    | "indices" => vec indices indexType
+    | "data" => data.bind fun d => vec d a.dtype
+    | _ => Option.none
+  | _ => Option.none
+
 /-- The value at a dotted path of a Value.fields (the adapter nests a RESULT's dotted names). -/
 partial def mcLookup (v : Value) (path : String) : Option Value :=
   match v with
+  -- a sparse output's part (the C runner's "<output>.indptr" field; was "no output distances.indptr")
+  | .array a => if a.isSparse then mcSparsePart a path else Option.none
   | .fields fs =>
     match fs.find? (·.1 == path) with
     | some (_, x) => some x
@@ -2236,7 +2255,13 @@ def xSame (a b : Float) : Bool := a == b || (a.isNaN && b.isNaN)
 def xOutput (ans : Value) (name : String) : Option Value :=
   match ans with
   | .fields _ => mcLookup ans name
-  | v => some v
+  -- one output answered as itself: "<output>.<part>" walks its items or a sparse output's part, as the C runner reads
+  -- the RESULT field of that name (total.0, resampled.0, coeffs.0, graph.indptr: was the whole output, "3 elements,
+  -- expected 2", "graph.indptr: 0 elements"); the output's own name is the output
+  | v =>
+    match name.splitOn "." with
+    | _ :: rest@(_ :: _) => mcLookup v (".".intercalate rest)
+    | _ => some v
 
 /-- An expectation's texts: a text of NUL-separated values (a last empty part dropped), a list, else its `values`. -/
 def xTexts (text values : J) : Array String :=
