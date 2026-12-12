@@ -587,6 +587,11 @@ check(~isempty(C.cases), 'the replay has no estimator case');
 covered = [cellfun(@(c) c.estimator, C.cases, 'UniformOutput', false), reshape(C.skipped(:, 1), 1, [])];
 missing = setdiff(C.offered, covered);
 check(isempty(missing), '%d generated classes have no case and no reason: %s', numel(missing), strjoin(missing, ', '));
+% (wave 2) a generated classdef that does not load (C.unloadable, Octave's lookup) fails here with its own words
+if isfield(C, 'unloadable') && ~isempty(C.unloadable)
+    lines = strcat(C.unloadable(:, 1), {': '}, C.unloadable(:, 2));
+    check(false, '%d generated classes do not load as classes: %s', size(C.unloadable, 1), strjoin(lines.', ' | '));
+end
 % (each case makes its model through mojolearn.<Estimator> itself, make_case: a class missing from the path fails there)
 end
 
@@ -3125,13 +3130,36 @@ end
 pkg = fileparts(which('mojolearn.Model'));
 files = dir(fullfile(pkg, '*.m'));
 offered = {};
+unloadable = cell(0, 2);
+octave = exist('OCTAVE_VERSION', 'builtin') > 0;
 for k = 1:numel(files)
     n = files(k).name(1:end - 2);
-    if ~strcmp(n, 'Model') && exist(['mojolearn.' n], 'class') == 8
-        offered{end + 1} = n; %#ok<AGROW>
+    if strcmp(n, 'Model')
+        continue;
+    end
+    if ~octave
+        if exist(['mojolearn.' n], 'class') == 8
+            offered{end + 1} = n; %#ok<AGROW>
+        end
+        continue;
+    end
+    % (wave 2, box job cpc1-0080: every one of the 225 estimator records was SKIPPED "not offered" under GNU Octave,
+    % whose exist(name, 'class') accepts the option and does not implement it: 0 for every class.) Under Octave the
+    % class is loaded by meta.class.fromName; a generated file that does not load as a class is a FAILURE named with
+    % Octave's words (estimator_coverage), never a skip (GaussianProcessRegressor: "class not found")
+    try
+        mc = meta.class.fromName(['mojolearn.' n]);
+        if ~isempty(mc)
+            offered{end + 1} = n; %#ok<AGROW>
+        end
+    catch err
+        if strncmp(fileread(fullfile(pkg, files(k).name)), 'classdef', 8)
+            unloadable(end + 1, :) = {n, err.message}; %#ok<AGROW>
+        end
     end
 end
 C.offered = sort(offered);
+C.unloadable = unloadable;
 skipped = cell(0, 2);
 dropped = 0;
 for k = 1:numel(R.E)  % driver-loop: over the estimator records (once per session)
