@@ -1663,25 +1663,80 @@ static int64_t restore_bytes(int64_t rows, int64_t cols, int64_t dtype) {
  * data refuses its predict, as the old Python class's does: SpectralClustering(prediction_data=False),
  * bindings/member_spectral_boundary_door.mojo `_spectral_state`; AgglomerativeClustering of linkage 'ward',
  * hierarchy/hierarchy_member.mojo `_predict`; the restored state must then refuse in the same words) */
+/* Lane w17-core (c.log, every "the fitted state refuses its answer" row): the answer is asked as an adapter asks it:
+ * the method's query word in the flags (SLearner's predict is PREDICT query 2), y given when the method takes y
+ * (RegressOut.transform's covariates, MultiLabelBinarizer.transform's labels: refused "needs the covariates" / "y holds
+ * 0" without it), and its PRESENTED FORM (mojolearn_member_output_form) deciding the call: a dst for the DST forms, the
+ * call's RESULT for an output only its call sizes (the causal and survx members, Pelt.predict: refused "has no
+ * operation 8" / "not sized before the call" by the bare mojolearn_member_outputs ask), its first public field read as
+ * float64. A method the state's settings leave out (DBSCAN / LOF predict: scikit-learn's available_if) stays refused
+ * alike on both states. */
+static double *restore_result_field(int64_t result, int64_t *n, char *refusal, size_t cap) {
+    int64_t count = 0, len = 0, r = 0, c = 0, t = -1;
+    char name[256];
+    double *words = NULL;
+    if (mojolearn_result_count(result, &count) != 0 || count < 1 ||
+        mojolearn_result_name(result, 0, name, (int64_t)sizeof name, &len) != 0 ||
+        mojolearn_result_get(result, name, NULL, 0, -1, &r, &c, &t) != 0) {
+        snprintf(refusal, cap, "result: %s", count < 1 ? "no public field" : last_error());
+    } else if (t != MOJOLEARN_DTYPE_TEXT && c != MOJOLEARN_COLS_ZERO_WIDTH) {
+        int64_t m = r * (c > 0 ? c : 1);
+        words = (double *)calloc((size_t)(m > 0 ? m : 1), sizeof(double));
+        if (m > 0 && mojolearn_result_get(result, name, words, m * (int64_t)sizeof(double), MOJOLEARN_DTYPE_F64, &r, &c,
+                                          &t) != 0) {
+            snprintf(refusal, cap, "result %s: %s", name, last_error());
+            free(words);
+            words = NULL;
+        } else {
+            *n = m;
+        }
+    }
+    mojolearn_result_free(result);
+    return words;
+}
+
 static double *restore_answer(const char *est, int64_t family, int64_t state, const case_fit *fit, int64_t *n,
                               char *refusal, size_t cap) {
-    int64_t op = -1;
+    int64_t op = -1, inputs = 0, query = -1;
     *n = 0;
     refusal[0] = '\0';
-    if (mojolearn_estimator_method(est, "predict", 0, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL) == 0)
-        op = MOJOLEARN_OP_PREDICT;
-    else if (mojolearn_estimator_method(est, "transform", 0, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL) == 0)
-        op = MOJOLEARN_OP_TRANSFORM;
+    if (mojolearn_estimator_method(est, "predict", 0, NULL, 0, NULL, &op, NULL, &inputs, NULL, NULL, NULL, &query) != 0) {
+        op = -1;
+        inputs = 0;
+        query = -1;
+        if (mojolearn_estimator_method(est, "transform", 0, NULL, 0, NULL, &op, NULL, &inputs, NULL, NULL, NULL,
+                                       &query) != 0)
+            op = -1;
+    }
     if (op < 0 || fit->x == NULL) return NULL;
-    int64_t orows = 0, ocols = 0, odtype = -1;
-    if (mojolearn_member_outputs(family, state, op, fit->x_flags, fit->x_rows, fit->x_cols, 1, &orows, &ocols,
-                                 &odtype) != 0) {
+    int with_y = fit->y != NULL && (inputs & (MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS)) &&
+                 !(inputs & MOJOLEARN_INPUT_Y_OPTIONAL);
+    const void *y = with_y ? fit->y : NULL;
+    int64_t y_rows = with_y ? fit->y_rows : 0, y_cols = with_y ? fit->y_cols : 0;
+    int64_t flags = fit->x_flags | (query >= 0 ? query + 1 : 0);
+    int64_t form[8] = {0};
+    if (mojolearn_member_output_form(family, state, op, flags, fit->x_rows, fit->x_cols, y_cols, with_y ? fit->y_dtype : -1,
+                                     form) != 0) {
         snprintf(refusal, cap, "sizing: %s", last_error());
         return NULL;
     }
+    /* a dst for the DST form and the KEYWORDS form (a call without keywords takes a dst); a y-taking call reads its
+       RESULT (mojolearn_member_call takes y for SCORE only) */
+    if (with_y || (form[7] != MOJOLEARN_CALL_FORM_DST && form[7] != MOJOLEARN_CALL_FORM_KEYWORDS)) {
+        int64_t result = 0;
+        if (mojolearn_member_call_named(family, state, op, fit->x, fit->x_rows, fit->x_cols, MOJOLEARN_DTYPE_F32, y,
+                                        y_rows, y_cols, fit->y_dtype, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL,
+                                        NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
+                                        flags, NULL, &result) != 0) {
+            snprintf(refusal, cap, "%s", last_error());
+            return NULL;
+        }
+        return restore_result_field(result, n, refusal, cap);
+    }
+    int64_t orows = form[0], ocols = form[1];
     double *out = (double *)calloc((size_t)(orows * ocols > 0 ? orows * ocols : 1), sizeof(double));
     int64_t rc = mojolearn_member_call(family, state, op, fit->x, fit->x_rows, fit->x_cols, MOJOLEARN_DTYPE_F32, NULL,
-                                       0, 0, 0, NULL, 0, 0, out, orows, ocols, MOJOLEARN_DTYPE_F64, fit->x_flags, NULL);
+                                       0, 0, 0, NULL, 0, 0, out, orows, ocols, MOJOLEARN_DTYPE_F64, flags, NULL);
     if (rc != 0) {
         snprintf(refusal, cap, "%s", last_error());
         free(out);
