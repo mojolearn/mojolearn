@@ -20,7 +20,8 @@ The rule and its words: core/device_route.mojo (the device words) and core/membe
        its sizes first, owed) and the values
        'tpu', 'GPU', ' cpu', '', 'None', 'CPU', 'cuda' (repr quoted), 0 and True / False (their repr)
     1  device defaults to None (get_params) on the same classes, and stays None after a fit
-    2  an explicit device='gpu': refused on the CPU column with DEVICE_GPU_ABSENT_TEXT; on a GPU column it fits and
+    2  an explicit device='gpu': refused on the CPU column with DEVICE_GPU_ABSENT_TEXT (its class word and stable
+       clauses checked in every class's refusal as the library answers it); on a GPU column it fits and
        vendor_used names the column's vendor
     3  device=<this column's device> fits and answers: LogisticRegression binary and three-class (proba rows sum to
        1, score a float in [0, 1]), LinearRegression and Ridge (predict shape, score), RandomForestClassifier,
@@ -64,9 +65,16 @@ from mojo_api.values import SchemaValue, member_used_vendor_name
 
 comptime PARITY_DEVICE_CASES = 13
 
-#: core/device_route.mojo DEVICE_GPU_ABSENT_TEXT, the refusal of device='gpu' by the CPU column's library, as the
-#: expected words of case 2 (this program links the library and compiles no core module; lane parity-link).
-comptime _GPU_ABSENT_TEXT = "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+#: The stable words of core/device_route.mojo DEVICE_GPU_ABSENT_TEXT (the CPU column's refusal of device='gpu'):
+#: its class word and the clauses that say what is wrong and what to use, checked in every class's refusal as the
+#: library answers it at run time. This program links the library and compiles no core module; a copied literal of
+#: the whole text would go stale silently (cxa-parity).
+comptime _GPU_ABSENT_CLASS = "ValueError: device='gpu' "
+
+
+def _gpu_absent_words() -> List[String]:
+    var words: List[String] = ["needs a GPU build", "CPU only", "Use device='cpu'", "device=None"]
+    return words^
 
 
 def _classes() -> List[String]:
@@ -116,9 +124,14 @@ def _explicit_gpu() raises:
     var name = String("gpu")
     if linked_cpu():
         var classes = _classes()
+        var words = _gpu_absent_words()
         for c in range(len(classes)):  # small-loop(the classes)
             var problem = new_refusal(classes[c], one_key("device"), one_value(named_text(name)))
-            expect_words(problem, String(_GPU_ABSENT_TEXT), classes[c] + "(device='gpu') on the CPU column")
+            var what = classes[c] + "(device='gpu') on the CPU column"
+            require(problem.startswith(_GPU_ABSENT_CLASS), what + ": refused as \"" + problem + "\", not \""
+                    + _GPU_ABSENT_CLASS + "...\"")
+            for w in range(len(words)):  # small-loop(the refusal's stable clauses)
+                expect_words(problem, words[w], what)
     else:
         var forest = RandomForestClassifier(10, random_state=0, device=Optional[String](name))
         forest.fit(blobs_x(), blobs_codes(), 12, 2, 2)
