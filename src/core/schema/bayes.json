@@ -45,7 +45,7 @@
         {"name": "jit_model_args", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Accepted for NumPyro compatibility; it changes nothing."}
       ],
       "methods": [
-        {"name": "fit", "python_name": "run", "python_positional": ["rng_key"], "op": "FIT", "inputs": [], "output": "self",
+        {"name": "fit", "python_name": "run", "python_positional": ["rng_key"], "op": "FIT", "inputs": [], "output": "self", "python_answer": {"form": "none"},
          "note": "MCMC.run (NumPyro's name: \"python_name\", SHARED NEED R2-F, REQUIRED: every generated adapter presents this method as run, with rng_key its one positional parameter; the C method is the fit, found by the name fit). Option words (bayes/bayes_member.mojo): 0-1 rng_key (split32), 2 extra_fields' bit mask, 3-5 init_params given / count / columns, its values from word 6. *args / **kwargs (model arguments) have no C form: an unknown keyword is refused in Python's call words (the door's own text: old door bayes_mcmc_door).",
          "params": [
           {"name": "rng_key", "type": "number", "default": 0, "pack": {"split32": 0},
