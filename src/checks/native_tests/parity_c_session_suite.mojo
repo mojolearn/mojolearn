@@ -581,12 +581,18 @@ def check_rest() raises:
         r.put_int("running_var", v)
         r.put_int("weight", w)
         refused_with(s_refusal(s, "batch_norm", r), "weight and bias must be given together", "weight without bias")
+        # running_mean and running_var are required positional arguments that may be None (torch's
+        # F.batch_norm(input, running_mean, running_var, ...)); the old test passed the None explicitly
         r = kw_int("input", x)
         r.put_int("running_mean", m)
+        r.put_none("running_var")
         r.put_bool("training", True)
         refused_with(s_refusal(s, "batch_norm", r), "running_mean and running_var must be given together",
                      "running_mean alone")
-        refused_with(s_refusal(s, "batch_norm", kw_int("input", x)),
+        r = kw_int("input", x)
+        r.put_none("running_mean")
+        r.put_none("running_var")
+        refused_with(s_refusal(s, "batch_norm", r),
                      "training=False normalizes with running_mean and running_var", "eval without statistics")
         r = kw_int("input", x)
         r.put_int("running_mean", m)
@@ -715,6 +721,8 @@ def check_flip_scatter() raises:
         var wih = s_fill(s, ints2(16, 2), Float32(0.1))
         var whh = s_fill(s, ints2(16, 2), Float32(0.1))
         var whr = s_fill(s, ints2(2, 4), Float32(0.1))
+        var bih = s_fill(s, ints1(16), Float32(0))  # the old test's bi, bh (required positional arguments)
+        var bhh = s_fill(s, ints1(16), Float32(0))
         var bad: List[Float64] = [nan[DType.float64](), inf[DType.float64](), -inf[DType.float64](), -1.0, 0.0, 1.5,
                                   4.0]
         for c in range(len(bad)):  # small-loop(7 bad lengths)
@@ -723,6 +731,8 @@ def check_flip_scatter() raises:
             var lk = kw_int("x", xs)
             lk.put_int("weight_ih", wih)
             lk.put_int("weight_hh", whh)
+            lk.put_int("bias_ih", bih)
+            lk.put_int("bias_hh", bhh)
             lk.put_int("weight_hr", whr)
             lk.put_int("lengths", s_tensor(s, ln, ints1(2)))
             refused_with(s_refusal(s, "lstm", lk), "lengths", "projected lstm length " + String(bad[c]))
