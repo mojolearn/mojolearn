@@ -33,9 +33,11 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (
     has, expect_words, one_key, one_value, made, call, call_refusal, pseudo, same_f64, NdArg, nd_f32, admit_flags,
-    ints2, ints4, text_bytes,
+    ints2, ints4,
 )
-from native.parity_a_files import scratch_dir, drop_dir, write_bytes, set_le, set_f32_le, put_le, gzip_stored
+from native.parity_a_files import (
+    scratch_dir, drop_dir, write_bytes, set_le, set_f32_le, put_le, gzip_stored, text_bytes,
+)
 from mojo_api.member import Member, named_int, named_float, named_bool, named_text, named_texts, f32_matrix
 from mojo_api.functions import FunctionArray, FunctionOutputs
 from mojo_api.values import MemberMatrix, SchemaValue
@@ -177,21 +179,22 @@ def _mask_labels(d: String) raises:
 # ---- DICOM files
 
 
-def _el(mut out: List[UInt8], group: Int, element: Int, vr: String, var value: List[UInt8]):
-    """One explicit VR little-endian element (medimage_formats_check.mojo `_el`)."""
+def _el(mut dst: List[UInt8], group: Int, element: Int, vr: String, var value: List[UInt8]):
+    """One explicit VR little-endian element (medimage_formats_check.mojo `_el`; the buffer is `dst`, never a
+    parameter named `out`: AGENTS.md part 6)."""
     if len(value) % 2 == 1:
         value.append(UInt8(0) if vr == "UI" or vr == "OB" or vr == "OW" or vr == "US" else UInt8(32))
-    put_le(out, UInt64(group), 2)
-    put_le(out, UInt64(element), 2)
+    put_le(dst, UInt64(group), 2)
+    put_le(dst, UInt64(element), 2)
     var vb = vr.as_bytes()
-    out.append(vb[0])
-    out.append(vb[1])
+    dst.append(vb[0])
+    dst.append(vb[1])
     if vr == "OB" or vr == "OW" or vr == "SQ" or vr == "UN" or vr == "UT":
-        put_le(out, 0, 2)
-        put_le(out, UInt64(len(value)), 4)
+        put_le(dst, 0, 2)
+        put_le(dst, UInt64(len(value)), 4)
     else:
-        put_le(out, UInt64(len(value)), 2)
-    out.extend(value^)
+        put_le(dst, UInt64(len(value)), 2)
+    dst.extend(value^)
 
 
 def _us(v: Int) -> List[UInt8]:

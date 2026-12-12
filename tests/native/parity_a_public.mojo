@@ -432,10 +432,10 @@ def meta_count(m: Member, name: String) raises -> Int:
     return len(hs)
 
 
-def adopt_output(mut out: FunctionOutputs, name: String) raises -> Member:
+def adopt_output(mut outputs: FunctionOutputs, name: String) raises -> Member:
     """A function's NEW state output `name` (a STATE field, int64 [family, handle]: import_model's program, an
     importer's graph) taken once (FunctionOutputs.take_state) and owned by a Member from here (freed once by it)."""
-    var answered = out.take_state(name, 0)
+    var answered = outputs.take_state(name, 0)
     return adopt_answered(answered^)
 
 
@@ -664,12 +664,3 @@ def keys_of(a: String) -> List[String]:
 def kv_add(mut keys: List[String], mut values: List[SchemaValue], key: String, var value: SchemaValue):
     keys.append(key)
     values.append(value^)
-
-
-def text_bytes(text: String) -> List[UInt8]:
-    """`text`'s UTF-8 bytes (a fixture file's content)."""
-    var raw = text.as_bytes()
-    var out = List[UInt8](capacity=len(raw))
-    for i in range(len(raw)):  # small-loop(a small fixture text)
-        out.append(raw[i])
-    return out^

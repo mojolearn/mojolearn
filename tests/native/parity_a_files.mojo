@@ -61,10 +61,7 @@ def write_bytes(path: String, data: List[UInt8]) raises:
 
 
 def write_text(path: String, text: String) raises:
-    var b = List[UInt8](capacity=text.byte_length())
-    for c in text.as_bytes():  # small-loop(a fixture file's bytes: at most a few kilobytes)
-        b.append(c)
-    write_bytes(path, b)
+    write_bytes(path, text_bytes(text))
 
 
 def read_bytes(path: String) raises -> List[UInt8]:
@@ -179,22 +176,24 @@ def sha256_hex(data: List[UInt8]) -> String:
     return out^
 
 
-def _ascii(text: String) -> List[UInt8]:
+def text_bytes(text: String) -> List[UInt8]:
+    """`text`'s UTF-8 bytes (a header, a member name, a fixture file's content): the one copy for every writer of the
+    kit (was also parity_a_public.mojo `text_bytes` and a byte loop in `write_text` and in parity_a_graphs `pb_str`)."""
     var raw = text.as_bytes()
-    var out = List[UInt8](capacity=len(raw))
-    for i in range(len(raw)):  # small-loop(a header text)
-        out.append(raw[i])
-    return out^
+    var bytes = List[UInt8](capacity=len(raw))
+    for i in range(len(raw)):  # small-loop(a header or fixture text)
+        bytes.append(raw[i])
+    return bytes^
 
 
 def codec_self_check() raises:
     """The check's own codec against its definitions' published vectors, so a wrong test-side CRC-32 or SHA-256 fails
     here in words and never makes a loader check fail for the wrong reason or pass vacuously: CRC-32 "123456789" =
     0xCBF43926; SHA-256 "abc" and ""; and a stored zip written by `saved_bytes` read back whole by `saved_members`."""
-    var crc = crc32(_ascii("123456789"))
+    var crc = crc32(text_bytes("123456789"))
     if crc != UInt32(0xCBF43926):
         raise Error("check codec: crc32('123456789') = " + String(crc) + ", not 0xCBF43926 (3421780262)")
-    var abc = sha256_hex(_ascii("abc"))
+    var abc = sha256_hex(text_bytes("abc"))
     if abc != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad":
         raise Error("check codec: sha256('abc') = " + abc)
     var empty = sha256_hex(List[UInt8]())
@@ -216,7 +215,7 @@ def npy_header_v1(descr: String, shape: List[Int]) -> List[UInt8]:
     if len(shape) == 1:
         dims += ","
     dims += ")"
-    var body = _ascii("{'descr': '" + descr + "', 'fortran_order': False, 'shape': " + dims + ", }")
+    var body = text_bytes("{'descr': '" + descr + "', 'fortran_order': False, 'shape': " + dims + ", }")
     var padding = 64 - ((10 + len(body) + 1) % 64)
     var out: List[UInt8] = [147, 78, 85, 77, 80, 89, 1, 0]  # \x93NUMPY 1.0
     put_le(out, UInt64(len(body) + padding + 1), 2)
@@ -355,7 +354,7 @@ def saved_bytes(members: List[SavedMember]) raises -> List[UInt8]:
     var directory = List[UInt8]()
     for k in range(len(order)):  # driver-loop: over the members, dependent offsets
         ref m = members[order[k]]
-        var name = _ascii(m.name + ".npy")
+        var name = text_bytes(m.name + ".npy")
         var data = npy_header_v1(m.dtype, m.shape)
         data.extend(m.payload.copy())
         var crc = UInt64(crc32(data))

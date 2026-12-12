@@ -399,9 +399,9 @@ def _import_graph() raises:
     try:
         var path = _matmul_model(directory)
         var by_path = _import(named_text(path), String(""))
-        var read = call(String("importers.onnx.read"), one_key(String("path")), one_value(named_text(path)),
-                        List[String](), List[FunctionArray]())
-        var graph = adopt_output(read, String("graph"))
+        var answer = call(String("importers.onnx.read"), one_key(String("path")), one_value(named_text(path)),
+                          List[String](), List[FunctionArray]())  # (not `read`: a reserved word, AGENTS.md part 6)
+        var graph = adopt_output(answer, String("graph"))
         var by_graph = _import(graph.estimator_value(), String(""))
         require(same_byte_lists(fields_bytes(by_path._io()), fields_bytes(by_graph._io())),
                 "the path and the read graph describe other inputs / outputs")

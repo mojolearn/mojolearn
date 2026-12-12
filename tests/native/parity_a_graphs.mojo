@@ -17,7 +17,7 @@ committed as a binary.
 """
 from std.memory import bitcast
 from native.parity_a_public import NdArg, nd_f32, nd_i64, admit_flags, admit_core, one_key, one_value
-from native.parity_a_files import write_bytes
+from native.parity_a_files import write_bytes, put_le, text_bytes
 from mojo_api.member import Member, NamedOutputs, named_int, named_float, named_bool, named_text, named_tensors, named_integers
 from mojo_api.estimators_generated import Session, Program
 from mojo_api.values import SchemaValue
@@ -175,65 +175,60 @@ comptime ONNX_F64 = 11
 comptime ONNX_BF16 = 16
 
 
-def pb_varint_put(mut out: List[UInt8], v: Int):
+# (cxa-parity: the buffer parameter is `dst`, never `out`: AGENTS.md part 6; the little-endian words are
+# parity_a_files.mojo `put_le`, one body for the zip, npy, gzip, NIfTI and protobuf writers)
+
+
+def pb_varint_put(mut dst: List[UInt8], v: Int):
     var u = UInt64(v)
     while u >= UInt64(0x80):  # small-loop(a varint's bytes: at most ten)
-        out.append(UInt8(Int(u & UInt64(0x7F))) | UInt8(0x80))
+        dst.append(UInt8(Int(u & UInt64(0x7F))) | UInt8(0x80))
         u = u >> 7
-    out.append(UInt8(Int(u)))
+    dst.append(UInt8(Int(u)))
 
 
-def pb_key(mut out: List[UInt8], num: Int, wire: Int):
-    pb_varint_put(out, num * 8 + wire)
+def pb_key(mut dst: List[UInt8], num: Int, wire: Int):
+    pb_varint_put(dst, num * 8 + wire)
 
 
-def pb_int(mut out: List[UInt8], num: Int, v: Int):
-    pb_key(out, num, 0)
-    pb_varint_put(out, v)
+def pb_int(mut dst: List[UInt8], num: Int, v: Int):
+    pb_key(dst, num, 0)
+    pb_varint_put(dst, v)
 
 
-def pb_bytes(mut out: List[UInt8], num: Int, b: List[UInt8]):
-    pb_key(out, num, 2)
-    pb_varint_put(out, len(b))
-    for i in range(len(b)):  # small-loop(a message's bytes)
-        out.append(b[i])
+def pb_bytes(mut dst: List[UInt8], num: Int, b: List[UInt8]):
+    pb_key(dst, num, 2)
+    pb_varint_put(dst, len(b))
+    dst.extend(b.copy())
 
 
-def pb_str(mut out: List[UInt8], num: Int, s: String):
-    var b = List[UInt8](capacity=s.byte_length())
-    for c in s.as_bytes():  # small-loop(a name's bytes)
-        b.append(c)
-    pb_bytes(out, num, b)
+def pb_str(mut dst: List[UInt8], num: Int, s: String):
+    pb_bytes(dst, num, text_bytes(s))
 
 
-def pb_float(mut out: List[UInt8], num: Int, x: Float32):
-    pb_key(out, num, 5)
-    var w = bitcast[DType.uint32](x)
-    for i in range(4):  # small-loop(4 bytes)
-        out.append(UInt8(Int((w >> UInt32(8 * i)) & UInt32(0xFF))))
+def pb_float(mut dst: List[UInt8], num: Int, x: Float32):
+    pb_key(dst, num, 5)
+    put_le(dst, UInt64(bitcast[DType.uint32](x)), 4)
 
 
-def pb_packed(mut out: List[UInt8], num: Int, values: List[Int]):
+def pb_packed(mut dst: List[UInt8], num: Int, values: List[Int]):
     var inner = List[UInt8]()
     for i in range(len(values)):  # small-loop(a few ints)
         pb_varint_put(inner, values[i])
-    pb_bytes(out, num, inner)
+    pb_bytes(dst, num, inner)
 
 
-def pb_packed_floats(mut out: List[UInt8], num: Int, values: List[Float32]):
-    var inner = List[UInt8]()
+def pb_packed_floats(mut dst: List[UInt8], num: Int, values: List[Float32]):
+    var inner = List[UInt8](capacity=4 * len(values))
     for i in range(len(values)):  # small-loop(a few floats)
-        var w = bitcast[DType.uint32](values[i])
-        for b in range(4):  # small-loop(4 bytes)
-            inner.append(UInt8(Int((w >> UInt32(8 * b)) & UInt32(0xFF))))
-    pb_bytes(out, num, inner)
+        put_le(inner, UInt64(bitcast[DType.uint32](values[i])), 4)
+    pb_bytes(dst, num, inner)
 
 
 def le_bytes(word: UInt64, width: Int) -> List[UInt8]:
-    var out = List[UInt8](capacity=width)
-    for b in range(width):  # small-loop(a word's bytes)
-        out.append(UInt8(Int((word >> UInt64(8 * b)) & UInt64(0xFF))))
-    return out^
+    var bytes = List[UInt8](capacity=width)
+    put_le(bytes, word, width)
+    return bytes^
 
 
 struct OnnxTensor(Copyable, Movable):
