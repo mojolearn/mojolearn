@@ -5048,14 +5048,13 @@ def _answer_form(value, form, *args):
         # the path's last character and its length. Layout only: one object per node
         data, paths = _field(value, args[0]), _field(value, "path")
         # (w10-python, fn683: the path TEXT field is read as a NumPy array of str: wp['ad'].path was "['ad']", the
-        # str() of that array; and a level's data read flat is its rows, one a node, as the schema states)
+        # str() of that array. Lane w14-core item 5: a level's data is the core's nodes x coefficients field, schema
+        # signal.json get_level "shape" "[n,k]": no reshape here)
         if isinstance(paths, str):
             paths = [paths]
         paths = [str(p) for p in paths]  # (np.str_ items as the plain str they hold)
         if form == "node":
             return _wp_node(paths[0] if paths else "", data)
-        if getattr(data, "ndim", 2) == 1 and len(paths) > 1:
-            data = data.reshape(len(paths), -1)
         return [_wp_node(p, data[r]) for r, p in enumerate(paths)]
     raise ValueError("mojolearn:no answer form %r" % (form,))
 
