@@ -898,7 +898,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 359967132055714115
+comptime MOJO_API_SCHEMA_HASH = 253352007646789641
 
 
 trait MojolearnModel:
@@ -8389,7 +8389,7 @@ struct ExtraTreesClassifier(MojolearnModelFile, Movable):
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows))
 
     def apply(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
-        """`apply`: X -> I32[n,t]."""
+        """`apply`: X -> I32[n,k]."""
         return query_int32(self.member, MEMBER_OP_PREDICT, 76, x, rows, cols)
 
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
@@ -8533,7 +8533,7 @@ struct ExtraTreesRegressor(MojolearnModelFile, Movable):
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
 
     def apply(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
-        """`apply`: X -> I32[n,t]."""
+        """`apply`: X -> I32[n,k]."""
         return query_int32(self.member, MEMBER_OP_PREDICT, 76, x, rows, cols)
 
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
@@ -10304,7 +10304,7 @@ struct RandomForestClassifier(MojolearnModelFile, Movable):
         return self.member.score_text(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), y, weights_matrix(sample_weight, rows))
 
     def apply(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
-        """`apply`: X -> I32[n,t]."""
+        """`apply`: X -> I32[n,k]."""
         return query_int32(self.member, MEMBER_OP_PREDICT, 76, x, rows, cols)
 
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
@@ -10467,7 +10467,7 @@ struct RandomForestRegressor(MojolearnModelFile, Movable):
         return self.member.score(MEMBER_OP_SCORE, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, targets, "y"), weights_matrix(sample_weight, rows))
 
     def apply(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
-        """`apply`: X -> I32[n,t]."""
+        """`apply`: X -> I32[n,k]."""
         return query_int32(self.member, MEMBER_OP_PREDICT, 76, x, rows, cols)
 
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 359967132055714115LL
+#define MOJOLEARN_SCHEMA_HASH 253352007646789641LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -2240,7 +2240,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
- *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,t]
+ *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,k]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,t])
  * ExtraTreesClassifier attributes:
@@ -2289,7 +2289,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
- *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,t]
+ *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,k]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,t])
  * ExtraTreesRegressor attributes:
@@ -2905,7 +2905,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
- *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,t]
+ *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,k]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,t])
  * RandomForestClassifier attributes:
@@ -2961,7 +2961,7 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?, *, feature_importances=false) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
- *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,t]
+ *   apply              MOJOLEARN_OP_PREDICT query 76 (X:F32[n,d]) -> I32[n,k]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 77 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   predict_with_leaves MOJOLEARN_OP_PREDICT query 78 (X:F32[n,d]) -> (prediction F32[n,o], leaves I32[n,t])
  * RandomForestRegressor attributes:

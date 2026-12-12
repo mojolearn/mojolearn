@@ -7006,7 +7006,7 @@ When the fitted `n_classes_per_output_` is not None (a fit on several outputs) t
 """
 predict_proba(model::ExtraTreesClassifier, X; kwargs...) = _apply(model, _M_ExtraTreesClassifier_predict_proba, X, nothing, nothing, kwargs)
 const _M_ExtraTreesClassifier_score = _Method("ExtraTreesClassifier", "score", :none)
-const _M_ExtraTreesClassifier_apply = _Method("ExtraTreesClassifier", "apply", :t)
+const _M_ExtraTreesClassifier_apply = _Method("ExtraTreesClassifier", "apply", :k)
 const _M_ExtraTreesClassifier_staged_predict = _Method("ExtraTreesClassifier", "staged_predict", :k)
 const _M_ExtraTreesClassifier_predict_with_leaves = _Method("ExtraTreesClassifier", "predict_with_leaves", :k; call = :result)
 
@@ -7014,7 +7014,7 @@ _answers(::Type{Estimator{:ExtraTreesRegressor}}) = Dict{String,Tuple}("_offsets
 const _M_ExtraTreesRegressor_fit = _Method("ExtraTreesRegressor", "fit", :none)
 const _M_ExtraTreesRegressor_predict = _Method("ExtraTreesRegressor", "predict", :t)
 const _M_ExtraTreesRegressor_score = _Method("ExtraTreesRegressor", "score", :none)
-const _M_ExtraTreesRegressor_apply = _Method("ExtraTreesRegressor", "apply", :t)
+const _M_ExtraTreesRegressor_apply = _Method("ExtraTreesRegressor", "apply", :k)
 const _M_ExtraTreesRegressor_staged_predict = _Method("ExtraTreesRegressor", "staged_predict", :k)
 const _M_ExtraTreesRegressor_predict_with_leaves = _Method("ExtraTreesRegressor", "predict_with_leaves", :k; call = :result)
 
@@ -7172,7 +7172,7 @@ When the fitted `n_classes_per_output_` is not None (a fit on several outputs) t
 """
 predict_proba(model::RandomForestClassifier, X; kwargs...) = _apply(model, _M_RandomForestClassifier_predict_proba, X, nothing, nothing, kwargs)
 const _M_RandomForestClassifier_score = _Method("RandomForestClassifier", "score", :none)
-const _M_RandomForestClassifier_apply = _Method("RandomForestClassifier", "apply", :t)
+const _M_RandomForestClassifier_apply = _Method("RandomForestClassifier", "apply", :k)
 const _M_RandomForestClassifier_staged_predict = _Method("RandomForestClassifier", "staged_predict", :k)
 const _M_RandomForestClassifier_predict_with_leaves = _Method("RandomForestClassifier", "predict_with_leaves", :k; call = :result)
 
@@ -7180,7 +7180,7 @@ _answers(::Type{Estimator{:RandomForestRegressor}}) = Dict{String,Tuple}("_offse
 const _M_RandomForestRegressor_fit = _Method("RandomForestRegressor", "fit", :none)
 const _M_RandomForestRegressor_predict = _Method("RandomForestRegressor", "predict", :t)
 const _M_RandomForestRegressor_score = _Method("RandomForestRegressor", "score", :none)
-const _M_RandomForestRegressor_apply = _Method("RandomForestRegressor", "apply", :t)
+const _M_RandomForestRegressor_apply = _Method("RandomForestRegressor", "apply", :k)
 const _M_RandomForestRegressor_staged_predict = _Method("RandomForestRegressor", "staged_predict", :k)
 const _M_RandomForestRegressor_predict_with_leaves = _Method("RandomForestRegressor", "predict_with_leaves", :k; call = :result)
 

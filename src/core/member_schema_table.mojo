@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 359967132055714115
+comptime SCHEMA_HASH = 253352007646789641
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
 # files the JSON names.
 comptime SCHEMA_FIT_FLAG_FM_FIT_FLAGS_C = 1048576
@@ -17364,7 +17364,7 @@ def _estimator_76() -> SchemaEstimator:
     var m4 = SchemaMethod("apply", 4, 0, 1, 1, 2, 0)
     m4.query = 76
     m4.out_positions = 1
-    m4.shape_form = 3
+    m4.shape_form = 2
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -17719,7 +17719,7 @@ def _estimator_77() -> SchemaEstimator:
     var m3 = SchemaMethod("apply", 4, 0, 1, 1, 2, 0)
     m3.query = 76
     m3.out_positions = 1
-    m3.shape_form = 3
+    m3.shape_form = 2
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)
@@ -22140,7 +22140,7 @@ def _estimator_99() -> SchemaEstimator:
     var m4 = SchemaMethod("apply", 4, 0, 1, 1, 2, 0)
     m4.query = 76
     m4.out_positions = 1
-    m4.shape_form = 3
+    m4.shape_form = 2
     m4.sparse_rule = 0
     m4.size_rule = -1
     e.methods.append(m4^)
@@ -22544,7 +22544,7 @@ def _estimator_100() -> SchemaEstimator:
     var m3 = SchemaMethod("apply", 4, 0, 1, 1, 2, 0)
     m3.query = 76
     m3.out_positions = 1
-    m3.shape_form = 3
+    m3.shape_form = 2
     m3.sparse_rule = 0
     m3.size_rule = -1
     e.methods.append(m3^)

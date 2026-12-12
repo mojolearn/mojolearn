@@ -14437,7 +14437,7 @@ _M_ExtraTreesClassifier_fit = _Method('ExtraTreesClassifier', 'fit', 0)
 _M_ExtraTreesClassifier_predict = _Method('ExtraTreesClassifier', 'predict', 1)
 _M_ExtraTreesClassifier_predict_proba = _Method('ExtraTreesClassifier', 'predict_proba', 2)
 _M_ExtraTreesClassifier_score = _Method('ExtraTreesClassifier', 'score', 0)
-_M_ExtraTreesClassifier_apply = _Method('ExtraTreesClassifier', 'apply', 3)
+_M_ExtraTreesClassifier_apply = _Method('ExtraTreesClassifier', 'apply', 2)
 _M_ExtraTreesClassifier_staged_predict = _Method('ExtraTreesClassifier', 'staged_predict', 2)
 _M_ExtraTreesClassifier_predict_with_leaves = _Method('ExtraTreesClassifier', 'predict_with_leaves', 0, outputs=('prediction', 'leaves'))
 
@@ -14495,7 +14495,7 @@ class ExtraTreesClassifier(_Estimator):
     n_classes_ = _Attribute('n_classes_', 1, -1, 'Number of classes (a list, one count per output, for a fit on a 2-D `y`).')
     classes_ = _Attribute('classes_', 1, -1, 'Class labels in sorted order (numbers by value, strings by code point).')
     n_classes_per_output_ = _Attribute('n_classes_per_output_', 1, -1, 'The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).')
-_set_docs(ExtraTreesClassifier, (('fit', (51, 52, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1, 59, 60, 61, 62), 8), ('predict', (472, 473, 1, 53, 54, 55, 56, 1, 59, 60, 670), 8), ('predict_proba', (1723, 1724, 1725, 1, 53, 54, 55, 56, 1, 59, 60, 754), 8), ('score', (671, 672, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1, 59, 60, 673), 8), ('apply', (1882, 1, 53, 54, 55, 56, 1, 59, 60, 1273), 8), ('staged_predict', (1883, 1, 53, 54, 55, 56, 1, 59, 60, 1884), 8), ('predict_with_leaves', (1885, 1, 53, 54, 55, 56, 1, 59, 60, 1886, 1887), 8),), _doc)
+_set_docs(ExtraTreesClassifier, (('fit', (51, 52, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1, 59, 60, 61, 62), 8), ('predict', (472, 473, 1, 53, 54, 55, 56, 1, 59, 60, 670), 8), ('predict_proba', (1723, 1724, 1725, 1, 53, 54, 55, 56, 1, 59, 60, 754), 8), ('score', (671, 672, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1, 59, 60, 673), 8), ('apply', (1882, 1, 53, 54, 55, 56, 1, 59, 60, 1167), 8), ('staged_predict', (1883, 1, 53, 54, 55, 56, 1, 59, 60, 1884), 8), ('predict_with_leaves', (1885, 1, 53, 54, 55, 56, 1, 59, 60, 1886, 1887), 8),), _doc)
 
 
 # ---- ExtraTreesRegressor
@@ -14503,7 +14503,7 @@ _set_docs(ExtraTreesClassifier, (('fit', (51, 52, 1, 53, 54, 55, 56, 470, 471, 5
 _M_ExtraTreesRegressor_fit = _Method('ExtraTreesRegressor', 'fit', 0)
 _M_ExtraTreesRegressor_predict = _Method('ExtraTreesRegressor', 'predict', 3)
 _M_ExtraTreesRegressor_score = _Method('ExtraTreesRegressor', 'score', 0)
-_M_ExtraTreesRegressor_apply = _Method('ExtraTreesRegressor', 'apply', 3)
+_M_ExtraTreesRegressor_apply = _Method('ExtraTreesRegressor', 'apply', 2)
 _M_ExtraTreesRegressor_staged_predict = _Method('ExtraTreesRegressor', 'staged_predict', 2)
 _M_ExtraTreesRegressor_predict_with_leaves = _Method('ExtraTreesRegressor', 'predict_with_leaves', 0, outputs=('prediction', 'leaves'))
 
@@ -14555,7 +14555,7 @@ class ExtraTreesRegressor(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in `fit`.')
     fit_loop_ = _Attribute('fit_loop_', 1, -1, "The number of trees the last fit's loop built and the time in milliseconds the loop took.")
     inference_engine_ = _Attribute('inference_engine_', 0, -1, "The engine predict runs: 'sequential' or 'parallel_groves'.")
-_set_docs(ExtraTreesRegressor, (('fit', (51, 52, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1, 59, 60, 61, 62), 8), ('predict', (472, 473, 1, 53, 54, 55, 56, 1, 59, 60, 1273), 8), ('score', (671, 672, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1, 59, 60, 673), 8), ('apply', (1882, 1, 53, 54, 55, 56, 1, 59, 60, 1273), 8), ('staged_predict', (1883, 1, 53, 54, 55, 56, 1, 59, 60, 1884), 8), ('predict_with_leaves', (1885, 1, 53, 54, 55, 56, 1, 59, 60, 1886, 1887), 8),), _doc)
+_set_docs(ExtraTreesRegressor, (('fit', (51, 52, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1, 59, 60, 61, 62), 8), ('predict', (472, 473, 1, 53, 54, 55, 56, 1, 59, 60, 1273), 8), ('score', (671, 672, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1, 59, 60, 673), 8), ('apply', (1882, 1, 53, 54, 55, 56, 1, 59, 60, 1167), 8), ('staged_predict', (1883, 1, 53, 54, 55, 56, 1, 59, 60, 1884), 8), ('predict_with_leaves', (1885, 1, 53, 54, 55, 56, 1, 59, 60, 1886, 1887), 8),), _doc)
 
 
 # ---- RealSHT
@@ -15565,7 +15565,7 @@ _K_M_RandomForestClassifier_fit = ((b'feature_importances', ''),)
 _M_RandomForestClassifier_predict = _Method('RandomForestClassifier', 'predict', 1)
 _M_RandomForestClassifier_predict_proba = _Method('RandomForestClassifier', 'predict_proba', 2)
 _M_RandomForestClassifier_score = _Method('RandomForestClassifier', 'score', 0)
-_M_RandomForestClassifier_apply = _Method('RandomForestClassifier', 'apply', 3)
+_M_RandomForestClassifier_apply = _Method('RandomForestClassifier', 'apply', 2)
 _M_RandomForestClassifier_staged_predict = _Method('RandomForestClassifier', 'staged_predict', 2)
 _M_RandomForestClassifier_predict_with_leaves = _Method('RandomForestClassifier', 'predict_with_leaves', 0, outputs=('prediction', 'leaves'))
 
@@ -15626,7 +15626,7 @@ class RandomForestClassifier(_Estimator):
     n_classes_per_output_ = _Attribute('n_classes_per_output_', 1, -1, 'The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).')
     oob_score_ = _Attribute('oob_score_', 0, -1, 'Out-of-bag score; present when `oob_score=True`.')
     oob_decision_function_ = _Attribute('oob_decision_function_', 2, -1, "Out-of-bag class probabilities, `(n_samples, n_classes)` float64 (for a fit on a 2-D `y` of binary outputs, `(n_samples, 2 * n_outputs)`: scikit-learn's `(n_samples, 2, n_outputs)` array in C order); present when `oob_score=True`.")
-_set_docs(RandomForestClassifier, (('fit', (51, 52, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1592, 2388, 1, 59, 60, 61, 62), 8), ('predict', (472, 473, 1, 53, 54, 55, 56, 1, 59, 60, 670), 8), ('predict_proba', (1723, 1724, 1725, 1, 53, 54, 55, 56, 1, 59, 60, 754), 8), ('score', (671, 672, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1, 59, 60, 673), 8), ('apply', (1882, 1, 53, 54, 55, 56, 1, 59, 60, 1273), 8), ('staged_predict', (1883, 1, 53, 54, 55, 56, 1, 59, 60, 1884), 8), ('predict_with_leaves', (1885, 1, 53, 54, 55, 56, 1, 59, 60, 1886, 1887), 8),), _doc)
+_set_docs(RandomForestClassifier, (('fit', (51, 52, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1592, 2388, 1, 59, 60, 61, 62), 8), ('predict', (472, 473, 1, 53, 54, 55, 56, 1, 59, 60, 670), 8), ('predict_proba', (1723, 1724, 1725, 1, 53, 54, 55, 56, 1, 59, 60, 754), 8), ('score', (671, 672, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1, 59, 60, 673), 8), ('apply', (1882, 1, 53, 54, 55, 56, 1, 59, 60, 1167), 8), ('staged_predict', (1883, 1, 53, 54, 55, 56, 1, 59, 60, 1884), 8), ('predict_with_leaves', (1885, 1, 53, 54, 55, 56, 1, 59, 60, 1886, 1887), 8),), _doc)
 
 
 # ---- RandomForestRegressor
@@ -15636,7 +15636,7 @@ _D_M_RandomForestRegressor_fit = (False,)
 _K_M_RandomForestRegressor_fit = ((b'feature_importances', ''),)
 _M_RandomForestRegressor_predict = _Method('RandomForestRegressor', 'predict', 3)
 _M_RandomForestRegressor_score = _Method('RandomForestRegressor', 'score', 0)
-_M_RandomForestRegressor_apply = _Method('RandomForestRegressor', 'apply', 3)
+_M_RandomForestRegressor_apply = _Method('RandomForestRegressor', 'apply', 2)
 _M_RandomForestRegressor_staged_predict = _Method('RandomForestRegressor', 'staged_predict', 2)
 _M_RandomForestRegressor_predict_with_leaves = _Method('RandomForestRegressor', 'predict_with_leaves', 0, outputs=('prediction', 'leaves'))
 
@@ -15691,7 +15691,7 @@ class RandomForestRegressor(_Estimator):
     feature_importances_ = _Attribute('feature_importances_', 1, -1, 'Impurity importances, float32; present when `fit` was called with `feature_importances=True`.')
     oob_score_ = _Attribute('oob_score_', 0, -1, 'Out-of-bag score; present when `oob_score=True`.')
     oob_prediction_ = _Attribute('oob_prediction_', 2, -1, 'Out-of-bag predictions, float64, one column per target of a 2-D `y`; present when `oob_score=True`.')
-_set_docs(RandomForestRegressor, (('fit', (51, 52, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1592, 2388, 1, 59, 60, 61, 62), 8), ('predict', (472, 473, 1, 53, 54, 55, 56, 1, 59, 60, 1273), 8), ('score', (671, 672, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1, 59, 60, 673), 8), ('apply', (1882, 1, 53, 54, 55, 56, 1, 59, 60, 1273), 8), ('staged_predict', (1883, 1, 53, 54, 55, 56, 1, 59, 60, 1884), 8), ('predict_with_leaves', (1885, 1, 53, 54, 55, 56, 1, 59, 60, 1886, 1887), 8),), _doc)
+_set_docs(RandomForestRegressor, (('fit', (51, 52, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1592, 2388, 1, 59, 60, 61, 62), 8), ('predict', (472, 473, 1, 53, 54, 55, 56, 1, 59, 60, 1273), 8), ('score', (671, 672, 1, 53, 54, 55, 56, 470, 471, 567, 568, 1, 59, 60, 673), 8), ('apply', (1882, 1, 53, 54, 55, 56, 1, 59, 60, 1167), 8), ('staged_predict', (1883, 1, 53, 54, 55, 56, 1, 59, 60, 1884), 8), ('predict_with_leaves', (1885, 1, 53, 54, 55, 56, 1, 59, 60, 1886, 1887), 8),), _doc)
 
 
 # ---- GradientBoosting
