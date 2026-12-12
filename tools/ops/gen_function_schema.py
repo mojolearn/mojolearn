@@ -253,7 +253,7 @@ ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32
 MEMBER_DTYPES = ("F32", "F64", "I32", "I64")
 #: W2-GEN: a cast target may also be complex64 (a C128 array cast once to it: audit-p3-f3b SN4); a cast SOURCE may also
 #: be U8 (read unsigned: audit-p3-f4 MI-U8-CAST) or C128
-CAST_TARGETS = MEMBER_DTYPES + ("C64",)
+CAST_TARGETS = MEMBER_DTYPES + ("C64", "I8")  # I8 (lane w3-core): int32 / int64 codes into an int8 input, range-checked once in core
 CAST_SOURCES = MEMBER_DTYPES + ("U8", "C128",
                                 # lane wiring-core (parity-main G08 W8): int8 (signed) and uint32 (unsigned) sources
                                 "I8", "U32",
@@ -1196,8 +1196,8 @@ def check_array(gen, f, a, w, req):
         # (audit-p3-f3b SN3, W2-GEN: an inplace array may be optional: fft's out=None, written when given)
         if a["inplace"] is not True:
             gen.problem(w, "inplace takes true (the entry writes the caller's buffer)")
-        elif "cast" in a:
-            gen.problem(w, "an inplace array is never cast (the entry writes the caller's own buffer): no cast")
+        # (lane w3-core, 2026-12-12: an inplace array MAY be cast: the core casts it in once and writes the result
+        # back into the caller's own buffer after the call, core/function_call.mojo `_Held.back`; R holds only doubles)
     if "extents_pack" in a:
         # audit-p3-f3b SN1 (W2-GEN): ints k .. k + RANK_MAX - 1 receive the array's extents (0 past its rank)
         k = int_target(gen, a["extents_pack"], w, req, "array %s extents_pack" % a.get("name"))

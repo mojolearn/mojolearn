@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 563
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 200819280839526122LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 584131979254518164LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -2106,7 +2106,7 @@
 #define MOJOLEARN_FN_LINALG_QUANTIZE_INT8 "linalg.quantize_int8"
 /* linalg.quantize_int8: A 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile mojolearn.identical.gemm.int8i32.v1).
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    x          F32/F64/I32/I64/BF16/I8 [r,c]
+ *   array  x                    x          F32/I32/I64/BF16/I8 [r,c]
  *   value  device               device                 construct default null
  *   output codes                array  I8 [r,c]
  *   output exponents            array  I32 [r]
@@ -2124,7 +2124,7 @@
 #define MOJOLEARN_FN_LINALG_MATMUL_BF16 "linalg.matmul_bf16"
 /* linalg.matmul_bf16: Matrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile mojolearn.identical.gemm.bf16f32.v1.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ra,ca]
+ *   array  a                    x          F32/I32/I64/BF16/I8 [ra,ca]
  *   array  b                    bits       F32/F64/I32/I64/BF16/I8 [rb,cb]
  *   value  transpose_a          truthy                 construct default false
  *   value  transpose_b          truthy                 construct default false
@@ -2136,9 +2136,9 @@
 #define MOJOLEARN_FN_LINALG_MATMUL_INT8 "linalg.matmul_int8"
 /* linalg.matmul_int8: Matrix product a @ b.T with int8 operands (a float32 matrix quantized by the profile, or codes with exponents), float32 output, profile mojolearn.identical.gemm.int8i32.v1.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ma,ka]
+ *   array  a                    x          F32/I32/I64/BF16/I8 [ma,ka]
  *   array  a_exponents          exponents  I32 [mae] (optional)
- *   array  b                    x          F32/F64/I32/I64/BF16/I8 [mb,kb]
+ *   array  b                    x          F32/I32/I64/BF16/I8 [mb,kb]
  *   array  b_exponents          exponents  I32 [mbe] (optional)
  *   value  out                  refuse_unless_default  fit_data  default null
  *   value  device               device                 construct default null
@@ -2148,7 +2148,7 @@
 #define MOJOLEARN_FN_LINALG_QUANTIZE_INT15 "linalg.quantize_int15"
 /* linalg.quantize_int15: A 2-D float32 matrix to fifteen-bit codes stored as two int8 planes (hi, lo) and one exponent per row (profile mojolearn.identical.gemm.int15i64.v1).
  *   devices cpu, gpu, modes identical, fast
- *   array  x                    x          F32/F64/I32/I64/BF16/I8 [r,c]
+ *   array  x                    x          F32/I32/I64/BF16/I8 [r,c]
  *   value  device               device                 construct default null
  *   output hi                   array  I8 [r,c]
  *   output lo                   array  I8 [r,c]
@@ -2168,10 +2168,10 @@
 #define MOJOLEARN_FN_LINALG_MATMUL_INT15 "linalg.matmul_int15"
 /* linalg.matmul_int15: Matrix product a @ b.T with fifteen-bit operands (a float32 matrix quantized by the profile, or hi / lo planes with exponents), float32 output; k at most 65536.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ma,ka]
+ *   array  a                    x          F32/I32/I64/BF16/I8 [ma,ka]
  *   array  a_lo                 codes      I8 [mal,kal] (optional)
  *   array  a_exponents          exponents  I32 [mae] (optional)
- *   array  b                    x          F32/F64/I32/I64/BF16/I8 [mb,kb]
+ *   array  b                    x          F32/I32/I64/BF16/I8 [mb,kb]
  *   array  b_lo                 codes      I8 [mbl,kbl] (optional)
  *   array  b_exponents          exponents  I32 [mbe] (optional)
  *   value  out                  refuse_unless_default  fit_data  default null
@@ -2182,7 +2182,7 @@
 #define MOJOLEARN_FN_LINALG_QR "linalg.qr"
 /* linalg.qr: QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau).
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    x          F32/F64/I32/I64/BF16/I8 [r,c]
+ *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
  *   value  mode                 union                  construct default "r"
  *   value  device               device                 construct default null
  *   output Q                    data   F32 
@@ -2194,7 +2194,7 @@
 #define MOJOLEARN_FN_LINALG_EIGH "linalg.eigh"
 /* linalg.eigh: Eigenvalues (ascending) and unit eigenvectors of a symmetric matrix read from one triangle, as numpy.linalg.eigh (round-robin Jacobi; each vector's sign fixed by a deterministic rule).
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    x          F32/F64/I32/I64/BF16/I8 [r,c]
+ *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
  *   value  UPLO                 enum                   fit_data  default "L"
  *   value  device               device                 construct default null
  *   output w                    array  F32 [r]
@@ -2204,7 +2204,7 @@
 #define MOJOLEARN_FN_LINALG_SVDVALS "linalg.svdvals"
 /* linalg.svdvals: Singular values in descending order, as numpy.linalg.svdvals (a wide matrix through its transpose).
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    x          F32/F64/I32/I64/BF16/I8 [r,c]
+ *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
  *   value  device               device                 construct default null
  *   output values               data   F32 
  */
@@ -2212,7 +2212,7 @@
 #define MOJOLEARN_FN_LINALG_SVD "linalg.svd"
 /* linalg.svd: Singular value decomposition as numpy.linalg.svd: U, S (descending), Vh with deterministic signs; compute_uv=False gives S only; hermitian=True goes through eigh.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
- *   array  a                    x          F32/F64/I32/I64/BF16/I8 [r,c]
+ *   array  a                    x          F32/I32/I64/BF16/I8 [r,c]
  *   value  full_matrices        truthy                 construct default true
  *   value  compute_uv           truthy                 construct default true
  *   value  hermitian            truthy                 construct default false
@@ -2251,10 +2251,10 @@
 #define MOJOLEARN_FN_LINALG_FAST_MATMUL_FUSED "linalg_fast.matmul_fused"
 /* linalg_fast.matmul_fused: C = epi(op(a) @ op(b)) on the Apple fast simdgroup kernel: bias, bias + residual, bias + SiLU or bias + GELU (refused on a build without the fused-epilogue arm).
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ra,ca]
- *   array  b                    x          F32/F64/I32/I64/BF16/I8 [rb,cb]
- *   array  bias                 weights    F32/F64/I32/I64/BF16/I8 [nb] (optional)
- *   array  residual             x          F32/F64/I32/I64/BF16/I8 [rr,cr] (optional)
+ *   array  a                    x          F32/I32/I64/BF16/I8 [ra,ca]
+ *   array  b                    x          F32/I32/I64/BF16/I8 [rb,cb]
+ *   array  bias                 weights    F32/I32/I64/BF16/I8 [nb] (optional)
+ *   array  residual             x          F32/I32/I64/BF16/I8 [rr,cr] (optional)
  *   value  activation           union                  fit_data  default null
  *   value  transpose_a          truthy                 construct default false
  *   value  transpose_b          truthy                 construct default false
@@ -4699,7 +4699,7 @@
 #define MOJOLEARN_FN_TRAINING_ACCUMULATE_GRADS "training.accumulate_grads"
 /* training.accumulate_grads: Combine microbatch gradients into one by a balanced tree in ascending microbatch order.
  *   devices cpu, gpu, modes identical, fast
- *   array  microbatch_grads     gradient   F32/F64/I32/I64 [...]
+ *   array  microbatch_grads     gradient   F32/I32/I64 [...]
  *   value  tokens               union                  fit_data  default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -4723,7 +4723,7 @@
 #define MOJOLEARN_FN_TRAINING_MLP_INFERENCE_SESSIONS "training.mlp_inference_sessions"
 /* training.mlp_inference_sessions: Run several independent batches of rows through one Linear-ReLU-Linear model; the logits of all sessions concatenated in order.
  *   devices cpu, gpu, modes identical, fast
- *   array  inputs               features   F32/F64/I32/I64 [...]
+ *   array  inputs               features   F32/I32/I64 [...]
  *   array  weight1              parameter  F32 [...]
  *   array  bias1                parameter  F32 [...]
  *   array  weight2              parameter  F32 [...]
@@ -4776,7 +4776,7 @@
 #define MOJOLEARN_FN_CLIP_GRAD_NORM_ "clip_grad_norm_"
 /* clip_grad_norm_: Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.
  *   devices cpu, gpu, modes identical, fast
- *   array  grads                gradient   F32/F64/I32/I64 [...]
+ *   array  grads                gradient   F32/I32/I64 [...]
  *   value  max_norm             number                 fit_data  default null
  *   value  norm_type            number                 fit_data  default 2.0
  *   value  error_if_nonfinite   truthy                 fit_data  default true
