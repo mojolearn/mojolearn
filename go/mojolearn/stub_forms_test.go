@@ -1,0 +1,251 @@
+//go:build mojolearn_stub_forms
+
+// SPDX-License-Identifier: Apache-2.0
+//
+// THE LIGHT FORMS TEST of the Go adapter (lane w18-stub, 2026-12-12): the adapter linked against the STUB core library
+// (src/capi/tests/stub/mojolearn_stub.c, built by tools/ops/adapter_forms.sh into a directory of its own; the link goes
+// through mojolearn_env.sh's MOJOLEARN_LIB_DIR as for the real library). No estimator math, no fixture: what the adapter
+// SENDS is checked in the stub's record of the call (stub.echo's TEXT output; cgo is not available in a test file, so
+// the record is read through the adapter's own function path), what it READS in the canned answers of the stub's
+// functions. Built only with the tag (the normal go test / go vet never compile it):
+//
+//	go test -tags mojolearn_stub_forms -run TestStubForms ./...
+//
+// What it cannot catch: anything the core computes or decides (that stays with the conformance cases).
+package mojolearn
+
+import (
+	"errors"
+	"strings"
+	"testing"
+)
+
+func stubCall(t *testing.T, path string, arrays []fnArray, opts ...Option) Outputs {
+	t.Helper()
+	out, err := (&function{path: path}).call(arrays, opts)
+	if err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+	return out
+}
+
+// stubRecord is the stub's record of a stub.echo call with these arrays and values.
+func stubRecord(t *testing.T, arrays []fnArray, opts ...Option) string {
+	t.Helper()
+	out := stubCall(t, "stub.echo", arrays, opts...)
+	o, ok := out.Get("call")
+	if !ok {
+		t.Fatalf("stub.echo answered no output 'call': %+v", out)
+	}
+	text, ok := o.Array.(TextValue)
+	if !ok {
+		t.Fatalf("stub.echo's output is %T, not one text", o.Array)
+	}
+	return string(text)
+}
+
+func recordLine(t *testing.T, record, head string) string {
+	t.Helper()
+	for _, l := range strings.Split(record, "\n") {
+		if strings.HasPrefix(l, head+" ") {
+			return l
+		}
+	}
+	t.Fatalf("no line %q in the record:\n%s", head, record)
+	return ""
+}
+
+func mustHave(t *testing.T, line string, parts ...string) {
+	t.Helper()
+	for _, p := range parts {
+		if !strings.Contains(line, p) {
+			t.Errorf("%q lacks %q", line, p)
+		}
+	}
+}
+
+func TestStubFormsTheLibraryIsTheStub(t *testing.T) {
+	v, err := CoreVersion()
+	if err != nil || v != "0.0.0+stub" {
+		t.Fatalf("CoreVersion %q, %v", v, err)
+	}
+}
+
+func TestStubFormsArraysSent(t *testing.T) {
+	m := NewMatrix[float64](2, 3)
+	copy(m.Data, []float64{1, 2, 3, 4, 5, 6})
+	mustHave(t, recordLine(t, stubRecord(t, []fnArray{{"a", m, rankAsGiven}}), "array a"),
+		"dtype=F64", "rank=2 shape=2x3", "sum=21", "row0=1,2,3")
+	f32 := NewMatrix[float32](1, 2)
+	copy(f32.Data, []float32{1.5, 2})
+	mustHave(t, recordLine(t, stubRecord(t, []fnArray{{"a", f32, rankAsGiven}}), "array a"), "dtype=F32", "sum=3.5")
+	for name, a := range map[string]Array{
+		"I32": Vector([]int32{1, 0, 1}), "I64": Vector([]int64{1, 0, 1}), "U8": Vector([]uint8{1, 0, 1}),
+		"U32": Vector([]uint32{1, 0, 1}), "I8": Vector([]int8{1, 0, 1}), "C64": Vector([]complex64{1, 0, 1}),
+		"C128": Vector([]complex128{1, 0, 1}), "BOOL": BoolVector([]bool{true, false, true}),
+	} {
+		mustHave(t, recordLine(t, stubRecord(t, []fnArray{{"a", a, 1}}), "array a"), "dtype="+name+" ", "sum=2")
+	}
+	cube := &Tensor[float64]{Extents: []int{2, 2, 2}, Data: []float64{0, 1, 2, 3, 4, 5, 6, 7}}
+	mustHave(t, recordLine(t, stubRecord(t, []fnArray{{"a", cube, rankAsGiven}}), "array a"),
+		"rank=3 shape=2x2x2", "sum=28")
+	scalar := &Tensor[float64]{Extents: []int{}, Data: []float64{2.5}}
+	mustHave(t, recordLine(t, stubRecord(t, []fnArray{{"a", scalar, rankAsGiven}}), "array a"), "rank=0", "sum=2.5")
+	mustHave(t, recordLine(t, stubRecord(t, []fnArray{{"a", Labels{"x", "yy"}, 1}}), "array a"),
+		"dtype=TEXT", "texts=x|yy")
+}
+
+func TestStubFormsValuesSent(t *testing.T) {
+	rec := stubRecord(t, nil, With("alpha", Float(0.5)), With("n", Int(3)), With("name", Str("hi")),
+		With("flag", Bool(true)), With("nothing", None()), With("pair", Numbers(1, 2)))
+	mustHave(t, recordLine(t, rec, "value alpha"), "kind=FLOAT", "number=0.5")
+	mustHave(t, recordLine(t, rec, "value n"), "kind=INT", "integer=3")
+	mustHave(t, recordLine(t, rec, "value name"), "kind=TEXT", "text=hi")
+	mustHave(t, recordLine(t, rec, "value flag"), "kind=BOOL", "number=1")
+	mustHave(t, recordLine(t, rec, "value nothing"), "kind=NONE")
+	mustHave(t, recordLine(t, rec, "value pair"), "sum=3")
+}
+
+func get(t *testing.T, out Outputs, name string) Output {
+	t.Helper()
+	o, ok := out.Get(name)
+	if !ok {
+		t.Fatalf("no output %q in %+v", name, out)
+	}
+	return o
+}
+
+// TestStubFormsEveryDtypeRead reads every dtype the core may answer. A dtype this runtime has no array type for fails
+// the call in the adapter's words (the int16 / uint16 / uint64 / tick fields a resample answers).
+func TestStubFormsEveryDtypeRead(t *testing.T) {
+	out := stubCall(t, "stub.dtypes", nil)
+	if a := get(t, out, "f32").Array.(*Matrix[float32]); a.Data[0] != 1.5 || a.Data[1] != -2 {
+		t.Errorf("f32 %v", a.Data)
+	}
+	if a := get(t, out, "f64").Array.(*Matrix[float64]); a.Data[0] != 1.5 || a.Data[1] != -2 {
+		t.Errorf("f64 %v", a.Data)
+	}
+	if a := get(t, out, "i64").Array.(*Matrix[int64]); a.Data[0] != 1<<40 || a.Data[1] != -3 {
+		t.Errorf("i64 %v", a.Data)
+	}
+	if a := get(t, out, "u8").Array.(*Matrix[uint8]); a.Data[1] != 255 {
+		t.Errorf("u8 %v", a.Data)
+	}
+	if a := get(t, out, "f16").Array.(*Matrix[Float16]); a.Data[0] != 0x3e00 || a.Data[1] != 0xc000 {
+		t.Errorf("f16 %v", a.Data)
+	}
+	if a := get(t, out, "bf16").Array.(*Matrix[BFloat16]); a.Data[0] != 0x3fc0 {
+		t.Errorf("bf16 %v", a.Data)
+	}
+	if a := get(t, out, "c64").Array.(*Matrix[complex64]); a.Data[0] != complex(1, 2) || a.Data[1] != complex(3, -4) {
+		t.Errorf("c64 %v", a.Data)
+	}
+	if a := get(t, out, "text").Array.(Labels); len(a) != 3 || a[0] != "a" || a[1] != "bc" || a[2] != "" {
+		t.Errorf("text %q", a)
+	}
+	if o := get(t, out, "none"); o.Array != nil {
+		t.Errorf("none %v", o.Array)
+	}
+}
+
+func TestStubFormsRanksDstScalarAbsentZeroWidth(t *testing.T) {
+	out := stubCall(t, "stub.ranks", nil)
+	if s := get(t, out, "r0").Scalar; s != 1.5 {
+		t.Errorf("r0 %v", s)
+	}
+	if a := get(t, out, "r1").Array.(*Matrix[float64]); len(a.Data) != 3 || a.Data[2] != 3 {
+		t.Errorf("r1 %v", a.Data)
+	}
+	if a := get(t, out, "r2").Array.(*Matrix[float32]); a.Rows != 2 || a.Cols != 3 || a.At(1, 0) != 4 {
+		t.Errorf("r2 %+v", a)
+	}
+	if a := get(t, out, "r3").Array.(*Tensor[float64]); len(a.Extents) != 3 || a.Data[7] != 7 {
+		t.Errorf("r3 %+v", a)
+	}
+	if !get(t, out, "absent").Absent {
+		t.Errorf("absent is present")
+	}
+	if a := get(t, out, "zw").Array.(*Matrix[float64]); a.Rows != 2 || a.Cols != 0 {
+		t.Errorf("zw %+v", a)
+	}
+}
+
+func TestStubFormsNestedSparseBytesLabels(t *testing.T) {
+	nested := stubCall(t, "stub.nested", nil)
+	a := get(t, nested, "a")
+	if !a.Tuple || len(a.Items) != 2 {
+		t.Fatalf("a %+v", a)
+	}
+	if x, ok := a.Items[1].Array.(TextValue); !ok || x != "x" {
+		t.Errorf("a[1] %v", a.Items[1].Array)
+	}
+	b := get(t, nested, "b")
+	if k, ok := b.Map.Get("k"); !ok || k.Array == nil {
+		t.Errorf("b %+v", b)
+	}
+	sparse := get(t, stubCall(t, "stub.sparse", nil), "m")
+	if sparse.Map == nil && sparse.Sparse == nil {
+		t.Errorf("m %+v", sparse)
+	}
+	items := get(t, stubCall(t, "stub.bytes", nil), "items").Items
+	if len(items) != 2 {
+		t.Fatalf("items %+v", items)
+	}
+	if first := items[0].Array.(*Matrix[uint8]); string(first.Data) != "a\x00b" {
+		t.Errorf("items[0] %q", first.Data)
+	}
+	if second := items[1].Array.(*Matrix[uint8]); len(second.Data) != 0 {
+		t.Errorf("items[1] %q", second.Data)
+	}
+	labels := stubCall(t, "stub.labels", nil)
+	for _, name := range []string{"fixed", "objects"} {
+		if l := get(t, labels, name).Array.(Labels); len(l) != 2 || l[0] != "cat" || l[1] != "dog" {
+			t.Errorf("%s %q", name, l)
+		}
+	}
+}
+
+func TestStubFormsStateWarningsErrors(t *testing.T) {
+	model := get(t, stubCall(t, "stub.state", nil), "model")
+	if refs, ok := model.Array.(EstimatorRefs); !ok || len(refs) != 1 || refs[0].Handle <= 0 {
+		t.Errorf("model %+v", model)
+	}
+	w := stubCall(t, "stub.warn", nil).Warnings()
+	if len(w) != 2 || w[0].Category != "UserWarning" || w[0].Text != "stub warning one" ||
+		w[1].Category != "RuntimeWarning" {
+		t.Errorf("warnings %+v", w)
+	}
+	for _, word := range []string{"ValueError", "TypeError", "KeyError", "IndexError", "AttributeError",
+		"NotImplementedError", "RuntimeError", "NotFittedError", "MemoryError", "UnsupportedModel"} {
+		_, err := (&function{path: "stub.refuse"}).call(nil, []Option{With("kind", Str(word))})
+		var e *Error
+		if !errors.As(err, &e) || e.Kind != word || !strings.Contains(e.Text, "stub refusal of kind "+word) {
+			t.Errorf("%s: %v", word, err)
+		}
+	}
+	_, err := (&function{path: "stub.refuse"}).call(nil, []Option{With("kind", Str("")), With("field", Bool(true))})
+	var e *Error
+	if !errors.As(err, &e) || (e.Kind != "" && e.Kind != "Error") || e.Field("stub_field") != "forty-two" {
+		t.Errorf("no class word: %+v", err)
+	}
+}
+
+func TestStubFormsARefusedSetParamsLeavesTheState(t *testing.T) {
+	m, err := newModel("KMeans", []Option{With("n_clusters", Int(3))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Release()
+	if err := m.SetParams(With("n_clusters", Str("refuse"))); err == nil {
+		t.Fatal("set_params 'refuse' was not refused")
+	}
+	if v, err := m.Param("n_clusters"); err != nil || v != int64(3) {
+		t.Errorf("n_clusters after the refusal %v, %v", v, err)
+	}
+	if err := m.SetParams(With("n_clusters", Int(5))); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := m.Param("n_clusters"); err != nil || v != int64(5) {
+		t.Errorf("n_clusters %v, %v", v, err)
+	}
+}

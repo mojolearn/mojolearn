@@ -16,7 +16,9 @@ through all ten adapters and ran every one of the ~3,600 verify lanes twice (C s
             whose own files, generator template or shared value-form code changed, and the C runner alone for a core
             change (the core is tested once, not ten times); the verify lanes of the changed units only, plus the
             tamper check (MOJOLEARN_VERIFY_UNITS: src/capi/tests/smoke_verify.h, lean/Tests/Main.lean). Every check
-            it skips is printed with the sha it last really ran at (`last`), so staleness is visible.
+            it skips is printed with the sha it last really ran at (`last`), so staleness is visible. FIRST, for every
+            selected adapter (every adapter when the stub or its tier changed): its FORMS test over the stub core
+            library (tools/ops/adapter_forms.sh, lane w18-stub: no library build, no Mojo toolchain), DIR/forms.txt.
   release   once, on the frozen source (Andrew says when): every native check, every adapter replaying every case,
             the strict verify of every lane (MOJOLEARN_VERIFY_STRICT=1, MOJOLEARN_VERIFY_UNITS=all). Its record on the
             box is the next `affected` run's <since>; its verdict table, committed under docs/tests/latest/release/, is
@@ -38,7 +40,8 @@ kept in every scope where any unit changed (a miss would skip a case the change 
                 tests read: cpp/tests/runtime.cpp's KMeans refusal, python_capi/tests/test_runtime.py) are always kept
 
     select --sha S [--since S] [--tier affected|release] --out DIR [--column cpu]
-        DIR/native.txt (check names), DIR/adapters.txt (one comma line), DIR/tools.txt (tool test files),
+        DIR/native.txt (check names), DIR/adapters.txt (one comma line), DIR/forms.txt (one comma line: the forms
+        tests to run first, tools/ops/adapter_forms.sh), DIR/tools.txt (tool test files),
         DIR/selection.txt (what was selected and skipped, and why); the same lines on stdout
     tools --sha S [--since S] [--all] --out FILE
         the tool test files alone, by the same selection (select_tools; .github/workflows/tool-tests.yml): FILE one a
@@ -113,6 +116,11 @@ TEMPLATE_ADAPTER = {"python_template.py": "python", "cpp_template.py": "cpp", "g
 ALL_ADAPTERS = ("tools/ops/gen_adapters.py", "tools/ops/adapter_templates/", "src/capi/mojolearn_api.json",
                 "src/capi/mojolearn_core.h", "src/capi/mojolearn_functions.h", "src/capi/mojolearn_estimators.h",
                 "src/core/schema/", "tools/ops/conformance_cases.py", "tools/ops/adapter_tests_job.sh")
+#: THE LIGHT FORMS TIER (lane w18-stub, 2026-12-12; tools/ops/adapter_forms.sh): the adapters with a forms test over
+#: the stub core library, run FIRST for every selected adapter (no library, no Mojo toolchain: seconds to minutes)
+FORMS_ADAPTERS = ("python", "cpp", "go", "rust", "julia", "r", "lean", "matlab", "mojo")
+#: the stub and its tier: a change here runs every adapter's forms test (and only those)
+FORMS_ALL = ("src/capi/tests/stub/", "tools/ops/adapter_forms.sh", "tools/ops/gen_capi_stub.py")
 #: the case values the core answers: a change here is a change of the core's expectations, replayed by the C runner
 CASES = ("src/capi/tests/conformance.cases",)
 #: the check machinery: a change here may change any check's program or run, so every native check is selected
@@ -268,6 +276,11 @@ def cmd_select(a) -> int:
         adapters = select_adapters(changed, lib)
         tools = select_tools(repo, changed)
         lines.append(f"library: {'changed (' + str(len(lib)) + ' files)' if lib else 'unchanged'}")
+    # THE LIGHT FORMS TIER first (FORMS_ADAPTERS): every selected adapter's forms test over the stub library, and every
+    # adapter's when the stub or its tier changed; the release runs them all
+    forms = [x for x in FORMS_ADAPTERS
+             if x in adapters or changed is None or any(_under(p, FORMS_ALL) for p in changed)]
+    (out / "forms.txt").write_text(",".join(forms) + "\n")
     (out / "native.txt").write_text("".join(n + "\n" for n in sorted(native)))
     (out / "adapters.txt").write_text(",".join(x for x in ADAPTERS if x in adapters) + "\n")
     (out / "tools.txt").write_text("".join(t + "\n" for t in sorted(tools)))
@@ -280,6 +293,7 @@ def cmd_select(a) -> int:
                  f"{','.join(x for x in ADAPTERS if x not in adapters) or 'none'} (none of their own files, templates "
                  "or shared inputs changed)")
     lines += [f"  SELECT adapter {x}: {w}" for x, w in sorted(adapters.items())]
+    lines.append(f"forms (FIRST: tools/ops/adapter_forms.sh over the stub library, no core build): {','.join(forms) or 'none'}")
     lines.append(f"tool tests: {len(tools)} files selected")
     lines += [f"  SELECT {t}: {w}" for t, w in sorted(tools.items())]
     (out / "selection.txt").write_text("\n".join(lines) + "\n")

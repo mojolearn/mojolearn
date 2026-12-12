@@ -130,6 +130,15 @@ if [ "$TIER" != suite ]; then
         --out "$RES/tiers" > "$RES/logs/select.log" 2>&1 || { say "selection failed: $(tail -n 5 "$RES/logs/select.log")"; exit 2; }
     grep -v '^  SELECT ' "$RES/logs/select.log" | while IFS= read -r l; do say "$l"; done
     SEL_FILE="$RES/tiers/native.txt"; ADAPTERS_SEL=$(tr -d ' \n' < "$RES/tiers/adapters.txt"); TOOLS_LIST="$RES/tiers/tools.txt"
+    # THE LIGHT FORMS TIER, FIRST (lane w18-stub, 2026-12-12; tools/ops/adapter_forms.sh): the selected adapters' forms
+    # tests over the stub core library, before any library build (seconds to minutes; no build lock, no core). Its build
+    # trees stay in the box's base (kept, as caches), its logs join the results; reported, never a reason to stop the job
+    FORMS_SEL=$(tr -d ' \n' < "$RES/tiers/forms.txt" 2> /dev/null)
+    if [ -n "$FORMS_SEL" ]; then
+        ADAPTER_FORMS_DIR="$BASE/forms" bash tools/ops/adapter_forms.sh "$FORMS_SEL" > "$RES/logs/forms.log" 2>&1
+        say "forms over the stub library (rc $?): $(grep -E '^[a-z]+: (green|red|skipped)' "$RES/logs/forms.log" | tr '\n' ';')"
+        mkdir -p "$RES/forms" && cp "$BASE/forms/logs/"*.log "$RES/forms/" 2> /dev/null
+    fi
 fi
 
 # ---- plan (the steps script's plan step: planned.txt) ----
