@@ -23,7 +23,7 @@
 #                                      allocation's cores (NC_TS_JOBS caps them), longest estimate first, each admitted
 #                                      by its MEASURED peak (the box's record of compiles, NC_TS_COSTS, default
 #                                      $NC_TS_CACHE/compile-costs.tsv; compile_unit appends every compile) through the
-#                                      memory gate the split library uses (tools/ops/box_memory_gate.py), within the
+#                                      memory gate the split library uses (tools/ops/capi_split.py MemoryGate), within the
 #                                      box ledger when the build is a box job's unit. The step prepares
 #                                      what the files need itself: the generated sources (tools/generated_sources.py),
 #                                      the fixture packs (tools/fixture_packs.py unpack), the column's defines

@@ -379,8 +379,10 @@ def cmd_compile(a) -> int:
     by default). Every unit is one `compile_unit <kind> <id>` (tools/ops/native_testsuite.sh, exported to this process's
     environment), one compiler thread each. Up to --workers at once (the allocation's cores, or NC_TS_JOBS), longest
     estimate first so the long compiles start at once, each admitted by its MEASURED peak (the plan's `cost` line: the
-    box's record of compiles) through the shared memory gate (tools/ops/box_memory_gate.py MemoryGate, the one
-    tools/ops/capi_split.py admits the split library's units with): within the memory this allocation has, and, when
+    box's record of compiles) through THE memory gate the split library's units are admitted with (tools/ops/
+    capi_split.py MemoryGate and BoxLedger, imported from there: one gate. Not moved into a module of its own: capi_split.py
+    is in the library's build key, capi_split.KEY_BUILD, so moving them out would rebuild every library unit and rerun
+    every adapter and verify lane once for no changed byte): within the memory this allocation has, and, when
     this build is a unit of a box job (SCHED_LEDGER_ENTRY / SCHED_BUDGET_KB, tools/ops/box_mem_sched.sh UNIT MEMORY THAT
     GROWS), within the box's budget less every other job's entries, its own ledger entry kept at what its compiles
     reserve. A unit alone always starts. Every minute: busy cores of total (the allocation's CPU counter,
@@ -390,7 +392,7 @@ def cmd_compile(a) -> int:
     import time
     from concurrent.futures import ThreadPoolExecutor
     import allocation
-    import box_memory_gate as bmg
+    import capi_split as bmg  # the gate (docstring); tools/ops/ is on the path (module top)
     units = compile_units(Path(a.gen), a.units)
     if not units:
         return 0
