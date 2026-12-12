@@ -1050,11 +1050,14 @@ def member_state_y_series(record: MemberSchemaRecord, y_matrix: Bool, mut call: 
     observation ("arima_fit: n_obs must be at least 2 (n_obs=1)"). A matrix y is taken as given. CARE: one Bool test
     for a fit given a matrix y, two compares for one given no y or a one-value y, the record's input word otherwise;
     once per fit, before anything reads y. One body for the plain fit and the RESULT fit."""
-    if y_matrix or call.y.cols != 1 or call.y.rows < 2 or not call.y.supplied():
+    if (y_matrix or call.y.cols != 1 or call.y.rows < 2 or call.y.stride > 1 or call.y.offset != 0
+            or not call.y.supplied()):
         return
     var inputs = _fit_inputs_word(record, call, operation)
     if inputs >= 0 and (inputs & SCHEMA_INPUT_Y_SERIES) != 0:
+        # (a dense vector: stride 1, no offset; its one row's stride is its n values)
         call.y.cols = call.y.rows
+        call.y.stride = call.y.rows
         call.y.rows = 1
 
 
