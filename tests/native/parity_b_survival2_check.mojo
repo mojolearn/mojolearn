@@ -74,11 +74,12 @@ relations, options and refusals. Fixtures are the old tests' hand values:
 
 Moderate: at most 80 rows; serial.
 """
-from std.math import log, isfinite, nan
-# The reference exp of the 1e-14 relations (the old tests' NumPy exp) is the C library's (checks/libm_ref.mojo):
-# std.math's float64 exp is not that close (hazard_ratios_ and the survival function both failed 1e-14 against it on
-# box run cpc1-0083), and the product's own portable exp would compare hazard_ratios_ with itself.
-from checks.libm_ref import libm_exp as exp
+from std.math import isfinite, nan
+# The reference exp and log of the 1e-14 relations (the old tests' NumPy exp) are the C library's
+# (tests/native/libm_ref.mojo): std.math's float64 exp is not that close (hazard_ratios_ and the survival function both
+# failed 1e-14 against it on box run cpc1-0083), and the product's own portable exp would compare hazard_ratios_ with
+# itself.
+from native.libm_ref import exp, log
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
 from mojo_api.capi_extern import SCHEMA_VALUE_NONE

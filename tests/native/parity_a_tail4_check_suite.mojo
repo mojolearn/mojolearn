@@ -93,7 +93,8 @@ Not written here: oR258 (`test_ivf_search_refuses_an_unordered_or_repeated_list`
 the core checks list_indices' dtype and length only (core/native_archive_reader.mojo:2294-2295), never its order or
 repeats, and the host search reads it as given.
 """
-from std.math import isfinite, exp, tanh, sqrt
+from std.math import isfinite
+from native.libm_ref import exp, tanh, sqrt
 from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require, fixture_path, read_fixture_bytes, read_f32_file

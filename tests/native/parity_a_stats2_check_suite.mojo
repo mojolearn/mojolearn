@@ -51,7 +51,8 @@ functions through mojo_api/functions.mojo (the C entry's body), estimators by na
        slope gives cov_re (2, 2) and random_effects (5, 2); MixedGLM(binomial) random_effects (5, 1), fitted means in
        (0, 1); refused: exog_vc, fit(method='bfgs'), family missing for MixedGLM
 """
-from std.math import isinf, isnan, sqrt
+from std.math import isinf, isnan
+from native.libm_ref import sqrt
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import check_cases_serial, require
 from native.parity_a_public import (

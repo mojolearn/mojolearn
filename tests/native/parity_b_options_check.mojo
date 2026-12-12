@@ -22,7 +22,8 @@ test_xseq_device_boundary test_shapes_and_proba), driven by name (checks/native_
 
 Light: 30-row fixtures; serial.
 """
-from std.math import exp, nan
+from std.math import nan
+from native.libm_ref import exp
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require
 from native.parity_b_common import (
