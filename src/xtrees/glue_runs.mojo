@@ -1599,28 +1599,15 @@ def import_texts_run(c: XtCall) raises -> Int:
             labels = imp_host_class_labels(p[0], labels_text)
         if with_texts:
             label_texts = imp_host_class_label_texts(p[0])
-    var total = 0
-    for i in range(len(names)):  # small-loop(feature names: once per load)
-        total += names[i].byte_length()
     var sizes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=_a(c, 0))
     sizes[0] = objective.byte_length()
     sizes[1] = len(names)
-    sizes[2] = total
+    sizes[2] = _copy_texts(names, _a(c, 2), _a(c, 3), p[2], p[3])
     if _a(c, 1) != 0 and objective.byte_length() <= p[1]:
         var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_a(c, 1))
         var src = objective.as_bytes()
         for j in range(len(src)):  # small-loop(the objective's bytes: once per load)
             dst[j] = src[j]
-    if _a(c, 2) != 0 and _a(c, 3) != 0 and total <= p[2] and len(names) <= p[3]:
-        var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_a(c, 2))
-        var lens = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=_a(c, 3))
-        var at = 0
-        for i in range(len(names)):  # small-loop(feature names: once per load)
-            var src = names[i].as_bytes()
-            lens[i] = len(src)
-            for j in range(len(src)):  # small-loop(one name's bytes)
-                dst[at + j] = src[j]
-            at += len(src)
     if with_labels:
         sizes[3] = -1 if labels_text else len(labels)
         if _a(c, 4) != 0 and len(labels) <= p[4]:
@@ -1628,21 +1615,29 @@ def import_texts_run(c: XtCall) raises -> Int:
             for i in range(len(labels)):  # small-loop(the stored class labels: once per load)
                 dst[i] = labels[i]
     if with_texts:
-        var text_total = 0
-        for i in range(len(label_texts)):  # small-loop(the stored class labels: once per load)
-            text_total += label_texts[i].byte_length()
-        sizes[4] = text_total
-        if _a(c, 5) != 0 and _a(c, 6) != 0 and text_total <= p[5] and len(label_texts) <= p[4]:
-            var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=_a(c, 5))
-            var lens = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=_a(c, 6))
-            var at = 0
-            for i in range(len(label_texts)):  # small-loop(the stored class labels: once per load)
-                var src = label_texts[i].as_bytes()
-                lens[i] = len(src)
-                for j in range(len(src)):  # small-loop(one label's bytes)
-                    dst[at + j] = src[j]
-                at += len(src)
+        sizes[4] = _copy_texts(label_texts, _a(c, 5), _a(c, 6), p[5], p[4])
     return 0
+
+
+def _copy_texts(texts: List[String], bytes_addr: Int, lens_addr: Int, bytes_cap: Int, count_cap: Int) -> Int:
+    """The total UTF-8 bytes of `texts`; the texts copied back to back into bytes_addr with their byte lengths into
+    lens_addr (Int) when both are given and hold them (lane cxd-catboost: the one body of the feature names' and the
+    text class labels' copies, which were two)."""
+    var total = 0
+    for i in range(len(texts)):  # small-loop(a model's names or labels: once per load)
+        total += texts[i].byte_length()
+    if bytes_addr == 0 or lens_addr == 0 or total > bytes_cap or len(texts) > count_cap:
+        return total
+    var dst = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=bytes_addr)
+    var lens = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=lens_addr)
+    var at = 0
+    for i in range(len(texts)):  # small-loop(a model's names or labels: once per load)
+        var src = texts[i].as_bytes()
+        lens[i] = len(src)
+        for j in range(len(src)):  # small-loop(one text's bytes)
+            dst[at + j] = src[j]
+        at += len(src)
+    return total
 
 
 def import_predict_run(c: XtCall) raises -> Int:

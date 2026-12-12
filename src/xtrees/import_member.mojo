@@ -448,6 +448,19 @@ def import_member_model(state: Int) raises -> Int:
     return slot[].handle
 
 
+def _nul_ended(packed: List[UInt8], lens: List[Int], count: Int, total: Int) -> List[UInt8]:
+    """`count` texts packed back to back in `packed` (byte lengths `lens`) as NUL-ended values (lane cxd-catboost:
+    the one body of the feature names' and the text class labels' packing, which were two). Once per load."""
+    var ended = List[UInt8](capacity=total + count)
+    var at = 0
+    for i in range(count):  # small-loop(a model's names or labels, once per load)
+        for b in range(lens[i]):  # small-loop(one text's bytes)
+            ended.append(packed[at + b])
+        ended.append(UInt8(0))
+        at += lens[i]
+    return ended^
+
+
 def _new(call: _Call) raises:
     """MEMBER_OP_NEW: the model loaded into the route's glue registry (XT_IMPORT_LOAD over the words' bytes, the
     door's `_construct`), its meta words kept."""
@@ -504,26 +517,14 @@ def _new(call: _Call) raises:
                         + String(n_classes) + " classes")
         if sizes[3] < 0:
             # the labels as text, each NUL-ended (the form of feature_names), for IMPORT_BLOCK_CLASS_TEXTS
-            label_texts = List[UInt8](capacity=sizes[4] + n_classes)
-            var at = 0
-            for i in range(n_classes):  # small-loop(the stored class labels, once per load)
-                for b in range(label_lens[i]):  # small-loop(one label's bytes)
-                    label_texts.append(label_bytes[at + b])
-                label_texts.append(UInt8(0))
-                at += label_lens[i]
+            label_texts = _nul_ended(label_bytes, label_lens, n_classes, sizes[4])
         objective = List[UInt8](capacity=sizes[0] + 1)
         for b in range(sizes[0]):  # small-loop(the objective name's bytes, once per load)
             objective.append(obj_bytes[b])
         objective.append(UInt8(0))
         if sizes[1] > 0:
             names_count = sizes[1]
-            names = List[UInt8](capacity=sizes[2] + sizes[1])
-            var at = 0
-            for i in range(sizes[1]):  # small-loop(the stored feature names, once per load)
-                for b in range(name_lens[i]):  # small-loop(one name's bytes)
-                    names.append(name_bytes[at + b])
-                names.append(UInt8(0))
-                at += name_lens[i]
+            names = _nul_ended(name_bytes, name_lens, sizes[1], sizes[2])
     except error:
         xt_handle_release(glue, XT_IMPORT_RELEASE, handle)
         raise error^
