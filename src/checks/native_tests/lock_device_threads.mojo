@@ -25,7 +25,7 @@ from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, ME
 from core.member_schema import schema_find
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_fit
-from core.member_state_table import member_state_find
+from core.member_state_table import member_state_find, MemberStatePtr
 from core.member_meta_archive import meta_handover_bytes
 from core.sha256 import sha256_hex
 from core.device_work_lock import device_work_plan_bind, device_work_plan_unbind
@@ -57,9 +57,10 @@ struct LockDeviceCase(Copyable, Movable):
     #: False: the kind is not fitted (an imported model: made from its text, then asked); the case's two seeds then
     #: differ in the rows asked, not in a fit
     var fit: Bool
-    #: > 0: a forecaster (MEMBER_CAN_FORECAST): FIT reads the series in y (LOCK_DEVICE_ROWS observations x 1 series,
-    #: no X), the ask gives no X and its dst is `horizon` rows (the forecast's steps) x dst_cols series
-    var horizon: Int
+    # (lane nf-rest, 2026-12-12) the forecast form (`horizon`: y 40 x 1, read series-major by
+    # every forecaster made by name as 40 series of one observation, and an ask with no option words) is gone; the
+    # forecasters run checks/native_tests/lock_device_explicit.mojo's case (y 1 x 40, predict(h) in option words), as
+    # the forecast_x kinds already did
     #: > 1 (lane pin-rest, THE ROOT-0 CASE): unit u binds plan root u % lock_roots in the device-work table
     #: (core/device_work_lock.mojo `device_work_plan_bind`, the lock's view of a multi-GPU driver's thread; no
     #: device plan, so every context stays where it is). Only for a family whose contexts are fixed at device 0:
@@ -76,7 +77,6 @@ struct LockDeviceCase(Copyable, Movable):
         self.y_kind = y_kind
         self.features = LOCK_DEVICE_FEATURES
         self.fit = True
-        self.horizon = 0
         self.lock_roots = 1
 
     def int_param(mut self, var key: String, value: Int):
@@ -105,16 +105,44 @@ def _rows(seed: Int, features: Int) -> List[Float32]:
     return values^
 
 
-def _y(x: List[Float32], kind: Int, features: Int) -> List[Float32]:
+def _y(x: List[Float32], features: Int) -> List[Float32]:
+    """The float targets of a Y_TARGET case (a Y_CLASSES case reads `_codes`)."""
     var y = List[Float32](length=LOCK_DEVICE_ROWS, fill=Float32(0.0))
     for r in range(LOCK_DEVICE_ROWS):  # small-loop: the fixed test targets (40 words)
-        if kind == Y_CLASSES:
-            y[r] = Float32(r % 3)
-        elif features >= 2:
+        if features >= 2:
             y[r] = x[r * features] * Float32(2.0) - x[r * features + 1] + Float32(0.5)
         else:
             y[r] = x[r * features] * Float32(2.0) + Float32(0.5)
     return y^
+
+
+def _codes() -> List[Int32]:
+    """The class codes 0..2 of a Y_CLASSES case as int32 (lane nf-rest, 2026-12-12: GaussianNB,
+    LinearDiscriminantAnalysis and NearestCentroid read y as an int32 / int64 column of class codes; was the codes as
+    float32 words, refused in words)."""
+    var codes = List[Int32](length=LOCK_DEVICE_ROWS, fill=Int32(0))
+    for r in range(LOCK_DEVICE_ROWS):  # small-loop: the fixed test codes (40 words)
+        codes[r] = Int32(r % 3)
+    return codes^
+
+
+def lock_state_digest(entry: MemberStatePtr) raises -> String:
+    """The fitted state's digest the thread cases compare: the SHA-256 of its hand-over bytes
+    (core/member_meta_archive.mojo `meta_handover_bytes`: the class's model file, else the "mojolearn-meta-1" walk of
+    the state). Lane nf-rest, 2026-12-12: was model_sha256, which every class whose Python `save` refuses (NMF,
+    MLPRegressor, the forecasters, the scalers but two, ...) refuses too, so its case never reached its threads.
+    Shared with checks/native_tests/lock_device_explicit.mojo."""
+    return sha256_hex(meta_handover_bytes(entry[].plan, entry[].record, entry[].state))
+
+
+def lock_same_words(a: List[Float32], b: List[Float32]) -> Bool:
+    """The two answers' words are equal bit for bit (shared with checks/native_tests/lock_device_explicit.mojo)."""
+    if len(a) != len(b):
+        return False
+    for i in range(len(a)):  # small-loop: the answer's words (a few hundred at most)
+        if a[i].to_bits() != b[i].to_bits():
+            return False
+    return True
 
 
 struct _Answer(Movable):
@@ -128,31 +156,26 @@ struct _Answer(Movable):
 
 def _run_once(scenario: LockDeviceCase, seed: Int) raises -> _Answer:
     """Make, fit, ask and free one state of `case` on seed `seed`'s inputs; its dst words (int32 answers as floats) and
-    the SHA-256 of the fitted state's hand-over bytes (core/member_meta_archive.mojo `meta_handover_bytes`: the class's
-    model file, else the "mojolearn-meta-1" walk of the state; lane nf-rest 2026-12-12, was model_sha256, which a class
-    whose Python `save` refuses (NMF, MLPRegressor, the forecasters, ...) refuses too, so its case could not run)."""
+    the fitted state's digest (`lock_state_digest`)."""
     var features = scenario.features
     var x = _rows(seed, features)
-    var y = _y(x, scenario.y_kind, features)
+    var y = _y(x, features)
+    var codes = _codes()
     var handle = member_state_new_named(schema_find(scenario.name), scenario.keys, scenario.values)
     var family = member_state_find(handle)[].family
-    var forecast = scenario.horizon > 0
     var n = LOCK_DEVICE_ROWS
-    # the answer's rows: one per input row, or the forecast's steps
-    var rows = scenario.horizon if forecast else n
     var cols = scenario.dst_cols
-    var dst32 = List[Float32](length=rows * cols, fill=Float32(-7.0))
-    var dsti = List[Int32](length=rows * cols, fill=Int32(-7))
+    var dst32 = List[Float32](length=n * cols, fill=Float32(-7.0))
+    var dsti = List[Int32](length=n * cols, fill=Int32(-7))
     var digest = String("")
     try:
         var entry = member_state_find(handle)
         if scenario.fit:
             var call = MemberCall(entry[].plan.route, entry[].state)
-            if forecast:
-                call.x = MemberMatrix()  # a forecaster's FIT reads the series in y, no X
-            else:
-                call.x = MemberMatrix(Int(x.unsafe_ptr()), n, features, MEMBER_F32)
-            if scenario.y_kind != Y_NONE:
+            call.x = MemberMatrix(Int(x.unsafe_ptr()), n, features, MEMBER_F32)
+            if scenario.y_kind == Y_CLASSES:
+                call.y = MemberMatrix(Int(codes.unsafe_ptr()), n, 1, MEMBER_I32)
+            elif scenario.y_kind == Y_TARGET:
                 call.y = MemberMatrix(Int(y.unsafe_ptr()), n, 1, MEMBER_F32)
             else:
                 call.y = MemberMatrix()
@@ -160,31 +183,28 @@ def _run_once(scenario: LockDeviceCase, seed: Int) raises -> _Answer:
             call.classes = 3 if scenario.y_kind == Y_CLASSES else 0
             call.flags = 0
             call.fit_output = 0
-            member_state_fit(entry, call, 0, 0 if forecast else n, 0 if forecast else features, List[String](),
-                             List[SchemaValue]())
+            member_state_fit(entry, call, 0, n, features, List[String](), List[SchemaValue]())
             entry = member_state_find(handle)
         var ask = MemberCall(entry[].plan.route, entry[].state)
-        if forecast:
-            ask.x = MemberMatrix()  # PREDICT with no X: dst.rows is the horizon
-        else:
-            ask.x = MemberMatrix(Int(x.unsafe_ptr()), n, features, MEMBER_F32)
+        ask.x = MemberMatrix(Int(x.unsafe_ptr()), n, features, MEMBER_F32)
         if scenario.dst_dtype == MEMBER_I32:
-            ask.dst = MemberMatrix(Int(dsti.unsafe_ptr()), rows, cols, MEMBER_I32)
+            ask.dst = MemberMatrix(Int(dsti.unsafe_ptr()), n, cols, MEMBER_I32)
         else:
-            ask.dst = MemberMatrix(Int(dst32.unsafe_ptr()), rows, cols, MEMBER_F32)
+            ask.dst = MemberMatrix(Int(dst32.unsafe_ptr()), n, cols, MEMBER_F32)
         if scenario.operation >= 0:
             _ = member_call(entry[].plan.member, scenario.operation, ask)
         if scenario.fit:
             # an imported model's bytes are its text (the same for every unit): only the answer is compared
-            digest = sha256_hex(meta_handover_bytes(entry[].plan, entry[].record, entry[].state))
+            digest = lock_state_digest(entry)
     except error:
         member_state_free(family, handle)
         raise error^
     member_state_free(family, handle)
     _ = len(x)  # the fit's and the ask's words stay alive past the member calls
     _ = len(y)
+    _ = len(codes)
     if scenario.dst_dtype == MEMBER_I32:
-        for i in range(rows * cols):  # small-loop: the answer's words (a few hundred at most)
+        for i in range(n * cols):  # small-loop: the answer's words (a few hundred at most)
             dst32[i] = Float32(dsti[i])
     return _Answer(dst32^, digest^)
 
@@ -202,15 +222,6 @@ def _run_bound(scenario: LockDeviceCase, unit: Int) raises -> _Answer:
     except error:
         device_work_plan_unbind()
         raise error^
-
-
-def _same(a: List[Float32], b: List[Float32]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # small-loop: the answer's words (at most 80)
-        if a[i].to_bits() != b[i].to_bits():
-            return False
-    return True
 
 
 def lock_device_family_case(scenario: LockDeviceCase) raises:
@@ -244,7 +255,7 @@ def lock_device_family_case(scenario: LockDeviceCase) raises:
     def body(unit: Int) raises {imm refs, imm case_at, imm bad_at}:
         var mine = _run_bound(UnsafePointer[LockDeviceCase, MutAnyOrigin](unsafe_from_address=case_at)[], unit)
         ref want = UnsafePointer[List[_Answer], MutAnyOrigin](unsafe_from_address=refs)[][unit % 2]
-        if not _same(mine.words, want.words) or mine.digest != want.digest:
+        if not lock_same_words(mine.words, want.words) or mine.digest != want.digest:
             _ = Atomic[Int64].fetch_add(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at), Int64(1))
             raise Error("unit " + String(unit) + " (seed " + String(unit % 2) + ") differs from the single-thread run")
 

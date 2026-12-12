@@ -7,7 +7,7 @@ definite A, a series x observations y with no X, durations with no X, an X-less 
 
 What one case does (the harness's rule, unchanged): each of the two seeds' inputs is made, fitted, asked (when the
 case asks: its X, its option words, a float32 dst of the case's shape) and freed ONCE on the calling thread first (the
-single-thread reference: the dst words and the fitted model's model_sha256); then 8 units run across the host cores at
+single-thread reference: the dst words and the fitted state's digest, lock_device_threads.mojo `lock_state_digest`); then 8 units run across the host cores at
 once (`check_cases`), unit u on seed u % 2, each on its OWN state, and every unit's dst words and digest must equal its
 seed's reference bit for bit; the kind must carry MEMBER_GIL_FREE (its C calls take no process lock). The member calls
 are the core bodies the C entries run (core/member_state_ops.mojo, core/member_abi.mojo `member_call`), minus the C
@@ -20,8 +20,7 @@ from core.member_schema import schema_find
 from core.member_schema_types import SchemaValue
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_fit
 from core.member_state_table import member_state_find
-from core.model_sha256 import model_sha256_hex
-from checks.native_tests.lock_device_threads import LockDeviceCase
+from checks.native_tests.lock_device_threads import LockDeviceCase, lock_state_digest, lock_same_words
 
 comptime _UNITS = 8
 
@@ -58,7 +57,7 @@ struct ExplicitInputs(Copyable, Movable):
 
 struct ExplicitCase(Copyable, Movable):
     """The estimator, its keywords, the ask (`operation`: a MEMBER_OP_* code, or LOCK_DEVICE_FIT_ONLY: the digest is
-    the comparison) and the dst's columns (`base`, lock_device_threads.mojo's case: its y kind, features, horizon and
+    the comparison) and the dst's columns (`base`, lock_device_threads.mojo's case: its y kind, features and
     fit flag are not read here), and the two seeds' inputs."""
     var base: LockDeviceCase
     var inputs: List[ExplicitInputs]
@@ -87,7 +86,7 @@ struct _ExplicitAnswer(Movable):
 
 def _explicit_once(scenario: ExplicitCase, seed: Int) raises -> _ExplicitAnswer:
     """Make, fit, ask (when the case asks) and free one state of `case` on seed `seed`'s inputs; the dst words and the
-    fitted model's model_sha256."""
+    fitted state's digest (`lock_state_digest`)."""
     ref inp = scenario.inputs[seed]
     var handle = member_state_new_named(schema_find(scenario.base.name), scenario.base.keys, scenario.base.values)
     var family = member_state_find(handle)[].family
@@ -115,21 +114,12 @@ def _explicit_once(scenario: ExplicitCase, seed: Int) raises -> _ExplicitAnswer:
                 ask.params = Int(inp.ask_options.unsafe_ptr())
                 ask.param_count = len(inp.ask_options)
             _ = member_call(entry[].plan.member, scenario.base.operation, ask)
-        digest = model_sha256_hex(entry[].plan, entry[].record, entry[].state)
+        digest = lock_state_digest(entry)
     except error:
         member_state_free(family, handle)
         raise error^
     member_state_free(family, handle)
     return _ExplicitAnswer(dst^, digest^)
-
-
-def _same(a: List[Float32], b: List[Float32]) -> Bool:
-    if len(a) != len(b):
-        return False
-    for i in range(len(a)):  # small-loop: the answer's words (a few hundred at most)
-        if a[i].to_bits() != b[i].to_bits():
-            return False
-    return True
 
 
 def lock_device_explicit_case(scenario: ExplicitCase) raises:
@@ -151,7 +141,7 @@ def lock_device_explicit_case(scenario: ExplicitCase) raises:
     def body(unit: Int) raises {imm refs, imm case_at, imm bad_at}:
         var mine = _explicit_once(UnsafePointer[ExplicitCase, MutAnyOrigin](unsafe_from_address=case_at)[], unit % 2)
         ref want = UnsafePointer[List[_ExplicitAnswer], MutAnyOrigin](unsafe_from_address=refs)[][unit % 2]
-        if not _same(mine.words, want.words) or mine.digest != want.digest:
+        if not lock_same_words(mine.words, want.words) or mine.digest != want.digest:
             _ = Atomic[Int64].fetch_add(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=bad_at), Int64(1))
             raise Error("unit " + String(unit) + " (seed " + String(unit % 2) + ") differs from the single-thread run")
 
