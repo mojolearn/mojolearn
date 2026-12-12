@@ -66,6 +66,7 @@ from autograd.session_tensor_io import (
     session_tensor_upload,
 )
 from sequence.nn_graph_layer_member import nn_array, nn_real_to_f32, nn_put_id, _value_handle, _value_id
+from sequence.nn_graph_layer_member import nn_kept_f32  # lane w27-core (THE LIFETIME RULE)
 
 comptime NN_LAYER_KIND_LAYER_NORM = 14
 comptime _LN_Q_FORWARD = 0
@@ -97,6 +98,7 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
     var has_weight: Bool
     var has_bias: Bool
     var x_data: Int
+    var x_kept: List[Float32]  # lane w27-core: x owned when the core copied it for the forward (`nn_kept_f32`)
     var x_rows: Int
     var x_cols: Int
     var has_x: Bool
@@ -137,6 +139,7 @@ struct NnLayerSlot(Copyable, Movable, Defaultable):
         self.has_weight = False
         self.has_bias = False
         self.x_data = 0
+        self.x_kept = List[Float32]()
         self.x_rows = 0
         self.x_cols = 0
         self.has_x = False
@@ -281,7 +284,8 @@ def _ln_forward(slot: _SlotP, call: _CallP) raises:
     # a host forward replaces a device forward's kept input and statistics (the door's `_x` / `_stats`)
     _ln_tensor_drop(slot)
     # the input's view held for backward (module note; lane nn-graph removed the O(n) copy the door never made)
-    slot[].x_data = x.data
+    # (lane w27-core, THE LIFETIME RULE: an X the core copied for this call is owned, `nn_kept_f32`)
+    slot[].x_data = nn_kept_f32(x.data, count, call[].x_copied, slot[].x_kept)
     slot[].x_rows = x.rows
     slot[].x_cols = x.cols
     slot[].has_x = True

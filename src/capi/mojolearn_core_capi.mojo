@@ -2815,6 +2815,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # words, so copy=False writes nothing back (numpy keeps a converted array a copy; the old dense path marked
             # only a float32 X taken by pointer); an X admitted by pointer keeps the write-back. One length test
             x_inout = False
+            call.x_copied = True  # lane w27-core (THE LIFETIME RULE): the copy dies with this call
         var ids_held = List[Int64]()
         if ids:
             # lane core10 (item 4): int64 ids given as float64 / float32 / int32, cast once by the core

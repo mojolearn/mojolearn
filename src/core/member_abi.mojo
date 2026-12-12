@@ -1105,6 +1105,16 @@ struct MemberCall(Movable):
     # `_fit_output_after_fit`: KernelPCA.fit_transform(X, **params) fitted with no output, then transformed): the
     # keyword view stays fit_transform's (core/member_host_door.mojo `_fit_keyword_method`), not fit's. 0 otherwise.
     var keyword_output: Int
+    # APPENDED 2026-12-12 (lane w27-core, THE LIFETIME RULE; additive, the layout word does not move). Bit i set: entry
+    # i of the ARRAY BLOCK is a copy the CORE made for this call (a cast, a column-major or strided admission:
+    # core/member_array_block.mojo `member_array_block_into`), freed when the C call returns; a member that reads such
+    # an array after the call (a layer keeping its forward x for the next backward) owns a copy of it. 0: every entry
+    # is the caller's own buffer (the pass-through path), borrowed as the C contract says. Bit 63 stands for every entry from 63 on
+    # (`array_is_copy`).
+    var array_copied: Int
+    # The same for `x`: True when the core admitted X into a copy of its own for this call (a strided or table X
+    # converted at the C boundary, a cast or reorder of core/member_host_door.mojo `member_host_x_admit`)
+    var x_copied: Bool
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1169,6 +1179,12 @@ struct MemberCall(Movable):
         self.eval_x_text = MemberMatrix()
         self.eval_x_text_info = MemberMatrix()
         self.keyword_output = 0
+        self.array_copied = 0
+        self.x_copied = False
+
+    def array_is_copy(self, i: Int) -> Bool:
+        """Entry i of the array block is the core's copy for this call (`array_copied`; one bit test)."""
+        return ((self.array_copied >> min(i, 63)) & 1) != 0
 
     def on_cpu(self) -> Bool:
         """The member's RESOLVED device is the CPU (its route says so; no
