@@ -173,7 +173,7 @@ from checks.kernel_matrix import (
 from checks.numerics import ftz, identical_mul_add, identical_sqrt
 from core.classical_host_predict import host_gemm_nt_into
 from core.fit_loop_clock import fit_loop_start, fit_loop_stop
-from core.host_predict_threads import HostF32Ptr, host_list_ptr, host_list_ptr_u32, host_predict_task_count
+from core.host_predict_threads import HostF32Ptr, host_list_ptr, host_list_ptr_u32, host_predict_task_count_work
 from x_decomp.host_cells import ftz_v, host_cells, mul_add_v
 from cluster.plus_plus_cells import pp_chunk_lane_sum, pp_scan_lane_live, pp_scan_value
 from cluster.impl.kmeans_params import KMEANS_LAZY_EVERY, KMEANS_LAZY_SHIFT_IDN, kmeans_validate_params
@@ -886,10 +886,13 @@ def host_kmeans_plus_plus(
             for p in range(d):
                 candidates[t * d + p] = x.unsafe_load(sel * d + p)
         var cand_norm = host_row_norms(candidates, n_trials, d, False)
-        # `host_gemm_nt`'s body (core/classical_host_predict.mojo) with X by pointer: same cells, same task count
+        # `host_gemm_nt`'s body (core/classical_host_predict.mojo) with X by pointer: same cells. The task count takes
+        # THE ONE GRAIN (lane w16-rest: `host_predict_task_count(n)` split every k-means++ step of a small X onto the
+        # pool, k steps x n_init per fit; Harmony's 600-row init paid it 200 times); the rows are independent, so the
+        # count moves no bit (DEVIATION 2920)
         var z = List[Float32](length=n * n_trials, fill=Float32(0.0))
         host_gemm_nt_into(x, host_list_ptr(candidates), host_list_ptr(z), n, n_trials, d,
-                          host_predict_task_count(n))
+                          host_predict_task_count_work(n, n * n_trials * d))
         _ = len(candidates)  # read through its address above
         # Tried 2026-10-08 (MOJOLEARN_KMEANS_DIRECT_DISTANCE, arm direct4 of kmeans_assign, run ge123e6f9): (x-c)^2 distances in
         # place of the expansion; NV/AMD kmeans istella 12.7x/6.2x, taxi 1.78x/1.96x SLOWER; inertia SAME -> deleted (both direct
