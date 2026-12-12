@@ -27,6 +27,26 @@ Set(_FIELDS) == Set(_GENERATED_MODEL_FIELDS) ||
     error("Mojolearn: the model fields of src/runtime.jl $(_FIELDS) differ from MODEL_FIELDS of " *
           "tools/ops/adapter_templates/julia_template.py $(_GENERATED_MODEL_FIELDS): update the template and regenerate")
 
+# THE ONE CALL PATH, PRECOMPILED (wave 10, Andrew 2026-12-12): the generic entries every generated wrapper forwards to
+# take the model `@nospecialize` (src/runtime.jl), so one compiled instance serves every estimator; these directives
+# compile it into the package image for the common data types, so a process (each test shard, each user session) does
+# not compile it again on its first fit and call. Base's `precompile` only: no dependency, nothing run, no library
+# call (the C library is loaded at __init__, after this). A signature that does not match compiles nothing.
+let
+    precompile(_fit!, (Estimator, _Method, Any, Any, Any, Any))
+    precompile(_apply, (Estimator, _Method, Any, Any, Any, Any))
+    precompile(_function_call, (_Function, NamedTuple, NamedTuple, Any))
+    precompile(_keywords, (Any,))
+    precompile(_construct_any, (Type, String, Any, NamedTuple, Any))
+    # the data describers the path reaches for the common arrays (specialized on the array type, as before)
+    for X in (Matrix{Float64}, Matrix{Float32}, Vector{Float64}, Vector{Float32}, Vector{Int64}, Vector{Int32})
+        precompile(_array_arg, (X, String))
+    end
+    precompile(_present, (Estimator, Int64, String, Bool))
+    precompile(_live, (Estimator,))
+    precompile(close, (Estimator,))
+end
+
 export AbstractEstimator, Estimator, MojolearnError, attribute, set_attribute!, from_framework, fitted_digest, training_digest, mojolearn_column,
        mojolearn_version, numeric_mode_used, vendor_used, set_params!, get_params, clone_model, save_model, load_model,
        model_format, save_state, restore_state, SavedState, MojolearnTensor, DigestRecord, check_result,

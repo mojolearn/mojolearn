@@ -627,8 +627,18 @@ elseif bitand(inputs, I.y)
 else
     y = [];
 end
-if strcmp(c.fit_form, 'y_only') || (bitand(inputs, I.no_x) && ~isempty(y))
+% (wave 10, as the R and C runners: an OPTIONAL X, "X:F32[n,d]?", sets NO_X beside X (IPWEstimator, the AFT fitters,
+% the recurrent classifiers) and keeps the fixture's X; only a fit with no X input at all drops it)
+no_x_at_all = bitand(inputs, I.no_x) && ~bitand(inputs, I.X);
+if strcmp(c.fit_form, 'y_only') || (no_x_at_all && ~isempty(y))
     X = [];
+end
+% a fit of no X on float targets is a forecaster's series ("y:F32[s,o]"): the fixture's y as ONE series, 1 x rows, as
+% capi_smoke.c case_fit_of passes it; so is the series beside its times (fixture series_times: ProphetForecaster). A
+% y_column fit (KaplanMeierFitter) is set below. (Wave 10: R's and Julia's rows x 1 y reached the core as rows series
+% of one observation, "arima_fit: n_obs must be at least 2 (n_obs=1)".)
+if ~isempty(y) && ~bitand(inputs, I.y_codes) && (no_x_at_all || strcmp(c.fixture, 'series_times'))
+    y = y.';
 end
 if strcmp(c.fit_form, 'label_counts')
     X = ones(fx.rows, 1);
@@ -3277,6 +3287,12 @@ for k = 1:numel(names)
 end
 % every class the generator wrote (a classdef of the package other than Model): the coverage check's list
 pkg = fileparts(which('mojolearn.Model'));
+if isempty(pkg)
+    % (wave 10, box job cpc1-0089: Octave's which() does not resolve a package-qualified class name and answers '',
+    % so dir() listed this tests folder, no classdef was found, every one of the 225 estimator records was SKIPPED
+    % "not offered" and no class file's parse error was read: the package folder beside this file instead)
+    pkg = fullfile(fileparts(fileparts(mfilename('fullpath'))), '+mojolearn');
+end
 files = dir(fullfile(pkg, '*.m'));
 offered = {};
 unloadable = cell(0, 2);

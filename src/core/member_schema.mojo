@@ -926,15 +926,20 @@ def _class_weight_real(value: SchemaValue) -> String:
     return String("")
 
 
-def _tree_dict(value: SchemaValue, name: String, mut dst: SchemaValue) -> String:
+def _tree_dict(value: SchemaValue, name: String, mut dst: SchemaValue, tuples: Bool = False) -> String:
     """Lane core12 (last-g2 FOR core 7; was Julia `_pack_dict!`'s two refusals, R `.ml_values`' "named list of single
     numbers", MATLAB's "struct of single numbers"): a TREE whose root is ONE dict node of flat entries (a key node, then
     a value node) as the DICT value the readers take: text keys with number (or text) values, or numeric keys with
-    number values (`keys` empty, `numbers` the keys then the values). A text key's value may also be a tuple or list
-    of numbers (`shapes={"x": (3, 4)}`): the core takes it as the numbered entries "x.0", "x.1" (the dotted form the
-    readers of such a dict take, which the Python adapter's `_flatten_dict` builds; one reader for every adapter's
-    TREE). "" when read into `dst`; else the refusal: keys of more than one kind, or a value that is no number (and
-    no text, or tuple of numbers, under text keys). Once per such value, over its entries."""
+    number values (`keys` empty, `numbers` the keys then the values). With `tuples` (the reader of a param that takes a
+    DICT, `_kind_phase`) a text key's value may also be a tuple or list of numbers (`shapes={"x": (3, 4)}`): the core
+    takes it as the numbered entries "x.0", "x.1" (the dotted form the readers of such a dict take, which the Python
+    adapter's `_flatten_dict` builds; one reader for every adapter's TREE). Without it (capi/mojolearn_core_capi.mojo's
+    decode of EVERY dict TREE, before any param is known) such a dict stays a TREE: a param_grid {"a": [1, 2]} is the
+    grid the construction takes (core/member_host_params.mojo `_take_grids`), not a DICT the grid param refuses
+    ("pass param_grid through mojolearn_estimator_grid": box job cpc1-0089, every adapter's ParameterGrid and
+    GridSearchCV after 7d61e87824). "" when read into `dst`; else the refusal: keys of more than one kind, or a value
+    that is no number (and no text, or with `tuples` tuple of numbers, under text keys). Once per such value, over its
+    entries."""
     var n_nodes = len(value.exact) // 2
     var count = Int(value.exact[0]) >> 8 if n_nodes > 0 else 0
     var text_keys = 0
@@ -952,7 +957,7 @@ def _tree_dict(value: SchemaValue, name: String, mut dst: SchemaValue) -> String
         var key_at = kj
         kj = vj + 1
         var vk = Int(value.exact[2 * vj]) & 255
-        if (vk == 20 or vk == 21) and (Int(value.exact[2 * key_at]) & 255) == SCHEMA_VALUE_TEXT:
+        if tuples and (vk == 20 or vk == 21) and (Int(value.exact[2 * key_at]) & 255) == SCHEMA_VALUE_TEXT:
             # (TREE_LIST / TREE_TUPLE, core/member_param_tree.mojo: restated, that module imports this one) a text
             # key's tuple of numbers: one numbered entry an item
             var items = Int(value.exact[2 * vj]) >> 8
@@ -1260,7 +1265,7 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
         var as_dict = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
         var dict_refusal = _class_weight_real(value) if p.name == "class_weight" else String("")
         if dict_refusal.byte_length() == 0:
-            dict_refusal = _tree_dict(value, p.name, as_dict)
+            dict_refusal = _tree_dict(value, p.name, as_dict, True)
         if dict_refusal.byte_length() > 0:
             _ = _refuse(validate, dict_refusal)
             return _Read(False, False, value^)

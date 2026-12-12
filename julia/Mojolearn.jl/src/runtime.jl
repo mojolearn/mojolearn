@@ -127,7 +127,7 @@ const _PLAIN_OPS = (Int64(4), Int64(5), Int64(6), Int64(7), Int64(9), Int64(10),
 # states. So a serving loop predicting on one model keeps its forms while another model fits on another thread.
 const _FORM_GENERATION = Threads.Atomic{UInt64}(0)
 _state_may_change() = (Threads.atomic_add!(_FORM_GENERATION, UInt64(1)); nothing)
-_own_changed!(m) = (m isa Estimator && (m.form_own += UInt64(1)); nothing)
+_own_changed!(@nospecialize(m)) = (m isa Estimator && (m.form_own += UInt64(1)); nothing)
 const _FORM_SLOTS = 8                       # the forms a model keeps (its few plain methods at their few X shapes)
 # `rc` of a call made with _CALL_NOTICES: true when it left warnings, else checked as every rc (raising its refusal)
 _noticed_rc(what::String, rc::Int64) = rc == _NOTICED ? true : (_check(what, rc); false)
@@ -588,7 +588,7 @@ end
 
 # The counts a kept form was asked at: the model's own change count and the process-wide one (defined after the
 # struct, whose field it reads).
-_form_gen(m::Estimator) = (m.form_own, _FORM_GENERATION[])
+_form_gen(@nospecialize(m::Estimator)) =(m.form_own, _FORM_GENERATION[])
 
 # A model around a state handle the core just made (construction, clone, load, a handle-valued attribute): freed once
 # from here on, whatever follows; its kind's capability mask read once.
@@ -610,15 +610,16 @@ Base.broadcastable(m::AbstractEstimator) = Ref(m)
 
 const _FIELDS = fieldnames(Estimator{:x})
 
-@inline function Base.getproperty(m::Estimator, s::Symbol)
+@inline function Base.getproperty(@nospecialize(m::Estimator), s::Symbol)
     s in _FIELDS && return getfield(m, s)
     return attribute(m, s)
 end
 
 # `model.name = value` of a name that is no model field assigns the fitted attribute (`set_attribute!`), as Python's
 # `est.components_ = ...`; a field is set as Julia sets it.
-function Base.setproperty!(m::Estimator, s::Symbol, v)
-    s in _FIELDS && return setfield!(m, s, convert(fieldtype(typeof(m), s), v))
+function Base.setproperty!(@nospecialize(m::Estimator), s::Symbol, v)
+    # (every Estimator{N} has the same fields: their types read from one, so the call compiles once for every N)
+    s in _FIELDS && return setfield!(m, s, convert(fieldtype(Estimator{:x}, s), v))
     set_attribute!(m, s, v)
     return v
 end
@@ -631,7 +632,7 @@ Assigns the fitted attribute `name` of a fitted model (its Python name: `Increme
 only an attribute it declares assignable and refuses any other, a shape or a dtype in Python's words. `model.name =
 value` is the same.
 """
-set_attribute!(m::Estimator, name::Symbol, value) = set_attribute!(m, String(name), value)
+set_attribute!(@nospecialize(m::Estimator), name::Symbol, value) =set_attribute!(m, String(name), value)
 function set_attribute!(m::Estimator{N}, name::AbstractString, value) where {N}
     # lane thin9-g2 (api-fix "FOR THE LANGUAGE LANES": every assignable attribute, the 19 new ones included): ONE call
     # of mojolearn_estimator_set_attribute with the value described as every array argument is (THE COPY RULE); the
@@ -721,10 +722,17 @@ end
 
 # A call that names the model's state: under the model's own lock (one state from one thread at a time; "THREADS").
 # The process-wide lock is the core's (core/process_lock.mojo).
-@inline _serially(f, m::Estimator) = _locked(f, getfield(m, :state_lock))
+@inline _serially(f, @nospecialize(m::Estimator)) = _locked(f, getfield(m, :state_lock))
+
+# THE ONE COMPILED CALL PATH (wave 10, Andrew 2026-12-12: box job cpc1-0089's Julia tests): every function of this file
+# that takes a model and does not read its class from the type parameter declares it `@nospecialize(m::Estimator)`,
+# so the path a fit, a call or an attribute read takes is compiled once for every estimator, not once per
+# Estimator{N} (about 540 classes: each shard compiled the whole path again for each class its cases touched). The
+# fields of every Estimator{N} are the same, so their reads stay inferred; the generated wrappers are one-line
+# forwards into this path, and src/Mojolearn.jl precompiles it.
 
 # The live handle of a model, or a refusal in words.
-function _live(m::Estimator)
+function _live(@nospecialize(m::Estimator))
     h = m.handle
     if h == 0
         # lane del-g2 (core12): the core's words for a closed model of this class (its schema's, else "RuntimeError:
@@ -744,14 +752,14 @@ end
 
 # FREE once, with no lock: the header lets a free run on any thread at once (the core's state table locks itself), so
 # a finalizer frees at once, wherever it runs. `explicit`: close(); a finalizer at process exit frees nothing.
-function _free!(m::Estimator, explicit::Bool)
+function _free!(@nospecialize(m::Estimator), explicit::Bool)
     h = m.handle
     (h == 0 || m.session != _SESSION[] || (!explicit && _EXITING[])) && return nothing
     m.handle = 0
     ccall(_fp_member_free[], Int64, (Int64, Int64), m.family, h)
     return nothing
 end
-_finalize(m::Estimator) = _free!(m, false)
+_finalize(@nospecialize(m::Estimator)) = _free!(m, false)
 
 """
     close(model)
@@ -759,7 +767,7 @@ _finalize(m::Estimator) = _free!(m, false)
 Free the model's native state now (the garbage collector frees it otherwise). Safe to call twice; a closed model
 refuses every later call. A call of the model in flight on another task finishes first.
 """
-Base.close(m::Estimator) = _serially(() -> (_forget_forms!(m); _free!(m, true)), m)
+Base.close(@nospecialize(m::Estimator)) = _serially(() -> (_forget_forms!(m); _free!(m, true)), m)
 
 # ---- values: Julia values -> the core's named values (capi/mojolearn_core.h "named parameter values")
 
@@ -1098,7 +1106,7 @@ end
 # positions goes as given, from 1: the core takes a 1-based state's method positions from its base (lane last-g2, core11
 # `_call_named_body`; deleted: the `positions` argument and its per-value MOJOLEARN_VALUE_BASE1 mark, `_base1!`; lane
 # del-g2: `_From1`, model[i]'s marked index, now a positions keyword of the core, core12).
-function _keywords(kwargs)
+function _keywords(@nospecialize(kwargs))  # (wave 10: once for every keyword set; a loop over a few named values)
     v = _Named()
     for (k, x) in pairs(kwargs)
         x isa _Unset && continue
@@ -1223,12 +1231,16 @@ end
 # JSON-text param's nested value go as ONE TREE value each (`_tree_params`; core-params rows 11, 18: the core checks
 # the grid and writes the JSON). (Deleted: `_construct_with`, `_bind_held`, `_deliver_named`, `_construct_input`,
 # `_grids!`: the second and third calls of a construction and the grid's entry-by-entry checks.)
-function _construct(::Type{Estimator{N}}, given::NamedTuple, extra; entry::Union{Nothing,String} = nothing,
-                    block = nothing, x = nothing,
-                    held = _UNSET, held_name::String = "", lift = nothing, fits::Bool = false) where {N}
+_construct(::Type{Estimator{N}}, given::NamedTuple, extra; kw...) where {N} =
+    _construct_any(Estimator{N}, String(N), _tree_params(Estimator{N}), given, extra; kw...)
+
+# (wave 10: the body once for every class and every keyword set: the class, its name and its tree params are values)
+function _construct_any(@nospecialize(T::Type), cls::String, @nospecialize(trees), @nospecialize(given::NamedTuple),
+                        @nospecialize(extra);
+                        entry::Union{Nothing,String} = nothing, block = nothing, x = nothing,
+                        held = _UNSET, held_name::String = "", lift = nothing, fits::Bool = false)
     # lane wire-gen (C56): a NAMED CONSTRUCTOR makes a state of N by the entry's name ("BpeTokenizer.from_ranks_file"),
-    name = entry === nothing ? String(N) : entry
-    trees = _tree_params(Estimator{N})
+    name = entry === nothing ? cls : entry
     v = _Named()
     params = Pair{Symbol,Any}[]
     arrays = Pair{String,Any}[(block === nothing ? () : block)...]  # (the splat is of the whole choice: `a ? b : c...` splats only c, outside a call)
@@ -1312,7 +1324,7 @@ function _construct(::Type{Estimator{N}}, given::NamedTuple, extra; entry::Union
             end
         end
     end
-    m = _model(Estimator{N}, state[], family[], params)    # from here the state is freed once, whatever follows
+    m = _model(T, state[], family[], params)                # from here the state is freed once, whatever follows
     merge!(m.lent, lent)                                    # the lent buffers live as long as the model
     isempty(keep) || setfield!(m, :held, keep)
     # (a class that fits on its data at construction is fitted: the core ran that fit in the same call)
@@ -1403,7 +1415,7 @@ end
 
 # The kind's capability mask (its MOJOLEARN_CAN_NOTICES bit is read by the calls): a metadata read the core takes no
 # lock for (core/process_lock.mojo), once per construction, clone, load and set_params!.
-function _read_mask!(m::Estimator)
+function _read_mask!(@nospecialize(m::Estimator))
     mask = Ref{Int64}(0)
     rc = ccall(_fp_member_capabilities[], Int64, (Int64, Int64, Ptr{Int64}, Ptr{Int64}, Ptr{Int64}),
                m.family, m.handle, mask, C_NULL, C_NULL)
@@ -2034,7 +2046,7 @@ end
 # THE RICH CALL of `s` on `m` (mojolearn_member_call_named with the array block and the dst block): `args` the Julia
 # call's positional arguments (Python's positions in order; more go to a *args array list), `kwargs` the keywords.
 # Returns one output as itself, several as a NamedTuple in Python's order, the model for "self", nothing for "none".
-function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.rich::_Rich)
+function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs, r::_Rich = s.rich::_Rich)
     _usable(s)
     h = _live(m)
     given = Dict{String,Any}(get(r.aliases, String(k), String(k)) => v for (k, v) in pairs(kwargs) if !(v isa _Unset))
@@ -2261,7 +2273,7 @@ end
 # behind-c-b: `_output_form` / `_output_form_x` and the choice between them by the manifest's `xform`, `_steps_word`,
 # `_y_word`, the X-less rows rule, the targets word and MOJOLEARN_SIZE_FIT_OUTPUT: every one the core's now. Earlier:
 # `_out_type`, `_out_vector`, `_ask_outputs`, the label dtype and y form the runtime kept, `_label_map`.)
-function _call_form(m::Estimator, h::Int64, op::Int64, flags::Int64, xa::_Arr, ya::_Arr, kw::_Named)
+function _call_form(@nospecialize(m::Estimator),h::Int64, op::Int64, flags::Int64, xa::_Arr, ya::_Arr, kw::_Named)
     form = zeros(Int64, _X_FORM_WORDS)
     xd, yd = xa.data, ya.data
     rc = GC.@preserve xd yd ccall(_fp_member_call_form[], Int64,
@@ -2333,7 +2345,7 @@ end
 # is written, src/capi/mojolearn_core_capi.mojo `_dst_extents_refuse`). A refused call made from a kept form drops the
 # model's kept forms and asks the form again: a different answer is called once more with it; the same answer (or a
 # refused ask) raises the call's own refusal. Any other call asks every time, as before.
-function _formed_call(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named; fit::Bool = false)
+function _formed_call(@nospecialize(m), h,op::Int64, flags::Int64, xa, ya, wa, kw::_Named; fit::Bool = false)
     keyed = m isa Estimator && !fit && isempty(kw.keys) && ya.data === nothing && _plain_call(op, flags) && xa.data isa _Desc &&
             (xa.dtype & ~_ARRAY_INOUT) == _LAYOUT_STRIDED
     gen = keyed ? _form_gen(m) : (UInt64(0), UInt64(0))
@@ -2384,14 +2396,14 @@ function _form_key_is(key::Vector{Int64}, op::Int64, flags::Int64, xa)
 end
 
 # The model's kept form of this call asked at generation `gen`, else nothing. Under the state's lock.
-function _kept_form(m::Estimator, op::Int64, flags::Int64, xa, gen::Tuple{UInt64,UInt64})
+function _kept_form(@nospecialize(m::Estimator),op::Int64, flags::Int64, xa, gen::Tuple{UInt64,UInt64})
     for (key, g, form) in m.kept_forms      # (the model's few kept forms)
         g == gen && _form_key_is(key, op, flags, xa) && return form
     end
     return nothing
 end
 
-function _keep_form!(m::Estimator, op::Int64, flags::Int64, xa, gen::Tuple{UInt64,UInt64},
+function _keep_form!(@nospecialize(m::Estimator),op::Int64, flags::Int64, xa, gen::Tuple{UInt64,UInt64},
                      form::Vector{Int64})
     entry = (_form_key(op, flags, xa), gen, form)
     for i in eachindex(m.kept_forms)        # (a stale form of the same key is replaced in place)
@@ -2409,7 +2421,7 @@ function _keep_form!(m::Estimator, op::Int64, flags::Int64, xa, gen::Tuple{UInt6
     return nothing
 end
 
-_forget_forms!(m::Estimator) = (empty!(m.kept_forms); m.kept_next = 0; nothing)
+_forget_forms!(@nospecialize(m::Estimator)) =(empty!(m.kept_forms); m.kept_next = 0; nothing)
 
 # ---- fit
 
@@ -2439,7 +2451,8 @@ function _keyword_x(s::_Method, X, kwargs)
     return xk, (; (k => v for (k, v) in pairs(kwargs) if k !== :X)...)
 end
 
-function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
+function _fit!(@nospecialize(m::Estimator), s::_Method, @nospecialize(X), @nospecialize(y), @nospecialize(w),
+               @nospecialize(kwargs))
     _usable(s)
     X, kwargs = _keyword_x(s, X, kwargs)
     if s.rich_kw !== nothing && any(k -> (v = get(kwargs, Symbol(k), nothing); v !== nothing && !(v isa _Unset)),
@@ -2479,7 +2492,7 @@ end
 
 # What a fit leaves on the model: fitted, and its warnings raised. (Deleted: the labels' dtype, the y form and the text
 # classes_ the runtime kept: the core presents every output.)
-function _after_fit!(m::Estimator)
+function _after_fit!(@nospecialize(m::Estimator))
     m.fitted = true
     _has(m.mask, _CAN_NOTICES) && _warn_notices(m)
     return nothing
@@ -2497,7 +2510,7 @@ _list_or_value(out) = out isa NamedTuple && length(out) == 1 ? out[1] : out
 
 # ABI 9: the warnings a fit left (mojolearn_estimator_notice), raised as Julia warnings with the Python warning's
 # words, in Python's order; `category` is the Python warning class.
-function _warn_notices(m::Estimator)
+function _warn_notices(@nospecialize(m::Estimator))
     found = Tuple{String,Int64}[]
     _serially(m) do
         count = Ref{Int64}(0)
@@ -2557,7 +2570,8 @@ end
 # (mojolearn_member_call_form: rank, extents, dtype; TEXT labels answered in a RESULT field); a SCORE's number; a
 # RESULT's fields read by name (one field: its value; several: a NamedTuple); `reader` the RESULT's presentation for a
 # method whose outputs are a RESULT (a grid's candidates: `_candidates`). (Deleted: `_call_y`'s routing.)
-function _apply(m::Estimator, s::_Method, X, y, w, kwargs; reader = _result_value)
+function _apply(@nospecialize(m::Estimator), s::_Method, @nospecialize(X), @nospecialize(y), @nospecialize(w),
+                @nospecialize(kwargs); reader = _result_value)
     _usable(s)
     X, kwargs = _keyword_x(s, X, kwargs)
     h = _live(m)
@@ -2653,19 +2667,19 @@ end
 # by parameter name; __iter__ a LIST of them), read as a Dict{String,Any} of the caller's values (`_candidates`), a
 # model in it the caller's own (`_given`). One call; nothing looked up here. (Deleted, lane adopt-jl-lean: `_grid_of`,
 # the second call reading the grid's TREE back, and `_grid_candidate`, the positions looked up into it.)
-_protocol_length(m::Estimator, s::_Method) = Int(_apply(m, s, nothing, nothing, nothing, NamedTuple()))
+_protocol_length(@nospecialize(m::Estimator),s::_Method) = Int(_apply(m, s, nothing, nothing, nothing, NamedTuple()))
 
 # A grid candidate RESULT (one: FIELDS by parameter name; the list: a LIST of them) as Python's dicts: Dict{String,Any}
 # each, nested dict values Dicts (`dicts`), a model the handle given (`_Given`, mapped by the caller).
 _candidates(r::Int64) = _result_tree(_result_read(r); dicts = true)
 
-function _protocol_getindex(m::Estimator, s::_Method, i::Integer)
+function _protocol_getindex(@nospecialize(m::Estimator),s::_Method, i::Integer)
     s.grid || return _apply(m, s, nothing, nothing, nothing, (ind = Int64(i),))
     return _given(_apply(m, s, nothing, nothing, nothing, (ind = Int64(i),); reader = _candidates), m,
                   "a grid candidate")
 end
 
-function _protocol_iterate(m::Estimator, s::_Method, st)
+function _protocol_iterate(@nospecialize(m::Estimator),s::_Method, st)
     if st === nothing
         # every item at once (one call)
         items = s.grid ? _given(_apply(m, s, nothing, nothing, nothing, NamedTuple(); reader = _candidates),
@@ -2685,7 +2699,7 @@ end
 # ride on it); any other call asks none, as mojolearn_member_call's body takes it. `fit`: the call is a fit, whose
 # warnings `_after_fit!` reads when the kind's mask says so (read once). (Deleted: the mojolearn_member_call branch and
 # its keywords / X / RESULT test, the choice of entry.)
-function _call!(m, h, op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, dst_dtype, value, want_result::Bool;
+function _call!(@nospecialize(m), h,op::Int64, flags::Int64, xa, ya, wa, kw::_Named, out, oc, dst_dtype, value, want_result::Bool;
                 fit::Bool = false, reader = _result_value)
     vp = value === nothing ? Ptr{Float64}(C_NULL) : value
     nd = out === nothing ? Int64(0) : Int64(1)
@@ -2772,7 +2786,7 @@ model's settings give it (a GaussianMixture's `covariances_` by `covariance_type
 `estimators_`): a new model you own, freed like any other. `model.name` is the same. The core refuses an unknown name in
 Python's words.
 """
-attribute(m::Estimator, name::Symbol) = attribute(m, String(name))
+attribute(@nospecialize(m::Estimator), name::Symbol) =attribute(m, String(name))
 
 # ABI 15 (lane adapters-thin, K4): every container attribute ("tuple" / "list" / "csr", "container_rows" included) is
 # the core's nested RESULT (MOJOLEARN_PRESENT_RESULT, read by `_attribute_value`, the one nested reader: one container
@@ -2800,8 +2814,8 @@ end
 # hot path": through mojolearn_estimator_present it was copied twice, into the RESULT and out): its rank and extents
 # (mojolearn_estimator_attribute_shape_n, the state's own: a covariance_type's rank too), then the copy in `code`,
 # COLUMN-MAJOR from rank 2 (B6: Julia's own order, no reorder here). Two C calls, as the form ask and read before B1.
-function _dense(m::Estimator{N}, h::Int64, name::String, code::Int64) where {N}
-    est = String(N)
+function _dense(@nospecialize(m::Estimator), h::Int64, name::String, code::Int64)
+    est = _estimator_name(m)  # (the same one String per call as String(N); the body compiled once for every class)
     return _serially(m) do
         rank = Ref{Int64}(0)
         ext = zeros(Int64, _RANK_MAX)
@@ -2832,7 +2846,7 @@ _one_text(x) = x isa AbstractString ? String(x) : String(x[1])
 # (`_wrap_states`: a model, a Vector of models, a Dict of key => model, a key a whole number an Int); any other the one
 # nested reader's value (`_result_value`; `dicts` a construction value's dicts as Dicts), every container's int item an
 # Int64 (`_int64_items`), each model the caller gave its own (`_given`). The RESULT freed on every path.
-function _present(m::Estimator, h::Int64, name::String, dicts::Bool = false)
+function _present(@nospecialize(m::Estimator),h::Int64, name::String, dicts::Bool = false)
     r = Ref{Int64}(0)
     got = _serially(m) do
         # (lane fields-form: the answer and its read in ONE call, mojolearn_estimator_present_read: its form, fields and
@@ -2916,7 +2930,7 @@ _int64_items(x) = x
 # (decision (m)): the class is the core's answer for the state (mojolearn_estimator_class; the family matching over the
 # nested models and the estimator list is gone); if a class cannot be read, every state of the result is freed and the
 # core's words raised.
-function _state_attribute(m::Estimator, h::Int64, name::AbstractString)
+function _state_attribute(@nospecialize(m::Estimator),h::Int64, name::AbstractString)
     result = Ref{Int64}(0)
     handles, families = _serially(m) do
         _check("estimator_result", ccall(_fp_estimator_result[], Int64, (Int64, Cstring, Ptr{Int64}), h, name, result))
@@ -2934,7 +2948,7 @@ end
 # NEW states the core made (a handle-valued attribute's: `_state_attribute`, `_present`) as this runtime's models of
 # their classes (lane adopt-jl-lean: split out of `_state_attribute` unchanged, so the present reader wraps them too):
 # a rank-0 handle one model, an array of them a Vector. Every state is freed on a refusal before its model owns it.
-function _wrap_states(m::Estimator, handles, families)
+function _wrap_states(@nospecialize(m::Estimator),handles, families)
     hs = handles isa AbstractArray ? Int64.(vec(handles)) : Int64[handles]
     fs = families isa AbstractArray ? Int64.(vec(families)) : Int64[families]
     classes = try
@@ -3037,9 +3051,9 @@ keeps it: an Int64, a Float64, a Bool, a String, `nothing` for None, a Tuple or 
 list of whole numbers, exact), a Vector{String}, a Vector or Matrix (an array), a Dict; a nested model is the model it
 was given. `get_params(model)`: every parameter, by name.
 """
-get_params(m::Estimator, key::Union{Symbol,AbstractString}) = _get_params(m, key)
+get_params(@nospecialize(m::Estimator), key::Union{Symbol,AbstractString}) =_get_params(m, key)
 
-function _get_params(m::Estimator, key::Union{Symbol,AbstractString})
+function _get_params(@nospecialize(m::Estimator),key::Union{Symbol,AbstractString})
     k = String(key)
     h = _live(m)
     kind, number, integer, handle = Ref{Int64}(0), Ref{Float64}(0.0), Ref{Int64}(0), Ref{Int64}(0)
@@ -3130,7 +3144,7 @@ end
 # (MOJOLEARN_STRIDED_EPOCH_RATA_DIE); each is wrapped as a DateTime, no arithmetic here (was: nanoseconds since 1970
 # shifted and divided per element in this adapter). Read by `get_params(model, key)` and, for a DATETIME_NS field of
 # the whole get_params RESULT, by `get_params(model)` (lane adopt-jl-lean: moved out of `_param_items` unchanged).
-function _param_times(m::Estimator, h::Int64, k::String, cols::Integer, count::Integer)
+function _param_times(@nospecialize(m::Estimator),h::Int64, k::String, cols::Integer, count::Integer)
     ticks = Vector{Int64}(undef, count)
     _serially(m) do
         GC.@preserve ticks _check("estimator_get_param_times",
@@ -3154,7 +3168,7 @@ struct _TreeDict
     items::Vector{Pair{Any,Any}}
 end
 
-function _param_tree(m::Estimator, h::Int64, k::String)
+function _param_tree(@nospecialize(m::Estimator),h::Int64, k::String)
     n, tlen = Ref{Int64}(0), Ref{Int64}(0)
     tree_read(w, d, t, cap) = ccall(_fp_estimator_get_param_tree[], Int64,
                                     (Int64, Cstring, Ptr{Int64}, Ptr{Int64}, Ptr{Float64}, Ptr{UInt8}, Int64,
@@ -3279,7 +3293,7 @@ The identity digest of a fitted model: 64 lowercase hex digits over its fitted s
 `model.digest_`. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs, so the same fit
 gives the same digest on the CPU and on every GPU. A model of a `fast` library has none (refused in words).
 """
-fitted_digest(m::Estimator) = _digest(m, _fp_member_digest, "member_digest")
+fitted_digest(@nospecialize(m::Estimator)) =_digest(m, _fp_member_digest, "member_digest")
 
 """
     training_digest(model)
@@ -3288,10 +3302,10 @@ The digest of a fitted model's training records (iteration counts, losses, conve
 apart from `fitted_digest`, so a fit that reaches the same model by another path is told apart. Served for every
 estimator; a model of a `fast` library has none (refused in words).
 """
-training_digest(m::Estimator) = _digest(m, _fp_member_training_digest, "member_training_digest")
+training_digest(@nospecialize(m::Estimator)) =_digest(m, _fp_member_training_digest, "member_training_digest")
 
 # The fitted digests (ABI 7 / ABI 10): 64 hex digits and a NUL into a 65-byte buffer, one call.
-function _digest(m::Estimator, fp::Ref{Ptr{Cvoid}}, what::String)
+function _digest(@nospecialize(m::Estimator),fp::Ref{Ptr{Cvoid}}, what::String)
     h = _live(m)
     buf = Vector{UInt8}(undef, 65)
     len = Ref{Int64}(0)
@@ -3307,20 +3321,20 @@ end
 
 The numeric mode the model runs in: `:identical` or `:fast` (Python's `numeric_mode_used()`). Needs no fit.
 """
-numeric_mode_used(m::Estimator) = _used(m).mode == _MODE_FAST ? :fast : :identical
+numeric_mode_used(@nospecialize(m::Estimator)) =_used(m).mode == _MODE_FAST ? :fast : :identical
 
 """
     vendor_used(model)
 
 The vendor whose kernels the model runs: `:cpu`, `:metal`, `:cuda` or `:hip` (Python's `vendor_used()`). Needs no fit.
 """
-function vendor_used(m::Estimator)
+function vendor_used(@nospecialize(m::Estimator))
     v = _used(m).vendor
     return 0 <= v < length(_VENDORS) ? _VENDORS[v + 1] : :unknown
 end
 
 # mojolearn_member_used (ABI 10): the column the state runs on, from its route record. One call.
-function _used(m::Estimator)
+function _used(@nospecialize(m::Estimator))
     h = _live(m)
     d, v, mo = Ref{Int64}(-1), Ref{Int64}(-1), Ref{Int64}(-1)
     _serially(m) do
@@ -3369,7 +3383,7 @@ end
 The model file of a fitted model: the bytes the Python package's `save` writes for the same model (a file saved here
 loads in Python, and one saved by Python loads here). With a path, the bytes are written there.
 """
-function save_model(m::Estimator)
+function save_model(@nospecialize(m::Estimator))
     h = _live(m)
     # the sizing call keeps the built file on the state until the copy call: the two are one operation of the state
     return _serially(m) do
@@ -3378,7 +3392,7 @@ function save_model(m::Estimator)
         end
     end
 end
-save_model(path::AbstractString, m::Estimator) = (write(path, save_model(m)); path)
+save_model(path::AbstractString, @nospecialize(m::Estimator)) =(write(path, save_model(m)); path)
 
 """
     load_model(Estimator, bytes; device = nothing) -> model
@@ -3765,7 +3779,10 @@ end
 # given: the core's default; nothing: None), `extra` (names it has no keyword for: the core refuses them in Python's
 # words). Returns its one
 # output, or a NamedTuple of its outputs by name (an output absent for these values is nothing).
-function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, extra; tree = nothing)
+# (wave 10: `arrays`, `values` and `extra` are @nospecialize: each generated function passes its own NamedTuple types,
+# so this body was compiled once per public function; now once, its loops over a few named entries each)
+function _function_call(f::_Function, @nospecialize(arrays::NamedTuple), @nospecialize(values::NamedTuple),
+                        @nospecialize(extra); tree = nothing)
     _usable(f)
     # lane W2-GEN (feature 7): an out= value (the manifest's "dst_of") is not a named value: the caller's array is that
     # output's dst (`_out_dst`), and the call returns it
@@ -4175,7 +4192,7 @@ function _given_models!(models::Dict{Int64,Any}, x)
     end
     return models
 end
-_given_models(m::Estimator) = foldl((d, p) -> _given_models!(d, last(p)), m.params; init = Dict{Int64,Any}())
+_given_models(@nospecialize(m::Estimator)) =foldl((d, p) -> _given_models!(d, last(p)), m.params; init = Dict{Int64,Any}())
 
 # Every `_Given` of a read value made the caller's own model (`models`, `_given_models`); a handle this model was not
 # given is refused in the old reader's words (`what`: the read). Once per read, over the value's structure.
