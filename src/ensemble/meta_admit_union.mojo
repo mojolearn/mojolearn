@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE META ADMISSION OF FEATUREUNION AND COLUMNTRANSFORMER, BY NAME (lane w25-pipeline, 2026-12-12). scikit-learn's
+FeatureUnion(transformer_list, *, n_jobs=None, transformer_weights=None, verbose=False, verbose_feature_names_out=True)
+and ColumnTransformer(transformers, *, remainder='drop', sparse_threshold=0.3, n_jobs=None, transformer_weights=None,
+verbose=False, verbose_feature_names_out=True, force_int_remainder_cols=True), made by the C library from their checked
+named values (ensemble/meta_admit_named.mojo), every entry a STATE HANDLE of this library cloned here (the clones Voting
+makes). The plan: THE UNION KIND's entry words (ensemble/meta_union_run.mojo), the estimator entries' plans and masks
+in entry order, the six NEW words of `meta_admit_plan` (NEW word 4: the worker bound from n_jobs).
+
+THE VALUES. transformer_list / transformers: an ESTIMATOR_LIST (names in `keys`, a handle per entry, 'drop' and
+'passthrough' as their handle words). A ColumnTransformer entry's COLUMNS travel in the same value's `numbers`, one run
+per entry: [selection, count, payload...] with the selection codes of ensemble/meta_union_run.mojo (UNION_SEL_INDICES:
+the indices; UNION_SEL_SLICE: start, stop, step, UNION_NONE for None; UNION_SEL_MASK: 0 / 1 per column). Columns by
+NAME (strings, which need the fit's feature names) are not served yet (refused in words: exact gap, the adapter's
+feature names do not reach a construction). remainder: 'drop' (TEXT or None), 'passthrough' (TEXT) or an estimator
+(ESTIMATOR), the remainder entry last. transformer_weights: a DICT name -> weight (an unknown name refused in
+scikit-learn's words). sparse_threshold: taken and not read: no entry of this library writes a sparse block, so the
+output is dense whatever its value (scikit-learn's rule: dense when no block is sparse). n_jobs: the worker bound.
+
+THE CHECKS (scikit-learn's `_validate_transformers` / `_validate_names` / `_validate_transformer_weights`), raised by
+the FIT first (`meta_plan_refuse`, as Pipeline's): no entries; repeated names, a name that is a constructor argument,
+a name holding "__"; an entry that is not 'drop' / 'passthrough' and has no fit and transform; a weight for a name
+the list does not hold.
+
+SECOND BINARY: compiled into the C library only; no state of its own. Cost: once per construction (one clone per entry,
+a few words per entry); nothing per fit, call or row.
+"""
+from core.member_abi import MemberPlan, MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM
+from core.member_families import MEMBER_FAMILY_ENSEMBLE
+from core.member_schema import schema_given
+from core.member_schema_types import (
+    SchemaEstimator, SchemaValue, SCHEMA_VALUE_ESTIMATOR_LIST, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_TEXT,
+    SCHEMA_VALUE_NONE, SCHEMA_VALUE_DICT, SCHEMA_VALUE_INT, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH,
+)
+from core.meta_words import MetaNested, META_UNION, META_COLUMNS
+from ensemble.meta_admit import meta_admit_cap
+from ensemble.meta_admit_vote import _admitted, _refused, _clone, _final
+from ensemble.meta_admit_pipeline import meta_names_refusal  # ONE BODY: _BaseComposition._validate_names
+from model_selection.msel_split_spec_run import MselSplitSpec
+from ensemble.meta_union_run import (
+    UNION_DROP, UNION_PASSTHROUGH, UNION_SEL_ALL, UNION_SEL_INDICES, UNION_SEL_SLICE, UNION_SEL_MASK,
+    UNION_SEL_REMAINDER,
+)
+
+comptime _COLUMNS_BY_NAME = (
+    "NotImplementedError: mojolearn core C API: a ColumnTransformer entry's columns are given as numbers (indices, a "
+    "slice or a boolean mask) in the transformers value's column runs; columns by name (the fit's feature names) are "
+    "not served yet: "
+)
+
+
+def meta_admit_union_serves(e: SchemaEstimator) -> Bool:
+    """Whether this admission serves `e`: FeatureUnion (19) and ColumnTransformer (20), family ENSEMBLE."""
+    return e.family == MEMBER_FAMILY_ENSEMBLE and (e.kind == META_UNION or e.kind == META_COLUMNS)
+
+
+def _weight_of(weights: SchemaValue, name: String) -> Float64:
+    """transformer_weights[name], 1.0 when no weight is given for it (scikit-learn multiplies only weighted entries;
+    1.0 changes no bit)."""
+    if weights.kind != SCHEMA_VALUE_DICT:
+        return 1.0
+    for k in range(len(weights.keys)):  # small-loop(the weights' names)
+        if weights.keys[k] == name and k < len(weights.numbers):
+            return weights.numbers[k]
+    return 1.0
+
+
+def meta_admit_union(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
+                     mut nested: List[MetaNested]) raises -> MemberPlan:
+    """The admitted plan of a FeatureUnion or a ColumnTransformer (module note). Once per construction."""
+    var given = schema_given(e, keys, values)
+    var columns_kind = e.kind == META_COLUMNS
+    var listed = _final(e, given, String("transformers") if columns_kind else String("transformer_list"))
+    var jobs = _final(e, given, "n_jobs")
+    var cap = meta_admit_cap(Int(jobs.integer) if jobs.kind == SCHEMA_VALUE_INT else -1)
+    var made = List[MetaNested]()
+    var kind = e.kind
+    if listed.kind != SCHEMA_VALUE_ESTIMATOR_LIST or len(listed.handles) == 0:
+        return _refused(kind, cap, String("ValueError: not enough values to unpack (expected 2, got 0)"), made, nested)
+    var count = len(listed.handles)
+    var names = List[String](capacity=count)
+    for s in range(count):  # small-loop(the entries)
+        names.append(listed.keys[s].copy() if s < len(listed.keys) else String(""))
+    # the class's constructor arguments (`get_params(deep=False)`'s keys), sorted
+    var column_params: List[String] = ["force_int_remainder_cols", "n_jobs", "remainder", "sparse_threshold",
+                                       "transformer_weights", "transformers", "verbose", "verbose_feature_names_out"]
+    var union_params: List[String] = ["n_jobs", "transformer_list", "transformer_weights", "verbose",
+                                      "verbose_feature_names_out"]
+    var bad_names = meta_names_refusal(names, column_params if columns_kind else union_params)
+    if bad_names.byte_length() > 0:
+        return _refused(kind, cap, bad_names^, made, nested)
+    var weights = _final(e, given, "transformer_weights")
+    if weights.kind == SCHEMA_VALUE_DICT:
+        for k in range(len(weights.keys)):  # small-loop(the weights' names)
+            var found = False
+            for s in range(count):  # small-loop(the entries)
+                if names[s] == weights.keys[k]:
+                    found = True
+            if not found:
+                return _refused(kind, cap, "ValueError: Attempting to weight transformer " + weights.keys[k]
+                    + ", but it is not present in transformer_list.", made, nested)
+    # ColumnTransformer's column runs, one per entry, in the value's `numbers`
+    var runs = listed.numbers.copy()
+    var at = 0
+    if columns_kind and len(runs) == 0:
+        return _refused(kind, cap, String(_COLUMNS_BY_NAME) + "no column runs were given", made, nested)
+    var words = List[Float64]()
+    words.append(0.0)  # the entry count, written below
+    var entries = 0
+    for s in range(count):  # small-loop(the entries: one clone each, once per construction)
+        var h = Int(listed.handles[s])
+        var code = UNION_DROP if h == SCHEMA_HANDLE_DROP else (UNION_PASSTHROUGH if h == SCHEMA_HANDLE_PASSTHROUGH
+                                                                else -100)
+        var sel = UNION_SEL_ALL
+        var payload = List[Float64]()
+        if columns_kind:
+            if at + 2 > len(runs):
+                return _refused(kind, cap, String(_COLUMNS_BY_NAME) + "entry " + names[s] + " has no column run",
+                                made, nested)
+            sel = Int(runs[at])
+            var k = Int(runs[at + 1])
+            if (sel != UNION_SEL_INDICES and sel != UNION_SEL_SLICE and sel != UNION_SEL_MASK) or k < 0 or (
+                    at + 2 + k > len(runs)):
+                return _refused(kind, cap, String(_COLUMNS_BY_NAME) + "entry " + names[s], made, nested)
+            for j in range(k):  # small-loop(one entry's column words)
+                payload.append(runs[at + 2 + j])
+            at += 2 + k
+        if code == -100:
+            _clone(h, made)
+            code = len(made) - 1
+            if not made[code].has(MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM):
+                var t = made[code].name.copy()
+                return _refused(kind, cap, "TypeError: All estimators should implement fit and transform, or can be "
+                    + "'drop' or 'passthrough' specifiers. '" + t + "()' (type <class 'mojolearn." + t + "'>) doesn't.",
+                    made, nested)
+        words.append(Float64(code))
+        words.append(_weight_of(weights, names[s]))
+        words.append(Float64(sel))
+        words.append(Float64(len(payload)))
+        for j in range(len(payload)):  # small-loop(one entry's column words)
+            words.append(payload[j])
+        entries += 1
+    if columns_kind:
+        # the remainder entry, last (scikit-learn's ('remainder', remainder, remaining columns)); 'drop' adds nothing
+        var rem = _final(e, given, "remainder")
+        var rem_code = -100
+        if rem.kind == SCHEMA_VALUE_TEXT and rem.text == "passthrough":
+            rem_code = UNION_PASSTHROUGH
+        elif rem.kind == SCHEMA_VALUE_ESTIMATOR:
+            var rh = Int(rem.handles[0]) if len(rem.handles) > 0 else Int(rem.integer)
+            _clone(rh, made)
+            rem_code = len(made) - 1
+            if not made[rem_code].has(MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM):
+                var t = made[rem_code].name.copy()
+                return _refused(kind, cap, "ValueError: The remainder keyword needs to be one of 'drop', 'passthrough', "
+                    + "or estimator. '" + t + "()' was passed instead", made, nested)
+        elif not (rem.kind == SCHEMA_VALUE_NONE or (rem.kind == SCHEMA_VALUE_TEXT and rem.text == "drop")):
+            return _refused(kind, cap, "ValueError: The remainder keyword needs to be one of 'drop', 'passthrough', or "
+                + "estimator. '" + rem.text + "' was passed instead", made, nested)
+        if rem_code != -100:
+            words.append(Float64(rem_code))
+            words.append(_weight_of(weights, String("remainder")))
+            words.append(Float64(UNION_SEL_REMAINDER))
+            words.append(0.0)
+            entries += 1
+    words[0] = Float64(entries)
+    return _admitted(kind, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested, MselSplitSpec())

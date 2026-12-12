@@ -79,6 +79,7 @@ from core.seam_meta import (
 )
 from core.meta_words import (
     MetaNested, META_BLOCK_NESTED, META_EXPORT_RELEASE, META_ITERIMP, meta_admit_search_serves,
+    META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR,  # lane w25-pipeline: a Pipeline record takes its last step's role
 )
 from core.member_held_block import MEMBER_BLOCK_HELD  # audit iterimp-save: a conformal class's carried held states
 from core.member_held_block import MEMBER_HELD_CARRY  # audit r8-core: the carry form of that walk
@@ -125,6 +126,12 @@ def member_host_meta_new_named(index: Int, e: SchemaEstimator, keys: List[String
         var made = member_host_new_admitted(index, keys, values, plan^)
         if meta_admit_search_serves(e) and len(nested) == 1 and nested[0].index >= 0:
             made.record.role = schema_estimator_ref(nested[0].index)[].role  # BaseSearchCV's _estimator_type
+        elif (len(kept.params) > 0 and kept.family == MEMBER_FAMILY_ENSEMBLE
+              and (Int(kept.params[0]) == META_PIPE_CLASSIFIER or Int(kept.params[0]) == META_PIPE_REGRESSOR)
+              and len(nested) > 0 and nested[len(nested) - 1].index >= 0):
+            # lane w25-pipeline: Pipeline's _estimator_type is its last step's (the last clone: the final step, or
+            # with a passthrough final the last fitted transformer); two compares for every other META
+            made.record.role = schema_estimator_ref(nested[len(nested) - 1].index)[].role
         for u in range(len(nested)):  # small-loop(the nested estimators of one META, once per construction)
             if nested[u].index >= 0:
                 member_host_nested_fit(made.record, nested[u].index, nested[u].keys, nested[u].values)

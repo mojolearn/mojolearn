@@ -1,0 +1,495 @@
+# SPDX-License-Identifier: Apache-2.0
+"""THE UNION KIND'S RUN (lane w25-pipeline, 2026-12-12): scikit-learn's FeatureUnion (core/meta_words.mojo
+META_UNION 19) and the body ColumnTransformer shares (META_COLUMNS 20: the same entries, each over its own columns,
+plus the remainder entry). The nested members are the entries that are estimators (not 'drop' / 'passthrough'), in
+entry order, in the META state's own `plans` / `states`, so export, import, the restore walk, digest, archive, clone
+and `name__param` get / set_params are the META machinery's. Imports no META member.
+
+THE WORDS (the plan entry's settings words): [0] the entry count S, then per entry five words and its payload:
+[code, weight, selection, payload count, payload...]. code: the entry's nested plan index, UNION_DROP (-1) or
+UNION_PASSTHROUGH (-2); weight: its transformer_weights value (1.0: none given; scikit-learn multiplies only when one
+is given, and 1.0 multiplies to the same bits); selection: UNION_SEL_ALL (every column: FeatureUnion's every entry),
+UNION_SEL_INDICES (payload: the column indices as given, a negative one counted from the end), UNION_SEL_SLICE
+(payload: start, stop, step, each UNION_NONE for None), UNION_SEL_MASK (payload: one 0 / 1 word per column) or
+UNION_SEL_REMAINDER (ColumnTransformer's remainder: every column no other entry selects, ascending). The selections
+are resolved against X's column count once per fit or call (`union_columns`), never per row.
+
+FIT: the entries are INDEPENDENT UNITS: fitted as ONE member set over the caller's X (core/member_set_run.mojo
+`member_set_fit`: the GIL-free kinds on host workers, every core), each entry drawing its columns (the set's column
+draw; ensemble/ensemble_member.mojo `_fit_union`). TRANSFORM (`union_transform`): each entry's columns (X itself for
+every column), its transform in its own dtype (a passthrough entry: the selected columns as float32), multiplied by
+its weight in that dtype (scikit-learn's `_transform_one`: `res * weight`), then placed side by side in the caller's
+dst in its dtype (scikit-learn's hstack: float32 when every block is float32, else float64; `union_out_dtype`). The
+entries run on host tasks, one per entry, when every estimator entry's kind is GIL-free (else one after the other on
+the calling thread, as the member set runs such kinds); a failed entry is run again on the calling thread to raise
+its own words.
+"""
+from std.memory import unsafe_memcpy
+from core.member_abi import (
+    MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_outputs,
+    member_output_dtype, member_outputs_of, member_unsupported, member_dtype_bytes,
+    MEMBER_F32, MEMBER_F64, MEMBER_DTYPE_UNSAID, MEMBER_OP_TRANSFORM,
+    MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_NOTICES,
+    MEMBER_BORROWS_FIT, MEMBER_GIL_FREE, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
+)
+from core.member_convert import member_convert
+from core.host_parallel import host_parallelize
+
+comptime UNION_ENTRIES = 0
+comptime UNION_HEAD = 1
+comptime UNION_ENTRY_WORDS = 4
+comptime UNION_DROP = -1
+comptime UNION_PASSTHROUGH = -2
+comptime UNION_SEL_ALL = 0
+comptime UNION_SEL_INDICES = 1
+comptime UNION_SEL_SLICE = 2
+comptime UNION_SEL_MASK = 3
+comptime UNION_SEL_REMAINDER = 4
+#: a slice bound given as None
+comptime UNION_NONE = -9.0e18
+
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]
+
+
+struct UnionPlan(Movable):
+    """A union's entries read once from its words (`union_parse`): each entry's code, weight, selection and
+    payload."""
+    var codes: List[Int]
+    var weights: List[Float64]
+    var sels: List[Int]
+    var payloads: List[List[Float64]]
+
+    def __init__(out self):
+        self.codes = List[Int]()
+        self.weights = List[Float64]()
+        self.sels = List[Int]()
+        self.payloads = List[List[Float64]]()
+
+    def count(self) -> Int:
+        return len(self.codes)
+
+
+def union_parse(words: List[Float64]) raises -> UnionPlan:
+    """The entries of a union's words (module note), refused in the ABI's words when malformed. Once per fit, call or
+    sizing (a handful of words per entry)."""
+    var bad = String("member ABI: a FeatureUnion / ColumnTransformer member's entry words are malformed")
+    if len(words) < UNION_HEAD:
+        raise Error(bad)
+    var count = Int(words[UNION_ENTRIES])
+    var out = UnionPlan()
+    var at = UNION_HEAD
+    for _ in range(count):  # small-loop(the union's entries)
+        if at + UNION_ENTRY_WORDS > len(words):
+            raise Error(bad)
+        var k = Int(words[at + 3])
+        if k < 0 or at + UNION_ENTRY_WORDS + k > len(words):
+            raise Error(bad)
+        out.codes.append(Int(words[at]))
+        out.weights.append(words[at + 1])
+        out.sels.append(Int(words[at + 2]))
+        var payload = List[Float64](capacity=k)
+        for j in range(k):  # small-loop(one entry's payload words)
+            payload.append(words[at + UNION_ENTRY_WORDS + j])
+        out.payloads.append(payload^)
+        at += UNION_ENTRY_WORDS + k
+    if at != len(words):
+        raise Error(bad)
+    return out^
+
+
+def union_words_ok(words: List[Float64], plans: Int) -> Bool:
+    """The words parse and name every nested plan once, in entry order."""
+    try:
+        var u = union_parse(words)
+        var next = 0
+        for e in range(u.count()):  # small-loop(the entries)
+            var code = u.codes[e]
+            if code < 0:
+                if code != UNION_DROP and code != UNION_PASSTHROUGH:
+                    return False
+                continue
+            if code != next:
+                return False
+            next += 1
+        return next == plans
+    except:
+        return False
+
+
+def _own_columns(u: UnionPlan, e: Int, d: Int) raises -> List[Int32]:
+    """Entry `e`'s columns of X (d columns), not a remainder: scikit-learn's `_get_column_indices` for an int list,
+    a slice and a boolean mask (an index out of range refused in its words)."""
+    var sel = u.sels[e]
+    ref p = u.payloads[e]
+    var out = List[Int32]()
+    if sel == UNION_SEL_ALL:
+        out = List[Int32](capacity=d)
+        for j in range(d):  # small-loop(X's columns, once per fit or call)
+            out.append(Int32(j))
+        return out^
+    if sel == UNION_SEL_INDICES:
+        for j in range(len(p)):  # small-loop(the entry's listed columns)
+            var c = Int(p[j])
+            if c < -d or c >= d:
+                raise Error("IndexError: index " + String(c) + " is out of bounds for axis 1 with size " + String(d))
+            out.append(Int32(c + d if c < 0 else c))
+        return out^
+    if sel == UNION_SEL_SLICE:
+        if len(p) != 3:
+            raise Error("member ABI: a column slice holds start, stop and step")
+        var step = 1 if p[2] == UNION_NONE else Int(p[2])
+        if step == 0:
+            raise Error("ValueError: slice step cannot be zero")
+        # Python's slice.indices(d)
+        var start: Int
+        var stop: Int
+        if step > 0:
+            start = 0 if p[0] == UNION_NONE else Int(p[0])
+            stop = d if p[1] == UNION_NONE else Int(p[1])
+            if start < 0:
+                start = max(start + d, 0)
+            start = min(start, d)
+            if stop < 0:
+                stop = max(stop + d, 0)
+            stop = min(stop, d)
+            var j = start
+            while j < stop:  # small-loop(the slice's columns)
+                out.append(Int32(j))
+                j += step
+        else:
+            start = d - 1 if p[0] == UNION_NONE else Int(p[0])
+            stop = -1 if p[1] == UNION_NONE else Int(p[1])
+            if p[0] != UNION_NONE and start < 0:
+                start = max(start + d, -1)
+            start = min(start, d - 1)
+            if p[1] != UNION_NONE and stop < 0:
+                stop = max(stop + d, -1)
+            var j = start
+            while j > stop:  # small-loop(the slice's columns)
+                out.append(Int32(j))
+                j += step
+        return out^
+    if sel == UNION_SEL_MASK:
+        if len(p) != d:
+            raise Error("IndexError: boolean index did not match indexed array along axis 1; size of axis is "
+                        + String(d) + " but size of corresponding boolean axis is " + String(len(p)))
+        for j in range(d):  # small-loop(the mask's columns)
+            if p[j] != 0.0:
+                out.append(Int32(j))
+        return out^
+    raise Error("member ABI: unknown column selection " + String(sel))
+
+
+def union_columns(u: UnionPlan, e: Int, d: Int) raises -> List[Int32]:
+    """Entry `e`'s columns over X's `d` columns; the remainder: every column no other entry selects, ascending
+    (scikit-learn's `_remainder`). Once per entry per fit or call."""
+    if u.sels[e] != UNION_SEL_REMAINDER:
+        return _own_columns(u, e, d)
+    var taken = List[Bool](length=max(d, 1), fill=False)
+    for f in range(u.count()):  # small-loop(the other entries)
+        if f == e or u.sels[f] == UNION_SEL_REMAINDER:
+            continue
+        var cols = _own_columns(u, f, d)
+        for j in range(len(cols)):  # small-loop(one entry's columns)
+            taken[Int(cols[j])] = True
+    var out = List[Int32]()
+    for j in range(d):  # small-loop(X's columns)
+        if not taken[j]:
+            out.append(Int32(j))
+    return out^
+
+
+def union_mask(masks: List[Int], words: List[Float64]) -> Int:
+    """The kind-exact capability mask of a union state: fit and transform, export and import; MEMBER_IGNORES_Y when no
+    entry reads y; the GIL bits every entry's kind has; no predict (scikit-learn's FeatureUnion / ColumnTransformer are
+    transformers)."""
+    var mask = MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_BORROWS_FIT
+    var ignores = True
+    var free = True
+    var either = True
+    for u in range(len(masks)):  # driver-loop: over the estimator entries (one mask each)
+        var m = masks[u]
+        if (m & MEMBER_IGNORES_Y) == 0:
+            ignores = False
+        if (m & MEMBER_GIL_FREE) == 0:
+            free = False
+        if (m & (MEMBER_GIL_FREE | MEMBER_GIL_DOOR)) == 0:
+            either = False
+        if (m & MEMBER_CAN_NOTICES) != 0:
+            mask |= MEMBER_CAN_NOTICES
+    if ignores:
+        mask |= MEMBER_IGNORES_Y
+    if free:
+        mask |= MEMBER_GIL_FREE
+    elif either:
+        mask |= MEMBER_GIL_DOOR
+    return mask
+
+
+def union_fit_check(masks: List[Int], call: MemberCall, name: String) raises:
+    """A union FIT's y and weights checks before anything is fitted (CHECK FIRST): y optional (FeatureUnion.fit(X,
+    y=None)), its rows X's, float32 targets of one column when given (each entry that reads y takes them); no sample
+    weights (scikit-learn routes fit parameters to the entries by name)."""
+    if call.y.given():
+        if call.y.rows != call.x.rows:
+            raise Error("ValueError: Found input variables with inconsistent numbers of samples: ["
+                        + String(call.x.rows) + ", " + String(call.y.rows) + "]")
+        if not call.y.dense_host(MEMBER_F32) or call.y.cols != 1:
+            raise Error("TypeError: a " + name + " member reads y as one dense host column of float32 targets")
+    if call.weights.given():
+        raise Error("TypeError: " + name + ".fit() got an unexpected keyword argument 'sample_weight'")
+
+
+def union_out_dtype(dtypes: List[Int]) -> Int:
+    """scikit-learn's hstack of the entries' blocks: float32 when every block is float32, else float64."""
+    for i in range(len(dtypes)):  # small-loop(the entries' block dtypes)
+        if dtypes[i] != MEMBER_F32:
+            return MEMBER_F64
+    return MEMBER_F32
+
+
+def _weighted(block: Int, dtype: Int, count: Int, weight: Float64):
+    """`res * weight` in the block's own dtype (scikit-learn's `_transform_one`), in place; weight 1.0 changes no
+    bit and is skipped. Row-independent; the caller's host block."""
+    if weight == 1.0 or count <= 0:
+        return
+    var single = dtype == MEMBER_F32
+    var tasks = max(1, min((count + 65535) // 65536, 64))
+    var per = (count + tasks - 1) // tasks
+
+    def _part(t: Int) {imm block, imm single, imm weight, imm count, imm per}:
+        if single:
+            var p = _F32P(unsafe_from_address=block)
+            var w = Float32(weight)
+            for i in range(t * per, min(count, t * per + per)):
+                p[i] = p[i] * w
+        else:
+            var q = _F64P(unsafe_from_address=block)
+            for i in range(t * per, min(count, t * per + per)):
+                q[i] = q[i] * weight
+
+    host_parallelize(_part, tasks)
+
+
+def _place_rows(src: Int, dst: Int, n: Int, k: Int, total: Int, offset: Int, bytes: Int):
+    """Each row's k words of the dense block at `src` into the dst's row at column `offset` (row stride `total`),
+    row tasks across the host cores."""
+    if n <= 0 or k <= 0:
+        return
+    var tasks = max(1, min(n, 64))
+    var per = (n + tasks - 1) // tasks
+
+    def _part(t: Int) {imm src, imm dst, imm n, imm k, imm total, imm offset, imm bytes, imm per}:
+        for i in range(t * per, min(n, t * per + per)):
+            unsafe_memcpy(dest=_U8P(unsafe_from_address=dst + (i * total + offset) * bytes),
+                          src=_U8P(unsafe_from_address=src + i * k * bytes), count=k * bytes)
+
+    host_parallelize(_part, tasks)
+
+
+def _gather_columns(x: MemberMatrix, cols: List[Int32]) -> List[Float32]:
+    """X's selected columns as a dense float32 block (rows x len(cols)), row tasks across the host cores."""
+    var n = x.rows
+    var d = x.cols
+    var k = len(cols)
+    var block = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
+    var src = x.data
+    var dst = Int(block.unsafe_ptr())
+    var at = Int(cols.unsafe_ptr())
+    var tasks = max(1, min(n, 64))
+    var per = (n + tasks - 1) // tasks
+
+    def _part(t: Int) {imm src, imm dst, imm at, imm n, imm d, imm k, imm per}:
+        var s = _F32P(unsafe_from_address=src)
+        var o = _F32P(unsafe_from_address=dst)
+        var c = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)
+        for i in range(t * per, min(n, t * per + per)):
+            for j in range(k):
+                o[i * k + j] = s[i * d + Int(c[j])]
+
+    host_parallelize(_part, tasks)
+    _ = len(cols)  # read by the tasks above
+    return block^
+
+
+struct UnionBlocks(Movable):
+    """One call's entry blocks: each entry's output words (8-byte storage, any dtype), its width and dtype, its input
+    block (a gathered selection; empty: X itself) and whether its run failed (run again to raise its words)."""
+    var outs: List[List[Int64]]
+    var widths: List[Int]
+    var dtypes: List[Int]
+    var inputs: List[List[Float32]]
+    var failed: List[UInt8]
+
+    def __init__(out self, count: Int):
+        self.outs = List[List[Int64]](length=count, fill=List[Int64]())
+        self.widths = List[Int](length=count, fill=0)
+        self.dtypes = List[Int](length=count, fill=MEMBER_F32)
+        self.inputs = List[List[Float32]](length=count, fill=List[Float32]())
+        self.failed = List[UInt8](length=count, fill=UInt8(0))
+
+
+def _entry_run(plan: MemberPlan, state: Int, x: Int, n: Int, k_in: Int, dst: Int, k_out: Int, dtype: Int) raises:
+    """One estimator entry's TRANSFORM of its input block into its output words."""
+    var t = member_call_staged(plan, state)
+    t.x = MemberMatrix(x, n, k_in)
+    t.dst = MemberMatrix(dst, n, k_out, dtype)
+    _ = member_call(plan.member, MEMBER_OP_TRANSFORM, t)
+
+
+def union_transform(plans: List[MemberPlan], masks: List[Int], states: List[Int], words: List[Float64],
+                    mut call: MemberCall) raises:
+    """FeatureUnion.transform / ColumnTransformer.transform of a fitted union (module note) into the caller's dst (its
+    dtype the one OUTPUTS answered: `union_out_dtype`)."""
+    if not call.x.dense_host(MEMBER_F32):
+        raise Error("TypeError: a FeatureUnion / ColumnTransformer member reads X as a dense host float32 view")
+    var u = union_parse(words)
+    var count = u.count()
+    var n = call.x.rows
+    var d = call.x.cols
+    var blocks = UnionBlocks(count)
+    var all_free = True
+    # once per call, on the calling thread: each entry's columns, input block, width and dtype (metadata and the
+    # gathers; the entries' transforms below)
+    for e in range(count):  # driver-loop: over the entries (their selections and widths)
+        var code = u.codes[e]
+        if code == UNION_DROP:
+            continue
+        var cols = union_columns(u, e, d)
+        if u.sels[e] != UNION_SEL_ALL:
+            blocks.inputs[e] = _gather_columns(call.x, cols)
+        if code == UNION_PASSTHROUGH:
+            blocks.widths[e] = len(cols)
+            blocks.dtypes[e] = MEMBER_F32
+            continue
+        var asked = member_call_of(plans[code], states[code])  # OUTPUTS reads NEW-word params
+        blocks.widths[e] = member_outputs_of(plans[code], asked, MEMBER_OP_TRANSFORM)
+        blocks.dtypes[e] = asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32
+        blocks.outs[e] = List[Int64](length=max(n * blocks.widths[e], 1), fill=Int64(0))
+        if (masks[code] & MEMBER_GIL_FREE) == 0:
+            all_free = False
+    var plans_at = Int(UnsafePointer(to=plans))
+    var states_at = Int(states.unsafe_ptr())
+    var blocks_at = Int(UnsafePointer(to=blocks))
+    var codes_at = Int(u.codes.unsafe_ptr())
+    var sels_at = Int(u.sels.unsafe_ptr())
+    var x_at = call.x.data
+
+    def _one(e: Int) {imm plans_at, imm states_at, imm blocks_at, imm codes_at, imm sels_at, imm x_at, imm n, imm d}:
+        var code = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=codes_at)[e]
+        if code < 0:
+            return
+        var b = MutPointer[UnionBlocks, MutUntrackedOrigin](unsafe_from_address=blocks_at)
+        var ps = MutPointer[List[MemberPlan], MutUntrackedOrigin](unsafe_from_address=plans_at)
+        var st = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=states_at)
+        var whole = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sels_at)[e] == UNION_SEL_ALL
+        var src = x_at if whole else Int(b[].inputs[e].unsafe_ptr())
+        var k_in = d if whole else len(b[].inputs[e])  // max(n, 1)
+        try:
+            _entry_run(ps[][code], st[code], src, n, k_in, Int(b[].outs[e].unsafe_ptr()), b[].widths[e], b[].dtypes[e])
+        except:
+            b[].failed[e] = UInt8(1)
+
+    if all_free and count > 1:
+        host_parallelize(_one, count)
+    else:
+        for e in range(count):  # driver-loop: over the entries (kinds that must run on the calling thread)
+            _one(e)
+    for e in range(count):  # driver-loop: over the entries (a failed one run again here to raise its words)
+        var code = u.codes[e]
+        if blocks.failed[e] != UInt8(0) and code >= 0:
+            var whole = u.sels[e] == UNION_SEL_ALL
+            var src = x_at if whole else Int(blocks.inputs[e].unsafe_ptr())
+            var k_in = d if whole else len(blocks.inputs[e]) // max(n, 1)
+            _entry_run(plans[code], states[code], src, n, k_in, Int(blocks.outs[e].unsafe_ptr()), blocks.widths[e],
+                       blocks.dtypes[e])
+            raise Error("RuntimeError: mojolearn: a FeatureUnion / ColumnTransformer entry refused its transform")
+    # placement: each entry's block weighted in its own dtype, then written side by side in the dst's dtype
+    var total = 0
+    for e in range(count):  # small-loop(the entries' widths)
+        if u.codes[e] != UNION_DROP:
+            total += blocks.widths[e]
+    if not call.dst.dense_host(call.dst.dtype) or call.dst.rows != n or call.dst.cols != total:
+        raise Error("TypeError: a FeatureUnion / ColumnTransformer member writes transform as dense host rows of its "
+                    + String(total) + " columns")
+    var out_bytes = member_dtype_bytes(call.dst.dtype)
+    var offset = 0
+    for e in range(count):  # driver-loop: over the entries (one weighting and one placement each)
+        var code = u.codes[e]
+        if code == UNION_DROP:
+            continue
+        var k = blocks.widths[e]
+        var src = 0
+        var src_dtype = blocks.dtypes[e]
+        var weighted = List[Float32]()
+        if code == UNION_PASSTHROUGH:
+            # the selected columns as float32; a weight multiplies a copy (X itself is the caller's)
+            src = call.x.data if u.sels[e] == UNION_SEL_ALL else Int(blocks.inputs[e].unsafe_ptr())
+            if u.weights[e] != 1.0:
+                weighted = List[Float32](length=max(n * k, 1), fill=Float32(0.0))
+                unsafe_memcpy(dest=weighted.unsafe_ptr(), src=_F32P(unsafe_from_address=src), count=n * k)
+                src = Int(weighted.unsafe_ptr())
+        else:
+            src = Int(blocks.outs[e].unsafe_ptr())
+        _weighted(src, src_dtype, n * k, u.weights[e])
+        # into a dense block of the dst's dtype, then each row's k words at the entry's offset
+        var conv = List[Int64](length=max(n * k, 1), fill=Int64(0))
+        member_convert(src, src_dtype, k, Int(conv.unsafe_ptr()), call.dst.dtype, n, k, False)
+        _place_rows(Int(conv.unsafe_ptr()), call.dst.data, n, k, total, offset, out_bytes)
+        _ = len(conv)
+        _ = len(weighted)
+        offset += k
+    _ = len(blocks.outs)  # read by the placements above
+    call.out_cols = total
+
+
+def union_outputs_fitted(plans: List[MemberPlan], states: List[Int], words: List[Float64], mut call: MemberCall) raises:
+    """OUTPUTS of TRANSFORM of a fitted union over the caller's X width: the entries' widths summed, the hstack dtype."""
+    if call.flags != MEMBER_OP_TRANSFORM:
+        member_unsupported(String("FeatureUnion"), call.flags)
+    var u = union_parse(words)
+    var d = max(call.x.cols, 0)
+    var total = 0
+    var dtypes = List[Int]()
+    for e in range(u.count()):  # small-loop(the entries)
+        var code = u.codes[e]
+        if code == UNION_DROP:
+            continue
+        if code == UNION_PASSTHROUGH:
+            total += len(union_columns(u, e, d))
+            dtypes.append(MEMBER_F32)
+            continue
+        var asked = member_call_of(plans[code], states[code])
+        total += member_outputs_of(plans[code], asked, MEMBER_OP_TRANSFORM)
+        dtypes.append(asked.out_dtype if asked.out_dtype != MEMBER_DTYPE_UNSAID else MEMBER_F32)
+    call.out_cols = total
+    call.out_dtype = union_out_dtype(dtypes)
+    call.classes = 0
+
+
+def union_outputs_plan(plans: List[MemberPlan], words: List[Float64], mut call: MemberCall) raises:
+    """OUTPUTS of TRANSFORM of a union before its fit (a fit_transform's sizing): each entry's plan asked its width over
+    the entry's columns (a kind that cannot say it before a fit refuses in its own words)."""
+    if call.flags != MEMBER_OP_TRANSFORM:
+        member_unsupported(String("FeatureUnion"), call.flags)
+    var u = union_parse(words)
+    var d = max(call.x.cols, 0)
+    var total = 0
+    var dtypes = List[Int]()
+    for e in range(u.count()):  # small-loop(the entries)
+        var code = u.codes[e]
+        if code == UNION_DROP:
+            continue
+        var k = len(union_columns(u, e, d))
+        if code == UNION_PASSTHROUGH:
+            total += k
+            dtypes.append(MEMBER_F32)
+            continue
+        total += member_outputs(plans[code], MEMBER_OP_TRANSFORM, max(k, 1), 1)
+        var dtype = member_output_dtype(plans[code], MEMBER_OP_TRANSFORM, max(k, 1), 1, MEMBER_F32)
+        dtypes.append(dtype)
+    call.out_cols = total
+    call.out_dtype = union_out_dtype(dtypes)
+    call.classes = 0

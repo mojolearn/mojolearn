@@ -1,0 +1,67 @@
+{
+  "family": "ENSEMBLE",
+  "devices": ["cpu", "gpu"],
+  "modes": ["identical", "fast"],
+  "source": "lane w25-pipeline (2026-12-12; Andrew: \"it should be in core no?\"). scikit-learn 1.6 sklearn/pipeline.py Pipeline.__init__(steps, *, transform_input=None, memory=None, verbose=False), its fit (`_validate_params`, `_validate_steps`, `_validate_names`), `_fit` / `_fit_transform_one`, predict, predict_proba, predict_log_proba, decision_function, score, score_samples, transform, fit_transform, fit_predict, inverse_transform (each `available_if` its final or every step), named_steps, classes_, n_features_in_. THE PIPELINE KIND ensemble/ensemble_member.mojo (kinds 17 / 18; the admission ensemble/meta_admit_pipeline.mojo picks 17 for a classifier final step, 18 for any other, as RFE's picks 14 / 15), its body ensemble/meta_pipeline_run.mojo. The NEW words are the admission's (no param packs a word). The steps are an ESTIMATOR_LIST named steps (its names in keys, a handle per step, None as drop and 'passthrough' as passthrough), so `step__param` get_params / set_params, a search's `step__param` grid (model_selection/meta_admit_search.mojo `_nested_set`), clone, save and load are the META machinery's, unchanged.",
+  "stages": "memory, transform_input, verbose: fit, before X (scikit-learn's `_validate_params` at fit). The steps' shape and names and the steps' methods (`_validate_steps`, `_validate_names`) are refused by the FIT first in scikit-learn's words (ensemble/meta_admit_pipeline.mojo through core/ensemble_member.mojo `meta_plan_refuse`). A step handle is cloned at construction (a freed, made-up or another library's handle refused there, ensemble/meta_admit.mojo), so the caller may free it at once.",
+  "estimators": [
+    {
+      "name": "Pipeline",
+      "modules": ["pipeline"],
+      "conformance_verify": {"make": [{"estimator": "StandardScaler"}, {"estimator": "LogisticRegression"}], "refs": {"steps": {"names": ["scaler", "clf"], "makes": [0, 1]}}, "call": {"method": "predict_proba"}, "note": "expected: the same answer as StandardScaler fitted and transformed, then LogisticRegression fitted on that float32-rounded output and asked predict_proba (src/checks/native_tests/w25_pipeline.mojo derives it so)"},
+      "kind": 17,
+      "role": "transformer",
+      "note": "lane w25-pipeline: the role word is a placeholder (scikit-learn's Pipeline `_estimator_type` is its last step's): the state's record takes its last step's role at construction (core/member_host_params.mojo `member_host_meta_new_named`), and its y follows the state's classifier bit (core/member_state_ops.mojo `member_state_route_y`: META_PIPE_CLASSIFIER answers MEMBER_CAN_CLASSIFIER); the generic conformance case is skipped for every META.",
+      "doc": "Chain transformers and a final estimator: each step's transform feeds the next step, the final step predicts.",
+      "signature": ["steps", "*", "transform_input", "memory", "verbose"],
+      "words": 6,
+      "params": [
+        {"name": "steps", "type": "estimator_list", "required": true, "default": null, "named": true, "allow": ["drop", "passthrough"],
+         "kind_texts": ["TypeError: 'int' object is not iterable", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "ValueError: not enough values to unpack (expected 2, got 1)", "TypeError: 'NoneType' object is not iterable"],
+         "stage": "fit", "value": "estimator_list",
+         "doc": "The (name, estimator) steps in order: every step but the last is a transformer, the last any estimator; a step may be 'passthrough' or None (skipped). The estimators are cloned at construction (the handles may be freed at once).",
+         "note": "A step named after a constructor argument, a name repeated or holding '__', an intermediate step without transform and a final step without fit are refused by the FIT first in scikit-learn's words (ensemble/meta_admit_pipeline.mojo `_names_refusal`, `meta_admit_pipeline`)."},
+        {"name": "transform_input", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+         "refuse_text": "ValueError: The `transform_input` parameter can only be set if metadata routing is enabled. You can enable metadata routing using `sklearn.set_config(enable_metadata_routing=True)`.",
+         "kind_texts": ["", "", "", "", ""],
+         "stage": "fit", "value": "list|None",
+         "doc": "Only None is accepted: transforming fit parameters needs metadata routing, which Mojolearn does not have."},
+        {"name": "memory", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
+         "refuse_text": "NotImplementedError: memory is not implemented: Pipeline caches no fitted transformer. Refused by name rather than accepted and ignored.",
+         "kind_texts": ["", "", "", "", ""],
+         "stage": "fit", "value": "str|None",
+         "doc": "Only None is accepted: no fitted transformer is cached."},
+        {"name": "verbose", "type": "refuse_unless_default", "refuse_if": "truthy", "default": false,
+         "refuse_text": "NotImplementedError: verbose is not implemented: nothing logs per step. Refused by name rather than accepted and ignored.",
+         "kind_texts": ["", "", "", "", ""],
+         "stage": "fit", "value": "bool", "doc": "Only False is accepted."}
+      ],
+      "methods": [
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:labels[n,t]?"], "output": "self",
+         "note": "Each step fitted in order on the previous step's transform (ensemble/meta_pipeline_run.mojo `pipe_fit`); y as labels for a classifier final step (encoded once by the core), targets otherwise, absent when no step reads it. Pipeline.fit takes no sample_weight (scikit-learn routes it as stepname__sample_weight)."},
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "F32[n]",
+         "note": "The final step's predict on X through the other steps; a classifier pipeline fitted on labels answers labels (the record's classes). Unavailable for a passthrough final (the member's AttributeError)."},
+        {"name": "predict_proba", "op": "PREDICT_PROBA", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "predict_log_proba", "op": "PREDICT_PROBA", "query": 1, "size_as": "predict_proba", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]",
+         "note": "Query 1 is THE PIPELINE KIND's PIPE_QUERY_LOG_PROBA (ensemble/meta_pipeline_run.mojo): the final step's probabilities, then their natural log in their own dtype."},
+        {"name": "decision_function", "op": "DECISION", "inputs": ["X:F32[n,d]"], "output": "F64[n,c]"},
+        {"name": "score", "op": "SCORE", "score": "member", "inputs": ["X:F32[n,d]", "y:labels[n]?", "sample_weight:F32[n]?"], "output": "F64",
+         "note": "The final step's own score on the transformed X; a final step whose member has no score: accuracy (a classifier) or R^2 (a regressor) of its predict, weighted when sample_weight is given (ensemble/meta_pipeline_run.mojo `meta_score_composed`)."},
+        {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F64[n]"},
+        {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F64[n,k]",
+         "note": "The last step that is not passthrough writes its own transform (its own dtype; the width from mojolearn_member_outputs); every step passthrough: X itself."},
+        {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:labels[n,t]?"], "output": "F64[n,k]",
+         "note": "fit, the last fitted step's own fit_transform into the caller's dst (sized before the fit by chaining the steps' widths: ensemble/meta_pipeline_run.mojo `pipe_outputs_plan`)."},
+        {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "y:labels[n,t]?"], "output": "F32[n]",
+         "note": "fit, the final step's own fit_predict on the transformed rows into the caller's dst."},
+        {"name": "inverse_transform", "op": "INVERSE_TRANSFORM", "inputs": ["X:F32[n,k]"], "output": "F64[n,d]",
+         "note": "Every fitted step's inverse_transform in reverse order (available only when every step has one)."}
+      ],
+      "attributes": [
+        {"name": "classes_", "labels": true, "shape": "[c]", "dtype": "labels", "doc": "The class labels of the final step (a classifier pipeline fitted on labels)."},
+        {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen in fit by the first step."},
+        {"name": "named_steps", "result": true, "note": "named_steps is a RESULT: read it with mojolearn_estimator_result(state, 'named_steps'): its field named_steps holds one NEW state handle per step in step order (0 with family -1 for 'passthrough' or None), the fitted steps, yours to free with mojolearn_member_free; its field family their families (ensemble/meta_admit_result.mojo)", "shape": "[m]", "dtype": "I64", "doc": "The fitted steps by name."}
+      ]
+    }
+  ]
+}
