@@ -88745,7 +88745,7 @@ def _estimator_337() -> SchemaEstimator:
     m1.params.append(m1_p2^)
     m1.out_names.append("data")
     m1.out_dtypes.append(0)
-    m1.out_ranks.append(1)
+    m1.out_ranks.append(2)
     m1.out_blocks.append(66)
     m1.out_names.append("natural_index")
     m1.out_dtypes.append(3)
