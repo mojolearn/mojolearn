@@ -3001,7 +3001,7 @@ static void ml_state_may_change(void) { g_form_gen++; }
 /* A PLAIN call (lane predict-cache): an op that changes no state (predict, predict_proba, decision, score, transform,
  * inverse_transform, predict_std, score_samples, names) with no query word. Every method that changes its state outside
  * a fit carries a query word (a decode session's step / decode / forward / sync_state / close, a layer verb:
- * core/schema/*.json), so a plain call never changes its own form. Two compares. */
+ * the JSON files of core/schema/), so a plain call never changes its own form. Two compares. */
 static int ml_plain_call(int64_t op, int64_t flags) {
     if ((flags & (int64_t)MOJOLEARN_QUERY_MASK) != 0) return 0;
     return op == MOJOLEARN_OP_PREDICT || op == MOJOLEARN_OP_PREDICT_PROBA || op == MOJOLEARN_OP_DECISION ||
