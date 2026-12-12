@@ -35,6 +35,8 @@ from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, ME
 from core.member_abi import MEMBER_OP_FIT  # lane capi-root2: the fit that forwards its keywords (RFE)
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_DTYPE_TEXT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT
+from core.member_schema_types import SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_NUMBERS  # lane nf-pa: member_fit_value_arrays
+from core.member_lent import lent_owned
 from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER  # lane capi-root2 (RFE's estimator)
 from core.member_schema_cache import schema_estimator_ref  # lane capi-root2 (RFE's estimator's class)
 from core.member_schema_text import schema_repr_text, schema_float_repr
@@ -62,9 +64,15 @@ struct FitArraysHeld(Movable):
     #: lane caps-behind-c: the other keyword arrays given as tables of Arrow number columns, admitted
     #: (core/arrow_table_plan.mojo `table_numeric_array`); empty for every other fit
     var tables: List[List[UInt64]]
+    #: lane nf-pa: the fit keyword arrays given as keyword VALUES (`member_fit_value_arrays`): integer ids / pairs
+    #: and the float64 words of each other one, owned here until the member's FIT returns; empty otherwise
+    var value_ints: List[List[Int64]]
+    var value_words: List[List[Float64]]
 
     def __init__(out self):
         self.tables = List[List[UInt64]]()
+        self.value_ints = List[List[Int64]]()
+        self.value_words = List[List[Float64]]()
         self.eval_x = List[Float32]()
         self.eval_y = List[Float32]()
         self.pairs_weight = List[Float32]()
@@ -252,6 +260,68 @@ def member_fit_arrays(record: MemberSchemaRecord, keys: List[String], views: Lis
         _member_fit_arrays_admitted(record, keys, admitted, call, held)
         return
     _member_fit_arrays_admitted(record, keys, views, call, held)
+
+
+def member_fit_value_arrays(cls: String, mut keys: List[String], mut values: List[SchemaValue],
+                            mut fit_keys: List[String], mut fit_views: List[MemberMatrix],
+                            mut held: FitArraysHeld) raises:
+    """A FIT'S KEYWORD ARRAYS GIVEN AS KEYWORD VALUES (lane nf-pa, wave 4; box run 0083 parity_a inputs row 2): an
+    adapter that hands group_id / pairs / pairs_weight / subgroup_id as a named ARRAY or NUMBERS value (the generated
+    Mojo adapter's `fit(group_id=...)`) had them read by the schema as the "ignored" array-block params they are, so
+    the grouping was silently dropped (a group_id under RMSE was fitted, never refused). Each such value leaves `keys`
+    / `values` and joins the fit's keyword arrays (`fit_keys` / `fit_views`), read by `member_fit_arrays` exactly as
+    the C array block is: ids and pairs given as numbers are the integers they spell (a non-integral id keeps its
+    float64 view, which `_ids` refuses in CatBoost's words), pairs_weight its float64 words. eval_set is a tuple of
+    arrays, which one value cannot carry: refused by name, never dropped. One compare chain per keyword, once per
+    fit; nothing for a fit with no such keyword. `cls`: the state's class; only the GradientBoosting classes declare
+    array-block params (core/schema/gbdt.json), so every other class returns at once (its keywords are its own)."""
+    if not cls.startswith("GradientBoosting"):
+        return
+    var j = 0
+    while j < len(keys):  # small-loop(the fit's keywords)
+        var key = keys[j].copy()
+        var kind = values[j].kind
+        if (kind != SCHEMA_VALUE_ARRAY and kind != SCHEMA_VALUE_NUMBERS) or not _value_array_key(key):
+            j += 1
+            continue
+        if key == "eval_set":
+            raise Error("TypeError: mojolearn core: eval_set is a tuple of arrays (X_eval, y_eval[, eval_group_id]); "
+                + "give its arrays as the fit's keyword arrays, each keyed \"eval_set\", not as one keyword value")
+        var owned = lent_owned(values[j])  # float64 words, once per fit (a float32 view widened exactly)
+        var count = len(owned.numbers)
+        var cols = owned.cols if owned.cols > 0 else 1
+        if key == "pairs" and owned.cols <= 0:
+            cols = 2  # a flat list of (winner, loser) pairs
+        if count % cols != 0:
+            raise Error("ValueError: mojolearn: " + key + " holds " + String(count) + " values, not whole rows of "
+                + String(cols))
+        var integral = key != "pairs_weight"
+        if integral:
+            for k in range(count):  # small-loop(the ids of one keyword value, once per fit)
+                var v = owned.numbers[k]
+                if not isfinite(v) or v != Float64(Int64(v)):
+                    integral = False
+                    break
+        if integral:
+            var ints = List[Int64](capacity=count)
+            for k in range(count):  # small-loop(the ids of one keyword value, once per fit)
+                ints.append(Int64(owned.numbers[k]))
+            fit_views.append(MemberMatrix(Int(ints.unsafe_ptr()), count // cols, cols, MEMBER_I64))
+            held.value_ints.append(ints^)  # the elements' buffer does not move with the list that holds it
+        else:
+            var words = owned.numbers.copy()
+            fit_views.append(MemberMatrix(Int(words.unsafe_ptr()), count // cols, cols, MEMBER_F64))
+            held.value_words.append(words^)
+        fit_keys.append(key^)
+        _ = keys.pop(j)
+        _ = values.pop(j)
+
+
+@always_inline
+def _value_array_key(key: String) -> Bool:
+    """`key` names one of GradientBoosting.fit's array-block params (core/schema/gbdt.json "array_block")."""
+    return (key == "eval_set" or key == "group_id" or key == "subgroup_id" or key == "pairs"
+            or key == "pairs_weight")
 
 
 def _member_fit_arrays_admitted(record: MemberSchemaRecord, keys: List[String], views: List[MemberMatrix],
