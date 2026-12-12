@@ -110,6 +110,8 @@ from ensemble.ensemble_member import (
     META_ADA_REGRESSOR, META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     META_ITERIMP,
 )
+from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR  # lane w25-pipeline: named_steps
+from core.member_schema_types import SCHEMA_HANDLE_PASSTHROUGH  # lane w25-pipeline: a 'passthrough' step
 # lane seams (2026-12-10): the owner's steps through the digest's seam (core/seam_verify.mojo: the direct call in the
 # single library, the prep unit in a split build), not the owner's module (rule b)
 from core.seam_verify import seam_meta_iterimp_steps
@@ -388,6 +390,21 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
             handles.append(_clone_unit(record, view, 0, foreign))
             families.append(view.plans[0].family)
             return _handles_result(String("estimator_"), handles, families)
+        if name == "named_steps" and (kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR):
+            # lane w25-pipeline: Pipeline.named_steps (and the fitted `steps`), one NEW handle per step in step order,
+            # 0 with family -1 for 'passthrough' / None (scikit-learn keeps the string or None there)
+            var listed = _record_value(record, "steps")
+            var u = 0
+            for j in range(len(listed.handles)):  # small-loop(the steps the state was made with)
+                var h = Int(listed.handles[j])
+                if h == SCHEMA_HANDLE_DROP or h == SCHEMA_HANDLE_PASSTHROUGH:
+                    handles.append(0)
+                    families.append(-1)
+                    continue
+                handles.append(_clone_unit(record, view, u, foreign))
+                families.append(view.plans[u].family)
+                u += 1
+            return _handles_result(String("named_steps"), handles, families)
     except error:
         _release_all(handles, families)
         raise error^
@@ -542,8 +559,8 @@ def _nested_of(view: MetaStateView, u: Int) -> Int:
     and a stack's members in order (the final last), every unit kind's one base."""
     var kind = view.kind
     if (kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR or kind == META_STACK_CLASSIFIER
-            or kind == META_STACK_REGRESSOR):
-        return u
+            or kind == META_STACK_REGRESSOR or kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR):
+        return u  # (lane w25-pipeline: a Pipeline's fitted steps in order, as its clones were made)
     return 0
 
 
@@ -565,6 +582,10 @@ def _clone_unit(record: MemberSchemaRecord, view: MetaStateView, u: Int, foreign
         var two: List[Int32] = [Int32(0), Int32(1)]
         labels = _code_labels(two, 2)
     elif kind == META_RFE_CLASSIFIER or kind == META_CALIBRATED:
+        labels = _own_labels(record, 0, _held(view, u), k)
+    elif kind == META_PIPE_CLASSIFIER and view.plans[u].classes > 0:
+        # lane w25-pipeline: a classifier step of a classifier Pipeline was fitted on its codes; its classes_ are the
+        # pipeline's labels (scikit-learn's Pipeline.classes_ is its final step's)
         labels = _own_labels(record, 0, _held(view, u), k)
     elif kind == META_MULTI_CLASSIFIER:
         var outputs_k = view.plans[u].classes
