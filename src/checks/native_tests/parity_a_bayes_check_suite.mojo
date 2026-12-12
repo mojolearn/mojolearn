@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """MCMC samplers and UserModel at the public boundary (lane checks-a run 4, 2026-12-09; suite module, no `main`:
-checks/native_tests/parity_a_public_check.mojo runs it). Old tests: python_capi/tests/test_parity_bayes.py on
+checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Old tests: python_capi/tests/test_parity_bayes.py on
 origin/archive/python-tests-disaster-20261209 (from test_bayes_digest.py, test_bayes_mcmc.py, test_bayes_usermodel.py).
 Every state is made by name (core/schema/bayes.json: a model, a sampler holding it, MCMC holding the sampler, each an
 ESTIMATOR value as the C library passes a handle, capi/tests/smoke_p3mixbayes.h `p3mb_mcmc`); MCMC.run is the fit
@@ -30,7 +31,8 @@ value is computed: shapes, names, equalities of two runs and the refusals' words
     8  oR28 test_init_params_shape_is_the_unknowns: HMC over UserModel(record) runs with an init of its two unknowns,
        an init of three is refused naming init_params
 """
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     has, expect_words, one_key, one_value, made, same_f64, same_bytes, field_shape, shape_is, ints2, ints3, kv_add,
 )
@@ -40,8 +42,8 @@ from mojo_api.member import (
     named_texts,
 )
 from mojo_api.estimators_generated import MCMC, Session, Program
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_I64
-from core.member_schema_types import SchemaValue
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_I64
 
 comptime PARITY_BAYES_CASES = 9
 
@@ -459,3 +461,11 @@ def bayes_case(index: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a bayes", PARITY_BAYES_CASES, bayes_case)
+
+
+def test_mcmc_samplers_and_user_models() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

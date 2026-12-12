@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """ARIMA at the public boundary (lane checks-a run 4, 2026-12-09; suite module, no `main`:
-checks/native_tests/parity_a_public_check.mojo runs it). Old tests: python_capi/tests/test_parity_arima.py on
+checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). Old tests: python_capi/tests/test_parity_arima.py on
 origin/archive/python-tests-disaster-20261209 (from test_arima_exog.py, test_arima_parameter_lifetime.py,
 test_arima_surface.py). The forms (core/schema/forecast.json ARIMA): fit takes the series as X (series x
 observations) and the regressors as a rank-3 y (series, observations, regressors: MemberMatrix.steps); forecast
@@ -35,13 +36,14 @@ draw (`pseudo`) where the old test drew NumPy normals (inputs only; nothing is c
 """
 from std.math import isfinite, isnan, log, sqrt
 from std.memory import bitcast
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import has, expect_words, one_key, one_value, pseudo, same_f32, same_f64, same_bytes
 from checks.native_tests.parity_a_files import saved_members
 from mojo_api.member import Member, named_int
 from mojo_api.estimators_generated import ARIMA
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_OP_PREDICT
-from core.member_schema_types import SchemaValue
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import MEMBER_F32, MEMBER_F64, MEMBER_OP_PREDICT
 
 comptime PARITY_ARIMA_CASES = 6
 comptime N_OBS = 512
@@ -513,3 +515,11 @@ def arima_case(index: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a arima", PARITY_ARIMA_CASES, arima_case)
+
+
+def test_arima() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
