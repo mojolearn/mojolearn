@@ -1047,5 +1047,17 @@ func outputFloats(t *testing.T, o Outputs, name string) ([]float64, bool) {
 	if !ok || f.none {
 		return nil, false
 	}
+	if f.dtype == BF16 {
+		// a BF16 element as its raw 16 bits: a function case states them so, as function_smoke.c and
+		// cpp/tests/conformance.cpp compare them (the member runner reads a BF16 element as its value, as the C member
+		// runner's mc_double; was that value here since bf16Floats was folded onto outputField: linalg.to_bf16 and
+		// lowbit.BF16Weight 'bits[0] = 1, expected 16256')
+		words := decodeAs[BFloat16](f.raw)
+		bits := make([]float64, len(words))
+		for i, w := range words { // small-loop(one output's elements, in a test)
+			bits[i] = float64(w)
+		}
+		return bits, true
+	}
 	return f.values, true
 }
