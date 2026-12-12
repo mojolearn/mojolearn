@@ -630,14 +630,21 @@ end
 % (wave 10, as the R and C runners: an OPTIONAL X, "X:F32[n,d]?", sets NO_X beside X (IPWEstimator, the AFT fitters,
 % the recurrent classifiers) and keeps the fixture's X; only a fit with no X input at all drops it)
 no_x_at_all = bitand(inputs, I.no_x) && ~bitand(inputs, I.X);
-if strcmp(c.fit_form, 'y_only') || (no_x_at_all && ~isempty(y))
+% (wave 17, matlab.log VAR / STL / ExponentialSmoothing / AutoARIMA / GEE / MixedLM / MixedGLM x8: a fit of NO data
+% input at all, its arrays the constructor's, is given no X either, as the Julia and C runners give none; the fixture's
+% X went and the core refused it, "VAR.fit() takes no data")
+if strcmp(c.fit_form, 'y_only') || no_x_at_all
     X = [];
 end
 % (w12-audit: a forecaster's series y ("y:F32[s,o]") goes as the fixture's column, as a user passes it: the gateway
 % sends a vector without MOJOLEARN_LAYOUT_Y_MATRIX and the core takes it as ONE series, 1 x n
 % (core/member_state_ops.mojo `member_state_y_series`); wave 10's transpose here is reverted)
 if strcmp(c.fit_form, 'label_counts')
-    X = ones(fx.rows, 1);
+    % (wave 17, matlab.log MultiLabelBinarizer x3: the C form, X each row's label count (ones) and y the labels back to
+    % back, is MATLAB's label sets, one cell per sample, as python_capi/tests/test_conformance.py `python_inputs` cuts
+    % it; X and y given beside the sets were refused, "give no X and no y beside it")
+    X = [];
+    y = num2cell(y(:)).';
 end
 if ~isempty(X) && bitand(inputs, I.x3)
     X = mojolearn.Model.shaped(X, [fx.rows, fx.cols, 1]);  % rows x steps x 1 feature
@@ -660,7 +667,11 @@ if ~isempty(c.before_fit)
           sprintf('its case runs %s first, and MATLAB does not offer it', c.before_fit));
     m.apply_method(c.before_fit);
 end
-args = [{'X', X, 'y', y}, reshape(c.fit_keywords.', 1, []), extra];
+% (wave 17: an X or y the case does not give is not passed: a fit of no data, VAR's, takes none at all)
+args = {};
+if ~isempty(X), args = [args, {'X', X}]; end
+if ~isempty(y), args = [args, {'y', y}]; end
+args = [args, reshape(c.fit_keywords.', 1, []), extra];
 m.apply_method('fit', args{:});
 end
 
@@ -1944,6 +1955,16 @@ if classes > 0
     args = [args, {'__classes__', int64(classes)}];
 end
 arrays = g(call, 'arrays', {});
+% (wave 17: THE BLOCK ARRAYS BY KEY, as the Julia runner's block_items: each key once in the record's order; a key the
+% record repeats (MultiLabelBinarizer's label sets, one entry 'y' per sample) or a VARIADIC declared array is the cell
+% of its arrays in order. A repeated key went as repeated name-value pairs and only the last reached the call
+% (lack_b2_mlb, p3prep_multilabel), and one TEXT sample's cell was read as its labels, one item each.)
+variadic = {};
+if isfield(mi, 'rich') && ~isempty(mi.rich) && isfield(mi.rich, 'array_variadic')
+    variadic = mi.rich.array_names(logical(mi.rich.array_variadic));
+end
+bkeys = {};
+bvals = {};
 for k = 1:numel(arrays)
     a = arrays{k};
     v = mc_array(c, a);
@@ -1955,8 +1976,22 @@ for k = 1:numel(arrays)
         case 'weights'
             args = [args, {'sample_weight', v}]; %#ok<AGROW>
         otherwise
-            args = [args, {g(a, 'key', ''), v}]; %#ok<AGROW>
+            key = g(a, 'key', '');
+            j = find(strcmp(bkeys, key), 1);
+            if isempty(j)
+                bkeys{end + 1} = key; %#ok<AGROW>
+                bvals{end + 1} = {v}; %#ok<AGROW>
+            else
+                bvals{j}{end + 1} = v; %#ok<AGROW>
+            end
     end
+end
+for k = 1:numel(bkeys)
+    items = bvals{k};
+    if numel(items) == 1 && ~any(strcmp(variadic, bkeys{k}))
+        items = items{1};
+    end
+    args = [args, {bkeys{k}, items}]; %#ok<AGROW>
 end
 [names, n] = mc_out_names(on.cls, method);
 outs = cell(1, n);
@@ -2190,7 +2225,10 @@ f = mc_read(c, s, of);
 if isempty(f)
     return;
 end
-if isKey(x, 'dtype') && ~strcmp(f.dtype, x('dtype'))
+% (wave 17, matlab.log sets / bioequivalent / converged: a U8 field of 0 / 1, Python's bool array, is a MATLAB logical
+% array, the gateway's one form of a U8 and a BOOL field (mojolearn_mex.c ml_result_field): its class 'logical' is the
+% expected 'U8' as much as 'BOOL'; every other dtype is compared exactly)
+if isKey(x, 'dtype') && ~strcmp(f.dtype, x('dtype')) && ~(strcmp(f.dtype, 'BOOL') && strcmp(x('dtype'), 'U8'))
     mc_fail(c, '%s: dtype %s, expected %s', what, f.dtype, x('dtype'));
 end
 if isKey(x, 'shape') && ~mc_same_shape(f.shape, nums(x('shape')))
@@ -2377,6 +2415,11 @@ if isKey(x, 'partition')
 end
 if isKey(x, 'range')
     range = nums(x('range'));
+    if shift
+        % (wave 17: a positions output's range is from 1 too, as its values and partition: fn444's [0, 4999] and
+        % scrublet's [0, 119] failed on the last position, 5000 / 120)
+        range(range >= 0) = range(range >= 0) + 1;
+    end
     i = find(~(v >= range(1) & v <= range(2)), 1);
     if ~isempty(i)
         mc_fail(c, '%s[%d] = %.17g is outside [%g, %g]', what, i - 1, v(i), range(1), range(2));
@@ -3367,6 +3410,20 @@ for k = 1:numel(R.E)  % driver-loop: over the estimator records (once per sessio
             c.text = g(r, 'text', '');
         else
             dropped = dropped + 1;  % (the case replays without its refusal: the template's LEFT line)
+        end
+    end
+    % (wave 17, matlab.log ExperimentalTwoLevelFeatureFreq x2: a position parameter's construct value (and a refusal's)
+    % is given from 1, as the member cases' make gives it (mc_make); sources [0, 1] went 0-based and the core read
+    % [-1, 0], "sources [-1, 0] outside 3 features")
+    s = mojolearn.Model.schema_of(name);
+    if isfield(s, 'param_names') && isfield(s, 'param_types')
+        for q = 1:size(construct, 1)
+            if mc_is_positions(construct{q, 1}, s.param_names, s.param_types)
+                construct{q, 2} = mc_base1(construct{q, 2});
+            end
+        end
+        if ~isempty(c.param) && mc_is_positions(c.param, s.param_names, s.param_types)
+            c.value = mc_base1(c.value);
         end
     end
     c.construct = construct;

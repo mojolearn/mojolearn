@@ -3913,12 +3913,17 @@ static void cmd_present(ML_ARGS) {
      * two calls each, a sizing and a get per word field) */
     char hname[ML_NAME_CAP];
     mxArray *hf = ml_dir_field(result, &d, "@handles");
-    if (!mxIsChar(hf) || mxGetString(hf, hname, sizeof hname) != 0) ml_fail("mojolearn: an answer of states names no handle field");
+    /* (wave 17, matlab.log estimators_ / estimator_ x6: "@handles" / "@names" are ONE TEXT value the core writes rank 1
+     * (core/member_result.mojo), which the directory read answers as a one-cell column of texts, not a char row: its
+     * one text is the name, as Julia's `_one_text` reads it) */
+    if (mxIsCell(hf) && mxGetNumberOfElements(hf) == 1) hf = mxGetCell(hf, 0);
+    if (hf == NULL || !mxIsChar(hf) || mxGetString(hf, hname, sizeof hname) != 0) ml_fail("mojolearn: an answer of states names no handle field");
     mxArray *names = mxCreateCellMatrix(0, 0);
     if (form[0] == MOJOLEARN_RESULT_FORM_NAMED_STATES) {
         char nname[ML_NAME_CAP];
         mxArray *nf = ml_dir_field(result, &d, "@names");
-        if (!mxIsChar(nf) || mxGetString(nf, nname, sizeof nname) != 0) ml_fail("mojolearn: named states name no names");
+        if (mxIsCell(nf) && mxGetNumberOfElements(nf) == 1) nf = mxGetCell(nf, 0);
+        if (nf == NULL || !mxIsChar(nf) || mxGetString(nf, nname, sizeof nname) != 0) ml_fail("mojolearn: named states name no names");
         names = ml_dir_field(result, &d, nname);  /* (a TEXT field: a column cell of the keys as texts) */
         if (mxIsChar(names)) {
             mxArray *one = mxCreateCellMatrix(1, 1);
