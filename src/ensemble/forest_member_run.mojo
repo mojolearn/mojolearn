@@ -2145,6 +2145,8 @@ def _block_count(slot: _SlotPtr) -> Int:
     """The index walk's length: the six blocks, the importances when held, then (lane META-SAVE) the out-of-bag
     outputs and score when held and the fit loop when recorded. One length test each."""
     var count = _BLOCKS + 1 if len(slot[].imp) > 0 else _BLOCKS
+    if len(slot[].tree_imp) > 0:
+        count += 1  # lane w6-core: a batched Bagging's per-tree importances (FM_BLOCK_TREE_IMPORTANCES), after imp
     if len(slot[].oob_score) > 0:
         count += 2
     if len(slot[].fit_loop_ms) >= 2:
@@ -2165,6 +2167,12 @@ def _block_of(slot: _SlotPtr, index: Int) raises -> Int:
     if len(slot[].imp) > 0:
         if at == 0:
             return MEMBER_BLOCK_FEATURE_IMPORTANCES
+        at -= 1
+    if len(slot[].tree_imp) > 0:
+        # lane w6-core (FOLLOWUPS w4-core-owed): in the walk, so a saved and reloaded batched Bagging's trees keep their
+        # own feature_importances_ (ensemble/meta_admit_result.mojo `_batched_trees`); was by name only, lost at a save
+        if at == 0:
+            return FM_BLOCK_TREE_IMPORTANCES
         at -= 1
     if len(slot[].oob_score) > 0:
         if at == 0:
@@ -2220,8 +2228,9 @@ def _export(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
                 call[].dst = MemberMatrix(model[index], slot[].nodes, slot[].outputs, MEMBER_F32)
             else:
                 call[].dst = MemberMatrix(model[index], 1, _model_count(slot, index), _dtype_of(index))
-    elif block == FM_BLOCK_TREE_IMPORTANCES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
-        # each tree's own importances (FM_FLAG_TREE_IMPORTANCE), trees x features; by name only
+    elif block == FM_BLOCK_TREE_IMPORTANCES:
+        # each tree's own importances (FM_FLAG_TREE_IMPORTANCE), trees x features; by name, and in the index walk when
+        # held (lane w6-core: `_block_of`)
         if len(slot[].tree_imp) == 0 or slot[].features < 1:
             raise Error("AttributeError: this " + estimator + " member was fitted without per-tree importances")
         call[].dst = MemberMatrix(Int(slot[].tree_imp.unsafe_ptr()), len(slot[].tree_imp) // slot[].features,
@@ -2360,6 +2369,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
     if borrow and block >= MEMBER_BLOCK_FAMILY and block <= MEMBER_BLOCK_FAMILY + 4:
         if block == MEMBER_BLOCK_FAMILY:
             slot[].imp = List[Float32]()
+            slot[].tree_imp = List[Float32]()  # lane w6-core: imported again when the walk holds it
             _clear_oob(slot)
             slot[].fit_loop = [-1.0, -1.0]
             slot[].fit_loop_ms = List[Float64]()
@@ -2368,6 +2378,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         # The first block of an import: importances only when imported again;
         # an imported state has no out-of-bag outputs.
         slot[].imp = List[Float32]()
+        slot[].tree_imp = List[Float32]()  # lane w6-core: imported again when the walk holds it
         _clear_oob(slot)
         slot[].fit_loop = [-1.0, -1.0]
         slot[].fit_loop_ms = List[Float64]()
@@ -2384,6 +2395,10 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         if slot[].et:
             raise Error("member ABI: an ExtraTrees member has no feature importances block")
         slot[].imp = _copy_f32(call[].x, estimator)
+    elif block == FM_BLOCK_TREE_IMPORTANCES:
+        # lane w6-core: a batched Bagging forest's per-tree importances, trees x features (the walk's block after imp;
+        # block 0 cleared them first). Its shape is checked against the scalars at the completing import below
+        slot[].tree_imp = _copy_f32(call[].x, estimator)
     elif block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols < 6:
             raise Error("member ABI: the forest scalars block is host float64 words "
@@ -2461,6 +2476,9 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
             raise Error("NotImplementedError: mojolearn: this forest classifier was fit on several label outputs; "
                 + "its import needs each output's class count (load it with the estimator's own load)")
         raise Error("member ABI: a forest classifier's class count differs from its outputs")
+    if len(slot[].tree_imp) > 0 and len(slot[].tree_imp) != slot[].trees * slot[].features:
+        raise Error("member ABI: the forest's per-tree importances block holds " + String(len(slot[].tree_imp))
+            + " values for " + String(slot[].trees) + " trees x " + String(slot[].features) + " features")
     if len(slot[].imp) > 0 and len(slot[].imp) != slot[].features:
         raise Error("member ABI: the forest feature importances block holds one word per feature")
     _unprepared(slot, entry_ref_gil_free(_route_entry(slot, call)))

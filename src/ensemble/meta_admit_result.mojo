@@ -389,8 +389,9 @@ body (FM_FLAG_TREE_IMPORTANCE: the decision tree's own normalization, written on
     if model[0].rows * model[0].cols != trees + 1:
         raise Error("RuntimeError: mojolearn core C API: the batched forest's offsets do not match its trees")
     # each tree's own feature importances, kept by the batched fit (FM_FLAG_TREE_IMPORTANCE: the forest's importance
-    # body's per-tree vectors, ensemble/randomforest.mojo / ensemble/host/importance.mojo); a forest that holds none
-    # (a model file's: the block is not in its save walk) hands trees without feature_importances_
+    # body's per-tree vectors, ensemble/randomforest.mojo / ensemble/host/importance.mojo). Lane w6-core: the block is
+    # in the forest's index walk (ensemble/forest_member_run.mojo `_block_of`), so a saved and reloaded Bagging keeps
+    # it; a forest that holds none (a file written before that) hands trees without feature_importances_
     var features = Int(sc[0])
     var tree_imp = MemberMatrix()
     try:
