@@ -105,12 +105,25 @@ if command -v timeout > /dev/null; then TO="timeout -k 30 $TIMEOUT"; elif comman
 
 # ---- 2. the units ----------------------------------------------------------------------------------------------------
 have() { command -v "$1" > /dev/null 2>&1; }
+# the Python with numpy and pytest, found the way tools/run_tool_tests.sh finds it: MOJOLEARN_TEST_PY, else the pixi
+# `test` environment of this checkout or of the main checkout this worktree belongs to, else python3
+forms_py() {
+    local main c
+    for c in ${MOJOLEARN_TEST_PY:+"$MOJOLEARN_TEST_PY"}; do echo "$c"; return; done
+    main=$(cd "$(git rev-parse --git-common-dir 2> /dev/null || echo .git)/.." 2> /dev/null && pwd)
+    for c in "$TREE/.pixi/envs/test/bin/python" "${main:-$TREE}/.pixi/envs/test/bin/python" "$(command -v python3)"; do
+        if [ -x "$c" ] && "$c" -c 'import numpy, pytest' > /dev/null 2>&1; then echo "$c"; return; fi
+    done
+}
 # one unit's command, or "SKIP <why>" when its toolchain is absent
 unit_cmd() {
     case "$1" in
         python)
-            python3 -c 'import numpy, pytest' > /dev/null 2>&1 || { echo "SKIP python3 has no numpy / pytest"; return; }
-            echo "python3 -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py" ;;
+            local py
+            py=$(forms_py)
+            { [ -n "$py" ] && "$py" -c 'import numpy, pytest' > /dev/null 2>&1; } \
+                || { echo "SKIP no Python with numpy and pytest (pixi install -e test, or set MOJOLEARN_TEST_PY)"; return; }
+            echo "'$py' -m pytest -q -p no:cacheprovider python_capi/tests/test_stub_forms.py" ;;
         go)
             have go || { echo "SKIP no go"; return; }
             echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go test -count=1 -tags mojolearn_stub_forms -run TestStubForms ./..." ;;
