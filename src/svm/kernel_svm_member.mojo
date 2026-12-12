@@ -163,7 +163,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_INTERCEPT, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BLOCK_COEF, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE,
     MEMBER_U8, MEMBER_ENTRY_TESTS, MEMBER_FAMILY_QUERY, MEMBER_HOME_HOST, MEMBER_HOME_DEVICE,
-    member_publish, member_call_from_spans, member_unsupported,
+    member_publish, member_call_from_spans, member_unsupported, MEMBER_CW_GIVEN,
 )
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.host_finite_scan import host_all_finite_f32_strided
@@ -698,6 +698,24 @@ def _label_pair_rows(codes: Int, rows: Int, p0: Float64, p1: Float64, dst: Int) 
         host_parallelize(_rows, tasks)
 
 
+def _given_class_weights(call: _Call, classes: Int, mut held: List[Float64]) raises -> Int:
+    """The address of the k float64 class weights of MEMBER_CW_GIVEN (`call.y_given`, host, k x 1): the caller's
+    float64 words in place, or its float32 words widened into `held` (exact). Refused in the ABI's words otherwise."""
+    var given = call[].y_given
+    if given.rows * given.cols != classes:
+        raise Error("TypeError: an SVC member reads the given class weights as " + String(classes)
+                    + " host words, got " + String(given.rows * given.cols))
+    if given.dense_host(MEMBER_F64):
+        return given.data
+    if not given.dense_host(MEMBER_F32):
+        raise Error("TypeError: an SVC member reads the given class weights as host float64 or float32 words")
+    var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=given.data)
+    held = List[Float64](capacity=classes)
+    for c in range(classes):  # driver-loop: over the classes (k words, once per fit)
+        held.append(Float64(src[c]))
+    return Int(held.unsafe_ptr())
+
+
 def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
     """`src` the X the solves read (the Gram matrix of a fingerprint fit,
     `fp`); `words` the caller's FIT bits (module docstring)."""
@@ -723,7 +741,14 @@ def _fit_svc(slot: _Slot, call: _Call, src: _Rows, words: Int, fp: Bool) raises:
     # this fit's own codes ('balanced') or the table read at UNPACK.
     var class_table = List[Float64]()
     var class_weights = 0
-    if member_cw_mode(p, _PARAMS) != MEMBER_CW_NONE:
+    if (call[].flags & MEMBER_CW_GIVEN) != 0:
+        # MEMBER_CW_GIVEN (lane core-owed-c): a DICT class_weight on the C path. The core matched the dict's keys to
+        # THIS fit's classes (core/member_host_door.mojo `_class_weight_given`) and lends the k weights in
+        # `call.y_given`; they reach the same per-row bounds C * class_weight[y_i] * w_i as 'balanced' and the
+        # tail's dict. float64 words are read where they lie; float32 words (the ABI's MEMBER_CW_GIVEN form) are
+        # widened exactly. Once per fit, k words.
+        class_weights = _given_class_weights(call, classes, class_table)
+    elif member_cw_mode(p, _PARAMS) != MEMBER_CW_NONE:
         class_table = member_cw_table_f64(p, _PARAMS, call[].y.data, MEMBER_I32, rows, classes,
             "mojolearn SVC: class_weight names a label which is not in y's classes")
         class_weights = Int(class_table.unsafe_ptr())

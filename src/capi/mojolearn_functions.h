@@ -2303,8 +2303,8 @@
 #define MOJOLEARN_FN_MATMUL "matmul"
 /* matmul: Float32 matrix product op(a) @ op(b) under the profile mojolearn.identical.gemm.fp32.v1 (NN, NT, TN); by default the identical build is required.
  *   devices cpu, gpu, modes identical, fast
- *   array  a                    x          F32/F64/I32/I64/BF16/I8 [ra,ca]
- *   array  b                    x          F32/F64/I32/I64/BF16/I8 [rb,cb]
+ *   array  a                    x          F32/I32/I64/BF16/I8 [ra,ca]
+ *   array  b                    x          F32/I32/I64/BF16/I8 [rb,cb]
  *   value  transpose_a          truthy                 construct default false
  *   value  transpose_b          truthy                 construct default false
  *   value  out                  refuse_unless_default  fit_data  default null
@@ -5059,8 +5059,8 @@
  */
 
 #define MOJOLEARN_FN_PARALLEL_CLASSICAL_BOOTSTRAP "parallel_classical.bootstrap"
-/* parallel_classical.bootstrap: resample.bootstrap with the replicates spread across GPUs: equal to resample.bootstrap(data, ...) with the same arguments.
- *   devices gpu, modes identical, fast; every output in the RESULT
+/* parallel_classical.bootstrap: resample.bootstrap with the replicates spread across GPUs (across the host's cores on the CPU): equal to resample.bootstrap(data, ...) with the same arguments.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  data                 data       F32 [n] or [n,d]
  *   value  devices              int_list               construct default [0]
  *   value  statistic            union                  fit_data  default "mean"
@@ -5083,8 +5083,8 @@
  */
 
 #define MOJOLEARN_FN_PARALLEL_CLASSICAL_PERMUTATION_TEST "parallel_classical.permutation_test"
-/* parallel_classical.permutation_test: resample.permutation_test with the permutations spread across GPUs: equal to resample.permutation_test(x, y, ...) with the same arguments.
- *   devices gpu, modes identical, fast; every output in the RESULT
+/* parallel_classical.permutation_test: resample.permutation_test with the permutations spread across GPUs (across the host's cores on the CPU): equal to resample.permutation_test(x, y, ...) with the same arguments.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   array  x                    data       F32 [nx]
  *   array  y                    data       F32 [ny]
  *   value  devices              int_list               construct default [0]
@@ -5103,8 +5103,8 @@
  */
 
 #define MOJOLEARN_FN_PARALLEL_CLASSICAL_MONTE_CARLO_INTEGRATE "parallel_classical.monte_carlo_integrate"
-/* parallel_classical.monte_carlo_integrate: resample.monte_carlo_integrate with the samples spread across GPUs: equal to the one-GPU result.
- *   devices gpu, modes identical, fast; every output in the RESULT
+/* parallel_classical.monte_carlo_integrate: resample.monte_carlo_integrate with the samples spread across GPUs (across the host's cores on the CPU): equal to the one-GPU result.
+ *   devices cpu, gpu, modes identical, fast; every output in the RESULT
  *   value  integrand            union                  fit_data  default null
  *   value  lower                number_list            fit_data  default null
  *   value  upper                number_list            fit_data  default null
