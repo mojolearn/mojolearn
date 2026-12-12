@@ -1097,6 +1097,11 @@ struct MemberCall(Movable):
     # `eval_x` its dense float32 X, these its keyed columns' keys and info rows; rows 0 = not given.
     var eval_x_text: MemberMatrix
     var eval_x_text_info: MemberMatrix
+    # APPENDED 2026-12-12 (lane w10-python; additive, the layout word does not move). The fit output whose method's
+    # KEYWORDS a fit reads when `fit_output` is 0 because the output is made after the fit (capi
+    # `_fit_output_after_fit`: KernelPCA.fit_transform(X, **params) fitted with no output, then transformed): the
+    # keyword view stays fit_transform's (core/member_host_door.mojo `_fit_keyword_method`), not fit's. 0 otherwise.
+    var keyword_output: Int
 
     def __init__(out self, route: DeviceRoute, state: Int = 0):
         self.layout = MEMBER_CALL_LAYOUT
@@ -1160,6 +1165,7 @@ struct MemberCall(Movable):
         self.x_text_info = MemberMatrix()
         self.eval_x_text = MemberMatrix()
         self.eval_x_text_info = MemberMatrix()
+        self.keyword_output = 0
 
     def on_cpu(self) -> Bool:
         """The member's RESOLVED device is the CPU (its route says so; no

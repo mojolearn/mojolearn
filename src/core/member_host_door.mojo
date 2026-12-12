@@ -1507,7 +1507,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     if keywords:
         # an unknown keyword is refused first, as Python's call refuses it (keywords need a named state: above); the
         # keywords are read ONCE here (the names check) and every stage and the packing reuse the reading
-        var fm = _fit_keyword_method(e, partial, call.fit_output)
+        # (w10-python: a fit output made after the fit, `call.keyword_output`, keeps its method's keyword view)
+        var fm = _fit_keyword_method(e, partial, call.fit_output if call.fit_output != 0 else call.keyword_output)
         fit_at = schema_method_view_ref(named, fm)
         if e.methods[fm].fit_keywords_of >= 0:
             fwd_at = e.methods[fm].options
@@ -1538,7 +1539,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
         # refused in Python's binding words here, after the missing y and before any stage or body check (Y's shape
         # check answered first). A fit given keywords made this check above (`schema_check_missing`). Once per fit
         # without keywords: the method's kept view (read in place) and one pass over its parameters
-        var fm = _fit_keyword_method_at(e, partial, call.fit_output)
+        var fm = _fit_keyword_method_at(e, partial, call.fit_output if call.fit_output != 0 else call.keyword_output)
         if fm >= 0:
             var any_required = False
             for k in range(len(e.methods[fm].params)):  # small-loop(the fit method's keywords, once per fit)

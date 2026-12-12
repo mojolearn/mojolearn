@@ -2437,8 +2437,12 @@ def _fit_output_after_fit(entry: MemberStatePtr, mut call: MemberCall, query: In
     var y_view = call.y
     y_view.dtype = y_view.dtype & ~MEMBER_Y_MATRIX
     call.fit_output = 0
+    call.keyword_output = query  # (w10-python: the fit's keywords are still the fit output method's, fit_transform's)
     call.dst = MemberMatrix()
-    member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+    try:
+        member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, named.keys, named.values)
+    finally:
+        call.keyword_output = 0
     # the operation on the state as the fit left it (a waiting set_params may have replaced it: the entry's words)
     var op = MemberCall(entry[].plan.route, entry[].state)
     op.x = x_view
