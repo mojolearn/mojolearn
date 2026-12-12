@@ -1578,16 +1578,22 @@ bool same_bits(const mojolearn::Outputs &a, const mojolearn::Outputs &b) {
     for (std::size_t k = 0; k < a.size(); ++k) {
         const mojolearn::Outputs::Entry &x = a[k], &y = b[k];
         if (x.present != y.present) return false;
+        // NEW states (a state-handle output, the schema's handle_family: compute_propensity_score's p_model,
+        // lm_corpus.prepare's corpus; or an ESTIMATOR field: audit r8-cpp-rust) are distinct objects each call by
+        // design, as Python's two calls return two objects: present in both, the same count of them, is the same
+        // answer (the Mojo runner's _state_output). Lane go-mixins: was the ESTIMATOR dtype only, so a handle
+        // output's word was compared and two equal calls "gave other bits"
+        if (x.states || y.states) {
+            if (!x.states || !y.states || x.states->size() != y.states->size()) return false;
+            continue;
+        }
         if (x.kind == MOJOLEARN_OUTPUT_KIND_SCALAR) {
             if (std::memcmp(&x.number, &y.number, sizeof x.number) != 0) return false;
             continue;
         }
         if (x.texts != y.texts) return false;  // a TEXT field (ABI 11)
         if (x.array.dtype() != y.array.dtype() || x.array.bytes() != y.array.bytes()) return false;
-        // audit r8-cpp-rust: NEW states (an ESTIMATOR field: lm_corpus.prepare's TokenizedCorpus, round 8's one "same
-        // call twice" line) are distinct objects each call by design, as Python's two calls return two objects: the same
-        // count of them is the same answer (the C runner compares only the expected outputs)
-        if (x.array.dtype() == MOJOLEARN_DTYPE_ESTIMATOR) continue;
+        if (x.array.dtype() == MOJOLEARN_DTYPE_ESTIMATOR) continue;  // handles: their count (above) is the answer
         if (x.array.bytes() > 0 &&
             std::memcmp(x.array.raw(), y.array.raw(), static_cast<std::size_t>(x.array.bytes())) != 0) {
             return false;
