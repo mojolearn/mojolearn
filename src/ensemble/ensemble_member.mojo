@@ -349,7 +349,11 @@ from core.meta_words import (
     MetaStateView,
 )
 # lane w25-pipeline: THE PIPELINE KIND (its body: ensemble/meta_pipeline_run.mojo; this member holds its state)
-from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR
+from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR, META_UNION, META_COLUMNS
+from ensemble.meta_union_run import (
+    union_parse, union_columns, union_mask, union_words_ok, union_transform, union_outputs_fitted, union_outputs_plan,
+    union_fit_check, UNION_SEL_ALL,
+)
 from core.member_abi import (
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_SCORE_SAMPLES,
 )
@@ -609,6 +613,16 @@ def _classifier_kind(kind: Int) -> Bool:
 def _pipe_kind(kind: Int) -> Bool:
     """THE PIPELINE KIND (lane w25-pipeline; ensemble/meta_pipeline_run.mojo)."""
     return kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR
+
+
+def _union_kind(kind: Int) -> Bool:
+    """THE UNION KIND (lane w25-pipeline; ensemble/meta_union_run.mojo): FeatureUnion, ColumnTransformer."""
+    return kind == META_UNION or kind == META_COLUMNS
+
+
+def _named_kind(kind: Int) -> Bool:
+    """The kinds NEW accepts by name outside META_VOTE_CLASSIFIER .. META_KIND_LAST (lane w25-pipeline)."""
+    return _pipe_kind(kind) or _union_kind(kind)
 
 
 def _search_kind(kind: Int) -> Bool:
@@ -2009,6 +2023,10 @@ def _name(kind: Int) -> String:
         return String("IterativeImputer")
     if _pipe_kind(kind):
         return String("Pipeline")
+    if kind == META_UNION:
+        return String("FeatureUnion")
+    if kind == META_COLUMNS:
+        return String("ColumnTransformer")
     return String("StackingRegressor")
 
 
@@ -2333,7 +2351,7 @@ def _new(call: _CallPtr) raises:
     if kind == META_ITERIMP:
         _new_iterimp(call)
         return
-    if kind < META_VOTE_CLASSIFIER or (kind > META_KIND_LAST and not _pipe_kind(kind)):
+    if kind < META_VOTE_CLASSIFIER or (kind > META_KIND_LAST and not _named_kind(kind)):
         raise Error("member ABI: unknown meta member kind")
     var plan_address = _plan_lookup(Int(words[1]))
     var state = _mint()
@@ -2381,7 +2399,7 @@ def _new(call: _CallPtr) raises:
         # Ridge whose unit the leaf member does not serve) holds none: its FIT is THE ONE-PROGRAM RIDGE only.
         var ridge_only = kind == META_MULTI_REGRESSOR and slot[].flag
         # (a Pipeline of passthrough steps holds none: its transform is X itself, lane w25-pipeline)
-        if len(slot[].plans) == 0 and not ridge_only and not _pipe_kind(kind):
+        if len(slot[].plans) == 0 and not ridge_only and not _named_kind(kind):
             raise Error("member ABI: a meta member plan holds no members")
         var user_folds = len(slot[].fold_test)
         # THE SPLITTER CV: its fold count is the fit's (word 3 is 0).
@@ -2409,6 +2427,11 @@ def _new(call: _CallPtr) raises:
             if len(slot[].masks) != len(slot[].plans) or not pipe_words_ok(slot[].words, len(slot[].plans)):
                 raise Error("member ABI: a Pipeline member needs its step words (the step count, then each step's "
                             + "plan or passthrough) and one mask per fitted step")
+        elif _union_kind(kind):
+            # THE UNION KIND (lane w25-pipeline): its entry words name every nested plan once, in entry order
+            if len(slot[].masks) != len(slot[].plans) or not union_words_ok(slot[].words, len(slot[].plans)):
+                raise Error("member ABI: a " + _name(kind) + " member needs its entry words (each entry's plan, drop "
+                            + "or passthrough, weight and columns) and one mask per estimator entry")
         elif _rfe_kind(kind):
             if len(slot[].plans) != 1 or len(slot[].masks) != 1 or len(slot[].words) != META_RFE_WORDS:
                 raise Error("member ABI: an RFE member needs its one estimator, its mask and its "
@@ -6626,6 +6649,54 @@ def _call_pipe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
               name)
 
 
+# ------------------------------------------------------------ THE UNION KIND (lane w25-pipeline)
+
+
+def _fit_union(slot: _SlotPtr, call: _CallPtr) raises:
+    """FeatureUnion.fit / ColumnTransformer.fit (ensemble/meta_union_run.mojo module note): the estimator entries are
+    independent units, fitted as ONE member set over the caller's X (the GIL-free kinds on host workers, every core),
+    each drawing its own columns (the set's column draw; none for an entry over every column), y as the fit's float32
+    targets (address 0 without y). An entry fitted on a drawn block owns its rows before the drawn blocks go (THE
+    LIFETIME RULE, `_own_drawn`)."""
+    var u = union_parse(slot[].words)
+    var d = call[].x.cols
+    var m = len(slot[].plans)
+    var y = call[].y.data if call[].y.given() else 0
+    var run = _set_of_call(slot, call, MEMBER_F32)
+    var columns = List[List[Int32]](capacity=m)  # each entry's drawn columns, alive past the set's fits
+    var drawn = List[Bool](length=max(m, 1), fill=False)
+    for e in range(u.count()):  # driver-loop: over the entries (admission into the set, once each)
+        var code = u.codes[e]
+        if code < 0:
+            continue
+        if u.sels[e] == UNION_SEL_ALL:
+            columns.append(List[Int32]())
+            _add_drawn(slot, run, code, 0, y, 0, _draw(call), _draw_count(call), 0, 0)
+        else:
+            columns.append(union_columns(u, e, d))
+            drawn[code] = True
+            ref cols = columns[len(columns) - 1]
+            _add_drawn(slot, run, code, 0, y, 0, _draw(call), _draw_count(call), Int(cols.unsafe_ptr()), len(cols))
+    _fit_offered(slot, run, call, m)
+    slot[].states = List[Int](length=m, fill=0)
+    _keep_states(slot, run, 0)
+    _own_drawn(slot, drawn)
+    _ = len(columns)  # read by the set's column draws above
+    slot[].classes = 0
+    slot[].widths = List[Int]()
+
+
+def _call_union(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """FeatureUnion / ColumnTransformer transform (ensemble/meta_union_run.mojo `union_transform`); every other call
+    is refused in the ABI's words (they are transformers)."""
+    _fitted(slot)
+    if operation != MEMBER_OP_TRANSFORM:
+        member_unsupported(_name(slot[].kind), operation)
+    if call[].row_index.rows > 0 or call[].column_index.rows > 0:
+        raise Error("TypeError: a " + _name(slot[].kind) + " member reads whole host views (no row or column index)")
+    union_transform(slot[].plans, slot[].masks, slot[].states, slot[].words, call[])
+
+
 def _gather_wanted(slot: _SlotPtr, call: _CallPtr) -> Bool:
     """THE GATHERED ROWS (lane vdf-meta2): a call with a host row index to a kind that hands none on
     (`_indexed_kind`), or an index type the indexed predict does not read (int64 rows: VoteRows reads
@@ -6826,6 +6897,9 @@ def _fit_check(slot: _SlotPtr, call: _CallPtr) raises:
         # THE PIPELINE KIND (lane w25-pipeline): its own y and weights rule (y optional when no step reads one)
         pipe_fit_check(slot[].masks, slot[].words, call[], slot[].kind == META_PIPE_CLASSIFIER)
         return
+    if _union_kind(slot[].kind):
+        union_fit_check(slot[].masks, call[], name)  # THE UNION KIND (lane w25-pipeline)
+        return
     var y_dtype = MEMBER_I32 if _classifier_kind(slot[].kind) else MEMBER_F32
     # THE 2-D y (lane mf-search4): a multi-output kind, or a search whose
     # every candidate is one, reads rows x outputs.
@@ -6952,6 +7026,8 @@ def _fit_run(slot: _SlotPtr, call: _CallPtr) raises:
             _fit_rfe(slot, call)
         elif _pipe_kind(slot[].kind):
             _fit_pipe(slot, call)  # lane w25-pipeline
+        elif _union_kind(slot[].kind):
+            _fit_union(slot, call)  # lane w25-pipeline
         else:
             _fit_vote(slot, call)
         if slot[].refusal_late and slot[].refusal.byte_length() != 0 and not _rfe_kind(slot[].kind):
@@ -7640,6 +7716,13 @@ def _outputs(call: _CallPtr) raises:
             pipe_outputs_plan(pipe_plans, pipe_words, call[], call[].classes if kind == META_PIPE_CLASSIFIER else 0,
                               _name(kind))
             return
+        if _union_kind(kind):
+            # THE UNION KIND (lane w25-pipeline): the entries' plans and words copied once under the store's lock
+            var union_plans = List[MemberPlan]()
+            var union_words = List[Float64]()
+            _plan_parts(Int(words[1]), union_plans, union_words)
+            union_outputs_plan(union_plans, union_words, call[])
+            return
         if _rfe_kind(kind):
             var entry_words = _plan_words(Int(words[1]))
             if len(entry_words) != META_RFE_WORDS:
@@ -7709,6 +7792,15 @@ def _outputs(call: _CallPtr) raises:
                                 _name(slot[].kind))
         else:
             pipe_outputs_plan(slot[].plans, slot[].words, call[], pipe_classes, _name(slot[].kind))
+        return
+    if _union_kind(slot[].kind):
+        # THE UNION KIND (lane w25-pipeline); refused first as above
+        if _refused_first(slot):
+            _outputs_refused(call, slot[].kind)
+        elif slot[].fitted:
+            union_outputs_fitted(slot[].plans, slot[].states, slot[].words, call[])
+        else:
+            union_outputs_plan(slot[].plans, slot[].words, call[])
         return
     if _rfe_kind(slot[].kind):
         if slot[].fitted:
@@ -8677,6 +8769,8 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             # THE PIPELINE KIND (lane w25-pipeline): what its declared final step and its steps answer
             return pipe_mask(kind[].kind == META_PIPE_CLASSIFIER, kind[].masks, kind[].words) | _reads_given(
                 kind, kind[].masks)
+        if _union_kind(kind[].kind):
+            return union_mask(kind[].masks, kind[].words) | _reads_given(kind, kind[].masks)  # lane w25-pipeline
         if _unit_kind(kind[].kind) or _search_kind(kind[].kind):
             return _kind_mask(kind[].kind, kind[].flag, kind[].base_masks) | _reads_given(kind, kind[].base_masks)
         return _kind_mask(kind[].kind, kind[].flag, kind[].masks) | _reads_given(kind, kind[].masks)
@@ -8709,6 +8803,9 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             # TransformerMixin.fit_transform: fit, then transform(X) (audit-p3-e1a SHARED NEED 3e, applied by lane
             # p3-e0b); one compare more for every other FIT
             _transform_meta(slot, call)
+        elif call[].fit_output == MEMBER_OP_TRANSFORM and _union_kind(slot[].kind):
+            # FeatureUnion / ColumnTransformer .fit_transform (lane w25-pipeline): fit, then its transform of X
+            _call_union(slot, call, MEMBER_OP_TRANSFORM)
         elif call[].fit_output == MEMBER_OP_TRANSFORM and _rfe_kind(slot[].kind):
             # RFE.fit_transform (lane w16-rest, parity_b_prep2 test_rfe_fit_transform: the fit wrote nothing into dst):
             # fit, then RFE's own transform of the same X (the kept columns, `_call_rfe`). A plain fit pays nothing
@@ -8824,6 +8921,9 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """Every operation but NEW, FREE, OUTPUTS, FIT, EXPORT and IMPORT."""
     if _pipe_kind(slot[].kind):
         _call_pipe(slot, call, operation)  # THE PIPELINE KIND (lane w25-pipeline): one compare for every other kind
+        return
+    if _union_kind(slot[].kind):
+        _call_union(slot, call, operation)  # THE UNION KIND (lane w25-pipeline)
         return
     if operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION:
         _predict(slot, call, operation)
