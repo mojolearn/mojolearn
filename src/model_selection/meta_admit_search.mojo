@@ -2221,10 +2221,10 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
                 stand = slot_of[c]
         for c in range(len(candidates)):  # driver-loop: over the candidates (their slots, in candidate order)
             var src = slot_of[c] if slot_of[c] >= 0 else stand
-            var one = MetaNested(nested[src].plan.copy(), nested[src].mask)
-            if slot_of[c] >= 0:
-                one.owned = nested[src].owned.copy()  # its clone's entries (a META base) go with its own slot
-            else:
+            # its clone's entries (a META base) go with its own slot only; every other field (lent words, name) with
+            # every slot (`MetaNested.carried`, the one copy: a lent array was dropped here, parity_a members row 5)
+            var one = nested[src].carried(slot_of[c] >= 0)
+            if slot_of[c] < 0:
                 one.mask |= (refused_word[c] + 1) << SEARCH_REFUSED_SHIFT
             slots.append(one^)
         for u in range(len(nested)):  # small-loop(the admitted clones: their entries are the slots' now)

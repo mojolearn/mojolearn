@@ -124,6 +124,19 @@ struct MetaNested(Copyable, Movable):
         self.aux = List[Float32]()
         self.source = 0
 
+    def carried(self, with_owned: Bool) -> MetaNested:
+        """THE ONE COPY of a clone for another holder (lane w32-meta): every field it was admitted with (its plan, its
+        lent array words `aux` with the plan's lent shape and slot, its class index, name and named values, its type,
+        its source), its plan store entries `owned` only when `with_owned` (one holder releases or adopts them). Was
+        `MetaNested(plan.copy(), mask)` at a search's candidate slots (model_selection/meta_admit_search.mojo), which
+        dropped `aux` and the name: a candidate with a lent array (UMAP's init array) was then refused by
+        `meta_admit_plan` "the nested 's lent array words were not carried with its plan" (parity_a members row 5).
+        Once per slot per fit: metadata and the candidate's own lent words."""
+        var out = self.copy()
+        if not with_owned:
+            out.owned = List[Int]()
+        return out^
+
     def classifier(self) -> Bool:
         """The nested estimator's CLASS is a classifier (`type_classifier`: the door's `plan["classifier"]`)."""
         return self.type_classifier
