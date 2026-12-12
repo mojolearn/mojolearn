@@ -27,21 +27,27 @@ no C reader (core/schema/lm_causal.json:194 CausalLMState: batch_size, max_token
 layer half and 449 (a state whose layer profile differs, refused "state arithmetic profile differs": no such text in
 the core) are listed, not written. Light: a 260-id, one-layer model; serial.
 """
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import Kw, Failures, pb_new, pb_free, pb_new_refusal, pb_attr, pb_set_params
-from checks.native_tests.parity_c_common import (
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import Kw, Failures, pb_new, pb_free, pb_new_refusal, pb_attr, pb_set_params, ResultArray
+from native.parity_c_common import (
     Block, field_at, put_ints, put_handle, kw_int, kw_text, kw_bool, ints1, ints2, refused_with, accepted, call0,
     call0_refusal,
 )
-from checks.native_tests.parity_c_common2 import (
+from native.parity_c_common2 import (
     scratch_dir, drop_dir, lm_write_model, lm_write_tokenizer_json, method_call, state_of, view_of, utf8_bytes,
     i64_bytes, i32_words, ids_block, text_of, text_field, attr_text, bytes_value, byte_tokens, JsonText, free_all,
-    write_text, same_bytes, dict_value,
+    write_text, same_bytes, dict_value, RESULT_DTYPE_TEXT,
 )
-from core.member_abi import MemberMatrix, MEMBER_U8, MEMBER_I64, MEMBER_I32, MEMBER_F32
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.result_store import ResultArray, RESULT_DTYPE_TEXT
-from core.sha256 import sha256_hex
+from native.parity_a_files import sha256_hex  # the check's own SHA-256 (was core/sha256.mojo, the library's code)
+from mojo_api.values import MemberMatrix
+from mojo_api.capi_extern import MEMBER_U8, MEMBER_I64, MEMBER_I32, MEMBER_F32, VENDOR_CPU
+from mojo_api.capi_pack import core_column
+
+
+def _column_host() raises -> Bool:
+    """The LINKED library is the CPU column (mojolearn_core_column's vendor): was the compile-time
+    MEMBER_ROUTE_COLUMN_HOST of a program that compiled the core in."""
+    return core_column()[1] == VENDOR_CPU
 
 comptime _GPU_ABSENT = "device='gpu' needs a GPU build of mojolearn"
 comptime _BAD = "device must be 'gpu', 'cpu' or None"
@@ -537,7 +543,7 @@ def check_tokenizer_devices() raises:
     var k0 = kw_text("path", absent)
     k0.put_int("device", 0)
     refused_with(pb_new_refusal(String("Tokenizer.from_pretrained"), k0), _BAD, "from_pretrained device 0")
-    if MEMBER_ROUTE_COLUMN_HOST:
+    if _column_host():
         var kg = kw_text("path", absent)
         kg.put_text("device", "gpu")
         refused_with(pb_new_refusal(String("Tokenizer.from_pretrained"), kg), _GPU_ABSENT,
@@ -671,7 +677,7 @@ def check_bpe_devices() raises:
     trainer's device)."""
     var devices = List[String]()
     devices.append(String("cpu"))
-    if not MEMBER_ROUTE_COLUMN_HOST:
+    if not _column_host():
         devices.append(String("gpu"))
     for d in range(len(devices)):  # small-loop(this library's devices)
         var tok = _bpe(devices[d])
@@ -680,7 +686,7 @@ def check_bpe_devices() raises:
                          "id 999 at position 0 is outside", devices[d] + " decode_batch([[999], [1]])")
         finally:
             pb_free(tok)
-    if MEMBER_ROUTE_COLUMN_HOST:
+    if _column_host():
         var tk = kw_int("vocab_size", 300)
         tk.put_text("device", "gpu")
         refused_with(pb_new_refusal(String("BpeVocabularyTrainer"), tk), _GPU_ABSENT,
