@@ -30,7 +30,7 @@ from core.member_abi import (
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import (
-    schema_attribute_find, schema_attribute_read, schema_attribute_copy, schema_method_find,
+    schema_attribute_find, schema_attribute_read, schema_attribute_copy, schema_method_find, schema_attribute_item,
 )
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
@@ -925,6 +925,25 @@ def pb_attr(handle: Int, name: String) raises -> List[Float64]:
     var attr = schema_attribute_read(entry[].plan, entry[].record, entry[].state, e, which)
     if attr.held:
         return [Float64(Int(attr.value))]
+    var nbytes = attr.bytes()
+    var element = attr.element_bytes()
+    if nbytes == 0 or element == 0:
+        return List[Float64]()
+    var buffer = List[UInt8](length=nbytes, fill=UInt8(0))
+    schema_attribute_copy(attr, Int(buffer.unsafe_ptr()), nbytes, -1)
+    var out = _widen(Int(buffer.unsafe_ptr()), attr.dtype, nbytes // element)
+    _ = len(buffer)
+    return out^
+
+
+def pb_attr_item(handle: Int, name: String, item: Int) raises -> List[Float64]:
+    """Item `item` of a LIST attribute (KBinsDiscretizer.bin_edges_: one array per feature), widened to float64
+    (core/member_schema_run.mojo `schema_attribute_item`, the C API's mojolearn_estimator_attribute_item)."""
+    var entry = member_state_find(handle)
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    var which = schema_attribute_find(e, name)
+    require(which >= 0, e.name + " has no attribute " + name + " in the core schema")
+    var attr = schema_attribute_item(entry[].plan, entry[].record, entry[].state, e, which, item)
     var nbytes = attr.bytes()
     var element = attr.element_bytes()
     if nbytes == 0 or element == 0:
