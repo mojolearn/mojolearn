@@ -1,4 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
+# LINKED (lane w22-core, 2026-12-12): was checks/native_tests/parity_c_misc_suite.mojo and its wrapper
+# parity_c_misc_check.mojo, which compiled the core in; the steps are native.parity_c_common's over the built C library
+# (tests/native/parity_c_common.mojo), same cases, same assertions and words.
 """TSNE THROUGH PCA, THE TOKENIZER'S VOCABULARY REFUSALS AND THE LayerNorm MODULE AT THE CORE'S BOUNDARY (lane checks-c,
 2026-12-09), from old tests with no successor check (parity-audit-E, verdict MISSING): test_neural_coverage
 test_tsne_fit_transform_through_pca_and_refusals, test_tokenizer_manifest
@@ -16,14 +20,15 @@ Driven by name through checks/native_tests/parity_b_common.mojo and parity_c_com
 
 Light: 30 x 4 points; serial.
 """
-from checks.native_tests.testsuite_cases import require
-from checks.native_tests.parity_b_common import (
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import require
+from native.parity_b_common import (
     Kw, Failures, pb_new, pb_free, pb_new_refusal, pb_fit, pb_fit_transform, pb_attr, has_words, f64s,
 )
-from checks.native_tests.parity_c_common import (
+from native.parity_c_common import (
     Block, pc_call, pc_call_raw, kw_int, kw_text, refused_with, accepted, all_finite, same64, scratch_path, grid,
 )
-from core.member_abi import MEMBER_F64
+from mojo_api.capi_extern import MEMBER_F64
 
 
 def _tsne() raises -> Int:
@@ -117,3 +122,19 @@ def run_checks() raises:
     for k in range(len(names)):  # small-loop(3 checks)
         _run(failures, names[k], k)
     failures.raise_if_any(String("parity_c misc"))
+
+
+def test_tsne() raises:
+    check_tsne()
+
+
+def test_bpe_refusals() raises:
+    check_bpe_refusals()
+
+
+def test_layer_norm() raises:
+    check_layer_norm()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
