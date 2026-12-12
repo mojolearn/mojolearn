@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """The stats functions at the public boundary (lane checks-a, 2026-12-09; suite module, no `main`:
-checks/native_tests/parity_a_public_check.mojo runs it). From the old test test_stats (python_capi/tests/
+checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). From the old test test_stats (python_capi/tests/
 test_parity_stats.py, archive/python-tests-disaster-20261209) rows the parity audit marked MISSING at the API (the
 kernels' values are checks/native_tests/x_prep_stats_tests_check.mojo's and parity_a_stats_check's). The calls are the
 public functions (core/schema/functions/stats.json) through mojo_api/functions.mojo.
@@ -16,11 +17,12 @@ public functions (core/schema/functions/stats.json) through mojo_api/functions.m
        first to 3e-60 (float64) and rejects it
 """
 from std.math import nan, isnan
-from checks.native_tests.testsuite_cases import check_cases_serial, require, CPU_COLUMN_BUILD
-from checks.native_tests.parity_a_public import expect_words, one_key, one_value, call, call_refusal
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
+from checks.native_tests.parity_a_public import expect_words, one_key, one_value, call, call_refusal, linked_cpu
 from mojo_api.member import named_text, named_bool, named_none, named_float
 from mojo_api.functions import FunctionArray, FunctionOutputs
-from core.member_schema_types import SchemaValue
+from mojo_api.values import SchemaValue
 
 comptime PARITY_STATS_PUBLIC_CASES = 5
 
@@ -115,7 +117,7 @@ def _pvals(values: List[Float64]) raises -> List[FunctionArray]:
 
 
 def _corrections_cpu() raises:
-    comptime if CPU_COLUMN_BUILD:
+    if linked_cpu():
         var p: List[Float64] = [0.01, 0.04, 0.03, 0.2]
         var key: List[String] = ["pvals"]
         var plain = call(String("multipletests"), one_key("method"), one_value(named_text("holm")), key, _pvals(p))
@@ -157,3 +159,11 @@ def stats_public_case(unit: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a stats public", PARITY_STATS_PUBLIC_CASES, stats_public_case)
+
+
+def test_stats_public() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

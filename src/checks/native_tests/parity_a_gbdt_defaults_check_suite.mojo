@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """GradientBoosting's CatBoost defaults at the public boundary (lane checks-a, 2026-12-09; suite module, no `main`:
-checks/native_tests/parity_a_public_check.mojo runs it). From the old test python_capi/tests/
+checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). From the old test python_capi/tests/
 test_parity_gbdt_options.py (archive/python-tests-disaster-20261209; from e8b04101e1^ test_gbdt_catboost_defaults.py)
 rows the parity audit marked MISSING. As in the old test, no rate is computed here: a resolved learning_rate_ is
 compared with the core's own `ensemble.catboost_auto_learning_rate` function (or the old test's literal 0.03 / 0.2).
@@ -26,12 +27,13 @@ Data (the old test's `_xy`): X = arange(64 * 3) / 7 as (64, 3) float32, y = row 
        boosting_type_ 'Ordered' and predicts finite values; a default fit of 100 iterations resolves 'Plain'
 """
 from std.collections import Optional
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import expect_words, is_none, is_text, one_key, one_value, call
 from mojo_api.member import Member, Value, named_text, named_int, named_bool, named_float
 from mojo_api.functions import FunctionArray
 from mojo_api.estimators_generated import GradientBoosting, GradientBoostingClassifier, GradientBoostingRegressor
-from core.member_schema_types import SchemaValue
+from mojo_api.values import SchemaValue
 
 comptime PARITY_GBDT_DEFAULTS_CASES = 8
 
@@ -277,3 +279,11 @@ def gbdt_defaults_case(unit: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a gbdt defaults", PARITY_GBDT_DEFAULTS_CASES, gbdt_defaults_case)
+
+
+def test_gbdt_catboost_defaults() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """rank_genes_groups at the public boundary (lane checks-a, 2026-12-09; suite module, no `main`:
-checks/native_tests/parity_a_public_check.mojo runs it). From the old test python_capi/tests/
+checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). From the old test python_capi/tests/
 test_parity_rank_genes_groups.py (archive/python-tests-disaster-20261209; from e8b04101e1^
 bindings/mojolearn/tests/test_rank_genes_groups.py): the rows the parity audit marked MISSING. The statistics against
 Scanpy's formulas are checks/native_tests/x_prep_markers_check.mojo's; here every expectation is, as in the old test,
@@ -32,12 +33,13 @@ j holds log1p(((i * 7 + j * 3) % 5) + 2 [gene j of cell i's group]), so each gro
     10 parameter refusals: n_genes 0 and 2.5 ("n_genes"), groups [7] ("not a group"), groups 'some' ("groups must
        be"), reference 0 with groups [0] ("no group")
 """
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import has, expect_words, expect_none, call, call_refusal
 from mojo_api.member import named_text, named_int, named_float, named_bool, named_array
 from mojo_api.functions import FunctionArray, FunctionOutputs
 from mojo_api.estimators_generated import LogisticRegression
-from core.member_schema_types import SchemaValue
+from mojo_api.values import SchemaValue
 from std.math import log1p
 
 comptime PARITY_RANK_CASES = 11
@@ -489,3 +491,11 @@ def rank_case(unit: Int) raises:
 
 def run_checks() raises:
     check_cases_serial("parity_a rank_genes_groups", PARITY_RANK_CASES, rank_case)
+
+
+def test_rank_genes_groups() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

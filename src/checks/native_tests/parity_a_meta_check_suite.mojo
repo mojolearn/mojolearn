@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
 """Meta-estimator and nested-member refusals at the public boundary (lane checks-a, 2026-12-09; suite module, no
-`main`: checks/native_tests/parity_a_public_check.mojo runs it). From the old test test_meta_boundary (python_capi/
+`main`: checks/native_tests/parity_a_public_check.mojo ran it; a linked check of its own since lane parity-link). From the old test test_meta_boundary (python_capi/
 tests/test_parity_meta.py, archive/python-tests-disaster-20261209): the rows the parity audit marked MISSING whose
 behaviour the core has. Each case makes the states BY NAME (mojo_api/member.mojo `Member`, a nested estimator handed
 as its ESTIMATOR value), fits, and compares the core's words: a refusal may come at construction or at fit (the
@@ -22,12 +23,12 @@ RFE admission runs at either), so `_made_and_fitted` reports the first.
     7  OneHotEncoder(drop=[0]) on two features: "`drop` should have length equal to the number of features (2),
        got 1" (x_prep/prep_encode_onehot_run.mojo)
 """
-from checks.native_tests.testsuite_cases import check_cases_serial, require
+from std.testing import TestSuite
+from checks.native_tests.testsuite_base import check_cases_serial, require
 from checks.native_tests.parity_a_public import expect_words, one_key, one_value, blobs_x, line_x, line_y
 from mojo_api.member import Member, named_text, named_int, named_bool, named_array, f32_matrix
-from core.member_abi import MemberMatrix, MEMBER_F64
-from core.member_labels import MEMBER_CLASSES_GIVEN
-from core.member_schema_types import SchemaValue
+from mojo_api.values import MemberMatrix, SchemaValue
+from mojo_api.capi_extern import MEMBER_F64, MEMBER_CLASSES_GIVEN
 from std.math import nan
 
 comptime PARITY_META_CASES = 8
@@ -131,3 +132,11 @@ def line_y_12() -> List[Float64]:
 
 def run_checks() raises:
     check_cases_serial("parity_a meta", PARITY_META_CASES, meta_case)
+
+
+def test_meta_boundary() raises:
+    run_checks()
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
