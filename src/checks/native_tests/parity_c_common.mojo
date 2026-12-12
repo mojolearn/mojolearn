@@ -47,7 +47,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_TEXT,
 )
 from core.member_state_ops import member_state_fit, member_state_outputs, member_state_nested_of
-from core.member_schema_types import SchemaNested
+from core.member_schema_types import SchemaNested, SchemaMethod, SCHEMA_OUT_SCALAR
 from core.member_state_table import member_state_find
 from core.member_host_door import member_host_call_result, member_host_call
 from core.result_store import ResultArray
@@ -326,6 +326,19 @@ struct Block(Movable):
 # ---------------------------------------------------------------------------------------------------------- calls
 
 
+def _keep_scalars(method: SchemaMethod, call: MemberCall, mut kept: List[ResultArray]):
+    """A RESULT method's SCALAR output (SCHEMA_OUT_SCALAR: Sequential.train_step's / loss_and_grads' loss) is the call's
+    value word, which the C caller reads through mojolearn_member_call_named's `value` (capi/mojolearn_core_capi.mojo,
+    `call.value` after the call), never a RESULT field: kept here as the float64 field named its output, as that
+    caller reads it. Nothing for a method without one, or when the core already answered the field."""
+    for k in range(len(method.out_names)):  # small-loop(the method's outputs: a handful)
+        if method.out_kind(k) != SCHEMA_OUT_SCALAR or field_at(kept, method.out_names[k]) >= 0:
+            continue
+        var bytes = List[UInt8](length=8, fill=UInt8(0))
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = call.value
+        kept.append(ResultArray(method.out_names[k].copy(), MEMBER_F64, 0, 1, 0, bytes^))
+
+
 def pc_call(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int, steps: Int, kw: Kw,
             mut block: Block) raises -> List[ResultArray]:
     """Method `method` of the state by its schema name (its op and query from the schema), with X (rows 0: none; a
@@ -353,6 +366,7 @@ def pc_call(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int,
         block.seal(call)
     var kept = List[ResultArray]()
     member_host_call_result(entry[].plan, entry[].record, op, call, kw.keys, kw.values, kept)
+    _keep_scalars(e.methods[which], call, kept)
     _ = len(x)
     block.keep()
     return kept^
@@ -382,6 +396,7 @@ def pc_call_raw(handle: Int, method: String, x_addr: Int, x_dtype: Int, rows: In
         block.seal(call)
     var kept = List[ResultArray]()
     member_host_call_result(entry[].plan, entry[].record, e.methods[which].op, call, kw.keys, kw.values, kept)
+    _keep_scalars(e.methods[which], call, kept)
     block.keep()
     return kept^
 
