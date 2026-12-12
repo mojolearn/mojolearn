@@ -1245,6 +1245,14 @@ def test_function_cases(entry):
                 # it (the core's RESULT notice, x_decomp/fn_entry.mojo `_singular_notice`): a nonzero diagonal number
                 # i is the RuntimeWarning "Diagonal number i is exactly zero. Singular matrix.", 0 is no such warning
                 # (was LEFT, so the expectation could never fail)
+                if expect["name"] == "warning":
+                    # (w5-python: a metric's "warning" word, d2_*_score's bit 1 "fewer than two samples", is the call's
+                    # notice raised as Python's warning (UndefinedMetricWarning, a UserWarning): nonzero is a warning
+                    # caught, 0 none. Was read as solve's RuntimeWarning text, so it could never pass)
+                    texts = [str(w.message) for w in caught]
+                    for i in expect.get("values") or [0]:
+                        assert bool(int(i)) == bool(texts), (path, expect["name"], case.get("source"), int(i), texts)
+                    continue
                 texts = [str(w.message) for w in caught if issubclass(w.category, RuntimeWarning)]
                 for i in expect.get("values") or [0]:
                     said = "Diagonal number %d is exactly zero. Singular matrix." % int(i)
