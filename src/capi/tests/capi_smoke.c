@@ -1724,14 +1724,34 @@ static double *restore_answer(const char *est, int64_t family, int64_t state, co
        RESULT (mojolearn_member_call takes y for SCORE only) */
     if (with_y || (form[7] != MOJOLEARN_CALL_FORM_DST && form[7] != MOJOLEARN_CALL_FORM_KEYWORDS)) {
         int64_t result = 0;
-        if (mojolearn_member_call_named(family, state, op, fit->x, fit->x_rows, fit->x_cols, MOJOLEARN_DTYPE_F32, y,
-                                        y_rows, y_cols, fit->y_dtype, NULL, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL,
-                                        NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL,
-                                        flags, NULL, &result) != 0) {
+        /* lane w19-core (cpc1-0094 c.log "restore Pelt: ... Pelt.predict() missing 1 required positional argument:
+           'pen'"): a method whose keyword is REQUIRED (no default) is asked with it: the core names it in Python's
+           binding words, and it is sent once as the number 1 (Pelt's pen; the same value on the fitted and the restored
+           state, so the comparison is the restore's, never the value's) */
+        char required[64];
+        required[0] = '\0';
+        for (int attempt = 0; attempt < 2; attempt++) {
+            const char *kw_keys[1] = {required};
+            const int64_t kw_kinds[1] = {MOJOLEARN_VALUE_FLOAT};
+            const double kw_numbers[1] = {1.0};
+            int64_t n_kw = required[0] ? 1 : 0;
+            if (mojolearn_member_call_named(family, state, op, fit->x, fit->x_rows, fit->x_cols, MOJOLEARN_DTYPE_F32, y,
+                                            y_rows, y_cols, fit->y_dtype, NULL, 0, MOJOLEARN_DTYPE_F32, n_kw,
+                                            n_kw ? kw_keys : NULL, n_kw ? kw_kinds : NULL, n_kw ? kw_numbers : NULL,
+                                            NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL,
+                                            NULL, flags, NULL, &result) == 0)
+                return restore_result_field(result, n, refusal, cap);
             snprintf(refusal, cap, "%s", last_error());
-            return NULL;
+            const char *mark = strstr(refusal, "missing 1 required positional argument: '");
+            if (attempt > 0 || mark == NULL) return NULL;
+            mark += strlen("missing 1 required positional argument: '");
+            size_t len = 0;
+            while (mark[len] && mark[len] != '\'' && len + 1 < sizeof required) len++;
+            memcpy(required, mark, len);
+            required[len] = '\0';
+            refusal[0] = '\0';
         }
-        return restore_result_field(result, n, refusal, cap);
+        return NULL;
     }
     int64_t orows = form[0], ocols = form[1];
     double *out = (double *)calloc((size_t)(orows * ocols > 0 ? orows * ocols : 1), sizeof(double));
