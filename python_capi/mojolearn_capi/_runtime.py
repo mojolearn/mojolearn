@@ -7836,6 +7836,12 @@ def _function_call_body(f, arrays, values, outs=()):
                 if read is None:
                     read = _result_form(result.value)
                 outputs[k] = _nested_output(result.value, f.out_names[k], read)
+                if outputs[k] is None:
+                    # w2-python (the shared reader rule of the Go, Rust, Lean and C++ adapters): a list output whose
+                    # items the core wrote as RESULT fields no output names (lowbit.pack's "w" / "b",
+                    # deeponet_backward's "branch_weights_0") is those fields by their own names. Read only when the
+                    # nested read found nothing: no cost for any other call
+                    outputs[k] = _loose_fields(result.value, f, f.out_names[k], read)
             elif f.out_names[k] in f.sparse_outputs and result.value:
                 if read is None:
                     read = _result_form(result.value)
@@ -8417,8 +8423,27 @@ def _nested_output(result, name, read=None):
     return made.get(name) if isinstance(made, dict) else made
 
 
+def _loose_fields(result, f, name, read):
+    """The RESULT fields that no output of `f` names and that sit under no list output's "<output>." prefix (w2-python,
+    the reader rule wave2-w2-adapters-b-for-others.md item 16): those named "<name>_<i>" as the list of output `name`'s
+    items in index order (deeponet_backward's branch_weights_0, ...); else, for a function of ONE list output, every
+    such field as {its name: value} (lowbit.pack's {"w": ..., "b": ...}); else None. Layout only, once per call."""
+    directory = read[3]
+    outs = set(f.out_names)
+    heads = tuple(f.list_outputs.values())
+    loose = [n for n in directory if n not in outs and not n.startswith(heads) and not n.startswith("@")]
+    head = name + "_"
+    mine = [n for n in loose if n.startswith(head) and n[len(head):].isdigit()]
+    if mine:
+        mine.sort(key=lambda n: int(n[len(head):]))
+        return [_result_field(result, n, None, directory) for n in mine]
+    if len(f.list_outputs) == 1 and loose:
+        return {n: _result_field(result, n, None, directory) for n in loose}
+    return None
+
+
 #: a sparse output's parts (CSR), field NAME.<part>
-SparseOutput = collections.namedtuple("SparseOutput", ("data", "indices", "indptr", "shape"))
+SparseOutput =collections.namedtuple("SparseOutput", ("data", "indices", "indptr", "shape"))
 
 
 def _item(value, k, default=None):
