@@ -122,14 +122,12 @@ def meta_admit_select_serves(e: SchemaEstimator) -> Bool:
 
 
 def meta_admit_select(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
-                      mut nested: List[MetaNested], renew: Int) raises -> MemberPlan:
-    """The admitted plan of RFE or IterativeImputer (module note). `renew`: the code address of
-    model_selection/meta_admit_search.mojo `meta_iterimp_renew_v1` (`meta_iterimp_renew_address`), which an
-    IterativeImputer over a search or a carrier of a search keeps (core/meta_iterimp_words.mojo II_OWNER_RENEW); the
-    callers pass it, as this module cannot import the search admission (it imports this one). Once per META
-    construction."""
+                      mut nested: List[MetaNested]) raises -> MemberPlan:
+    """The admitted plan of RFE or IterativeImputer (module note). Once per META construction. (Lane
+    w42-compile-fix: the renew entry's code address argument is gone; an IterativeImputer over a search keeps the flag
+    core/meta_iterimp_words.mojo II_OWNER_RENEW and its prep stack reaches the entry through II_RENEW_LATE_KEY.)"""
     if e.kind == META_ITERIMP:
-        return _admit_iterimp(e, keys, values, nested, renew)
+        return _admit_iterimp(e, keys, values, nested)
     return _admit_rfe(e, keys, values, nested)
 
 
@@ -590,7 +588,7 @@ def _iterimp_renewed(clone: MetaNested) -> Bool:
 
 
 def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
-                   mut nested: List[MetaNested], renew: Int) raises -> MemberPlan:
+                   mut nested: List[MetaNested]) raises -> MemberPlan:
     """The C IterativeImputer's plan (module note): core/meta_iterimp_owner.mojo's entry on this library's Prep route,
     its NEW words from the finals. The supplied estimator is cloned as every carrier clones it (`meta_nested_of_handle`)
     and its six (a meta-estimator) or NEW words (a leaf) are the owner's estimator words; every imputation step's state
@@ -611,7 +609,7 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
         as a carrier runs such a nested meta-estimator, and the save writes the steps through that library;
       * THE NESTED SEARCH (wave33-core-causes.md D; was refused "a search is not taken as the nested estimator ..."): a
         search, or a carrier of a search, its source state (`sources`): admitted AGAIN at every imputation step for that
-        step's rows, targets and classes, as scikit-learn clones the estimator per step (word II_OWNER_RENEW: `renew`,
+        step's rows, targets and classes, as scikit-learn clones the estimator per step (word II_OWNER_RENEW: a flag;
         model_selection/meta_admit_search.mojo `meta_iterimp_renew_v1`); the imputer state holds the caller's estimator
         (core/meta_words.mojo `meta_iterimp_renews`).
     The clone handed to `nested` (the record's nested settings and fit-stage checks) owns nothing. Clone, save and load
@@ -633,10 +631,6 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             meta_nested_release(clone)
             raise Error("member ABI: IterativeImputer's meta-estimator clone holds its six words and one copy")
         var renews = _iterimp_renewed(clone)
-        if renews and renew == 0:
-            meta_nested_release(clone)
-            raise Error("member ABI: an IterativeImputer over a search takes the per-step renew's entry from its "
-                + "caller (model_selection/meta_admit_search.mojo `meta_iterimp_renew_address`)")
         # lane nested-meta P3 a4 (was refused as META_NESTED_OPTIONS): the leaf's fit option words and flags, its
         # call-stage words and its lent array words go into the owner's words after the bounds (`_iterimp_own`), and
         # the owner's NEW puts them back on its plan (x_prep/meta_iterimp_owner.mojo `_own_words`), so every step's
@@ -646,7 +640,7 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
         words[II_OWNER_NESTED_KIND] = Float64(clone.plan.kind)
         words[II_OWNER_INDEX] = Float64(clone.index)
         words[II_OWNER_MASK] = Float64(clone.mask)
-        words[II_OWNER_RENEW] = Float64(renew) if renews else 0.0
+        words[II_OWNER_RENEW] = 1.0 if renews else 0.0
         tail = clone.plan.params.copy()
         var owns = len(clone.owned) > 0 or clone.cv_spec != 0
         kept.append(clone^)

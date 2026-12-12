@@ -212,12 +212,13 @@ struct _OwnerSlot(Copyable, Movable, Defaultable):
     # a supplied estimator: the step states this state OWNS, their features, neighbours and classes (`_member_pack`)
     var step_states: List[Int]
     # lane w35-core (THE PER-STEP RENEW): each step's admitted plan store entry (0: none), beside its state, released
-    # with it (`_free_steps`) through `renew` (the code address of word II_OWNER_RENEW; 0: the estimator is not renewed)
+    # with it (`_free_steps`) when `renew` (the flag of word II_OWNER_RENEW; 0: the estimator is not renewed) is set
+    # (lane w42-compile-fix: a flag, was the renew entry's code address; the entry is the late-bound II_RENEW_LATE_KEY)
     var step_entries: List[Int]
     var renew: Int
-    # lane w37-audit (THE CARRIED STEP ENTRIES): the code address that releases `step_entries` (the fit's `renew`, or a
-    # carried fit's: a set_params carry hands the entries over with the step states, `_save_export` / `_import`, and the
-    # new estimator may renew nothing), 0 with no entry
+    # lane w37-audit (THE CARRIED STEP ENTRIES): 1 when `step_entries` are released through the renew entry (the fit's
+    # `renew`, or a carried fit's: a set_params carry hands the entries over with the step states, `_save_export` /
+    # `_import`, and the new estimator may renew nothing), 0 with no entry
     var step_renew: Int
     # lane w37-audit (THE FOREIGN STEP): the other library's C state H of a search or a carrier of a search (the
     # imputer's own entry's pair (0, H), read at NEW), whose clone that library fits at every step; 0 otherwise
@@ -1193,7 +1194,7 @@ def _save_export(slot: _SlotPtr, call: _CallPtr) raises:
     elif name == META_BLOCK_NESTED:
         # the step states' handles (the archive reads the states through `meta_iterimp_steps`, not these words). Lane
         # w37-audit (THE CARRIED STEP ENTRIES): with renewed steps, a second row: each step's admitted plan store entry,
-        # and one more column (row 0: the entries' release address, row 1: 0), so a set_params carry (the one reader of
+        # and one more column (row 0: the entries' renew flag, 1; row 1: 0), so a set_params carry (the one reader of
         # these words, core/member_host_params.mojo) hands the entries over WITH the states (`_import`); the old state
         # lets go of both (`_release_steps`). Was: the old state's FREE released the entries under the carried states
         var n = len(slot[].step_states)
@@ -1319,7 +1320,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             raise _load_refusal("step states for an IterativeImputer whose estimator is the built-in Bayesian ridge")
         var handles = _import_ints(call, "the step states")  # read before any is taken: a refusal takes none
         # lane w37-audit (THE CARRIED STEP ENTRIES, `_save_export`): two rows from a set_params carry of renewed steps,
-        # the states then the release address, the entries then 0 (a model file's load hands one row: the states)
+        # the states then the renew flag (1), the entries then 0 (a model file's load hands one row: the states)
         var entries = List[Int]()
         var release = 0
         if call[].x.rows == 2:

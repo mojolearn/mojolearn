@@ -216,7 +216,7 @@ from ensemble.ensemble_member import (
     meta_plan_nested_renew, meta_plan_search_sources, meta_plan_nested_carriers,
 )
 from core.member_abi import member_kind_capabilities
-from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.meta_iterimp_words import II_RENEW_STEP, II_RENEW_RELEASE
 from core.column_forward import column_forward_free
@@ -1694,7 +1694,7 @@ def _meta_candidate(ne: SchemaEstimator, index: Int, keys: List[String], values:
     elif meta_admit_boost_serves(ne):
         plan = meta_admit_boost(ne, keys, values, made)
     elif meta_admit_select_serves(ne):
-        plan = meta_admit_select(ne, keys, values, made, meta_iterimp_renew_address())
+        plan = meta_admit_select(ne, keys, values, made)
     elif meta_admit_pipeline_serves(ne):
         # lane w32-meta (brief item 6: a Pipeline nests in every carrier): a grid over a Pipeline base
         # (GridSearchCV(Pipeline, {"clf__C": [...]}), scikit-learn's commonest search) re-admits the Pipeline per
@@ -2153,8 +2153,11 @@ def _iterimp_step_plan(store: Int, held: MemberPlan, y: MemberMatrix, classes: I
 def meta_iterimp_renew_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """THE PER-STEP RENEW's entry (lane w35-core; core/meta_iterimp_words.mojo II_OWNER_RENEW, II_RENEW_STEP and
-    II_RENEW_RELEASE): the prep stack's IterativeImputer reaches it by its code address (x_prep/iterimp_run.mojo
-    `iterimp_renew_step`, `iterimp_renew_release`). Never published: the admission writes its address into the plan."""
+    II_RENEW_RELEASE): the prep stack's IterativeImputer reaches it through the late-bound slot (II_RENEW_LATE_KEY;
+    x_prep/iterimp_run.mojo `iterimp_renew_step`, `iterimp_renew_release`). Its address is taken ONLY by the publishers
+    above every member (core/seam_meta_state.mojo `seam_meta_iterimp_publish`, capi/split/unit_meta.mojo HELLO), never
+    inside the admission it calls (lane w42-compile-fix: `meta_iterimp_renew_address`, called by `_meta_candidate`
+    and ensemble/meta_admit_named.mojo, closed a cycle the compiler refused; deleted)."""
     try:
         var ints = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         if operation == II_RENEW_RELEASE:
@@ -2172,15 +2175,6 @@ def meta_iterimp_renew_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
     except error:
         native_descriptor_report(error, context, sink)
         return 1
-
-
-def meta_iterimp_renew_address() -> Int:
-    """The code address of `meta_iterimp_renew_v1`, which model_selection/meta_admit_select.mojo `_admit_iterimp`
-    writes into an IterativeImputer plan over a search (word II_OWNER_RENEW). Once per META construction."""
-    var entry: NativeDescriptorCall = meta_iterimp_renew_v1
-    var code = UnsafePointer(to=entry).bitcast[Int]()[]
-    _ = entry
-    return code
 
 
 def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: Int, cols: Int,
