@@ -5368,6 +5368,10 @@ def estimator_lines(i, e, texts, hooks, finishes):
         out.append("    e.aux_lent = True")   # pass 3 (lane R1 D11)
     if e.get("aux_slot") == "eval_x":
         out.append("    e.aux_eval_x = True")  # M-MANI SN3 (W1C-CORE's SchemaEstimator.aux_eval_x)
+    if (e.get("sklearn_tags") or {}).get("requires_fit") is False:
+        # lane w15-audit (item 1): scikit-learn's requires_fit False (the manifest's tag, now read by the core too): a
+        # call carrying nothing is never refused as not fitted (core/member_host_door.mojo `member_host_unfitted_first`)
+        out.append("    e.requires_fit = False")
     # lane wire-gen (WIRE_WAVE1_CONTRACT.md A4): C59's admission function (documentation; the core dispatches by
     # family) and C56's constructed estimator (its table index)
     if "admit" in e:

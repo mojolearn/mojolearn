@@ -2102,6 +2102,10 @@ struct SchemaEstimator(Movable):
     # M-MANI SN3 (JSON "aux_slot": "eval_x"): the aux words are lent in `call.eval_x` though the estimator is
     # unsupervised (UMAP's init array: its member reads y as the categorical target); False: by the role (`_aux_lend`)
     var aux_eval_x: Bool
+    # lane w15-audit (item 1): False for a class that needs no fit (scikit-learn's tag requires_fit False, JSON
+    # "sklearn_tags": {"requires_fit": false}: SparseCoder, AdditiveChi2Sampler): a call that carries nothing on such a
+    # state is never refused as not fitted (core/member_host_door.mojo `member_host_unfitted_first`); its member answers
+    var requires_fit: Bool
     # a FUNCTION's params (lane W2-CORE, audit-p3-f1b ONE LIST row 6 / F1 S4 / F2a's extension): words 0 .. int_words - 1
     # are the request's INT slots, so a union form's word written there holds the Int64 BITS of its value (an INT
     # value's exact integer, a spelling's code, a constant), as every {"int": k} pack does; 0 (every estimator): every
@@ -2171,6 +2175,7 @@ struct SchemaEstimator(Movable):
         self.y_outputs = False
         self.aux_lent = False
         self.aux_eval_x = False
+        self.requires_fit = True
         self.int_words = 0
         self.constructs = -1
         self.admit = String("")
