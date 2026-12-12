@@ -263,7 +263,6 @@ from core.member_families import (
 )
 from core.member_families import MEMBER_FAMILY_GBDT  # old-python-core r2 F13: RFE's y words per base
 from core.member_abi import MEMBER_IGNORES_Y
-from core.seam_metrics import seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2, seam_score_r2_weighted
 from core.member_notices import member_notices_take
 from core.host_finite_scan import host_all_finite_f32
 from ensemble.member_unit_classes import member_unit_recode_rows
