@@ -349,6 +349,15 @@ from core.meta_words import (
     META_KIND_LAST, META_ITERIMP, META_PARAM_COUNT, META_PARAM_SERVING, META_BLOCK_NESTED, META_EXPORT_RELEASE,
     MetaStateView,
 )
+# lane w25-pipeline: THE PIPELINE KIND (its body: ensemble/meta_pipeline_run.mojo; this member holds its state)
+from core.meta_words import META_PIPE_CLASSIFIER, META_PIPE_REGRESSOR
+from core.member_abi import (
+    MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_SCORE_SAMPLES, MEMBER_CAN_INVERSE_TRANSFORM, MEMBER_CAN_SCORE_SAMPLES,
+)
+from ensemble.meta_pipeline_run import (
+    PipeFit, pipe_fit, pipe_fit_check, pipe_call, pipe_inverse, pipe_mask, pipe_outputs_fitted, pipe_outputs_plan,
+    pipe_words_ok, pipe_first_step, pipe_plan_at, meta_score_composed,
+)
 # lane fault-arms (2026-12-09; property row 26): Bagging's estimators_ setter (`_set_bag_estimators`) reads the given
 # handles' states and copies each fitted state into its unit by the one walk
 from core.member_state_table import member_state_find
@@ -594,7 +603,13 @@ def _stack_kind_code(kind: Int) -> Bool:
 def _classifier_kind(kind: Int) -> Bool:
     return (kind == META_VOTE_CLASSIFIER or kind == META_STACK_CLASSIFIER or kind == META_OVR
             or kind == META_CALIBRATED or kind == META_BAG_CLASSIFIER or kind == META_ADA_CLASSIFIER
-            or kind == META_SEARCH_CLASSIFIER or kind == META_MULTI_CLASSIFIER or kind == META_RFE_CLASSIFIER)
+            or kind == META_SEARCH_CLASSIFIER or kind == META_MULTI_CLASSIFIER or kind == META_RFE_CLASSIFIER
+            or kind == META_PIPE_CLASSIFIER)
+
+
+def _pipe_kind(kind: Int) -> Bool:
+    """THE PIPELINE KIND (lane w25-pipeline; ensemble/meta_pipeline_run.mojo)."""
+    return kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR
 
 
 def _search_kind(kind: Int) -> Bool:
@@ -1455,6 +1470,21 @@ def _plan_words(handle: Int) raises -> List[Float64]:
         shared_slot_unlock(lock)
 
 
+def _plan_parts(handle: Int, mut plans: List[MemberPlan], mut words: List[Float64]) raises:
+    """A plan entry's nested plans and settings words, copied under the store's lock in one section (lane
+    w25-pipeline: THE PIPELINE KIND's sizing before a fit reads every step's plan). Once per sizing."""
+    var store = _PLANS.get_or_create_ptr()
+    var address = _plan_lookup(handle)
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=address)
+        plans = entry[].plans.copy()
+        words = entry[].words.copy()
+    finally:
+        shared_slot_unlock(lock)
+
+
 def _plan_live_address(handle: Int, count: Int) raises -> Int:
     """The slot address of the live entry `handle` names, refused in words for a released or made-up handle.
     The caller holds the store's lock and passes the store's `count` (`_plan_lookup`, `_plan_release`): audit
@@ -1773,6 +1803,9 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     var ii_steps: List[IterImpHeldStep]
     var ii_member: Bool
     var ii_gil: Int
+    # Lane w25-pipeline, THE PIPELINE KIND: the float32 training blocks between its steps (each step's fit block after
+    # the first; a nested state may borrow its fit block: THE LIFETIME RULE), owned until the next fit or FREE
+    var pipe_blocks: List[List[Float32]]
     # Lane meta-cross (wave 6): the word of the library whose code minted this state (core/member_state_table.mojo
     # MEMBER_STATE_LIBRARY). The store is one process-wide slot shared by name, and a META of one library runs a nested
     # META of the other through THAT library's member (ensemble/meta_admit.mojo THE NESTED META OF THE OTHER LIBRARY):
@@ -1892,6 +1925,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.ii_steps = List[IterImpHeldStep]()
         self.ii_member = False
         self.ii_gil = 0
+        self.pipe_blocks = List[List[Float32]]()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
@@ -1916,7 +1950,7 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
 # V12 (audit store-rollout merge, 2026-12-10): both V11s at once -- the store became MemberStoreTable[EnsembleMemberSlot]
 # (lane store-rollout) and EnsembleMemberSlot.ii_words was deleted (lane seams); name and version move together.
-comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV15", 15, "meta", _CHUNK, _INDEX_SPAN]  # V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = MemberStore[EnsembleMemberSlot, "MojolearnEnsembleMemberStoreV16", 16, "meta", _CHUNK, _INDEX_SPAN]  # V16: lane w25-pipeline (EnsembleMemberSlot.pipe_blocks); V15: lane w22-meta (EnsembleMemberSlot.bag_params, sample_rows, row_iota); V13: the MemberPlan change of lane core-owed-f (MemberCwGiven); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -1974,6 +2008,8 @@ def _name(kind: Int) -> String:
         return String("RFE")
     if kind == META_ITERIMP:
         return String("IterativeImputer")
+    if _pipe_kind(kind):
+        return String("Pipeline")
     return String("StackingRegressor")
 
 
@@ -2054,6 +2090,7 @@ def _drop_states(slot: _SlotPtr):
     # AIMP). (Lane seams: the kept run words and their free loop are deleted with `ii_words`.)
     slot[].ii_steps = List[IterImpHeldStep]()
     slot[].ii_member = False
+    slot[].pipe_blocks = List[List[Float32]]()  # lane w25-pipeline: after the states that may borrow them (freed above)
     # lane w3-fix-c (2026-11-23): `rfe_hops` is NEW's (the plan entry's dotted-getter path, as `rfe_run` and
     # `refusal`), not fitted state: FIT's `_drop_states` emptied it before `_fit_rfe` read it, so the rounds'
     # forwarded export read the base plan's NEW words (META_RFE_CLASSIFIER 14) as its first hop. The release
@@ -2297,7 +2334,7 @@ def _new(call: _CallPtr) raises:
     if kind == META_ITERIMP:
         _new_iterimp(call)
         return
-    if kind < META_VOTE_CLASSIFIER or kind > META_KIND_LAST:
+    if kind < META_VOTE_CLASSIFIER or (kind > META_KIND_LAST and not _pipe_kind(kind)):
         raise Error("member ABI: unknown meta member kind")
     var plan_address = _plan_lookup(Int(words[1]))
     var state = _mint()
@@ -2344,7 +2381,8 @@ def _new(call: _CallPtr) raises:
         # A RIDGE-ONLY MultiOutputRegressor plan (lane 7 wave 5; the flag word, a public fit over a plain
         # Ridge whose unit the leaf member does not serve) holds none: its FIT is THE ONE-PROGRAM RIDGE only.
         var ridge_only = kind == META_MULTI_REGRESSOR and slot[].flag
-        if len(slot[].plans) == 0 and not ridge_only:
+        # (a Pipeline of passthrough steps holds none: its transform is X itself, lane w25-pipeline)
+        if len(slot[].plans) == 0 and not ridge_only and not _pipe_kind(kind):
             raise Error("member ABI: a meta member plan holds no members")
         var user_folds = len(slot[].fold_test)
         # THE SPLITTER CV: its fold count is the fit's (word 3 is 0).
@@ -2367,6 +2405,11 @@ def _new(call: _CallPtr) raises:
                             + "scorer, a refit scorer among them and cv >= 2")
             slot[].base_plans = slot[].plans.copy()
             slot[].base_masks = slot[].masks.copy()
+        elif _pipe_kind(kind):
+            # THE PIPELINE KIND (lane w25-pipeline): its step words name every nested plan once, in step order
+            if len(slot[].masks) != len(slot[].plans) or not pipe_words_ok(slot[].words, len(slot[].plans)):
+                raise Error("member ABI: a Pipeline member needs its step words (the step count, then each step's "
+                            + "plan or passthrough) and one mask per fitted step")
         elif _rfe_kind(kind):
             if len(slot[].plans) != 1 or len(slot[].masks) != 1 or len(slot[].words) != META_RFE_WORDS:
                 raise Error("member ABI: an RFE member needs its one estimator, its mask and its "
@@ -6436,41 +6479,13 @@ def _rfe_score_composed(slot: _SlotPtr, call: _CallPtr, block: List[Float32], n:
     """RFE.score over a base with no member SCORE (lane smoke-rest): the base's PREDICT on the kept columns `block`
     (n x k), then the core's accuracy (the classifier kind: y the caller's int32 codes, the door's labelled path) or
     R^2 (the regressor kind: y float32), weighted when the call gives sample_weight, as the core scores the base
-    class itself (core/member_host_door.mojo `_score_composed`). One predict and one metric pass per call."""
-    var classifier = slot[].kind == META_RFE_CLASSIFIER
-    var y = call[].y
-    if not y.dense_host(MEMBER_I32 if classifier else MEMBER_F32) or y.rows != n:
-        raise Error("TypeError: an RFE member scores y as one dense host column of " + (
-            String("int32 class codes") if classifier else String("float32 targets")) + " of the call's rows")
-    var weighted = call[].weights.rows > 0
-    if weighted and not call[].weights.dense_host(MEMBER_F32):
-        raise Error("TypeError: an RFE member reads sample_weight as one dense host float32 column")
-    var plan = slot[].plans[0].copy()
-    var predict = member_call_staged(plan, slot[].states[0])  # its call-stage option words (lane nested-meta)
-    predict.x = MemberMatrix(Int(block.unsafe_ptr()), n, k)
-    if classifier:
-        var codes = List[Int32](length=max(n, 1), fill=Int32(0))
-        predict.dst = MemberMatrix(Int(codes.unsafe_ptr()), n, 1, MEMBER_I32)
-        _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
-        var value: Float64
-        if weighted:
-            value = seam_score_accuracy_weighted(y.data, Int(codes.unsafe_ptr()), n, slot[].classes,
-                                                 call[].weights.data)
-        else:
-            value = seam_score_accuracy(y.data, Int(codes.unsafe_ptr()), n)
-        _ = len(codes)  # read by the metric above
-        return value
-    var pred = List[Float32](length=max(n, 1), fill=Float32(0.0))
-    predict.dst = MemberMatrix(Int(pred.unsafe_ptr()), n, 1, MEMBER_F32)
-    _ = member_call(plan.member, MEMBER_OP_PREDICT, predict)
-    var r2: Float64
-    if weighted:
-        r2 = seam_score_r2_weighted(y.data, Int(pred.unsafe_ptr()), n, 1, call[].weights.data)
-    else:
-        r2 = seam_score_r2(y.data, Int(pred.unsafe_ptr()), n)
-    _ = len(pred)  # read by the metric above
-    _ = len(plan.params)  # the predict's call read the plan's words
-    return r2
+    class itself (core/member_host_door.mojo `_score_composed`). One predict and one metric pass per call. ONE BODY
+    (lane w25-pipeline fold: the body was here, THE PIPELINE KIND needed the same; the same checks, words, calls and
+    metric seams in the same order): ensemble/meta_pipeline_run.mojo `meta_score_composed`."""
+    var value = meta_score_composed(slot[].plans[0], slot[].states[0], Int(block.unsafe_ptr()), n, k,
+                                    slot[].kind == META_RFE_CLASSIFIER, slot[].classes, call[], "an RFE")
+    _ = len(block)  # read by the base's predict above
+    return value
 
 
 def _call_rfe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
@@ -6558,6 +6573,60 @@ def _outputs_rfe(call: _CallPtr, base: MemberPlan, words: List[Float64], classes
     call[].classes = classes
 
 
+# ------------------------------------------------------------ THE PIPELINE KIND (lane w25-pipeline)
+
+
+def _fit_pipe(slot: _SlotPtr, call: _CallPtr) raises:
+    """Pipeline.fit (ensemble/meta_pipeline_run.mojo `pipe_fit`, its module note): each classifier step's plan takes
+    the fit's class count (its later calls read it from the plan, `member_call_of`), then the steps are fitted in
+    order; the fitted states, the float32 blocks between the steps and the steps' notices become the state's."""
+    var classifier = slot[].kind == META_PIPE_CLASSIFIER
+    var classes = call[].classes if classifier else 0
+    for u in range(len(slot[].plans)):  # driver-loop: over the fitted steps (their class count, once per fit)
+        slot[].plans[u].classes = classes if (slot[].masks[u] & MEMBER_CAN_CLASSIFIER) != 0 else 0
+    var made = PipeFit(len(slot[].plans))
+    pipe_fit(slot[].plans, slot[].masks, slot[].words, call[], classifier, made)
+    swap(slot[].states, made.states)
+    swap(slot[].pipe_blocks, made.blocks)
+    for i in range(len(made.owner)):  # small-loop(the steps' fit notices, in fit order)
+        slot[].notice_owner.append(made.owner[i])
+        slot[].notice_words.append(made.notices[i].copy())
+    slot[].classes = classes
+    slot[].widths = List[Int]()
+
+
+def _call_pipe(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
+    """Every call of a fitted Pipeline but FIT, EXPORT and IMPORT (ensemble/meta_pipeline_run.mojo `pipe_call`,
+    `pipe_inverse`): refused in the ABI's words when its kind-exact mask lacks the call (scikit-learn's `available_if`
+    AttributeError: the final step, or a step for inverse_transform, has no such method)."""
+    _fitted(slot)
+    var name = _name(slot[].kind)
+    var classifier = slot[].kind == META_PIPE_CLASSIFIER
+    var mask = pipe_mask(classifier, slot[].masks, slot[].words)
+    var needs = 0
+    if operation == MEMBER_OP_PREDICT:
+        needs = MEMBER_CAN_PREDICT
+    elif operation == MEMBER_OP_PREDICT_PROBA:
+        needs = MEMBER_CAN_PREDICT_PROBA
+    elif operation == MEMBER_OP_DECISION:
+        needs = MEMBER_CAN_DECISION
+    elif operation == MEMBER_OP_SCORE:
+        needs = MEMBER_CAN_SCORE
+    elif operation == MEMBER_OP_TRANSFORM:
+        needs = MEMBER_CAN_TRANSFORM
+    elif operation == MEMBER_OP_SCORE_SAMPLES:
+        needs = MEMBER_CAN_SCORE_SAMPLES
+    elif operation == MEMBER_OP_INVERSE_TRANSFORM:
+        needs = MEMBER_CAN_INVERSE_TRANSFORM
+    if needs == 0 or (mask & needs) == 0:
+        member_unsupported(name, operation)
+    if operation == MEMBER_OP_INVERSE_TRANSFORM:
+        pipe_inverse(slot[].plans, slot[].states, slot[].words, call[])
+        return
+    pipe_call(slot[].plans, slot[].masks, slot[].states, slot[].words, call[], operation, classifier, slot[].classes,
+              name)
+
+
 def _gather_wanted(slot: _SlotPtr, call: _CallPtr) -> Bool:
     """THE GATHERED ROWS (lane vdf-meta2): a call with a host row index to a kind that hands none on
     (`_indexed_kind`), or an index type the indexed predict does not read (int64 rows: VoteRows reads
@@ -6602,6 +6671,12 @@ def _nested_tester_masks(slot: _SlotPtr) -> List[Int]:
     var out = List[Int]()
     var kind = slot[].kind
     if _search_kind(kind) or _rfe_kind(kind) or _ada_kind(kind):
+        return out^
+    if _pipe_kind(kind):
+        # THE PIPELINE KIND (lane w25-pipeline): only its first fitted step reads the caller's X (index 0 of the scan's
+        # words names it: its plan index is 0)
+        if pipe_first_step(slot[].words) >= 0 and len(slot[].masks) > 0:
+            out.append(slot[].masks[0])
         return out^
     if _unit_kind(kind):
         if len(slot[].base_masks) > 0:
@@ -6748,6 +6823,10 @@ def _fit_check(slot: _SlotPtr, call: _CallPtr) raises:
                                                                       or _cal_reads_index(slot, call)
                                                                       or _stack_reads_index(slot, call))):
         raise Error("TypeError: a " + name + " member reads whole host views or a host row index (no column index)")
+    if _pipe_kind(slot[].kind):
+        # THE PIPELINE KIND (lane w25-pipeline): its own y and weights rule (y optional when no step reads one)
+        pipe_fit_check(slot[].masks, slot[].words, call[], slot[].kind == META_PIPE_CLASSIFIER)
+        return
     var y_dtype = MEMBER_I32 if _classifier_kind(slot[].kind) else MEMBER_F32
     # THE 2-D y (lane mf-search4): a multi-output kind, or a search whose
     # every candidate is one, reads rows x outputs.
@@ -6872,6 +6951,8 @@ def _fit_run(slot: _SlotPtr, call: _CallPtr) raises:
             _fit_multi(slot, call)
         elif _rfe_kind(slot[].kind):
             _fit_rfe(slot, call)
+        elif _pipe_kind(slot[].kind):
+            _fit_pipe(slot, call)  # lane w25-pipeline
         else:
             _fit_vote(slot, call)
         if slot[].refusal_late and slot[].refusal.byte_length() != 0 and not _rfe_kind(slot[].kind):
@@ -7552,6 +7633,14 @@ def _outputs(call: _CallPtr) raises:
             # test_nested_meta_refusal_*). Its FIT raises them first.
             _outputs_refused(call, kind)
             return
+        if _pipe_kind(kind):
+            # THE PIPELINE KIND (lane w25-pipeline): the steps' plans and words copied once under the store's lock
+            var pipe_plans = List[MemberPlan]()
+            var pipe_words = List[Float64]()
+            _plan_parts(Int(words[1]), pipe_plans, pipe_words)
+            pipe_outputs_plan(pipe_plans, pipe_words, call[], call[].classes if kind == META_PIPE_CLASSIFIER else 0,
+                              _name(kind))
+            return
         if _rfe_kind(kind):
             var entry_words = _plan_words(Int(words[1]))
             if len(entry_words) != META_RFE_WORDS:
@@ -7608,6 +7697,19 @@ def _outputs(call: _CallPtr) raises:
         return
     if _ada_kind(slot[].kind):
         _outputs_ada(call, slot[].kind, slot[].classes if slot[].fitted else call[].classes)
+        return
+    if _pipe_kind(slot[].kind):
+        # THE PIPELINE KIND (lane w25-pipeline); refused first: the widths a caller sizes before that FIT raises
+        if _refused_first(slot):
+            _outputs_refused(call, slot[].kind)
+            return
+        var pipe_classes = slot[].classes if slot[].fitted else (
+            call[].classes if slot[].kind == META_PIPE_CLASSIFIER else 0)
+        if slot[].fitted:
+            pipe_outputs_fitted(slot[].plans, slot[].states, slot[].words, slot[].features, call[], pipe_classes,
+                                _name(slot[].kind))
+        else:
+            pipe_outputs_plan(slot[].plans, slot[].words, call[], pipe_classes, _name(slot[].kind))
         return
     if _rfe_kind(slot[].kind):
         if slot[].fitted:
@@ -8043,7 +8145,9 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         var wrong = count < 1 if unit else count != len(slot[].plans)
         if _search_kind(slot[].kind) or _rfe_kind(slot[].kind):
             wrong = count != 1  # the refitted best only; an RFE's final estimator
-        if wrong or call[].x.dtype != MEMBER_I64 or call[].x.data == 0:
+        # a Pipeline of passthrough steps holds no nested state (lane w25-pipeline): its empty list is whole
+        var none_held = _pipe_kind(slot[].kind) and len(slot[].plans) == 0 and count == 0
+        if not none_held and (wrong or call[].x.dtype != MEMBER_I64 or call[].x.data == 0):
             raise Error("member ABI: a meta member imports one int64 state handle per member")
         _drop_states(slot)
         if unit:
@@ -8136,7 +8240,7 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error("member ABI: a meta member has no fitted-state block " + String(call[].block))
     if call[].flags == MEMBER_IMPORT_DONE:
         var kind = slot[].kind
-        if len(slot[].states) != len(slot[].plans) or len(slot[].states) == 0:
+        if len(slot[].states) != len(slot[].plans) or (len(slot[].states) == 0 and not _pipe_kind(kind)):
             raise Error("member ABI: a meta member import needs its nested states")
         if _stack_kind_code(kind) and len(slot[].widths) != len(slot[].stack_kinds):
             raise Error("member ABI: a stacking member import needs its widths")
@@ -8199,6 +8303,8 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
                 classes = _held_classes(slot[].unit_held[u], slot[].classes)
             elif kind == META_MULTI_CLASSIFIER:
                 classes = counts[u]
+            elif _pipe_kind(kind) and (slot[].masks[u] & MEMBER_CAN_CLASSIFIER) == 0:
+                classes = 0  # lane w25-pipeline: a Pipeline's transformer steps take no class count (`_fit_pipe`)
             slot[].plans[u].classes = classes
         _nested_outputs(slot)
         _unit_views(slot)
@@ -8568,6 +8674,10 @@ def _ensemble_member(operation: Int, address: Int) raises -> Int:
             return _refused_mask(kind[].kind)
         if _rfe_kind(kind[].kind):
             return _rfe_mask(kind) | _reads_given(kind, kind[].base_masks)
+        if _pipe_kind(kind[].kind):
+            # THE PIPELINE KIND (lane w25-pipeline): what its declared final step and its steps answer
+            return pipe_mask(kind[].kind == META_PIPE_CLASSIFIER, kind[].masks, kind[].words) | _reads_given(
+                kind, kind[].masks)
         if _unit_kind(kind[].kind) or _search_kind(kind[].kind):
             return _kind_mask(kind[].kind, kind[].flag, kind[].base_masks) | _reads_given(kind, kind[].base_masks)
         return _kind_mask(kind[].kind, kind[].flag, kind[].masks) | _reads_given(kind, kind[].masks)
@@ -8713,6 +8823,9 @@ def _operate_gathered(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 
 def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
     """Every operation but NEW, FREE, OUTPUTS, FIT, EXPORT and IMPORT."""
+    if _pipe_kind(slot[].kind):
+        _call_pipe(slot, call, operation)  # THE PIPELINE KIND (lane w25-pipeline): one compare for every other kind
+        return
     if operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_PROBA or operation == MEMBER_OP_DECISION:
         _predict(slot, call, operation)
     elif operation == MEMBER_OP_SCORE and _multi_kind(slot[].kind):
@@ -8738,7 +8851,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV15) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV8) here, the member state
+# (MojolearnEnsembleMemberStoreV16) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV8) here, the member state
 # table (MojolearnMemberStateTableV20), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
