@@ -145,12 +145,13 @@ def test_the_logistic_recipe_fits_binary_and_multiclass():
         return Fitted()
 
     import sys
-    fake = types.ModuleType("mojolearn.parallel_classical")
+    # the recipe drives the shipped adapter over the C library (mojolearn_capi.parallel_classical), never the old package
+    fake = types.ModuleType("mojolearn_capi.parallel_classical")
     fake.fit_logistic = fit_logistic
-    pkg = types.ModuleType("mojolearn")
+    pkg = types.ModuleType("mojolearn_capi")
     pkg.parallel_classical = fake
-    saved = {k: sys.modules.get(k) for k in ("mojolearn", "mojolearn.parallel_classical")}
-    sys.modules["mojolearn"], sys.modules["mojolearn.parallel_classical"] = pkg, fake
+    saved = {k: sys.modules.get(k) for k in ("mojolearn_capi", "mojolearn_capi.parallel_classical")}
+    sys.modules["mojolearn_capi"], sys.modules["mojolearn_capi.parallel_classical"] = pkg, fake
     try:
         import numpy as np
         ml = types.SimpleNamespace(LogisticRegression=lambda **kw: object())
