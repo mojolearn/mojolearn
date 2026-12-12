@@ -2429,26 +2429,37 @@ static lean_object *ml_nest_node(const ml_nest *t, const char *path) {
 }
 
 /* A sparse RESULT (MOJOLEARN_RESULT_FORM_CSR: "data", "indices", "indptr", "shape") as a CSR NDArray over the three
- * arrays the RESULT was read into (Buffer.sparse: three objects, then layout, flags, index and pointer dtype tags) */
-static lean_object *ml_result_csr(int64_t result) {
+ * arrays the RESULT was read into (Buffer.sparse: three objects, then layout, flags, index and pointer dtype tags).
+ * `prefix` NULL: the RESULT's own fields (MOJOLEARN_RESULT_FORM_CSR); else a function output the RESULT keeps as the
+ * dotted fields "<prefix>.data" / ".indices" / ".indptr" / ".shape" (neighbors_graph's distances, spatial_neighbors'
+ * connectivities: a sparse output among others, as Go reads it nested) */
+static lean_object *ml_result_csr(int64_t result, const char *prefix) {
     int64_t shape[2] = {0, 0}, rows = 0, cols = 0, dtype = -1, rc = 0;
+    static const char *const names[4] = {"data", "indices", "indptr", "shape"};
+    char full[4][ML_NAME_CAP];
+    for (int k = 0; k < 4; k++) {
+        if (prefix == NULL) snprintf(full[k], ML_NAME_CAP, "%s", names[k]);
+        else if (snprintf(full[k], ML_NAME_CAP, "%s.%s", prefix, names[k]) >= ML_NAME_CAP) {
+            (void)ml_fail("a sparse output's name is longer than %d bytes", ML_NAME_CAP);
+            return NULL;
+        }
+    }
     /* (lane fields-form: the shape's int64 words from the RESULT's one read when stored so; the three arrays by
      * ml_result_field, from the same read) */
-    int64_t at = ml_dir_find(result, "shape"), ns = 0;
+    int64_t at = ml_dir_find(result, full[3]), ns = 0;
     const void *stored = at >= 0 ? ml_dir_bytes(at, &ns) : NULL;
     if (stored != NULL && ns == 16 && t_dir.words[MOJOLEARN_RESULT_FIELD_WORDS * at + 1] == MOJOLEARN_DTYPE_I64) {
         memcpy(shape, stored, 16);
     } else {
-        rc = ml_result_get(result, "shape", shape, 16, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
+        rc = ml_result_get(result, full[3], shape, 16, MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype);
     }
     if (rc != 0) {
         (void)ml_core_text("mojolearn_result_get", rc);
         return NULL;
     }
     lean_object *parts[3] = {NULL, NULL, NULL};
-    static const char *const names[3] = {"data", "indices", "indptr"};
     for (int k = 0; k < 3; k++) {
-        parts[k] = ml_result_field(result, names[k]);
+        parts[k] = ml_result_field(result, full[k]);
         if (parts[k] == NULL || lean_is_scalar(parts[k]) || lean_obj_tag(parts[k]) != V_ARRAY) {
             for (int j = 0; j <= k; j++) {
                 if (parts[j] != NULL) lean_dec(parts[j]);
@@ -2490,9 +2501,18 @@ static lean_object *ml_result_csr(int64_t result) {
 static lean_object *ml_result_output(ml_nest *t, int64_t result, const char *name) {
     int exact = ml_result_has(result, name), nested = ml_result_has(result, "@nesting");
     /* (a cut or listed output is always listed in "@nesting": without it, the field or none, as before) */
-    if (!nested) return exact ? ml_result_field(result, name) : ml_v_none();
-    if (t->names == NULL && ml_nest_open(t, result, nested) != 0) return NULL;
-    return ml_nest_has(t, name) ? ml_nest_node(t, name) : ml_v_none();
+    if (!nested && exact) return ml_result_field(result, name);
+    if (nested) {
+        if (t->names == NULL && ml_nest_open(t, result, nested) != 0) return NULL;
+        if (ml_nest_has(t, name)) return ml_nest_node(t, name);
+    }
+    /* a sparse output the RESULT keeps only as its dotted parts "<name>.indptr" ... (no field of its own name, not
+     * listed): the sparse array, as a CSR RESULT is read (was none: "graph.indptr: 0 elements"); one name lookup, only
+     * for an output found under neither form */
+    char parts[ML_NAME_CAP];
+    if (snprintf(parts, sizeof parts, "%s.indptr", name) < (int)sizeof parts && ml_result_has(result, parts))
+        return ml_result_csr(result, name);
+    return ml_v_none();
 }
 
 /* adapters4 (genfix4 G4-1): a FIELDS-BY-KEY output (read_h5ad's elements): every RESULT field none of the function's
@@ -2564,7 +2584,7 @@ static lean_object *ml_result_value(int64_t result, int method) {
         free(name);
         return v;
     }
-    if (form == MOJOLEARN_RESULT_FORM_CSR) return ml_result_csr(result);
+    if (form == MOJOLEARN_RESULT_FORM_CSR) return ml_result_csr(result, NULL);
     if (form == MOJOLEARN_RESULT_FORM_SHARED_TABLE) {
         lean_object *fields = ml_empty_array();
         if (fw[1] > 0) {
