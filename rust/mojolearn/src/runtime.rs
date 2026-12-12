@@ -2611,18 +2611,46 @@ impl ArrayBlock {
         for (k, a) in &o.refs {
             // driver-loop: over the call's named arrays (a handful)
             b.keys.push(c_string(k, "an array's name")?);
-            // (lane last-g1: each array's word as every other block passes it, ArrayRef::word_for: a BOOL array
-            // DESCRIBED)
-            let (p, d) = a.word_for(&mut b.descs);
-            b.ptrs.push(p);
-            b.dtypes.push(d);
-            b.ranks.push(a.rank);
-            b.shapes.push(a.shape.as_ptr());
+            b.push_ref(Some(a));
         }
         for k in &b.keys {
             b.key_ptrs.push(k.as_ptr());
         }
         Ok(b)
+    }
+
+    /// A block of `n` ArrayRefs' words only (no keys), `descs` reserved for every one so no descriptor moves.
+    fn with_refs(n: usize) -> ArrayBlock {
+        ArrayBlock {
+            ptrs: Vec::with_capacity(n),
+            ranks: Vec::with_capacity(n),
+            shapes: Vec::with_capacity(n),
+            dtypes: Vec::with_capacity(n),
+            descs: Vec::with_capacity(n),
+            ..ArrayBlock::default()
+        }
+    }
+
+    /// ONE ArrayRef entry (lane adapters-b-owed: the one form of the options' named arrays, a construction's block, an
+    /// admit method's arrays and a function's arrays; each had its own copy): its word as every block passes it
+    /// (ArrayRef::word_for, lane last-g1: a BOOL array DESCRIBED into `descs`, which must have room: reserved before the
+    /// first push, so no descriptor moves), its rank, extents and dtype; an absent one (None) NULL, rank 0, F32.
+    fn push_ref(&mut self, a: Option<&ArrayRef<'_>>) {
+        match a {
+            Some(a) => {
+                let (p, d) = a.word_for(&mut self.descs);
+                self.ptrs.push(p);
+                self.dtypes.push(d);
+                self.ranks.push(a.rank);
+                self.shapes.push(a.shape.as_ptr());
+            }
+            None => {
+                self.ptrs.push(ptr::null());
+                self.dtypes.push(sys::MOJOLEARN_DTYPE_F32);
+                self.ranks.push(0);
+                self.shapes.push(ptr::null());
+            }
+        }
     }
 
     /// A ragged call's items appended under one static `key` (audit of lane behind-c-a: call_ragged built its own block
@@ -3701,18 +3729,17 @@ impl Estimator {
         let ckeys: Vec<CString> = block.iter().map(|(k, _)| c_string(k, "an array name")).collect::<Result<_>>()?;
         let named = block.iter().any(|(k, _)| !k.is_empty());
         let key_ptrs: Vec<*const c_char> = ckeys.iter().map(|c| c.as_ptr()).collect();
-        let mut descs: Vec<sys::mojolearn_strided> = Vec::with_capacity(n);
-        let words: Vec<(*const c_void, i64)> = block.iter().map(|(_, a)| a.word_for(&mut descs)).collect();
-        let ptrs: Vec<*const c_void> = words.iter().map(|w| w.0).collect();
-        let dtypes: Vec<i64> = words.iter().map(|w| w.1).collect();
-        let ranks: Vec<i64> = block.iter().map(|(_, a)| a.rank).collect();
-        let shapes: Vec<*const i64> = block.iter().map(|(_, a)| a.shape.as_ptr()).collect();
+        let mut words = ArrayBlock::with_refs(n); // (the one builder: ArrayBlock::push_ref)
+        for (_, a) in block {
+            // driver-loop: over the construction's arrays (once)
+            words.push_ref(Some(a));
+        }
         let x = x.unwrap_or_else(View::none);
         let (mut family, mut state) = (0i64, 0i64);
         let nested = lock_states(None, &packed.nested);
         let rc = {
             // SAFETY: as `make`; the array block's five arrays hold n entries each (NULL when n is 0), pointing at the
-            // caller's borrowed arrays, `ckeys` and `descs`, all alive past the call; x a borrowed view or NULL.
+            // caller's borrowed arrays, `ckeys` and `words`' descriptors, all alive past the call; x a borrowed view or NULL.
             unsafe {
                 sys::mojolearn_estimator_new_with_block(
                     name.as_ptr(),
@@ -3726,10 +3753,10 @@ impl Estimator {
                     packed.handles(),
                     word(n, "the array count").unwrap_or(0),
                     if named { or_null(&key_ptrs) } else { ptr::null() },
-                    or_null(&ptrs),
-                    or_null(&ranks),
-                    or_null(&shapes),
-                    or_null(&dtypes),
+                    or_null(&words.ptrs),
+                    or_null(&words.ranks),
+                    or_null(&words.shapes),
+                    or_null(&words.dtypes),
                     x.data,
                     x.rows,
                     x.cols,
@@ -3741,7 +3768,7 @@ impl Estimator {
         };
         drop(nested);
         check("estimator_new", rc)?;
-        drop((packed, descs, ckeys, key_ptrs, ptrs, dtypes, ranks, shapes));
+        drop((packed, words, ckeys, key_ptrs));
         Estimator::adopt(Cow::Borrowed(name), family, state, params, true)
     }
 
@@ -7806,13 +7833,13 @@ impl<'a> FunctionCall<'a> {
         // "THREADS": a nested state is read during the call; the process-wide lock is the core's, function_run)
         let _states = lock_states(None, &packed.nested);
         let keys: Vec<*const c_char> = self.arrays.iter().map(|(k, _)| k.as_ptr()).collect();
-        // (a BOOL array as its strided descriptor, ABI 14: `descs` reserved for every array, so none moves)
-        let mut descs: Vec<sys::mojolearn_strided> = Vec::with_capacity(self.arrays.len());
-        let words: Vec<(*const c_void, i64)> = self.arrays.iter().map(|(_, a)| a.word_for(&mut descs)).collect();
-        let datas: Vec<*const c_void> = words.iter().map(|w| w.0).collect();
-        let ranks: Vec<i64> = self.arrays.iter().map(|(_, a)| a.rank).collect();
-        let shapes: Vec<*const i64> = self.arrays.iter().map(|(_, a)| a.shape.as_ptr()).collect();
-        let dtypes: Vec<i64> = words.iter().map(|w| w.1).collect();
+        // (the one builder, ArrayBlock::push_ref: a BOOL array as its strided descriptor, reserved for every array)
+        let mut words = ArrayBlock::with_refs(self.arrays.len());
+        for (_, a) in &self.arrays {
+            // driver-loop: over the function's arrays (a few)
+            words.push_ref(Some(a));
+        }
+        let ArrayBlock { ptrs: datas, ranks, shapes, dtypes, descs: _descs, .. } = words;
         let n_arrays = word(self.arrays.len(), "the array count")?;
         let n_out = meta.outputs.len();
         let rank_max = sys::MOJOLEARN_FUNCTION_RANK_MAX as usize;
@@ -8190,29 +8217,14 @@ impl Estimator {
             packed.push(value)?;
         }
         let n = arrays.len();
-        let mut ptrs: Vec<*const c_void> = Vec::with_capacity(n);
-        let mut ranks: Vec<i64> = Vec::with_capacity(n);
-        let mut dtypes: Vec<i64> = Vec::with_capacity(n);
-        let mut shapes: Vec<*const i64> = Vec::with_capacity(n);
-        // (a BOOL array as its strided descriptor, ABI 14: `descs` reserved for every array, so none moves)
-        let mut descs: Vec<sys::mojolearn_strided> = Vec::with_capacity(n);
+        // (the one builder, ArrayBlock::push_ref: a BOOL array as its strided descriptor, reserved for every array; an
+        // absent optional one NULL, rank 0)
+        let mut declared = ArrayBlock::with_refs(n);
         for a in arrays {
-            match a {
-                Some(a) => {
-                    let (p, w) = a.word_for(&mut descs);
-                    ptrs.push(p);
-                    ranks.push(a.rank);
-                    dtypes.push(w);
-                    shapes.push(a.shape.as_ptr());
-                }
-                None => {
-                    ptrs.push(ptr::null());
-                    ranks.push(0);
-                    dtypes.push(sys::MOJOLEARN_DTYPE_F32);
-                    shapes.push(ptr::null());
-                }
-            }
+            // driver-loop: over the method's declared arrays (a few)
+            declared.push_ref(a.as_ref());
         }
+        let ArrayBlock { mut ptrs, mut ranks, mut dtypes, mut shapes, descs, .. } = declared;
         // lane adopt-rust-mojo (call_admit's keyword arrays, core-forms "FOR THE CORE LANE"): the CALLER'S keyword and
         // named arrays ([`Options::keyword_array`] / [`Options::array`]) follow the declared ones in the same block, by
         // name; the declared ones are then positional with key "" (member_array_block: positional entries before named
