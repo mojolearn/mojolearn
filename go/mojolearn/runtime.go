@@ -5962,6 +5962,14 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 				cols = int64(s[1])
 			}
 			a, dv, err = newMatrixOf(DType(sdtypes[k]), rows, cols)
+			if sranks[k] == 1 && err == nil {
+				// a rank-1 DST output is a vector (Python's 1-D array), as resultField marks a rank-1 RESULT field
+				// (was an (n, 1) matrix: cumulative_dynamic_auc's auc, brier_score's brier_scores, npde's npde,
+				// conformal folds "shape [n 1] differs from the expected shape [n]")
+				if v, ok := a.(interface{ markVector() }); ok {
+					v.markVector()
+				}
+			}
 		} else {
 			extents := make([]int, sranks[k])
 			for i := range extents {
