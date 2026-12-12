@@ -144,9 +144,13 @@ for (fc in function_conformance$functions) local({
         values[fc$refusal$param] <- list(fc$refusal$value)
         # the call is always made and the core decides; NULL: it served the call
         got <- tryCatch({ fc_call(fc$path, base$arrays, values); NULL }, error = function(e) conditionMessage(e))
-        if (is.null(got) && !is.null(fc$refusal$whole_float)) {
-          # (wave 2) a whole float the core read as R's untyped int and served (helper mlc_whole_float_why)
-          left <- c(left, sprintf("%s: %s", fc$path, fc$refusal$whole_float))
+        if (!is.null(fc$refusal$whole_float) && (is.null(got) || !grepl(fc$refusal$text, got, fixed = TRUE))) {
+          # (wave 2) a whole float the core read as R's untyped int and served (helper mlc_whole_float_why).
+          # (wave 27, box job cpc1-0097, spatial_neighbors n_neighs = 6 and co_occurrence n_splits = 2: the core read
+          # the int and refused THAT value in its own words, "n_neighs must be in [1, n_points - 1]", "n_splits=2 is
+          # not supported": the float refusal is not reached either, LEFT with the core's words printed)
+          left <- c(left, sprintf("%s: %s%s", fc$path, fc$refusal$whole_float,
+                                  if (is.null(got)) "" else sprintf(" (the core refused the int: \"%s\")", got)))
         } else if (length(good) == 0L && !is.null(got) && !identical(got, fc$refusal$text) &&
                    ((grepl("() missing ", got, fixed = TRUE) && grepl(" required ", got, fixed = TRUE)) ||
                     grepl("has no kernel on this library's column", got, fixed = TRUE))) {
@@ -176,10 +180,16 @@ for (fc in function_conformance$functions) local({
       out <- fc_call(fc$path, case$arrays, case$values)
       for (x in case$expect) {
         got_o <- fc_output(out, x$name)
-        if (x$name %in% fc$data_outputs && !is.null(x$text) && requireNamespace("jsonlite", quietly = TRUE)) {
+        if (x$name %in% fc$data_outputs && !is.null(x$text) && requireNamespace("jsonlite", quietly = TRUE) &&
+            isTRUE(jsonlite::validate(x$text)) && !(got_o$found && is.character(got_o$value) && length(got_o$value) == 1L &&
+              identical(got_o$value[[1L]], x$text))) {
           # (wave 17, r.log models.tokenizer.pattern_name x3: a data output's expected TEXT is its JSON, '"gpt2"' /
           # 'null'; R presents a "json" text parsed (R/model.R `.ml_text_value`): "gpt2", and None as NULL, an R list
           # element that is no element at all. Compared as the parsed value, absence as NULL)
+          # (wave 27, box job cpc1-0097, 10 errors "lexical error: invalid char in json text": a data output whose
+          # expected TEXT is plain words, a solver's status "solved", a digest's hex, numeric_mode's "identical", is
+          # presented by R as that text: an expectation that is no JSON, or an answer that IS the expected text, is
+          # compared by the TEXT branch below (its bytes, a failure naming the output); only a JSON one as parsed)
           expect_identical(if (got_o$found) got_o$value else NULL, jsonlite::fromJSON(x$text, simplifyVector = FALSE),
                            info = sprintf("%s (%s): %s", fc$path, case$source, x$name))
           next
@@ -207,11 +217,15 @@ for (fc in function_conformance$functions) local({
         if (length(x$shape) > 0L) expect_identical(as.integer(fc_shape(o)), as.integer(x$shape))
         got <- fc_row_major(o)
         expect_length(got, length(x$values))
+        # (wave 27, box job cpc1-0097: trim_propensity's band read "NA NA" and lowbit.unpack's w the int8 codes; the
+        # failure also prints the output as R holds it, its R structure and class, so the next run says which reading
+        # (the nested items, the glue's dtype) gave it)
         expect_true(fc_close(got, x$values, x$tolerance),
-                    info = sprintf("%s (%s): %s differs from its expectation (tolerance %g): got %s, want %s", fc$path,
-                                   case$source, x$name, x$tolerance,
+                    info = sprintf("%s (%s): %s differs from its expectation (tolerance %g): got %s, want %s; R holds %s",
+                                   fc$path, case$source, x$name, x$tolerance,
                                    paste(format(utils::head(unlist(got), 8), digits = 17), collapse = " "),
-                                   paste(format(utils::head(unlist(x$values), 8), digits = 17), collapse = " ")))
+                                   paste(format(utils::head(unlist(x$values), 8), digits = 17), collapse = " "),
+                                   substr(paste(utils::capture.output(utils::str(o)), collapse = " | "), 1L, 600L)))
       }
       if (isTRUE(fc$twice)) {
         # the same call twice: the same outputs, bit for bit. (wave 5, r.log compute_propensity_score / lm_corpus.prepare:
