@@ -170,7 +170,22 @@ def _centroid_refusals() raises:
         fit_y(ms, x, 12, 2, List[Float64](), 0, 1)
     except e:
         problem = String(e)
-    expect_words(problem, "seeds", "MeanShift(seeds of 3 columns, bandwidth=-1) on 2 features")
+    # bandwidth is a parameter checked at fit before the data-dependent seeds width (scikit-learn validates the
+    # parameters before it reads the seeds; core/schema/xcluster.json bandwidth "min" at the fit stage, the width in the
+    # member): both refusals are checked, the bandwidth's first (box run 0090, tail3 row 1: the old door's order was
+    # the seeds first)
+    expect_words(problem, "bandwidth needs to be greater than zero", "MeanShift(seeds of 3 columns, bandwidth=-1) on 2 features")
+    var wide_keys: List[String] = ["seeds", "bandwidth"]
+    var wide_values = List[SchemaValue]()
+    wide_values.append(named_array(seeds, 3))
+    wide_values.append(named_float(1.0))
+    var wide = String("")
+    try:
+        var ms_wide = Member(String("MeanShift"), wide_keys^, wide_values^)
+        fit_y(ms_wide, x, 12, 2, List[Float64](), 0, 1)
+    except e:
+        wide = String(e)
+    expect_words(wide, "seeds", "MeanShift(seeds of 3 columns) on 2 features")
     var unfitted = made(String("MeanShift"), List[String](), List[SchemaValue]())
     var after = String("")
     try:
@@ -319,6 +334,14 @@ def _fit_keyword_arrays() raises:
         xe.append(x[i])
     for i in range(30, 40):  # small-loop(held-out rows)
         ye.append(tf[i])
+    # the training part is rows 0-29 (was the whole 40-row lists viewed as 30 rows: refused "X holds 120 values;
+    # shape (30, 3) needs 90", box run 0090 tail3 row 7)
+    var xt = List[Float32]()
+    var yt = List[Float32]()
+    for i in range(30 * 3):  # small-loop(training values)
+        xt.append(x[i])
+    for i in range(30):  # small-loop(training rows)
+        yt.append(tf[i])
     var keys: List[String] = ["boosting_type", "n_estimators"]
     var values = List[SchemaValue]()
     values.append(named_text("Ordered"))
@@ -328,7 +351,7 @@ def _fit_keyword_arrays() raises:
     var arrays = List[MemberMatrix]()
     arrays.append(f32_matrix(xe, 10, 3, "X_eval"))
     arrays.append(f32_matrix(ye, 10, 1, "y_eval"))
-    gb.fit_arrays(f32_matrix(x, 30, 3, "X"), f32_matrix(tf, 30, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN,
+    gb.fit_arrays(f32_matrix(xt, 30, 3, "X"), f32_matrix(yt, 30, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN,
                   List[String](), List[SchemaValue](), ak, arrays)
     require(len(gb.attribute_as_f64(String("test_loss_curve_"))) > 0, "an Ordered fit with eval_set has no test_loss_curve_")
     var labels = List[Float32](length=30, fill=0.0)
@@ -341,7 +364,7 @@ def _fit_keyword_arrays() raises:
     ca.append(f32_matrix(bad, 10, 1, "y_eval"))
     var refused = String("")
     try:
-        clf.fit_arrays(f32_matrix(x, 30, 3, "X"), f32_matrix(labels, 30, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN,
+        clf.fit_arrays(f32_matrix(xt, 30, 3, "X"), f32_matrix(labels, 30, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN,
                        List[String](), List[SchemaValue](), ak, ca)
     except e:
         refused = String(e)
@@ -353,17 +376,19 @@ def _fit_keyword_arrays() raises:
     var rmse = plain(String("GradientBoosting"))
     var words = String("")
     try:
-        rmse.fit_arrays(f32_matrix(x, 30, 3, "X"), f32_matrix(tf, 30, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN,
+        rmse.fit_arrays(f32_matrix(xt, 30, 3, "X"), f32_matrix(yt, 30, 1, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN,
                         List[String](), List[SchemaValue](), sk, sa)
     except e:
         words = String(e)
     expect_words(words, "subgroup_id", "GradientBoosting.fit(subgroup_id=...)")
     expect_words(words, "NotImplementedError", "GradientBoosting.fit(subgroup_id=...)")
-    _ = len(x)
-    _ = len(tf)
+    _ = len(xt)
+    _ = len(yt)
     _ = len(xe)
     _ = len(ye)
     _ = len(bad)
+    _ = len(labels)  # viewed by the classifier's fit (AGENTS.md part 6)
+    _ = len(sub)  # viewed by the subgroup_id fit
     _ = len(labels)
     _ = len(sub)
 
