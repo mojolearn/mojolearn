@@ -66,6 +66,7 @@ SKIP_DIRS = {".git", ".pixi", "build", "dist", "__pycache__", "node_modules", ".
 SHARED_FLAG_OPS = {
     "MEMBER_BLOCK_BY_INDEX": {"EXPORT"},
     "MEMBER_IMPORT_DONE": {"IMPORT"},
+    "MEMBER_IMPORT_SET": {"IMPORT"},
     "MEMBER_EXPORT_OWN": {"EXPORT"},
     "MEMBER_EXPORT_BYTES": {"EXPORT"},
     "MEMBER_REFS_LENT": {"EXPORT"},
