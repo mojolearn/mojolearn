@@ -141,7 +141,10 @@ def multitest_case(unit: Int) raises:
         var four = st_multitest_levels(0.05, 4)
         require(four[1] == 0.05 / 4.0, "alphacBonf of 4 tests: " + String(four[1]))
         var one = st_multitest_levels(0.05, 1)
-        require(one[0] == 1.0 - 0.95 and one[1] == 0.05, "one test: alphacSidak " + String(one[0])
+        # statsmodels' float64 1 - 0.95 (0.050000000000000044), at run time: the literal `1.0 - 0.95` folds exactly
+        # to 0.05 before it is rounded
+        var alpha = Float64(0.05)
+        require(one[0] == Float64(1.0) - (Float64(1.0) - alpha) and one[1] == alpha, "one test: alphacSidak " + String(one[0])
                 + ", alphacBonf " + String(one[1]))
 
 
