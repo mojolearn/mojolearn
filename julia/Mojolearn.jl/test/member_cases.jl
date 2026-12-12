@@ -180,6 +180,16 @@ function mc_field(x)
     # Vector{Any} of numbers; its numbers are the elements, in the eltype they share, as the C runner reads the list)
     x isa Tuple && all(e -> e isa Number, x) && (x = collect(x))
     x isa AbstractArray && !isempty(x) && !isconcretetype(eltype(x)) && all(e -> e isa Number, x) && (x = identity.(x))
+    # (wave 23, box job cpc1-0095: a "container_rows" attribute, GaussianProcessRegressor's optimizer_runs_ of one
+    # (iterations, evaluations, stop, log marginal likelihood) tuple per run, is read by the one nested reader as a
+    # Vector of tuples; its elements are its rows, r x w, as the C runner reads the field: py115 failed shape [] against
+    # [1, -1] and p3gp 0 elements against 4. Items keep the type they share, else the promotion of theirs)
+    if x isa AbstractVector && !isempty(x) &&
+       all(e -> (e isa Tuple || e isa AbstractVector) && !isempty(e) && all(i -> i isa Real, e), x) &&
+       all(e -> length(e) == length(x[1]), x)
+        T = mapreduce(e -> mapreduce(typeof, promote_type, e), promote_type, x)
+        x = T[x[i][j] for i in eachindex(x), j in 1:length(x[1])]
+    end
     if x isa Number
         return McField(get(MC_DTYPE_WORDS, typeof(x), string(typeof(x))), Int[], rowmajor(x), nothing, x,
                        mc_stored_words([x]), mc_size_of(typeof(x)))
