@@ -51,7 +51,7 @@ from core.member_abi import (
     MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE,
     MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
-    member_dtype_bytes,
+    member_dtype_bytes, member_outputs_in_result, MEMBER_OP_OUTPUTS,
 )
 from core.member_convert import member_convert
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1370,8 +1370,11 @@ def _causal_member(operation: Int, address: Int) raises -> Int:
         _export(slot, call[])
     elif operation == MEMBER_OP_IMPORT:
         _import(slot, call[])
+    elif operation == MEMBER_OP_OUTPUTS:
+        # every method keeps its outputs in a RESULT (module note); nothing is sized before a call, said in those words so
+        # the presented form is the RESULT's (lane w17-core; was member_unsupported's "has no operation 8")
+        member_outputs_in_result(causal_kind_name(slot[].kind))
     else:
-        # OUTPUTS included: every method keeps its outputs in a RESULT (module note); nothing is sized before a call
         member_unsupported(causal_kind_name(slot[].kind), operation)
     return 0
 

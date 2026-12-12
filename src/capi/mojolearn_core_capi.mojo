@@ -3262,8 +3262,11 @@ def _member_outputs_locked(family: Int, state: Int, op: Int, flags: Int, rows: I
         # the member's answer; a classifier fitted on labels answers PREDICT in the labels' dtype (ABI 6; TEXT labels:
         # the class index); a query by its schema method's size rule (X's steps are validated as the call validates
         # them; `features` is the caller's per-step width, as the member's OUTPUTS reads it)
+        # lane w17-core: X's steps reach the sizing, as mojolearn_member_output_form passes them (they were read from
+        # flags and dropped: c.log 'restore Xdawn: the width of transform_into='csp_space' is n_components x the times
+        # of X' for a rank-3 X whose call takes the same flags)
         var answer = member_host_outputs_sized(entry[].plan, entry[].record, entry[].state, op, query - 1, rows,
-                                               features, targets)
+                                               features, targets, steps)
         _put_or_skip(out_rows, answer[0])
         _put(out_cols, answer[1])
         _put_or_skip(out_dtype, answer[2])

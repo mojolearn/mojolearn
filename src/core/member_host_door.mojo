@@ -3303,8 +3303,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             # call (an unfitted state, in Python's words) and stands
             var why = String(error)
             _keywords_first(record, m, call, keys, values)  # lane fix-csmoke: a bad keyword's words first
+            # (lane w17-core: or the words of a member that sizes nothing before its call, `member_outputs_in_result`)
             if why.startswith("member ABI:") or (why.startswith("AttributeError: a ")
-                                                   and why.find(" member has no ") >= 0):
+                                                   and why.find(" member has no ") >= 0) or (
+                    why.find(MEMBER_NOT_SIZED_BEFORE_CALL) >= 0):
                 raise Error(_unsized(e.name, method.name))
             raise error^
         if ask.dst.rows <= 0 or ask.out_cols <= 0:
@@ -4008,8 +4010,9 @@ def _x_optional(record: MemberSchemaRecord, operation: Int) raises -> Bool:
 #: The words of `member_host_outputs_sized`'s refusal of an output its call sizes (a query method whose schema size
 #: rule is neither base, scalar nor square: staged_predict, apply, sample_y, mahalanobis ...). core/
 #: member_present_entry.mojo `member_present_output_into` presents such an output as a RESULT of unknown width on the
-#: same words (audit fix-py-conf), as the fit-output ask does on `_WIDTH_AFTER_FIT`
-comptime MEMBER_NOT_SIZED_BEFORE_CALL = "is not sized before the call"
+#: same words (audit fix-py-conf), as the fit-output ask does on `_WIDTH_AFTER_FIT`. Lane w17-core: defined in
+#: core/member_abi.mojo, so a member that sizes nothing before its call (`member_outputs_in_result`) says the same words
+from core.member_abi import MEMBER_NOT_SIZED_BEFORE_CALL
 
 
 def member_host_query_sized(plan: MemberPlan, state: Int, operation: Int, query: Int, rows: Int, features: Int,

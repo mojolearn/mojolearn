@@ -80,7 +80,7 @@ from core.member_abi import (
     MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, member_publish,
-    member_call_from_spans, member_unsupported,
+    member_call_from_spans, member_unsupported, member_outputs_in_result,
 )
 from core.member_families import MEMBER_FAMILY_SURVX
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1409,7 +1409,9 @@ def _survx_member(operation: Int, address: Int) raises -> Int:
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
-        member_unsupported("survx", operation)  # every read keeps its output in a RESULT (module note)
+        # every read keeps its output in a RESULT (module note): sized by its call, said in those words, so the
+        # presented form is the RESULT's (lane w17-core; was member_unsupported's "has no operation 8")
+        member_outputs_in_result("survx")
     var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind
     var who = _who(kind)
