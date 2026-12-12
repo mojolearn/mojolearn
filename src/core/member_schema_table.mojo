@@ -5060,6 +5060,7 @@ def _estimator_4() -> SchemaEstimator:
     m1.out_dtypes.append(0)
     m1.out_ranks.append(-2)
     m1.out_blocks.append(75)
+    m1.out_absent_when_empty = 4095
     m1.out_roles.append(0)
     m1.out_roles.append(0)
     m1.out_roles.append(0)
@@ -5104,6 +5105,7 @@ def _estimator_4() -> SchemaEstimator:
     m2.out_dtypes.append(3)
     m2.out_ranks.append(-2)
     m2.out_blocks.append(80)
+    m2.out_absent_when_empty = 31
     m2.out_roles.append(0)
     m2.out_roles.append(0)
     m2.out_roles.append(0)
