@@ -32,7 +32,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 806803737003406180;
+pub const SCHEMA_HASH: i64 = 359967132055714115;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -2988,7 +2988,7 @@ crate::runtime::estimator_type! {
 
 impl BaggingClassifierBuilder {
     crate::runtime::setters! {
-        #[doc = " The member to clone. None uses DecisionTreeClassifier(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator. Python default: `None`."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
+        #[doc = " The member to clone; any classifier. None uses DecisionTreeClassifier(). Python default: `None`."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
         #[doc = " Number of members; must be at least 1. Python default: `10`."] n_estimators(i64) c"n_estimators" => |value| Value::Int(value);
         #[doc = " Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given. Python default: `None`."] max_samples(impl Into<Value>) c"max_samples" => |value| value.into();
         #[doc = " Features drawn for each member: an int count, or a fraction in (0, 1] of the features. Python default: `1.0`."] max_features(impl Into<Value>) c"max_features" => |value| value.into();
@@ -3039,6 +3039,7 @@ impl BaggingClassifier {
         #[doc = " Out-of-bag class scores, normalized per row; present when oob_score=True. A row that no member left out gets the uniform 1 / n_classes (`[n,c]`, F64)."] ro oob_decision_function_() -> Matrix<f64> = attribute_matrix(c"oob_decision_function_");
         #[doc = " The fitted members: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
         #[doc = " The feature indices each member was fitted on (`[f]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_features_() -> FunctionOutput = attribute_nested(c"estimators_features_");
+        #[doc = " The row indices each member was fitted on (its in-bag samples, repeats included) (`[s]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_samples_() -> FunctionOutput = attribute_nested(c"estimators_samples_");
         #[doc = " The number of members the last fit built and the time in milliseconds its member loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
     }
 
@@ -3059,7 +3060,7 @@ crate::runtime::estimator_type! {
 
 impl BaggingRegressorBuilder {
     crate::runtime::setters! {
-        #[doc = " The member to clone. None uses DecisionTreeRegressor(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator. Python default: `None`."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
+        #[doc = " The member to clone; any regressor. None uses DecisionTreeRegressor(). Python default: `None`."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
         #[doc = " Number of members; must be at least 1. Python default: `10`."] n_estimators(i64) c"n_estimators" => |value| Value::Int(value);
         #[doc = " Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given. Python default: `None`."] max_samples(impl Into<Value>) c"max_samples" => |value| value.into();
         #[doc = " Features drawn for each member: an int count, or a fraction in (0, 1] of the features. Python default: `1.0`."] max_features(impl Into<Value>) c"max_features" => |value| value.into();
@@ -3106,6 +3107,7 @@ impl BaggingRegressor {
         #[doc = " Out-of-bag prediction of each row; present when oob_score=True (`[n]`, F64)."] ro oob_prediction_() -> Matrix<f64> = attribute_matrix(c"oob_prediction_");
         #[doc = " The fitted members: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
         #[doc = " The feature indices each member was fitted on (`[f]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_features_() -> FunctionOutput = attribute_nested(c"estimators_features_");
+        #[doc = " The row indices each member was fitted on (its in-bag samples, repeats included) (`[s]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_samples_() -> FunctionOutput = attribute_nested(c"estimators_samples_");
         #[doc = " The number of members the last fit built and the time in milliseconds its member loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
     }
 

@@ -214,7 +214,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 806803737003406180LL;
+inline constexpr std::int64_t schema_hash = 359967132055714115LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -2304,7 +2304,7 @@ public:
 class BaggingClassifier : public Model {
 public:
     struct Params {
-        std::optional<Value> estimator;  ///< estimator or None, default None: The member to clone. None uses DecisionTreeClassifier(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator.
+        std::optional<Value> estimator;  ///< estimator or None, default None: The member to clone; any classifier. None uses DecisionTreeClassifier().
         std::optional<Value> n_estimators;  ///< int, default 10: Number of members; must be at least 1.
         std::optional<Value> max_samples;  ///< int or float or None, default None: Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given.
         std::optional<Value> max_features;  ///< int or float, default 1.0: Features drawn for each member: an int count, or a fraction in (0, 1] of the features.
@@ -2342,6 +2342,7 @@ public:
     double oob_score_() { return scalar_attribute("oob_score_"); }  ///< oob_score_: Out-of-bag accuracy; present when oob_score=True.
     template <class T = double> Matrix<T> oob_decision_function_() { return attribute<T>("oob_decision_function_"); }  ///< oob_decision_function_: Out-of-bag class scores, normalized per row; present when oob_score=True. A row that no member left out gets the uniform 1 / n_classes.
     NestedValue estimators_features_() { return nested_attribute("estimators_features_"); }  ///< estimators_features_: The feature indices each member was fitted on. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue estimators_samples_() { return nested_attribute("estimators_samples_"); }  ///< estimators_samples_: The row indices each member was fitted on (its in-bag samples, repeats included). Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
 
@@ -2353,7 +2354,7 @@ public:
 class BaggingRegressor : public Model {
 public:
     struct Params {
-        std::optional<Value> estimator;  ///< estimator or None, default None: The member to clone. None uses DecisionTreeRegressor(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator.
+        std::optional<Value> estimator;  ///< estimator or None, default None: The member to clone; any regressor. None uses DecisionTreeRegressor().
         std::optional<Value> n_estimators;  ///< int, default 10: Number of members; must be at least 1.
         std::optional<Value> max_samples;  ///< int or float or None, default None: Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given.
         std::optional<Value> max_features;  ///< int or float, default 1.0: Features drawn for each member: an int count, or a fraction in (0, 1] of the features.
@@ -2386,6 +2387,7 @@ public:
     double oob_score_() { return scalar_attribute("oob_score_"); }  ///< oob_score_: Out-of-bag R^2; present when oob_score=True.
     template <class T = double> Matrix<T> oob_prediction_() { return attribute<T>("oob_prediction_"); }  ///< oob_prediction_: Out-of-bag prediction of each row; present when oob_score=True.
     NestedValue estimators_features_() { return nested_attribute("estimators_features_"); }  ///< estimators_features_: The feature indices each member was fitted on. Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
+    NestedValue estimators_samples_() { return nested_attribute("estimators_samples_"); }  ///< estimators_samples_: The row indices each member was fitted on (its in-bag samples, repeats included). Python's container as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
     NestedValue fit_loop_() { return nested_attribute("fit_loop_"); }  ///< fit_loop_: The number of members the last fit built and the time in milliseconds its member loop took. Python's tuple as the core nests it (NestedValue: a tuple / list of items, one per row, or a sparse matrix: sparse()).
 };
 
@@ -2480,7 +2482,7 @@ public:
     explicit GridSearchCV(const Params &params) : Model("GridSearchCV", params.pack()) {}  ///< A new unfitted model (its required parameters must be set).
     static constexpr const char *python_class = "GridSearchCV"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-meta-1";
     explicit GridSearchCV(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    GridSearchCV &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core. Keywords (by name): groups (array or list of numbers or None, default None): Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY)..
+    GridSearchCV &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core. Keywords (by name): groups (array or list of numbers or None, default None): Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY)..
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = double> Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
@@ -2519,7 +2521,7 @@ public:
     explicit RandomizedSearchCV(const Params &params) : Model("RandomizedSearchCV", params.pack()) {}  ///< A new unfitted model (its required parameters must be set).
     static constexpr const char *python_class = "RandomizedSearchCV"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-meta-1";
     explicit RandomizedSearchCV(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    RandomizedSearchCV &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core. Keywords (by name): groups (array or list of numbers or None, default None): Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY)..
+    RandomizedSearchCV &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_CODES | MOJOLEARN_INPUT_Y_LABELS | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it; y is the class labels, numbers (float, double, int32 or int64) or text (std::vector<std::string>, TextLabels), encoded by the core. Keywords (by name): groups (array or list of numbers or None, default None): Group labels for a splitter that reads them (GroupKFold, LeaveOneGroupOut, ...); ignored by any other cv. C: integer group ids, one per row (MOJOLEARN_VALUE_NUMBERS or _ARRAY)..
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = double> Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict_proba(X): F64 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.

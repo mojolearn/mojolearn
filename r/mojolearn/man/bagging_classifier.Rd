@@ -7,7 +7,7 @@
 bagging_classifier(estimator = NULL, n_estimators = 10, ..., max_samples = NULL, max_features = 1.0, bootstrap = TRUE, bootstrap_features = FALSE, oob_score = FALSE, warm_start = FALSE, n_jobs = NULL, random_state = NULL, verbose = 0, numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{estimator}{The member to clone. None uses DecisionTreeClassifier(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator (default NULL).}
+\item{estimator}{The member to clone; any classifier. None uses DecisionTreeClassifier() (default NULL).}
 \item{n_estimators}{Number of members; must be at least 1 (default 10).}
 \item{max_samples}{Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given (default NULL).}
 \item{max_features}{Features drawn for each member: an int count, or a fraction in (0, 1] of the features (default 1.0).}

@@ -1271,14 +1271,14 @@ end QuadraticDiscriminantAnalysis
 
 /-- A bagging ensemble of classifiers.
 
-Make it with `BaggingClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `setEstimators`. Fitted attributes: `classes_`, `nClasses_`, `nFeaturesIn_`, `oobScore_`, `oobDecisionFunction_`, `estimators_`, `estimatorsFeatures_`, `fitLoop_`. -/
+Make it with `BaggingClassifier.new`. Methods: `fit`, `predict`, `predictProba`, `score`, `setEstimators`. Fitted attributes: `classes_`, `nClasses_`, `nFeaturesIn_`, `oobScore_`, `oobDecisionFunction_`, `estimators_`, `estimatorsFeatures_`, `estimatorsSamples_`, `fitLoop_`. -/
 mojolearn_model BaggingClassifier
 
 namespace BaggingClassifier
 
 /-- The parameters of `BaggingClassifier` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The member to clone. None uses DecisionTreeClassifier(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator. Default: `none`. -/
+  /-- The member to clone; any classifier. None uses DecisionTreeClassifier(). Default: `none`. -/
   estimator : Arg := .unset
   /-- Number of members; must be at least 1. Default: `10`. -/
   nEstimators : Arg := .unset
@@ -1352,6 +1352,9 @@ def estimators_ (m : BaggingClassifier) : IO Value := Runtime.attr m.model "esti
 /-- The feature indices each member was fitted on. (Python's `estimators_features_`, shape [f].) -/
 def estimatorsFeatures_ (m : BaggingClassifier) : IO Value := Runtime.attr m.model "estimators_features_"
 
+/-- The row indices each member was fitted on (its in-bag samples, repeats included). (Python's `estimators_samples_`, shape [s].) -/
+def estimatorsSamples_ (m : BaggingClassifier) : IO Value := Runtime.attr m.model "estimators_samples_"
+
 /-- The number of members the last fit built and the time in milliseconds its member loop took. (Python's `fit_loop_`, shape [2].) -/
 def fitLoop_ (m : BaggingClassifier) : IO Value := Runtime.attr m.model "fit_loop_"
 
@@ -1363,14 +1366,14 @@ end BaggingClassifier
 
 /-- A bagging ensemble of regressors.
 
-Make it with `BaggingRegressor.new`. Methods: `fit`, `predict`, `score`, `setEstimators`. Fitted attributes: `nFeaturesIn_`, `oobScore_`, `oobPrediction_`, `estimators_`, `estimatorsFeatures_`, `fitLoop_`. -/
+Make it with `BaggingRegressor.new`. Methods: `fit`, `predict`, `score`, `setEstimators`. Fitted attributes: `nFeaturesIn_`, `oobScore_`, `oobPrediction_`, `estimators_`, `estimatorsFeatures_`, `estimatorsSamples_`, `fitLoop_`. -/
 mojolearn_model BaggingRegressor
 
 namespace BaggingRegressor
 
 /-- The parameters of `BaggingRegressor` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- The member to clone. None uses DecisionTreeRegressor(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator. Default: `none`. -/
+  /-- The member to clone; any regressor. None uses DecisionTreeRegressor(). Default: `none`. -/
   estimator : Arg := .unset
   /-- Number of members; must be at least 1. Default: `10`. -/
   nEstimators : Arg := .unset
@@ -1433,6 +1436,9 @@ def estimators_ (m : BaggingRegressor) : IO Value := Runtime.attr m.model "estim
 
 /-- The feature indices each member was fitted on. (Python's `estimators_features_`, shape [f].) -/
 def estimatorsFeatures_ (m : BaggingRegressor) : IO Value := Runtime.attr m.model "estimators_features_"
+
+/-- The row indices each member was fitted on (its in-bag samples, repeats included). (Python's `estimators_samples_`, shape [s].) -/
+def estimatorsSamples_ (m : BaggingRegressor) : IO Value := Runtime.attr m.model "estimators_samples_"
 
 /-- The number of members the last fit built and the time in milliseconds its member loop took. (Python's `fit_loop_`, shape [2].) -/
 def fitLoop_ (m : BaggingRegressor) : IO Value := Runtime.attr m.model "fit_loop_"

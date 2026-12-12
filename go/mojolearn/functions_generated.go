@@ -8841,7 +8841,7 @@ var fnModelSelectionCrossValidate = &function{path: "model_selection.cross_valid
 // Its options: ModelSelectionCrossValidateEstimator, ModelSelectionCrossValidateScoring, ModelSelectionCrossValidateCv, ModelSelectionCrossValidateNJobs, ModelSelectionCrossValidateReturnTrainScore, ModelSelectionCrossValidateReturnEstimator, ModelSelectionCrossValidateReturnIndices, ModelSelectionCrossValidateErrorScore, ModelSelectionCrossValidateDevice.
 // It returns the function's outputs by name: fit_time (data), score_time (data), test_score (data), train_score (data), estimator (data), estimator_family (data), indices_train (data), indices_train_ends (data), indices_test (data), indices_test_ends (data).
 func ModelSelectionCrossValidate(x Array, y Array, groups Array, opts ...Option) (Outputs, error) {
-	return fnModelSelectionCrossValidate.call([]fnArray{{"X", x, 2}, {"y", y, 1}, {"groups", groups, 1}}, opts)
+	return fnModelSelectionCrossValidate.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}, {"groups", groups, 1}}, opts)
 }
 
 // ModelSelectionCrossValidateEstimator sets estimator: An unfitted estimator supported by model selection, by its state handle. Required.
@@ -8892,7 +8892,7 @@ var fnModelSelectionCrossValPredict = &function{path: "model_selection.cross_val
 // Its options: ModelSelectionCrossValPredictEstimator, ModelSelectionCrossValPredictCv, ModelSelectionCrossValPredictNJobs, ModelSelectionCrossValPredictMethod, ModelSelectionCrossValPredictDevice.
 // It returns the function's outputs by name: predictions (data).
 func ModelSelectionCrossValPredict(x Array, y Array, groups Array, opts ...Option) (Outputs, error) {
-	return fnModelSelectionCrossValPredict.call([]fnArray{{"X", x, 2}, {"y", y, 1}, {"groups", groups, 1}}, opts)
+	return fnModelSelectionCrossValPredict.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}, {"groups", groups, 1}}, opts)
 }
 
 // ModelSelectionCrossValPredictEstimator sets estimator: An unfitted estimator providing the requested method, by its state handle. Required.
@@ -9075,7 +9075,7 @@ var fnCrossValScore = &function{path: "cross_val_score"}
 // Its options: CrossValScoreEstimator, CrossValScoreCv, CrossValScoreScoring, CrossValScoreNJobs, CrossValScoreErrorScore, CrossValScoreDevice.
 // It returns the function's outputs by name: scores (data).
 func CrossValScore(x Array, y Array, groups Array, opts ...Option) (Outputs, error) {
-	return fnCrossValScore.call([]fnArray{{"X", x, 2}, {"y", y, 1}, {"groups", groups, 1}}, opts)
+	return fnCrossValScore.call([]fnArray{{"X", x, 2}, {"y", y, rank1or2}, {"groups", groups, 1}}, opts)
 }
 
 // CrossValScoreEstimator sets estimator: An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's state is not fitted). Required.

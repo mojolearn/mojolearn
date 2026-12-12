@@ -20,7 +20,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 806803737003406180
+const schemaHash int64 = 359967132055714115
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -4588,7 +4588,7 @@ type BaggingClassifier struct {
 	fitLoopAttr
 }
 type BaggingClassifierParams struct {
-	Estimator         Opt[Estimator] `ml:"estimator"`          // The member to clone. None uses DecisionTreeClassifier(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator. Default: None.
+	Estimator         Opt[Estimator] `ml:"estimator"`          // The member to clone; any classifier. None uses DecisionTreeClassifier(). Default: None.
 	NEstimators       Opt[int]       `ml:"n_estimators"`       // Number of members; must be at least 1. Default: 10.
 	MaxSamples        Opt[Value]     `ml:"max_samples"`        // Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given. Default: None.
 	MaxFeatures       Opt[Value]     `ml:"max_features"`       // Features drawn for each member: an int count, or a fraction in (0, 1] of the features. Default: 1.0.
@@ -4649,11 +4649,16 @@ func (e *BaggingClassifier) EstimatorsFeatures() (Output, error) {
 	return attributeNested(modelOf(e), "estimators_features_")
 }
 
+// EstimatorsSamples returns the fitted attribute estimators_samples_: The row indices each member was fitted on (its in-bag samples, repeats included). Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *BaggingClassifier) EstimatorsSamples() (Output, error) {
+	return attributeNested(modelOf(e), "estimators_samples_")
+}
+
 var baggingClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var baggingClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var baggingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var baggingClassifierInfo = &estimatorInfo{name: "BaggingClassifier", params: paramsOf[BaggingClassifierParams], wrap: wrapAs[BaggingClassifier], fit: baggingClassifierFitMethod, methods: []*methodInfo{baggingClassifierFitMethod, baggingClassifierPredictMethod, baggingClassifierPredictProbaMethod, baggingClassifierScoreMethod, baggingClassifierSetEstimatorsMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "oob_score_", "oob_decision_function_", "estimators_", "estimators_features_", "fit_loop_"}}
+var baggingClassifierInfo = &estimatorInfo{name: "BaggingClassifier", params: paramsOf[BaggingClassifierParams], wrap: wrapAs[BaggingClassifier], fit: baggingClassifierFitMethod, methods: []*methodInfo{baggingClassifierFitMethod, baggingClassifierPredictMethod, baggingClassifierPredictProbaMethod, baggingClassifierScoreMethod, baggingClassifierSetEstimatorsMethod}, attributes: []string{"classes_", "n_classes_", "n_features_in_", "oob_score_", "oob_decision_function_", "estimators_", "estimators_features_", "estimators_samples_", "fit_loop_"}}
 
 // BaggingRegressor is A bagging ensemble of regressors.
 //
@@ -4669,7 +4674,7 @@ type BaggingRegressor struct {
 	fitLoopAttr
 }
 type BaggingRegressorParams struct {
-	Estimator         Opt[Estimator] `ml:"estimator"`          // The member to clone. None uses DecisionTreeRegressor(). Must be a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator. Default: None.
+	Estimator         Opt[Estimator] `ml:"estimator"`          // The member to clone; any regressor. None uses DecisionTreeRegressor(). Default: None.
 	NEstimators       Opt[int]       `ml:"n_estimators"`       // Number of members; must be at least 1. Default: 10.
 	MaxSamples        Opt[Value]     `ml:"max_samples"`        // Rows drawn for each member: None draws as many rows as X has; an int is a count; a float in (0, 1] is a fraction of the rows, or of the sum of sample_weight when it is given. Default: None.
 	MaxFeatures       Opt[Value]     `ml:"max_features"`       // Features drawn for each member: an int count, or a fraction in (0, 1] of the features. Default: 1.0.
@@ -4730,10 +4735,15 @@ func (e *BaggingRegressor) EstimatorsFeatures() (Output, error) {
 	return attributeNested(modelOf(e), "estimators_features_")
 }
 
+// EstimatorsSamples returns the fitted attribute estimators_samples_: The row indices each member was fitted on (its in-bag samples, repeats included). Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
+func (e *BaggingRegressor) EstimatorsSamples() (Output, error) {
+	return attributeNested(modelOf(e), "estimators_samples_")
+}
+
 var baggingRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var baggingRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var baggingRegressorInfo = &estimatorInfo{name: "BaggingRegressor", params: paramsOf[BaggingRegressorParams], wrap: wrapAs[BaggingRegressor], fit: baggingRegressorFitMethod, methods: []*methodInfo{baggingRegressorFitMethod, baggingRegressorPredictMethod, baggingRegressorScoreMethod, baggingRegressorSetEstimatorsMethod}, attributes: []string{"n_features_in_", "oob_score_", "oob_prediction_", "estimators_", "estimators_features_", "fit_loop_"}}
+var baggingRegressorInfo = &estimatorInfo{name: "BaggingRegressor", params: paramsOf[BaggingRegressorParams], wrap: wrapAs[BaggingRegressor], fit: baggingRegressorFitMethod, methods: []*methodInfo{baggingRegressorFitMethod, baggingRegressorPredictMethod, baggingRegressorScoreMethod, baggingRegressorSetEstimatorsMethod}, attributes: []string{"n_features_in_", "oob_score_", "oob_prediction_", "estimators_", "estimators_features_", "estimators_samples_", "fit_loop_"}}
 
 // AdaBoostClassifier is An AdaBoost classifier (SAMME).
 //

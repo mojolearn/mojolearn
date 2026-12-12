@@ -3184,7 +3184,7 @@ s.param_types = {'estimator|None', 'int', 'int|float|None', 'int|float', 'bool',
     'int', 'str|None', 'str|None'};
 s.readings = {'estimator', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'classes_', 'n_classes_', 'n_features_in_', 'oob_score_', 'oob_decision_function_', 'estimators_', ...
-    'estimators_features_', 'fit_loop_'};
+    'estimators_features_', 'estimators_samples_', 'fit_loop_'};
 s.states = {'estimators_'};
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);
@@ -3227,7 +3227,8 @@ s.param_names = {'estimator', 'n_estimators', 'max_samples', 'max_features', 'bo
 s.param_types = {'estimator|None', 'int', 'int|float|None', 'int|float', 'bool', 'bool', 'bool', 'bool', 'int|None', 'int|None', ...
     'int', 'str|None', 'str|None'};
 s.readings = {'estimator', '', '', '', '', '', '', '', '', '', '', '', ''};
-s.attributes = {'n_features_in_', 'oob_score_', 'oob_prediction_', 'estimators_', 'estimators_features_', 'fit_loop_'};
+s.attributes = {'n_features_in_', 'oob_score_', 'oob_prediction_', 'estimators_', 'estimators_features_', ...
+    'estimators_samples_', 'fit_loop_'};
 s.states = {'estimators_'};
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);

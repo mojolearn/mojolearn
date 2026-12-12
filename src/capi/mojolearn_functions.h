@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 563
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 806803737003406180LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 359967132055714115LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -4191,7 +4191,7 @@
 /* model_selection.cross_validate: Evaluate one or more scores by cross-validation, with fit and score times.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
  *   array  X                    x          F32 [n,d]
- *   array  y                    y          labels [n] (optional)
+ *   array  y                    y          labels [n] or [n,t] (optional)
  *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
  *   value  estimator            estimator              construct default null
  *   value  scoring              scorer                 construct default null
@@ -4218,7 +4218,7 @@
 /* model_selection.cross_val_predict: Return each row's prediction from the fold that held it out.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  X                    x          F32 [n,d]
- *   array  y                    y          labels [n] (optional)
+ *   array  y                    y          labels [n] or [n,t] (optional)
  *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
  *   value  estimator            estimator              construct default null
  *   value  cv                   cv                     construct default null
@@ -4294,7 +4294,7 @@
 /* cross_val_score: Evaluate an estimator by cross-validation and return one score per fold.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles; every output in the RESULT
  *   array  X                    x          F32 [n,d]
- *   array  y                    y          labels [n]
+ *   array  y                    y          labels [n] or [n,t]
  *   array  groups               labels     F32/F64/I32/I64 [n] (optional)
  *   value  estimator            estimator              construct default null
  *   value  cv                   cv                     construct default null

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 806803737003406180LL
+#define MOJOLEARN_SCHEMA_HASH 359967132055714115LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -1652,6 +1652,7 @@
  *   oob_decision_function_ MOJOLEARN_BLOCK_FAMILY+10 [n,c] F64
  *   estimators_            mojolearn_estimator_result [k] I64
  *   estimators_features_   MOJOLEARN_BLOCK_FAMILY+4096 [f] I32
+ *   estimators_samples_    MOJOLEARN_BLOCK_FAMILY+1048576 [s] I32
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+19 [2] F64
  */
 
@@ -1686,6 +1687,7 @@
  *   oob_prediction_        MOJOLEARN_BLOCK_FAMILY+10 [n] F64
  *   estimators_            mojolearn_estimator_result [k] I64
  *   estimators_features_   MOJOLEARN_BLOCK_FAMILY+4096 [f] I32
+ *   estimators_samples_    MOJOLEARN_BLOCK_FAMILY+1048576 [s] I32
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+19 [2] F64
  */
 
@@ -1764,7 +1766,7 @@
  *   return_train_score         ignored                fit       default false
  *   device                     device                 construct default null
  * GridSearchCV methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n]?, *, groups=null) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n,t]?, *, groups=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F64[n,c]
@@ -1803,7 +1805,7 @@
  *   return_train_score         ignored                fit       default false
  *   device                     device                 construct default null
  * RandomizedSearchCV methods:
- *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n]?, *, groups=null) -> self
+ *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n,t]?, *, groups=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F64[n,c]

@@ -898,7 +898,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 806803737003406180
+comptime MOJO_API_SCHEMA_HASH = 359967132055714115
 
 
 trait MojolearnModel:
@@ -6263,6 +6263,14 @@ struct BaggingClassifier(MojolearnModelFile, Movable):
         """The item count of estimators_features_."""
         return self.member.attribute_items(String("estimators_features_"))
 
+    def estimators_samples_(self, item: Int) raises -> List[Float64]:
+        """The row indices each member was fitted on (its in-bag samples, repeats included): item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("estimators_samples_"), item)
+
+    def estimators_samples__count(self) raises -> Int:
+        """The item count of estimators_samples_."""
+        return self.member.attribute_items(String("estimators_samples_"))
+
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
         """The number of members the last fit built and the time in milliseconds its member loop took (Python's tuple, its items in their types)."""
         var r = self.member.attribute_result(String("fit_loop_"))
@@ -6370,6 +6378,14 @@ struct BaggingRegressor(MojolearnModelFile, Movable):
     def estimators_features__count(self) raises -> Int:
         """The item count of estimators_features_."""
         return self.member.attribute_items(String("estimators_features_"))
+
+    def estimators_samples_(self, item: Int) raises -> List[Float64]:
+        """The row indices each member was fitted on (its in-bag samples, repeats included): item `item`, float64 row-major."""
+        return self.member.attribute_item_f64(String("estimators_samples_"), item)
+
+    def estimators_samples__count(self) raises -> Int:
+        """The item count of estimators_samples_."""
+        return self.member.attribute_items(String("estimators_samples_"))
 
     def fit_loop_(self) raises -> Tuple[Int, Float64]:
         """The number of members the last fit built and the time in milliseconds its member loop took (Python's tuple, its items in their types)."""
