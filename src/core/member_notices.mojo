@@ -139,6 +139,12 @@ comptime MEMBER_NOTICE_NUMERIC_SPEED = 24
 #: one per such output. The label's repr is read from the state's record by the renderer (core/member_notice_text.mojo
 #: `member_notices_render_named`, core/outlier_label_decode.mojo `outlier_label_reprs`); b unused.
 comptime MEMBER_NOTICE_RADIUS_OUTLIER = 25
+#: lane w29-device-io (THE DEVICE HAND-OFF, core/member_abi.mojo): a carrier on a GPU route (a Pipeline's fit) keeps step
+#: a's operation b (a MEMBER_OP_* code) on host views because that step's member has no device form of it (its
+#: MEMBER_DEVICE_* capability bit is clear): that step's input or output crosses the bus between two device steps. One
+#: notice per (step, operation) of the fitted chain, raised once per fit in the step's context (the remaining host steps
+#: are visible, never silent). Never raised on the host column. A UserWarning (core/member_notice_text.mojo).
+comptime MEMBER_NOTICE_HOST_STEP = 26
 
 #: The words scikit-learn's cross_val_predict adds to its imbalanced-fold
 #: warning and refusals (model_selection/_validation.py
