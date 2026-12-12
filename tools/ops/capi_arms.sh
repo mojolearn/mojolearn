@@ -130,9 +130,12 @@ if [ "$plat" = linux ]; then
     peak=$(awk -F'\t' -v c="capi-$target" '$1 == c && $2 ~ /^[0-9]+$/ {a = b; b = d; d = $2} END {m = a; if (b > m) m = b; if (d > m) m = d; if (m > 0) print m}' "$SCHED_HOME/peaks.tsv" 2> /dev/null)
     [[ "$peak" =~ ^[0-9]+$ ]] && [ "$peak" -gt 0 ] || peak=$(( 100 * GIB ))
     QUEUE=()
-    for name in "${NAMES[@]}"; do QUEUE+=("arm-$name	capi-$target	$peak"); done
+    # each arm compiles the core: a `lock` unit (tools/ops/box_mem_sched.sh THE BUILD LOCK), so it runs only while this
+    # job holds the box's build lock, its memory and the lock taken in one decision (lane w8-boxlock: the arms took no
+    # lock, so they compiled beside another job's build, the case the lock exists for)
+    for name in "${NAMES[@]}"; do QUEUE+=("arm-$name	capi-$target	$peak	lock"); done
     run_unit() {
-        ( build_arm "${1#arm-}" ) < /dev/null 8>&- 9>&- &
+        ( build_arm "${1#arm-}" ) < /dev/null 7>&- 8>&- 9>&- &
         UNIT_PID=$!
     }
     BUSY_FILE=$RES/busy_cores.txt

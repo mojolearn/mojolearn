@@ -61,7 +61,7 @@
 # Linux, so the loader applies them to the library's own Mojo runtime dependencies too) and LD_LIBRARY_PATH naming
 # both at run time. Such a file is never put in a group program (a group holds core-compiled checks). When the library
 # is missing, NC_LINK_BUILD_LIB=1 builds it first (tools/ops/capi_build.sh --split, the column's target; serial by
-# nature, one library), under the lock file NC_LINK_LOCK when one is named; otherwise every linked check gets a red
+# nature, one library; on the box under the build lock its job's scheduler holds); otherwise every linked check gets a red
 # result naming the missing library, so a planned check that was not built still reads red. A runner that builds no
 # library by design (the GitHub runners: native-checks.yml) sets NC_LINK_NO_LIBRARY=not-run, and the rows are NOT RUN
 # with that reason instead (tools/ops/native_checks_report.py: shown, never passed, never failed); the box jobs, which
@@ -137,12 +137,10 @@ link_prepare() {
         local target=host
         [ "$1" = cpu ] || target=${NC_LIB_TARGET:-sm_89}
         echo "testsuite link: no lib$LNK_NAME in $LNK_DIR: building it (tools/ops/capi_build.sh --target $target --split)"
-        local build=(env MOJOLEARN_COMPILE_JOBS=1 bash tools/ops/capi_build.sh --target "$target" --mode identical --split
-                     --out-dir "$LNK_DIR")
-        if [ -n "${NC_LINK_LOCK:-}" ]; then
-            build=(flock -w "${BUILD_LOCK_WAIT:-21600}" -E 75 "$NC_LINK_LOCK" "${build[@]}")
-        fi
-        "${build[@]}" > "$TS_OUT/logs/link-library-$1.log" 2>&1 \
+        # (no lock here: on the box the caller's scheduler holds the build lock for this unit, tools/ops/box_mem_sched.sh;
+        # NC_LINK_LOCK, a flock taken here while the unit held its ledger entry, deadlocked cpc1, lane w8-boxlock)
+        env MOJOLEARN_COMPILE_JOBS=1 bash tools/ops/capi_build.sh --target "$target" --mode identical --split \
+            --out-dir "$LNK_DIR" > "$TS_OUT/logs/link-library-$1.log" 2>&1 \
             || echo "testsuite link: the library build failed (rc $?, logs/link-library-$1.log)"
         link_env "$1"
     fi

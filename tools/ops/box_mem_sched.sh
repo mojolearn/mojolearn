@@ -17,19 +17,52 @@
 # $SCHED_HOME/reserve/<tag>-<name> ("<job pid> <estimate kB> <epoch>"). Reservations count against every unit except
 # those of OLDER reservations, so the oldest one always progresses as running units finish (no deadlock): one per job.
 #
+#
+# THE BUILD LOCK (lane w8-boxlock, 2026-12-12; the rule is in tools/ops/build_lock_lib.sh's header). A unit whose QUEUE
+# line carries a fourth field `lock` compiles, so it runs only while this job holds the box's build lock
+# ($SCHED_HOME/build.lock). It is admitted when its memory fits AND the lock is this job's or free at that moment
+# (`build_lock_try`, never a wait), both decided under the ledger's lock, so its ledger entry is written only when the
+# lock is granted. The job holds the lock (fd SCHED_LOCK_FD, 7) while any of its lock units runs, and releases it when
+# the last one ends. A lock unit that cannot have the lock writes no reservation (and drops one it held); one that
+# waited BUILD_LOCK_WAIT seconds (21600) for the lock ends rc 75 with the holder named. On cpc1 (2026-12-12) one job's
+# compile units held 37.5 GiB of ledger entries while they waited in `flock` for the lock, and the lock's holder waited
+# for that memory: 1 h 40 min with 32 idle cores.
+#
+# DEADLOCK (same lane). Each job writes $SCHED_HOME/state/<tag> ("<job pid> <stalled since, epoch or 0> <queued>"). A job
+# is stalled while it has queued units and none running. When it has been stalled SCHED_DEADLOCK_S (600 s) and another
+# live job on the box has too (and no third process holds the build lock they may wait on: a stalled scheduler job
+# never holds it), its minute report prints a DEADLOCK line naming both jobs, the build lock's holder and
+# every ledger entry and reservation, and the job whose stall began later ends its waiting units with rc
+# SCHED_DEADLOCK_RC (76) and the line as their reason, so the queue reads red instead of idle; the other keeps waiting.
+#
+# UNIT MEMORY THAT GROWS. A unit is started with SCHED_LEDGER_ENTRY (its ledger file) and SCHED_BUDGET_KB exported: a
+# unit that runs its own memory gate (tools/ops/capi_split.py build, through capi_build.sh --split) admits its compiles
+# within the box's budget less every other entry and reservation, and rewrites its entry to what it runs (never below the
+# estimate it was admitted with), so the other jobs see its real reservation.
+#
 # The caller sets SCHED_HOME, SCHED_TAG (unique per job), RES, BUDGET_KB, TOTAL_KB, CORES, BUSY_FILE (the busy_sampler
-# file of tools/ops/box_cores_lib.sh) and QUEUE (array of "name<TAB>class<TAB>estimate kB" in start order), and defines
+# file of tools/ops/box_cores_lib.sh) and QUEUE (array of "name<TAB>class<TAB>estimate kB[<TAB>lock]" in start order),
+# and defines
 #   say <text>                 a log line
-#   run_unit <name>            starts the unit in the background FROM THIS SHELL with fds 8 and 9 closed, sets UNIT_PID
-#                              (empty when it cannot start); the unit writes $RES/rc/<name> when it is over
+#   run_unit <name>            starts the unit in the background FROM THIS SHELL with fds 7, 8 and 9 closed, sets
+#                              UNIT_PID (empty when it cannot start); the unit writes $RES/rc/<name> when it is over
 #   sched_on_done <name> <rc>  optional: called once per finished unit; may queue more units with sched_front
 #   sched_pending_note         optional: prints why more work is still to come (e.g. "check slices wait for the build")
-# Optional: SCHED_TICK (2 s), SCHED_REPORT_S (60 s), SCHED_RESERVE_S (300 s).
-# Results: $RES/rc/<name> (by the units), $RES/notrun/<name> (the reason a unit never started).
+# Optional: SCHED_TICK (2 s), SCHED_REPORT_S (60 s), SCHED_RESERVE_S (300 s), SCHED_DEADLOCK_S (600 s).
+# Results: $RES/rc/<name> (by the units; 75 or 76 by the scheduler for a unit it ended unstarted), $RES/notrun/<name>
+# (the reason a unit never started). SCHED_DEADLOCK is 1 after the loop when this job ended units on a deadlock.
 
 SCHED_GIB=1048576
-declare -gA SCHED_PID=() SCHED_SINCE=()
+declare -gA SCHED_PID=() SCHED_SINCE=() SCHED_LOCKED=() SCHED_LOCKWAIT=()
 SCHED_MY_RESERVE=''
+SCHED_LOCK_FD=${SCHED_LOCK_FD:-7}
+SCHED_LOCK_HELD=0
+SCHED_STALL_SINCE=0
+SCHED_DEADLOCK=0
+SCHED_DEADLOCK_SAID=''
+SCHED_DEADLOCK_RC=76
+# shellcheck source=build_lock_lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/build_lock_lib.sh"
 
 sched_front() { QUEUE=("$@" ${QUEUE[@]+"${QUEUE[@]}"}); }
 sched_gib() { awk -v k="$1" 'BEGIN {printf "%.1f", k / 1048576}'; }
@@ -62,11 +95,76 @@ sched_held_ahead() {  # <my reservation file or ''>: kB held by live reservation
 
 sched_running_names() { local n out=''; for n in "${!SCHED_PID[@]}"; do out="$out $n"; done; echo "${out# }"; }
 
+sched_holders() {  # every live ledger entry and reservation on the box (the DEADLOCK line names them)
+    local f p kb out=''
+    for f in "$SCHED_HOME"/ledger/* "$SCHED_HOME"/reserve/*; do
+        [ -f "$f" ] || continue
+        read -r p kb _ < "$f" 2> /dev/null || continue
+        [[ "$kb" =~ ^[0-9]+$ ]] || continue
+        out="$out ${f#"$SCHED_HOME"/} $(sched_gib "$kb") GiB (pid $p);"
+    done
+    echo "memory held:${out:- none}"
+}
+
+# THE ONE ORDER OF MEMORY AND THE BUILD LOCK (header): these three are the only places the scheduler touches the lock
+sched_lock_get() {  # 0 when this job holds the build lock, taken now and at once if it was free; never a wait
+    [ "$SCHED_LOCK_HELD" = 1 ] && return 0
+    build_lock_try "$SCHED_LOCK_FD" || return 1
+    SCHED_LOCK_HELD=1
+}
+sched_lock_free() {  # 0 when this job holds the build lock or nobody does (probed in a subshell, not kept)
+    [ "$SCHED_LOCK_HELD" = 1 ] && return 0
+    ( exec 6>> "$BUILD_LOCK" && flock -n 6 ) 2> /dev/null
+}
+sched_lock_drop() {  # releases the build lock when no running unit of this job needs it
+    [ "$SCHED_LOCK_HELD" = 1 ] && [ ${#SCHED_LOCKED[@]} -eq 0 ] || return 0
+    build_lock_release "$SCHED_LOCK_FD"; SCHED_LOCK_HELD=0
+}
+
+sched_state() {  # this job's line for the other jobs' DEADLOCK check
+    echo "$$ $SCHED_STALL_SINCE ${#QUEUE[@]}" > "$SCHED_HOME/state/$SCHED_TAG"
+}
+
+sched_deadlock_check() {  # (header: DEADLOCK) from the minute report only
+    local after=${SCHED_DEADLOCK_S:-600} now f p since peer='' psince=0 what line name
+    [ "$SCHED_STALL_SINCE" != 0 ] || return 0
+    now=$(date +%s)
+    [ $(( now - SCHED_STALL_SINCE )) -ge "$after" ] || return 0
+    for f in "$SCHED_HOME"/state/*; do
+        [ -f "$f" ] && [ "${f##*/}" != "$SCHED_TAG" ] || continue
+        read -r p since _ < "$f" 2> /dev/null || continue
+        if ! [[ "$p" =~ ^[0-9]+$ ]] || ! kill -0 "$p" 2> /dev/null; then rm -f "$f"; continue; fi
+        [[ "$since" =~ ^[0-9]+$ ]] && [ "$since" -gt 0 ] && [ $(( now - since )) -ge "$after" ] || continue
+        peer=${f##*/}; psince=$since; break
+    done
+    [ -n "$peer" ] || return 0
+    # a stalled scheduler job never holds the build lock (it holds it only while a unit of its own runs), so a lock held
+    # now is a third process's (tools/ops/compile_round_job.sh's build): both wait on it, bounded by BUILD_LOCK_WAIT
+    sched_lock_free || return 0
+    what="DEADLOCK: job $SCHED_TAG (no running unit, nothing started for $(( now - SCHED_STALL_SINCE )) s, ${#QUEUE[@]} queued) and job $peer (the same for $(( now - psince )) s) wait on each other; build lock $(build_lock_holders); $(sched_holders)"
+    # the job whose stall began later (a tie: the later tag) ends its waiting units, so the other can move
+    if [ "$SCHED_STALL_SINCE" -gt "$psince" ] || { [ "$SCHED_STALL_SINCE" -eq "$psince" ] && [[ "$SCHED_TAG" > "$peer" ]]; }; then
+        say "$what; this job ends its ${#QUEUE[@]} waiting unit(s) with rc $SCHED_DEADLOCK_RC"
+        for line in ${QUEUE[@]+"${QUEUE[@]}"}; do
+            IFS=$'\t' read -r name _ <<< "$line"
+            echo "$what" > "$RES/notrun/$name"; echo "$SCHED_DEADLOCK_RC" > "$RES/rc/$name"
+        done
+        QUEUE=(); SCHED_DEADLOCK=1
+        [ -z "$SCHED_MY_RESERVE" ] || { rm -f "$SCHED_MY_RESERVE"; SCHED_MY_RESERVE=''; }
+    elif [ "$SCHED_DEADLOCK_SAID" != "$peer" ]; then
+        SCHED_DEADLOCK_SAID=$peer
+        say "$what; job $peer began waiting later and ends its waiting units; this job keeps waiting"
+    fi
+}
+
 sched_loop() {
-    local name class est line rc now used held ok rest started_any min_need last_report busy mine note
+    local name class est needs line rc now used held ok why rest started_any min_need lockwait last_report busy mine note
     local tick=${SCHED_TICK:-2} every=${SCHED_REPORT_S:-60} reserve_after=${SCHED_RESERVE_S:-300}
-    mkdir -p "$SCHED_HOME/ledger" "$SCHED_HOME/reserve" "$RES/rc" "$RES/notrun"
-    last_report=$(date +%s); used=0; held=0; min_need=0; started_any=0
+    local lock_wait=${BUILD_LOCK_WAIT:-21600}
+    BUILD_LOCK=${SCHED_BUILD_LOCK:-$SCHED_HOME/build.lock}; BUILD_LOCK_WHO=${BUILD_LOCK_WHO:-"box job $SCHED_TAG"}
+    mkdir -p "$SCHED_HOME/ledger" "$SCHED_HOME/reserve" "$SCHED_HOME/state" "$RES/rc" "$RES/notrun"
+    last_report=$(date +%s); used=0; held=0; min_need=0; started_any=0; lockwait=0
+    SCHED_STALL_SINCE=0; SCHED_DEADLOCK=0; sched_state
     while [ ${#QUEUE[@]} -gt 0 ] || [ ${#SCHED_PID[@]} -gt 0 ]; do
         # reap
         for name in "${!SCHED_PID[@]}"; do
@@ -75,16 +173,19 @@ sched_loop() {
                 rm -f "$SCHED_HOME/ledger/$SCHED_TAG-$name"
                 rc=$(cat "$RES/rc/$name" 2> /dev/null || echo none)
                 unset "SCHED_PID[$name]"
+                if [ -n "${SCHED_LOCKED[$name]:-}" ]; then unset "SCHED_LOCKED[$name]"; sched_lock_drop; fi
                 say "done $name rc=$rc"
                 if declare -F sched_on_done > /dev/null; then sched_on_done "$name" "$rc"; fi
             fi
         done
-        # admit every queued unit that fits now (a smaller unit may pass a larger one, within the reservations)
-        rest=(); started_any=0; min_need=0; now=$(date +%s)
+        # admit every queued unit that fits now (a smaller unit may pass a larger one, within the reservations); a lock
+        # unit only with the build lock taken in the same decision (header: THE BUILD LOCK)
+        rest=(); started_any=0; min_need=0; lockwait=0; now=$(date +%s)
         exec 8> "$SCHED_HOME/ledger.lock"; flock 8
         used=$(sched_ledger_sum)
         for line in ${QUEUE[@]+"${QUEUE[@]}"}; do
-            IFS=$'\t' read -r name class est <<< "$line"
+            needs=''
+            IFS=$'\t' read -r name class est needs <<< "$line"
             [ -n "${SCHED_SINCE[$name]:-}" ] || SCHED_SINCE[$name]=$now
             if [ "$est" -gt "$TOTAL_KB" ]; then
                 echo "cannot fit: needs $(sched_gib "$est") GiB of $(sched_gib "$TOTAL_KB") (the whole allocation; estimate from $class)" > "$RES/notrun/$name"
@@ -93,21 +194,43 @@ sched_loop() {
             fi
             mine="$SCHED_HOME/reserve/$SCHED_TAG-$name"
             held=$(sched_held_ahead "$mine")
-            ok=0
+            ok=0; why=memory
             if [ "$est" -le "$BUDGET_KB" ]; then [ $(( used + held + est )) -le "$BUDGET_KB" ] && ok=1
             else [ "$used" -eq 0 ] && [ "$held" -eq 0 ] && ok=1; fi
+            if [ "$ok" = 1 ] && [ "$needs" = lock ] && ! sched_lock_get; then ok=0; why=lock; fi
             if [ "$ok" = 1 ]; then
                 UNIT_PID=''
+                # the unit's own memory gate keeps its entry (header: UNIT MEMORY THAT GROWS)
+                export SCHED_LEDGER_ENTRY="$SCHED_HOME/ledger/$SCHED_TAG-$name" SCHED_BUDGET_KB="$BUDGET_KB"
                 run_unit "$name" || UNIT_PID=''
+                export -n SCHED_LEDGER_ENTRY SCHED_BUDGET_KB
                 rm -f "$mine"; [ "$SCHED_MY_RESERVE" != "$mine" ] || SCHED_MY_RESERVE=''
                 if [ -z "$UNIT_PID" ]; then
                     echo "could not start (see the job log)" > "$RES/notrun/$name"; say "NOT RUN $name: could not start"
+                    sched_lock_drop
                     continue
                 fi
                 echo "$UNIT_PID $est" > "$SCHED_HOME/ledger/$SCHED_TAG-$name"
                 SCHED_PID[$name]=$UNIT_PID; started_any=1
+                [ "$needs" = lock ] && { SCHED_LOCKED[$name]=1; unset "SCHED_LOCKWAIT[$name]"; }
                 used=$(( used + est ))
-                say "start $name (estimate $(sched_gib "$est") GiB, waited $(( now - ${SCHED_SINCE[$name]} )) s; reserved now $(sched_gib "$used") of $(sched_gib "$BUDGET_KB") GiB)"
+                say "start $name (estimate $(sched_gib "$est") GiB$([ "$needs" = lock ] && echo ', with the build lock'), waited $(( now - ${SCHED_SINCE[$name]} )) s; reserved now $(sched_gib "$used") of $(sched_gib "$BUDGET_KB") GiB)"
+                continue
+            fi
+            if [ "$needs" = lock ] && { [ "$why" = lock ] || ! sched_lock_free; }; then
+                # waiting for the build lock: no reservation is held meanwhile (one held is dropped)
+                if [ "$SCHED_MY_RESERVE" = "$mine" ]; then
+                    rm -f "$mine"; SCHED_MY_RESERVE=''
+                    say "drop the reservation of $name: another job holds the build lock ($(build_lock_holders))"
+                fi
+                [ -n "${SCHED_LOCKWAIT[$name]:-}" ] || SCHED_LOCKWAIT[$name]=$now
+                if [ $(( now - ${SCHED_LOCKWAIT[$name]} )) -ge "$lock_wait" ]; then
+                    echo "no build lock after $(( now - ${SCHED_LOCKWAIT[$name]} )) s (BUILD_LOCK_WAIT=$lock_wait): $(build_lock_holders)" > "$RES/notrun/$name"
+                    echo 75 > "$RES/rc/$name"
+                    say "NOT RUN $name (rc 75): $(cat "$RES/notrun/$name")"
+                else
+                    rest+=("$line"); lockwait=$(( lockwait + 1 ))
+                fi
                 continue
             fi
             rest+=("$line")
@@ -120,14 +243,22 @@ sched_loop() {
         done
         flock -u 8; exec 8>&-
         QUEUE=(${rest[@]+"${rest[@]}"})
+        # stalled: units queued and none running (header: DEADLOCK)
+        if [ ${#SCHED_PID[@]} -eq 0 ] && [ ${#QUEUE[@]} -gt 0 ]; then
+            [ "$SCHED_STALL_SINCE" != 0 ] || { SCHED_STALL_SINCE=$now; sched_state; }
+        elif [ "$SCHED_STALL_SINCE" != 0 ]; then
+            SCHED_STALL_SINCE=0; sched_state
+        fi
         now=$(date +%s)
         if [ $(( now - last_report )) -ge "$every" ]; then
             last_report=$now
+            sched_state
             busy=$(tail -n 1 "$BUSY_FILE" 2> /dev/null); [ -n "$busy" ] || busy='?'
             say "BUSY $busy of $CORES cores; running ${#SCHED_PID[@]} ($(sched_running_names)); queued ${#QUEUE[@]}; reserved $(sched_gib "$used") of $(sched_gib "$BUDGET_KB") GiB on the box"
             if [[ "$busy" =~ ^[0-9.]+$ ]] && awk -v b="$busy" -v c="$CORES" 'BEGIN {exit !(b < 0.8 * c)}'; then
                 if [ ${#QUEUE[@]} -gt 0 ] && [ "$started_any" = 0 ]; then
-                    say "BELOW 80%: waiting on memory: ${#QUEUE[@]} unit(s) queued, the smallest needs $(sched_gib "$min_need") GiB; $(sched_gib "$used") GiB reserved by running units on the box, $(sched_gib "$(sched_held_ahead '')") GiB held for waiting units, budget $(sched_gib "$BUDGET_KB") GiB"
+                    [ "$lockwait" = 0 ] || say "BELOW 80%: waiting on the build lock: $lockwait unit(s), no memory reserved for them; $(build_lock_holders)"
+                    [ "$lockwait" -ge ${#QUEUE[@]} ] || say "BELOW 80%: waiting on memory: $(( ${#QUEUE[@]} - lockwait )) unit(s) queued, the smallest needs $(sched_gib "$min_need") GiB; $(sched_gib "$used") GiB reserved by running units on the box, $(sched_gib "$(sched_held_ahead '')") GiB held for waiting units, budget $(sched_gib "$BUDGET_KB") GiB"
                 elif [ ${#QUEUE[@]} -eq 0 ]; then
                     note=''; declare -F sched_pending_note > /dev/null && note=$(sched_pending_note)
                     say "BELOW 80%: nothing left to start in this job${note:+ ($note)}; its ${#SCHED_PID[@]} running unit(s) use fewer cores than the box"
@@ -135,9 +266,12 @@ sched_loop() {
                     say "BELOW 80%: units were just admitted; ${#QUEUE[@]} still queued"
                 fi
             fi
+            sched_deadlock_check
         fi
         sleep "$tick"
     done
     [ -z "$SCHED_MY_RESERVE" ] || rm -f "$SCHED_MY_RESERVE"
     SCHED_MY_RESERVE=''
+    SCHED_LOCKED=(); sched_lock_drop
+    rm -f "$SCHED_HOME/state/$SCHED_TAG"
 }

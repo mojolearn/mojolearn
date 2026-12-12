@@ -117,7 +117,9 @@ peak_src() {  # <class>: where its estimate comes from
     [ "${n:-0}" -gt 0 ] && echo "measured on this box, largest of the last $(( n < 3 ? n : 3 )) of $n in peaks.tsv" || echo "default, not yet measured"
 }
 QUEUE=()      # pending unit lines, in start order
-[ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/planned.txt" ] && QUEUE+=("build-cpu	build-cpu	$(peak_of build-cpu $(( 40 * GIB )))")
+# (a fourth field `lock`: the unit compiles the core, so tools/ops/box_mem_sched.sh admits it only with the box's build
+# lock taken in the same decision as its memory; THE BUILD LOCK there, lane w8-boxlock)
+[ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/planned.txt" ] && QUEUE+=("build-cpu	build-cpu	$(peak_of build-cpu $(( 40 * GIB )))	lock")
 # THE LINKED CHECKS (lane parity-link, 2026-12-11; tools/ops/native_testsuite.sh header): the check files that import
 # mojo_api link the CPU column's C library and compile no core, so they are a unit of their own beside build-cpu,
 # outside the build lock, reserving one linked compile's peak (NC_TS_LINK_PEAK_MB, default 3000 MB: an estimate until
@@ -135,7 +137,7 @@ if [ "$DO_NATIVE" = 1 ] && [ -s "$RES/plan/planned.txt" ]; then
         LINK_UNIT=link-cpu; QUEUE+=("link-cpu	link-cpu	$(( LINK_JOBS * LINK_PEAK ))")
     else
         LINK_UNIT=libcore-cpu; LIBCORE_EST=$(peak_of libcore-cpu $(( 40 * GIB )))
-        QUEUE+=("libcore-cpu	libcore-cpu	$LIBCORE_EST")
+        QUEUE+=("libcore-cpu	libcore-cpu	$LIBCORE_EST	lock")
         # its link half stays inside that reservation
         LIBCORE_LINK_JOBS=$(( LIBCORE_EST / LINK_PEAK )); [ "$LIBCORE_LINK_JOBS" -le "$LINK_JOBS" ] || LIBCORE_LINK_JOBS=$LINK_JOBS
         [ "$LIBCORE_LINK_JOBS" -ge 1 ] || LIBCORE_LINK_JOBS=1
@@ -167,12 +169,12 @@ run_unit() {
                 [ "$ts_groups" -ge 14 ] || ts_groups=14
             fi
             say "native checks: $ts_groups group programs ($CORES cores)"
-            # ONE BUILD JOB AT A TIME ON THE BOX (lane cicd-eval; tools/ops/capi_release_build_job.sh): the group
-            # compiles wait for $BASE/build.lock, held by any other job's compile stage (cpc1-0001 timed out on its
-            # build while three other builds ran, and `mojo build` segfaulted beside other builds, 2026-12-10)
-            # (audit cicd-eval: a bounded wait, BUILD_LOCK_WAIT seconds, then rc 75 on this row, never an endless
-            # wait behind a hung holder; tools/ops/build_lock_lib.sh says why the lock itself cannot go stale)
-            cmd=(flock -w "${BUILD_LOCK_WAIT:-21600}" -E 75 "$BASE/build.lock" env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER"
+            # ONE BUILD JOB AT A TIME ON THE BOX (lane cicd-eval; `mojo build` segfaulted beside other builds,
+            # 2026-12-10): this unit is a `lock` unit, started only while this job holds $BASE/build.lock (the
+            # scheduler took it with the unit's memory; a wait past BUILD_LOCK_WAIT ends the row rc 75 naming the
+            # holder). It no longer waits in `flock` here: it did so holding its ledger entry, which deadlocked cpc1
+            # on 2026-12-12 (lane w8-boxlock; tools/ops/build_lock_lib.sh THE ORDER)
+            cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER"
                  NC_TS_CACHE="${NC_TS_CACHE-$BASE/ts-cache}" NC_LINK_IN_BUILD=0
                  NC_TS_GROUPS="$ts_groups" NC_TS_UPLOADS="$RES/ts-uploads" bash "$STEPS" build) ;;
         link-cpu)
@@ -180,10 +182,10 @@ run_unit() {
             cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER" MOJOLEARN_LIB_DIR="$LINK_LIB_DIR"
                  NC_LINK_JOBS="$LINK_JOBS" NC_LINK_BUILD_LIB=0 bash "$STEPS" link) ;;
         libcore-cpu)
-            # the CPU column's library first (under the build lock, inside native_testsuite.sh link_prepare), then the
-            # linked checks within this unit's reservation
+            # the CPU column's library first (native_testsuite.sh link_prepare; a `lock` unit, so this job holds the build
+            # lock for it), then the linked checks within this unit's reservation
             cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER" MOJOLEARN_LIB_DIR="$LINK_LIB_DIR"
-                 NC_LINK_JOBS="$LIBCORE_LINK_JOBS" NC_LINK_BUILD_LIB=1 NC_LINK_LOCK="$BASE/build.lock" bash "$STEPS" link) ;;
+                 NC_LINK_JOBS="$LIBCORE_LINK_JOBS" NC_LINK_BUILD_LIB=1 bash "$STEPS" link) ;;
         shard-*)
             cmd=(env TASKS="$(cat "$RES/plan/$name.tasks")" NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu IN_FILTER="$FILTER"
                  IN_TIMEOUT="${NC_TIMEOUT:-900}" bash "$STEPS" shard) ;;
@@ -215,7 +217,7 @@ run_unit() {
     (
         if [ -x /usr/bin/time ]; then /usr/bin/time -v -o "$RES/time/$name.txt" "${cmd[@]}"; else "${cmd[@]}"; fi
         echo $? > "$RES/rc/$name"
-    ) > "$RES/logs/$name.log" 2>&1 < /dev/null 8>&- 9>&- &   # never inherit the ledger lock
+    ) > "$RES/logs/$name.log" 2>&1 < /dev/null 7>&- 8>&- 9>&- &   # never inherit the build lock or the ledger lock
     UNIT_PID=$!
 }
 
@@ -294,6 +296,11 @@ first_error() {  # <log> [<log>...]: the first error line, else the last two lin
     for f in "$@"; do [ -s "$f" ] || continue; tail -n 2 "$f" | tr '\n' ' ' | cut -c1-220; return; done
     echo "no log"
 }
+unit_error() {  # <unit> <log>...: the scheduler's reason for a unit it ended unstarted (rc 75: no build lock; rc 76: a
+    # DEADLOCK, tools/ops/box_mem_sched.sh), else the first error of its logs
+    local u=$1; shift
+    if [ -s "$RES/notrun/$u" ]; then head -c 400 "$RES/notrun/$u"; else first_error "$@"; fi
+}
 if [ "$DO_NATIVE" = 1 ]; then
     cp "$RES/plan/planned.txt" "$RES/native/planned.txt"
     { echo "box: $(hostname), $CORES cores, $(( TOTAL_KB / GIB )) GiB; busy cores of $CORES: $BUSY"; } > "$RES/notes.txt"
@@ -307,7 +314,7 @@ if [ "$DO_NATIVE" = 1 ]; then
         case "$brc" in
             0) PASSED=$(( PASSED + 1 )) ;;
             none) NOTRUN=$(( NOTRUN + 1 )); CN=$(( CN + 1 )); NOTRUN_WHY+=("- build-cpu: $(why_not_run build-cpu)") ;;
-            *) FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 )); FIRST+=("- build-cpu (rc $brc): $(first_error "$RES/native/logs/build-cpu.log" "$RES/logs/build-cpu.log")") ;;
+            *) FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 )); FIRST+=("- build-cpu (rc $brc): $(unit_error build-cpu "$RES/native/logs/build-cpu.log" "$RES/logs/build-cpu.log")") ;;
         esac
     fi
     # the link unit (QUEUE note) is a compile unit too: its own setup failure (each linked check's compile is its row)
@@ -317,7 +324,7 @@ if [ "$DO_NATIVE" = 1 ]; then
         case "$lrc" in
             0) PASSED=$(( PASSED + 1 )) ;;
             none) NOTRUN=$(( NOTRUN + 1 )); CN=$(( CN + 1 )); NOTRUN_WHY+=("- $LINK_UNIT: $(why_not_run "$LINK_UNIT")") ;;
-            *) FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 )); FIRST+=("- $LINK_UNIT (rc $lrc): $(first_error "$RES/native/logs/link-cpu.log" "$RES/logs/$LINK_UNIT.log")") ;;
+            *) FAILED=$(( FAILED + 1 )); CF=$(( CF + 1 )); FIRST+=("- $LINK_UNIT (rc $lrc): $(unit_error "$LINK_UNIT" "$RES/native/logs/link-cpu.log" "$RES/logs/$LINK_UNIT.log")") ;;
         esac
     fi
     line=$(sed -n 3p "$RES/native/SUMMARY.md" 2> /dev/null)

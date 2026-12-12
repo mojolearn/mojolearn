@@ -318,7 +318,7 @@ SCHED_TICK=0.2; SCHED_REPORT_S=1; SCHED_RESERVE_S=1
 say() { echo "[$SCHED_TAG] $*"; }
 run_unit() {  # the unit sleeps its seconds (the name's last field) and passes
     local name=$1 secs=${1##*_}
-    ( sleep "$secs"; echo 0 > "$RES/rc/$name" ) > /dev/null 2>&1 < /dev/null 8>&- 9>&- &
+    ( sleep "$secs"; echo 0 > "$RES/rc/$name" ) > /dev/null 2>&1 < /dev/null 7>&- 8>&- 9>&- &
     UNIT_PID=$!
 }
 QUEUE=()
@@ -363,6 +363,101 @@ def test_units_wait_for_memory_across_jobs_and_never_end_unrun(tmp_path):
     assert "BUSY 1.0 of 4 cores" in out_b and "BELOW 80%" in out_b
     assert "waiting on memory" in out_b or "reserve " in out_b, out_b
     assert not list((home / "ledger").iterdir()) and not list((home / "reserve").iterdir())
+
+
+def _sched_job(tmp_path, home, tag, budget, total, *units, env=None):
+    driver = tmp_path / "driver.sh"
+    driver.write_text(SCHED_DRIVER)
+    res = tmp_path / tag
+    (res / "rc").mkdir(parents=True)
+    run_env = dict(os.environ, **(env or {}))
+    return res, subprocess.Popen(["bash", str(driver), str(SCHED), str(home), tag, str(res), str(budget), str(total),
+                                  *units], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=run_env)
+
+
+def _box_names(home, sub):
+    d = home / sub
+    return {p.name for p in d.iterdir()} if d.is_dir() else set()
+
+
+@pytest.mark.skipif(not __import__("shutil").which("flock"), reason="flock (util-linux) is on the box and the Linux runners")
+def test_a_compile_unit_never_holds_memory_while_it_waits_for_the_build_lock(tmp_path):
+    """cpc1, 2026-12-12 06:49-08:27 UTC: a job's compile units wrote their ledger entries and THEN waited in flock for
+    the build lock, whose holder waited for that memory; 32 cores idle 1 h 40 min. Now a `lock` unit is admitted only
+    with the lock taken in the same decision: while another process holds the lock, the compile unit has no ledger entry
+    and no reservation, the job's other unit runs, and the compile runs once the lock is free."""
+    import time
+    home = tmp_path / "box"; home.mkdir()
+    (home / "busy").write_text("1.0\n")
+    gib = 1048576
+    holder = subprocess.Popen(["flock", str(home / "build.lock"), "sleep", "4"])
+    time.sleep(0.5)
+    res, job = _sched_job(tmp_path, home, "A", 10 * gib, 12 * gib, f"abuild_1\tx\t{4 * gib}\tlock", f"aplain_2\tx\t{2 * gib}")
+    plain_ran = False
+    while holder.poll() is None:
+        names = _box_names(home, "ledger")
+        assert "A-abuild_1" not in names, names                         # no memory held while it waits for the lock
+        assert not any("abuild" in n for n in _box_names(home, "reserve"))  # (SCHED_RESERVE_S=1: it would have reserved)
+        plain_ran |= "A-aplain_2" in names
+        time.sleep(0.1)
+    out, _ = job.communicate(timeout=60)
+    assert plain_ran, out
+    assert "LOOP-END A" in out and "unbound" not in out, out
+    assert (res / "rc" / "abuild_1").read_text().strip() == "0" and (res / "rc" / "aplain_2").read_text().strip() == "0"
+    assert "waiting on the build lock" in out and "start abuild_1 (estimate 4.0 GiB, with the build lock" in out, out
+    # the job released the lock when its compile ended, and left no state behind
+    assert subprocess.run(["flock", "-n", str(home / "build.lock"), "true"]).returncode == 0
+    assert not _box_names(home, "ledger") and not _box_names(home, "reserve") and not _box_names(home, "state")
+
+
+@pytest.mark.skipif(not __import__("shutil").which("flock"), reason="flock (util-linux) is on the box and the Linux runners")
+def test_the_build_lock_is_never_held_while_a_compile_waits_for_memory(tmp_path):
+    """The other half of the rule: job B's compile does not fit beside job A's running unit, so B takes no lock while it
+    waits (another job's compile that fits may build meanwhile); B builds with the lock once A's memory is free."""
+    import time
+    home = tmp_path / "box"; home.mkdir()
+    (home / "busy").write_text("1.0\n")
+    gib = 1048576
+    res_a, a = _sched_job(tmp_path, home, "A", 10 * gib, 12 * gib, f"aplain_3\tx\t{8 * gib}")
+    time.sleep(0.6)
+    res_b, b = _sched_job(tmp_path, home, "B", 10 * gib, 12 * gib, f"blib_1\tx\t{9 * gib}\tlock")
+    time.sleep(1.0)
+    assert a.poll() is None and "A-aplain_3" in _box_names(home, "ledger")
+    assert subprocess.run(["flock", "-n", str(home / "build.lock"), "true"]).returncode == 0  # B waits without the lock
+    out_a, _ = a.communicate(timeout=60)
+    out_b, _ = b.communicate(timeout=60)
+    assert (res_a / "rc" / "aplain_3").read_text().strip() == "0"
+    assert (res_b / "rc" / "blib_1").read_text().strip() == "0", out_b
+    assert "with the build lock" in out_b and "DEADLOCK" not in out_a + out_b
+
+
+@pytest.mark.skipif(not __import__("shutil").which("flock"), reason="flock (util-linux) is on the box and the Linux runners")
+def test_two_stalled_jobs_print_deadlock_and_the_later_one_ends_red(tmp_path):
+    """Lane w8-boxlock item 3: on cpc1 both jobs printed 'waiting on memory' once a minute for 1 h 40 min and nothing
+    escalated. Two jobs with units queued and none running past SCHED_DEADLOCK_S: each prints a DEADLOCK line naming
+    the other and the memory held; the job that began waiting later ends its waiting units with rc 76 (red, the line
+    as their reason); the other keeps waiting and runs once the memory is free."""
+    import time
+    home = tmp_path / "box"; home.mkdir()
+    (home / "busy").write_text("1.0\n")
+    (home / "ledger").mkdir()
+    gib = 1048576
+    hog = subprocess.Popen(["sleep", "60"])  # a live entry holding the whole budget
+    (home / "ledger" / "X-hog").write_text(f"{hog.pid} {10 * gib}\n")
+    env = {"SCHED_DEADLOCK_S": "2"}
+    res_a, a = _sched_job(tmp_path, home, "A", 10 * gib, 12 * gib, f"a1_1\tx\t{2 * gib}", env=env)
+    time.sleep(1.0)
+    res_b, b = _sched_job(tmp_path, home, "B", 10 * gib, 12 * gib, f"b1_1\tx\t{2 * gib}", env=env)
+    out_b, _ = b.communicate(timeout=60)
+    hog.kill(); hog.wait()
+    out_a, _ = a.communicate(timeout=60)
+    assert (res_b / "rc" / "b1_1").read_text().strip() == "76", out_b
+    reason = (res_b / "notrun" / "b1_1").read_text()
+    assert "DEADLOCK: job B" in reason and "job A" in reason and "X-hog 10.0 GiB" in reason, reason
+    assert "this job ends its 1 waiting unit(s) with rc 76" in out_b, out_b
+    assert (res_a / "rc" / "a1_1").read_text().strip() == "0", out_a   # the earlier job waited and ran
+    assert "LOOP-END A" in out_a and "LOOP-END B" in out_b
+    assert not _box_names(home, "state") and not _box_names(home, "reserve")
 
 
 def _summary_verdict(tmp_path, text):

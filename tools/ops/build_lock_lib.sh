@@ -16,6 +16,16 @@
 #   build_lock_take 7 || { echo "no build lock"; exit 75; }    # fd 7 now holds the lock
 #   ...
 #   build_lock_release 7
+#
+# THE ORDER OF THE LOCK AND THE MEMORY LEDGER (lane w8-boxlock, 2026-12-12; box cpc1 06:49-08:27 UTC, 32 cores idle for
+# 1 h 40 min): a job's units wrote their memory reservations into the ledger and THEN waited in `flock` for this lock,
+# while the lock's holder waited for memory those reservations held; neither moved. The one rule, for every job: a unit
+# never holds a ledger reservation while it waits for this lock, and the lock is never held while a unit waits for
+# memory. A job that schedules units through tools/ops/box_mem_sched.sh marks the units that compile (the fourth field
+# of their QUEUE line, `lock`) and never takes this lock itself: the scheduler admits such a unit only when its memory
+# fits AND `build_lock_try` gets the lock at once, under the ledger's own lock, so the reservation is written only at
+# the moment the lock is granted; a unit that cannot have both writes neither and waits. build_lock_take (a blocking,
+# bounded wait) is only for a job that holds no ledger reservation while it waits (tools/ops/compile_round_job.sh).
 BUILD_LOCK=${BUILD_LOCK:-${CPU_CHECKS_HOME:-/root/cpu-checks}/build.lock}
 
 build_lock_holders() {  # the holder file's line and the processes that have the lock file open
@@ -38,6 +48,18 @@ build_lock_take() {  # build_lock_take <fd>: 0 with the lock held on <fd>; 75 af
             return 75
         fi
     done
+    build_lock_mark
+}
+
+build_lock_try() {  # build_lock_try <fd>: 0 with the lock held on <fd>, at once; 1 (fd closed) when another holds it
+    local fd=$1
+    mkdir -p "$(dirname "$BUILD_LOCK")" 2> /dev/null
+    eval "exec $fd>> \"\$BUILD_LOCK\""
+    if ! flock -n "$fd"; then eval "exec $fd>&-"; return 1; fi
+    build_lock_mark
+}
+
+build_lock_mark() {  # the holder file every waiter names (build_lock_holders)
     echo "pid $$ ${BUILD_LOCK_WHO:-$0} since $(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$BUILD_LOCK.holder"
     return 0
 }
