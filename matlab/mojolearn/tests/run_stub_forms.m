@@ -17,12 +17,10 @@ addpath(fileparts(here));
 if exist('OCTAVE_VERSION', 'builtin') > 0
     warning('off', 'Octave:shadowed-function');
 end
-try
-    mojolearn.Model.gateway('loaded');
-catch
-    build_mojolearn();
-    rehash;
-end
+% always built from the current source against the stub (lane w20-forms: the second run used the first run's MEX,
+% kept from before the mex fix, because a loadable gateway skipped the build; a few seconds)
+build_mojolearn();
+rehash;
 tests = {@t_library, @t_arrays_sent, @t_values_sent, @t_dtypes_read, @t_ranks_read, @t_nested_read, ...
          @t_state_warnings_errors, @t_refused_set_params};
 failed = 0;
