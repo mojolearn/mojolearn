@@ -289,6 +289,8 @@ from model_selection.msel_split_spec_run import (
     msel_group_codes_run, msel_spec_has_n_splits, msel_spec_sides_targets, msel_spec_stratified,
     msel_joined_row_codes,
 )
+# lane w32-meta (THE NESTED CV SPLITTER): the entry's owned splitter specs, released and copied with it
+from model_selection.msel_split_spec_run import msel_spec_mint, msel_spec_copy, msel_spec_release
 from core.native_archive_scalar_text import archive_float_text
 from core.member_set_run import (
     MemberSetRun, member_set_fit, member_set_fit_at, member_set_run_release, member_set_first_failure,
@@ -762,11 +764,19 @@ struct MetaPlanSlot(Copyable, Movable, Defaultable):
     # clones it there again. Empty for every other entry (no allocation).
     var library: Int
     var foreign: List[Int]
+    # Lane w32-meta, THE NESTED CV SPLITTER: triples (nested index u, plan word w, splitter spec handle h) for each
+    # nested x_linear CV leaf whose `cv` is a splitter: plan u's word w is -h, which the member's own split path reads
+    # (x_linear/xlinear_member.mojo `_cv_sides`), so every fold, unit and refit fit of it splits its own rows by the
+    # nested estimator's cv, as scikit-learn's clone of it does. The entry OWNS each h (minted by core/meta_admit.mojo
+    # `meta_nested_cv`, adopted by `meta_plan_specs`): `meta_plan_release` releases them, a deep copy mints its own
+    # (`_plan_specs_clone`). Empty for every other entry (no allocation).
+    var specs: List[Int]
 
     def __init__(out self):
         self.generation = 0
         self.live = False
         self.owned = List[Int]()
+        self.specs = List[Int]()
         self.lent = List[List[Float32]]()
         self.library = -1
         self.foreign = List[Int]()
@@ -816,7 +826,8 @@ struct MetaPlanStore(Defaultable, Movable):
 # V6 (lane meta-cross, wave 6): MetaPlanSlot gained `library` and `foreign` (THE NESTED META OF THE OTHER LIBRARY).
 # V8 (lane w22-meta): MetaPlanSlot gained `bag_params` (THE GENERAL BAGGING ROUTE's per-member seeded words) and
 # `sources` (THE NESTED SEARCH RENEW's search handles).
-comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV8", 8]  # V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
+# V9 (lane w32-meta): MetaPlanSlot gained `specs` (THE NESTED CV SPLITTER's owned splitter spec handles).
+comptime _PLANS = SharedSlot[MetaPlanStore, "MojolearnEnsembleMemberPlanStoreV9", 9]  # V7: MemberPlan.cw_given became MemberCwGiven (lane core-owed-f: a float64 table for the float64 readers); V5: MemberPlan's call_options / cw_given / lent words and MetaPlanSlot.lent (lane nested-meta, 2026-12-09); V4: the nested fit options (audit doors-meta G)
 comptime _PlanSlotPtr = MutPointer[MetaPlanSlot, MutUntrackedOrigin]
 
 
@@ -939,15 +950,75 @@ def _plan_clone_one(handle: Int) raises -> Int:
         raise Error(String(META_PLAN_OTHER_LIBRARY) + String(minted_by) + ")")
     entry.owned = List[Int]()
     _plan_lent_point(entry)  # lane nested-meta: the copy's plans name the copy's lent words, never the source's
+    _plan_specs_clone(entry)  # lane w32-meta: the copy's own splitter specs (off the store's lock: the spec store's)
+    var specs = entry.specs.copy()  # released if the mint is refused (`entry` moves into the slot)
     if len(entry.foreign) == 0:
-        return _plan_mint_slot(entry^)
-    _plan_foreign_clone(entry)  # off the store's lock: the other library's clone takes its own locks
+        try:
+            return _plan_mint_slot(entry^)
+        except error:
+            _plan_specs_free(specs)
+            raise error^
+    try:
+        _plan_foreign_clone(entry)  # off the store's lock: the other library's clone takes its own locks
+    except error:
+        _plan_specs_free(specs)
+        raise error^
     var made = entry.foreign.copy()  # the clones, freed there if the mint is refused (`entry` moves into the slot)
     try:
         return _plan_mint_slot(entry^)
     except error:
         _plan_foreign_free(made)
+        _plan_specs_free(specs)
         raise error^
+
+
+def _plan_specs_clone(mut entry: MetaPlanSlot) raises:
+    """THE NESTED CV SPLITTER (lane w32-meta): each triple (u, w, h) of `entry.specs` (a copy's, still naming the
+    SOURCE's specs) replaced by (u, w, h2), h2 a new spec store entry holding a copy of h's spec, and plan u's word w
+    set to -h2, so the copy and the source each release only their own. On a raise the specs made so far are released
+    and `entry.specs` is empty. Once per nested CV splitter per clone of the entry; metadata only."""
+    if len(entry.specs) == 0:
+        return
+    var source = entry.specs.copy()
+    entry.specs = List[Int]()
+    try:
+        for k in range(len(source) // 3):  # small-loop(this entry's nested CV splitters)
+            var u = source[3 * k]
+            var w = source[3 * k + 1]
+            var made = msel_spec_mint(msel_spec_copy(source[3 * k + 2]))
+            entry.specs.append(u)
+            entry.specs.append(w)
+            entry.specs.append(made)
+            if u < 0 or u >= len(entry.plans) or w < 0 or w >= len(entry.plans[u].params):
+                raise Error("RuntimeError: mojolearn core: a nested cv splitter names word " + String(w) + " of member "
+                    + String(u) + " of a plan entry holding " + String(len(entry.plans)))
+            entry.plans[u].params[w] = -Float64(made)
+    except error:
+        _plan_specs_free(entry.specs)
+        entry.specs = List[Int]()
+        raise error^
+
+
+def _plan_specs_free(specs: List[Int]):
+    """Release each splitter spec of triples `specs` (u, w, h) (THE NESTED CV SPLITTER). Never raises; a handle
+    already gone is left (the spec store's generation check)."""
+    for k in range(len(specs) // 3):  # small-loop(an entry's nested CV splitters)
+        msel_spec_release(specs[3 * k + 2])
+
+
+def meta_plan_specs(handle: Int, triples: List[Int]) raises:
+    """THE NESTED CV SPLITTER (lane w32-meta; core/meta_admit.mojo `meta_admit_plan`): entry `handle` owns the
+    splitter specs of `triples` (nested index u, plan word w, spec handle h; plan u's word w is already -h), released
+    with it by `meta_plan_release` and copied by `meta_plan_clone`. Once per admission holding one."""
+    var store = _PLANS.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    shared_slot_lock(lock)
+    try:
+        var entry = _PlanSlotPtr(unsafe_from_address=_plan_live_address(handle, store[].count))
+        for i in range(len(triples)):  # small-loop(the nested CV splitters: triples)
+            entry[].specs.append(triples[i])
+    finally:
+        shared_slot_unlock(lock)
 
 
 #: The words of a plan store entry another Mojolearn library minted, asked to be copied here (lane meta-cross): never
@@ -1592,11 +1663,12 @@ def _plan_lookup(handle: Int) raises -> Int:
         shared_slot_unlock(lock)
 
 
-def _plan_release(handle: Int, mut foreign: List[Int]) raises -> List[Int]:
+def _plan_release(handle: Int, mut foreign: List[Int], mut specs: List[Int]) raises -> List[Int]:
     """Release the live entry `handle` names (one locked section, as `_plan_lookup(handle, True)` was) and hand
     back the handles of the entries it OWNED (`MetaPlanSlot.owned`: the clones a C admission minted for it; empty
     for every entry the Python admission mints). Lane meta-cross: its foreign nested META pairs are appended to
-    `foreign`, for the caller to free in their library AFTER the store's lock is given back."""
+    `foreign`, for the caller to free in their library AFTER the store's lock is given back. Lane w32-meta: its
+    nested cv splitter triples are appended to `specs`, released by the caller after the lock too."""
     var store = _PLANS.get_or_create_ptr()
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
     shared_slot_lock(lock)
@@ -1607,6 +1679,8 @@ def _plan_release(handle: Int, mut foreign: List[Int]) raises -> List[Int]:
         swap(owned, slot[].owned)
         for i in range(len(slot[].foreign)):  # small-loop(the entry's foreign nested METAs: none for almost every entry)
             foreign.append(slot[].foreign[i])
+        for i in range(len(slot[].specs)):  # small-loop(the entry's nested cv splitters: none for almost every entry)
+            specs.append(slot[].specs[i])
         # Every word goes (lane w3f5-d): the generation alone is kept, so
         # a released handle stays refused and the next mint starts clean.
         var generation = slot[].generation
@@ -1629,20 +1703,23 @@ def meta_plan_release(handle: Int):
     # entry of this library). An entry with none allocates nothing more.
     var pending = List[Int]()
     var foreign = List[Int]()
+    var specs = List[Int]()  # lane w32-meta: the entries' nested cv splitter specs, released after the store's lock
     try:
-        pending = _plan_release(handle, foreign)
+        pending = _plan_release(handle, foreign, specs)
     except:
         return
     while len(pending) > 0:  # driver-loop: over the entries it owns, and theirs (the nesting depth)
         var current = pending.pop()
         try:
-            var owned = _plan_release(current, foreign)
+            var owned = _plan_release(current, foreign, specs)
             for i in range(len(owned)):  # small-loop(the nested META clones this entry owns)
                 pending.append(owned[i])
         except:
             pass
     if len(foreign) > 0:
         _plan_foreign_free(foreign)
+    if len(specs) > 0:
+        _plan_specs_free(specs)
 
 
 def _plan_refused_first(handle: Int, rfe: Bool) raises -> Bool:
@@ -9279,7 +9356,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV17) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV8) here, the member state
+# (MojolearnEnsembleMemberStoreV17) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV9) here, the member state
 # table (MojolearnMemberStateTableV20), the split spec store (MojolearnMselSplitSpecStoreV2), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this

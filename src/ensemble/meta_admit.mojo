@@ -109,6 +109,12 @@ from core.member_schema_types import SCHEMA_VALUE_NONE
 from core.member_schema_types import SCHEMA_VALUE_DICT  # audit doors-meta G: a nested class_weight dict
 from std.memory import bitcast  # audit doors-meta G: a carried option word's bits
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
+# lane w32-meta (THE NESTED CV SPLITTER): a nested x_linear CV leaf's cv splitter, its spec minted for its plan
+from model_selection.msel_split_spec_run import msel_spec_mint, msel_spec_release
+from core.seam_split import seam_split_spec_of_handle
+from core.member_families import MEMBER_FAMILY_XLINEAR
+from core.member_schema_types import SCHEMA_PACK_WORD, SCHEMA_VALUE_ESTIMATOR
+from ensemble.ensemble_member import meta_plan_specs
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
 )
@@ -356,6 +362,66 @@ def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words
     plan.fit_flags = (fit_flags & ~_TREE_SCHEMA_FIT_FLAGS) if zero_free else fit_flags
 
 
+def _cv_word(name: String) raises -> Int:
+    """The plan word at which estimator `name` packs its `cv` (its schema param `cv` packed as a WORD: RidgeCV 3,
+    LassoCV / ElasticNetCV 6, LogisticRegressionCV 4, core/schema/xlinear.json), -1 when it has none. Once per nested
+    x_linear estimator per admission."""
+    var index = schema_find_cached(name)
+    if index < 0:
+        return -1
+    ref e = schema_estimator_ref(index)[]
+    for j in range(len(e.params)):  # small-loop(the estimator's parameters, once per nested estimator)
+        if e.params[j].name == "cv":
+            return e.params[j].index if e.params[j].pack == SCHEMA_PACK_WORD else -1
+    return -1
+
+
+def meta_nested_cv(mut nested: MetaNested, family: Int, keys: List[String], values: List[SchemaValue],
+                   held: List[MselSplitSpec]) raises:
+    """THE NESTED CV SPLITTER (lane w32-meta; parity_a members rows 6, 7): a nested x_linear CV leaf (RidgeCV,
+    LassoCV, ElasticNetCV, LogisticRegressionCV) whose `cv` is a splitter handle (a native splitter, or explicit
+    (train, test) pairs given as the `_IterableCV` splitter) is fitted by the META's member set, RFE or a search's folds
+    through `member_call`, where no door hands it MEMBER_SPLITS_GIVEN rows, and its cv word was never packed for a
+    handle (core/member_schema.mojo `_put_handle`): RidgeCV fitted leave-one-out (best_score_ another number) and
+    LogisticRegressionCV refused "cv must be None or an int". Here the splitter's spec (`held`: the spec the state's
+    record captured at construction, core/member_host_door.mojo `seam_prep_target_cv_capture`, so a splitter freed after
+    it still counts; else read from the live handle in `values`) is minted into the splitter spec store and minus its
+    handle written into the plan's cv word (`_cv_word`), the member's own split path (x_linear/xlinear_member.mojo
+    `_cv_sides`, lane mf-split5: the old door's form), so every fit of the clone splits ITS rows by that cv, as
+    scikit-learn's clone of the estimator does. `nested.cv_spec` owns the handle until `meta_admit_plan` hands it to
+    the META's plan store entry. A splitter handle that is no live state and was not captured is refused in words
+    (never fitted with another cv). One compare for every other family; once per such nested estimator per
+    admission."""
+    if family != MEMBER_FAMILY_XLINEAR:
+        return
+    var splitter = 0
+    for k in range(len(keys)):  # small-loop(the nested estimator's named values)
+        if keys[k] == "cv" and values[k].kind == SCHEMA_VALUE_ESTIMATOR and len(values[k].handles) > 0:
+            splitter = Int(values[k].handles[0])
+    if splitter == 0:
+        return  # cv None or an integer: the words the construction packed
+    var word = _cv_word(nested.name)
+    if word < 0 or word >= len(nested.plan.params):
+        return
+    var spec = MselSplitSpec()
+    if len(held) > 0:
+        spec = held[0].copy()
+    else:
+        try:
+            spec = seam_split_spec_of_handle(splitter)
+        except error:
+            raise Error("ValueError: mojolearn core C API: the cv splitter of the nested " + nested.name + " is no live "
+                + "splitter state (" + String(error) + "): keep it until the meta-estimator's fit")
+    if spec.kind == MSEL_SPEC_NONE:
+        return
+    var handle = msel_spec_mint(spec)
+    if nested.cv_spec != 0:
+        msel_spec_release(nested.cv_spec)  # a second call on the same clone: the newer spec stands
+    nested.cv_spec = handle
+    nested.cv_word = word
+    nested.plan.params[word] = -Float64(handle)
+
+
 def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handle: Int = 0,
                          search_ok: Bool = False, carrier_ok: Bool = False) raises -> MetaNested:
     """The clone of the nested C state `entry` holds (module note): this library's route of its family and kind, its
@@ -481,6 +547,8 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0, handl
     nested.name = entry[].record.name.copy()
     nested.keys = entry[].record.keys.copy()
     nested.values = entry[].record.values.copy()
+    # its cv splitter (lane w32-meta, THE NESTED CV SPLITTER): one family compare for every other leaf
+    meta_nested_cv(nested, family, entry[].record.keys, entry[].record.values, entry[].record.cv_spec)
     if len(entry[].record.aux_parts) > 0:
         # its lent array words (lane nested-meta P3 a3): the record's own float32 copy copied once for the META (the
         # caller may free its handle at once), lent to every nested fit as its standalone fit lends them (`_aux_lend`;
@@ -588,6 +656,9 @@ def meta_nested_release(mut nested: MetaNested):
     for i in range(len(nested.owned)):  # small-loop(the clones of one nested META: one)
         _free_owned(nested.owned[i])  # lane meta-cross: the other library's clone freed there
     nested.owned = List[Int]()
+    if nested.cv_spec != 0:
+        msel_spec_release(nested.cv_spec)  # lane w32-meta: its minted cv splitter spec, not adopted by an entry
+        nested.cv_spec = 0
 
 
 def meta_nested_keep_settings(mut nested: List[MetaNested]):
@@ -671,10 +742,23 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
                     + String(nested[u].plan.lent_rows) + " x " + String(nested[u].plan.lent_cols) + ")")
             lent.append(nested[u].aux.copy())
             plans[u].lent_index = len(lent)
+    # lane w32-meta (THE NESTED CV SPLITTER): the minted cv splitter specs, triples (u, plan word, spec handle) the
+    # entry owns from the mint on (`meta_plan_specs`); empty for every META without (no allocation past the list)
+    var specs = List[Int]()
+    for u in range(len(nested)):  # small-loop(the nested estimators, once per construction)
+        if nested[u].cv_spec != 0:
+            specs.append(u)
+            specs.append(nested[u].cv_word)
+            specs.append(nested[u].cv_spec)
     var handle = 0
     var foreign_adopted = False
+    var specs_adopted = False
     try:
         handle = meta_plan_mint_with(plans^, weights^, stack_kinds^, masks^, words^, fold_train^, fold_test^)
+        if len(specs) > 0:
+            # adopted first, as the foreign clones: a raise below releases the entry, which releases them
+            meta_plan_specs(handle, specs)
+            specs_adopted = True
         if len(foreign) > 0:
             # adopted first: a raise below releases the entry, which frees them in their library (a nested estimator's
             # second release then meets a stale handle there: refused, nothing freed twice)
@@ -701,6 +785,10 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
     except error:
         if handle != 0:
             meta_plan_release(handle)
+            if specs_adopted:
+                # lane w32-meta: the entry's release released the cv splitter specs it adopted: none twice
+                for u in range(len(nested)):  # small-loop(the nested estimators)
+                    nested[u].cv_spec = 0
             if foreign_adopted:
                 # lane meta-cross: the entry's release freed the other library's clones it adopted: none twice
                 for u in range(len(nested)):  # small-loop(the nested estimators)
@@ -714,6 +802,7 @@ def meta_admit_plan(kind: Int, flag: Float64, folds: Int, cap: Int, serving: Boo
         raise error^
     for u in range(len(nested)):  # small-loop(the nested estimators: the entry owns their clones now)
         nested[u].owned = List[Int]()
+        nested[u].cv_spec = 0  # lane w32-meta: and their cv splitter specs
     plan.kind = kind
     plan.params = [Float64(kind), Float64(handle), flag, Float64(folds), Float64(cap), 1.0 if serving else 0.0]
     try:

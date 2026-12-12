@@ -110,6 +110,14 @@ struct MetaNested(Copyable, Movable):
     # `meta_nested_of_handle`), 0 for a plan built in core; a carrier's fit-time admission admits a nested SEARCH again
     # from that state (ensemble/meta_admit_named.mojo `meta_carrier_renew`)
     var source: Int
+    # lane w32-meta (THE NESTED CV SPLITTER): an x_linear CV leaf (RidgeCV, LassoCV, ElasticNetCV,
+    # LogisticRegressionCV) whose `cv` is a splitter (a native splitter or explicit (train, test) pairs): a copy of the
+    # splitter's spec minted into the splitter spec store (model_selection/msel_split_spec_run.mojo `msel_spec_mint`),
+    # its handle OWNED here (0: none) and written as minus the handle into plan word `cv_word`, the word the member's
+    # own split path reads (x_linear/xlinear_member.mojo `_cv_sides`). `meta_admit_plan` hands the handle to the META's
+    # plan store entry, which releases it with itself (ensemble/ensemble_member.mojo `MetaPlanSlot.specs`).
+    var cv_spec: Int
+    var cv_word: Int
 
     def __init__(out self, var plan: MemberPlan, mask: Int):
         self.plan = plan^
@@ -123,11 +131,14 @@ struct MetaNested(Copyable, Movable):
         self.settings_only = False
         self.aux = List[Float32]()
         self.source = 0
+        self.cv_spec = 0
+        self.cv_word = -1
 
     def carried(self, with_owned: Bool) -> MetaNested:
         """THE ONE COPY of a clone for another holder (lane w32-meta): every field it was admitted with (its plan, its
         lent array words `aux` with the plan's lent shape and slot, its class index, name and named values, its type,
-        its source), its plan store entries `owned` only when `with_owned` (one holder releases or adopts them). Was
+        its source), its plan store entries `owned` and its minted cv splitter spec `cv_spec` only when `with_owned` (one holder
+        releases or adopts them; a copy without keeps the plan's word naming the owner's spec). Was
         `MetaNested(plan.copy(), mask)` at a search's candidate slots (model_selection/meta_admit_search.mojo), which
         dropped `aux` and the name: a candidate with a lent array (UMAP's init array) was then refused by
         `meta_admit_plan` "the nested 's lent array words were not carried with its plan" (parity_a members row 5).
@@ -135,6 +146,7 @@ struct MetaNested(Copyable, Movable):
         var out = self.copy()
         if not with_owned:
             out.owned = List[Int]()
+            out.cv_spec = 0
         return out^
 
     def classifier(self) -> Bool:

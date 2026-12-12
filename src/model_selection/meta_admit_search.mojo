@@ -125,6 +125,7 @@ from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves,
     meta_admit_cap, meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX,
     meta_nested_options_refused, meta_nested_carry, meta_nested_lend,
+    meta_nested_cv,  # lane w32-meta: THE NESTED CV SPLITTER of a candidate
     # the fit-time admission's shared parts (lane p3-e0b: one body with the other kinds')
     MetaAdmitFit, meta_admit_encode, meta_admit_folds, meta_admit_groups,
     meta_admit_encode_outputs,  # lane w22-meta: a multi-output classifier's labels
@@ -1622,6 +1623,14 @@ def _candidate_nested(ne: SchemaEstimator, index: Int, keys: List[String], value
     nested.values = values.copy()
     if len(aux_parts) > 0:
         meta_nested_lend(nested, aux^, aux_parts, ne.role, ne.aux_eval_x)  # lane nested-meta P3 a3
+    # its cv splitter (lane w32-meta, THE NESTED CV SPLITTER; parity_a members rows 6, 7: a RidgeCV /
+    # LogisticRegressionCV candidate with cv=listed folds lost them): read from the candidate's live splitter handle;
+    # one family compare for every other candidate
+    try:
+        meta_nested_cv(nested, ne.family, keys, values, List[MselSplitSpec]())
+    except error:
+        meta_nested_release(nested)
+        raise error^
     return nested^
 
 
@@ -2229,6 +2238,7 @@ def _search_admit(entry: MemberStatePtr, y: MemberMatrix, classes: Int, rows: In
             slots.append(one^)
         for u in range(len(nested)):  # small-loop(the admitted clones: their entries are the slots' now)
             nested[u].owned = List[Int]()
+            nested[u].cv_spec = 0  # lane w32-meta: its cv splitter spec is its own slot's now (`carried`)
         # SCORING None over kinds without the score operation (:4974-5005)
         if scoring.own_score >= 0:
             var lacking = False
