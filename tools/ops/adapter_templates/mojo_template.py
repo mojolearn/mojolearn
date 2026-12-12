@@ -462,7 +462,7 @@ def array_keyword(q):
 def keyword_args(m, fit_params):
     """The fit keywords as arguments (`Optional[T] = None`: not given) and the body lines that turn the given ones
     into named values (`fit_keys`, `fit_values`): the plain-typed ones; ABI 11 the array-valued ones (ARRAY values)
-    and the method's KEYWORD_INPUTS (exog an ARRAY of `exog_cols` columns, lengths INTEGERS, classes an ARRAY under
+    and the method's KEYWORD_INPUTS (exog an ARRAY of `exog_cols` columns in the schema's dtype, lengths INTEGERS, classes an ARRAY under
     the key "classes" given as `class_values`). Python's positional keywords (offer.positional_keywords) come first,
     positionally; the rest are keyword-only. Returns (positional args, keyword-only args, body)."""
     first = m["python_positional"]
@@ -500,7 +500,14 @@ def keyword_args(m, fit_params):
         if i["name"] not in plan.KEYWORD_INPUTS:
             continue
         key = json.dumps(i["name"])
-        if i["name"] == "exog":
+        if i["name"] == "exog" and i.get("dtype") == "F32":
+            # cxa-mojo-link: exog in the schema's dtype, the one type of the fit and of forecast / predict (was
+            # List[Float64] here while those took List[Float32]): lent for the call as a float32 strided ARRAY, which the
+            # core admits and copies once (capi/mojolearn_core.h MOJOLEARN_VALUE_STRIDED; LENT on a fit keyword is "for
+            # the call"); no copy here
+            args += ["exog: Optional[List[Float32]] = None", "exog_cols: Int = 0"]
+            line, var = "lent_view_f32(Int(exog.value().unsafe_ptr()), len(exog.value()), exog_cols)", "exog"
+        elif i["name"] == "exog":
             args += ["exog: Optional[List[Float64]] = None", "exog_cols: Int = 0"]
             line, var = "named_array(exog.value(), exog_cols)", "exog"
         elif i["name"] == "lengths":
@@ -2368,7 +2375,8 @@ def render(manifest, conformance, function_conformance=None):
              "    MEMBER_F32, MEMBER_F64, MEMBER_I32, SCHEMA_OP_NAMES, MEMBER_CLASSES_LABELS, MEMBER_CLASSES_GIVEN,",
              "    %s," % ", ".join("MEMBER_OP_" + op for op in ops),
              ")",
-             "from mojo_api.values import MemberMatrix, SchemaValue, member_used_mode_name, member_used_vendor_name",
+             "from mojo_api.values import MemberMatrix, SchemaValue, member_used_mode_name, member_used_vendor_name, "
+             "lent_view_f32",
              "from mojo_api.member import (",
              "    Member, MemberWords, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,",
              "    text_values,",

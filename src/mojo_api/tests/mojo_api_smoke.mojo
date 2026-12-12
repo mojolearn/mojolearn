@@ -388,12 +388,13 @@ def arima_forecast_case() raises:
         refused = String(error)
     _require(refused.find("the model was fit without any regression") >= 0, "ARIMA must pass future regressors to the fitted model: " + refused)
 
-    var past = List[Float64]()
-    for i in range(60):
-        past.append(Float64(i % 5))
-        past.append(Float64(i % 3))
+    # (cxa-mojo-link: exog is float32 at fit as at forecast / predict, the schema's dtype; was List[Float64] at fit)
+    var past = List[Float32]()
+    for i in range(60):  # small-loop(fixture rows)
+        past.append(Float32(i % 5))
+        past.append(Float32(i % 3))
     var regression = ARIMA()
-    regression.fit(series, 2, 30, exog=Optional[List[Float64]](past^), exog_cols=2)
+    regression.fit(series, 2, 30, exog=Optional[List[Float32]](past^), exog_cols=2)
     var future: List[Float32] = [1, 0, 2, 1, 3, 2, 4, 1, 0, 0, 1, 2]
     var with_exog = regression.forecast(3, Optional[List[Float32]](future^), exog_cols=2)
     var dims = with_exog.shape_of(with_exog.name_at(0))
@@ -664,7 +665,8 @@ def second_wave_case() raises:
     _ = opt.step(grads)
     _require(p[0] == 0.375 and p[1] == -1.25 and p[2] == 0.5, "SGD stepped the held params in place")
     _ = len(p) + len(g)  # (alive past the views' last use: AGENTS.md part 6)
-    var schedule = ConstantLR()
+    # peak_lr is required (the core refuses ConstantLR() in Python's words: "missing 1 required positional argument")
+    var schedule = ConstantLR(peak_lr=Optional[Value](Value.number(0.1)))
     _require(schedule.kind() == "constant", "the class's constant")
 
 

@@ -880,7 +880,7 @@ from mojo_api.capi_extern import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, SCHEMA_OP_NAMES, MEMBER_CLASSES_LABELS, MEMBER_CLASSES_GIVEN,
     MEMBER_OP_DECISION, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_TRANSFORM,
 )
-from mojo_api.values import MemberMatrix, SchemaValue, member_used_mode_name, member_used_vendor_name
+from mojo_api.values import MemberMatrix, SchemaValue, member_used_mode_name, member_used_vendor_name, lent_view_f32
 from mojo_api.member import (
     Member, MemberWords, Value, f32_matrix, i32_matrix, labels_matrix, weights_matrix, out_matrix, apply_float32,
     text_values,
@@ -8882,13 +8882,13 @@ struct ARIMA(MojolearnModelFile, Movable):
     def class_name() -> String:
         return String("ARIMA")
 
-    def fit(mut self, y: List[Float32], rows: Int, cols: Int, *, exog: Optional[List[Float64]] = None, exog_cols: Int = 0) raises:
+    def fit(mut self, y: List[Float32], rows: Int, cols: Int, *, exog: Optional[List[Float32]] = None, exog_cols: Int = 0) raises:
         """`fit`: y, exog -> self."""
         var fit_keys = List[String]()
         var fit_values = List[SchemaValue]()
         if exog:
             fit_keys.append(String("exog"))
-            fit_values.append(named_array(exog.value(), exog_cols))
+            fit_values.append(lent_view_f32(Int(exog.value().unsafe_ptr()), len(exog.value()), exog_cols))
         self.member.fit(MemberMatrix(), f32_matrix(y, rows, cols, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN, fit_keys, fit_values)
 
     def forecast(mut self, steps: Int, exog: Optional[List[Float32]] = None, *, exog_cols: Int = 1) raises -> NamedOutputs:
