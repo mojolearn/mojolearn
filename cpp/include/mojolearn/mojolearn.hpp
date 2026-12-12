@@ -907,7 +907,9 @@ private:
 /// UTF-8 bytes in ONE buffer, each followed by a NUL byte, packed once here (the one copy a language holding its strings
 /// elsewhere makes). Nothing is sorted or encoded here: the core sorts them as Python sorts str (by code point) and
 /// keeps classes_. Pack them once yourself when the same labels go to several calls (fit, then score); a
-/// std::vector<std::string> given as a y is packed for that call.
+/// std::vector<std::string> given as a y is packed for that call. A list of strings holds neither a missing label nor a
+/// value of another type, so the core's marks for them (MOJOLEARN_TEXT_NA, MOJOLEARN_TEXT_MIXED: one leading byte
+/// 0xFF / 0xFE, never valid UTF-8) are never written here.
 class TextLabels {
 public:
     TextLabels() = default;

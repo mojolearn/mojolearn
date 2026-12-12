@@ -405,7 +405,9 @@ func (l Labels) view() (arrayView, error) {
 
 // packText is texts in the TEXT form the core reads: one buffer of NUL-ended UTF-8 values, built in one pass after
 // one pass for the size (the only copy). A text holding a NUL byte is refused: the core finds the values by their
-// NULs.
+// NULs. A Go []string holds neither a missing label nor a value of another type, so the core's two marks for them
+// (C.MOJOLEARN_TEXT_NA, C.MOJOLEARN_TEXT_MIXED: one leading byte 0xFF / 0xFE, never valid UTF-8) are never sent from
+// Go; a string a caller gives that starts with either byte is not valid UTF-8 and reaches the core as given.
 func packText(texts []string) ([]byte, error) {
 	size := 0
 	for _, s := range texts {

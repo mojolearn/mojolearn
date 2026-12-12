@@ -374,6 +374,11 @@ pub const MOJOLEARN_CLASSES_LABELS: i64 = -1;
 /// refuses or maps a missing label itself. The core refuses a fit or score given one in np.unique's words ("TypeError:
 /// '<' not supported between instances of 'NoneType' and 'str'"; core/member_labels.mojo MEMBER_LABELS_TEXT_NA).
 pub const MOJOLEARN_TEXT_NA: i64 = 255;
+/// core-owed-a (ABI 15 addition): A NON-STR VALUE AMONG TEXT LABELS (Python's 3 among str labels, a number in an R list
+/// of strings) travels in a TEXT y as the byte 254 (0xFE, never a byte of valid UTF-8), then optionally the value's type
+/// name in UTF-8 ("int"), then its NUL. The core refuses a fit or score given one in np.unique's words ("TypeError: '<'
+/// not supported between instances of 'int' and 'str'"; core/member_labels.mojo MEMBER_LABELS_TEXT_MIXED).
+pub const MOJOLEARN_TEXT_MIXED: i64 = 254;
 /// ABI 14 (lane core-labels-out, row 4): `classes` of mojolearn_member_fit: y AS THE CALLER HOLDS IT. The core routes it
 /// by the fit method's schema inputs (core/member_present.mojo `member_present_y_role`): labels encoded (as
 /// MOJOLEARN_CLASSES_LABELS), targets cast (an integer y too), a y taken as given kept, and a method of class codes
