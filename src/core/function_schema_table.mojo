@@ -38157,6 +38157,7 @@ def _layout_357() -> FunctionLayout:
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("d_weight"), 2, 0, FUNCTION_RANK_ANY, -1)
     o2.by_entry = True
+    o2.entry_may_omit = True
     lay.outputs.append(o2^)
     lay.devices = 3
     lay.modes = 3
