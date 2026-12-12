@@ -19,7 +19,9 @@ names=$(awk -F'\t' '$1 ~ /^[FESV]$/ { for (i = 2; i < NF; i++) if ($i == "kname"
 one() {
     part="$1"; arg="${2:-}"; tag="${arg:-$part}"
     # (lane thin2-core: the smoke reads capi/tests/conformance.cases from this working directory, or $MOJOLEARN_CASES)
-    env -i PATH=/usr/bin:/bin ${MOJOLEARN_CASES:+MOJOLEARN_CASES=$MOJOLEARN_CASES} "$bin" $part $arg > "$out/$tag.log" 2>&1
+    # (w7-audit: MOJOLEARN_VERIFY_STRICT, the release run's word for the verify part, passed in as capi_smoke.sh does)
+    env -i PATH=/usr/bin:/bin ${MOJOLEARN_CASES:+MOJOLEARN_CASES=$MOJOLEARN_CASES} \
+        ${MOJOLEARN_VERIFY_STRICT:+MOJOLEARN_VERIFY_STRICT=$MOJOLEARN_VERIFY_STRICT} "$bin" $part $arg > "$out/$tag.log" 2>&1
     rc=$?
     printf '%s\t%s\t%s\n' "$tag" "$rc" "$(grep -c FAIL "$out/$tag.log")" >> "$out/_rc.tsv"
 }

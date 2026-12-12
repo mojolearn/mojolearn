@@ -57,6 +57,12 @@ fi
 if [ -n "${MOJOLEARN_CASES:-}" ]; then
     keep="$keep MOJOLEARN_CASES=$MOJOLEARN_CASES"
 fi
+# w7-audit: THE STRICT WORD (src/capi/tests/smoke_verify.h `verify_strict`) is passed in: the release run
+# (tools/ops/capi_release_build_job.sh, through tools/ops/adapter_tests_job.sh) and the verify smoke export it, and
+# `env -i` below dropped it, so the smoke's verify part was lenient (DIFFERS = record owed) even there
+if [ -n "${MOJOLEARN_VERIFY_STRICT:-}" ]; then
+    keep="$keep MOJOLEARN_VERIFY_STRICT=$MOJOLEARN_VERIFY_STRICT"
+fi
 env -i PATH=/usr/bin:/bin $keep "build/capi/capi_smoke_$name" || estimator_rc=$?
 # ABI 9 (lane P3-W1): the function surface's C runner against the same library (capi/tests/function_smoke.c: the
 # r2_score / roc_curve fixture, RESULT handles, the X records' cases of the case file); prints
