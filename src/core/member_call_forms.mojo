@@ -469,6 +469,7 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
     held_y = List[Int64](length=n, fill=Int64(0))
     var starts = List[Int](length=n + 1, fill=0)
     var sources = List[Int](length=n, fill=0)
+    var admitted = List[List[UInt64]]()  # w5-python: described items' converted copies, read by the join below
     # lane capi-root2 (thin7-core FOR, g2 #1 / g2b R5): an id list's items given as float64 (R / MATLAB / Julia numbers)
     # or int32 (R's integer) are cast ONCE to int64 in the join, a non-whole or non-finite float64 and INT32_MIN (R's
     # integer NA) refused in words naming the item and element (was each such adapter's own "i64" conversion). `cast`
@@ -484,6 +485,34 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
                     + String(i) + ")")
         var word = Int(dtype_words[i]) if dtypes != 0 else -1
         var rank = Int(rank_words[i]) if ranks != 0 else 0
+        var data = data_words[i]
+        var shape_at = shape_words[i] if shapes != 0 else 0
+        if data != 0 and word >= 0 and (word & ADMIT_LAYOUT_STRIDED) != 0:
+            # w5-python: a DESCRIBED item (a `mojolearn_strided` descriptor: python_capi lends every array so) admitted
+            # by the core's one admission, as `member_call_label_sets` admits a sample: by pointer when dense in the
+            # item dtype (an id list's float64 / int32 too, cast in the join below), else converted once (integers to
+            # int64); its extents the descriptor's own words; an EMPTY item not admitted (its dtype never read). Was
+            # refused "item 0 of X is dtype word 2048". Once per described item
+            var d = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=data)
+            rank = Int(d[2])
+            shape_at = data + 6 * 8
+            var size = 1
+            for a in range(rank if rank >= 0 and rank <= 8 else 0):  # small-loop(one item's axes)
+                size *= Int(d[6 + a])
+            if size == 0 and rank >= 1:
+                data = 0
+                word = item_dtype
+            else:
+                var accept = 1 << item_dtype
+                if item_dtype == MEMBER_I64:
+                    accept |= (1 << MEMBER_F64) | (1 << MEMBER_I32)
+                var held = List[UInt64]()
+                var adm = admission_array(data, accept, 511, String("X"), True, False, held)
+                admitted.append(held^)
+                data = adm.address
+                rank = adm.rank
+                # a 1 x m row taken by pointer in Fortran order is the same m contiguous words: the plain vector
+                word = adm.dtype & ~ADMIT_LAYOUT_COLUMN_MAJOR if rank == 2 and Int(d[6]) == 1 else adm.dtype
         if (item_dtype == MEMBER_I64 and (word >> 8) == 0
                 and ((word & 255) == MEMBER_F64 or (word & 255) == MEMBER_I32)):
             cast[i] = word & 255
@@ -494,8 +523,8 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
                 + "; each item is one plain vector of " + (String("uint8 bytes") if item_dtype == MEMBER_U8 else String(
                 "int64 ids")))
         var length = 0
-        if rank >= 1 and shapes != 0 and shape_words[i] != 0:
-            var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_words[i])
+        if rank >= 1 and shape_at != 0:
+            var shape = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=shape_at)
             if rank == 1:
                 length = Int(shape[0])
             elif rank == 2 and Int(shape[0]) == 1:
@@ -503,13 +532,13 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
             else:
                 raise Error("ValueError: " + estimator + ": item " + String(i) + " of X has rank " + String(rank)
                     + " (one vector per item)")
-        elif rank != 0 or data_words[i] != 0:
+        elif rank != 0 or data != 0:
             raise Error("ValueError: " + estimator + ": item " + String(i) + " of X has no shape")
-        if length < 0 or (length > 0 and data_words[i] == 0):
+        if length < 0 or (length > 0 and data == 0):
             raise Error("ValueError: " + estimator + ": item " + String(i) + " of X has " + String(length)
                 + " elements and no data")
         held_y[i] = Int64(length)
-        sources[i] = data_words[i]
+        sources[i] = data
         starts[i + 1] = starts[i] + length
     var total = starts[n]
     held_x = List[UInt8](unsafe_uninit_length=max(total * item, 8))
@@ -563,6 +592,7 @@ def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, ar
     _ = len(starts)  # read through their addresses by every task above
     _ = len(sources)
     _ = len(cast)
+    _ = len(admitted)  # w5-python: the described items' copies, read by the join's tasks
     if any_cast:
         for u in range(units):  # small-loop(the join's blocks: the first refused element, in item order)
             if bad[2 * u] >= 0:
