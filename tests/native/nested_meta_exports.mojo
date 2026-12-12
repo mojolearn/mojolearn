@@ -29,7 +29,7 @@ codes y the group.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_base import require, check_cases_threads
 from native.parity_b_common import (
-    Kw, ResultArray, pb_new, pb_free, pb_fit, pb_fit_codes, pb_result, pb_attr_refusal,
+    Kw, ResultArray, pb_new, pb_free, pb_fit, pb_fit_codes, pb_result, pb_attr_refusal, pb_fitted,
 )
 
 comptime _ROWS = 12
@@ -61,8 +61,9 @@ def _handles(fields: List[ResultArray], name: String) raises -> List[Int]:
 
 
 def _fitted(handle: Int) raises -> Bool:
-    """The state is fitted: its n_features_in_ reads (an unfitted state refuses it)."""
-    return pb_attr_refusal(handle, String("n_features_in_")).byte_length() == 0
+    """The state is fitted: its record's fitted flag (the fitted word of its state blob, `pb_fitted`: what the in-place
+    check read as `record.fitted`; lane w41-audit) and its n_features_in_ reads (an unfitted state refuses it)."""
+    return pb_fitted(handle) and pb_attr_refusal(handle, String("n_features_in_")).byte_length() == 0
 
 
 def _case_nested_meta() raises -> Bool:

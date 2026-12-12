@@ -32,6 +32,7 @@ from checks.native_tests.testsuite_base import check_cases_threads, require
 from mojo_api.member import Member
 from mojo_api.values import MemberMatrix, SchemaValue
 from mojo_api.capi_extern import MEMBER_OP_TRANSFORM, MEMBER_F32, SCHEMA_VALUE_INT, SCHEMA_VALUE_BOOL
+from native.parity_b_common import state_blob_fitted
 
 comptime N = 10
 comptime D = 3
@@ -138,6 +139,9 @@ def save_case(unit: Int) raises:
         want = _transform(imp)
     var back = _load(bytes, blob)
     require(back.estimator() == "IterativeImputer", label + ": the class")
+    # the record's fitted flag, as the in-place check read `record.fitted` (the fitted word of the loaded state's own
+    # blob; lane w41-audit), and its fitted width
+    require(state_blob_fitted(back.state_save()), label + ": the loaded state is fitted (its record's fitted flag)")
     var features = back.attribute_as_f64(String("n_features_in_"))
     require(len(features) == 1 and features[0] == Float64(D), label + ": the loaded state is fitted (n_features_in_)")
     _same(label, want, _transform(back))

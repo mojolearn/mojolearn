@@ -1143,6 +1143,44 @@ def pb_attr_refusal(handle: Int, name: String) raises -> String:
     return String("")
 
 
+def _le_word(bytes: List[UInt8], at: Int) -> Int:
+    """The little-endian int64 word at byte `at` (the caller checked `at + 8 <= len(bytes)`)."""
+    var w = 0
+    for b in range(8):  # small-loop(one int64's bytes)
+        w |= Int(bytes[at + b]) << (8 * b)
+    return w
+
+
+def state_blob_fitted(blob: List[UInt8]) raises -> Bool:
+    """The FITTED WORD of a state blob (lane w41-audit): the core record's `fitted`, which the in-place checks read as
+    `record.fitted` and no other C entry answers. The blob's head (core/member_meta_archive.mojo `meta_state_bytes`):
+    the 16-byte tag "mojolearn-state1", the version, length, C API version and schema hash words, the class as TEXT (a
+    byte-count word, the bytes, zero padding to 8), then the fitted word (1 fitted, 0 not; 1 also for a held family or
+    a class with no fit, neither of which these checks ask). Int64 words, little-endian. Refused in words when the
+    bytes do not hold that head."""
+    if len(blob) < 64 or blob[0] != UInt8(ord("m")):
+        raise Error("not a state blob (" + String(len(blob)) + " bytes)")
+    var n = _le_word(blob, 48)
+    var at = 56 + ((n + 7) // 8) * 8
+    if n < 0 or at + 8 > len(blob):
+        raise Error("the state blob's class text runs past its " + String(len(blob)) + " bytes")
+    var word = _le_word(blob, at)
+    if word != 0 and word != 1:
+        raise Error("the state blob's fitted word is " + String(word) + ", not 0 or 1")
+    return word == 1
+
+
+def pb_fitted(handle: Int) raises -> Bool:
+    """The state's fitted flag: the fitted word of its state blob (mojolearn_state_save, `state_blob_fitted`)."""
+    var m = _adopt(handle)
+    var blob = List[UInt8]()
+    try:
+        blob = m.state_save()
+    finally:
+        _give_back(m)
+    return state_blob_fitted(blob)
+
+
 def pb_param(handle: Int, key: String) raises -> SchemaValue:
     """get_params()[key] of the state (mojolearn_estimator_get_param)."""
     var m = _adopt(handle)
