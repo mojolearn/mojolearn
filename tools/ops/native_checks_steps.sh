@@ -11,7 +11,10 @@
 #   plan          IN_SUITE all|checks, IN_FILTER, IN_COLUMN -> plan.json planned.txt in the working directory; the job
 #                 outputs (count, matrix, sha) go to $GITHUB_OUTPUT when it is set
 #   build         IN_COLUMN; writes NC_OUT (default out)/{results,logs} and NC_BIN (default bin)/ts/<name> for every
-#                 TestSuite check file of the column (tools/ops/native_testsuite.sh build: group programs)
+#                 TestSuite check file of the column (tools/ops/native_testsuite.sh build: group programs, then the
+#                 linked checks unless NC_LINK_IN_BUILD=0)
+#   link          IN_COLUMN; the linked checks alone (native_testsuite.sh link: the files importing mojo_api, linked
+#                 against MOJOLEARN_LIB_DIR's library, no core compiled in, no build lock needed); row link-<column>
 #   shard         TASKS (check names), IN_TIMEOUT, IN_COLUMN; runs NC_BIN/ts/<name> once per name into NC_OUT
 #   summary       SOURCE_SHA; MERGED (default merged) holds results/ and planned.txt -> SUMMARY.md, REPORT.txt
 # $GITHUB_STEP_SUMMARY is appended to when it is set.
@@ -59,6 +62,20 @@ step_build() {
     exit "$rc"
 }
 
+step_link() {
+    set +e -u
+    local out=${NC_OUT:-out} bindir=${NC_BIN:-bin}
+    mkdir -p "$out/results" "$out/logs" "$bindir"
+    start=$(date +%s)
+    bash tools/ops/native_testsuite.sh link "$IN_COLUMN" "$bindir" "$out" > "$out/logs/link-$IN_COLUMN.log" 2>&1
+    rc=$?
+    tail -n 1 "$out/logs/link-$IN_COLUMN.log"
+    python3 tools/ops/native_checks_report.py result "link-$IN_COLUMN" --log "$out/logs/link-$IN_COLUMN.log" \
+        --rc "$rc" --seconds "$(( $(date +%s) - start ))" --out-dir "$out/results"
+    echo "link rc=$rc"
+    exit "$rc"
+}
+
 step_shard() {
     set +e -u  # GitHub's default bash runs with -e: a failing check must not end the shard
     local out=${NC_OUT:-out} bindir=${NC_BIN:-bin}
@@ -90,8 +107,9 @@ step_summary() {
 case "$step" in
     plan) step_plan ;;
     build) step_build ;;
+    link) step_link ;;
     shard) step_shard ;;
     summary) step_summary ;;
     parse-group|verdict) echo "native_checks_steps: $step parsed the old Python package's merged binding groups, deleted with them (old-python-core r3)" >&2; exit 2 ;;
-    *) sed -n 2,21p "$0"; exit 2 ;;
+    *) sed -n 2,24p "$0"; exit 2 ;;
 esac
