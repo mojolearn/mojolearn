@@ -1344,6 +1344,17 @@ if isa(v, 'mojolearn.Tensor')
     v = reshape(int64(arrayfun(@(t) t.Id, v)), [], 1);
 elseif iscell(v) && ~isempty(v) && all(cellfun(@(e) isa(e, 'mojolearn.Tensor'), v(:)))
     v = reshape(int64(cellfun(@(t) t.Id, v)), [], 1);
+elseif iscell(v) && ~isempty(v) && all(cellfun(@(e) (isnumeric(e) || islogical(e)) && isscalar(e) && ...
+                                                ~issparse(e), v(:)))
+    % (wave 5, matlab.log ~14 member failures 'element 0 is outside its 0' / 'dtype cell, expected F64': a "list"
+    % container attribute, fit_loop_ / Cs_ / classes_ of the core's list form, is a cell of numbers; its numbers are
+    % the elements, in the class they share (double when they differ), as the C runner reads the list)
+    cls = unique(cellfun(@class, v(:), 'UniformOutput', false));
+    if numel(cls) == 1
+        v = reshape(cellfun(@(e) e, v(:)), [], 1);
+    else
+        v = reshape(cellfun(@double, v(:)), [], 1);
+    end
 end
 f.shape = size(v);
 if isnumeric(v) && isempty(v) && isequal(size(v), [0 0]) && isa(v, 'double')
