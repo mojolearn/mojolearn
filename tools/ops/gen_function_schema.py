@@ -2852,7 +2852,38 @@ def c_text(gen, functions, digest):
 # ---- THE GENERIC CASES (capi/tests/conformance.cases' X records; spec 4.5)
 
 
-def conformance_entry(gen, f, cases=(), estimator_cases=()):
+def verify_lane_case(f, lanes):
+    """w5-glcm (the runners' "LEFT: <fn>: its stated refusal needs values no succeeding case gives"): the call of the
+    function's first core-verify FUNCTION lane (core/schema/verify_lanes.d, gen_member_schema LOADED["verify_lanes"])
+    as an inline SUCCEEDING case, for a function the lanes' case files give none: it is replayed as every case is (the
+    call succeeds, the same call twice gives the same bits; the core verify compares its digest) and its values and
+    arrays are the ones each runner passes the unknown keyword and the schema's stated refusal with, so that refusal is
+    reached instead of the core's "missing N required positional arguments". None when no lane of the function is a
+    plain call (a lane that makes a state, names a reference, writes under a {verify_dir} path, expects a refusal, runs
+    another lane's or a resident scope's, or carries more than CASE_ELEMENTS_MAX elements); a function served on no
+    CPU column replays it on a GPU library only. Once per function without a succeeding case, at generation."""
+    for lane in lanes:
+        if lane.get("verify") or lane.get("expect_refusal") or lane.get("same_as") or lane.get("resident"):
+            continue
+        values, arrays = list(lane.get("values") or []), list(lane.get("arrays") or [])
+        if not all(isinstance(v, dict) and set(v) <= CASE_VALUE_KEYS and v.get("kind") in CASE_KINDS
+                   and "{" not in json.dumps(v) for v in values):
+            continue
+        if not all(isinstance(a, dict) and set(a) <= CASE_ARRAY_KEYS and isinstance(a.get("data"), list)
+                   for a in arrays):
+            continue
+        if sum(len(a["data"]) for a in arrays) > CASE_ELEMENTS_MAX:
+            continue
+        case = {"source": "the core verify lane %s: its call succeeds, twice with the same bits (the core verify "
+                          "compares its digest)" % lane.get("name"),
+                "values": values, "arrays": arrays, "expect": [], "refusal": None}
+        if "cpu" not in (f.get("devices") or ()):
+            case["column"] = "gpu"
+        return case
+    return None
+
+
+def conformance_entry(gen, f, cases=(), estimator_cases=(), lanes=()):
     """One function's generic case: its CASES INLINE (lane P3-W1B: the lanes' cases of this function, each with its
     values, its arrays AS DATA, its expectations and its refusal, so a runner in any language replays them from this
     file alone; `source` says where each expectation comes from, for a person, never a file a runner opens), or
@@ -2873,6 +2904,11 @@ def conformance_entry(gen, f, cases=(), estimator_cases=()):
         return entry
     entry["source"] = f.get("fixture")
     entry["cases"] = [inline_case(c) for c in cases]
+    if not estimator_cases and not any(not c.get("refusal") for c in entry["cases"]):
+        # w5-glcm: no succeeding case among the lanes' cases: its first plain core-verify lane's call (verify_lane_case)
+        from_lane = verify_lane_case(f, lanes)
+        if from_lane is not None:
+            entry["cases"].append(from_lane)
     if estimator_cases:
         # p1a W3 (lane wire-gen; WIRE_WAVE1_CONTRACT.md G3): the cases that MAKE an estimator state first, resolved
         # (arrays as data), replayed by capi/tests/function_smoke.c from the case file's X records
@@ -2922,10 +2958,17 @@ def conformance_text(gen, functions, digest, cases=(), estimator_cases=()):
     by_estimator = {}
     for _name, c in estimator_cases:
         by_estimator.setdefault(c["function"], []).append(c)
+    # w5-glcm: the core verify's FUNCTION lanes by function path, in the files' order (`verify_lane_case`; gen_member_schema
+    # `load_all` set LOADED["verify_lanes"]: none when it did not run)
+    lanes = {}
+    for lane in (getattr(gen, "LOADED", None) or {}).get("verify_lanes") or ():
+        if isinstance(lane, dict) and isinstance(lane.get("function"), str):
+            lanes.setdefault(lane["function"], []).append(lane)
     out = {"generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and "
                         "capi/tests/function_conformance_<lane>.json; do not edit",
            "schema_hash": digest, "case_elements_max": CASE_ELEMENTS_MAX,
-           "functions": [conformance_entry(gen, f, by_function.get(f["_path"], ()), by_estimator.get(f["_path"], ()))
+           "functions": [conformance_entry(gen, f, by_function.get(f["_path"], ()), by_estimator.get(f["_path"], ()),
+                                           lanes.get(f["_path"], ()))
                          for f in functions]}
     # lane json-compact: compact, one function per line (gen_member_schema.record_lines_json; was indent=2)
     return gen.record_lines_json(out)
