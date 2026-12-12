@@ -42,6 +42,7 @@ from native.parity_c_common import (
     save_checkpoint, grid,
 )
 from std.math import nan
+from checks.libm_ref import sqrt  # the reference math: libm (tools/identity_math_lint.py)
 from native.parity_c_common import put_ints
 from mojo_api.capi_extern import MEMBER_F32, MEMBER_F64, MEMBER_U16, DEVICE_CPU, VENDOR_CPU
 
@@ -113,8 +114,8 @@ def _tb_weights(gated: Bool, qkv_bias: Bool, o_bias: Bool, norm_bias: Bool, mlp_
     var w = TbWeights()
     var qw = _NH * _HD
     var kw = _NKV * _HD
-    var s_in = 1.0 / (Float64(_DM) ** 0.5)
-    var s_it = 1.0 / (Float64(_IT) ** 0.5)
+    var s_in = 1.0 / sqrt(Float64(_DM))
+    var s_it = 1.0 / sqrt(Float64(_IT))
     w.put(_IN_LN, _ramp(_DM, 0.5, 1.5, 1), ints1(_DM))
     w.put(_POST_LN, _ramp(_DM, 0.5, 1.5, 2), ints1(_DM))
     w.put(_Q, _ramp(qw * _DM, -s_in, s_in, 3), ints2(qw, _DM))

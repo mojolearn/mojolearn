@@ -8,7 +8,7 @@ host C library's function, which is within one ulp of the correctly rounded valu
 
 ONE module for both kinds of check (lane w15-audit fold, 2026-12-12): the core-compiled checks under src/checks and the
 linked suites in tests/native (whose include root holds checks/, tools/ops/native_testsuite.sh `link_prepare`) take
-their reference exp / log / log1p / sqrt / tanh / sin here, under std.math's names, so a suite only changes its import.
+their reference exp / log / log1p / sqrt / tanh / sin / cos / pow here, under std.math's names, so a suite only changes its import.
 Was two copies: this file's libm_exp / libm_tanh and tests/native/libm_ref.mojo's six (deleted). It imports nothing of
 the product; tools/identity_math_lint.py flags std.math calls only, and this module makes none (no allow line).
 """
@@ -43,3 +43,14 @@ def tanh(x: Float64) -> Float64:
 @always_inline
 def sin(x: Float64) -> Float64:
     return external_call["sin", Float64](x)
+
+
+@always_inline
+def cos(x: Float64) -> Float64:
+    return external_call["cos", Float64](x)
+
+
+@always_inline
+def pow(x: Float64, y: Float64) -> Float64:
+    """x ** y (lane w22-core: the parity_c suites' rope frequencies 10000 ** (2 i / hd))."""
+    return external_call["pow", Float64](x, y)
