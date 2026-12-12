@@ -31,7 +31,8 @@ from std.ffi import _Global
 from mojo_api.capi_extern import (
     MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_C64, MEMBER_C128, MEMBER_U8, MEMBER_I8, MEMBER_U32,
     MEMBER_BF16, MEMBER_F16, MEMBER_BOOL, MEMBER_ESTIMATOR, MEMBER_DATETIME_NS, SCHEMA_VALUE_ESTIMATOR,
-    CAPI_DTYPE_TEXT, mojolearn_function_find, mojolearn_function_describe, mojolearn_function_output, mojolearn_function_call,
+    CAPI_DTYPE_TEXT,
+    mojolearn_function_find, mojolearn_function_describe, mojolearn_function_output, mojolearn_function_call,
     mojolearn_member_free,
 )
 from mojo_api.values import SchemaValue, slot_lock, slot_unlock, slot_word
