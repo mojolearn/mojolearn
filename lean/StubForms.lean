@@ -85,31 +85,48 @@ def main : IO UInt32 := do
   check "text value" (has (lineOf rec_ "value name") ["kind=TEXT", "text=hi"])
   check "bool value" (has (lineOf rec_ "value flag") ["kind=BOOL"])
   check "none value" (has (lineOf rec_ "value nothing") ["kind=NONE"])
-  -- READ: the RESULT forms
-  let d ← stub "stub.dtypes"
-  check "text field" (match output d "text" with | .texts t => t == #["a", "bc", ""] | _ => false)
-  check "f64 field" (match output d "f64" with | .array _ => true | _ => false)
-  check "none field" (match output d "none" with | .none => true | _ => false)
-  let r ← stub "stub.ranks"
-  check "scalar output" (match output r "r0" with | .float x => x == 1.5 | _ => false)
-  check "dst output" (match output r "r2" with | .array a => a.shape == #[2, 3] | _ => false)
-  check "rank 3 output" (match output r "r3" with | .array a => a.shape == #[2, 2, 2] | _ => false)
-  check "zero-width output" (match output r "zw" with | .array a => a.shape == #[2, 0] | _ => false)
-  check "absent output" (match output r "absent" with | .none => true | _ => false)
-  let n ← stub "stub.nested"
-  check "tuple output" (match output n "a" with | .tuple items => items.size == 2 | _ => false)
-  let b ← stub "stub.bytes"
-  check "byte strings" (match output b "items" with | .list items => items.size == 2 | .bytes bs => bs.size == 2 | _ => false)
+  -- each READ case on its own: an exception is that case's FAIL, the others still run (lane w20-forms: the second run
+  -- died on the first exception)
+  let case (name : String) (act : IO Bool) : IO Unit := do
+    try
+      check name (← act)
+    catch e =>
+      failures.modify (· + 1)
+      IO.println s!"FAIL {name}: {e}"
+  let field (path name : String) (ok : Value → Bool) : IO Bool := do
+    return ok (output (← stub path) name)
+  let ints (a : NDArray) : List Int64 := (List.range a.size).map fun i => a.getInt i.toUSize
+  -- READ: the RESULT forms, every dtype the core may answer
+  case "text field" (field "stub.dtypes" "text" fun | .texts t => t == #["a", "bc", ""] | _ => false)
+  case "f64 field" (field "stub.dtypes" "f64" fun | .array _ => true | _ => false)
+  case "none field" (field "stub.dtypes" "none" fun | .none => true | _ => false)
+  case "i16 field" (field "stub.dtypes" "i16" fun
+    | .array a => a.dtype == .i16 && ints a == [-32768, 32767] | _ => false)
+  case "u16 field" (field "stub.dtypes" "u16" fun | .array a => a.dtype == .u16 && ints a == [0, 65535] | _ => false)
+  case "u64 field" (field "stub.dtypes" "u64" fun | .array a => a.dtype == .u64 && a.size == 2 | _ => false)
+  case "datetime field" (field "stub.dtypes" "datetime" fun
+    | .array a => a.dtype == .datetime && ints a == [0, 86400] | _ => false)
+  case "timedelta field" (field "stub.dtypes" "timedelta" fun
+    | .array a => a.dtype == .timedelta && ints a == [10, -5] | _ => false)
+  case "scalar output" (field "stub.ranks" "r0" fun | .float x => x == 1.5 | _ => false)
+  case "dst output" (field "stub.ranks" "r2" fun | .array a => a.shape == #[2, 3] | _ => false)
+  case "rank 3 output" (field "stub.ranks" "r3" fun | .array a => a.shape == #[2, 2, 2] | _ => false)
+  case "zero-width output" (field "stub.ranks" "zw" fun | .array a => a.shape == #[2, 0] | _ => false)
+  case "absent output" (field "stub.ranks" "absent" fun | .none => true | _ => false)
+  case "tuple output" (field "stub.nested" "a" fun | .tuple items => items.size == 2 | _ => false)
+  case "byte strings" (field "stub.bytes" "items" fun
+    | .list items => items.size == 2 | .bytes bs => bs.size == 2 | _ => false)
   -- READ: errors by their class word
   for word in ["ValueError", "TypeError", "KeyError", "NotImplementedError", "RuntimeError", "NotFittedError"] do
-    let text ← refusal (stub "stub.refuse" #[] #[("kind", .text word)])
-    check s!"refusal {word}" (has text [word, s!"stub refusal of kind {word}"])
+    case s!"refusal {word}" do
+      let text ← refusal (stub "stub.refuse" #[] #[("kind", .text word)])
+      return has text [word, s!"stub refusal of kind {word}"]
   -- a refused set_params leaves the state
-  let est ← Estimator.make "KMeans" #[("n_clusters", .int 3)]
-  let refused ← (do Estimator.setParams est #[("n_clusters", .text "refuse")]; return false) <|> pure true
-  check "set_params refused" refused
-  let kept ← Estimator.getParam est "n_clusters"
-  check "state unchanged" (match kept with | .int k => k == 3 | _ => false)
+  case "set_params refused, state unchanged" do
+    let est ← Estimator.make "KMeans" #[("n_clusters", .int 3)]
+    let refused ← (do Estimator.setParams est #[("n_clusters", .text "refuse")]; return false) <|> pure true
+    let kept ← Estimator.getParam est "n_clusters"
+    return refused && (match kept with | .int k => k == 3 | _ => false)
   let failed ← failures.get
   IO.println s!"lean stub forms: {failed} failure(s)"
   return if failed == 0 then 0 else 1
