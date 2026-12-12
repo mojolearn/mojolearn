@@ -71,8 +71,11 @@ struct FunctionArray(Copyable, Movable):
     var rows: Int
     var cols: Int
     var dtype: Int
-    # a rank above 2 (`with_shape`): its int64 extents (empty: the rows / cols form, rank 1 or 2)
+    # a rank above 2 (`with_shape`): its int64 extents (empty: the rows / cols form, rank 1 or 2, or rank 0 below)
     var shape: List[Int64]
+    # rank 0 (`with_shape` of no extents: one element, Python's float as an array); was sent as a (1,) vector, so a
+    # function answered (1, n) where Python answers (n,) (astro.euler_to_quaternion's angle, kepler_to_state)
+    var rank0: Bool
 
     def __init__(out self, rows: Int, cols: Int, dtype: Int):
         self.f32s = List[Float32]()
@@ -88,6 +91,7 @@ struct FunctionArray(Copyable, Movable):
         self.cols = cols
         self.dtype = dtype
         self.shape = List[Int64]()
+        self.rank0 = False
 
     @staticmethod
     def text(values: List[String]) raises -> FunctionArray:
@@ -203,10 +207,17 @@ struct FunctionArray(Copyable, Movable):
         return a^
 
     def with_shape(var self, extents: List[Int]) raises -> FunctionArray:
-        """This array as rank len(extents) (3 .. 8; numpy.fft's `a`, a volume), its elements row-major: the extents'
-        product must be the element count (the entry's ranks / shapes words)."""
+        """This array as rank len(extents) (3 .. 8; numpy.fft's `a`, a volume; or 0: its one element as a rank-0
+        array, Python's float), its elements row-major: the extents' product must be the element count (the entry's
+        ranks / shapes words)."""
+        if len(extents) == 0:
+            if self.rows * (self.cols if self.cols > 0 else 1) != 1:
+                raise mojo_api_error("a rank-0 array holds one element, got "
+                    + String(self.rows * (self.cols if self.cols > 0 else 1)))
+            self.rank0 = True
+            return self^
         if len(extents) < 3 or len(extents) > 8:
-            raise mojo_api_error("with_shape takes 3 .. 8 extents (rank 1 and 2 are rows / cols), got "
+            raise mojo_api_error("with_shape takes 0 or 3 .. 8 extents (rank 1 and 2 are rows / cols), got "
                 + String(len(extents)))
         var count = 1
         for axis in range(len(extents)):  # small-loop(the array's axes: at most 8)
@@ -222,7 +233,8 @@ struct FunctionArray(Copyable, Movable):
         return self^
 
     def address(self) -> Int:
-        """The address of the elements (0 when there are none: a given array of no elements)."""
+        """The address of the elements (0 when there are none; the call then hands the core a non-NULL address, since
+        NULL data is the C header's ABSENT array and an empty array is given: `_ArrayWords`)."""
         if self.dtype == MEMBER_F64 or self.dtype == MEMBER_C128:
             return Int(self.f64s.unsafe_ptr()) if len(self.f64s) > 0 else 0
         if self.dtype == MEMBER_I32:
@@ -554,10 +566,16 @@ struct _ArrayWords(Movable):
         var base = Int(self.extents.unsafe_ptr())
         for i in range(n):  # small-loop(the call's arrays)
             ref a = arrays[i]
-            self.ptrs.append(a.address())
+            # an EMPTY given array (an extent 0: image.resize's (0, 4) image) never goes as NULL data, which the C header
+            # reads as an absent optional array (the core refused "image must have 1 to 5 dimensions, got 0"): it goes
+            # with this block's own extents address, which the core reads no element of. No allocation.
+            var address = a.address()
+            self.ptrs.append(address if address != 0 else base)
             self.dtypes.append(Int64(a.dtype))
             self.shapes.append(base + 64 * i)
-            if len(a.shape) > 0:
+            if a.rank0:
+                self.ranks.append(0)  # (no extents read)
+            elif len(a.shape) > 0:
                 self.ranks.append(Int64(len(a.shape)))
                 for axis in range(len(a.shape)):  # small-loop(the array's axes: at most 8)
                     self.extents[8 * i + axis] = a.shape[axis]
@@ -593,14 +611,18 @@ def _push_field(mut out: FunctionOutputs, d: ResultDir, result: Int, name: Strin
 
 
 def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
-                         arrays: List[FunctionArray], by_key: String) raises -> FunctionOutputs:
+                         arrays: List[FunctionArray], by_key: String, every_field: Bool = False) raises -> FunctionOutputs:
     """ONE CALL of function `id` (mojolearn_function_call) whose output `by_key` (the generated FN_<PATH>_BY_KEY: the
     manifest's "fields_by_key", read_h5ad's "elements"; "" none) is ONE RESULT FIELD PER KEY: that output is present
     with no values of its own, and every RESULT field no visible output names follows the visible outputs, named by
     its key and read in its own form (`get(key)` / `text(key)`). The visible scalars come back in one buffer (an output
     absent for these values keeps its place as NaN, and is read as absent where the RESULT's "@present" form field says
     so: mojo-audit's FOR capi-root2 item 2; until the entry keeps it, an absent scalar reads as present NaN);
-    every array output is kept in the RESULT and copied out once; the RESULT is freed before this returns."""
+    every array output is kept in the RESULT and copied out once; the RESULT is freed before this returns.
+    `every_field` (lane mojo-runner-fix): every public RESULT field no visible output names follows the visible
+    outputs under its own name, as with a by-key output (a nested output's "<name>.<i>" items, a per-key output's
+    fields: lowbit.pack's "w"), the C runner's read of any field by name (mojolearn_result_get); only a caller that
+    asks pays for those reads."""
     var meta = _function_meta(id)
     ref names = meta[].names
     ref kinds = meta[].kinds
@@ -636,7 +658,7 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
         var d = ResultDir.read(handle)
         var public = List[String]()
         var public_read = False
-        var has_key = by_key.byte_length() != 0
+        var has_key = by_key.byte_length() != 0 or every_field  # (the trailing fields' read below)
         if handle != 0 and has_key:
             public = d.public_names()
             public_read = True
@@ -737,8 +759,9 @@ def function_call_by_key(id: Int, keys: List[String], values: List[SchemaValue],
                         break
                 if not named:
                     _push_field(out, d, handle, public[p])
-        if len(mapped) > 0:
-            # a mapping output's fields, each under its dotted name, in the RESULT's order
+        if len(mapped) > 0 and not has_key:
+            # a mapping output's fields, each under its dotted name, in the RESULT's order (with `has_key` the loop
+            # above pushed them already: every field no visible output names; was pushed twice)
             for p in range(len(public)):  # small-loop(the RESULT's public fields)
                 for q in range(len(mapped)):  # small-loop(the call's mapping outputs: one or two)
                     if public[p].startswith(mapped[q]):

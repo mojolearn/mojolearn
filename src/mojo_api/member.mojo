@@ -1642,10 +1642,13 @@ struct Member(Movable):
         refused in words."""
         var answer = self.call_named(operation, -1, x, MemberMatrix(), MemberMatrix(), List[String](),
                                      List[SchemaValue](), MemberMatrix(), MemberMatrix())
+        # (lane mojo-runner-fix: read through the answer's own readers, from its one read: `answer.result` passed as a
+        # bare Int was its last use, so Mojo freed the RESULT before the read ran: "result ... is not a live result",
+        # the smoke's text_labels_case; and two entry calls a field became none)
         var names = answer.names()
         for k in range(len(names)):  # small-loop(the result's fields: one)
-            if result_size(answer.result, names[k])[2] == CAPI_DTYPE_TEXT:
-                return text_values(result_text_bytes(answer.result, names[k]))
+            if answer._size(names[k])[2] == CAPI_DTYPE_TEXT:
+                return text_values(answer._text_bytes(names[k]))
         raise mojo_api_error("predict_text answers the labels of a fit on text labels (fit with a List[String] y); "
             + "this output is numeric: read it with apply")
 
@@ -2085,6 +2088,7 @@ struct Member(Movable):
             capi_check(mojolearn_result_get(answer.result, Int(key.unsafe_ptr()), Int(kept.unsafe_ptr()),
                                             n * size_of[dt](), dtype_word, 0, 0, 0))
             _ = len(key)
+        _ = answer.value  # (the RESULT the read above names by its bare handle: alive past it, AGENTS.md part 6)
         return kept^
 
     def _export_size(self, block: Int) raises -> List[Int]:

@@ -36,7 +36,7 @@ from std.memory import ArcPointer
 # core/member_schema_types.mojo, core/member_schema_table.mojo SCHEMA_HASH and core/member_route_rule.mojo's compiled
 # MEMBER_ROUTE_MODE: the column is the linked library's, read at run time)
 from mojo_api.capi_extern import (
-    MEMBER_FAMILY_FFT, TABLE_X, TABLE_COLUMN_WORDS, TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES,
+    MEMBER_FAMILY_SEARCH, TABLE_X, TABLE_COLUMN_WORDS, TABLE_COLUMN_NUMBERS, TABLE_COLUMN_CELLS, TABLE_COLUMN_CODES,
     MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM, MEMBER_F32, MODE_FAST, SCHEMA_VALUE_NONE, SCHEMA_VALUE_INT,
     SCHEMA_VALUE_TEXT, TREE_LIST, mojolearn_core_schema_hash,
 )
@@ -458,9 +458,11 @@ def unrouted_case() raises:
     var words: List[Float64] = [0.0]
     var text = String("")
     try:
-        # Fft (61): a pass-3 family with no member yet, so no route on any column (Ensemble (39), used here
-        # before, is routed since ABI 9; move this to another unrouted family when lane F-FFT lands)
-        var member = Member(MEMBER_FAMILY_FFT, words)
+        # Search (40): a reserved family with no member, so no route on any column (core/member_route_resolve.mojo
+        # MEMBER_ROUTE_FAMILIES lists every routed one; lane mojo-runner-fix: Fft (61), used here before, is routed
+        # since its spherical-transform member landed: the case got that member's NEW-word refusal; Ensemble (39)
+        # before it since ABI 9)
+        var member = Member(MEMBER_FAMILY_SEARCH, words)
         _ = member.handle
     except error:
         text = String(error)
@@ -515,7 +517,9 @@ def minmax_case() raises:
         bad.fit(x, 4, 2)
     except error:
         text = String(error)
-    _require(text == "feature_range must have lower < upper after Float32 conversion",
+    # (the core's words with their class, as every language receives them: the member case
+    # proof.minmax_range_not_increasing; lane mojo-runner-fix: the case wanted the unclassed text)
+    _require(text == "ValueError: feature_range must have lower < upper after Float32 conversion",
              "MinMaxScaler(feature_range=(1, 1)).fit: " + text)
 
 

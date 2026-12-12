@@ -63,7 +63,9 @@ from mojo_api.member import _family_of  # (lane fix-conv-ab: a family-less state
 from mojo_api.member import _class_of  # (audit fix-conv-ab: a scalar handle is a live state before a Member owns it)
 # (lane last-g3: the estimator cases, replayed in full)
 from mojo_api.member import named_dict, named_bytes
-from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
+from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call, function_call_by_key
+# lane mojo-runner-fix: the state-handle outputs (generated from the manifest's "handle_family")
+from mojo_api.functions_generated import FN_STATE_HANDLE_OUTPUTS
 
 #: the default case file, from the repository root the smoke runs in
 comptime CASES_PATH = "src/capi/tests/conformance.cases"
@@ -469,16 +471,32 @@ def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -
     for j in range(r.size(arrays)):  # small-loop(the case's arrays)
         var a = r.at(arrays, j)
         var shape = r.get(a, "shape")
-        # lane thin9-g3 (was LEFT: "FunctionArray has no rank above 2"): a rank 3 .. 8 array is its elements as one
-        # vector, then FunctionArray.with_shape of its extents (the Mojo API's any-rank form)
-        var extents = List[Int]()
-        if r.size(shape) > 2:
-            for e in range(r.size(shape)):  # small-loop(the array's axes)
-                extents.append(r.integer(r.at(shape, e)))
         var dtype = r.text(r.get(a, "dtype"))
         var data = r.get(a, "data")
-        var rows = r.integer(r.get(a, "rows")) if len(extents) == 0 else r.size(data)
-        var cols = r.integer(r.get(a, "cols")) if len(extents) == 0 else 0
+        # THE CASE'S SHAPE WHEN IT STATES ONE (its "shape" a list, [] included; the C and Rust runners' rule), else rows
+        # x cols: [] a RANK-0 array (Python's float: was a (1,) vector, so astro answered (1, 4) for (4,) and portfolio
+        # read weight_bounds[0] as of length 1), [n] a vector (was rows x cols n x 1: pretokenize "data must be
+        # 1-dimensional, got 2"), [r, c] a matrix, rank 3 .. 8 its elements as one vector then FunctionArray.with_shape
+        # (lane thin9-g3)
+        var stated = r.tag(shape) == ord("a")
+        var extents = List[Int]()
+        if stated and (r.size(shape) == 0 or r.size(shape) > 2):
+            for e in range(r.size(shape)):  # small-loop(the array's axes)
+                extents.append(r.integer(r.at(shape, e)))
+        var rows: Int
+        var cols: Int
+        if stated and r.size(shape) == 1:
+            rows = r.integer(r.at(shape, 0))
+            cols = 0
+        elif stated and r.size(shape) == 2:
+            rows = r.integer(r.at(shape, 0))
+            cols = r.integer(r.at(shape, 1))
+        elif stated:
+            rows = r.size(data)
+            cols = 0
+        else:
+            rows = r.integer(r.get(a, "rows"))
+            cols = r.integer(r.get(a, "cols"))
         call.akeys.append(r.text(r.get(a, "key")))
         if dtype == "TEXT" or dtype == "text":
             var texts = List[String]()
@@ -544,7 +562,7 @@ def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -
             made = FunctionArray.bools(xs^, rows, cols)
         else:
             raise Error("array of dtype " + dtype + ": FunctionArray has no such element type")
-        if len(extents) > 0:
+        if stated and (r.size(shape) == 0 or r.size(shape) > 2):
             made = made^.with_shape(extents)
         call.arrays.append(made^)
     return call^
@@ -555,16 +573,60 @@ def _same(a: Float64, b: Float64) -> Bool:
     return a == b or (a != a and b != b)
 
 
-def _refused(fid: Int, call: CaseCall, text: String, what: String) raises:
-    var got = String("")
+def _lines(texts: List[String]) -> String:
+    """A TEXT output as the C runners search it (`contains` / `not_contains`): each value's NUL read as a newline, so
+    every value ends in one ("x0\\nx1\\n"; was joined with no newline after the last, and every phrase ending in one
+    was missing). The one rule of the function and the member cases."""
+    var out = String("")
+    for k in range(len(texts)):  # small-loop(the output's texts)
+        out += texts[k]
+        out += "\n"
+    return out^
+
+
+def _call_all(fid: Int, call: CaseCall) raises -> FunctionOutputs:
+    """The case's call, every RESULT field read under its own name (`every_field`: an expectation names any field, as
+    the C runner reads it by name: a nested output's "members.0", a per-key output's "w")."""
+    return function_call_by_key(fid, call.keys, call.values, call.akeys, call.arrays, String(""), True)
+
+
+def _refusal_text(fid: Int, call: CaseCall) -> String:
+    """The call's refusal text ("" when it was served)."""
     try:
         _ = function_call(fid, call.keys, call.values, call.akeys, call.arrays)
     except error:
-        got = String(error)
-    if got.byte_length() == 0:
-        raise Error("function conformance: " + what + " was not refused (expected: " + text + ")")
-    if got != text:
-        raise Error("function conformance: " + what + " refused with \"" + got + "\", expected \"" + text + "\"")
+        return String(error)
+    return String("")
+
+
+def _refused(fid: Int, call: CaseCall, text: String, what: String) raises:
+    """The call refused in exactly `text` (the one refusal compare: `_expect_text`, the estimator cases' too)."""
+    _expect_text("function conformance: " + what, _refusal_text(fid, call), text)
+
+
+#: the core's words for a function this library's column has no kernel for (parallel_classical on a CPU library): it
+#: comes before every keyword and value check
+comptime _OTHER_COLUMN_WORDS = "has no kernel on this library's column"
+
+
+def _unreachable(got: String, text: String) -> Bool:
+    """A refusal that stands before the one the case states, when the call has no values of a succeeding case to give
+    (the Rust and C++ runners' rule): the core's order is keys, then missing required arguments, then each value; or
+    the column refusal of a function this library does not run."""
+    if got == text:
+        return False
+    return (got.find("() missing ") >= 0 and got.find(" required ") >= 0) or got.find(_OTHER_COLUMN_WORDS) >= 0
+
+
+def _state_output(path: String, name: String) -> Bool:
+    """Whether output `name` of `path` is a state handle (FN_STATE_HANDLE_OUTPUTS, from the manifest's "handle_family"):
+    a NEW object each call, so two equal calls answer two handles."""
+    var want = path + " " + name
+    var rows = String(FN_STATE_HANDLE_OUTPUTS).split("\n")
+    for k in range(len(rows)):  # small-loop(the handle outputs: a few)
+        if String(rows[k]) == want:
+            return True
+    return False
 
 
 def _expect(r: CaseRecord, outs: FunctionOutputs, x: Int, what: String) raises:
@@ -577,12 +639,7 @@ def _expect(r: CaseRecord, outs: FunctionOutputs, x: Int, what: String) raises:
     if text < 0 and (r.tag(contains) == ord("s") or r.tag(contains) == ord("a")):
         # lane mrun2-g3 (cases2's function-case `contains`, function_smoke.c): a TEXT output holding each phrase (its
         # values read as lines). A "nan" value below matches any NaN (`_same`), as function_smoke.c.
-        var got_texts = outs.text(name)
-        var joined = String("")
-        for k in range(len(got_texts)):  # small-loop(the output's texts)
-            if k > 0:
-                joined += "\n"
-            joined += got_texts[k]
+        var joined = _lines(outs.text(name))
         var phrases = List[String]()
         if r.tag(contains) == ord("s"):
             phrases.append(r.text(contains))
@@ -644,11 +701,17 @@ def _expect(r: CaseRecord, outs: FunctionOutputs, x: Int, what: String) raises:
                 + ", expected " + String(want) + " (tolerance " + String(tolerance) + ")")
 
 
-def _twice(a: FunctionOutputs, b: FunctionOutputs, what: String) raises:
-    """The same call twice: the same outputs, bit for bit."""
+def _twice(a: FunctionOutputs, b: FunctionOutputs, path: String, what: String) raises:
+    """The same call twice: the same outputs, bit for bit; a state handle (`_state_output`: lm_corpus.prepare's corpus,
+    check_cv's cv) only present in both, as Python's two calls answer two objects (the Rust runner's States rule)."""
+    if len(a.names) != len(b.names):
+        raise Error("function conformance: " + what + ": two calls answer " + String(len(a.names)) + " and "
+            + String(len(b.names)) + " outputs")
     for k in range(len(a.names)):  # small-loop(the outputs)
         if a.present[k] != b.present[k] or len(a.values[k]) != len(b.values[k]):
             raise Error("function conformance: " + what + ": two calls differ in " + a.names[k])
+        if _state_output(path, a.names[k]):
+            continue
         for i in range(len(a.values[k])):  # small-loop(one output's elements)
             if not _same(a.values[k][i], b.values[k][i]):
                 raise Error("function conformance: " + what + ": two calls differ in " + a.names[k] + "["
@@ -671,8 +734,20 @@ def replay_function(r: CaseRecord, root: String) raises -> Int:
     var cases = r.get(0, "cases")
     var base = -1
     var good = List[Int]()
+    var good_k = List[Int]()  # (each good case's own index, for its FAIL line)
+    var other_column = 0
     for k in range(r.size(cases)):  # driver-loop: over the function's cases (each checked once)
         var c = r.at(cases, k)
+        # a case of another column is not replayed (the C runner's case_skip, the Rust runner's column_matches: a
+        # gpu_fast case on a CPU library); counted and printed below; an unknown column word fails the record
+        var column = r.text(r.get(c, "column"))
+        var here = _mc_column(column if column.byte_length() > 0 else String("any"))
+        if here < 0:
+            raise Error("function conformance: " + path + " case " + String(k) + ": a column word this runner does "
+                + "not know: " + column)
+        if here == 0:
+            other_column += 1
+            continue
         try:
             _ = _call_of(r, c, String(""), root)
             var ok = True
@@ -690,47 +765,75 @@ def replay_function(r: CaseRecord, root: String) raises -> Int:
                     ok = False
             if ok:
                 good.append(c)
+                good_k.append(k)
                 if base < 0 and r.tag(r.get(c, "refusal")) != ord("s"):
                     base = c
         except error:
             print("function conformance: LEFT: " + path + ": case " + String(k) + ": " + String(error))
-    # the unknown keyword and the stated refusal, on the first succeeding case's values (none: no arrays needed)
-    if base >= 0 or r.size(cases) == 0:
-        var kw = _call_of(r, base, String(""), root) if base >= 0 else CaseCall()
-        kw.keys.append(String("bogus"))
-        kw.values.append(named_bool(True))
-        _refused(fid, kw, r.text(r.get(0, "unknown_keyword")), path + " unknown keyword")
-        var st = r.get(0, "refusal")
-        if r.tag(st) == ord("o"):
-            var param = r.text(r.get(st, "param"))
+    if other_column > 0:
+        print("function conformance: " + path + ": " + String(other_column) + " case(s) of another column, not "
+            + "replayed on this library")
+    # the values the unknown keyword and the stated refusal are given beside (the Rust and C++ runners' order): the
+    # first succeeding case of this column; else a refused case of this column refused in the stated refusal's very
+    # words (its values reach that check); else the verify lane's values when they make no state and take no array;
+    # else none (an empty call: the core checks the keys first)
+    var stated = r.get(0, "refusal")
+    var stated_text = r.text(r.get(stated, "text")) if r.tag(stated) == ord("o") else String("")
+    if base < 0 and stated_text.byte_length() > 0:
+        for g in range(len(good)):  # small-loop(the function's cases)
+            if r.text(r.get(good[g], "refusal")) == stated_text:
+                base = good[g]
+                break
+    if base < 0:
+        var v = r.get(0, "verify")
+        if (v >= 0 and not r.flag(r.get(v, "makes"), False) and r.size(r.get(v, "arrays")) == 0
+                and r.size(r.get(v, "values")) > 0):
+            base = v
+    var kw = _call_of(r, base, String(""), root) if base >= 0 else CaseCall()
+    kw.keys.append(String("bogus"))
+    kw.values.append(named_bool(True))
+    var kw_got = _refusal_text(fid, kw)
+    var kw_text = r.text(r.get(0, "unknown_keyword"))
+    if base < 0 and _unreachable(kw_got, kw_text):
+        # no values to give and a refusal before the keys' (a function this column does not run, parallel_classical on
+        # a CPU library; or one that checks its required arguments first): neither check is reachable here
+        print("function conformance: LEFT: " + path + ": the unknown keyword and the stated refusal are not reachable "
+            + "without a succeeding case (" + kw_got + ")")
+    else:
+        _expect_text("function conformance: " + path + " unknown keyword", kw_got, kw_text)
+        if stated_text.byte_length() > 0:
+            var param = r.text(r.get(stated, "param"))
             try:
                 var call = _call_of(r, base, param, root) if base >= 0 else CaseCall()
                 call.keys.append(param)
-                call.values.append(_stated(r, param, r.text(r.get(st, "kind")), r.get(st, "value")))
-                _refused(fid, call, r.text(r.get(st, "text")), path + " stated refusal")
+                call.values.append(_stated(r, param, r.text(r.get(stated, "kind")), r.get(stated, "value")))
+                var got = _refusal_text(fid, call)
+                if base < 0 and _unreachable(got, stated_text):
+                    # no succeeding case gives the function's other values: a missing argument is refused first
+                    print("function conformance: LEFT: " + path + ": its stated refusal needs values no succeeding "
+                        + "case gives (" + got + ")")
+                else:
+                    _expect_text("function conformance: " + path + " stated refusal", got, stated_text)
             except error:
                 if String(error).startswith("function conformance:"):
                     raise error^
                 print("function conformance: LEFT: " + path + ": its stated refusal: " + String(error))
-    else:
-        print("function conformance: " + path + " has no succeeding case: the unknown keyword and the stated "
-            + "refusal are not replayed")
     var replayed = 0
     var twice = r.flag(r.get(0, "twice"), True)
     for g in range(len(good)):  # driver-loop: over the function's cases
         var c = good[g]
-        var what = path + " case " + String(g) + " (" + r.text(r.get(c, "source")) + ")"
+        var what = path + " case " + String(good_k[g]) + " (" + r.text(r.get(c, "source")) + ")"
         var call = _call_of(r, c, String(""), root)
         var refusal = r.get(c, "refusal")
         if r.tag(refusal) == ord("s"):
             _refused(fid, call, r.text(refusal), what)
         else:
-            var outs = function_call(fid, call.keys, call.values, call.akeys, call.arrays)
+            var outs = _call_all(fid, call)
             var expects = r.get(c, "expect")
             for j in range(r.size(expects)):  # small-loop(the case's expectations)
                 _expect(r, outs, r.at(expects, j), what)
             if twice:
-                _twice(outs, function_call(fid, call.keys, call.values, call.akeys, call.arrays), what)
+                _twice(outs, _call_all(fid, call), path, what)
         replayed += 1
     if r.flag(r.get(0, "owes_case"), False):
         print("function conformance: " + path + " owes a case (no inline case in the schema)")
@@ -1124,8 +1227,7 @@ def _column_case(r: CaseRecord, name: String, mut f: CaseFit, node: Int, on: Int
     var what = name + ": " + param + "='" + asked + "'"
     var value = named_text(asked)
     if r.flag(r.get(on, "served"), False):
-        var m = _case_made(r, name, param, value, True)
-        var got = _fit_case(m, f, False)
+        var got = _made_fit_refusal(r, name, param, value, f)
         if got.byte_length() > 0:
             raise Error(what + " is served on this column, refused: " + got)
         return
@@ -1133,8 +1235,21 @@ def _column_case(r: CaseRecord, name: String, mut f: CaseFit, node: Int, on: Int
     if r.text(r.get(node, "stage")) == "construct":
         _expect_text(what, _make_refusal(r, name, param, value), want)
         return
-    var m = _case_made(r, name, param, value, True)
-    _expect_text(what, _fit_case(m, f, False), want)
+    _expect_text(what, _made_fit_refusal(r, name, param, value, f), want)
+
+
+def _made_fit_refusal(r: CaseRecord, name: String, param: String, value: SchemaValue, mut f: CaseFit) -> String:
+    """The refusal of the case's estimator made with `param` = `value` and fitted ("" when both were served): a
+    refusal at its construction counts with its text, as the Rust, R, C++ and Julia replays take make and fit as one
+    step (adapters-fix G2: on a CPU library the core refuses device='gpu' already at construction, a fit-stage case
+    included: GEE, MixedLM, MixedGLM raised it bare from the make, FAIL E 178-180). The one make-then-fit of a fit-stage
+    refusal and a column case."""
+    var m: Member
+    try:
+        m = _case_made(r, name, param, value, True)
+    except error:
+        return String(error)
+    return _fit_case(m, f, False)
 
 
 def replay_estimator(r: CaseRecord, fixtures: CaseRecord, cpu_column: Bool, fast_column: Bool) raises -> Int:
@@ -1201,8 +1316,7 @@ def replay_estimator(r: CaseRecord, fixtures: CaseRecord, cpu_column: Bool, fast
             if r.text(r.get(refusal, "stage")) == "construct":
                 _expect_text(what, _make_refusal(r, name, param, value), want)
             else:
-                var bad = _case_made(r, name, param, value, True)
-                _expect_text(what, _fit_case(bad, f, False), want)
+                _expect_text(what, _made_fit_refusal(r, name, param, value, f), want)
     # an unknown fit keyword, refused with Python's words before anything is read
     var m = _case_made(r, name, String(""), none, False)
     _expect_text(name + ": an unknown fit keyword", _fit_case(m, f, True),
@@ -1239,9 +1353,18 @@ def replay_estimator(r: CaseRecord, fixtures: CaseRecord, cpu_column: Bool, fast
         _ = len(y2)  # (read through the view during the fit: named again)
         if got.byte_length() > 0:
             raise Error(name + ": a fit of " + String(targets) + " targets refused: " + got)
-        var sized = m.outputs(MEMBER_OP_PREDICT, -1, 0, f.x.cols, targets)
-        if sized[1] != targets:
-            raise Error(name + ": predict width " + String(sized[1]) + " (expected " + String(targets) + ")")
+        # predict's width where the core has predict (adapters-fix C3: `targets` says the fit takes a target axis;
+        # UMAP's supervised fit does and has no predict, as in Python: FAIL E 177 "a UMAP member has no predict"; the
+        # C++, Rust, Go and Julia replays ask the core for the method first)
+        var has_predict = True
+        try:
+            _ = _method_words(name, String("predict"))
+        except:
+            has_predict = False
+        if has_predict:
+            var sized = m.outputs(MEMBER_OP_PREDICT, -1, 0, f.x.cols, targets)
+            if sized[1] != targets:
+                raise Error(name + ": predict width " + String(sized[1]) + " (expected " + String(targets) + ")")
     # the device case of THIS column (a GPU library serves device='cpu'; the CPU library refuses device='gpu')
     var d = r.get(0, "device")
     if d >= 0:
@@ -2152,6 +2275,11 @@ def _mc_buffer(mut c: MCase, r: CaseRecord, a: Int) raises -> MBuf:
             buf = _mc_texts_bytes(r, r.get(a, "data"))
         else:
             buf = _mc_bytes(r, r.get(a, "data"), dtype)
+    # an EMPTY given array (read_smiles' smiles of shape [0]) never goes as NULL data, the C header's ABSENT array: one
+    # byte held, of which the core reads no element (lane mojo-runner-fix: the C runner's buffers are never NULL). A
+    # rank-0 value of no bytes (a None output passed on by ref) keeps NULL: the header's one None form.
+    if len(buf) == 0 and len(shape) > 0:
+        buf.append(0)
     var data = Int(buf.unsafe_ptr()) if len(buf) > 0 else 0
     c.keep.append(buf^)  # (the heap buffer `data` points at does not move with the List value)
     return MBuf(data, shape^, dtype)
@@ -2238,33 +2366,24 @@ def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) rai
     if cls.byte_length() == 0:
         _mc_fail(c, "the state has no class to read method " + name + " of")
         return MOutcome(MC_BROKEN)
-    # (lane mojo-audit) the method's words through the C entry, as the C runner reads them: op, fit_output, output, query
-    var words = Array[Int64, 4](fill=Int64(-1))
+    # (lane mojo-audit) the method's words through the C entry, as the C runner reads them: op, fit_output, query.
+    # (Lane mojo-runner-fix: the output form and the first output's name are no longer read: every fit output is the
+    # RESULT's, named by the core, as in the C runner)
+    var words = Array[Int64, 3](fill=Int64(-1))
     var at = Int(words.unsafe_ptr())
     var cls_c = c_text(cls)
     var name_c = c_text(name)
     if mojolearn_estimator_method(Int(cls_c.unsafe_ptr()), Int(name_c.unsafe_ptr()), -1, 0, 0, 0, at, at + 8, 0,
-                                  at + 16, 0, 0, at + 24) != 0:
+                                  0, 0, 0, at + 16) != 0:
         # (an unknown method: the entry's AttributeError words, the core's refusal of the call)
         var refused = MOutcome(MC_REFUSED)
         refused.text = String(capi_error())
         return refused^
     var op = Int(words[0])
     var fit_output = Int(words[1])
-    var result_form = Int(words[2]) == SCHEMA_OUTPUT_RESULT
-    var query = Int(words[3])
-    # the method's first output name (mojolearn_estimator_method_output: a method of one output is named as the method)
-    var out_name = String("")
-    var name_buf = List[UInt8](length=256, fill=0)
-    if mojolearn_estimator_method_output(Int(cls_c.unsafe_ptr()), Int(name_c.unsafe_ptr()), 0,
-                                         Int(name_buf.unsafe_ptr()), 256, 0, 0, 0) == 0:
-        var n = 0
-        while n < 255 and name_buf[n] != 0:  # small-loop(one output name's bytes)
-            n += 1
-        out_name = text_of(name_buf, n)
+    var query = Int(words[2])
     _ = len(cls_c)
     _ = len(name_c)
-    _ = len(name_buf)
     var o = MOutcome(MC_OK)
     o.has_out = True
     o.answer.method = True
@@ -2272,7 +2391,7 @@ def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) rai
     # RESULT asked (Member.fit_result), so a fit that answers Python's result object (STL.fit's DecomposeResult) gives
     # its fields and "@result_class"
     var named_fit = r.flag(r.get(call, "named_fit"), False)
-    if classes > 0 and op == MEMBER_OP_FIT and (len(datas) > 0 or (fit_output != 0 and result_form) or named_fit):
+    if classes > 0 and op == MEMBER_OP_FIT and (len(datas) > 0 or fit_output != 0 or named_fit):
         # lane del-g3 (core12 last-g3 4): a FIT that goes through mojolearn_member_call_named (block arrays, a RESULT
         # fit output) passes the class codes' count as its reserved keyword "__classes__"; it was dropped here
         keys.append(String("__classes__"))
@@ -2295,39 +2414,14 @@ def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) rai
                 o.answer.fields.append(_mc_text_field(String("@result_class"), answered.text(String("@result_class"))))
         elif op == MEMBER_OP_FIT and fit_output == 0:
             c.states[k].fit(x, y, w, classes, keys, values)
-        elif op == MEMBER_OP_FIT and result_form:
-            # (lane mojo-audit: decided by the method's output form, the schema's; was a fall-back on the Mojo API's own
-            # "not a RESULT" refusal, which mojo-over-c moved into the core's words)
-            _mc_take(o.answer, c.states[k].fit_result(x, y, w, fit_output, keys, values))
         elif op == MEMBER_OP_FIT:
-            # a fit output the core writes into a dst (fit_transform of a fixed width): THE TWO-CALL PROTOCOL, the
-            # dst sized by the core for this input, then the fit writes it
-            var targets = 0
-            if y.given():
-                targets = y.cols if y.cols > 0 else 1
-            # fix-csmoke audit: in the form the core presents (as the C runner and the other adapters ask it): a RESULT
-            # form (a width only the fit decides, a forecaster's forecast(y, h), TEXT labels) is the one fit through
-            # call_named with no dst; `fit_outputs` alone refused it
-            # (lane behind-c-b, E2: the form asked with the fit's own X and y, mojolearn_member_call_form; no targets)
-            if c.states[k].fit_output_form(fit_output, x, y)[7] != 0:
-                _mc_take(o.answer, c.states[k].fit_result(x, y, w, fit_output, keys, values))
-                _ = len(c.keep)  # (the input buffers the views point at)
-                return o^
-            var sized = c.states[k].fit_outputs(fit_output, x.rows, x.cols, targets)
-            var buf = List[UInt8](length=max(sized[0] * max(sized[1], 1) * dtype_bytes(sized[2]), 1), fill=0)
-            var dst = MemberMatrix(Int(buf.unsafe_ptr()), sized[0], sized[1], sized[2])
-            c.states[k].fit_output(x, y, w, classes, fit_output, dst)
-            var f = MField(out_name.copy())
-            f.dtype = sized[2]
-            f.shape.append(sized[0])
-            if sized[1] > 0:
-                f.shape.append(sized[1])
-            var n = sized[0] * max(sized[1], 1) * dtype_bytes(sized[2])
-            for b in range(n):  # small-loop(the output's bytes, once)
-                f.raw.append(buf[b])
-            for i in range(sized[0] * max(sized[1], 1)):  # small-loop(the output's elements, once)
-                f.values.append(_mc_element(buf, sized[2], i))
-            o.answer.fields.append(f^)
+            # a FIT OUTPUT (fit_transform, fit_predict) of any form: the one fit through call_named with no dst, the
+            # output kept in the RESULT and read in the shape the core presents (member_cases_run.h mc_method: every fit
+            # with a fit output is mojolearn_member_call_named, flags its fit output). Lane mojo-runner-fix: was, for a
+            # dst form, a dst sized from X's rows and presented rows x cols: a y-only fit had no X rows (LabelEncoder
+            # "writes 4 x 1 int32 values into dst") and a vector output read as [n, 1] (GaussianMixture fit_predict's
+            # [96, 1]); the dst form stays the generated structs' (Member.fit_output)
+            _mc_take(o.answer, c.states[k].fit_result(x, y, w, fit_output, keys, values))
         else:
             _mc_take(o.answer, c.states[k].call_result(op, query, x, y, w, keys, values))
     except err:
@@ -2811,11 +2905,7 @@ def _mc_expect(mut c: MCase, r: CaseRecord, o: MOut, x: Int) raises:
         node = r.get(x, key)
         if r.tag(node) != ord("a"):
             continue
-        var joined = String("")
-        for k in range(len(f.texts)):  # small-loop(the output's texts)
-            if k > 0:
-                joined += "\n"
-            joined += f.texts[k]
+        var joined = _lines(f.texts)
         for k in range(r.size(node)):  # small-loop(the phrases)
             var phrase = _mc_text(c.dir, r.text(r.at(node, k)))  # (version 2 `case_dir_expect`)
             var has = len(f.texts) > 0 and joined.find(phrase) >= 0

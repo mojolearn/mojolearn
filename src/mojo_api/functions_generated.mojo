@@ -1287,3 +1287,5 @@ comptime MODELS_SAFETENSORS_SINGLE_NAME: StaticString = "model.safetensors"
 comptime CROSS_VENDOR_PROTOCOL: StaticString = "mojolearn.cross-vendor.v1"
 #: The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's).
 comptime CROSS_VENDOR_PROTOCOL_V2: StaticString = "mojolearn.cross-vendor.v2"
+#: Every function output that is a state handle (the manifest's "handle_family"), one "<path> <output>" per line: a new object each call, so two equal calls answer two different handles.
+comptime FN_STATE_HANDLE_OUTPUTS: StaticString = "lm_corpus.prepare corpus\nlm_corpus.require_vocabulary tokenizer\nlm_corpus.tokenizer_for tokenizer\nmodel_selection.check_cv cv\nmodel_selection.get_scorer scorer"
