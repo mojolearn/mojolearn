@@ -30,6 +30,7 @@ from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 from core.host_parallel import host_parallelize
 
 
@@ -63,14 +64,6 @@ def _data(n: Int, step: Int, modulus: Int, denom: Int) -> List[Float32]:
 def _mix(mut digest: UInt64, values: List[Float32]):
     for i in range(len(values)):  # small-loop(len(values): check digest)
         digest = (digest ^ UInt64(bitcast[DType.uint32](values[i]))) * UInt64(1099511628211)
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": lengths differ (" + String(len(a)) + " vs " + String(len(b)) + ")")
-    for i in range(len(a)):  # small-loop(len(a): check comparison)
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": words differ at " + String(i) + " (" + String(a[i]) + " vs " + String(b[i]) + ")")
 
 
 # ---------------------------------------------------------------- cases
@@ -150,7 +143,7 @@ def check_case[E: Exec](mut ex: E, c: _Case) raises -> List[Float32]:
     """Both routes on one executor; the words must be the same. Returns them."""
     var cols = run_case(ex, c, CONV_ROUTE_IM2COL)
     var direct = run_case(ex, c, CONV_ROUTE_DIRECT)
-    _same_words(c.name + " direct against the column path", cols, direct)
+    same_words[DType.float32](cols, direct, c.name + " direct against the column path")
     var digest = UInt64(1469598103934665603)
     _mix(digest, direct)
     print("CONV3D_DIRECT", c.name, "digest", digest)
@@ -192,7 +185,7 @@ def test_conv3d_direct_cases() raises:
         for k in range(n):  # driver-loop: over the cases on the one device
             var dev = DeviceExec()
             var dw = check_case(dev, cases[k])
-            _same_words(cases[k].name + " host against device", host_words[k], dw)
+            same_words[DType.float32](host_words[k], dw, cases[k].name + " host against device")
     _ = failed^
     _ = host_words^
     _ = cases^

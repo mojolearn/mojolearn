@@ -46,6 +46,7 @@ from sequence.exec_device import DeviceExec
 from x_fft.fft_plan import fft_program_read, FFT_OP_TRANSFORM, FFT_SCALE_ONE, FFT_TABLE_TWIDDLE, fft_table_key
 from x_fft.host.fft_host import fft_run_host
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 
 comptime _UNITS = 3
 comptime _PI: Float64 = 3.141592653589793
@@ -66,14 +67,6 @@ def _digest(words: List[Float32]) -> UInt64:
     for i in range(len(words)):  # small-loop(check digest): fixture-sized, no product work
         d = (d ^ UInt64(bitcast[DType.uint32](words[i]))) * UInt64(1099511628211)
     return d
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": word counts differ " + String(len(a)) + " vs " + String(len(b)))
-    for i in range(len(a)):  # small-loop(check comparison): fixture-sized
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": words differ at " + String(i) + " (" + String(a[i]) + " vs " + String(b[i]) + ")")
 
 
 def _signal(count: Int, seed: Int) -> List[Float32]:
@@ -152,7 +145,7 @@ def run_forward[E: Exec](mut ex: E) raises -> List[Float32]:
                              0, 0, 2, 1, 2, 12, 1, 12, 12, 0, 0, Int64(FFT_SCALE_ONE)]
     fft_run_host(fft_program_read(Int(prog.unsafe_ptr()), len(prog)))
     _ = len(prog)
-    _same_words("tape fft vs the mojolearn.fft host column", f, col)
+    same_words[DType.float32](f, col, "tape fft vs the mojolearn.fft host column")
     # lane fft-3: the length-12 twiddles are kept in this executor; a second transform (a later training step)
     # reads the same buffer, uploads nothing and returns the same words
     var tw_key = SPX_KEPT_FAMILY | fft_table_key(FFT_TABLE_TWIDDLE, 12, False)
@@ -160,7 +153,7 @@ def run_forward[E: Exec](mut ex: E) raises -> List[Float32]:
     _require(kept_at != 0, "the tape keeps its twiddles in the executor")
     var again = _tape_values(ex, SPX_FFT, z, [2, 12, 2], [1], [12], SPX_NORM_BACKWARD)
     _require(ex.kept_find(tw_key) == kept_at, "a repeat transform reads the kept twiddles")
-    _same_words("tape fft, repeated on kept tables", f, again)
+    same_words[DType.float32](f, again, "tape fft, repeated on kept tables")
     _rel_rms("fft 12", f, _rows_dft(z, 2, 12, True, 12, -1.0, 1.0))
     var z7 = _signal(28, 2)
     _rel_rms("fft 7", _tape_values(ex, SPX_FFT, z7, [2, 7, 2], [1], [7], SPX_NORM_BACKWARD),
@@ -505,7 +498,7 @@ def run_afno[E: Exec](mut ex: E) raises -> List[Float32]:
             # lane fft-3: the Sequential layer (autograd/nn_afno.mojo code 82) reads its four tensors from one flat
             # parameter vector and records the same block: its output equals the op's word for word
             var layer = _afno_layer(ex, x, w1, b1, w2, b2)
-            _same_words("afno2d layer (code 82) vs the session op", out, layer)
+            same_words[DType.float32](out, layer, "afno2d layer (code 82) vs the session op")
     return words^
 
 
@@ -566,7 +559,7 @@ def test_spectral_tape() raises:
         for unit in range(_UNITS):  # driver-loop: over the units on the one device
             var dev = DeviceExec()
             var dw = _run_unit(dev, unit)
-            _same_words("unit " + String(unit) + " host vs device", host_words[unit], dw)
+            same_words[DType.float32](host_words[unit], dw, "unit " + String(unit) + " host vs device")
     _ = failed^
     _ = host_words^
     print("PASS SPECTRAL_TAPE units", _UNITS)

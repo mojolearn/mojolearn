@@ -42,6 +42,7 @@ from sequence.exec_device import DeviceExec
 from checks.native_tests.core_ops_common import normal
 from checks.native_tests.training_sequential_common import SeqModel, codes_as_words, L_RELU, L_FLATTEN, L_LINEAR
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 from core.host_parallel import host_parallelize
 from sequence.ops import FP
 from autograd.weight_import import (
@@ -102,15 +103,6 @@ def _close(name: String, got: List[Float32], want: List[Float64], tol: Float64) 
         var d = abs(Float64(got[i]) - want[i])
         if d > tol * (1.0 + abs(want[i])):
             _fail(name + ": index " + String(i) + " got " + String(got[i]) + " want " + String(want[i]))
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": host and device lengths differ")
-    for i in range(len(a)):  # small-loop(len(a): check comparison)
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": host and device words differ at " + String(i) + " (" + String(a[i]) + " vs "
-                  + String(b[i]) + ")")
 
 
 # ---------------------------------------------------------------- op cases
@@ -511,7 +503,7 @@ def test_nn_conv3d_ops() raises:
         for k in range(n):  # driver-loop: over the op cases on the one device
             var dev = DeviceExec()
             var dw = run_op_case(dev, cases[k])
-            _same_words(cases[k].name, host_words[k], dw)
+            same_words[DType.float32](host_words[k], dw, cases[k].name)
     _ = failed^
     _ = host_words^
     _ = cases^
@@ -539,7 +531,7 @@ def test_nn_conv3d_baselines() raises:
         for which in range(B):  # driver-loop: over the baselines on the one device
             var dev = DeviceExec()
             var dw = run_baseline(dev, which)
-            _same_words("baseline " + String(which), host_words[which], dw)
+            same_words[DType.float32](host_words[which], dw, "baseline " + String(which))
     _ = failed^
     _ = host_words^
     print("PASS NN_CONV3D baselines", B)

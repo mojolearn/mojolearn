@@ -46,6 +46,7 @@ from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from checks.native_tests.rankn_cases import _upload, _binary, _gradient, _sum, _download
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 from core.host_parallel import host_parallelize
 
 comptime _H = Float64(1.0) / 64.0
@@ -96,14 +97,6 @@ def _close(name: String, got: List[Float32], want: List[Float64], tol: Float64) 
         var d = abs(Float64(got[i]) - want[i])
         if not (d <= tol * (1.0 + abs(want[i]))):
             _fail(name + ": index " + String(i) + " got " + String(got[i]) + " want " + String(want[i]))
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": lengths differ " + String(len(a)) + " vs " + String(len(b)))
-    for i in range(len(a)):  # small-loop(len(a): check comparison)
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": words differ at " + String(i) + " (" + String(a[i]) + " vs " + String(b[i]) + ")")
 
 
 # ---------------------------------------------------------------- cases
@@ -404,7 +397,7 @@ def run_case(device: Bool, c: _Case) raises -> List[Float32]:
     var seed = _dyadic(_count(od), 3, 11, 16)
     var session = _session_words(device, c.code, c.ints, c, vals, seed)
     var direct = _direct_words(device, c.code, c.ints, c, vals, seed)
-    _same_words(c.name + ": Session op vs Sequential's forward function", session, direct)
+    same_words[DType.float32](session, direct, c.name + ": Session op vs Sequential's forward function")
     var ny = _count(od)
     var yv = List[Float32](capacity=ny)
     for i in range(ny):  # small-loop(ny: check words)
@@ -438,9 +431,9 @@ def run_square(device: Bool) raises -> List[Float32]:
     var nd = _session_words(device, OPS_CONV2D_ND, c.ints, c, vals, seed)
     var old_words: List[Int] = [2, 1, 1]
     var old = _session_words(device, OPS_CONV2D, old_words, c, vals, seed)
-    _same_words("conv2d code 131 vs code 44", nd, old)
+    same_words[DType.float32](nd, old, "conv2d code 131 vs code 44")
     var seq = _direct_words(device, OPS_CONV2D, old_words, c, vals, seed)
-    _same_words("conv2d code 131 vs rankn_conv2d (Sequential's conv2d)", nd, seq)
+    same_words[DType.float32](nd, seq, "conv2d code 131 vs rankn_conv2d (Sequential's conv2d)")
     var digest = UInt64(1469598103934665603)
     _mix(digest, nd)
     print("SESSION_OPS_CONV conv2d_square digest", digest)
@@ -455,7 +448,7 @@ def run_sequential_conv1d(device: Bool) raises -> List[Float32]:
     var seed = _dyadic(_count(_out_dims(c)), 3, 11, 16)
     var session = _session_words(device, OPS_CONV1D, c.ints, c, vals, seed)
     var seq = _direct_words(device, OPS_CONV1D, c.ints, c, vals, seed)
-    _same_words("conv1d Session op vs Sequential's rankn_conv1d call", session, seq)
+    same_words[DType.float32](session, seq, "conv1d Session op vs Sequential's rankn_conv1d call")
     var digest = UInt64(1469598103934665603)
     _mix(digest, session)
     print("SESSION_OPS_CONV conv1d_sequential digest", digest)
@@ -548,7 +541,7 @@ def test_session_ops_conv() raises:
     comptime if not CPU_COLUMN_BUILD:
         for k in range(_UNITS):  # driver-loop: over the units on the one device
             var dw = _unit(True, k)
-            _same_words("unit " + String(k) + " device vs host", host_words[k], dw)
+            same_words[DType.float32](host_words[k], dw, "unit " + String(k) + " device vs host")
     _ = failed^
     _ = host_words^
     print("PASS SESSION_OPS_CONV units", _UNITS)

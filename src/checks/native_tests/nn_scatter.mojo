@@ -42,6 +42,7 @@ from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
+from checks.native_tests.kit import same_words
 
 
 def _fail(message: String) raises:
@@ -59,14 +60,6 @@ def _digest(words: List[Float32]) -> UInt64:
     for i in range(len(words)):  # small-loop(check digest): fixture-sized, no product work
         d = (d ^ UInt64(bitcast[DType.uint32](words[i]))) * UInt64(1099511628211)
     return d
-
-
-def _same_words(name: String, a: List[Float32], b: List[Float32]) raises:
-    if len(a) != len(b):
-        _fail(name + ": word counts differ " + String(len(a)) + " vs " + String(len(b)))
-    for i in range(len(a)):  # small-loop(check comparison): fixture-sized
-        if bitcast[DType.uint32](a[i]) != bitcast[DType.uint32](b[i]):
-            _fail(name + ": words differ at " + String(i) + " (" + String(a[i]) + " vs " + String(b[i]) + ")")
 
 
 def _close(name: String, actual: List[Float32], expected: List[Float64], scale: List[Float64]) raises:
@@ -210,7 +203,7 @@ def run_segment_case[E: Exec](mut ex: E, kind: Int) raises -> List[Float32]:
                 want[c] = want[c] / Float32(n)
                 o64[c] /= Float64(n)
                 mag[c] /= Float64(n)
-    _same_words(name + " values (the stated fold order)", got, want)
+    same_words[DType.float32](got, want, name + " values (the stated fold order)")
     _close(name + " values (float64 oracle)", got, o64, mag)
     _require(got[2 * _SD] == 0 and got[5 * _SD + 1] == 0, name + ": an empty segment is not 0")
     # the gradient: the stated words, and the closed form against central differences of the float64 objective
@@ -225,7 +218,7 @@ def run_segment_case[E: Exec](mut ex: E, kind: Int) raises -> List[Float32]:
                 gwant[r * _SD + j] = w[c] / Float32(cnt[s])
             elif arg[c] == r:
                 gwant[r * _SD + j] = w[c]
-    _same_words(name + " gradient (the stated words)", g, gwant)
+    same_words[DType.float32](g, gwant, name + " gradient (the stated words)")
     var x64 = List[Float64]()
     for i in range(len(x)):  # small-loop(fixture)
         x64.append(Float64(x[i]))
@@ -331,16 +324,16 @@ def run_scatter_case[E: Exec](mut ex: E, rank3: Bool) raises -> List[Float32]:
     var gs = tape.gradients(ex, st)
     tape.release(ex)
     var expect = _scatter_ref(x, src, index, O, K, V, I)
-    _same_words(name + " values (the stated order)", got, expect[0])
+    same_words[DType.float32](got, expect[0], name + " values (the stated order)")
     _close(name + " values (float64 oracle)", got, expect[1], expect[2])
     if rank3:
         _require(bitcast[DType.uint32](got[2 * I]) == bitcast[DType.uint32](x[2 * I]),
                  name + ": a cell no index names did not keep x's word")
-    _same_words(name + " gradient of x", gx, w)
+    same_words[DType.float32](gx, w, name + " gradient of x")
     var gsw = List[Float32]()
     for p in range(len(src)):  # small-loop(fixture)
         gsw.append(w[expect[3][p]])
-    _same_words(name + " gradient of src", gs, gsw)
+    same_words[DType.float32](gs, gsw, name + " gradient of src")
     var x64 = List[Float64]()
     var s64 = List[Float64]()
     for i in range(len(x)):  # small-loop(fixture)
@@ -487,7 +480,7 @@ def run_long_case[E: Exec](mut ex: E) raises -> List[Float32]:
                 # (w3-integrate-10: the oracle divided 0 by 0)
                 if cnt[s] > 0:
                     want[s] = want[s] / Float32(cnt[s])
-        _same_words("4097 rows " + segment_op_name(kind), got, want)
+        same_words[DType.float32](got, want, "4097 rows " + segment_op_name(kind))
         for s in range(3):  # small-loop(fixture)
             words.append(got[s])
     print("NN_SCATTER long digest", _digest(words))
@@ -536,7 +529,7 @@ def test_nn_scatter() raises:
         for unit in range(_UNITS):  # driver-loop: over the units on the one device
             var dev = DeviceExec()
             var dw = _run_unit(dev, unit)
-            _same_words("unit " + String(unit) + " host vs device", host_words[unit], dw)
+            same_words[DType.float32](host_words[unit], dw, "unit " + String(unit) + " host vs device")
     _ = failed^
     _ = host_words^
     print("PASS NN_SCATTER units", _UNITS)
