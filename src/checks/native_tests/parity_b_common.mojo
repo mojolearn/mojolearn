@@ -50,6 +50,7 @@ from core.member_host_params import member_host_set_params, member_host_param_va
 from core.result_store import ResultArray
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_LABELS_TEXT
+from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -468,7 +469,23 @@ def _call(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int, y
     var op = e.methods[which].op
     var query = e.methods[which].query
     var call = MemberCall(entry[].plan.route, entry[].state)
-    if rows > 0:
+    # a method that declares X in its ARRAY BLOCK (TreeExplainer.shap_values, schema "arrays": [{"name": "X"}]) takes
+    # X there, as the C library's callers pass it (capi/mojolearn_core_capi.mojo `member_array_block`); every other
+    # method takes it as call.x
+    var block = MemberArrayBlock()
+    var a_data: List[Int] = [Int(x.unsafe_ptr())]
+    var a_ranks: List[Int64] = [2]
+    var a_extents: List[Int64] = [Int64(rows), Int64(cols)]
+    var a_shapes: List[Int] = [Int(a_extents.unsafe_ptr())]
+    var a_dtypes: List[Int64] = [Int64(MEMBER_F32)]
+    var in_block = rows > 0 and len(e.methods[which].arrays) > 0 and e.methods[which].arrays[0].name == "X"
+    if in_block:
+        call.x = MemberMatrix()
+        block = member_array_block(e.methods[which], e.name, 1, 0, Int(a_data.unsafe_ptr()), Int(a_ranks.unsafe_ptr()),
+                                   Int(a_shapes.unsafe_ptr()), Int(a_dtypes.unsafe_ptr()), False)
+        member_array_block_into(block, call, 1, Int(a_data.unsafe_ptr()), Int(a_ranks.unsafe_ptr()),
+                                Int(a_shapes.unsafe_ptr()), Int(a_dtypes.unsafe_ptr()))
+    elif rows > 0:
         call.x = MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32)
         call.x.steps = steps
     else:
@@ -482,6 +499,12 @@ def _call(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int, y
     var kept = List[ResultArray]()
     member_host_call_result(entry[].plan, entry[].record, op, call, kw.keys, kw.values, kept)
     _ = len(x)
+    _ = len(block.ptrs)  # the block's words (and its casts) read through call.arrays above
+    _ = len(a_data)
+    _ = len(a_ranks)
+    _ = len(a_extents)
+    _ = len(a_shapes)
+    _ = len(a_dtypes)
     if len(kept) == 0:
         # a scalar answer the member left in call.value (a SCORE kept no field): kept as one float64 field
         var bytes = List[UInt8](length=8, fill=UInt8(0))
