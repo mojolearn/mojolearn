@@ -239,6 +239,7 @@ from core.member_schema_cache import schema_estimator_ref
 # lane split-build round 3 (seams-a WIRING E): META's RESULT attributes and search notices through core/seam_meta.mojo
 # (inlined direct calls in the single library; the meta unit's entry in a split build)
 from core.seam_meta import seam_meta_admit_result, seam_meta_search_notices_keep
+from core.seam_meta import seam_meta_names_serves, seam_meta_names_out  # lane w28-compose: a composition's names
 from core.meta_words import meta_search_renews
 from core.member_notice_text import member_notices_render_named  # lane doors-meta D4: a notice naming a state value
 from core.function_route import (
@@ -3124,6 +3125,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 call.flags = MEMBER_FAMILY_QUERY
                 call.block = query - 1
             member_host_call_result(plan, entry[].record, op, call, named.keys, named.values, kept)
+        elif op == SCHEMA_OP_NAMES and seam_meta_names_serves(plan):
+            # lane w28-compose: get_feature_names_out of a Pipeline / FeatureUnion / ColumnTransformer: each entry's
+            # names asked of the entry (core/seam_meta.mojo -> ensemble/meta_names_run.mojo). Two compares for every
+            # other NAMES call, none for any other call
+            kept.append(seam_meta_names_out(plan, entry[].record, entry[].state, named.keys, named.values))
         else:
             if query > 0:
                 call.flags = MEMBER_FAMILY_QUERY
