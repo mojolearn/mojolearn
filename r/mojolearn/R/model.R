@@ -286,7 +286,10 @@ centers <- function(model, ...) UseMethod("centers")
     if (is.list(v) && length(v) > 0L) {
       items <- lapply(v, function(e) if (.ml_is_pair(e)) e[[2L]] else e)
       is_item <- function(e) .ml_is_model(e) || identical(e, "drop") || identical(e, "passthrough")
-      if (any(vapply(items, .ml_is_model, logical(1))) && all(vapply(items, is_item, logical(1)))) {
+      # ((name, item) pairs or a named list count whenever every item is a model or a word, all "drop" included: the
+      # core answers scikit-learn's all-dropped words; a plain unnamed list counts only with one model in it)
+      paired <- all(vapply(v, .ml_is_pair, logical(1))) || (!is.null(names(v)) && all(nzchar(names(v))))
+      if ((paired || any(vapply(items, .ml_is_model, logical(1)))) && all(vapply(items, is_item, logical(1)))) {
         given <- if (is.null(names(v))) rep("", length(v)) else names(v)
         nm <- vapply(seq_along(v), function(k) if (.ml_is_pair(v[[k]])) v[[k]][[1L]] else given[[k]], character(1))
         kinds[i] <- .ml_value_kinds[["estimator_list"]]

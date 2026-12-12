@@ -997,8 +997,13 @@ classdef Model < handle
         end
 
         function tf = is_model_list(v)
+            % A cell with one model in it, or {name, item} pairs whose every item is a model or 'drop' /
+            % 'passthrough' (all 'drop' included: the core answers scikit-learn's all-dropped words).
+            word = @(e) ischar(e) && any(strcmp(e, {'drop', 'passthrough'}));
             tf = any(cellfun(@(e) isa(e, 'mojolearn.Model') || ...
-                                   (iscell(e) && numel(e) == 2 && isa(e{2}, 'mojolearn.Model')), v(:)'));
+                                   (iscell(e) && numel(e) == 2 && isa(e{2}, 'mojolearn.Model')), v(:)')) || ...
+                 all(cellfun(@(e) iscell(e) && numel(e) == 2 && ischar(e{1}) && ...
+                                  (isa(e{2}, 'mojolearn.Model') || word(e{2})), v(:)'));
         end
 
         % (Deleted, lane adopt-r-matlab (core-forms B1): `keyed_map`, a keyed STATE attribute's containers.Map built from

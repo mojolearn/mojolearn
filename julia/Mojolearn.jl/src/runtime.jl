@@ -809,7 +809,9 @@ function _estimator_list(x)
     (x isa AbstractVector || x isa Tuple) && !isempty(x) && !(eltype(x) <: Real) || return nothing
     named(e) = e isa Pair && first(e) isa _TextLike
     items = Any[named(e) ? last(e) : e for e in x]
-    any(e -> e isa AbstractEstimator, items) || return nothing
+    # (name => item pairs count whenever every item is a model or a word, all "drop" included: the core answers
+    # scikit-learn's all-dropped words; a plain list counts only with one model in it)
+    all(named, x) || any(e -> e isa AbstractEstimator, items) || return nothing
     all(e -> e isa AbstractEstimator || _is_word(e), items) || return nothing
     return items, any(named, x) ? join((named(e) ? String(first(e)) : "" for e in x), '\x1f') : nothing
 end

@@ -2542,13 +2542,15 @@ def _doubles(named, values):
 
 def _estimator_list(x):
     """(items, names or None) when x is a list / tuple of estimators (plain, or (name, estimator) pairs; 'drop' /
-    'passthrough' where the parameter takes them), else None. It counts as estimators only when one item IS one."""
+    'passthrough' where the parameter takes them), else None. A plain list counts as estimators only when one item IS
+    one; (name, item) pairs count whenever every item is an estimator or one of those words, all 'drop' included
+    (scikit-learn's Voting / Stacking answer their own "All estimators are dropped" words for that, the core's too)."""
     # (lane fix-py: every test by type(), EXACT-TYPE ADMISSION: an item's `__class__` / `__eq__` never runs)
     if not _is_seq(x) or not x:
         return None
     named = all(type(e) is tuple and len(e) == 2 and type(e[0]) is str for e in x)
     items = [e[1] for e in x] if named else list(x)
-    if not any(issubclass(type(e), _Estimator) for e in items):
+    if not named and not any(issubclass(type(e), _Estimator) for e in items):
         return None
     if not all(issubclass(type(e), _Estimator) or (type(e) is str and e in ("drop", "passthrough")) for e in items):
         return None
