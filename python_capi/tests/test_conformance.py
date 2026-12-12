@@ -1211,6 +1211,10 @@ def test_function_cases(entry):
         pytest.skip("the function's lane owes an inline case (capi/tests/conformance.cases)")
     left = []
     for case in entry["cases"]:
+        if not _member_column_matches(case.get("column")):
+            # (w5-python: a case of another column, function_gpu_cases_*'s "gpu_fast_cuda_hip", runs on that column only,
+            # as function_cases_load.h `fcl_column`; was run on every column: linalg.matmul's float64 GEMM on the CPU)
+            continue
         why = case_left(case)
         if why:
             # lane FIX-TEMPLATES: a case this runner cannot pass is LEFT with its reason (the R runner's rule: the
