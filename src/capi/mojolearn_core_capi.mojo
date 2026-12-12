@@ -241,7 +241,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.seam_meta import seam_meta_admit_result, seam_meta_search_notices_keep
 from core.seam_meta import seam_meta_names_serves, seam_meta_names_out  # lane w28-compose: a composition's names
 from core.meta_words import meta_search_renews
-from core.meta_words import meta_columns_renews  # lane w28-compose: a ColumnTransformer's columns by name
+from core.meta_words import meta_names_at_fit  # lane w28-compose: columns by name read at the fit
 from core.meta_make_names import meta_columns_based  # lane w28-compose: a 1-based language's column indices
 from core.member_notice_text import member_notices_render_named  # lane doors-meta D4: a notice naming a state value
 from core.function_route import (
@@ -2315,7 +2315,7 @@ def _feature_names_before_fit(entry: MemberStatePtr, names: List[String], mode: 
     """Lane w28-compose: a ColumnTransformer whose columns are given by name (core/meta_words.mojo `meta_columns_renews`)
     reads THIS fit's feature names in its fit-time admission (ensemble/meta_admit_union.mojo `meta_columns_renew`), so
     they are kept before its fit, as after it. One family compare for every other fit."""
-    if len(names) > 0 and meta_columns_renews(entry[].plan):
+    if len(names) > 0 and meta_names_at_fit(entry[].plan):  # (or a composition holding one on its own X)
         entry[].record.feature_names = feature_names_kept(names, mode)
         entry[].record.feature_names_mode = mode
 
