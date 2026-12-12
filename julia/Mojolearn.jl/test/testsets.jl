@@ -473,6 +473,11 @@ function slot_positions(f, args::Vector{Any}, inputs::Vector{Pair{Symbol,Any}})
     return best, placed
 end
 
+# whether the model's fit! takes X by keyword only: its methods name positional slots (y, T, ...) and none is X (a
+# method of `args...` names none and is not keyword-only)
+x_keyword_only(m) = (ds = methods(fit!, Tuple{typeof(m),Vararg{Any}});
+                     !any(d -> :X in Base.method_argnames(d), ds) && any(d -> :y in Base.method_argnames(d), ds))
+
 # a fit of the case's model with the case's before-fit and fit keywords (the test's keywords after them); `args` as the
 # replay passes them (X then y for a fit with an X input, y alone for one without), placed by the method's names
 function cfit!(case, m, args...; kw...)
@@ -489,6 +494,13 @@ function cfit!(case, m, args...; kw...)
         if !isempty(placed) && (!yg || :y in placed)
             xkw = (xg && X !== nothing && !(:X in placed)) ? Pair{Symbol,Any}[:X => X] : Pair{Symbol,Any}[]
             return fit!(m, pos...; xkw..., case_keywords(case)..., kw...)
+        end
+        # (wave 23, box job cpc1-0095: an X given with no y to a fit whose X is keyword-only, econml's fit(Y, T, *, X):
+        # no slot is named X, so nothing was placed and X went positionally as Y: "SLearner: Y must be one-dimensional"
+        # where Python says "_MetaLearner.fit() missing 1 required positional argument: 'Y'", SLearner / TLearner /
+        # XLearner; X goes as the keyword the runtime's `_keyword_x` reads, as the placed branch above sends it)
+        if xg && !yg && X !== nothing && x_keyword_only(m)
+            return fit!(m; X = X, case_keywords(case)..., kw...)
         end
     end
     return fit!(m, args...; case_keywords(case)..., kw...)
