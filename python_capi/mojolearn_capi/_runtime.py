@@ -6874,6 +6874,13 @@ class _Estimator:
             return value
         if slot.absent and not any(name in fields for name in slot.outputs):
             return None  # nn3b (2): every output left out (session_info with no prefill session: Python's None)
+        if slot.absent and len(slot.absent) == len(slot.outputs) > 1:
+            # w17-python: a RESULT whose every output the core may leave out answers BY NAME (the names the model has:
+            # MCMC.get_samples' sites, get_extra_fields' fields, session_info's counters), so Python's form is the dict
+            # of the present ones in the manifest's order (numpyro's dict, the old session_info's dict). Was the named
+            # tuple of every output with None for the absent ones, so `list(get_samples())` was its values. Layout only:
+            # `fields` holds the present ones already (`_named`); two compares per call
+            return {name: fields[name] for name in slot.outputs if name in fields}
         if len(slot.outputs) == 1:
             out = fields.get(slot.outputs[0])
         else:
