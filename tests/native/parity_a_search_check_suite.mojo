@@ -928,6 +928,14 @@ def _splits_of(mut m: Member, x: List[Float32], y: List[Float64], groups: List[F
     var n = m.call_named(MEMBER_OP_SCORE, -1, xv, yv, MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
     _ = len(x)
     _ = len(y)
+    if a.index(String("train")) < 0:
+        # w31-pa (box run 0098, search row 18: "no field named 'train'", the splitter unnamed): the failure names the
+        # splitter and the fields its split answered, which settles which splitter answers another form
+        var names = a.names()
+        var shown = String("")
+        for i in range(len(names)):  # small-loop(the RESULT's fields, for the failure's words)
+            shown += ("" if i == 0 else ", ") + names[i]
+        raise Error("split answered no 'train' field; its fields: [" + shown + "]")
     var flat = a.ints(String("train"))
     flat.append(-1)
     var test = a.ints(String("test"))
@@ -950,8 +958,13 @@ def _every_splitter() raises:
     for which in range(15):  # small-loop(the 15 splitters)
         var a = _splitter(which)
         var b = _splitter(which)
-        var first = _splits_of(a, x, y, groups)
-        var again = _splits_of(b, x, y, groups)
+        var first: Tuple[List[Int], Int]
+        var again: Tuple[List[Int], Int]
+        try:
+            first = _splits_of(a, x, y, groups)
+            again = _splits_of(b, x, y, groups)
+        except problem:
+            raise Error("splitter " + String(which) + " (the old test's order): " + String(problem))
         var keys: List[String] = ["groups"]
         var values = List[SchemaValue]()
         values.append(SchemaValue(groups.copy()))
