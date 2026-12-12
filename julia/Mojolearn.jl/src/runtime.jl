@@ -1371,9 +1371,14 @@ end
 # array) as (the value sent at NEW: not sent, the block's key => array pairs); any other value as (itself, no block).
 # ABI 15 (lane adapters-thin, K7 row 35): the arrays go AS GIVEN, the named block; the core counts and delivers them.
 # (Deleted: the Dict of element counts sent as the param's value.)
+# (wave 17, julia.log p3lm2_refusals / p1c2 trainer: "SmallByteLanguageModelTrainer.__init__() missing 1 required
+# positional argument: 'parameters'": the value at NEW is the DICT naming what the block holds, each name its element
+# count, as python_capi `_delivered_block` sends it (an array: {key: its length}); it was left unset, so the core saw
+# no parameters. Layout only: names and sizes.)
 function _delivered(value, key::String)
-    (value isa AbstractDict || value isa NamedTuple) && return (_UNSET, _named_block(value))
-    value isa AbstractArray && return (_UNSET, Pair{String,Any}[key => value])
+    (value isa AbstractDict || value isa NamedTuple) &&
+        return (Dict{String,Any}(String(k) => length(a) for (k, a) in pairs(value)), _named_block(value))
+    value isa AbstractArray && return (Dict{String,Any}(key => length(value)), Pair{String,Any}[key => value])
     return (value, nothing)
 end
 
@@ -1498,6 +1503,16 @@ function _describe(A::AbstractArray, arg::AbstractString)
     for k in 1:N
         w[6 + k] = Int64(size(A, k))
         w[14 + k] = Int64(s[k]) * item
+    end
+    if length(A) == 0
+        # (wave 17, julia.log p3xnb_svgp_inducing_empty: an EMPTY array's Julia strides hold a zero, (1, 0) for 0 x 3,
+        # read as a broadcast axis and the array as 1-D shape (0,): its strides are the dense column-major ones of its
+        # extents, each extent at least 1, as numpy lays out an empty array. Nothing is read through them.)
+        acc = item
+        for k in 1:N
+            w[14 + k] = acc
+            acc *= max(Int64(size(A, k)), Int64(1))
+        end
     end
     return _Desc(w, A)
 end
@@ -2167,10 +2182,12 @@ function _call_rich(@nospecialize(m::Estimator),s::_Method, args::Tuple, kwargs,
                 for (key, item) in pairs(a)
                     push_array!(String(key), item, describe)
                 end
-            elseif a isa Tuple || (a isa AbstractVector && !isempty(a) && all(e -> e isa Tuple, a))
+            elseif a isa Tuple || (a isa AbstractVector && !isempty(a) &&
+                                   (all(e -> e isa Tuple, a) || all(e -> e isa AbstractArray, a)))
                 # lane wire-gen2 (lack-a2 W10): a tuple keyword (eval_set = (X_val, y_val)) or a vector of them: each
-                # array under the repeated key, in order
-                for item in (a isa Tuple ? a : Iterators.flatten(a))
+                # array under the repeated key, in order. (Wave 17: a vector of arrays, eval_set = [X_val, y_val], the
+                # same entries; it went whole to `_function_array`, and the core counts the entries in its words)
+                for item in (a isa Tuple || !all(e -> e isa Tuple, a) ? a : Iterators.flatten(a))
                     push_array!(name, item, describe)
                 end
             else
@@ -2642,18 +2659,23 @@ _with_positional(kwargs, given::NamedTuple) = (; kwargs..., (k => v for (k, v) i
 # (`total(model, X; kwargs...)`), then one `window(model, X; start, count)` call per `chunk` splits, as they are
 # iterated. Each item is the core's (train, test) Tuple as `_result_value` reads it (positions from 1: the state's
 # index base, as every position output of Julia's); nothing is cut or shifted here. Its length is the count.
+# (wave 17, julia.log p3split leave_p_out x4: the FIRST window is asked at the call, before the count, so the split's
+# own refusal (p at or past the rows, a stored value of another type, a float p) is raised by split as the C call and
+# Python's first step raise it, in the split's words; it was deferred to the first iteration and the count's words
+# came first. `first` is those items, read once: no extra core call, the first iteration reads them.)
 struct _Windows
     model::Any
     X::Any
     window::Any
     chunk::Int
     n::Int
+    first::Any
 end
 Base.IteratorSize(::Type{_Windows}) = Base.HasLength()
 # (thin4-g2 audit: the items' type is the core's answer, read as they come: `collect` narrows to it)
 Base.IteratorEltype(::Type{_Windows}) = Base.EltypeUnknown()
 Base.length(w::_Windows) = w.n
-function Base.iterate(w::_Windows, state = (0, Any[], 1))
+function Base.iterate(w::_Windows, state = (w.chunk, w.first === nothing ? Any[] : w.first, 1))
     start, items, k = state
     if k > length(items)
         start >= w.n && return nothing
@@ -2666,8 +2688,9 @@ function Base.iterate(w::_Windows, state = (0, Any[], 1))
 end
 
 function _windows(model, X, kwargs, total, window, chunk::Int)
+    items = window(model, X; kwargs..., start = 0, count = chunk)
     count = total(model, X; kwargs...)
-    return _Windows(model, X, window, chunk, Int(count isa AbstractArray ? first(count) : count))
+    return _Windows(model, X, window, chunk, Int(count isa AbstractArray ? first(count) : count), items)
 end
 
 # (Deleted, lane core-asks item 4: `_names_keywords`, get_feature_names_out's input_features given one String or Symbol
