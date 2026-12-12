@@ -90,7 +90,10 @@ def test_g02_w2_arima_orders_carry_the_old_type_text():
 
 def test_g05_w5_u8_block_is_text_only_when_marked():
     run = (ROOT / "src" / "core" / "member_schema_run.mojo").read_text()
-    assert "(view.dtype == SCHEMA_DTYPE_TEXT and a.dtype_from_block)" in run
+    # a block the member marks TEXT is text whatever the schema's dtype (b90fd7b3e6: a TEXT fit's CoxPHFitter.strata_,
+    # was dtype_from_block only); a U8 block is text only where the schema says TEXT
+    assert ("if a.source == SCHEMA_ATTR_BLOCK and ((view.dtype == MEMBER_U8 and a.dtype == SCHEMA_DTYPE_TEXT)\n"
+            "                                          or view.dtype == SCHEMA_DTYPE_TEXT):") in run
     assert "view.dtype == MEMBER_U8 and a.source == SCHEMA_ATTR_BLOCK and (a.dtype == SCHEMA_DTYPE_TEXT or a.dtype_from_block)" not in run
     mm = (ROOT / "src" / "mixedmodels" / "mixedmodels_member.mojo").read_text()
     assert "return _Groups(codes^, k, block^, _MM_DTYPE_TEXT, len(text))" in mm
@@ -342,8 +345,10 @@ def test_positions_outputs_expected_with_the_index_base():
     assert 'positions = String["members"]' in julia_template.function_slot(f)
     runner = (ROOT / "julia" / "Mojolearn.jl" / "test" / "testsets.jl").read_text(encoding="utf-8")
     assert 'Mojolearn._FUNCTIONS[slot_i].positions' in runner
-    # (thin6-g2, fixed at the merge: the core's "no position" is -1 in every base and is not shifted)
-    assert '(x["name"] in positions && e >= 0 ? 1 : 0)' in runner
+    # (thin6-g2, fixed at the merge: the core's "no position" is -1 in every base and is not shifted; wave 5: a nested
+    # item of a position output, members.1, is positions by its output's name before the first dot; -0.0 stays -0.0)
+    assert 'pos = String(first(split(x["name"], \'.\'))) in positions' in runner
+    assert "pos && e >= 0 ? e + 1 : e" in runner
 
 
 # ---- G12 W7: UserModel param_names name the samples
