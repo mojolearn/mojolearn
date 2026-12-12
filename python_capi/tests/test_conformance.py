@@ -2416,6 +2416,12 @@ class _MemberCase:
         star = next((a["name"] for a in m.get("arrays") or () if a.get("variadic")), None)
         returned = call_with_star(bound, kwargs, star)
         steps_form = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
+        if steps_form and steps_form.get("form") == "none" and returned is None and call.get("expect"):
+            # (w17-python, conv_b.p3rand_streams_load_state_dict: python_answer "none", RandomStream.load_state_dict
+            # returns None as the old package's did; the C's output (counter) has no Python value. The call ran (its
+            # refusals and state change are checked); its expectations are SKIPPED with the reason, never failed)
+            raise _Skipped("Python's %s answers None (python_answer 'none'): the C's outputs %s have no Python value"
+                           % (call["name"], ", ".join(e.get("of", "") for e in call["expect"])))
         if steps_form and steps_form.get("form") == "steps" and isinstance(returned, types.GeneratorType):
             # (w17-python, conv_a.p3lm1_corpus_batches: python_answer "steps", TokenBatches.prefetch's lazy (step, ids)
             # pairs, is the C's ONE call's two outputs: the steps in order under "index", every step's ids one after the
