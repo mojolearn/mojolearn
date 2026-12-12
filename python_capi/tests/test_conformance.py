@@ -1612,7 +1612,10 @@ class _MemberCase:
             elif kind == "array" and not c.get("cols"):
                 v = np.asarray([_number(x) for x in c["value"]], dtype=np.float64)  # version 2 `vector`
             elif kind == "array":
-                v = np.asarray([[_number(x) for x in row] for row in c["value"]], dtype=np.float64)
+                # (w2-python, the flat-with-cols rule of the Go and C++ runners: rows of `cols`, so an empty value is
+                # (0, cols), csmoke_c.p3xnb_svgp_inducing_empty; was 1-D (0,))
+                flat = [_number(x) for row in c["value"] for x in (row if isinstance(row, list) else [row])]
+                v = np.asarray(flat, dtype=np.float64).reshape(-1, int(c["cols"]))
             elif kind == "str":
                 v = _case_text(c["value"])
             elif kind == "texts":
