@@ -28,9 +28,10 @@
 # 2. every column x mode (host identical; sm_80, sm_89, gfx942 in each mode) built by tools/ops/capi_build.sh --split
 #    (CAPI_FORM=split, the default): each library's front and family units are separate compiles of one thread each
 #    (AGENTS.md "Compiles", -j 1), side by side up to the box's memory inside tools/ops/capi_split.py (its MemoryGate);
-#    the LIBRARIES run one after another (each reserves the whole budget in tools/ops/box_mem_sched.sh's ledger), because
-#    two split builds side by side each admit their units against the same free memory with no account of the other's
-#    growth (cicd-eval AUDIT section 3: the crashes seen beside other jobs). CAPI_FORM=single: one unit per library, one
+#    the LIBRARIES run one after another (the next is queued when the last is done: they share build/capi's units.json
+#    and peaks.tsv), each with a ledger entry of its largest compile that its MemoryGate grows to what it runs, within
+#    the box's budget less every other job's entries (split_est below; until lane w8-boxlock each reserved the whole
+#    budget, which shut every other job out and deadlocked cpc1 on 2026-12-12). CAPI_FORM=single: one unit per library, one
 #    compiler thread each, several at once as MEMORY admits them (the form of before);
 # 3. each library copied into the results at once (it leaves the box with them: tools/box_persist_run.sh uploads the
 #    results dir to R2);
@@ -41,8 +42,8 @@
 #
 # PARALLEL PLAN (AGENTS.md hard rules). CAPI_FORM=split (the default): the units are each library's front and family
 # units (26 for the CPU column at round 8, peaks up to 14.5 GiB), separate compiles of one thread each, run side by side
-# by tools/ops/capi_split.py as many as the box's memory admits (its MemoryGate re-reads the free memory at every
-# admission; the CPU column's 26 units built in 1,928 s on 32 cores where the single library took 5,503 s on one); the
+# by tools/ops/capi_split.py as many as the box's memory and the shared ledger admit (its MemoryGate re-reads both at
+# every admission; the CPU column's 26 units built in 1,928 s on 32 cores where the single library took 5,503 s on one); the
 # libraries one after another (step 2 says why), so the busy cores fall only in each library's tail. CAPI_FORM=single:
 # the units are the libraries (up to 7: one host, three GPU targets x two modes),
 # independent compiles of one root each. A unit is serial inside by the 2026-12-06 rule (-j 1: the default thread count
@@ -133,7 +134,27 @@ peak_of() {
     local v; v=$(awk -F'\t' -v c="$1" '$1 == c && $2 ~ /^[0-9]+$/ {a = b; b = d; d = $2} END {m = a; if (b > m) m = b; if (d > m) m = d; if (m > 0) print m}' "$BASE/peaks.tsv" 2> /dev/null)
     [[ "$v" =~ ^[0-9]+$ ]] && [ "$v" -gt 0 ] && echo "$v" || echo "$2"
 }
+#: each split library's measured unit peaks, kept on the box per target and mode for the next job's plan (a GPU column's
+#: units are planned from their own last build, never from the CPU column's that happened to be built before them)
+SPLIT_PEAKS="$BASE/split-peaks"
+mkdir -p "$SPLIT_PEAKS"
+# A SPLIT LIBRARY'S LEDGER ESTIMATE (lane w8-boxlock, 2026-12-12). It was the whole budget ($BUDGET_KB): on cpc1 one sm_89
+# library asked 212.5 GB as ONE unit, which no other job's 37.5 GiB could stand beside (the deadlock of that day), while
+# its compiles peak at about 12.6 GB each (peaks.tsv capi-split-host). Now the estimate is what the library needs to
+# start: its largest unit compile, measured for that target and mode ($SPLIT_PEAKS/<t>_<m>.tsv, the largest peak_gib of
+# its last build), else the largest compile of the target's last split builds on this box (peaks.tsv capi-split-<t>,
+# /usr/bin/time's peak of the build: its largest compile), else 24 GiB (the CPU column's units peak up to 14.5 GiB).
+# Its compiles beyond the first are admitted by capi_split.py's MemoryGate within the box's budget less every other
+# ledger entry and reservation, and it rewrites its entry to what it runs (tools/ops/box_mem_sched.sh UNIT MEMORY THAT
+# GROWS), so the other jobs see the memory it really holds.
+split_est() {  # <target> <mode>: kB
+    local v
+    v=$(awk -F'\t' 'NR > 1 && $3 + 0 > m {m = $3 + 0} END {if (m > 0) printf "%d", m * 1048576}' "$SPLIT_PEAKS/$1_$2.tsv" 2> /dev/null)
+    [[ "$v" =~ ^[0-9]+$ ]] && [ "$v" -gt 0 ] && { echo "$v"; return; }
+    peak_of "capi-split-$1" $(( 24 * GIB ))
+}
 QUEUE=()
+SPLIT_LINES=()
 UNITS=()
 IFS=, read -ra TS <<< "$TARGETS"
 IFS=, read -ra MS <<< "$MODES"
@@ -144,22 +165,20 @@ for t in "${TS[@]}"; do
         [ "$t" = host ] && [ "$m" != identical ] && continue
         u="capi-$t-$m"
         UNITS+=("$u")
+        # every library compiles the core: a `lock` unit (tools/ops/box_mem_sched.sh THE BUILD LOCK)
         if [ "$FORM" = split ]; then
-            # one split library at a time (header, step 2): its estimate is the whole budget, so the ledger admits it
-            # alone and its own units fill the box under capi_split.py's MemoryGate
-            QUEUE+=("$u	capi-split-$t	$BUDGET_KB")
+            SPLIT_LINES+=("$u	capi-split-$t	$(split_est "$t" "$m")	lock")
         else
-            QUEUE+=("$u	capi-$t	$(peak_of "capi-$t" $(( 100 * GIB )))")
+            QUEUE+=("$u	capi-$t	$(peak_of "capi-$t" $(( 100 * GIB )))	lock")
         fi
     done
 done
+# THE SPLIT LIBRARIES ONE AFTER ANOTHER (header, step 2): they share build/capi (units.json, peaks.tsv), so the next is
+# queued when the last is done (sched_on_done), never by an estimate of the whole budget
+[ "$FORM" = split ] && [ ${#SPLIT_LINES[@]} -gt 0 ] && { QUEUE+=("${SPLIT_LINES[0]}"); SPLIT_LINES=("${SPLIT_LINES[@]:1}"); }
 libname() {  # <target> <mode>
     [ "$1" = host ] && echo "libmojolearn_core.so" || echo "libmojolearn_core_$1_$2.so"
 }
-#: each split library's measured unit peaks, kept on the box per target and mode for the next job's plan (a GPU column's
-#: units are planned from their own last build, never from the CPU column's that happened to be built before them)
-SPLIT_PEAKS="$BASE/split-peaks"
-mkdir -p "$SPLIT_PEAKS"
 split_flags() {  # <target> <mode>: capi_build.sh's split arguments for that library
     [ "$FORM" = split ] || return 0
     printf '%s\n' --split
@@ -222,27 +241,25 @@ else
         "from this box's peaks.tsv, else 100 GiB) within $(( BUDGET_KB / GIB )) GiB; $CORES cores; then pack, audit, smoke"
 fi
 # ONE BUILD JOB AT A TIME ON THE BOX (lane cicd-eval, 2026-12-10): `mojo build` segfaulted (rc=139) on different units
-# in two builds that ran beside other build jobs on cpc1 and not in a build alone (WAITING_ON 0e). Every job that
-# compiles the library or its checks takes $BASE/build.lock for its compile stage (this job, cpu_box_checks_job.sh's
-# build-cpu, compile_round_job.sh); a second job waits here, its wait in the log. Inside this job the libraries still
-# run side by side as memory admits. (Audit cicd-eval: tools/ops/build_lock_lib.sh: a dead holder cannot leave the
-# lock behind, flock(2); a live holder that never ends is logged every minute and given up on after BUILD_LOCK_WAIT,
-# so this job ends red naming it instead of waiting forever.)
-. "$TOOLS/tools/ops/build_lock_lib.sh"
-BUILD_LOCK="$BASE/build.lock"; BUILD_LOCK_WHO="capi_release_build_job $TAG"
-LOCK_T=$(date +%s)
-if ! build_lock_take 7 2>> "$RES/logs/build-lock.log"; then
-    say "no build lock after $(( $(date +%s) - LOCK_T ))s: $(tail -n 1 "$RES/logs/build-lock.log")"
-    kill "$SAMPLER" 2> /dev/null
-    { echo "# CPU box checks $SHA suite capi-release-build"; echo
-      echo "libraries: ${#UNITS[@]} built: 0 failed: 0 not run: ${#UNITS[@]}"
-      echo "result: red: no build lock ($(tail -n 1 "$RES/logs/build-lock.log" | cut -c1-200))"; } > "$RES/SUMMARY.md"
-    printf '%s\n' 'logs/build-lock.log' >> "$RES/persist-keep.txt"
-    exit 75
-fi
-say "build lock taken after $(( $(date +%s) - LOCK_T ))s"
+# in two builds that ran beside other build jobs on cpc1 and not in a build alone (WAITING_ON 0e). Every library is a
+# `lock` unit: the scheduler starts it only while this job holds $BASE/build.lock, taken in the same decision as its
+# memory, and releases the lock when this job's last library ends (single form: libraries side by side under the one
+# lock, as memory admits). This job no longer takes the lock before the scheduler: it held it while its library waited
+# for memory another job's waiting compiles had reserved, and those waited for the lock (cpc1, 2026-12-12, 1 h 40 min
+# idle; lane w8-boxlock, tools/ops/build_lock_lib.sh THE ORDER). A library that waited BUILD_LOCK_WAIT seconds for the
+# lock, or that the scheduler ended on a DEADLOCK, is red with the reason (rc 75 / 76).
+BUILD_LOCK_WHO="capi_release_build_job $TAG"
+sched_on_done() {  # the next split library once the last is done (QUEUE note: they share build/capi)
+    [ "$FORM" = split ] && [ ${#SPLIT_LINES[@]} -gt 0 ] || return 0
+    sched_front "${SPLIT_LINES[0]}"; SPLIT_LINES=("${SPLIT_LINES[@]:1}")
+}
+sched_pending_note() { [ ${#SPLIT_LINES[@]} -eq 0 ] || echo "${#SPLIT_LINES[@]} split libraries wait for the one building"; }
 sched_loop
-build_lock_release 7
+# a split library never queued (the loop ended on a deadlock first) is not run, with the reason
+for line in ${SPLIT_LINES[@]+"${SPLIT_LINES[@]}"}; do
+    u=${line%%	*}; mkdir -p "$RES/notrun"
+    echo "not started: the split library before it did not finish in this job" > "$RES/notrun/$u"
+done
 kill "$SAMPLER" 2> /dev/null
 
 for t in "$RES"/time/*.txt; do
@@ -261,7 +278,8 @@ for u in "${UNITS[@]}"; do
     case "$rc" in
         0) BUILT=$(( BUILT + 1 )); LINES+=("- $u: built ($(awk -F': *' '/Maximum resident set size/ {printf "%.0f GiB peak", $2 / 1048576}' "$RES/time/$u.txt" 2> /dev/null))") ;;
         none) NOTRUN=$(( NOTRUN + 1 )); LINES+=("- $u: not run ($(cat "$RES/notrun/$u" 2> /dev/null || echo 'the job ended first'))") ;;
-        *) FAILED=$(( FAILED + 1 )); LINES+=("- $u (rc $rc): $(grep -m 1 -a ' error: ' "$RES/logs/$u.log" | cut -c1-220)") ;;
+        # (rc 75 / 76: the scheduler ended it unstarted, no build lock or a DEADLOCK; its reason is in notrun/)
+        *) FAILED=$(( FAILED + 1 )); LINES+=("- $u (rc $rc): $({ [ -s "$RES/notrun/$u" ] && head -c 400 "$RES/notrun/$u"; } || grep -m 1 -a ' error: ' "$RES/logs/$u.log" | cut -c1-220)") ;;
     esac
 done
 

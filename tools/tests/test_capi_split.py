@@ -52,6 +52,33 @@ def test_gate_does_not_trust_a_stale_base_when_other_jobs_grew():
     assert gate.n == 0 and gate.gib == 0.0
 
 
+def test_gate_in_a_box_job_stays_within_the_ledger_and_publishes_what_it_runs(tmp_path):
+    """Lane w8-boxlock (cpc1, 2026-12-12): a split library reserved the whole budget to run alone; now its entry starts
+    at its largest compile and its gate grows it within the budget less every other job's live entries."""
+    import os
+    gib = 1048576
+    home = tmp_path / "box"
+    (home / "ledger").mkdir(parents=True)
+    (home / "reserve").mkdir()
+    me = home / "ledger" / "J-capi-sm_89-identical"
+    me.write_text("%d %d\n" % (os.getpid(), 12 * gib))                       # the scheduler's entry: the floor
+    (home / "ledger" / "K-build-cpu").write_text("%d %d\n" % (os.getpid(), 30 * gib))  # another job's live entry
+    (home / "reserve" / "K-shard-0").write_text("%d %d 1\n" % (os.getpid(), 8 * gib))  # and its reservation
+    (home / "ledger" / "Z-dead").write_text("999999999 %d\n" % (90 * gib))     # a dead pid's entry counts nothing
+    ledger = cs.BoxLedger.from_env({"SCHED_LEDGER_ENTRY": str(me), "SCHED_BUDGET_KB": str(100 * gib)})
+    assert ledger.room_gib() == 62.0                                           # 100 - 30 - 8
+    gate = cs.MemoryGate(0.0, read=lambda: 500.0, ledger=ledger)               # free memory is no limit here
+    assert gate.admit(14.0)                                                    # alone: always starts
+    assert me.read_text().split()[1] == str(14 * gib)                          # published above the floor
+    assert gate.admit(40.0)                                                    # 14 + 40 <= 62
+    assert not gate.admit(10.0)                                                # 54 + 10 > 62: another job's memory
+    assert gate.n == 2 and me.read_text().split() == [str(os.getpid()), str(54 * gib)]
+    gate.finish(40.0)
+    gate.finish(14.0)
+    assert me.read_text().split()[1] == str(12 * gib)                          # never below the admitted estimate
+    assert cs.BoxLedger.from_env({}) is None                                   # not a box job's unit: free memory only
+
+
 def test_kept_peak_lines_keep_the_units_not_rebuilt():
     text = "unit\tseconds\tpeak_gib\test_gib\trc\nfront\t900\t20.00\t18.0\t0\ntrees\t300\t6.00\t5.0\t0\nlm\t200\t4.00\t3.0\t0\n"
     assert cs.kept_peak_lines(text, {"trees": None}) == ["front\t900\t20.00\t18.0\t0", "lm\t200\t4.00\t3.0\t0"]
