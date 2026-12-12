@@ -1050,7 +1050,14 @@ fn fit_by_form(case: &Case, est: &mut Estimator, options: &Options<'_>) -> Resul
             est.fit(x_of(fx), Some(Target::from(MatrixView::new(&pairs, fx.rows, 2)?)), options)
         }
         _ => {
-            let y = y_of(est, fx)?;
+            let y = match y_of(est, fx)? {
+                // a forecaster taking its times beside the series (ProphetForecaster "X:given[o]", "y:F32[s,o]";
+                // fixture series_times) reads y SERIES-MAJOR, one series of `rows` observations (1 x rows), X the
+                // rows' times, as capi_smoke.c case_fit_of (lane SFIX-TS) and Go's caseXY (was rows x 1: "y and t
+                // lengths differ, or fewer than 2 points")
+                Some(Target::Numeric(_)) if fx.name == "series_times" => Some(Target::from(MatrixView::new(&fx.y, 1, fx.rows)?)),
+                other => other,
+            };
             if inputs & mojolearn_sys::MOJOLEARN_INPUT_X3 != 0 {
                 est.fit(mojolearn::View::sequences(&fx.x, fx.rows, fx.cols, 1)?, y, options)
             } else {
