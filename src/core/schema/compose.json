@@ -56,7 +56,8 @@
       "params": [
         {"name": "transformers", "type": "estimator_list", "required": true, "default": null, "named": true, "allow": ["drop", "passthrough"],
          "kind_texts": ["TypeError: 'int' object is not iterable", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "ValueError: not enough values to unpack (expected 3, got 1)", "TypeError: 'NoneType' object is not iterable"],
-         "stage": "fit", "value": "estimator_list",
+         "stage": "fit", "value": "list|estimator_list",
+         "note": "lane w28-compose: the value is the nested list of (name, transformer, columns) entries (Python's list of tuples; Go ValueList(ValueTuple(Str(name), Nested(t), columns)), Rust Value::List(vec![Value::Tuple(...)]), C++ / Julia / R / MATLAB their nested lists), sent as ONE TREE and made the estimator list with its column runs by the core (core/meta_make_names.mojo `meta_columns_value`); the union value type gives every typed adapter its generic value for it. An estimator list with the runs in its numbers is taken as it is.",
          "doc": "The (name, transformer, columns) entries; a transformer may be 'drop' or 'passthrough'. Columns by index, list of indices, slice, boolean mask, or by name (a column name or a list of them, with feature names given at fit). Cloned at construction."},
         {"name": "remainder", "type": "ignored", "default": "drop", "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "str|estimator",
          "doc": "What the columns no entry names get: 'drop' (left out), 'passthrough' (kept as they are, last) or a transformer.",
@@ -108,8 +109,8 @@
       "params": [
         {"name": "transformers", "type": "estimator_list", "required": true, "default": null, "allow": ["drop", "passthrough"],
          "kind_texts": ["TypeError: 'int' object is not iterable", "TypeError: 'float' object is not iterable", "TypeError: 'bool' object is not iterable", "TypeError: mojolearn core C API: {estimator}'s entries are (estimator, columns) pairs, got {repr}", "TypeError: 'NoneType' object is not iterable"],
-         "stage": "construct", "value": "estimator_list",
-         "doc": "The (transformer, columns) entries (Python: given one by one); a transformer may be 'drop' or 'passthrough', the columns by index, slice, boolean mask or name."},
+         "stage": "construct", "value": "list|estimator_list",
+         "doc": "The (transformer, columns) entries (Python: given one by one; a typed language: one nested list of (transformer, columns) tuples); a transformer may be 'drop' or 'passthrough', the columns by index, slice, boolean mask or name."},
         {"name": "remainder", "type": "ignored", "default": "drop", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|estimator",
          "doc": "As ColumnTransformer's remainder."},
         {"name": "sparse_threshold", "type": "ignored", "default": 0.3, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "float",
